@@ -197,7 +197,7 @@ class StoredScore(_StoredModel):
         parts: The parts in order.
     """
 
-    format_version: Literal[1]
+    format_version: Literal[1]  # change together with CURRENT_SCORE_FORMAT_VERSION
     title: str | None
     composer: str | None
     parts: tuple[StoredPart, ...]

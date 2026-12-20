@@ -18,8 +18,11 @@ from app.domain.validation import InvalidDomainValueError
 from tests.sample_scores import smallest_score
 
 
-def test_versions_count_from_one() -> None:
+def test_first_version_is_one() -> None:
     assert FIRST_SCORE_VERSION == 1
+
+
+def test_next_version_is_one_higher() -> None:
     assert next_score_version(FIRST_SCORE_VERSION) == ScoreVersion(2)
 
 

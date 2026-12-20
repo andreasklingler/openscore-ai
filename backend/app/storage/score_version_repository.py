@@ -85,8 +85,13 @@ class ScoreVersionRepository:
     def get_current_version(self, job_id: JobId) -> SavedScoreVersion:
         """Return the job's latest score version.
 
+        An unknown job also has no score version; callers check the job (and its state) first.
+
         Raises:
             ScoreVersionNotFoundError: If the job has no score version yet.
+            UnsupportedScoreFormatError: If the stored JSON has another format version.
+            pydantic.ValidationError: If the stored JSON does not match `StoredScore`.
+            InvalidDomainValueError: If the stored score breaks an invariant of the score model.
         """
         query = (
             select(ScoreVersionRow)
@@ -104,6 +109,9 @@ class ScoreVersionRepository:
 
         Raises:
             ScoreVersionNotFoundError: If the job has no such version.
+            UnsupportedScoreFormatError: If the stored JSON has another format version.
+            pydantic.ValidationError: If the stored JSON does not match `StoredScore`.
+            InvalidDomainValueError: If the stored score breaks an invariant of the score model.
         """
         row = self._session.get(ScoreVersionRow, (job_id, version))
         if row is None:
@@ -135,7 +143,11 @@ class ScoreVersionRepository:
     def _insert_version(
         self, *, job_id: JobId, version: ScoreVersion, score: Score
     ) -> SavedScoreVersion:
-        """Insert the row; a second row for the same job and version is a lost race."""
+        """Insert the row; a second row for the same job and version is a lost race.
+
+        The job was checked just before, and jobs are never deleted in v1, so the only
+        `IntegrityError` the insert can meet is the (job, version) primary key.
+        """
         stored_score = stored_score_from_score(score)
         row = ScoreVersionRow(
             job_id=job_id,

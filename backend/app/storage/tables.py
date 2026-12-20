@@ -112,6 +112,8 @@ class ScoreVersionRow(TableBase):
     Job and version together are the primary key, so a second save of the same version fails
     and two saves racing for the next version cannot both win. `stored_score_json` is the JSON
     of `app.storage.stored_score.StoredScore`, a `Text` column read back through Pydantic.
+    `score_format_version` copies the JSON's `format_version` so old rows can be found with a
+    query; when reading, the version inside the JSON is the one that counts.
     """
 
     __tablename__ = "score_versions"

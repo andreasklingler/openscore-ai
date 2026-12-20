@@ -83,6 +83,7 @@ def _part(*, part_id: str, name: str) -> Part:
 
 
 def score_with_every_field() -> Score:
+    """Two parts using every v1 field, including alternatives and an empty voice."""
     soprano = _part(part_id="P1", name="Soprano")
     alto = _part(part_id="P2", name="Alto")
     return Score(title="Ave verum", composer="W. A. Mozart", parts=(soprano, alto))
