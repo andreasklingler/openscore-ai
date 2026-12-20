@@ -34,6 +34,10 @@ This is the reading order, not severity: a correctness bug is always **must fix*
    error handling (no broad or silent excepts), LLM-call rules, no secrets or sheet contents in
    logs, Conventional Commit titles.
 6. **Correctness.** Bugs, edge cases, missing validation.
+7. **Spec conformance.** If the PR names a work package or spec pages (`docs/spec/`), read them
+   and check the change implements them: nothing missing, nothing contradicting, nothing extra
+   that the spec doesn't ask for. A deviation is **must fix** unless the PR says it was agreed
+   with the spec keeper.
 
 Run the checks (`ruff`, `pyright`, `pytest` in `backend/`; `npm run format:check`, `npm run lint`,
 `npm run build` in `frontend/`) when dependencies are installed, and report failures.

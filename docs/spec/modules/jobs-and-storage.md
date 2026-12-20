@@ -97,7 +97,10 @@ flowchart TD
   with reason `internal_error`; the log gets the job id and error type only.
   So a broken job never loops on restart.
 - If every page fails, the job goes to `failed` with reason
-  `all_pages_failed`.
+  `all_pages_failed`. If the pages that were read hold no measures at all
+  (blank or non-music pages), it fails with `no_music_found`; the
+  transcription service checks this before assembly, which requires at least
+  one measure.
 
 ## Page preparation
 
