@@ -1,0 +1,62 @@
+"""Entry point of the job worker process: `python -m app.worker_main` from `backend/`.
+
+Reads the settings, configures logging, recovers jobs a crash left behind and runs jobs
+until the process gets SIGTERM or SIGINT (Ctrl+C). The database must be migrated first
+(`alembic upgrade head`).
+"""
+
+import logging
+import signal
+import threading
+from types import FrameType
+
+from app.core.config import AppSettings, load_settings
+from app.core.logging_setup import configure_logging
+from app.services.worker import JobWorker, WorkerDependencies
+from app.storage.database import create_database_engine, create_session_factory
+from app.storage.file_store import FileStore
+
+logger = logging.getLogger(__name__)
+
+TERMINATION_SIGNALS = (signal.SIGTERM, signal.SIGINT)
+
+
+def run_worker(*, settings: AppSettings, stop_event: threading.Event) -> None:
+    """Recover interrupted jobs, then run jobs until `stop_event` is set."""
+    engine = create_database_engine(settings.database_url)
+    dependencies = WorkerDependencies(
+        session_factory=create_session_factory(engine),
+        file_store=FileStore(data_directory=settings.data_directory),
+        settings=settings,
+    )
+    worker = JobWorker(dependencies=dependencies)
+    logger.info("Worker started")
+    worker.recover_interrupted_jobs()
+    worker.run_until_stopped(stop_event=stop_event)
+    engine.dispose()
+    logger.info("Worker stopped")
+
+
+def stop_on_termination_signals(*, stop_event: threading.Event) -> None:
+    """Set `stop_event` on SIGTERM or SIGINT, so the job that runs finishes first."""
+
+    def request_stop(signal_number: int, frame: FrameType | None) -> None:
+        del frame  # required by the signal handler signature, not needed here
+        logger.info("Worker got signal %d; stopping after the current job", signal_number)
+        stop_event.set()
+
+    for termination_signal in TERMINATION_SIGNALS:
+        signal.signal(termination_signal, request_stop)
+
+
+def main() -> None:
+    """Run the worker process until it is told to stop."""
+    settings = load_settings()
+    configure_logging(settings=settings)
+    stop_event = threading.Event()
+    stop_on_termination_signals(stop_event=stop_event)
+    run_worker(settings=settings, stop_event=stop_event)
+
+
+if __name__ == "__main__":
+    main()

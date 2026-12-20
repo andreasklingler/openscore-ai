@@ -15,6 +15,8 @@ from app.domain.validation import InvalidDomainValueError, require_at_least
 JobId = NewType("JobId", UUID)
 
 MINIMUM_PAGE_COUNT = 1
+# Longest upload file name that is stored; longer names are shortened when the job is created.
+UPLOAD_FILE_NAME_MAX_LENGTH = 255
 SHA256_HEX_PATTERN = re.compile(r"[0-9a-f]{64}")
 
 
