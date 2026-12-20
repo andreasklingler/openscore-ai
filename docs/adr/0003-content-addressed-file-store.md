@@ -1,4 +1,4 @@
-# ADR 0001: Content-addressed file store
+# ADR 0003: Content-addressed file store
 
 - Status: proposed (accepted when merged)
 - Date: 2026-12-20

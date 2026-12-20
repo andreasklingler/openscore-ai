@@ -6,7 +6,7 @@ Files live below the data directory, named by the SHA-256 of their bytes:
     <data directory>/pages/<sha256>.png
 
 The same file is stored once, and its hash doubles as a cache key for stored AI results
-(see docs/adr/0001-content-addressed-file-store.md). Files are never changed after they are
+(see docs/adr/0003-content-addressed-file-store.md). Files are never changed after they are
 written, so saving the same bytes again does nothing.
 """
 
