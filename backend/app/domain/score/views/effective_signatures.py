@@ -53,23 +53,30 @@ def effective_signatures(part: Part) -> tuple[EffectiveSignatures, ...]:
         One entry per measure, in measure order, so entry `i` belongs to measure index `i`.
     """
     signatures_per_measure: list[EffectiveSignatures] = []
-    signatures_in_force = _signatures_before_first_measure()
+    signatures_before: EffectiveSignatures | None = None
     for measure in part.measures:
-        signatures_in_force = _signatures_after_measure(
-            signatures_before=signatures_in_force, measure=measure
+        signatures_in_force = _signatures_in_force_at_measure(
+            signatures_before=signatures_before, measure=measure
         )
         signatures_per_measure.append(signatures_in_force)
+        signatures_before = signatures_in_force
     return tuple(signatures_per_measure)
 
 
-def _signatures_before_first_measure() -> EffectiveSignatures:
-    return EffectiveSignatures(measure_index=0, time_signature=None, key_signature=None, clefs=())
-
-
-def _signatures_after_measure(
-    *, signatures_before: EffectiveSignatures, measure: Measure
+def _signatures_in_force_at_measure(
+    *, signatures_before: EffectiveSignatures | None, measure: Measure
 ) -> EffectiveSignatures:
-    """Apply the signs printed in `measure` on top of those in force before it."""
+    """Apply the signs printed in `measure` on top of those in force before it.
+
+    `signatures_before` is `None` for the first measure, where nothing is in force yet.
+    """
+    if signatures_before is None:
+        return EffectiveSignatures(
+            measure_index=measure.index,
+            time_signature=measure.printed_time_signature,
+            key_signature=measure.printed_key_signature,
+            clefs=_clefs_after_printed_clefs(clefs_before=(), printed_clefs=measure.printed_clefs),
+        )
     time_signature = signatures_before.time_signature
     if measure.printed_time_signature is not None:
         time_signature = measure.printed_time_signature

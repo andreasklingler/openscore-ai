@@ -150,15 +150,21 @@ need them anyway.
   Durations are exact fractions, so positions in different parts line up
   exactly.
   - It returns one `TimedVoiceLine` per voice number, ordered by voice number.
-    Its events are in time order, so the event after `events[i]` in the line
-    is `events[i + 1]`, also across bar lines and page breaks.
-  - Each `TimedEvent` holds the event, its position, its sounding `length` and
-    its voice's staff number.
+    A line holds one `TimedVoiceInMeasure` (measure index, staff number,
+    `TimedEvent`s in time order) per measure that has a voice of that number.
+    A measure without that voice has no entry; an empty voice has an entry
+    with no events, so checks can tell the two apart.
+  - Each `TimedEvent` holds the event, its position and its `length`.
+  - `TimedVoiceLine.next_event_after(event)` returns the event a tie leads
+    to: the next one in the measure, else the first one of the very next
+    measure. It is `None` at the end of the line, and where the next measure
+    has no voice of that number or an empty one.
   - Offsets and lengths are fractions of a whole note, the unit of
     `Duration.length()`: beat 3 of a 3/4 measure is offset 1/2.
   - A full-measure rest lasts the measure's length in force. With no time
     signature in force yet, it falls back to its written length; the checks
-    that need a time signature skip that measure anyway.
+    that need a time signature skip that measure anyway. The measure's length
+    is `TimeSignature.measure_length()`.
   - `ScorePosition`s sort in time order: measure index first, then offset.
 - Later, `vertical_slice_at(score, position)`: every note sounding at that
   position, across all parts and voices. This answers "what is the harmony at

@@ -2,7 +2,7 @@ from fractions import Fraction
 
 import pytest
 
-from app.domain.score.views.score_position import ScorePosition
+from app.domain.score.score_position import ScorePosition
 from app.domain.validation import InvalidDomainValueError
 
 

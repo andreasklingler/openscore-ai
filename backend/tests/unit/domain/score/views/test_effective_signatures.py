@@ -1,6 +1,6 @@
 from dataclasses import replace
 
-from app.domain.score.element_id import ElementId
+from app.domain.score.element_id import element_id_from_text
 from app.domain.score.measure import Measure
 from app.domain.score.score import Part
 from app.domain.score.signatures import Clef, KeySignature, StaffClef, TimeSignature
@@ -16,7 +16,7 @@ BASS_ON_STAFF_2 = StaffClef(staff_number=2, clef=Clef.BASS)
 
 
 def _part_of(*measures: Measure) -> Part:
-    return Part(element_id=ElementId("P1"), name="Melody", measures=measures)
+    return Part(element_id=element_id_from_text("P1"), name="Melody", measures=measures)
 
 
 def _plain_measure(index: int) -> Measure:
