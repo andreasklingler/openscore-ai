@@ -1,0 +1,156 @@
+import json
+
+import pytest
+from pydantic import ValidationError
+
+from app.domain.validation import InvalidDomainValueError
+from app.storage.stored_score import (
+    CURRENT_SCORE_FORMAT_VERSION,
+    UnsupportedScoreFormatError,
+    score_from_stored_score,
+    stored_score_from_json,
+    stored_score_from_score,
+)
+from tests.sample_scores import score_with_every_field, smallest_score
+
+# The stored format of `smallest_score()`. If this test fails, the stored format changed: add
+# the new field with a default, or raise CURRENT_SCORE_FORMAT_VERSION and write an upgrade.
+SMALLEST_SCORE_JSON: dict[str, object] = {
+    "format_version": 1,
+    "title": None,
+    "composer": None,
+    "parts": [
+        {
+            "element_id": "P1",
+            "name": "Melody",
+            "measures": [
+                {
+                    "element_id": "P1-pg1-m1",
+                    "index": 0,
+                    "printed_number": None,
+                    "printed_time_signature": None,
+                    "printed_key_signature": None,
+                    "printed_clefs": [],
+                    "voices": [
+                        {
+                            "voice_number": 1,
+                            "staff_number": 1,
+                            "events": [
+                                {
+                                    "kind": "rest",
+                                    "element_id": "P1-pg1-m1-v1-e1",
+                                    "duration": {"note_value": "quarter", "dots": 0},
+                                    "is_full_measure": False,
+                                    "provenance": {
+                                        "page_number": 1,
+                                        "bounding_box": {
+                                            "x0": 0.125,
+                                            "y0": 0.25,
+                                            "x1": 0.375,
+                                            "y1": 0.5,
+                                        },
+                                        "confidence": 0.5,
+                                        "alternative_readings": [],
+                                    },
+                                }
+                            ],
+                        }
+                    ],
+                    "provenance": {
+                        "page_number": 1,
+                        "bounding_box": {"x0": 0.125, "y0": 0.25, "x1": 0.375, "y1": 0.5},
+                        "confidence": 0.5,
+                        "alternative_readings": [],
+                    },
+                }
+            ],
+        }
+    ],
+}
+
+
+def _json_of_smallest_score_with(**changes: object) -> str:
+    stored_json = dict(SMALLEST_SCORE_JSON)
+    stored_json.update(changes)
+    return json.dumps(stored_json)
+
+
+def test_score_survives_conversion_to_stored_score_and_back() -> None:
+    score = score_with_every_field()
+
+    stored_score = stored_score_from_score(score)
+
+    assert score_from_stored_score(stored_score) == score
+
+
+def test_score_survives_a_round_trip_through_json() -> None:
+    score = score_with_every_field()
+    json_text = stored_score_from_score(score).model_dump_json()
+
+    stored_score = stored_score_from_json(json_text)
+
+    assert score_from_stored_score(stored_score) == score
+
+
+def test_stored_score_carries_the_current_format_version() -> None:
+    stored_score = stored_score_from_score(smallest_score())
+
+    assert stored_score.format_version == CURRENT_SCORE_FORMAT_VERSION
+
+
+def test_stored_json_format_is_pinned() -> None:
+    json_text = stored_score_from_score(smallest_score()).model_dump_json()
+
+    assert json.loads(json_text) == SMALLEST_SCORE_JSON
+
+
+def test_pinned_json_reads_back_as_the_score() -> None:
+    stored_score = stored_score_from_json(json.dumps(SMALLEST_SCORE_JSON))
+
+    assert score_from_stored_score(stored_score) == smallest_score()
+
+
+def test_unknown_format_version_is_rejected_before_the_rest_is_read() -> None:
+    json_text = json.dumps({"format_version": 2, "something": "new"})
+
+    with pytest.raises(UnsupportedScoreFormatError, match="format 2"):
+        stored_score_from_json(json_text)
+
+
+def test_json_without_format_version_is_rejected() -> None:
+    stored_json = dict(SMALLEST_SCORE_JSON)
+    del stored_json["format_version"]
+
+    with pytest.raises(ValidationError):
+        stored_score_from_json(json.dumps(stored_json))
+
+
+def test_unknown_field_is_rejected() -> None:
+    json_text = _json_of_smallest_score_with(subtitle="Etude")
+
+    with pytest.raises(ValidationError):
+        stored_score_from_json(json_text)
+
+
+def test_values_are_not_coerced_from_other_types() -> None:
+    json_text = _json_of_smallest_score_with(title=12)
+
+    with pytest.raises(ValidationError):
+        stored_score_from_json(json_text)
+
+
+def test_stored_score_that_breaks_a_score_invariant_is_rejected_on_conversion() -> None:
+    json_text = _json_of_smallest_score_with(parts=[])
+    stored_score = stored_score_from_json(json_text)
+
+    with pytest.raises(InvalidDomainValueError):
+        score_from_stored_score(stored_score)
+
+
+def test_malformed_element_id_is_rejected_on_conversion() -> None:
+    stored_score = stored_score_from_score(smallest_score())
+    renamed_part = stored_score.parts[0].model_copy(update={"element_id": "1 bad id"})
+    broken_score = stored_score.model_copy(update={"parts": (renamed_part,)})
+
+    with pytest.raises(InvalidDomainValueError):
+        score_from_stored_score(broken_score)
