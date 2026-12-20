@@ -50,15 +50,15 @@ the image hashes, which would make stored AI results miss and cost new calls.
 
 | Table | Holds |
 |---|---|
-| `jobs` | id, upload file name, PDF hash, `JobState`, `JobFailureReason`, page count, tokens used, created and updated times |
-| `pages` | job id, page number (unique together), image hash, `PageStatus`, `PageFailureReason` |
+| `jobs` | id, upload file name, PDF hash, `JobState`, `JobFailureReason`, page count, tokens used, recovery count, created and updated times |
+| `pages` | job id, page number (unique together), image hash, `PageStatus`, `PageFailureReason`, retry recovery count |
 | `stored_transcriptions` | cache key (unique), AI output JSON text, schema version, provenance |
 | `score_versions` | job id, version, score format version, stored score JSON, created time |
 | `review_decisions` | job id, issue id, kind, version seen by the user, version produced (if accepted), accepted edits as JSON, order |
 
 - `PageStatus`: pending, reading, ok, failed, retry_queued.
 - `PageFailureReason`: refused, invalid_output, budget_exceeded,
-  provider_unavailable, request_rejected, output_truncated.
+  provider_unavailable, request_rejected, output_truncated, worker_crashed.
 - `JobFailureReason`: pdf_unreadable, all_pages_failed, no_music_found,
   internal_error.
 - Repositories return the domain dataclasses `Job` and `JobPage` (in
@@ -98,6 +98,15 @@ flowchart TD
     come from stored AI results, so the re-run is free.
   - A page left `reading` during a retry goes back to `retry_queued`; the job
     stays `retrying_page`.
+  - **Recovery limit.** Each recovery of a `preparing` or `transcribing` job
+    raises `jobs.recovery_count`; a job that would be recovered a third time
+    fails with `internal_error` instead. Each recovery of a retried page raises
+    that page's retry recovery count; at the third, the page goes back to
+    `failed` with `worker_crashed` and the job returns to `ready_for_review`,
+    keeping its score and decisions. So nothing that keeps crashing the worker
+    (for example out of memory) loops forever. Known trade-off: a normal
+    restart (deploy, reboot) during a run also counts; fine for private use.
+    The log gets the job id, page number and count only.
 - **Unexpected errors** (not an `OpenScoreError`): the job goes to `failed`
   with reason `internal_error`; the log gets the job id and error type only.
   So a broken job never loops on restart.
