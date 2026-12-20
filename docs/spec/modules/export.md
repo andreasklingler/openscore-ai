@@ -16,7 +16,8 @@ flowchart TD
     route --> service --> export
 ```
 
-- `music21_export.py` is the only module that imports music21. Its public
+- `music21_export.py` is the only app module that imports music21 (the
+  [evaluation](evaluation.md)'s answer-key reader is the one other). Its public
   functions take our types and return bytes, so no music21 object leaves it:
   - `musicxml_from_score(score) -> bytes`
   - `midi_from_score(score, settings) -> bytes`

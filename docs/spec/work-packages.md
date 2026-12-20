@@ -17,9 +17,9 @@ flowchart TD
     w1[Wave 1<br/>01 Foundation, 02 Domain types]
     w2[Wave 2<br/>03 Views, 04 Database, 05 File store,<br/>07 LLM client, 09 Assembly]
     w3[Wave 3<br/>06 Stored score, 08 Exporter, 10 Upload and worker,<br/>11 Transcription stage, 12 Review types]
-    w4[Wave 4<br/>13 Stored transcriptions, 14 Rule checks,<br/>15 Frontend shell, 16 Docker, 25 Recovery limit]
+    w4[Wave 4<br/>13 Stored transcriptions, 14 Rule checks,<br/>15 Frontend shell, 16 Docker, 18 Evaluation comparison,<br/>25 Recovery limit]
     w5[Wave 5<br/>17 Worker transcription]
-    w6[Wave 6<br/>18 Evaluation, 19 Review state API]
+    w6[Wave 6<br/>19 Review state API, 26 Evaluation runner]
     w7[Wave 7<br/>20 Review decisions, 21 Review screen: view]
     w8[Wave 8<br/>22 Page retry, 24 Export download]
     w9[Wave 9<br/>23 Review screen: decide]
@@ -47,8 +47,9 @@ flowchart TD
 | 14 | **Rule checks**: `RuleCheckLayer`, `RuleCheckSettings`, `CheckContext`/`PartViews`, `staff_position`, the six v1 checks | [rule checks module](modules/rule-checks.md) | 12 |
 | 15 | **Frontend shell**: generated API types, TanStack Query, upload page, job list with page progress | [upload](stages/1-upload.md), conventions §4 | 10 |
 | 16 | **Docker**: images and compose for API, worker, frontend; data volume; `.env.example` | [deployment](deployment.md) | 10 |
-| 17 | **Worker transcription**: worker reads pages one at a time, tokens per job, page progress, assembly, saves version 1, `transcribing` recovery, budget, `all_pages_failed` and `no_music_found` handling | [transcription stage](stages/3-transcription.md), [worker](modules/jobs-and-storage.md#worker) | 06, 09, 10, 13, 25 |
-| 18 | **Evaluation**: **blocked on a spec change** (answer-key format and accuracy measure are not in the spec yet) | [principles](README.md#principles) | 17, spec |
+| 17 | **Worker transcription**: worker reads pages one at a time, tokens per job, page progress, assembly, saves version 1, `transcribing` recovery, a job-independent `transcribe_sheet_pages` that the worker wraps (the evaluation runner uses it too), budget, `all_pages_failed` and `no_music_found` handling | [transcription stage](stages/3-transcription.md), [worker](modules/jobs-and-storage.md#worker) | 06, 09, 10, 13, 25 |
+| 18 | **Evaluation comparison**: `ComparedEvent`/`ComparedVoiceLine`, `voice_lines_from_score`, `compare_voice_lines`, answer-key reader | [evaluation module](modules/evaluation.md#comparison-level) | 03 |
+| 26 | **Evaluation runner**: command-line run over the evaluation set, rule checks, report | [evaluation module](modules/evaluation.md) | 14, 17, 18 |
 | 19 | **Review state API**: `GET /review`, page image and MusicXML routes, `ReviewIssueResponse`, page issues from failed pages, issue order | [review API](modules/review.md#api) | 06, 08, 14, 17 |
 | 20 | **Review decisions**: `POST /decisions` with optimistic lock and error codes, `review_decisions` table with `StoredScoreEdit`, finish. `StoredScoreEdit` goes in its own module, `app/storage/stored_score_edit.py`. Also split `app/storage/stored_score.py` (about 500 lines after WP06) into the Pydantic models and the `StoredScore` <-> `Score` conversions | [applying a decision](modules/review.md#applying-a-decision), [finishing](modules/review.md#finishing) | 19 |
 | 21 | **Review screen, view**: page image and Verovio side by side, highlights, issue list, wide and narrow layout | [the screen](modules/review.md#the-screen) | 15, 19 |
@@ -57,8 +58,7 @@ flowchart TD
 | 24 | **Export download**: export route, download buttons on the job list | [export API](modules/export.md#api) | 08, 15, 20 |
 | 25 | **Recovery limit**: `jobs.recovery_count` column and migration, counted on every recovery, `internal_error` after 2 recoveries, the per-page retry recovery count and `worker_crashed`; WP17 and WP22 use them for their recovery paths | [worker](modules/jobs-and-storage.md#worker) | 10 |
 
-Sheets and answer keys for the evaluation can be collected any time; package
-18 only needs its spec change first.
+Sheets and answer keys for the evaluation can be collected any time.
 
 ## How a package is done
 
