@@ -54,3 +54,21 @@ jobs:
         run: npm run lint
       - name: Type check and build
         run: npm run build
+
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and start all containers
+        run: docker compose up --detach --build --wait
+      - name: Health check through the web container
+        run: curl --fail --silent --show-error http://localhost:8080/api/health
+      - name: Frontend is served
+        run: curl --fail --silent --show-error --output /dev/null http://localhost:8080/
+      - name: Container logs
+        if: failure()
+        run: docker compose logs
+      - name: Stop and remove containers and volume
+        if: always()
+        run: docker compose down --volumes

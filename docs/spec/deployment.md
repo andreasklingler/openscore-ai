@@ -8,7 +8,8 @@
 flowchart LR
     browser([Browser])
     subgraph docker[Docker host]
-        web[Frontend<br/>static files]
+        web[Web container<br/>frontend files,<br/>forwards /api]
+        migrate[Migration step<br/>runs once at start]
         api[Backend API<br/>FastAPI]
         worker[Job worker<br/>runs the pipeline]
         db[(Database<br/>jobs, score versions,<br/>decisions, stored AI results)]
@@ -17,7 +18,8 @@ flowchart LR
     ai[(AI provider)]
 
     browser --> web
-    browser -- "/api/v1" --> api
+    web -- "/api/v1" --> api
+    migrate --> db
     api --> db
     api --> storage
     api -- "queues job" --> worker
@@ -31,6 +33,11 @@ flowchart LR
 - **One AI API key** in `.env`, read from environment variables, never from
   code. No accounts for now: private use only.
 - **Sheet contents are never logged.**
+- **Only the web container is published.** It serves the frontend, forwards
+  `/api` to the API and refuses requests more than 1 MB above the upload limit before
+  the API sees them. A one-off migration step brings the database schema up to
+  date before the API and the worker start. How to run it: the
+  [root README](../../README.md#run-with-docker).
 
 The v1 choices (SQLite, a queue in the jobs table, files in a Docker volume)
 are in the [jobs and storage module](modules/jobs-and-storage.md#decisions-each-gets-a-short-adr).
