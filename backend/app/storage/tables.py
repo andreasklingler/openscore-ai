@@ -6,7 +6,16 @@ from enum import StrEnum
 from typing import override
 from uuid import UUID
 
-from sqlalchemy import DateTime, Dialect, Enum, ForeignKey, String, TypeDecorator, Uuid
+from sqlalchemy import (
+    DateTime,
+    Dialect,
+    Enum,
+    ForeignKey,
+    String,
+    Text,
+    TypeDecorator,
+    Uuid,
+)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from app.domain.jobs import JobFailureReason, JobState, PageFailureReason, PageStatus
@@ -95,3 +104,20 @@ class PageRow(TableBase):
     failure_reason: Mapped[PageFailureReason | None] = mapped_column(
         _stored_as_value(PageFailureReason)
     )
+
+
+class ScoreVersionRow(TableBase):
+    """A row of `score_versions`, see `app.domain.score_versions.SavedScoreVersion`.
+
+    Job and version together are the primary key, so a second save of the same version fails
+    and two saves racing for the next version cannot both win. `stored_score_json` is the JSON
+    of `app.storage.stored_score.StoredScore`, a `Text` column read back through Pydantic.
+    """
+
+    __tablename__ = "score_versions"
+
+    job_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("jobs.id"), primary_key=True)
+    version: Mapped[int] = mapped_column(primary_key=True)
+    score_format_version: Mapped[int]
+    stored_score_json: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime)
