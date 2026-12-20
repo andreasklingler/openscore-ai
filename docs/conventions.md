@@ -95,7 +95,11 @@ Architecture decisions that are hard to reverse get a short ADR in `docs/adr/`.
 ### API
 - Routers are thin: parse input, call one service, map the result. No business logic in routes.
 - All routes under `/api/v1/...` (see [deployment](spec/deployment.md)). Explicit `response_model` on every route, except file downloads, which use an explicit `response_class`.
-- Errors: services raise domain exceptions (subclasses of `OpenScoreError` in `core/errors.py`); one exception handler maps them to HTTP responses in a single JSON shape: `{"error": {"code": "...", "message": "..."}}`.
+- Errors: every error answer uses one JSON shape: `{"error": {"code": "...", "message": "..."}}` (handlers in `api/error_responses.py`).
+  - Services raise domain exceptions (subclasses of `OpenScoreError` in `core/errors.py`); each subclass sets its code and HTTP status.
+  - Request validation errors answer 422 `invalid_request`, with an optional `error.details` list of `{location, message}` items. Input values are never echoed.
+  - Framework HTTP errors keep their status: unknown route 404 `not_found`, wrong method 405 `method_not_allowed`.
+  - Unexpected exceptions answer 500 `internal_error` with a generic message. Only the exception type and request path are logged, never request bodies.
 - Long-running work (multi-stage LLM review) runs as a background job with a status endpoint, not inside one request (see [upload and job lifecycle](spec/stages/1-upload.md)).
 
 ### Error handling and logging

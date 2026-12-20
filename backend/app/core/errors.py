@@ -1,8 +1,8 @@
 """Error types that services raise and the API reports to the user.
 
-Every error the user should see is a subclass of `OpenScoreError`. A subclass sets its
-`error_code` and `http_status`; one exception handler in `app.api.error_responses` turns it
-into the JSON error shape. This module has no HTTP framework imports, so services and the
+Services raise subclasses of `OpenScoreError` for every error the user should see. A subclass
+sets its `error_code` and `http_status`; an exception handler in `app.api.error_responses`
+turns it into the JSON error shape. This module has no HTTP framework imports, so services and the
 worker can raise these errors without depending on FastAPI.
 """
 
@@ -17,14 +17,18 @@ class ErrorCode(StrEnum):
     Later features add their codes here (for example `job_state_conflict`).
     """
 
+    INVALID_REQUEST = "invalid_request"
+    NOT_FOUND = "not_found"
+    METHOD_NOT_ALLOWED = "method_not_allowed"
     INTERNAL_ERROR = "internal_error"
 
 
 class OpenScoreError(Exception):
     """Base class of all errors that are reported to the user.
 
-    The base class itself reports an internal error; subclasses override `error_code` and
-    `http_status` with what the user should see.
+    Raise a subclass, never this class: each subclass overrides `error_code` and `http_status`
+    with what the user should see. The defaults only make a forgotten override safe: it is
+    reported as an internal error.
     """
 
     error_code: ClassVar[ErrorCode] = ErrorCode.INTERNAL_ERROR

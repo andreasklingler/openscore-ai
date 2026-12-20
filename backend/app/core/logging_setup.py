@@ -14,6 +14,9 @@ from app.core.config import AppSettings, LogFormat
 
 TEXT_LOG_FORMAT = "%(asctime)s %(levelname)s %(name)s: %(message)s"
 
+# uvicorn attaches its own text handlers to these loggers and stops them from propagating.
+UVICORN_LOGGER_NAMES = ("uvicorn", "uvicorn.error", "uvicorn.access")
+
 
 class JsonLogFormatter(logging.Formatter):
     """Writes each log record as one JSON object on one line."""
@@ -42,12 +45,22 @@ def log_formatter_for_format(*, log_format: LogFormat) -> logging.Formatter:
             return JsonLogFormatter()
 
 
+def route_uvicorn_logs_to_root_logger() -> None:
+    """Remove uvicorn's own handlers so its server and access logs use our format."""
+    for logger_name in UVICORN_LOGGER_NAMES:
+        uvicorn_logger = logging.getLogger(logger_name)
+        uvicorn_logger.handlers.clear()
+        uvicorn_logger.propagate = True
+
+
 def configure_logging(*, settings: AppSettings) -> None:
     """Send all log records at or above the configured level to stderr in the configured format.
 
-    Replaces any handlers already on the root logger, so calling it twice is safe.
+    Replaces any handlers already on the root logger, so calling it twice is safe. uvicorn's
+    loggers are routed through the root logger too, so production logs are all JSON.
     """
     formatter = log_formatter_for_format(log_format=settings.log_format)
     stderr_handler = logging.StreamHandler()
     stderr_handler.setFormatter(formatter)
     logging.basicConfig(level=settings.log_level, handlers=[stderr_handler], force=True)
+    route_uvicorn_logs_to_root_logger()

@@ -56,10 +56,13 @@ def test_json_formatter_includes_exception() -> None:
     assert "ValueError: bad page" in log_entry["exception"]
 
 
-def test_text_format_uses_plain_formatter() -> None:
+def test_text_formatter_writes_level_logger_and_message() -> None:
     formatter = log_formatter_for_format(log_format=LogFormat.TEXT)
+    record = _record_with_message(message="Job 7 started")
 
-    assert not isinstance(formatter, JsonLogFormatter)
+    formatted = formatter.format(record)
+
+    assert formatted.endswith("WARNING app.test: Job 7 started")
 
 
 @pytest.mark.usefixtures("restore_root_logger")
@@ -72,3 +75,16 @@ def test_configure_logging_sets_level_and_format_on_root_logger() -> None:
     assert root_logger.level == logging.WARNING
     assert len(root_logger.handlers) == 1
     assert isinstance(root_logger.handlers[0].formatter, JsonLogFormatter)
+
+
+@pytest.mark.usefixtures("restore_root_logger")
+def test_configure_logging_routes_uvicorn_logs_to_root_logger() -> None:
+    access_logger = logging.getLogger("uvicorn.access")
+    access_logger.addHandler(logging.NullHandler())
+    access_logger.propagate = False
+    settings = AppSettings(log_level=LogLevel.INFO, log_format=LogFormat.JSON)
+
+    configure_logging(settings=settings)
+
+    assert access_logger.handlers == []
+    assert access_logger.propagate

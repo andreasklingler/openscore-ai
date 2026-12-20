@@ -2,16 +2,19 @@
 
 from fastapi import FastAPI
 
-from app.api.error_responses import register_error_handler
-from app.core.config import AppSettings, load_settings
+from app.api.error_responses import register_error_handlers
+from app.core.config import load_settings
 from app.core.logging_setup import configure_logging
 
 
-def create_app(*, settings: AppSettings) -> FastAPI:
-    """Build the application: logging, error handling and routes."""
-    configure_logging(settings=settings)
+def create_app() -> FastAPI:
+    """Build the application: error handling and routes.
+
+    Has no global side effects, so tests can build as many applications as they need. Logging
+    is configured once, by the process that serves the application (see below).
+    """
     application = FastAPI(title="OpenScore AI", version="0.1.0")
-    register_error_handler(app=application)
+    register_error_handlers(app=application)
     application.add_api_route(path="/api/health", endpoint=health, methods=["GET"])
     return application
 
@@ -21,4 +24,6 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
-app = create_app(settings=load_settings())
+settings = load_settings()
+configure_logging(settings=settings)
+app = create_app()
