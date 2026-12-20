@@ -66,6 +66,8 @@ class TimedVoiceLine:
     def next_event_after(self, timed_event: TimedEvent) -> TimedEvent | None:
         """Return the event that directly follows `timed_event` in this line: where a tie leads.
 
+        Finding the event scans the line, which is fine at the size of a sheet.
+
         Args:
             timed_event: An event of this line.
 
@@ -75,7 +77,8 @@ class TimedVoiceLine:
             this number or an empty one.
 
         Raises:
-            ValueError: If `timed_event` is not part of this line.
+            ValueError: If `timed_event` is not part of this line. This is a caller's mistake,
+                not a broken domain invariant, so it is not an `InvalidDomainValueError`.
         """
         position_in_line = self._position_of_measure_holding(timed_event)
         voice_in_measure = self.measures[position_in_line]
@@ -86,6 +89,7 @@ class TimedVoiceLine:
         return self._first_event_of_next_measure(position_in_line)
 
     def _position_of_measure_holding(self, timed_event: TimedEvent) -> int:
+        """The position in `measures` of the entry that holds `timed_event`."""
         for position_in_line, voice_in_measure in enumerate(self.measures):
             if timed_event in voice_in_measure.events:
                 return position_in_line

@@ -6,7 +6,6 @@ last printed sign, so it is derived here instead of being stored twice.
 
 from dataclasses import dataclass
 
-from app.domain.score.measure import Measure
 from app.domain.score.score import Part
 from app.domain.score.signatures import Clef, KeySignature, StaffClef, TimeSignature
 
@@ -53,45 +52,23 @@ def effective_signatures(part: Part) -> tuple[EffectiveSignatures, ...]:
         One entry per measure, in measure order, so entry `i` belongs to measure index `i`.
     """
     signatures_per_measure: list[EffectiveSignatures] = []
-    signatures_before: EffectiveSignatures | None = None
+    time_signature: TimeSignature | None = None
+    key_signature: KeySignature | None = None
+    clefs: tuple[StaffClef, ...] = ()
     for measure in part.measures:
-        signatures_in_force = _signatures_in_force_at_measure(
-            signatures_before=signatures_before, measure=measure
+        if measure.printed_time_signature is not None:
+            time_signature = measure.printed_time_signature
+        if measure.printed_key_signature is not None:
+            key_signature = measure.printed_key_signature
+        clefs = _clefs_after_printed_clefs(clefs_before=clefs, printed_clefs=measure.printed_clefs)
+        signatures_in_force = EffectiveSignatures(
+            measure_index=measure.index,
+            time_signature=time_signature,
+            key_signature=key_signature,
+            clefs=clefs,
         )
         signatures_per_measure.append(signatures_in_force)
-        signatures_before = signatures_in_force
     return tuple(signatures_per_measure)
-
-
-def _signatures_in_force_at_measure(
-    *, signatures_before: EffectiveSignatures | None, measure: Measure
-) -> EffectiveSignatures:
-    """Apply the signs printed in `measure` on top of those in force before it.
-
-    `signatures_before` is `None` for the first measure, where nothing is in force yet.
-    """
-    if signatures_before is None:
-        return EffectiveSignatures(
-            measure_index=measure.index,
-            time_signature=measure.printed_time_signature,
-            key_signature=measure.printed_key_signature,
-            clefs=_clefs_after_printed_clefs(clefs_before=(), printed_clefs=measure.printed_clefs),
-        )
-    time_signature = signatures_before.time_signature
-    if measure.printed_time_signature is not None:
-        time_signature = measure.printed_time_signature
-    key_signature = signatures_before.key_signature
-    if measure.printed_key_signature is not None:
-        key_signature = measure.printed_key_signature
-    clefs = _clefs_after_printed_clefs(
-        clefs_before=signatures_before.clefs, printed_clefs=measure.printed_clefs
-    )
-    return EffectiveSignatures(
-        measure_index=measure.index,
-        time_signature=time_signature,
-        key_signature=key_signature,
-        clefs=clefs,
-    )
 
 
 def _clefs_after_printed_clefs(
