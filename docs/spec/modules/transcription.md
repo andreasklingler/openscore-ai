@@ -44,13 +44,22 @@ classDiagram
         prompt_version
         instructions
         page_image
+        output_schema_name
         output_json_schema
         max_output_tokens
         timeout_seconds
     }
+    class LlmImage {
+        media_type
+        data
+    }
     class LlmResponse {
         output_text
         usage
+    }
+    class LlmTokenUsage {
+        input_tokens
+        output_tokens
     }
     class LlmCallProvenance {
         provider
@@ -62,18 +71,31 @@ classDiagram
     }
 ```
 
-- `LlmClient` is a protocol: `async complete(request) -> LlmResponse`. One
-  attempt, no retries inside.
-- `output_json_schema` is generated from the Pydantic output model.
+- `LlmClient` is a protocol: `async complete(request) -> LlmResponse`, plus
+  its `provider`. One attempt, no retries inside (the OpenAI SDK's own retries
+  are off).
+- `page_image` is an `LlmImage` (media type and bytes), so the client stays
+  music-agnostic; the stage builds it from the page PNG.
+- `output_json_schema` is generated from the Pydantic output model, typed as
+  `Mapping[str, JsonValue]`, and named by `output_schema_name`. The OpenAI
+  provider asks for strict structured output, so the stage's schema must be
+  strict-compatible (no extra properties, every field required).
   `output_text` is the raw JSON string; the stage validates it with
   `model_validate_json`. No untyped dicts cross the interface.
-- Errors: `TransientLlmError` (timeout, server error, rate limit) and
-  `LlmRefusalError`. Both carry the token usage of the failed attempt, so every
-  token counts toward the sheet budget.
+- Errors: `TransientLlmError` (timeout, connection error, server error, rate
+  limit), `LlmRefusalError` (the model refused, or the content filter stopped
+  the output), `LlmRequestRejectedError` (any other 4xx: bad key, unknown
+  model, schema rejected) and `LlmOutputTruncatedError` (output hit
+  `max_output_tokens`). All subclass `LlmCallError` and carry the token usage
+  of the failed attempt as `LlmTokenUsage`, so every token counts toward the
+  sheet budget.
+- The API key comes from config (`OPENSCORE_OPENAI_API_KEY`); creating the
+  client without one raises `LlmNotConfiguredError`.
 - Temperature is 0. Model, temperature, token limits, timeout, retry count and
   the sheet budget come from config (`pydantic-settings`).
-- Logged per call: provider, model, tokens, job and page. Never logged: the
-  prompt, the image, the output (sheet contents).
+- Logged per call by the client: provider, model, tokens and outcome. The
+  stage logs job and page around each attempt, since the client doesn't know
+  them. Never logged: the prompt, the image, the output (sheet contents).
 
 ## Transcription stage
 
@@ -210,6 +232,8 @@ flowchart TD
 |---|---|---|
 | `TransientLlmError` | client | stage retries; when out of retries, the page fails and can be retried |
 | `LlmRefusalError` | client | page fails, reason shown |
+| `LlmRequestRejectedError` | client | page fails, not retried (`request_rejected`) |
+| `LlmOutputTruncatedError` | client | page fails, not retried: the same request at temperature 0 cuts off again (`output_truncated`) |
 | `InvalidLlmOutputError` | stage, after retries | page fails, can be retried |
 | `SheetBudgetExceededError` | stage | the service records this page and all remaining pages as failed; the job goes on to review |
 

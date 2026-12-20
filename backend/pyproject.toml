@@ -6,6 +6,7 @@ readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.115",
+    "openai>=3.74",
     "pydantic-settings>=2.6",
     # Starlette >= 1.7 types TestClient against httpx2.
     "starlette>=1.7",
@@ -54,6 +55,7 @@ max-args = 3
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
 "typing.cast".msg = "Avoid cast; narrow or validate instead (see docs/conventions.md, section 1a)."
 "os.environ".msg = "Read configuration via app.core.config (pydantic-settings)."
+"openai".msg = "Only app/llm/providers/ may import the OpenAI SDK; use app.llm.client.LlmClient."
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"
@@ -61,6 +63,9 @@ convention = "google"
 [tool.ruff.lint.per-file-ignores]
 # Tests use plain asserts and descriptive test names instead of docstrings.
 "tests/**" = ["S101", "D"]
+# The provider is the one place that talks to the OpenAI SDK (docs/spec/modules/transcription.md).
+"app/llm/providers/openai_provider.py" = ["TID251"]
+"tests/unit/llm/providers/test_openai_provider.py" = ["TID251"]
 
 [tool.pyright]
 include = ["app", "tests"]

@@ -5,6 +5,7 @@ This is the only place that reads the environment (see docs/conventions.md, sect
 
 from enum import StrEnum
 
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ENVIRONMENT_VARIABLE_PREFIX = "OPENSCORE_"
@@ -42,6 +43,8 @@ class AppSettings(BaseSettings):
 
     log_level: LogLevel = LogLevel.INFO
     log_format: LogFormat = LogFormat.TEXT
+    # Optional so the API starts without a key; creating the LLM client fails without one.
+    openai_api_key: SecretStr | None = None
 
 
 def load_settings() -> AppSettings:
