@@ -1,0 +1,24 @@
+# 6. Export
+
+[Back to overview](../README.md) · Previous: [Human review](5-human-review.md)
+
+The reviewed `Score` is converted to files the user can download.
+
+```mermaid
+flowchart LR
+    score[/Reviewed Score/]
+    to_xml[Convert to MusicXML]
+    to_midi[Convert to MIDI]
+    xml[/.musicxml file/]
+    midi[/.mid file/]
+
+    score --> to_xml --> xml
+    score --> to_midi --> midi
+```
+
+- Each converter is one named, tested function from our model to the format.
+- Round-trip tests: export to MusicXML, read it back, compare with the score.
+
+## Open
+
+- Writing MusicXML ourselves vs using a library such as music21.

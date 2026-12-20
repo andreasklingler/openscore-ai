@@ -3,8 +3,8 @@
 OpenScore AI reads hand-written sheets, reviews them with LLM APIs in several
 stages, and exports the result in different machine-readable formats.
 
-> **Status:** early skeleton. The kind of sheets, the review stages, the LLM
-> providers and the export formats are still to be defined in the spec.
+> **Status:** early skeleton. The design lives in the layered spec diagrams
+> under [docs/spec](docs/spec/README.md).
 
 ## How it is meant to work
 
