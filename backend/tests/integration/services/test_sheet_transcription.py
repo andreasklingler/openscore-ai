@@ -1,0 +1,340 @@
+import logging
+from collections.abc import Iterator
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from uuid import UUID
+
+import pytest
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session, sessionmaker
+
+from app.core.config import AppSettings
+from app.domain.content_hash import content_hash_of_bytes
+from app.domain.jobs import JobId, PageFailureReason
+from app.domain.pages import FailedPage, TranscribedPage
+from app.llm.call_provenance import LlmCallProvenance
+from app.llm.client import LlmProvider, LlmRequest, LlmResponse
+from app.llm.errors import LlmRefusalError, TransientLlmError
+from app.llm.transcription.output_schema import PAGE_TRANSCRIPTION_SCHEMA_VERSION
+from app.llm.transcription.settings import TranscriptionSettings
+from app.llm.transcription.sheet_budget import InMemorySheetBudget
+from app.llm.transcription.stage import TRANSCRIPTION_PROMPT_VERSION, StoredTranscription
+from app.llm.transcription.stored_results import (
+    transcription_cache_key,
+    transcription_record_from_result,
+)
+from app.services.sheet_transcription import (
+    SheetPage,
+    SheetReadability,
+    SheetTranscriptionRequest,
+    SheetTranscriptionService,
+)
+from app.storage.database import create_database_engine, create_session_factory
+from app.storage.stored_transcription_repository import StoredTranscriptionRepository
+from app.storage.tables import StoredTranscriptionRow
+from tests.scripted_llm_client import (
+    SCRIPTED_TOKENS_PER_CALL,
+    SCRIPTED_USAGE,
+    ScriptedLlmClient,
+    empty_page_response,
+    one_note_page_response,
+)
+from tests.unit.llm.transcription.sample_outputs import sample_page_output, validated
+
+pytestmark = pytest.mark.anyio
+
+JOB_ID = JobId(UUID("12345678-1234-5678-1234-567812345678"))
+SHEET_CONTENT = "secret melody"
+SETTINGS = TranscriptionSettings(
+    model="gpt-test",
+    temperature=0,
+    max_output_tokens=4000,
+    timeout_seconds=60,
+    max_attempts=1,
+    retry_base_delay_seconds=0,
+)
+
+
+@pytest.fixture
+def anyio_backend() -> str:
+    # The worker runs the service on asyncio, so the tests do too.
+    return "asyncio"
+
+
+@pytest.fixture
+def session_factory(app_settings: AppSettings) -> Iterator[sessionmaker[Session]]:
+    engine = create_database_engine(app_settings.database_url)
+    yield create_session_factory(engine)
+    engine.dispose()
+
+
+def sheet_page(*, page_number: int, image_text: str | None = None) -> SheetPage:
+    # Different bytes give a different image hash, so each page has its own cache key.
+    image = image_text if image_text is not None else f"page {page_number}"
+    return SheetPage(page_number=page_number, png_bytes=image.encode())
+
+
+def sheet_request(
+    *, pages: tuple[SheetPage, ...], budget: InMemorySheetBudget | None = None
+) -> SheetTranscriptionRequest:
+    sheet_budget = budget if budget is not None else roomy_budget()
+    return SheetTranscriptionRequest(
+        job_id=JOB_ID, pages=pages, settings=SETTINGS, budget=sheet_budget
+    )
+
+
+def roomy_budget() -> InMemorySheetBudget:
+    return InMemorySheetBudget(token_limit=100_000, tokens_already_used=0)
+
+
+def refusal() -> LlmRefusalError:
+    return LlmRefusalError(message=f"refused to read {SHEET_CONTENT}", usage=SCRIPTED_USAGE)
+
+
+def stored_transcription_count(session_factory: sessionmaker[Session]) -> int:
+    with session_factory() as session:
+        return session.scalar(select(func.count()).select_from(StoredTranscriptionRow)) or 0
+
+
+async def test_every_page_is_read_converted_and_counted(
+    session_factory: sessionmaker[Session],
+) -> None:
+    client = ScriptedLlmClient()
+    service = SheetTranscriptionService(client=client, session_factory=session_factory)
+    request = sheet_request(pages=(sheet_page(page_number=1), sheet_page(page_number=2)))
+
+    result = await service.transcribe_sheet_pages(request=request)
+
+    assert [page.page_number for page in result.pages] == [1, 2]
+    first_page = result.pages[0]
+    assert isinstance(first_page, TranscribedPage)
+    assert str(first_page.measures[0].element_id) == "P1-pg1-m1"
+    assert result.readability is SheetReadability.READABLE
+    assert result.tokens_used == 2 * SCRIPTED_TOKENS_PER_CALL
+    assert len(client.requests) == 2
+
+
+async def test_new_results_are_stored_and_reused_without_a_call(
+    session_factory: sessionmaker[Session],
+) -> None:
+    pages = (sheet_page(page_number=1), sheet_page(page_number=2))
+    first_service = SheetTranscriptionService(
+        client=ScriptedLlmClient(), session_factory=session_factory
+    )
+    await first_service.transcribe_sheet_pages(request=sheet_request(pages=pages))
+    second_client = ScriptedLlmClient()
+    second_service = SheetTranscriptionService(
+        client=second_client, session_factory=session_factory
+    )
+
+    result = await second_service.transcribe_sheet_pages(request=sheet_request(pages=pages))
+
+    assert second_client.requests == []
+    assert result.tokens_used == 0
+    assert all(isinstance(page, TranscribedPage) for page in result.pages)
+    assert stored_transcription_count(session_factory) == 2
+
+
+async def test_a_page_with_the_same_image_as_an_earlier_page_is_read_once(
+    session_factory: sessionmaker[Session],
+) -> None:
+    client = ScriptedLlmClient()
+    service = SheetTranscriptionService(client=client, session_factory=session_factory)
+    pages = (
+        sheet_page(page_number=1, image_text="same image"),
+        sheet_page(page_number=2, image_text="same image"),
+    )
+
+    result = await service.transcribe_sheet_pages(request=sheet_request(pages=pages))
+
+    assert len(client.requests) == 1
+    second_page = result.pages[1]
+    assert isinstance(second_page, TranscribedPage)
+    assert str(second_page.measures[0].element_id) == "P1-pg2-m1"
+
+
+async def test_a_failed_page_fails_alone_and_is_not_stored(
+    session_factory: sessionmaker[Session],
+) -> None:
+    client = ScriptedLlmClient(outcomes=[refusal()])
+    service = SheetTranscriptionService(client=client, session_factory=session_factory)
+    request = sheet_request(pages=(sheet_page(page_number=1), sheet_page(page_number=2)))
+
+    result = await service.transcribe_sheet_pages(request=request)
+
+    assert result.pages[0] == FailedPage(page_number=1, reason=PageFailureReason.REFUSED)
+    assert isinstance(result.pages[1], TranscribedPage)
+    assert result.readability is SheetReadability.READABLE
+    assert result.tokens_used == 2 * SCRIPTED_TOKENS_PER_CALL
+    assert stored_transcription_count(session_factory) == 1
+
+
+async def test_the_page_log_names_job_page_and_outcome_but_no_sheet_contents(
+    session_factory: sessionmaker[Session], caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.INFO)
+    client = ScriptedLlmClient(outcomes=[refusal()])
+    service = SheetTranscriptionService(client=client, session_factory=session_factory)
+
+    await service.transcribe_sheet_pages(request=sheet_request(pages=(sheet_page(page_number=3),)))
+
+    assert f"Page read job_id={JOB_ID} page_number=3 outcome=failed_refused" in caplog.text
+    assert SHEET_CONTENT not in caplog.text
+
+
+async def test_after_the_budget_is_used_up_only_stored_results_are_read(
+    session_factory: sessionmaker[Session],
+) -> None:
+    client = ScriptedLlmClient()
+    service = SheetTranscriptionService(client=client, session_factory=session_factory)
+    one_call_budget = InMemorySheetBudget(
+        token_limit=SCRIPTED_TOKENS_PER_CALL, tokens_already_used=0
+    )
+    pages = (
+        sheet_page(page_number=1, image_text="first image"),
+        sheet_page(page_number=2, image_text="second image"),
+        sheet_page(page_number=3, image_text="first image"),
+    )
+
+    result = await service.transcribe_sheet_pages(
+        request=sheet_request(pages=pages, budget=one_call_budget)
+    )
+
+    assert len(client.requests) == 1
+    assert isinstance(result.pages[0], TranscribedPage)
+    assert result.pages[1] == FailedPage(page_number=2, reason=PageFailureReason.BUDGET_EXCEEDED)
+    assert isinstance(result.pages[2], TranscribedPage)
+
+
+async def test_tokens_of_failed_attempts_count_in_the_given_budget(
+    session_factory: sessionmaker[Session],
+) -> None:
+    client = ScriptedLlmClient(outcomes=[TransientLlmError(message="", usage=SCRIPTED_USAGE)])
+    service = SheetTranscriptionService(client=client, session_factory=session_factory)
+    budget = roomy_budget()
+
+    result = await service.transcribe_sheet_pages(
+        request=sheet_request(pages=(sheet_page(page_number=1),), budget=budget)
+    )
+
+    assert result.pages[0] == FailedPage(
+        page_number=1, reason=PageFailureReason.PROVIDER_UNAVAILABLE
+    )
+    assert budget.tokens_used == SCRIPTED_TOKENS_PER_CALL
+    assert result.tokens_used == SCRIPTED_TOKENS_PER_CALL
+
+
+async def test_a_sheet_whose_pages_all_fail_is_not_readable(
+    session_factory: sessionmaker[Session],
+) -> None:
+    client = ScriptedLlmClient(then=refusal())
+    service = SheetTranscriptionService(client=client, session_factory=session_factory)
+    request = sheet_request(pages=(sheet_page(page_number=1), sheet_page(page_number=2)))
+
+    result = await service.transcribe_sheet_pages(request=request)
+
+    assert result.readability is SheetReadability.ALL_PAGES_FAILED
+
+
+async def test_a_sheet_whose_pages_hold_no_measures_has_no_music(
+    session_factory: sessionmaker[Session],
+) -> None:
+    client = ScriptedLlmClient(outcomes=[refusal()], then=empty_page_response())
+    service = SheetTranscriptionService(client=client, session_factory=session_factory)
+    request = sheet_request(pages=(sheet_page(page_number=1), sheet_page(page_number=2)))
+
+    result = await service.transcribe_sheet_pages(request=request)
+
+    assert result.readability is SheetReadability.NO_MUSIC_FOUND
+
+
+@dataclass(kw_only=True)
+class RecordingProgress:
+    events: list[str] = field(default_factory=list[str])
+
+    def page_started(self, *, page_number: int) -> None:
+        self.events.append(f"started {page_number}")
+
+    def page_finished(self, *, page: TranscribedPage | FailedPage) -> None:
+        self.events.append(f"finished {page.page_number} {type(page).__name__}")
+
+
+async def test_the_progress_listener_hears_each_page_start_and_finish_in_order(
+    session_factory: sessionmaker[Session],
+) -> None:
+    client = ScriptedLlmClient(outcomes=[refusal()])
+    service = SheetTranscriptionService(client=client, session_factory=session_factory)
+    progress = RecordingProgress()
+    request = SheetTranscriptionRequest(
+        job_id=JOB_ID,
+        pages=(sheet_page(page_number=1), sheet_page(page_number=2)),
+        settings=SETTINGS,
+        budget=roomy_budget(),
+        progress=progress,
+    )
+
+    await service.transcribe_sheet_pages(request=request)
+
+    assert progress.events == [
+        "started 1",
+        "finished 1 FailedPage",
+        "started 2",
+        "finished 2 TranscribedPage",
+    ]
+
+
+@dataclass(kw_only=True)
+class ClientThatAnotherRunBeats:
+    """Stores a result under the request's key while the call runs, like a second run would."""
+
+    session_factory: sessionmaker[Session]
+    earlier_result: StoredTranscription
+
+    @property
+    def provider(self) -> LlmProvider:
+        return LlmProvider.OPENAI
+
+    async def complete(self, *, request: LlmRequest) -> LlmResponse:
+        cache_key = transcription_cache_key(
+            image_hash=content_hash_of_bytes(request.page_image.data),
+            settings=SETTINGS,
+            provider=self.provider,
+        )
+        record = transcription_record_from_result(cache_key=cache_key, result=self.earlier_result)
+        with self.session_factory() as session:
+            StoredTranscriptionRepository(session=session).save_transcription(record)
+            session.commit()
+        return one_note_page_response()
+
+
+def earlier_result() -> StoredTranscription:
+    return StoredTranscription(
+        output=validated(sample_page_output(measures=[])),
+        schema_version=PAGE_TRANSCRIPTION_SCHEMA_VERSION,
+        provenance=LlmCallProvenance(
+            provider=LlmProvider.OPENAI,
+            model=SETTINGS.model,
+            prompt_version=TRANSCRIPTION_PROMPT_VERSION,
+            timestamp=datetime(2026, 12, 20, tzinfo=UTC),
+            input_tokens=1,
+            output_tokens=1,
+        ),
+    )
+
+
+async def test_a_result_another_run_stored_first_is_kept(
+    session_factory: sessionmaker[Session],
+) -> None:
+    client = ClientThatAnotherRunBeats(
+        session_factory=session_factory, earlier_result=earlier_result()
+    )
+    service = SheetTranscriptionService(client=client, session_factory=session_factory)
+    pages = (sheet_page(page_number=1),)
+
+    first_run = await service.transcribe_sheet_pages(request=sheet_request(pages=pages))
+    second_run = await service.transcribe_sheet_pages(request=sheet_request(pages=pages))
+
+    # The first run reads its own answer; the stored one, from the other run, wins afterwards.
+    assert first_run.readability is SheetReadability.READABLE
+    assert second_run.readability is SheetReadability.NO_MUSIC_FOUND
+    assert stored_transcription_count(session_factory) == 1

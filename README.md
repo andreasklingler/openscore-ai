@@ -51,6 +51,8 @@ Four containers start from `docker-compose.yml`:
 - `api` runs the backend API. It is not published on the host.
 - `worker` runs the jobs. On `docker compose stop` it finishes the current job if it
   can within 2 minutes; otherwise it is stopped and the job is recovered on the next start.
+  Without an API key it still runs, but every page that needs a new AI call fails with
+  "request rejected" (stored results are still used).
 - `web` serves the frontend on port 8080 and forwards `/api` to `api`. It refuses
   requests more than 1 MB above `OPENSCORE_MAX_UPLOAD_BYTES`.
 

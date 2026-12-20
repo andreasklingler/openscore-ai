@@ -1,3 +1,5 @@
+import asyncio
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -21,3 +23,10 @@ def app_settings(tmp_path: Path) -> AppSettings:
         max_upload_pages=3,
         worker_poll_interval_seconds=0.01,
     )
+
+
+@pytest.fixture
+def event_loop_runner() -> Iterator[asyncio.Runner]:
+    # The worker runs its async page reading on one event loop for its whole life.
+    with asyncio.Runner() as runner:
+        yield runner

@@ -1,10 +1,12 @@
 """The job worker: claims uploaded jobs from the database and runs the pipeline on them.
 
 One worker process runs next to the API (docs/adr/0002-job-queue-in-the-database.md). It
-polls the database, claims one job at a time and prepares its pages. Transcribing the pages
-is added by a later work package; until then a prepared job waits in `transcribing`.
+polls the database, claims one job at a time, prepares its pages, reads them with the AI one at
+a time, assembles the score and saves it as version 1 (see the worker in
+docs/spec/modules/jobs-and-storage.md).
 """
 
+import asyncio
 import logging
 import threading
 from dataclasses import dataclass
@@ -12,45 +14,74 @@ from dataclasses import dataclass
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import AppSettings
+from app.domain.assembly import assemble_score_from_pages
 from app.domain.content_hash import ContentHash
-from app.domain.jobs import Job, JobFailureReason, JobId, JobState
+from app.domain.jobs import Job, JobFailureReason, JobId, JobPage, JobState
 from app.domain.uploads import PdfUnreadableError
+from app.llm.client import LlmClient
+from app.llm.transcription.settings import transcription_settings_from_app_settings
+from app.services.job_transcription_progress import JobPageProgress, JobTokenBudget
 from app.services.page_preparation import page_images_from_pdf
+from app.services.sheet_transcription import (
+    SHEET_PART_IDENTITY,
+    SheetPage,
+    SheetReadability,
+    SheetTranscriptionRequest,
+    SheetTranscriptionResult,
+    SheetTranscriptionService,
+)
 from app.storage.file_store import FileStore
 from app.storage.job_repository import JobRepository
 from app.storage.page_repository import PageKey, PageRepository, PreparedPage
+from app.storage.score_version_repository import ScoreVersionRepository
 
 logger = logging.getLogger(__name__)
 
-# The running states whose jobs crash recovery restarts. `transcribing` joins once the worker
-# reads pages; until then prepared jobs wait in `transcribing`, and restarting them on every
-# worker start would fail them after two restarts.
-RECOVERED_JOB_STATES = frozenset({JobState.PREPARING})
+# The running states whose jobs crash recovery restarts. Restarting a `transcribing` job
+# prepares its pages again and reads them from the stored AI results, so the re-run is free.
+RECOVERED_JOB_STATES = frozenset({JobState.PREPARING, JobState.TRANSCRIBING})
+
+# Why a sheet that cannot be assembled fails its job.
+JOB_FAILURE_REASON_BY_UNREADABLE_SHEET = {
+    SheetReadability.ALL_PAGES_FAILED: JobFailureReason.ALL_PAGES_FAILED,
+    SheetReadability.NO_MUSIC_FOUND: JobFailureReason.NO_MUSIC_FOUND,
+}
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class WorkerDependencies:
-    """What the worker needs to reach the database and the files.
+    """What the worker needs to reach the database, the files and the AI.
 
     Attributes:
         session_factory: Opens database sessions.
-        file_store: Loads uploaded PDFs and stores page images.
-        settings: Rendering resolution and poll interval.
+        file_store: Loads uploaded PDFs and stores and loads page images.
+        settings: Rendering resolution, poll interval, transcription settings and the sheet
+            token limit.
+        llm_client: Reads the pages; one client for the life of the worker.
+        event_loop_runner: Runs the async page reading. One event loop for the life of the
+            worker, because the AI client's connection pool belongs to the loop it was first
+            used on. The caller closes it when the worker stops.
     """
 
     session_factory: sessionmaker[Session]
     file_store: FileStore
     settings: AppSettings
+    llm_client: LlmClient
+    event_loop_runner: asyncio.Runner
 
 
 class JobWorker:
     """Runs jobs one at a time until it is told to stop."""
 
     def __init__(self, *, dependencies: WorkerDependencies) -> None:
-        """Use the given database, file store and settings."""
+        """Use the given database, file store, settings and AI client."""
         self._session_factory = dependencies.session_factory
         self._file_store = dependencies.file_store
         self._settings = dependencies.settings
+        self._event_loop_runner = dependencies.event_loop_runner
+        self._sheet_transcription = SheetTranscriptionService(
+            client=dependencies.llm_client, session_factory=dependencies.session_factory
+        )
 
     def recover_interrupted_jobs(self) -> None:
         """Restart the jobs and page retries a crash interrupted, up to the recovery limits.
@@ -122,9 +153,12 @@ class JobWorker:
     def run_next_job(self) -> bool:
         """Claim the oldest uploaded job and run it. Return whether there was a job to run.
 
+        Steps: prepare the pages, read them, then either save the score as version 1 or fail
+        the job when no page could be read or the pages hold no music.
+
         A job never stays half done: an unreadable PDF fails it with `pdf_unreadable`, and any
         other error fails it with `internal_error`, so a broken job does not run again on every
-        restart.
+        restart. A page the AI could not read fails only that page.
         """
         job = self._claim_oldest_uploaded_job()
         if job is None:
@@ -132,6 +166,7 @@ class JobWorker:
         logger.info("Job %s claimed", job.id)
         try:
             self._prepare_pages(job)
+            self._transcribe_pages(job.id)
         except PdfUnreadableError:
             logger.info("Job %s failed: the PDF cannot be read", job.id)
             self._mark_job_failed(job_id=job.id, failure_reason=JobFailureReason.PDF_UNREADABLE)
@@ -171,6 +206,65 @@ class JobWorker:
             job_repository.set_job_state(job_id=job.id, state=JobState.TRANSCRIBING)
             session.commit()
         logger.info("Job %s prepared %d pages", job.id, len(page_images))
+
+    def _transcribe_pages(self, job_id: JobId) -> None:
+        """Read the job's pages one at a time, then finish the job with the result.
+
+        Page statuses and the job's token count are stored while the pages are read, so the
+        user sees progress and the budget holds across crashes.
+        """
+        job, pages = self._load_job_with_pages(job_id)
+        request = SheetTranscriptionRequest(
+            job_id=job.id,
+            pages=tuple(self._sheet_page_of(page) for page in pages),
+            settings=transcription_settings_from_app_settings(settings=self._settings),
+            budget=JobTokenBudget(
+                job=job,
+                session_factory=self._session_factory,
+                token_limit=self._settings.sheet_token_limit,
+            ),
+            progress=JobPageProgress(job_id=job.id, session_factory=self._session_factory),
+        )
+        reading = self._sheet_transcription.transcribe_sheet_pages(request=request)
+        result = self._event_loop_runner.run(reading)
+        logger.info("Job %s read its pages using %d new tokens", job.id, result.tokens_used)
+        self._finish_transcription(job_id=job.id, result=result)
+
+    def _load_job_with_pages(self, job_id: JobId) -> tuple[Job, list[JobPage]]:
+        """Load the job, with the tokens it used so far, and its prepared pages."""
+        with self._session_factory() as session:
+            job = JobRepository(session=session).get_job(job_id)
+            pages = PageRepository(session=session).list_pages(job_id)
+        return job, pages
+
+    def _sheet_page_of(self, page: JobPage) -> SheetPage:
+        """Load the prepared image of `page` from the file store."""
+        image_hash = ContentHash(sha256_hex=page.image_sha256)
+        png_bytes = self._file_store.load_page_image(image_hash=image_hash)
+        return SheetPage(page_number=page.page_number, png_bytes=png_bytes)
+
+    def _finish_transcription(self, *, job_id: JobId, result: SheetTranscriptionResult) -> None:
+        """Save the assembled score and move on to review, or fail an unreadable sheet."""
+        if result.readability is SheetReadability.READABLE:
+            self._save_first_score_version(job_id=job_id, result=result)
+            return
+        failure_reason = JOB_FAILURE_REASON_BY_UNREADABLE_SHEET[result.readability]
+        logger.info("Job %s failed: %s", job_id, failure_reason)
+        self._mark_job_failed(job_id=job_id, failure_reason=failure_reason)
+
+    def _save_first_score_version(self, *, job_id: JobId, result: SheetTranscriptionResult) -> None:
+        """Assemble the pages and save version 1 together with `ready_for_review`.
+
+        Both happen in one transaction, so a crash leaves either both or neither.
+        """
+        score = assemble_score_from_pages(pages=result.pages, part_identity=SHEET_PART_IDENTITY)
+        with self._session_factory() as session:
+            ScoreVersionRepository(session=session).save_first_version(job_id=job_id, score=score)
+            JobRepository(session=session).set_job_state(
+                job_id=job_id, state=JobState.READY_FOR_REVIEW
+            )
+            session.commit()
+        logger.info("Job %s is ready for review", job_id)
 
     def _mark_job_failed(self, *, job_id: JobId, failure_reason: JobFailureReason) -> None:
         """Fail the job with `failure_reason` in a fresh transaction."""
