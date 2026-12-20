@@ -218,3 +218,60 @@ def test_suggested_fix_rejects_empty_description() -> None:
 def test_retry_page_rejects_page_zero() -> None:
     with pytest.raises(InvalidDomainValueError, match="page_number"):
         RetryPage(page_number=0)
+
+
+def test_issue_rejects_id_built_for_another_element() -> None:
+    other_note_id = issue_id_for_element(
+        check_name="tie_target", target_id=ElementId("P1-pg1-m1-v1-e2"), finding_key="tie"
+    )
+
+    with pytest.raises(InvalidDomainValueError, match="issue id must start with"):
+        ReviewIssue(
+            issue_id=other_note_id,
+            check_name="tie_target",
+            level=IssueLevel.ELEMENT,
+            target_id=TIED_NOTE_ID,
+            message="The tie leads to a rest.",
+        )
+
+
+def test_page_issue_rejects_id_built_for_another_page() -> None:
+    with pytest.raises(InvalidDomainValueError, match="issue id must start with"):
+        ReviewIssue(
+            issue_id=PAGE_ISSUE_ID,
+            check_name="transcription_failed",
+            level=IssueLevel.PAGE,
+            page_number=3,
+            message="Page 3 could not be read.",
+        )
+
+
+def test_element_issue_rejects_score_issue_id() -> None:
+    with pytest.raises(InvalidDomainValueError, match="issue id must start with"):
+        ReviewIssue(
+            issue_id=SCORE_ISSUE_ID,
+            check_name="part_lengths",
+            level=IssueLevel.PART,
+            target_id=ElementId("P1"),
+            message="The part is shorter than the others.",
+        )
+
+
+def test_issue_rejects_id_without_finding_key() -> None:
+    with pytest.raises(InvalidDomainValueError, match="finding key"):
+        ReviewIssue(
+            issue_id=IssueId("part_lengths:whole score:"),
+            check_name="part_lengths",
+            level=IssueLevel.SCORE,
+            message="The parts have different lengths.",
+        )
+
+
+def test_issue_rejects_check_name_not_in_lower_snake_case() -> None:
+    with pytest.raises(InvalidDomainValueError, match="check name"):
+        ReviewIssue(
+            issue_id=IssueId("PartLengths:whole score:measures"),
+            check_name="PartLengths",
+            level=IssueLevel.SCORE,
+            message="The parts have different lengths.",
+        )

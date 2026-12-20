@@ -172,10 +172,13 @@ def _measure_with_printed_clef_set(*, measure: Measure, edit: SetPrintedClef) ->
         for staff_clef in measure.printed_clefs
         if staff_clef.staff_number != edit.staff_number
     ]
-    new_printed_clefs = clefs_on_other_staves
+    new_clefs_on_this_staff: list[StaffClef] = []
     if edit.clef is not None:
-        new_printed_clefs.append(StaffClef(staff_number=edit.staff_number, clef=edit.clef))
-    new_printed_clefs.sort(key=lambda staff_clef: staff_clef.staff_number)
+        new_clefs_on_this_staff.append(StaffClef(staff_number=edit.staff_number, clef=edit.clef))
+    new_printed_clefs = sorted(
+        [*clefs_on_other_staves, *new_clefs_on_this_staff],
+        key=lambda staff_clef: staff_clef.staff_number,
+    )
     return replace(measure, printed_clefs=tuple(new_printed_clefs))
 
 

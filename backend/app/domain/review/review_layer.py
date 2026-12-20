@@ -16,6 +16,11 @@ class ReviewLayer(Protocol):
     """Finds doubtful places in a score. A layer never changes the score.
 
     `run` is async for every layer, because AI layers wait on the network.
+
+    `run` gets only the score. Everything else a layer needs for one review run (settings, the
+    numbers of failed pages, a token budget, the job id for logging) goes into its constructor,
+    so the review service builds its layers per review run. The protocol then stays the same
+    when a layer needs more input.
     """
 
     @property

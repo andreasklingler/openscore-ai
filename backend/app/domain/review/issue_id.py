@@ -3,6 +3,9 @@
 An issue id is built from what the issue is about, never from a counter, so the same finding on
 the same element gets the same id after every re-check. A stored decision finds its issue again
 by this id.
+
+Check names are one namespace shared by every review layer, so a later AI layer starts its check
+names with its own prefix (e.g. `ai_harmony_`) to stay apart from the rule checks.
 """
 
 import re
@@ -57,11 +60,55 @@ def issue_id_for_page(*, check_name: str, page_number: int, finding_key: str) ->
     Raises:
         InvalidDomainValueError: If a part is malformed.
     """
-    require_at_least(field_name="page_number", value=page_number, minimum=FIRST_PAGE_NUMBER)
-    page_subject = f"page {page_number}"
     return _issue_id_from_parts(
-        check_name=check_name, subject=page_subject, finding_key=finding_key
+        check_name=check_name, subject=page_subject(page_number), finding_key=finding_key
     )
+
+
+def page_subject(page_number: int) -> str:
+    """Return the subject part of a page issue's id, e.g. `page 3`.
+
+    The space keeps it apart from every element id.
+
+    Args:
+        page_number: The page, counted from 1.
+
+    Returns:
+        The subject text.
+
+    Raises:
+        InvalidDomainValueError: If the page number is below 1.
+    """
+    require_at_least(field_name="page_number", value=page_number, minimum=FIRST_PAGE_NUMBER)
+    return f"page {page_number}"
+
+
+def require_valid_check_name(check_name: str) -> None:
+    """Check that a check name is lower snake case, e.g. `measure_duration`.
+
+    Args:
+        check_name: The name to check.
+
+    Raises:
+        InvalidDomainValueError: If the name is not lower snake case.
+    """
+    if _CHECK_NAME_PATTERN.fullmatch(check_name) is None:
+        message = f"a check name must be lower snake case, got {check_name!r}"
+        raise InvalidDomainValueError(message)
+
+
+def require_valid_finding_key(finding_key: str) -> None:
+    """Check that a finding key is non-empty and does not contain the separator.
+
+    Args:
+        finding_key: The key to check.
+
+    Raises:
+        InvalidDomainValueError: If the key is empty or contains `:`.
+    """
+    if finding_key == "" or ISSUE_ID_SEPARATOR in finding_key:
+        message = f"a finding key must be non-empty and contain no ':', got {finding_key!r}"
+        raise InvalidDomainValueError(message)
 
 
 def issue_id_for_score(*, check_name: str, finding_key: str) -> IssueId:
@@ -84,11 +131,7 @@ def issue_id_for_score(*, check_name: str, finding_key: str) -> IssueId:
 
 def _issue_id_from_parts(*, check_name: str, subject: str, finding_key: str) -> IssueId:
     """Check the check name and finding key, then join the three parts."""
-    if _CHECK_NAME_PATTERN.fullmatch(check_name) is None:
-        message = f"a check name must be lower snake case, got {check_name!r}"
-        raise InvalidDomainValueError(message)
-    if finding_key == "" or ISSUE_ID_SEPARATOR in finding_key:
-        message = f"a finding key must be non-empty and contain no ':', got {finding_key!r}"
-        raise InvalidDomainValueError(message)
+    require_valid_check_name(check_name)
+    require_valid_finding_key(finding_key)
     issue_id_parts = (check_name, subject, finding_key)
     return IssueId(ISSUE_ID_SEPARATOR.join(issue_id_parts))

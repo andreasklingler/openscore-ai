@@ -1,6 +1,7 @@
 """Shows how a review layer plugs in: any class with a `name` and an async `run` fits."""
 
 import asyncio
+from dataclasses import dataclass
 
 from app.domain.review.issue_id import issue_id_for_element
 from app.domain.review.issues import IssueLevel, ReviewIssue
@@ -35,6 +36,17 @@ class PartNameLayer:
         return tuple(issues)
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class NoIssuesLayer:
+    """A layer whose name is a dataclass field and whose per-run input comes in the constructor."""
+
+    name: str = "no_issues"
+    failed_page_numbers: tuple[int, ...] = ()
+
+    async def run(self, score: Score) -> tuple[ReviewIssue, ...]:
+        return ()
+
+
 def run_all_layers(*, layers: tuple[ReviewLayer, ...], score: Score) -> tuple[ReviewIssue, ...]:
     """How a caller sees layers: only through the protocol."""
 
@@ -49,9 +61,9 @@ def test_a_class_with_name_and_async_run_is_a_review_layer() -> None:
     measure = sample_measure(element_id="P1-pg1-m1", index=0)
     unnamed_part = Part(element_id=ElementId("P1"), name="", measures=(measure,))
     score = Score(parts=(unnamed_part,))
-    layers: tuple[ReviewLayer, ...] = (PartNameLayer(),)
+    layers: tuple[ReviewLayer, ...] = (PartNameLayer(), NoIssuesLayer(failed_page_numbers=(2,)))
 
     issues = run_all_layers(layers=layers, score=score)
 
     assert [issue.issue_id for issue in issues] == ["unnamed_part:P1:name"]
-    assert [layer.name for layer in layers] == ["part_names"]
+    assert [layer.name for layer in layers] == ["part_names", "no_issues"]

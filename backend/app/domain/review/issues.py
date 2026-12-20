@@ -5,7 +5,14 @@ from enum import StrEnum
 from typing import assert_never
 
 from app.domain.review.edits import ScoreEdit
-from app.domain.review.issue_id import ISSUE_ID_SEPARATOR, IssueId
+from app.domain.review.issue_id import (
+    ISSUE_ID_SEPARATOR,
+    WHOLE_SCORE_SUBJECT,
+    IssueId,
+    page_subject,
+    require_valid_check_name,
+    require_valid_finding_key,
+)
 from app.domain.score.element_id import ElementId, require_valid_element_id
 from app.domain.score.provenance import FIRST_PAGE_NUMBER
 from app.domain.score.score_position import ScorePosition
@@ -13,7 +20,7 @@ from app.domain.validation import InvalidDomainValueError, require_at_least, req
 
 
 class IssueLevel(StrEnum):
-    """What an issue is about, from a whole page down to a single note or rest."""
+    """What an issue is about: a page, one element (note, rest), a measure, a part or the score."""
 
     PAGE = "page"
     ELEMENT = "element"
@@ -92,8 +99,8 @@ class ReviewIssue:
     suggested_action: SuggestedAction | None = None
 
     def __post_init__(self) -> None:
-        """Check the id, the message, the page number and that the fields fit the level."""
-        self._require_issue_id_from_check_name()
+        """Check the fields, that they fit the level, and that the id matches them."""
+        require_valid_check_name(self.check_name)
         require_not_empty(field_name="message", values=self.message)
         if self.target_id is not None:
             require_valid_element_id(self.target_id)
@@ -101,44 +108,39 @@ class ReviewIssue:
             require_at_least(
                 field_name="page_number", value=self.page_number, minimum=FIRST_PAGE_NUMBER
             )
-        self._require_fields_fitting_the_level()
+        subject = self._subject_fitting_the_level()
+        self._require_issue_id_matching(subject)
 
-    def _require_issue_id_from_check_name(self) -> None:
-        """The id starts with the check name, so an id never claims another check's finding."""
-        expected_prefix = f"{self.check_name}{ISSUE_ID_SEPARATOR}"
-        if not self.issue_id.startswith(expected_prefix):
-            message = (
-                f"issue id must start with {expected_prefix!r}, got {self.issue_id!r}; "
-                "build it with an issue_id_for_* function"
-            )
-            raise InvalidDomainValueError(message)
-
-    def _require_fields_fitting_the_level(self) -> None:
+    def _subject_fitting_the_level(self) -> str:
+        """Check that the fields fit the level and return the subject part of the issue id."""
         match self.level:
             case IssueLevel.PAGE:
-                self._require_page_issue_fields()
+                return self._page_issue_subject()
             case IssueLevel.ELEMENT | IssueLevel.MEASURE | IssueLevel.PART:
-                self._require_target_issue_fields()
+                return self._target_issue_subject()
             case IssueLevel.SCORE:
                 self._require_no_target()
                 self._require_no_page_retry()
+                return WHOLE_SCORE_SUBJECT
             case _:
                 assert_never(self.level)
 
-    def _require_page_issue_fields(self) -> None:
+    def _page_issue_subject(self) -> str:
         self._require_no_target()
-        if self.page_number is None:
-            message = "a page issue needs a page number"
-            raise InvalidDomainValueError(message)
         if isinstance(self.suggested_action, SuggestedFix):
             message = "a page issue can only offer a page retry, not a suggested fix"
             raise InvalidDomainValueError(message)
+        if self.page_number is None:
+            message = "a page issue needs a page number"
+            raise InvalidDomainValueError(message)
+        return page_subject(self.page_number)
 
-    def _require_target_issue_fields(self) -> None:
+    def _target_issue_subject(self) -> str:
+        self._require_no_page_retry()
         if self.target_id is None:
             message = f"a {self.level} issue needs a target id"
             raise InvalidDomainValueError(message)
-        self._require_no_page_retry()
+        return self.target_id
 
     def _require_no_target(self) -> None:
         if self.target_id is not None:
@@ -149,3 +151,15 @@ class ReviewIssue:
         if isinstance(self.suggested_action, RetryPage):
             message = f"only page issues can offer a page retry, not a {self.level} issue"
             raise InvalidDomainValueError(message)
+
+    def _require_issue_id_matching(self, subject: str) -> None:
+        """Decisions find issues by id alone, so the id must name this check and subject."""
+        expected_prefix = ISSUE_ID_SEPARATOR.join((self.check_name, subject, ""))
+        if not self.issue_id.startswith(expected_prefix):
+            message = (
+                f"issue id must start with {expected_prefix!r}, got {self.issue_id!r}; "
+                "build it with an issue_id_for_* function"
+            )
+            raise InvalidDomainValueError(message)
+        finding_key = self.issue_id.removeprefix(expected_prefix)
+        require_valid_finding_key(finding_key)
