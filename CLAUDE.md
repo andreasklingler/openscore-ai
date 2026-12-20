@@ -25,7 +25,7 @@ Full text: [docs/conventions.md](docs/conventions.md). When in doubt, the full t
 
 ## Workflow
 
-- Branches: `<type>/<short-topic>` (tool-named `claude/...` branches are the exception). Commits and PR titles: Conventional Commits (`feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `build`, `ci`, `perf`, `style`).
+- Branches: meaningful names, `<type>/<short-topic>`, for work packages `feat/wp08-musicxml-midi-export`. No random session names. Delete the branch right after merging, unless another open PR is based on it. Commits and PR titles: Conventional Commits (`feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `build`, `ci`, `perf`, `style`).
 - Small, focused PRs. Squash merge.
 - Run the independent review agent (`.claude/agents/code-reviewer.md`) on every PR and fix or answer its findings. Claude may squash-merge a PR once the review agent reports no open must-fix finding, every CI check is green and all review conversations are resolved. Andreas can still review any PR. A PR that carries a big product or design decision waits for his OK before merging.
 
