@@ -66,10 +66,11 @@ Sheets and answer keys for the evaluation can be collected any time; package
 2. One branch (`<type>/<short-topic>`), one PR with code and tests, a
    Conventional Commit title naming the package
    (`feat: add domain types (WP02)`).
-3. Before asking Andreas: the code-reviewer agent reviews the PR against the
+3. Before merging: the code-reviewer agent reviews the PR against the
    conventions **and** the package's spec pages, and every finding is fixed or
    answered.
-4. CI green. Andreas reviews and merges.
+4. Review agent reports no open must-fix finding, CI green, review
+   conversations resolved: Claude squash-merges the PR.
 
 ## Spec changes
 
