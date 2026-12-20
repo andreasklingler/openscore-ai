@@ -7,11 +7,14 @@ Every error answer has the shape `{"error": {"code": "...", "message": "..."}}`:
   the request is wrong (never the input values, which may contain sheet contents),
 - an HTTP error raised by the framework (unknown route, wrong method) keeps its status, with a
   code for that status,
-- any other exception answers 500 `internal_error` with a generic message.
+- any other exception answers 500 `internal_error` with a generic message (answered by
+  `app.api.unexpected_error_middleware`).
 """
 
 import logging
+from collections.abc import Mapping
 from http import HTTPStatus
+from typing import Final
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -24,10 +27,10 @@ from app.core.errors import ErrorCode, OpenScoreError
 logger = logging.getLogger(__name__)
 
 INVALID_REQUEST_MESSAGE = "The request is not valid."
-INTERNAL_ERROR_MESSAGE = "An unexpected error occurred."
+UNKNOWN_HTTP_STATUS_MESSAGE = "The request failed."
 LOCATION_SEPARATOR = "."
 
-ERROR_CODE_BY_FRAMEWORK_HTTP_STATUS = {
+ERROR_CODE_BY_FRAMEWORK_HTTP_STATUS: Final[Mapping[int, ErrorCode]] = {
     HTTPStatus.NOT_FOUND: ErrorCode.NOT_FOUND,
     HTTPStatus.METHOD_NOT_ALLOWED: ErrorCode.METHOD_NOT_ALLOWED,
 }
@@ -83,10 +86,13 @@ def error_location_details_from_validation_error(
     return location_details
 
 
-def _json_error_response(*, http_status: HTTPStatus, error_detail: ErrorDetail) -> JSONResponse:
+def json_error_response(
+    *, http_status: int, error_detail: ErrorDetail, headers: Mapping[str, str] | None = None
+) -> JSONResponse:
+    """Build the HTTP response that carries the error in the JSON error shape."""
     error_response = ErrorResponse(error=error_detail)
     content = error_response.model_dump(mode="json", exclude_none=True)
-    return JSONResponse(status_code=http_status, content=content)
+    return JSONResponse(status_code=http_status, content=content, headers=headers)
 
 
 async def handle_openscore_error(request: Request, error: Exception) -> JSONResponse:
@@ -107,7 +113,7 @@ async def handle_openscore_error(request: Request, error: Exception) -> JSONResp
         error.error_code,
     )
     error_detail = ErrorDetail(code=error.error_code, message=error.message)
-    return _json_error_response(http_status=error.http_status, error_detail=error_detail)
+    return json_error_response(http_status=error.http_status, error_detail=error_detail)
 
 
 async def handle_request_validation_error(request: Request, error: Exception) -> JSONResponse:
@@ -122,12 +128,12 @@ async def handle_request_validation_error(request: Request, error: Exception) ->
         message=INVALID_REQUEST_MESSAGE,
         details=details,
     )
-    return _json_error_response(
+    return json_error_response(
         http_status=HTTPStatus.UNPROCESSABLE_ENTITY, error_detail=error_detail
     )
 
 
-def error_code_for_framework_http_status(*, http_status: HTTPStatus) -> ErrorCode:
+def error_code_for_framework_http_status(*, http_status: int) -> ErrorCode:
     """Return the code for an HTTP error raised by the framework, not by our services.
 
     Only unknown routes and wrong methods are expected; any other client error counts as an
@@ -141,37 +147,34 @@ def error_code_for_framework_http_status(*, http_status: HTTPStatus) -> ErrorCod
     return ErrorCode.INVALID_REQUEST
 
 
+def error_message_for_framework_http_status(*, http_status: int) -> str:
+    """Return the standard reason phrase of the status, such as "Not Found"."""
+    is_standard_status = http_status in HTTPStatus
+    if not is_standard_status:
+        return UNKNOWN_HTTP_STATUS_MESSAGE
+    return HTTPStatus(http_status).phrase
+
+
 async def handle_framework_http_error(request: Request, error: Exception) -> JSONResponse:
     """Answer an HTTP error raised by the framework, such as an unknown route, in our shape."""
     if not isinstance(error, HTTPException):
         raise error
 
-    http_status = HTTPStatus(error.status_code)
+    http_status = error.status_code
     logger.info("Request to %s failed with HTTP %d", request.url.path, http_status)
     error_code = error_code_for_framework_http_status(http_status=http_status)
-    error_detail = ErrorDetail(code=error_code, message=http_status.phrase)
-    return _json_error_response(http_status=http_status, error_detail=error_detail)
-
-
-async def handle_unexpected_error(request: Request, error: Exception) -> JSONResponse:
-    """Answer any other exception with 500 `internal_error` and a generic message.
-
-    Only the exception type and the request path are logged: the exception text or the
-    request body could contain sheet contents.
-    """
-    logger.error(
-        "Request to %s failed with unexpected %s",
-        request.url.path,
-        type(error).__name__,
-    )
-    error_detail = ErrorDetail(code=ErrorCode.INTERNAL_ERROR, message=INTERNAL_ERROR_MESSAGE)
-    return _json_error_response(
-        http_status=HTTPStatus.INTERNAL_SERVER_ERROR, error_detail=error_detail
+    message = error_message_for_framework_http_status(http_status=http_status)
+    error_detail = ErrorDetail(code=error_code, message=message)
+    return json_error_response(
+        http_status=http_status, error_detail=error_detail, headers=error.headers
     )
 
 
 def register_error_handlers(*, app: FastAPI) -> None:
-    """Register the exception handlers so every error answer uses the JSON error shape."""
+    """Register the exception handlers for our errors, invalid requests and framework errors.
+
+    Unexpected exceptions are answered by `UnexpectedErrorMiddleware` instead, see there why.
+    """
     app.add_exception_handler(
         exc_class_or_status_code=OpenScoreError, handler=handle_openscore_error
     )
@@ -181,4 +184,3 @@ def register_error_handlers(*, app: FastAPI) -> None:
     app.add_exception_handler(
         exc_class_or_status_code=HTTPException, handler=handle_framework_http_error
     )
-    app.add_exception_handler(exc_class_or_status_code=Exception, handler=handle_unexpected_error)
