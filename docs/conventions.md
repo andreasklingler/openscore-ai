@@ -93,9 +93,9 @@ Architecture decisions that are hard to reverse get a short ADR in `docs/adr/`.
 
 ### API
 - Routers are thin: parse input, call one service, map the result. No business logic in routes.
-- All routes under `/api/v1/...` *(revisit in spec)*. Explicit `response_model` on every route.
+- All routes under `/api/v1/...` (see [deployment](spec/deployment.md)). Explicit `response_model` on every route.
 - Errors: services raise domain exceptions (subclasses of `OpenScoreError` in `core/errors.py`); one exception handler maps them to HTTP responses in a single JSON shape: `{"error": {"code": "...", "message": "..."}}`.
-- Long-running work (multi-stage LLM review) runs as a background job with a status endpoint, not inside one request. *(revisit in spec)*
+- Long-running work (multi-stage LLM review) runs as a background job with a status endpoint, not inside one request (see [upload and job lifecycle](spec/stages/1-upload.md)).
 
 ### Error handling and logging
 - Never `except:` or `except Exception: pass`. Catch the narrowest exception, and either handle it or re-raise with context (`raise X from e`).
@@ -151,7 +151,7 @@ Architecture decisions that are hard to reverse get a short ADR in `docs/adr/`.
 - **Budgets:** hard spending caps are set in each provider's console. In code: every call has a configured `max_tokens`, token usage is logged per call and summed per sheet, and a configurable per-sheet token limit stops a review before it runs away.
 - Low temperature (0 or close) for extraction/validation stages unless a stage explicitly needs variety.
 - API keys only via env/config; never in code, logs, or test fixtures.
-- An evaluation set (sample sheets + expected output) is used to check prompt/model changes before merging. *(scope in spec)*
+- An evaluation set (sample sheets + expected output) is used to check prompt/model changes before merging. Real sheets stay outside the repository (see [spec principles](spec/README.md#principles)).
 
 ## 7. Git and PR workflow
 

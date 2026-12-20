@@ -3,8 +3,9 @@
 [Back to overview](README.md)
 
 Our own typed model of a piece of music. It sits between the AI output and the
-export formats. It is built so that v1 can use one part with one voice, and a
-full vocal score later needs no redesign, only more data.
+export formats. v1 uses one part with one voice. The levels already allow
+several parts and voices, so a vocal score adds data, not a new structure.
+Lyrics, chords and multi-staff parts are planned extensions (see below).
 
 ## Levels
 
@@ -12,7 +13,7 @@ full vocal score later needs no redesign, only more data.
 flowchart TD
     score[Score<br/>title, composer]
     part[Part<br/>e.g. Soprano]
-    measure[Measure<br/>number, time and key signature, clef]
+    measure[Measure<br/>number, printed signatures]
     voice[Voice<br/>one line of events]
     event[Event<br/>Note or Rest]
 
@@ -22,79 +23,88 @@ flowchart TD
     voice -- "0..n" --> event
 ```
 
-## Details
+## Measure and events
 
 ```mermaid
 classDiagram
-    class Score {
-        title
-        composer
-        parts
-    }
-    class Part {
-        name
-        measures
-    }
     class Measure {
+        element_id
         number
-        time_signature
-        key_signature
-        clef
+        printed_time_signature?
+        printed_key_signature?
+        printed_clef?
         voices
     }
-    class Voice {
-        number
-        events
-    }
     class Note {
+        element_id
         pitch
         duration
         tied_to_next
     }
     class Rest {
+        element_id
         duration
     }
-    class SourceLocation {
+    Measure *-- Note : via Voice
+    Measure *-- Rest : via Voice
+```
+
+A `?` marks an optional field.
+
+## Where an element came from
+
+Every `Measure`, `Note` and `Rest` carries this, so review can highlight it on
+the page image and offer other readings.
+
+```mermaid
+classDiagram
+    class Provenance {
         page_number
         bounding_box
+        confidence 0 to 1
+        alternative_readings
     }
-    class Confidence {
-        value 0 to 1
-    }
-
-    Score *-- Part
-    Part *-- Measure
-    Measure *-- Voice
-    Voice *-- Note
-    Voice *-- Rest
-    Note --> SourceLocation
-    Note --> Confidence
-    Rest --> SourceLocation
-    Rest --> Confidence
-    Measure --> SourceLocation
 ```
 
 ## Decisions
 
+- **Stable element ids.** Every measure, note and rest has an `ElementId`, so
+  an issue, a highlight and a fix all point at the same element.
+- **The AI always gives a best guess.** Where it is unsure, it gives a low
+  confidence and, if it can, alternative readings. There is no "unreadable"
+  element.
+- **Only printed signatures are stored.** A measure holds time signature, key
+  and clef only where they are written on the page. The signature in effect at
+  any measure is computed by a named function. This keeps what the sheet says
+  apart from what we infer, so checks can spot suspicious changes.
 - **Durations are exact fractions** of a whole note (a dotted quarter is 3/8),
   never floats, so measure sums are exact.
 - **Pitch** is step, alteration and octave (like MusicXML), not a MIDI number,
   so spelling (F sharp vs G flat) survives.
 - **Measures belong to parts**, like MusicXML's part-wise layout. A full score
   is several parts with the same measure numbers.
-- **Every element carries a source location and a confidence**, so review can
-  highlight it on the page image.
-- **Extensions later**: lyrics, dynamics, chords, slurs as optional fields or
-  new event types, without changing existing ones.
+- **Immutable.** Applying a fix creates a new `Score`; nothing is changed in
+  place.
+- **Planned extensions:** `Note.lyric` for vocal parts, chords and slurs as
+  new fields or event types, staves per part for piano-like parts.
 
-## Models per level
+## Models and conversions per abstraction level
 
-Each stage has its own models (see the [conventions](../conventions.md)):
-
-| Level | Model | Kind |
+| Abstraction level | Model | Kind |
 |---|---|---|
-| Upload | `UploadedDocument` | Pydantic (boundary) |
-| Page | `PageImage` | dataclass |
-| AI output per page | `PageTranscription` | Pydantic (boundary, validates AI output) |
+| Uploaded file | `UploadedDocument` | Pydantic (boundary) |
+| Job | `Job` with `JobStatus` (StrEnum) | dataclass |
+| Page image | `PageImage` | dataclass |
+| AI output for one page | `PageTranscriptionOutput` | Pydantic (validates AI output) |
+| Stored AI result | `StoredTranscription` (output plus provenance) | dataclass |
+| One page, internal | `TranscribedPage` | dataclass |
 | Whole piece | `Score` and the classes above | dataclass |
 | Review | `ReviewIssue`, `SuggestedFix` | dataclass |
+| User decision | `ReviewDecision` | Pydantic (API input) |
+
+Named conversions, each tested:
+
+- `transcribed_page_from_ai_output`: AI output to internal page model
+- `assemble_score_from_pages`: pages to one `Score`
+- `apply_review_decision`: `Score` plus decision to a new `Score`
+- `musicxml_from_score`, `midi_from_score`: export

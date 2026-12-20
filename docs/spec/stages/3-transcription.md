@@ -2,56 +2,69 @@
 
 [Back to overview](../README.md) · Previous: [Page preparation](2-page-preparation.md) · Next: [Rule checks](4-rule-checks.md)
 
-The AI reads each page into a `PageTranscription`. Then all pages are joined
-into one `Score`.
+The AI reads each page. Each result becomes a `TranscribedPage`, and all pages
+are joined into one `Score`.
 
 ```mermaid
-flowchart LR
+flowchart TD
     images[/PageImage per page/]
     per_page[Transcribe one page]
+    convert[Convert to TranscribedPage]
     assemble[Assemble pages<br/>into one Score]
     score[/Score/]
 
-    images --> per_page --> assemble --> score
+    images --> per_page --> convert --> assemble --> score
 ```
 
 ## Transcribe one page
 
 ```mermaid
 flowchart TD
-    cached{Already transcribed?<br/>same image, model, prompt}
-    reuse[Reuse stored result]
-    prompt[Build prompt<br/>versioned prompt file]
-    call_ai[Call AI provider<br/>timeout, token limit]
-    record[Record provider, model,<br/>prompt version, tokens]
-    valid{Output valid?<br/>Pydantic schema}
+    cached{Stored result for<br/>this exact request?}
+    budget{Sheet token<br/>budget left?}
+    call_ai[Call AI provider]
+    transient{Timeout or<br/>server error?}
+    valid{Output valid?}
     retry{Retries left?}
-    store[Store result]
-    fail([Mark page failed])
+    store[Store result<br/>with provenance]
+    result[/AI output for the page/]
+    fail([Page failed])
 
-    cached -- yes --> reuse
-    cached -- no --> prompt --> call_ai --> record --> valid
-    valid -- yes --> store
+    cached -- yes --> result
+    cached -- no --> budget
+    budget -- no --> fail
+    budget -- yes --> call_ai --> transient
+    transient -- yes --> retry
+    transient -- no --> valid
     valid -- no --> retry
-    retry -- yes --> call_ai
+    valid -- yes --> store --> result
+    retry -- "yes, after backoff" --> budget
     retry -- no --> fail
 ```
 
 - **No paid call twice for the same thing.** Every result is stored in the
-  database, keyed by the page image's hash, provider, model and prompt version.
-  Uploading the same sheet again reuses the stored result. A new prompt version
-  or model means a new call, on purpose.
-- The AI returns structured output (JSON matching our schema), not free text.
-- The AI gives a confidence per element and marks places it can't read.
+  database. The key is the page image's hash, provider, model, model
+  parameters, prompt version and output schema version. Uploading the same
+  sheet again reuses the stored result. Changing any part of the key means a
+  new call, on purpose.
+- **Provenance** stored with each result: provider, model, prompt version,
+  timestamp, token usage.
+- **Limits:** every call has a timeout and a `max_tokens`. Token usage is
+  summed per sheet, and a per-sheet budget stops runaway costs. Retries are
+  bounded, with exponential backoff, and only for timeouts, server errors and
+  invalid output.
+- The AI returns structured output (JSON matching our schema), validated with
+  Pydantic. It always gives a best guess, with a confidence and, where unsure,
+  alternative readings.
 - All calls go through the provider interface in `backend/app/llm/`, so we can
   compare OpenAI with other providers on the evaluation set.
 
 ## Assemble pages
 
 - Measure numbers continue across pages.
-- Ties and signatures carry over page breaks.
-- Mismatches between pages (for example a different key) become issues for
-  [rule checks](4-rule-checks.md), not silent fixes.
+- Ties carry over page breaks.
+- Signatures are kept exactly as printed on each page. Assembly doesn't decide
+  between conflicting pages; [rule checks](4-rule-checks.md) report them.
 
 ## Open
 

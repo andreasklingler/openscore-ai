@@ -27,7 +27,7 @@ flowchart LR
 ## The pipeline
 
 ```mermaid
-flowchart LR
+flowchart TD
     upload[1. Upload]
     prepare[2. Page preparation]
     transcribe[3. Transcription]
@@ -45,8 +45,9 @@ flowchart LR
     click export "https://github.com/andreasklingler/openscore-ai/blob/main/docs/spec/stages/6-export.md"
 ```
 
-Drill down (the boxes are clickable where the viewer supports it; these links
-always work):
+Drill down with these links. The boxes are clickable only in viewers that
+support Mermaid links, and possibly not in GitHub's own viewer, so the list
+below is the reliable way down:
 
 1. [Upload](stages/1-upload.md): PDF in, job created
 2. [Page preparation](stages/2-page-preparation.md): PDF pages become clean images
@@ -84,7 +85,8 @@ Cross-cutting pages:
   same model and prompt is never sent again.
 - **No training.** We only call existing AI models. An evaluation set of
   sheets with known correct transcriptions measures accuracy when prompts or
-  models change.
+  models change. Real sheets stay outside the repository; only sheets with no
+  personal or copyrighted content may become test fixtures.
 
 ## Open questions
 

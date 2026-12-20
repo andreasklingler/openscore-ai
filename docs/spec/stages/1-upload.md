@@ -2,17 +2,17 @@
 
 [Back to overview](../README.md) · Next: [Page preparation](2-page-preparation.md)
 
-The user uploads a PDF. The backend validates it, stores it and creates a job.
-Every later stage moves the job forward.
+The user uploads a PDF. The backend validates it, stores it and creates one
+job. One worker task then runs stages 2 to 4 in order for that job.
 
 ```mermaid
-flowchart LR
+flowchart TD
     pick([User picks a PDF])
     validate{Valid PDF?<br/>size and page limits}
     reject([Error shown to user])
     store[Store file]
     job[Create job]
-    queue[Queue page preparation]
+    queue[Queue the job<br/>for the worker]
 
     pick --> validate
     validate -- no --> reject
@@ -29,15 +29,18 @@ stateDiagram-v2
     transcribing --> checking
     checking --> ready_for_review
     ready_for_review --> reviewed
-    reviewed --> exported
     preparing --> failed
-    transcribing --> failed
     checking --> failed
-    exported --> [*]
 ```
 
+- **A failed page doesn't fail the job.** It becomes a page-level issue in
+  review with a "retry this page" action. Only the failed page is sent again;
+  every other page reuses its stored result.
+- The job fails only if no page can be prepared or checked at all. A failed
+  job keeps its error reason so the user sees what went wrong.
+- **Export is an action, not a state.** A reviewed job can be exported as often
+  as the user likes.
 - The frontend polls the job status and shows progress per page.
-- A failed job keeps its error reason so the user sees what went wrong.
 
 ## Open
 
