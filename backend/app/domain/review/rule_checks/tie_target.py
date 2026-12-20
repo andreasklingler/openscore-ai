@@ -1,0 +1,141 @@
+"""Check: a tie must lead to a note of the same pitch.
+
+A tie joins two notes of the same pitch into one longer sound. A tie into a rest, into another
+pitch or into nothing is a misreading, and the exporter leaves it out.
+"""
+
+from dataclasses import dataclass
+from typing import assert_never
+
+from app.domain.review.edits import RemoveTie
+from app.domain.review.issue_id import issue_id_for_element
+from app.domain.review.issues import IssueLevel, ReviewIssue, SuggestedFix
+from app.domain.review.rule_checks.check_context import CheckContext, PartViews
+from app.domain.review.rule_checks.descriptions import describe_pitch
+from app.domain.score.events import Note, Rest
+from app.domain.score.views.timed_events import TimedEvent, TimedVoiceLine
+
+TIE_TARGET_CHECK_NAME = "tie_target"
+TIE_TARGET_FINDING_KEY = "tie"
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _TiedNote:
+    """A note with a tie, and the event the tie leads to.
+
+    Attributes:
+        timed_note: The tied note, placed in time.
+        note: The same note, typed as `Note`.
+        next_timed_event: The next event of its voice line, `None` at the end of the line.
+    """
+
+    timed_note: TimedEvent
+    note: Note
+    next_timed_event: TimedEvent | None
+
+
+def check_tie_target(context: CheckContext) -> tuple[ReviewIssue, ...]:
+    """Find ties that lead to a rest, to a different pitch or to nothing.
+
+    Ties next to a failed page are skipped, because the missing page may hold the target.
+    The fix removes the tie.
+
+    Args:
+        context: The score, settings and views to check.
+
+    Returns:
+        One element issue per broken tie, on the tied note.
+    """
+    issues: list[ReviewIssue] = []
+    for part_views in context.part_views:
+        for tied_note in _tied_notes(part_views):
+            if _is_next_to_failed_page(context=context, part_views=part_views, tied_note=tied_note):
+                continue
+            problem = _tie_problem(tied_note)
+            if problem is not None:
+                issues.append(_broken_tie_issue(tied_note=tied_note, problem=problem))
+    return tuple(issues)
+
+
+def _tied_notes(part_views: PartViews) -> list[_TiedNote]:
+    tied_notes: list[_TiedNote] = []
+    for voice_line in part_views.voice_lines:
+        tied_notes.extend(_tied_notes_of_line(voice_line))
+    return tied_notes
+
+
+def _tied_notes_of_line(voice_line: TimedVoiceLine) -> list[_TiedNote]:
+    tied_notes: list[_TiedNote] = []
+    for voice_in_measure in voice_line.measures:
+        for timed_event in voice_in_measure.events:
+            event = timed_event.event
+            if isinstance(event, Note) and event.tied_to_next:
+                tied_note = _TiedNote(
+                    timed_note=timed_event,
+                    note=event,
+                    next_timed_event=voice_line.next_event_after(timed_event),
+                )
+                tied_notes.append(tied_note)
+    return tied_notes
+
+
+def _is_next_to_failed_page(
+    *, context: CheckContext, part_views: PartViews, tied_note: _TiedNote
+) -> bool:
+    """Where the tie leads nowhere, the next measure's page (if any) is where it should land."""
+    tied_page_number = tied_note.note.provenance.page_number
+    target_page_number = _page_number_where_tie_lands(part_views=part_views, tied_note=tied_note)
+    return context.has_failed_page_between(
+        earlier_page_number=tied_page_number, later_page_number=target_page_number
+    )
+
+
+def _page_number_where_tie_lands(*, part_views: PartViews, tied_note: _TiedNote) -> int | None:
+    if tied_note.next_timed_event is not None:
+        return tied_note.next_timed_event.event.provenance.page_number
+    next_measure_index = tied_note.timed_note.position.measure_index + 1
+    measures = part_views.part.measures
+    if next_measure_index >= len(measures):
+        return None
+    return measures[next_measure_index].provenance.page_number
+
+
+def _tie_problem(tied_note: _TiedNote) -> str | None:
+    """Return what is wrong with the tie, as a message, or `None` when it is fine."""
+    next_timed_event = tied_note.next_timed_event
+    if next_timed_event is None:
+        return "This note is tied, but no note follows it in its voice."
+    next_event = next_timed_event.event
+    match next_event:
+        case Rest():
+            return "This note is tied to a rest. A tie only joins notes of the same pitch."
+        case Note():
+            if next_event.pitch == tied_note.note.pitch:
+                return None
+            return (
+                f"This {describe_pitch(tied_note.note.pitch)} is tied to a "
+                f"{describe_pitch(next_event.pitch)}. A tie only joins notes of the same pitch."
+            )
+        case _:
+            assert_never(next_event)
+
+
+def _broken_tie_issue(*, tied_note: _TiedNote, problem: str) -> ReviewIssue:
+    note = tied_note.note
+    issue_id = issue_id_for_element(
+        check_name=TIE_TARGET_CHECK_NAME,
+        target_id=note.element_id,
+        finding_key=TIE_TARGET_FINDING_KEY,
+    )
+    remove_tie = RemoveTie(element_id=note.element_id)
+    fix = SuggestedFix(description="Remove the tie", edits=(remove_tie,))
+    return ReviewIssue(
+        issue_id=issue_id,
+        check_name=TIE_TARGET_CHECK_NAME,
+        level=IssueLevel.ELEMENT,
+        target_id=note.element_id,
+        page_number=note.provenance.page_number,
+        position=tied_note.timed_note.position,
+        message=problem,
+        suggested_action=fix,
+    )

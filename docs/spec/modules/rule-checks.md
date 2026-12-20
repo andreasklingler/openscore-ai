@@ -22,12 +22,14 @@ flowchart TD
 
 - `RuleCheckLayer` implements the `ReviewLayer` protocol from the
   [score model module](score-model.md#review-layers). It builds the views once
-  and runs every check.
+  and runs every check. Its constructor takes the run's `RuleCheckSettings`
+  and `failed_page_numbers` (a `frozenset[int]` of pages that could not be
+  read).
 - `RuleCheckSettings` is a frozen dataclass in `domain/review/`. The service
   builds it from the app config and passes it in.
-- `CheckContext` holds the score, the settings and one `PartViews` per part
-  (effective signatures and timed events), so score-level checks can be added
-  later without changing it.
+- `CheckContext` holds the score, the settings, the failed page numbers and
+  one `PartViews` per part (effective signatures and timed events), so
+  score-level checks can be added later without changing it.
 - Each check is a pure function
   `check_<name>(context: CheckContext) -> tuple[ReviewIssue, ...]`. Adding a
   check means one new function plus its tests, and one line in the layer's
@@ -86,15 +88,19 @@ classDiagram
 | `check_measure_duration` | measure | voice number | per voice line: event lengths don't match the time signature in force; an empty voice and a full-measure rest mixed with other events count as mismatches | the one alternative reading that makes it add up, if exactly one does; else none |
 | `check_tie_target` | element | `tie` | a tie whose next event is a rest, a different pitch, or missing at the end of the voice line | remove the tie |
 | `check_missing_start_signatures` | measure | `time` or `clef` | the first measure prints no time signature or no clef | none |
-| `check_page_break_signatures` | part | `key` or `clef` | a page's first measure prints a key or clef different from what was in force at the previous page's last measure | remove the printed sign, so the earlier one stays in force |
-| `check_extreme_pitch` | element | `range` | a note more than `max_ledger_lines` (5) outside the staff, via `staff_position(pitch, clef)`, which handles `treble_octave_down` | none |
+| `check_page_break_signatures` | part (target: the page's first measure) | `key`, `clef` (staff 1) or `clef-staffN` | a page's first measure prints a key or clef different from what was in force at the previous page's last measure; nothing is flagged where nothing was in force yet | remove the printed sign, so the earlier one stays in force |
+| `check_extreme_pitch` | element | `range` | a note more than `max_ledger_lines` (5) outside the staff, via `staff_position(pitch, clef)` in `domain/score/staff_position.py` (diatonic steps above the bottom line), which handles `treble_octave_down` | none |
 | `transcription_failed` (from the service) | page | page number | a page that could not be read | `RetryPage` |
 
 Skips, to avoid false findings:
 
 - Checks that need a time signature or clef skip measures where none is in
   force yet; `check_missing_start_signatures` reports that once.
-- Ties and page breaks next to a failed page are not checked.
+- Ties and page breaks next to a failed page are not checked: a failed page
+  number lies between the two pages. When a tie leads nowhere, the far end is
+  the page of the next measure, or the end of the score when no measure
+  follows. Assembly already drops ties before a failed page, so
+  this is a safety net.
 - A time signature printed at a page start is a real change, so it is not
   flagged.
 

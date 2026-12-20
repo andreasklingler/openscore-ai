@@ -37,5 +37,5 @@ ruff format --check . && ruff check . && pyright && pytest --cov-fail-under=80
 # a partial run (pytest tests/unit/...) skips the coverage gate
 
 # frontend (from frontend/)
-npm run format:check && npm run lint && npm run build
+npm run format:check && npm run lint && npm run build && npm run test:coverage
 ```

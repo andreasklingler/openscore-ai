@@ -1,3 +1,7 @@
 dist
 node_modules
 package-lock.json
+# Generated files: openapi.json by the backend, generatedSchema.ts by tools/api-type-generator.
+openapi.json
+src/api/generatedSchema.ts
+coverage
