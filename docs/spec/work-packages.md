@@ -63,7 +63,7 @@ Sheets and answer keys for the evaluation can be collected any time; package
 
 1. Read the spec pages it implements. If something is unclear or wrong, ask
    the spec keeper before coding around it.
-2. One branch (`feat/wpNN-<short-topic>`), one PR with code and tests, a
+2. One branch (`<type>/wpNN-<short-topic>`, usually `feat`), one PR with code and tests, a
    Conventional Commit title naming the package
    (`feat: add domain types (WP02)`).
 3. Before merging: the code-reviewer agent reviews the PR against the
