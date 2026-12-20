@@ -1,0 +1,110 @@
+from dataclasses import replace
+
+import pytest
+from sqlalchemy.orm import Session
+
+from app.domain.content_hash import ContentHash
+from app.domain.stored_transcriptions import TranscriptionAlreadyStoredError
+from app.storage.database import create_database_engine, create_session_factory
+from app.storage.stored_transcription_repository import (
+    StoredTranscriptionRepository,
+    cache_key_text,
+)
+from tests.sample_transcriptions import sample_cache_key, sample_record
+
+
+@pytest.fixture
+def repository(session: Session) -> StoredTranscriptionRepository:
+    return StoredTranscriptionRepository(session=session)
+
+
+def test_unknown_key_finds_nothing(repository: StoredTranscriptionRepository) -> None:
+    assert repository.find_transcription(sample_cache_key()) is None
+
+
+def test_saved_record_reads_back_equal_after_commit(
+    session: Session, repository: StoredTranscriptionRepository
+) -> None:
+    record = sample_record(cache_key=sample_cache_key())
+    repository.save_transcription(record)
+    session.commit()
+    session.expire_all()
+
+    found_record = repository.find_transcription(sample_cache_key())
+
+    assert found_record == record
+
+
+def test_record_with_temperature_left_out_reads_back_equal(
+    session: Session, repository: StoredTranscriptionRepository
+) -> None:
+    cache_key = sample_cache_key(temperature=None)
+    record = sample_record(cache_key=cache_key)
+    repository.save_transcription(record)
+    session.commit()
+
+    assert repository.find_transcription(cache_key) == record
+
+
+@pytest.mark.parametrize(
+    ("field_name", "other_value"),
+    [
+        ("image_hash", ContentHash(sha256_hex="d" * 64)),
+        ("provider", "other-provider"),
+        ("model", "gpt-other"),
+        ("temperature", 0.5),
+        ("temperature", None),
+        ("prompt_version", "transcription/v2"),
+        ("schema_version", 2),
+    ],
+)
+def test_any_changed_key_part_misses_the_stored_record(
+    repository: StoredTranscriptionRepository, field_name: str, other_value: object
+) -> None:
+    repository.save_transcription(sample_record(cache_key=sample_cache_key()))
+    other_key = replace(sample_cache_key(), **{field_name: other_value})
+
+    assert repository.find_transcription(other_key) is None
+
+
+def test_second_save_under_the_same_key_is_rejected(
+    repository: StoredTranscriptionRepository,
+) -> None:
+    record = sample_record(cache_key=sample_cache_key())
+    repository.save_transcription(record)
+
+    with pytest.raises(TranscriptionAlreadyStoredError):
+        repository.save_transcription(replace(record, input_tokens=1))
+
+
+def test_save_racing_another_session_is_rejected(database_url: str) -> None:
+    engine = create_database_engine(database_url)
+    session_factory = create_session_factory(engine)
+    record = sample_record(cache_key=sample_cache_key())
+    with session_factory() as first_session, session_factory() as second_session:
+        # Both sessions look the key up and miss; the first one to save wins.
+        second_repository = StoredTranscriptionRepository(session=second_session)
+        assert second_repository.find_transcription(sample_cache_key()) is None
+        StoredTranscriptionRepository(session=first_session).save_transcription(record)
+        first_session.commit()
+
+        with pytest.raises(TranscriptionAlreadyStoredError):
+            second_repository.save_transcription(record)
+    engine.dispose()
+
+
+def test_whole_number_temperature_gives_the_same_key_text() -> None:
+    whole_number_key = sample_cache_key(temperature=0)
+    float_key = sample_cache_key(temperature=0.0)
+
+    assert cache_key_text(whole_number_key) == cache_key_text(float_key)
+
+
+def test_key_text_is_pinned() -> None:
+    # The text is the primary key of stored rows: changing it would orphan every stored answer.
+    expected_text = (
+        '{"image_sha256":"' + "c" * 64 + '","model":"gpt-test","prompt_version":'
+        '"transcription/v1","provider":"openai","schema_version":1,"temperature":0.0}'
+    )
+
+    assert cache_key_text(sample_cache_key()) == expected_text
