@@ -7,6 +7,7 @@ from app.storage.job_repository import JobRepository, NewJob
 
 START_TIME = datetime(2026, 12, 20, 17, 0, tzinfo=UTC)
 NEW_JOB = NewJob(upload_file_name="etude.pdf", pdf_sha256="a" * 64)
+ONLY_PREPARING = frozenset({JobState.PREPARING})
 
 
 class SteppingClock:
@@ -65,9 +66,9 @@ def test_preparing_jobs_return_to_uploaded(session: Session) -> None:
     job = repository.create_job(NEW_JOB)
     repository.claim_oldest_uploaded_job()
 
-    returned_job_ids = repository.return_preparing_jobs_to_uploaded()
+    job_recovery = repository.recover_interrupted_jobs(interrupted_states=ONLY_PREPARING)
 
-    assert returned_job_ids == [job.id]
+    assert [restarted_job.id for restarted_job in job_recovery.restarted_jobs] == [job.id]
     assert repository.get_job(job.id).state is JobState.UPLOADED
 
 
@@ -76,7 +77,7 @@ def test_returning_preparing_jobs_leaves_other_states_alone(session: Session) ->
     job = repository.create_job(NEW_JOB)
     repository.set_job_state(job_id=job.id, state=JobState.TRANSCRIBING)
 
-    returned_job_ids = repository.return_preparing_jobs_to_uploaded()
+    job_recovery = repository.recover_interrupted_jobs(interrupted_states=ONLY_PREPARING)
 
-    assert returned_job_ids == []
+    assert job_recovery.restarted_jobs == ()
     assert repository.get_job(job.id).state is JobState.TRANSCRIBING

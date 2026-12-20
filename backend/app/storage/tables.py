@@ -15,6 +15,7 @@ from sqlalchemy import (
     Text,
     TypeDecorator,
     Uuid,
+    text,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -93,6 +94,7 @@ class JobRow(TableBase):
     )
     page_count: Mapped[int | None]
     tokens_used: Mapped[int]
+    recovery_count: Mapped[int] = mapped_column(server_default=text("0"))
     created_at: Mapped[datetime] = mapped_column(UtcDateTime, index=True)
     updated_at: Mapped[datetime] = mapped_column(UtcDateTime)
 
@@ -109,6 +111,7 @@ class PageRow(TableBase):
     failure_reason: Mapped[PageFailureReason | None] = mapped_column(
         _stored_as_value(PageFailureReason)
     )
+    retry_recovery_count: Mapped[int] = mapped_column(server_default=text("0"))
 
 
 class ScoreVersionRow(TableBase):

@@ -103,7 +103,8 @@ flowchart TD
     fails with `internal_error` instead. Each recovery of a retried page raises
     that page's retry recovery count; at the third, the page goes back to
     `failed` with `worker_crashed` and the job returns to `ready_for_review`,
-    keeping its score and decisions. So nothing that keeps crashing the worker
+    keeping its score and decisions. Queueing a new retry of the page resets
+    its retry recovery count to 0. So nothing that keeps crashing the worker
     (for example out of memory) loops forever. Known trade-off: a normal
     restart (deploy, reboot) during a run also counts; fine for private use.
     The log gets the job id, page number and count only.
