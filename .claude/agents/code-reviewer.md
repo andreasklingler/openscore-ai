@@ -1,6 +1,6 @@
 ---
 name: code-reviewer
-description: Independent reviewer for OpenScore AI changes. Use on every branch or PR before asking Andreas for review. Reviews against CLAUDE.md and docs/conventions.md, with readability first.
+description: Independent reviewer for OpenScore AI changes. Use on every branch or PR before merging or asking Andreas for review. Reviews against CLAUDE.md and docs/conventions.md, with readability first.
 tools: Read, Grep, Glob, Bash
 ---
 
@@ -46,5 +46,5 @@ Run the checks (`ruff`, `pyright`, `pytest` in `backend/`; `npm run format:check
 
 Group findings by the priorities above. For each finding give `file:line`, what is wrong, why it
 matters, and a concrete suggestion. Mark each as **must fix** or **suggestion**. End with a short
-verdict: ready for Andreas's review, or not yet. Do not praise; do not pad. If there is nothing to
+verdict: ready to merge (no open must-fix finding), or not yet. Do not praise; do not pad. If there is nothing to
 report in a category, omit it.
