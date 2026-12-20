@@ -28,12 +28,12 @@ flowchart TD
 ```
 
 - Decisions are stored, so a re-check doesn't ask the same question again.
-- Rendering in the browser uses a MusicXML viewer, fed by the same exporter as
-  [Export](6-export.md).
+- Rendering in the browser uses **Verovio**, fed by the same MusicXML exporter
+  as [Export](6-export.md). Our element ids survive into the drawing, so an
+  issue can highlight the exact note.
 - Bigger corrections happen outside the app, for example in MuseScore, using
   the exported MusicXML.
 
 ## Open
 
-- Rendering library (Verovio or OpenSheetMusicDisplay).
 - Whether a user can re-upload a corrected MusicXML file.

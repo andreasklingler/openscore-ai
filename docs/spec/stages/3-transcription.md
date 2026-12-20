@@ -56,8 +56,11 @@ flowchart TD
 - The AI returns structured output (JSON matching our schema), validated with
   Pydantic. It always gives a best guess, with a confidence and, where unsure,
   alternative readings.
+- The AI is asked for **compact JSON of our own model, not MusicXML**. Models
+  often break MusicXML, and it is far longer, which multiplies output cost.
 - All calls go through the provider interface in `backend/app/llm/`, so we can
-  compare OpenAI with other providers on the evaluation set.
+  compare OpenAI with other providers on the evaluation set. The model name
+  comes from config.
 
 ## Assemble pages
 
@@ -67,6 +70,10 @@ flowchart TD
   between conflicting pages; [rule checks](4-rule-checks.md) report them.
 
 ## Open
+
+- Model choice. Research suggests OpenAI GPT-6.2 Sol as the main reader
+  (about $1.50 per 10 pages) and GPT-6.3 Astra as a fallback for hard pages.
+  The evaluation set decides.
 
 - Whether one page per call is fine, or we need one staff system per call for
   accuracy.

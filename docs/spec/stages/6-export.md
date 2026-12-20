@@ -19,6 +19,9 @@ flowchart LR
 - Each converter is one named, tested function from our model to the format.
 - Round-trip tests: export to MusicXML, read it back, compare with the score.
 
-## Open
+## Library
 
-- Writing MusicXML ourselves vs using a library such as music21.
+- **music21** writes MusicXML and MIDI (decided by Andreas, 2026-12-20).
+- music21 doesn't pass pyright strict, so it lives in **one adapter module**
+  with one documented suppression. Our score model never imports it; only the
+  converters do.
