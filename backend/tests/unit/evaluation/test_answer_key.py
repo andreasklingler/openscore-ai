@@ -153,7 +153,7 @@ def test_answer_key_reader_rejects_a_chord() -> None:
     """
     measures = _measure(number=1, contents=THREE_FOUR_ATTRIBUTES + QUARTER_G4 + chord_member_b4)
 
-    with pytest.raises(InvalidAnswerKeyError, match="measure 1 has a Chord"):
+    with pytest.raises(InvalidAnswerKeyError, match="unsupported element Chord"):
         compared_score_from_answer_key(_musicxml(measures=measures))
 
 
@@ -176,4 +176,48 @@ def test_answer_key_reader_rejects_a_microtone() -> None:
     measures = _measure(number=1, contents=THREE_FOUR_ATTRIBUTES + quarter_tone_g4)
 
     with pytest.raises(InvalidAnswerKeyError, match="measure 1 has a microtone"):
+        compared_score_from_answer_key(_musicxml(measures=measures))
+
+
+def test_answer_key_reader_rejects_an_unpitched_note() -> None:
+    unpitched_quarter = """
+    <note><unpitched><display-step>E</display-step><display-octave>4</display-octave></unpitched>
+      <duration>2</duration><voice>1</voice><type>quarter</type></note>
+    """
+    measures = _measure(number=1, contents=THREE_FOUR_ATTRIBUTES + unpitched_quarter)
+
+    with pytest.raises(InvalidAnswerKeyError, match="measure 1 holds the unsupported element"):
+        compared_score_from_answer_key(_musicxml(measures=measures))
+
+
+def test_answer_key_reader_rejects_an_alteration_beyond_a_double_sharp() -> None:
+    triple_sharp_g4 = """
+    <note><pitch><step>G</step><alter>3</alter><octave>4</octave></pitch>
+      <duration>2</duration><voice>1</voice><type>quarter</type></note>
+    """
+    measures = _measure(number=1, contents=THREE_FOUR_ATTRIBUTES + triple_sharp_g4)
+
+    with pytest.raises(InvalidAnswerKeyError, match="measure 1 has a value v1 cannot compare"):
+        compared_score_from_answer_key(_musicxml(measures=measures))
+
+
+def test_answer_key_reader_rejects_an_octave_below_zero() -> None:
+    very_low_g = """
+    <note><pitch><step>G</step><octave>-1</octave></pitch>
+      <duration>2</duration><voice>1</voice><type>quarter</type></note>
+    """
+    measures = _measure(number=1, contents=THREE_FOUR_ATTRIBUTES + very_low_g)
+
+    with pytest.raises(InvalidAnswerKeyError, match="octave"):
+        compared_score_from_answer_key(_musicxml(measures=measures))
+
+
+def test_answer_key_reader_rejects_a_note_without_length() -> None:
+    zero_length_g4 = """
+    <note><pitch><step>G</step><octave>4</octave></pitch>
+      <duration>0</duration><voice>1</voice><type>quarter</type></note>
+    """
+    measures = _measure(number=1, contents=THREE_FOUR_ATTRIBUTES + zero_length_g4)
+
+    with pytest.raises(InvalidAnswerKeyError, match="length must be positive"):
         compared_score_from_answer_key(_musicxml(measures=measures))

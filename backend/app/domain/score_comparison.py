@@ -310,9 +310,8 @@ def _edit_distance_table(voice_line_pair: _VoiceLinePair) -> _CostTable:
         costs[0][transcribed_index] = transcribed_index * EDIT_COST
     for answer_key_index, answer_key_event in enumerate(answer_key_events, start=1):
         for transcribed_index, transcribed_event in enumerate(transcribed_events, start=1):
-            diagonal_cost = costs[answer_key_index - 1][
-                transcribed_index - 1
-            ] + _diagonal_step_cost(
+            cost_before_diagonal = costs[answer_key_index - 1][transcribed_index - 1]
+            diagonal_cost = cost_before_diagonal + _diagonal_step_cost(
                 transcribed_event=transcribed_event, answer_key_event=answer_key_event
             )
             deletion_cost = costs[answer_key_index - 1][transcribed_index] + EDIT_COST

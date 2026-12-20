@@ -30,6 +30,7 @@ from app.domain.score_comparison import (
     ComparedScore,
     ComparedVoiceLine,
 )
+from app.domain.validation import InvalidDomainValueError
 
 QUARTER_NOTES_PER_WHOLE_NOTE = 4
 """Our lengths count whole notes; music21 counts quarter notes."""
@@ -70,7 +71,8 @@ def compared_score_from_answer_key(musicxml_bytes: bytes) -> ComparedScore:
     Raises:
         InvalidAnswerKeyError: If the file is not readable MusicXML, or holds more than one
             part or staff, more than one voice in a measure, chords, grace notes, unpitched
-            notes or microtones.
+            notes, microtones, or values our types cannot hold (an alteration beyond a
+            double sharp or flat, an octave outside 0 to 9, a note without length).
     """
     parsed_score = _parse_musicxml(musicxml_bytes)
     part = _only_part(parsed_score)
@@ -115,6 +117,22 @@ def _compared_events_of_measure(measure: music21_stream.Measure) -> list[Compare
 def _compared_event(
     *, element: music21_note.GeneralNote, measure: music21_stream.Measure
 ) -> ComparedEvent:
+    """Convert one element, reporting values our types cannot hold as an invalid answer key.
+
+    MusicXML allows values the domain rejects, such as a triple sharp, octave -1 or a note
+    without duration. Those are problems of the file, not bugs, so the runner must be able to
+    skip the sheet.
+    """
+    try:
+        return _compared_event_of_element(element=element, measure=measure)
+    except InvalidDomainValueError as error:
+        message = f"measure {measure.number} has a value v1 cannot compare: {error}"
+        raise InvalidAnswerKeyError(message=message) from error
+
+
+def _compared_event_of_element(
+    *, element: music21_note.GeneralNote, measure: music21_stream.Measure
+) -> ComparedEvent:
     if element.duration.isGrace:
         raise InvalidAnswerKeyError(message=f"measure {measure.number} has a grace note")
     if isinstance(element, music21_note.Note):
@@ -129,7 +147,11 @@ def _compared_event(
             pitch=None,
             length=_rest_length(rest=element, measure=measure),
         )
-    message = f"measure {measure.number} has a {type(element).__name__}, expected notes and rests"
+    element_type = type(element).__name__
+    message = (
+        f"measure {measure.number} holds the unsupported element {element_type}, "
+        "expected notes and rests"
+    )
     raise InvalidAnswerKeyError(message=message)
 
 
