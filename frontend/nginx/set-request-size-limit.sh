@@ -12,7 +12,8 @@ limit_file=/etc/nginx/conf.d/request-size-limit.conf
 
 max_upload_bytes="${OPENSCORE_MAX_UPLOAD_BYTES:-$default_max_upload_bytes}"
 case "$max_upload_bytes" in
-    '' | *[!0-9]*)
+    # Empty, not only digits, or a leading zero (sh arithmetic would read it as octal).
+    '' | *[!0-9]* | 0?*)
         echo "OPENSCORE_MAX_UPLOAD_BYTES must be a whole number of bytes, got '$max_upload_bytes'" >&2
         exit 1
         ;;

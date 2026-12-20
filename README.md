@@ -49,7 +49,8 @@ Four containers start from `docker-compose.yml`:
 
 - `migrate` brings the database schema up to date and exits. The others wait for it.
 - `api` runs the backend API. It is not published on the host.
-- `worker` runs the jobs. On `docker compose stop` it finishes the current job first.
+- `worker` runs the jobs. On `docker compose stop` it finishes the current job if it
+  can within 2 minutes; otherwise it is stopped and the job is recovered on the next start.
 - `web` serves the frontend on port 8080 and forwards `/api` to `api`. It refuses
   requests more than 1 MB above `OPENSCORE_MAX_UPLOAD_BYTES`.
 

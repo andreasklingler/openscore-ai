@@ -11,7 +11,6 @@
 name: openscore-ai
 
 x-backend: &backend
-  build: ./backend
   image: openscore-ai-backend
   env_file:
     - path: .env
@@ -27,6 +26,8 @@ x-backend: &backend
 services:
   migrate:
     <<: *backend
+    # Builds the backend image that api and worker reuse.
+    build: ./backend
     command: ["alembic", "upgrade", "head"]
     restart: "no"
 
@@ -55,8 +56,9 @@ services:
     depends_on:
       migrate:
         condition: service_completed_successfully
-    # On `docker compose stop` the worker gets SIGTERM and finishes the job it is running
-    # before it exits; Docker kills it only after this time.
+    # On `docker compose stop` the worker gets SIGTERM and finishes the job it is running if
+    # it can within this time; otherwise Docker kills it and the job is recovered on the next
+    # start (today only page preparation; recovery of reading pages comes with WP17).
     stop_grace_period: 2m
     restart: unless-stopped
 

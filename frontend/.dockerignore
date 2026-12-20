@@ -1,4 +1,6 @@
 node_modules
 dist
+# Local env files: Vite would build their VITE_* values into the image.
+.env*
 Dockerfile
 .dockerignore

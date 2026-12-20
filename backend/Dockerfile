@@ -19,6 +19,9 @@ RUN mkdir app && touch app/__init__.py \
     && rm -rf app
 
 # Step 2: install the application code itself, without touching the dependencies again.
+# uvicorn and `python -m` import ./app from the working directory, but the `alembic` command
+# doesn't put the working directory on the import path, so its env.py imports the installed
+# copy (the same code).
 COPY alembic.ini ./
 COPY app ./app
 RUN pip install --no-deps --force-reinstall .
