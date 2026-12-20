@@ -7,7 +7,7 @@ from app.domain.review.rule_checks.page_break_signatures import (
     clef_finding_key,
 )
 from app.domain.score.element_id import ElementId
-from app.domain.score.measure import Measure
+from app.domain.score.measure import Measure, Voice
 from app.domain.score.signatures import Clef, KeySignature, StaffClef, TimeSignature
 from tests.unit.domain.review.rule_checks.score_builders import (
     TREBLE_ON_STAFF_1,
@@ -15,12 +15,15 @@ from tests.unit.domain.review.rule_checks.score_builders import (
     context_with_failed_pages,
     full_measure,
     measure_on_page,
+    quarter_note,
     score_of,
 )
 
 TWO_SHARPS = KeySignature(fifths=2)
 ONE_FLAT = KeySignature(fifths=-1)
 BASS_ON_STAFF_1 = StaffClef(staff_number=1, clef=Clef.BASS)
+BASS_ON_STAFF_2 = StaffClef(staff_number=2, clef=Clef.BASS)
+TENOR_ON_STAFF_2 = StaffClef(staff_number=2, clef=Clef.TENOR)
 FIRST_MEASURE_OF_PAGE_2 = ElementId("P1-pg1-m2")
 
 
@@ -106,6 +109,39 @@ def test_page_starting_with_another_clef_is_reported_with_fix_keeping_the_earlie
         description="Remove the printed clef, keep the treble clef",
         edits=(SetPrintedClef(element_id=FIRST_MEASURE_OF_PAGE_2, staff_number=1, clef=None),),
     )
+
+
+def test_clef_conflict_on_a_second_staff_names_the_staff() -> None:
+    voice_on_staff_2 = Voice(
+        voice_number=2, staff_number=2, events=(quarter_note("P1-pg1-m1-v2-e1"),)
+    )
+    first_measure = full_measure(0)
+    two_staff_first_measure = replace(
+        first_measure,
+        printed_clefs=(TREBLE_ON_STAFF_1, BASS_ON_STAFF_2),
+        voices=(*first_measure.voices, voice_on_staff_2),
+    )
+    page_start = replace(_page_start(), printed_clefs=(TENOR_ON_STAFF_2,))
+    context = context_of(score_of(two_staff_first_measure, page_start))
+
+    issues = check_page_break_signatures(context)
+
+    only_issue = issues[0]
+    assert len(issues) == 1
+    assert only_issue.issue_id == "page_break_signatures:P1-pg1-m2:clef-staff2"
+    assert only_issue.suggested_action == SuggestedFix(
+        description="Remove the printed clef, keep the bass clef",
+        edits=(SetPrintedClef(element_id=FIRST_MEASURE_OF_PAGE_2, staff_number=2, clef=None),),
+    )
+
+
+def test_first_clef_printed_at_a_page_start_is_not_a_conflict() -> None:
+    page_start = replace(_page_start(), printed_clefs=(TREBLE_ON_STAFF_1, TENOR_ON_STAFF_2))
+    context = context_of(score_of(full_measure(0), page_start))
+
+    issues = check_page_break_signatures(context)
+
+    assert issues == ()
 
 
 def test_page_break_next_to_a_failed_page_is_not_checked() -> None:

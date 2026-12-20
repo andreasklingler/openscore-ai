@@ -97,14 +97,12 @@ def _voices_with_time_signature(part_views: PartViews) -> list[_VoiceToCheck]:
 
 
 def _mismatch_of_voice(voice_to_check: _VoiceToCheck) -> _Mismatch | None:
-    event_fits = [_fit_of_timed_event(timed_event) for timed_event in _events_of(voice_to_check)]
+    event_fits = [
+        _fit_of_timed_event(timed_event) for timed_event in voice_to_check.voice_in_measure.events
+    ]
     return _mismatch_of_event_fits(
         event_fits=event_fits, measure_length=voice_to_check.time_signature.measure_length()
     )
-
-
-def _events_of(voice_to_check: _VoiceToCheck) -> tuple[TimedEvent, ...]:
-    return voice_to_check.voice_in_measure.events
 
 
 def _mismatch_of_event_fits(
@@ -153,7 +151,7 @@ def _fit_of_reading(*, reading: EventReading, measure_length: Fraction) -> _Even
 def _replacements_that_fit(voice_to_check: _VoiceToCheck) -> list[ReplaceEvent]:
     """Try every alternative reading of every event in place of that event."""
     measure_length = voice_to_check.time_signature.measure_length()
-    events = _events_of(voice_to_check)
+    events = voice_to_check.voice_in_measure.events
     current_fits = [_fit_of_timed_event(timed_event) for timed_event in events]
     replacements: list[ReplaceEvent] = []
     for event_position, timed_event in enumerate(events):
@@ -217,7 +215,8 @@ def _mismatch_message(*, voice_to_check: _VoiceToCheck, mismatch: _Mismatch) -> 
             return f"Voice {voice_number} mixes a full-measure rest with other notes or rests."
         case _Mismatch.WRONG_TOTAL_LENGTH:
             event_fits = [
-                _fit_of_timed_event(timed_event) for timed_event in _events_of(voice_to_check)
+                _fit_of_timed_event(timed_event)
+                for timed_event in voice_to_check.voice_in_measure.events
             ]
             beat_count = _total_length(event_fits) * time_signature.beat_unit
             return (

@@ -48,7 +48,7 @@ class RuleCheckLayer:
     """
 
     settings: RuleCheckSettings
-    failed_page_numbers: frozenset[int] = frozenset()
+    failed_page_numbers: frozenset[int]
 
     @property
     def name(self) -> str:

@@ -97,8 +97,9 @@ Skips, to avoid false findings:
 - Checks that need a time signature or clef skip measures where none is in
   force yet; `check_missing_start_signatures` reports that once.
 - Ties and page breaks next to a failed page are not checked: a failed page
-  number lies between the two pages, or after the tied note's page when the
-  tie leads nowhere. Assembly already drops ties before a failed page, so
+  number lies between the two pages. When a tie leads nowhere, the far end is
+  the page of the next measure, or the end of the score when no measure
+  follows. Assembly already drops ties before a failed page, so
   this is a safety net.
 - A time signature printed at a page start is a real change, so it is not
   flagged.

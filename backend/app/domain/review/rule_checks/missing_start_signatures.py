@@ -27,7 +27,9 @@ def check_missing_start_signatures(context: CheckContext) -> tuple[ReviewIssue, 
     """Find parts whose first measure prints no time signature or no clef.
 
     A clef is missing when a staff that the first measure's voices are written on has no
-    printed clef. No fix is offered: the user adds the sign by hand.
+    printed clef. A staff whose first notes come in a later measure is not checked here, so
+    v1 does not report it if it never gets a clef. No fix is offered: the user adds the sign by
+    hand.
 
     Args:
         context: The score, settings and views to check.

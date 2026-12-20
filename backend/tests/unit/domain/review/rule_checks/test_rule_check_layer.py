@@ -27,7 +27,10 @@ def _score_with_two_findings() -> Score:
 
 
 def test_layer_is_named_rule_checks() -> None:
-    layer = RuleCheckLayer(settings=RuleCheckSettings())
+    # Typed as the protocol, so pyright checks that the layer implements it.
+    layer: ReviewLayer = RuleCheckLayer(
+        settings=RuleCheckSettings(), failed_page_numbers=frozenset()
+    )
 
     assert layer.name == "rule_checks"
 
@@ -37,7 +40,7 @@ def test_layer_runs_all_six_v1_checks() -> None:
 
 
 def test_clean_score_has_no_issues() -> None:
-    layer = RuleCheckLayer(settings=RuleCheckSettings())
+    layer = RuleCheckLayer(settings=RuleCheckSettings(), failed_page_numbers=frozenset())
     score = score_of(full_measure(0), full_measure(1))
 
     issues = _run_layer(layer=layer, score=score)
@@ -46,7 +49,7 @@ def test_clean_score_has_no_issues() -> None:
 
 
 def test_layer_collects_the_issues_of_every_check() -> None:
-    layer = RuleCheckLayer(settings=RuleCheckSettings())
+    layer = RuleCheckLayer(settings=RuleCheckSettings(), failed_page_numbers=frozenset())
 
     issues = _run_layer(layer=layer, score=_score_with_two_findings())
 
@@ -67,7 +70,7 @@ def test_layer_passes_the_failed_pages_to_the_checks() -> None:
 
 def test_layer_passes_the_settings_to_the_checks() -> None:
     unsure_threshold = RuleCheckSettings(low_confidence_threshold=0.95)
-    layer = RuleCheckLayer(settings=unsure_threshold)
+    layer = RuleCheckLayer(settings=unsure_threshold, failed_page_numbers=frozenset())
     score = score_of(full_measure(0))
 
     issues = _run_layer(layer=layer, score=score)

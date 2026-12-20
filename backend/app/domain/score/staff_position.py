@@ -5,6 +5,8 @@ bottom line is 0, the space above it 1, the top line 8. Accidentals do not move 
 staff, so the alteration is ignored.
 """
 
+from typing import assert_never
+
 from app.domain.score.pitch import Pitch, Step
 from app.domain.score.signatures import Clef
 
@@ -20,16 +22,6 @@ STEPS_PER_LEDGER_LINE = 2
 
 _STEP_ORDER: tuple[Step, ...] = (Step.C, Step.D, Step.E, Step.F, Step.G, Step.A, Step.B)
 
-# The sounding pitch on the bottom staff line of each clef. A treble clef with an 8 below
-# sounds an octave lower than written, so its bottom line sounds E3 instead of E4.
-_BOTTOM_LINE_PITCHES: dict[Clef, Pitch] = {
-    Clef.TREBLE: Pitch(step=Step.E, alteration=0, octave=4),
-    Clef.BASS: Pitch(step=Step.G, alteration=0, octave=2),
-    Clef.ALTO: Pitch(step=Step.F, alteration=0, octave=3),
-    Clef.TENOR: Pitch(step=Step.D, alteration=0, octave=3),
-    Clef.TREBLE_OCTAVE_DOWN: Pitch(step=Step.E, alteration=0, octave=3),
-}
-
 
 def staff_position(*, pitch: Pitch, clef: Clef) -> int:
     """Return the staff position of a sounding pitch under a clef.
@@ -42,7 +34,7 @@ def staff_position(*, pitch: Pitch, clef: Clef) -> int:
         Diatonic steps above the bottom staff line: 0 is the bottom line, 8 the top line,
         negative values lie below the staff. Middle C under a treble clef is -2.
     """
-    bottom_line_pitch = _BOTTOM_LINE_PITCHES[clef]
+    bottom_line_pitch = _bottom_line_pitch(clef)
     pitch_steps = _diatonic_steps_from_c0(pitch)
     bottom_line_steps = _diatonic_steps_from_c0(bottom_line_pitch)
     return pitch_steps - bottom_line_steps
@@ -65,6 +57,27 @@ def ledger_lines_outside_staff(position: int) -> int:
         steps_below_staff = BOTTOM_LINE_POSITION - position
         return steps_below_staff // STEPS_PER_LEDGER_LINE
     return 0
+
+
+def _bottom_line_pitch(clef: Clef) -> Pitch:
+    """The sounding pitch on the bottom staff line of a clef.
+
+    A treble clef with an 8 below sounds an octave lower than written, so its bottom line sounds
+    E3 instead of E4.
+    """
+    match clef:
+        case Clef.TREBLE:
+            return Pitch(step=Step.E, alteration=0, octave=4)
+        case Clef.BASS:
+            return Pitch(step=Step.G, alteration=0, octave=2)
+        case Clef.ALTO:
+            return Pitch(step=Step.F, alteration=0, octave=3)
+        case Clef.TENOR:
+            return Pitch(step=Step.D, alteration=0, octave=3)
+        case Clef.TREBLE_OCTAVE_DOWN:
+            return Pitch(step=Step.E, alteration=0, octave=3)
+        case _:
+            assert_never(clef)
 
 
 def _diatonic_steps_from_c0(pitch: Pitch) -> int:
