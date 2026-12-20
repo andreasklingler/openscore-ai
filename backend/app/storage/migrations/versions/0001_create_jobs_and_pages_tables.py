@@ -43,11 +43,18 @@ def upgrade() -> None:
         sa.Column("upload_file_name", sa.String(length=255), nullable=False),
         sa.Column("pdf_sha256", sa.String(length=64), nullable=False),
         sa.Column(
-            "state", sa.Enum(*JOB_STATES, name="jobstate", native_enum=False), nullable=False
+            "state",
+            sa.Enum(*JOB_STATES, name="jobstate", native_enum=False, create_constraint=True),
+            nullable=False,
         ),
         sa.Column(
             "failure_reason",
-            sa.Enum(*JOB_FAILURE_REASONS, name="jobfailurereason", native_enum=False),
+            sa.Enum(
+                *JOB_FAILURE_REASONS,
+                name="jobfailurereason",
+                native_enum=False,
+                create_constraint=True,
+            ),
             nullable=True,
         ),
         sa.Column("page_count", sa.Integer(), nullable=True),
@@ -56,18 +63,25 @@ def upgrade() -> None:
         sa.Column("updated_at", sa.DateTime(), nullable=False),
         sa.PrimaryKeyConstraint("id"),
     )
-    op.create_index("ix_jobs_created_at", "jobs", ["created_at"])
+    op.create_index(index_name="ix_jobs_created_at", table_name="jobs", columns=["created_at"])
     op.create_table(
         "pages",
         sa.Column("job_id", sa.Uuid(), nullable=False),
         sa.Column("page_number", sa.Integer(), nullable=False),
         sa.Column("image_sha256", sa.String(length=64), nullable=False),
         sa.Column(
-            "status", sa.Enum(*PAGE_STATUSES, name="pagestatus", native_enum=False), nullable=False
+            "status",
+            sa.Enum(*PAGE_STATUSES, name="pagestatus", native_enum=False, create_constraint=True),
+            nullable=False,
         ),
         sa.Column(
             "failure_reason",
-            sa.Enum(*PAGE_FAILURE_REASONS, name="pagefailurereason", native_enum=False),
+            sa.Enum(
+                *PAGE_FAILURE_REASONS,
+                name="pagefailurereason",
+                native_enum=False,
+                create_constraint=True,
+            ),
             nullable=True,
         ),
         sa.ForeignKeyConstraint(["job_id"], ["jobs.id"]),
@@ -77,6 +91,6 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     """Drop `pages` and `jobs`."""
-    op.drop_table("pages")
-    op.drop_index("ix_jobs_created_at", table_name="jobs")
-    op.drop_table("jobs")
+    op.drop_table(table_name="pages")
+    op.drop_index(index_name="ix_jobs_created_at", table_name="jobs")
+    op.drop_table(table_name="jobs")

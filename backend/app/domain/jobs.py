@@ -1,5 +1,6 @@
 """Jobs and their pages: the states they go through and what is stored about them."""
 
+import re
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
@@ -12,6 +13,20 @@ from app.domain.score.provenance import FIRST_PAGE_NUMBER
 from app.domain.validation import InvalidDomainValueError, require_at_least
 
 JobId = NewType("JobId", UUID)
+
+SHA256_HEX_PATTERN = re.compile(r"[0-9a-f]{64}")
+
+
+def require_sha256_hex(*, field_name: str, value: str) -> None:
+    """Raise `InvalidDomainValueError` unless `value` is a SHA-256 as 64 lowercase hex digits.
+
+    Args:
+        field_name: Name of the checked field, used in the error message.
+        value: The value to check, e.g. a file hash from the file store.
+    """
+    if SHA256_HEX_PATTERN.fullmatch(value) is None:
+        message = f"{field_name} must be 64 lowercase hex digits, got {value!r}"
+        raise InvalidDomainValueError(message)
 
 
 class JobState(StrEnum):
@@ -88,7 +103,8 @@ class Job:
     updated_at: datetime
 
     def __post_init__(self) -> None:
-        """Check that the failure reason matches the state and the counts are not negative."""
+        """Check the PDF hash, that the failure reason matches the state, and the counts."""
+        require_sha256_hex(field_name="pdf_sha256", value=self.pdf_sha256)
         is_failed = self.state is JobState.FAILED
         has_failure_reason = self.failure_reason is not None
         if is_failed != has_failure_reason:
@@ -118,7 +134,8 @@ class JobPage:
     failure_reason: PageFailureReason | None
 
     def __post_init__(self) -> None:
-        """Check the page number and that the failure reason matches the status."""
+        """Check the page number, the image hash and that the failure reason matches."""
+        require_sha256_hex(field_name="image_sha256", value=self.image_sha256)
         require_at_least(
             field_name="page_number", value=self.page_number, minimum=FIRST_PAGE_NUMBER
         )

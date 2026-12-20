@@ -55,6 +55,7 @@ def _stored_as_value(enum_class: type[StrEnum]) -> Enum:
     return Enum(
         enum_class,
         native_enum=False,
+        create_constraint=True,
         values_callable=_member_values,
         validate_strings=True,
     )

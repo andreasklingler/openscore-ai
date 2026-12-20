@@ -18,15 +18,17 @@ def _database_url() -> str:
 def run_migrations() -> None:
     """Apply the migrations in one transaction on a fresh connection."""
     engine = create_engine(_database_url())
-    with engine.connect() as connection:
-        context.configure(
-            connection=connection,
-            target_metadata=TableBase.metadata,
-            render_as_batch=True,
-        )
-        with context.begin_transaction():
-            context.run_migrations()
-    engine.dispose()
+    try:
+        with engine.connect() as connection:
+            context.configure(
+                connection=connection,
+                target_metadata=TableBase.metadata,
+                render_as_batch=True,
+            )
+            with context.begin_transaction():
+                context.run_migrations()
+    finally:
+        engine.dispose()
 
 
 run_migrations()

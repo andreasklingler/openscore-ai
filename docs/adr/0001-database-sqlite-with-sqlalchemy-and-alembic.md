@@ -19,11 +19,13 @@ typed. Others may use the app later, which would need a server database.
   `alembic upgrade head` from `backend/` does the same by hand. Migrations spell out their
   column types and enum values, so later model changes cannot change an old migration. A test
   checks that the migrations create exactly the schema of the table models.
-- Enums are stored as their string values in plain text columns, not as native database enums.
-  Timestamps are stored as UTC and read back as aware `datetime`s.
+- Enums are stored as their string values in text columns with a CHECK constraint of the
+  allowed values, not as native database enums. Timestamps are stored as UTC and read back as
+  aware `datetime`s.
 - Repositories flush but never commit. The caller commits once, so steps that belong together
   share one transaction.
-- SQLite foreign key checks are switched on for every connection.
+- Every SQLite connection switches on foreign key checks, write-ahead logging (the API reads
+  while the worker writes) and a short busy timeout.
 
 ## Consequences
 

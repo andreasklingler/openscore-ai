@@ -2,6 +2,7 @@ import pytest
 from sqlalchemy.orm import Session
 
 from app.domain.jobs import JobId, JobPageNotFoundError, PageFailureReason, PageStatus
+from app.domain.validation import InvalidDomainValueError
 from app.storage.job_repository import JobRepository, NewJob
 from app.storage.page_repository import PageKey, PageRepository, PreparedPage
 
@@ -9,10 +10,12 @@ FIRST_IMAGE_SHA256 = "1" * 64
 SECOND_IMAGE_SHA256 = "2" * 64
 
 
+NEW_JOB = NewJob(upload_file_name="etude.pdf", pdf_sha256="a" * 64)
+
+
 @pytest.fixture
 def job_id(session: Session) -> JobId:
-    new_job = NewJob(upload_file_name="etude.pdf", pdf_sha256="a" * 64)
-    job = JobRepository(session=session).create_job(new_job)
+    job = JobRepository(session=session).create_job(NEW_JOB)
     return job.id
 
 
@@ -107,3 +110,31 @@ def test_unknown_page_raises_not_found(repository: PageRepository, job_id: JobId
 
     with pytest.raises(JobPageNotFoundError):
         repository.set_page_status(page=missing_page, status=PageStatus.READING)
+
+
+def test_pages_of_other_jobs_are_not_listed(
+    repository: PageRepository, job_id: JobId, session: Session
+) -> None:
+    other_job = JobRepository(session=session).create_job(NEW_JOB)
+    other_job_page = PageKey(job_id=other_job.id, page_number=1)
+    repository.save_prepared_page(
+        PreparedPage(page=other_job_page, image_sha256=FIRST_IMAGE_SHA256)
+    )
+
+    pages = repository.list_pages(job_id)
+
+    assert pages == []
+
+
+def test_page_key_rejects_page_number_zero(job_id: JobId) -> None:
+    with pytest.raises(InvalidDomainValueError):
+        PageKey(job_id=job_id, page_number=0)
+
+
+def test_mark_page_failed_raises_not_found_for_unknown_page(
+    repository: PageRepository, job_id: JobId
+) -> None:
+    missing_page = PageKey(job_id=job_id, page_number=7)
+
+    with pytest.raises(JobPageNotFoundError):
+        repository.mark_page_failed(page=missing_page, failure_reason=PageFailureReason.REFUSED)

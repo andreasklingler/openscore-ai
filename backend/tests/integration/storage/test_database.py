@@ -4,7 +4,7 @@ from uuid import uuid4
 import pytest
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError, StatementError
 from sqlalchemy.orm import Session
 
@@ -69,3 +69,17 @@ def test_naive_timestamps_are_rejected(session: Session) -> None:
 
     with pytest.raises(StatementError, match="time zone"):
         session.flush()
+
+
+def test_sqlite_connections_use_write_ahead_logging(session: Session) -> None:
+    journal_mode = session.execute(text("PRAGMA journal_mode")).scalar_one()
+
+    assert journal_mode == "wal"
+
+
+def test_database_rejects_a_state_that_is_not_a_job_state(session: Session) -> None:
+    session.add(job_row_created_at(created_at=datetime(2026, 12, 20, 17, 0, tzinfo=UTC)))
+    session.flush()
+
+    with pytest.raises(IntegrityError):
+        session.execute(text("UPDATE jobs SET state = 'lost'"))

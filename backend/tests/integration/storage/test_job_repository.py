@@ -5,6 +5,7 @@ import pytest
 from sqlalchemy.orm import Session
 
 from app.domain.jobs import JobFailureReason, JobId, JobNotFoundError, JobState
+from app.domain.validation import InvalidDomainValueError
 from app.storage.job_repository import JobRepository, NewJob
 
 START_TIME = datetime(2026, 12, 20, 17, 0, tzinfo=UTC)
@@ -126,3 +127,25 @@ def test_tokens_added_in_another_session_are_not_lost(
 def test_add_tokens_used_raises_not_found_for_unknown_id(repository: JobRepository) -> None:
     with pytest.raises(JobNotFoundError):
         repository.add_tokens_used(job_id=UNKNOWN_JOB_ID, tokens=10)
+
+
+def test_failed_job_cannot_move_to_another_state(repository: JobRepository) -> None:
+    job = repository.create_job(NEW_JOB)
+    repository.mark_job_failed(job_id=job.id, failure_reason=JobFailureReason.PDF_UNREADABLE)
+
+    with pytest.raises(ValueError, match="has failed"):
+        repository.set_job_state(job_id=job.id, state=JobState.UPLOADED)
+
+
+def test_set_page_count_rejects_zero_before_writing(repository: JobRepository) -> None:
+    job = repository.create_job(NEW_JOB)
+
+    with pytest.raises(InvalidDomainValueError):
+        repository.set_page_count(job_id=job.id, page_count=0)
+
+
+def test_mark_job_failed_raises_not_found_for_unknown_id(repository: JobRepository) -> None:
+    with pytest.raises(JobNotFoundError):
+        repository.mark_job_failed(
+            job_id=UNKNOWN_JOB_ID, failure_reason=JobFailureReason.INTERNAL_ERROR
+        )

@@ -5,7 +5,16 @@ from dataclasses import dataclass
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.domain.jobs import JobId, JobPage, JobPageNotFoundError, PageFailureReason, PageStatus
+from app.domain.jobs import (
+    JobId,
+    JobPage,
+    JobPageNotFoundError,
+    PageFailureReason,
+    PageStatus,
+    require_sha256_hex,
+)
+from app.domain.score.provenance import FIRST_PAGE_NUMBER
+from app.domain.validation import require_at_least
 from app.storage.tables import PageRow
 
 
@@ -21,6 +30,12 @@ class PageKey:
     job_id: JobId
     page_number: int
 
+    def __post_init__(self) -> None:
+        """Check the page number, so no invalid page reaches the database."""
+        require_at_least(
+            field_name="page_number", value=self.page_number, minimum=FIRST_PAGE_NUMBER
+        )
+
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class PreparedPage:
@@ -33,6 +48,10 @@ class PreparedPage:
 
     page: PageKey
     image_sha256: str
+
+    def __post_init__(self) -> None:
+        """Check the image hash, so no invalid page reaches the database."""
+        require_sha256_hex(field_name="image_sha256", value=self.image_sha256)
 
 
 class PageRepository:

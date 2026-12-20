@@ -8,7 +8,14 @@ from uuid import uuid4
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from app.domain.jobs import Job, JobFailureReason, JobId, JobNotFoundError, JobState
+from app.domain.jobs import (
+    Job,
+    JobFailureReason,
+    JobId,
+    JobNotFoundError,
+    JobState,
+    require_sha256_hex,
+)
 from app.domain.validation import require_at_least
 from app.storage.tables import JobRow
 
@@ -31,6 +38,10 @@ class NewJob:
 
     upload_file_name: str
     pdf_sha256: str
+
+    def __post_init__(self) -> None:
+        """Check the PDF hash, so no invalid job reaches the database."""
+        require_sha256_hex(field_name="pdf_sha256", value=self.pdf_sha256)
 
 
 class JobRepository:
@@ -71,11 +82,18 @@ class JobRepository:
         return [_job_from_row(row) for row in rows]
 
     def set_job_state(self, *, job_id: JobId, state: JobState) -> Job:
-        """Move the job to `state`, which must not be `failed` (use `mark_job_failed`)."""
+        """Move the job to `state`.
+
+        `failed` is final: the job must not be failed already, and `state` must not be
+        `failed` (use `mark_job_failed`, which also stores the reason).
+        """
         if state is JobState.FAILED:
             message = "use mark_job_failed, which also stores the reason"
             raise ValueError(message)
         row = self._load_row(job_id)
+        if row.state is JobState.FAILED:
+            message = f"job {job_id} has failed; a failed job keeps its state and reason"
+            raise ValueError(message)
         row.state = state
         row.updated_at = self._clock()
         self._session.flush()
@@ -92,6 +110,7 @@ class JobRepository:
 
     def set_page_count(self, *, job_id: JobId, page_count: int) -> Job:
         """Store how many pages the job's PDF has, once the pages are prepared."""
+        require_at_least(field_name="page_count", value=page_count, minimum=1)
         row = self._load_row(job_id)
         row.page_count = page_count
         row.updated_at = self._clock()
