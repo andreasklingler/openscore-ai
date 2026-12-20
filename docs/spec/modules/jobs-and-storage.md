@@ -58,7 +58,7 @@ the image hashes, which would make stored AI results miss and cost new calls.
 
 - `PageStatus`: pending, reading, ok, failed, retry_queued.
 - `PageFailureReason`: refused, invalid_output, budget_exceeded,
-  provider_unavailable.
+  provider_unavailable, request_rejected, output_truncated.
 - **Tokens used** per job are added after every AI attempt, failed ones too, so
   the sheet budget holds across crashes and retries.
 - **Accepted edits** are stored as a Pydantic `StoredScoreEdit` union, so page
