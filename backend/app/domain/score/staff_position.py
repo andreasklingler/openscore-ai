@@ -1,0 +1,73 @@
+"""Where a pitch sits on a five-line staff, and how many ledger lines it needs.
+
+A staff position counts diatonic steps (lines and spaces) above the bottom staff line: the
+bottom line is 0, the space above it 1, the top line 8. Accidentals do not move a note on the
+staff, so the alteration is ignored.
+"""
+
+from app.domain.score.pitch import Pitch, Step
+from app.domain.score.signatures import Clef
+
+BOTTOM_LINE_POSITION = 0
+"""The staff position of the bottom staff line."""
+
+TOP_LINE_POSITION = 8
+"""The staff position of the top staff line: five lines are four steps of two apart."""
+
+STEPS_PER_OCTAVE = 7
+STEPS_PER_LEDGER_LINE = 2
+"""Ledger lines sit on every second staff position, like staff lines."""
+
+_STEP_ORDER: tuple[Step, ...] = (Step.C, Step.D, Step.E, Step.F, Step.G, Step.A, Step.B)
+
+# The sounding pitch on the bottom staff line of each clef. A treble clef with an 8 below
+# sounds an octave lower than written, so its bottom line sounds E3 instead of E4.
+_BOTTOM_LINE_PITCHES: dict[Clef, Pitch] = {
+    Clef.TREBLE: Pitch(step=Step.E, alteration=0, octave=4),
+    Clef.BASS: Pitch(step=Step.G, alteration=0, octave=2),
+    Clef.ALTO: Pitch(step=Step.F, alteration=0, octave=3),
+    Clef.TENOR: Pitch(step=Step.D, alteration=0, octave=3),
+    Clef.TREBLE_OCTAVE_DOWN: Pitch(step=Step.E, alteration=0, octave=3),
+}
+
+
+def staff_position(*, pitch: Pitch, clef: Clef) -> int:
+    """Return the staff position of a sounding pitch under a clef.
+
+    Args:
+        pitch: The sounding pitch.
+        clef: The clef in force on the staff.
+
+    Returns:
+        Diatonic steps above the bottom staff line: 0 is the bottom line, 8 the top line,
+        negative values lie below the staff. Middle C under a treble clef is -2.
+    """
+    bottom_line_pitch = _BOTTOM_LINE_PITCHES[clef]
+    pitch_steps = _diatonic_steps_from_c0(pitch)
+    bottom_line_steps = _diatonic_steps_from_c0(bottom_line_pitch)
+    return pitch_steps - bottom_line_steps
+
+
+def ledger_lines_outside_staff(position: int) -> int:
+    """Return how many ledger lines a note at a staff position needs, above or below the staff.
+
+    Args:
+        position: A staff position, as returned by `staff_position`.
+
+    Returns:
+        0 for positions on the staff and in the spaces right next to it; for example 1 for
+        middle C under a treble clef (position -2).
+    """
+    if position > TOP_LINE_POSITION:
+        steps_above_staff = position - TOP_LINE_POSITION
+        return steps_above_staff // STEPS_PER_LEDGER_LINE
+    if position < BOTTOM_LINE_POSITION:
+        steps_below_staff = BOTTOM_LINE_POSITION - position
+        return steps_below_staff // STEPS_PER_LEDGER_LINE
+    return 0
+
+
+def _diatonic_steps_from_c0(pitch: Pitch) -> int:
+    """Count letter-name steps from C0 up to the pitch, ignoring the alteration."""
+    step_in_octave = _STEP_ORDER.index(pitch.step)
+    return pitch.octave * STEPS_PER_OCTAVE + step_in_octave
