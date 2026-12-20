@@ -1,3 +1,5 @@
+from fractions import Fraction
+
 import pytest
 
 from app.domain.score.signatures import Clef, KeySignature, StaffClef, TimeSignature
@@ -43,3 +45,11 @@ def test_clef_values_are_the_serialised_names_from_the_spec() -> None:
     clef_values = [clef.value for clef in Clef]
 
     assert clef_values == ["treble", "bass", "alto", "tenor", "treble_octave_down"]
+
+
+def test_measure_length_of_three_four_is_three_quarters() -> None:
+    assert TimeSignature(beats=3, beat_unit=4).measure_length() == Fraction(3, 4)
+
+
+def test_measure_length_of_six_eight_is_three_quarters() -> None:
+    assert TimeSignature(beats=6, beat_unit=8).measure_length() == Fraction(3, 4)
