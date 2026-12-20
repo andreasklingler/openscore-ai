@@ -1,11 +1,12 @@
 # Score model
 
-[Back to overview](README.md)
+[Back to overview](README.md) · Details: [score model module](modules/score-model.md)
 
 Our own typed model of a piece of music. It sits between the AI output and the
 export formats. v1 uses one part with one voice. The levels already allow
 several parts and voices, so a vocal score adds data, not a new structure.
-Lyrics, chords and multi-staff parts are planned extensions (see below).
+Lyrics, chords and other features are planned as additive extensions; see the
+[score model module](modules/score-model.md).
 
 ## Levels
 
@@ -13,7 +14,7 @@ Lyrics, chords and multi-staff parts are planned extensions (see below).
 flowchart TD
     score[Score<br/>title, composer]
     part[Part<br/>e.g. Soprano]
-    measure[Measure<br/>number, printed signatures]
+    measure[Measure<br/>index, printed signatures]
     voice[Voice<br/>one line of events]
     event[Event<br/>Note or Rest]
 
@@ -29,21 +30,26 @@ flowchart TD
 classDiagram
     class Measure {
         element_id
-        number
+        index
+        printed_number?
         printed_time_signature?
         printed_key_signature?
-        printed_clef?
+        printed_clefs
         voices
+        provenance
     }
     class Note {
         element_id
         pitch
         duration
         tied_to_next
+        provenance
     }
     class Rest {
         element_id
         duration
+        is_full_measure
+        provenance
     }
     Measure *-- Note : via Voice
     Measure *-- Rest : via Voice
@@ -68,7 +74,7 @@ classDiagram
 
 ## Decisions
 
-- **Stable element ids.** Every measure, note and rest has an `ElementId`, so
+- **Stable element ids.** Every part, measure, note and rest has an `ElementId`, so
   an issue, a highlight and a fix all point at the same element.
 - **The AI always gives a best guess.** Where it is unsure, it gives a low
   confidence and, if it can, alternative readings. There is no "unreadable"
