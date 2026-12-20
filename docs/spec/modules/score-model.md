@@ -149,6 +149,17 @@ need them anyway.
   `ScorePosition` (measure index plus offset in the measure as a `Fraction`).
   Durations are exact fractions, so positions in different parts line up
   exactly.
+  - It returns one `TimedVoiceLine` per voice number, ordered by voice number.
+    Its events are in time order, so the event after `events[i]` in the line
+    is `events[i + 1]`, also across bar lines and page breaks.
+  - Each `TimedEvent` holds the event, its position, its sounding `length` and
+    its voice's staff number.
+  - Offsets and lengths are fractions of a whole note, the unit of
+    `Duration.length()`: beat 3 of a 3/4 measure is offset 1/2.
+  - A full-measure rest lasts the measure's length in force. With no time
+    signature in force yet, it falls back to its written length; the checks
+    that need a time signature skip that measure anyway.
+  - `ScorePosition`s sort in time order: measure index first, then offset.
 - Later, `vertical_slice_at(score, position)`: every note sounding at that
   position, across all parts and voices. This answers "what is the harmony at
   bar 12, beat 3?" with one call, without changing the stored model.
