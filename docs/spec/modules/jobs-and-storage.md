@@ -122,8 +122,9 @@ flowchart TD
 | `GET /api/v1/jobs` | list jobs, newest first | `JobListResponse` |
 | `GET /api/v1/jobs/{job_id}` | state, failure reason and status per page | `JobResponse` |
 
-- Upload limits from config: 50 MB, 50 pages (first guesses). Too large or not
-  a PDF: 422 with `invalid_upload`.
+- Upload limits from config: 50 MB, 50 pages (first guesses). No page may be
+  larger than 24 inches on a side (A2 is 23.4; also from config), so one
+  rendered page can't take all of the worker's memory. Too large or not a PDF: 422 with `invalid_upload`.
 - Uploading the same PDF again creates a new job, but every page comes from the
   stored AI results, so it costs nothing.
 
