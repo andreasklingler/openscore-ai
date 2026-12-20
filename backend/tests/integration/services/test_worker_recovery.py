@@ -89,7 +89,7 @@ def reload_page(*, session_factory: sessionmaker[Session], page: PageKey) -> Job
 
 
 def test_an_interrupted_job_is_restarted_and_its_recovery_counted(
-    worker: JobWorker, session_factory: sessionmaker[Session]
+    worker: JobWorker, session_factory: sessionmaker[Session], caplog: pytest.LogCaptureFixture
 ) -> None:
     job = job_in_state(session_factory=session_factory, state=JobState.PREPARING)
 
@@ -98,6 +98,8 @@ def test_an_interrupted_job_is_restarted_and_its_recovery_counted(
     recovered_job = reload_job(session_factory=session_factory, job_id=job.id)
     assert recovered_job.state is JobState.UPLOADED
     assert recovered_job.recovery_count == 1
+    assert f"Job {job.id} was interrupted; it runs again (recovery 1)" in caplog.text
+    assert PRIVATE_FILE_NAME not in caplog.text
 
 
 def test_a_job_interrupted_a_third_time_fails_with_internal_error(
@@ -143,6 +145,7 @@ def test_an_interrupted_page_retry_is_queued_again(
     job = reload_job(session_factory=session_factory, job_id=page.job_id)
     assert job.state is JobState.RETRYING_PAGE
     assert f"Job {page.job_id} page 1 retry was interrupted" in caplog.text
+    assert PRIVATE_FILE_NAME not in caplog.text
 
 
 def test_a_page_retry_interrupted_a_third_time_fails_and_the_job_returns_to_review(

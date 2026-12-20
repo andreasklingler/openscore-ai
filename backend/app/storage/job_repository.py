@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from app.domain.jobs import (
     MAXIMUM_JOB_RECOVERIES,
     MINIMUM_PAGE_COUNT,
+    RUNNING_JOB_STATES,
     Job,
     JobFailureReason,
     JobId,
@@ -22,9 +23,6 @@ from app.domain.validation import require_at_least
 from app.storage.tables import JobRow
 
 type Clock = Callable[[], datetime]
-
-# The states a job is in only while a worker runs it.
-RUNNING_JOB_STATES = frozenset({JobState.PREPARING, JobState.TRANSCRIBING})
 
 
 def utc_now() -> datetime:

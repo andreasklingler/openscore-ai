@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 from app.domain.jobs import (
     MAXIMUM_PAGE_RETRY_RECOVERIES,
     JobId,
+    JobPage,
     JobState,
     PageFailureReason,
     PageStatus,
@@ -35,8 +36,8 @@ def interrupt_page_retry(*, repository: PageRepository, page: PageKey) -> None:
     repository.set_page_status(page=page, status=PageStatus.READING)
 
 
-def only_page_status(*, repository: PageRepository, job_id: JobId) -> PageStatus:
-    return repository.list_pages(job_id)[0].status
+def only_page(*, repository: PageRepository, job_id: JobId) -> JobPage:
+    return repository.list_pages(job_id)[0]
 
 
 def test_an_interrupted_retry_is_queued_again_and_counted(
@@ -47,7 +48,7 @@ def test_an_interrupted_retry_is_queued_again_and_counted(
 
     page_recovery = repository.recover_interrupted_page_retries()
 
-    recovered_page = repository.list_pages(page.job_id)[0]
+    recovered_page = only_page(repository=repository, job_id=page.job_id)
     assert recovered_page.status is PageStatus.RETRY_QUEUED
     assert recovered_page.retry_recovery_count == 1
     assert page_recovery.requeued_pages == (recovered_page,)
@@ -65,7 +66,7 @@ def test_a_retry_that_would_be_recovered_a_third_time_fails_with_worker_crashed(
 
     page_recovery = repository.recover_interrupted_page_retries()
 
-    failed_page = repository.list_pages(page.job_id)[0]
+    failed_page = only_page(repository=repository, job_id=page.job_id)
     assert failed_page.status is PageStatus.FAILED
     assert failed_page.failure_reason is PageFailureReason.WORKER_CRASHED
     assert failed_page.retry_recovery_count == MAXIMUM_PAGE_RETRY_RECOVERIES
@@ -82,7 +83,7 @@ def test_pages_read_while_transcribing_are_left_to_job_recovery(
     page_recovery = repository.recover_interrupted_page_retries()
 
     assert page_recovery.requeued_pages == ()
-    assert only_page_status(repository=repository, job_id=page.job_id) is PageStatus.READING
+    assert only_page(repository=repository, job_id=page.job_id).status is PageStatus.READING
 
 
 def test_queued_retries_that_did_not_start_are_left_alone(
@@ -94,7 +95,7 @@ def test_queued_retries_that_did_not_start_are_left_alone(
     page_recovery = repository.recover_interrupted_page_retries()
 
     assert page_recovery.requeued_pages == ()
-    assert repository.list_pages(page.job_id)[0].retry_recovery_count == 0
+    assert only_page(repository=repository, job_id=page.job_id).retry_recovery_count == 0
 
 
 def test_prepared_pages_start_without_retry_recoveries(
@@ -102,4 +103,4 @@ def test_prepared_pages_start_without_retry_recoveries(
 ) -> None:
     page = prepared_job(session=session, job_state=JobState.TRANSCRIBING)
 
-    assert repository.list_pages(page.job_id)[0].retry_recovery_count == 0
+    assert only_page(repository=repository, job_id=page.job_id).retry_recovery_count == 0

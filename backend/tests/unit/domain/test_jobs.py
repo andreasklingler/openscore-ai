@@ -165,7 +165,7 @@ def test_a_job_may_be_recovered_up_to_the_limit() -> None:
 
     recovered_job = replace(job, recovery_count=MAXIMUM_JOB_RECOVERIES)
 
-    assert recovered_job.recovery_count == 2
+    assert recovered_job.recovery_count == MAXIMUM_JOB_RECOVERIES
 
 
 @pytest.mark.parametrize("recovery_count", [-1, MAXIMUM_JOB_RECOVERIES + 1])
@@ -181,7 +181,7 @@ def test_a_page_retry_may_be_recovered_up_to_the_limit() -> None:
 
     recovered_page = replace(page, retry_recovery_count=MAXIMUM_PAGE_RETRY_RECOVERIES)
 
-    assert recovered_page.retry_recovery_count == 2
+    assert recovered_page.retry_recovery_count == MAXIMUM_PAGE_RETRY_RECOVERIES
 
 
 @pytest.mark.parametrize("retry_recovery_count", [-1, MAXIMUM_PAGE_RETRY_RECOVERIES + 1])
@@ -192,3 +192,8 @@ def test_page_rejects_a_retry_recovery_count_outside_the_limit(
 
     with pytest.raises(InvalidDomainValueError, match="retry_recovery_count"):
         replace(page, retry_recovery_count=retry_recovery_count)
+
+
+def test_the_agreed_recovery_limits_are_two() -> None:
+    assert MAXIMUM_JOB_RECOVERIES == 2
+    assert MAXIMUM_PAGE_RETRY_RECOVERIES == 2

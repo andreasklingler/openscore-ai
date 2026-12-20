@@ -58,6 +58,10 @@ class JobState(StrEnum):
     FAILED = "failed"
 
 
+# The states a job is in only while a worker runs it; a crash can leave a job in them.
+RUNNING_JOB_STATES = frozenset({JobState.PREPARING, JobState.TRANSCRIBING})
+
+
 class PageStatus(StrEnum):
     """Where one page is in transcription. A failed page does not fail the job."""
 
