@@ -18,16 +18,16 @@ Solo project for now; rules are still written down explicitly so AI agents follo
 - Readability over cleverness. Code is written for the next reader, not the compiler.
 - **Descriptive names over short names.** Prefer `extract_measures_from_staff_region()` to `proc()`. Longer class and function names are fine if they say exactly what the thing is or does.
 - **Explicit steps over compact code.** Split work into named intermediate steps (well-named local variables or helper functions) instead of chaining, nesting or one-liners. Shorter is not better if it is harder to read.
-- **Few function arguments.** Aim for at most 3 parameters (excluding `self`). When more are needed, group related values into a dataclass (parameter object).
-- **Call functions with keyword arguments.** Pass arguments by name, e.g. `build_measures(symbols=symbols, time_signature=time_signature)`. Positional calls are fine only for simple, obvious functions with a single argument (e.g. `len(items)`, `Path(raw_path)`). Mark parameters keyword-only (`*`) in our own definitions so this is enforced.
+- **Few function arguments.** At most 3 parameters (excluding `self`/`cls`; enforced by ruff `PLR0913`). When more are needed, group related values into a dataclass (parameter object).
+- **Call functions with keyword arguments.** Pass arguments by name, e.g. `build_measures(symbols=symbols, time_signature=time_signature)`. Positional calls are fine only for simple, obvious functions with a single argument (e.g. `len(items)`, `Path(raw_path)`). This applies to our own code, dataclass and Pydantic constructors, and to third-party calls with several arguments where the library allows names. Our own definitions mark parameters keyword-only (`*`, or `kw_only=True` on dataclasses) so the type checker enforces it; other call sites are checked by the review agent.
 - **Same name inside and outside.** Ideally a variable at the call site has the same name as the parameter it is passed to (`f(variable=variable)`). Deviate only when a different name makes the calling code clearly more readable.
 - Small units: functions do one thing; aim for < 40 lines per function, < 400 lines per module.
 - No dead code, no commented-out code, no speculative abstractions (YAGNI). Abstract on the third repetition, not the first.
 - Pure logic is separated from I/O (HTTP, files, LLM calls) so it can be tested without mocks.
-- Explicit over implicit: typed signatures, named arguments for anything non-obvious, no magic numbers (use named constants).
+- Explicit over implicit: typed signatures, no magic numbers (use named constants).
 - All code, comments, docs, commit messages and identifiers in **English**.
-- Every change leaves lint, format, type check, tests and coverage green; CI blocks the merge otherwise (no exceptions, no `# noqa` / `# type: ignore` without a comment saying why). No "fix later" TODOs without an issue link (`# TODO(#12): ...`).
-- Dev setup must work on Windows and Linux (no bash-only scripts as the only way to run things).
+- Every change leaves lint, format, type check, tests and coverage green; CI blocks the merge otherwise. Suppression comments (`# noqa`, `# type: ignore`, `# pyright: ignore`) must name the specific rule and have a comment saying why. No "fix later" TODOs without an issue link (`# TODO(#12): ...`).
+- Dev setup must work on Windows and Linux (no bash-only scripts as the only way to run things). CI runs on Linux only; Windows is checked by hand for now.
 
 ## 1a. Data models first
 
@@ -36,9 +36,9 @@ Data models are the backbone of the project: music sheets are reviewed at severa
 - Model each abstraction level as its own set of types (e.g. scanned page -> detected symbols -> measures/voices -> full score; exact levels defined in the spec). Never reuse one loose model across levels.
 - Converting between levels is done by explicit, named, tested functions (`build_measures_from_symbols(...)`), not by mutating objects in place.
 - **Pydantic** for anything coming from outside and needing runtime validation: API input, LLM output, files on disk, config.
-- **`@dataclass(frozen=True, slots=True)`** for internal domain models; correctness is enforced by the static type checker.
+- **`@dataclass(frozen=True, slots=True, kw_only=True)`** for internal domain models; correctness is enforced by the static type checker.
 - Prefer immutable models; produce new objects instead of mutating.
-- Use precise types: `StrEnum` for closed value sets, `NewType` or small value classes for IDs and units (e.g. `MeasureNumber`), `Literal` where it fits. No bare `dict`/`tuple` as ad-hoc records.
+- Use precise types: `StrEnum` for closed value sets, `NewType` or small value classes for IDs and units (e.g. `MeasureNumber`), `Literal` only for small local flags or discriminator fields. Value sets that belong to the domain, are reused or are serialised use `StrEnum`. No bare `dict`/`tuple` as ad-hoc records.
 - Data models get their own unit tests (validation rules, conversions, invariants).
 - **No `Any`, `cast()`, or `# type: ignore` unless truly unavoidable** (e.g. an untyped third-party API at a boundary). Each one needs a comment explaining why, and is wrapped so the untyped value does not spread.
 
@@ -57,7 +57,9 @@ openscore-ai/
 │   │   ├── services/    use cases: orchestrate domain + adapters
 │   │   ├── llm/         provider clients, prompts, review stages
 │   │   └── exporters/   one module per export format
-│   └── tests/           mirrors app/ (tests/unit, tests/integration)
+│   └── tests/
+│       ├── unit/        mirrors app/ (tests/unit/domain/..., tests/unit/services/...)
+│       └── integration/ API and cross-layer tests
 └── frontend/
     └── src/
         ├── app/         root component, routing, providers
@@ -86,7 +88,7 @@ Architecture decisions that are hard to reverse get a short ADR in `docs/adr/`.
 
 ### Typing and data
 - Every function has full type hints, including return types. See section 1a for `Any`, Pydantic vs dataclasses.
-- Use `enum.StrEnum` for closed sets of values, never bare strings.
+- Use `enum.StrEnum` for closed sets of values, never bare strings (see section 1a for `Literal`).
 - Config only via `pydantic-settings` (`app/core/config.py`), read from env / `.env`. No `os.environ` elsewhere.
 
 ### API
@@ -109,7 +111,7 @@ Architecture decisions that are hard to reverse get a short ADR in `docs/adr/`.
 ### Style and tooling
 - TypeScript **strict** mode on (`"strict": true`), plus `noUncheckedIndexedAccess`.
 - Linter: **oxlint** (already set up). Formatter: **Prettier**.
-- No `any`; use `unknown` and narrow. No non-null assertions (`!`) except in tests.
+- No `any`; use `unknown` and narrow. No non-null assertions (`!`), no `as` type assertions on outside data; check for `null` or validate instead. Enforced by oxlint, together with no default exports.
 
 ### Components and naming
 - Function components only, named exports (no default exports, except where a tool requires them).
@@ -153,13 +155,13 @@ Architecture decisions that are hard to reverse get a short ADR in `docs/adr/`.
 
 ## 7. Git and PR workflow
 
-- `main` is always releasable and protected; all changes go through PRs.
-- Branch names: `<type>/<short-topic>`, e.g. `feat/sheet-upload`, `fix/export-encoding`.
-- Commits: **Conventional Commits** (`feat:`, `fix:`, `refactor:`, `test:`, `docs:`, `chore:`).
+- `main` is always releasable; all changes go through PRs. Branch protection on GitHub requires the `backend` and `frontend` CI checks before merging.
+- Branch names: `<type>/<short-topic>`, e.g. `feat/sheet-upload`, `fix/export-encoding`. Exception: branches named by tooling (e.g. `claude/...` from Claude Code sessions).
+- Commits: **Conventional Commits**: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `build`, `ci`, `perf`, `style`.
 - **Review process:** every PR first gets an automated review by an independent review agent (a Claude Code subagent in `.claude/agents/code-reviewer.md`) that checks, in priority order: readability and naming, type strictness (no `Any`/ignores), data model design, tests (and any changed existing tests), then everything else. Its findings are fixed or answered before Andreas does the final, qualitative review. Only Andreas merges.
 - PRs: small and focused (aim < 400 changed lines), description says *what* and *why*, links the issue/spec section.
 - Merge strategy: **squash merge** (one commit per PR on `main`; the PR title becomes the commit message, so it follows Conventional Commits).
-- CI (GitHub Actions) on every PR: ruff, pyright, pytest, oxlint, tsc, frontend tests, build. Merge only when every check is green.
+- CI (GitHub Actions, `.github/workflows/ci.yml`) on every PR. Backend: `ruff format --check`, `ruff check`, `pyright`, `pytest` with an 80% coverage gate. Frontend: Prettier check, oxlint, `tsc` + build (frontend tests join once they exist). Merge only when every check is green.
 - Pre-commit hooks (ruff, formatter) to catch issues locally.
 - No secrets committed; `.env` is git-ignored, `.env.example` documents every variable.
 

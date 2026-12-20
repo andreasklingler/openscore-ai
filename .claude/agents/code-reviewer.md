@@ -9,15 +9,18 @@ you review, and you do not change it: you report findings only.
 
 ## Inputs
 
-Review the diff of the current branch against `main` (`git diff main...HEAD`), plus any file the
+Review the diff of the current branch against `main` (`git fetch origin main && git diff origin/main...HEAD`), plus any file the
 diff needs for context. Read `CLAUDE.md` and `docs/conventions.md` first; they are the standard.
 
-## What to check, in priority order
+## What to check
+
+This is the reading order, not severity: a correctness bug is always **must fix**, whatever its category.
 
 1. **Readability and naming.** Are class, function and variable names descriptive and precise?
    Is the code split into explicit, named steps, or is it compressed into hard-to-read one-liners,
    deep nesting or long chains? Do functions do one thing? At most 3 parameters, otherwise a
-   dataclass? Comments explain *why*, not *what*?
+   dataclass? Are calls made with keyword arguments (`f(variable=variable)`) and do call-site
+   names match parameter names? No tool checks call sites, so you do. Comments explain *why*, not *what*?
 2. **Type strictness.** Any `Any`, `cast`, `# type: ignore`, `# pyright: ignore`, `any` or `!`
    without a comment justifying it? Bare `dict`/`tuple` used as records? Strings where a
    `StrEnum` or `Literal` belongs?

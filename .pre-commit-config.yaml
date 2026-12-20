@@ -1,4 +1,6 @@
 # Install once with: pip install pre-commit && pre-commit install
+# The Prettier hook needs `npm install` in frontend/ first and formats the whole frontend.
+# Keep the ruff rev in step with the ruff version installed from backend/pyproject.toml.
 repos:
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.17.8

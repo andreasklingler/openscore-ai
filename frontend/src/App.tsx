@@ -1,23 +1,20 @@
 import { useEffect, useState } from 'react'
 
-type Health = { status: string }
+import { type BackendStatus, fetchBackendStatus } from './api/health.ts'
 
 export function App() {
-  const [backend, setBackend] = useState<string>('checking…')
+  const [backendStatus, setBackendStatus] = useState<BackendStatus>('checking')
 
   useEffect(() => {
-    fetch('/api/health')
-      .then((res) => (res.ok ? (res.json() as Promise<Health>) : Promise.reject(res.status)))
-      .then((data) => setBackend(data.status))
-      .catch(() => setBackend('unreachable'))
+    void fetchBackendStatus().then(setBackendStatus)
   }, [])
 
   return (
     <main>
       <h1>OpenScore AI</h1>
-      <p>Read handwritten sheets, review them with LLMs, export structured data.</p>
+      <p>Read handwritten music sheets, review them with LLMs, export structured data.</p>
       <p>
-        Backend status: <strong>{backend}</strong>
+        Backend status: <strong>{backendStatus}</strong>
       </p>
     </main>
   )
