@@ -103,8 +103,8 @@ class JobService:
             raise InvalidUploadError(message=message)
 
     def _check_upload_page_count(self, upload: PdfUpload) -> None:
-        """Raise `InvalidUploadError` if the upload is not a PDF or has too many pages."""
-        page_count = count_pdf_pages(upload.content)
+        """Raise `InvalidUploadError` for a non-PDF, too many pages or a page too large."""
+        page_count = count_pdf_pages(pdf_bytes=upload.content, settings=self._settings)
         max_upload_pages = self._settings.max_upload_pages
         if page_count > max_upload_pages:
             message = f"The PDF has {page_count} pages; at most {max_upload_pages} are allowed."

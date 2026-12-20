@@ -34,8 +34,8 @@ not force one on it.
   every stubbed call against the real library.
 - **One thread at a time:** PDFium is not thread-safe, so every use goes through
   one lock (the API checks uploads on several threads).
-- **Page size limit:** a page larger than 24 inches on a side (A2 is 23.4) is
-  refused before anything is rendered, so one raw bitmap stays below about
+- **Page size limit:** a page larger than 24 inches on a side (A2 is 23.4,
+  `OPENSCORE_MAX_PAGE_SIDE_INCHES`) is refused before anything is rendered, so one raw bitmap stays below about
   23 MB. Each page is cropped and encoded right after rendering, so only one raw
   bitmap is in memory at a time. Without this, a huge page could get the worker
   killed for memory, and crash recovery would run the same job again forever.
@@ -51,4 +51,5 @@ not force one on it.
   pages are then read again.
 - The PNGs of all pages are held in memory until they are stored: a few MB per
   page, so at most a few hundred MB for 50 pages.
-- Larger paper (big orchestral scores beyond A2) needs a higher page size limit.
+- Larger paper (big orchestral scores beyond A2) needs a higher
+  `OPENSCORE_MAX_PAGE_SIDE_INCHES`.

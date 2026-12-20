@@ -23,6 +23,9 @@ DEFAULT_MAX_UPLOAD_PAGES = 50
 # Readable for the AI, small enough to keep image tokens low (see docs/adr/0004).
 DEFAULT_PAGE_RENDER_DPI = 200
 DEFAULT_WORKER_POLL_INTERVAL_SECONDS = 2.0
+# Larger than A2 (16.5 x 23.4 in), the biggest usual sheet music paper. Bounds the memory of
+# one rendered page: 24 in at 200 DPI is 4800 pixels per side, about 23 MB in grayscale.
+DEFAULT_MAX_PAGE_SIDE_INCHES = 24.0
 
 DEFAULT_MIDI_TEMPO = 100
 """Quarter notes per minute. v1 reads no tempo marks, so every MIDI file plays at this tempo."""
@@ -70,6 +73,7 @@ class AppSettings(BaseSettings):
     max_upload_bytes: int = Field(default=DEFAULT_MAX_UPLOAD_BYTES, gt=0)
     max_upload_pages: int = Field(default=DEFAULT_MAX_UPLOAD_PAGES, gt=0)
     page_render_dpi: int = Field(default=DEFAULT_PAGE_RENDER_DPI, gt=0)
+    max_page_side_inches: float = Field(default=DEFAULT_MAX_PAGE_SIDE_INCHES, gt=0)
     worker_poll_interval_seconds: float = Field(default=DEFAULT_WORKER_POLL_INTERVAL_SECONDS, gt=0)
     # Optional so the API starts without a key; creating the LLM client fails without one.
     openai_api_key: SecretStr | None = None

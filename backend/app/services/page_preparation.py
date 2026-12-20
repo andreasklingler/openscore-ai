@@ -18,10 +18,6 @@ from app.domain.score.provenance import FIRST_PAGE_NUMBER
 from app.domain.uploads import PdfPageTooLargeError, PdfUnreadableError
 
 POINTS_PER_INCH = 72
-# Larger than A2 (16.5 x 23.4 in), the biggest sheet music paper. Bounds the memory of one
-# rendered page: 24 in at 200 DPI is 4800 pixels per side, about 23 MB in grayscale.
-MAX_PAGE_SIDE_INCHES = 24
-MAX_PAGE_SIDE_POINTS = MAX_PAGE_SIDE_INCHES * POINTS_PER_INCH
 # Gray values below this count as ink; lighter pixels (paper, scanner noise) as margin.
 INK_THRESHOLD = 200
 INK_PIXEL = 255
@@ -34,17 +30,17 @@ PDF_UNREADABLE_MESSAGE = "The file is not a readable PDF with at least one page.
 _PDFIUM_LOCK = threading.Lock()
 
 
-def count_pdf_pages(pdf_bytes: bytes) -> int:
+def count_pdf_pages(*, pdf_bytes: bytes, settings: AppSettings) -> int:
     """Return how many pages the PDF has, after checking that no page is too large to render.
 
     Raises:
         PdfUnreadableError: The bytes are not a PDF that PDFium can open, or it has no pages.
-        PdfPageTooLargeError: A page is larger than `MAX_PAGE_SIDE_INCHES` on one side.
+        PdfPageTooLargeError: A page is larger than `settings.max_page_side_inches`.
     """
     with _PDFIUM_LOCK:
         document = _open_pdf_with_pages(pdf_bytes)
         try:
-            _check_page_sizes(document)
+            _check_page_sizes(document=document, max_page_side_inches=settings.max_page_side_inches)
             return len(document)
         finally:
             document.close()
@@ -58,14 +54,14 @@ def page_images_from_pdf(*, pdf_bytes: bytes, settings: AppSettings) -> list[Pag
 
     Raises:
         PdfUnreadableError: The bytes are not a PDF that PDFium can open, or it has no pages.
-        PdfPageTooLargeError: A page is larger than `MAX_PAGE_SIDE_INCHES` on one side.
+        PdfPageTooLargeError: A page is larger than `settings.max_page_side_inches`.
     """
     render_scale = settings.page_render_dpi / POINTS_PER_INCH
     page_images: list[PageImage] = []
     with _PDFIUM_LOCK:
         document = _open_pdf_with_pages(pdf_bytes)
         try:
-            _check_page_sizes(document)
+            _check_page_sizes(document=document, max_page_side_inches=settings.max_page_side_inches)
             for page_index in range(len(document)):
                 rendered_page = _render_page_in_grayscale(
                     document=document, page_index=page_index, render_scale=render_scale
@@ -109,12 +105,13 @@ def _open_pdf_with_pages(pdf_bytes: bytes) -> pypdfium2.PdfDocument:
         raise PdfUnreadableError(message=PDF_UNREADABLE_MESSAGE) from error
 
 
-def _check_page_sizes(document: pypdfium2.PdfDocument) -> None:
+def _check_page_sizes(*, document: pypdfium2.PdfDocument, max_page_side_inches: float) -> None:
     """Raise `PdfPageTooLargeError` if any page is too large to render safely.
 
     Checked before anything is rendered: a huge page could take all memory, and a worker
     killed for that would meet the same job again after every restart.
     """
+    max_page_side_points = max_page_side_inches * POINTS_PER_INCH
     for page_index in range(len(document)):
         page = document[page_index]
         try:
@@ -122,9 +119,11 @@ def _check_page_sizes(document: pypdfium2.PdfDocument) -> None:
         finally:
             page.close()
         longest_side_points = max(width_points, height_points)
-        if longest_side_points > MAX_PAGE_SIDE_POINTS:
+        if longest_side_points > max_page_side_points:
             page_number = page_index + FIRST_PAGE_NUMBER
-            message = f"Page {page_number} is larger than {MAX_PAGE_SIDE_INCHES} inches."
+            message = (
+                f"Page {page_number} is larger than {max_page_side_inches:g} inches on one side."
+            )
             raise PdfPageTooLargeError(message=message)
 
 

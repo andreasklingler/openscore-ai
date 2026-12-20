@@ -28,17 +28,17 @@ NOT_A_PDF = b"Hello, this is plain text."
 def test_count_pdf_pages_counts_every_page() -> None:
     pdf_bytes = pdf_with_ink_pages(page_count=3)
 
-    assert count_pdf_pages(pdf_bytes) == 3
+    assert count_pdf_pages(pdf_bytes=pdf_bytes, settings=SAMPLE_SETTINGS) == 3
 
 
 def test_count_pdf_pages_rejects_bytes_that_are_not_a_pdf() -> None:
     with pytest.raises(PdfUnreadableError):
-        count_pdf_pages(NOT_A_PDF)
+        count_pdf_pages(pdf_bytes=NOT_A_PDF, settings=SAMPLE_SETTINGS)
 
 
 def test_count_pdf_pages_rejects_a_pdf_without_pages() -> None:
     with pytest.raises(PdfUnreadableError):
-        count_pdf_pages(pdf_without_pages())
+        count_pdf_pages(pdf_bytes=pdf_without_pages(), settings=SAMPLE_SETTINGS)
 
 
 def test_page_images_are_numbered_from_one_in_page_order() -> None:
@@ -108,9 +108,17 @@ def test_crop_white_margins_ignores_light_scanner_noise() -> None:
 
 def test_count_pdf_pages_rejects_a_page_too_large_to_render() -> None:
     with pytest.raises(PdfPageTooLargeError, match="Page 1"):
-        count_pdf_pages(pdf_with_an_oversized_page())
+        count_pdf_pages(pdf_bytes=pdf_with_an_oversized_page(), settings=SAMPLE_SETTINGS)
 
 
 def test_page_images_from_pdf_rejects_a_page_too_large_to_render() -> None:
     with pytest.raises(PdfPageTooLargeError):
         page_images_from_pdf(pdf_bytes=pdf_with_an_oversized_page(), settings=SAMPLE_SETTINGS)
+
+
+def test_the_page_size_limit_follows_its_setting() -> None:
+    generous_settings = AppSettings(page_render_dpi=SAMPLE_PDF_DPI, max_page_side_inches=200)
+
+    page_count = count_pdf_pages(pdf_bytes=pdf_with_an_oversized_page(), settings=generous_settings)
+
+    assert page_count == 1
