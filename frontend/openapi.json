@@ -146,7 +146,8 @@
           "budget_exceeded",
           "provider_unavailable",
           "request_rejected",
-          "output_truncated"
+          "output_truncated",
+          "worker_crashed"
         ],
         "title": "PageFailureReason",
         "type": "string"

@@ -22,6 +22,11 @@ from app.storage.page_repository import PageKey, PageRepository, PreparedPage
 
 logger = logging.getLogger(__name__)
 
+# The running states whose jobs crash recovery restarts. `transcribing` joins once the worker
+# reads pages; until then prepared jobs wait in `transcribing`, and restarting them on every
+# worker start would fail them after two restarts.
+RECOVERED_JOB_STATES = frozenset({JobState.PREPARING})
+
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class WorkerDependencies:
@@ -48,15 +53,63 @@ class JobWorker:
         self._settings = dependencies.settings
 
     def recover_interrupted_jobs(self) -> None:
-        """Put jobs that a crash left in `preparing` back to `uploaded`, to be run again.
+        """Restart the jobs and page retries a crash interrupted, up to the recovery limits.
 
-        Call once at start, before any job is claimed.
+        Call once at start, before any job is claimed. Work that was recovered too often fails
+        instead (docs/spec/modules/jobs-and-storage.md#worker): a job with `internal_error`, a
+        page retry with `worker_crashed`. Logs carry ids, page numbers and counts only.
+        """
+        self._recover_interrupted_jobs()
+        self._recover_interrupted_page_retries()
+
+    def _recover_interrupted_jobs(self) -> None:
+        """Return interrupted jobs to `uploaded`, or fail those at the recovery limit."""
+        with self._session_factory() as session:
+            job_recovery = JobRepository(session=session).recover_interrupted_jobs(
+                interrupted_states=RECOVERED_JOB_STATES
+            )
+            session.commit()
+        for restarted_job in job_recovery.restarted_jobs:
+            logger.warning(
+                "Job %s was interrupted; it runs again (recovery %d)",
+                restarted_job.id,
+                restarted_job.recovery_count,
+            )
+        for failed_job in job_recovery.failed_jobs:
+            logger.error(
+                "Job %s failed: interrupted again after %d recoveries",
+                failed_job.id,
+                failed_job.recovery_count,
+            )
+
+    def _recover_interrupted_page_retries(self) -> None:
+        """Queue interrupted page retries again, or fail those at the recovery limit.
+
+        A failed retry returns its job to `ready_for_review` in the same transaction, so the
+        job keeps its score and decisions and the user sees the page as failed.
         """
         with self._session_factory() as session:
-            recovered_job_ids = JobRepository(session=session).return_preparing_jobs_to_uploaded()
+            page_recovery = PageRepository(session=session).recover_interrupted_page_retries()
+            job_repository = JobRepository(session=session)
+            for failed_page in page_recovery.failed_pages:
+                job_repository.set_job_state(
+                    job_id=failed_page.job_id, state=JobState.READY_FOR_REVIEW
+                )
             session.commit()
-        for job_id in recovered_job_ids:
-            logger.warning("Job %s was interrupted while preparing; it runs again", job_id)
+        for requeued_page in page_recovery.requeued_pages:
+            logger.warning(
+                "Job %s page %d retry was interrupted; it is queued again (recovery %d)",
+                requeued_page.job_id,
+                requeued_page.page_number,
+                requeued_page.retry_recovery_count,
+            )
+        for failed_page in page_recovery.failed_pages:
+            logger.error(
+                "Job %s page %d retry failed: interrupted again after %d recoveries",
+                failed_page.job_id,
+                failed_page.page_number,
+                failed_page.retry_recovery_count,
+            )
 
     def run_until_stopped(self, *, stop_event: threading.Event) -> None:
         """Run jobs until `stop_event` is set, waiting the poll interval whenever idle."""

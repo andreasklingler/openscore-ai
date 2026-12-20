@@ -1,6 +1,6 @@
 """Load and save jobs in the `jobs` table."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from uuid import uuid4
@@ -9,7 +9,9 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.domain.jobs import (
+    MAXIMUM_JOB_RECOVERIES,
     MINIMUM_PAGE_COUNT,
+    RUNNING_JOB_STATES,
     Job,
     JobFailureReason,
     JobId,
@@ -45,6 +47,19 @@ class NewJob:
         require_sha256_hex(field_name="pdf_sha256", value=self.pdf_sha256)
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class JobRecovery:
+    """What crash recovery did with the interrupted jobs.
+
+    Attributes:
+        restarted_jobs: Jobs moved back to `uploaded` to run again, the oldest first.
+        failed_jobs: Jobs that reached the recovery limit and failed, the oldest first.
+    """
+
+    restarted_jobs: tuple[Job, ...]
+    failed_jobs: tuple[Job, ...]
+
+
 class JobRepository:
     """Creates, reads and changes jobs. Flushes, but never commits: the caller does."""
 
@@ -64,6 +79,7 @@ class JobRepository:
             failure_reason=None,
             page_count=None,
             tokens_used=0,
+            recovery_count=0,
             created_at=now,
             updated_at=now,
         )
@@ -146,7 +162,7 @@ class JobRepository:
 
         Claiming is one conditional `UPDATE`: it only changes a job that is still `uploaded`,
         so a job is never claimed twice. v1 runs one worker process (ADR 0002); a second one
-        would also need a different crash recovery than `return_preparing_jobs_to_uploaded`.
+        would also need a different crash recovery than `recover_interrupted_jobs`.
         """
         oldest_uploaded_job_id = (
             select(JobRow.id)
@@ -166,20 +182,59 @@ class JobRepository:
             return None
         return _job_from_row(claimed_row)
 
-    def return_preparing_jobs_to_uploaded(self) -> list[JobId]:
-        """Move every job left in `preparing` back to `uploaded`, and return their ids.
+    def recover_interrupted_jobs(self, *, interrupted_states: frozenset[JobState]) -> JobRecovery:
+        """Restart every job a crash left in one of `interrupted_states`, up to the limit.
 
-        Run when the worker starts: a job is only `preparing` while a worker runs it, so one
-        found at start was interrupted by a crash and is prepared again from the start.
+        Run when the worker starts: a job is only in a running state while a worker runs it, so
+        one found at start was interrupted. A job recovered fewer than `MAXIMUM_JOB_RECOVERIES`
+        times goes back to `uploaded` and its recovery count goes up by one. A job that would be
+        recovered once more fails with `internal_error` instead, so a job that keeps crashing
+        the worker does not loop forever.
+
+        Args:
+            interrupted_states: The running states to recover, each `preparing` or
+                `transcribing`.
         """
-        reset_statement = (
-            update(JobRow)
-            .where(JobRow.state == JobState.PREPARING)
-            .values(state=JobState.UPLOADED, updated_at=self._clock())
-            .returning(JobRow.id)
+        _require_running_states(interrupted_states)
+        failed_rows = self._fail_jobs_at_the_recovery_limit(interrupted_states)
+        restarted_rows = self._return_jobs_to_uploaded(interrupted_states)
+        return JobRecovery(
+            restarted_jobs=_jobs_oldest_first(restarted_rows),
+            failed_jobs=_jobs_oldest_first(failed_rows),
         )
-        returned_job_ids = self._session.scalars(reset_statement).all()
-        return [JobId(job_id) for job_id in returned_job_ids]
+
+    def _fail_jobs_at_the_recovery_limit(
+        self, interrupted_states: frozenset[JobState]
+    ) -> Sequence[JobRow]:
+        """Fail the interrupted jobs that were recovered `MAXIMUM_JOB_RECOVERIES` times."""
+        fail_statement = (
+            update(JobRow)
+            .where(
+                JobRow.state.in_(interrupted_states),
+                JobRow.recovery_count >= MAXIMUM_JOB_RECOVERIES,
+            )
+            .values(
+                state=JobState.FAILED,
+                failure_reason=JobFailureReason.INTERNAL_ERROR,
+                updated_at=self._clock(),
+            )
+            .returning(JobRow)
+        )
+        return self._session.scalars(fail_statement).all()
+
+    def _return_jobs_to_uploaded(self, interrupted_states: frozenset[JobState]) -> Sequence[JobRow]:
+        """Move the remaining interrupted jobs back to `uploaded`, counting the recovery."""
+        return_statement = (
+            update(JobRow)
+            .where(JobRow.state.in_(interrupted_states))
+            .values(
+                state=JobState.UPLOADED,
+                recovery_count=JobRow.recovery_count + 1,
+                updated_at=self._clock(),
+            )
+            .returning(JobRow)
+        )
+        return self._session.scalars(return_statement).all()
 
     def _load_row(self, job_id: JobId) -> JobRow:
         """The row of the job with `job_id`, or raise `JobNotFoundError`."""
@@ -187,6 +242,20 @@ class JobRepository:
         if row is None:
             raise JobNotFoundError(message=f"No job with id {job_id}.")
         return row
+
+
+def _require_running_states(states: frozenset[JobState]) -> None:
+    """Raise `ValueError` unless every state in `states` is one a worker runs a job in."""
+    other_states = states - RUNNING_JOB_STATES
+    if other_states:
+        message = f"only running states can be interrupted, got {sorted(other_states)}"
+        raise ValueError(message)
+
+
+def _jobs_oldest_first(rows: Sequence[JobRow]) -> tuple[Job, ...]:
+    """The jobs of `rows`, the oldest first, so logs and results have a stable order."""
+    sorted_rows = sorted(rows, key=lambda row: (row.created_at, row.id))
+    return tuple(_job_from_row(row) for row in sorted_rows)
 
 
 def _job_from_row(row: JobRow) -> Job:
@@ -199,6 +268,7 @@ def _job_from_row(row: JobRow) -> Job:
         failure_reason=row.failure_reason,
         page_count=row.page_count,
         tokens_used=row.tokens_used,
+        recovery_count=row.recovery_count,
         created_at=row.created_at,
         updated_at=row.updated_at,
     )

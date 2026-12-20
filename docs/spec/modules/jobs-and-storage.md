@@ -103,7 +103,8 @@ flowchart TD
     fails with `internal_error` instead. Each recovery of a retried page raises
     that page's retry recovery count; at the third, the page goes back to
     `failed` with `worker_crashed` and the job returns to `ready_for_review`,
-    keeping its score and decisions. So nothing that keeps crashing the worker
+    keeping its score and decisions. Queueing a new retry of the page resets
+    its retry recovery count to 0. So nothing that keeps crashing the worker
     (for example out of memory) loops forever. Known trade-off: a normal
     restart (deploy, reboot) during a run also counts; fine for private use.
     The log gets the job id, page number and count only.
@@ -134,6 +135,8 @@ flowchart TD
 - Upload limits from config: 50 MB, 50 pages (first guesses). No page may be
   larger than 24 inches on a side (A2 is 23.4; also from config), so one
   rendered page can't take all of the worker's memory. Too large or not a PDF: 422 with `invalid_upload`.
+  Behind the web container (Docker), requests more than 1 MB above the limit
+  get 413 with `invalid_upload` from nginx before they reach the API.
 - Uploading the same PDF again creates a new job, but every page comes from the
   stored AI results, so it costs nothing.
 

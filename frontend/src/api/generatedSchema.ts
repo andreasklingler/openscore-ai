@@ -147,7 +147,7 @@ export interface components {
          * @description Why a page could not be read.
          * @enum {string}
          */
-        PageFailureReason: "refused" | "invalid_output" | "budget_exceeded" | "provider_unavailable" | "request_rejected" | "output_truncated";
+        PageFailureReason: "refused" | "invalid_output" | "budget_exceeded" | "provider_unavailable" | "request_rejected" | "output_truncated" | "worker_crashed";
         /**
          * PageResponse
          * @description How far one page of a job got.
