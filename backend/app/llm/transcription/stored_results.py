@@ -101,23 +101,22 @@ def transcription_result_from_record(*, record: TranscriptionRecord) -> StoredTr
 def _require_result_matches_key(
     *, cache_key: TranscriptionCacheKey, result: StoredTranscription
 ) -> None:
-    """Raise `StoredResultMismatchError` if the result was not produced by the key's request.
+    """Raise `StoredResultMismatchError` naming each part where result and key differ.
 
     The temperature is not in the provenance, so it cannot be compared.
     """
     provenance = result.provenance
-    result_parts = (
-        provenance.provider.value,
-        provenance.model,
-        provenance.prompt_version,
-        result.schema_version,
-    )
-    key_parts = (
-        cache_key.provider,
-        cache_key.model,
-        cache_key.prompt_version,
-        cache_key.schema_version,
-    )
-    if result_parts != key_parts:
-        message = f"The result {result_parts} does not match the cache key {key_parts}."
+    result_and_key_parts = {
+        "provider": (provenance.provider.value, cache_key.provider),
+        "model": (provenance.model, cache_key.model),
+        "prompt_version": (provenance.prompt_version, cache_key.prompt_version),
+        "schema_version": (result.schema_version, cache_key.schema_version),
+    }
+    mismatches = [
+        f"{part_name}: result {result_part}, key {key_part}"
+        for part_name, (result_part, key_part) in result_and_key_parts.items()
+        if result_part != key_part
+    ]
+    if mismatches:
+        message = f"The result does not match the cache key ({'; '.join(mismatches)})."
         raise StoredResultMismatchError(message)

@@ -84,4 +84,5 @@ class TranscriptionAlreadyStoredError(Exception):
 
     Results are looked up before the AI is called, so this means two readers raced for the same
     page. The caller rolls back; the stored answer stays and the next lookup finds it.
+    Not an `OpenScoreError`: it never reaches the API, the caller handles it.
     """

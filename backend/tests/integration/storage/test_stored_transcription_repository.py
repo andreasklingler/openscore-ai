@@ -79,18 +79,20 @@ def test_second_save_under_the_same_key_is_rejected(
 
 def test_save_racing_another_session_is_rejected(database_url: str) -> None:
     engine = create_database_engine(database_url)
-    session_factory = create_session_factory(engine)
-    record = sample_record(cache_key=sample_cache_key())
-    with session_factory() as first_session, session_factory() as second_session:
-        # Both sessions look the key up and miss; the first one to save wins.
-        second_repository = StoredTranscriptionRepository(session=second_session)
-        assert second_repository.find_transcription(sample_cache_key()) is None
-        StoredTranscriptionRepository(session=first_session).save_transcription(record)
-        first_session.commit()
+    try:
+        session_factory = create_session_factory(engine)
+        record = sample_record(cache_key=sample_cache_key())
+        with session_factory() as first_session, session_factory() as second_session:
+            # Both sessions look the key up and miss; the first one to save wins.
+            second_repository = StoredTranscriptionRepository(session=second_session)
+            assert second_repository.find_transcription(sample_cache_key()) is None
+            StoredTranscriptionRepository(session=first_session).save_transcription(record)
+            first_session.commit()
 
-        with pytest.raises(TranscriptionAlreadyStoredError):
-            second_repository.save_transcription(record)
-    engine.dispose()
+            with pytest.raises(TranscriptionAlreadyStoredError):
+                second_repository.save_transcription(record)
+    finally:
+        engine.dispose()
 
 
 def test_whole_number_temperature_gives_the_same_key_text() -> None:

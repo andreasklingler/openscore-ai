@@ -15,13 +15,19 @@ from app.llm.transcription.stored_results import (
     transcription_record_from_result,
     transcription_result_from_record,
 )
-from tests.sample_transcriptions import CALLED_AT, sample_cache_key, sample_record
+from tests.sample_transcriptions import (
+    CALLED_AT,
+    SAMPLE_INPUT_TOKENS,
+    SAMPLE_OUTPUT_TOKENS,
+    sample_cache_key,
+    sample_record,
+)
 from tests.unit.llm.transcription.sample_outputs import sample_one_note_page, validated
 
 IMAGE_HASH = ContentHash(sha256_hex="c" * 64)
 
 
-def settings(*, temperature: float | None) -> TranscriptionSettings:
+def transcription_settings(*, temperature: float | None) -> TranscriptionSettings:
     return TranscriptionSettings(
         model="gpt-test",
         temperature=temperature,
@@ -38,8 +44,8 @@ def stage_result() -> StoredTranscription:
         model="gpt-test",
         prompt_version=TRANSCRIPTION_PROMPT_VERSION,
         timestamp=CALLED_AT,
-        input_tokens=1200,
-        output_tokens=340,
+        input_tokens=SAMPLE_INPUT_TOKENS,
+        output_tokens=SAMPLE_OUTPUT_TOKENS,
     )
     return StoredTranscription(
         output=validated(sample_one_note_page()),
@@ -50,7 +56,9 @@ def stage_result() -> StoredTranscription:
 
 def test_cache_key_holds_image_settings_provider_prompt_and_schema() -> None:
     cache_key = transcription_cache_key(
-        image_hash=IMAGE_HASH, settings=settings(temperature=0.0), provider=LlmProvider.OPENAI
+        image_hash=IMAGE_HASH,
+        settings=transcription_settings(temperature=0.0),
+        provider=LlmProvider.OPENAI,
     )
 
     assert cache_key == sample_cache_key(temperature=0.0)
@@ -58,7 +66,9 @@ def test_cache_key_holds_image_settings_provider_prompt_and_schema() -> None:
 
 def test_cache_key_keeps_a_temperature_left_out_of_the_call() -> None:
     cache_key = transcription_cache_key(
-        image_hash=IMAGE_HASH, settings=settings(temperature=None), provider=LlmProvider.OPENAI
+        image_hash=IMAGE_HASH,
+        settings=transcription_settings(temperature=None),
+        provider=LlmProvider.OPENAI,
     )
 
     assert cache_key.temperature is None
@@ -77,7 +87,10 @@ def test_record_takes_time_and_tokens_from_the_provenance() -> None:
     record = transcription_record_from_result(cache_key=sample_cache_key(), result=stage_result())
 
     assert record.called_at == CALLED_AT
-    assert (record.input_tokens, record.output_tokens) == (1200, 340)
+    assert (record.input_tokens, record.output_tokens) == (
+        SAMPLE_INPUT_TOKENS,
+        SAMPLE_OUTPUT_TOKENS,
+    )
 
 
 @pytest.mark.parametrize(
@@ -94,7 +107,7 @@ def test_result_is_not_stored_under_a_key_it_was_not_asked_with(
 ) -> None:
     other_key = replace(sample_cache_key(), **{field_name: other_value})
 
-    with pytest.raises(StoredResultMismatchError):
+    with pytest.raises(StoredResultMismatchError, match=field_name):
         transcription_record_from_result(cache_key=other_key, result=stage_result())
 
 
@@ -115,6 +128,7 @@ def test_stored_output_that_breaks_the_schema_is_rejected() -> None:
 
 def test_record_of_an_unknown_provider_is_rejected() -> None:
     unknown_provider_key = replace(sample_cache_key(), provider="other-provider")
+    # The sample output is valid, so reading gets past validation to the provider.
     record = sample_record(cache_key=unknown_provider_key)
 
     with pytest.raises(ValueError, match="other-provider"):

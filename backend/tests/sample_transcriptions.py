@@ -6,7 +6,10 @@ from app.domain.content_hash import ContentHash
 from app.domain.stored_transcriptions import TranscriptionCacheKey, TranscriptionRecord
 
 CALLED_AT = datetime(2026, 12, 20, 21, 30, tzinfo=UTC)
+# A page with no measures: valid against the page schema, so tests can reach later checks.
 SAMPLE_OUTPUT_JSON = '{"measures":[]}'
+SAMPLE_INPUT_TOKENS = 1200
+SAMPLE_OUTPUT_TOKENS = 340
 
 
 def sample_cache_key(*, temperature: float | None = 0.0) -> TranscriptionCacheKey:
@@ -25,6 +28,6 @@ def sample_record(*, cache_key: TranscriptionCacheKey) -> TranscriptionRecord:
         cache_key=cache_key,
         output_json=SAMPLE_OUTPUT_JSON,
         called_at=CALLED_AT,
-        input_tokens=1200,
-        output_tokens=340,
+        input_tokens=SAMPLE_INPUT_TOKENS,
+        output_tokens=SAMPLE_OUTPUT_TOKENS,
     )
