@@ -15,8 +15,8 @@ waves.
 ```mermaid
 flowchart TD
     w1[Wave 1<br/>01 Foundation, 02 Domain types]
-    w2[Wave 2<br/>03 Views, 04 Database, 05 File store,<br/>07 LLM client, 08 Exporter, 09 Assembly]
-    w3[Wave 3<br/>06 Stored score, 10 Upload and worker,<br/>11 Transcription stage, 12 Review types]
+    w2[Wave 2<br/>03 Views, 04 Database, 05 File store,<br/>07 LLM client, 09 Assembly]
+    w3[Wave 3<br/>06 Stored score, 08 Exporter, 10 Upload and worker,<br/>11 Transcription stage, 12 Review types]
     w4[Wave 4<br/>13 Stored transcriptions, 14 Rule checks,<br/>15 Frontend shell, 16 Docker]
     w5[Wave 5<br/>17 Worker transcription]
     w6[Wave 6<br/>18 Evaluation, 19 Review state API]
@@ -38,7 +38,7 @@ flowchart TD
 | 05 | **File store**: content-addressed PDFs and page images in the data volume, ADR | [decisions](modules/jobs-and-storage.md#decisions-each-gets-a-short-adr) | 01 |
 | 06 | **Stored score**: `StoredScore`, `stored_score_from_score` and back, score format version, `score_versions` table and repository | [score model storage](modules/score-model.md#storage), [data](modules/jobs-and-storage.md#data) | 02, 04 |
 | 07 | **LLM client**: `LlmClient` protocol, `LlmRequest`/`LlmResponse`, OpenAI provider, errors with usage | [LLM client interface](modules/transcription.md#llm-client-interface) | 01 |
-| 08 | **Exporter**: `music21_export.py` with `musicxml_from_score` and `midi_from_score` (`MidiSettings`), id check, round-trip tests | [export module](modules/export.md) | 01, 02 |
+| 08 | **Exporter**: `music21_export.py` with `musicxml_from_score` and `midi_from_score` (`MidiSettings`), id check, round-trip tests | [export module](modules/export.md) | 01, 02, 03 |
 | 09 | **Page assembly**: `assemble_score_from_pages` | [conversion and assembly](modules/transcription.md#conversion-and-assembly) | 02 |
 | 10 | **Upload and worker**: `POST/GET /api/v1/jobs`, page preparation with pypdfium2 (ADR), worker loop with job claiming, `preparing` recovery, `internal_error` | [worker](modules/jobs-and-storage.md#worker), [upload](stages/1-upload.md) | 04, 05 |
 | 11 | **Transcription stage**: output schema, prompt v1, retry loop with `SheetBudget`, `transcribed_page_from_ai_output` | [transcription module](modules/transcription.md) | 02, 07 |
