@@ -1,0 +1,49 @@
+"""Application configuration, read from environment variables and an optional `.env` file.
+
+This is the only place that reads the environment (see docs/conventions.md, section 3).
+"""
+
+from enum import StrEnum
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+ENVIRONMENT_VARIABLE_PREFIX = "OPENSCORE_"
+
+
+class LogLevel(StrEnum):
+    """Lowest severity of log records that are written."""
+
+    DEBUG = "DEBUG"
+    INFO = "INFO"
+    WARNING = "WARNING"
+    ERROR = "ERROR"
+
+
+class LogFormat(StrEnum):
+    """How log records are written: readable text for development, JSON for production."""
+
+    TEXT = "text"
+    JSON = "json"
+
+
+class AppSettings(BaseSettings):
+    """All settings of the backend.
+
+    Each field is read from the environment variable `OPENSCORE_<FIELD_NAME>`, for example
+    `OPENSCORE_LOG_LEVEL`. Invalid values fail at startup instead of at first use.
+    """
+
+    model_config = SettingsConfigDict(
+        env_prefix=ENVIRONMENT_VARIABLE_PREFIX,
+        env_file=".env",
+        extra="ignore",
+        frozen=True,
+    )
+
+    log_level: LogLevel = LogLevel.INFO
+    log_format: LogFormat = LogFormat.TEXT
+
+
+def load_settings() -> AppSettings:
+    """Read the settings from the environment and the `.env` file in the working directory."""
+    return AppSettings()

@@ -6,6 +6,7 @@ readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.115",
+    "pydantic-settings>=2.6",
     # Starlette >= 1.7 types TestClient against httpx2.
     "starlette>=1.7",
     "uvicorn[standard]>=0.30",
