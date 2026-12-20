@@ -1,0 +1,79 @@
+# Runs OpenScore AI on one Docker host: `docker compose up -d --build`, then open
+# http://localhost:8080 (see README.md, "Run with Docker").
+#
+# - migrate: brings the database schema up to date, then exits.
+# - api:     the backend API; reachable only through the web container.
+# - worker:  the job worker that runs the pipeline.
+# - web:     serves the frontend and forwards /api to the api container.
+#
+# api, worker and migrate share one volume with the SQLite database and the stored files.
+
+name: openscore-ai
+
+x-backend: &backend
+  image: openscore-ai-backend
+  env_file:
+    - path: .env
+      required: false
+  environment:
+    # Fixed for the container layout; set here so a value from .env can't move them off the
+    # volume.
+    OPENSCORE_DATA_DIRECTORY: /data/files
+    OPENSCORE_DATABASE_URL: sqlite:////data/openscore.db
+  volumes:
+    - openscore-data:/data
+
+services:
+  migrate:
+    <<: *backend
+    # Builds the backend image that api and worker reuse.
+    build: ./backend
+    command: ["alembic", "upgrade", "head"]
+    restart: "no"
+
+  api:
+    <<: *backend
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    expose:
+      - "8000"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health')"
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+
+  worker:
+    <<: *backend
+    command: ["python", "-m", "app.worker_main"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    # On `docker compose stop` the worker gets SIGTERM and finishes the job it is running if
+    # it can within this time; otherwise Docker kills it and the job is recovered on the next
+    # start (today only page preparation; recovery of reading pages comes with WP17).
+    stop_grace_period: 2m
+    restart: unless-stopped
+
+  web:
+    build: ./frontend
+    image: openscore-ai-web
+    environment:
+      # The request size limit follows the backend's upload limit from .env.
+      OPENSCORE_MAX_UPLOAD_BYTES: ${OPENSCORE_MAX_UPLOAD_BYTES:-}
+    ports:
+      - "${OPENSCORE_WEB_PORT:-8080}:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  openscore-data:

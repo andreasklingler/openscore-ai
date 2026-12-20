@@ -1,0 +1,7 @@
+# Only pyproject.toml, README.md, alembic.ini and app/ go into the image.
+*
+!pyproject.toml
+!README.md
+!alembic.ini
+!app/
+**/__pycache__

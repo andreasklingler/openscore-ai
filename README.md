@@ -19,6 +19,7 @@ stages, and exports the result in different machine-readable formats.
 
 ```
 openscore-ai/
+├── docker-compose.yml  runs the whole app in Docker
 ├── backend/    Python API (FastAPI)
 │   ├── app/    application code
 │   └── tests/  pytest tests
@@ -32,6 +33,31 @@ swapped once the spec is settled.
 
 All code follows the rules in [CLAUDE.md](CLAUDE.md) (summary) and
 [docs/conventions.md](docs/conventions.md) (full text).
+
+## Run with Docker
+
+Requires Docker with Compose v2.24 or newer.
+
+```bash
+cp .env.example .env             # then put your OpenAI API key into .env
+docker compose up -d --build     # http://localhost:8080
+docker compose logs -f worker    # follow the job worker
+docker compose down              # stop; the data volume stays
+```
+
+Four containers start from `docker-compose.yml`:
+
+- `migrate` brings the database schema up to date and exits. The others wait for it.
+- `api` runs the backend API. It is not published on the host.
+- `worker` runs the jobs. On `docker compose stop` it finishes the current job if it
+  can within 2 minutes; otherwise it is stopped and the job is recovered on the next start.
+- `web` serves the frontend on port 8080 and forwards `/api` to `api`. It refuses
+  requests more than 1 MB above `OPENSCORE_MAX_UPLOAD_BYTES`.
+
+The SQLite database and the stored PDFs and page images live in the volume
+`openscore-ai_openscore-data`; `docker compose down --volumes` deletes them.
+Backend settings from [backend/.env.example](backend/.env.example) can be added
+to `.env` as well.
 
 ## Getting started
 
