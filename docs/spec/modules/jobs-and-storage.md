@@ -58,7 +58,7 @@ the image hashes, which would make stored AI results miss and cost new calls.
 
 - `PageStatus`: pending, reading, ok, failed, retry_queued.
 - `PageFailureReason`: refused, invalid_output, budget_exceeded,
-  provider_unavailable.
+  provider_unavailable, request_rejected, output_truncated.
 - **Tokens used** per job are added after every AI attempt, failed ones too, so
   the sheet budget holds across crashes and retries.
 - **Accepted edits** are stored as a Pydantic `StoredScoreEdit` union, so page
@@ -97,7 +97,10 @@ flowchart TD
   with reason `internal_error`; the log gets the job id and error type only.
   So a broken job never loops on restart.
 - If every page fails, the job goes to `failed` with reason
-  `all_pages_failed`.
+  `all_pages_failed`. If the pages that were read hold no measures at all
+  (blank or non-music pages), it fails with `no_music_found`; the
+  transcription service checks this before assembly, which requires at least
+  one measure.
 
 ## Page preparation
 

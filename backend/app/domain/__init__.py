@@ -1,1 +1,1 @@
-"""Pure domain models and business rules; imports nothing from the other layers."""
+"""Pure domain models and business rules. Imports nothing from the other layers."""

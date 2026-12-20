@@ -83,7 +83,7 @@ classDiagram
 | `Clef` | StrEnum: treble, bass, alto, tenor, treble_octave_down | |
 | `NoteValue` | StrEnum: whole down to sixty_fourth | |
 | `Pitch` | sounding pitch: key signature and earlier accidentals in the measure applied, like MusicXML | |
-| `Pitch.octave` | scientific pitch notation | C4 is middle C |
+| `Pitch.octave` | scientific pitch notation, 0 to 9 like MusicXML | C4 is middle C |
 | `ElementId` | NewType of str | rules below |
 | `Provenance` | page_number, bounding box, confidence, alternative readings | see [overview](../score-model.md) |
 

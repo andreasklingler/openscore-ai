@@ -164,7 +164,8 @@ Architecture decisions that are hard to reverse get a short ADR in `docs/adr/`.
 - Branch names: `<type>/<short-topic>`, e.g. `feat/sheet-upload`, `fix/export-encoding`. Exception: branches named by tooling (e.g. `claude/...` from Claude Code sessions).
 - Commits: **Conventional Commits**: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `build`, `ci`, `perf`, `style`.
 - **Review process:** every PR first gets an automated review by an independent review agent (a Claude Code subagent in `.claude/agents/code-reviewer.md`) that checks, in priority order: readability and naming, type strictness (no `Any`/ignores), data model design, tests (and any changed existing tests), then everything else. Its findings are fixed or answered before Andreas does the final, qualitative review. Only Andreas merges.
-- PRs: small and focused (aim < 400 changed lines), description says *what* and *why*, links the issue/spec section.
+- PRs: small and focused (aim < 400 changed lines), description says *what* and *why*, links the issue/spec section. Feature work follows the [work packages](spec/work-packages.md): one package per PR.
+- **Spec keeper:** one agent owns `docs/spec/` and keeps the design consistent. When implementation shows the spec is wrong or unclear, the developer discusses it with the keeper first. The agreed change then goes into the spec, either in the feature PR or in a small `docs:` PR by the keeper. Changes to what the product does go to Andreas first. Only Andreas merges, also spec PRs.
 - Merge strategy: **squash merge** (one commit per PR on `main`; the PR title becomes the commit message, so it follows Conventional Commits).
 - CI (GitHub Actions, `.github/workflows/ci.yml`) on every PR. Backend: `ruff format --check`, `ruff check`, `pyright`, `pytest` with an 80% coverage gate. Frontend: Prettier check, oxlint, `tsc` + build (frontend tests join once they exist). Merge only when every check is green.
 - Pre-commit hooks (ruff, formatter) to catch issues locally.
@@ -172,4 +173,4 @@ Architecture decisions that are hard to reverse get a short ADR in `docs/adr/`.
 
 ## 8. Definition of done
 
-A change is done when: it meets the spec, has tests, lint + types + tests pass in CI, the affected spec diagrams in `docs/spec/` and any ADR updated if behaviour or architecture changed, and the PR was reviewed.
+A change is done when: it meets the spec, has tests, lint + types + tests pass in CI, the affected spec diagrams in `docs/spec/` and any ADR updated if behaviour or architecture changed (spec changes agreed with the spec keeper), and the PR was reviewed.

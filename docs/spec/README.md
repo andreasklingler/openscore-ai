@@ -60,6 +60,7 @@ Cross-cutting pages:
 
 - [Score model](score-model.md): the typed data at the centre of everything
 - [Deployment](deployment.md): containers, storage and jobs
+- [Work packages](work-packages.md): the implementation plan, in order
 
 ## Scope
 
