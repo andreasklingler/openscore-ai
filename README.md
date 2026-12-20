@@ -44,9 +44,15 @@ cd backend
 python -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -e ".[dev]"
+alembic upgrade head             # create or migrate the database
 uvicorn app.main:app --reload    # http://localhost:8000
+python -m app.worker_main        # job worker, in a second terminal
 pytest                           # run tests
 ```
+
+The API stores uploads and creates jobs; the worker picks them up from the
+database and runs the pipeline. Stop the worker with Ctrl+C: it finishes the
+current job first.
 
 Health check: `GET http://localhost:8000/api/health` returns `{"status": "ok"}`.
 
