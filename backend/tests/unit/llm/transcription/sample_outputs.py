@@ -1,0 +1,63 @@
+"""Small, valid AI outputs for tests, built as JSON-like data so tests can break one field."""
+
+from collections.abc import Sequence
+
+from pydantic import JsonValue
+
+from app.llm.transcription.output_schema import PageTranscriptionOutput
+
+type JsonObject = dict[str, JsonValue]
+
+
+def sample_box() -> JsonObject:
+    return {"x0": 0.1, "y0": 0.2, "x1": 0.3, "y1": 0.4}
+
+
+def sample_note_output() -> JsonObject:
+    return {
+        "kind": "note",
+        "pitch": "F#4",
+        "note_value": "quarter",
+        "dots": 0,
+        "tied_to_next": False,
+        "box": sample_box(),
+        "confidence": 0.9,
+        "alternatives": [],
+    }
+
+
+def sample_rest_output() -> JsonObject:
+    return {
+        "kind": "rest",
+        "note_value": "half",
+        "dots": 1,
+        "is_full_measure": False,
+        "box": sample_box(),
+        "confidence": 0.8,
+        "alternatives": [],
+    }
+
+
+def sample_measure_output(*, events: Sequence[JsonValue]) -> JsonObject:
+    return {
+        "printed_number": None,
+        "time_signature": None,
+        "key_signature": None,
+        "clef": None,
+        "box": sample_box(),
+        "confidence": 0.95,
+        "events": list(events),
+    }
+
+
+def sample_page_output(*, measures: Sequence[JsonValue]) -> JsonObject:
+    return {"measures": list(measures)}
+
+
+def sample_one_note_page() -> JsonObject:
+    measure = sample_measure_output(events=[sample_note_output()])
+    return sample_page_output(measures=[measure])
+
+
+def validated(page_output: JsonObject) -> PageTranscriptionOutput:
+    return PageTranscriptionOutput.model_validate(page_output)
