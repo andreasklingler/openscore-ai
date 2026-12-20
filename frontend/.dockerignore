@@ -1,5 +1,6 @@
-node_modules
-dist
+**/node_modules
+**/dist
+coverage
 # Local env files: Vite would build their VITE_* values into the image.
 .env*
 Dockerfile

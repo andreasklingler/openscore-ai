@@ -61,7 +61,8 @@ jobs:
         run: npm run lint
       - name: Type check and build
         run: npm run build
-<<<<<<< HEAD
+      - name: Tests with coverage
+        run: npm run test:coverage
 
   docker:
     runs-on: ubuntu-latest
@@ -90,7 +91,3 @@ jobs:
       - name: Stop and remove containers and volume
         if: always()
         run: docker compose down --volumes
-=======
-      - name: Tests with coverage
-        run: npm run test:coverage
->>>>>>> origin/main
