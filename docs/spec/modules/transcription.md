@@ -193,12 +193,18 @@ flowchart TD
   - assigns element ids from the page, not from the running index:
     `P1-pg3-m2-v1-e4` is part 1, page 3, second measure on that page,
     voice 1, fourth event. Retrying one page never changes ids on others.
-- `assemble_score_from_pages` is pure domain code:
+- `assemble_score_from_pages(pages, part_identity)` is pure domain code:
+  - builds one `Part` from `PartIdentity` (element id and name, e.g. `P1`);
+    title and composer stay empty in v1;
+  - rejects two pages with the same page number;
   - orders pages by page number and skips `FailedPage`s;
   - gives measures a running `index` across the remaining pages;
   - keeps ties that run over a page break;
   - copies signatures only where printed. Conflicts stay for
     [rule checks](../stages/4-rule-checks.md).
+  - raises `NoMeasuresToAssembleError` when no page holds a measure. The worker
+    checks for all pages failed and no music found first, so this only marks
+    a caller bug.
 - The service turns every `FailedPage` into a page-level `ReviewIssue` that
   points at the page number. Retrying the page re-runs assembly and replays
   the accepted fixes (see [review](review.md#retrying-a-page)); indexes after
