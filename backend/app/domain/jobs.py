@@ -1,6 +1,17 @@
-"""The states a job and its pages go through."""
+"""Jobs and their pages: the states they go through and what is stored about them."""
 
+from dataclasses import dataclass
+from datetime import datetime
 from enum import StrEnum
+from http import HTTPStatus
+from typing import NewType
+from uuid import UUID
+
+from app.domain.errors import ErrorCode, OpenScoreError
+from app.domain.score.provenance import FIRST_PAGE_NUMBER
+from app.domain.validation import InvalidDomainValueError, require_at_least
+
+JobId = NewType("JobId", UUID)
 
 
 class JobState(StrEnum):
@@ -39,3 +50,94 @@ class PageFailureReason(StrEnum):
     PROVIDER_UNAVAILABLE = "provider_unavailable"
     REQUEST_REJECTED = "request_rejected"
     OUTPUT_TRUNCATED = "output_truncated"
+
+
+class JobFailureReason(StrEnum):
+    """Why a job failed. Shown to the user, so a failed job explains itself."""
+
+    PDF_UNREADABLE = "pdf_unreadable"
+    ALL_PAGES_FAILED = "all_pages_failed"
+    NO_MUSIC_FOUND = "no_music_found"
+    INTERNAL_ERROR = "internal_error"
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Job:
+    """One uploaded PDF and how far its conversion got.
+
+    Attributes:
+        id: Unique id of the job.
+        upload_file_name: The file name the user uploaded, shown in the job list.
+        pdf_sha256: Hex SHA-256 of the PDF; the PDF's key in the file store.
+        state: Where the job is in its lifecycle.
+        failure_reason: Why the job failed. Set exactly when `state` is `failed`.
+        page_count: Number of pages in the PDF, unknown until the pages are prepared.
+        tokens_used: AI tokens spent on this job so far, failed attempts included.
+        created_at: When the job was created, in UTC.
+        updated_at: When the job last changed, in UTC.
+    """
+
+    id: JobId
+    upload_file_name: str
+    pdf_sha256: str
+    state: JobState
+    failure_reason: JobFailureReason | None
+    page_count: int | None
+    tokens_used: int
+    created_at: datetime
+    updated_at: datetime
+
+    def __post_init__(self) -> None:
+        """Check that the failure reason matches the state and the counts are not negative."""
+        is_failed = self.state is JobState.FAILED
+        has_failure_reason = self.failure_reason is not None
+        if is_failed != has_failure_reason:
+            message = f"a job has a failure reason exactly when it failed, state {self.state}"
+            raise InvalidDomainValueError(message)
+        if self.page_count is not None:
+            require_at_least(field_name="page_count", value=self.page_count, minimum=1)
+        require_at_least(field_name="tokens_used", value=self.tokens_used, minimum=0)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class JobPage:
+    """One page of a job and how far its transcription got.
+
+    Attributes:
+        job_id: The job the page belongs to.
+        page_number: The page in the uploaded PDF, counted from 1.
+        image_sha256: Hex SHA-256 of the prepared page image; its key in the file store.
+        status: Where the page is in transcription.
+        failure_reason: Why the page could not be read. Set exactly when `status` is `failed`.
+    """
+
+    job_id: JobId
+    page_number: int
+    image_sha256: str
+    status: PageStatus
+    failure_reason: PageFailureReason | None
+
+    def __post_init__(self) -> None:
+        """Check the page number and that the failure reason matches the status."""
+        require_at_least(
+            field_name="page_number", value=self.page_number, minimum=FIRST_PAGE_NUMBER
+        )
+        is_failed = self.status is PageStatus.FAILED
+        has_failure_reason = self.failure_reason is not None
+        if is_failed != has_failure_reason:
+            message = f"a page has a failure reason exactly when it failed, status {self.status}"
+            raise InvalidDomainValueError(message)
+
+
+class JobNotFoundError(OpenScoreError):
+    """No job has the requested id."""
+
+    error_code = ErrorCode.NOT_FOUND
+    http_status = HTTPStatus.NOT_FOUND
+
+
+class JobPageNotFoundError(OpenScoreError):
+    """The job has no page with the requested number."""
+
+    error_code = ErrorCode.NOT_FOUND
+    http_status = HTTPStatus.NOT_FOUND

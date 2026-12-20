@@ -73,3 +73,21 @@ def test_settings_read_data_directory_from_environment(monkeypatch: pytest.Monke
     settings = AppSettings()
 
     assert settings.data_directory == Path("/var/lib/openscore")
+
+
+def test_settings_default_to_a_sqlite_file_in_the_working_directory(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("OPENSCORE_DATABASE_URL", raising=False)
+
+    settings = AppSettings()
+
+    assert settings.database_url == "sqlite:///./openscore.db"
+
+
+def test_settings_read_database_url_from_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("OPENSCORE_DATABASE_URL", "sqlite:///data/jobs.db")
+
+    settings = AppSettings()
+
+    assert settings.database_url == "sqlite:///data/jobs.db"
