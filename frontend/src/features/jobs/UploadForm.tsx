@@ -1,4 +1,4 @@
-import { type ChangeEvent, type FormEvent, useRef, useState } from 'react'
+import { type ChangeEvent, type FormEvent, useState } from 'react'
 
 import styles from './UploadForm.module.css'
 import { uploadErrorMessage } from './uploadErrorMessage.ts'
@@ -9,7 +9,8 @@ const FILE_INPUT_ID = 'sheet-pdf'
 /** Pick a PDF of a music sheet and upload it; shows the backend's message if it is rejected. */
 export function UploadForm() {
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
-  const formRef = useRef<HTMLFormElement>(null)
+  // A new key mounts a fresh, empty file input after a successful upload.
+  const [fileInputKey, setFileInputKey] = useState(0)
   const uploadMutation = useUploadPdf()
 
   function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
@@ -20,7 +21,7 @@ export function UploadForm() {
 
   function clearSelectedFile() {
     setSelectedFile(null)
-    formRef.current?.reset()
+    setFileInputKey((previousKey) => previousKey + 1)
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -34,9 +35,10 @@ export function UploadForm() {
   const isUploadDisabled = selectedFile === null || uploadMutation.isPending
 
   return (
-    <form ref={formRef} className={styles.form} onSubmit={handleSubmit}>
+    <form className={styles.form} onSubmit={handleSubmit}>
       <label htmlFor={FILE_INPUT_ID}>PDF of a music sheet</label>
       <input
+        key={fileInputKey}
         id={FILE_INPUT_ID}
         type="file"
         accept="application/pdf,.pdf"

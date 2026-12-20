@@ -2,24 +2,30 @@ import { JobListItem } from './JobListItem.tsx'
 import styles from './JobList.module.css'
 import { useJobs } from './useJobs.ts'
 
-/** All uploaded PDFs, newest first, with live page progress. */
+const LOAD_FAILURE_MESSAGE = 'The uploads could not be loaded. Check that the backend is running.'
+
+/**
+ * All uploaded PDFs, newest first, with live page progress. A failed poll keeps the last list
+ * on screen and shows the error above it.
+ */
 export function JobList() {
   const jobsQuery = useJobs()
 
   if (jobsQuery.isPending) {
     return <p>Loading uploads…</p>
   }
-  if (jobsQuery.isError) {
-    return <p role="alert">The uploads could not be loaded. Check that the backend is running.</p>
-  }
-  if (jobsQuery.data.length === 0) {
-    return <p>No uploads yet.</p>
-  }
+  const jobs = jobsQuery.data ?? []
   return (
-    <ul className={styles.jobs} aria-label="Uploads">
-      {jobsQuery.data.map((job) => (
-        <JobListItem key={job.id} job={job} />
-      ))}
-    </ul>
+    <>
+      {jobsQuery.isError && <p role="alert">{LOAD_FAILURE_MESSAGE}</p>}
+      {jobsQuery.isSuccess && jobs.length === 0 && <p>No uploads yet.</p>}
+      {jobs.length > 0 && (
+        <ul className={styles.jobs} aria-label="Uploads">
+          {jobs.map((job) => (
+            <JobListItem key={job.id} job={job} />
+          ))}
+        </ul>
+      )}
+    </>
   )
 }

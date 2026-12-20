@@ -6,12 +6,13 @@ import { stubFetchWithResponses } from './testing/fakeFetch.ts'
 import { renderWithQueryClient } from './testing/renderWithQueryClient.tsx'
 
 describe('App', () => {
-  it('shows the upload form and the uploads', async () => {
+  it('shows the backend status, the upload form and the uploads', async () => {
     stubFetchWithResponses([{ status: 200, body: { jobs: [], status: 'ok' } }])
 
     renderWithQueryClient(<App />)
 
     expect(screen.getByRole('heading', { name: 'Upload a sheet' })).toBeInTheDocument()
     expect(await screen.findByText('No uploads yet.')).toBeInTheDocument()
+    expect(await screen.findByText('ok')).toBeInTheDocument()
   })
 })

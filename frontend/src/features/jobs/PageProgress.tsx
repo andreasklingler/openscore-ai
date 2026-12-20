@@ -14,7 +14,7 @@ function describePage(page: PageResponse): string {
   return `${statusLabel}: ${PAGE_FAILURE_REASON_LABELS[page.failure_reason]}`
 }
 
-/** One small badge per page with its status, e.g. "Page 2 Reading". */
+/** One small badge per page with its status, e.g. "Page 2: Reading". */
 export function PageProgress({ pages }: PageProgressProps) {
   return (
     <ol className={styles.pages} aria-label="Pages">

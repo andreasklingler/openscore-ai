@@ -1,15 +1,9 @@
-import { useEffect, useState } from 'react'
-
-import { type BackendStatus, fetchBackendStatus } from './api/health.ts'
 import styles from './App.module.css'
 import { UploadPage } from './features/jobs/UploadPage.tsx'
+import { useBackendStatus } from './useBackendStatus.ts'
 
 export function App() {
-  const [backendStatus, setBackendStatus] = useState<BackendStatus>('checking')
-
-  useEffect(() => {
-    void fetchBackendStatus().then(setBackendStatus)
-  }, [])
+  const backendStatus = useBackendStatus()
 
   return (
     <main className={styles.page}>

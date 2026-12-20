@@ -18,4 +18,10 @@ describe('uploadErrorMessage', () => {
 
     expect(uploadErrorMessage(error)).toBe('The upload failed. Check that the backend is running.')
   })
+
+  it('reports any other error as unexpected', () => {
+    const error = new SyntaxError('Unexpected end of JSON input')
+
+    expect(uploadErrorMessage(error)).toBe('The upload failed unexpectedly.')
+  })
 })
