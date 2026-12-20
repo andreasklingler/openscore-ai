@@ -22,3 +22,16 @@ def test_pitch_keeps_enharmonic_spellings_apart() -> None:
     g_flat = Pitch(step=Step.G, alteration=-1, octave=4)
 
     assert f_sharp != g_flat
+
+
+@pytest.mark.parametrize("octave", [0, 9])
+def test_pitch_accepts_octaves_zero_to_nine(octave: int) -> None:
+    pitch = Pitch(step=Step.C, alteration=0, octave=octave)
+
+    assert pitch.octave == octave
+
+
+@pytest.mark.parametrize("octave", [-1, 10])
+def test_pitch_rejects_octave_outside_zero_to_nine(octave: int) -> None:
+    with pytest.raises(InvalidDomainValueError, match="octave"):
+        Pitch(step=Step.C, alteration=0, octave=octave)
