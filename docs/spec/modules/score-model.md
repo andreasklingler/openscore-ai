@@ -82,6 +82,7 @@ classDiagram
 | `StaffClef` | staff_number, clef | `printed_clefs` holds one per staff, so several staves per part need no change |
 | `Clef` | StrEnum: treble, bass, alto, tenor, treble_octave_down | |
 | `NoteValue` | StrEnum: whole down to sixty_fourth | |
+| `Pitch` | sounding pitch: key signature and earlier accidentals in the measure applied, like MusicXML | |
 | `Pitch.octave` | scientific pitch notation | C4 is middle C |
 | `ElementId` | NewType of str | rules below |
 | `Provenance` | page_number, bounding box, confidence, alternative readings | see [overview](../score-model.md) |
@@ -138,7 +139,8 @@ Dashed lines are later. v1 builds the first two views, because rule checks
 need them anyway.
 
 - `effective_signatures(part)`: the time, key and clefs in force at each
-  measure, carried forward from the last printed ones.
+  measure, carried forward from the last printed ones. A field is `None` while
+  nothing has been printed yet.
 - `timed_events(part)`: every event of every voice line with its
   `ScorePosition` (measure index plus offset in the measure as a `Fraction`).
   Durations are exact fractions, so positions in different parts line up

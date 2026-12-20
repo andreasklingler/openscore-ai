@@ -105,12 +105,13 @@ classDiagram
 | Stored AI result | `StoredTranscription` (output plus provenance) | dataclass |
 | One page, internal | `TranscribedPage` | dataclass |
 | Whole piece | `Score` and the classes above | dataclass |
-| Review | `ReviewIssue`, `SuggestedFix` | dataclass |
-| User decision | `ReviewDecision` | Pydantic (API input) |
+| Review | `ReviewIssue`, `SuggestedFix`, `ReviewDecision` | dataclass |
+| User decision from the browser | `ReviewDecisionRequest` | Pydantic (API input) |
 
 Named conversions, each tested:
 
 - `transcribed_page_from_ai_output`: AI output to internal page model
 - `assemble_score_from_pages`: pages to one `Score`
-- `apply_review_decision`: `Score` plus decision to a new `Score`
+- `review_decision_from_request`: API input to domain decision
+- `apply_suggested_fix`: `Score` plus fix to a new `Score`
 - `musicxml_from_score`, `midi_from_score`: export

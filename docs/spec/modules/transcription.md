@@ -155,6 +155,9 @@ classDiagram
 - always give a best guess, with an honest confidence;
 - give alternatives where unsure, instead of leaving gaps;
 - mark signatures only where they are printed;
+- write sounding pitches, with the key signature and earlier accidentals in
+  the measure applied (like MusicXML), so `F#4` means F sharp even when the
+  sharp is only in the key signature;
 - not correct the music, even if it looks wrong. Correcting is the review's job.
 
 ## What is stored
@@ -212,7 +215,9 @@ one page never ends the job.
 
 ## Open
 
-- Pages in parallel: a small fixed number at once (2) to save time while
-  keeping the budget check reliable.
-- Automatic fallback to a stronger model for hard pages.
-- Batch API (half price, results within hours) for big uploads.
+- Automatic fallback to a stronger model for hard pages: decided once we have
+  measured the models on the evaluation set.
+
+Decided for v1 (Andreas, 2026-12-20): pages are read one at a time, which
+keeps the code and the budget check simple; parallel reading later is a change
+in the service only. No Batch API.
