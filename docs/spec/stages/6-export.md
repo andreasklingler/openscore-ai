@@ -18,6 +18,10 @@ flowchart LR
 
 - Each converter is one named, tested function from our model to the format.
 - Round-trip tests: export to MusicXML, read it back, compare with the score.
+- The MusicXML exporter writes our element ids as MusicXML `id` attributes, so
+  [review](../modules/review.md#element-ids-in-the-drawing) can highlight
+  notes. A test checks that the ids survive.
+- A job is exported from its last score version.
 
 ## Library
 

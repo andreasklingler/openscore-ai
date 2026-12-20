@@ -93,7 +93,7 @@ Architecture decisions that are hard to reverse get a short ADR in `docs/adr/`.
 
 ### API
 - Routers are thin: parse input, call one service, map the result. No business logic in routes.
-- All routes under `/api/v1/...` (see [deployment](spec/deployment.md)). Explicit `response_model` on every route.
+- All routes under `/api/v1/...` (see [deployment](spec/deployment.md)). Explicit `response_model` on every route, except file downloads, which use an explicit `response_class`.
 - Errors: services raise domain exceptions (subclasses of `OpenScoreError` in `core/errors.py`); one exception handler maps them to HTTP responses in a single JSON shape: `{"error": {"code": "...", "message": "..."}}`.
 - Long-running work (multi-stage LLM review) runs as a background job with a status endpoint, not inside one request (see [upload and job lifecycle](spec/stages/1-upload.md)).
 
@@ -122,8 +122,8 @@ Architecture decisions that are hard to reverse get a short ADR in `docs/adr/`.
 
 ### Data and state
 - All HTTP goes through `src/api/` (typed client). No `fetch` in components.
-- Server state via **TanStack Query** *(revisit in spec)*; local UI state via `useState`/`useReducer`. No global store until needed.
-- API types generated from the backend's OpenAPI schema (`openapi-typescript`) *(revisit in spec)* so frontend and backend can't drift.
+- Server state via **TanStack Query** (see the [review module](spec/modules/review.md#api)); local UI state via `useState`/`useReducer`. No global store until needed.
+- API types generated from the backend's OpenAPI schema (`openapi-typescript`) so frontend and backend can't drift.
 
 ### Styling and accessibility
 - Styling approach: CSS Modules *(revisit in spec)* (alternative: Tailwind).

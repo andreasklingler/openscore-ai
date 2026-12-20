@@ -28,6 +28,8 @@ stateDiagram-v2
     preparing --> transcribing
     transcribing --> checking
     checking --> ready_for_review
+    ready_for_review --> retrying_page
+    retrying_page --> ready_for_review
     ready_for_review --> reviewed
     preparing --> failed
     checking --> failed

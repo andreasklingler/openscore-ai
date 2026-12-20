@@ -11,7 +11,7 @@ flowchart LR
         web[Frontend<br/>static files]
         api[Backend API<br/>FastAPI]
         worker[Job worker<br/>runs the pipeline]
-        db[(Database<br/>jobs, scores, issues,<br/>stored AI results)]
+        db[(Database<br/>jobs, score versions,<br/>decisions, stored AI results)]
         storage[(File storage<br/>PDFs, page images)]
     end
     ai[(AI provider)]

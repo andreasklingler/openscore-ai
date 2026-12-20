@@ -198,7 +198,8 @@ flowchart TD
   - copies signatures only where printed. Conflicts stay for
     [rule checks](../stages/4-rule-checks.md).
 - The service turns every `FailedPage` into a page-level `ReviewIssue` that
-  points at the page number. Retrying the page re-runs assembly; indexes after
+  points at the page number. Retrying the page re-runs assembly and replays
+  the accepted fixes (see [review](review.md#retrying-a-page)); indexes after
   it may shift, ids don't.
 
 ## Errors
