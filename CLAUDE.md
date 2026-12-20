@@ -13,7 +13,8 @@ Full text: [docs/conventions.md](docs/conventions.md). When in doubt, the full t
 ## Must-follow rules
 
 - **Readable over short.** Descriptive class and function names. Split work into named, explicit steps instead of compact one-liners.
-- **Few arguments.** At most 3 parameters per function; group more into a dataclass. Keyword-only arguments for anything non-obvious.
+- **Few arguments.** At most 3 parameters per function; group more into a dataclass.
+- **Keyword arguments at call sites.** Call functions with named arguments (`f(variable=variable)`), except simple single-argument ones. Variables at the call site should have the same name as the parameter, unless another name is clearly more readable.
 - **Data models first.** Each abstraction level of a music sheet has its own typed models. Pydantic at boundaries (API input, LLM output, files, config); `@dataclass(frozen=True, slots=True)` internally. Conversions between levels are named, tested functions.
 - **Strict typing.** Python: pyright strict. TypeScript: strict. No `Any`, `cast`, `# type: ignore`, `any` or `!` unless unavoidable, and then with a comment explaining why.
 - **Every check passes.** ruff (lint + format), pyright, pytest with coverage, oxlint, Prettier and `tsc` must be green. CI blocks the merge otherwise.

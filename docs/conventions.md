@@ -18,7 +18,9 @@ Solo project for now; rules are still written down explicitly so AI agents follo
 - Readability over cleverness. Code is written for the next reader, not the compiler.
 - **Descriptive names over short names.** Prefer `extract_measures_from_staff_region()` to `proc()`. Longer class and function names are fine if they say exactly what the thing is or does.
 - **Explicit steps over compact code.** Split work into named intermediate steps (well-named local variables or helper functions) instead of chaining, nesting or one-liners. Shorter is not better if it is harder to read.
-- **Few function arguments.** Aim for at most 3 parameters (excluding `self`). When more are needed, group related values into a dataclass (parameter object). Use keyword-only arguments (`*`) for anything beyond the first obvious one.
+- **Few function arguments.** Aim for at most 3 parameters (excluding `self`). When more are needed, group related values into a dataclass (parameter object).
+- **Call functions with keyword arguments.** Pass arguments by name, e.g. `build_measures(symbols=symbols, time_signature=time_signature)`. Positional calls are fine only for simple, obvious functions with a single argument (e.g. `len(items)`, `Path(raw_path)`). Mark parameters keyword-only (`*`) in our own definitions so this is enforced.
+- **Same name inside and outside.** Ideally a variable at the call site has the same name as the parameter it is passed to (`f(variable=variable)`). Deviate only when a different name makes the calling code clearly more readable.
 - Small units: functions do one thing; aim for < 40 lines per function, < 400 lines per module.
 - No dead code, no commented-out code, no speculative abstractions (YAGNI). Abstract on the third repetition, not the first.
 - Pure logic is separated from I/O (HTTP, files, LLM calls) so it can be tested without mocks.
