@@ -10,6 +10,8 @@ from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ENVIRONMENT_VARIABLE_PREFIX = "OPENSCORE_"
+# A SQLite file in the working directory; Docker points this into the data volume.
+DEFAULT_DATABASE_URL = "sqlite:///./openscore.db"
 
 # Relative paths are resolved against the working directory; Docker mounts a volume here.
 DEFAULT_DATA_DIRECTORY = Path("data")
@@ -48,6 +50,7 @@ class AppSettings(BaseSettings):
     log_level: LogLevel = LogLevel.INFO
     log_format: LogFormat = LogFormat.TEXT
     data_directory: Path = DEFAULT_DATA_DIRECTORY
+    database_url: str = DEFAULT_DATABASE_URL
     # Optional so the API starts without a key; creating the LLM client fails without one.
     openai_api_key: SecretStr | None = None
 

@@ -31,3 +31,6 @@ Thumbs.db
 
 # Local data (uploaded PDFs, page images)
 backend/data/
+
+# Local SQLite databases
+*.db

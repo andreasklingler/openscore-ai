@@ -5,9 +5,11 @@ description = "Backend for OpenScore AI: ingest handwritten sheets, review them 
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "alembic>=1.13",
     "fastapi>=0.115",
     "openai>=3.74",
     "pydantic-settings>=2.6",
+    "sqlalchemy>=2.0.30",
     # Starlette >= 1.7 types TestClient against httpx2.
     "starlette>=1.7",
     "uvicorn[standard]>=0.30",
