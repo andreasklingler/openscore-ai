@@ -75,7 +75,8 @@ class LlmRequest:
     """
 
     model: str
-    temperature: float
+    # None leaves the temperature out of the call, for models that reject the parameter.
+    temperature: float | None
     prompt_version: PromptVersion
     instructions: str = field(repr=False)
     page_image: LlmImage

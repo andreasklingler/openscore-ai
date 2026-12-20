@@ -1,7 +1,8 @@
-"""Errors of one LLM call (see the errors table in docs/spec/modules/transcription.md).
+"""Errors of LLM calls and stages (see the errors table in docs/spec/modules/transcription.md).
 
-Every error carries the tokens the failed attempt used, so they count toward the sheet budget.
-The transcription service catches them per page, so one failed page never ends the job.
+Every `LlmCallError` carries the tokens the failed attempt used, so they count toward the sheet
+budget. The stage errors at the end of this module are raised when a stage gives up. The
+transcription service catches all of them per page, so one failed page never ends the job.
 """
 
 from http import HTTPStatus
@@ -49,3 +50,17 @@ class LlmRequestRejectedError(LlmCallError):
 
 class LlmOutputTruncatedError(LlmCallError):
     """The output hit `max_output_tokens`. Not retried: the same request would cut off again."""
+
+
+class InvalidLlmOutputError(OpenScoreError):
+    """The AI output did not match the output schema, also after the last retry."""
+
+    error_code: ClassVar[ErrorCode] = ErrorCode.LLM_OUTPUT_INVALID
+    http_status: ClassVar[HTTPStatus] = HTTPStatus.BAD_GATEWAY
+
+
+class SheetBudgetExceededError(OpenScoreError):
+    """The sheet used up its token budget, so no further attempt is started."""
+
+    error_code: ClassVar[ErrorCode] = ErrorCode.SHEET_BUDGET_EXCEEDED
+    http_status: ClassVar[HTTPStatus] = HTTPStatus.SERVICE_UNAVAILABLE

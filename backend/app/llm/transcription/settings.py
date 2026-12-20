@@ -1,0 +1,49 @@
+"""The settings the transcription stage reads, taken from `AppSettings`."""
+
+from dataclasses import dataclass
+
+from app.core.config import AppSettings
+from app.domain.validation import require_at_least
+
+MINIMUM_ATTEMPTS = 1
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class TranscriptionSettings:
+    """Model, parameters and limits of reading one page.
+
+    Attributes:
+        model: The model name sent to the provider.
+        temperature: The sampling temperature, 0 for repeatable extraction; None leaves it
+            out of the call, for models that reject the parameter.
+        max_output_tokens: The output limit of one attempt, reasoning tokens included.
+        timeout_seconds: How long one attempt may take.
+        max_attempts: Attempts per page, the first one included.
+        retry_base_delay_seconds: The wait before the first retry; it doubles before each
+            further retry.
+    """
+
+    model: str
+    temperature: float | None
+    max_output_tokens: int
+    timeout_seconds: float
+    max_attempts: int
+    retry_base_delay_seconds: float
+
+    def __post_init__(self) -> None:
+        """Require at least one attempt, so the stage always calls the model once."""
+        require_at_least(
+            field_name="max_attempts", value=self.max_attempts, minimum=MINIMUM_ATTEMPTS
+        )
+
+
+def transcription_settings_from_app_settings(*, settings: AppSettings) -> TranscriptionSettings:
+    """Pick the transcription settings out of the application settings."""
+    return TranscriptionSettings(
+        model=settings.transcription_model,
+        temperature=settings.transcription_temperature,
+        max_output_tokens=settings.transcription_max_output_tokens,
+        timeout_seconds=settings.transcription_timeout_seconds,
+        max_attempts=settings.transcription_max_attempts,
+        retry_base_delay_seconds=settings.transcription_retry_base_delay_seconds,
+    )
