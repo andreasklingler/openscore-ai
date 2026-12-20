@@ -7,7 +7,14 @@ requires-python = ">=3.12"
 dependencies = [
     "alembic>=1.13",
     "fastapi>=0.115",
+    # Pinned: the renderer and the PNG encoder decide the page image bytes, whose hashes are
+    # the cache keys of stored AI results. A new version means new hashes and new AI calls
+    # (docs/adr/0004). Upgrade both on purpose only.
+    "pillow==13.0.0",
     "pydantic-settings>=2.6",
+    "pypdfium2==5.15.2",
+    # FastAPI needs it to parse multipart uploads.
+    "python-multipart>=0.0.20",
     "sqlalchemy>=2.0.30",
     # Starlette >= 1.7 types TestClient against httpx2.
     "starlette>=1.7",

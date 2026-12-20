@@ -1,0 +1,127 @@
+"""Job use cases of the API: create a job from an uploaded PDF, read jobs and their pages."""
+
+from dataclasses import dataclass
+
+from sqlalchemy.orm import Session, sessionmaker
+
+from app.core.config import BYTES_PER_MEGABYTE, AppSettings
+from app.domain.jobs import Job, JobId, JobPage
+from app.domain.uploads import InvalidUploadError
+from app.services.page_preparation import count_pdf_pages
+from app.storage.file_store import FileStore
+from app.storage.job_repository import JobRepository, NewJob
+from app.storage.page_repository import PageRepository
+from app.storage.tables import UPLOAD_FILE_NAME_MAX_LENGTH
+
+FALLBACK_UPLOAD_FILE_NAME = "upload.pdf"
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class PdfUpload:
+    """A file as the user uploaded it, before it is checked.
+
+    Attributes:
+        file_name: The name the browser sent, if any. Only shown in the job list.
+        content: The file's bytes, at most one byte more than the upload limit.
+    """
+
+    file_name: str | None
+    content: bytes
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class JobWithPages:
+    """A job together with its pages, in page order (empty until the pages are prepared).
+
+    Attributes:
+        job: The job.
+        pages: Its pages, in page order.
+    """
+
+    job: Job
+    pages: tuple[JobPage, ...]
+
+
+class JobService:
+    """Creates jobs from uploads and reads jobs with their pages."""
+
+    def __init__(
+        self,
+        *,
+        session_factory: sessionmaker[Session],
+        file_store: FileStore,
+        settings: AppSettings,
+    ) -> None:
+        """Use `session_factory` for the database, `file_store` for the PDFs, and the limits."""
+        self._session_factory = session_factory
+        self._file_store = file_store
+        self._settings = settings
+
+    def create_job_from_upload(self, upload: PdfUpload) -> JobWithPages:
+        """Check the upload, store the PDF and create a job in state `uploaded`.
+
+        The worker picks the job up from the database. Uploading the same PDF again creates a
+        new job; its pages then come from the stored AI results.
+
+        Raises:
+            InvalidUploadError: The file is too large, has too many pages or is not a PDF.
+        """
+        self._check_upload_size(upload)
+        self._check_upload_page_count(upload)
+        pdf_hash = self._file_store.save_pdf(pdf_bytes=upload.content)
+        new_job = NewJob(
+            upload_file_name=display_file_name(upload.file_name),
+            pdf_sha256=pdf_hash.sha256_hex,
+        )
+        with self._session_factory() as session:
+            job = JobRepository(session=session).create_job(new_job)
+            session.commit()
+        return JobWithPages(job=job, pages=())
+
+    def get_job_with_pages(self, job_id: JobId) -> JobWithPages:
+        """Return the job with its pages, or raise `JobNotFoundError`."""
+        with self._session_factory() as session:
+            job = JobRepository(session=session).get_job(job_id)
+            pages = PageRepository(session=session).list_pages(job_id)
+        return JobWithPages(job=job, pages=tuple(pages))
+
+    def list_jobs_with_pages_newest_first(self) -> list[JobWithPages]:
+        """Return every job with its pages, the most recently created job first."""
+        jobs_with_pages: list[JobWithPages] = []
+        with self._session_factory() as session:
+            page_repository = PageRepository(session=session)
+            for job in JobRepository(session=session).list_jobs_newest_first():
+                pages = page_repository.list_pages(job.id)
+                jobs_with_pages.append(JobWithPages(job=job, pages=tuple(pages)))
+        return jobs_with_pages
+
+    def _check_upload_size(self, upload: PdfUpload) -> None:
+        """Raise `InvalidUploadError` if the upload is larger than the configured limit."""
+        max_upload_bytes = self._settings.max_upload_bytes
+        if len(upload.content) > max_upload_bytes:
+            max_megabytes = max_upload_bytes // BYTES_PER_MEGABYTE
+            message = f"The file is larger than {max_megabytes} MB."
+            raise InvalidUploadError(message=message)
+
+    def _check_upload_page_count(self, upload: PdfUpload) -> None:
+        """Raise `InvalidUploadError` if the upload is not a PDF or has too many pages."""
+        page_count = count_pdf_pages(upload.content)
+        max_upload_pages = self._settings.max_upload_pages
+        if page_count > max_upload_pages:
+            message = f"The PDF has {page_count} pages; at most {max_upload_pages} are allowed."
+            raise InvalidUploadError(message=message)
+
+
+def display_file_name(raw_file_name: str | None) -> str:
+    """The upload's file name as shown in the job list: without folders, and not too long.
+
+    Some browsers send a full Windows path (`C:` and folders); only the last part is kept. A
+    missing or empty name becomes `upload.pdf`.
+    """
+    if raw_file_name is None:
+        return FALLBACK_UPLOAD_FILE_NAME
+    name_without_folders = raw_file_name.replace("\\", "/").rsplit("/", maxsplit=1)[-1]
+    trimmed_name = name_without_folders.strip()
+    if trimmed_name == "":
+        return FALLBACK_UPLOAD_FILE_NAME
+    return trimmed_name[:UPLOAD_FILE_NAME_MAX_LENGTH]

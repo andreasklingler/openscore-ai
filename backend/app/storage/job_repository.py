@@ -141,6 +141,45 @@ class JobRepository:
         self._session.refresh(row)
         return _job_from_row(row)
 
+    def claim_oldest_uploaded_job(self) -> Job | None:
+        """Move the oldest `uploaded` job to `preparing` and return it; `None` if there is none.
+
+        Claiming is one conditional `UPDATE`: it only changes a job that is still `uploaded`,
+        so a job is never claimed twice, even by two workers.
+        """
+        oldest_uploaded_job_id = (
+            select(JobRow.id)
+            .where(JobRow.state == JobState.UPLOADED)
+            .order_by(JobRow.created_at, JobRow.id)
+            .limit(1)
+            .scalar_subquery()
+        )
+        claim_statement = (
+            update(JobRow)
+            .where(JobRow.id == oldest_uploaded_job_id, JobRow.state == JobState.UPLOADED)
+            .values(state=JobState.PREPARING, updated_at=self._clock())
+            .returning(JobRow)
+        )
+        claimed_row = self._session.scalars(claim_statement).one_or_none()
+        if claimed_row is None:
+            return None
+        return _job_from_row(claimed_row)
+
+    def return_preparing_jobs_to_uploaded(self) -> list[JobId]:
+        """Move every job left in `preparing` back to `uploaded`, and return their ids.
+
+        Run when the worker starts: a job is only `preparing` while a worker runs it, so one
+        found at start was interrupted by a crash and is prepared again from the start.
+        """
+        reset_statement = (
+            update(JobRow)
+            .where(JobRow.state == JobState.PREPARING)
+            .values(state=JobState.UPLOADED, updated_at=self._clock())
+            .returning(JobRow.id)
+        )
+        returned_job_ids = self._session.scalars(reset_statement).all()
+        return [JobId(job_id) for job_id in returned_job_ids]
+
     def _load_row(self, job_id: JobId) -> JobRow:
         """The row of the job with `job_id`, or raise `JobNotFoundError`."""
         row = self._session.get(JobRow, job_id)

@@ -20,6 +20,7 @@ class ErrorCode(StrEnum):
     """
 
     INVALID_REQUEST = "invalid_request"
+    INVALID_UPLOAD = "invalid_upload"
     NOT_FOUND = "not_found"
     METHOD_NOT_ALLOWED = "method_not_allowed"
     INTERNAL_ERROR = "internal_error"
