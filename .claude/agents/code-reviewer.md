@@ -40,7 +40,7 @@ This is the reading order, not severity: a correctness bug is always **must fix*
    with the spec keeper.
 
 Run the checks (`ruff`, `pyright`, `pytest` in `backend/`; `npm run format:check`, `npm run lint`,
-`npm run build` in `frontend/`) when dependencies are installed, and report failures.
+`npm run build`, `npm run test:coverage` in `frontend/`) when dependencies are installed, and report failures.
 
 ## Output
 

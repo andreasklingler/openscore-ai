@@ -129,7 +129,7 @@ Architecture decisions that are hard to reverse get a short ADR in `docs/adr/`.
 ### Data and state
 - All HTTP goes through `src/api/` (typed client). No `fetch` in components.
 - Server state via **TanStack Query** (see the [review module](spec/modules/review.md#api)); local UI state via `useState`/`useReducer`. No global store until needed.
-- API types generated from the backend's OpenAPI schema (`openapi-typescript`) so frontend and backend can't drift.
+- API types generated from the backend's OpenAPI schema (`openapi-typescript`) so frontend and backend can't drift. After a backend API change, run `python -m app.openapi_schema_export ../frontend/openapi.json` in `backend/` and `npm run api:generate` in `frontend/`, and commit both files; CI fails while either is stale. The generator lives in `frontend/tools/api-type-generator/` with its own lockfile, because `openapi-typescript` needs TypeScript 5 while the app builds with TypeScript 7.
 
 ### Styling and accessibility
 - Styling approach: CSS Modules *(revisit in spec)* (alternative: Tailwind).
@@ -143,7 +143,7 @@ Architecture decisions that are hard to reverse get a short ADR in `docs/adr/`.
 - Unit tests never hit the network or real LLM APIs. LLM calls are faked via the provider interface or recorded fixtures.
 - Test names describe behaviour: `test_export_rejects_unreviewed_sheet`.
 - Arrange / Act / Assert structure; one behaviour per test; no logic (loops/ifs) in tests.
-- Coverage is enforced in CI (merge blocked below threshold). Threshold: 80% lines on the backend; frontend threshold set once frontend tests exist.
+- Coverage is enforced in CI (merge blocked below threshold). Threshold: 80% lines on the backend and on the frontend.
 - Sample sheets for tests live in `backend/tests/fixtures/` and contain no real personal data.
 
 ## 6. LLM-call conventions
@@ -169,7 +169,7 @@ Architecture decisions that are hard to reverse get a short ADR in `docs/adr/`.
 - PRs: small and focused (aim < 400 changed lines), description says *what* and *why*, links the issue/spec section. Feature work follows the [work packages](spec/work-packages.md): one package per PR.
 - **Spec keeper:** one agent owns `docs/spec/` and keeps the design consistent. When implementation shows the spec is wrong or unclear, the developer discusses it with the keeper first. The agreed change then goes into the spec, either in the feature PR or in a small `docs:` PR by the keeper. Changes to what the product does go to Andreas first. Spec PRs follow the same merge rule as other PRs.
 - Merge strategy: **squash merge** (one commit per PR on `main`; the PR title becomes the commit message, so it follows Conventional Commits).
-- CI (GitHub Actions, `.github/workflows/ci.yml`) on every PR. Backend: `ruff format --check`, `ruff check`, `pyright`, `pytest` with an 80% coverage gate. Frontend: Prettier check, oxlint, `tsc` + build (frontend tests join once they exist). Merge only when every check is green.
+- CI (GitHub Actions, `.github/workflows/ci.yml`) on every PR. Backend: `ruff format --check`, `ruff check`, `pyright`, `pytest` with an 80% coverage gate. Frontend: Prettier check, generated API types up to date, oxlint, `tsc` + build, Vitest with an 80% coverage gate. Merge only when every check is green.
 - Pre-commit hooks (ruff, formatter) to catch issues locally.
 - No secrets committed; `.env` is git-ignored, `.env.example` documents every variable.
 
