@@ -1,5 +1,5 @@
 # Image for the web front: builds the frontend and serves it with nginx, which also forwards
-# /api to the backend API container. Build from frontend/: docker build -t openscore-web frontend
+# /api to the backend API container. Build from frontend/: docker build -t openscore-ai-web frontend
 
 # Step 1: build the static files.
 FROM node:22-alpine AS build

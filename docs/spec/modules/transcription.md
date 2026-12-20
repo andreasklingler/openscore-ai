@@ -218,6 +218,15 @@ needs a new paid call. Storage keeps the output as JSON text; the transcription
 service reads it back with `PageTranscriptionOutput.model_validate_json`, so
 `storage/` never imports `llm/`.
 
+- `TranscriptionCacheKey` and `TranscriptionRecord` (key, output JSON text, call
+  time, tokens) live in `domain/stored_transcriptions.py`, with plain strings
+  for provider and prompt version, because both `storage` and `llm` use them.
+- `StoredTranscriptionRepository` (`find_transcription`, `save_transcription`)
+  keys rows by the canonical JSON text of the key, so a temperature left out of
+  the call (NULL) still matches exactly one row.
+- `llm/transcription/stored_results.py` builds the key from the settings and
+  converts between `StoredTranscription` and `TranscriptionRecord`.
+
 ## Conversion and assembly
 
 ```mermaid

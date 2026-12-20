@@ -1,5 +1,5 @@
 # Image for the backend API and the job worker; docker-compose.yml starts both from it.
-# Build from backend/: docker build -t openscore-backend backend
+# Build from backend/: docker build -t openscore-ai-backend backend
 
 FROM python:3.12-slim
 

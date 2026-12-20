@@ -10,6 +10,7 @@ from sqlalchemy import (
     DateTime,
     Dialect,
     Enum,
+    Float,
     ForeignKey,
     String,
     Text,
@@ -27,6 +28,9 @@ from app.domain.jobs import (
 )
 
 SHA256_HEX_LENGTH = 64
+PROVIDER_NAME_MAX_LENGTH = 50
+MODEL_NAME_MAX_LENGTH = 200
+PROMPT_VERSION_MAX_LENGTH = 200
 
 
 class UtcDateTime(TypeDecorator[datetime]):
@@ -128,3 +132,28 @@ class ScoreVersionRow(TableBase):
     score_format_version: Mapped[int]
     stored_score_json: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(UtcDateTime)
+
+
+class StoredTranscriptionRow(TableBase):
+    """A row of `stored_transcriptions`, see `app.domain.stored_transcriptions.TranscriptionRecord`.
+
+    `cache_key` is the canonical text of all key columns and the primary key, so one key holds
+    one answer. The key parts are also kept as columns, so rows can be read and queried. The
+    key is one text column rather than a unique constraint over the parts, because databases
+    treat NULLs as distinct in unique constraints, and the temperature can be NULL.
+    `output_json` is the AI output as JSON text; only the transcription stage parses it.
+    """
+
+    __tablename__ = "stored_transcriptions"
+
+    cache_key: Mapped[str] = mapped_column(Text, primary_key=True)
+    image_sha256: Mapped[str] = mapped_column(String(SHA256_HEX_LENGTH))
+    provider: Mapped[str] = mapped_column(String(PROVIDER_NAME_MAX_LENGTH))
+    model: Mapped[str] = mapped_column(String(MODEL_NAME_MAX_LENGTH))
+    temperature: Mapped[float | None] = mapped_column(Float)
+    prompt_version: Mapped[str] = mapped_column(String(PROMPT_VERSION_MAX_LENGTH))
+    schema_version: Mapped[int]
+    output_json: Mapped[str] = mapped_column(Text)
+    called_at: Mapped[datetime] = mapped_column(UtcDateTime)
+    input_tokens: Mapped[int]
+    output_tokens: Mapped[int]

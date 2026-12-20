@@ -1,0 +1,373 @@
+{
+  "components": {
+    "schemas": {
+      "Body_upload_job_api_v1_jobs_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "format": "binary",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_job_api_v1_jobs_post",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "JobFailureReason": {
+        "description": "Why a job failed. Shown to the user, so a failed job explains itself.",
+        "enum": [
+          "pdf_unreadable",
+          "all_pages_failed",
+          "no_music_found",
+          "internal_error"
+        ],
+        "title": "JobFailureReason",
+        "type": "string"
+      },
+      "JobListResponse": {
+        "description": "All jobs, newest first.",
+        "properties": {
+          "jobs": {
+            "items": {
+              "$ref": "#/components/schemas/JobResponse"
+            },
+            "title": "Jobs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "jobs"
+        ],
+        "title": "JobListResponse",
+        "type": "object"
+      },
+      "JobResponse": {
+        "description": "A job: its state, why it failed (if it did) and the status of each page.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "failure_reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JobFailureReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "page_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page Count"
+          },
+          "pages": {
+            "items": {
+              "$ref": "#/components/schemas/PageResponse"
+            },
+            "title": "Pages",
+            "type": "array"
+          },
+          "state": {
+            "$ref": "#/components/schemas/JobState"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "upload_file_name": {
+            "title": "Upload File Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "upload_file_name",
+          "state",
+          "failure_reason",
+          "page_count",
+          "created_at",
+          "updated_at",
+          "pages"
+        ],
+        "title": "JobResponse",
+        "type": "object"
+      },
+      "JobState": {
+        "description": "Where a job is in its lifecycle.\n\n`uploaded -> preparing -> transcribing -> ready_for_review -> reviewed`, with\n`ready_for_review <-> retrying_page` for page retries. `preparing` and `transcribing` can end\nin `failed`.",
+        "enum": [
+          "uploaded",
+          "preparing",
+          "transcribing",
+          "ready_for_review",
+          "retrying_page",
+          "reviewed",
+          "failed"
+        ],
+        "title": "JobState",
+        "type": "string"
+      },
+      "PageFailureReason": {
+        "description": "Why a page could not be read.",
+        "enum": [
+          "refused",
+          "invalid_output",
+          "budget_exceeded",
+          "provider_unavailable",
+          "request_rejected",
+          "output_truncated"
+        ],
+        "title": "PageFailureReason",
+        "type": "string"
+      },
+      "PageResponse": {
+        "description": "How far one page of a job got.",
+        "properties": {
+          "failure_reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PageFailureReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "page_number": {
+            "title": "Page Number",
+            "type": "integer"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PageStatus"
+          }
+        },
+        "required": [
+          "page_number",
+          "status",
+          "failure_reason"
+        ],
+        "title": "PageResponse",
+        "type": "object"
+      },
+      "PageStatus": {
+        "description": "Where one page is in transcription. A failed page does not fail the job.",
+        "enum": [
+          "pending",
+          "reading",
+          "ok",
+          "failed",
+          "retry_queued"
+        ],
+        "title": "PageStatus",
+        "type": "string"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "title": "OpenScore AI",
+    "version": "0.1.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/health": {
+      "get": {
+        "description": "Liveness check used by the frontend and deployment tooling.",
+        "operationId": "health_api_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Response Health Api Health Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Health"
+      }
+    },
+    "/api/v1/jobs": {
+      "get": {
+        "description": "List every job with the status of its pages, newest first.",
+        "operationId": "list_jobs_api_v1_jobs_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Jobs",
+        "tags": [
+          "jobs"
+        ]
+      },
+      "post": {
+        "description": "Upload a PDF and create a job for it. The worker starts on it within seconds.\n\nReading stops one byte past the limit, which bounds memory. Starlette has already\nspooled the whole upload to a temporary file by then, so the server or proxy in front\nmust limit the request body size to bound disk use.",
+        "operationId": "upload_job_api_v1_jobs_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_job_api_v1_jobs_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upload Job",
+        "tags": [
+          "jobs"
+        ]
+      }
+    },
+    "/api/v1/jobs/{job_id}": {
+      "get": {
+        "description": "Read one job: its state, failure reason and the status of each page.",
+        "operationId": "get_job_api_v1_jobs__job_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Job",
+        "tags": [
+          "jobs"
+        ]
+      }
+    }
+  }
+}

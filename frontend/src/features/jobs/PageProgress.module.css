@@ -1,0 +1,28 @@
+.pages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.page {
+  padding: 0.125rem 0.5rem;
+  border: 1px solid currentcolor;
+  border-radius: 0.25rem;
+  font-size: 0.875rem;
+}
+
+.page[data-status='reading'],
+.page[data-status='retry_queued'] {
+  border-style: dashed;
+}
+
+.page[data-status='ok'] {
+  color: #2e7d32;
+}
+
+.page[data-status='failed'] {
+  color: #c62828;
+}
