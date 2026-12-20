@@ -69,7 +69,7 @@ Sheets and answer keys for the evaluation can be collected any time; package
 3. Before asking Andreas: the code-reviewer agent reviews the PR against the
    conventions **and** the package's spec pages, and every finding is fixed or
    answered.
-4. CI green. Andreas reviews and merges.
+4. CI green and review conversations resolved: the developer squash-merges.
 
 ## Spec changes
 

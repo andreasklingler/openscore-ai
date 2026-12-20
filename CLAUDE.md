@@ -27,7 +27,7 @@ Full text: [docs/conventions.md](docs/conventions.md). When in doubt, the full t
 
 - Branches: `<type>/<short-topic>` (tool-named `claude/...` branches are the exception). Commits and PR titles: Conventional Commits (`feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `build`, `ci`, `perf`, `style`).
 - Small, focused PRs. Squash merge.
-- Before asking Andreas for review, run the independent review agent (`.claude/agents/code-reviewer.md`) and fix or answer its findings. Andreas does the final review and merges.
+- Run the independent review agent (`.claude/agents/code-reviewer.md`) on every PR and fix or answer its findings. Claude may squash-merge its own PR once the review agent reports no open must-fix finding, every CI check is green and all review conversations are resolved. Andreas can still review any PR, and changes to what the product does go to him first.
 
 ## Commands
 
