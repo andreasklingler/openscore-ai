@@ -20,12 +20,15 @@ class ErrorCode(StrEnum):
     """
 
     INVALID_REQUEST = "invalid_request"
+    INVALID_UPLOAD = "invalid_upload"
     NOT_FOUND = "not_found"
     METHOD_NOT_ALLOWED = "method_not_allowed"
     INTERNAL_ERROR = "internal_error"
     LLM_NOT_CONFIGURED = "llm_not_configured"
     LLM_CALL_FAILED = "llm_call_failed"
     UNSUPPORTED_SCORE_FOR_EXPORT = "unsupported_score_for_export"
+    LLM_OUTPUT_INVALID = "llm_output_invalid"
+    SHEET_BUDGET_EXCEEDED = "sheet_budget_exceeded"
     SCORE_VERSION_CONFLICT = "score_version_conflict"
 
 

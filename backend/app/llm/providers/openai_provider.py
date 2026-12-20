@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from http import HTTPStatus
 from typing import override
 
-from openai import APIConnectionError, APIError, APIStatusError, AsyncOpenAI
+from openai import APIConnectionError, APIError, APIStatusError, AsyncOpenAI, omit
 from openai.types.responses import (
     Response,
     ResponseFormatTextJSONSchemaConfigParam,
@@ -114,13 +114,15 @@ class OpenAiLlmClient:
 
     async def _send_request(self, *, request: LlmRequest) -> Response:
         """Call the Responses API and turn SDK exceptions into our error types."""
+        # A temperature of None is not sent at all; the SDK would send it as null.
+        temperature = omit if request.temperature is None else request.temperature
         try:
             return await self._sdk_client.responses.create(
                 model=request.model,
                 instructions=request.instructions,
                 input=api_input_from_image(page_image=request.page_image),
                 text=api_text_config_from_request(request=request),
-                temperature=request.temperature,
+                temperature=temperature,
                 max_output_tokens=request.max_output_tokens,
                 timeout=request.timeout_seconds,
                 store=False,

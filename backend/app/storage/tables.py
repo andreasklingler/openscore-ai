@@ -18,10 +18,15 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
-from app.domain.jobs import JobFailureReason, JobState, PageFailureReason, PageStatus
+from app.domain.jobs import (
+    UPLOAD_FILE_NAME_MAX_LENGTH,
+    JobFailureReason,
+    JobState,
+    PageFailureReason,
+    PageStatus,
+)
 
 SHA256_HEX_LENGTH = 64
-UPLOAD_FILE_NAME_MAX_LENGTH = 255
 
 
 class UtcDateTime(TypeDecorator[datetime]):

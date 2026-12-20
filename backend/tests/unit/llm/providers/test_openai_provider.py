@@ -2,7 +2,7 @@ import base64
 import json
 import logging
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import httpx2
 import pytest
@@ -162,6 +162,16 @@ async def test_complete_sends_model_limits_and_instructions_without_storing() ->
     assert body["max_output_tokens"] == 4000
     assert body["instructions"] == INSTRUCTIONS
     assert body["store"] is False
+
+
+async def test_complete_leaves_out_a_temperature_of_none() -> None:
+    server = fake_server_answering(status="completed", output=TEXT_OUTPUT, incomplete_reason=None)
+    client = openai_client_for_handler(handler=server.handle)
+    request_without_temperature = replace(example_request(), temperature=None)
+
+    await client.complete(request=request_without_temperature)
+
+    assert "temperature" not in sent_json(server=server)
 
 
 async def test_complete_sends_image_as_base64_data_url() -> None:
