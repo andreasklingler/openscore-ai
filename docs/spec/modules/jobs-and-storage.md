@@ -1,0 +1,124 @@
+# Module: jobs and storage
+
+[Back to deployment](../deployment.md) · [Back to overview](../README.md)
+
+Upload, page preparation, the job worker, and what is stored where. v1 is for
+private use on one server.
+
+## Parts and where they live
+
+```mermaid
+flowchart TD
+    routes[Job routes<br/>api/]
+    job_service[Job service<br/>services/]
+    worker[Worker loop<br/>services/worker.py]
+    pipeline[Page preparation,<br/>transcription service]
+    repos[Repositories<br/>storage/]
+    db[(SQLite<br/>Docker volume)]
+    files[(Files<br/>Docker volume)]
+
+    routes --> job_service --> repos
+    worker --> pipeline --> repos
+    repos --> db
+    repos --> files
+```
+
+- New layer `storage/`: repositories that load and save. Dependency direction:
+  `services -> storage -> domain`. Only `storage/` knows the database. (Added
+  to conventions §2.)
+- SQLAlchemy rows exist only inside `storage/`. Repositories return domain
+  dataclasses, or plain JSON text where the type belongs to another layer
+  (the AI output, which the transcription service validates).
+- JSON documents are `Text` columns, read back through Pydantic
+  (`StoredScore.model_validate_json`): data from the database is boundary
+  data. No SQLAlchemy `JSON` columns, which would type as `dict[str, Any]`.
+
+## Decisions (each gets a short ADR)
+
+| Topic | v1 choice | Why |
+|---|---|---|
+| Database | SQLite in a Docker volume | one private user, no extra container |
+| Database access | SQLAlchemy 2 with typed models, Alembic migrations | typed, works with pyright, PostgreSQL later is a config change |
+| Job queue | the jobs and pages tables themselves; one worker process | no extra service |
+| Files | content-addressed in a Docker volume: `pdfs/<sha256>.pdf`, `pages/<sha256>.png` | the same file is stored once; hashes double as cache keys |
+| PDF rendering | pypdfium2 (permissive license), pinned version, 200 DPI, grayscale PNG | readable for the AI, small for tokens |
+
+Pinning the renderer matters: a new version can change image bytes, and so
+the image hashes, which would make stored AI results miss and cost new calls.
+
+## Data
+
+| Table | Holds |
+|---|---|
+| `jobs` | id, upload file name, PDF hash, `JobState`, failure reason, page count, tokens used, created and updated times |
+| `pages` | job id, page number (unique together), image hash, `PageStatus`, `PageFailureReason` |
+| `stored_transcriptions` | cache key (unique), AI output JSON text, schema version, provenance |
+| `score_versions` | job id, version, score format version, stored score JSON, created time |
+| `review_decisions` | job id, issue id, kind, version seen by the user, version produced (if accepted), accepted edits as JSON, order |
+
+- `PageStatus`: pending, reading, ok, failed, retry_queued.
+- `PageFailureReason`: refused, invalid_output, budget_exceeded,
+  provider_unavailable.
+- **Tokens used** per job are added after every AI attempt, failed ones too, so
+  the sheet budget holds across crashes and retries.
+- **Accepted edits** are stored as a Pydantic `StoredScoreEdit` union, so page
+  retries can replay exactly what was accepted.
+- **Score format version**: the score JSON carries its own version, because
+  Alembic doesn't migrate JSON contents. Old versions get a named upgrade
+  function when the format changes.
+- Sheet contents live only in files and these tables, never in logs.
+
+## Worker
+
+```mermaid
+flowchart TD
+    poll[Every 2 seconds:<br/>claim work]
+    prepare[preparing:<br/>render pages]
+    read[transcribing:<br/>read pages one at a time]
+    assemble[Assemble, save version 1,<br/>set ready_for_review]
+    retry[Page retry:<br/>read page, re-assemble,<br/>replay accepted edits]
+
+    poll -- "job uploaded" --> prepare --> read --> assemble
+    poll -- "page retry_queued" --> retry
+```
+
+- **Claiming** is one conditional `UPDATE`: a job from `uploaded` to
+  `preparing`, or a page from `retry_queued` to `reading`. Nothing runs twice.
+- **Page progress:** pages start `pending`, become `reading` while their call
+  runs, then `ok` or `failed`.
+- **Idempotent steps:** pages are upserted on (job, page number); saving
+  version 1 and setting `ready_for_review` happen in one transaction.
+- **Crash recovery** on worker start:
+  - `preparing` and `transcribing` go back to `uploaded`. Pages already read
+    come from stored AI results, so the re-run is free.
+  - A page left `reading` during a retry goes back to `retry_queued`; the job
+    stays `retrying_page`.
+- **Unexpected errors** (not an `OpenScoreError`): the job goes to `failed`
+  with reason `internal_error`; the log gets the job id and error type only.
+  So a broken job never loops on restart.
+- If every page fails, the job goes to `failed` with reason
+  `all_pages_failed`.
+
+## Page preparation
+
+- `page_images_from_pdf(pdf_bytes, settings)` renders each page with
+  pypdfium2, turns it to grayscale and crops white margins.
+- No straightening in v1: input is real scans. We add it only if the
+  evaluation set shows it helps.
+
+## API
+
+| Route | Does | Returns |
+|---|---|---|
+| `POST /api/v1/jobs` | upload a PDF (multipart) | `JobResponse` |
+| `GET /api/v1/jobs` | list jobs, newest first | `JobListResponse` |
+| `GET /api/v1/jobs/{job_id}` | state, failure reason and status per page | `JobResponse` |
+
+- Upload limits from config: 50 MB, 50 pages (first guesses). Too large or not
+  a PDF: 422 with `invalid_upload`.
+- Uploading the same PDF again creates a new job, but every page comes from the
+  stored AI results, so it costs nothing.
+
+## Open
+
+- Deleting jobs and how long to keep files (no limit for now).

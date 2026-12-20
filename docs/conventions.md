@@ -56,7 +56,8 @@ openscore-ai/
 │   │   ├── domain/      pure models and business rules (no I/O)
 │   │   ├── services/    use cases: orchestrate domain + adapters
 │   │   ├── llm/         provider clients, prompts, review stages
-│   │   └── exporters/   one module per export format
+│   │   ├── exporters/   one module per export format
+│   │   └── storage/     repositories: database and files
 │   └── tests/
 │       ├── unit/        mirrors app/ (tests/unit/domain/..., tests/unit/services/...)
 │       └── integration/ API and cross-layer tests
@@ -69,7 +70,7 @@ openscore-ai/
         └── lib/         framework-free helpers
 ```
 
-Dependency direction (backend): `api -> services -> domain`; `services -> llm, exporters`; `llm, exporters -> domain`. `domain` imports nothing from the other layers. (layered, lightweight; not full hexagonal)
+Dependency direction (backend): `api -> services -> domain`; `services -> llm, exporters, storage`; `llm, exporters, storage -> domain`. `domain` imports nothing from the other layers. (layered, lightweight; not full hexagonal)
 
 Architecture decisions that are hard to reverse get a short ADR in `docs/adr/`.
 

@@ -1,6 +1,6 @@
 # Deployment
 
-[Back to overview](README.md)
+[Back to overview](README.md) · Details: [jobs and storage module](modules/jobs-and-storage.md)
 
 > **Provisional.** Choices here get an ADR once the open questions are answered.
 
@@ -32,9 +32,9 @@ flowchart LR
   code. No accounts for now: private use only.
 - **Sheet contents are never logged.**
 
+The v1 choices (SQLite, a queue in the jobs table, files in a Docker volume)
+are in the [jobs and storage module](modules/jobs-and-storage.md#decisions-each-gets-a-short-adr).
+
 ## Open
 
-- Job queue: a simple database-backed queue vs a separate queue service.
-- Database: SQLite is enough for one server; PostgreSQL if we scale.
-- File storage: a Docker volume first; object storage later.
 - Accounts and per-user limits, once others use it.

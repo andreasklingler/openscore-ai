@@ -166,7 +166,9 @@ classDiagram
 version and the `LlmCallProvenance`, under a `TranscriptionCacheKey` (image
 hash, provider, model, temperature, prompt version, schema version). We store
 the AI output, not our converted page, so a bug fix in the conversion never
-needs a new paid call.
+needs a new paid call. Storage keeps the output as JSON text; the transcription
+service reads it back with `PageTranscriptionOutput.model_validate_json`, so
+`storage/` never imports `llm/`.
 
 ## Conversion and assembly
 

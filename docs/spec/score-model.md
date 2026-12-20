@@ -99,7 +99,7 @@ classDiagram
 | Abstraction level | Model | Kind |
 |---|---|---|
 | Uploaded file | `UploadedDocument` | Pydantic (boundary) |
-| Job | `Job` with `JobStatus` (StrEnum) | dataclass |
+| Job | `Job` with `JobState` and `PageStatus` (StrEnums) | dataclass |
 | Page image | `PageImage` | dataclass |
 | AI output for one page | `PageTranscriptionOutput` | Pydantic (validates AI output) |
 | Stored AI result | `StoredTranscription` (output plus provenance) | dataclass |

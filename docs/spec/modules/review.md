@@ -70,9 +70,9 @@ and the frontend types are generated from the OpenAPI schema
 |---|---|---|---|
 | `GET /review` | ready_for_review, retrying_page | current version, checks re-run, decided issues hidden | `ReviewStateResponse` |
 | `GET /pages/{page_number}/image` | any after preparing | the page image | PNG |
-| `GET /score.musicxml?version=` | any after checking | that score version, for Verovio | MusicXML |
+| `GET /score.musicxml?version=` | ready_for_review and later | that score version, for Verovio | MusicXML |
 | `POST /decisions` | ready_for_review | accept or keep one issue | `ReviewStateResponse` |
-| `POST /pages/{page_number}/retry` | ready_for_review | re-read a failed page in the worker | job status |
+| `POST /pages/{page_number}/retry` | ready_for_review | re-read a failed page in the worker; also allowed after a budget failure, with its own `page_retry_token_limit` | job status |
 | `POST /review/finish` | ready_for_review | mark the job reviewed | job status |
 
 - A route called in the wrong job state answers 409 `job_state_conflict`.
@@ -150,6 +150,8 @@ flowchart TD
     retry --> state --> read --> assemble --> replay --> save --> back
 ```
 
+- The accepted edits are stored with each decision, so replay applies exactly
+  what the user accepted, not a fix worked out again.
 - Ids are stable, so accepted fixes on other pages apply again unchanged.
 - A fix that no longer fits (`StaleEditError` during replay) is dropped with
   its decision; if the finding is still there, its issue shows up again.
@@ -158,6 +160,8 @@ flowchart TD
 
 ## Finishing
 
+- Decisions are final in v1: no undo, and a finished review can't be reopened
+  (Andreas, 2026-12-20). Old score versions are still kept.
 - "Finish review" is allowed with open issues left. They stay as transcribed,
   the same as "keep".
 - If a page is still failed, the screen warns that it will be missing from
@@ -167,7 +171,5 @@ flowchart TD
 
 ## Open
 
-- Undo of the last decision (the stored versions make it a small feature).
-- Reopening a finished review.
 - A preview of the suggested fix inside the rendered score.
 - Whether a user can re-upload a corrected MusicXML file.

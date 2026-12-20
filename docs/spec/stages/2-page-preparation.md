@@ -9,7 +9,7 @@ flowchart LR
     pdf[/Stored PDF/]
     split[Split into pages]
     render[Render each page<br/>at fixed resolution]
-    clean[Straighten and crop]
+    clean[Grayscale and<br/>crop margins]
     images[/PageImage per page/]
 
     pdf --> split --> render --> clean --> images
@@ -21,5 +21,6 @@ flowchart LR
 
 ## Open
 
-- Input is real scans, not phone photos, so clean-up stays minimal (straighten
-  and crop). Whether more helps, we measure on the evaluation set.
+- Input is real scans, not phone photos, so v1 only crops margins. Whether
+  straightening helps, we measure on the evaluation set. Details in the
+  [jobs and storage module](../modules/jobs-and-storage.md#page-preparation).

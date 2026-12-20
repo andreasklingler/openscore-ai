@@ -1,6 +1,6 @@
 # 6. Export
 
-[Back to overview](../README.md) · Previous: [Human review](5-human-review.md)
+[Back to overview](../README.md) · Previous: [Human review](5-human-review.md) · Details: [export module](../modules/export.md)
 
 The reviewed `Score` is converted to files the user can download.
 
