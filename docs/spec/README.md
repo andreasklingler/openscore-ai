@@ -60,6 +60,7 @@ Cross-cutting pages:
 
 - [Score model](score-model.md): the typed data at the centre of everything
 - [Deployment](deployment.md): containers, storage and jobs
+- [Evaluation](modules/evaluation.md): measuring reading accuracy on known sheets
 - [Work packages](work-packages.md): the implementation plan, in order
 
 ## Scope
@@ -91,5 +92,6 @@ Cross-cutting pages:
 
 ## Open questions
 
-- Evaluation set: which of your sheets, and who writes the correct versions.
+- Evaluation set: which of your sheets go in (format and measures are in the
+  [evaluation module](modules/evaluation.md)).
 - Retention: how long we keep uploads and results (no limit for now).
