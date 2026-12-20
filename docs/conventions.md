@@ -156,7 +156,7 @@ Architecture decisions that are hard to reverse get a short ADR in `docs/adr/`.
 
 ## 7. Git and PR workflow
 
-- `main` is always releasable; all changes go through PRs. Branch protection on GitHub requires the `backend` and `frontend` CI checks before merging.
+- `main` is always releasable; all changes go through PRs. Branch protection on GitHub requires the `backend` and `frontend` CI checks and resolved review conversations before merging.
 - Branch names: `<type>/<short-topic>`, e.g. `feat/sheet-upload`, `fix/export-encoding`. Exception: branches named by tooling (e.g. `claude/...` from Claude Code sessions).
 - Commits: **Conventional Commits**: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `build`, `ci`, `perf`, `style`.
 - **Review process:** every PR first gets an automated review by an independent review agent (a Claude Code subagent in `.claude/agents/code-reviewer.md`) that checks, in priority order: readability and naming, type strictness (no `Any`/ignores), data model design, tests (and any changed existing tests), then everything else. Its findings are fixed or answered. **Merging:** Claude may squash-merge a PR itself when the review agent reports no open must-fix finding, every CI check is green and all review conversations are resolved. Andreas can review any PR at any time; product changes go to him first.
