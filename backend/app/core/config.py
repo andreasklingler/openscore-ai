@@ -4,10 +4,14 @@ This is the only place that reads the environment (see docs/conventions.md, sect
 """
 
 from enum import StrEnum
+from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ENVIRONMENT_VARIABLE_PREFIX = "OPENSCORE_"
+
+# Relative paths are resolved against the working directory; Docker mounts a volume here.
+DEFAULT_DATA_DIRECTORY = Path("data")
 
 
 class LogLevel(StrEnum):
@@ -42,6 +46,7 @@ class AppSettings(BaseSettings):
 
     log_level: LogLevel = LogLevel.INFO
     log_format: LogFormat = LogFormat.TEXT
+    data_directory: Path = DEFAULT_DATA_DIRECTORY
 
 
 def load_settings() -> AppSettings:
