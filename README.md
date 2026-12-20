@@ -28,6 +28,11 @@ openscore-ai/
 FastAPI and React + Vite are a starting choice for the skeleton and can be
 swapped once the spec is settled.
 
+## Contributing
+
+All code follows the rules in [CLAUDE.md](CLAUDE.md) (summary) and
+[docs/conventions.md](docs/conventions.md) (full text).
+
 ## Getting started
 
 ### Backend

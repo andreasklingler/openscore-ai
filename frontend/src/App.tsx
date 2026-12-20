@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 
 type Health = { status: string }
 
-function App() {
+export function App() {
   const [backend, setBackend] = useState<string>('checking…')
 
   useEffect(() => {
@@ -22,5 +22,3 @@ function App() {
     </main>
   )
 }
-
-export default App

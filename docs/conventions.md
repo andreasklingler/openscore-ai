@@ -1,0 +1,166 @@
+# OpenScore AI: Implementation Rules (v1)
+
+> These rules apply to all code in this repository, written by people or AI agents.
+> `CLAUDE.md` holds the short summary; this file is the full text. Items marked *(revisit in spec)* depend on the spec.
+
+## 0. Priorities (decided by Andreas)
+
+When rules conflict, decide in this order:
+1. **Readability**
+2. **Strict typing and safety**
+3. Test quality
+4. Delivery speed (explicitly the lowest priority: we accept slower delivery for cleaner code)
+
+Solo project for now; rules are still written down explicitly so AI agents follow them. The sheets are **music sheets** (handwritten scores).
+
+## 1. General principles
+
+- Readability over cleverness. Code is written for the next reader, not the compiler.
+- **Descriptive names over short names.** Prefer `extract_measures_from_staff_region()` to `proc()`. Longer class and function names are fine if they say exactly what the thing is or does.
+- **Explicit steps over compact code.** Split work into named intermediate steps (well-named local variables or helper functions) instead of chaining, nesting or one-liners. Shorter is not better if it is harder to read.
+- **Few function arguments.** Aim for at most 3 parameters (excluding `self`). When more are needed, group related values into a dataclass (parameter object). Use keyword-only arguments (`*`) for anything beyond the first obvious one.
+- Small units: functions do one thing; aim for < 40 lines per function, < 400 lines per module.
+- No dead code, no commented-out code, no speculative abstractions (YAGNI). Abstract on the third repetition, not the first.
+- Pure logic is separated from I/O (HTTP, files, LLM calls) so it can be tested without mocks.
+- Explicit over implicit: typed signatures, named arguments for anything non-obvious, no magic numbers (use named constants).
+- All code, comments, docs, commit messages and identifiers in **English**.
+- Every change leaves lint, format, type check, tests and coverage green; CI blocks the merge otherwise (no exceptions, no `# noqa` / `# type: ignore` without a comment saying why). No "fix later" TODOs without an issue link (`# TODO(#12): ...`).
+- Dev setup must work on Windows and Linux (no bash-only scripts as the only way to run things).
+
+## 1a. Data models first
+
+Data models are the backbone of the project: music sheets are reviewed at several levels of abstraction, and each level gets its own explicit, typed model.
+
+- Model each abstraction level as its own set of types (e.g. scanned page -> detected symbols -> measures/voices -> full score; exact levels defined in the spec). Never reuse one loose model across levels.
+- Converting between levels is done by explicit, named, tested functions (`build_measures_from_symbols(...)`), not by mutating objects in place.
+- **Pydantic** for anything coming from outside and needing runtime validation: API input, LLM output, files on disk, config.
+- **`@dataclass(frozen=True, slots=True)`** for internal domain models; correctness is enforced by the static type checker.
+- Prefer immutable models; produce new objects instead of mutating.
+- Use precise types: `StrEnum` for closed value sets, `NewType` or small value classes for IDs and units (e.g. `MeasureNumber`), `Literal` where it fits. No bare `dict`/`tuple` as ad-hoc records.
+- Data models get their own unit tests (validation rules, conversions, invariants).
+- **No `Any`, `cast()`, or `# type: ignore` unless truly unavoidable** (e.g. an untyped third-party API at a boundary). Each one needs a comment explaining why, and is wrapped so the untyped value does not spread.
+
+## 2. Repository layout
+
+```
+openscore-ai/
+├── CLAUDE.md            short rules summary for humans and AI assistants
+├── docs/                spec, conventions, architecture decisions (docs/adr/NNNN-title.md)
+├── backend/
+│   ├── app/
+│   │   ├── main.py      app factory, router registration only
+│   │   ├── core/        config (pydantic-settings), logging, error types
+│   │   ├── api/         FastAPI routers + request/response schemas (thin)
+│   │   ├── domain/      pure models and business rules (no I/O)
+│   │   ├── services/    use cases: orchestrate domain + adapters
+│   │   ├── llm/         provider clients, prompts, review stages
+│   │   └── exporters/   one module per export format
+│   └── tests/           mirrors app/ (tests/unit, tests/integration)
+└── frontend/
+    └── src/
+        ├── app/         root component, routing, providers
+        ├── features/    one folder per feature (upload/, review/, export/)
+        ├── components/  shared, presentational UI components
+        ├── api/         typed API client and DTO types
+        └── lib/         framework-free helpers
+```
+
+Dependency direction (backend): `api -> services -> domain`; `services -> llm, exporters`. `domain` imports nothing from the other layers. (layered, lightweight; not full hexagonal)
+
+Architecture decisions that are hard to reverse get a short ADR in `docs/adr/`.
+
+## 3. Backend (Python 3.12+, FastAPI)
+
+### Style and tooling
+- Formatter and linter: **ruff** (`ruff format`, `ruff check`). Line length 100 (already set).
+- Ruff rule sets: `E, F, W, I, N, UP, B, SIM, C4, RUF, PTH, S, ANN, D` (pydocstyle, Google convention).
+- Type checker: **pyright** in `strict` mode.
+- Dependency management: pip + `pyproject.toml` for now; switching to **uv** with a lockfile is *(revisit in spec)*.
+
+### Naming
+- PEP 8: `snake_case` functions/variables/modules, `PascalCase` classes, `UPPER_SNAKE` constants.
+- Private helpers start with `_`. No abbreviations except well-known ones (`id`, `url`, `llm`, `api`).
+- Booleans read as questions: `is_valid`, `has_errors`.
+
+### Typing and data
+- Every function has full type hints, including return types. See section 1a for `Any`, Pydantic vs dataclasses.
+- Use `enum.StrEnum` for closed sets of values, never bare strings.
+- Config only via `pydantic-settings` (`app/core/config.py`), read from env / `.env`. No `os.environ` elsewhere.
+
+### API
+- Routers are thin: parse input, call one service, map the result. No business logic in routes.
+- All routes under `/api/v1/...` *(revisit in spec)*. Explicit `response_model` on every route.
+- Errors: services raise domain exceptions (subclasses of `OpenScoreError` in `core/errors.py`); one exception handler maps them to HTTP responses in a single JSON shape: `{"error": {"code": "...", "message": "..."}}`.
+- Long-running work (multi-stage LLM review) runs as a background job with a status endpoint, not inside one request. *(revisit in spec)*
+
+### Error handling and logging
+- Never `except:` or `except Exception: pass`. Catch the narrowest exception, and either handle it or re-raise with context (`raise X from e`).
+- Fail fast on invalid input; don't return `None` to signal errors.
+- Use the `logging` module (structured/JSON in production), never `print`. Log at boundaries, not in every function.
+- Never log secrets, API keys, or full sheet contents (sheets may contain personal data). Log IDs instead.
+
+### Docstrings and comments
+- Public modules, classes and functions get a docstring (Google style). Comments explain *why*, not *what*.
+
+## 4. Frontend (React + TypeScript + Vite)
+
+### Style and tooling
+- TypeScript **strict** mode on (`"strict": true`), plus `noUncheckedIndexedAccess`.
+- Linter: **oxlint** (already set up). Formatter: **Prettier**.
+- No `any`; use `unknown` and narrow. No non-null assertions (`!`) except in tests.
+
+### Components and naming
+- Function components only, named exports (no default exports, except where a tool requires them).
+- File names: `PascalCase.tsx` for components, `camelCase.ts` for everything else. One component per file.
+- Hooks start with `use` and live next to the feature that uses them.
+- Props get an explicit `type XxxProps = {...}`. Keep components under ~150 lines; split otherwise.
+- Feature folders own their components, hooks and tests; only truly shared pieces go to `components/`.
+
+### Data and state
+- All HTTP goes through `src/api/` (typed client). No `fetch` in components.
+- Server state via **TanStack Query** *(revisit in spec)*; local UI state via `useState`/`useReducer`. No global store until needed.
+- API types generated from the backend's OpenAPI schema (`openapi-typescript`) *(revisit in spec)* so frontend and backend can't drift.
+
+### Styling and accessibility
+- Styling approach: CSS Modules *(revisit in spec)* (alternative: Tailwind).
+- Semantic HTML, labelled form controls, keyboard-usable. Every image (e.g. sheet previews) has alt text.
+
+## 5. Testing
+
+- Backend: **pytest**. Frontend: **Vitest + React Testing Library** (added with the first frontend feature). E2E later with Playwright, once flows exist.
+- **Existing tests are a contract.** Changing or deleting an existing test needs an explicit justification in the PR description (what behaviour changed and why). Never adapt a test just to make it pass.
+- Every bug fix comes with a test that fails without the fix. New features come with tests in the same PR.
+- Unit tests never hit the network or real LLM APIs. LLM calls are faked via the provider interface or recorded fixtures.
+- Test names describe behaviour: `test_export_rejects_unreviewed_sheet`.
+- Arrange / Act / Assert structure; one behaviour per test; no logic (loops/ifs) in tests.
+- Coverage is enforced in CI (merge blocked below threshold). Threshold: 80% lines on the backend; frontend threshold set once frontend tests exist.
+- Sample sheets for tests live in `backend/tests/fixtures/` and contain no real personal data.
+
+## 6. LLM-call conventions
+
+- All providers sit behind one interface (`llm/client.py`, e.g. `LLMClient.complete(request) -> response`). Services never import a vendor SDK directly.
+- Each review stage is its own module with: input model, output model, prompt, and a `run()` function. Stages are composable and individually testable.
+- Prompts live in versioned files (`llm/prompts/<stage>/v1.md`), not inline strings. Changing a prompt = new version.
+- LLM output is always requested as structured JSON (tool/JSON schema mode where available) and validated with Pydantic. Invalid output is retried a bounded number of times, then surfaced as an error, never silently accepted.
+- Every call has an explicit timeout, bounded retries with exponential backoff (only on transient errors), and a model name from config, not hard-coded.
+- Each result records provenance: provider, model, prompt version, timestamp, token usage. This makes reviews reproducible and costs visible.
+- **Budgets:** hard spending caps are set in each provider's console. In code: every call has a configured `max_tokens`, token usage is logged per call and summed per sheet, and a configurable per-sheet token limit stops a review before it runs away.
+- Low temperature (0 or close) for extraction/validation stages unless a stage explicitly needs variety.
+- API keys only via env/config; never in code, logs, or test fixtures.
+- An evaluation set (sample sheets + expected output) is used to check prompt/model changes before merging. *(scope in spec)*
+
+## 7. Git and PR workflow
+
+- `main` is always releasable and protected; all changes go through PRs.
+- Branch names: `<type>/<short-topic>`, e.g. `feat/sheet-upload`, `fix/export-encoding`.
+- Commits: **Conventional Commits** (`feat:`, `fix:`, `refactor:`, `test:`, `docs:`, `chore:`).
+- **Review process:** every PR first gets an automated review by an independent review agent (a Claude Code subagent in `.claude/agents/code-reviewer.md`) that checks, in priority order: readability and naming, type strictness (no `Any`/ignores), data model design, tests (and any changed existing tests), then everything else. Its findings are fixed or answered before Andreas does the final, qualitative review. Only Andreas merges.
+- PRs: small and focused (aim < 400 changed lines), description says *what* and *why*, links the issue/spec section.
+- Merge strategy: **squash merge** (one commit per PR on `main`; the PR title becomes the commit message, so it follows Conventional Commits).
+- CI (GitHub Actions) on every PR: ruff, pyright, pytest, oxlint, tsc, frontend tests, build. Merge only when every check is green.
+- Pre-commit hooks (ruff, formatter) to catch issues locally.
+- No secrets committed; `.env` is git-ignored, `.env.example` documents every variable.
+
+## 8. Definition of done
+
+A change is done when: it meets the spec, has tests, lint + types + tests pass in CI, docs/ADR updated if behaviour or architecture changed, and the PR was reviewed.
