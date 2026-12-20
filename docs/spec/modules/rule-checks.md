@@ -1,0 +1,135 @@
+# Module: rule checks
+
+[Back to rule checks stage](../stages/4-rule-checks.md) · [Back to overview](../README.md)
+
+The detailed spec of `domain/review/`: the issue and fix types, the v1 check
+list, and how decisions survive a re-check. Everything here is pure domain
+code: no I/O, no AI, no config imports.
+
+## Parts
+
+```mermaid
+flowchart TD
+    service[Review service<br/>services/]
+    layer[Rule check layer<br/>domain/review/]
+    checks[One function per check]
+    page_issues[/Page issues<br/>from failed pages/]
+    issues[/ReviewIssue list/]
+
+    service -- "score, settings" --> layer --> checks --> issues
+    service --> page_issues --> issues
+```
+
+- `RuleCheckLayer` implements the `ReviewLayer` protocol from the
+  [score model module](score-model.md#review-layers). It builds the views once
+  and runs every check.
+- `RuleCheckSettings` is a frozen dataclass in `domain/review/`. The service
+  builds it from the app config and passes it in.
+- `CheckContext` holds the score, the settings and one `PartViews` per part
+  (effective signatures and timed events), so score-level checks can be added
+  later without changing it.
+- Each check is a pure function
+  `check_<name>(context: CheckContext) -> tuple[ReviewIssue, ...]`. Adding a
+  check means one new function plus its tests, and one line in the layer's
+  list of checks.
+- The service adds page issues (from the job's stored `FailedPage`s) after
+  every check run, and sorts the list.
+
+## Issues and fixes
+
+```mermaid
+classDiagram
+    class ReviewIssue {
+        issue_id
+        check_name
+        level
+        target_id?
+        page_number?
+        position?
+        message
+        suggested_action?
+    }
+    class SuggestedFix {
+        description
+        edits
+    }
+    class RetryPage {
+        page_number
+    }
+    ReviewIssue --> SuggestedFix
+    ReviewIssue --> RetryPage
+```
+
+| Type | Fields and rules |
+|---|---|
+| `IssueId` | NewType of str: check name + target id (or page number) + finding key |
+| `IssueLevel` | StrEnum: page, element, measure, part, score |
+| `target_id` | the one element the issue is about; `None` for page and score issues |
+| `page_number`, `position` | where to show it; `position` is a `ScorePosition` from the timed events; `None` where it doesn't apply |
+| `message` | English text for the user; never contains AI output verbatim |
+| `suggested_action` | `SuggestedFix`, `RetryPage` or `None`, matched with `assert_never` |
+| `ScoreEdit` | union of `ReplaceEvent`, `RemoveTie`, `SetPrintedKeySignature`, `SetPrintedClef` (with `staff_number`); each names its target `element_id`; a `SetPrinted*` value may be `None` to remove the printed sign |
+| `SuggestedFix.edits` | one or more `ScoreEdit`s, applied together |
+| `ReviewDecision` | `issue_id` and `DecisionKind` (StrEnum: accept, keep) |
+
+- `apply_suggested_fix(score, fix) -> Score` applies the edits to a new
+  `Score`. If a target id no longer exists it raises `StaleEditError`.
+- `ReplaceEvent` keeps the target's `element_id`, even for note to rest. The
+  new event keeps the old box and gets confidence 1.0 (confirmed by the user).
+- New fix kinds later are new members of the `ScoreEdit` union.
+
+## v1 checks
+
+| Check | Level | Finding key | Finds | Suggested fix |
+|---|---|---|---|---|
+| `check_low_confidence` | element or measure | `confidence` | a note, rest or measure below `low_confidence_threshold` (0.6) | best alternative reading, if any; else none |
+| `check_measure_duration` | measure | voice number | per voice line: event lengths don't match the time signature in force; an empty voice and a full-measure rest mixed with other events count as mismatches | the one alternative reading that makes it add up, if exactly one does; else none |
+| `check_tie_target` | element | `tie` | a tie whose next event is a rest, a different pitch, or missing at the end of the voice line | remove the tie |
+| `check_missing_start_signatures` | measure | `time` or `clef` | the first measure prints no time signature or no clef | none |
+| `check_page_break_signatures` | part | `key` or `clef` | a page's first measure prints a key or clef different from what was in force at the previous page's last measure | remove the printed sign, so the earlier one stays in force |
+| `check_extreme_pitch` | element | `range` | a note more than `max_ledger_lines` (5) outside the staff, via `staff_position(pitch, clef)`, which handles `treble_octave_down` | none |
+| `transcription_failed` (from the service) | page | page number | a page that could not be read | `RetryPage` |
+
+Skips, to avoid false findings:
+
+- Checks that need a time signature or clef skip measures where none is in
+  force yet; `check_missing_start_signatures` reports that once.
+- Ties and page breaks next to a failed page are not checked.
+- A time signature printed at a page start is a real change, so it is not
+  flagged.
+
+Thresholds live in `RuleCheckSettings`.
+
+## Decisions and re-checks
+
+```mermaid
+flowchart TD
+    decide[User decides on an issue]
+    store[Store ReviewDecision<br/>by issue_id]
+    apply[Accepted: apply the fix<br/>to a new Score]
+    recheck[Run all checks again]
+    filter[Hide issues that already<br/>have a decision]
+    list[/Open issues/]
+
+    decide --> store --> apply --> recheck --> filter --> list
+    store -- kept --> recheck
+```
+
+- An accepted fix usually removes the finding itself (for low confidence,
+  because the event is now confirmed with confidence 1.0).
+- A kept issue comes back with the same id and is hidden by its decision.
+  Deliberate trade-off: a "keep" hides that finding on that element for good,
+  even if later edits change why it fires. The finding key per check keeps
+  this narrow.
+- A new finding caused by a fix has a new id and shows up as a new issue.
+- Page issues store no decision. Accepting one starts the retry; if the page
+  fails again, the issue simply appears again.
+- Order: page issues first by page, then the others by page and position, then
+  score issues.
+
+## Open
+
+- Thresholds (0.6 confidence, 5 ledger lines) are first guesses, to be tuned on
+  the evaluation set.
+- Pickup bars and incomplete last bars: `check_measure_duration` must allow
+  them once the model supports pickups.

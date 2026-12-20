@@ -1,0 +1,226 @@
+# Module: transcription
+
+[Back to transcription stage](../stages/3-transcription.md) · [Back to overview](../README.md)
+
+How one page image becomes a `TranscribedPage`, and how pages become one
+`Score`. The flow with stored results, budget and retries is on the
+[stage page](../stages/3-transcription.md); this page covers the parts and
+the data.
+
+## Parts and where they live
+
+```mermaid
+flowchart TD
+    service[Transcription service<br/>services/]
+    store[Stored results<br/>storage]
+    stage[Transcription stage<br/>llm/transcription/]
+    client[LLM client interface<br/>llm/client.py]
+    openai[OpenAI provider<br/>llm/providers/]
+    assembly[Page assembly<br/>domain/score/]
+
+    service --> store
+    service --> stage --> client --> openai
+    service --> assembly
+```
+
+| Part | Job | Knows about |
+|---|---|---|
+| Transcription service | per page: look up a stored result or run the stage, store new results, convert; then assemble | stage, storage, assembly |
+| Transcription stage | build the request from the versioned prompt; own the retry loop, checking the sheet budget before every attempt; validate the output | client, output schema |
+| LLM client interface | one attempt of one call for any provider, with a timeout; reports usage | nothing music-specific |
+| OpenAI provider | the only place that imports the OpenAI SDK | client interface |
+| Page assembly | joins pages into a `Score` and gives measures their index | score model only (pure, no I/O) |
+
+Dependency direction: `services -> llm -> domain`. `llm` may import the score
+model; `domain` never imports `llm`. (Added to conventions §2.)
+
+## LLM client interface
+
+```mermaid
+classDiagram
+    class LlmRequest {
+        model
+        temperature
+        prompt_version
+        instructions
+        page_image
+        output_json_schema
+        max_output_tokens
+        timeout_seconds
+    }
+    class LlmResponse {
+        output_text
+        usage
+    }
+    class LlmCallProvenance {
+        provider
+        model
+        prompt_version
+        timestamp
+        input_tokens
+        output_tokens
+    }
+```
+
+- `LlmClient` is a protocol: `async complete(request) -> LlmResponse`. One
+  attempt, no retries inside.
+- `output_json_schema` is generated from the Pydantic output model.
+  `output_text` is the raw JSON string; the stage validates it with
+  `model_validate_json`. No untyped dicts cross the interface.
+- Errors: `TransientLlmError` (timeout, server error, rate limit) and
+  `LlmRefusalError`. Both carry the token usage of the failed attempt, so every
+  token counts toward the sheet budget.
+- Temperature is 0. Model, temperature, token limits, timeout, retry count and
+  the sheet budget come from config (`pydantic-settings`).
+- Logged per call: provider, model, tokens, job and page. Never logged: the
+  prompt, the image, the output (sheet contents).
+
+## Transcription stage
+
+- Input: `PageTranscriptionRequest` (page image, settings, `SheetBudget`).
+- `run(request) -> StoredTranscription`.
+- The retry loop lives here. Before each attempt it asks the `SheetBudget`;
+  after each attempt, successful or not, it records the tokens used. Retries
+  happen on `TransientLlmError` and invalid output, with exponential backoff,
+  bounded by config.
+- Raises `InvalidLlmOutputError` or `SheetBudgetExceededError` when it gives up.
+
+## Output schema
+
+What the AI returns for one page: compact JSON, validated by Pydantic
+(`PageTranscriptionOutput`). The schema version is a constant in our code,
+attached when storing, never asked from the AI.
+
+```mermaid
+classDiagram
+    class PageTranscriptionOutput {
+        measures
+    }
+    class MeasureOutput {
+        printed_number?
+        time_signature?
+        key_signature?
+        clef?
+        box
+        confidence
+        events
+    }
+    class NoteOutput {
+        kind = note
+        pitch
+        note_value
+        dots
+        tied_to_next
+        box
+        confidence
+        alternatives
+    }
+    class RestOutput {
+        kind = rest
+        note_value
+        dots
+        is_full_measure
+        box
+        confidence
+        alternatives
+    }
+    PageTranscriptionOutput *-- MeasureOutput
+    MeasureOutput *-- NoteOutput
+    MeasureOutput *-- RestOutput
+```
+
+| Field | Type and rule |
+|---|---|
+| `kind` | discriminator, so a rest can't have a pitch |
+| `pitch` | short string like `F#4` or `Bb3`, parsed into `Pitch`; keeps output short and cheap |
+| `note_value`, `clef` | the domain StrEnums |
+| `dots` | 0 to 2 |
+| `time_signature` | `{beats, beat_unit}` |
+| `key_signature` | `fifths`, -7 to 7 |
+| `printed_number` | string, since sheets print things like `12a` |
+| `box` | `{x0, y0, x1, y1}` relative to the page, 0 to 1, with x0 < x1 and y0 < y1 |
+| `confidence` | 0 to 1 |
+| `alternatives` | other readings of the same event (note or rest, without box or alternatives), each with a confidence; empty when sure |
+
+- Signatures are filled only where printed on this page.
+- Measures come in reading order: top system first, left to right.
+- v1 has one voice and one staff. Reading several voices later is a new schema
+  version.
+
+## Prompt
+
+`llm/prompts/transcription/v1.md`. It tells the model to:
+
+- read only what is on the page, measure by measure, in reading order;
+- always give a best guess, with an honest confidence;
+- give alternatives where unsure, instead of leaving gaps;
+- mark signatures only where they are printed;
+- write sounding pitches, with the key signature and earlier accidentals in
+  the measure applied (like MusicXML), so `F#4` means F sharp even when the
+  sharp is only in the key signature;
+- not correct the music, even if it looks wrong. Correcting is the review's job.
+
+## What is stored
+
+`StoredTranscription`: the validated `PageTranscriptionOutput`, its schema
+version and the `LlmCallProvenance`, under a `TranscriptionCacheKey` (image
+hash, provider, model, temperature, prompt version, schema version). We store
+the AI output, not our converted page, so a bug fix in the conversion never
+needs a new paid call. Storage keeps the output as JSON text; the transcription
+service reads it back with `PageTranscriptionOutput.model_validate_json`, so
+`storage/` never imports `llm/`.
+
+## Conversion and assembly
+
+```mermaid
+flowchart TD
+    stored[/StoredTranscription/]
+    convert[transcribed_page_from_ai_output]
+    result[/TranscribedPage or FailedPage/]
+    assemble[assemble_score_from_pages]
+    score[/Score/]
+
+    stored --> convert --> result --> assemble --> score
+```
+
+- `TranscribedPage`: `page_number` and `measures`, each a `PageMeasure`
+  (a `Measure` without its index). `FailedPage`: `page_number` and the reason.
+- `transcribed_page_from_ai_output(output, page_number, part_id)` lives in
+  `llm/transcription/`, because it knows both the AI schema and the score
+  model. It:
+  - puts all events into `Voice(voice_number=1, staff_number=1)`;
+  - maps the printed clef to `StaffClef(staff_number=1, ...)`;
+  - assigns element ids from the page, not from the running index:
+    `P1-pg3-m2-v1-e4` is part 1, page 3, second measure on that page,
+    voice 1, fourth event. Retrying one page never changes ids on others.
+- `assemble_score_from_pages` is pure domain code:
+  - orders pages by page number and skips `FailedPage`s;
+  - gives measures a running `index` across the remaining pages;
+  - keeps ties that run over a page break;
+  - copies signatures only where printed. Conflicts stay for
+    [rule checks](../stages/4-rule-checks.md).
+- The service turns every `FailedPage` into a page-level `ReviewIssue` that
+  points at the page number. Retrying the page re-runs assembly and replays
+  the accepted fixes (see [review](review.md#retrying-a-page)); indexes after
+  it may shift, ids don't.
+
+## Errors
+
+| Error | Raised by | What happens |
+|---|---|---|
+| `TransientLlmError` | client | stage retries; when out of retries, the page fails and can be retried |
+| `LlmRefusalError` | client | page fails, reason shown |
+| `InvalidLlmOutputError` | stage, after retries | page fails, can be retried |
+| `SheetBudgetExceededError` | stage | the service records this page and all remaining pages as failed; the job goes on to review |
+
+All are subclasses of `OpenScoreError`. The service catches them per page, so
+one page never ends the job.
+
+## Open
+
+- Automatic fallback to a stronger model for hard pages: decided once we have
+  measured the models on the evaluation set.
+
+Decided for v1 (Andreas, 2026-12-20): pages are read one at a time, which
+keeps the code and the budget check simple; parallel reading later is a change
+in the service only. No Batch API.

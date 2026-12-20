@@ -1,0 +1,31 @@
+# 6. Export
+
+[Back to overview](../README.md) · Previous: [Human review](5-human-review.md) · Details: [export module](../modules/export.md)
+
+The reviewed `Score` is converted to files the user can download.
+
+```mermaid
+flowchart LR
+    score[/Reviewed Score/]
+    to_xml[Convert to MusicXML]
+    to_midi[Convert to MIDI]
+    xml[/.musicxml file/]
+    midi[/.mid file/]
+
+    score --> to_xml --> xml
+    score --> to_midi --> midi
+```
+
+- Each converter is one named, tested function from our model to the format.
+- Round-trip tests: export to MusicXML, read it back, compare with the score.
+- The MusicXML exporter writes our element ids as MusicXML `id` attributes, so
+  [review](../modules/review.md#element-ids-in-the-drawing) can highlight
+  notes. A test checks that the ids survive.
+- A job is exported from its last score version.
+
+## Library
+
+- **music21** writes MusicXML and MIDI (decided by Andreas, 2026-12-20).
+- music21 doesn't pass pyright strict, so it lives in **one adapter module**
+  with one documented suppression. Our score model never imports it; only the
+  converters do.

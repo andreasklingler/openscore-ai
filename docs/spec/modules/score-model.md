@@ -1,0 +1,205 @@
+# Module: score model
+
+[Back to score model overview](../score-model.md) · [Back to overview](../README.md)
+
+The detailed spec of `backend/app/domain/score/`: the types, the derived views,
+and how later features plug in. v1 holds only notes and rests in simple
+rhythms. Later features must fit in with **additive changes only**: new
+optional fields or new event types, never a removed field or a field whose
+meaning changes.
+
+## v1 types
+
+```mermaid
+classDiagram
+    class Score {
+        title?
+        composer?
+        parts
+    }
+    class Part {
+        element_id
+        name
+        measures
+    }
+    class Measure {
+        element_id
+        index
+        printed_number?
+        printed_time_signature?
+        printed_key_signature?
+        printed_clefs
+        voices
+        provenance
+    }
+    class Voice {
+        voice_number
+        staff_number = 1
+        events
+    }
+    Score *-- Part
+    Part *-- Measure
+    Measure *-- Voice
+    Voice *-- Event
+```
+
+`Event` is a union type: in v1 `Note | Rest`.
+
+```mermaid
+classDiagram
+    class Note {
+        element_id
+        pitch
+        duration
+        tied_to_next
+        provenance
+    }
+    class Rest {
+        element_id
+        duration
+        is_full_measure
+        provenance
+    }
+    class Pitch {
+        step C to B
+        alteration -2 to 2
+        octave
+    }
+    class Duration {
+        note_value
+        dots
+        length() Fraction
+    }
+    Note --> Pitch
+    Note --> Duration
+    Rest --> Duration
+```
+
+| Type | Fields | Notes |
+|---|---|---|
+| `TimeSignature` | beats, beat_unit | 3/4 is beats 3, beat_unit 4 |
+| `KeySignature` | fifths, from -7 to 7 | 2 is D major or B minor |
+| `StaffClef` | staff_number, clef | `printed_clefs` holds one per staff, so several staves per part need no change |
+| `Clef` | StrEnum: treble, bass, alto, tenor, treble_octave_down | |
+| `NoteValue` | StrEnum: whole down to sixty_fourth | |
+| `Pitch` | sounding pitch: key signature and earlier accidentals in the measure applied, like MusicXML | |
+| `Pitch.octave` | scientific pitch notation | C4 is middle C |
+| `ElementId` | NewType of str | rules below |
+| `Provenance` | page_number, bounding box, confidence, alternative readings | see [overview](../score-model.md) |
+
+All are `@dataclass(frozen=True, slots=True, kw_only=True)`. Collections are
+tuples.
+
+### Rules
+
+- **Measure index vs number.** Assembly gives every measure an `index`
+  (0, 1, 2, ...) that is the same across all parts. `printed_number` is what
+  the sheet shows, if anything. Positions in time always use the index.
+- **A voice line across measures** is all `Voice`s in one part with the same
+  `voice_number`. Ties across bar lines and page breaks follow that line.
+- **Full-measure rests** (a whole rest filling a 3/4 bar) set
+  `is_full_measure`; their length is the measure's length, not a whole note.
+- **Element ids** are assigned by our code when a page is converted, never by
+  the AI. They include part and page (format in the
+  [transcription module](transcription.md#conversion-and-assembly)), so they
+  are unique within a `Score` and stay the same when a fix creates a new
+  `Score` or another page is retried. A fix that adds an element gives it a
+  fresh id.
+- **Id format.** An `ElementId` is a valid XML id: it starts with a letter and
+  uses only ASCII letters, digits and `-` (music21 silently drops other ids).
+  Measures use the same format (`P1-pg3-m2`). In a future `Chord`, each `Note`
+  keeps its own id.
+
+### Storage
+
+Inside the app the score is dataclasses. Stored in the database it is a
+Pydantic model `StoredScore`, with the named conversions
+`stored_score_from_score` and `score_from_stored_score`. Where that code lives
+is part of the storage module spec.
+
+## Derived views
+
+Some questions are about the music in time, not about how it is stored. They
+are answered by named functions that compute a view from the `Score`. Views are
+never stored, so they can't disagree with the score.
+
+```mermaid
+flowchart TD
+    score[/Score/]
+    effective[Effective signatures<br/>per measure]
+    timed[Timed events<br/>each with a ScorePosition]
+    slices[Vertical slices<br/>all notes sounding at once]
+    checks[Rule checks]
+    harmony[Harmony review layer]
+
+    score --> effective
+    score --> timed
+    effective --> checks
+    timed --> checks
+    timed -.-> slices -.-> harmony
+```
+
+Dashed lines are later. v1 builds the first two views, because rule checks
+need them anyway.
+
+- `effective_signatures(part)`: the time, key and clefs in force at each
+  measure, carried forward from the last printed ones. A field is `None` while
+  nothing has been printed yet.
+- `timed_events(part)`: every event of every voice line with its
+  `ScorePosition` (measure index plus offset in the measure as a `Fraction`).
+  Durations are exact fractions, so positions in different parts line up
+  exactly.
+- Later, `vertical_slice_at(score, position)`: every note sounding at that
+  position, across all parts and voices. This answers "what is the harmony at
+  bar 12, beat 3?" with one call, without changing the stored model.
+
+## How later features plug in
+
+| Feature | Where it goes | Kind of change |
+|---|---|---|
+| Lyrics, articulations | optional fields on `Note`, default empty | new optional field |
+| Chords in one voice | `Chord` holding `Note`s, each with its own id, provenance and tie | new union member |
+| Grace notes | `GraceNote` | new union member |
+| Dynamics, tempo, clef change mid-measure | `directions` on `Measure`, each placed by offset | new optional field |
+| Repeats, endings | optional barline fields on `Measure`; a view expands them for MIDI | new optional field |
+| Several staves per part | `staff_number` on `Voice`, `printed_clefs` per staff | none, already in v1 |
+| Transposing instruments | optional transposition on `Part` | new optional field |
+| Harmony analysis | an AI review layer reading vertical slices | none |
+| Tuplets | needs a design decision: a `Tuplet` event grouping notes keeps the bracket for export and allows nesting | new union member |
+
+What every such change costs:
+
+- Every function that handles events uses an exhaustive `match` ending in
+  `typing.assert_never`, so pyright flags each place to update when a new
+  event type arrives.
+- Optional fields with defaults keep existing constructors and tests working.
+- If the AI should read the new feature, its output schema changes. The
+  schema version is part of the stored-result key, so pages are read again
+  once, on purpose.
+
+## Review layers
+
+Rule checks and future AI review layers share one protocol, so a new layer is
+one new module.
+
+```mermaid
+flowchart LR
+    score[/Score and views/]
+    layer[Review layer<br/>rule checks, AI harmony, ...]
+    issues[/ReviewIssue list/]
+
+    score --> layer --> issues
+```
+
+- `ReviewLayer` protocol: a `name` and
+  `async run(score) -> tuple[ReviewIssue, ...]`. A layer never changes the
+  score.
+- Rule checks are pure and live in `domain/review/`.
+- AI layers call the AI and live in `llm/review/`, with their own input and
+  output models and versioned prompts.
+- Async for all layers, because AI layers wait on the network.
+
+## Open
+
+- Staff and voice layout for choir scores (two voices on one staff): decided
+  when we get to vocal scores.

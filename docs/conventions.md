@@ -56,7 +56,8 @@ openscore-ai/
 │   │   ├── domain/      pure models and business rules (no I/O)
 │   │   ├── services/    use cases: orchestrate domain + adapters
 │   │   ├── llm/         provider clients, prompts, review stages
-│   │   └── exporters/   one module per export format
+│   │   ├── exporters/   one module per export format
+│   │   └── storage/     repositories: database and files
 │   └── tests/
 │       ├── unit/        mirrors app/ (tests/unit/domain/..., tests/unit/services/...)
 │       └── integration/ API and cross-layer tests
@@ -69,7 +70,7 @@ openscore-ai/
         └── lib/         framework-free helpers
 ```
 
-Dependency direction (backend): `api -> services -> domain`; `services -> llm, exporters`. `domain` imports nothing from the other layers. (layered, lightweight; not full hexagonal)
+Dependency direction (backend): `api -> services -> domain`; `services -> llm, exporters, storage`; `llm, exporters, storage -> domain`. `domain` imports nothing from the other layers. (layered, lightweight; not full hexagonal)
 
 Architecture decisions that are hard to reverse get a short ADR in `docs/adr/`.
 
@@ -93,9 +94,9 @@ Architecture decisions that are hard to reverse get a short ADR in `docs/adr/`.
 
 ### API
 - Routers are thin: parse input, call one service, map the result. No business logic in routes.
-- All routes under `/api/v1/...` *(revisit in spec)*. Explicit `response_model` on every route.
+- All routes under `/api/v1/...` (see [deployment](spec/deployment.md)). Explicit `response_model` on every route, except file downloads, which use an explicit `response_class`.
 - Errors: services raise domain exceptions (subclasses of `OpenScoreError` in `core/errors.py`); one exception handler maps them to HTTP responses in a single JSON shape: `{"error": {"code": "...", "message": "..."}}`.
-- Long-running work (multi-stage LLM review) runs as a background job with a status endpoint, not inside one request. *(revisit in spec)*
+- Long-running work (multi-stage LLM review) runs as a background job with a status endpoint, not inside one request (see [upload and job lifecycle](spec/stages/1-upload.md)).
 
 ### Error handling and logging
 - Never `except:` or `except Exception: pass`. Catch the narrowest exception, and either handle it or re-raise with context (`raise X from e`).
@@ -122,8 +123,8 @@ Architecture decisions that are hard to reverse get a short ADR in `docs/adr/`.
 
 ### Data and state
 - All HTTP goes through `src/api/` (typed client). No `fetch` in components.
-- Server state via **TanStack Query** *(revisit in spec)*; local UI state via `useState`/`useReducer`. No global store until needed.
-- API types generated from the backend's OpenAPI schema (`openapi-typescript`) *(revisit in spec)* so frontend and backend can't drift.
+- Server state via **TanStack Query** (see the [review module](spec/modules/review.md#api)); local UI state via `useState`/`useReducer`. No global store until needed.
+- API types generated from the backend's OpenAPI schema (`openapi-typescript`) so frontend and backend can't drift.
 
 ### Styling and accessibility
 - Styling approach: CSS Modules *(revisit in spec)* (alternative: Tailwind).
@@ -142,7 +143,7 @@ Architecture decisions that are hard to reverse get a short ADR in `docs/adr/`.
 
 ## 6. LLM-call conventions
 
-- All providers sit behind one interface (`llm/client.py`, e.g. `LLMClient.complete(request) -> response`). Services never import a vendor SDK directly.
+- All providers sit behind one interface (`llm/client.py`, `LlmClient.complete(request) -> LlmResponse`, see the [transcription module](spec/modules/transcription.md)). Services never import a vendor SDK directly.
 - Each review stage is its own module with: input model, output model, prompt, and a `run()` function. Stages are composable and individually testable.
 - Prompts live in versioned files (`llm/prompts/<stage>/v1.md`), not inline strings. Changing a prompt = new version.
 - LLM output is always requested as structured JSON (tool/JSON schema mode where available) and validated with Pydantic. Invalid output is retried a bounded number of times, then surfaced as an error, never silently accepted.
@@ -151,7 +152,7 @@ Architecture decisions that are hard to reverse get a short ADR in `docs/adr/`.
 - **Budgets:** hard spending caps are set in each provider's console. In code: every call has a configured `max_tokens`, token usage is logged per call and summed per sheet, and a configurable per-sheet token limit stops a review before it runs away.
 - Low temperature (0 or close) for extraction/validation stages unless a stage explicitly needs variety.
 - API keys only via env/config; never in code, logs, or test fixtures.
-- An evaluation set (sample sheets + expected output) is used to check prompt/model changes before merging. *(scope in spec)*
+- An evaluation set (sample sheets + expected output) is used to check prompt/model changes before merging. Real sheets stay outside the repository (see [spec principles](spec/README.md#principles)).
 
 ## 7. Git and PR workflow
 
@@ -167,4 +168,4 @@ Architecture decisions that are hard to reverse get a short ADR in `docs/adr/`.
 
 ## 8. Definition of done
 
-A change is done when: it meets the spec, has tests, lint + types + tests pass in CI, docs/ADR updated if behaviour or architecture changed, and the PR was reviewed.
+A change is done when: it meets the spec, has tests, lint + types + tests pass in CI, the affected spec diagrams in `docs/spec/` and any ADR updated if behaviour or architecture changed, and the PR was reviewed.

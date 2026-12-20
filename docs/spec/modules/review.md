@@ -1,0 +1,176 @@
+# Module: review
+
+[Back to human review stage](../stages/5-human-review.md) · [Back to overview](../README.md)
+
+The review screen in the browser, the API behind it, and the review service
+that applies decisions. Issue, fix and decision types come from the
+[rule checks module](rule-checks.md).
+
+## Parts and where they live
+
+```mermaid
+flowchart TD
+    screen[Review screen<br/>frontend features/review/]
+    api[Review routes<br/>api/]
+    service[Review service<br/>services/]
+    domain[Rule checks and<br/>apply_suggested_fix<br/>domain/]
+    exporter[MusicXML exporter<br/>exporters/]
+    worker[Worker: page retry<br/>transcription service]
+    storage[(Score versions,<br/>decisions)]
+
+    screen --> api --> service
+    service --> domain
+    service --> exporter
+    service --> storage
+    service -- "retry page" --> worker
+```
+
+## The screen
+
+```mermaid
+flowchart TD
+    subgraph screen[Review screen]
+        image[Page image<br/>with highlight box]
+        rendered[Rendered score<br/>Verovio, note highlighted]
+        issue[Current issue<br/>message and suggestion]
+        buttons[Accept / Keep<br/>or Retry page]
+        list[Issue list<br/>open count]
+    end
+```
+
+- Wide screens: page image and rendered score side by side, issue panel
+  below. Narrow screens: stacked.
+- Selecting an issue scrolls both views to it and highlights it:
+  - on the image, from the box in the issue response (relative coordinates,
+    so any image size works). Page issues outline the whole page; score issues
+    highlight nothing;
+  - in the rendered score, by element id; measure issues highlight the whole
+    measure.
+- The suggestion is shown in words ("Change to F#4, quarter").
+- Element and measure issues offer **Accept** (only if there is a suggested
+  fix) and **Keep**. Page issues offer only **Retry page**.
+- After each decision the next open issue is selected.
+- Keyboard: `A` accept, `K` keep, `N` / `P` next and previous issue. The page
+  image has alt text ("Page 3 of the uploaded sheet").
+
+### Element ids in the drawing
+
+The MusicXML exporter writes our element ids as `id` attributes on `<note>`
+and `<measure>`. Verovio (rendered with `svgHtml5: true`) keeps them as
+`data-id` on the drawn notes, rests and measures, so the screen highlights an
+element with `[data-id="<element id>"]`. Confirmed by a spike (2026-12-20)
+with music21 10.5 and Verovio 6.5.
+
+## API
+
+All under `/api/v1/jobs/{job_id}`. Request and response models are Pydantic
+and the frontend types are generated from the OpenAPI schema
+(`openapi-typescript`). Server state in the frontend uses TanStack Query.
+
+| Route | Needs job state | Does | Returns |
+|---|---|---|---|
+| `GET /review` | ready_for_review, retrying_page | current version, checks re-run, decided issues hidden | `ReviewStateResponse` |
+| `GET /pages/{page_number}/image` | any after preparing | the page image | PNG |
+| `GET /score.musicxml?version=` | ready_for_review and later | that score version, for Verovio | MusicXML |
+| `POST /decisions` | ready_for_review | accept or keep one issue | `ReviewStateResponse` |
+| `POST /pages/{page_number}/retry` | ready_for_review | re-read a failed page in the worker; also allowed after a budget failure, with its own `page_retry_token_limit` | job status |
+| `POST /review/finish` | ready_for_review | mark the job reviewed | job status |
+
+- A route called in the wrong job state answers 409 `job_state_conflict`.
+- The two file routes use an explicit `response_class` instead of a Pydantic
+  `response_model` (documented exception to conventions §3). The version in
+  the URL keeps the browser from showing a cached old score.
+- `ReviewStateResponse`: `score_version`, `job_state`, open issues as
+  `ReviewIssueResponse`s, decided count, failed page numbers.
+- `ReviewIssueResponse` adds what the screen needs to the domain issue: the
+  box (from the target's provenance) and the fix description. Built by
+  `review_issue_response_from_issue(issue, score)`, a named, tested
+  conversion.
+- Issues are not stored. `GET /review` re-runs the rule checks on the current
+  version; they are pure and fast. Only score versions and decisions are
+  stored.
+
+### Types and errors
+
+- `ScoreVersion`: NewType of int, increasing per job. Assembly makes version
+  1; every accepted fix and every page retry makes the next one.
+- `ReviewDecisionRequest`: `issue_id`, `kind`, `score_version` (the version the
+  user was looking at).
+- The service re-runs the checks on that version and looks the issue up. The
+  fix always comes from the server's issue, never from the browser.
+
+| Situation | Error code | HTTP |
+|---|---|---|
+| `score_version` is not the current one, or a save lost a race | `score_version_conflict` | 409 |
+| issue not open (unknown or already decided) | `issue_not_open` | 409 |
+| accept on an issue without a suggested fix | `no_suggested_fix` | 422 |
+| a page issue sent to `/decisions` | `use_page_retry` | 422 |
+
+- Saving a new version is conditional on the current version, in one
+  transaction with the decision (optimistic lock).
+- The domain's `StaleEditError` is mapped by the service to
+  `ScoreVersionConflictError` (an `OpenScoreError`); the domain never imports
+  `core/`.
+
+## Applying a decision
+
+```mermaid
+sequenceDiagram
+    participant Screen
+    participant Service as Review service
+    participant Domain
+    participant Storage
+
+    Screen->>Service: decision, score version
+    Service->>Storage: load score and decisions
+    Service->>Domain: run checks, find the issue
+    alt accept
+        Service->>Domain: apply_suggested_fix
+        Domain-->>Service: new Score
+        Service->>Storage: save new version and decision
+    else keep
+        Service->>Storage: save decision only
+    end
+    Service->>Domain: run checks again
+    Service->>Service: add page issues, hide decided, sort
+    Service-->>Screen: ReviewStateResponse
+```
+
+## Retrying a page
+
+```mermaid
+flowchart TD
+    retry[Retry page]
+    state[Job state:<br/>retrying_page]
+    read[Worker reads the page again]
+    assemble[Assemble all pages]
+    replay[Replay accepted fixes<br/>in their original order]
+    save[Save as new version]
+    back[Job state:<br/>ready_for_review]
+
+    retry --> state --> read --> assemble --> replay --> save --> back
+```
+
+- The accepted edits are stored with each decision, so replay applies exactly
+  what the user accepted, not a fix worked out again.
+- Ids are stable, so accepted fixes on other pages apply again unchanged.
+- A fix that no longer fits (`StaleEditError` during replay) is dropped with
+  its decision; if the finding is still there, its issue shows up again.
+- While a page is being retried, decisions and finishing answer 409; the
+  screen shows "Page 3 is being read again".
+
+## Finishing
+
+- Decisions are final in v1: no undo, and a finished review can't be reopened
+  (Andreas, 2026-12-20). Old score versions are still kept.
+- "Finish review" is allowed with open issues left. They stay as transcribed,
+  the same as "keep".
+- If a page is still failed, the screen warns that it will be missing from
+  the export, and asks to confirm.
+- After finishing, decisions and retries answer 409; the job is exported from
+  its last score version. See [export](../stages/6-export.md).
+
+## Open
+
+- A preview of the suggested fix inside the rendered score.
+- Whether a user can re-upload a corrected MusicXML file.
