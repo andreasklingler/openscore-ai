@@ -9,11 +9,13 @@ such conflicts.
 """
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from typing import assert_never
 
 from app.domain.pages import FailedPage, PageMeasure, TranscribedPage
 from app.domain.score.element_id import ElementId
-from app.domain.score.measure import FIRST_MEASURE_INDEX, Measure
+from app.domain.score.events import Event, Note, Rest
+from app.domain.score.measure import FIRST_MEASURE_INDEX, Measure, Voice
 from app.domain.score.score import Part, Score
 from app.domain.validation import InvalidDomainValueError, require_unique
 
@@ -53,12 +55,17 @@ def assemble_score_from_pages(
         1. Reject pages that share a page number.
         2. Keep the transcribed pages, ordered by page number. Failed pages are skipped; the
            caller reports them as page issues.
-        3. Give every measure its running index across the kept pages.
-        4. Build the part and the score.
+        3. Drop ties that lead into a failed page (see below).
+        4. Give every measure its running index across the kept pages.
+        5. Build the part and the score.
 
-    Signatures are copied only where printed. `tied_to_next` is copied as read; assembly does
-    not resolve ties. The part id is taken as given: the page conversion is responsible for
-    building measure and event ids from the same part id.
+    Signatures are copied only where printed. `tied_to_next` is copied as read, except when
+    the page directly after is a failed page: then the last event of each voice line on the
+    page loses its tie, because the tie's target is unknown. A page retry assembles again from
+    the stored pages, so the tie comes back once the gap is filled.
+
+    The part id is taken as given: the page conversion is responsible for building measure and
+    event ids from the same part id.
 
     Args:
         pages: Every page of the sheet, transcribed or failed, in any order.
@@ -74,7 +81,10 @@ def assemble_score_from_pages(
     """
     _require_unique_page_numbers(pages)
     transcribed_pages = _transcribed_pages_in_page_order(pages)
-    page_measures = _page_measures_in_reading_order(transcribed_pages)
+    pages_without_ties_into_gaps = _pages_without_ties_into_failed_pages(
+        transcribed_pages=transcribed_pages, failed_page_numbers=_failed_page_numbers(pages)
+    )
+    page_measures = _page_measures_in_reading_order(pages_without_ties_into_gaps)
     if len(page_measures) == 0:
         message = "no transcribed page holds a measure"
         raise NoMeasuresToAssembleError(message)
@@ -97,6 +107,61 @@ def _transcribed_pages_in_page_order(
 
 def _page_number_of(page: TranscribedPage) -> int:
     return page.page_number
+
+
+def _failed_page_numbers(pages: Sequence[TranscribedPage | FailedPage]) -> set[int]:
+    return {page.page_number for page in pages if isinstance(page, FailedPage)}
+
+
+def _pages_without_ties_into_failed_pages(
+    *, transcribed_pages: list[TranscribedPage], failed_page_numbers: set[int]
+) -> list[TranscribedPage]:
+    checked_pages: list[TranscribedPage] = []
+    for page in transcribed_pages:
+        next_page_number = page.page_number + 1
+        if next_page_number in failed_page_numbers:
+            checked_pages.append(_page_without_ties_at_its_end(page))
+        else:
+            checked_pages.append(page)
+    return checked_pages
+
+
+def _page_without_ties_at_its_end(page: TranscribedPage) -> TranscribedPage:
+    """Drop the tie on the last event of each voice line on the page.
+
+    A voice line need not have events in the page's last measure, so the measures are walked
+    from the end and each voice number is handled at the first voice with events.
+    """
+    handled_voice_numbers: set[int] = set()
+    measures_from_the_end: list[PageMeasure] = []
+    for measure in reversed(page.measures):
+        voices: list[Voice] = []
+        for voice in measure.voices:
+            is_handled = voice.voice_number in handled_voice_numbers
+            if is_handled or len(voice.events) == 0:
+                voices.append(voice)
+            else:
+                handled_voice_numbers.add(voice.voice_number)
+                voices.append(_voice_without_tie_on_last_event(voice))
+        measures_from_the_end.append(replace(measure, voices=tuple(voices)))
+    measures = tuple(reversed(measures_from_the_end))
+    return replace(page, measures=measures)
+
+
+def _voice_without_tie_on_last_event(voice: Voice) -> Voice:
+    last_event = _event_without_tie(voice.events[-1])
+    events = (*voice.events[:-1], last_event)
+    return replace(voice, events=events)
+
+
+def _event_without_tie(event: Event) -> Event:
+    match event:
+        case Note():
+            return replace(event, tied_to_next=False)
+        case Rest():
+            return event
+        case _:
+            assert_never(event)
 
 
 def _page_measures_in_reading_order(

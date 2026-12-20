@@ -8,7 +8,7 @@ from app.domain.assembly import (
 from app.domain.jobs import PageFailureReason
 from app.domain.pages import FailedPage, PageMeasure, TranscribedPage
 from app.domain.score.element_id import element_id_from_text
-from app.domain.score.events import Note
+from app.domain.score.events import Note, Rest
 from app.domain.score.measure import Measure, Voice
 from app.domain.score.signatures import Clef, KeySignature, StaffClef, TimeSignature
 from app.domain.validation import InvalidDomainValueError
@@ -16,6 +16,7 @@ from tests.unit.domain.sample_elements import (
     MIDDLE_C,
     QUARTER,
     sample_provenance,
+    sample_rest,
     sample_voice,
 )
 
@@ -216,3 +217,113 @@ def test_raises_when_there_are_no_pages() -> None:
 
 def test_no_measures_error_is_an_invalid_domain_value_error() -> None:
     assert issubclass(NoMeasuresToAssembleError, InvalidDomainValueError)
+
+
+def tied_note(element_id: str) -> Note:
+    return Note(
+        element_id=element_id_from_text(element_id),
+        pitch=MIDDLE_C,
+        duration=QUARTER,
+        tied_to_next=True,
+        provenance=sample_provenance(),
+    )
+
+
+def measure_with_voices(*, element_id: str, voices: tuple[Voice, ...]) -> PageMeasure:
+    return PageMeasure(
+        element_id=element_id_from_text(element_id),
+        voices=voices,
+        provenance=sample_provenance(),
+    )
+
+
+def is_tied(event: Note | Rest) -> bool:
+    return isinstance(event, Note) and event.tied_to_next
+
+
+def test_drops_ties_at_the_end_of_a_page_followed_by_a_failed_page() -> None:
+    first_measure = measure_with_voices(
+        element_id="P1-pg1-m1",
+        voices=(Voice(voice_number=1, events=(tied_note("P1-pg1-m1-v1-e1"),)),),
+    )
+    last_measure = measure_with_voices(
+        element_id="P1-pg1-m2",
+        voices=(
+            Voice(
+                voice_number=1,
+                events=(tied_note("P1-pg1-m2-v1-e1"), tied_note("P1-pg1-m2-v1-e2")),
+            ),
+        ),
+    )
+    pages: list[TranscribedPage | FailedPage] = [
+        TranscribedPage(page_number=1, measures=(first_measure, last_measure)),
+        FailedPage(page_number=2, reason=PageFailureReason.INVALID_OUTPUT),
+        transcribed_page(page_number=3, measure_count=1),
+    ]
+
+    measures = assembled_measures(pages)
+
+    tie_flags = [is_tied(event) for event in measures[1].voices[0].events]
+    assert tie_flags == [True, False]
+    assert is_tied(measures[0].voices[0].events[0])
+
+
+def test_drops_the_tie_of_a_voice_line_that_ends_before_the_last_measure() -> None:
+    first_measure = measure_with_voices(
+        element_id="P1-pg1-m1",
+        voices=(
+            Voice(voice_number=1, events=(tied_note("P1-pg1-m1-v1-e1"),)),
+            Voice(voice_number=2, events=(tied_note("P1-pg1-m1-v2-e1"),)),
+        ),
+    )
+    last_measure = measure_with_voices(
+        element_id="P1-pg1-m2",
+        voices=(
+            Voice(voice_number=1, events=(tied_note("P1-pg1-m2-v1-e1"),)),
+            Voice(voice_number=2, events=()),
+        ),
+    )
+    pages: list[TranscribedPage | FailedPage] = [
+        TranscribedPage(page_number=1, measures=(first_measure, last_measure)),
+        FailedPage(page_number=2, reason=PageFailureReason.REFUSED),
+    ]
+
+    measures = assembled_measures(pages)
+
+    voice_one_in_first_measure = measures[0].voices[0].events[0]
+    voice_two_in_first_measure = measures[0].voices[1].events[0]
+    voice_one_in_last_measure = measures[1].voices[0].events[0]
+    assert is_tied(voice_one_in_first_measure)
+    assert not is_tied(voice_two_in_first_measure)
+    assert not is_tied(voice_one_in_last_measure)
+
+
+def test_keeps_a_rest_at_the_end_of_a_page_followed_by_a_failed_page() -> None:
+    last_measure = measure_with_voices(
+        element_id="P1-pg1-m1",
+        voices=(Voice(voice_number=1, events=(sample_rest("P1-pg1-m1-v1-e1"),)),),
+    )
+    pages: list[TranscribedPage | FailedPage] = [
+        TranscribedPage(page_number=1, measures=(last_measure,)),
+        FailedPage(page_number=2, reason=PageFailureReason.REFUSED),
+    ]
+
+    measures = assembled_measures(pages)
+
+    assert measures[0].voices == last_measure.voices
+
+
+def test_keeps_ties_when_only_a_later_page_failed() -> None:
+    last_measure = measure_with_voices(
+        element_id="P1-pg1-m1",
+        voices=(Voice(voice_number=1, events=(tied_note("P1-pg1-m1-v1-e1"),)),),
+    )
+    pages: list[TranscribedPage | FailedPage] = [
+        TranscribedPage(page_number=1, measures=(last_measure,)),
+        transcribed_page(page_number=2, measure_count=1),
+        FailedPage(page_number=3, reason=PageFailureReason.REFUSED),
+    ]
+
+    measures = assembled_measures(pages)
+
+    assert is_tied(measures[0].voices[0].events[0])

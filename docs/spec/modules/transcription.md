@@ -199,8 +199,11 @@ flowchart TD
   - rejects two pages with the same page number;
   - orders pages by page number and skips `FailedPage`s;
   - gives measures a running `index` across the remaining pages;
-  - keeps ties that run over a page break (`tied_to_next` is copied as read;
-    assembly does not resolve ties);
+  - keeps ties that run over a page break (`tied_to_next` is copied as read);
+  - when the page directly after a page is a `FailedPage`, sets `tied_to_next`
+    to false on the last event of each voice line on that page, because the
+    tie's target is unknown. A page retry assembles again from the stored
+    pages, so the tie comes back once the gap is filled;
   - copies signatures only where printed. Conflicts stay for
     [rule checks](../stages/4-rule-checks.md);
   - raises `NoMeasuresToAssembleError` when no page holds a measure. The worker
