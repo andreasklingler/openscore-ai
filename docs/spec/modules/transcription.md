@@ -16,7 +16,7 @@ flowchart TD
     stage[Transcription stage<br/>llm/transcription/]
     client[LLM client interface<br/>llm/client.py]
     openai[OpenAI provider<br/>llm/providers/]
-    assembly[Page assembly<br/>domain/score/]
+    assembly[Page assembly<br/>domain/assembly.py]
 
     service --> store
     service --> stage --> client --> openai
@@ -29,7 +29,7 @@ flowchart TD
 | Transcription stage | build the request from the versioned prompt; own the retry loop, checking the sheet budget before every attempt; validate the output | client, output schema |
 | LLM client interface | one attempt of one call for any provider, with a timeout; reports usage | nothing music-specific |
 | OpenAI provider | the only place that imports the OpenAI SDK | client interface |
-| Page assembly | joins pages into a `Score` and gives measures their index | score model only (pure, no I/O) |
+| Page assembly | joins pages into a `Score` and gives measures their index | score model and page types (pure, no I/O) |
 
 Dependency direction: `services -> llm -> domain`. `llm` may import the score
 model; `domain` never imports `llm`. (Added to conventions §2.)
@@ -216,12 +216,22 @@ flowchart TD
   - assigns element ids from the page, not from the running index:
     `P1-pg3-m2-v1-e4` is part 1, page 3, second measure on that page,
     voice 1, fourth event. Retrying one page never changes ids on others.
-- `assemble_score_from_pages` is pure domain code:
+- `assemble_score_from_pages(pages, part_identity)` is pure domain code:
+  - builds one `Part` from `PartIdentity` (element id and name, e.g. `P1`);
+    title and composer stay empty in v1;
+  - rejects two pages with the same page number;
   - orders pages by page number and skips `FailedPage`s;
   - gives measures a running `index` across the remaining pages;
-  - keeps ties that run over a page break;
+  - keeps ties that run over a page break (`tied_to_next` is copied as read);
+  - when the page directly after a page is a `FailedPage`, sets `tied_to_next`
+    to false on the last event of each voice line on that page, because the
+    tie's target is unknown. A page retry assembles again from the stored
+    pages, so the tie comes back once the gap is filled;
   - copies signatures only where printed. Conflicts stay for
-    [rule checks](../stages/4-rule-checks.md).
+    [rule checks](../stages/4-rule-checks.md);
+  - raises `NoMeasuresToAssembleError` when no page holds a measure. The worker
+    checks for all pages failed and no music found first, so this only marks
+    a caller bug.
 - The service turns every `FailedPage` into a page-level `ReviewIssue` that
   points at the page number. Retrying the page re-runs assembly and replays
   the accepted fixes (see [review](review.md#retrying-a-page)); indexes after
