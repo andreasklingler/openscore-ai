@@ -35,8 +35,8 @@ not force one on it.
 - **One thread at a time:** PDFium is not thread-safe, so every use goes through
   one lock (the API checks uploads on several threads).
 - **Page size limit:** a page larger than 24 inches on a side (A2 is 23.4,
-  `OPENSCORE_MAX_PAGE_SIDE_INCHES`) is refused before anything is rendered, so one raw bitmap stays below about
-  23 MB. Each page is cropped and encoded right after rendering, so only one raw
+  `OPENSCORE_MAX_PAGE_SIDE_INCHES`) is refused before anything is rendered,
+  so one raw bitmap stays below about 23 MB. Each page is cropped and encoded right after rendering, so only one raw
   bitmap is in memory at a time. Without this, a huge page could get the worker
   killed for memory, and crash recovery would run the same job again forever.
 - **Upload check:** the API opens the PDF to count its pages, so a file that is
