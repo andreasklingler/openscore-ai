@@ -16,7 +16,7 @@ flowchart TD
     stage[Transcription stage<br/>llm/transcription/]
     client[LLM client interface<br/>llm/client.py]
     openai[OpenAI provider<br/>llm/providers/]
-    assembly[Page assembly<br/>domain/score/]
+    assembly[Page assembly<br/>domain/assembly.py]
 
     service --> store
     service --> stage --> client --> openai
@@ -29,7 +29,7 @@ flowchart TD
 | Transcription stage | build the request from the versioned prompt; own the retry loop, checking the sheet budget before every attempt; validate the output | client, output schema |
 | LLM client interface | one attempt of one call for any provider, with a timeout; reports usage | nothing music-specific |
 | OpenAI provider | the only place that imports the OpenAI SDK | client interface |
-| Page assembly | joins pages into a `Score` and gives measures their index | score model only (pure, no I/O) |
+| Page assembly | joins pages into a `Score` and gives measures their index | score model and page types (pure, no I/O) |
 
 Dependency direction: `services -> llm -> domain`. `llm` may import the score
 model; `domain` never imports `llm`. (Added to conventions §2.)
@@ -199,9 +199,10 @@ flowchart TD
   - rejects two pages with the same page number;
   - orders pages by page number and skips `FailedPage`s;
   - gives measures a running `index` across the remaining pages;
-  - keeps ties that run over a page break;
+  - keeps ties that run over a page break (`tied_to_next` is copied as read;
+    assembly does not resolve ties);
   - copies signatures only where printed. Conflicts stay for
-    [rule checks](../stages/4-rule-checks.md).
+    [rule checks](../stages/4-rule-checks.md);
   - raises `NoMeasuresToAssembleError` when no page holds a measure. The worker
     checks for all pages failed and no music found first, so this only marks
     a caller bug.

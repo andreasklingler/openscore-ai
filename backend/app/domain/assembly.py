@@ -1,5 +1,8 @@
 """Page assembly: join the transcribed pages of one sheet into one `Score`.
 
+It lives next to the page types rather than in `score/`, because it knows both levels; the
+score model never imports page types.
+
 Pure domain code without I/O. Assembly only places the measures; it never decides between
 pages that disagree (for example two different printed key signatures). Rule checks report
 such conflicts.
@@ -53,8 +56,9 @@ def assemble_score_from_pages(
         3. Give every measure its running index across the kept pages.
         4. Build the part and the score.
 
-    Signatures are copied only where printed, and `tied_to_next` stays as read, so a tie at
-    the end of one page leads into the first measure of the next kept page.
+    Signatures are copied only where printed. `tied_to_next` is copied as read; assembly does
+    not resolve ties. The part id is taken as given: the page conversion is responsible for
+    building measure and event ids from the same part id.
 
     Args:
         pages: Every page of the sheet, transcribed or failed, in any order.
@@ -64,7 +68,8 @@ def assemble_score_from_pages(
         A score with one part and no title or composer.
 
     Raises:
-        InvalidDomainValueError: If two pages have the same page number.
+        InvalidDomainValueError: If two pages have the same page number, the part id is
+            malformed, or an element id occurs on more than one page.
         NoMeasuresToAssembleError: If the transcribed pages hold no measure at all.
     """
     _require_unique_page_numbers(pages)

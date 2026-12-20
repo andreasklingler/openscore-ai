@@ -1,12 +1,12 @@
 import pytest
 
-from app.domain.jobs import PageFailureReason
-from app.domain.pages import FailedPage, PageMeasure, TranscribedPage
-from app.domain.score.assembly import (
+from app.domain.assembly import (
     NoMeasuresToAssembleError,
     PartIdentity,
     assemble_score_from_pages,
 )
+from app.domain.jobs import PageFailureReason
+from app.domain.pages import FailedPage, PageMeasure, TranscribedPage
 from app.domain.score.element_id import element_id_from_text
 from app.domain.score.events import Note
 from app.domain.score.measure import Measure, Voice
@@ -105,6 +105,7 @@ def test_skips_failed_pages_and_closes_the_index_gap() -> None:
 
 
 def test_keeps_a_tie_that_runs_over_a_page_break() -> None:
+    """Guards the spec rule that assembly keeps ties over page breaks, against a rewrite."""
     tied_note = Note(
         element_id=element_id_from_text("P1-pg1-m1-v1-e1"),
         pitch=MIDDLE_C,
@@ -206,3 +207,12 @@ def test_raises_when_the_transcribed_pages_hold_no_measure() -> None:
 
     with pytest.raises(NoMeasuresToAssembleError):
         assemble_score_from_pages(pages=pages, part_identity=PART_IDENTITY)
+
+
+def test_raises_when_there_are_no_pages() -> None:
+    with pytest.raises(NoMeasuresToAssembleError):
+        assemble_score_from_pages(pages=[], part_identity=PART_IDENTITY)
+
+
+def test_no_measures_error_is_an_invalid_domain_value_error() -> None:
+    assert issubclass(NoMeasuresToAssembleError, InvalidDomainValueError)
