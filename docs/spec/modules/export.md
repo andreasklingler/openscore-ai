@@ -28,13 +28,13 @@ flowchart TD
 
 | Our model | In the file |
 |---|---|
-| `element_id` | MusicXML `id` attribute on notes, rests and measures. Whether music21 writes them is part of the [spike](review.md#element-ids-in-the-drawing); fallback: add them to the XML inside `music21_export.py` |
+| `element_id` | MusicXML `id` attribute on notes, rests and measures ([confirmed by a spike](review.md#element-ids-in-the-drawing)). The exporter checks that ids are unique, because music21 and Verovio don't |
 | printed signatures | written where printed; the first measure always gets the signatures in force, or defaults if none: treble clef, 4/4, C major |
 | sounding `Pitch` | pitch with accidentals shown as music21 decides from the key |
 | `tied_to_next` | tie start on this note, tie stop on the next |
 | full-measure rest | a whole-bar rest (`measure="yes"`) |
 | `Part.name` | part name |
-| `Score.title`, `composer` | work title and creator |
+| `Score.title`, `composer` | work title and creator; always set (empty if unknown), otherwise music21 adds "Music21 Fragment" |
 
 MIDI settings (`MidiSettings`, from config): tempo 100 quarter notes per
 minute (v1 has no tempo marks) and a piano sound. Ties become one long note.
@@ -54,7 +54,8 @@ minute (v1 has no tempo marks) and a piano sound. Ties become one long note.
 - Synthetic scores only (no real sheets in the repo).
 - Round trip: `musicxml_from_score`, read back with music21, compare pitches,
   durations, ties and signatures.
-- The ids are present in the MusicXML.
+- Every element id appears in the written MusicXML; duplicate ids raise an
+  error.
 - MIDI: read back the note list and compare pitches and lengths.
 
 ## Open

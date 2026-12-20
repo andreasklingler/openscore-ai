@@ -55,10 +55,11 @@ flowchart TD
 
 ### Element ids in the drawing
 
-The MusicXML exporter writes our element ids as MusicXML `id` attributes, and
-Verovio should keep them on the drawn notes. **To be confirmed by a short
-spike** before building the screen. Fallback: map by measure index and event
-order in the voice, which the frontend can compute from the MusicXML.
+The MusicXML exporter writes our element ids as `id` attributes on `<note>`
+and `<measure>`. Verovio (rendered with `svgHtml5: true`) keeps them as
+`data-id` on the drawn notes, rests and measures, so the screen highlights an
+element with `[data-id="<element id>"]`. Confirmed by a spike (2026-12-20)
+with music21 10.5 and Verovio 6.5.
 
 ## API
 

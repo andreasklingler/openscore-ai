@@ -52,7 +52,7 @@ below is the reliable way down:
 1. [Upload](stages/1-upload.md): PDF in, job created
 2. [Page preparation](stages/2-page-preparation.md): PDF pages become clean images
 3. [Transcription](stages/3-transcription.md): AI reads each page into the score model
-4. [Rule checks](stages/4-rule-checks.md): deterministic checks find doubtful places
+4. [Rule checks](stages/4-rule-checks.md): deterministic checks find doubtful places (run again after every review decision, not stored)
 5. [Human review](stages/5-human-review.md): the user accepts or rejects suggested fixes
 6. [Export](stages/6-export.md): score model becomes MusicXML and MIDI
 

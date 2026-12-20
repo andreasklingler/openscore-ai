@@ -105,6 +105,10 @@ tuples.
   are unique within a `Score` and stay the same when a fix creates a new
   `Score` or another page is retried. A fix that adds an element gives it a
   fresh id.
+- **Id format.** An `ElementId` is a valid XML id: it starts with a letter and
+  uses only ASCII letters, digits and `-` (music21 silently drops other ids).
+  Measures use the same format (`P1-pg3-m2`). In a future `Chord`, each `Note`
+  keeps its own id.
 
 ### Storage
 
