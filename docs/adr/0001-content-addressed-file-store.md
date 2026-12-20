@@ -1,6 +1,6 @@
 # ADR 0001: Content-addressed file store
 
-- Status: accepted
+- Status: proposed (accepted when merged)
 - Date: 2026-12-20
 - Spec: [jobs and storage, decisions](../spec/modules/jobs-and-storage.md#decisions-each-gets-a-short-adr)
 
@@ -24,9 +24,10 @@ volume in production), named by the SHA-256 of their bytes:
 
 - **Stored once.** Saving bytes whose hash is already stored writes nothing.
   Stored files are never changed.
-- **Atomic writes.** A file is written to a temporary file in the same folder
-  and then renamed into place, so a crash never leaves a truncated file under a
-  valid hash name.
+- **Atomic writes.** A file is written to a temporary file in the same folder,
+  flushed to disk, and then renamed into place, so neither a crash nor a power
+  loss leaves a truncated file under a valid hash name. A failed write removes
+  its temporary file.
 - **Checked hashes.** `ContentHash` accepts only 64 lowercase hex characters, so
   a value from the database cannot point a path outside the store.
 - **Missing files** raise `StoredFileMissingError`, reported as an internal
@@ -43,4 +44,9 @@ volume in production), named by the SHA-256 of their bytes:
   or a sweep over the database; deletion is out of scope for v1.
 - A crash during a write can leave a `*.partial` temporary file. It is never
   read and can be deleted at any time.
+- Stored files are readable by the owner only (mode 0600, from the temporary
+  file). Fine for one container user; a second process reading the volume must
+  run as the same user.
+- Loaded bytes are not re-hashed: the atomic write already rules out partial
+  files, and v1 has no other writer.
 - Moving to object storage later changes only `FileStore`.

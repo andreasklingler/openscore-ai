@@ -67,11 +67,12 @@ def test_saving_an_already_stored_file_keeps_the_existing_file(
 ) -> None:
     pdf_hash = file_store.save_pdf(pdf_bytes=PDF_BYTES)
     stored_path = tmp_path / "pdfs" / f"{pdf_hash.sha256_hex}.pdf"
-    modified_time_after_first_save = stored_path.stat().st_mtime_ns
+    # A rewrite renames a new file into place, which always gives it a new inode.
+    inode_after_first_save = stored_path.stat().st_ino
 
     file_store.save_pdf(pdf_bytes=PDF_BYTES)
 
-    assert stored_path.stat().st_mtime_ns == modified_time_after_first_save
+    assert stored_path.stat().st_ino == inode_after_first_save
 
 
 def test_save_leaves_no_temporary_files_behind(file_store: FileStore, tmp_path: Path) -> None:
@@ -79,6 +80,23 @@ def test_save_leaves_no_temporary_files_behind(file_store: FileStore, tmp_path: 
 
     temporary_files = list((tmp_path / "pages").glob("*.partial"))
     assert temporary_files == []
+
+
+def _fail_to_move_file(self: Path, target: Path) -> Path:
+    message = "disk full"
+    raise OSError(message)
+
+
+def test_failed_save_leaves_neither_a_stored_nor_a_temporary_file(
+    file_store: FileStore, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(Path, "replace", _fail_to_move_file)
+
+    with pytest.raises(OSError, match="disk full"):
+        file_store.save_pdf(pdf_bytes=PDF_BYTES)
+
+    files_left_behind = list((tmp_path / "pdfs").iterdir())
+    assert files_left_behind == []
 
 
 def test_pdf_and_page_image_with_equal_bytes_are_stored_separately(

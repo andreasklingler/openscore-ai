@@ -10,6 +10,7 @@ The same file is stored once, and its hash doubles as a cache key for stored AI 
 written, so saving the same bytes again does nothing.
 """
 
+import os
 import tempfile
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -32,16 +33,16 @@ class StoredFileKind(StrEnum):
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class StoredFileLayout:
+class _StoredFileLayout:
     """Where files of one kind live: their folder below the data directory and their extension."""
 
     folder_name: str
     file_extension: str
 
 
-LAYOUT_BY_KIND: Mapping[StoredFileKind, StoredFileLayout] = {
-    StoredFileKind.PDF: StoredFileLayout(folder_name="pdfs", file_extension=".pdf"),
-    StoredFileKind.PAGE_IMAGE: StoredFileLayout(folder_name="pages", file_extension=".png"),
+_LAYOUT_BY_KIND: Mapping[StoredFileKind, _StoredFileLayout] = {
+    StoredFileKind.PDF: _StoredFileLayout(folder_name="pdfs", file_extension=".pdf"),
+    StoredFileKind.PAGE_IMAGE: _StoredFileLayout(folder_name="pages", file_extension=".png"),
 }
 
 
@@ -89,7 +90,7 @@ class FileStore:
 
     def _path_of(self, *, kind: StoredFileKind, content_hash: ContentHash) -> Path:
         """Return where a file of this kind and hash is (or would be) stored."""
-        layout = LAYOUT_BY_KIND[kind]
+        layout = _LAYOUT_BY_KIND[kind]
         folder = self._data_directory / layout.folder_name
         file_name = content_hash.sha256_hex + layout.file_extension
         return folder / file_name
@@ -115,13 +116,20 @@ class FileStore:
 def _write_file_atomically(*, target_path: Path, content: bytes) -> None:
     """Write to a temporary file next to the target, then move it into place.
 
-    A crash mid-write leaves only a temporary file behind, never a truncated file under a
-    valid hash name that later reads would trust.
+    The data is flushed to disk before the rename, so neither a crash nor a power loss leaves a
+    truncated file under a valid hash name that later reads would trust. If the write fails,
+    the temporary file is removed and the error is raised.
     """
     target_path.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(
         dir=target_path.parent, suffix=TEMPORARY_FILE_SUFFIX, delete=False
     ) as temporary_file:
+        temporary_path = Path(temporary_file.name)
         temporary_file.write(content)
-    temporary_path = Path(temporary_file.name)
-    temporary_path.replace(target_path)
+        temporary_file.flush()
+        os.fsync(temporary_file.fileno())
+    try:
+        temporary_path.replace(target_path)
+    except OSError:
+        temporary_path.unlink(missing_ok=True)
+        raise
