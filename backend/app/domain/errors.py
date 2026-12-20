@@ -26,6 +26,7 @@ class ErrorCode(StrEnum):
     LLM_NOT_CONFIGURED = "llm_not_configured"
     LLM_CALL_FAILED = "llm_call_failed"
     UNSUPPORTED_SCORE_FOR_EXPORT = "unsupported_score_for_export"
+    SCORE_VERSION_CONFLICT = "score_version_conflict"
 
 
 class OpenScoreError(Exception):
