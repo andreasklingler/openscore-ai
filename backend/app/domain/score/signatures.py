@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 from enum import StrEnum
+from fractions import Fraction
 
 from app.domain.validation import InvalidDomainValueError, require_at_least, require_int_in_range
 
@@ -35,6 +36,15 @@ class TimeSignature:
         if self.beat_unit not in ALLOWED_BEAT_UNITS:
             message = f"beat_unit must be one of {sorted(ALLOWED_BEAT_UNITS)}, got {self.beat_unit}"
             raise InvalidDomainValueError(message)
+
+    def measure_length(self) -> Fraction:
+        """Return the length of a full measure as a fraction of a whole note: 3/4 for 6/8.
+
+        Returns:
+            The number of beats times the length of one beat unit.
+        """
+        beat_length = Fraction(numerator=1, denominator=self.beat_unit)
+        return self.beats * beat_length
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
