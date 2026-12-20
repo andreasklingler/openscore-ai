@@ -35,7 +35,7 @@ _PDFIUM_LOCK = threading.Lock()
 
 
 def count_pdf_pages(pdf_bytes: bytes) -> int:
-    """Return how many pages the PDF has, after checking that every page can be rendered.
+    """Return how many pages the PDF has, after checking that no page is too large to render.
 
     Raises:
         PdfUnreadableError: The bytes are not a PDF that PDFium can open, or it has no pages.

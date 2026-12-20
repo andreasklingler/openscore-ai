@@ -63,7 +63,7 @@ def test_page_images_are_grayscale_pngs_cropped_to_the_ink() -> None:
 
 def test_page_resolution_follows_the_render_dpi_setting() -> None:
     # A blank page is not cropped, so its size shows the resolution alone.
-    pdf_bytes = pdf_from_pages([blank_page()])
+    pdf_bytes = pdf_from_pages(pages=[blank_page()])
     double_resolution = AppSettings(page_render_dpi=2 * SAMPLE_PDF_DPI)
 
     page_image = page_images_from_pdf(pdf_bytes=pdf_bytes, settings=double_resolution)[0]
@@ -83,7 +83,7 @@ def test_the_same_pdf_gives_the_same_image_bytes() -> None:
 
 
 def test_a_blank_page_keeps_its_full_size() -> None:
-    pdf_bytes = pdf_from_pages([page_with_ink_box(), blank_page()])
+    pdf_bytes = pdf_from_pages(pages=[page_with_ink_box(), blank_page()])
 
     page_images = page_images_from_pdf(pdf_bytes=pdf_bytes, settings=SAMPLE_SETTINGS)
 

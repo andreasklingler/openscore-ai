@@ -27,7 +27,7 @@ def page_with_ink_box() -> Image.Image:
     return page
 
 
-def pdf_from_pages(pages: list[Image.Image], dpi: int = SAMPLE_PDF_DPI) -> bytes:
+def pdf_from_pages(*, pages: list[Image.Image], dpi: int = SAMPLE_PDF_DPI) -> bytes:
     buffer = io.BytesIO()
     first_page = pages[0]
     first_page.save(
@@ -42,12 +42,12 @@ def pdf_from_pages(pages: list[Image.Image], dpi: int = SAMPLE_PDF_DPI) -> bytes
 
 def pdf_with_an_oversized_page() -> bytes:
     # 850 pixels at 10 DPI make a page 85 inches wide.
-    return pdf_from_pages([page_with_ink_box()], dpi=OVERSIZED_PAGE_DPI)
+    return pdf_from_pages(pages=[page_with_ink_box()], dpi=OVERSIZED_PAGE_DPI)
 
 
 def pdf_with_ink_pages(*, page_count: int) -> bytes:
     pages = [page_with_ink_box() for _ in range(page_count)]
-    return pdf_from_pages(pages)
+    return pdf_from_pages(pages=pages)
 
 
 def pdf_without_pages() -> bytes:

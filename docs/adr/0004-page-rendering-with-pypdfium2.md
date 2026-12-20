@@ -36,11 +36,11 @@ not force one on it.
   one lock (the API checks uploads on several threads).
 - **Page size limit:** a page larger than 24 inches on a side (A2 is 23.4) is
   refused before anything is rendered, so one raw bitmap stays below about
-  25 MB. Each page is cropped and encoded right after rendering, so only one raw
+  23 MB. Each page is cropped and encoded right after rendering, so only one raw
   bitmap is in memory at a time. Without this, a huge page could get the worker
   killed for memory, and crash recovery would run the same job again forever.
 - **Upload check:** the API opens the PDF to count its pages, so a file that is
-  not a PDF, has too many pages or a page that is too large, is rejected at once with `invalid_upload`.
+  not a PDF, has too many pages or has a page that is too large is rejected at once with `invalid_upload`.
   If the worker still cannot render it, the job fails with `pdf_unreadable`.
 
 ## Consequences
