@@ -28,6 +28,7 @@ class ErrorCode(StrEnum):
     UNSUPPORTED_SCORE_FOR_EXPORT = "unsupported_score_for_export"
     LLM_OUTPUT_INVALID = "llm_output_invalid"
     SHEET_BUDGET_EXCEEDED = "sheet_budget_exceeded"
+    SCORE_VERSION_CONFLICT = "score_version_conflict"
 
 
 class OpenScoreError(Exception):

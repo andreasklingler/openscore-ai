@@ -1,0 +1,106 @@
+"""A score that uses every field of the v1 score model, for storage tests."""
+
+from app.domain.score.duration import Duration, NoteValue
+from app.domain.score.element_id import element_id_from_text
+from app.domain.score.events import Note, Rest
+from app.domain.score.measure import Measure, Voice
+from app.domain.score.pitch import Pitch, Step
+from app.domain.score.provenance import (
+    AlternativeReading,
+    BoundingBox,
+    NoteReading,
+    Provenance,
+    RestReading,
+)
+from app.domain.score.score import Part, Score
+from app.domain.score.signatures import Clef, KeySignature, StaffClef, TimeSignature
+
+DOTTED_HALF = Duration(note_value=NoteValue.HALF, dots=1)
+WHOLE = Duration(note_value=NoteValue.WHOLE)
+F_SHARP_4 = Pitch(step=Step.F, alteration=1, octave=4)
+B_FLAT_3 = Pitch(step=Step.B, alteration=-1, octave=3)
+
+
+def _provenance(*, page_number: int, confidence: float) -> Provenance:
+    bounding_box = BoundingBox(x0=0.125, y0=0.25, x1=0.375, y1=0.5)
+    return Provenance(page_number=page_number, bounding_box=bounding_box, confidence=confidence)
+
+
+def _unsure_note_provenance() -> Provenance:
+    note_reading = NoteReading(pitch=B_FLAT_3, duration=DOTTED_HALF, tied_to_next=True)
+    rest_reading = RestReading(duration=WHOLE, is_full_measure=True)
+    return Provenance(
+        page_number=1,
+        bounding_box=BoundingBox(x0=0.1, y0=0.2, x1=0.3, y1=0.4),
+        confidence=0.55,
+        alternative_readings=(
+            AlternativeReading(reading=note_reading, confidence=0.3),
+            AlternativeReading(reading=rest_reading, confidence=0.15),
+        ),
+    )
+
+
+def _first_measure(part_id: str) -> Measure:
+    note = Note(
+        element_id=element_id_from_text(f"{part_id}-pg1-m1-v1-e1"),
+        pitch=F_SHARP_4,
+        duration=DOTTED_HALF,
+        tied_to_next=True,
+        provenance=_unsure_note_provenance(),
+    )
+    voice = Voice(voice_number=1, staff_number=1, events=(note,))
+    return Measure(
+        element_id=element_id_from_text(f"{part_id}-pg1-m1"),
+        index=0,
+        printed_number="1",
+        printed_time_signature=TimeSignature(beats=3, beat_unit=4),
+        printed_key_signature=KeySignature(fifths=2),
+        printed_clefs=(StaffClef(staff_number=1, clef=Clef.TREBLE),),
+        voices=(voice,),
+        provenance=_provenance(page_number=1, confidence=0.9),
+    )
+
+
+def _second_measure(part_id: str) -> Measure:
+    rest = Rest(
+        element_id=element_id_from_text(f"{part_id}-pg2-m1-v1-e1"),
+        duration=WHOLE,
+        is_full_measure=True,
+        provenance=_provenance(page_number=2, confidence=1.0),
+    )
+    empty_voice = Voice(voice_number=2, staff_number=2, events=())
+    return Measure(
+        element_id=element_id_from_text(f"{part_id}-pg2-m1"),
+        index=1,
+        voices=(Voice(voice_number=1, events=(rest,)), empty_voice),
+        provenance=_provenance(page_number=2, confidence=0.8),
+    )
+
+
+def _part(*, part_id: str, name: str) -> Part:
+    measures = (_first_measure(part_id), _second_measure(part_id))
+    return Part(element_id=element_id_from_text(part_id), name=name, measures=measures)
+
+
+def score_with_every_field() -> Score:
+    """Two parts using every v1 field, including alternatives and an empty voice."""
+    soprano = _part(part_id="P1", name="Soprano")
+    alto = _part(part_id="P2", name="Alto")
+    return Score(title="Ave verum", composer="W. A. Mozart", parts=(soprano, alto))
+
+
+def smallest_score() -> Score:
+    """One part, one measure, one quarter rest; for pinning the stored JSON format."""
+    rest = Rest(
+        element_id=element_id_from_text("P1-pg1-m1-v1-e1"),
+        duration=Duration(note_value=NoteValue.QUARTER),
+        provenance=_provenance(page_number=1, confidence=0.5),
+    )
+    measure = Measure(
+        element_id=element_id_from_text("P1-pg1-m1"),
+        index=0,
+        voices=(Voice(voice_number=1, events=(rest,)),),
+        provenance=_provenance(page_number=1, confidence=0.5),
+    )
+    part = Part(element_id=element_id_from_text("P1"), name="Melody", measures=(measure,))
+    return Score(parts=(part,))

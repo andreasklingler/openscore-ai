@@ -114,8 +114,33 @@ tuples.
 
 Inside the app the score is dataclasses. Stored in the database it is a
 Pydantic model `StoredScore`, with the named conversions
-`stored_score_from_score` and `score_from_stored_score`. Where that code lives
-is part of the storage module spec.
+`stored_score_from_score` and `score_from_stored_score`. Agreed with the spec
+keeper for WP06 (2026-12-20):
+
+- **Where it lives.** `StoredScore`, its nested models and both conversions
+  are in `app/storage/stored_score.py` (storage imports domain, never the
+  other way). WP20's `StoredScoreEdit` goes in its own module beside it (`app/storage/stored_score_edit.py`).
+- **Version types.** `ScoreVersion` (NewType of int), `FIRST_SCORE_VERSION`,
+  `SavedScoreVersion` (job id, version, score, created time),
+  `ScoreVersionNotFoundError` (404 `not_found`) and
+  `ScoreVersionConflictError` (409 `score_version_conflict`) are in
+  `app/domain/score_versions.py`.
+- **Repository.** `ScoreVersionRepository` in
+  `app/storage/score_version_repository.py`: `save_first_version`,
+  `save_next_version(job_id, score, based_on_version)`,
+  `get_current_version`, `get_version`. A save is conditional on the current
+  version and raises `ScoreVersionConflictError` if it is not
+  `based_on_version`, or if a concurrent save took the same (job, version)
+  primary key first; the caller then rolls back.
+- **Transactions.** The repository flushes but never commits. The caller
+  passes the session and commits once, so WP17 saves version 1 together with
+  `ready_for_review`, and WP20 saves a version together with its decision.
+- **Format version.** `CURRENT_SCORE_FORMAT_VERSION` (1) is in the JSON
+  (`format_version`) and in the `score_format_version` column.
+  `stored_score_from_json` reads the JSON's version first and raises
+  `UnsupportedScoreFormatError` (a plain `ValueError`) for any other; named
+  upgrade functions plug in there. A new optional field with a default keeps
+  the format version; any other change raises it.
 
 ## Derived views
 
