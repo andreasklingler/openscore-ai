@@ -100,13 +100,32 @@ classDiagram
 
 ## Transcription stage
 
-- Input: `PageTranscriptionRequest` (page image, settings, `SheetBudget`).
-- `run(request) -> StoredTranscription`.
+- Input: `PageTranscriptionRequest` (job id and page number for the logs, page
+  PNG, `TranscriptionSettings`, `SheetBudget`).
+- `run_transcription_stage(request, client) -> StoredTranscription`, in
+  `llm/transcription/stage.py`. The prompt is `transcription/v1`.
 - The retry loop lives here. Before each attempt it asks the `SheetBudget`;
   after each attempt, successful or not, it records the tokens used. Retries
-  happen on `TransientLlmError` and invalid output, with exponential backoff,
-  bounded by config.
-- Raises `InvalidLlmOutputError` or `SheetBudgetExceededError` when it gives up.
+  happen on `TransientLlmError` and invalid output, with exponential backoff
+  (the base delay, doubled before each further retry), bounded by config.
+  Refusals, rejected requests and truncated output are raised at once.
+- Raises `InvalidLlmOutputError` or `SheetBudgetExceededError` when it gives
+  up, or the last `TransientLlmError`. Invalid output is logged by location
+  and error type only; the error doesn't chain the `ValidationError`, whose
+  text holds the invalid values.
+- `SheetBudget` is a protocol (`has_tokens_left()`, `record_usage(usage)`), so
+  the worker decides where the count lives (tokens used per job in the
+  database). `InMemorySheetBudget(token_limit, tokens_already_used)` counts in
+  memory. An attempt may start while any token is left, so the last attempt
+  can overshoot by one call; the limit stops runaway costs, it is no exact cap.
+- `StoredTranscription`: output, schema version, `LlmCallProvenance` (in
+  `llm/call_provenance.py`, shared by all stages). Its tokens are those of the
+  successful attempt; failed attempts count in the budget.
+- Settings (`OPENSCORE_` prefix): `TRANSCRIPTION_MODEL` (default
+  `gpt-6.2-sol`), `TRANSCRIPTION_TEMPERATURE` (0),
+  `TRANSCRIPTION_MAX_OUTPUT_TOKENS` (32000, reasoning tokens included),
+  `TRANSCRIPTION_TIMEOUT_SECONDS` (300), `TRANSCRIPTION_MAX_ATTEMPTS` (3),
+  `TRANSCRIPTION_RETRY_BASE_DELAY_SECONDS` (2), `SHEET_TOKEN_LIMIT` (800000).
 
 ## Output schema
 
@@ -169,6 +188,10 @@ classDiagram
 - Measures come in reading order: top system first, left to right.
 - v1 has one voice and one staff. Reading several voices later is a new schema
   version.
+- The schema stays compatible with OpenAI's strict mode: no extra properties,
+  every field required (optional values are nullable), unions as plain
+  `anyOf` with `kind` (no discriminated `oneOf`), and regexes without Python
+  named groups. A unit test checks the generated schema for this.
 
 ## Prompt
 

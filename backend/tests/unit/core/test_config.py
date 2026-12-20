@@ -91,3 +91,47 @@ def test_settings_read_database_url_from_environment(monkeypatch: pytest.MonkeyP
     settings = AppSettings()
 
     assert settings.database_url == "sqlite:///data/jobs.db"
+
+
+def test_settings_default_to_the_recommended_reader_at_temperature_zero(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("OPENSCORE_TRANSCRIPTION_MODEL", raising=False)
+    monkeypatch.delenv("OPENSCORE_TRANSCRIPTION_TEMPERATURE", raising=False)
+
+    settings = AppSettings()
+
+    assert settings.transcription_model == "gpt-6.2-sol"
+    assert settings.transcription_temperature == 0
+
+
+def test_settings_read_transcription_limits_from_environment(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("OPENSCORE_TRANSCRIPTION_MAX_OUTPUT_TOKENS", "16000")
+    monkeypatch.setenv("OPENSCORE_TRANSCRIPTION_TIMEOUT_SECONDS", "120")
+    monkeypatch.setenv("OPENSCORE_TRANSCRIPTION_MAX_ATTEMPTS", "5")
+    monkeypatch.setenv("OPENSCORE_TRANSCRIPTION_RETRY_BASE_DELAY_SECONDS", "1.5")
+    monkeypatch.setenv("OPENSCORE_SHEET_TOKEN_LIMIT", "250000")
+
+    settings = AppSettings()
+
+    assert settings.transcription_max_output_tokens == 16000
+    assert settings.transcription_timeout_seconds == 120
+    assert settings.transcription_max_attempts == 5
+    assert settings.transcription_retry_base_delay_seconds == 1.5
+    assert settings.sheet_token_limit == 250000
+
+
+def test_settings_reject_zero_transcription_attempts(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("OPENSCORE_TRANSCRIPTION_MAX_ATTEMPTS", "0")
+
+    with pytest.raises(ValidationError):
+        AppSettings()
+
+
+def test_settings_reject_a_temperature_above_two(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("OPENSCORE_TRANSCRIPTION_TEMPERATURE", "2.5")
+
+    with pytest.raises(ValidationError):
+        AppSettings()
