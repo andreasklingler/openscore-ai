@@ -6,7 +6,7 @@ This is the only place that reads the environment (see docs/conventions.md, sect
 from enum import StrEnum
 from pathlib import Path
 
-from pydantic import Field
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ENVIRONMENT_VARIABLE_PREFIX = "OPENSCORE_"
@@ -59,6 +59,8 @@ class AppSettings(BaseSettings):
     log_format: LogFormat = LogFormat.TEXT
     data_directory: Path = DEFAULT_DATA_DIRECTORY
     database_url: str = DEFAULT_DATABASE_URL
+    # Optional so the API starts without a key; creating the LLM client fails without one.
+    openai_api_key: SecretStr | None = None
     midi_tempo: int = Field(default=DEFAULT_MIDI_TEMPO, gt=0)
     midi_program: int = Field(
         default=GENERAL_MIDI_ACOUSTIC_GRAND_PIANO, ge=0, le=HIGHEST_MIDI_PROGRAM
