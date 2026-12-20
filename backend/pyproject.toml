@@ -7,6 +7,8 @@ requires-python = ">=3.12"
 dependencies = [
     "alembic>=1.13",
     "fastapi>=0.115",
+    # Writes MusicXML and MIDI; only app/exporters/music21_export.py imports it.
+    "music21>=10.5",
     "pydantic-settings>=2.6",
     "sqlalchemy>=2.0.30",
     # Starlette >= 1.7 types TestClient against httpx2.

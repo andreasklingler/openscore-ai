@@ -22,22 +22,34 @@ flowchart TD
   - `midi_from_score(score, settings) -> bytes`
 - Its one suppression is a file-level pyright comment that names the rules
   (`reportMissingTypeStubs`, `reportUnknownMemberType`, ...) and says why.
+- Everything that needs no music21 is decided in typed modules next to it, in
+  `exporters/`: the signatures to write with defaults filled in
+  (`signatures_for_export.py`), tie starts and stops (`tie_marks.py`), the notes
+  as they sound for MIDI (`sounding_notes.py`), the written-id check
+  (`element_id_check.py`) and `MidiSettings` (`midi_settings.py`).
 - Files are made on demand and not stored; making them is fast.
+- v1 writes one staff per part. A voice with `staff_number` above 1 raises
+  `UnsupportedScoreForExportError`; several staves per part come with
+  vocal and piano scores.
 
 ## Mapping rules
 
 | Our model | In the file |
 |---|---|
-| `element_id` | MusicXML `id` attribute on notes, rests and measures ([confirmed by a spike](review.md#element-ids-in-the-drawing)). The exporter checks that ids are unique, because music21 and Verovio don't |
+| `element_id` | MusicXML `id` attribute on notes, rests and measures ([confirmed by a spike](review.md#element-ids-in-the-drawing)). `Score` already rejects duplicate ids; the exporter checks its written file: every measure, note and rest id appears exactly once, because music21 silently drops ids and neither music21 nor Verovio notices duplicates |
 | printed signatures | written where printed; the first measure always gets the signatures in force, or defaults if none: treble clef, 4/4, C major |
 | sounding `Pitch` | pitch with accidentals shown as music21 decides from the key |
-| `tied_to_next` | tie start on this note, tie stop on the next |
+| `tied_to_next` | tie start on this note, tie stop on the next (`continue` on a note in the middle of a chain). Only a tie into a note of the same pitch is written; a tie into a rest, another pitch or nothing is left out and reported by rule checks |
 | full-measure rest | a whole-bar rest (`measure="yes"`) |
 | `Part.name` | part name |
 | `Score.title`, `composer` | work title and creator; always set (empty if unknown), otherwise music21 adds "Music21 Fragment" |
 
-MIDI settings (`MidiSettings`, from config): tempo 100 quarter notes per
-minute (v1 has no tempo marks) and a piano sound. Ties become one long note.
+MIDI settings (`MidiSettings`, from config `OPENSCORE_MIDI_TEMPO` and
+`OPENSCORE_MIDI_PROGRAM`): tempo 100 quarter notes per minute (v1 has no tempo
+marks) and a piano sound (General MIDI program 0). Ties become one long note.
+Each voice line is one track. A measure starts where the earlier measures end
+by their time signature in force (4/4 before the first one), so parts line up
+by measure index even where a measure was read with too few notes.
 
 ## API
 
@@ -52,10 +64,13 @@ minute (v1 has no tempo marks) and a piano sound. Ties become one long note.
 ## Tests
 
 - Synthetic scores only (no real sheets in the repo).
+- Files are read back with music21 by a test helper; like the adapter it has
+  a documented pyright suppression. The rule that only `music21_export.py`
+  imports music21 is about app code.
 - Round trip: `musicxml_from_score`, read back with music21, compare pitches,
   durations, ties and signatures.
-- Every element id appears in the written MusicXML; duplicate ids raise an
-  error.
+- Every element id appears exactly once in the written MusicXML; the id check
+  rejects a file with a missing or repeated id.
 - MIDI: read back the note list and compare pitches and lengths.
 
 ## Open

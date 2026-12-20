@@ -1,0 +1,125 @@
+"""The notes of a part as they sound: pitch, start and length in time, ties joined.
+
+MIDI has no measures and no ties, only notes that start and stop. Measures start where the
+earlier measures end by their time signature (4/4 where none is printed), so all parts line up
+by measure index even where a measure was read with too few notes.
+"""
+
+from dataclasses import dataclass
+from fractions import Fraction
+
+from app.domain.score.element_id import ElementId
+from app.domain.score.events import Note
+from app.domain.score.pitch import Pitch
+from app.domain.score.score import Part
+from app.domain.score.views.effective_signatures import effective_signatures
+from app.domain.score.views.timed_events import TimedEvent, TimedVoiceLine, timed_events
+from app.exporters.signatures_for_export import signatures_for_export
+from app.exporters.tie_marks import TieMark, tie_marks_of_part
+
+SCORE_START = Fraction(0)
+
+_MARKS_OF_TIED_INTO_NOTES = frozenset({TieMark.STOP, TieMark.CONTINUE})
+"""Marks of notes that a tie leads into: they lengthen the note before instead of sounding anew."""
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class SoundingNote:
+    """One note as it sounds.
+
+    Attributes:
+        pitch: The sounding pitch. For tied notes, the pitch of the first note of the tie.
+        start: When the note starts, in whole notes from the start of the score.
+        length: How long it sounds, in whole notes. Tied notes add up.
+    """
+
+    pitch: Pitch
+    start: Fraction
+    length: Fraction
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class SoundingVoiceLine:
+    """The sounding notes of one voice line.
+
+    Attributes:
+        voice_number: The voice number of the line.
+        notes: The notes in time order.
+    """
+
+    voice_number: int
+    notes: tuple[SoundingNote, ...]
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _PartTiming:
+    """What placing one part's notes in time needs to know about the whole part."""
+
+    measure_start_times: tuple[Fraction, ...]
+    tie_marks: dict[ElementId, TieMark]
+
+
+def sounding_voice_lines(part: Part) -> tuple[SoundingVoiceLine, ...]:
+    """Return the sounding notes of every voice line of a part.
+
+    Args:
+        part: The part to read.
+
+    Returns:
+        One entry per voice line, ordered by voice number. Rests leave gaps between notes.
+    """
+    part_timing = _PartTiming(
+        measure_start_times=measure_start_times(part), tie_marks=tie_marks_of_part(part)
+    )
+    return tuple(
+        _sounding_voice_line(voice_line=voice_line, part_timing=part_timing)
+        for voice_line in timed_events(part)
+    )
+
+
+def measure_start_times(part: Part) -> tuple[Fraction, ...]:
+    """Return when each measure starts, in whole notes from the start of the score.
+
+    Args:
+        part: The part to read.
+
+    Returns:
+        One start time per measure, in measure order. Each measure lasts as long as its time
+        signature in force says, 4/4 where none has been printed.
+    """
+    start_times: list[Fraction] = []
+    next_measure_start = SCORE_START
+    for signatures in effective_signatures(part):
+        start_times.append(next_measure_start)
+        time_signature = signatures_for_export(signatures).time_signature
+        next_measure_start += time_signature.measure_length()
+    return tuple(start_times)
+
+
+def _sounding_voice_line(
+    *, voice_line: TimedVoiceLine, part_timing: _PartTiming
+) -> SoundingVoiceLine:
+    notes: list[SoundingNote] = []
+    for voice_in_measure in voice_line.measures:
+        for timed_event in voice_in_measure.events:
+            if not isinstance(timed_event.event, Note):
+                continue
+            start = _start_time(timed_event=timed_event, part_timing=part_timing)
+            tie_mark = part_timing.tie_marks.get(timed_event.event.element_id)
+            if tie_mark in _MARKS_OF_TIED_INTO_NOTES:
+                notes[-1] = _lengthened_until(note=notes[-1], end=start + timed_event.length)
+            else:
+                sounding_note = SoundingNote(
+                    pitch=timed_event.event.pitch, start=start, length=timed_event.length
+                )
+                notes.append(sounding_note)
+    return SoundingVoiceLine(voice_number=voice_line.voice_number, notes=tuple(notes))
+
+
+def _start_time(*, timed_event: TimedEvent, part_timing: _PartTiming) -> Fraction:
+    position = timed_event.position
+    return part_timing.measure_start_times[position.measure_index] + position.offset
+
+
+def _lengthened_until(*, note: SoundingNote, end: Fraction) -> SoundingNote:
+    return SoundingNote(pitch=note.pitch, start=note.start, length=end - note.start)

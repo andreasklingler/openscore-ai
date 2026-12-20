@@ -1,0 +1,300 @@
+"""Write a `Score` as MusicXML or MIDI with music21. The only module that imports music21.
+
+The public functions take our types and return bytes, so no music21 object leaves this module.
+Everything that can be decided without music21 (ties, timing, default signatures) is decided in
+the typed modules next to this one; this module only translates.
+"""
+
+# music21's `Stream.insert` and `Stream.append` have partly untyped signatures, so pyright
+# strict reports every call to them. Andreas accepted music21's typing gaps in this one adapter
+# module (docs/spec/stages/6-export.md). Only that rule is switched off, only here, and no
+# music21 object leaves the module.
+# pyright: reportUnknownMemberType=false
+
+from dataclasses import dataclass
+from fractions import Fraction
+from typing import assert_never
+
+from music21 import clef as music21_clef
+from music21 import duration as music21_duration
+from music21 import instrument as music21_instrument
+from music21 import key as music21_key
+from music21 import metadata as music21_metadata
+from music21 import meter as music21_meter
+from music21 import note as music21_note
+from music21 import pitch as music21_pitch
+from music21 import stream as music21_stream
+from music21 import tempo as music21_tempo
+from music21 import tie as music21_tie
+from music21.midi.translate import music21ObjectToMidiFile
+from music21.musicxml.m21ToXml import GeneralObjectExporter
+
+from app.domain.score.duration import Duration, NoteValue
+from app.domain.score.element_id import ElementId
+from app.domain.score.events import Event, Note, Rest
+from app.domain.score.measure import Measure
+from app.domain.score.pitch import Pitch
+from app.domain.score.score import Part, Score
+from app.domain.score.signatures import Clef
+from app.domain.score.views.effective_signatures import effective_signatures
+from app.exporters.element_id_check import require_element_ids_written_once
+from app.exporters.midi_settings import MidiSettings
+from app.exporters.signatures_for_export import (
+    EXPORTED_STAFF_NUMBER,
+    SignaturesForExport,
+    signatures_for_export,
+)
+from app.exporters.sounding_notes import SoundingNote, SoundingVoiceLine, sounding_voice_lines
+from app.exporters.tie_marks import TieMark, tie_marks_of_part
+
+QUARTER_NOTES_PER_WHOLE_NOTE = 4
+"""Our lengths count whole notes; music21 counts quarter notes."""
+
+UNKNOWN_TEXT = ""
+"""Written for an unknown title or composer, so music21 does not invent "Music21 Fragment"."""
+
+_MUSIC21_TYPE_BY_NOTE_VALUE: dict[NoteValue, str] = {
+    NoteValue.WHOLE: "whole",
+    NoteValue.HALF: "half",
+    NoteValue.QUARTER: "quarter",
+    NoteValue.EIGHTH: "eighth",
+    NoteValue.SIXTEENTH: "16th",
+    NoteValue.THIRTY_SECOND: "32nd",
+    NoteValue.SIXTY_FOURTH: "64th",
+}
+
+
+class UnsupportedScoreForExportError(Exception):
+    """The score uses something the exporter cannot write yet."""
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _MeasureToWrite:
+    """One measure with what writing it needs from the rest of its part.
+
+    Attributes:
+        measure: The measure itself.
+        signatures: The signatures in force at the measure, defaults filled in.
+        tie_marks: The tie marks of all notes of the part.
+    """
+
+    measure: Measure
+    signatures: SignaturesForExport
+    tie_marks: dict[ElementId, TieMark]
+
+
+def musicxml_from_score(score: Score) -> bytes:
+    """Write a score as a MusicXML file that keeps our element ids.
+
+    Measures, notes and rests carry their element id as the MusicXML `id` attribute, so the
+    review screen can highlight them after Verovio has drawn the file.
+
+    Args:
+        score: The score to write. Every part has one staff.
+
+    Returns:
+        The MusicXML file, UTF-8 encoded.
+
+    Raises:
+        UnsupportedScoreForExportError: If a voice is on a staff other than the first.
+        ElementIdsNotWrittenError: If an element id did not make it into the file exactly once.
+    """
+    _require_one_staff_per_part(score)
+    music21_score = _music21_score_with_metadata(score)
+    for part in score.parts:
+        music21_score.insert(0, _notation_part(part))
+    musicxml: bytes = GeneralObjectExporter(music21_score).parse()
+    require_element_ids_written_once(score=score, musicxml=musicxml)
+    return musicxml
+
+
+def midi_from_score(*, score: Score, settings: MidiSettings) -> bytes:
+    """Write a score as a MIDI file: every voice line as one track, ties joined into one note.
+
+    Args:
+        score: The score to write.
+        settings: Tempo and sound of the file.
+
+    Returns:
+        The standard MIDI file.
+    """
+    music21_score = _music21_score_with_metadata(score)
+    tempo_mark = music21_tempo.MetronomeMark(number=settings.tempo_in_quarter_notes_per_minute)
+    music21_score.insert(0, tempo_mark)
+    for part in score.parts:
+        for voice_line in sounding_voice_lines(part):
+            playback_part = _playback_part(voice_line=voice_line, settings=settings)
+            music21_score.insert(0, playback_part)
+    midi_file = music21ObjectToMidiFile(music21_score)
+    midi_bytes: bytes = midi_file.writestr()
+    return midi_bytes
+
+
+def _require_one_staff_per_part(score: Score) -> None:
+    for part in score.parts:
+        for measure in part.measures:
+            staff_numbers = {voice.staff_number for voice in measure.voices}
+            if staff_numbers != {EXPORTED_STAFF_NUMBER}:
+                message = (
+                    f"measure {measure.element_id} has voices on staves {sorted(staff_numbers)}; "
+                    "v1 exports one staff per part"
+                )
+                raise UnsupportedScoreForExportError(message)
+
+
+def _music21_score_with_metadata(score: Score) -> music21_stream.Score:
+    score_metadata = music21_metadata.Metadata()
+    score_metadata.title = UNKNOWN_TEXT if score.title is None else score.title
+    score_metadata.composer = UNKNOWN_TEXT if score.composer is None else score.composer
+    music21_score = music21_stream.Score()
+    music21_score.metadata = score_metadata
+    return music21_score
+
+
+# Writing notation, for MusicXML.
+
+
+def _notation_part(part: Part) -> music21_stream.Part:
+    music21_part = music21_stream.Part()
+    music21_part.id = part.element_id
+    music21_part.partName = part.name
+    tie_marks = tie_marks_of_part(part)
+    signatures_per_measure = effective_signatures(part)
+    for measure, signatures in zip(part.measures, signatures_per_measure, strict=True):
+        measure_to_write = _MeasureToWrite(
+            measure=measure, signatures=signatures_for_export(signatures), tie_marks=tie_marks
+        )
+        music21_part.append(_notation_measure(measure_to_write))
+    return music21_part
+
+
+def _notation_measure(measure_to_write: _MeasureToWrite) -> music21_stream.Measure:
+    measure = measure_to_write.measure
+    music21_measure = music21_stream.Measure(number=measure.index + 1)
+    music21_measure.id = measure.element_id
+    for signature_object in _signature_objects_to_write(measure_to_write):
+        music21_measure.append(signature_object)
+    for voice in measure.voices:
+        music21_voice = music21_stream.Voice()
+        music21_voice.id = str(voice.voice_number)
+        for event in voice.events:
+            music21_voice.append(_notation_event(event=event, measure_to_write=measure_to_write))
+        music21_measure.insert(0, music21_voice)
+    return music21_measure
+
+
+def _signature_objects_to_write(
+    measure_to_write: _MeasureToWrite,
+) -> list[music21_clef.Clef | music21_key.KeySignature | music21_meter.TimeSignature]:
+    """The first measure gets all signatures in force (or defaults); others what is printed."""
+    measure = measure_to_write.measure
+    signatures = measure_to_write.signatures
+    is_first_measure = measure.index == 0
+    printed_clef = _printed_clef_on_exported_staff(measure)
+    objects: list[music21_clef.Clef | music21_key.KeySignature | music21_meter.TimeSignature] = []
+    if is_first_measure or printed_clef is not None:
+        objects.append(_music21_clef(signatures.clef))
+    if is_first_measure or measure.printed_key_signature is not None:
+        objects.append(music21_key.KeySignature(signatures.key_signature.fifths))
+    if is_first_measure or measure.printed_time_signature is not None:
+        time_signature = signatures.time_signature
+        objects.append(
+            music21_meter.TimeSignature(f"{time_signature.beats}/{time_signature.beat_unit}")
+        )
+    return objects
+
+
+def _printed_clef_on_exported_staff(measure: Measure) -> Clef | None:
+    for staff_clef in measure.printed_clefs:
+        if staff_clef.staff_number == EXPORTED_STAFF_NUMBER:
+            return staff_clef.clef
+    return None
+
+
+def _music21_clef(clef: Clef) -> music21_clef.Clef:
+    match clef:
+        case Clef.TREBLE:
+            return music21_clef.TrebleClef()
+        case Clef.BASS:
+            return music21_clef.BassClef()
+        case Clef.ALTO:
+            return music21_clef.AltoClef()
+        case Clef.TENOR:
+            return music21_clef.TenorClef()
+        case Clef.TREBLE_OCTAVE_DOWN:
+            return music21_clef.Treble8vbClef()
+        case _:
+            assert_never(clef)
+
+
+def _notation_event(
+    *, event: Event, measure_to_write: _MeasureToWrite
+) -> music21_note.Note | music21_note.Rest:
+    match event:
+        case Note():
+            return _notation_note(note=event, tie_marks=measure_to_write.tie_marks)
+        case Rest():
+            return _notation_rest(rest=event, signatures=measure_to_write.signatures)
+        case _:
+            assert_never(event)
+
+
+def _notation_note(*, note: Note, tie_marks: dict[ElementId, TieMark]) -> music21_note.Note:
+    music21_note_object = music21_note.Note()
+    music21_note_object.id = note.element_id
+    music21_note_object.pitch = _music21_pitch(note.pitch)
+    music21_note_object.duration = _music21_duration(note.duration)
+    tie_mark = tie_marks.get(note.element_id)
+    if tie_mark is not None:
+        music21_note_object.tie = music21_tie.Tie(tie_mark.value)
+    return music21_note_object
+
+
+def _notation_rest(*, rest: Rest, signatures: SignaturesForExport) -> music21_note.Rest:
+    music21_rest = music21_note.Rest()
+    music21_rest.id = rest.element_id
+    if rest.is_full_measure:
+        measure_length = signatures.time_signature.measure_length()
+        music21_rest.duration = music21_duration.Duration(
+            quarterLength=_quarter_length(measure_length)
+        )
+        music21_rest.fullMeasure = True
+    else:
+        music21_rest.duration = _music21_duration(rest.duration)
+    return music21_rest
+
+
+def _music21_pitch(pitch: Pitch) -> music21_pitch.Pitch:
+    music21_pitch_object = music21_pitch.Pitch(step=pitch.step.value, octave=pitch.octave)
+    if pitch.alteration != 0:
+        music21_pitch_object.accidental = music21_pitch.Accidental(pitch.alteration)
+    return music21_pitch_object
+
+
+def _music21_duration(duration: Duration) -> music21_duration.Duration:
+    music21_type = _MUSIC21_TYPE_BY_NOTE_VALUE[duration.note_value]
+    return music21_duration.Duration(type=music21_type, dots=duration.dots)
+
+
+def _quarter_length(length_in_whole_notes: Fraction) -> Fraction:
+    return length_in_whole_notes * QUARTER_NOTES_PER_WHOLE_NOTE
+
+
+# Writing playback, for MIDI.
+
+
+def _playback_part(*, voice_line: SoundingVoiceLine, settings: MidiSettings) -> music21_stream.Part:
+    music21_part = music21_stream.Part()
+    music21_instrument_object = music21_instrument.Instrument()
+    music21_instrument_object.midiProgram = settings.general_midi_program
+    music21_part.insert(0, music21_instrument_object)
+    for sounding_note in voice_line.notes:
+        music21_part.insert(_quarter_length(sounding_note.start), _playback_note(sounding_note))
+    return music21_part
+
+
+def _playback_note(sounding_note: SoundingNote) -> music21_note.Note:
+    music21_note_object = music21_note.Note()
+    music21_note_object.pitch = _music21_pitch(sounding_note.pitch)
+    music21_note_object.quarterLength = _quarter_length(sounding_note.length)
+    return music21_note_object
