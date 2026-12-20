@@ -50,7 +50,7 @@ the image hashes, which would make stored AI results miss and cost new calls.
 
 | Table | Holds |
 |---|---|
-| `jobs` | id, upload file name, PDF hash, `JobState`, failure reason, page count, tokens used, created and updated times |
+| `jobs` | id, upload file name, PDF hash, `JobState`, `JobFailureReason`, page count, tokens used, created and updated times |
 | `pages` | job id, page number (unique together), image hash, `PageStatus`, `PageFailureReason` |
 | `stored_transcriptions` | cache key (unique), AI output JSON text, schema version, provenance |
 | `score_versions` | job id, version, score format version, stored score JSON, created time |
@@ -59,6 +59,11 @@ the image hashes, which would make stored AI results miss and cost new calls.
 - `PageStatus`: pending, reading, ok, failed, retry_queued.
 - `PageFailureReason`: refused, invalid_output, budget_exceeded,
   provider_unavailable, request_rejected, output_truncated.
+- `JobFailureReason`: pdf_unreadable, all_pages_failed, no_music_found,
+  internal_error.
+- Repositories return the domain dataclasses `Job` and `JobPage` (in
+  `domain/jobs.py`, with `JobId`, a `NewType` of `UUID`). A job has a failure
+  reason exactly when it is `failed`, and so does a page.
 - **Tokens used** per job are added after every AI attempt, failed ones too, so
   the sheet budget holds across crashes and retries.
 - **Accepted edits** are stored as a Pydantic `StoredScoreEdit` union, so page
