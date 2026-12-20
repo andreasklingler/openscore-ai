@@ -8,7 +8,7 @@ from app.domain.assembly import (
 from app.domain.jobs import PageFailureReason
 from app.domain.pages import FailedPage, PageMeasure, TranscribedPage
 from app.domain.score.element_id import element_id_from_text
-from app.domain.score.events import Note, Rest
+from app.domain.score.events import Event, Note
 from app.domain.score.measure import Measure, Voice
 from app.domain.score.signatures import Clef, KeySignature, StaffClef, TimeSignature
 from app.domain.validation import InvalidDomainValueError
@@ -237,7 +237,7 @@ def measure_with_voices(*, element_id: str, voices: tuple[Voice, ...]) -> PageMe
     )
 
 
-def is_tied(event: Note | Rest) -> bool:
+def is_tied(event: Event) -> bool:
     return isinstance(event, Note) and event.tied_to_next
 
 
@@ -266,6 +266,9 @@ def test_drops_ties_at_the_end_of_a_page_followed_by_a_failed_page() -> None:
     tie_flags = [is_tied(event) for event in measures[1].voices[0].events]
     assert tie_flags == [True, False]
     assert is_tied(measures[0].voices[0].events[0])
+    untied_note = measures[1].voices[0].events[1]
+    assert untied_note.element_id == "P1-pg1-m2-v1-e2"
+    assert untied_note.provenance == sample_provenance()
 
 
 def test_drops_the_tie_of_a_voice_line_that_ends_before_the_last_measure() -> None:
@@ -322,6 +325,21 @@ def test_keeps_ties_when_only_a_later_page_failed() -> None:
         TranscribedPage(page_number=1, measures=(last_measure,)),
         transcribed_page(page_number=2, measure_count=1),
         FailedPage(page_number=3, reason=PageFailureReason.REFUSED),
+    ]
+
+    measures = assembled_measures(pages)
+
+    assert is_tied(measures[0].voices[0].events[0])
+
+
+def test_keeps_ties_on_a_page_after_a_failed_page() -> None:
+    last_measure = measure_with_voices(
+        element_id="P1-pg2-m1",
+        voices=(Voice(voice_number=1, events=(tied_note("P1-pg2-m1-v1-e1"),)),),
+    )
+    pages: list[TranscribedPage | FailedPage] = [
+        FailedPage(page_number=1, reason=PageFailureReason.REFUSED),
+        TranscribedPage(page_number=2, measures=(last_measure,)),
     ]
 
     measures = assembled_measures(pages)

@@ -62,7 +62,8 @@ def assemble_score_from_pages(
     Signatures are copied only where printed. `tied_to_next` is copied as read, except when
     the page directly after is a failed page: then the last event of each voice line on the
     page loses its tie, because the tie's target is unknown. A page retry assembles again from
-    the stored pages, so the tie comes back once the gap is filled.
+    the stored pages, so the tie comes back once the gap is filled. "Directly after" means
+    the next page number; `pages` is expected to hold every page of the sheet.
 
     The part id is taken as given: the page conversion is responsible for building measure and
     event ids from the same part id.
@@ -109,12 +110,12 @@ def _page_number_of(page: TranscribedPage) -> int:
     return page.page_number
 
 
-def _failed_page_numbers(pages: Sequence[TranscribedPage | FailedPage]) -> set[int]:
-    return {page.page_number for page in pages if isinstance(page, FailedPage)}
+def _failed_page_numbers(pages: Sequence[TranscribedPage | FailedPage]) -> frozenset[int]:
+    return frozenset(page.page_number for page in pages if isinstance(page, FailedPage))
 
 
 def _pages_without_ties_into_failed_pages(
-    *, transcribed_pages: list[TranscribedPage], failed_page_numbers: set[int]
+    *, transcribed_pages: list[TranscribedPage], failed_page_numbers: frozenset[int]
 ) -> list[TranscribedPage]:
     checked_pages: list[TranscribedPage] = []
     for page in transcribed_pages:
@@ -135,17 +136,34 @@ def _page_without_ties_at_its_end(page: TranscribedPage) -> TranscribedPage:
     handled_voice_numbers: set[int] = set()
     measures_from_the_end: list[PageMeasure] = []
     for measure in reversed(page.measures):
-        voices: list[Voice] = []
-        for voice in measure.voices:
-            is_handled = voice.voice_number in handled_voice_numbers
-            if is_handled or len(voice.events) == 0:
-                voices.append(voice)
-            else:
-                handled_voice_numbers.add(voice.voice_number)
-                voices.append(_voice_without_tie_on_last_event(voice))
-        measures_from_the_end.append(replace(measure, voices=tuple(voices)))
+        checked_measure = _measure_without_ties_on_unhandled_voice_lines(
+            measure=measure, handled_voice_numbers=handled_voice_numbers
+        )
+        measures_from_the_end.append(checked_measure)
     measures = tuple(reversed(measures_from_the_end))
     return replace(page, measures=measures)
+
+
+def _measure_without_ties_on_unhandled_voice_lines(
+    *, measure: PageMeasure, handled_voice_numbers: set[int]
+) -> PageMeasure:
+    """Drop the last tie of each voice with events whose line is not handled yet.
+
+    Adds those voice numbers to `handled_voice_numbers`. Returns the measure unchanged when no
+    voice needs a change.
+    """
+    voices: list[Voice] = []
+    for voice in measure.voices:
+        is_handled = voice.voice_number in handled_voice_numbers
+        if is_handled or len(voice.events) == 0:
+            voices.append(voice)
+        else:
+            handled_voice_numbers.add(voice.voice_number)
+            voices.append(_voice_without_tie_on_last_event(voice))
+    checked_voices = tuple(voices)
+    if checked_voices == measure.voices:
+        return measure
+    return replace(measure, voices=checked_voices)
 
 
 def _voice_without_tie_on_last_event(voice: Voice) -> Voice:
