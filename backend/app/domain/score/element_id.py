@@ -28,10 +28,25 @@ def element_id_from_text(text: str) -> ElementId:
         InvalidDomainValueError: If the text does not start with an ASCII letter or contains
             anything other than ASCII letters, digits and `-`.
     """
-    if _ELEMENT_ID_PATTERN.fullmatch(text) is None:
+    require_valid_element_id(ElementId(text))
+    return ElementId(text)
+
+
+def require_valid_element_id(element_id: ElementId) -> None:
+    """Check the element id format, also for ids made with `ElementId(...)` directly.
+
+    Every element calls this in `__post_init__`, so no element with a malformed id exists.
+
+    Args:
+        element_id: The id to check.
+
+    Raises:
+        InvalidDomainValueError: If the id does not start with an ASCII letter or contains
+            anything other than ASCII letters, digits and `-`.
+    """
+    if _ELEMENT_ID_PATTERN.fullmatch(element_id) is None:
         message = (
             "an element id must start with an ASCII letter and contain only ASCII letters, "
-            f"digits and '-', got {text!r}"
+            f"digits and '-', got {element_id!r}"
         )
         raise InvalidDomainValueError(message)
-    return ElementId(text)

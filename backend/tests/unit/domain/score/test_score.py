@@ -9,6 +9,7 @@ from tests.unit.domain.sample_elements import (
     sample_note,
     sample_provenance,
     sample_rest,
+    sample_voice,
 )
 
 
@@ -64,14 +65,48 @@ def test_score_rejects_the_same_event_id_in_two_parts() -> None:
         name="Soprano",
         measures=(sample_measure(element_id="P1-pg1-m1", index=0),),
     )
-    alto_reusing_soprano_ids = Part(
+    alto_measure_reusing_soprano_event_id = Measure(
+        element_id=ElementId("P2-pg1-m1"),
+        index=0,
+        voices=(sample_voice("P1-pg1-m1-v1-e1"),),
+        provenance=sample_provenance(),
+    )
+    alto = Part(
         element_id=ElementId("P2"),
         name="Alto",
-        measures=(sample_measure(element_id="P1-pg1-m1", index=0),),
+        measures=(alto_measure_reusing_soprano_event_id,),
     )
 
     with pytest.raises(InvalidDomainValueError, match="element ids"):
-        Score(parts=(soprano, alto_reusing_soprano_ids))
+        Score(parts=(soprano, alto))
+
+
+def test_score_rejects_parts_with_different_measure_counts() -> None:
+    soprano = Part(
+        element_id=ElementId("P1"),
+        name="Soprano",
+        measures=(
+            sample_measure(element_id="P1-pg1-m1", index=0),
+            sample_measure(element_id="P1-pg1-m2", index=1),
+        ),
+    )
+    alto = Part(
+        element_id=ElementId("P2"),
+        name="Alto",
+        measures=(sample_measure(element_id="P2-pg1-m1", index=0),),
+    )
+
+    with pytest.raises(InvalidDomainValueError, match="same number of measures"):
+        Score(parts=(soprano, alto))
+
+
+def test_part_rejects_malformed_element_id() -> None:
+    with pytest.raises(InvalidDomainValueError, match="element id"):
+        Part(
+            element_id=ElementId("P_1"),
+            name="Melody",
+            measures=(sample_measure(element_id="P1-pg1-m1", index=0),),
+        )
 
 
 def test_score_rejects_a_measure_id_equal_to_its_part_id() -> None:

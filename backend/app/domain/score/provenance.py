@@ -105,8 +105,8 @@ class Provenance:
         page_number: The page the element was read from, counted from 1.
         bounding_box: Where the element is on that page.
         confidence: How sure the AI is about its best guess, 0 to 1.
-        alternative_readings: Other readings of the same event, empty when the AI is sure.
-            Always empty for measures.
+        alternative_readings: Other readings of the same note or rest, empty when the AI is
+            sure. Measures have none, because the AI reads alternatives only for events.
     """
 
     page_number: int

@@ -8,7 +8,7 @@ from dataclasses import dataclass
 
 from app.domain.jobs import PageFailureReason
 from app.domain.score.element_id import ElementId
-from app.domain.score.measure import Voice, check_measure_voices_and_clefs
+from app.domain.score.measure import MeasureContentsToCheck, Voice, check_measure_contents
 from app.domain.score.provenance import FIRST_PAGE_NUMBER, Provenance
 from app.domain.score.signatures import KeySignature, StaffClef, TimeSignature
 from app.domain.validation import require_at_least
@@ -17,6 +17,9 @@ from app.domain.validation import require_at_least
 @dataclass(frozen=True, slots=True, kw_only=True)
 class PageMeasure:
     """A measure as read from one page, before assembly gives it its running index.
+
+    Holds the same fields as `Measure` except `index`. A field added to `Measure` must be added
+    here too and copied in `assemble_score_from_pages`.
 
     Attributes:
         element_id: Stable id built from part and page, e.g. `P1-pg3-m2`.
@@ -37,8 +40,11 @@ class PageMeasure:
     provenance: Provenance
 
     def __post_init__(self) -> None:
-        """Check the voices and the printed clefs."""
-        check_measure_voices_and_clefs(voices=self.voices, printed_clefs=self.printed_clefs)
+        """Check the element id, the voices and the printed clefs."""
+        contents = MeasureContentsToCheck(
+            element_id=self.element_id, voices=self.voices, printed_clefs=self.printed_clefs
+        )
+        check_measure_contents(contents)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

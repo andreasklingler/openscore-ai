@@ -7,7 +7,7 @@ the same measure indexes.
 from dataclasses import dataclass
 from typing import assert_never
 
-from app.domain.score.element_id import ElementId
+from app.domain.score.element_id import ElementId, require_valid_element_id
 from app.domain.score.events import Event, Note, Rest
 from app.domain.score.measure import FIRST_MEASURE_INDEX, Measure
 from app.domain.validation import InvalidDomainValueError, require_not_empty, require_unique
@@ -28,7 +28,8 @@ class Part:
     measures: tuple[Measure, ...]
 
     def __post_init__(self) -> None:
-        """Check that there is at least one measure and that indexes run from 0 without gaps."""
+        """Check the element id, and that measure indexes run from 0 without gaps."""
+        require_valid_element_id(self.element_id)
         require_not_empty(field_name="measures", values=self.measures)
         actual_indexes = [measure.index for measure in self.measures]
         expected_indexes = list(
@@ -46,7 +47,8 @@ class Score:
     Attributes:
         title: The title, if known.
         composer: The composer, if known.
-        parts: The parts, at least one. Every element id in them is unique.
+        parts: The parts, at least one, all with the same number of measures. Every element id
+            in them is unique.
     """
 
     title: str | None = None
@@ -54,8 +56,12 @@ class Score:
     parts: tuple[Part, ...]
 
     def __post_init__(self) -> None:
-        """Check that there is at least one part and that element ids are unique."""
+        """Check that there is at least one part, measure counts match and ids are unique."""
         require_not_empty(field_name="parts", values=self.parts)
+        measure_counts = {len(part.measures) for part in self.parts}
+        if len(measure_counts) > 1:
+            message = f"all parts must have the same number of measures, got {measure_counts}"
+            raise InvalidDomainValueError(message)
         all_element_ids = element_ids_in_parts(self.parts)
         require_unique(field_name="element ids", values=all_element_ids)
 

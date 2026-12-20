@@ -1,7 +1,7 @@
 """Small, valid score elements for tests. Each test overrides only the field it is about."""
 
 from app.domain.score.duration import Duration, NoteValue
-from app.domain.score.element_id import ElementId
+from app.domain.score.element_id import element_id_from_text
 from app.domain.score.events import Note, Rest
 from app.domain.score.measure import Measure, Voice
 from app.domain.score.pitch import Pitch, Step
@@ -18,7 +18,7 @@ def sample_provenance() -> Provenance:
 
 def sample_note(element_id: str) -> Note:
     return Note(
-        element_id=ElementId(element_id),
+        element_id=element_id_from_text(element_id),
         pitch=MIDDLE_C,
         duration=QUARTER,
         provenance=sample_provenance(),
@@ -26,7 +26,11 @@ def sample_note(element_id: str) -> Note:
 
 
 def sample_rest(element_id: str) -> Rest:
-    return Rest(element_id=ElementId(element_id), duration=QUARTER, provenance=sample_provenance())
+    return Rest(
+        element_id=element_id_from_text(element_id),
+        duration=QUARTER,
+        provenance=sample_provenance(),
+    )
 
 
 def sample_voice(element_id_of_note: str) -> Voice:
@@ -37,7 +41,7 @@ def sample_voice(element_id_of_note: str) -> Voice:
 def sample_measure(*, element_id: str, index: int) -> Measure:
     voice = sample_voice(f"{element_id}-v1-e1")
     return Measure(
-        element_id=ElementId(element_id),
+        element_id=element_id_from_text(element_id),
         index=index,
         voices=(voice,),
         provenance=sample_provenance(),

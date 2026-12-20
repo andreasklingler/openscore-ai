@@ -7,7 +7,7 @@ so pyright points at each place to update when a new event type joins the `Event
 from dataclasses import dataclass
 
 from app.domain.score.duration import Duration
-from app.domain.score.element_id import ElementId
+from app.domain.score.element_id import ElementId, require_valid_element_id
 from app.domain.score.pitch import Pitch
 from app.domain.score.provenance import Provenance
 
@@ -31,6 +31,10 @@ class Note:
     tied_to_next: bool = False
     provenance: Provenance
 
+    def __post_init__(self) -> None:
+        """Check the element id format."""
+        require_valid_element_id(self.element_id)
+
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Rest:
@@ -48,6 +52,10 @@ class Rest:
     duration: Duration
     is_full_measure: bool = False
     provenance: Provenance
+
+    def __post_init__(self) -> None:
+        """Check the element id format."""
+        require_valid_element_id(self.element_id)
 
 
 type Event = Note | Rest

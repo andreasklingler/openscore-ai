@@ -83,3 +83,13 @@ def test_measure_rejects_two_printed_clefs_on_the_same_staff() -> None:
             voices=(sample_voice("P1-pg1-m1-v1-e1"),),
             provenance=sample_provenance(),
         )
+
+
+def test_measure_rejects_malformed_element_id() -> None:
+    with pytest.raises(InvalidDomainValueError, match="element id"):
+        Measure(
+            element_id=ElementId("P1.pg1.m1"),
+            index=0,
+            voices=(sample_voice("P1-pg1-m1-v1-e1"),),
+            provenance=sample_provenance(),
+        )

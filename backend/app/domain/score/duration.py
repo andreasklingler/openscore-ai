@@ -56,5 +56,5 @@ class Duration:
         2 - 1/2**n.
         """
         undotted_length = _UNDOTTED_LENGTHS[self.note_value]
-        dot_factor = 2 - Fraction(1, 2**self.dots)
+        dot_factor = 2 - Fraction(numerator=1, denominator=2**self.dots)
         return undotted_length * dot_factor

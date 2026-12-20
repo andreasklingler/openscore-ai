@@ -8,6 +8,11 @@ from app.domain.validation import InvalidDomainValueError, require_at_least, req
 ALLOWED_FIFTHS = range(-7, 8)
 """From seven flats (-7) to seven sharps (7)."""
 
+MINIMUM_BEATS = 1
+
+FIRST_STAFF_NUMBER = 1
+"""Staves of a part are counted from 1."""
+
 ALLOWED_BEAT_UNITS = frozenset({1, 2, 4, 8, 16, 32, 64})
 """The note values a time signature's lower number can name."""
 
@@ -26,7 +31,7 @@ class TimeSignature:
 
     def __post_init__(self) -> None:
         """Check that beats is positive and beat_unit names a note value."""
-        require_at_least(field_name="beats", value=self.beats, minimum=1)
+        require_at_least(field_name="beats", value=self.beats, minimum=MINIMUM_BEATS)
         if self.beat_unit not in ALLOWED_BEAT_UNITS:
             message = f"beat_unit must be one of {sorted(ALLOWED_BEAT_UNITS)}, got {self.beat_unit}"
             raise InvalidDomainValueError(message)
@@ -73,4 +78,6 @@ class StaffClef:
 
     def __post_init__(self) -> None:
         """Check that the staff number is counted from 1."""
-        require_at_least(field_name="staff_number", value=self.staff_number, minimum=1)
+        require_at_least(
+            field_name="staff_number", value=self.staff_number, minimum=FIRST_STAFF_NUMBER
+        )

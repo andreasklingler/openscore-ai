@@ -2,14 +2,18 @@
 
 from dataclasses import dataclass
 
-from app.domain.score.element_id import ElementId
+from app.domain.score.element_id import ElementId, require_valid_element_id
 from app.domain.score.events import Event
 from app.domain.score.provenance import Provenance
-from app.domain.score.signatures import KeySignature, StaffClef, TimeSignature
+from app.domain.score.signatures import (
+    FIRST_STAFF_NUMBER,
+    KeySignature,
+    StaffClef,
+    TimeSignature,
+)
 from app.domain.validation import require_at_least, require_not_empty, require_unique
 
 FIRST_VOICE_NUMBER = 1
-FIRST_STAFF_NUMBER = 1
 FIRST_MEASURE_INDEX = 0
 
 
@@ -39,22 +43,37 @@ class Voice:
         )
 
 
-def check_measure_voices_and_clefs(
-    *, voices: tuple[Voice, ...], printed_clefs: tuple[StaffClef, ...]
-) -> None:
+@dataclass(frozen=True, slots=True, kw_only=True)
+class MeasureContentsToCheck:
+    """The fields of a measure that `Measure` and `PageMeasure` check the same way.
+
+    Attributes:
+        element_id: The measure's id.
+        voices: The measure's voices.
+        printed_clefs: The measure's printed clefs.
+    """
+
+    element_id: ElementId
+    voices: tuple[Voice, ...]
+    printed_clefs: tuple[StaffClef, ...]
+
+
+def check_measure_contents(contents: MeasureContentsToCheck) -> None:
     """Check the invariants that `Measure` and `PageMeasure` share.
 
     Args:
-        voices: The voices of the measure: at least one, with distinct voice numbers.
-        printed_clefs: The printed clefs of the measure: at most one per staff.
+        contents: The fields to check:
+            a well-formed element id, at least one voice, distinct voice numbers and at most
+            one printed clef per staff.
 
     Raises:
         InvalidDomainValueError: If an invariant is broken.
     """
-    require_not_empty(field_name="voices", values=voices)
-    voice_numbers = [voice.voice_number for voice in voices]
+    require_valid_element_id(contents.element_id)
+    require_not_empty(field_name="voices", values=contents.voices)
+    voice_numbers = [voice.voice_number for voice in contents.voices]
     require_unique(field_name="voice numbers", values=voice_numbers)
-    clef_staff_numbers = [staff_clef.staff_number for staff_clef in printed_clefs]
+    clef_staff_numbers = [staff_clef.staff_number for staff_clef in contents.printed_clefs]
     require_unique(field_name="staff numbers of printed clefs", values=clef_staff_numbers)
 
 
@@ -87,6 +106,9 @@ class Measure:
     provenance: Provenance
 
     def __post_init__(self) -> None:
-        """Check the index, the voices and the printed clefs."""
+        """Check the index, the element id, the voices and the printed clefs."""
         require_at_least(field_name="index", value=self.index, minimum=FIRST_MEASURE_INDEX)
-        check_measure_voices_and_clefs(voices=self.voices, printed_clefs=self.printed_clefs)
+        contents = MeasureContentsToCheck(
+            element_id=self.element_id, voices=self.voices, printed_clefs=self.printed_clefs
+        )
+        check_measure_contents(contents)

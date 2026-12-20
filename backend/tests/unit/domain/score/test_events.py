@@ -4,8 +4,9 @@ import pytest
 
 from app.domain.score.duration import Duration, NoteValue
 from app.domain.score.element_id import ElementId
-from app.domain.score.events import Rest
-from tests.unit.domain.sample_elements import sample_note, sample_provenance
+from app.domain.score.events import Note, Rest
+from app.domain.validation import InvalidDomainValueError
+from tests.unit.domain.sample_elements import MIDDLE_C, QUARTER, sample_note, sample_provenance
 
 
 def test_note_is_not_tied_by_default() -> None:
@@ -29,3 +30,18 @@ def test_note_cannot_be_changed_in_place() -> None:
 
     with pytest.raises(dataclasses.FrozenInstanceError):
         note.tied_to_next = True  # pyright: ignore[reportAttributeAccessIssue] -- the test proves the runtime guard behind this type error.
+
+
+def test_note_rejects_malformed_element_id() -> None:
+    with pytest.raises(InvalidDomainValueError, match="element id"):
+        Note(
+            element_id=ElementId("1-note"),
+            pitch=MIDDLE_C,
+            duration=QUARTER,
+            provenance=sample_provenance(),
+        )
+
+
+def test_rest_rejects_malformed_element_id() -> None:
+    with pytest.raises(InvalidDomainValueError, match="element id"):
+        Rest(element_id=ElementId("rest 1"), duration=QUARTER, provenance=sample_provenance())

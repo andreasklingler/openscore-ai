@@ -34,6 +34,15 @@ def test_page_measure_rejects_no_voices() -> None:
         PageMeasure(element_id=ElementId("P1-pg1-m1"), voices=(), provenance=sample_provenance())
 
 
+def test_page_measure_rejects_malformed_element_id() -> None:
+    with pytest.raises(InvalidDomainValueError, match="element id"):
+        PageMeasure(
+            element_id=ElementId("P1_pg1_m1"),
+            voices=(sample_voice("P1-pg1-m1-v1-e1"),),
+            provenance=sample_provenance(),
+        )
+
+
 def test_failed_page_keeps_its_reason() -> None:
     failed_page = FailedPage(page_number=3, reason=PageFailureReason.INVALID_OUTPUT)
 
