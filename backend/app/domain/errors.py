@@ -23,6 +23,9 @@ class ErrorCode(StrEnum):
     NOT_FOUND = "not_found"
     METHOD_NOT_ALLOWED = "method_not_allowed"
     INTERNAL_ERROR = "internal_error"
+    LLM_NOT_CONFIGURED = "llm_not_configured"
+    LLM_CALL_FAILED = "llm_call_failed"
+    UNSUPPORTED_SCORE_FOR_EXPORT = "unsupported_score_for_export"
 
 
 class OpenScoreError(Exception):

@@ -1,0 +1,273 @@
+"""The OpenAI provider: the only module that imports the OpenAI SDK.
+
+It sends one request to the Responses API with strict structured output and maps every outcome
+to an `LlmResponse` or an `LlmCallError` subclass. The SDK's own retries are turned off, because
+the stage owns the retry loop and the budget check before each attempt.
+"""
+
+import base64
+import json
+import logging
+import time
+from dataclasses import dataclass
+from http import HTTPStatus
+from typing import override
+
+from openai import APIConnectionError, APIError, APIStatusError, AsyncOpenAI
+from openai.types.responses import (
+    Response,
+    ResponseFormatTextJSONSchemaConfigParam,
+    ResponseInputParam,
+    ResponseTextConfigParam,
+)
+
+from app.core.config import AppSettings
+from app.llm.client import (
+    NO_TOKENS_USED,
+    LlmImage,
+    LlmProvider,
+    LlmRequest,
+    LlmResponse,
+    LlmTokenUsage,
+)
+from app.llm.errors import (
+    LlmCallError,
+    LlmNotConfiguredError,
+    LlmOutputTruncatedError,
+    LlmRefusalError,
+    LlmRequestRejectedError,
+    TransientLlmError,
+)
+
+logger = logging.getLogger(__name__)
+
+NO_SDK_RETRIES = 0
+SUCCESS_OUTCOME = "success"
+
+# OpenAI answers 429 with this code when the account's quota is used up: waiting won't help.
+QUOTA_EXHAUSTED_ERROR_CODE = "insufficient_quota"
+
+# Statuses that may succeed when sent again; every other 4xx means the request itself is wrong.
+TRANSIENT_HTTP_STATUSES = frozenset(
+    {HTTPStatus.REQUEST_TIMEOUT, HTTPStatus.CONFLICT, HTTPStatus.TOO_MANY_REQUESTS}
+)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _FinishedCall:
+    """What is logged about one attempt, successful or not."""
+
+    request: LlmRequest
+    usage: LlmTokenUsage
+    outcome: str
+    duration_seconds: float
+
+
+class OpenAiLlmClient:
+    """`LlmClient` for OpenAI's Responses API.
+
+    The wrapped SDK client holds an HTTP connection pool. Create one per process and let it
+    live as long as the process (the worker).
+    """
+
+    def __init__(self, *, sdk_client: AsyncOpenAI) -> None:
+        """Wrap an SDK client. Use `create_openai_llm_client` outside tests."""
+        self._sdk_client = sdk_client
+
+    @property
+    def provider(self) -> LlmProvider:
+        """The provider this client calls: always OpenAI."""
+        return LlmProvider.OPENAI
+
+    async def complete(self, *, request: LlmRequest) -> LlmResponse:
+        """Send the request once and return the raw JSON output with its token usage.
+
+        Raises:
+            TransientLlmError: Timeout, connection error, server error or rate limit.
+            LlmRefusalError: The model refused or the content filter stopped the output.
+            LlmRequestRejectedError: The provider rejected the request.
+            LlmOutputTruncatedError: The output hit `max_output_tokens`.
+        """
+        started_at = time.monotonic()
+        try:
+            api_response = await self._send_request(request=request)
+            llm_response = llm_response_from_api_response(api_response=api_response)
+        except LlmCallError as error:
+            self._log_call(
+                call=_FinishedCall(
+                    request=request,
+                    usage=error.usage,
+                    outcome=type(error).__name__,
+                    duration_seconds=time.monotonic() - started_at,
+                )
+            )
+            raise
+        self._log_call(
+            call=_FinishedCall(
+                request=request,
+                usage=llm_response.usage,
+                outcome=SUCCESS_OUTCOME,
+                duration_seconds=time.monotonic() - started_at,
+            )
+        )
+        return llm_response
+
+    async def _send_request(self, *, request: LlmRequest) -> Response:
+        """Call the Responses API and turn SDK exceptions into our error types."""
+        try:
+            return await self._sdk_client.responses.create(
+                model=request.model,
+                instructions=request.instructions,
+                input=api_input_from_image(page_image=request.page_image),
+                text=api_text_config_from_request(request=request),
+                temperature=request.temperature,
+                max_output_tokens=request.max_output_tokens,
+                timeout=request.timeout_seconds,
+                store=False,
+            )
+        except APIConnectionError as error:
+            # Includes APITimeoutError. Nothing was charged.
+            raise TransientLlmError(
+                message="Could not reach OpenAI or the call timed out.", usage=NO_TOKENS_USED
+            ) from error
+        except APIStatusError as error:
+            raise llm_error_from_status_error(error=error) from error
+        except (APIError, json.JSONDecodeError) as error:
+            # An answer the SDK could not parse (it raises JSONDecodeError for a body that is not
+            # JSON). Keeps the protocol's promise that only LlmCallError subclasses leave
+            # `complete`.
+            raise TransientLlmError(
+                message="OpenAI sent an answer the SDK could not read.", usage=NO_TOKENS_USED
+            ) from error
+
+    def _log_call(self, *, call: _FinishedCall) -> None:
+        """Log provider, model, prompt version, tokens, outcome and duration.
+
+        Never the prompt, the image or the output.
+        """
+        logger.info(
+            "LLM call provider=%s model=%s prompt_version=%s input_tokens=%d output_tokens=%d "
+            "outcome=%s duration_seconds=%.1f",
+            self.provider,
+            call.request.model,
+            call.request.prompt_version,
+            call.usage.input_tokens,
+            call.usage.output_tokens,
+            call.outcome,
+            call.duration_seconds,
+        )
+
+    @override
+    def __repr__(self) -> str:
+        """Show the provider only, so the API key never ends up in a log."""
+        return f"OpenAiLlmClient(provider={self.provider})"
+
+
+def create_openai_llm_client(*, settings: AppSettings) -> OpenAiLlmClient:
+    """Create the OpenAI client from config.
+
+    Raises:
+        LlmNotConfiguredError: No OpenAI API key is configured.
+    """
+    if settings.openai_api_key is None:
+        raise LlmNotConfiguredError(message="No OpenAI API key is configured.")
+    sdk_client = AsyncOpenAI(
+        api_key=settings.openai_api_key.get_secret_value(),
+        max_retries=NO_SDK_RETRIES,
+    )
+    return OpenAiLlmClient(sdk_client=sdk_client)
+
+
+def api_input_from_image(*, page_image: LlmImage) -> ResponseInputParam:
+    """Build the user input: the image as a base64 data URL, in full detail."""
+    encoded_image = base64.b64encode(page_image.data).decode("ascii")
+    image_data_url = f"data:{page_image.media_type};base64,{encoded_image}"
+    return [
+        {
+            "role": "user",
+            "content": [{"type": "input_image", "image_url": image_data_url, "detail": "high"}],
+        }
+    ]
+
+
+def api_text_config_from_request(*, request: LlmRequest) -> ResponseTextConfigParam:
+    """Ask for JSON that strictly follows the request's output schema."""
+    output_json_schema: dict[str, object] = dict(request.output_json_schema)
+    json_schema_format: ResponseFormatTextJSONSchemaConfigParam = {
+        "type": "json_schema",
+        "name": request.output_schema_name,
+        "schema": output_json_schema,
+        "strict": True,
+    }
+    return {"format": json_schema_format}
+
+
+def llm_error_from_status_error(*, error: APIStatusError) -> LlmCallError:
+    """Map an HTTP error answer to a transient or a rejected-request error. Nothing was charged."""
+    status_code = error.status_code
+    is_server_error = status_code >= HTTPStatus.INTERNAL_SERVER_ERROR
+    is_quota_exhausted = error.code == QUOTA_EXHAUSTED_ERROR_CODE
+    if is_quota_exhausted:
+        return LlmRequestRejectedError(
+            message="The OpenAI account's quota is used up.", usage=NO_TOKENS_USED
+        )
+    if is_server_error or status_code in TRANSIENT_HTTP_STATUSES:
+        return TransientLlmError(
+            message=f"OpenAI answered HTTP {status_code}; the call may succeed later.",
+            usage=NO_TOKENS_USED,
+        )
+    return LlmRequestRejectedError(
+        message=f"OpenAI rejected the request with HTTP {status_code}.",
+        usage=NO_TOKENS_USED,
+    )
+
+
+def token_usage_from_api_response(*, api_response: Response) -> LlmTokenUsage:
+    """Read the tokens the response used; zero when OpenAI reports none."""
+    if api_response.usage is None:
+        return NO_TOKENS_USED
+    return LlmTokenUsage(
+        input_tokens=api_response.usage.input_tokens,
+        output_tokens=api_response.usage.output_tokens,
+    )
+
+
+def refusal_text_from_api_response(*, api_response: Response) -> str | None:
+    """Return the model's refusal, if the output contains one."""
+    for output_item in api_response.output:
+        if output_item.type != "message":
+            continue
+        for content_part in output_item.content:
+            if content_part.type == "refusal":
+                return content_part.refusal
+    return None
+
+
+def llm_response_from_api_response(*, api_response: Response) -> LlmResponse:
+    """Turn a finished API response into an `LlmResponse`, or raise the matching error.
+
+    Raises:
+        LlmOutputTruncatedError: The output hit `max_output_tokens`.
+        LlmRefusalError: The model refused or the content filter stopped the output.
+        TransientLlmError: The response failed on OpenAI's side.
+    """
+    usage = token_usage_from_api_response(api_response=api_response)
+    incomplete_reason = (
+        api_response.incomplete_details.reason
+        if api_response.incomplete_details is not None
+        else None
+    )
+    if incomplete_reason == "max_output_tokens":
+        raise LlmOutputTruncatedError(
+            message="The output was cut off at the token limit.", usage=usage
+        )
+    if incomplete_reason == "content_filter":
+        raise LlmRefusalError(message="OpenAI's content filter stopped the output.", usage=usage)
+    if refusal_text_from_api_response(api_response=api_response) is not None:
+        # The refusal text is not put in the message: it may describe the sheet.
+        raise LlmRefusalError(message="The model refused to read the page.", usage=usage)
+    if api_response.status != "completed":
+        raise TransientLlmError(
+            message=f"OpenAI returned status {api_response.status}.", usage=usage
+        )
+    return LlmResponse(output_text=api_response.output_text, usage=usage)

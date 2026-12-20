@@ -1,0 +1,161 @@
+"""Read exported files back with music21, into plain typed records the tests compare.
+
+Tests read back with an independent reader, so a round trip checks the written file, not our
+own writer's idea of it.
+"""
+
+# music21's `Stream.insert` and `Stream.append` have partly untyped signatures, and its
+# iterators return partly unknown types. As in app/exporters/music21_export.py, the rules for
+# unknown types are switched off in this one test helper only (agreed with the spec keeper).
+# pyright: reportUnknownMemberType=false, reportUnknownVariableType=false, reportUnknownArgumentType=false
+
+from dataclasses import dataclass
+from fractions import Fraction
+
+from music21 import clef as music21_clef
+from music21 import converter, instrument, key, meter, note, stream, tempo
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ReadBackEvent:
+    """A note or rest as music21 reads it from the file. music21 does not read ids back."""
+
+    pitch_name: str | None
+    quarter_length: Fraction
+    tie_type: str | None
+    is_full_measure_rest: bool
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ReadBackMeasure:
+    """A measure as music21 reads it from the file."""
+
+    number: int
+    clef_name: str | None
+    key_fifths: int | None
+    time_signature: str | None
+    events_by_voice: dict[str, tuple[ReadBackEvent, ...]]
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ReadBackPart:
+    """A part as music21 reads it from the file."""
+
+    name: str | None
+    measures: tuple[ReadBackMeasure, ...]
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ReadBackScore:
+    """A MusicXML file as music21 reads it."""
+
+    title: str | None
+    composer: str | None
+    parts: tuple[ReadBackPart, ...]
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ReadBackMidiNote:
+    """A note of a MIDI file: pitch name, start and length in quarter notes."""
+
+    pitch_name: str
+    start: Fraction
+    quarter_length: Fraction
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ReadBackMidi:
+    """A MIDI file as music21 reads it."""
+
+    notes_per_track: tuple[tuple[ReadBackMidiNote, ...], ...]
+    tempos: tuple[float, ...]
+    midi_programs: tuple[int | None, ...]
+
+
+def read_back_musicxml(musicxml: bytes) -> ReadBackScore:
+    music21_score = converter.parse(musicxml, format="musicxml")
+    if not isinstance(music21_score, stream.Score):
+        message = "expected a score"
+        raise TypeError(message)
+    score_metadata = music21_score.metadata
+    parts = tuple(_read_back_part(music21_part) for music21_part in music21_score.parts)
+    return ReadBackScore(
+        title=None if score_metadata is None else score_metadata.bestTitle,
+        composer=None if score_metadata is None else score_metadata.composer,
+        parts=parts,
+    )
+
+
+def read_back_midi(midi: bytes) -> ReadBackMidi:
+    parsed_score = converter.parse(midi, format="midi")
+    if not isinstance(parsed_score, stream.Score):
+        message = "expected a score"
+        raise TypeError(message)
+    # music21 splits notes at the bar lines it guesses and ties the pieces; join them again.
+    music21_score = parsed_score.stripTies()
+    notes_per_track = tuple(
+        tuple(_read_back_midi_note(music21_note) for music21_note in music21_part.flatten().notes)
+        for music21_part in music21_score.parts
+    )
+    tempos = tuple(
+        float(mark.number)
+        for mark in music21_score.recurse().getElementsByClass(tempo.MetronomeMark)
+    )
+    midi_programs = tuple(
+        found_instrument.midiProgram
+        for found_instrument in music21_score.recurse().getElementsByClass(instrument.Instrument)
+    )
+    return ReadBackMidi(notes_per_track=notes_per_track, tempos=tempos, midi_programs=midi_programs)
+
+
+def _read_back_part(music21_part: stream.Part) -> ReadBackPart:
+    measures = tuple(
+        _read_back_measure(music21_measure)
+        for music21_measure in music21_part.getElementsByClass(stream.Measure)
+    )
+    return ReadBackPart(name=music21_part.partName, measures=measures)
+
+
+def _read_back_measure(music21_measure: stream.Measure) -> ReadBackMeasure:
+    clefs = list(music21_measure.getElementsByClass(music21_clef.Clef))
+    keys = list(music21_measure.getElementsByClass(key.KeySignature))
+    time_signatures = list(music21_measure.getElementsByClass(meter.TimeSignature))
+    voices = list(music21_measure.voices)
+    events_by_voice: dict[str, tuple[ReadBackEvent, ...]] = {}
+    if voices:
+        for voice in voices:
+            events_by_voice[str(voice.id)] = tuple(
+                _read_back_event(event) for event in voice.notesAndRests
+            )
+    else:
+        events_by_voice["1"] = tuple(
+            _read_back_event(event) for event in music21_measure.notesAndRests
+        )
+    return ReadBackMeasure(
+        number=int(music21_measure.number),
+        clef_name=type(clefs[0]).__name__ if clefs else None,
+        key_fifths=keys[0].sharps if keys else None,
+        time_signature=time_signatures[0].ratioString if time_signatures else None,
+        events_by_voice=events_by_voice,
+    )
+
+
+def _read_back_event(event: note.GeneralNote) -> ReadBackEvent:
+    pitch_name = event.pitch.nameWithOctave if isinstance(event, note.Note) else None
+    tie_type = None if event.tie is None else str(event.tie.type)
+    is_full_measure_rest = isinstance(event, note.Rest) and event.fullMeasure is True
+    return ReadBackEvent(
+        pitch_name=pitch_name,
+        quarter_length=Fraction(event.quarterLength),
+        tie_type=tie_type,
+        is_full_measure_rest=is_full_measure_rest,
+    )
+
+
+def _read_back_midi_note(music21_note: note.NotRest) -> ReadBackMidiNote:
+    pitch_name = music21_note.pitch.nameWithOctave if isinstance(music21_note, note.Note) else ""
+    return ReadBackMidiNote(
+        pitch_name=pitch_name,
+        start=Fraction(music21_note.offset),
+        quarter_length=Fraction(music21_note.quarterLength),
+    )
