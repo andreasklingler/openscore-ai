@@ -1,0 +1,13 @@
+{
+  "name": "openscore-ai-api-type-generator",
+  "private": true,
+  "description": "Generates src/api/generatedSchema.ts from openapi.json. Kept apart from the app because openapi-typescript needs TypeScript 5, while the app builds with TypeScript 7.",
+  "type": "module",
+  "scripts": {
+    "generate": "node generateApiTypes.mjs"
+  },
+  "devDependencies": {
+    "openapi-typescript": "7.13.0",
+    "typescript": "5.9.3"
+  }
+}
