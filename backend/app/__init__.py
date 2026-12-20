@@ -1,0 +1,1 @@
+"""OpenScore AI backend."""
