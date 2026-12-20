@@ -55,3 +55,21 @@ def test_settings_are_immutable() -> None:
 
     with pytest.raises(ValidationError):
         settings.log_level = LogLevel.DEBUG
+
+
+def test_settings_default_data_directory_is_data_in_working_directory(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("OPENSCORE_DATA_DIRECTORY", raising=False)
+
+    settings = AppSettings()
+
+    assert settings.data_directory == Path("data")
+
+
+def test_settings_read_data_directory_from_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("OPENSCORE_DATA_DIRECTORY", "/var/lib/openscore")
+
+    settings = AppSettings()
+
+    assert settings.data_directory == Path("/var/lib/openscore")
