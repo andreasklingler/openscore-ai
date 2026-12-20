@@ -17,7 +17,7 @@ flowchart TD
     w1[Wave 1<br/>01 Foundation, 02 Domain types]
     w2[Wave 2<br/>03 Views, 04 Database, 05 File store,<br/>07 LLM client, 09 Assembly]
     w3[Wave 3<br/>06 Stored score, 08 Exporter, 10 Upload and worker,<br/>11 Transcription stage, 12 Review types]
-    w4[Wave 4<br/>13 Stored transcriptions, 14 Rule checks,<br/>15 Frontend shell, 16 Docker]
+    w4[Wave 4<br/>13 Stored transcriptions, 14 Rule checks,<br/>15 Frontend shell, 16 Docker, 25 Recovery limit]
     w5[Wave 5<br/>17 Worker transcription]
     w6[Wave 6<br/>18 Evaluation, 19 Review state API]
     w7[Wave 7<br/>20 Review decisions, 21 Review screen: view]
@@ -55,6 +55,7 @@ flowchart TD
 | 22 | **Page retry**: retry route, `retry_queued` claiming and recovery, replay of accepted edits, `page_retry_token_limit` | [retrying a page](modules/review.md#retrying-a-page) | 17, 20 |
 | 23 | **Review screen, decide**: Accept/Keep/Retry buttons, keyboard, finish with warning | [the screen](modules/review.md#the-screen), [finishing](modules/review.md#finishing) | 20, 21, 22 |
 | 24 | **Export download**: export route, download buttons on the job list | [export API](modules/export.md#api) | 08, 15, 20 |
+| 25 | **Recovery limit**: `jobs.recovery_count` column and migration, counted on every recovery, `internal_error` after 2 recoveries; WP17 and WP22 use it for their recovery paths | [worker](modules/jobs-and-storage.md#worker) | 10 |
 
 Sheets and answer keys for the evaluation can be collected any time; package
 18 only needs its spec change first.

@@ -98,6 +98,10 @@ flowchart TD
     come from stored AI results, so the re-run is free.
   - A page left `reading` during a retry goes back to `retry_queued`; the job
     stays `retrying_page`.
+  - Every time recovery puts a job back, `jobs.recovery_count` goes up. A job
+    that would be recovered a third time fails with `internal_error` instead,
+    so a job that keeps crashing the worker (for example out of memory) never
+    loops forever.
 - **Unexpected errors** (not an `OpenScoreError`): the job goes to `failed`
   with reason `internal_error`; the log gets the job id and error type only.
   So a broken job never loops on restart.
