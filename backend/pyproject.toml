@@ -7,6 +7,9 @@ requires-python = ">=3.12"
 dependencies = [
     "alembic>=1.13",
     "fastapi>=0.115",
+    # Writes MusicXML and MIDI; only app/exporters/music21_export.py imports it.
+    "music21>=10.5",
+    "openai>=3.74",
     # Pinned: the renderer and the PNG encoder decide the page image bytes, whose hashes are
     # the cache keys of stored AI results. A new version means new hashes and new AI calls
     # (docs/adr/0004). Upgrade both on purpose only.
@@ -63,6 +66,7 @@ max-args = 3
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
 "typing.cast".msg = "Avoid cast; narrow or validate instead (see docs/conventions.md, section 1a)."
 "os.environ".msg = "Read configuration via app.core.config (pydantic-settings)."
+"openai".msg = "Only app/llm/providers/ may import the OpenAI SDK; use app.llm.client.LlmClient."
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"
@@ -70,6 +74,10 @@ convention = "google"
 [tool.ruff.lint.per-file-ignores]
 # Tests use plain asserts and descriptive test names instead of docstrings.
 "tests/**" = ["S101", "D"]
+# The provider is the one place that talks to the OpenAI SDK (docs/spec/modules/transcription.md).
+# Ruff ignores the whole rule per file, so the cast and os.environ bans are off there too.
+"app/llm/providers/openai_provider.py" = ["TID251"]
+"tests/unit/llm/providers/test_openai_provider.py" = ["TID251"]
 
 [tool.pyright]
 include = ["app", "tests"]

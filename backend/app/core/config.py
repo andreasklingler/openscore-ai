@@ -6,7 +6,7 @@ This is the only place that reads the environment (see docs/conventions.md, sect
 from enum import StrEnum
 from pathlib import Path
 
-from pydantic import PositiveFloat, PositiveInt
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ENVIRONMENT_VARIABLE_PREFIX = "OPENSCORE_"
@@ -23,6 +23,14 @@ DEFAULT_MAX_UPLOAD_PAGES = 50
 # Readable for the AI, small enough to keep image tokens low (see docs/adr/0004).
 DEFAULT_PAGE_RENDER_DPI = 200
 DEFAULT_WORKER_POLL_INTERVAL_SECONDS = 2.0
+
+DEFAULT_MIDI_TEMPO = 100
+"""Quarter notes per minute. v1 reads no tempo marks, so every MIDI file plays at this tempo."""
+
+GENERAL_MIDI_ACOUSTIC_GRAND_PIANO = 0
+"""General MIDI program numbers count from 0 in the file; 0 is the acoustic grand piano."""
+
+HIGHEST_MIDI_PROGRAM = 127
 
 
 class LogLevel(StrEnum):
@@ -59,10 +67,16 @@ class AppSettings(BaseSettings):
     log_format: LogFormat = LogFormat.TEXT
     data_directory: Path = DEFAULT_DATA_DIRECTORY
     database_url: str = DEFAULT_DATABASE_URL
-    max_upload_bytes: PositiveInt = DEFAULT_MAX_UPLOAD_BYTES
-    max_upload_pages: PositiveInt = DEFAULT_MAX_UPLOAD_PAGES
-    page_render_dpi: PositiveInt = DEFAULT_PAGE_RENDER_DPI
-    worker_poll_interval_seconds: PositiveFloat = DEFAULT_WORKER_POLL_INTERVAL_SECONDS
+    max_upload_bytes: int = Field(default=DEFAULT_MAX_UPLOAD_BYTES, gt=0)
+    max_upload_pages: int = Field(default=DEFAULT_MAX_UPLOAD_PAGES, gt=0)
+    page_render_dpi: int = Field(default=DEFAULT_PAGE_RENDER_DPI, gt=0)
+    worker_poll_interval_seconds: float = Field(default=DEFAULT_WORKER_POLL_INTERVAL_SECONDS, gt=0)
+    # Optional so the API starts without a key; creating the LLM client fails without one.
+    openai_api_key: SecretStr | None = None
+    midi_tempo: int = Field(default=DEFAULT_MIDI_TEMPO, gt=0)
+    midi_program: int = Field(
+        default=GENERAL_MIDI_ACOUSTIC_GRAND_PIANO, ge=0, le=HIGHEST_MIDI_PROGRAM
+    )
 
 
 def load_settings() -> AppSettings:
