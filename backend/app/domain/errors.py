@@ -25,6 +25,7 @@ class ErrorCode(StrEnum):
     INTERNAL_ERROR = "internal_error"
     LLM_NOT_CONFIGURED = "llm_not_configured"
     LLM_CALL_FAILED = "llm_call_failed"
+    UNSUPPORTED_SCORE_FOR_EXPORT = "unsupported_score_for_export"
 
 
 class OpenScoreError(Exception):
