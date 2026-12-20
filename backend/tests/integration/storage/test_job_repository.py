@@ -149,3 +149,11 @@ def test_mark_job_failed_raises_not_found_for_unknown_id(repository: JobReposito
         repository.mark_job_failed(
             job_id=UNKNOWN_JOB_ID, failure_reason=JobFailureReason.INTERNAL_ERROR
         )
+
+
+def test_failed_job_keeps_its_first_reason(repository: JobRepository) -> None:
+    job = repository.create_job(NEW_JOB)
+    repository.mark_job_failed(job_id=job.id, failure_reason=JobFailureReason.PDF_UNREADABLE)
+
+    with pytest.raises(ValueError, match="has failed"):
+        repository.mark_job_failed(job_id=job.id, failure_reason=JobFailureReason.INTERNAL_ERROR)

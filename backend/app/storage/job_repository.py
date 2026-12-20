@@ -9,6 +9,7 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.domain.jobs import (
+    MINIMUM_PAGE_COUNT,
     Job,
     JobFailureReason,
     JobId,
@@ -100,8 +101,14 @@ class JobRepository:
         return _job_from_row(row)
 
     def mark_job_failed(self, *, job_id: JobId, failure_reason: JobFailureReason) -> Job:
-        """Move the job to `failed` and keep why, so the user sees what went wrong."""
+        """Move the job to `failed` and keep why, so the user sees what went wrong.
+
+        A job fails once: its first reason is kept, so a second failure raises `ValueError`.
+        """
         row = self._load_row(job_id)
+        if row.state is JobState.FAILED:
+            message = f"job {job_id} has failed; a failed job keeps its state and reason"
+            raise ValueError(message)
         row.state = JobState.FAILED
         row.failure_reason = failure_reason
         row.updated_at = self._clock()
@@ -110,7 +117,7 @@ class JobRepository:
 
     def set_page_count(self, *, job_id: JobId, page_count: int) -> Job:
         """Store how many pages the job's PDF has, once the pages are prepared."""
-        require_at_least(field_name="page_count", value=page_count, minimum=1)
+        require_at_least(field_name="page_count", value=page_count, minimum=MINIMUM_PAGE_COUNT)
         row = self._load_row(job_id)
         row.page_count = page_count
         row.updated_at = self._clock()

@@ -14,6 +14,7 @@ from app.domain.validation import InvalidDomainValueError, require_at_least
 
 JobId = NewType("JobId", UUID)
 
+MINIMUM_PAGE_COUNT = 1
 SHA256_HEX_PATTERN = re.compile(r"[0-9a-f]{64}")
 
 
@@ -111,7 +112,9 @@ class Job:
             message = f"a job has a failure reason exactly when it failed, state {self.state}"
             raise InvalidDomainValueError(message)
         if self.page_count is not None:
-            require_at_least(field_name="page_count", value=self.page_count, minimum=1)
+            require_at_least(
+                field_name="page_count", value=self.page_count, minimum=MINIMUM_PAGE_COUNT
+            )
         require_at_least(field_name="tokens_used", value=self.tokens_used, minimum=0)
 
 
