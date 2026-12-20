@@ -8,6 +8,7 @@ changes the ids on other pages: `P1-pg3-m2-v1-e4` is part 1, page 3, second meas
 page, voice 1, fourth event.
 """
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import assert_never
 
@@ -46,7 +47,7 @@ from app.llm.transcription.output_schema import (
 FIRST_NUMBER_ON_PAGE = 1
 """Measures on a page and events in a measure are counted from 1 in element ids."""
 
-ALTERATIONS_BY_ACCIDENTAL = {"": 0, "#": 1, "##": 2, "b": -1, "bb": -2}
+ALTERATIONS_BY_ACCIDENTAL: Mapping[str, int] = {"": 0, "#": 1, "##": 2, "b": -1, "bb": -2}
 """Semitones up or down for each accidental of `PITCH_TEXT_PATTERN`."""
 
 

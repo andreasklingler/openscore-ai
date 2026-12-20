@@ -157,4 +157,5 @@ class PageTranscriptionOutput(_OutputModel):
 
 def page_transcription_json_schema() -> JsonSchema:
     """Return the JSON schema of `PageTranscriptionOutput`, as sent to the provider."""
+    # Pydantic types the schema as `dict[str, Any]`, but it only emits JSON values.
     return PageTranscriptionOutput.model_json_schema()

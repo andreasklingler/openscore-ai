@@ -6,8 +6,8 @@ owns the retry loop, asks the sheet budget before every attempt and validates th
 Looking up and storing results is the transcription service's job.
 """
 
-import asyncio
 import logging
+from asyncio import sleep
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
@@ -135,11 +135,12 @@ async def run_transcription_stage(
         except (TransientLlmError, InvalidLlmOutputError):
             if attempt_number >= max_attempts:
                 raise
+        # Only a retryable failure with attempts left gets here: wait, then try again.
         delay_seconds = retry_delay_seconds(
             retry_number=attempt_number,
             base_delay_seconds=request.settings.retry_base_delay_seconds,
         )
-        await asyncio.sleep(delay_seconds)
+        await sleep(delay_seconds)
         attempt_number += 1
 
 
@@ -262,8 +263,14 @@ def _log_attempt_outcome(*, attempt: _Attempt, outcome: str) -> None:
 
 def _log_validation_problems(*, error: ValidationError) -> None:
     """Log where the output broke the schema and how, without the invalid values."""
-    problems = [
-        f"{'.'.join(str(part) for part in problem['loc'])}: {problem['type']}"
-        for problem in error.errors(include_url=False, include_context=False, include_input=False)
+    problems = error.errors(include_url=False, include_context=False, include_input=False)
+    problem_texts = [
+        f"{_location_text(location=problem['loc'])}: {problem['type']}" for problem in problems
     ]
-    logger.warning("Invalid AI output problems=%s", problems)
+    logger.warning("Invalid AI output problems=%s", problem_texts)
+
+
+def _location_text(*, location: tuple[int | str, ...]) -> str:
+    """Write a validation error location like `measures.0.events.2.pitch`."""
+    location_parts = [str(part) for part in location]
+    return ".".join(location_parts)

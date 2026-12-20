@@ -35,18 +35,21 @@ def page_with_measure_field(*, field_name: str, value: JsonValue) -> dict[str, J
     return sample_page_output(measures=[measure])
 
 
-def strict_mode_problems(schema: JsonValue, path: str = "$") -> list[str]:
+def strict_mode_problems(*, schema: JsonValue, path: str = "$") -> list[str]:
     """Walk a JSON schema and list what OpenAI's strict structured output would reject."""
     problems: list[str] = []
     if isinstance(schema, list):
         for index, item in enumerate(schema):
-            problems += strict_mode_problems(item, f"{path}[{index}]")
+            problems += strict_mode_problems(schema=item, path=f"{path}[{index}]")
         return problems
     if not isinstance(schema, dict):
         return problems
     for unsupported_keyword in ("oneOf", "allOf", "discriminator", "default"):
         if unsupported_keyword in schema:
             problems.append(f"{path}: {unsupported_keyword}")
+    pattern = schema.get("pattern")
+    if isinstance(pattern, str) and "(?P<" in pattern:
+        problems.append(f"{path}: pattern with a Python named group")
     properties = schema.get("properties")
     if isinstance(properties, dict):
         if schema.get("additionalProperties") is not False:
@@ -55,7 +58,7 @@ def strict_mode_problems(schema: JsonValue, path: str = "$") -> list[str]:
         if not isinstance(required, list) or set(required) != set(properties):
             problems.append(f"{path}: not every property is required")
     for key, value in schema.items():
-        problems += strict_mode_problems(value, f"{path}.{key}")
+        problems += strict_mode_problems(schema=value, path=f"{path}.{key}")
     return problems
 
 
@@ -242,7 +245,13 @@ def test_beat_units_match_the_domain_beat_units() -> None:
 def test_json_schema_meets_openai_strict_mode_rules() -> None:
     schema = page_transcription_json_schema()
 
-    assert strict_mode_problems(dict(schema)) == []
+    assert strict_mode_problems(schema=dict(schema)) == []
+
+
+def test_strict_mode_check_finds_python_named_groups_in_patterns() -> None:
+    schema: JsonValue = {"type": "string", "pattern": "^(?P<step>[A-G])$"}
+
+    assert strict_mode_problems(schema=schema) == ["$: pattern with a Python named group"]
 
 
 def test_json_schema_root_is_an_object() -> None:

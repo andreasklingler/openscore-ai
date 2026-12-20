@@ -135,3 +135,11 @@ def test_settings_reject_a_temperature_above_two(monkeypatch: pytest.MonkeyPatch
 
     with pytest.raises(ValidationError):
         AppSettings()
+
+
+def test_settings_read_an_empty_temperature_as_not_sent(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("OPENSCORE_TRANSCRIPTION_TEMPERATURE", "")
+
+    settings = AppSettings()
+
+    assert settings.transcription_temperature is None

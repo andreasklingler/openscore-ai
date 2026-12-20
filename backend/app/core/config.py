@@ -6,7 +6,7 @@ This is the only place that reads the environment (see docs/conventions.md, sect
 from enum import StrEnum
 from pathlib import Path
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ENVIRONMENT_VARIABLE_PREFIX = "OPENSCORE_"
@@ -83,7 +83,8 @@ class AppSettings(BaseSettings):
     )
 
     transcription_model: str = Field(default=DEFAULT_TRANSCRIPTION_MODEL, min_length=1)
-    transcription_temperature: float = Field(
+    # Empty (None) leaves the temperature out of the call, for models that reject it.
+    transcription_temperature: float | None = Field(
         default=DEFAULT_TRANSCRIPTION_TEMPERATURE, ge=0, le=HIGHEST_TEMPERATURE
     )
     transcription_max_output_tokens: int = Field(
@@ -100,6 +101,14 @@ class AppSettings(BaseSettings):
     )
     # Tokens one sheet may use in total, failed attempts included.
     sheet_token_limit: int = Field(default=DEFAULT_SHEET_TOKEN_LIMIT, gt=0)
+
+    @field_validator("transcription_temperature", mode="before")
+    @classmethod
+    def _read_empty_temperature_as_none(cls, value: object) -> object:
+        """Read an empty `OPENSCORE_TRANSCRIPTION_TEMPERATURE` as "don't send a temperature"."""
+        if value == "":
+            return None
+        return value
 
 
 def load_settings() -> AppSettings:

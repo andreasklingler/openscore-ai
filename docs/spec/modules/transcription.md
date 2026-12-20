@@ -122,7 +122,9 @@ classDiagram
   `llm/call_provenance.py`, shared by all stages). Its tokens are those of the
   successful attempt; failed attempts count in the budget.
 - Settings (`OPENSCORE_` prefix): `TRANSCRIPTION_MODEL` (default
-  `gpt-6.2-sol`), `TRANSCRIPTION_TEMPERATURE` (0),
+  `gpt-6.2-sol`), `TRANSCRIPTION_TEMPERATURE` (0; empty means
+  not sent, for models that reject it: `LlmRequest.temperature` is
+  `float | None` and the provider leaves out `None`),
   `TRANSCRIPTION_MAX_OUTPUT_TOKENS` (32000, reasoning tokens included),
   `TRANSCRIPTION_TIMEOUT_SECONDS` (300), `TRANSCRIPTION_MAX_ATTEMPTS` (3),
   `TRANSCRIPTION_RETRY_BASE_DELAY_SECONDS` (2), `SHEET_TOKEN_LIMIT` (800000).

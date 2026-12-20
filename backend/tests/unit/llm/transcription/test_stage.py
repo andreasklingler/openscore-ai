@@ -1,7 +1,7 @@
 import json
 import logging
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC
 from uuid import UUID
 
@@ -295,6 +295,24 @@ async def test_invalid_output_values_never_reach_the_log_or_the_error(
     assert SHEET_CONTENT_PITCH not in str(raised.value)
     assert raised.value.__cause__ is None
     assert raised.value.__suppress_context__ is True
+
+
+async def test_stage_waits_with_doubling_delays_between_attempts(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    waited_seconds: list[float] = []
+
+    async def record_wait(delay_seconds: float) -> None:
+        waited_seconds.append(delay_seconds)
+
+    monkeypatch.setattr("app.llm.transcription.stage.sleep", record_wait)
+    client = ScriptedLlmClient(outcomes=[transient_error(), transient_error(), valid_response()])
+    settings = replace(stage_settings(), retry_base_delay_seconds=2)
+    request = page_request(budget=roomy_budget(), settings=settings)
+
+    await run_transcription_stage(request=request, client=client)
+
+    assert waited_seconds == [2.0, 4.0]
 
 
 def test_request_repr_leaves_out_the_page_image() -> None:
