@@ -42,8 +42,13 @@ flowchart TD
 ```
 
 - **Same reading code as the app.** WP17 provides a job-independent service
-  function, `transcribe_sheet_pages`, that takes page images and settings and
-  returns a `TranscribedPage` or `FailedPage` per page plus the tokens used.
+  function, `transcribe_sheet_pages(request: SheetTranscriptionRequest)`. The
+  request dataclass holds the page images, the transcription settings, the
+  job id for logs and the `SheetBudget`; client and repository come from the
+  service's constructor. It returns a `TranscribedPage` or `FailedPage` per
+  page, the tokens used, and the sheet-level outcome (`all_pages_failed`,
+  `no_music_found` or readable), so the worker and the runner share that
+  check.
   The worker wraps it with job state; the runner calls it directly. The runner
   creates a fresh `JobId` per sheet run only to tag log lines; no job rows are
   written.
@@ -61,7 +66,7 @@ confidence or element ids, and the `Score` must not get fake ones.
 | Type | Fields |
 |---|---|
 | `ComparedEvent` | kind (note or rest), pitch (notes only), length as a `Fraction` |
-| `ComparedVoiceLine` | staff number, voice number, events in order |
+| `ComparedVoiceLine` | voice number, events in order |
 
 - `voice_lines_from_score(score)` in `domain/score_comparison.py`: uses the
   timed events, so a full-measure rest gets the measure's real length.
@@ -75,7 +80,7 @@ confidence or element ids, and the `Score` must not get fake ones.
 `compare_voice_lines(transcribed, answer_key) -> ScoreComparison`, pure, in
 `domain/score_comparison.py`.
 
-1. Lines are paired by (staff number, voice number). A line without a partner
+1. Lines are paired by voice number (one part in v1). A line without a partner
    counts fully as insertions or deletions.
 2. Each pair is aligned with an edit distance (insert, delete, substitute; all
    cost 1). Two events are equal when kind, pitch and length match. Among
@@ -93,11 +98,15 @@ confidence or element ids, and the `Score` must not get fake ones.
 
 With no aligned pairs, an accuracy is reported as "n/a", not 0.
 
-**Failed sheets** (all pages failed, no music found, budget exceeded) count
-as `event_error_rate = 1.0` with no other measures, and the report lists their
-reason code, so totals stay comparable between runs. Pages that failed inside
-an otherwise readable sheet are simply missing, so their events count as
-deletions.
+**Failed sheets** use the `JobFailureReason` codes `pdf_unreadable`,
+`all_pages_failed` (also when every page ran out of budget) and
+`no_music_found`. They count as `event_error_rate = 1.0`: their answer-key
+events are added to the total edit distance and total events, and they are
+left out of the other measures. The report lists them with their code, so
+totals stay comparable between runs. Pages that failed inside an otherwise
+readable sheet are simply missing, so their events count as deletions. An
+answer key the reader rejects skips that sheet with an error line; the run
+goes on.
 
 ## Parts and where they live
 
@@ -124,6 +133,9 @@ deletions.
 
 - Unit tests use small hand-written MusicXML and synthetic scores, never real
   sheets.
+- The runner (WP26) is tested with a fake `LlmClient` and a temporary
+  evaluation folder holding synthetic files; it counts toward coverage like
+  any app code.
 
 ## When to run it
 
