@@ -21,5 +21,5 @@ flowchart LR
 
 ## Open
 
-- How much image clean-up helps the AI. We measure this on the evaluation
-  set instead of guessing.
+- Input is real scans, not phone photos, so clean-up stays minimal (straighten
+  and crop). Whether more helps, we measure on the evaluation set.
