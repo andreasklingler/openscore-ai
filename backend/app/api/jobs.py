@@ -95,7 +95,12 @@ def create_jobs_router(*, job_service: JobService, max_upload_bytes: int) -> API
     router = APIRouter(tags=["jobs"])
 
     def upload_job(file: Annotated[UploadFile, File()]) -> JobResponse:
-        """Upload a PDF and create a job for it. The worker starts on it within seconds."""
+        """Upload a PDF and create a job for it. The worker starts on it within seconds.
+
+        Reading stops one byte past the limit, which bounds memory. Starlette has already
+        spooled the whole upload to a temporary file by then, so the server or proxy in front
+        must limit the request body size to bound disk use.
+        """
         content = file.file.read(max_upload_bytes + BYTES_READ_PAST_THE_LIMIT)
         upload = PdfUpload(file_name=file.filename, content=content)
         job_with_pages = job_service.create_job_from_upload(upload)

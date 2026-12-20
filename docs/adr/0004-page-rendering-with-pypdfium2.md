@@ -34,8 +34,13 @@ not force one on it.
   every stubbed call against the real library.
 - **One thread at a time:** PDFium is not thread-safe, so every use goes through
   one lock (the API checks uploads on several threads).
+- **Page size limit:** a page larger than 24 inches on a side (A2 is 23.4) is
+  refused before anything is rendered, so one raw bitmap stays below about
+  25 MB. Each page is cropped and encoded right after rendering, so only one raw
+  bitmap is in memory at a time. Without this, a huge page could get the worker
+  killed for memory, and crash recovery would run the same job again forever.
 - **Upload check:** the API opens the PDF to count its pages, so a file that is
-  not a PDF, or has too many pages, is rejected at once with `invalid_upload`.
+  not a PDF, has too many pages or a page that is too large, is rejected at once with `invalid_upload`.
   If the worker still cannot render it, the job fails with `pdf_unreadable`.
 
 ## Consequences
@@ -44,6 +49,6 @@ not force one on it.
   Docker.
 - Changing the DPI or the crop threshold changes every image hash; already read
   pages are then read again.
-- All pages are rendered into memory before they are stored. At 50 pages of
-  200 DPI grayscale that is a few hundred MB at most; we render page by page
-  into the store if that becomes a problem.
+- The PNGs of all pages are held in memory until they are stored: a few MB per
+  page, so at most a few hundred MB for 50 pages.
+- Larger paper (big orchestral scores beyond A2) needs a higher page size limit.

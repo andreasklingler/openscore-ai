@@ -13,7 +13,7 @@ from app.storage.database import create_database_engine, create_session_factory
 from app.storage.file_store import FileStore
 from app.storage.job_repository import JobRepository, NewJob
 from app.storage.page_repository import PageRepository
-from tests.sample_pdfs import pdf_with_ink_pages
+from tests.sample_pdfs import pdf_with_an_oversized_page, pdf_with_ink_pages
 
 MISSING_PDF_SHA256 = "c" * 64
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
@@ -109,10 +109,39 @@ def test_an_unreadable_pdf_fails_the_job_with_pdf_unreadable(
     assert failed_job.failure_reason is JobFailureReason.PDF_UNREADABLE
 
 
+class BrokenFileStore(FileStore):
+    """A file store whose PDFs cannot be read, failing with an error that is not ours."""
+
+    @override
+    def load_pdf(self, *, pdf_hash: ContentHash) -> bytes:
+        message = "disk on fire, sheet title: secret"
+        raise RuntimeError(message)
+
+
 def test_an_unexpected_error_fails_the_job_with_internal_error(
+    app_settings: AppSettings,
+    session_factory: sessionmaker[Session],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    broken_file_store = BrokenFileStore(data_directory=app_settings.data_directory)
+    dependencies = WorkerDependencies(
+        session_factory=session_factory, file_store=broken_file_store, settings=app_settings
+    )
+    new_job = NewJob(upload_file_name="etude.pdf", pdf_sha256=MISSING_PDF_SHA256)
+    job = create_job(session_factory=session_factory, new_job=new_job)
+
+    JobWorker(dependencies=dependencies).run_next_job()
+
+    failed_job = reload_job(session_factory=session_factory, job=job)
+    assert failed_job.failure_reason is JobFailureReason.INTERNAL_ERROR
+    assert "RuntimeError" in caplog.text
+    assert "secret" not in caplog.text
+
+
+def test_a_missing_stored_pdf_fails_the_job_with_internal_error(
     worker: JobWorker, session_factory: sessionmaker[Session], caplog: pytest.LogCaptureFixture
 ) -> None:
-    # The PDF was never stored, so loading it fails: a broken volume, not the user's fault.
+    # The PDF was never stored: a broken volume, not the user's fault.
     new_job = NewJob(upload_file_name="etude.pdf", pdf_sha256=MISSING_PDF_SHA256)
     job = create_job(session_factory=session_factory, new_job=new_job)
 
@@ -122,6 +151,18 @@ def test_an_unexpected_error_fails_the_job_with_internal_error(
     assert failed_job.failure_reason is JobFailureReason.INTERNAL_ERROR
     assert "StoredFileMissingError" in caplog.text
     assert "missing" not in caplog.text
+
+
+def test_a_page_too_large_to_render_fails_the_job_with_pdf_unreadable(
+    worker: JobWorker, session_factory: sessionmaker[Session], file_store: FileStore
+) -> None:
+    pdf_bytes = pdf_with_an_oversized_page()
+    job = upload_job(session_factory=session_factory, file_store=file_store, pdf_bytes=pdf_bytes)
+
+    worker.run_next_job()
+
+    failed_job = reload_job(session_factory=session_factory, job=job)
+    assert failed_job.failure_reason is JobFailureReason.PDF_UNREADABLE
 
 
 def test_recovery_returns_an_interrupted_job_that_then_runs_again(

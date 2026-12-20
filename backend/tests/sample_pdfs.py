@@ -8,6 +8,7 @@ from PIL import Image, ImageDraw
 PAGE_WIDTH_PIXELS = 850
 PAGE_HEIGHT_PIXELS = 1100
 SAMPLE_PDF_DPI = 100
+OVERSIZED_PAGE_DPI = 10
 WHITE = 255
 BLACK = 0
 # The ink on each sample page: a black box, as left, top, right, bottom (inclusive).
@@ -26,17 +27,22 @@ def page_with_ink_box() -> Image.Image:
     return page
 
 
-def pdf_from_pages(pages: list[Image.Image]) -> bytes:
+def pdf_from_pages(pages: list[Image.Image], dpi: int = SAMPLE_PDF_DPI) -> bytes:
     buffer = io.BytesIO()
     first_page = pages[0]
     first_page.save(
         buffer,
         format="PDF",
-        resolution=SAMPLE_PDF_DPI,
+        resolution=dpi,
         save_all=True,
         append_images=pages[1:],
     )
     return buffer.getvalue()
+
+
+def pdf_with_an_oversized_page() -> bytes:
+    # 850 pixels at 10 DPI make a page 85 inches wide.
+    return pdf_from_pages([page_with_ink_box()], dpi=OVERSIZED_PAGE_DPI)
 
 
 def pdf_with_ink_pages(*, page_count: int) -> bytes:

@@ -4,7 +4,7 @@ import pytest
 from PIL import Image
 
 from app.core.config import AppSettings
-from app.domain.uploads import PdfUnreadableError
+from app.domain.uploads import PdfPageTooLargeError, PdfUnreadableError
 from app.services.page_preparation import count_pdf_pages, crop_white_margins, page_images_from_pdf
 from tests.sample_pdfs import (
     INK_BOX_HEIGHT_PIXELS,
@@ -15,6 +15,7 @@ from tests.sample_pdfs import (
     blank_page,
     page_with_ink_box,
     pdf_from_pages,
+    pdf_with_an_oversized_page,
     pdf_with_ink_pages,
     pdf_without_pages,
 )
@@ -103,3 +104,13 @@ def test_crop_white_margins_ignores_light_scanner_noise() -> None:
     cropped_page = crop_white_margins(page)
 
     assert cropped_page.size == (INK_BOX_WIDTH_PIXELS, INK_BOX_HEIGHT_PIXELS)
+
+
+def test_count_pdf_pages_rejects_a_page_too_large_to_render() -> None:
+    with pytest.raises(PdfPageTooLargeError, match="Page 1"):
+        count_pdf_pages(pdf_with_an_oversized_page())
+
+
+def test_page_images_from_pdf_rejects_a_page_too_large_to_render() -> None:
+    with pytest.raises(PdfPageTooLargeError):
+        page_images_from_pdf(pdf_bytes=pdf_with_an_oversized_page(), settings=SAMPLE_SETTINGS)

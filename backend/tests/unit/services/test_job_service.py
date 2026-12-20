@@ -1,5 +1,5 @@
+from app.domain.jobs import UPLOAD_FILE_NAME_MAX_LENGTH
 from app.services.job_service import FALLBACK_UPLOAD_FILE_NAME, display_file_name
-from app.storage.tables import UPLOAD_FILE_NAME_MAX_LENGTH
 
 
 def test_display_file_name_keeps_a_plain_name() -> None:

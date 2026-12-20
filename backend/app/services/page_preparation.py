@@ -8,16 +8,20 @@ scans.
 
 import io
 import threading
-from collections.abc import Sequence
 
 import pypdfium2
 from PIL import Image
 
 from app.core.config import AppSettings
 from app.domain.page_images import PageImage
-from app.domain.uploads import PdfUnreadableError
+from app.domain.score.provenance import FIRST_PAGE_NUMBER
+from app.domain.uploads import PdfPageTooLargeError, PdfUnreadableError
 
 POINTS_PER_INCH = 72
+# Larger than A2 (16.5 x 23.4 in), the biggest sheet music paper. Bounds the memory of one
+# rendered page: 24 in at 200 DPI is 4800 pixels per side, about 23 MB in grayscale.
+MAX_PAGE_SIDE_INCHES = 24
+MAX_PAGE_SIDE_POINTS = MAX_PAGE_SIDE_INCHES * POINTS_PER_INCH
 # Gray values below this count as ink; lighter pixels (paper, scanner noise) as margin.
 INK_THRESHOLD = 200
 INK_PIXEL = 255
@@ -31,14 +35,16 @@ _PDFIUM_LOCK = threading.Lock()
 
 
 def count_pdf_pages(pdf_bytes: bytes) -> int:
-    """Return how many pages the PDF has.
+    """Return how many pages the PDF has, after checking that every page can be rendered.
 
     Raises:
         PdfUnreadableError: The bytes are not a PDF that PDFium can open, or it has no pages.
+        PdfPageTooLargeError: A page is larger than `MAX_PAGE_SIDE_INCHES` on one side.
     """
     with _PDFIUM_LOCK:
         document = _open_pdf_with_pages(pdf_bytes)
         try:
+            _check_page_sizes(document)
             return len(document)
         finally:
             document.close()
@@ -47,29 +53,29 @@ def count_pdf_pages(pdf_bytes: bytes) -> int:
 def page_images_from_pdf(*, pdf_bytes: bytes, settings: AppSettings) -> list[PageImage]:
     """Render every page of the PDF in grayscale at `settings.page_render_dpi`, margins cropped.
 
+    Each page is cropped and encoded right after it is rendered, so only one full-size bitmap
+    is in memory at a time.
+
     Raises:
         PdfUnreadableError: The bytes are not a PDF that PDFium can open, or it has no pages.
+        PdfPageTooLargeError: A page is larger than `MAX_PAGE_SIDE_INCHES` on one side.
     """
     render_scale = settings.page_render_dpi / POINTS_PER_INCH
+    page_images: list[PageImage] = []
     with _PDFIUM_LOCK:
         document = _open_pdf_with_pages(pdf_bytes)
         try:
-            rendered_pages = _render_pages_in_grayscale(
-                document=document, render_scale=render_scale
-            )
+            _check_page_sizes(document)
+            for page_index in range(len(document)):
+                rendered_page = _render_page_in_grayscale(
+                    document=document, page_index=page_index, render_scale=render_scale
+                )
+                page_image = _page_image_from_rendered_page(
+                    page_number=page_index + FIRST_PAGE_NUMBER, rendered_page=rendered_page
+                )
+                page_images.append(page_image)
         finally:
             document.close()
-
-    page_images: list[PageImage] = []
-    for page_index, rendered_page in enumerate(rendered_pages):
-        cropped_page = crop_white_margins(rendered_page)
-        page_image = PageImage(
-            page_number=page_index + 1,
-            png_bytes=_png_bytes_of(cropped_page),
-            width_pixels=cropped_page.width,
-            height_pixels=cropped_page.height,
-        )
-        page_images.append(page_image)
     return page_images
 
 
@@ -103,19 +109,46 @@ def _open_pdf_with_pages(pdf_bytes: bytes) -> pypdfium2.PdfDocument:
         raise PdfUnreadableError(message=PDF_UNREADABLE_MESSAGE) from error
 
 
-def _render_pages_in_grayscale(
-    *, document: pypdfium2.PdfDocument, render_scale: float
-) -> Sequence[Image.Image]:
-    """Render each page of the open document to a grayscale image, in page order."""
-    rendered_pages: list[Image.Image] = []
+def _check_page_sizes(document: pypdfium2.PdfDocument) -> None:
+    """Raise `PdfPageTooLargeError` if any page is too large to render safely.
+
+    Checked before anything is rendered: a huge page could take all memory, and a worker
+    killed for that would meet the same job again after every restart.
+    """
     for page_index in range(len(document)):
         page = document[page_index]
         try:
-            bitmap = page.render(scale=render_scale, grayscale=True)
-            rendered_pages.append(bitmap.to_pil())
+            width_points, height_points = page.get_size()
         finally:
             page.close()
-    return rendered_pages
+        longest_side_points = max(width_points, height_points)
+        if longest_side_points > MAX_PAGE_SIDE_POINTS:
+            page_number = page_index + FIRST_PAGE_NUMBER
+            message = f"Page {page_number} is larger than {MAX_PAGE_SIDE_INCHES} inches."
+            raise PdfPageTooLargeError(message=message)
+
+
+def _render_page_in_grayscale(
+    *, document: pypdfium2.PdfDocument, page_index: int, render_scale: float
+) -> Image.Image:
+    """Render the page at `page_index` (counted from 0) to a grayscale image."""
+    page = document[page_index]
+    try:
+        bitmap = page.render(scale=render_scale, grayscale=True)
+        return bitmap.to_pil()
+    finally:
+        page.close()
+
+
+def _page_image_from_rendered_page(*, page_number: int, rendered_page: Image.Image) -> PageImage:
+    """Crop the rendered page to its ink and encode it as PNG."""
+    cropped_page = crop_white_margins(rendered_page)
+    return PageImage(
+        page_number=page_number,
+        png_bytes=_png_bytes_of(cropped_page),
+        width_pixels=cropped_page.width,
+        height_pixels=cropped_page.height,
+    )
 
 
 def _png_bytes_of(image: Image.Image) -> bytes:

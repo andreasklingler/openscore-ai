@@ -145,7 +145,8 @@ class JobRepository:
         """Move the oldest `uploaded` job to `preparing` and return it; `None` if there is none.
 
         Claiming is one conditional `UPDATE`: it only changes a job that is still `uploaded`,
-        so a job is never claimed twice, even by two workers.
+        so a job is never claimed twice. v1 runs one worker process (ADR 0002); a second one
+        would also need a different crash recovery than `return_preparing_jobs_to_uploaded`.
         """
         oldest_uploaded_job_id = (
             select(JobRow.id)

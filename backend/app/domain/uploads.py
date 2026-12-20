@@ -18,3 +18,11 @@ class PdfUnreadableError(InvalidUploadError):
 
     At upload this rejects the file. In the worker it fails the job with `pdf_unreadable`.
     """
+
+
+class PdfPageTooLargeError(PdfUnreadableError):
+    """A page of the PDF is too large to render without risking the worker's memory.
+
+    A subclass of `PdfUnreadableError`, so the worker fails such a job with `pdf_unreadable`
+    instead of crashing on it again after every restart.
+    """

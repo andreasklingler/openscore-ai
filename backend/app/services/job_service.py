@@ -5,13 +5,12 @@ from dataclasses import dataclass
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import BYTES_PER_MEGABYTE, AppSettings
-from app.domain.jobs import Job, JobId, JobPage
+from app.domain.jobs import UPLOAD_FILE_NAME_MAX_LENGTH, Job, JobId, JobPage
 from app.domain.uploads import InvalidUploadError
 from app.services.page_preparation import count_pdf_pages
 from app.storage.file_store import FileStore
 from app.storage.job_repository import JobRepository, NewJob
 from app.storage.page_repository import PageRepository
-from app.storage.tables import UPLOAD_FILE_NAME_MAX_LENGTH
 
 FALLBACK_UPLOAD_FILE_NAME = "upload.pdf"
 
