@@ -1,1 +1,1 @@
-"""Cross-cutting building blocks: configuration, logging setup and error types."""
+"""Cross-cutting building blocks: configuration and logging setup."""

@@ -13,7 +13,7 @@ from starlette.requests import Request
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.api.error_responses import ErrorDetail, json_error_response
-from app.core.errors import ErrorCode
+from app.domain.errors import ErrorCode
 
 logger = logging.getLogger(__name__)
 

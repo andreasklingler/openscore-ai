@@ -5,7 +5,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from pydantic import BaseModel
 
-from app.core.errors import ErrorCode, OpenScoreError
+from app.domain.errors import ErrorCode, OpenScoreError
 from app.main import create_app
 
 

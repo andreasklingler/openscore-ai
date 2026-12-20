@@ -19,6 +19,8 @@ def create_app() -> FastAPI:
     """
     application = FastAPI(title="OpenScore AI", version="0.1.0")
     register_error_handlers(app=application)
+    # Added last so it is the outermost of our middleware: errors raised in any other
+    # middleware are answered by it too instead of leaking their text to the server log.
     application.add_middleware(UnexpectedErrorMiddleware)
     application.add_api_route(path="/api/health", endpoint=health, methods=["GET"])
     return application
