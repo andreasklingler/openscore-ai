@@ -31,9 +31,9 @@ flowchart TD
     sheet[/sheet.pdf/]
     answer[/answer.musicxml/]
     read_sheet[Page preparation, then<br/>transcribe_sheet_pages, assembly]
-    lines_t[voice_lines_from_score]
-    lines_a[voice_lines_from_answer_key]
-    compare[compare_voice_lines]
+    lines_t[compared_score_from_score]
+    lines_a[compared_score_from_answer_key]
+    compare[compare_scores]
     report[/Report: numbers per sheet<br/>and in total/]
 
     sheet --> read_sheet --> lines_t --> compare
@@ -67,25 +67,34 @@ confidence or element ids, and the `Score` must not get fake ones.
 |---|---|
 | `ComparedEvent` | kind (note or rest), pitch (notes only), length as a `Fraction` |
 | `ComparedVoiceLine` | voice number, events in order |
+| `ComparedScore` | measure count, voice lines (each voice number once) |
 
-- `voice_lines_from_score(score)` in `domain/score_comparison.py`: uses the
+- `compared_score_from_score(score)` in `domain/score_comparison.py`: uses the
   timed events, so a full-measure rest gets the measure's real length.
-- `voice_lines_from_answer_key(musicxml_bytes)` in `evaluation/answer_key.py`:
+- `compared_score_from_answer_key(musicxml_bytes)` in `evaluation/answer_key.py`:
   reads the MuseScore file with music21; `<rest measure="yes">` gets the
-  measure's length.
+  measure's length. Anything beyond one part on one staff with one voice of
+  notes and rests (more parts or staves, a second voice, chords, grace notes,
+  microtones) or an unreadable file raises `InvalidAnswerKeyError` naming the
+  problem; the runner adds the sheet name.
 - Ties are ignored in v1: tied notes stay separate events, as written.
 
 ## How voice lines are compared
 
-`compare_voice_lines(transcribed, answer_key) -> ScoreComparison`, pure, in
-`domain/score_comparison.py`.
+`compare_scores(transcribed, answer_key) -> ScoreComparison`, pure, in
+`domain/score_comparison.py`. Both sides are `ComparedScore`s. `ScoreComparison`
+holds the raw counts (edit distance, answer-key events, aligned pairs, equal
+lengths, aligned note pairs, equal pitches, measure count difference), with
+the per-sheet rates as methods that return `None` for "n/a"; the runner pools
+the counts for the totals.
 
 1. Lines are paired by voice number (one part in v1). A line without a partner
    counts fully as insertions or deletions.
 2. Each pair is aligned with an edit distance (insert, delete, substitute; all
    cost 1). Two events are equal when kind, pitch and length match. Among
    alignments of equal cost, prefer substitution, then deletion, then
-   insertion, so results are repeatable.
+   insertion, taking the steps while walking back from the end of both lines,
+   so results are repeatable.
 3. Aligned pairs are the matched and substituted pairs.
 
 | Measure | Per sheet | Total |
@@ -112,7 +121,7 @@ goes on.
 
 | Part | Where |
 |---|---|
-| Comparison types, `voice_lines_from_score`, `compare_voice_lines` | `domain/score_comparison.py` (pure) |
+| Comparison types, `compared_score_from_score`, `compare_scores` | `domain/score_comparison.py` (pure) |
 | Answer key reader | `evaluation/answer_key.py`, the one other module allowed to import music21 (same file-level suppression; WP18 updates the notes in `backend/pyproject.toml` and `app/exporters/__init__.py`) |
 | Runner and report | `evaluation/run_evaluation.py`, command line |
 
