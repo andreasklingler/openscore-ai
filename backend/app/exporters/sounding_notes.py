@@ -5,6 +5,7 @@ earlier measures end by their time signature (4/4 where none is printed), so all
 by measure index even where a measure was read with too few notes.
 """
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from fractions import Fraction
 
@@ -56,7 +57,7 @@ class _PartTiming:
     """What placing one part's notes in time needs to know about the whole part."""
 
     measure_start_times: tuple[Fraction, ...]
-    tie_marks: dict[ElementId, TieMark]
+    tie_marks: Mapping[ElementId, TieMark]
 
 
 def sounding_voice_lines(part: Part) -> tuple[SoundingVoiceLine, ...]:
@@ -107,7 +108,7 @@ def _sounding_voice_line(
             start = _start_time(timed_event=timed_event, part_timing=part_timing)
             tie_mark = part_timing.tie_marks.get(timed_event.event.element_id)
             if tie_mark in _MARKS_OF_TIED_INTO_NOTES:
-                notes[-1] = _lengthened_until(note=notes[-1], end=start + timed_event.length)
+                _extend_last_note(notes=notes, end=start + timed_event.length)
             else:
                 sounding_note = SoundingNote(
                     pitch=timed_event.event.pitch, start=start, length=timed_event.length
@@ -121,5 +122,13 @@ def _start_time(*, timed_event: TimedEvent, part_timing: _PartTiming) -> Fractio
     return part_timing.measure_start_times[position.measure_index] + position.offset
 
 
-def _lengthened_until(*, note: SoundingNote, end: Fraction) -> SoundingNote:
-    return SoundingNote(pitch=note.pitch, start=note.start, length=end - note.start)
+def _extend_last_note(*, notes: list[SoundingNote], end: Fraction) -> None:
+    """Let the last note sound until `end`, because a tie leads from it into the current note.
+
+    `tie_marks_of_part` marks a note as tied into only if the event right before it in the same
+    voice line is the note the tie comes from, so that note is always the last one in `notes`.
+    """
+    last_note = notes[-1]
+    notes[-1] = SoundingNote(
+        pitch=last_note.pitch, start=last_note.start, length=end - last_note.start
+    )

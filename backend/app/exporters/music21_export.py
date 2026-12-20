@@ -1,6 +1,8 @@
 """Write a `Score` as MusicXML or MIDI with music21. The only module that imports music21.
 
 The public functions take our types and return bytes, so no music21 object leaves this module.
+Calls into music21 pass offsets and items by position: its parameter names (`offsetOrItemOrList`,
+`itemOrNone`) read worse than the positional call.
 Everything that can be decided without music21 (ties, timing, default signatures) is decided in
 the typed modules next to this one; this module only translates.
 """
@@ -11,6 +13,7 @@ the typed modules next to this one; this module only translates.
 # music21 object leaves the module.
 # pyright: reportUnknownMemberType=false
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from fractions import Fraction
 from typing import assert_never
@@ -38,6 +41,7 @@ from app.domain.score.score import Part, Score
 from app.domain.score.signatures import Clef
 from app.domain.score.views.effective_signatures import effective_signatures
 from app.exporters.element_id_check import require_element_ids_written_once
+from app.exporters.export_errors import UnsupportedScoreForExportError
 from app.exporters.midi_settings import MidiSettings
 from app.exporters.signatures_for_export import (
     EXPORTED_STAFF_NUMBER,
@@ -64,10 +68,6 @@ _MUSIC21_TYPE_BY_NOTE_VALUE: dict[NoteValue, str] = {
 }
 
 
-class UnsupportedScoreForExportError(Exception):
-    """The score uses something the exporter cannot write yet."""
-
-
 @dataclass(frozen=True, slots=True, kw_only=True)
 class _MeasureToWrite:
     """One measure with what writing it needs from the rest of its part.
@@ -80,7 +80,7 @@ class _MeasureToWrite:
 
     measure: Measure
     signatures: SignaturesForExport
-    tie_marks: dict[ElementId, TieMark]
+    tie_marks: Mapping[ElementId, TieMark]
 
 
 def musicxml_from_score(score: Score) -> bytes:
@@ -117,7 +117,11 @@ def midi_from_score(*, score: Score, settings: MidiSettings) -> bytes:
 
     Returns:
         The standard MIDI file.
+
+    Raises:
+        UnsupportedScoreForExportError: If a voice is on a staff other than the first.
     """
+    _require_one_staff_per_part(score)
     music21_score = _music21_score_with_metadata(score)
     tempo_mark = music21_tempo.MetronomeMark(number=settings.tempo_in_quarter_notes_per_minute)
     music21_score.insert(0, tempo_mark)
@@ -139,7 +143,7 @@ def _require_one_staff_per_part(score: Score) -> None:
                     f"measure {measure.element_id} has voices on staves {sorted(staff_numbers)}; "
                     "v1 exports one staff per part"
                 )
-                raise UnsupportedScoreForExportError(message)
+                raise UnsupportedScoreForExportError(message=message)
 
 
 def _music21_score_with_metadata(score: Score) -> music21_stream.Score:
@@ -239,7 +243,7 @@ def _notation_event(
             assert_never(event)
 
 
-def _notation_note(*, note: Note, tie_marks: dict[ElementId, TieMark]) -> music21_note.Note:
+def _notation_note(*, note: Note, tie_marks: Mapping[ElementId, TieMark]) -> music21_note.Note:
     music21_note_object = music21_note.Note()
     music21_note_object.id = note.element_id
     music21_note_object.pitch = _music21_pitch(note.pitch)

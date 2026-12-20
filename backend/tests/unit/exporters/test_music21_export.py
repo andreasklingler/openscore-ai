@@ -5,16 +5,14 @@ from xml.etree import ElementTree
 
 import pytest
 
+from app.domain.errors import ErrorCode
 from app.domain.score.element_id import element_id_from_text
 from app.domain.score.measure import Voice
 from app.domain.score.score import Part, Score
 from app.domain.score.signatures import Clef, KeySignature, StaffClef, TimeSignature
+from app.exporters.export_errors import UnsupportedScoreForExportError
 from app.exporters.midi_settings import MidiSettings
-from app.exporters.music21_export import (
-    UnsupportedScoreForExportError,
-    midi_from_score,
-    musicxml_from_score,
-)
+from app.exporters.music21_export import midi_from_score, musicxml_from_score
 from tests.unit.exporters.music21_reader import (
     ReadBackEvent,
     ReadBackMidiNote,
@@ -32,6 +30,7 @@ from tests.unit.exporters.score_builders import (
     F_SHARP_4,
     G4,
     HALF,
+    WHOLE,
     full_measure_rest_of,
     measure_of,
     note_of,
@@ -257,8 +256,13 @@ def test_voice_on_a_second_staff_is_not_supported_yet() -> None:
     )
     measure = replace(measure_of(index=0, events=()), voices=(second_staff_voice,))
 
-    with pytest.raises(UnsupportedScoreForExportError, match="P1-pg1-m1"):
-        musicxml_from_score(score_of((measure,)))
+    score = score_of((measure,))
+
+    with pytest.raises(UnsupportedScoreForExportError, match="P1-pg1-m1") as musicxml_error:
+        musicxml_from_score(score)
+    with pytest.raises(UnsupportedScoreForExportError):
+        midi_from_score(score=score, settings=PIANO_AT_100)
+    assert musicxml_error.value.error_code is ErrorCode.UNSUPPORTED_SCORE_FOR_EXPORT
 
 
 def test_several_parts_are_written_in_order() -> None:
@@ -301,4 +305,42 @@ def test_midi_uses_tempo_and_sound_from_the_settings() -> None:
     read_back = read_back_midi(midi_from_score(score=melody_score(), settings=violin_at_72))
 
     assert read_back.tempos == (72.0,)
-    assert 40 in read_back.midi_programs
+    assert set(read_back.midi_programs) == {40}
+
+
+def test_tie_chain_round_trips_with_continue_in_the_middle() -> None:
+    events = (
+        tied_note_of(element_id="P1-pg1-m1-v1-e1", pitch=G4),
+        tied_note_of(element_id="P1-pg1-m1-v1-e2", pitch=G4),
+        note_of(element_id="P1-pg1-m1-v1-e3", pitch=G4, duration=HALF),
+    )
+
+    musicxml = musicxml_from_score(score_of((measure_of(index=0, events=events),)))
+
+    read_back_events = read_back_musicxml(musicxml).parts[0].measures[0].events_by_voice["1"]
+    assert [event.tie_type for event in read_back_events] == ["start", "continue", "stop"]
+
+
+def test_midi_has_one_track_per_voice_line_of_every_part() -> None:
+    upper_voice = Voice(
+        voice_number=1, events=(note_of(element_id="P1-pg1-m1-v1-e1", pitch=G4, duration=WHOLE),)
+    )
+    lower_voice = Voice(
+        voice_number=2, events=(note_of(element_id="P1-pg1-m1-v2-e1", pitch=E4, duration=WHOLE),)
+    )
+    two_voice_measure = replace(measure_of(index=0, events=()), voices=(upper_voice, lower_voice))
+    soprano = score_of((two_voice_measure,)).parts[0]
+    bass_measure = replace(
+        measure_of(
+            index=0, events=(note_of(element_id="P2-pg1-m1-v1-e1", pitch=C4, duration=WHOLE),)
+        ),
+        element_id=element_id_from_text("P2-pg1-m1"),
+    )
+    bass = Part(element_id=element_id_from_text("P2"), name="Bass", measures=(bass_measure,))
+
+    read_back = read_back_midi(
+        midi_from_score(score=Score(parts=(soprano, bass)), settings=PIANO_AT_100)
+    )
+
+    first_pitch_per_track = [notes[0].pitch_name for notes in read_back.notes_per_track]
+    assert first_pitch_per_track == ["G4", "E4", "C4"]

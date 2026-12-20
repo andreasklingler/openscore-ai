@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import pytest
+from pydantic import ValidationError
 
 from app.core.config import AppSettings
 from app.domain.validation import InvalidDomainValueError
@@ -40,3 +41,12 @@ def test_midi_settings_reject_a_tempo_of_zero() -> None:
 def test_midi_settings_reject_a_program_outside_general_midi() -> None:
     with pytest.raises(InvalidDomainValueError):
         MidiSettings(tempo_in_quarter_notes_per_minute=100, general_midi_program=128)
+
+
+def test_app_settings_reject_a_midi_program_outside_general_midi(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("OPENSCORE_MIDI_PROGRAM", "128")
+
+    with pytest.raises(ValidationError):
+        AppSettings()

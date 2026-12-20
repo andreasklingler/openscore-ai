@@ -28,9 +28,10 @@ flowchart TD
   as they sound for MIDI (`sounding_notes.py`), the written-id check
   (`element_id_check.py`) and `MidiSettings` (`midi_settings.py`).
 - Files are made on demand and not stored; making them is fast.
-- v1 writes one staff per part. A voice with `staff_number` above 1 raises
-  `UnsupportedScoreForExportError`; several staves per part come with
-  vocal and piano scores.
+- v1 writes one staff per part. A voice with `staff_number` above 1 makes both
+  functions raise `UnsupportedScoreForExportError` (an `OpenScoreError`: 422
+  `unsupported_score_for_export`); several staves per part come with vocal and
+  piano scores.
 
 ## Mapping rules
 

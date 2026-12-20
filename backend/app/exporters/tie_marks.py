@@ -5,6 +5,7 @@ a start on that note and a stop on the note the tie leads to. A note in the midd
 of ties gets both.
 """
 
+from collections.abc import Mapping
 from enum import StrEnum
 
 from app.domain.score.element_id import ElementId
@@ -22,7 +23,7 @@ class TieMark(StrEnum):
     """Both a stop (from the previous note) and a start (to the next note)."""
 
 
-def tie_marks_of_part(part: Part) -> dict[ElementId, TieMark]:
+def tie_marks_of_part(part: Part) -> Mapping[ElementId, TieMark]:
     """Return the tie mark of every tied note in a part.
 
     A tie counts only where it leads to a note of the same pitch. A tie from the last note of a
@@ -39,10 +40,11 @@ def tie_marks_of_part(part: Part) -> dict[ElementId, TieMark]:
     for voice_line in timed_events(part):
         # Events come in time order, so a note's stop is recorded before its own start.
         for timed_event in _events_in_time_order(voice_line):
-            tied_from_note = timed_event.event
+            event = timed_event.event
             tied_to_note = _note_the_tie_leads_to(voice_line=voice_line, timed_event=timed_event)
-            if not isinstance(tied_from_note, Note) or tied_to_note is None:
+            if not isinstance(event, Note) or tied_to_note is None:
                 continue
+            tied_from_note = event
             already_stops_tie = tie_marks.get(tied_from_note.element_id) == TieMark.STOP
             tie_marks[tied_from_note.element_id] = (
                 TieMark.CONTINUE if already_stops_tie else TieMark.START
