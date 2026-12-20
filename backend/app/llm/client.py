@@ -4,8 +4,9 @@ Stages build an `LlmRequest` and call `LlmClient.complete`. One call is one atte
 budgets and output validation belong to the stage. Nothing here knows about music.
 """
 
+import re
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import NewType, Protocol
 
@@ -33,10 +34,13 @@ class ImageMediaType(StrEnum):
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class LlmImage:
-    """An image sent to the model, for example one rendered page."""
+    """An image sent to the model, for example one rendered page.
+
+    The bytes are left out of `repr`, so a page never ends up in a log or a traceback.
+    """
 
     media_type: ImageMediaType
-    data: bytes
+    data: bytes = field(repr=False)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -57,23 +61,40 @@ NO_TOKENS_USED = LlmTokenUsage(input_tokens=0, output_tokens=0)
 """Usage of an attempt that failed before the provider charged anything."""
 
 
+SCHEMA_NAME_PATTERN = re.compile(r"[A-Za-z0-9_-]{1,64}")
+"""Schema names providers accept: letters, digits, `_` and `-`, at most 64 characters."""
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class LlmRequest:
     """Everything one attempt needs. Model, temperature, limits and timeout come from config.
 
     `output_json_schema` must be accepted by the provider's strict structured-output mode, and
-    `output_schema_name` names it (letters, digits, `_` and `-` only).
+    `output_schema_name` names it. Instructions and schema are left out of `repr`, so prompts
+    never end up in a log. The schema is a mapping, so requests are not hashable.
     """
 
     model: str
     temperature: float
     prompt_version: PromptVersion
-    instructions: str
+    instructions: str = field(repr=False)
     page_image: LlmImage
     output_schema_name: str
-    output_json_schema: JsonSchema
+    output_json_schema: JsonSchema = field(repr=False)
     max_output_tokens: int
     timeout_seconds: float
+
+    def __post_init__(self) -> None:
+        """Reject requests every provider would refuse, before they are sent."""
+        if SCHEMA_NAME_PATTERN.fullmatch(self.output_schema_name) is None:
+            message = "The output schema name may only contain letters, digits, _ and -."
+            raise ValueError(message)
+        if self.max_output_tokens <= 0:
+            message = "max_output_tokens must be positive."
+            raise ValueError(message)
+        if self.timeout_seconds <= 0:
+            message = "timeout_seconds must be positive."
+            raise ValueError(message)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

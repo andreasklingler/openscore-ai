@@ -6,12 +6,14 @@ the stage owns the retry loop and the budget check before each attempt.
 """
 
 import base64
+import json
 import logging
 import time
+from dataclasses import dataclass
 from http import HTTPStatus
 from typing import override
 
-from openai import APIConnectionError, APIStatusError, AsyncOpenAI
+from openai import APIConnectionError, APIError, APIStatusError, AsyncOpenAI
 from openai.types.responses import (
     Response,
     ResponseFormatTextJSONSchemaConfigParam,
@@ -40,6 +42,10 @@ from app.llm.errors import (
 logger = logging.getLogger(__name__)
 
 NO_SDK_RETRIES = 0
+SUCCESS_OUTCOME = "success"
+
+# OpenAI answers 429 with this code when the account's quota is used up: waiting won't help.
+QUOTA_EXHAUSTED_ERROR_CODE = "insufficient_quota"
 
 # Statuses that may succeed when sent again; every other 4xx means the request itself is wrong.
 TRANSIENT_HTTP_STATUSES = frozenset(
@@ -47,8 +53,22 @@ TRANSIENT_HTTP_STATUSES = frozenset(
 )
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _FinishedCall:
+    """What is logged about one attempt, successful or not."""
+
+    request: LlmRequest
+    usage: LlmTokenUsage
+    outcome: str
+    duration_seconds: float
+
+
 class OpenAiLlmClient:
-    """`LlmClient` for OpenAI's Responses API."""
+    """`LlmClient` for OpenAI's Responses API.
+
+    The wrapped SDK client holds an HTTP connection pool. Create one per process and let it
+    live as long as the process (the worker).
+    """
 
     def __init__(self, *, sdk_client: AsyncOpenAI) -> None:
         """Wrap an SDK client. Use `create_openai_llm_client` outside tests."""
@@ -73,13 +93,22 @@ class OpenAiLlmClient:
             api_response = await self._send_request(request=request)
             llm_response = llm_response_from_api_response(api_response=api_response)
         except LlmCallError as error:
-            self._log_call(request=request, usage=error.usage, outcome=type(error).__name__)
+            self._log_call(
+                call=_FinishedCall(
+                    request=request,
+                    usage=error.usage,
+                    outcome=type(error).__name__,
+                    duration_seconds=time.monotonic() - started_at,
+                )
+            )
             raise
-        duration_seconds = time.monotonic() - started_at
         self._log_call(
-            request=request,
-            usage=llm_response.usage,
-            outcome=f"success in {duration_seconds:.1f}s",
+            call=_FinishedCall(
+                request=request,
+                usage=llm_response.usage,
+                outcome=SUCCESS_OUTCOME,
+                duration_seconds=time.monotonic() - started_at,
+            )
         )
         return llm_response
 
@@ -103,16 +132,29 @@ class OpenAiLlmClient:
             ) from error
         except APIStatusError as error:
             raise llm_error_from_status_error(error=error) from error
+        except (APIError, json.JSONDecodeError) as error:
+            # An answer the SDK could not parse (it raises JSONDecodeError for a body that is not
+            # JSON). Keeps the protocol's promise that only LlmCallError subclasses leave
+            # `complete`.
+            raise TransientLlmError(
+                message="OpenAI sent an answer the SDK could not read.", usage=NO_TOKENS_USED
+            ) from error
 
-    def _log_call(self, *, request: LlmRequest, usage: LlmTokenUsage, outcome: str) -> None:
-        """Log provider, model, tokens and outcome. Never the prompt, image or output."""
+    def _log_call(self, *, call: _FinishedCall) -> None:
+        """Log provider, model, prompt version, tokens, outcome and duration.
+
+        Never the prompt, the image or the output.
+        """
         logger.info(
-            "LLM call provider=%s model=%s input_tokens=%d output_tokens=%d outcome=%s",
+            "LLM call provider=%s model=%s prompt_version=%s input_tokens=%d output_tokens=%d "
+            "outcome=%s duration_seconds=%.1f",
             self.provider,
-            request.model,
-            usage.input_tokens,
-            usage.output_tokens,
-            outcome,
+            call.request.model,
+            call.request.prompt_version,
+            call.usage.input_tokens,
+            call.usage.output_tokens,
+            call.outcome,
+            call.duration_seconds,
         )
 
     @override
@@ -164,6 +206,11 @@ def llm_error_from_status_error(*, error: APIStatusError) -> LlmCallError:
     """Map an HTTP error answer to a transient or a rejected-request error. Nothing was charged."""
     status_code = error.status_code
     is_server_error = status_code >= HTTPStatus.INTERNAL_SERVER_ERROR
+    is_quota_exhausted = error.code == QUOTA_EXHAUSTED_ERROR_CODE
+    if is_quota_exhausted:
+        return LlmRequestRejectedError(
+            message="The OpenAI account's quota is used up.", usage=NO_TOKENS_USED
+        )
     if is_server_error or status_code in TRANSIENT_HTTP_STATUSES:
         return TransientLlmError(
             message=f"OpenAI answered HTTP {status_code}; the call may succeed later.",
@@ -206,7 +253,9 @@ def llm_response_from_api_response(*, api_response: Response) -> LlmResponse:
     """
     usage = token_usage_from_api_response(api_response=api_response)
     incomplete_reason = (
-        api_response.incomplete_details.reason if api_response.incomplete_details else None
+        api_response.incomplete_details.reason
+        if api_response.incomplete_details is not None
+        else None
     )
     if incomplete_reason == "max_output_tokens":
         raise LlmOutputTruncatedError(

@@ -64,6 +64,7 @@ convention = "google"
 # Tests use plain asserts and descriptive test names instead of docstrings.
 "tests/**" = ["S101", "D"]
 # The provider is the one place that talks to the OpenAI SDK (docs/spec/modules/transcription.md).
+# Ruff ignores the whole rule per file, so the cast and os.environ bans are off there too.
 "app/llm/providers/openai_provider.py" = ["TID251"]
 "tests/unit/llm/providers/test_openai_provider.py" = ["TID251"]
 

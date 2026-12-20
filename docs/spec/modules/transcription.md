@@ -83,9 +83,10 @@ classDiagram
   `output_text` is the raw JSON string; the stage validates it with
   `model_validate_json`. No untyped dicts cross the interface.
 - Errors: `TransientLlmError` (timeout, connection error, server error, rate
-  limit), `LlmRefusalError` (the model refused, or the content filter stopped
-  the output), `LlmRequestRejectedError` (any other 4xx: bad key, unknown
-  model, schema rejected) and `LlmOutputTruncatedError` (output hit
+  limit, unreadable answer), `LlmRefusalError` (the model refused, or the
+  content filter stopped the output), `LlmRequestRejectedError` (any other
+  4xx: bad key, unknown model, schema rejected; also a 429 for a used-up
+  quota, since waiting won't help) and `LlmOutputTruncatedError` (output hit
   `max_output_tokens`). All subclass `LlmCallError` and carry the token usage
   of the failed attempt as `LlmTokenUsage`, so every token counts toward the
   sheet budget.
