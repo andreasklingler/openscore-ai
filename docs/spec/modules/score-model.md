@@ -83,7 +83,7 @@ classDiagram
 | `Clef` | StrEnum: treble, bass, alto, tenor, treble_octave_down | |
 | `NoteValue` | StrEnum: whole down to sixty_fourth | |
 | `Pitch` | sounding pitch: key signature and earlier accidentals in the measure applied, like MusicXML | |
-| `Pitch.octave` | scientific pitch notation | C4 is middle C |
+| `Pitch.octave` | scientific pitch notation, 0 to 9 like MusicXML | C4 is middle C |
 | `ElementId` | NewType of str | rules below |
 | `Provenance` | page_number, bounding box, confidence, alternative readings | see [overview](../score-model.md) |
 
@@ -149,6 +149,23 @@ need them anyway.
   `ScorePosition` (measure index plus offset in the measure as a `Fraction`).
   Durations are exact fractions, so positions in different parts line up
   exactly.
+  - It returns one `TimedVoiceLine` per voice number, ordered by voice number.
+    A line holds one `TimedVoiceInMeasure` (measure index, staff number,
+    `TimedEvent`s in time order) per measure that has a voice of that number.
+    A measure without that voice has no entry; an empty voice has an entry
+    with no events, so checks can tell the two apart.
+  - Each `TimedEvent` holds the event, its position and its `length`.
+  - `TimedVoiceLine.next_event_after(timed_event)` returns the event a tie leads
+    to: the next one in the measure, else the first one of the very next
+    measure. It is `None` at the end of the line, and where the next measure
+    has no voice of that number or an empty one.
+  - Offsets and lengths are fractions of a whole note, the unit of
+    `Duration.length()`: beat 3 of a 3/4 measure is offset 1/2.
+  - A full-measure rest lasts the measure's length in force. With no time
+    signature in force yet, it falls back to its written length; the checks
+    that need a time signature skip that measure anyway. The measure's length
+    is `TimeSignature.measure_length()`.
+  - `ScorePosition`s sort in time order: measure index first, then offset.
 - Later, `vertical_slice_at(score, position)`: every note sounding at that
   position, across all parts and voices. This answers "what is the harmony at
   bar 12, beat 3?" with one call, without changing the stored model.

@@ -1,0 +1,102 @@
+"""The whole piece: a score made of parts, each made of measures.
+
+Measures belong to parts, like MusicXML's part-wise layout. A full score is several parts with
+the same measure indexes.
+"""
+
+from dataclasses import dataclass
+from typing import assert_never
+
+from app.domain.score.element_id import ElementId, require_valid_element_id
+from app.domain.score.events import Event, Note, Rest
+from app.domain.score.measure import FIRST_MEASURE_INDEX, Measure
+from app.domain.validation import InvalidDomainValueError, require_not_empty, require_unique
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Part:
+    """One part of the score, e.g. a soprano line.
+
+    Attributes:
+        element_id: Stable id, unique within the score, e.g. `P1`.
+        name: The part name shown to the user and written to exports.
+        measures: The measures in order, at least one, with indexes 0, 1, 2, ...
+    """
+
+    element_id: ElementId
+    name: str
+    measures: tuple[Measure, ...]
+
+    def __post_init__(self) -> None:
+        """Check the element id, and that measure indexes run from 0 without gaps."""
+        require_valid_element_id(self.element_id)
+        require_not_empty(field_name="measures", values=self.measures)
+        actual_indexes = [measure.index for measure in self.measures]
+        expected_indexes = list(
+            range(FIRST_MEASURE_INDEX, FIRST_MEASURE_INDEX + len(self.measures))
+        )
+        if actual_indexes != expected_indexes:
+            message = f"measure indexes must run 0, 1, 2, ... in order, got {actual_indexes}"
+            raise InvalidDomainValueError(message)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Score:
+    """A whole piece of music. Immutable: applying a fix creates a new `Score`.
+
+    Attributes:
+        title: The title, if known.
+        composer: The composer, if known.
+        parts: The parts, at least one, all with the same number of measures. Every element id
+            in them is unique.
+    """
+
+    title: str | None = None
+    composer: str | None = None
+    parts: tuple[Part, ...]
+
+    def __post_init__(self) -> None:
+        """Check that there is at least one part, measure counts match and ids are unique."""
+        require_not_empty(field_name="parts", values=self.parts)
+        measure_counts = {len(part.measures) for part in self.parts}
+        if len(measure_counts) > 1:
+            message = f"all parts must have the same number of measures, got {measure_counts}"
+            raise InvalidDomainValueError(message)
+        all_element_ids = element_ids_in_parts(self.parts)
+        require_unique(field_name="element ids", values=all_element_ids)
+
+
+def element_ids_in_parts(parts: tuple[Part, ...]) -> list[ElementId]:
+    """Return the ids of all parts, measures and events, in score order.
+
+    Args:
+        parts: The parts to collect ids from.
+
+    Returns:
+        Every element id, including duplicates, so a caller can check uniqueness.
+    """
+    element_ids: list[ElementId] = []
+    for part in parts:
+        element_ids.append(part.element_id)
+        for measure in part.measures:
+            element_ids.append(measure.element_id)
+            element_ids.extend(_element_ids_in_measure_events(measure))
+    return element_ids
+
+
+def _element_ids_in_measure_events(measure: Measure) -> list[ElementId]:
+    element_ids: list[ElementId] = []
+    for voice in measure.voices:
+        for event in voice.events:
+            element_ids.extend(_element_ids_in_event(event))
+    return element_ids
+
+
+def _element_ids_in_event(event: Event) -> list[ElementId]:
+    match event:
+        case Note():
+            return [event.element_id]
+        case Rest():
+            return [event.element_id]
+        case _:
+            assert_never(event)
