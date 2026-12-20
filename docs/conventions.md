@@ -57,7 +57,8 @@ openscore-ai/
 │   │   ├── services/    use cases: orchestrate domain + adapters
 │   │   ├── llm/         provider clients, prompts, review stages
 │   │   ├── exporters/   one module per export format
-│   │   └── storage/     repositories: database and files
+│   │   ├── storage/     repositories: database and files
+│   │   └── evaluation/  accuracy runs on the evaluation set (command line only)
 │   └── tests/
 │       ├── unit/        mirrors app/ (tests/unit/domain/..., tests/unit/services/...)
 │       └── integration/ API and cross-layer tests
@@ -70,7 +71,7 @@ openscore-ai/
         └── lib/         framework-free helpers
 ```
 
-Dependency direction (backend): `api -> services -> domain`; `services -> llm, exporters, storage`; `llm, exporters, storage -> domain`. `domain` imports nothing from the other layers. (layered, lightweight; not full hexagonal)
+Dependency direction (backend): `api -> services -> domain`; `services -> llm, exporters, storage`; `llm, exporters, storage -> domain`; `evaluation -> services, llm, storage, domain`, and nothing imports `evaluation`. `domain` imports nothing from the other layers. (layered, lightweight; not full hexagonal)
 
 Architecture decisions that are hard to reverse get a short ADR in `docs/adr/`.
 
@@ -156,7 +157,7 @@ Architecture decisions that are hard to reverse get a short ADR in `docs/adr/`.
 - **Budgets:** hard spending caps are set in each provider's console. In code: every call has a configured `max_tokens`, token usage is logged per call and summed per sheet, and a configurable per-sheet token limit stops a review before it runs away.
 - Low temperature (0 or close) for extraction/validation stages unless a stage explicitly needs variety.
 - API keys only via env/config; never in code, logs, or test fixtures.
-- An evaluation set (sample sheets + expected output) is used to check prompt/model changes before merging. Real sheets stay outside the repository (see [spec principles](spec/README.md#principles)).
+- An evaluation set (sample sheets + expected output) is used to check prompt/model changes before merging. Real sheets stay outside the repository; see the [evaluation module](spec/modules/evaluation.md).
 
 ## 7. Git and PR workflow
 
