@@ -1,6 +1,6 @@
 # 3. Transcription
 
-[Back to overview](../README.md) · Previous: [Page preparation](2-page-preparation.md) · Next: [Rule checks](4-rule-checks.md)
+[Back to overview](../README.md) · Previous: [Page preparation](2-page-preparation.md) · Next: [Rule checks](4-rule-checks.md) · Details: [transcription module](../modules/transcription.md)
 
 The AI reads each page. Each result becomes a `TranscribedPage`, and all pages
 are joined into one `Score`.

@@ -69,7 +69,7 @@ openscore-ai/
         └── lib/         framework-free helpers
 ```
 
-Dependency direction (backend): `api -> services -> domain`; `services -> llm, exporters`. `domain` imports nothing from the other layers. (layered, lightweight; not full hexagonal)
+Dependency direction (backend): `api -> services -> domain`; `services -> llm, exporters`; `llm, exporters -> domain`. `domain` imports nothing from the other layers. (layered, lightweight; not full hexagonal)
 
 Architecture decisions that are hard to reverse get a short ADR in `docs/adr/`.
 
@@ -142,7 +142,7 @@ Architecture decisions that are hard to reverse get a short ADR in `docs/adr/`.
 
 ## 6. LLM-call conventions
 
-- All providers sit behind one interface (`llm/client.py`, e.g. `LLMClient.complete(request) -> response`). Services never import a vendor SDK directly.
+- All providers sit behind one interface (`llm/client.py`, `LlmClient.complete(request) -> LlmResponse`, see the [transcription module](spec/modules/transcription.md)). Services never import a vendor SDK directly.
 - Each review stage is its own module with: input model, output model, prompt, and a `run()` function. Stages are composable and individually testable.
 - Prompts live in versioned files (`llm/prompts/<stage>/v1.md`), not inline strings. Changing a prompt = new version.
 - LLM output is always requested as structured JSON (tool/JSON schema mode where available) and validated with Pydantic. Invalid output is retried a bounded number of times, then surfaced as an error, never silently accepted.

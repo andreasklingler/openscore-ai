@@ -98,9 +98,12 @@ tuples.
   `voice_number`. Ties across bar lines and page breaks follow that line.
 - **Full-measure rests** (a whole rest filling a 3/4 bar) set
   `is_full_measure`; their length is the measure's length, not a whole note.
-- **Element ids** are assigned by assembly, never by the AI. They are unique
-  within a `Score` and stay the same when a fix creates a new `Score`. A fix
-  that adds an element gives it a fresh id.
+- **Element ids** are assigned by our code when a page is converted, never by
+  the AI. They include part and page (format in the
+  [transcription module](transcription.md#conversion-and-assembly)), so they
+  are unique within a `Score` and stay the same when a fix creates a new
+  `Score` or another page is retried. A fix that adds an element gives it a
+  fresh id.
 
 ### Storage
 
