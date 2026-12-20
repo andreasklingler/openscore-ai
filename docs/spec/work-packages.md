@@ -47,7 +47,7 @@ flowchart TD
 | 14 | **Rule checks**: `RuleCheckLayer`, `RuleCheckSettings`, `CheckContext`/`PartViews`, `staff_position`, the six v1 checks | [rule checks module](modules/rule-checks.md) | 12 |
 | 15 | **Frontend shell**: generated API types, TanStack Query, upload page, job list with page progress | [upload](stages/1-upload.md), conventions §4 | 10 |
 | 16 | **Docker**: images and compose for API, worker, frontend; data volume; `.env.example` | [deployment](deployment.md) | 10 |
-| 17 | **Worker transcription**: worker reads pages one at a time, tokens per job, page progress, assembly, saves version 1, `transcribing` recovery, budget and `all_pages_failed` handling | [transcription stage](stages/3-transcription.md), [worker](modules/jobs-and-storage.md#worker) | 06, 09, 10, 13 |
+| 17 | **Worker transcription**: worker reads pages one at a time, tokens per job, page progress, assembly, saves version 1, `transcribing` recovery, budget, `all_pages_failed` and `no_music_found` handling | [transcription stage](stages/3-transcription.md), [worker](modules/jobs-and-storage.md#worker) | 06, 09, 10, 13 |
 | 18 | **Evaluation**: **blocked on a spec change** (answer-key format and accuracy measure are not in the spec yet) | [principles](README.md#principles) | 17, spec |
 | 19 | **Review state API**: `GET /review`, page image and MusicXML routes, `ReviewIssueResponse`, page issues from failed pages, issue order | [review API](modules/review.md#api) | 06, 08, 14, 17 |
 | 20 | **Review decisions**: `POST /decisions` with optimistic lock and error codes, `review_decisions` table with `StoredScoreEdit`, finish | [applying a decision](modules/review.md#applying-a-decision), [finishing](modules/review.md#finishing) | 19 |
