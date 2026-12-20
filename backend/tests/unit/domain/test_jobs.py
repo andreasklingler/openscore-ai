@@ -5,6 +5,8 @@ from uuid import UUID
 import pytest
 
 from app.domain.jobs import (
+    MAXIMUM_JOB_RECOVERIES,
+    MAXIMUM_PAGE_RETRY_RECOVERIES,
     Job,
     JobFailureReason,
     JobId,
@@ -31,6 +33,7 @@ def sample_job(*, state: JobState, failure_reason: JobFailureReason | None) -> J
         failure_reason=failure_reason,
         page_count=None,
         tokens_used=0,
+        recovery_count=0,
         created_at=CREATED_AT,
         updated_at=CREATED_AT,
     )
@@ -43,6 +46,7 @@ def sample_page(*, status: PageStatus, failure_reason: PageFailureReason | None)
         image_sha256=IMAGE_SHA256,
         status=status,
         failure_reason=failure_reason,
+        retry_recovery_count=0,
     )
 
 
@@ -76,6 +80,7 @@ def test_page_failure_reason_values_are_the_stored_names_from_the_spec() -> None
         "provider_unavailable",
         "request_rejected",
         "output_truncated",
+        "worker_crashed",
     ]
 
 
@@ -153,3 +158,42 @@ def test_page_rejects_page_number_zero() -> None:
 def test_sha256_check_rejects_uppercase_hex() -> None:
     with pytest.raises(InvalidDomainValueError):
         require_sha256_hex(field_name="pdf_sha256", value="A" * 64)
+
+
+def test_a_job_may_be_recovered_up_to_the_limit() -> None:
+    job = sample_job(state=JobState.UPLOADED, failure_reason=None)
+
+    recovered_job = replace(job, recovery_count=MAXIMUM_JOB_RECOVERIES)
+
+    assert recovered_job.recovery_count == MAXIMUM_JOB_RECOVERIES
+
+
+@pytest.mark.parametrize("recovery_count", [-1, MAXIMUM_JOB_RECOVERIES + 1])
+def test_job_rejects_a_recovery_count_outside_the_limit(recovery_count: int) -> None:
+    job = sample_job(state=JobState.UPLOADED, failure_reason=None)
+
+    with pytest.raises(InvalidDomainValueError, match="recovery_count"):
+        replace(job, recovery_count=recovery_count)
+
+
+def test_a_page_retry_may_be_recovered_up_to_the_limit() -> None:
+    page = sample_page(status=PageStatus.RETRY_QUEUED, failure_reason=None)
+
+    recovered_page = replace(page, retry_recovery_count=MAXIMUM_PAGE_RETRY_RECOVERIES)
+
+    assert recovered_page.retry_recovery_count == MAXIMUM_PAGE_RETRY_RECOVERIES
+
+
+@pytest.mark.parametrize("retry_recovery_count", [-1, MAXIMUM_PAGE_RETRY_RECOVERIES + 1])
+def test_page_rejects_a_retry_recovery_count_outside_the_limit(
+    retry_recovery_count: int,
+) -> None:
+    page = sample_page(status=PageStatus.RETRY_QUEUED, failure_reason=None)
+
+    with pytest.raises(InvalidDomainValueError, match="retry_recovery_count"):
+        replace(page, retry_recovery_count=retry_recovery_count)
+
+
+def test_the_agreed_recovery_limits_are_two() -> None:
+    assert MAXIMUM_JOB_RECOVERIES == 2
+    assert MAXIMUM_PAGE_RETRY_RECOVERIES == 2

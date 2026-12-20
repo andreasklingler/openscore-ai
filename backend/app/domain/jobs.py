@@ -10,7 +10,11 @@ from uuid import UUID
 
 from app.domain.errors import ErrorCode, OpenScoreError
 from app.domain.score.provenance import FIRST_PAGE_NUMBER
-from app.domain.validation import InvalidDomainValueError, require_at_least
+from app.domain.validation import (
+    InvalidDomainValueError,
+    require_at_least,
+    require_int_in_range,
+)
 
 JobId = NewType("JobId", UUID)
 
@@ -18,6 +22,11 @@ MINIMUM_PAGE_COUNT = 1
 # Longest upload file name that is stored; longer names are shortened when the job is created.
 UPLOAD_FILE_NAME_MAX_LENGTH = 255
 SHA256_HEX_PATTERN = re.compile(r"[0-9a-f]{64}")
+# How often the worker may restart a job, or a page retry, that a crash interrupted. The
+# recovery after that fails it instead, so work that keeps crashing the worker (for example
+# out of memory) does not loop forever.
+MAXIMUM_JOB_RECOVERIES = 2
+MAXIMUM_PAGE_RETRY_RECOVERIES = 2
 
 
 def require_sha256_hex(*, field_name: str, value: str) -> None:
@@ -49,6 +58,10 @@ class JobState(StrEnum):
     FAILED = "failed"
 
 
+# The states a job is in only while a worker runs it; a crash can leave a job in them.
+RUNNING_JOB_STATES = frozenset({JobState.PREPARING, JobState.TRANSCRIBING})
+
+
 class PageStatus(StrEnum):
     """Where one page is in transcription. A failed page does not fail the job."""
 
@@ -68,6 +81,7 @@ class PageFailureReason(StrEnum):
     PROVIDER_UNAVAILABLE = "provider_unavailable"
     REQUEST_REJECTED = "request_rejected"
     OUTPUT_TRUNCATED = "output_truncated"
+    WORKER_CRASHED = "worker_crashed"
 
 
 class JobFailureReason(StrEnum):
@@ -91,6 +105,8 @@ class Job:
         failure_reason: Why the job failed. Set exactly when `state` is `failed`.
         page_count: Number of pages in the PDF, unknown until the pages are prepared.
         tokens_used: AI tokens spent on this job so far, failed attempts included.
+        recovery_count: How often the worker restarted the job after a crash interrupted it,
+            at most `MAXIMUM_JOB_RECOVERIES`.
         created_at: When the job was created, in UTC.
         updated_at: When the job last changed, in UTC.
     """
@@ -102,6 +118,7 @@ class Job:
     failure_reason: JobFailureReason | None
     page_count: int | None
     tokens_used: int
+    recovery_count: int
     created_at: datetime
     updated_at: datetime
 
@@ -118,6 +135,11 @@ class Job:
                 field_name="page_count", value=self.page_count, minimum=MINIMUM_PAGE_COUNT
             )
         require_at_least(field_name="tokens_used", value=self.tokens_used, minimum=0)
+        require_int_in_range(
+            field_name="recovery_count",
+            value=self.recovery_count,
+            allowed_values=range(MAXIMUM_JOB_RECOVERIES + 1),
+        )
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -130,6 +152,8 @@ class JobPage:
         image_sha256: Hex SHA-256 of the prepared page image; its key in the file store.
         status: Where the page is in transcription.
         failure_reason: Why the page could not be read. Set exactly when `status` is `failed`.
+        retry_recovery_count: How often the worker queued a retry of this page again after a
+            crash interrupted it, at most `MAXIMUM_PAGE_RETRY_RECOVERIES`.
     """
 
     job_id: JobId
@@ -137,9 +161,10 @@ class JobPage:
     image_sha256: str
     status: PageStatus
     failure_reason: PageFailureReason | None
+    retry_recovery_count: int
 
     def __post_init__(self) -> None:
-        """Check the page number, the image hash and that the failure reason matches."""
+        """Check the page number, the image hash, the failure reason and the recovery count."""
         require_sha256_hex(field_name="image_sha256", value=self.image_sha256)
         require_at_least(
             field_name="page_number", value=self.page_number, minimum=FIRST_PAGE_NUMBER
@@ -149,6 +174,11 @@ class JobPage:
         if is_failed != has_failure_reason:
             message = f"a page has a failure reason exactly when it failed, status {self.status}"
             raise InvalidDomainValueError(message)
+        require_int_in_range(
+            field_name="retry_recovery_count",
+            value=self.retry_recovery_count,
+            allowed_values=range(MAXIMUM_PAGE_RETRY_RECOVERIES + 1),
+        )
 
 
 class JobNotFoundError(OpenScoreError):

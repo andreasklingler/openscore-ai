@@ -1,21 +1,24 @@
 """Load and save the pages of jobs in the `pages` table."""
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 
-from sqlalchemy import select
+from sqlalchemy import ColumnElement, and_, select, update
 from sqlalchemy.orm import Session
 
 from app.domain.jobs import (
+    MAXIMUM_PAGE_RETRY_RECOVERIES,
     JobId,
     JobPage,
     JobPageNotFoundError,
+    JobState,
     PageFailureReason,
     PageStatus,
     require_sha256_hex,
 )
 from app.domain.score.provenance import FIRST_PAGE_NUMBER
 from app.domain.validation import require_at_least
-from app.storage.tables import PageRow
+from app.storage.tables import JobRow, PageRow
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -54,6 +57,19 @@ class PreparedPage:
         require_sha256_hex(field_name="image_sha256", value=self.image_sha256)
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class PageRetryRecovery:
+    """What crash recovery did with the interrupted page retries.
+
+    Attributes:
+        requeued_pages: Pages moved back to `retry_queued` to be read again.
+        failed_pages: Pages that reached the recovery limit and failed with `worker_crashed`.
+    """
+
+    requeued_pages: tuple[JobPage, ...]
+    failed_pages: tuple[JobPage, ...]
+
+
 class PageRepository:
     """Creates, reads and changes pages. Flushes, but never commits: the caller does."""
 
@@ -72,6 +88,7 @@ class PageRepository:
             row = PageRow(
                 job_id=prepared_page.page.job_id,
                 page_number=prepared_page.page.page_number,
+                retry_recovery_count=0,
             )
             self._session.add(row)
         row.image_sha256 = prepared_page.image_sha256
@@ -105,6 +122,48 @@ class PageRepository:
         self._session.flush()
         return _job_page_from_row(row)
 
+    def recover_interrupted_page_retries(self) -> PageRetryRecovery:
+        """Queue again every page retry a crash interrupted, up to the limit.
+
+        Run when the worker starts: a page is only `reading` during a retry (its job is
+        `retrying_page`) while a worker reads it, so one found at start was interrupted. A page
+        recovered fewer than `MAXIMUM_PAGE_RETRY_RECOVERIES` times goes back to `retry_queued`
+        and its retry recovery count goes up by one. A page that would be recovered once more
+        fails with `worker_crashed` instead; the caller returns its job to `ready_for_review`.
+        """
+        failed_rows = self._fail_retries_at_the_recovery_limit()
+        requeued_rows = self._queue_interrupted_retries_again()
+        return PageRetryRecovery(
+            requeued_pages=_pages_in_order(requeued_rows),
+            failed_pages=_pages_in_order(failed_rows),
+        )
+
+    def _fail_retries_at_the_recovery_limit(self) -> Sequence[PageRow]:
+        """Fail the interrupted retries recovered `MAXIMUM_PAGE_RETRY_RECOVERIES` times."""
+        fail_statement = (
+            update(PageRow)
+            .where(
+                _is_interrupted_retry(),
+                PageRow.retry_recovery_count >= MAXIMUM_PAGE_RETRY_RECOVERIES,
+            )
+            .values(status=PageStatus.FAILED, failure_reason=PageFailureReason.WORKER_CRASHED)
+            .returning(PageRow)
+        )
+        return self._session.scalars(fail_statement).all()
+
+    def _queue_interrupted_retries_again(self) -> Sequence[PageRow]:
+        """Move the remaining interrupted retries back to `retry_queued`, counting the recovery."""
+        requeue_statement = (
+            update(PageRow)
+            .where(_is_interrupted_retry())
+            .values(
+                status=PageStatus.RETRY_QUEUED,
+                retry_recovery_count=PageRow.retry_recovery_count + 1,
+            )
+            .returning(PageRow)
+        )
+        return self._session.scalars(requeue_statement).all()
+
     def _load_row(self, page: PageKey) -> PageRow:
         """The row of `page`, or raise `JobPageNotFoundError`."""
         row = self._session.get(PageRow, _primary_key(page))
@@ -112,6 +171,22 @@ class PageRepository:
             message = f"Job {page.job_id} has no page {page.page_number}."
             raise JobPageNotFoundError(message=message)
         return row
+
+
+def _is_interrupted_retry() -> ColumnElement[bool]:
+    """Matches pages left `reading` while their job is `retrying_page`.
+
+    Pages left `reading` while their job is `transcribing` are not retries: recovering the job
+    prepares them again.
+    """
+    retrying_job_ids = select(JobRow.id).where(JobRow.state == JobState.RETRYING_PAGE)
+    return and_(PageRow.status == PageStatus.READING, PageRow.job_id.in_(retrying_job_ids))
+
+
+def _pages_in_order(rows: Sequence[PageRow]) -> tuple[JobPage, ...]:
+    """The pages of `rows` ordered by job and page number, so results have a stable order."""
+    sorted_rows = sorted(rows, key=lambda row: (row.job_id, row.page_number))
+    return tuple(_job_page_from_row(row) for row in sorted_rows)
 
 
 def _primary_key(page: PageKey) -> tuple[JobId, int]:
@@ -127,4 +202,5 @@ def _job_page_from_row(row: PageRow) -> JobPage:
         image_sha256=row.image_sha256,
         status=row.status,
         failure_reason=row.failure_reason,
+        retry_recovery_count=row.retry_recovery_count,
     )
