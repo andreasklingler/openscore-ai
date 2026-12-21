@@ -116,6 +116,11 @@ flowchart TD
   (blank or non-music pages), it fails with `no_music_found`; the
   transcription service checks this before assembly, which requires at least
   one measure.
+- **Pages of a failed job keep their last state.** A job that fails mid-read
+  can leave pages `pending` or `reading`. They are not changed: `failed` is
+  final (no retry, no review), and the job's failure reason is the only thing
+  the API reports for it. Page states have meaning only while the job is not
+  `failed`; no reader may treat a leftover `reading` page as work to do.
 
 ## Page preparation
 
