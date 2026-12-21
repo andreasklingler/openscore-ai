@@ -26,6 +26,8 @@ TERMINATION_SIGNALS = (signal.SIGTERM, signal.SIGINT)
 def run_worker(*, settings: AppSettings, stop_event: threading.Event) -> None:
     """Recover interrupted jobs, then run jobs until `stop_event` is set."""
     engine = create_database_engine(settings.database_url)
+    # One event loop for the worker's whole life: the OpenAI SDK's connection pool is bound to
+    # the loop it was first used on, so a new loop per job (asyncio.run) would break it.
     with asyncio.Runner() as event_loop_runner:
         dependencies = WorkerDependencies(
             session_factory=create_session_factory(engine),

@@ -280,7 +280,7 @@ flowchart TD
 | `LlmRequestRejectedError` | client | page fails, not retried (`request_rejected`) |
 | `LlmOutputTruncatedError` | client | page fails, not retried: the same request at temperature 0 cuts off again (`output_truncated`) |
 | `InvalidLlmOutputError` | stage, after retries | page fails, can be retried |
-| `SheetBudgetExceededError` | stage | the service records this page and all remaining pages as failed; the job goes on to review |
+| `SheetBudgetExceededError` | stage | the page fails with `budget_exceeded`; later pages with a stored result are still read for free, later pages that would need a new call fail the same way without a call; the job goes on to review |
 
 All are subclasses of `OpenScoreError`. The service catches them per page, so
 one page never ends the job.

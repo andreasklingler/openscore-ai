@@ -44,11 +44,25 @@ flowchart TD
 - **Same reading code as the app.** WP17 provides a job-independent service
   function, `transcribe_sheet_pages(request: SheetTranscriptionRequest)`. The
   request dataclass holds the page images, the transcription settings, the
-  job id for logs and the `SheetBudget`; client and repository come from the
-  service's constructor. It returns a `TranscribedPage` or `FailedPage` per
-  page, the tokens used, and the sheet-level outcome (`all_pages_failed`,
+  job id for logs, the `SheetBudget` and a progress listener; the AI client
+  and the database sessions come from the service's constructor. It returns
+  a `TranscribedPage` or `FailedPage` per page, the tokens used, and the sheet-level outcome (`all_pages_failed`,
   `no_music_found` or readable), so the worker and the runner share that
   check.
+  - Request: `job_id`, `pages` (each a `SheetPage(page_number, png_bytes)`,
+    at least one, page numbers unique), `settings`
+    (`TranscriptionSettings`), `budget` (`SheetBudget`) and `progress`, a
+    `PageProgressListener` protocol with `page_started(page_number)` and
+    `page_finished(page)`; the default `IgnorePageProgress` does nothing.
+    The worker's listener stores each page as `reading`, then `ok` or
+    `failed`.
+  - Constructor: `SheetTranscriptionService(client, session_factory)`. Each
+    new AI result is committed in its own transaction right after the call.
+  - Result: `SheetTranscriptionResult(pages, tokens_used, readability)`;
+    `readability` is `readable`, `all_pages_failed` or `no_music_found`.
+    The caller assembles readable sheets with `SHEET_PART_IDENTITY` (`P1`).
+  - Code: `app/services/sheet_transcription.py`.
+
   The worker wraps it with job state; the runner calls it directly. The runner
   creates a fresh `JobId` per sheet run only to tag log lines; no job rows are
   written.
