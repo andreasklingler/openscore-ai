@@ -76,8 +76,8 @@ flowchart TD
   [layout stage](v2-several-parts.md#flow)) runs on every page and finds which
   pages hold music and how many staves each system has; it is free. One cheap
   AI call on the first music page, with a small, fast model and low reasoning
-  effort, returns a `SheetSurveyOutput` (Pydantic): metadata, the part list
-  (see [parts and instruments](#parts-and-instruments)), and which features
+  effort, returns a `SheetSurveyOutput` (Pydantic): metadata, the staff list
+  with its performers (see [parts and instruments](#parts-and-instruments)), and which features
   it sees (lyrics, dynamics, two voices per staff, chords).
 - **The survey call follows the LLM rules** like transcription: its own
   versioned prompt (`llm/prompts/survey/v1.md`), settings
@@ -86,8 +86,8 @@ flowchart TD
   provider, model, temperature, prompt and schema version, reasoning effort), recorded
   provenance, and its tokens count toward the job's `SheetBudget`.
 - **Confirm.** A confirm screen, opened from the job once the survey has
-  run, shows metadata (editable) and the part list (rename, change voice or
-  instrument, mark as "skip"). **The job need not wait:** at upload the user
+  run, shows metadata (editable) and the staff list (rename performers, change
+  voice or instrument, mark as "skip", split or join a shared staff). **The job need not wait:** at upload the user
   ticks whether to check the parts first. Without the tick, reading
   starts at once with the suggestion. With it, the job waits in a new
   `JobState.awaiting_choice` until the user confirms; a waiting job holds no
@@ -137,6 +137,16 @@ organ on a grand staff).
   becomes one part (piano, organ) unless the user splits it. Split, joint
   and keyboard groups need the v3 reading of shared staves and grand
   staves; before v3 the confirm step offers names and skipping only.
+- **Brace, not bracket.** Only a curly brace (keyboard) makes a brace group;
+  a square bracket joining choir staves does not. An organ pedal staff
+  outside the brace joins the group when the survey labels it as pedal.
+- **Before v3** (packages 50 to 60): a staff with two performers becomes one
+  part named after both ("Soprano/Alto"), with `voice_type` unset; each
+  staff of a brace group stays its own part with `instrument` set (for
+  example "Piano 1", "Piano 2"). The survey is used when its **staff count**
+  equals the layout's staves per system.
+- **After v3** (package 61): without a confirmed choice, the defaults apply
+  through the same path: shared staves split, brace groups as one part.
 - The `Score` takes it as two new optional fields, `Part.voice_type` and
   `Part.instrument` (additive, at most one of them set). The voice range
   check uses `Part.voice_type` when it is set; it falls back to the part name
@@ -146,7 +156,7 @@ organ on a grand staff).
   survey wins over labels read per page; `score_parts_and_metadata_from_choice` and
   `score_metadata_from_survey` apply this at assembly.
 - **Survey vs layout.** The survey describes the staves of the first system
-  on the first page where staves are found. When its part count equals the
+  on the first page where staves are found. When its staff count equals the
   layout's staves per system, the survey's names, voices and instruments win
   over labels read per page. When the counts differ, the survey's parts are
   not used (the layout and page labels decide, as in v2) and a score-level
@@ -207,9 +217,9 @@ are expected to save less (5 to 15%), which is measured in v4.
 | Level | Model | Kind |
 |---|---|---|
 | Survey from the AI | `SheetSurveyOutput` | Pydantic (boundary) |
-| Survey | `SheetSurvey` (metadata, `SurveyPart`s, music pages, features) | dataclass |
+| Survey | `SheetSurvey` (metadata, `SurveyStaff`s with their `SurveyPerformer`s, features) | dataclass |
 | User's choice | `ReadingChoiceRequest` | Pydantic (API input) |
-| Choice | `ReadingChoice` (preset, parts to read, edited metadata) | dataclass |
+| Choice | `ReadingChoice` (per staff: performer names, voice or instrument, skip, split or joint; preset from v4; edited metadata) | dataclass |
 
 Conversions: `sheet_survey_from_output`, `reading_choice_from_request`,
 `score_metadata_from_survey`, `score_parts_and_metadata_from_choice`, and `reading_scope_from_choice`, which the

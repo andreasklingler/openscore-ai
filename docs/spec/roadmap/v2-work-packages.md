@@ -117,9 +117,9 @@ double reading (A8) and the layout fix in the review.
 
 ## Add-on: sheet survey
 
-The [sheet survey](sheet-survey.md) ("step 0"): metadata, the part list with
-the voice or instrument of each part, and an optional confirm step where the
-user corrects parts and skips some. Andreas wants to test it (2026-12-21), so
+The [sheet survey](sheet-survey.md) ("step 0"): metadata, the staff list with
+the voices or instrument on each staff, and an optional confirm step where
+the user corrects them, skips staves and splits or joins shared staves. Andreas wants to test it (2026-12-21), so
 it follows the v2 pipeline switch (37) instead of waiting for the v2
 evaluation run.
 
@@ -150,7 +150,7 @@ flowchart TD
 | 57 | **Confirm screen**: the tick "check parts first" at upload; a job in `awaiting_choice` opens a screen with metadata and the staff list (performer names, voice or instrument, skip; for a shared staff a split/joint switch once 61 is merged), pre-filled from the survey, and a "Start reading" button | [the spec](sheet-survey.md#the-spec), [visual design](../visual-design.md) | 56 |
 | 58 | **Skipped parts**: `reading_scope_from_choice` keyed on staff positions (part ids stay positional, so a skipped P3 is just absent); prompt `transcription/v4` names the staves to leave out (a new prompt version, so it is in the cache key anyway); `reading_scope` in `TranscriptionCacheKey` and the page retry's key (migration); padding, part assignment and the staff-count issue ignore skipped positions | [the spec](sheet-survey.md#the-spec), [transcription module](../modules/transcription.md#what-is-stored) | 55 |
 | 59 | **Survey in the evaluation**: the survey runs on each evaluation sheet; part names and instruments come from the answer key's MusicXML (`part-name`, `score-instrument`), mapped to `Instrument` with 54's table; the report gives metadata and part list accuracy (assumption A15) | [evaluation module](../modules/evaluation.md), [assumptions](assumptions.md) | 44, 51, 54 |
-| 61 | **Split or joint and keyboard groups**: `score_parts_and_metadata_from_choice` turns a shared staff into two parts (split, default) or one part with voices 1 and 2 (joint), and a brace group into one keyboard part over several staves; the confirm screen shows the split/joint switch | [parts and instruments](sheet-survey.md#parts-and-instruments), [v3 model changes](v3-shared-staves.md#model-changes) | 57, v3 packages for shared staves and grand staves |
+| 61 | **Split or joint and keyboard groups**: `score_parts_and_metadata_from_choice` turns a shared staff into two parts (split, default) or one part with voices 1 and 2 (joint), and a brace group into one keyboard part over several staves; with no confirmed choice it applies the defaults (split, brace group as one part) in 60's path; the confirm screen shows the split/joint switch | [parts and instruments](sheet-survey.md#parts-and-instruments), [v3 model changes](v3-shared-staves.md#model-changes) | 57, v3 packages for shared staves and grand staves |
 
 The voice or instrument of each part reaches the score and the export with
 53, 54 and 60; Andreas can test the survey without the confirm step as soon
