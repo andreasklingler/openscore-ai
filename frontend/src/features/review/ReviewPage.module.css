@@ -16,6 +16,17 @@
   padding: var(--space-6);
 }
 
+.titleRow {
+  display: grid;
+  gap: var(--space-1);
+}
+
 .heading {
   margin: 0;
+}
+
+/* Title, composer and date as read from the sheet, quieter than the heading. */
+.scoreMetadata {
+  margin: 0;
+  color: var(--color-muted);
 }

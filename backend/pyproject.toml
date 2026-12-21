@@ -19,6 +19,9 @@ dependencies = [
     # the cache keys of stored AI results. A new version means new hashes and new AI calls
     # (docs/adr/0004). Upgrade both on purpose only.
     "pillow==13.0.0",
+    # Field(exclude_if=...) in app/storage/stored_score.py keeps unused new fields out of the
+    # stored score JSON; it exists since 2.12. An older version would ignore it silently.
+    "pydantic>=2.12",
     "pydantic-settings>=2.6",
     "pypdfium2==5.15.2",
     # FastAPI needs it to parse multipart uploads.

@@ -5,6 +5,7 @@ from app.domain.score.provenance import (
     BoundingBox,
     NoteReading,
     Provenance,
+    ProvenanceOrigin,
     RestReading,
 )
 from app.domain.validation import InvalidDomainValueError
@@ -69,6 +70,31 @@ def test_provenance_keeps_note_and_rest_alternatives() -> None:
     )
 
     assert provenance.alternative_readings == (note_reading, rest_reading)
+
+
+def test_provenance_is_read_and_has_no_system_by_default() -> None:
+    provenance = Provenance(page_number=1, bounding_box=PAGE_BOX, confidence=1.0)
+
+    assert provenance.system_number is None
+    assert provenance.origin == ProvenanceOrigin.READ
+
+
+def test_provenance_keeps_system_number_and_padded_origin() -> None:
+    provenance = Provenance(
+        page_number=1,
+        bounding_box=PAGE_BOX,
+        confidence=1.0,
+        system_number=3,
+        origin=ProvenanceOrigin.PADDED,
+    )
+
+    assert provenance.system_number == 3
+    assert provenance.origin == ProvenanceOrigin.PADDED
+
+
+def test_provenance_rejects_system_number_below_one() -> None:
+    with pytest.raises(InvalidDomainValueError, match="system_number"):
+        Provenance(page_number=1, bounding_box=PAGE_BOX, confidence=0.5, system_number=0)
 
 
 def test_provenance_rejects_page_number_below_one() -> None:

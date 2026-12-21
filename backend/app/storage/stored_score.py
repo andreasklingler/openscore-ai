@@ -9,7 +9,8 @@ The JSON carries its own `format_version`, because Alembic migrates tables, not 
 Rules for changing the format:
 
 - A new optional field with a default (lyrics, directions) keeps the format version: old JSON
-  still reads.
+  still reads. The field is left out of the JSON while it holds its default (`exclude_if`), so
+  scores that do not use it are stored exactly as before.
 - Any other change raises `CURRENT_SCORE_FORMAT_VERSION` and adds a named upgrade function
   from the old format, called by `stored_score_from_json`.
 """
@@ -20,6 +21,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.domain.score.duration import NoteValue
 from app.domain.score.pitch import Step
+from app.domain.score.provenance import ProvenanceOrigin
 from app.domain.score.signatures import Clef
 
 CURRENT_SCORE_FORMAT_VERSION: Final = 1
@@ -31,6 +33,16 @@ class UnsupportedScoreFormatError(ValueError):
 
     A plain `ValueError`: it means a bug or a missing upgrade function, not a user error.
     """
+
+
+def _is_none(value: object) -> bool:
+    """Whether a new optional field holds its default `None`, so the JSON leaves it out."""
+    return value is None
+
+
+def _is_read_origin(value: object) -> bool:
+    """Whether a provenance origin holds its default `read`, so the JSON leaves it out."""
+    return value == ProvenanceOrigin.READ
 
 
 class StoredModel(BaseModel):
@@ -93,12 +105,17 @@ class StoredAlternativeReading(StoredModel):
 
 
 class StoredProvenance(StoredModel):
-    """A stored `Provenance`."""
+    """A stored `Provenance`.
+
+    `system_number` and `origin` came with v2 (format version 1 kept): left out while default.
+    """
 
     page_number: int
     bounding_box: StoredBoundingBox
     confidence: float
     alternative_readings: tuple[StoredAlternativeReading, ...]
+    system_number: int | None = Field(default=None, exclude_if=_is_none)
+    origin: ProvenanceOrigin = Field(default=ProvenanceOrigin.READ, exclude_if=_is_read_origin)
 
 
 class StoredNote(StoredModel):
@@ -182,12 +199,15 @@ class StoredScore(StoredModel):
             formats are upgraded before they become a `StoredScore`.
         title: The title, if known.
         composer: The composer, if known.
+        date_text: The date as written, if known; came with v2, left out of the JSON while
+            `None`.
         parts: The parts in order.
     """
 
     format_version: Literal[1]  # change together with CURRENT_SCORE_FORMAT_VERSION
     title: str | None
     composer: str | None
+    date_text: str | None = Field(default=None, exclude_if=_is_none)
     parts: tuple[StoredPart, ...]
 
 

@@ -59,6 +59,7 @@ def stored_score_from_score(score: Score) -> StoredScore:
         format_version=CURRENT_SCORE_FORMAT_VERSION,
         title=score.title,
         composer=score.composer,
+        date_text=score.date_text,
         parts=stored_parts,
     )
 
@@ -146,6 +147,8 @@ def _stored_provenance_from_provenance(provenance: Provenance) -> StoredProvenan
         bounding_box=stored_bounding_box,
         confidence=provenance.confidence,
         alternative_readings=stored_alternatives,
+        system_number=provenance.system_number,
+        origin=provenance.origin,
     )
 
 
@@ -186,7 +189,12 @@ def score_from_stored_score(stored_score: StoredScore) -> Score:
             of the score model, e.g. a malformed element id or duplicate ids.
     """
     parts = tuple(_part_from_stored_part(stored_part) for stored_part in stored_score.parts)
-    return Score(title=stored_score.title, composer=stored_score.composer, parts=parts)
+    return Score(
+        title=stored_score.title,
+        composer=stored_score.composer,
+        date_text=stored_score.date_text,
+        parts=parts,
+    )
 
 
 def _part_from_stored_part(stored_part: StoredPart) -> Part:
@@ -282,6 +290,8 @@ def _provenance_from_stored_provenance(stored_provenance: StoredProvenance) -> P
         bounding_box=bounding_box,
         confidence=stored_provenance.confidence,
         alternative_readings=alternatives,
+        system_number=stored_provenance.system_number,
+        origin=stored_provenance.origin,
     )
 
 
