@@ -1,8 +1,11 @@
-import type { JobResponse } from '../../api/apiClient.ts'
+import type { JobResponse, JobState } from '../../api/apiClient.ts'
+import { reviewPathOfJob } from '../review/reviewPath.ts'
 import { JOB_FAILURE_REASON_LABELS, JOB_STATE_LABELS } from './jobLabels.ts'
 import styles from './JobListItem.module.css'
 import { isJobInProgress, summarizePageProgress } from './jobProgress.ts'
 import { PageProgress } from './PageProgress.tsx'
+
+const REVIEWABLE_JOB_STATES: ReadonlySet<JobState> = new Set(['ready_for_review', 'retrying_page'])
 
 type JobListItemProps = {
   job: JobResponse
@@ -20,7 +23,7 @@ function describePageProgress(job: JobResponse): string | null {
   return null
 }
 
-/** One uploaded PDF: its name, state, failure reason (if it failed) and its pages. */
+/** One uploaded PDF: its name, state, failure reason (if it failed), its pages and, once it can be reviewed, a link to the review screen. */
 export function JobListItem({ job }: JobListItemProps) {
   const pageProgressDescription = describePageProgress(job)
   return (
@@ -36,6 +39,11 @@ export function JobListItem({ job }: JobListItemProps) {
         <p className={styles.progress}>{pageProgressDescription}</p>
       )}
       <PageProgress pages={job.pages} />
+      {REVIEWABLE_JOB_STATES.has(job.state) && (
+        <a className={styles.reviewLink} href={reviewPathOfJob(job.id)}>
+          Review
+        </a>
+      )}
     </li>
   )
 }

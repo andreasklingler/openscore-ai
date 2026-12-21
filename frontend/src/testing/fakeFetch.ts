@@ -31,3 +31,42 @@ export function stubFetchWithNetworkFailure() {
   vi.stubGlobal('fetch', fakeFetch)
   return fakeFetch
 }
+
+export type FakeJsonRouteResponse = {
+  status: number
+  body: unknown
+}
+
+export type FakeTextRouteResponse = {
+  status: number
+  text: string
+}
+
+export type FakeRouteResponse = FakeJsonRouteResponse | FakeTextRouteResponse
+
+function responseOfFakeRouteResponse(routeResponse: FakeRouteResponse): Response {
+  if ('text' in routeResponse) {
+    return new Response(routeResponse.text, { status: routeResponse.status })
+  }
+  return Response.json(routeResponse.body, { status: routeResponse.status })
+}
+
+/**
+ * Replace `fetch` with a fake that answers each request by its path and query
+ * (`/api/v1/jobs/1/score.musicxml?version=1`), for screens that send several requests at once.
+ * The answers can be changed later through the returned `responsesByPath`.
+ */
+export function stubFetchByPath(initialResponsesByPath: Record<string, FakeRouteResponse>) {
+  const responsesByPath = new Map(Object.entries(initialResponsesByPath))
+  const fakeFetch = vi.fn(async (request: Request) => {
+    const requestUrl = new URL(request.url)
+    const pathWithQuery = `${requestUrl.pathname}${requestUrl.search}`
+    const routeResponse = responsesByPath.get(pathWithQuery)
+    if (routeResponse === undefined) {
+      throw new Error(`stubFetchByPath has no response for ${pathWithQuery}`)
+    }
+    return responseOfFakeRouteResponse(routeResponse)
+  })
+  vi.stubGlobal('fetch', fakeFetch)
+  return { fakeFetch, responsesByPath }
+}

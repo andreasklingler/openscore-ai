@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
 import { sampleJob } from '../testing/sampleJobs.ts'
-import { stubFetchWithResponses } from '../testing/fakeFetch.ts'
+import { stubFetchByPath, stubFetchWithResponses } from '../testing/fakeFetch.ts'
 import { ApiRequestError } from './apiRequestError.ts'
-import { fetchJobs, uploadPdf } from './jobs.ts'
+import { fetchJob, fetchJobs, uploadPdf } from './jobs.ts'
 
 const INVALID_UPLOAD_BODY = { error: { code: 'invalid_upload', message: 'The file is not a PDF.' } }
 
@@ -69,5 +69,30 @@ describe('uploadPdf', () => {
     const upload = uploadPdf(new File(['not a pdf'], 'notes.txt'))
 
     await expect(upload).rejects.toThrow('The file is not a PDF.')
+  })
+})
+
+describe('fetchJob', () => {
+  it('returns the requested job', async () => {
+    const job = sampleJob()
+    stubFetchByPath({ [`/api/v1/jobs/${job.id}`]: { status: 200, body: job } })
+
+    const fetchedJob = await fetchJob(job.id)
+
+    expect(fetchedJob).toEqual(job)
+  })
+
+  it('throws the backend error for an unknown job', async () => {
+    const job = sampleJob()
+    stubFetchByPath({
+      [`/api/v1/jobs/${job.id}`]: {
+        status: 404,
+        body: { error: { code: 'not_found', message: 'No such job.' } },
+      },
+    })
+
+    await expect(fetchJob(job.id)).rejects.toThrow(
+      new ApiRequestError({ code: 'not_found', message: 'No such job.' }),
+    )
   })
 })

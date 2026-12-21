@@ -124,3 +124,33 @@ describe('JobList', () => {
     expect(screen.getByText('waltz.pdf')).toBeInTheDocument()
   })
 })
+
+describe('JobList review links', () => {
+  it.each(['ready_for_review', 'retrying_page'] as const)(
+    'links a %s job to its review screen',
+    async (state) => {
+      const job = sampleJob({ state })
+      stubFetchWithResponses([{ status: 200, body: { jobs: [job] } }])
+
+      renderWithQueryClient(<JobList />)
+
+      expect(await screen.findByRole('link', { name: 'Review' })).toHaveAttribute(
+        'href',
+        `/jobs/${job.id}/review`,
+      )
+    },
+  )
+
+  it.each(['transcribing', 'reviewed', 'failed'] as const)(
+    'offers no review link for a %s job',
+    async (state) => {
+      const job = sampleJob({ state })
+      stubFetchWithResponses([{ status: 200, body: { jobs: [job] } }])
+
+      renderWithQueryClient(<JobList />)
+
+      await screen.findByRole('list', { name: 'Uploads' })
+      expect(screen.queryByRole('link', { name: 'Review' })).not.toBeInTheDocument()
+    },
+  )
+})

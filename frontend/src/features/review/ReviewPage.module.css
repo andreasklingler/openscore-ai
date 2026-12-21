@@ -1,0 +1,33 @@
+.page {
+  display: grid;
+  gap: 1rem;
+  width: 100%;
+}
+
+.header h1 {
+  margin: 0.25rem 0 0;
+}
+
+.notice {
+  margin: 0;
+  padding: 0.5rem 1rem;
+  border: 1px solid #ef6c00;
+  border-radius: 0.5rem;
+}
+
+/* Narrow screens: page image and score stacked. Wide screens: side by side. */
+.views {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+.views h2 {
+  margin-top: 0;
+}
+
+@media (min-width: 64rem) {
+  .views {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}

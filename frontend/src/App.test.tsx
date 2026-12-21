@@ -2,8 +2,11 @@ import { screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
 import { App } from './App.tsx'
-import { stubFetchWithResponses } from './testing/fakeFetch.ts'
+import { reviewPathOfJob } from './features/review/reviewPath.ts'
+import { stubFetchByPath, stubFetchWithResponses } from './testing/fakeFetch.ts'
 import { renderWithQueryClient } from './testing/renderWithQueryClient.tsx'
+import { sampleJob } from './testing/sampleJobs.ts'
+import { sampleReviewState } from './testing/sampleReview.ts'
 
 describe('App', () => {
   it('shows the backend status, the upload form and the uploads', async () => {
@@ -14,5 +17,26 @@ describe('App', () => {
     expect(screen.getByRole('heading', { name: 'Upload a sheet' })).toBeInTheDocument()
     expect(await screen.findByText('No uploads yet.')).toBeInTheDocument()
     expect(await screen.findByText('ok')).toBeInTheDocument()
+  })
+})
+
+describe('App on a review address', () => {
+  it('shows the review screen of the job', async () => {
+    const job = sampleJob({ upload_file_name: 'waltz.pdf', state: 'ready_for_review' })
+    window.history.pushState({}, '', reviewPathOfJob(job.id))
+    stubFetchByPath({
+      [`/api/v1/jobs/${job.id}`]: { status: 200, body: job },
+      [`/api/v1/jobs/${job.id}/review`]: {
+        status: 200,
+        body: sampleReviewState({ open_issues: [] }),
+      },
+      [`/api/v1/jobs/${job.id}/score.musicxml?version=1`]: { status: 200, text: '<x/>' },
+    })
+
+    renderWithQueryClient(<App />)
+
+    expect(await screen.findByRole('heading', { name: 'Review waltz.pdf' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Back to uploads' })).toHaveAttribute('href', '/')
+    window.history.pushState({}, '', '/')
   })
 })
