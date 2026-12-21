@@ -156,6 +156,7 @@ class SheetEvaluator:
             budget=InMemorySheetBudget(
                 token_limit=self._settings.sheet_token_limit, tokens_already_used=NO_TOKENS
             ),
+            parallel_pages=self._settings.transcription_parallel_pages,
         )
         return await self._sheet_transcription.transcribe_sheet_pages(request=request)
 

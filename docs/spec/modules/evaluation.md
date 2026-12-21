@@ -60,7 +60,9 @@ flowchart TD
   check.
   - Request: `job_id`, `pages` (each a `SheetPage(page_number, png_bytes)`,
     at least one, page numbers unique), `settings`
-    (`TranscriptionSettings`), `budget` (`SheetBudget`) and `progress`, a
+    (`TranscriptionSettings`), `budget` (`SheetBudget`), `parallel_pages`
+    (pages read at once; the request's default is 1, the worker and the runner
+    pass `OPENSCORE_TRANSCRIPTION_PARALLEL_PAGES`) and `progress`, a
     `PageProgressListener` protocol with `page_started(page_number)` and
     `page_finished(page)`; the default `IgnorePageProgress` does nothing.
     The worker's listener stores each page as `reading`, then `ok` or
