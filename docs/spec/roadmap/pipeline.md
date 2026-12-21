@@ -77,6 +77,7 @@ flowchart LR
 | Reading | each voice fills its measure (v1 check, per voice) | rhythm errors | v1 |
 | Reading | notes that sound at the same time in different staves sit at about the same horizontal position on the page | a wrong duration earlier in the measure | v2 |
 | Reading | key signatures agree across parts (after transposition, from v7) | a misread key or a wrong instrument transposition | v2, v7 |
+| Reading | time signatures agree across parts | a missed or misread time signature, which also makes parts drift apart in MIDI | v2 |
 | Assembly | every part has the same number of measures; rehearsal marks and printed numbers run in order | a lost or doubled measure, a lost page | v2, v4 |
 | Assembly | ties, slurs and hairpins that cross a system or page break have both ends | broken spanners | v4 |
 | Assembly | every sung note in a texted part has a syllable or a continuation | misaligned lyrics | v4 |

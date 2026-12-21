@@ -68,7 +68,7 @@ All additive:
 
 From the [checkpoint table](pipeline.md#checks-per-checkpoint), marked v2:
 staff count and part order per system, bar lines per staff, measures per staff,
-key signatures agree across parts,
+key and time signatures agree across parts,
 horizontal alignment of simultaneous notes, equal measure count across parts,
 and range per voice type (a soprano note below G3 is suspicious; this
 extends the existing `check_extreme_pitch`).
