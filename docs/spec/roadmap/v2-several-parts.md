@@ -2,6 +2,8 @@
 
 [Back to roadmap](README.md) · Next: [v3 shared choir staves](v3-shared-staves.md)
 
+Implementation plan: [v2 work packages](v2-work-packages.md).
+
 ## Goal
 
 Read an **open score**: several parts, each on its own staff, one voice per

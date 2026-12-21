@@ -66,6 +66,8 @@ flowchart TD
 
 Sheets and answer keys for the evaluation can be collected any time.
 
+v2 packages (31 to 46) are in [v2 work packages](roadmap/v2-work-packages.md).
+
 ## How a package is done
 
 1. Read the spec pages it implements. If something is unclear or wrong, ask
