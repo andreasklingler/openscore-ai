@@ -1,0 +1,15 @@
+.finished {
+  display: grid;
+  gap: var(--space-3);
+  justify-self: start;
+  padding: var(--space-5) var(--space-6);
+  border: 1px solid var(--color-line);
+  border-top: 3px solid var(--color-ok);
+  border-radius: var(--radius);
+  background-color: var(--color-surface);
+}
+
+.message {
+  margin: 0;
+  font-size: var(--text-lg);
+}

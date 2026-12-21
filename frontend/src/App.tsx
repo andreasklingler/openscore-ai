@@ -1,4 +1,3 @@
-import styles from './App.module.css'
 import { jobIdFromReviewPath } from './features/review/reviewPath.ts'
 import { ReviewPage } from './features/review/ReviewPage.tsx'
 import { StartPage } from './StartPage.tsx'
@@ -10,11 +9,7 @@ import { StartPage } from './StartPage.tsx'
 export function App() {
   const reviewedJobId = jobIdFromReviewPath(window.location.pathname)
   if (reviewedJobId !== null) {
-    return (
-      <main className={styles.widePage}>
-        <ReviewPage jobId={reviewedJobId} />
-      </main>
-    )
+    return <ReviewPage jobId={reviewedJobId} />
   }
   return <StartPage />
 }

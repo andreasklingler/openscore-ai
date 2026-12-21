@@ -1,9 +1,21 @@
-.page {
-  display: grid;
-  gap: 1rem;
+.screen {
+  display: flex;
+  flex-direction: column;
   width: 100%;
+  min-height: 100vh;
 }
 
-.header h1 {
-  margin: 0.25rem 0 0;
+/* The music needs the room, so the screen uses the full width up to a very wide limit. */
+.page {
+  display: grid;
+  gap: var(--space-4);
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 120rem;
+  margin: 0 auto;
+  padding: var(--space-6);
+}
+
+.heading {
+  margin: 0;
 }

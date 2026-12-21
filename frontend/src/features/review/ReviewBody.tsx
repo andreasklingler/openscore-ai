@@ -1,4 +1,5 @@
 import type { JobResponse, ReviewStateResponse } from '../../api/apiClient.ts'
+import { Notice } from '../../components/Notice.tsx'
 import { FinishedReview } from './FinishedReview.tsx'
 import { ReviewWorkspace } from './ReviewWorkspace.tsx'
 
@@ -10,6 +11,14 @@ type ReviewBodyProps = {
 
 function describeLoadError(loadError: Error): string {
   return `The review could not be loaded: ${loadError.message}`
+}
+
+function LoadErrorNotice({ loadError }: { loadError: Error }) {
+  return (
+    <Notice tone="error" role="alert">
+      {describeLoadError(loadError)}
+    </Notice>
+  )
 }
 
 /**
@@ -24,13 +33,13 @@ export function ReviewBody({ job, reviewState, loadError }: ReviewBodyProps) {
   if (job !== undefined && reviewState !== undefined) {
     return (
       <>
-        {loadError !== null && <p role="alert">{describeLoadError(loadError)}</p>}
+        {loadError !== null && <LoadErrorNotice loadError={loadError} />}
         <ReviewWorkspace job={job} reviewState={reviewState} />
       </>
     )
   }
   if (loadError !== null) {
-    return <p role="alert">{describeLoadError(loadError)}</p>
+    return <LoadErrorNotice loadError={loadError} />
   }
   return <p>Loading the review…</p>
 }

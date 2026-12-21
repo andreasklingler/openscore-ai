@@ -7,9 +7,7 @@ import styles from './PageImageView.module.css'
 type PageImageViewProps = {
   jobId: string
   pageNumber: number
-  pageCount: number
   highlight: PageHighlight | null
-  onShowPage: (pageNumber: number) => void
 }
 
 const PERCENT = 100
@@ -44,14 +42,8 @@ function highlightPlaceKey(highlight: PageHighlight | null): string | null {
   return `page ${highlight.pageNumber} box ${x0} ${y0} ${x1} ${y1}`
 }
 
-/** One page image of the uploaded sheet, with page buttons and the highlight of the issue. */
-export function PageImageView({
-  jobId,
-  pageNumber,
-  pageCount,
-  highlight,
-  onShowPage,
-}: PageImageViewProps) {
+/** One page image of the uploaded sheet, with the highlight of the issue. */
+export function PageImageView({ jobId, pageNumber, highlight }: PageImageViewProps) {
   const highlightRef = useRef<HTMLDivElement>(null)
   const highlightOnThisPage = highlight?.pageNumber === pageNumber ? highlight : null
   const highlightPlace = highlightPlaceKey(highlightOnThisPage)
@@ -68,40 +60,23 @@ export function PageImageView({
   }, [highlightPlace])
 
   return (
-    <div className={styles.view}>
-      <div className={styles.pageButtons}>
-        <button type="button" disabled={pageNumber <= 1} onClick={() => onShowPage(pageNumber - 1)}>
-          Previous page
-        </button>
-        <span>
-          Page {pageNumber} of {pageCount}
-        </span>
-        <button
-          type="button"
-          disabled={pageNumber >= pageCount}
-          onClick={() => onShowPage(pageNumber + 1)}
-        >
-          Next page
-        </button>
-      </div>
-      <div className={styles.scrollArea}>
-        <div className={styles.imageFrame}>
-          <img
-            className={styles.image}
-            src={pageImageUrl({ jobId, pageNumber })}
-            alt={`Page ${pageNumber} of the uploaded sheet`}
-            onLoad={scrollHighlightIntoView}
+    <div className={styles.scrollArea}>
+      <div className={styles.imageFrame}>
+        <img
+          className={styles.image}
+          src={pageImageUrl({ jobId, pageNumber })}
+          alt={`Page ${pageNumber} of the uploaded sheet`}
+          onLoad={scrollHighlightIntoView}
+        />
+        {highlightOnThisPage !== null && (
+          <div
+            ref={highlightRef}
+            className={styles.highlight}
+            style={highlightPlacement(highlightOnThisPage)}
+            data-testid="page-highlight"
+            data-kind={highlightOnThisPage.kind}
           />
-          {highlightOnThisPage !== null && (
-            <div
-              ref={highlightRef}
-              className={styles.highlight}
-              style={highlightPlacement(highlightOnThisPage)}
-              data-testid="page-highlight"
-              data-kind={highlightOnThisPage.kind}
-            />
-          )}
-        </div>
+        )}
       </div>
     </div>
   )

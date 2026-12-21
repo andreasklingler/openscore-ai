@@ -1,23 +1,53 @@
-.notice {
-  margin: 0;
-  padding: 0.5rem 1rem;
-  border: 1px solid var(--color-warn);
-  border-radius: 0.5rem;
-}
-
-/* Narrow screens: page image and score stacked. Wide screens: side by side. */
-.views {
+/* Narrow screens: sidebar above the main area, panes stacked. Wide screens: side by side. */
+.layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 1rem;
+  gap: var(--space-6);
+  align-items: start;
 }
 
-.views h2 {
-  margin-top: 0;
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  box-sizing: border-box;
+  padding: var(--space-4);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius);
+  background-color: var(--color-side);
+}
+
+.sidebarHeading {
+  margin: 0;
+  font-size: var(--text-xl);
+}
+
+/* The finish block sits at the bottom of the sidebar, apart from the issues. */
+.finish {
+  margin-top: auto;
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-line);
+}
+
+.mainArea {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.panes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
 }
 
 @media (min-width: 64rem) {
-  .views {
+  .layout {
+    grid-template-columns: clamp(300px, 24vw, 340px) minmax(0, 1fr);
+    align-items: stretch;
+  }
+
+  .panes {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
 }
