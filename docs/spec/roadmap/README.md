@@ -40,7 +40,7 @@ staves of the target sheet come last, in v7.
 flowchart TD
     v1[v1: one melody line<br/>scans, notes and rests]
     v2[v2: several parts<br/>one voice per staff, layout pass]
-    v3[v3: shared choir staves<br/>two voices, chords]
+    v3[v3: shared choir staves<br/>two voices, chords, piano, organ]
     v4[v4: text and expression<br/>lyrics, dynamics, slurs]
     v5[v5: part sheets<br/>second source as double check]
     v6[v6: photos and AI review<br/>page flattening, harmony]
@@ -58,8 +58,9 @@ flowchart TD
 
 1. [v2: several parts](v2-several-parts.md): an open score (one staff per
    part, e.g. SATB on four staves). Adds the layout pass and cross-part checks.
-2. [v3: shared choir staves](v3-shared-staves.md): two voices on one staff,
-   chords, parts left out of a system.
+2. [v3: shared choir staves and keyboard](v3-shared-staves.md): two voices
+   on one staff (split into two parts or kept joint), chords, piano or organ,
+   parts left out of a system. Most of Andreas's sheets look like this.
 3. [v4: text and expression](v4-text-and-expression.md): lyrics, dynamics,
    hairpins, articulations, slurs, rehearsal marks, tuplets and repeats.
 4. [v5: part sheets](v5-part-sheets.md): upload single parts next to the
@@ -67,7 +68,7 @@ flowchart TD
 5. [v6: photos and AI review](v6-photos-and-ai-review.md): phone photos and
    AI review layers such as harmony.
 6. [v7: instruments](v7-instruments.md): transposing instruments, instrument
-   pairs on one staff, piano or organ on two staves.
+   pairs on one staff.
 
 Add-ons, not tied to one version:
 
@@ -112,7 +113,10 @@ Cross-cutting pages:
 - **Red ink is plain input.** Red marks are added notes and are read like the
   rest of the music. No ink layer, no colour per element.
 - **Choir first.** Instruments (transposition, instrument staves) move to v7.
-- **One part per singer.** Two singers written on one staff are two `Part`s
-  (see [v3](v3-shared-staves.md#model-changes)).
+- **Split or joint per shared staff** (updated 2026-12-21). Two singers on
+  one staff become two `Part`s by default; the user can keep them as one
+  joint part instead (see [v3](v3-shared-staves.md#model-changes)).
+- **Piano and organ move to v3**, because most sheets are choir with
+  keyboard.
 - **Cost:** as cheap as possible with good results, chosen by benchmarking
   rather than a fixed bound per page.

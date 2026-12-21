@@ -13,7 +13,6 @@ Read the orchestra staves of the target sheet. Choir comes first (Andreas,
 |---|---|
 | Transposing instruments | e.g. a clarinet staff in one sharp, a horn staff with no key, while the strings are in one flat |
 | Instrument pairs on one staff | two players ("a 2" or stems up and down), handled like two singers on one staff in [v3](v3-shared-staves.md) |
-| Multi-staff parts | piano or organ on a grand staff |
 | Instrument names and abbreviations | to map staves to parts when staves come and go |
 
 ## Model changes
@@ -29,7 +28,7 @@ Read the orchestra staves of the target sheet. Choir comes first (Andreas,
   `concert_pitch(note, part)`. MIDI export (`sounding_notes.py`) applies
   `Part.transposition`, and the prompt asks for written pitch on
   transposing staves ([A6](assumptions.md)).
-- **Multi-staff parts.** `Voice.staff_number` and per-staff clefs (already
+- **Multi-staff parts** other than piano and organ (v3), e.g. harp. `Voice.staff_number` and per-staff clefs (already
   in v1).
 - **Instruments.** Optional `Part.instrument` (a StrEnum of the instruments
   we meet, which gives the default transposition and range).

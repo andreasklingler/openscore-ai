@@ -115,20 +115,28 @@ flowchart TD
 ### Parts and instruments
 
 The survey says, for every staff position of the first system, who plays or
-sings it (Andreas, 2026-12-21):
+sings it (Andreas, 2026-12-21). A staff can hold one or two performers (S/A
+on one staff), and several staves can belong to one performer (piano or
+organ on a grand staff).
 
-| Field | Example | Note |
+| Field (per staff) | Example | Note |
 |---|---|---|
-| `printed_label` | "Sopran", "Clar. in B", none | as written, if anything |
-| `performer_kind` | `voice`, `instrument`, `unknown` | StrEnum |
-| `voice_type` | `soprano` | the existing `VoiceType`, for voices |
-| `instrument` | `clarinet` | new StrEnum `Instrument` (common choir and orchestra instruments, piano, organ, `other`), for instruments |
+| `printed_label` | "Sopran Alt", "S. A.", "Orgel", none | as written, if anything |
+| `performers` | one or two entries, each with `performer_kind` (`voice`, `instrument`, `unknown`), `voice_type` (`soprano`, the existing `VoiceType`) or `instrument` (new StrEnum `Instrument`: common choir and orchestra instruments, piano, organ, `other`) | two entries for a shared staff such as S/A, upper voice first |
+| `brace_group` | the same number on both piano staves | staves of one keyboard part |
 | `clef` | `treble` | what the AI sees at the first system |
 | `confidence` | 0 to 1 | low when guessed without a label |
 
 - Without a label, the AI guesses from clef, range and the position in the
   score (choir staves under the wind and brass staves, for example), with a
   low confidence; the confirm step shows that guess for the user to correct.
+- **Confirm step per staff** (Andreas, 2026-12-21). The user can rename each
+  staff's performers, change voice or instrument, skip a staff, and for a
+  shared staff choose **split** (two parts, e.g. Soprano and Alto; the
+  default) or **joint** (one part "S/A" with two voices). A brace group
+  becomes one part (piano, organ) unless the user splits it. Split, joint
+  and keyboard groups need the v3 reading of shared staves and grand
+  staves; before v3 the confirm step offers names and skipping only.
 - The `Score` takes it as two new optional fields, `Part.voice_type` and
   `Part.instrument` (additive, at most one of them set). The voice range
   check uses `Part.voice_type` when it is set; it falls back to the part name
@@ -211,10 +219,10 @@ field.
 ## Where it fits
 
 Work packages: [survey packages](v2-work-packages.md#add-on-sheet-survey)
-(50 to 60), after the v2 pipeline switch.
+(50 to 61), after the v2 pipeline switch.
 
 - **v2** ([work packages](v2-work-packages.md)): metadata from the normal
   reading, parallel page reading, timing in the benchmark.
-- **v2 add-on** (packages 50 to 60): the survey with parts and instruments,
+- **v2 add-on** (packages 50 to 61): the survey with parts and instruments,
   skipped parts, the confirm step.
 - **v4:** reading presets.
