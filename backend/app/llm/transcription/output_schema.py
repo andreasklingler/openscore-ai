@@ -61,13 +61,13 @@ PitchText = Annotated[
 ]
 
 
-class _OutputModel(BaseModel):
+class OutputModel(BaseModel):
     """Base of all output models: immutable and strict about unknown fields."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
 
-class BoundingBoxOutput(_OutputModel):
+class BoundingBoxOutput(OutputModel):
     """A rectangle on the page, relative to the page: (0, 0) top left, (1, 1) bottom right."""
 
     x0: PageCoordinate
@@ -87,20 +87,20 @@ class BoundingBoxOutput(_OutputModel):
         return self
 
 
-class TimeSignatureOutput(_OutputModel):
+class TimeSignatureOutput(OutputModel):
     """A printed time signature: 3/4 is beats 3, beat_unit 4."""
 
     beats: int = Field(ge=MINIMUM_BEATS)
     beat_unit: BeatUnit
 
 
-class KeySignatureOutput(_OutputModel):
+class KeySignatureOutput(OutputModel):
     """A printed key signature: sharps positive, flats negative."""
 
     fifths: int = Field(ge=ALLOWED_FIFTHS[0], le=ALLOWED_FIFTHS[-1])
 
 
-class NoteAlternativeOutput(_OutputModel):
+class NoteAlternativeOutput(OutputModel):
     """Another reading of the event: as this note."""
 
     kind: Literal["note"]
@@ -111,7 +111,7 @@ class NoteAlternativeOutput(_OutputModel):
     confidence: Confidence
 
 
-class RestAlternativeOutput(_OutputModel):
+class RestAlternativeOutput(OutputModel):
     """Another reading of the event: as this rest."""
 
     kind: Literal["rest"]
@@ -124,7 +124,7 @@ class RestAlternativeOutput(_OutputModel):
 type AlternativeOutput = NoteAlternativeOutput | RestAlternativeOutput
 
 
-class NoteOutput(_OutputModel):
+class NoteOutput(OutputModel):
     """A note, as best guess, with other readings where unsure."""
 
     kind: Literal["note"]
@@ -137,7 +137,7 @@ class NoteOutput(_OutputModel):
     alternatives: tuple[AlternativeOutput, ...]
 
 
-class RestOutput(_OutputModel):
+class RestOutput(OutputModel):
     """A rest, as best guess, with other readings where unsure."""
 
     kind: Literal["rest"]
@@ -152,7 +152,7 @@ class RestOutput(_OutputModel):
 type EventOutput = NoteOutput | RestOutput
 
 
-class MeasureOutput(_OutputModel):
+class MeasureOutput(OutputModel):
     """One measure. Signatures and clef only where printed in this measure, otherwise null.
 
     A multi-measure rest (a thick bar with a number like 3) is one measure here, with one
@@ -181,7 +181,7 @@ class MeasureOutput(_OutputModel):
                 raise ValueError(message)
 
 
-class PageTranscriptionOutput(_OutputModel):
+class PageTranscriptionOutput(OutputModel):
     """All measures on the page in reading order: top system first, left to right."""
 
     measures: tuple[MeasureOutput, ...]
