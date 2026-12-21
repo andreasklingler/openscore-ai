@@ -38,6 +38,9 @@ flowchart TD
 - **Layout.** Finds the systems on a page, the staves in each system with
   their boxes, and the bar line positions per system. Image analysis first
   ([A2](assumptions.md)); the AI only where that fails.
+- **Sheet survey** (add-on, [sheet survey](sheet-survey.md)): metadata and
+  the part list from page 1, optionally confirmed by the user, who can also
+  skip parts.
 - **Assign staves to parts.** The first system names the parts (labels like
   "Sopran", "Alt"). Later systems take the same order. The result is one
   `StaffAssignment` per staff.

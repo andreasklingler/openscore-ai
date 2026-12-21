@@ -23,6 +23,8 @@ plan, and this page and the version pages are updated first.
 | A12 | A cheap model for the first pass plus the escalation ladder is about as accurate as reading everything with a strong model, at a fraction of the cost | [benchmark](#benchmarking-cost-and-quality) both on the evaluation set | read with the stronger model from the start where the cheap one fails most | every version |
 | A13 | The score model takes every new feature as an additive change | each version's model spec is reviewed against the rule | a score format version bump with a named upgrade function | every version |
 | A14 | Where a part sheet and the score differ, at least one reading is wrong, and most remaining errors show up this way | share of disagreements that are real errors, and share of the score's errors found | use part sheets only to raise confidence where they agree | v5 |
+| A15 | A small model with low effort reads metadata, part list and features reliably from page 1 | survey output vs answer keys | survey only metadata; parts from the v2 layout stage | [sheet survey](sheet-survey.md) |
+| A16 | Skipped parts cut reading time per page in proportion to the staves left out | seconds and tokens per page, reading all parts vs choir only | read all parts and filter afterwards; use the other speed levers | [sheet survey](sheet-survey.md) |
 
 ## How tests run
 
@@ -47,8 +49,9 @@ there is no fixed price per page; each version picks its setup by numbers.
   step (first pass, escalation, review layers), whole page vs system crops,
   escalation on or off.
 - The report gives, per setup, the evaluation measures (`event_error_rate`,
-  `pitch_accuracy`, `length_accuracy`) and the cost: tokens and the price per
-  page from the provider's current price list.
+  `pitch_accuracy`, `length_accuracy`), the cost (tokens and the price per
+  page from the provider's current price list) and the reading time in
+  seconds per page.
 - A version takes the cheapest setup that meets its exit criteria. The
   sheet's token budget (`SheetBudget`) stays as a safety limit against
   runaway costs, set well above what the chosen setup needs.
