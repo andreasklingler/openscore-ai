@@ -29,12 +29,16 @@ evaluation run.
   `BarLinePosition` (boxes relative to the page, like `BoundingBox`) in
   `app/domain/layout.py`. The layout of each page is **stored with the
   page**, so checks can read it on every review run.
-- **Every system shows every part, one staff each.** Parts left out of a
-  system come in v3. Part *k* is the *k*-th staff of every system. Names come
-  from the first system's labels (`Soprano`, `S.`), else `Part 1`,
-  `Part 2`, ... A page whose systems have different staff counts gets a page
-  issue; without a usable layout the page is read without a layout hint and
-  the AI's own staff numbering is used.
+- **Every system shows every part, one staff each.** Part *k* is the *k*-th
+  staff of every system. Names come from the first system's labels
+  (`Soprano`, `S.`), else `Part 1`, `Part 2`, ... A page whose systems have
+  different staff counts gets a page issue; without a usable layout the page
+  is read without a layout hint and the AI's own staff numbering is used.
+  Parts left out of a system come in [v3](v3-shared-staves.md), which maps
+  parts per system by labels, clefs and the previous system. That also
+  settles the [layout open points](../modules/layout.md#open-points) on a
+  system, or a first system, that leaves out a resting part. Until then such
+  systems are mapped by position and marked as guesses.
 - **Unequal measure counts.** A `Score` needs the same measure count in
   every part. Where one staff of a system has fewer measures than the
   others, page conversion (WP33) pads it **at the end of that staff in that
