@@ -114,6 +114,8 @@ flowchart TD
 
 ### Parts and instruments
 
+The types built so far are in the [survey module](../modules/survey.md).
+
 The survey says, for every staff position of the first system, who plays or
 sings it (Andreas, 2026-12-21). A staff can hold one or two performers (S/A
 on one staff), and several staves can belong to one performer (piano or
@@ -122,10 +124,10 @@ organ on a grand staff).
 | Field (per staff) | Example | Note |
 |---|---|---|
 | `printed_label` | "Sopran Alt", "S. A.", "Orgel", none | as written, if anything |
-| `performers` | one or two entries, each with `performer_kind` (`voice`, `instrument`, `unknown`), `voice_type` (`soprano`, the existing `VoiceType`) or `instrument` (new StrEnum `Instrument`: common choir and orchestra instruments, piano, organ, `other`) | two entries for a shared staff such as S/A, upper voice first |
+| `performers` | one or two entries, each with `performer_kind` (`voice`, `instrument`, `unknown`), `voice_type` (`soprano`, the existing `VoiceType`) or `instrument` (new StrEnum `Instrument`: common choir and orchestra instruments, piano, organ, `other`) | two entries for a shared staff such as S/A, upper voice first; no `voice_type` for a voice that is none of the four, such as a baritone |
 | `brace_group` | the same number on both piano staves | staves of one keyboard part |
 | `is_pedal` | true for an organ pedal staff | a bass-clef staff labelled "Ped." or sitting right below an organ brace group; it joins that group |
-| `clef` | `treble` | what the AI sees at the first system |
+| `clef` | `treble` | what the AI sees at the first system; none when missing, unclear or another clef (percussion) |
 | `confidence` | 0 to 1 | low when guessed without a label |
 
 - Without a label, the AI guesses from clef, range and the position in the
