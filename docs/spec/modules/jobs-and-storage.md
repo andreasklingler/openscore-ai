@@ -51,7 +51,7 @@ the image hashes, which would make stored AI results miss and cost new calls.
 | Table | Holds |
 |---|---|
 | `jobs` | id, upload file name, PDF hash, `JobState`, `JobFailureReason`, page count, tokens used, recovery count, created and updated times |
-| `pages` | job id, page number (unique together), image hash, `PageStatus`, `PageFailureReason`, retry recovery count |
+| `pages` | job id, page number (unique together), image hash, `PageStatus`, `PageFailureReason`, retry recovery count, [page layout](layout.md#stored-layout) as JSON (empty until stored) |
 | `stored_transcriptions` | cache key (unique), AI output JSON text, schema version, provenance |
 | `score_versions` | job id, version, score format version, stored score JSON, created time |
 | `review_decisions` | job id, issue id, kind, version seen by the user, version produced (if accepted), accepted edits as JSON, order |
@@ -72,7 +72,8 @@ the image hashes, which would make stored AI results miss and cost new calls.
   the score format version and follow the same upgrade rules.
 - **Score format version**: the score JSON carries its own version, because
   Alembic doesn't migrate JSON contents. Old versions get a named upgrade
-  function when the format changes.
+  function when the format changes. The page layout JSON carries a **layout
+  format version** of its own, with the same rules.
 - Sheet contents live only in files and these tables, never in logs.
 
 ## Worker

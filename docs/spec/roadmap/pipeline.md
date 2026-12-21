@@ -73,7 +73,7 @@ flowchart LR
 | Layout | every system has the expected staff groups; staves in a system have the same number of bar lines | a missed or invented staff or bar line | v2 |
 | Layout | every staff is assigned to exactly one part; part order is the same in every system | wrong part mapping | v2 |
 | Layout | clef and key signature at a system start match the part's previous ones | a staff given to the wrong part | v2, v3 |
-| Reading | each staff has as many measures as the layout found bar lines (only meaningful where the bar lines were found by image analysis, not given to the AI in the prompt) | measures merged or split by the AI | v2 |
+| Reading | each staff has as many measures as the layout's `measure_count` for it (bar lines found, see the [layout module](../modules/layout.md#how-bar-lines-are-found); only meaningful where the bar lines were found by image analysis, not given to the AI in the prompt) | measures merged or split by the AI | v2 |
 | Reading | each voice fills its measure (v1 check, per voice) | rhythm errors | v1 |
 | Reading | notes that sound at the same time in different staves sit at about the same horizontal position on the page | a wrong duration earlier in the measure | v2 |
 | Reading | key signatures agree across parts (after transposition, from v7) | a misread key or a wrong instrument transposition | v2, v7 |

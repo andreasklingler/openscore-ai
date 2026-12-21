@@ -2,7 +2,8 @@
 
 The domain constructors check every invariant again when a stored score is turned back into a
 `Score`, because data from the database is boundary data. The reading and key signature
-conversions are public, because stored score edits contain readings and key signatures too.
+conversions are public, because stored score edits contain readings and key signatures too; the
+bounding box conversions are public, because stored page layouts contain boxes.
 """
 
 from typing import assert_never
@@ -131,10 +132,6 @@ def _stored_duration_from_duration(duration: Duration) -> StoredDuration:
 
 
 def _stored_provenance_from_provenance(provenance: Provenance) -> StoredProvenance:
-    bounding_box = provenance.bounding_box
-    stored_bounding_box = StoredBoundingBox(
-        x0=bounding_box.x0, y0=bounding_box.y0, x1=bounding_box.x1, y1=bounding_box.y1
-    )
     stored_alternatives = tuple(
         StoredAlternativeReading(
             reading=stored_event_reading_from_event_reading(alternative.reading),
@@ -144,11 +141,18 @@ def _stored_provenance_from_provenance(provenance: Provenance) -> StoredProvenan
     )
     return StoredProvenance(
         page_number=provenance.page_number,
-        bounding_box=stored_bounding_box,
+        bounding_box=stored_bounding_box_from_bounding_box(provenance.bounding_box),
         confidence=provenance.confidence,
         alternative_readings=stored_alternatives,
         system_number=provenance.system_number,
         origin=provenance.origin,
+    )
+
+
+def stored_bounding_box_from_bounding_box(bounding_box: BoundingBox) -> StoredBoundingBox:
+    """Convert a box on the page to its stored model."""
+    return StoredBoundingBox(
+        x0=bounding_box.x0, y0=bounding_box.y0, x1=bounding_box.x1, y1=bounding_box.y1
     )
 
 
@@ -274,10 +278,6 @@ def _duration_from_stored_duration(stored_duration: StoredDuration) -> Duration:
 
 
 def _provenance_from_stored_provenance(stored_provenance: StoredProvenance) -> Provenance:
-    stored_box = stored_provenance.bounding_box
-    bounding_box = BoundingBox(
-        x0=stored_box.x0, y0=stored_box.y0, x1=stored_box.x1, y1=stored_box.y1
-    )
     alternatives = tuple(
         AlternativeReading(
             reading=event_reading_from_stored_event_reading(stored_alternative.reading),
@@ -287,7 +287,7 @@ def _provenance_from_stored_provenance(stored_provenance: StoredProvenance) -> P
     )
     return Provenance(
         page_number=stored_provenance.page_number,
-        bounding_box=bounding_box,
+        bounding_box=bounding_box_from_stored_bounding_box(stored_provenance.bounding_box),
         confidence=stored_provenance.confidence,
         alternative_readings=alternatives,
         system_number=stored_provenance.system_number,
@@ -334,3 +334,12 @@ def key_signature_from_stored_key_signature(
     if stored_key_signature is None:
         return None
     return KeySignature(fifths=stored_key_signature.fifths)
+
+
+def bounding_box_from_stored_bounding_box(stored_box: StoredBoundingBox) -> BoundingBox:
+    """Convert a stored box back to the domain, which checks it lies on the page.
+
+    Raises:
+        InvalidDomainValueError: If the box is empty or lies outside the page.
+    """
+    return BoundingBox(x0=stored_box.x0, y0=stored_box.y0, x1=stored_box.x1, y1=stored_box.y1)
