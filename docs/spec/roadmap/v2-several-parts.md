@@ -85,7 +85,8 @@ extends the existing `check_extreme_pitch`).
 ## Export
 
 MusicXML with several parts (already supported by music21); MIDI with one
-track per part.
+track per voice line, named after its part, so each voice can be muted or
+played alone.
 
 ## Evaluation and exit criteria
 
