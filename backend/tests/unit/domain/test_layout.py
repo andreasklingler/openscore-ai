@@ -1,6 +1,6 @@
 import pytest
 
-from app.domain.layout import PageLayout, StaffLayout, SystemLayout
+from app.domain.layout import BarLinePosition, PageLayout, StaffLayout, SystemLayout
 from app.domain.score.provenance import BoundingBox
 from app.domain.validation import InvalidDomainValueError
 
@@ -95,3 +95,82 @@ def test_staff_number_below_one_is_rejected() -> None:
 def test_system_number_below_one_is_rejected() -> None:
     with pytest.raises(InvalidDomainValueError, match="system_number"):
         _system(system_number=0, top=0.1, staff_count=1)
+
+
+def _bar_line_at(*, x: float, is_joined_to_staff_below: bool = False) -> BarLinePosition:
+    return BarLinePosition(
+        box=BoundingBox(x0=x, y0=0.1, x1=x + 0.002, y1=0.15),
+        is_joined_to_staff_below=is_joined_to_staff_below,
+    )
+
+
+def _staff_with_bar_lines(
+    *, bar_lines: tuple[BarLinePosition, ...], ends_with_bar_line: bool
+) -> StaffLayout:
+    return StaffLayout(
+        staff_number=1,
+        box=BoundingBox(x0=0.1, y0=0.1, x1=0.9, y1=0.15),
+        bar_lines=bar_lines,
+        ends_with_bar_line=ends_with_bar_line,
+    )
+
+
+def test_each_bar_line_ends_a_measure_and_the_music_after_the_last_is_one_more() -> None:
+    staff = _staff_with_bar_lines(
+        bar_lines=(_bar_line_at(x=0.3), _bar_line_at(x=0.6)), ends_with_bar_line=False
+    )
+
+    assert staff.measure_count == 3
+
+
+def test_a_closing_bar_line_leaves_no_measure_after_it() -> None:
+    staff = _staff_with_bar_lines(
+        bar_lines=(_bar_line_at(x=0.3), _bar_line_at(x=0.89)), ends_with_bar_line=True
+    )
+
+    assert staff.measure_count == 2
+
+
+def test_a_staff_without_bar_lines_is_one_measure() -> None:
+    staff = _staff(staff_number=1, top=0.1)
+
+    assert staff.measure_count == 1
+
+
+def test_a_staff_without_bar_lines_cannot_end_with_one() -> None:
+    with pytest.raises(InvalidDomainValueError, match="without bar lines"):
+        _staff_with_bar_lines(bar_lines=(), ends_with_bar_line=True)
+
+
+def test_bar_lines_must_be_ordered_from_left_to_right() -> None:
+    bar_lines = (_bar_line_at(x=0.6), _bar_line_at(x=0.3))
+
+    with pytest.raises(InvalidDomainValueError, match="left to right"):
+        _staff_with_bar_lines(bar_lines=bar_lines, ends_with_bar_line=False)
+
+
+def test_overlapping_bar_lines_are_rejected() -> None:
+    bar_lines = (_bar_line_at(x=0.3), _bar_line_at(x=0.301))
+
+    with pytest.raises(InvalidDomainValueError, match="left to right"):
+        _staff_with_bar_lines(bar_lines=bar_lines, ends_with_bar_line=False)
+
+
+def test_bar_lines_of_the_bottom_staff_cannot_join_a_staff_below() -> None:
+    bottom_staff = StaffLayout(
+        staff_number=2,
+        box=BoundingBox(x0=0.1, y0=0.2, x1=0.9, y1=0.25),
+        bar_lines=(_bar_line_at(x=0.5, is_joined_to_staff_below=True),),
+    )
+    staves = (_staff(staff_number=1, top=0.1), bottom_staff)
+
+    with pytest.raises(InvalidDomainValueError, match="bottom staff"):
+        SystemLayout(system_number=1, staves=staves)
+
+
+def test_page_layout_with_bar_lines_must_say_they_were_searched() -> None:
+    staff = _staff_with_bar_lines(bar_lines=(_bar_line_at(x=0.3),), ends_with_bar_line=False)
+    system = SystemLayout(system_number=1, staves=(staff,))
+
+    with pytest.raises(InvalidDomainValueError, match="searched"):
+        PageLayout(systems=(system,), bar_lines_were_searched=False)
