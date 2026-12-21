@@ -143,7 +143,7 @@ Levers, cheapest first. Each is measured with the
 | Lever | Saves | Note |
 |---|---|---|
 | Lower reasoning effort | time and cost | `OPENSCORE_TRANSCRIPTION_REASONING_EFFORT` ([transcription module](../modules/transcription.md#transcription-stage)) |
-| Read pages in parallel | time only (wall clock) | v1 reads one page at a time by decision; a limit of N parallel calls (3 or 4) stays within rate limits; the budget can then overshoot by up to N calls instead of one |
+| Read pages in parallel | time only (wall clock) | built: 3 pages at once by default ([transcription module](../modules/transcription.md#reading-pages-in-parallel)); the budget can overshoot by up to 3 calls instead of one |
 | Skipped parts (v2), reading presets (v4) | time and cost | from this add-on |
 | Compact output schema (short keys, no repeated defaults) | time and cost | a new schema version; measured on the same sheets |
 | Smaller model for the survey and first pass | cost, often time | escalation ladder catches what it misses |

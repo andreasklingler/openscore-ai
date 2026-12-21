@@ -29,12 +29,16 @@ evaluation run.
   `BarLinePosition` (boxes relative to the page, like `BoundingBox`) in
   `app/domain/layout.py`. The layout of each page is **stored with the
   page**, so checks can read it on every review run.
-- **Every system shows every part, one staff each.** Parts left out of a
-  system come in v3. Part *k* is the *k*-th staff of every system. Names come
-  from the first system's labels (`Soprano`, `S.`), else `Part 1`,
-  `Part 2`, ... A page whose systems have different staff counts gets a page
-  issue; without a usable layout the page is read without a layout hint and
-  the AI's own staff numbering is used.
+- **Every system shows every part, one staff each.** Part *k* is the *k*-th
+  staff of every system. Names come from the first system's labels
+  (`Soprano`, `S.`), else `Part 1`, `Part 2`, ... A page whose systems have
+  different staff counts gets a page issue; without a usable layout the page
+  is read without a layout hint and the AI's own staff numbering is used.
+  Parts left out of a system come in [v3](v3-shared-staves.md), which maps
+  parts per system by labels, clefs and the previous system. That also
+  settles the [layout open points](../modules/layout.md#open-points) on a
+  system, or a first system, that leaves out a resting part. Until then such
+  systems are mapped by position and marked as guesses.
 - **Unequal measure counts.** A `Score` needs the same measure count in
   every part. Where one staff of a system has fewer measures than the
   others, page conversion (WP33) pads it **at the end of that staff in that
@@ -96,7 +100,7 @@ flowchart TD
 | 42 | **Export with parts**: MusicXML with one part per `Part` and its name; MIDI one track per part; title, composer and `date_text` in MusicXML `work`, `identification` and `credit` | [export module](../modules/export.md) | 36, 43 |
 | 43 | **Model fields for v2**: `Score.date_text`, `Provenance.system_number`, `Provenance.origin` (StrEnum `read`, `padded`; default `read`), all optional; stored score round trip (new optional fields keep the format version); date shown in the review title row | [score model module](../modules/score-model.md) | none |
 | 44 | **Evaluation with parts**: answer keys with several parts (one staff and voice each); lines paired by part position and voice number; report per part and in total, plus part mapping correct per system | [evaluation module](../modules/evaluation.md) | 26 |
-| 45 | **Parallel pages** (needs Andreas's OK: reverses the v1 decision "one page at a time"): `transcribe_sheet_pages` reads up to `OPENSCORE_TRANSCRIPTION_PARALLEL_PAGES` pages at once (default 3); progress and stored results per page unchanged; budget can overshoot by up to that many calls | [transcription module](../modules/transcription.md), [speed and cost](sheet-survey.md#speed-and-cost) | none |
+| 45 | **Parallel pages** (approved by Andreas, 2026-12-21; reverses the v1 decision "one page at a time"): `transcribe_sheet_pages` reads up to `OPENSCORE_TRANSCRIPTION_PARALLEL_PAGES` pages at once (default 3); progress and stored results per page unchanged; budget can overshoot by up to that many calls | [transcription module](../modules/transcription.md#reading-pages-in-parallel), [speed and cost](sheet-survey.md#speed-and-cost) | none |
 | 46 | **Timing in the report**: `TranscriptionRecord` stores the call's duration (migration); the report gives seconds and tokens per page, and cost per page from per-model prices in settings; one run per setup, chosen by command-line overrides | [benchmarking](assumptions.md#benchmarking-cost-and-quality) | 26 |
 | 47 | **Stored page layout**: `PageLayout` as JSON on the page row (layout format version, migration), repository read and write | [jobs and storage](../modules/jobs-and-storage.md#data) | 31, 32 |
 | 48 | **Cross-part checks**: padded measures (the low-confidence, measure-duration and missing-start-signatures checks skip them and the tie check skips ties into them, so one gap is one issue); measures per staff vs bar lines found; staves of a system have the same number of bar lines; key signatures agree across parts; clef and key at a system start match the part's previous ones | [pipeline checks](pipeline.md#checks-per-checkpoint) | 38 |
