@@ -1,3 +1,4 @@
+from dataclasses import replace
 from typing import get_args
 from uuid import UUID
 
@@ -117,6 +118,13 @@ def test_a_sheet_request_rejects_a_page_number_twice() -> None:
 
     with pytest.raises(InvalidDomainValueError, match="page numbers must be unique"):
         sheet_request(pages=(page, page))
+
+
+def test_a_sheet_request_reads_at_least_one_page_at_once() -> None:
+    request = sheet_request(pages=(SheetPage(page_number=1, png_bytes=b"png"),))
+
+    with pytest.raises(InvalidDomainValueError, match="parallel_pages must be at least 1"):
+        replace(request, parallel_pages=0)
 
 
 def test_a_sheet_request_ignores_progress_unless_told_otherwise() -> None:

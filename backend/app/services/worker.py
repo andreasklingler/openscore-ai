@@ -3,7 +3,7 @@
 One worker process runs next to the API (docs/adr/0002-job-queue-in-the-database.md). It
 polls the database and runs one piece of work at a time: a queued page retry first, because
 the user waits for it on the review screen, otherwise the oldest uploaded job. For a job it
-prepares the pages, reads them with the AI one at a time, assembles the score and saves it as
+prepares the pages, reads them with the AI, several at once, assembles the score and saves it as
 version 1 (see the worker in docs/spec/modules/jobs-and-storage.md). Page retries run in
 `app.services.page_retry`.
 """
@@ -245,7 +245,7 @@ class JobWorker:
         logger.info("Job %s prepared %d pages", job.id, len(page_images))
 
     def _transcribe_pages(self, job_id: JobId) -> None:
-        """Read the job's pages one at a time, then finish the job with the result.
+        """Read the job's pages, several at once, then finish the job with the result.
 
         Page statuses and the job's token count are stored while the pages are read, so the
         user sees progress and the budget holds across crashes.
@@ -262,6 +262,7 @@ class JobWorker:
                 token_limit=self._settings.sheet_token_limit,
             ),
             progress=JobPageProgress(job_id=job.id, session_factory=self._session_factory),
+            parallel_pages=self._settings.transcription_parallel_pages,
         )
         reading = self._sheet_transcription.transcribe_sheet_pages(request=request)
         result = self._event_loop_runner.run(reading)
