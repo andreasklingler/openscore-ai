@@ -44,8 +44,10 @@ logger = logging.getLogger(__name__)
 NO_SDK_RETRIES = 0
 SUCCESS_OUTCOME = "success"
 
-# OpenAI answers 429 with this code when the account's quota is used up: waiting won't help.
-QUOTA_EXHAUSTED_ERROR_CODE = "insufficient_quota"
+# OpenAI answers 429 with this marker when the account's quota or credits are used up: waiting
+# won't help. It comes as the error code, or as the error type with a more specific code such
+# as "credit_balance_exhausted" (seen on a prepaid account with no credits left).
+QUOTA_EXHAUSTED_MARKER = "insufficient_quota"
 
 # Statuses that may succeed when sent again; every other 4xx means the request itself is wrong.
 TRANSIENT_HTTP_STATUSES = frozenset(
@@ -208,7 +210,9 @@ def llm_error_from_status_error(*, error: APIStatusError) -> LlmCallError:
     """Map an HTTP error answer to a transient or a rejected-request error. Nothing was charged."""
     status_code = error.status_code
     is_server_error = status_code >= HTTPStatus.INTERNAL_SERVER_ERROR
-    is_quota_exhausted = error.code == QUOTA_EXHAUSTED_ERROR_CODE
+    is_quota_exhausted_code = error.code == QUOTA_EXHAUSTED_MARKER
+    is_quota_exhausted_type = error.type == QUOTA_EXHAUSTED_MARKER
+    is_quota_exhausted = is_quota_exhausted_code or is_quota_exhausted_type
     if is_quota_exhausted:
         return LlmRequestRejectedError(
             message="The OpenAI account's quota is used up.", usage=NO_TOKENS_USED
