@@ -1,42 +1,88 @@
-import { useId, useState } from 'react'
+import { useId } from 'react'
 
-import type { JobResponse, ReviewStateResponse } from '../../api/apiClient.ts'
-import { IssuePanel } from './IssuePanel.tsx'
+import type { DecisionKind, JobResponse, ReviewStateResponse } from '../../api/apiClient.ts'
+import { FinishReview } from './FinishReview.tsx'
+import { IssueActions } from './IssueActions.tsx'
+import { availableIssueActions } from './availableIssueActions.ts'
 import { pageHighlightOfIssue, scoreHighlightIdOfIssue } from './issueHighlights.ts'
-import { selectedIssueOf } from './issueSelection.ts'
+import { IssuePanel } from './IssuePanel.tsx'
 import { PageImageView } from './PageImageView.tsx'
 import { describePagesBeingReadAgain, pageNumbersBeingReadAgain } from './pagesBeingReadAgain.ts'
 import { RenderedScorePane } from './RenderedScorePane.tsx'
+import type { ReviewShortcut } from './reviewShortcuts.ts'
 import styles from './ReviewWorkspace.module.css'
-
-const FIRST_PAGE_NUMBER = 1
+import { useIssueSelection } from './useIssueSelection.ts'
+import { useReviewActions } from './useReviewActions.ts'
+import { useReviewShortcuts } from './useReviewShortcuts.ts'
 
 type ReviewWorkspaceProps = {
   job: JobResponse
   reviewState: ReviewStateResponse
 }
 
-/** The loaded review: page image beside the drawn score, issue panel below. */
+/** The loaded review: page image beside the drawn score, issue panel with its buttons below. */
 export function ReviewWorkspace({ job, reviewState }: ReviewWorkspaceProps) {
-  const [selectedIssueId, setSelectedIssueId] = useState<string | null>(null)
-  // A page the user browsed to with the page buttons; selecting an issue shows the issue's page.
-  const [browsedPageNumber, setBrowsedPageNumber] = useState<number | null>(null)
   const pageImageHeadingId = useId()
   const renderedScoreHeadingId = useId()
   const issuesHeadingId = useId()
-
   const openIssues = reviewState.open_issues
-  const selectedIssue = selectedIssueOf({ openIssues, selectedIssueId })
-  const shownPageNumber = browsedPageNumber ?? selectedIssue?.page_number ?? FIRST_PAGE_NUMBER
+  const selection = useIssueSelection(openIssues)
+  const reviewActions = useReviewActions(job.id)
+
+  const { selectedIssue } = selection
   const pageHighlight = selectedIssue === null ? null : pageHighlightOfIssue(selectedIssue)
   const highlightedElementId =
     selectedIssue === null ? null : scoreHighlightIdOfIssue(selectedIssue)
   const retriedPageNumbers = pageNumbersBeingReadAgain(job)
+  // Decisions, retries and finishing need `ready_for_review`; the backend answers 409 otherwise.
+  const isReadyForDecisions =
+    job.state === 'ready_for_review' &&
+    reviewState.job_state === 'ready_for_review' &&
+    !reviewActions.isPending
 
-  function selectIssue(issueId: string): void {
-    setSelectedIssueId(issueId)
-    setBrowsedPageNumber(null)
+  function decideSelectedIssue(kind: DecisionKind): void {
+    if (selectedIssue === null) {
+      return
+    }
+    const decidedIssueId = selectedIssue.issue_id
+    reviewActions.decideIssue(
+      { issueId: decidedIssueId, kind, scoreVersion: reviewState.score_version },
+      {
+        onSuccess: (reviewStateAfter) =>
+          selection.selectIssueAfterDecision({
+            decidedIssueId,
+            openIssuesAfter: reviewStateAfter.open_issues,
+          }),
+      },
+    )
   }
+
+  function retryPage(pageNumber: number): void {
+    reviewActions.retryPage(pageNumber)
+  }
+
+  function runShortcut(shortcut: ReviewShortcut): void {
+    if (shortcut === 'next_issue') {
+      selection.selectNeighbourIssue('next')
+      return
+    }
+    if (shortcut === 'previous_issue') {
+      selection.selectNeighbourIssue('previous')
+      return
+    }
+    if (selectedIssue === null || !isReadyForDecisions) {
+      return
+    }
+    const { canAccept, canKeep } = availableIssueActions(selectedIssue)
+    if (shortcut === 'accept' && canAccept) {
+      decideSelectedIssue('accept')
+    }
+    if (shortcut === 'keep' && canKeep) {
+      decideSelectedIssue('keep')
+    }
+  }
+
+  useReviewShortcuts(runShortcut)
 
   return (
     <>
@@ -50,10 +96,10 @@ export function ReviewWorkspace({ job, reviewState }: ReviewWorkspaceProps) {
           <h2 id={pageImageHeadingId}>Uploaded sheet</h2>
           <PageImageView
             jobId={job.id}
-            pageNumber={shownPageNumber}
+            pageNumber={selection.shownPageNumber}
             pageCount={job.page_count ?? job.pages.length}
             highlight={pageHighlight}
-            onShowPage={setBrowsedPageNumber}
+            onShowPage={selection.showPage}
           />
         </section>
         <section aria-labelledby={renderedScoreHeadingId}>
@@ -67,10 +113,27 @@ export function ReviewWorkspace({ job, reviewState }: ReviewWorkspaceProps) {
       </div>
       <section aria-labelledby={issuesHeadingId}>
         <h2 id={issuesHeadingId}>Issues</h2>
+        {reviewActions.actionError !== null && <p role="alert">{reviewActions.actionError}</p>}
         <IssuePanel
           openIssues={openIssues}
           selectedIssue={selectedIssue}
-          onSelectIssue={selectIssue}
+          onSelectIssue={selection.selectIssue}
+          issueActions={
+            selectedIssue !== null && (
+              <IssueActions
+                issue={selectedIssue}
+                isDisabled={!isReadyForDecisions}
+                onAccept={() => decideSelectedIssue('accept')}
+                onKeep={() => decideSelectedIssue('keep')}
+                onRetryPage={retryPage}
+              />
+            )
+          }
+        />
+        <FinishReview
+          failedPageNumbers={reviewState.failed_page_numbers}
+          isDisabled={!isReadyForDecisions}
+          onFinish={() => reviewActions.finishReview()}
         />
       </section>
     </>

@@ -14,12 +14,15 @@ function reviewHeading(uploadFileName: string | undefined): string {
 }
 
 /**
- * The review screen of one job (view only): the page image with the issue's spot, the score
- * drawn by Verovio with the issue's note or measure, and the open issues.
+ * The review screen of one job: the page image with the issue's spot, the score drawn by
+ * Verovio with the issue's note or measure, and the open issues to decide one by one.
  */
 export function ReviewPage({ jobId }: ReviewPageProps) {
   const jobQuery = useReviewedJob(jobId)
-  const reviewStateQuery = useReviewState(jobId)
+  const isReviewFinished = jobQuery.data?.state === 'reviewed'
+  // The review loads beside the job; for a job opened after finishing, its 409 is expected and
+  // not shown, because a finished job shows its downloads instead.
+  const reviewStateQuery = useReviewState({ jobId, isEnabled: !isReviewFinished })
   const loadError = jobQuery.error ?? reviewStateQuery.error
 
   return (

@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { type ReactNode, useId } from 'react'
 
 import type { ReviewIssueResponse } from '../../api/apiClient.ts'
 import { CurrentIssue } from './CurrentIssue.tsx'
@@ -9,6 +9,8 @@ type IssuePanelProps = {
   openIssues: readonly ReviewIssueResponse[]
   selectedIssue: ReviewIssueResponse | null
   onSelectIssue: (issueId: string) => void
+  /** The buttons that decide the selected issue. */
+  issueActions: ReactNode
 }
 
 function describeOpenIssueCount(openIssueCount: number): string {
@@ -19,14 +21,19 @@ function describeOpenIssueCount(openIssueCount: number): string {
 }
 
 /** The current issue and the list of all open issues; selecting one shows it in both views. */
-export function IssuePanel({ openIssues, selectedIssue, onSelectIssue }: IssuePanelProps) {
+export function IssuePanel({
+  openIssues,
+  selectedIssue,
+  onSelectIssue,
+  issueActions,
+}: IssuePanelProps) {
   const issueListHeadingId = useId()
   if (selectedIssue === null) {
-    return <p>No open issues. The score is ready to export.</p>
+    return <p>No open issues left. Finish the review to export the score.</p>
   }
   return (
     <div className={styles.panel}>
-      <CurrentIssue issue={selectedIssue} />
+      <CurrentIssue issue={selectedIssue}>{issueActions}</CurrentIssue>
       <section aria-labelledby={issueListHeadingId}>
         <h3 id={issueListHeadingId}>{describeOpenIssueCount(openIssues.length)}</h3>
         <ol className={styles.issueList} aria-label="Open issues">

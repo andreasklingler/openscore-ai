@@ -209,7 +209,7 @@ describe('ReviewPage', () => {
     renderReviewPage({ reviewState: sampleReviewState({ open_issues: [] }) })
 
     expect(
-      await screen.findByText('No open issues. The score is ready to export.'),
+      await screen.findByText('No open issues left. Finish the review to export the score.'),
     ).toBeInTheDocument()
     expect(screen.getByRole('img', { name: 'Page 1 of the uploaded sheet' })).toBeInTheDocument()
     expect(pageHighlight()).toBeNull()
@@ -274,7 +274,7 @@ describe('ReviewPage', () => {
     await vi.advanceTimersByTimeAsync(REVIEW_POLL_INTERVAL_MILLISECONDS)
 
     expect(
-      await screen.findByText('No open issues. The score is ready to export.'),
+      await screen.findByText('No open issues left. Finish the review to export the score.'),
     ).toBeInTheDocument()
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
   })
