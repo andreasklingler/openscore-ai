@@ -146,6 +146,8 @@ classDiagram
   `TRANSCRIPTION_TIMEOUT_SECONDS` (300), `TRANSCRIPTION_MAX_ATTEMPTS` (3),
   `TRANSCRIPTION_RETRY_BASE_DELAY_SECONDS` (2), `SHEET_TOKEN_LIMIT` (800000),
   `PAGE_RETRY_TOKEN_LIMIT` (120000, see [retrying a page](review.md#retrying-a-page)).
+  `LLM_MODEL_PRICES` (empty) only prices the evaluation report, see
+  [reading time and cost](evaluation.md#reading-time-and-cost).
 
 ## Output schema
 

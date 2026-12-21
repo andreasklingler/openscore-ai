@@ -36,7 +36,8 @@ path.
 One run reads with one setup. To compare setups, run once per setup;
 `--model`, `--reasoning-effort` (`none`, `minimal`, `low`, `medium`, `high`)
 and `--temperature` override the transcription settings for that run only, so
-`.env` stays as it is. The overrides are validated like the settings
+`.env` stays as it is. The value `unset` leaves the effort or the temperature
+out of the call, as an empty setting does. The overrides are validated like the settings
 (`SetupOverrides`, Pydantic); an invalid one stops the command with a message.
 
 ## Flow

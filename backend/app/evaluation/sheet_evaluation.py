@@ -66,6 +66,7 @@ class ComparedSheet:
     comparison: ScoreComparison
     flagged_issue_count: int
     tokens_used: int
+    # Empty by default, the cost of a sheet that read no page; every reading site passes it.
     page_costs: tuple[PageReadingCost, ...] = ()
 
 
@@ -86,6 +87,7 @@ class FailedSheet:
     failure_reason: JobFailureReason
     answer_key_event_count: int
     tokens_used: int
+    # Empty by default, the cost of a sheet that read no page; every reading site passes it.
     page_costs: tuple[PageReadingCost, ...] = ()
 
 
@@ -137,6 +139,7 @@ class SheetEvaluator:
                 failure_reason=JobFailureReason.PDF_UNREADABLE,
                 answer_key_event_count=_event_count(answer_key),
                 tokens_used=NO_TOKENS,
+                page_costs=(),
             )
         result = await self._transcribe_pages(sheet_pages)
         return await self._outcome_of_transcription(

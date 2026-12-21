@@ -5,13 +5,9 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from sqlalchemy import Engine, text
-from sqlalchemy.orm import Session
 
 from app.storage.database import MIGRATIONS_DIRECTORY, create_database_engine
-from app.storage.stored_transcription_repository import (
-    StoredTranscriptionRepository,
-    cache_key_text,
-)
+from app.storage.stored_transcription_repository import cache_key_text
 from tests.sample_transcriptions import sample_cache_key
 
 REVISION_BEFORE_CALL_DURATION = "0007"
@@ -75,13 +71,13 @@ def test_upgrade_keeps_answers_stored_before_and_leaves_their_duration_unknown(
 
     command.upgrade(config=alembic_config, revision=REVISION_WITH_CALL_DURATION)
 
-    with Session(engine) as session:
-        record = StoredTranscriptionRepository(session=session).find_transcription(
-            sample_cache_key()
-        )
-    assert record is not None
-    assert record.call_duration_seconds is None
-    assert record.input_tokens == 100
+    # Raw SQL, not the repository: the repository maps the columns of the latest revision.
+    with engine.connect() as connection:
+        call_duration_seconds, input_tokens = connection.execute(
+            text("SELECT call_duration_seconds, input_tokens FROM stored_transcriptions")
+        ).one()
+    assert call_duration_seconds is None
+    assert input_tokens == 100
 
 
 def test_downgrade_removes_the_duration_and_keeps_the_rows(

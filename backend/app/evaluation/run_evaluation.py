@@ -1,7 +1,8 @@
 """Command-line evaluation run: `python -m app.evaluation.run_evaluation` from `backend/`.
 
 `--model`, `--reasoning-effort` and `--temperature` override the transcription settings for
-one run, so each setup to compare gets its own run and report without editing `.env`.
+one run, so each setup to compare gets its own run and report without editing `.env`. The
+value `unset` leaves the effort or the temperature out of the call, as an empty setting does.
 
 Reads every sheet of the evaluation set (`OPENSCORE_EVALUATION_DIRECTORY`) with the app's own
 reading code and settings, compares it with its answer key, prints a table and writes the
@@ -21,6 +22,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy.orm import Session, sessionmaker
@@ -59,8 +61,20 @@ MISSING_DIRECTORY_MESSAGE = (
     "Set OPENSCORE_EVALUATION_DIRECTORY to the folder of the evaluation set "
     "(docs/spec/modules/evaluation.md)."
 )
-REASONING_EFFORT_NAMES = tuple(effort.value for effort in ReasoningEffort)
-"""The efforts `--reasoning-effort` accepts, the same as the setting's."""
+UNSET = "unset"
+"""The command-line value that leaves the effort or the temperature out of the call."""
+type Unset = Literal["unset"]
+REASONING_EFFORT_CHOICES = (*(effort.value for effort in ReasoningEffort), UNSET)
+"""The values `--reasoning-effort` accepts: the setting's efforts, or `unset`."""
+
+
+type Temperature = Annotated[float, Field(ge=0, le=HIGHEST_TEMPERATURE)]
+"""A temperature within the setting's bounds."""
+MODEL_SETTING = "transcription_model"
+REASONING_EFFORT_SETTING = "transcription_reasoning_effort"
+TEMPERATURE_SETTING = "transcription_temperature"
+OVERRIDDEN_SETTINGS = (MODEL_SETTING, REASONING_EFFORT_SETTING, TEMPERATURE_SETTING)
+"""The `AppSettings` fields the command line can replace."""
 
 
 class SetupOverrides(BaseModel):
@@ -70,15 +84,16 @@ class SetupOverrides(BaseModel):
 
     Attributes:
         model: The model that reads the pages.
-        reasoning_effort: How long a reasoning model thinks before it answers.
-        temperature: The sampling temperature.
+        reasoning_effort: How long a reasoning model thinks before it answers; `unset` leaves
+            it out of the call.
+        temperature: The sampling temperature; `unset` leaves it out of the call.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     model: str | None = Field(default=None, min_length=1)
-    reasoning_effort: ReasoningEffortName | None = None
-    temperature: float | None = Field(default=None, ge=0, le=HIGHEST_TEMPERATURE)
+    reasoning_effort: Unset | ReasoningEffortName | None = None
+    temperature: Unset | Temperature | None = None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -180,9 +195,13 @@ def setup_overrides_from_arguments(arguments: Sequence[str]) -> SetupOverrides:
     )
     parser.add_argument("--model", help="the model that reads the pages")
     parser.add_argument(
-        "--reasoning-effort", choices=REASONING_EFFORT_NAMES, help="how long the model thinks"
+        "--reasoning-effort",
+        choices=REASONING_EFFORT_CHOICES,
+        help="how long the model thinks; unset leaves it out of the call",
     )
-    parser.add_argument("--temperature", type=float, help="the sampling temperature")
+    parser.add_argument(
+        "--temperature", help="the sampling temperature; unset leaves it out of the call"
+    )
     parsed_arguments = parser.parse_args(arguments)
     try:
         return SetupOverrides.model_validate(vars(parsed_arguments))
@@ -191,16 +210,29 @@ def setup_overrides_from_arguments(arguments: Sequence[str]) -> SetupOverrides:
 
 
 def settings_with_overrides(*, settings: AppSettings, overrides: SetupOverrides) -> AppSettings:
-    """Replace the transcription settings the command line sets, keeping all others."""
-    setting_updates: dict[str, str | float] = {}
+    """Replace the transcription settings the command line sets, keeping all others.
+
+    `unset` becomes None, which leaves the effort or the temperature out of the call.
+    """
+    setting_updates: dict[str, str | float | None] = {}
     if overrides.model is not None:
-        setting_updates["transcription_model"] = overrides.model
+        setting_updates[MODEL_SETTING] = overrides.model
     if overrides.reasoning_effort is not None:
-        setting_updates["transcription_reasoning_effort"] = overrides.reasoning_effort
+        setting_updates[REASONING_EFFORT_SETTING] = _none_if_unset(overrides.reasoning_effort)
     if overrides.temperature is not None:
-        setting_updates["transcription_temperature"] = overrides.temperature
-    # The overrides are validated already, so copying without validation is safe.
+        setting_updates[TEMPERATURE_SETTING] = _none_if_unset(overrides.temperature)
+    # The overrides are validated already, so copying without validation is safe. A unit test
+    # checks that the setting names exist, because `model_copy` would accept any name.
     return settings.model_copy(update=setting_updates)
+
+
+def _none_if_unset[OverrideValue: str | float](
+    value: OverrideValue | Unset,
+) -> OverrideValue | None:
+    """Turn `unset` into None, the setting's "leave it out of the call"."""
+    if value == UNSET:
+        return None
+    return value
 
 
 def main(arguments: Sequence[str] = ()) -> None:

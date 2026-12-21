@@ -7,10 +7,10 @@ Looking up and storing results is the transcription service's job.
 """
 
 import logging
-import time
 from asyncio import sleep
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from time import perf_counter
 
 from pydantic import ValidationError
 
@@ -229,14 +229,14 @@ async def _run_attempt(*, attempt: _Attempt, client: LlmClient) -> StoredTranscr
     """Call the model once, record the tokens and validate the output."""
     _log_attempt_start(attempt=attempt)
     budget = attempt.page_request.budget
-    call_started_at = time.perf_counter()
+    call_started_at = perf_counter()
     try:
         response = await client.complete(request=attempt.llm_request)
     except LlmCallError as error:
         budget.record_usage(usage=error.usage)
         _log_attempt_outcome(attempt=attempt, outcome=type(error).__name__)
         raise
-    call_duration_seconds = time.perf_counter() - call_started_at
+    call_duration_seconds = perf_counter() - call_started_at
     budget.record_usage(usage=response.usage)
     try:
         output = page_output_from_text(output_text=response.output_text)

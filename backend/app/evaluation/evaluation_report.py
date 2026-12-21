@@ -186,7 +186,7 @@ def evaluation_totals(
     total_flagged_issues = sum(sheet.flagged_issue_count for sheet in compared_sheets)
     read_sheets = [*compared_sheets, *failed_sheets]
     total_tokens_used = sum(sheet.tokens_used for sheet in read_sheets)
-    every_page_cost = [page_cost for sheet in read_sheets for page_cost in sheet.page_costs]
+    page_costs = [page_cost for sheet in read_sheets for page_cost in sheet.page_costs]
     return EvaluationTotals(
         event_error_rate=_rate_or_none(part=total_edit_distance, whole=total_answer_key_events),
         pitch_accuracy=_rate_or_none(part=total_equal_pitches, whole=total_aligned_note_pairs),
@@ -194,7 +194,7 @@ def evaluation_totals(
         measure_count_difference=total_measure_count_difference,
         flagged_issue_count=total_flagged_issues,
         tokens_used=total_tokens_used,
-        reading=reading_cost_summary(page_costs=every_page_cost, price=price),
+        reading=reading_cost_summary(page_costs=page_costs, price=price),
     )
 
 
@@ -255,17 +255,19 @@ def _setup_line(run: EvaluationRunInfo) -> str:
 
 def _reading_table_lines(report: EvaluationReport) -> list[str]:
     """The reading time and cost table: a title, a header, a line per read sheet, the totals."""
-    named_readings = [(sheet.sheet_name, sheet.reading) for sheet in report.compared_sheets]
-    named_readings.extend((sheet.sheet_name, sheet.reading) for sheet in report.failed_sheets)
-    named_readings.append(("TOTAL", report.totals.reading))
     lines = [
         READING_TABLE_TITLE,
         _reading_table_row(("sheet", "pages", "seconds", "tokens", "cost USD")),
     ]
     lines.extend(
-        _reading_row(sheet_name=sheet_name, reading=reading)
-        for sheet_name, reading in named_readings
+        _reading_row(sheet_name=sheet.sheet_name, reading=sheet.reading)
+        for sheet in report.compared_sheets
     )
+    lines.extend(
+        _reading_row(sheet_name=sheet.sheet_name, reading=sheet.reading)
+        for sheet in report.failed_sheets
+    )
+    lines.append(_reading_row(sheet_name="TOTAL", reading=report.totals.reading))
     return lines
 
 

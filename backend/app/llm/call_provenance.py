@@ -28,6 +28,8 @@ class LlmCallProvenance:
     timestamp: datetime
     input_tokens: int
     output_tokens: int
+    # Defaults to None only so the field is an additive change: answers stored before it have no
+    # duration. The stage always sets it for a new call.
     call_duration_seconds: float | None = None
 
     def __post_init__(self) -> None:

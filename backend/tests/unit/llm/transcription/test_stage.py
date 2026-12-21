@@ -400,9 +400,7 @@ async def test_provenance_records_how_long_the_successful_call_took(
 ) -> None:
     # The clock is read once before and once after the call.
     clock_readings = iter([100.0, 112.5])
-    monkeypatch.setattr(
-        "app.llm.transcription.stage.time.perf_counter", lambda: next(clock_readings)
-    )
+    monkeypatch.setattr("app.llm.transcription.stage.perf_counter", lambda: next(clock_readings))
     client = ScriptedLlmClient(outcomes=[valid_response()])
     request = page_request(budget=roomy_budget(), settings=stage_settings())
 

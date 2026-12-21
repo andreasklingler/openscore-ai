@@ -74,6 +74,8 @@ class TranscriptionRecord:
     called_at: datetime
     input_tokens: int
     output_tokens: int
+    # Defaults to None only so the field is an additive change (answers stored before migration
+    # 0008 have no duration); every conversion passes it on explicitly.
     call_duration_seconds: float | None = None
 
     def __post_init__(self) -> None:

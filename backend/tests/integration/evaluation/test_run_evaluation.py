@@ -9,6 +9,7 @@ from app.core.config import AppSettings, ModelPrice
 from app.domain.jobs import JobFailureReason
 from app.evaluation.evaluation_report import EvaluationReport
 from app.evaluation.run_evaluation import (
+    OVERRIDDEN_SETTINGS,
     EvaluationDependencies,
     EvaluationRunResult,
     main,
@@ -337,7 +338,12 @@ def test_without_command_line_overrides_the_settings_stay(app_settings: AppSetti
 
 @pytest.mark.parametrize(
     "arguments",
-    [["--temperature", "3"], ["--model", ""], ["--reasoning-effort", "extreme"]],
+    [
+        ["--temperature", "3"],
+        ["--temperature", "warm"],
+        ["--model", ""],
+        ["--reasoning-effort", "extreme"],
+    ],
 )
 def test_an_invalid_command_line_setup_stops_the_command(arguments: list[str]) -> None:
     with pytest.raises(SystemExit):
@@ -361,3 +367,23 @@ def test_the_command_takes_the_setup_from_the_command_line(
     assert "Model gpt-6.3-astra" in capsys.readouterr().out
     [report_path] = (evaluation_directory / "results").iterdir()
     assert "gpt-6.3-astra-high" in report_path.name
+
+
+def test_unset_on_the_command_line_leaves_effort_and_temperature_out_of_the_call(
+    app_settings: AppSettings,
+) -> None:
+    settings = app_settings.model_copy(
+        update={"transcription_reasoning_effort": "high", "transcription_temperature": 0.0}
+    )
+    overrides = setup_overrides_from_arguments(
+        ["--reasoning-effort", "unset", "--temperature", "unset"]
+    )
+
+    overridden_settings = settings_with_overrides(settings=settings, overrides=overrides)
+
+    assert overridden_settings.transcription_reasoning_effort is None
+    assert overridden_settings.transcription_temperature is None
+
+
+def test_every_overridden_setting_is_a_setting() -> None:
+    assert set(OVERRIDDEN_SETTINGS) <= set(AppSettings.model_fields)
