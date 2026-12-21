@@ -23,7 +23,7 @@ class ProvenanceOrigin(StrEnum):
 
     Attributes:
         READ: Read from the page image.
-        PADDED: Added by assembly where a staff had fewer measures than the others of its
+        PADDED: Added by page conversion where a staff had fewer measures than the others of its
             system; nothing was read for it.
     """
 

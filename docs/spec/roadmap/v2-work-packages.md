@@ -37,9 +37,10 @@ evaluation run.
   the AI's own staff numbering is used.
 - **Unequal measure counts.** A `Score` needs the same measure count in
   every part. Where one staff of a system has fewer measures than the
-  others, assembly pads it **at the end of that staff in that system** with
-  empty measures whose `Provenance.origin` is `padded` (box: the staff's box
-  in that system); a check flags them.
+  others, page conversion (WP33) pads it **at the end of that staff in that
+  system** with empty measures whose `Provenance.origin` is `padded` (box: the
+  column at the staff's height, from the read measures; the layout's staff box
+  once WP37 has it); a check flags them.
 - **Element ids.** Format as in v1 (`P2-pg3-m5-v1-e4`). The measure number
   on a page counts measure *columns* after padding, so the n-th measure of
   every staff on a page has the same number, and ids line up across parts.
@@ -98,7 +99,7 @@ flowchart TD
 | 45 | **Parallel pages** (needs Andreas's OK: reverses the v1 decision "one page at a time"): `transcribe_sheet_pages` reads up to `OPENSCORE_TRANSCRIPTION_PARALLEL_PAGES` pages at once (default 3); progress and stored results per page unchanged; budget can overshoot by up to that many calls | [transcription module](../modules/transcription.md), [speed and cost](sheet-survey.md#speed-and-cost) | none |
 | 46 | **Timing in the report**: `TranscriptionRecord` stores the call's duration (migration); the report gives seconds and tokens per page, and cost per page from per-model prices in settings; one run per setup, chosen by command-line overrides | [benchmarking](assumptions.md#benchmarking-cost-and-quality) | 26 |
 | 47 | **Stored page layout**: `PageLayout` as JSON on the page row (layout format version, migration), repository read and write | [jobs and storage](../modules/jobs-and-storage.md#data) | 31, 32 |
-| 48 | **Cross-part checks**: padded measures; measures per staff vs bar lines found; staves of a system have the same number of bar lines; key signatures agree across parts; clef and key at a system start match the part's previous ones | [pipeline checks](pipeline.md#checks-per-checkpoint) | 38 |
+| 48 | **Cross-part checks**: padded measures (and the low-confidence check skips them); measures per staff vs bar lines found; staves of a system have the same number of bar lines; key signatures agree across parts; clef and key at a system start match the part's previous ones | [pipeline checks](pipeline.md#checks-per-checkpoint) | 38 |
 | 49 | **Review screen with parts**: issue list shows the part name and filters by part; rendered score shows all parts; highlight in the right staff; region highlight for system issues; tests with a two-part sample | [v2 review screen](v2-several-parts.md#review-screen) | 41, 42 |
 
 ## When v2 is done
