@@ -102,6 +102,9 @@ class AppSettings(BaseSettings):
     log_format: LogFormat = LogFormat.TEXT
     data_directory: Path = DEFAULT_DATA_DIRECTORY
     database_url: str = DEFAULT_DATABASE_URL
+    # The evaluation set, outside the repository (docs/spec/modules/evaluation.md). Only the
+    # command-line evaluation reads it; unset, that command stops with a clear message.
+    evaluation_directory: Path | None = None
     max_upload_bytes: int = Field(default=DEFAULT_MAX_UPLOAD_BYTES, gt=0)
     max_upload_pages: int = Field(default=DEFAULT_MAX_UPLOAD_PAGES, gt=0)
     page_render_dpi: int = Field(default=DEFAULT_PAGE_RENDER_DPI, gt=0)
@@ -157,10 +160,19 @@ class AppSettings(BaseSettings):
         default=DEFAULT_REVIEW_NOTE_HEAD_WRONG_POSITION_DISTANCE, gt=0
     )
 
-    @field_validator("transcription_temperature", "transcription_reasoning_effort", mode="before")
+    @field_validator(
+        "transcription_temperature",
+        "transcription_reasoning_effort",
+        "evaluation_directory",
+        mode="before",
+    )
     @classmethod
     def _read_empty_value_as_none(cls, value: object) -> object:
-        """Read an empty temperature or reasoning effort as "leave it out of the call"."""
+        """Read an empty value as "not set".
+
+        For the temperature and the reasoning effort, that leaves them out of the call. For the
+        evaluation directory, an empty path would otherwise mean the working directory.
+        """
         if value == "":
             return None
         return value

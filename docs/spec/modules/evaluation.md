@@ -10,7 +10,8 @@ runs the normal reading code on sheets whose correct transcription we know.
 
 Lives **outside the repository** (real sheets are personal and may be under
 copyright), in the folder named by the `evaluation_directory` setting
-(`OPENSCORE_EVALUATION_DIRECTORY`, a field in `app/core/config.py`):
+(`OPENSCORE_EVALUATION_DIRECTORY`, an optional field in `app/core/config.py`;
+unset or empty, the command stops with a message saying how to set it):
 
 ```
 evaluation/
@@ -23,6 +24,14 @@ evaluation/
 - v1: one part with one voice per answer key. The reader rejects other files
   with a clear error naming the sheet.
 - Start small: 3 to 10 sheets, a few pages each, mixing clean and messy ones.
+- Every folder except `results/` and hidden ones (`.git`) is a sheet, run in
+  name order. A folder
+  missing one of its two files is skipped with an error line, never quietly
+  left out.
+
+Run it from `backend/` with `python -m app.evaluation.run_evaluation`. It
+applies the database migrations first, prints the table and the report's
+path.
 
 ## Flow
 
@@ -71,6 +80,13 @@ flowchart TD
   and prompt costs nothing. A new prompt version or model means new calls, on
   purpose.
 - Rule checks run with the same `RuleCheckSettings` as the app, from config.
+  The note head check is not a rule check and is not counted here; its
+  numbers come with `note_head_flags`.
+- Pages are prepared with the worker's `page_images_from_pdf` and settings, so
+  page image hashes, and with them stored AI results, match the app's. A page
+  larger than the page size limit fails the sheet with `pdf_unreadable`, as in
+  the worker.
+- Each sheet gets its own in-memory `SheetBudget` of `sheet_token_limit`.
 
 ## Comparison level
 
@@ -138,7 +154,10 @@ goes on.
 |---|---|
 | Comparison types, `compared_score_from_score`, `compare_scores` | `domain/score_comparison.py` (pure) |
 | Answer key reader | `evaluation/answer_key.py`, the one other module allowed to import music21 (same file-level suppression; WP18 updates the notes in `backend/pyproject.toml` and `app/exporters/__init__.py`) |
-| Runner and report | `evaluation/run_evaluation.py`, command line |
+| Evaluation set on disk (sheet folders, file names) | `evaluation/evaluation_set.py` |
+| One sheet: read, compare, count issues; `ComparedSheet`, `FailedSheet`, `SkippedSheet` | `evaluation/sheet_evaluation.py` |
+| Report models (Pydantic, the JSON file), totals, file name, table | `evaluation/evaluation_report.py` |
+| Runner, command line | `evaluation/run_evaluation.py` |
 
 `evaluation/` is a top-level layer next to `services/`: it may use `services`,
 `llm`, `storage` and `domain`, and nothing imports it.
@@ -147,8 +166,13 @@ goes on.
 
 - Printed as a table and written to
   `results/<date>T<time>-<model>-<prompt version>.json` in the evaluation
-  folder, with `/`, `:` and spaces in names replaced by `-`. Never written into
-  the repository.
+  folder, with `/`, `:` and spaces in names replaced by `-`; the start time is
+  UTC with seconds, e.g. `2026-12-21T18-04-05-gpt-6.2-sol-transcription-v2.json`.
+  Never written into the repository.
+- JSON layout (`EvaluationReport`): `run` (start time, provider, model, prompt
+  version, schema version), `compared_sheets` (the per-sheet measures and
+  tokens), `failed_sheets` (failure code, answer-key events, tokens),
+  `skipped_sheet_names` and `totals`. Rates are `null` for "n/a".
 - Holds numbers only, plus model, prompt version, schema version and tokens
   used per sheet. Logs name only sheet folders and numbers, never page images
   or AI output.
