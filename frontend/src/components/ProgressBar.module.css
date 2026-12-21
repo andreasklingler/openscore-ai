@@ -1,0 +1,21 @@
+.track {
+  overflow: hidden;
+  width: 100%;
+  min-width: var(--space-12);
+  height: var(--space-1);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-track);
+}
+
+.fill {
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-accent);
+  transition: width 0.3s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fill {
+    transition: none;
+  }
+}

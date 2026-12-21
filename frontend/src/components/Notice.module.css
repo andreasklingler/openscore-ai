@@ -1,0 +1,33 @@
+.notice {
+  box-sizing: border-box;
+  width: 100%;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+}
+
+.notice > :first-child {
+  margin-top: 0;
+}
+
+.notice > :last-child {
+  margin-bottom: 0;
+}
+
+.error {
+  border-color: var(--color-bad);
+  background-color: var(--color-bad-soft);
+  color: var(--color-bad);
+}
+
+.warning {
+  border-color: var(--color-warn);
+  background-color: var(--color-warn-soft);
+  color: var(--color-warn);
+}
+
+.info {
+  border-color: var(--color-accent);
+  background-color: var(--color-accent-soft);
+  color: var(--color-accent);
+}

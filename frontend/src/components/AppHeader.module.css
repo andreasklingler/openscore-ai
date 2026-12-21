@@ -1,0 +1,38 @@
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-6);
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--space-12);
+  padding: var(--space-2) var(--space-6);
+  border-bottom: 1px solid var(--color-line);
+  background-color: var(--color-bar);
+}
+
+.wordmark {
+  color: var(--color-text);
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: var(--font-weight-strong);
+  line-height: var(--line-height-display);
+  text-decoration: none;
+}
+
+a.wordmark:hover {
+  color: var(--color-accent);
+}
+
+.content {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  align-items: center;
+}
+
+/* The last item sits on the right, also when it is the only one (the backend status). */
+.content > :last-child {
+  margin-left: auto;
+}
