@@ -112,6 +112,8 @@ def multi_staff_page_from_ai_output(
     """
     systems: list[PageSystem] = []
     first_column_number = FIRST_NUMBER_ON_PAGE
+    # The schema checked that systems are numbered 1, 2, ... without gaps, so the n-th group
+    # is system n.
     staff_outputs_of_systems = staff_outputs_by_system(staves=output.staves)
     for system_number, staff_outputs in enumerate(
         staff_outputs_of_systems, start=FIRST_SYSTEM_NUMBER
