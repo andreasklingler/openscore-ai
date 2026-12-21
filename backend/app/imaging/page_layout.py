@@ -1,10 +1,11 @@
-"""Group the staves of a page into systems.
+"""Group the staves of a page into systems and find the bar lines of each staff.
 
 Two neighbouring staves belong to one system when a stroke joins them: a bar line, or the line
 at the start of a system, drawn through the gap between them. Choir staves are often not joined,
 so the gap counts too: systems lie further apart than the staves inside a system. On a page whose
 gaps are all about the same and where no stroke joins two staves (a single melody line), each
-staff is a system of its own.
+staff is a system of its own. Once the systems are known, each staff's bar lines are found
+(`find_staff_bar_lines`), since a bar line may run on to the neighbouring staves of its system.
 """
 
 import itertools
@@ -22,7 +23,12 @@ from app.domain.layout import (
     SystemLayout,
 )
 from app.domain.score.provenance import BoundingBox
-from app.imaging.bar_lines import FoundBarLine, StaffInSystem, find_staff_bar_lines
+from app.imaging.bar_lines import (
+    LEAN_HALF_WIDTH_IN_SPACES,
+    FoundBarLine,
+    StaffInSystem,
+    find_staff_bar_lines,
+)
 from app.imaging.page_analysis import PageSize
 from app.imaging.page_pixels import InkMask
 from app.imaging.staff_geometry import (
@@ -48,7 +54,7 @@ JOINING_STROKE_INK_SHARE = 0.9
 JOINING_STROKE_MARGIN_IN_SPACES = 1
 """A joining stroke may lie this far left or right of the columns both staves cover."""
 
-JOINING_STROKE_HALF_WIDTH_IN_SPACES = 0.25
+JOINING_STROKE_HALF_WIDTH_IN_SPACES = LEAN_HALF_WIDTH_IN_SPACES
 """A leaning stroke may drift this far left or right while crossing the gap."""
 
 SYSTEM_GAP_RATIO = 1.5
@@ -70,14 +76,15 @@ class StaffGap:
 
 
 def page_layout_from_staves(*, ink: InkMask, staves: Sequence[Staff]) -> PageLayout:
-    """Group the staves of a page into systems.
+    """Group the staves of a page into systems and find the bar lines of each staff.
 
     Args:
         ink: The page's ink mask.
         staves: The page's staves from `find_staves`, top to bottom.
 
     Returns:
-        The page's systems, top to bottom; no systems if there are no staves.
+        The page's systems, top to bottom, with the bar lines of every staff; no systems if
+        there are no staves.
     """
     placed_staves = [
         PlacedStaff(staff=staff, extent=staff_extent(ink=ink, staff=staff)) for staff in staves
@@ -289,31 +296,45 @@ def _system_layout(
     *, ink: InkMask, system_number: int, placed_staves: Sequence[PlacedStaff]
 ) -> SystemLayout:
     """The system's staves with their boxes and bar lines, numbered from the top."""
+    staff_layouts = tuple(
+        _staff_layout(
+            ink=ink, staff_number=staff_index + FIRST_NUMBER, staff_in_system=staff_in_system
+        )
+        for staff_index, staff_in_system in enumerate(_staves_with_neighbours(placed_staves))
+    )
+    return SystemLayout(system_number=system_number, staves=staff_layouts)
+
+
+def _staves_with_neighbours(placed_staves: Sequence[PlacedStaff]) -> list[StaffInSystem]:
+    """Each staff of a system with the staves right above and below it in that system."""
+    staves_above: list[PlacedStaff | None] = [None, *placed_staves[:-1]]
+    staves_below: list[PlacedStaff | None] = [*placed_staves[1:], None]
+    return [
+        StaffInSystem(staff=placed_staff, staff_above=staff_above, staff_below=staff_below)
+        for placed_staff, staff_above, staff_below in zip(
+            placed_staves, staves_above, staves_below, strict=True
+        )
+    ]
+
+
+def _staff_layout(
+    *, ink: InkMask, staff_number: int, staff_in_system: StaffInSystem
+) -> StaffLayout:
+    """The staff's box and its bar lines, relative to the page."""
     page_height, page_width = ink.shape
     page_size = PageSize(width=page_width, height=page_height)
-    staff_layouts: list[StaffLayout] = []
-    for staff_index, placed_staff in enumerate(placed_staves):
-        staff_in_system = StaffInSystem(
-            staff=placed_staff,
-            staff_above=placed_staves[staff_index - 1] if staff_index > 0 else None,
-            staff_below=(
-                placed_staves[staff_index + 1] if staff_index + 1 < len(placed_staves) else None
-            ),
-        )
-        staff_bar_lines = find_staff_bar_lines(ink=ink, staff_in_system=staff_in_system)
-        bar_line_positions = tuple(
-            _bar_line_position(bar_line=bar_line, placed_staff=placed_staff, page_size=page_size)
-            for bar_line in staff_bar_lines.bar_lines
-        )
-        staff_layouts.append(
-            StaffLayout(
-                staff_number=staff_index + FIRST_NUMBER,
-                box=_staff_box(placed_staff=placed_staff, page_size=page_size),
-                bar_lines=bar_line_positions,
-                ends_with_bar_line=staff_bar_lines.ends_with_bar_line,
-            )
-        )
-    return SystemLayout(system_number=system_number, staves=tuple(staff_layouts))
+    placed_staff = staff_in_system.staff
+    staff_bar_lines = find_staff_bar_lines(ink=ink, staff_in_system=staff_in_system)
+    bar_line_positions = tuple(
+        _bar_line_position(bar_line=bar_line, placed_staff=placed_staff, page_size=page_size)
+        for bar_line in staff_bar_lines.bar_lines
+    )
+    return StaffLayout(
+        staff_number=staff_number,
+        box=_staff_box(placed_staff=placed_staff, page_size=page_size),
+        bar_lines=bar_line_positions,
+        ends_with_bar_line=staff_bar_lines.ends_with_bar_line,
+    )
 
 
 def _bar_line_position(

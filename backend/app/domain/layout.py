@@ -6,6 +6,7 @@ prompt can say how many systems and staves to fill, and checks can compare the A
 what the image shows. Boxes are relative to the page, like `BoundingBox` everywhere else.
 """
 
+import itertools
 from collections.abc import Sequence
 from dataclasses import dataclass
 
@@ -40,8 +41,9 @@ class StaffLayout:
     Attributes:
         staff_number: The staff's place in its system, 1 for the top staff.
         box: From the staff's left to its right end, and from its top line to its bottom line.
-        bar_lines: The bar lines that end a measure, left to right. A stroke at the staff's left
-            end (the line that opens a system) ends no measure and is not one of them.
+        bar_lines: The bar lines that end a measure, left to right, not overlapping. A stroke at
+            the staff's left end (the line that opens a system) ends no measure and is not one
+            of them.
         ends_with_bar_line: Whether the last bar line closes the staff: no music follows it.
     """
 
@@ -53,10 +55,10 @@ class StaffLayout:
     def __post_init__(self) -> None:
         """Check the staff number, the bar line order and that a closing bar line exists."""
         require_at_least(field_name="staff_number", value=self.staff_number, minimum=FIRST_NUMBER)
-        bar_line_lefts = [bar_line.box.x0 for bar_line in self.bar_lines]
-        if bar_line_lefts != sorted(bar_line_lefts):
-            message = "the bar lines of a staff must be ordered from left to right"
-            raise InvalidDomainValueError(message)
+        for left_bar_line, right_bar_line in itertools.pairwise(self.bar_lines):
+            if right_bar_line.box.x0 < left_bar_line.box.x1:
+                message = "the bar lines of a staff must be ordered from left to right, apart"
+                raise InvalidDomainValueError(message)
         if self.ends_with_bar_line and not self.bar_lines:
             message = "a staff without bar lines cannot end with a bar line"
             raise InvalidDomainValueError(message)

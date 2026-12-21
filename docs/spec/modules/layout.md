@@ -48,8 +48,11 @@ flowchart TD
   and groups them, in three steps; then finds the bar lines of each staff.
 - `imaging/bar_lines.py`: `find_staff_bar_lines(ink, staff_in_system)` for one
   staff with its neighbours in the system (`StaffInSystem`).
-- `imaging/staff_geometry.py`: line heights along a staff and leaning ink,
-  shared by both.
+- `imaging/staff_ink.py`: ink between a staff's lines (note head on a
+  stroke, music in a stretch of staff); rows within half the staff's measured
+  line thickness plus one row of a line's center are skipped as the line.
+- `imaging/staff_geometry.py`: line heights along a staff, leaning ink and
+  column ranges, shared by these modules.
 
 ## How staves are grouped into systems
 
@@ -95,8 +98,8 @@ All lengths are in the staff's own staff spaces.
    unless it runs on through 90% of the gap to the neighbouring staff of its
    system there. A stem of a note far outside the staff reaches out; a bar
    line drawn across the system joins.
-3. **No note head on it.** Rows between the staff lines (lines themselves
-   skipped) that are more than half a space wider than the stroke within
+3. **No note head on it.** Rows between the staff lines (the lines' own
+   rows skipped) that are more than half a space wider than the stroke within
    0.75 spaces of it, a quarter space of rows in a row, mean a filled note
    head sits on the stroke: a long stem, not a bar line.
 4. **Double bar lines.** Strokes at most one space apart are one bar line.
@@ -104,8 +107,8 @@ All lengths are in the staff's own staff spaces.
    end opens the system and ends no measure.
 6. **Closing bar line.** The last bar line closes the staff unless the stretch
    from half a space right of it to the staff's end has ink between the lines
-   (lines and a quarter space around them skipped) covering a quarter square
-   space or more.
+   (the lines' own rows skipped) covering 0.15 square spaces or more; a
+   whole rest hanging from a line covers about 0.4.
 
 | Staff | Bar lines | Measures |
 |---|---|---|
@@ -114,6 +117,10 @@ All lengths are in the staff's own staff spaces.
 | empty staff after the last bar line (printed paper) | all, closes the staff | one per bar line |
 | no bar line | none | 1 |
 | bar lines drawn through the whole system | joined to the staff below, except on the bottom staff | same in every staff |
+
+Checks on the reading (WP48) compare the measures read with `measure_count`,
+not with the number of bar lines: the opening line is left out and a closing
+bar line ends the last measure, so the two differ by design.
 
 ## Open points
 
@@ -135,5 +142,11 @@ All lengths are in the staff's own staff spaces.
   stem counts as a bar line. An accidental or note touching a bar line, or
   lyrics right below it, can hide the bar line. The measure count check
   (WP48) shows such misses; the evaluation run counts them.
+- A start-repeat bar line right after the clef and key at a system start
+  counts as ending a measure and adds one to `measure_count`.
+- `StaffLayout` without bar line information (the defaults) reports one
+  measure, the same as a staff where none was found. Once layouts are stored
+  (WP47) or come from elsewhere, a stored layout must say whether bar lines
+  were looked for.
 - Thresholds are first guesses from synthetic pages; they are checked on the
   evaluation set with hand-marked systems.

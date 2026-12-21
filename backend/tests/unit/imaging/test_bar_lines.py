@@ -41,6 +41,24 @@ def _draw_bar_lines_at(*, page: GrayPixels, xs: list[int], staff: DrawnStaff = S
         draw_bar_line(page=page, bar_line=DrawnBarLine(x=x, upper_staff=staff, lower_staff=staff))
 
 
+def _draw_system_bar_lines_at(*, page: GrayPixels, xs: list[int], staves: list[DrawnStaff]) -> None:
+    """Draw bar lines from the top staff's top line to the bottom staff's bottom line."""
+    for x in xs:
+        bar_line = DrawnBarLine(x=x, upper_staff=staves[0], lower_staff=staves[-1])
+        draw_bar_line(page=page, bar_line=bar_line)
+
+
+def _page_with_staves(staves: list[DrawnStaff]) -> GrayPixels:
+    page = blank_page(width=PAGE_WIDTH, height=PAGE_HEIGHT)
+    for staff in staves:
+        draw_staff(page=page, staff=staff)
+    return page
+
+
+def _joined_flags(staff: StaffLayout) -> list[bool]:
+    return [bar_line.is_joined_to_staff_below for bar_line in staff.bar_lines]
+
+
 def _layout_of(page: GrayPixels) -> PageLayout:
     ink = ink_of(page)
     return page_layout_from_staves(ink=ink, staves=find_staves(ink))
@@ -131,6 +149,16 @@ def test_a_stem_reaching_out_of_the_staff_is_no_bar_line() -> None:
     assert staff.bar_lines == ()
 
 
+def test_a_stem_reaching_out_below_the_staff_is_no_bar_line() -> None:
+    page = _page_with_staff()
+    stem_bottom = round(STAFF.bottom_line_y_at(600)) + 3 * LINE_GAP
+    page[STAFF.top_line_y : stem_bottom, 600 : 600 + STEM_THICKNESS] = PEN
+
+    staff = _only_staff(page)
+
+    assert staff.bar_lines == ()
+
+
 def test_a_long_stem_with_a_note_head_on_it_is_no_bar_line() -> None:
     page = _page_with_staff()
     draw_note(page=page, staff=STAFF, note=DrawnNote(x=600, position=0))
@@ -165,38 +193,44 @@ def test_bar_lines_on_a_slanted_staff_are_found() -> None:
 
 
 def test_bar_lines_drawn_across_a_system_join_its_staves() -> None:
-    page = blank_page(width=PAGE_WIDTH, height=PAGE_HEIGHT)
-    upper_staff = DrawnStaff(top_line_y=100)
-    lower_staff = DrawnStaff(top_line_y=260)
-    draw_staff(page=page, staff=upper_staff)
-    draw_staff(page=page, staff=lower_staff)
-    for x in (STAFF_LEFT, 600, CLOSING_BAR_LINE_X):
-        bar_line = DrawnBarLine(x=x, upper_staff=upper_staff, lower_staff=lower_staff)
-        draw_bar_line(page=page, bar_line=bar_line)
+    staves = [DrawnStaff(top_line_y=100), DrawnStaff(top_line_y=260)]
+    page = _page_with_staves(staves)
+    _draw_system_bar_lines_at(page=page, xs=[STAFF_LEFT, 600, CLOSING_BAR_LINE_X], staves=staves)
 
     layout = _layout_of(page)
 
     upper, lower = layout.systems[0].staves
-    assert [bar_line.is_joined_to_staff_below for bar_line in upper.bar_lines] == [True, True]
-    assert [bar_line.is_joined_to_staff_below for bar_line in lower.bar_lines] == [False, False]
+    assert _joined_flags(upper) == [True, True]
+    assert _joined_flags(lower) == [False, False]
     assert upper.measure_count == lower.measure_count == 2
 
 
+def test_the_middle_staff_of_a_system_joins_the_staff_below() -> None:
+    staves = [DrawnStaff(top_line_y=60), DrawnStaff(top_line_y=220), DrawnStaff(top_line_y=380)]
+    page = _page_with_staves(staves)
+    _draw_system_bar_lines_at(page=page, xs=[STAFF_LEFT, 600], staves=staves)
+
+    layout = _layout_of(page)
+
+    top, middle, bottom = layout.systems[0].staves
+    assert (_joined_flags(top), _joined_flags(middle), _joined_flags(bottom)) == (
+        [True],
+        [True],
+        [False],
+    )
+
+
 def test_bar_lines_drawn_per_staff_do_not_join_staves() -> None:
-    page = blank_page(width=PAGE_WIDTH, height=PAGE_HEIGHT)
-    upper_staff = DrawnStaff(top_line_y=100)
-    lower_staff = DrawnStaff(top_line_y=260)
-    draw_staff(page=page, staff=upper_staff)
-    draw_staff(page=page, staff=lower_staff)
-    joining_line = DrawnBarLine(x=STAFF_LEFT, upper_staff=upper_staff, lower_staff=lower_staff)
-    draw_bar_line(page=page, bar_line=joining_line)
-    _draw_bar_lines_at(page=page, xs=[600], staff=upper_staff)
-    _draw_bar_lines_at(page=page, xs=[600], staff=lower_staff)
+    staves = [DrawnStaff(top_line_y=100), DrawnStaff(top_line_y=260)]
+    page = _page_with_staves(staves)
+    _draw_system_bar_lines_at(page=page, xs=[STAFF_LEFT], staves=staves)
+    _draw_bar_lines_at(page=page, xs=[600], staff=staves[0])
+    _draw_bar_lines_at(page=page, xs=[600], staff=staves[1])
 
     layout = _layout_of(page)
 
     upper, lower = layout.systems[0].staves
-    assert [bar_line.is_joined_to_staff_below for bar_line in upper.bar_lines] == [False]
+    assert _joined_flags(upper) == [False]
     assert len(lower.bar_lines) == 1
 
 
@@ -208,3 +242,15 @@ def test_a_staff_without_bar_lines_is_one_measure() -> None:
     assert staff.bar_lines == ()
     assert not staff.ends_with_bar_line
     assert staff.measure_count == 1
+
+
+def test_a_whole_rest_after_the_last_bar_line_is_one_more_measure() -> None:
+    page = _page_with_staff()
+    _draw_bar_lines_at(page=page, xs=[400, 800])
+    second_line_y = STAFF.top_line_y + LINE_GAP
+    page[second_line_y : second_line_y + LINE_GAP // 2, 950 : 950 + LINE_GAP] = PEN
+
+    staff = _only_staff(page)
+
+    assert not staff.ends_with_bar_line
+    assert staff.measure_count == 3

@@ -81,3 +81,25 @@ def line_gap(staff: Staff) -> float:
 def staff_space_between(*, upper: PlacedStaff, lower: PlacedStaff) -> float:
     """The mean staff space of two staves, in pixels."""
     return (line_gap(upper.staff) + line_gap(lower.staff)) / 2
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ColumnRange:
+    """A run of page columns, both ends included."""
+
+    left: int
+    right: int
+
+    @property
+    def width(self) -> int:
+        """How many columns the range has."""
+        return self.right - self.left + 1
+
+    @property
+    def center(self) -> int:
+        """The middle column, rounded down."""
+        return (self.left + self.right) // 2
+
+    def columns(self) -> NDArray[np.int64]:
+        """The range's columns, left to right."""
+        return np.arange(self.left, self.right + 1, dtype=np.int64)

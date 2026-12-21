@@ -19,10 +19,17 @@ from numpy.typing import NDArray
 
 from app.imaging.page_pixels import InkMask
 from app.imaging.staff_geometry import (
+    ColumnRange,
     PlacedStaff,
     ink_with_neighbour_columns,
     line_gap,
     line_rows_at,
+)
+from app.imaging.staff_ink import (
+    StaffInk,
+    has_music_between_lines,
+    has_note_head_on_stroke,
+    staff_ink_of,
 )
 from app.imaging.staff_lines import LINES_PER_STAFF
 
@@ -35,28 +42,15 @@ GAP_INK_SHARE = 0.9
 LEAN_HALF_WIDTH_IN_SPACES = 0.25
 """A leaning stroke may drift this far left or right while crossing the staff."""
 
-OVERHANG_BAND_IN_SPACES = (1.0, 2.0)
-"""Ink this far above the top line or below the bottom line (nearest, furthest) means the stroke
-reaches out of the staff: a stem, not a bar line."""
+OVERHANG_NEAREST_IN_SPACES = 1.0
+"""The band looked at for a stroke reaching out of the staff starts this far beyond the top or
+bottom line."""
+
+OVERHANG_FURTHEST_IN_SPACES = 2.0
+"""The band looked at for a stroke reaching out of the staff ends this far beyond the line."""
 
 OVERHANG_INK_SHARE = 0.5
 """A stroke reaches out of the staff where at least this share of the band beyond it is ink."""
-
-HEAD_WINDOW_HALF_WIDTH_IN_SPACES = 0.75
-"""Rows beside a stroke are looked at this far left and right of its center for a note head."""
-
-HEAD_EXTRA_WIDTH_IN_SPACES = 0.5
-"""A row is wide where its ink near the stroke is this much wider than the stroke."""
-
-HEAD_HEIGHT_IN_SPACES = 0.25
-"""A note head sits on a stroke where this many staff spaces of rows in a row are wide."""
-
-HEAD_LINE_MARGIN_IN_SPACES = 0.1
-"""Rows this close to a staff line show the line and are skipped when looking for a note head."""
-
-MUSIC_LINE_MARGIN_IN_SPACES = 0.25
-"""Rows this close to a staff line are skipped when looking for music. Wider than for note heads:
-a thick line spread over a whole stretch of staff would add up to music."""
 
 DOUBLE_BAR_LINE_GAP_IN_SPACES = 1.0
 """Strokes at most this far apart are one bar line (a double or final bar line)."""
@@ -66,9 +60,6 @@ OPENING_LINE_MARGIN_IN_SPACES = 1.0
 
 BAR_LINE_MARGIN_IN_SPACES = 0.5
 """Music after the last bar line is looked for from this far right of it."""
-
-MUSIC_INK_IN_SQUARE_SPACES = 0.25
-"""Ink between the lines covering this many square staff spaces is music, not a smudge."""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -99,6 +90,11 @@ class FoundBarLine:
     left: int
     right: int
     is_joined_to_staff_below: bool
+
+    @property
+    def columns(self) -> ColumnRange:
+        """The stroke's columns."""
+        return ColumnRange(left=self.left, right=self.right)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -192,15 +188,20 @@ def find_staff_bar_lines(*, ink: InkMask, staff_in_system: StaffInSystem) -> Sta
     bands = _bands_around_staff(staff_in_system=staff_in_system, columns=columns)
     scan = _ColumnScan(columns=columns, lean_half_width=lean_half_width)
     leaning_ink = _leaning_ink_in_bands(ink=ink, scan=scan, bands=bands)
-    is_bar_line_column = _bar_line_column_flags(leaning_ink=leaning_ink, bands=bands)
     is_joined_below_column = _joined_flags(leaning_ink=leaning_ink, gap=bands.gap_below)
+    is_bar_line_column = _bar_line_column_flags(
+        leaning_ink=leaning_ink, bands=bands, is_joined_below_column=is_joined_below_column
+    )
     strokes = _strokes_from_columns(
         bar_line_columns=columns[is_bar_line_column],
         joined_columns=columns[is_bar_line_column & is_joined_below_column],
         lean_half_width=lean_half_width,
     )
+    staff_ink = staff_ink_of(ink=ink, staff=staff)
     strokes_without_heads = [
-        stroke for stroke in strokes if not _has_note_head(ink=ink, staff=staff, stroke=stroke)
+        stroke
+        for stroke in strokes
+        if not has_note_head_on_stroke(staff_ink=staff_ink, stroke=stroke.columns)
     ]
     bar_lines = _merged_double_bar_lines(strokes=strokes_without_heads, staff_space=staff_space)
     opening_line_limit = staff.extent.left + OPENING_LINE_MARGIN_IN_SPACES * staff_space
@@ -210,7 +211,7 @@ def find_staff_bar_lines(*, ink: InkMask, staff_in_system: StaffInSystem) -> Sta
     return StaffBarLines(
         bar_lines=measure_bar_lines,
         ends_with_bar_line=_ends_with_bar_line(
-            ink=ink, staff=staff, measure_bar_lines=measure_bar_lines
+            staff_ink=staff_ink, measure_bar_lines=measure_bar_lines
         ),
     )
 
@@ -231,9 +232,8 @@ def _bands_around_staff(
     staff_space = line_gap(staff)
     top_rows = line_rows_at(staff=staff, line_index=0, columns=columns)
     bottom_rows = line_rows_at(staff=staff, line_index=LINES_PER_STAFF - 1, columns=columns)
-    nearest_overhang, furthest_overhang = (
-        round(spaces * staff_space) for spaces in OVERHANG_BAND_IN_SPACES
-    )
+    nearest_overhang = round(OVERHANG_NEAREST_IN_SPACES * staff_space)
+    furthest_overhang = round(OVERHANG_FURTHEST_IN_SPACES * staff_space)
     gap_above = None
     if staff_in_system.staff_above is not None:
         gap_above = _gap_between(
@@ -294,7 +294,10 @@ def _ink_share_in_band(*, leaning_ink: _LeaningInk, band: _RowBand) -> NDArray[n
 
 
 def _bar_line_column_flags(
-    *, leaning_ink: _LeaningInk, bands: _BandsAroundStaff
+    *,
+    leaning_ink: _LeaningInk,
+    bands: _BandsAroundStaff,
+    is_joined_below_column: NDArray[np.bool_],
 ) -> NDArray[np.bool_]:
     """Which columns a stroke crosses that covers the staff and does not reach out of it.
 
@@ -307,9 +310,7 @@ def _bar_line_column_flags(
     stays_at_top = _joined_flags(leaning_ink=leaning_ink, gap=bands.gap_above) | (
         beyond_top_share < OVERHANG_INK_SHARE
     )
-    stays_at_bottom = _joined_flags(leaning_ink=leaning_ink, gap=bands.gap_below) | (
-        beyond_bottom_share < OVERHANG_INK_SHARE
-    )
+    stays_at_bottom = is_joined_below_column | (beyond_bottom_share < OVERHANG_INK_SHARE)
     return covers_staff & stays_at_top & stays_at_bottom
 
 
@@ -350,57 +351,6 @@ def _strokes_from_columns(
     return strokes
 
 
-def _has_note_head(*, ink: InkMask, staff: PlacedStaff, stroke: FoundBarLine) -> bool:
-    """Whether a note head sits on the stroke, so it is a long stem and not a bar line.
-
-    Between the staff lines, rows beside a bar line hold only the stroke; a filled note head
-    makes `HEAD_HEIGHT_IN_SPACES` of rows in a row wider. Rows next to a line are skipped, so a
-    head on a line still counts as one run.
-    """
-    staff_space = line_gap(staff.staff)
-    center = (stroke.left + stroke.right) // 2
-    rows = _rows_between_lines(
-        staff=staff,
-        column=center,
-        line_margin=round(HEAD_LINE_MARGIN_IN_SPACES * staff_space),
-    )
-    window_half_width = round(HEAD_WINDOW_HALF_WIDTH_IN_SPACES * staff_space)
-    first_column = max(center - window_half_width, 0)
-    last_column = min(center + window_half_width, ink.shape[1] - 1)
-    ink_per_row = ink[rows, first_column : last_column + 1].sum(axis=1)
-    stroke_width = stroke.right - stroke.left + 1
-    is_wide_row = ink_per_row > stroke_width + HEAD_EXTRA_WIDTH_IN_SPACES * staff_space
-    return _longest_true_run(is_wide_row) >= HEAD_HEIGHT_IN_SPACES * staff_space
-
-
-def _rows_between_lines(*, staff: PlacedStaff, column: int, line_margin: int) -> NDArray[np.int64]:
-    """The rows from the staff's top to its bottom line at a column.
-
-    Rows within `line_margin` of a line are left out.
-    """
-    columns = np.array([column], dtype=np.int64)
-    line_rows = np.array(
-        [
-            line_rows_at(staff=staff.staff, line_index=line_index, columns=columns)[0]
-            for line_index in range(LINES_PER_STAFF)
-        ],
-        dtype=np.int64,
-    )
-    rows = np.arange(line_rows[0], line_rows[-1] + 1, dtype=np.int64)
-    distance_to_nearest_line = np.abs(rows[:, np.newaxis] - line_rows).min(axis=1)
-    return rows[distance_to_nearest_line > line_margin]
-
-
-def _longest_true_run(flags: NDArray[np.bool_]) -> int:
-    """The length of the longest run of True values."""
-    longest_run = 0
-    current_run = 0
-    for flag in flags:
-        current_run = current_run + 1 if flag else 0
-        longest_run = max(longest_run, current_run)
-    return longest_run
-
-
 def _merged_double_bar_lines(
     *, strokes: list[FoundBarLine], staff_space: float
 ) -> list[FoundBarLine]:
@@ -408,54 +358,34 @@ def _merged_double_bar_lines(
     maximum_gap = DOUBLE_BAR_LINE_GAP_IN_SPACES * staff_space
     bar_lines: list[FoundBarLine] = []
     for stroke in strokes:
-        if bar_lines and stroke.left - bar_lines[-1].right - 1 <= maximum_gap:
-            previous = bar_lines.pop()
-            stroke = FoundBarLine(
-                left=previous.left,
-                right=stroke.right,
-                is_joined_to_staff_below=(
-                    previous.is_joined_to_staff_below or stroke.is_joined_to_staff_below
-                ),
-            )
-        bar_lines.append(stroke)
+        is_close_to_previous = bool(bar_lines) and (
+            stroke.left - bar_lines[-1].right - 1 <= maximum_gap
+        )
+        if not is_close_to_previous:
+            bar_lines.append(stroke)
+            continue
+        previous = bar_lines.pop()
+        merged_bar_line = FoundBarLine(
+            left=previous.left,
+            right=stroke.right,
+            is_joined_to_staff_below=(
+                previous.is_joined_to_staff_below or stroke.is_joined_to_staff_below
+            ),
+        )
+        bar_lines.append(merged_bar_line)
     return bar_lines
 
 
 def _ends_with_bar_line(
-    *, ink: InkMask, staff: PlacedStaff, measure_bar_lines: tuple[FoundBarLine, ...]
+    *, staff_ink: StaffInk, measure_bar_lines: tuple[FoundBarLine, ...]
 ) -> bool:
     """Whether the last bar line closes the staff: no music between it and the staff's end."""
     if not measure_bar_lines:
         return False
-    staff_space = line_gap(staff.staff)
-    first_column = measure_bar_lines[-1].right + 1 + round(BAR_LINE_MARGIN_IN_SPACES * staff_space)
-    last_column = staff.extent.right
+    bar_line_margin = round(BAR_LINE_MARGIN_IN_SPACES * staff_ink.staff_space)
+    first_column = measure_bar_lines[-1].right + 1 + bar_line_margin
+    last_column = staff_ink.staff.extent.right
     if first_column > last_column:
         return True
-    columns = np.arange(first_column, last_column + 1, dtype=np.int64)
-    return not _has_music(ink=ink, staff=staff, columns=columns)
-
-
-def _has_music(*, ink: InkMask, staff: PlacedStaff, columns: NDArray[np.int64]) -> bool:
-    """Whether the columns hold ink between the staff lines, more than a smudge."""
-    staff_space = line_gap(staff.staff)
-    line_margin = round(MUSIC_LINE_MARGIN_IN_SPACES * staff_space)
-    line_rows = np.array(
-        [
-            line_rows_at(staff=staff.staff, line_index=line_index, columns=columns)
-            for line_index in range(LINES_PER_STAFF)
-        ],
-        dtype=np.int64,
-    )
-    last_page_row = ink.shape[0] - 1
-    first_row = max(int(line_rows[0].min()), 0)
-    last_row = min(int(line_rows[-1].max()), last_page_row)
-    rows = np.arange(first_row, last_row + 1, dtype=np.int64)
-    distance_to_nearest_line = np.abs(rows[np.newaxis, :, np.newaxis] - line_rows[:, np.newaxis, :])
-    is_between_lines = (
-        (rows[:, np.newaxis] >= line_rows[0])
-        & (rows[:, np.newaxis] <= line_rows[-1])
-        & (distance_to_nearest_line.min(axis=0) > line_margin)
-    )
-    music_ink = ink[first_row : last_row + 1][:, columns] & is_between_lines
-    return int(music_ink.sum()) >= MUSIC_INK_IN_SQUARE_SPACES * staff_space**2
+    stretch = ColumnRange(left=first_column, right=last_column)
+    return not has_music_between_lines(staff_ink=staff_ink, stretch=stretch)
