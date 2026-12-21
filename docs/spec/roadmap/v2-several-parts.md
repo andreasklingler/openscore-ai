@@ -19,7 +19,7 @@ builds on it.
 | 2 to 8 parts, one staff each, one voice per staff | two voices on one staff, chords ([v3](v3-shared-staves.md)) |
 | Part names from the first system's labels | parts left out of a system ([v3](v3-shared-staves.md)) |
 | Systems across several pages | lyrics, dynamics ([v4](v4-text-and-expression.md)) |
-| Same key for all parts | transposing instruments ([v3](v3-shared-staves.md)) |
+| Choir parts, same key for all | instruments, transposition ([v7](v7-instruments.md)) |
 
 ## Flow
 

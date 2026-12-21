@@ -1,17 +1,18 @@
 # v6: photos and AI review
 
-[Back to roadmap](README.md) · Previous: [v5 part sheets](v5-part-sheets.md)
+[Back to roadmap](README.md) · Previous: [v5 part sheets](v5-part-sheets.md) · Next: [v7 instruments](v7-instruments.md)
 
 ## Goal
 
 Two independent topics that complete the target: reading **phone photos**
 like the example page, and **AI review layers** that check the music itself
-after the deterministic checks.
+after the deterministic checks. Photos come last (Andreas, 2026-12-21);
+until then, a phone scanner app that saves a PDF is the way to send photos.
 
-## Photos and ink colours
+## Photos
 
 The example page is a photo: the page is curved, a neighbouring page and the
-table are in view, and the light is uneven. Red ink was added over the blue.
+table are in view, and the light is uneven.
 
 ```mermaid
 flowchart LR
@@ -33,12 +34,6 @@ flowchart LR
   photo show how to flatten it. Image analysis, no AI.
 - **Quality checkpoint.** Resolution, blur and remaining tilt within limits;
   otherwise the user is asked for a better photo before any paid call.
-- **Keep colour.** v1 makes pages grey. v6 keeps colour where the page has
-  more than one ink, so the AI and the user can see it.
-- **Ink colour per element.** Optional `Provenance.ink`, filled by image
-  analysis ([A11](assumptions.md)) or by the AI. The user decides per job
-  what added ink means: part of the music, a separate layer (exported as
-  MusicXML elements marked editorial with `<level>`), or ignored.
 
 ## AI review layers
 
@@ -75,10 +70,8 @@ unlikely, the way a musician spots a wrong note by ear. They implement the
   of remaining errors it finds (recall), on sheets with known errors left
   after rule checks. Exit (proposal): precision above 50%, so it doesn't flood
   the review.
-- Assumptions tested: A10, A11, A12.
+- Assumptions tested: A10, A12.
 
 ## Open
 
-- What red ink means for Andreas's sheets (see
-  [roadmap open questions](README.md#open-questions-for-andreas)).
-- Whether photos move up to right after v2.
+- None yet.

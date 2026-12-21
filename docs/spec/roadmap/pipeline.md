@@ -75,7 +75,7 @@ flowchart LR
 | Reading | each staff has as many measures as the layout found bar lines (only meaningful where the bar lines were found by image analysis, not given to the AI in the prompt) | measures merged or split by the AI | v2 |
 | Reading | each voice fills its measure (v1 check, per voice) | rhythm errors | v1 |
 | Reading | notes that sound at the same time in different staves sit at about the same horizontal position on the page | a wrong duration earlier in the measure | v2 |
-| Reading | key signatures agree across parts, after transposition | a misread key or a wrong instrument transposition | v3 |
+| Reading | key signatures agree across parts, after transposition | a misread key or a wrong instrument transposition | v2 (choir), v7 (after transposition) |
 | Assembly | every part has the same number of measures; rehearsal marks and printed numbers run in order | a lost or doubled measure, a lost page | v2, v4 |
 | Assembly | ties, slurs and hairpins that cross a system or page break have both ends | broken spanners | v4 |
 | Assembly | every sung note in a texted part has a syllable or a continuation | misaligned lyrics | v4 |
