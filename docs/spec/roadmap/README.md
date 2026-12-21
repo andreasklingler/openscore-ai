@@ -77,6 +77,7 @@ Add-ons, not tied to one version:
 
 Cross-cutting pages:
 
+- [v2 work packages](v2-work-packages.md): the implementation plan for v2
 - [Target pipeline and checkpoints](pipeline.md): where the sanity checks sit
   between the stages, and what happens when one fails
 - [Assumptions to test](assumptions.md): what each version relies on, how we

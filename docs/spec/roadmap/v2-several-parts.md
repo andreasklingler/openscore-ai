@@ -2,6 +2,8 @@
 
 [Back to roadmap](README.md) · Next: [v3 shared choir staves](v3-shared-staves.md)
 
+Implementation plan: [v2 work packages](v2-work-packages.md).
+
 ## Goal
 
 Read an **open score**: several parts, each on its own staff, one voice per
@@ -32,7 +34,7 @@ flowchart TD
     assemble[Assemble one score<br/>all parts]
     checks[Checkpoints and<br/>rule checks]
 
-    images --> layout --> assign --> read --> assemble --> checks
+    images --> layout --> read --> assign --> assemble --> checks
 ```
 
 - **Layout.** Finds the systems on a page, the staves in each system with
@@ -41,14 +43,14 @@ flowchart TD
 - **Sheet survey** (add-on, [sheet survey](sheet-survey.md)): metadata and
   the part list from page 1, optionally confirmed by the user, who can also
   skip parts.
+- **Read.** The prompt gets the layout: the systems and how many staves each
+  has (not the measure counts, which a check compares afterwards). The AI
+  fills in the music per staff and reads the part labels at the first system.
+  A new output schema version groups measures by staff.
 - **Assign staves to parts.** The first system names the parts (labels like
   "Sopran", "Alt"). Later systems take the same order. The result is one
   `StaffAssignment` per staff.
-- **Read.** The prompt gets the layout: how many staves, which part each one
-  is, how many measures per system. The AI fills in the music per staff, so it
-  doesn't have to find the structure itself. A new output schema version
-  groups measures by staff.
-- **Assemble.** `assemble_score_from_systems` joins systems and pages into one
+- **Assemble.** `assemble_score_from_multi_staff_pages` joins pages into one
   `Score` with one `Part` per assigned part. Measure indexes are the same in
   every part.
 
@@ -58,7 +60,7 @@ All additive:
 
 - `PageLayout`, `SystemLayout`, `StaffLayout`, `BarLinePosition`,
   `StaffAssignment` as a new model level (see [pipeline](pipeline.md#new-model-levels)).
-- `Part.name` is filled from the label; a new optional `Part.abbreviation`.
+- `Part.name` is filled from the label; a new optional `Part.abbreviation` comes in v2.x.
 - `Provenance` gains an optional `system_number`, so the review can show the
   whole system around an element.
 
@@ -77,8 +79,8 @@ extends the existing `check_extreme_pitch`).
   staff on the page image.
 - Issues can be filtered by part.
 - Layout issues ("system 2 on page 3 seems to have 5 staves, expected 4")
-  get their own fix: the user picks the right staff count or part mapping,
-  and the page is read again with the corrected layout.
+  are shown in v2. A fix for them (the user picks the right staff count or
+  part mapping, and the page is read again) comes in v2.x.
 
 ## Export
 
@@ -95,7 +97,8 @@ track per part.
 - Exit (proposal): `pitch_accuracy` and `length_accuracy` per part no more
   than 5 percentage points below v1's single-line results; part mapping
   correct on every system of the set.
-- Assumptions tested: A1, A2, A3, A4, A8, A12.
+- Assumptions tested: A2, A3, A4, A12 in the v2 run; A1 and A8 need runner
+  options that come in v2.x ([work packages](v2-work-packages.md#when-v2-is-done)).
 
 ## Open
 

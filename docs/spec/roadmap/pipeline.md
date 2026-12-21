@@ -139,6 +139,6 @@ and named, tested conversions. Names are proposals.
 | Source comparison | `SourceDisagreement` | dataclass |
 
 Conversions (proposed): `page_layout_from_output`,
-`staff_assignments_from_layouts`, `reading_regions_from_layout`,
-`transcribed_system_from_output`, `assemble_score_from_systems`,
+`staff_assignments_from_pages`, `reading_regions_from_layout`,
+`multi_staff_page_from_ai_output`, `assemble_score_from_multi_staff_pages`,
 `source_disagreements_from_scores`.
