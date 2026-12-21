@@ -32,8 +32,15 @@ evaluation/
   left out.
 
 Run it from `backend/` with `python -m app.evaluation.run_evaluation`. It
-applies the database migrations first, prints the table and the report's
+applies the database migrations first, prints the tables and the report's
 path.
+
+One run reads with one setup. To compare setups, run once per setup;
+`--model`, `--reasoning-effort` (`none`, `minimal`, `low`, `medium`, `high`)
+and `--temperature` override the transcription settings for that run only, so
+`.env` stays as it is. The value `unset` leaves the effort or the temperature
+out of the call, as an empty setting does. The overrides are validated like the settings
+(`SetupOverrides`, Pydantic); an invalid one stops the command with a message.
 
 ## Flow
 
@@ -225,31 +232,69 @@ goes on.
 | Evaluation set on disk (sheet folders, file names) | `evaluation/evaluation_set.py` |
 | One sheet: read, compare, count issues; `ComparedSheet`, `FailedSheet`, `SkippedSheet` | `evaluation/sheet_evaluation.py` |
 | Report models (Pydantic, the JSON file), totals, file name, table | `evaluation/evaluation_report.py` |
-| Runner, command line | `evaluation/run_evaluation.py` |
+| Reading time, tokens and cost per page | `evaluation/reading_cost.py` |
+| Runner, command line and its setup overrides | `evaluation/run_evaluation.py` |
 
 `evaluation/` is a top-level layer next to `services/`: it may use `services`,
 `llm`, `storage` and `domain`, and nothing imports it.
 
 ## Report
 
-- Printed as a table and written to
-  `results/<date>T<time>-<model>-<prompt version>.json` in the evaluation
-  folder, with `/`, `:` and spaces in names replaced by `-`; the start time is
-  UTC with seconds, e.g. `2026-12-21T18-04-05-gpt-6.2-sol-transcription-v2.json`.
-  Never written into the repository.
+- Printed as two tables (reading quality, then reading time and cost per
+  page), under a line naming the setup, and written to
+  `results/<date>T<time>-<model>[-<effort>]-<prompt version>.json` in the
+  evaluation folder, with `/`, `:` and spaces in names replaced by `-`; the
+  start time is UTC with seconds, e.g.
+  `2026-12-21T18-04-05-gpt-6.2-sol-low-transcription-v2.json`. The effort is in
+  the name only when one was sent. Never written into the repository.
 - JSON layout (`EvaluationReport`): `run` (start time, provider, model, prompt
-  version, schema version), `compared_sheets` (the per-sheet measures and
-  tokens, `parts` with both part names and the rates per part, and
-  `part_mapping`), `failed_sheets` (failure code, answer-key events, tokens),
-  `skipped_sheet_names` and `totals` (with `system_count`,
-  `correctly_mapped_system_count` and `parts` per part number). Rates are
-  `null` for "n/a".
-- The table gives a line per part below a sheet with several parts, and below
-  the totals when any sheet has several; its last line reads "Part mapping
-  right on X of Y systems".
-- Holds numbers only, plus model, prompt version, schema version and tokens
-  used per sheet. Logs name only sheet folders and numbers, never page images
-  or AI output.
+  version, schema version, reasoning effort, temperature, model price; the
+  last three `null` when not set), `compared_sheets` (the per-sheet measures,
+  tokens, `reading`, `parts` with both part names and the rates per part, and
+  `part_mapping`), `failed_sheets` (failure code, answer-key events, tokens,
+  `reading`), `skipped_sheet_names` and `totals` (with `reading` over every
+  read page, `system_count`, `correctly_mapped_system_count` and `parts` per
+  part number). Rates are `null` for "n/a".
+- The quality table gives a line per part below a sheet with several parts,
+  and below the totals when any sheet has several; a line below the totals
+  reads "Part mapping right on X of Y systems".
+- Holds numbers only, plus the setup and tokens used per sheet. Logs name only
+  sheet folders and numbers, never page images or AI output.
+
+### Reading time and cost
+
+`reading` is a `ReadingCostSummary` (`evaluation/reading_cost.py`), built from
+the `PageReadingCost` of each page that has an AI answer. The transcription
+service returns these in `SheetTranscriptionResult.page_costs`: page number,
+input and output tokens and call duration of the successful attempt, and
+whether the answer came from the store.
+
+| Field | Meaning |
+|---|---|
+| `read_page_count` | pages with an AI answer, stored or new; failed pages are left out |
+| `timed_page_count` | of those, pages whose call duration is known |
+| `input_tokens`, `output_tokens` | summed over the read pages |
+| `seconds_per_page` | mean call duration over the timed pages |
+| `tokens_per_page` | mean input plus output tokens over the read pages |
+| `cost_per_page_usd` | mean cost over the read pages at the model's price |
+
+- A stored answer keeps the tokens and duration of the call that made it, so
+  a repeated run reports what the setup costs per page while paying nothing.
+  What the run itself paid stays in `tokens_used` (new calls, failed attempts
+  included). Failed attempts are not in `reading`.
+- `seconds_per_page` is the duration of one call. With parallel pages
+  (`OPENSCORE_TRANSCRIPTION_PARALLEL_PAGES`) a sheet takes less wall-clock time
+  than its pages' seconds added up.
+- Answers stored before durations were recorded have none: they count in the
+  tokens and cost but not in `seconds_per_page`.
+- Prices come from the `llm_model_prices` setting
+  (`OPENSCORE_LLM_MODEL_PRICES`, JSON: model name to
+  `input_usd_per_million_tokens` and `output_usd_per_million_tokens`, a
+  `ModelPrice` in `app/core/config.py`). Nothing is assumed, because prices
+  change: a model without a price gets `cost_per_page_usd = null`. The price
+  used is written into the report's `run`. Cached-input discounts are not
+  counted, so the cost is an upper bound.
+- Averages are `null` ("n/a") when there is nothing to average over.
 
 ## Tests
 

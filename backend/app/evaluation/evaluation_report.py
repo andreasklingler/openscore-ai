@@ -1,7 +1,8 @@
 """The evaluation report: numbers per sheet and in total, as a JSON file and a printed table.
 
-The report holds numbers only, plus the reader's provider, model, prompt version and schema
-version, so two runs can be compared (docs/spec/modules/evaluation.md#report). Rates are `None`
+The report holds numbers only, plus the reader's provider, model, reasoning effort,
+temperature, prompt version, schema version and model price, so two runs can be compared
+(docs/spec/modules/evaluation.md#report). Rates are `None`
 ("n/a" in the table) when there is nothing to divide by.
 
 Totals pool the raw counts: a failed sheet adds its answer-key events to both the total edit
@@ -16,11 +17,13 @@ from typing import assert_never
 
 from pydantic import BaseModel, ConfigDict
 
+from app.core.config import ModelPrice
 from app.domain.jobs import JobFailureReason
 from app.domain.part_mapping_comparison import ComparedSystem, PartMappingComparison
 from app.domain.score_comparison import EventCounts, PartComparison, sum_event_counts
+from app.evaluation.reading_cost import ReadingCostSummary, reading_cost_summary
 from app.evaluation.sheet_evaluation import ComparedSheet, FailedSheet, SheetOutcome, SkippedSheet
-from app.llm.client import LlmProvider
+from app.llm.client import LlmProvider, ReasoningEffort
 
 CHARACTERS_REPLACED_IN_FILE_NAMES = ("/", ":", " ")
 FILE_NAME_REPLACEMENT = "-"
@@ -31,6 +34,12 @@ PART_ROW_INDENT = "  "
 FAILED_SHEET_EVENT_ERROR_RATE = 1.0
 TABLE_COLUMN_WIDTHS = (24, 18, 13, 7, 7, 9, 6, 9)
 """Characters per column: sheet, result, event errors, pitch, length, measures, flags, tokens."""
+READING_TABLE_COLUMN_WIDTHS = (24, 6, 9, 9, 10)
+"""Characters per column of the reading table: sheet, pages, seconds, tokens and cost per page."""
+SECONDS_DECIMALS = 1
+TOKENS_DECIMALS = 0
+COST_DECIMALS = 4
+READING_TABLE_TITLE = "Per page (stored answers keep the time and tokens of their first call)"
 
 
 class _ReportModel(BaseModel):
@@ -48,6 +57,11 @@ class EvaluationRunInfo(_ReportModel):
         model: The model that read the pages.
         prompt_version: The transcription prompt, e.g. `transcription/v2`.
         schema_version: The version of the AI output schema.
+        reasoning_effort: The reasoning effort sent, or None when it was left out of the call
+            (the model's default applies).
+        temperature: The temperature sent, or None when it was left out of the call.
+        model_price: The model's price from the settings that the costs were figured with, or
+            None when the settings have none for the model.
     """
 
     started_at: datetime
@@ -55,6 +69,9 @@ class EvaluationRunInfo(_ReportModel):
     model: str
     prompt_version: str
     schema_version: int
+    reasoning_effort: ReasoningEffort | None = None
+    temperature: float | None = None
+    model_price: ModelPrice | None = None
 
 
 class PartReport(_ReportModel):
@@ -115,6 +132,7 @@ class ComparedSheetReport(_ReportModel):
     measure_count_difference: int
     flagged_issue_count: int
     tokens_used: int
+    reading: ReadingCostSummary
     parts: tuple[PartReport, ...]
     part_mapping: PartMappingReport
 
@@ -145,6 +163,7 @@ class FailedSheetReport(_ReportModel):
     failure_reason: JobFailureReason
     answer_key_event_count: int
     tokens_used: int
+    reading: ReadingCostSummary
 
 
 class EvaluationTotals(_ReportModel):
@@ -157,6 +176,8 @@ class EvaluationTotals(_ReportModel):
         measure_count_difference: Sum of the absolute measure count differences.
         flagged_issue_count: Sum of the rule check issues.
         tokens_used: Tokens of new AI calls, failed sheets included.
+        reading: Reading time, tokens and cost per page, pooled over every read page of the
+            compared and failed sheets.
         system_count: Systems of all compared sheets.
         correctly_mapped_system_count: Systems where every part is mapped to the right staff.
         parts: The numbers per part number, over the compared sheets.
@@ -168,6 +189,7 @@ class EvaluationTotals(_ReportModel):
     measure_count_difference: int
     flagged_issue_count: int
     tokens_used: int
+    reading: ReadingCostSummary
     system_count: int
     correctly_mapped_system_count: int
     parts: tuple[PartTotals, ...]
@@ -200,19 +222,35 @@ def evaluation_report_from_outcomes(
                 skipped_sheets.append(outcome)
             case _:
                 assert_never(outcome)
+    price = run.model_price
     return EvaluationReport(
         run=run,
-        compared_sheets=tuple(_compared_sheet_report(sheet) for sheet in compared_sheets),
-        failed_sheets=tuple(_failed_sheet_report(sheet) for sheet in failed_sheets),
+        compared_sheets=tuple(
+            _compared_sheet_report(sheet=sheet, price=price) for sheet in compared_sheets
+        ),
+        failed_sheets=tuple(
+            _failed_sheet_report(sheet=sheet, price=price) for sheet in failed_sheets
+        ),
         skipped_sheet_names=tuple(sheet.sheet_name for sheet in skipped_sheets),
-        totals=evaluation_totals(compared_sheets=compared_sheets, failed_sheets=failed_sheets),
+        totals=evaluation_totals(
+            compared_sheets=compared_sheets, failed_sheets=failed_sheets, price=price
+        ),
     )
 
 
 def evaluation_totals(
-    *, compared_sheets: Sequence[ComparedSheet], failed_sheets: Sequence[FailedSheet]
+    *,
+    compared_sheets: Sequence[ComparedSheet],
+    failed_sheets: Sequence[FailedSheet],
+    price: ModelPrice | None,
 ) -> EvaluationTotals:
-    """Pool the raw counts of every compared and failed sheet."""
+    """Pool the raw counts of every compared and failed sheet.
+
+    Args:
+        compared_sheets: The sheets that were read and compared.
+        failed_sheets: The sheets the app could not read.
+        price: The model's price, for the cost per page; None leaves the cost out.
+    """
     compared_counts = sum_event_counts(sheet.comparison.event_counts() for sheet in compared_sheets)
     failed_event_count = sum(sheet.answer_key_event_count for sheet in failed_sheets)
     total_edit_distance = compared_counts.edit_distance + failed_event_count
@@ -221,7 +259,9 @@ def evaluation_totals(
         abs(sheet.comparison.measure_count_difference) for sheet in compared_sheets
     )
     total_flagged_issues = sum(sheet.flagged_issue_count for sheet in compared_sheets)
-    total_tokens_used = sum(sheet.tokens_used for sheet in [*compared_sheets, *failed_sheets])
+    read_sheets = [*compared_sheets, *failed_sheets]
+    total_tokens_used = sum(sheet.tokens_used for sheet in read_sheets)
+    page_costs = [page_cost for sheet in read_sheets for page_cost in sheet.page_costs]
     part_mappings = [sheet.part_mapping for sheet in compared_sheets]
     return EvaluationTotals(
         event_error_rate=_rate_or_none(part=total_edit_distance, whole=total_answer_key_events),
@@ -230,6 +270,7 @@ def evaluation_totals(
         measure_count_difference=total_measure_count_difference,
         flagged_issue_count=total_flagged_issues,
         tokens_used=total_tokens_used,
+        reading=reading_cost_summary(page_costs=page_costs, price=price),
         system_count=sum(part_mapping.system_count for part_mapping in part_mappings),
         correctly_mapped_system_count=sum(
             part_mapping.correctly_mapped_system_count() for part_mapping in part_mappings
@@ -261,31 +302,34 @@ def _part_totals(compared_sheets: Sequence[ComparedSheet]) -> tuple[PartTotals, 
 
 
 def report_file_name(run: EvaluationRunInfo) -> str:
-    """Name the report `<date>T<time>-<model>-<prompt version>.json`, safe as a file name.
+    """Name the report `<date>T<time>-<model>[-<effort>]-<prompt version>.json`, file-name safe.
 
-    Seconds are kept, so runs started in the same minute get different files.
+    Seconds are kept, so runs started in the same minute get different files. The reasoning
+    effort is named only when one was sent, so runs that differ only in effort are told apart.
     """
     start_time_text = run.started_at.strftime("%Y-%m-%dT%H:%M:%S")
-    name = f"{start_time_text}-{run.model}-{run.prompt_version}"
+    setup_parts = [run.model]
+    if run.reasoning_effort is not None:
+        setup_parts.append(run.reasoning_effort.value)
+    setup_text = "-".join(setup_parts)
+    name = f"{start_time_text}-{setup_text}-{run.prompt_version}"
     for character in CHARACTERS_REPLACED_IN_FILE_NAMES:
         name = name.replace(character, FILE_NAME_REPLACEMENT)
     return name + REPORT_FILE_SUFFIX
 
 
 def report_table_text(report: EvaluationReport) -> str:
-    """Lay out the report as a plain-text table, one line per sheet and one for the totals.
+    """Lay out the report as plain text: the setup, then two tables with a line per sheet.
 
-    Sheets with several parts get a line per part below their own line, and so do the totals.
-    The last line tells on how many systems every part was mapped to the right staff.
+    The first table holds the reading quality, the second the reading time and cost per page;
+    each ends with a line for the totals. In the first, sheets with several parts get a line
+    per part below their own line, and so do the totals; a line below the totals tells on how
+    many systems every part was mapped to the right staff.
     """
     header = _table_row(
         ("sheet", "result", "event errors", "pitch", "length", "measures", "flags", "tokens")
     )
-    lines = [
-        f"Model {report.run.model}, prompt {report.run.prompt_version}, "
-        f"schema {report.run.schema_version}",
-        header,
-    ]
+    lines = [_setup_line(report.run), header]
     for compared_sheet in report.compared_sheets:
         lines.append(_compared_sheet_row(compared_sheet))
         lines.extend(_part_rows_of_sheet(compared_sheet))
@@ -294,10 +338,77 @@ def report_table_text(report: EvaluationReport) -> str:
     lines.append(_totals_row(report.totals))
     lines.extend(_part_rows_of_totals(report.totals))
     lines.append(_part_mapping_line(report.totals))
+    lines.append("")
+    lines.extend(_reading_table_lines(report))
     return "\n".join(lines) + "\n"
 
 
-def _compared_sheet_report(sheet: ComparedSheet) -> ComparedSheetReport:
+def _setup_line(run: EvaluationRunInfo) -> str:
+    """Name what the pages were read with; effort, temperature and price only when set."""
+    setup_parts = [
+        f"Model {run.model}",
+        f"prompt {run.prompt_version}",
+        f"schema {run.schema_version}",
+    ]
+    if run.reasoning_effort is not None:
+        setup_parts.append(f"effort {run.reasoning_effort.value}")
+    if run.temperature is not None:
+        setup_parts.append(f"temperature {run.temperature}")
+    if run.model_price is not None:
+        setup_parts.append(
+            f"price ${run.model_price.input_usd_per_million_tokens:g} in / "
+            f"${run.model_price.output_usd_per_million_tokens:g} out per million tokens"
+        )
+    return ", ".join(setup_parts)
+
+
+def _reading_table_lines(report: EvaluationReport) -> list[str]:
+    """The reading time and cost table: a title, a header, a line per read sheet, the totals."""
+    lines = [
+        READING_TABLE_TITLE,
+        _reading_table_row(("sheet", "pages", "seconds", "tokens", "cost USD")),
+    ]
+    lines.extend(
+        _reading_row(sheet_name=sheet.sheet_name, reading=sheet.reading)
+        for sheet in report.compared_sheets
+    )
+    lines.extend(
+        _reading_row(sheet_name=sheet.sheet_name, reading=sheet.reading)
+        for sheet in report.failed_sheets
+    )
+    lines.append(_reading_row(sheet_name="TOTAL", reading=report.totals.reading))
+    return lines
+
+
+def _reading_row(*, sheet_name: str, reading: ReadingCostSummary) -> str:
+    return _reading_table_row(
+        (
+            sheet_name,
+            str(reading.read_page_count),
+            _number_text(value=reading.seconds_per_page, decimals=SECONDS_DECIMALS),
+            _number_text(value=reading.tokens_per_page, decimals=TOKENS_DECIMALS),
+            _number_text(value=reading.cost_per_page_usd, decimals=COST_DECIMALS),
+        )
+    )
+
+
+def _number_text(*, value: float | None, decimals: int) -> str:
+    if value is None:
+        return NOT_AVAILABLE
+    return f"{value:.{decimals}f}"
+
+
+def _reading_table_row(cells: Sequence[str]) -> str:
+    """Pad each cell to its column's width in the reading table."""
+    padded_cells = [
+        cell.ljust(width) for cell, width in zip(cells, READING_TABLE_COLUMN_WIDTHS, strict=True)
+    ]
+    return " ".join(padded_cells).rstrip()
+
+
+def _compared_sheet_report(
+    *, sheet: ComparedSheet, price: ModelPrice | None
+) -> ComparedSheetReport:
     comparison = sheet.comparison
     event_counts = comparison.event_counts()
     return ComparedSheetReport(
@@ -308,6 +419,7 @@ def _compared_sheet_report(sheet: ComparedSheet) -> ComparedSheetReport:
         measure_count_difference=comparison.measure_count_difference,
         flagged_issue_count=sheet.flagged_issue_count,
         tokens_used=sheet.tokens_used,
+        reading=reading_cost_summary(page_costs=sheet.page_costs, price=price),
         parts=tuple(
             _part_report(part_comparison) for part_comparison in comparison.part_comparisons
         ),
@@ -341,12 +453,13 @@ def _system_report(system: ComparedSystem) -> SystemReport:
     return SystemReport(page_number=system.page_number, system_number=system.system_number)
 
 
-def _failed_sheet_report(sheet: FailedSheet) -> FailedSheetReport:
+def _failed_sheet_report(*, sheet: FailedSheet, price: ModelPrice | None) -> FailedSheetReport:
     return FailedSheetReport(
         sheet_name=sheet.sheet_name,
         failure_reason=sheet.failure_reason,
         answer_key_event_count=sheet.answer_key_event_count,
         tokens_used=sheet.tokens_used,
+        reading=reading_cost_summary(page_costs=sheet.page_costs, price=price),
     )
 
 

@@ -1,6 +1,9 @@
 from dataclasses import replace
 from datetime import UTC, datetime
 
+import pytest
+
+from app.core.config import ModelPrice
 from app.domain.jobs import JobFailureReason
 from app.domain.part_mapping_comparison import ComparedSystem, PartMappingComparison
 from app.domain.score_comparison import EventCounts, PartComparison, ScoreComparison
@@ -11,7 +14,8 @@ from app.evaluation.evaluation_report import (
     report_table_text,
 )
 from app.evaluation.sheet_evaluation import ComparedSheet, FailedSheet, SkippedSheet
-from app.llm.client import LlmProvider
+from app.llm.client import LlmProvider, ReasoningEffort
+from app.services.sheet_transcription import PageReadingCost
 
 RUN = EvaluationRunInfo(
     started_at=datetime(2026, 12, 21, 18, 4, 5, tzinfo=UTC),
@@ -255,3 +259,87 @@ def test_a_part_only_the_ai_read_is_named_by_its_transcribed_name() -> None:
 
     assert lines.splitlines()[4].split()[:3] == ["part", "2", "Tenor"]
     assert lines.splitlines()[5].split()[:3] == ["part", "3", "1.000"]
+
+
+PRICE = ModelPrice(input_usd_per_million_tokens=2, output_usd_per_million_tokens=10)
+TIMED_RUN = RUN.model_copy(
+    update={
+        "model": "gpt-6.2-sol",
+        "reasoning_effort": ReasoningEffort.LOW,
+        "temperature": 0.0,
+        "model_price": PRICE,
+    }
+)
+
+
+def page_cost(*, page_number: int, call_duration_seconds: float) -> PageReadingCost:
+    return PageReadingCost(
+        page_number=page_number,
+        input_tokens=1_000,
+        output_tokens=3_000,
+        call_duration_seconds=call_duration_seconds,
+        from_stored_result=False,
+    )
+
+
+TIMED_WALTZ = replace(
+    WALTZ,
+    page_costs=(
+        page_cost(page_number=1, call_duration_seconds=30.0),
+        page_cost(page_number=2, call_duration_seconds=50.0),
+    ),
+)
+TIMED_SMUDGED = replace(SMUDGED, page_costs=(page_cost(page_number=1, call_duration_seconds=20.0),))
+
+
+def test_each_sheet_and_the_totals_report_time_tokens_and_cost_per_page() -> None:
+    report = evaluation_report_from_outcomes(
+        run=TIMED_RUN, outcomes=[TIMED_WALTZ, TIMED_SMUDGED, CHORDS]
+    )
+
+    waltz_reading = report.compared_sheets[0].reading
+    assert waltz_reading.read_page_count == 2
+    assert waltz_reading.seconds_per_page == 40.0
+    assert waltz_reading.cost_per_page_usd == pytest.approx(0.032)
+    assert report.failed_sheets[0].reading.seconds_per_page == 20.0
+    totals_reading = report.totals.reading
+    assert totals_reading.read_page_count == 3
+    assert totals_reading.seconds_per_page == pytest.approx(100 / 3)
+    assert totals_reading.tokens_per_page == 4_000
+
+
+def test_the_file_name_names_the_reasoning_effort_when_one_was_sent() -> None:
+    assert report_file_name(TIMED_RUN) == (
+        "2026-12-21T18-04-05-gpt-6.2-sol-low-transcription-v2.json"
+    )
+
+
+def test_the_table_names_the_setup_and_lists_time_and_cost_per_page() -> None:
+    report = evaluation_report_from_outcomes(run=TIMED_RUN, outcomes=[TIMED_WALTZ, TIMED_SMUDGED])
+
+    lines = report_table_text(report).splitlines()
+
+    assert lines[0] == (
+        "Model gpt-6.2-sol, prompt transcription/v2, schema 2, effort low, temperature 0.0, "
+        "price $2 in / $10 out per million tokens"
+    )
+    reading_table_start = lines.index("") + 1
+    assert lines[reading_table_start + 1].split() == [
+        "sheet",
+        "pages",
+        "seconds",
+        "tokens",
+        "cost",
+        "USD",
+    ]
+    assert lines[reading_table_start + 2].split() == ["waltz", "2", "40.0", "4000", "0.0320"]
+    assert lines[reading_table_start + 3].split() == ["smudged", "1", "20.0", "4000", "0.0320"]
+    assert lines[reading_table_start + 4].split() == ["TOTAL", "3", "33.3", "4000", "0.0320"]
+
+
+def test_the_table_shows_unknown_time_and_cost_as_not_available() -> None:
+    report = evaluation_report_from_outcomes(run=RUN, outcomes=[WALTZ])
+
+    last_line = report_table_text(report).splitlines()[-1]
+
+    assert last_line.split() == ["TOTAL", "0", "n/a", "n/a", "n/a"]

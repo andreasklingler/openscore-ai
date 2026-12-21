@@ -165,6 +165,8 @@ class StoredTranscriptionRow(TableBase):
     called_at: Mapped[datetime] = mapped_column(UtcDateTime)
     input_tokens: Mapped[int]
     output_tokens: Mapped[int]
+    # NULL for answers stored before durations were recorded (migration 0009).
+    call_duration_seconds: Mapped[float | None] = mapped_column(Float)
 
 
 class ReviewDecisionRow(TableBase):
