@@ -2,6 +2,8 @@
 
 [Back to roadmap](README.md) · Previous: [v2 several parts](v2-several-parts.md) · Next: [v4 text and expression](v4-text-and-expression.md)
 
+Implementation plan: [v3 work packages](v3-work-packages.md).
+
 ## Goal
 
 Read the staff layouts of a real choir score: two singers on one staff,
