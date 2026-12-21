@@ -22,6 +22,8 @@
 
   position: absolute;
   pointer-events: none;
+  /* Scroll the drawn box into view, not only the issue's box inside it. */
+  scroll-margin: var(--highlight-margin);
 }
 
 /* Drawn as a larger box around the element: the element's own placement stays as given. */

@@ -18,7 +18,9 @@ differs from this page (for example in button texts), this page wins.
   room. Everything around them is quiet: a warm paper ground, thin lines, one
   accent colour.
 - **One accent.** Ink blue marks what to look at or press next: the selected
-  issue, the highlight on the page and in the score, the primary button.
+  issue and the primary button. The highlight on the page and in the score is
+  the one exception: it is magenta (`--color-highlight`), because ink blue is
+  hard to tell from black notes.
 - **Colour is never the only signal.** Every status has words, and page
   chips also differ in border style (solid when settled, dashed while
   waiting or reading).

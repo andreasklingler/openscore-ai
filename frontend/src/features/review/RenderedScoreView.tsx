@@ -30,15 +30,18 @@ function removeHighlights(drawing: HTMLElement): void {
 
 /**
  * An SVG filter that puts a soft coloured halo behind the highlighted element, so a small note
- * head is found at a glance. The CSS of the drawing refers to it by id: CSS filter functions
- * such as `drop-shadow()` do not apply to the shapes inside an SVG in every browser.
+ * head is found at a glance. RenderedScoreView.module.css refers to it by its id, which is
+ * unique because the review screen shows one drawn score. CSS filter functions such as
+ * `drop-shadow()` do not apply to the shapes inside an SVG in every browser.
  *
- * Its sizes are in the drawing's own units, which are about a tenth of a screen pixel.
+ * Its sizes are in the drawing's own units, so they follow `scale` in verovioScoreRenderer.ts:
+ * at scale 60 a unit is about 0.06 screen pixels. The filter region leaves room for the halo
+ * (dilate plus three blur widths) on every side of a single note.
  */
 function HighlightHaloFilter() {
   return (
     <svg className={styles.filterDefinitions} aria-hidden="true" focusable="false">
-      <filter id="score-highlight-halo" x="-50%" y="-50%" width="200%" height="200%">
+      <filter id="score-highlight-halo" x="-150%" y="-50%" width="400%" height="200%">
         <feMorphology in="SourceAlpha" operator="dilate" radius="70" result="widened" />
         <feGaussianBlur in="widened" stdDeviation="40" result="blurred" />
         <feFlood className={styles.haloColor} result="color" />
