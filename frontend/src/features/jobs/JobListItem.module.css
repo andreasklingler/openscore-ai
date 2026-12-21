@@ -18,3 +18,9 @@
 .progress {
   margin: 0.25rem 0 0;
 }
+
+.reviewLink {
+  display: inline-block;
+  margin-top: 0.5rem;
+  font-weight: 600;
+}

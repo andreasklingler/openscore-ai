@@ -27,3 +27,14 @@ export async function uploadPdf(pdfFile: File): Promise<JobResponse> {
   }
   return data
 }
+
+/** Read one job: its state, page count and the status of each page. */
+export async function fetchJob(jobId: string): Promise<JobResponse> {
+  const { data, error } = await apiClient.GET('/api/v1/jobs/{job_id}', {
+    params: { path: { job_id: jobId } },
+  })
+  if (error !== undefined) {
+    throw apiRequestErrorFromResponseBody(error)
+  }
+  return data
+}
