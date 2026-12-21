@@ -380,8 +380,30 @@
         "type": "object"
       },
       "ReviewStateResponse": {
-        "description": "The review of a job: its current score version and the open issues, in review order.",
+        "description": "The review of a job: its current score version and the open issues, in review order.\n\n`title`, `composer` and `date_text` are the current score version's, `None` where not known.",
         "properties": {
+          "composer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Composer"
+          },
+          "date_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Text"
+          },
           "decided_count": {
             "title": "Decided Count",
             "type": "integer"
@@ -406,10 +428,24 @@
           "score_version": {
             "title": "Score Version",
             "type": "integer"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
           }
         },
         "required": [
           "score_version",
+          "title",
+          "composer",
+          "date_text",
           "job_state",
           "open_issues",
           "decided_count",

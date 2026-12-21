@@ -83,11 +83,17 @@ class ReviewIssueResponse(BaseModel):
 
 
 class ReviewStateResponse(BaseModel):
-    """The review of a job: its current score version and the open issues, in review order."""
+    """The review of a job: its current score version and the open issues, in review order.
+
+    `title`, `composer` and `date_text` are the current score version's, `None` where not known.
+    """
 
     model_config = ConfigDict(frozen=True)
 
     score_version: int
+    title: str | None
+    composer: str | None
+    date_text: str | None
     job_state: JobState
     open_issues: list[ReviewIssueResponse]
     decided_count: int
@@ -165,8 +171,12 @@ def review_state_response_from_review_state(review_state: ReviewState) -> Review
         review_issue_response_from_issue(issue=issue, score=review_state.score)
         for issue in review_state.open_issues
     ]
+    score = review_state.score
     return ReviewStateResponse(
         score_version=review_state.score_version,
+        title=score.title,
+        composer=score.composer,
+        date_text=score.date_text,
         job_state=review_state.job_state,
         open_issues=issue_responses,
         decided_count=review_state.decided_count,

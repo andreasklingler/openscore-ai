@@ -147,11 +147,7 @@ def _event_from_reading(*, old_event: Event, reading: EventReading) -> Event:
 
 def _confirmed_provenance(old_provenance: Provenance) -> Provenance:
     """Keep where the event was read; drop the alternatives, which were for the old reading."""
-    return Provenance(
-        page_number=old_provenance.page_number,
-        bounding_box=old_provenance.bounding_box,
-        confidence=CONFIRMED_CONFIDENCE,
-    )
+    return replace(old_provenance, confidence=CONFIRMED_CONFIDENCE, alternative_readings=())
 
 
 def _event_without_tie(event: Event) -> Event:
