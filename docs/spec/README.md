@@ -63,13 +63,14 @@ Cross-cutting pages:
 - [Visual design](visual-design.md): the look of the frontend, tokens and shared components
 - [Evaluation](modules/evaluation.md): measuring reading accuracy on known sheets
 - [Work packages](work-packages.md): the implementation plan, in order
+- [Roadmap](roadmap/README.md): versions after v1, up to full choir and orchestra scores, with the assumptions to test
 
 ## Scope
 
 | | v1 | Later |
 |---|---|---|
-| Music | one melody line | full vocal score (Partitur) with several voices |
-| Input | multi-page PDF | |
+| Music | one melody line | full vocal score (Partitur) with several voices, see [roadmap](roadmap/README.md) |
+| Input | multi-page PDF | part sheets as a second source, phone photos, see [roadmap](roadmap/README.md) |
 | Review | rule checks, then human review | AI review layers, cross-voice consistency checks |
 | Output | MusicXML, MIDI | more formats as needed |
 | Users | private use, one AI API key in `.env`, backend in Docker | accounts and per-user limits if others use it |

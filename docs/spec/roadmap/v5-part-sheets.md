@@ -1,0 +1,86 @@
+# v5: part sheets as a second source
+
+[Back to roadmap](README.md) · Previous: [v4 text and expression](v4-text-and-expression.md) · Next: [v6 photos and AI review](v6-photos-and-ai-review.md)
+
+## Goal
+
+Andreas can sometimes give the separate part sheets (one singer's or one
+instrument's music) next to the full score. The same music, written a second
+time, is the best double check there is: where score and part disagree, at
+least one of them is misread or miswritten.
+
+## Flow
+
+```mermaid
+flowchart TD
+    score_pdf[/Full score PDF/]
+    part_pdfs[/Part sheet PDFs<br/>optional/]
+    read_score[Read the score<br/>v2 to v4 pipeline]
+    read_parts[Read each part sheet<br/>v1 pipeline, one part]
+    align[Align part with<br/>its part in the score]
+    compare[Compare measure by measure]
+    issues[/Review issues<br/>with both readings/]
+
+    score_pdf --> read_score --> align
+    part_pdfs --> read_parts --> align
+    align --> compare --> issues
+```
+
+- **Upload.** A job holds one full score and any number of part sheets, each
+  a `SourceDocument` with its kind and the part it belongs to. The user picks
+  the part from the parts found in the score.
+- **Reading.** A part sheet is a single-part sheet, so the v1 pipeline (plus
+  v4 features) reads it.
+- **Alignment.** Parts differ in layout: multi-measure rests, cue notes, other
+  line breaks. Alignment expands multi-measure rests and uses rehearsal marks
+  and printed measure numbers as anchors ([A9](assumptions.md)). Cue notes
+  (small notes of another part) are left out of the comparison.
+- **Comparison.** A new function, `source_disagreements_from_scores`. It can
+  reuse the edit-distance alignment of the
+  [evaluation comparison](../modules/evaluation.md#comparison-level), but not
+  `compare_scores` itself, which only returns counts and has no element ids.
+  The new function keeps the element ids of both sides, so each difference
+  becomes a `SourceDisagreement` pointing at a score element.
+
+## Review
+
+- A disagreement is a review issue on the score element, raised by a
+  `PartSheetComparisonLayer` built from the stored comparison (see
+  [pipeline](pipeline.md#a-checkpoint)). Its `SuggestedFix` is the part's
+  reading; keeping the score's reading is the existing `DecisionKind.keep`.
+  Differences by an extra or missing event need new additive `ScoreEdit`
+  members (`InsertEvent`, `RemoveEvent`); until they exist, such
+  disagreements come without a suggested fix. The review shows both page images, score and part,
+  side by side at that measure.
+- Agreement raises confidence: an element both sources read the same way
+  with high confidence needs no review, even if one reading alone was
+  doubtful. This can cut review work, not only add issues.
+- The result is always the full score. Part sheets only serve as a check.
+
+## Model changes
+
+- `SourceDocument` (source number, 1 for the main source; kind: main or
+  part sheet; part id for a part sheet) and an optional source number in
+  `Provenance` (which source the page belongs
+  to).
+- Element ids of part-sheet elements get a source prefix (`S2-P1-pg3-m2`), so
+  they never collide with the score's ids for the same page number.
+- `SourceDisagreement` (score element, part sheet element, kind of
+  difference).
+- Jobs and the database get a source per uploaded PDF; existing jobs have one
+  source of kind main.
+
+## Evaluation and exit criteria
+
+- Answer keys: one choir piece with its score and two part sheets.
+- Exit (proposal): alignment succeeds for every part sheet in the set; at
+  least half of the remaining reading errors in the score are found as
+  disagreements.
+- Assumptions tested: A9, A14.
+
+## Open
+
+- Known limit: where both sources are misread the same way, comparison
+  can't see it; only the other checks can.
+- Whether the export may also produce the part sheets as separate MusicXML
+  files (easy with music21), as a by-product.
