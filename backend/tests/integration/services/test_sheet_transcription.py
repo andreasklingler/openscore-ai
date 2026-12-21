@@ -420,3 +420,34 @@ async def test_a_stored_result_read_with_another_model_is_not_used(
         service.transcribed_pages_from_stored_results(
             pages=(stored_image_of(pages[0]),), settings=other_model_settings
         )
+
+
+async def test_each_read_page_reports_the_cost_of_its_answer_new_or_stored(
+    session_factory: sessionmaker[Session],
+) -> None:
+    pages = (sheet_page(page_number=1), sheet_page(page_number=2))
+    first_service = SheetTranscriptionService(
+        client=ScriptedLlmClient(outcomes=[refusal()]), session_factory=session_factory
+    )
+    first_result = await first_service.transcribe_sheet_pages(request=sheet_request(pages=pages))
+    second_service = SheetTranscriptionService(
+        client=ScriptedLlmClient(), session_factory=session_factory
+    )
+
+    second_result = await second_service.transcribe_sheet_pages(request=sheet_request(pages=pages))
+
+    # The refused first page has no answer, so no cost; failed attempts count in tokens_used.
+    [new_page_cost] = first_result.page_costs
+    assert new_page_cost.page_number == 2
+    assert new_page_cost.from_stored_result is False
+    assert (new_page_cost.input_tokens, new_page_cost.output_tokens) == (
+        SCRIPTED_USAGE.input_tokens,
+        SCRIPTED_USAGE.output_tokens,
+    )
+    assert new_page_cost.call_duration_seconds is not None
+    # The second run reads page 1 anew and page 2 from the store, which keeps the first cost.
+    assert [(cost.page_number, cost.from_stored_result) for cost in second_result.page_costs] == [
+        (1, False),
+        (2, True),
+    ]
+    assert second_result.page_costs[1] == replace(new_page_cost, from_stored_result=True)
