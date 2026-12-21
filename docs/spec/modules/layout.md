@@ -41,37 +41,48 @@ flowchart TD
 
 1. **Staff extent.** A column belongs to a staff where at least 4 of its 5
    lines have ink (within a row). The longest run of such columns, with breaks
-   of up to 2 staff spaces, is the staff. A label or clef covers a few line
-   heights at most, so it does not widen the staff.
+   shorter than 2 staff spaces, is the staff. A label or clef covers a few
+   line heights at most, so it does not widen the staff. Beyond the strips it
+   was found in, a staff's lines are continued along the straight line through
+   its samples, so slanted staves keep their full length.
 2. **Each gap between neighbouring staves.** Its height in staff spaces is
    measured in the middle of the columns both staves cover. It is **joined by
-   a stroke** where one column, within a staff space of those columns, has ink
-   over at least 90% of the gap: a bar line or the line at the start of a
-   system. A stem reaching into the gap does not cover it.
-3. **Where a new system starts** (`starts_new_system`):
+   a stroke** where, within a staff space of those columns, ink covers at
+   least 90% of the gap's rows in one column, counting ink up to a quarter
+   space left or right (hand-drawn strokes lean): a bar line or the line at
+   the start of a system. A stem reaching into the gap does not cover it.
+3. **Where a new system starts** (`new_system_flags_from_gaps`):
    - a stroke through a gap always keeps the two staves in one system;
-   - where the gaps differ, a gap at least 1.5 times the narrowest gap on the
-     page starts a new system;
-   - where all gaps are about the same, the strokes decide alone: unjoined
-     staves start a new system. A page of evenly spaced staves with no stroke
-     between them (a single melody line, as in v1) gives one system per staff.
+   - the gaps split systems only where they clearly fall into two sizes: the
+     wide gaps are at least 1.5 times the usual (median) gap and at least 1.5
+     times every narrow gap, and the split gives every system the same staff
+     count. Gaps of zero or less (staves found overlapping) count as narrow;
+   - otherwise the strokes decide alone: unjoined staves start a new system.
+     A page with no strokes between its staves (a single melody line, as in
+     v1) gives one system per staff, even with uneven handwritten gaps.
 
 | Page | Result |
 |---|---|
-| evenly spaced, no strokes | one staff per system |
-| narrow gaps inside systems, wide ones between | systems split at the wide gaps |
-| evenly spaced, strokes join the staves of each system | systems split where no stroke joins |
+| evenly or unevenly spaced, no strokes | one staff per system |
+| narrow gaps inside systems, clearly wider ones between | systems split at the wide gaps |
+| two gap sizes, but the split would give unequal systems | strokes decide |
+| strokes join the staves of each system | systems split where no stroke joins |
 | a stroke through a wide gap | stays one system |
 
 ## Open points
 
-- Evenly spaced choir staves with no stroke between them read as one system
-  per staff, so the page would be read as a single part. How often choir
-  pages look like this is measured in the evaluation run (A2); if it happens,
-  the AI's layout or the sheet survey's part count decides instead.
-- A page whose gaps vary by chance (lyrics under some staves, uneven
-  handwriting) by 1.5 times or more is split there; WP35's page issue for
-  systems with different staff counts catches it.
-- Braces are curved and are not taken for joining strokes; brackets are.
+- Choir staves with no stroke between them and no clearly wider gap between
+  systems read as one system per staff, so the page would be read as a single
+  part. How often choir pages look like this is measured in the evaluation
+  run (A2); if it happens, the AI's layout or the sheet survey's part count
+  decides instead.
+- A melody page whose gaps happen to fall into two clear sizes with equal
+  systems (for example lyrics under every second staff) is split into
+  systems of two staves. No later check catches this, since the staff counts
+  are equal; the evaluation run shows whether it happens.
+- A brace or bracket drawn within two staff spaces of the staff's left end
+  covers all five line heights and widens the staff's box to include it.
+  Brackets joining staves count as joining strokes; curved braces are not
+  tested yet.
 - Thresholds are first guesses from synthetic pages; they are checked on the
   evaluation set with hand-marked systems.

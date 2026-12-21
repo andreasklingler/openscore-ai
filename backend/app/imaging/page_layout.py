@@ -32,8 +32,14 @@ JOINING_STROKE_INK_SHARE = 0.9
 JOINING_STROKE_MARGIN_IN_SPACES = 1
 """A joining stroke may lie this far left or right of the columns both staves cover."""
 
+JOINING_STROKE_HALF_WIDTH_IN_SPACES = 0.25
+"""A leaning stroke may drift this far left or right while crossing the gap."""
+
+MINIMUM_SAMPLES_FOR_SLOPE = 2
+"""Beyond its samples a staff keeps the slant of its samples; one sample gives no slant."""
+
 SYSTEM_GAP_RATIO = 1.5
-"""A gap at least this many times the narrowest gap on the page separates two systems."""
+"""A gap this many times the usual gap, and the narrow gaps, separates two systems."""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -83,7 +89,7 @@ def page_layout_from_staves(*, ink: InkMask, staves: Sequence[Staff]) -> PageLay
         staff_gap(ink=ink, upper=upper, lower=lower)
         for upper, lower in itertools.pairwise(placed_staves)
     ]
-    new_system_flags = starts_new_system(gaps)
+    new_system_flags = new_system_flags_from_gaps(gaps)
     staves_per_system = _split_into_systems(
         placed_staves=placed_staves, new_system_flags=new_system_flags
     )
@@ -100,13 +106,14 @@ def page_layout_from_staves(*, ink: InkMask, staves: Sequence[Staff]) -> PageLay
     return PageLayout(systems=systems)
 
 
-def starts_new_system(gaps: Sequence[StaffGap]) -> tuple[bool, ...]:
+def new_system_flags_from_gaps(gaps: Sequence[StaffGap]) -> tuple[bool, ...]:
     """Decide for each gap between neighbouring staves whether the lower staff starts a system.
 
-    A joining stroke always keeps two staves together. Otherwise, where the gaps differ, a gap
-    at least `SYSTEM_GAP_RATIO` times the narrowest one separates systems. Where all gaps are
-    about the same, the strokes decide: if some staves are joined, the others are not in one
-    system; if none are, every staff is its own system.
+    A joining stroke always keeps two staves together. The gaps split systems only where they
+    clearly fall into two sizes: wide gaps at least `SYSTEM_GAP_RATIO` times the usual (median)
+    gap, and at least that ratio wider than every narrow one, and the split gives every system
+    the same staff count. Otherwise the strokes decide alone: unjoined staves start a new system,
+    so a page with no strokes has one staff per system.
 
     Args:
         gaps: The gaps between neighbouring staves, top to bottom.
@@ -114,17 +121,51 @@ def starts_new_system(gaps: Sequence[StaffGap]) -> tuple[bool, ...]:
     Returns:
         One flag per gap: True where the staff below the gap starts a new system.
     """
-    if not gaps:
-        return ()
-    narrowest_gap = min(gap.height_in_spaces for gap in gaps)
-    system_gap_minimum = SYSTEM_GAP_RATIO * narrowest_gap
-    is_wide_by_gap = [gap.height_in_spaces >= system_gap_minimum for gap in gaps]
-    if any(is_wide_by_gap):
-        return tuple(
-            is_wide and not gap.is_joined_by_stroke
-            for gap, is_wide in zip(gaps, is_wide_by_gap, strict=True)
-        )
-    return tuple(not gap.is_joined_by_stroke for gap in gaps)
+    flags_by_strokes = tuple(not gap.is_joined_by_stroke for gap in gaps)
+    wide_gap_flags = _wide_gap_flags(gaps)
+    if wide_gap_flags is None:
+        return flags_by_strokes
+    flags_by_gaps = tuple(
+        is_wide and not gap.is_joined_by_stroke
+        for gap, is_wide in zip(gaps, wide_gap_flags, strict=True)
+    )
+    if not _gives_equal_staff_counts(flags_by_gaps):
+        return flags_by_strokes
+    return flags_by_gaps
+
+
+def _wide_gap_flags(gaps: Sequence[StaffGap]) -> tuple[bool, ...] | None:
+    """Which gaps are wide, or None when the gaps don't clearly fall into two sizes.
+
+    Gaps of zero or less (staves found overlapping) count as narrow and don't set the usual gap.
+    """
+    positive_heights = [gap.height_in_spaces for gap in gaps if gap.height_in_spaces > 0]
+    if not positive_heights:
+        return None
+    usual_height = float(np.median(positive_heights))
+    wide_flags = tuple(gap.height_in_spaces >= SYSTEM_GAP_RATIO * usual_height for gap in gaps)
+    wide_heights = [
+        gap.height_in_spaces for gap, is_wide in zip(gaps, wide_flags, strict=True) if is_wide
+    ]
+    narrow_heights = [
+        gap.height_in_spaces for gap, is_wide in zip(gaps, wide_flags, strict=True) if not is_wide
+    ]
+    if not wide_heights:
+        return None
+    if min(wide_heights) < SYSTEM_GAP_RATIO * max(narrow_heights):
+        return None
+    return wide_flags
+
+
+def _gives_equal_staff_counts(new_system_flags: Sequence[bool]) -> bool:
+    """Whether splitting at these flags gives every system the same number of staves."""
+    staff_counts = [1]
+    for is_new_system in new_system_flags:
+        if is_new_system:
+            staff_counts.append(1)
+        else:
+            staff_counts[-1] += 1
+    return len(set(staff_counts)) == 1
 
 
 def staff_extent(*, ink: InkMask, staff: Staff) -> StaffExtent:
@@ -132,7 +173,7 @@ def staff_extent(*, ink: InkMask, staff: Staff) -> StaffExtent:
 
     Labels, clefs and notes near the staff cover a few line heights at most, so a column counts
     where at least `MINIMUM_INKED_LINES` lines have ink. The longest run of such columns, with
-    breaks up to `LINE_BREAK_IN_SPACES`, is the staff.
+    breaks shorter than `LINE_BREAK_IN_SPACES`, is the staff.
 
     Args:
         ink: The page's ink mask.
@@ -163,55 +204,95 @@ def staff_gap(*, ink: InkMask, upper: PlacedStaff, lower: PlacedStaff) -> StaffG
         ink: The page's ink mask.
         upper: The upper staff.
         lower: The staff right below it.
+
+    Returns:
+        The gap's height, measured in the middle of the columns both staves cover, and whether
+        a stroke joins the staves.
     """
     common_left = max(upper.extent.left, lower.extent.left)
     common_right = min(upper.extent.right, lower.extent.right)
-    middle_x = (common_left + common_right) / 2
-    gap_height = lower.staff.line_ys_at(middle_x)[0] - upper.staff.bottom_line_y_at(middle_x)
-    staff_space = (_line_gap(upper.staff) + _line_gap(lower.staff)) / 2
-    margin = round(JOINING_STROKE_MARGIN_IN_SPACES * staff_space)
-    page_width = ink.shape[1]
-    first_column = max(common_left - margin, 0)
-    last_column = min(common_right + margin, page_width - 1)
-    columns = np.arange(first_column, last_column + 1, dtype=np.int64)
+    middle_x = np.array([(common_left + common_right) / 2], dtype=np.float64)
+    upper_bottom_y = _line_ys_at(staff=upper.staff, line_index=LINES_PER_STAFF - 1, xs=middle_x)
+    lower_top_y = _line_ys_at(staff=lower.staff, line_index=0, xs=middle_x)
+    gap_height = float(lower_top_y[0] - upper_bottom_y[0])
     return StaffGap(
-        height_in_spaces=gap_height / staff_space,
-        is_joined_by_stroke=_has_joining_stroke(
-            ink=ink, placed_staves=(upper, lower), columns=columns
-        ),
+        height_in_spaces=gap_height / _staff_space_between(upper=upper, lower=lower),
+        is_joined_by_stroke=_has_joining_stroke(ink=ink, upper=upper, lower=lower),
     )
 
 
-def _has_joining_stroke(
-    *, ink: InkMask, placed_staves: tuple[PlacedStaff, PlacedStaff], columns: NDArray[np.int64]
-) -> bool:
-    """Whether a column holds ink over `JOINING_STROKE_INK_SHARE` of the gap between staves.
+def _has_joining_stroke(*, ink: InkMask, upper: PlacedStaff, lower: PlacedStaff) -> bool:
+    """Whether a stroke covers `JOINING_STROKE_INK_SHARE` of the gap between two staves.
 
-    Counts the ink of every column at once with a running sum over the rows of the gap.
+    Hand-drawn strokes lean, so each column also takes the ink of its neighbours up to
+    `JOINING_STROKE_HALF_WIDTH_IN_SPACES` left and right.
     """
-    upper, lower = placed_staves
+    staff_space = _staff_space_between(upper=upper, lower=lower)
+    columns = _stroke_search_columns(page_width=ink.shape[1], upper=upper, lower=lower)
     gap_tops = _line_rows_at(staff=upper.staff, line_index=LINES_PER_STAFF - 1, columns=columns)
     gap_bottoms = _line_rows_at(staff=lower.staff, line_index=0, columns=columns)
     if columns.size == 0 or np.any(gap_bottoms <= gap_tops):
         return False
-    first_row = int(gap_tops.min())
-    gap_ink = ink[first_row : int(gap_bottoms.max()) + 1, columns]
-    ink_above_row = np.vstack([np.zeros((1, columns.size), dtype=np.int64), gap_ink.cumsum(axis=0)])
-    column_indexes = np.arange(columns.size)
-    ink_in_gap = (
-        ink_above_row[gap_bottoms - first_row + 1, column_indexes]
-        - ink_above_row[gap_tops - first_row, column_indexes]
+    rows = np.arange(int(gap_tops.min()), int(gap_bottoms.max()) + 1, dtype=np.int64)
+    leaning_ink = _ink_with_neighbour_columns(
+        ink=ink[rows[0] : rows[-1] + 1],
+        columns=columns,
+        half_width=round(JOINING_STROKE_HALF_WIDTH_IN_SPACES * staff_space),
     )
+    is_in_gap = (rows[:, np.newaxis] >= gap_tops) & (rows[:, np.newaxis] <= gap_bottoms)
+    ink_in_gap = (leaning_ink & is_in_gap).sum(axis=0)
     gap_heights = gap_bottoms - gap_tops + 1
     return bool(np.any(ink_in_gap >= JOINING_STROKE_INK_SHARE * gap_heights))
+
+
+def _stroke_search_columns(
+    *, page_width: int, upper: PlacedStaff, lower: PlacedStaff
+) -> NDArray[np.int64]:
+    """The columns both staves cover, widened by `JOINING_STROKE_MARGIN_IN_SPACES`."""
+    staff_space = _staff_space_between(upper=upper, lower=lower)
+    margin = round(JOINING_STROKE_MARGIN_IN_SPACES * staff_space)
+    first_column = max(max(upper.extent.left, lower.extent.left) - margin, 0)
+    last_column = min(min(upper.extent.right, lower.extent.right) + margin, page_width - 1)
+    return np.arange(first_column, last_column + 1, dtype=np.int64)
+
+
+def _ink_with_neighbour_columns(
+    *, ink: InkMask, columns: NDArray[np.int64], half_width: int
+) -> InkMask:
+    """For each of the columns, whether it or a column up to `half_width` away has ink."""
+    last_column = ink.shape[1] - 1
+    widened_ink = np.zeros((ink.shape[0], columns.size), dtype=np.bool_)
+    for column_offset in range(-half_width, half_width + 1):
+        shifted_columns = np.clip(columns + column_offset, 0, last_column)
+        widened_ink |= ink[:, shifted_columns]
+    return widened_ink
+
+
+def _line_ys_at(*, staff: Staff, line_index: int, xs: NDArray[np.float64]) -> NDArray[np.float64]:
+    """The height of one staff line at each x.
+
+    Between the staff's samples, read in between; beyond them, continued along the straight
+    line through all samples, because the samples often stop short of the staff's ends and
+    slanted lines keep their slant there.
+    """
+    sample_xs = np.array(staff.sample_xs, dtype=np.float64)
+    sample_ys = np.array([line_ys[line_index] for line_ys in staff.line_ys], dtype=np.float64)
+    line_ys = np.interp(xs, sample_xs, sample_ys)
+    if sample_xs.size < MINIMUM_SAMPLES_FOR_SLOPE:
+        return line_ys
+    slope, _ = np.polyfit(sample_xs, sample_ys, deg=1)
+    left_of_samples = xs < sample_xs[0]
+    right_of_samples = xs > sample_xs[-1]
+    line_ys[left_of_samples] = sample_ys[0] + slope * (xs[left_of_samples] - sample_xs[0])
+    line_ys[right_of_samples] = sample_ys[-1] + slope * (xs[right_of_samples] - sample_xs[-1])
+    return line_ys
 
 
 def _line_rows_at(
     *, staff: Staff, line_index: int, columns: NDArray[np.int64]
 ) -> NDArray[np.int64]:
-    """The row of one staff line at each column, read between the staff's samples."""
-    sample_line_ys = [line_ys[line_index] for line_ys in staff.line_ys]
-    line_ys = np.interp(columns, staff.sample_xs, sample_line_ys)
+    """The row of one staff line at each column."""
+    line_ys = _line_ys_at(staff=staff, line_index=line_index, xs=columns.astype(np.float64))
     return np.rint(line_ys).astype(np.int64)
 
 
@@ -229,9 +310,14 @@ def _has_ink_near_rows(
 
 def _longest_run(*, columns: NDArray[np.int64], maximum_break: float) -> NDArray[np.int64]:
     """The longest group of sorted columns with no break wider than `maximum_break`."""
-    break_indexes = np.flatnonzero(np.diff(columns) > maximum_break) + 1
+    break_indexes = np.flatnonzero(np.diff(columns) - 1 >= maximum_break) + 1
     runs = np.split(columns, break_indexes)
     return max(runs, key=lambda run: int(run[-1] - run[0]))
+
+
+def _staff_space_between(*, upper: PlacedStaff, lower: PlacedStaff) -> float:
+    """The mean staff space of two staves, in pixels."""
+    return (_line_gap(upper.staff) + _line_gap(lower.staff)) / 2
 
 
 def _line_gap(staff: Staff) -> float:
@@ -273,9 +359,11 @@ def _staff_box(*, placed_staff: PlacedStaff, page_size: PageSize) -> BoundingBox
     """
     staff = placed_staff.staff
     extent = placed_staff.extent
-    end_line_ys = [staff.line_ys_at(extent.left), staff.line_ys_at(extent.right)]
-    top_row = min(line_ys[0] for line_ys in end_line_ys)
-    bottom_row = max(line_ys[-1] for line_ys in end_line_ys)
+    end_xs = np.array([extent.left, extent.right], dtype=np.float64)
+    top_line_ys = _line_ys_at(staff=staff, line_index=0, xs=end_xs)
+    bottom_line_ys = _line_ys_at(staff=staff, line_index=LINES_PER_STAFF - 1, xs=end_xs)
+    top_row = float(top_line_ys.min())
+    bottom_row = float(bottom_line_ys.max())
     return BoundingBox(
         x0=_fraction_of(pixels=extent.left, total=page_size.width),
         y0=_fraction_of(pixels=top_row, total=page_size.height),

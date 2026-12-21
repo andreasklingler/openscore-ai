@@ -1,7 +1,15 @@
 import pytest
 
-from app.imaging.page_layout import StaffGap, page_layout_from_staves, starts_new_system
-from app.imaging.staff_lines import find_staves
+from app.imaging.page_layout import (
+    PlacedStaff,
+    StaffExtent,
+    StaffGap,
+    new_system_flags_from_gaps,
+    page_layout_from_staves,
+    staff_extent,
+    staff_gap,
+)
+from app.imaging.staff_lines import Staff, find_staves
 from tests.unit.imaging.synthetic_pages import (
     LINE_GAP,
     PEN,
@@ -11,6 +19,7 @@ from tests.unit.imaging.synthetic_pages import (
     DrawnStaff,
     blank_page,
     draw_bar_line,
+    draw_leaning_bar_line,
     draw_staff,
     ink_of,
 )
@@ -141,7 +150,8 @@ def test_a_stem_reaching_into_the_gap_does_not_join_staves() -> None:
     lower_staff = DrawnStaff(top_line_y=300)
     draw_staff(page=page, staff=upper_staff)
     draw_staff(page=page, staff=lower_staff)
-    page[180 : 180 + 3 * LINE_GAP, 600:602] = PEN
+    stem_top = round(upper_staff.bottom_line_y_at(600))
+    page[stem_top : stem_top + 3 * LINE_GAP, 600:602] = PEN
     ink = ink_of(page)
 
     layout = page_layout_from_staves(ink=ink, staves=find_staves(ink))
@@ -156,16 +166,54 @@ def test_a_wide_gap_starts_a_new_system() -> None:
         StaffGap(height_in_spaces=4, is_joined_by_stroke=False),
     ]
 
-    assert starts_new_system(gaps) == (False, True, False)
+    assert new_system_flags_from_gaps(gaps) == (False, True, False)
 
 
 def test_a_joining_stroke_keeps_staves_together_across_a_wide_gap() -> None:
     gaps = [
         StaffGap(height_in_spaces=4, is_joined_by_stroke=False),
-        StaffGap(height_in_spaces=8, is_joined_by_stroke=True),
+        StaffGap(height_in_spaces=10, is_joined_by_stroke=True),
+        StaffGap(height_in_spaces=4, is_joined_by_stroke=False),
     ]
 
-    assert starts_new_system(gaps) == (False, False)
+    assert new_system_flags_from_gaps(gaps) == (False, False, False)
+
+
+def test_uneven_gaps_of_a_melody_page_keep_one_staff_per_system() -> None:
+    gaps = [
+        StaffGap(height_in_spaces=4, is_joined_by_stroke=False),
+        StaffGap(height_in_spaces=6.5, is_joined_by_stroke=False),
+        StaffGap(height_in_spaces=5, is_joined_by_stroke=False),
+    ]
+
+    assert new_system_flags_from_gaps(gaps) == (True, True, True)
+
+
+def test_wide_gaps_that_give_unequal_systems_leave_the_strokes_to_decide() -> None:
+    gaps = [
+        StaffGap(height_in_spaces=4, is_joined_by_stroke=False),
+        StaffGap(height_in_spaces=10, is_joined_by_stroke=False),
+        StaffGap(height_in_spaces=4, is_joined_by_stroke=False),
+        StaffGap(height_in_spaces=4, is_joined_by_stroke=False),
+    ]
+
+    assert new_system_flags_from_gaps(gaps) == (True, True, True, True)
+
+
+def test_overlapping_staves_do_not_make_every_gap_wide() -> None:
+    gaps = [
+        StaffGap(height_in_spaces=-0.5, is_joined_by_stroke=False),
+        StaffGap(height_in_spaces=4, is_joined_by_stroke=True),
+        StaffGap(height_in_spaces=4, is_joined_by_stroke=True),
+    ]
+
+    assert new_system_flags_from_gaps(gaps) == (True, False, False)
+
+
+def test_only_overlapping_staves_leave_the_strokes_to_decide() -> None:
+    gaps = [StaffGap(height_in_spaces=-0.5, is_joined_by_stroke=True)]
+
+    assert new_system_flags_from_gaps(gaps) == (False,)
 
 
 def test_even_gaps_follow_the_joining_strokes() -> None:
@@ -175,8 +223,98 @@ def test_even_gaps_follow_the_joining_strokes() -> None:
         StaffGap(height_in_spaces=5, is_joined_by_stroke=True),
     ]
 
-    assert starts_new_system(gaps) == (False, True, False)
+    assert new_system_flags_from_gaps(gaps) == (False, True, False)
 
 
 def test_a_single_staff_has_no_gaps_to_decide() -> None:
-    assert starts_new_system([]) == ()
+    assert new_system_flags_from_gaps([]) == ()
+
+
+def _staff_sampled_at(*, drawn_staff: DrawnStaff, sample_xs: tuple[float, ...]) -> Staff:
+    """The staff as `find_staves` would report it from strips centered at `sample_xs`."""
+    line_ys = tuple(
+        tuple(
+            drawn_staff.top_line_y + line_index * LINE_GAP + drawn_staff.slope * x
+            for line_index in range(5)
+        )
+        for x in sample_xs
+    )
+    return Staff(sample_xs=sample_xs, line_ys=line_ys)
+
+
+def test_slanted_staff_extent_reaches_beyond_its_samples() -> None:
+    page = blank_page(width=PAGE_WIDTH, height=PAGE_HEIGHT)
+    drawn_staff = DrawnStaff(top_line_y=200, slope=0.02)
+    draw_staff(page=page, staff=drawn_staff)
+    staff = _staff_sampled_at(drawn_staff=drawn_staff, sample_xs=(350, 600, 850))
+
+    extent = staff_extent(ink=ink_of(page), staff=staff)
+
+    assert extent.left == pytest.approx(STAFF_LEFT, abs=2)
+    assert extent.right == pytest.approx(STAFF_RIGHT - 1, abs=2)
+
+
+def test_staff_lines_with_a_short_break_stay_one_staff() -> None:
+    page = blank_page(width=PAGE_WIDTH, height=PAGE_HEIGHT)
+    draw_staff(page=page, staff=DrawnStaff(top_line_y=200))
+    page[190:290, 500:530] = 255
+    ink = ink_of(page)
+
+    (staff,) = find_staves(ink)
+    extent = staff_extent(ink=ink, staff=staff)
+
+    assert extent == StaffExtent(left=STAFF_LEFT, right=STAFF_RIGHT - 1)
+
+
+def test_staff_lines_with_a_long_break_keep_the_longer_piece() -> None:
+    page = blank_page(width=PAGE_WIDTH, height=PAGE_HEIGHT)
+    draw_staff(page=page, staff=DrawnStaff(top_line_y=200))
+    page[190:290, 300:400] = 255
+    ink = ink_of(page)
+
+    (staff,) = find_staves(ink)
+    extent = staff_extent(ink=ink, staff=staff)
+
+    assert extent == StaffExtent(left=400, right=STAFF_RIGHT - 1)
+
+
+def test_staff_extent_falls_back_to_its_samples_where_no_lines_are_drawn() -> None:
+    page = blank_page(width=PAGE_WIDTH, height=PAGE_HEIGHT)
+    staff = _staff_sampled_at(drawn_staff=DrawnStaff(top_line_y=200), sample_xs=(350, 850))
+
+    extent = staff_extent(ink=ink_of(page), staff=staff)
+
+    assert extent == StaffExtent(left=350, right=850)
+
+
+def test_overlapping_staves_have_a_negative_gap_and_no_joining_stroke() -> None:
+    page = blank_page(width=PAGE_WIDTH, height=PAGE_HEIGHT)
+    extent = StaffExtent(left=STAFF_LEFT, right=STAFF_RIGHT - 1)
+    upper = PlacedStaff(
+        staff=_staff_sampled_at(drawn_staff=DrawnStaff(top_line_y=200), sample_xs=(600,)),
+        extent=extent,
+    )
+    lower = PlacedStaff(
+        staff=_staff_sampled_at(drawn_staff=DrawnStaff(top_line_y=240), sample_xs=(600,)),
+        extent=extent,
+    )
+
+    gap = staff_gap(ink=ink_of(page), upper=upper, lower=lower)
+
+    assert gap.height_in_spaces < 0
+    assert not gap.is_joined_by_stroke
+
+
+def test_a_leaning_hand_drawn_bar_line_joins_staves() -> None:
+    page = blank_page(width=PAGE_WIDTH, height=PAGE_HEIGHT)
+    upper_staff = DrawnStaff(top_line_y=100)
+    lower_staff = DrawnStaff(top_line_y=300)
+    draw_staff(page=page, staff=upper_staff)
+    draw_staff(page=page, staff=lower_staff)
+    stroke = DrawnBarLine(x=600, upper_staff=upper_staff, lower_staff=lower_staff)
+    draw_leaning_bar_line(page=page, bar_line=stroke, drift=10)
+    ink = ink_of(page)
+
+    layout = page_layout_from_staves(ink=ink, staves=find_staves(ink))
+
+    assert layout.staff_counts == (2,)
