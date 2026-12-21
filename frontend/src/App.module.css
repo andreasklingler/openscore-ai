@@ -1,9 +1,5 @@
-.page {
-  width: 100%;
-  max-width: 48rem;
-}
-
 .widePage {
-  width: 100%;
   max-width: 96rem;
+  margin: 0 auto;
+  padding: var(--space-12) var(--space-4);
 }
