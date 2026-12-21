@@ -75,7 +75,8 @@ def transcription_result_from_record(*, record: TranscriptionRecord) -> StoredTr
     Raises:
         StoredResultMismatchError: If the record follows another schema version.
         ValueError: If the stored provider is not one we know.
-        InvalidLlmOutputError: If the stored output does not match the page schema.
+        InvalidLlmOutputError: If the stored output does not match the page schema or does
+            not convert into a page of the score model.
     """
     cache_key = record.cache_key
     if cache_key.schema_version != PAGE_TRANSCRIPTION_SCHEMA_VERSION:

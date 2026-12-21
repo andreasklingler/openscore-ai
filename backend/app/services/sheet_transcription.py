@@ -267,7 +267,8 @@ class SheetTranscriptionService:
         try:
             stored_result = self._find_stored_result(cache_key)
         except InvalidLlmOutputError as error:
-            # A stored answer that no longer matches the schema fails only its page.
+            # A stored answer that no longer matches the schema or the score model fails only its
+            # page.
             return _failed_page(page_to_read=page_to_read, error=error)
         if stored_result is None:
             try:
