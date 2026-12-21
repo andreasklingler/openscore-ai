@@ -57,8 +57,8 @@ flowchart TD
 
 | Distance between measured and read position | Message | Suggested fix |
 |---|---|---|
-| below `unclear_distance` (0.4) | none | |
-| from 0.4 to below `wrong_position_distance` (0.75) | the head lies between two lines or spaces | the neighbouring position on the measured side |
+| below `unclear_distance` (0.75 by default) | none | |
+| from `unclear_distance` to below `wrong_position_distance` (0.75), only when set lower | the head lies between two lines or spaces | the neighbouring position on the measured side |
 | 0.75 and more | the head sits where another pitch is written | the nearest measured position |
 
 - Check name `note_head_position`, level element, finding key `position` for
@@ -75,11 +75,18 @@ flowchart TD
 ## Settings
 
 `OPENSCORE_REVIEW_NOTE_HEAD_CHECK_ENABLED` (true),
-`OPENSCORE_REVIEW_NOTE_HEAD_UNCLEAR_DISTANCE` (0.4),
+`OPENSCORE_REVIEW_NOTE_HEAD_UNCLEAR_DISTANCE` (0.75),
 `OPENSCORE_REVIEW_NOTE_HEAD_WRONG_POSITION_DISTANCE` (0.75), grouped with the
 rule check settings in `ReviewCheckSettings`.
 
 ## Tuning and open points
+
+- Unclear heads are not flagged by default (both distances 0.75). On Andreas's
+  first two test pages, 17 of 18 review issues came from this check and he
+  accepted 2; 15 of the 17 heads measured 0.4 to 0.7 positions off and were
+  read right. Hand-drawn heads are often off-center, and the AI's boxes
+  include the stem. Setting `unclear_distance` lower brings the unclear
+  finding back.
 
 - The AI's boxes are rough, so false flags are the main risk. The thresholds
   are first guesses from the first test sheets (bar 13 of test set 1 measures

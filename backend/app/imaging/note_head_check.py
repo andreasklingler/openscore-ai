@@ -40,8 +40,13 @@ NOTE_HEAD_CHECK_NAME = "note_head_position"
 NOTE_HEAD_FINDING_KEY = "position"
 """One key for both findings: the id must not change when the pitch changes."""
 
-DEFAULT_UNCLEAR_DISTANCE = 0.4
-"""A head this many staff positions or more away from the note's position is flagged."""
+DEFAULT_UNCLEAR_DISTANCE = 0.75
+"""A head this many staff positions or more away from the note's position is flagged.
+
+Equal to the wrong position distance, so by default only heads on another position are flagged:
+on the first real pages, heads 0.4 to 0.7 positions off were nearly always read right, because
+hand-drawn heads are often off-center and the AI's boxes are rough.
+"""
 
 DEFAULT_WRONG_POSITION_DISTANCE = 0.75
 """A head this many staff positions or more away sits on another position, not between two."""

@@ -34,7 +34,7 @@ from tests.unit.imaging.synthetic_pages import (
     ink_of,
 )
 
-SETTINGS = NoteHeadCheckSettings()
+SETTINGS = NoteHeadCheckSettings(unclear_distance=0.4, wrong_position_distance=0.75)
 STAFF = DrawnStaff(top_line_y=200)
 NOTE_ID = "P1-pg1-m1-v1-e1"
 D4 = Pitch(step=Step.D, alteration=0, octave=4)
@@ -259,3 +259,22 @@ def test_settings_reject_thresholds_that_make_no_sense(
         NoteHeadCheckSettings(
             unclear_distance=unclear_distance, wrong_position_distance=wrong_position_distance
         )
+
+
+@pytest.mark.parametrize("measured_position", [0.45, -0.7])
+def test_default_settings_do_not_flag_a_head_between_two_positions(
+    measured_position: float,
+) -> None:
+    finding = finding_of_measurement(
+        measured_position=measured_position, read_position=0, settings=NoteHeadCheckSettings()
+    )
+
+    assert finding is None
+
+
+def test_default_settings_flag_a_head_on_another_position() -> None:
+    finding = finding_of_measurement(
+        measured_position=0.8, read_position=0, settings=NoteHeadCheckSettings()
+    )
+
+    assert finding == NoteHeadFinding(is_unclear=False, suggested_position=1)
