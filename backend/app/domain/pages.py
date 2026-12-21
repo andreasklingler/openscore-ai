@@ -25,7 +25,7 @@ class PageMeasure:
     """A measure as read from one page, before assembly gives it its running index.
 
     Holds the same fields as `Measure` except `index`. A field added to `Measure` must be added
-    here too and copied in `assemble_score_from_pages`.
+    here too and copied in `assemble_part_from_pages`.
 
     Attributes:
         element_id: Stable id built from part and page, e.g. `P1-pg3-m2`.
