@@ -144,6 +144,18 @@ class AppSettings(BaseSettings):
             return None
         return value
 
+    @field_validator("openai_api_key", mode="before")
+    @classmethod
+    def _read_empty_api_key_as_unset(cls, value: object) -> object:
+        """Read an empty or blank `OPENSCORE_OPENAI_API_KEY` as "no key".
+
+        `.env.example` ships the line empty, so a copied `.env` must behave like a missing key:
+        the worker then starts with the stand-in client instead of failing in the OpenAI SDK.
+        """
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
+
 
 def load_settings() -> AppSettings:
     """Read the settings from the environment and the `.env` file in the working directory."""

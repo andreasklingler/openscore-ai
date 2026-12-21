@@ -1,4 +1,5 @@
 import logging
+from pathlib import Path
 
 import pytest
 from pydantic import SecretStr
@@ -55,6 +56,20 @@ def test_without_an_api_key_the_stand_in_is_used_and_a_warning_says_why(
     assert isinstance(client, UnconfiguredLlmClient)
     assert caplog.record_tuples[-1][1] == logging.WARNING
     assert "OPENSCORE_OPENAI_API_KEY" in caplog.text
+
+
+def test_with_the_api_key_line_left_empty_the_stand_in_is_used(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # `.env.example` ships the key line empty; a copied `.env` must not crash the worker.
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / ".env").write_text("OPENSCORE_OPENAI_API_KEY=\n")
+    monkeypatch.delenv("OPENSCORE_OPENAI_API_KEY", raising=False)
+    settings = AppSettings()
+
+    client = create_llm_client_or_stand_in(settings=settings)
+
+    assert isinstance(client, UnconfiguredLlmClient)
 
 
 def test_with_an_api_key_the_openai_client_is_used() -> None:
