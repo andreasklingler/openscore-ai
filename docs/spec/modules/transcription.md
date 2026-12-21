@@ -288,7 +288,7 @@ flowchart TD
 | `TransientLlmError` | client | stage retries; when out of retries, the page fails and can be retried |
 | `LlmRefusalError` | client | page fails, reason shown |
 | `LlmRequestRejectedError` | client | page fails, not retried (`request_rejected`) |
-| `LlmOutputTruncatedError` | client | page fails, not retried: the same request with the same limit is expected to cut off again (`output_truncated`) |
+| `LlmOutputTruncatedError` | client | page fails, not retried: the same token limit cuts off again (`output_truncated`) |
 | `InvalidLlmOutputError` | stage, after retries | page fails, can be retried |
 | `SheetBudgetExceededError` | stage | the page fails with `budget_exceeded`; later pages with a stored result are still read for free, later pages that would need a new call fail the same way without a call; the job goes on to review |
 

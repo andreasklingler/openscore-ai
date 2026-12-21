@@ -117,8 +117,9 @@ async def run_transcription_stage(
         3. Validate the output and return it with its provenance.
         4. On a retryable failure, wait (doubling the wait each time) and try again.
 
-    Refusals, rejected requests and truncated output are not retried: the same request is
-    expected to fail the same way.
+    Refusals, rejected requests and truncated output are not retried: a rejected request or
+    the same token limit fails the same way again, and a refusal rarely changes, while every
+    retry costs tokens.
 
     Raises:
         SheetBudgetExceededError: The budget had no tokens left before an attempt.
