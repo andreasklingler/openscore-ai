@@ -421,6 +421,14 @@ def test_midi_tracks_are_named_after_their_parts() -> None:
     assert read_back.track_names == ("Soprano", "Alto")
 
 
+def test_midi_tracks_play_on_their_own_channels() -> None:
+    midi = midi_from_score(score=soprano_and_alto_score(), settings=PIANO_AT_100)
+
+    read_back = read_back_midi(midi)
+
+    assert read_back.channels_per_track == (frozenset({1}), frozenset({2}))
+
+
 def test_title_composer_and_date_are_written_as_credits() -> None:
     score = replace(
         melody_score(), title="Evening Song", composer="Anonymous", date_text="Ostern 1891"

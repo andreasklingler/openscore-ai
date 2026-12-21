@@ -59,6 +59,13 @@ Each voice line is one track, named after its part (`Alto`), or
 the earlier measures end by their time signature in force (4/4 before the
 first one), so parts with the same time signatures line up by measure index
 even where a measure was read with too few notes.
+Where a time signature was read in one part but not in another, the parts
+drift apart until it is fixed in the review; the cross-part checks
+([WP48](../roadmap/v2-work-packages.md#packages)) flag that.
+
+Each track has its own MIDI channel, so the end of a note in one part never
+cuts off the same pitch in another. Channels run from 1 to 16 without 10
+(percussion); from the 16th track on they repeat.
 
 ## API
 
@@ -81,7 +88,7 @@ even where a measure was read with too few notes.
 - Every element id appears exactly once in the written MusicXML; the id check
   rejects a file with a missing or repeated id.
 - Several parts: each part keeps its own notes and ids, and MIDI tracks carry
-  the part names.
+  the part names and their own channels.
 - Title, composer and date are in the credits, and the date is written
   unchanged.
 - MIDI: read back the note list and compare pitches and lengths.
@@ -89,9 +96,3 @@ even where a measure was read with too few notes.
 ## Open
 
 - Tempo and sound as user settings, once tempo marks are read.
-- MIDI measure starts follow each part's own time signatures. Where a time
-  signature was read in one part but not in another, the parts drift apart
-  until the reviewer fixes it.
-- All MIDI tracks share one channel. Where two parts sing the same pitch at the
-  same time, a player that merges tracks by channel may end the longer note
-  early. One channel per track (without channel 10, percussion) would avoid it.

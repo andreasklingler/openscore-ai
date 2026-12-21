@@ -72,6 +72,7 @@ class ReadBackMidi:
     tempos: tuple[float, ...]
     midi_programs: tuple[int, ...]
     track_names: tuple[str | None, ...]
+    channels_per_track: tuple[frozenset[int], ...]
 
 
 def read_back_musicxml(musicxml: bytes) -> ReadBackScore:
@@ -113,6 +114,7 @@ def read_back_midi(midi_bytes: bytes) -> ReadBackMidi:
         tempos=tempos,
         midi_programs=_midi_programs_in_file(midi_bytes),
         track_names=track_names,
+        channels_per_track=_note_channels_per_track(midi_bytes),
     )
 
 
@@ -129,6 +131,17 @@ def _midi_programs_in_file(midi_bytes: bytes) -> tuple[int, ...]:
         for track in midi_file.tracks
         for event in track.events
         if event.type == midi.ChannelVoiceMessages.PROGRAM_CHANGE and isinstance(event.data, int)
+    )
+
+
+def _note_channels_per_track(midi_bytes: bytes) -> tuple[frozenset[int], ...]:
+    """The channels the notes of each track are on, without the leading tempo track."""
+    midi_file = midi.MidiFile()
+    midi_file.readstr(midi_bytes)
+    _tempo_track, *tracks_with_notes = midi_file.tracks
+    return tuple(
+        frozenset(event.channel for event in track.events if event.isNoteOn() or event.isNoteOff())
+        for track in tracks_with_notes
     )
 
 

@@ -8,6 +8,12 @@ from dataclasses import dataclass
 from app.domain.score.score import Part
 from app.exporters.sounding_notes import SoundingNote, sounding_voice_lines
 
+PERCUSSION_CHANNEL = 10
+"""General MIDI plays drums on this channel, whatever sound a track asks for."""
+
+MELODIC_CHANNELS = tuple(channel for channel in range(1, 17) if channel != PERCUSSION_CHANNEL)
+"""The MIDI channels a voice line can use, counted from 1."""
+
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class MidiTrack:
@@ -39,3 +45,18 @@ def midi_tracks_of_part(part: Part) -> tuple[MidiTrack, ...]:
         MidiTrack(name=f"{part.name}, voice {voice_line.voice_number}", notes=voice_line.notes)
         for voice_line in voice_lines
     )
+
+
+def channel_of_track(track_index: int) -> int:
+    """Return the MIDI channel of a track, a different one for each of the first 15 tracks.
+
+    On a shared channel, the end of a note in one part would also end the same pitch in another.
+
+    Args:
+        track_index: The position of the track among the tracks with notes, counted from 0.
+
+    Returns:
+        The channel, 1 to 16 without the percussion channel. From the 16th track on, the
+        channels repeat.
+    """
+    return MELODIC_CHANNELS[track_index % len(MELODIC_CHANNELS)]

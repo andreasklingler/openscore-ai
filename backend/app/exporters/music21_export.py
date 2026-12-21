@@ -31,6 +31,7 @@ from music21 import style as music21_style
 from music21 import tempo as music21_tempo
 from music21 import text as music21_text
 from music21 import tie as music21_tie
+from music21.midi import MidiFile
 from music21.midi.translate import music21ObjectToMidiFile
 from music21.musicxml.m21ToXml import GeneralObjectExporter
 
@@ -45,7 +46,7 @@ from app.domain.score.views.effective_signatures import effective_signatures
 from app.exporters.element_id_check import require_element_ids_written_once
 from app.exporters.export_errors import UnsupportedScoreForExportError
 from app.exporters.midi_settings import MidiSettings
-from app.exporters.midi_tracks import MidiTrack, midi_tracks_of_part
+from app.exporters.midi_tracks import MidiTrack, channel_of_track, midi_tracks_of_part
 from app.exporters.signatures_for_export import (
     EXPORTED_STAFF_NUMBER,
     SignaturesForExport,
@@ -124,6 +125,8 @@ def musicxml_from_score(score: Score) -> bytes:
 def midi_from_score(*, score: Score, settings: MidiSettings) -> bytes:
     """Write a score as a MIDI file: every voice line as one track, ties joined into one note.
 
+    Each track plays on its own MIDI channel, as far as there are enough channels.
+
     Args:
         score: The score to write.
         settings: Tempo and sound of the file.
@@ -143,6 +146,7 @@ def midi_from_score(*, score: Score, settings: MidiSettings) -> bytes:
             playback_part = _playback_part(midi_track=midi_track, settings=settings)
             music21_score.insert(0, playback_part)
     midi_file = music21ObjectToMidiFile(music21_score)
+    _give_each_track_its_channel(midi_file)
     midi_bytes: bytes = midi_file.writestr()
     return midi_bytes
 
@@ -315,6 +319,13 @@ def _quarter_length(length_in_whole_notes: Fraction) -> Fraction:
 
 
 # Writing playback, for MIDI.
+
+
+def _give_each_track_its_channel(midi_file: MidiFile) -> None:
+    """Set the channels after translation: music21 gives all tracks with the same sound one."""
+    _tempo_track, *tracks_with_notes = midi_file.tracks
+    for track_index, track in enumerate(tracks_with_notes):
+        track.setChannel(channel_of_track(track_index))
 
 
 def _playback_part(*, midi_track: MidiTrack, settings: MidiSettings) -> music21_stream.Part:

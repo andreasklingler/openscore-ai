@@ -1,7 +1,7 @@
 from dataclasses import replace
 
 from app.domain.score.measure import Voice
-from app.exporters.midi_tracks import midi_tracks_of_part
+from app.exporters.midi_tracks import channel_of_track, midi_tracks_of_part
 from tests.unit.exporters.score_builders import C4, G4, measure_of, note_of, score_of
 
 
@@ -24,3 +24,9 @@ def test_tracks_of_a_part_with_two_voices_are_numbered() -> None:
 
     assert [track.name for track in tracks] == ["Soprano, voice 1", "Soprano, voice 2"]
     assert [track.notes[0].pitch for track in tracks] == [G4, C4]
+
+
+def test_channels_skip_percussion_and_repeat_after_fifteen_tracks() -> None:
+    channels = [channel_of_track(track_index) for track_index in range(17)]
+
+    assert channels == [1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 16, 1, 2]
