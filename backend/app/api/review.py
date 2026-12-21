@@ -9,6 +9,7 @@ from fastapi import APIRouter, Path, Query, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.api.jobs import JobResponse, job_response_from_job_with_pages
+from app.api.media_types import MUSICXML_MEDIA_TYPE, PNG_MEDIA_TYPE
 from app.domain.jobs import JobId, JobState
 from app.domain.review.decisions import DecisionKind, ReviewDecision
 from app.domain.review.issue_id import IssueId
@@ -38,9 +39,6 @@ PAGE_RETRY_PATH = "/api/v1/jobs/{job_id}/pages/{page_number}/retry"
 ISSUE_ID_MAX_LENGTH = 500
 PAGE_IMAGE_PATH = "/api/v1/jobs/{job_id}/pages/{page_number}/image"
 SCORE_MUSICXML_PATH = "/api/v1/jobs/{job_id}/score.musicxml"
-PNG_MEDIA_TYPE = "image/png"
-# The media type registered for uncompressed MusicXML.
-MUSICXML_MEDIA_TYPE = "application/vnd.recordare.musicxml+xml"
 
 
 class SuggestedActionKind(StrEnum):

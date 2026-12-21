@@ -96,6 +96,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs/{job_id}/export/{export_format}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export Job
+         * @description Download the job's last score version as MusicXML or MIDI.
+         *
+         *     Answers 409 `job_state_conflict` unless the job is `reviewed`, and 422
+         *     `unsupported_score_for_export` for a score the exporters can't write yet.
+         */
+        get: operations["export_job_api_v1_jobs__job_id__export__export_format__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs/{job_id}/pages/{page_number}/image": {
         parameters: {
             query?: never;
@@ -238,6 +261,12 @@ export interface components {
          * @enum {string}
          */
         DecisionKind: "accept" | "keep";
+        /**
+         * ExportFormat
+         * @description A file format a reviewed job can be downloaded in.
+         * @enum {string}
+         */
+        ExportFormat: "musicxml" | "midi";
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -536,6 +565,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReviewStateResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_job_api_v1_jobs__job_id__export__export_format__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+                export_format: components["schemas"]["ExportFormat"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.recordare.musicxml+xml": unknown;
+                    "audio/midi": unknown;
                 };
             };
             /** @description Validation Error */

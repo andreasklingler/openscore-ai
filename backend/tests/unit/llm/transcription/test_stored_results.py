@@ -7,6 +7,7 @@ from app.llm.call_provenance import LlmCallProvenance
 from app.llm.client import LlmProvider
 from app.llm.errors import InvalidLlmOutputError
 from app.llm.transcription.output_schema import PAGE_TRANSCRIPTION_SCHEMA_VERSION
+from app.llm.transcription.page_conversion import UnconvertibleAiOutputError
 from app.llm.transcription.settings import TranscriptionSettings
 from app.llm.transcription.stage import TRANSCRIPTION_PROMPT_VERSION, StoredTranscription
 from app.llm.transcription.stored_results import (
@@ -123,6 +124,24 @@ def test_stored_output_that_breaks_the_schema_is_rejected() -> None:
     record = replace(sample_record(cache_key=sample_cache_key()), output_json='{"measures": 3}')
 
     with pytest.raises(InvalidLlmOutputError):
+        transcription_result_from_record(record=record)
+
+
+def reject_every_output(output: object) -> None:
+    del output  # what is checked does not matter here
+    message = "the score model rejects the output (InvalidDomainValueError)"
+    raise UnconvertibleAiOutputError(message)
+
+
+def test_stored_output_the_score_model_rejects_is_rejected(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        "app.llm.transcription.stage.require_ai_output_converts", reject_every_output
+    )
+    record = sample_record(cache_key=sample_cache_key())
+
+    with pytest.raises(InvalidLlmOutputError, match="score model"):
         transcription_result_from_record(record=record)
 
 

@@ -1,0 +1,29 @@
+import type { ExportFormat } from '../../api/apiClient.ts'
+import { exportFileUrl } from '../../api/export.ts'
+import styles from './ExportLinks.module.css'
+
+const EXPORT_LINK_LABELS: Readonly<Record<ExportFormat, string>> = {
+  musicxml: 'Download MusicXML',
+  midi: 'Download MIDI',
+}
+
+const EXPORT_FORMATS_IN_LINK_ORDER: readonly ExportFormat[] = ['musicxml', 'midi']
+
+type ExportLinksProps = {
+  jobId: string
+}
+
+/** Download links for a reviewed job, one per file format. */
+export function ExportLinks({ jobId }: ExportLinksProps) {
+  return (
+    <ul className={styles.links} aria-label="Downloads">
+      {EXPORT_FORMATS_IN_LINK_ORDER.map((exportFormat) => (
+        <li key={exportFormat}>
+          <a href={exportFileUrl({ jobId, exportFormat })} download>
+            {EXPORT_LINK_LABELS[exportFormat]}
+          </a>
+        </li>
+      ))}
+    </ul>
+  )
+}

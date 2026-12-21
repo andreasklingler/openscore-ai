@@ -9,11 +9,14 @@ from dataclasses import dataclass
 from fastapi import FastAPI
 
 from app.api.error_responses import register_error_handlers
+from app.api.export import create_export_router
 from app.api.jobs import create_jobs_router
 from app.api.review import create_review_router
 from app.api.unexpected_error_middleware import UnexpectedErrorMiddleware
 from app.core.config import AppSettings, load_settings
 from app.core.logging_setup import configure_logging
+from app.exporters.midi_settings import midi_settings_from_app_settings
+from app.services.export_service import ExportService
 from app.services.job_service import JobService
 from app.services.review_service import ReviewService, rule_check_settings_from_app_settings
 from app.storage.database import create_database_engine, create_session_factory
@@ -43,6 +46,7 @@ def create_app(*, settings: AppSettings | None = None) -> FastAPI:
     )
     application.include_router(jobs_router)
     application.include_router(create_review_router(services.review_service))
+    application.include_router(create_export_router(services.export_service))
     return application
 
 
@@ -53,10 +57,12 @@ class AppServices:
     Attributes:
         job_service: Uploads and job status.
         review_service: Review state, page images and the score as MusicXML.
+        export_service: Reviewed jobs as MusicXML and MIDI downloads.
     """
 
     job_service: JobService
     review_service: ReviewService
+    export_service: ExportService
 
 
 def create_services(*, settings: AppSettings) -> AppServices:
@@ -72,7 +78,13 @@ def create_services(*, settings: AppSettings) -> AppServices:
         file_store=file_store,
         rule_check_settings=rule_check_settings_from_app_settings(settings),
     )
-    return AppServices(job_service=job_service, review_service=review_service)
+    export_service = ExportService(
+        session_factory=session_factory,
+        midi_settings=midi_settings_from_app_settings(settings),
+    )
+    return AppServices(
+        job_service=job_service, review_service=review_service, export_service=export_service
+    )
 
 
 def health() -> dict[str, str]:

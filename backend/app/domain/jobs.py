@@ -219,6 +219,13 @@ class JobStateConflictError(OpenScoreError):
     http_status = HTTPStatus.CONFLICT
 
 
+def require_job_state_in(*, job: Job, allowed_states: frozenset[JobState]) -> None:
+    """Raise `JobStateConflictError` unless the job is in one of `allowed_states`."""
+    if job.state not in allowed_states:
+        message = f"This is not possible while the job is {job.state}."
+        raise JobStateConflictError(message=message)
+
+
 class PageNotFailedError(OpenScoreError):
     """Only a failed page can be read again; this one was read or is already queued."""
 

@@ -13,6 +13,7 @@ export type ReviewIssueResponse = components['schemas']['ReviewIssueResponse']
 export type BoxResponse = components['schemas']['BoxResponse']
 export type IssueLevel = components['schemas']['IssueLevel']
 export type SuggestedActionKind = components['schemas']['SuggestedActionKind']
+export type ExportFormat = components['schemas']['ExportFormat']
 
 /**
  * The typed HTTP client for the backend API. Paths, parameters and response bodies come from

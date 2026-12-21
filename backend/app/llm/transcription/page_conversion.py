@@ -19,6 +19,7 @@ from app.domain.score.events import Event, Note, Rest
 from app.domain.score.measure import FIRST_VOICE_NUMBER, Voice
 from app.domain.score.pitch import Pitch, Step
 from app.domain.score.provenance import (
+    FIRST_PAGE_NUMBER,
     AlternativeReading,
     BoundingBox,
     NoteReading,
@@ -31,6 +32,7 @@ from app.domain.score.signatures import (
     StaffClef,
     TimeSignature,
 )
+from app.domain.validation import InvalidDomainValueError
 from app.llm.transcription.output_schema import (
     PITCH_TEXT_PATTERN,
     AlternativeOutput,
@@ -62,6 +64,34 @@ class MeasureOnPage:
 
     element_id: ElementId
     page_number: int
+
+
+CONVERSION_CHECK_PART_ID = element_id_from_text("P1")
+"""The part id used only to check that an output converts; ids don't affect what converts."""
+
+
+class UnconvertibleAiOutputError(ValueError):
+    """The AI output matches the page schema, but the score model rejects what it says."""
+
+
+def require_ai_output_converts(output: PageTranscriptionOutput) -> None:
+    """Check that the output converts into a `TranscribedPage`, without keeping the page.
+
+    The page schema mirrors the score model's rules, so this should always pass. It is checked
+    anyway before an AI answer is used or stored: an answer the model rejects must count as
+    invalid output (retried, never stored), or one bad answer would block its page for good.
+
+    Raises:
+        UnconvertibleAiOutputError: If the score model rejects the output. The message names
+            only the error type, never the values, which are sheet contents.
+    """
+    try:
+        transcribed_page_from_ai_output(
+            output=output, page_number=FIRST_PAGE_NUMBER, part_id=CONVERSION_CHECK_PART_ID
+        )
+    except InvalidDomainValueError as error:
+        message = f"the score model rejects the output ({type(error).__name__})"
+        raise UnconvertibleAiOutputError(message) from None
 
 
 def transcribed_page_from_ai_output(
