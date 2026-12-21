@@ -4,6 +4,7 @@ from collections.abc import Sequence
 
 from pydantic import JsonValue
 
+from app.llm.transcription.multi_staff_output_schema import MultiStaffPageOutput
 from app.llm.transcription.output_schema import PageTranscriptionOutput
 
 type JsonObject = dict[str, JsonValue]
@@ -62,3 +63,22 @@ def sample_one_note_page() -> JsonObject:
 
 def validated(page_output: JsonObject) -> PageTranscriptionOutput:
     return PageTranscriptionOutput.model_validate(page_output)
+
+
+def sample_staff_output(
+    *, system_number: int, staff_number: int, measures: Sequence[JsonValue]
+) -> JsonObject:
+    return {
+        "system_number": system_number,
+        "staff_number": staff_number,
+        "part_label": None,
+        "measures": list(measures),
+    }
+
+
+def sample_multi_staff_page_output(*, staves: Sequence[JsonValue]) -> JsonObject:
+    return {"title": None, "composer": None, "date_text": None, "staves": list(staves)}
+
+
+def validated_multi_staff(page_output: JsonObject) -> MultiStaffPageOutput:
+    return MultiStaffPageOutput.model_validate(page_output)

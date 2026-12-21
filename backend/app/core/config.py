@@ -64,7 +64,7 @@ DEFAULT_PAGE_RETRY_TOKEN_LIMIT = 120_000
 DEFAULT_REVIEW_LOW_CONFIDENCE_THRESHOLD = 0.6
 DEFAULT_REVIEW_MAX_LEDGER_LINES = 5
 DEFAULT_REVIEW_NOTE_HEAD_CHECK_ENABLED = True
-DEFAULT_REVIEW_NOTE_HEAD_UNCLEAR_DISTANCE = 0.4
+DEFAULT_REVIEW_NOTE_HEAD_UNCLEAR_DISTANCE = 0.75
 DEFAULT_REVIEW_NOTE_HEAD_WRONG_POSITION_DISTANCE = 0.75
 
 
@@ -102,6 +102,9 @@ class AppSettings(BaseSettings):
     log_format: LogFormat = LogFormat.TEXT
     data_directory: Path = DEFAULT_DATA_DIRECTORY
     database_url: str = DEFAULT_DATABASE_URL
+    # The evaluation set, outside the repository (docs/spec/modules/evaluation.md). Only the
+    # command-line evaluation reads it; unset, that command stops with a clear message.
+    evaluation_directory: Path | None = None
     max_upload_bytes: int = Field(default=DEFAULT_MAX_UPLOAD_BYTES, gt=0)
     max_upload_pages: int = Field(default=DEFAULT_MAX_UPLOAD_PAGES, gt=0)
     page_render_dpi: int = Field(default=DEFAULT_PAGE_RENDER_DPI, gt=0)
@@ -149,6 +152,7 @@ class AppSettings(BaseSettings):
     # Measure each note head on the page image and flag notes whose head sits elsewhere.
     review_note_head_check_enabled: bool = DEFAULT_REVIEW_NOTE_HEAD_CHECK_ENABLED
     # A head this many staff positions (lines and spaces) from its pitch's position is unclear.
+    # The default equals the wrong position distance, so unclear heads are not flagged.
     review_note_head_unclear_distance: float = Field(
         default=DEFAULT_REVIEW_NOTE_HEAD_UNCLEAR_DISTANCE, gt=0
     )
@@ -157,10 +161,19 @@ class AppSettings(BaseSettings):
         default=DEFAULT_REVIEW_NOTE_HEAD_WRONG_POSITION_DISTANCE, gt=0
     )
 
-    @field_validator("transcription_temperature", "transcription_reasoning_effort", mode="before")
+    @field_validator(
+        "transcription_temperature",
+        "transcription_reasoning_effort",
+        "evaluation_directory",
+        mode="before",
+    )
     @classmethod
     def _read_empty_value_as_none(cls, value: object) -> object:
-        """Read an empty temperature or reasoning effort as "leave it out of the call"."""
+        """Read an empty value as "not set".
+
+        For the temperature and the reasoning effort, that leaves them out of the call. For the
+        evaluation directory, an empty path would otherwise mean the working directory.
+        """
         if value == "":
             return None
         return value

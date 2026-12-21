@@ -132,7 +132,7 @@ and named, tested conversions. Names are proposals.
 |---|---|---|
 | Page layout from the AI or image analysis | `PageLayoutOutput` | Pydantic (boundary) |
 | Page layout | `PageLayout` with `SystemLayout`, `StaffLayout`, `BarLinePosition` | dataclass |
-| Which staff is which part | `StaffAssignment` (system, staff, `voices`: one or more entries of part id, staff number in the part and stem direction; one entry in v2, two on a shared staff in v3) | dataclass |
+| Which staff is which part | `StaffAssignment` (page, system, staff, `voices`: one or more entries of part id and staff number in the part, from v3 also stem direction; one entry in v2, two on a shared staff in v3), collected in `PartAssignment` with the parts and the pages whose staff counts differ | dataclass |
 | Image region to read | `ReadingRegion` (page, box, staves, escalation step) | dataclass |
 | Checkpoint result | `CheckpointResult` (checkpoint, region, passed checks, failures) | dataclass |
 | Second source | `SourceDocument` (source number, 1 for the main source; kind: main or part sheet; part id for a part sheet) | dataclass |

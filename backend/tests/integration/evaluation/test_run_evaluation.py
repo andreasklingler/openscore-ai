@@ -1,0 +1,257 @@
+import json
+from datetime import UTC, datetime
+from pathlib import Path
+
+import pytest
+from PIL import ImageDraw
+
+from app.core.config import AppSettings
+from app.domain.jobs import JobFailureReason
+from app.evaluation.evaluation_report import EvaluationReport
+from app.evaluation.run_evaluation import (
+    EvaluationDependencies,
+    EvaluationRunResult,
+    main,
+    require_evaluation_directory,
+    run_evaluation,
+)
+from app.llm.errors import LlmRefusalError
+from app.storage.database import create_database_engine, create_session_factory
+from tests.sample_pdfs import BLACK, page_with_ink_box, pdf_from_pages, pdf_with_ink_pages
+from tests.scripted_llm_client import (
+    SCRIPTED_TOKENS_PER_CALL,
+    SCRIPTED_USAGE,
+    ScriptedLlmClient,
+    empty_page_response,
+)
+
+STARTED_AT = datetime(2026, 12, 21, 18, 4, 5, tzinfo=UTC)
+REPORT_FILE_NAME = "2026-12-21T18-04-05-gpt-6.2-sol-transcription-v2.json"
+
+# The note of `sample_one_note_page`, the scripted client's default answer: one quarter F#4.
+ONE_NOTE_ANSWER_KEY = b"""<?xml version="1.0" encoding="UTF-8"?>
+<score-partwise version="4.0">
+  <part-list><score-part id="P1"><part-name>Flute</part-name></score-part></part-list>
+  <part id="P1"><measure number="1">
+    <attributes><divisions>1</divisions></attributes>
+    <note><pitch><step>F</step><alter>1</alter><octave>4</octave></pitch>
+      <duration>1</duration><voice>1</voice><type>quarter</type></note>
+  </measure></part>
+</score-partwise>
+"""
+TWO_PART_ANSWER_KEY = ONE_NOTE_ANSWER_KEY.replace(
+    b"</part-list>", b'<score-part id="P2"><part-name>Oboe</part-name></score-part></part-list>'
+).replace(b"</score-partwise>", b'<part id="P2"></part></score-partwise>')
+
+
+@pytest.fixture
+def anyio_backend() -> str:
+    return "asyncio"
+
+
+def pdf_with_another_image() -> bytes:
+    # A page that differs from the other sample pages, so its stored result is its own.
+    page = page_with_ink_box()
+    ImageDraw.Draw(page).rectangle(xy=(600, 700, 649, 749), fill=BLACK)
+    return pdf_from_pages(pages=[page])
+
+
+def add_sheet(*, evaluation_directory: Path, name: str, files: dict[str, bytes]) -> None:
+    sheet_folder = evaluation_directory / name
+    sheet_folder.mkdir(parents=True)
+    for file_name, content in files.items():
+        (sheet_folder / file_name).write_bytes(content)
+
+
+@pytest.fixture
+def evaluation_directory(tmp_path: Path) -> Path:
+    directory = tmp_path / "evaluation"
+    add_sheet(
+        evaluation_directory=directory,
+        name="a-readable",
+        files={
+            "sheet.pdf": pdf_with_ink_pages(page_count=1),
+            "answer.musicxml": ONE_NOTE_ANSWER_KEY,
+        },
+    )
+    add_sheet(
+        evaluation_directory=directory,
+        name="b-two-parts",
+        files={
+            "sheet.pdf": pdf_with_ink_pages(page_count=1),
+            "answer.musicxml": TWO_PART_ANSWER_KEY,
+        },
+    )
+    add_sheet(
+        evaluation_directory=directory,
+        name="c-not-a-pdf",
+        files={"sheet.pdf": b"not a pdf", "answer.musicxml": ONE_NOTE_ANSWER_KEY},
+    )
+    add_sheet(
+        evaluation_directory=directory,
+        name="d-refused",
+        files={"sheet.pdf": pdf_with_another_image(), "answer.musicxml": ONE_NOTE_ANSWER_KEY},
+    )
+    add_sheet(
+        evaluation_directory=directory,
+        name="e-without-answer",
+        files={"sheet.pdf": pdf_with_ink_pages(page_count=1)},
+    )
+    return directory
+
+
+def refusal() -> LlmRefusalError:
+    return LlmRefusalError(message="refused", usage=SCRIPTED_USAGE)
+
+
+async def evaluate(
+    *, app_settings: AppSettings, client: ScriptedLlmClient, evaluation_directory: Path
+) -> EvaluationRunResult:
+    engine = create_database_engine(app_settings.database_url)
+    dependencies = EvaluationDependencies(
+        settings=app_settings.model_copy(update={"transcription_max_attempts": 1}),
+        llm_client=client,
+        session_factory=create_session_factory(engine),
+    )
+    try:
+        return await run_evaluation(
+            dependencies=dependencies,
+            evaluation_directory=evaluation_directory,
+            started_at=STARTED_AT,
+        )
+    finally:
+        engine.dispose()
+
+
+@pytest.mark.anyio
+async def test_each_sheet_is_compared_failed_or_skipped_and_the_report_is_written(
+    app_settings: AppSettings, evaluation_directory: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    # Sheets run in name order: "a-readable" reads with the default answer, "d-refused" is
+    # refused. "b-two-parts" is skipped before its page is read.
+    client = ScriptedLlmClient(outcomes=[ScriptedLlmClient().then, refusal()])
+
+    run_result = await evaluate(
+        app_settings=app_settings, client=client, evaluation_directory=evaluation_directory
+    )
+
+    report = run_result.report
+    [readable] = report.compared_sheets
+    assert readable.sheet_name == "a-readable"
+    assert readable.event_error_rate == 0
+    assert readable.pitch_accuracy == 1
+    assert readable.measure_count_difference == 0
+    assert readable.tokens_used == SCRIPTED_TOKENS_PER_CALL
+    assert [(sheet.sheet_name, sheet.failure_reason) for sheet in report.failed_sheets] == [
+        ("c-not-a-pdf", JobFailureReason.PDF_UNREADABLE),
+        ("d-refused", JobFailureReason.ALL_PAGES_FAILED),
+    ]
+    assert report.skipped_sheet_names == ("b-two-parts", "e-without-answer")
+    assert "Sheet e-without-answer skipped: missing answer.musicxml" in caplog.messages
+    # Two failed sheets of one event each count fully; the readable sheet adds none.
+    assert report.totals.event_error_rate == 2 / 3
+    assert report.totals.tokens_used == 2 * SCRIPTED_TOKENS_PER_CALL
+    assert run_result.report_path == evaluation_directory / "results" / REPORT_FILE_NAME
+    written_report = EvaluationReport.model_validate_json(run_result.report_path.read_text())
+    assert written_report == report
+
+
+@pytest.mark.anyio
+async def test_the_rule_checks_count_the_issues_of_the_readable_sheet(
+    app_settings: AppSettings, evaluation_directory: Path
+) -> None:
+    run_result = await evaluate(
+        app_settings=app_settings,
+        client=ScriptedLlmClient(),
+        evaluation_directory=evaluation_directory,
+    )
+
+    # The scripted page prints neither a clef nor a time signature in its first measure.
+    readable = run_result.report.compared_sheets[0]
+    assert readable.sheet_name == "a-readable"
+    assert readable.flagged_issue_count == 2
+
+
+@pytest.mark.anyio
+async def test_a_second_run_reads_stored_results_without_calling_the_ai(
+    app_settings: AppSettings, evaluation_directory: Path
+) -> None:
+    await evaluate(
+        app_settings=app_settings,
+        client=ScriptedLlmClient(),
+        evaluation_directory=evaluation_directory,
+    )
+    second_client = ScriptedLlmClient()
+
+    second_run = await evaluate(
+        app_settings=app_settings, client=second_client, evaluation_directory=evaluation_directory
+    )
+
+    assert second_client.requests == []
+    assert second_run.report.totals.tokens_used == 0
+    assert len(second_run.report.compared_sheets) == 2
+
+
+@pytest.mark.anyio
+async def test_a_sheet_whose_pages_hold_no_music_fails_with_no_music_found(
+    app_settings: AppSettings, tmp_path: Path
+) -> None:
+    evaluation_directory = tmp_path / "evaluation"
+    add_sheet(
+        evaluation_directory=evaluation_directory,
+        name="blank",
+        files={
+            "sheet.pdf": pdf_with_ink_pages(page_count=1),
+            "answer.musicxml": ONE_NOTE_ANSWER_KEY,
+        },
+    )
+
+    run_result = await evaluate(
+        app_settings=app_settings,
+        client=ScriptedLlmClient(then=empty_page_response()),
+        evaluation_directory=evaluation_directory,
+    )
+
+    [failed_sheet] = run_result.report.failed_sheets
+    assert failed_sheet.failure_reason == JobFailureReason.NO_MUSIC_FOUND
+    assert failed_sheet.tokens_used == SCRIPTED_TOKENS_PER_CALL
+
+
+def test_the_command_stops_with_a_hint_without_an_evaluation_directory(
+    app_settings: AppSettings,
+) -> None:
+    settings = app_settings.model_copy(update={"evaluation_directory": None})
+
+    with pytest.raises(SystemExit, match="Set OPENSCORE_EVALUATION_DIRECTORY"):
+        require_evaluation_directory(settings)
+
+
+def test_the_command_stops_when_the_evaluation_directory_does_not_exist(
+    app_settings: AppSettings, tmp_path: Path
+) -> None:
+    settings = app_settings.model_copy(update={"evaluation_directory": tmp_path / "typo"})
+
+    with pytest.raises(SystemExit, match="is not a folder"):
+        require_evaluation_directory(settings)
+
+
+def test_the_command_prints_the_table_and_where_the_report_is(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
+) -> None:
+    # An empty evaluation set and no API key: nothing is read, the report has only totals.
+    monkeypatch.chdir(tmp_path)
+    evaluation_directory = tmp_path / "evaluation"
+    evaluation_directory.mkdir()
+    monkeypatch.setenv("OPENSCORE_EVALUATION_DIRECTORY", str(evaluation_directory))
+    monkeypatch.setenv("OPENSCORE_DATABASE_URL", f"sqlite:///{(tmp_path / 'app.db').as_posix()}")
+    monkeypatch.setenv("OPENSCORE_OPENAI_API_KEY", "")
+
+    main()
+
+    printed = capsys.readouterr().out
+    assert "TOTAL" in printed
+    assert "Report written to" in printed
+    [report_path] = (evaluation_directory / "results").iterdir()
+    assert json.loads(report_path.read_text())["totals"]["event_error_rate"] is None
