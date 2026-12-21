@@ -1,6 +1,12 @@
 import pytest
 
-from app.domain.layout import BarLinePosition, PageLayout, StaffLayout, SystemLayout
+from app.domain.layout import (
+    BarLinePosition,
+    BraceGroup,
+    PageLayout,
+    StaffLayout,
+    SystemLayout,
+)
 from app.domain.score.provenance import BoundingBox
 from app.domain.validation import InvalidDomainValueError
 
@@ -174,3 +180,48 @@ def test_page_layout_with_bar_lines_must_say_they_were_searched() -> None:
 
     with pytest.raises(InvalidDomainValueError, match="searched"):
         PageLayout(systems=(system,), bar_lines_were_searched=False)
+
+
+def _system_with_brace_groups(*, brace_groups: tuple[BraceGroup, ...]) -> SystemLayout:
+    staves = _system(system_number=1, top=0.05, staff_count=4).staves
+    return SystemLayout(system_number=1, staves=staves, brace_groups=brace_groups)
+
+
+def test_a_system_can_have_brace_groups_right_below_each_other() -> None:
+    upper_group = BraceGroup(first_staff_number=1, last_staff_number=2)
+    lower_group = BraceGroup(first_staff_number=3, last_staff_number=4)
+
+    system = _system_with_brace_groups(brace_groups=(upper_group, lower_group))
+
+    assert system.brace_groups == (upper_group, lower_group)
+
+
+def test_a_brace_group_counts_its_staves() -> None:
+    brace_group = BraceGroup(first_staff_number=2, last_staff_number=4)
+
+    assert brace_group.staff_count == 3
+
+
+def test_a_brace_group_of_one_staff_is_rejected() -> None:
+    with pytest.raises(InvalidDomainValueError, match="last_staff_number"):
+        BraceGroup(first_staff_number=2, last_staff_number=2)
+
+
+def test_a_brace_group_starts_at_staff_one_or_later() -> None:
+    with pytest.raises(InvalidDomainValueError, match="first_staff_number"):
+        BraceGroup(first_staff_number=0, last_staff_number=2)
+
+
+def test_brace_groups_sharing_a_staff_are_rejected() -> None:
+    upper_group = BraceGroup(first_staff_number=1, last_staff_number=2)
+    lower_group = BraceGroup(first_staff_number=2, last_staff_number=3)
+
+    with pytest.raises(InvalidDomainValueError, match="brace groups"):
+        _system_with_brace_groups(brace_groups=(upper_group, lower_group))
+
+
+def test_a_brace_group_reaching_below_the_system_is_rejected() -> None:
+    brace_group = BraceGroup(first_staff_number=4, last_staff_number=5)
+
+    with pytest.raises(InvalidDomainValueError, match="staves of its system"):
+        _system_with_brace_groups(brace_groups=(brace_group,))

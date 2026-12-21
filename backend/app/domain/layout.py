@@ -1,4 +1,4 @@
-"""The layout of a page: its systems, the staves in each system and the bar lines of each staff.
+"""The layout of a page: its systems, their staves and braces, and the bar lines of each staff.
 
 A system is a group of staves read together, top to bottom, like one line of text: in a choir
 score, one staff per part. Image analysis finds the layout before the AI reads the page, so the
@@ -78,19 +78,54 @@ class StaffLayout:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class BraceGroup:
+    """Neighbouring staves of a system that a curly brace joins at their left end.
+
+    Usually the staves of one piano or organ part, but handwritten scores also draw a brace
+    around choir staves or a family of instruments, so the group alone does not say which.
+
+    Attributes:
+        first_staff_number: The top staff of the group.
+        last_staff_number: The bottom staff of the group, below the first one.
+    """
+
+    first_staff_number: int
+    last_staff_number: int
+
+    def __post_init__(self) -> None:
+        """Check that the group has at least two staves."""
+        require_at_least(
+            field_name="first_staff_number", value=self.first_staff_number, minimum=FIRST_NUMBER
+        )
+        require_at_least(
+            field_name="last_staff_number",
+            value=self.last_staff_number,
+            minimum=self.first_staff_number + 1,
+        )
+
+    @property
+    def staff_count(self) -> int:
+        """How many staves the brace joins."""
+        return self.last_staff_number - self.first_staff_number + 1
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class SystemLayout:
     """A group of staves that are read together, top to bottom.
 
     Attributes:
         system_number: The system's place on its page, 1 for the top system.
         staves: The system's staves, numbered 1, 2, ... from the top.
+        brace_groups: The staves joined by a curly brace, top to bottom, not overlapping. A
+            square bracket makes no group.
     """
 
     system_number: int
     staves: tuple[StaffLayout, ...]
+    brace_groups: tuple[BraceGroup, ...] = ()
 
     def __post_init__(self) -> None:
-        """Check the system number and that the staves are numbered 1, 2, ... from the top."""
+        """Check the system number, the numbers and order of the staves, and the brace groups."""
         require_at_least(field_name="system_number", value=self.system_number, minimum=FIRST_NUMBER)
         require_not_empty(field_name="staves", values=self.staves)
         staff_numbers = [staff.staff_number for staff in self.staves]
@@ -102,6 +137,16 @@ class SystemLayout:
         bottom_staff = self.staves[-1]
         if any(bar_line.is_joined_to_staff_below for bar_line in bottom_staff.bar_lines):
             message = "the bottom staff of a system has no staff below to join"
+            raise InvalidDomainValueError(message)
+        self._check_brace_groups()
+
+    def _check_brace_groups(self) -> None:
+        for upper_group, lower_group in itertools.pairwise(self.brace_groups):
+            if lower_group.first_staff_number <= upper_group.last_staff_number:
+                message = "the brace groups of a system must be ordered top to bottom, apart"
+                raise InvalidDomainValueError(message)
+        if self.brace_groups and self.brace_groups[-1].last_staff_number > self.staff_count:
+            message = "a brace group can only join staves of its system"
             raise InvalidDomainValueError(message)
 
     @property

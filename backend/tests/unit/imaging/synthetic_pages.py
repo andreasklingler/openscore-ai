@@ -148,3 +148,37 @@ def draw_leaning_bar_line(*, page: GrayPixels, bar_line: DrawnBarLine, drift: in
     for row in range(top, bottom):
         left = bar_line.x + round(drift * (row - top) / (bottom - top))
         page[row, left : left + LEANING_BAR_LINE_THICKNESS] = PEN
+
+
+BRACE_WIDTH = 24
+BRACE_THICKNESS = 3
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class DrawnBrace:
+    """A curly brace from the first staff's top line to the last staff's bottom line.
+
+    Attributes:
+        tip_x: The column of its tip, its leftmost point; its ends lie `BRACE_WIDTH` further right.
+        first_staff: The top staff it joins.
+        last_staff: The bottom staff it joins.
+        tip_height_share: How far down its height the tip lies; 0.5 is the middle.
+    """
+
+    tip_x: int
+    first_staff: DrawnStaff
+    last_staff: DrawnStaff
+    tip_height_share: float = 0.5
+
+
+def draw_brace(*, page: GrayPixels, brace: DrawnBrace) -> None:
+    """Draw the brace as two S-curves that meet at the tip."""
+    top = round(brace.first_staff.top_line_y + brace.first_staff.slope * brace.tip_x)
+    bottom = round(brace.last_staff.bottom_line_y_at(brace.tip_x))
+    tip_row = top + brace.tip_height_share * (bottom - top)
+    for row in range(top, bottom + 1):
+        half_height = tip_row - top if row < tip_row else bottom - tip_row
+        distance_from_tip = abs(row - tip_row) / half_height
+        share_of_width = 4 * (distance_from_tip - 0.5) ** 3 + 0.5
+        left = brace.tip_x + round(share_of_width * BRACE_WIDTH)
+        page[row, left : left + BRACE_THICKNESS] = PEN
