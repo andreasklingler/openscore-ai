@@ -23,8 +23,8 @@ flowchart TD
     w7[Wave 7<br/>20 Review decisions, 21 Review screen: view]
     w8[Wave 8<br/>22 Page retry, 24 Export download]
     w9[Wave 9<br/>23 Review screen: decide, 27 Design tokens]
-    w10[Wave 10<br/>30 Shared components]
-    w11[Wave 11<br/>28 Start page look, 29 Review screen look]
+    w10[Wave 10<br/>28 Shared components]
+    w11[Wave 11<br/>29 Start page look, 30 Review screen look]
 
     w1 --> w2 --> w3 --> w4 --> w5 --> w6 --> w7 --> w8 --> w9 --> w10 --> w11
 ```
@@ -59,10 +59,10 @@ flowchart TD
 | 23 | **Review screen, decide**: Accept/Keep/Retry buttons, keyboard, finish with warning | [the screen](modules/review.md#the-screen), [finishing](modules/review.md#finishing) | 20, 21, 22 |
 | 24 | **Export download**: export route, download buttons on the job list | [export API](modules/export.md#api) | 08, 15, 20 |
 | 25 | **Recovery limit**: `jobs.recovery_count` column and migration, counted on every recovery, `internal_error` after 2 recoveries, the per-page retry recovery count and `worker_crashed`; WP17 and WP22 use them for their recovery paths | [worker](modules/jobs-and-storage.md#worker) | 10 |
-| 27 | **Design tokens and base styles**: `@fontsource` fonts, `styles/tokens.css`, `styles/base.css` replacing `index.css`, the no-colour-literal test | [design tokens](visual-design.md#design-tokens) | 15 |
-| 30 | **Shared components**: `AppHeader`, `Button`, `ButtonLink`, `Kbd`, `ProgressBar`, `Notice` | [shared components](visual-design.md#shared-components) | 27 |
-| 28 | **Start page look**: top bar with backend status, intro, drop zone with drag and drop, job cards with `StatusBadge`, `PageChip` and progress | [start page](visual-design.md#start-page) | 24, 30 |
-| 29 | **Review screen look**: top bar with back link, decided progress and Finish, issue sidebar, pane headers, current issue bar | [review screen](visual-design.md#review-screen) | 23, 30 |
+| 27 | **Design tokens and base styles**: `@fontsource` fonts, `styles/tokens.css`, `styles/base.css` replacing `index.css`, today's colour literals replaced by tokens, the no-colour-literal test | [design tokens](visual-design.md#design-tokens) | 15 |
+| 28 | **Shared components**: `AppHeader`, `Button`, `ButtonLink`, `Kbd`, `ProgressBar`, `Notice` | [shared components](visual-design.md#shared-components) | 27 |
+| 29 | **Start page look**: top bar with backend status, intro, drop zone with drag and drop, job cards with `StatusBadge`, `PageChip` and progress | [start page](visual-design.md#start-page) | 24, 28 |
+| 30 | **Review screen look**: top bar with back link and decided progress, title row, issue sidebar with finish block, pane headers, current issue bar | [review screen](visual-design.md#review-screen) | 23, 28 |
 
 Sheets and answer keys for the evaluation can be collected any time.
 

@@ -40,8 +40,11 @@ imported once in `main.tsx` and replace today's `index.css`.
 Component styles (`*.module.css`) use only `var(--…)` for colours. A Vitest
 test reads every `*.module.css` under `src/` and fails on a colour literal:
 a hex colour (`#…`), `rgb(`, `rgba(`, `hsl(`, `hsla(`, or a CSS named colour.
-`transparent`, `currentColor` and `inherit` are allowed. `tokens.css` and
-`base.css` are not module files, so the test does not scan them.
+`transparent`, `currentColor`, `inherit` and `color-mix()` of tokens are
+allowed. `tokens.css` and `base.css` are not module files, so the test does
+not scan them. The package that adds the test (WP27) also replaces every
+colour literal in today's module files with the nearest token, so the test is
+green from the start; the screens get their full look in WP29 and WP30.
 
 ### Colours
 
@@ -64,10 +67,13 @@ a hex colour (`#…`), `rgb(`, `rgba(`, `hsl(`, `hsla(`, or a CSS named colour.
 | `--color-ok` / `--color-ok-soft` | `#2E6B3F` / `#E4F0E6` | done, read, reviewed | 5.4 : 1 on its soft |
 | `--color-warn` / `--color-warn-soft` | `#8A5A12` / `#F6ECD9` | waits for the user | 5.0 : 1 on its soft |
 | `--color-bad` / `--color-bad-soft` | `#A3302A` / `#F6E3E1` | failed, errors | 5.6 : 1 on its soft |
+| `--color-score-paper` | `#FFFFFF` | background of the drawn score | |
+| `--color-score-ink` | `#000000` | notes and lines of the drawn score | 21 : 1 on score paper |
+| `--color-highlight-fill` | `color-mix(in srgb, var(--color-accent) 14%, transparent)` | fill of the highlight box on the page image | |
 
-The drawn score keeps a white background and black notes; the highlighted
-element and the highlight box on the page image use `--color-accent` (box
-fill at 14 % opacity). The page image itself is shown as scanned.
+The drawn score keeps a white background and black notes (score tokens); the
+highlighted element and the border of the highlight box on the page image use
+`--color-accent`. The page image itself is shown as scanned.
 
 ### Typography
 
@@ -110,12 +116,12 @@ its own CSS module and tests.
 
 | Component | What it is |
 |---|---|
-| `AppHeader` | top bar: wordmark (a link to `/` named "OpenScore AI"), then a slot for the screen's own content |
+| `AppHeader` | top bar: wordmark "OpenScore AI" (plain text on the start page, a link to `/` elsewhere), then a slot for the screen's own content |
 | `Button` | a `<button>`; `variant`: `primary` (accent fill) or `secondary` (outlined with `--color-control-line`); optional `shortcutKey` |
 | `ButtonLink` | an `<a>` that looks like `Button` and keeps the link role; same `variant` (Review, Download MusicXML, Download MIDI) |
 | `Kbd` | a key hint in the mono font |
 | `ProgressBar` | thin bar; decorative (`aria-hidden`), a text next to it carries the meaning |
-| `Notice` | full-width message; `tone`: `error` (`role="alert"`, bad colours), `warning` (`role="status"`, warn colours) or `info` (`role="status"`, accent-soft) |
+| `Notice` | full-width message; `tone`: `error` (bad colours), `warning` (warn colours) or `info` (accent-soft); `role`: `alert`, `status` or none, chosen by the caller |
 
 With `shortcutKey`, `Button` sets `aria-keyshortcuts` and shows a `Kbd` with
 `aria-hidden="true"`, so the accessible name stays the button text
@@ -160,7 +166,8 @@ flowchart TD
 - Centred column, at most 880px wide.
 - **Top bar**: `AppHeader` with the backend status on the right as a dot and
   the existing words: "Backend status: checking" (muted dot), "… ok" (ok
-  dot), "… unreachable" (bad dot).
+  dot), "… unreachable" (bad dot). The value stays in its own element, as
+  today.
 - **Intro**: `h1` "OpenScore AI" in display size, then one line in `lg`
   muted: "Upload a scanned PDF. The AI reads each page, rule checks flag
   doubtful notes, and you confirm every fix before you export."
@@ -169,8 +176,8 @@ flowchart TD
   secondary "Choose a PDF" control for the file input, and the picked file's
   name. Dropping a PDF on the zone picks it as the input does. The primary
   **Upload** button stays and works as today (disabled until a file is picked,
-  "Uploading…" while it runs). Upload errors show as an `error` `Notice` under
-  the zone.
+  "Uploading…" while it runs). Upload errors show as an `error` `Notice` with
+  `role="alert"` under the zone.
 - **Uploads** (`h2`, as today): one card per job (list name "Uploads"
   unchanged). A card shows:
   1. the file name (semibold) and below it, muted, "N pages · uploaded
@@ -185,46 +192,55 @@ flowchart TD
   5. the action: **Review** (`ButtonLink`, primary) when reviewable, **Download
      MusicXML** and **Download MIDI** (`ButtonLink`, secondary) when
      reviewed. A failed job shows its failure reason in bad colour instead of
-     items 3 to 5, as in [upload](stages/1-upload.md).
+     items 3 to 5, as in [upload](stages/1-upload.md). Showing the progress
+     text only while in progress and hiding a failed job's chips are small
+     behaviour changes; the WP29 PR names them.
 
 ### Review screen
 
 ```mermaid
 flowchart TD
-    header[Top bar<br/>back link, decided count and progress, Finish review]
+    header[Top bar<br/>back link, decided count and progress]
+    title[Heading and notices]
     subgraph body[ ]
-        side[Sidebar<br/>open issues, key hints]
+        side[Sidebar<br/>open issues, key hints, Finish review]
         subgraph main[Main area]
-            title[Heading and notices]
             panes[Uploaded sheet beside transcribed score]
             current[Current issue<br/>location, message, suggestion, buttons]
         end
     end
-    header --> body
+    header --> title --> body
 ```
 
 - **Top bar**: `AppHeader` with the "Back to uploads" link (as today), then
-  on the right "N of M issues decided" with a `ProgressBar`, and **Finish
-  review** (`Button`, secondary). N is `decided_count`, M is `decided_count`
-  plus the open issues, page issues included; so the bar reaches 100 % only
-  when nothing is open, and it can go down after a page retry adds issues.
-  Clicking Finish review opens today's confirmation (failed pages warning and
-  confirm button) as a `warning` `Notice` directly under the top bar.
-- **Sidebar** (300 to 340px, `--color-side`): today's "Issues" section
-  (`h2` "Issues", then the `h3` "2 open issues" and the list "Open issues"). Each item shows the
-  location in the mono font and the message below. The selected one has an
-  accent border and accent-soft fill. At the bottom: "N and P go to the next
-  and previous issue." with `Kbd` for N and P.
-- **Main area**: `h1` "Review <file name>" (today's text, `3xl`), then
-  notices: "Page 3 is being read again" as an `info` `Notice`, action errors as
-  an `error` `Notice`.
+  on the right "N of M issues decided" with a `ProgressBar`. N is
+  `decided_count`, M is `decided_count` plus the open issues, page issues
+  included; so the bar reaches 100 % only when nothing is open, and it can go
+  down after a page retry adds issues. The count shows only while the review
+  state is loaded (not while loading, on a load error or once reviewed).
+- **Title row**, full width above sidebar and main area, first in document
+  order: `h1` "Review <file name>" (today's text, `3xl`), then notices: "Page 3
+  is being read again" as an `info` `Notice` with `role="status"`, action
+  errors as an `error` `Notice` with `role="alert"`.
+- **Sidebar** (300 to 340px, `--color-side`), after the title row: today's
+  "Issues" section (`h2` "Issues", then the `h3` "2 open issues" and the list
+  "Open issues"). Each item shows the location in the mono font and the
+  message below. The selected one has an accent border and accent-soft fill.
+  Below the list: "N and P go to the next and previous issue." with `Kbd` for N
+  and P (only while issues are open). At the bottom of the sidebar: today's
+  finish block unchanged in content: **Finish review** (`Button`, secondary),
+  the note "Open issues stay as transcribed. A finished review is final.", and
+  when needed the "Confirm finishing" group, styled with warn colours and
+  keeping its `group` role, no live region.
 - **Panes**: two equal panes on surface, each with a small header: "Uploaded
   sheet" (`h2`) with the previous and next page buttons and "Page 1 of 2", and
-  "Transcribed score" (`h2`) with "Version 3" from `score_version`.
+  "Transcribed score" (`h2`).
 - **Current issue**: under the panes, on surface with a 3px accent top edge.
-  Location in mono caps, the message in `lg` semibold, "Suggested fix: …"
-  below, and on the right the buttons **Accept** `A` (primary), **Keep** `K`
-  (secondary) or **Retry page** (primary). Texts as today.
+  It stays a region named by its location heading (today an `h3`, now an `h2`
+  because it is no longer inside "Issues"), shown in mono caps; the message in
+  `lg` semibold, "Suggested fix: …" below, and on the right the buttons
+  **Accept** `A` (primary), **Keep** `K` (secondary) or **Retry page**
+  (primary). Texts as today.
 - **No open issues**: the sidebar shows today's sentence "No open issues
   left. Finish the review to export the score." and the current issue area
   is not shown.
@@ -236,7 +252,7 @@ flowchart TD
 ## Work packages
 
 Listed in [work packages](work-packages.md): 27 tokens and base styles,
-30 shared components, 28 start page look, 29 review screen look.
+28 shared components, 29 start page look, 30 review screen look.
 
 ## Later
 
