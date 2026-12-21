@@ -3,12 +3,14 @@
 [Back to overview](README.md)
 
 How the frontend looks: one calm look, called **Engraver**, built from shared
-design tokens and a few shared components. The drawings live on the
-[design canvas](https://claude.ai/artifact/EZ7GEnQjKGRp4kRX8kcspE)
-(review screen and upload page, plus the two looks we did not pick).
+design tokens and a few shared components. This page is the source of truth.
+The [design canvas](https://claude.ai/artifact/EZ7GEnQjKGRp4kRX8kcspE) has
+drawings of the review screen and the upload page for orientation; where it
+differs from this page (for example in button texts), this page wins.
 
-> **Status:** agreed with Andreas on 2026-12-21: look A (Engraver), the
-> layout drawn on the canvas, light mode first, hand-written CSS modules.
+> **Status:** Andreas chose look A (Engraver) and hand-written CSS on
+> 2026-12-21. Layout and "light mode first" were proposed with the drawings and
+> not objected to; open for change in review of this PR.
 
 ## Principles
 
@@ -22,38 +24,50 @@ design tokens and a few shared components. The drawings live on the
   waiting or reading).
 - **Keyboard first on the review screen.** Shortcut keys are shown on the
   buttons they trigger.
+- **Restyle, not rewrite.** Every visible text, heading level, role and
+  accessible name that exists today stays the same, unless this page says
+  otherwise. So the existing tests keep passing and behaviour stays as
+  specified in [upload](stages/1-upload.md) and
+  [the review screen](modules/review.md#the-screen).
 
 ## Design tokens
 
 All colours, fonts, sizes, spacing and radii are CSS custom properties in
-`frontend/src/styles/tokens.css`. Component styles use only `var(--…)`; a
-test fails on any colour literal in a `*.module.css` file.
+`frontend/src/styles/tokens.css`. Element defaults (body font and colour,
+headings, links, focus ring) are in `frontend/src/styles/base.css`. Both are
+imported once in `main.tsx` and replace today's `index.css`.
+
+Component styles (`*.module.css`) use only `var(--…)` for colours. A Vitest
+test reads every `*.module.css` under `src/` and fails on a colour literal:
+a hex colour (`#…`), `rgb(`, `rgba(`, `hsl(`, `hsla(`, or a CSS named colour.
+`transparent`, `currentColor` and `inherit` are allowed. `tokens.css` and
+`base.css` are not module files, so the test does not scan them.
 
 ### Colours
 
-| Token | Value | Use |
-|---|---|---|
-| `--color-ground` | `#F7F4EC` | page background (paper) |
-| `--color-bar` | `#FBF9F3` | top bar |
-| `--color-side` | `#F1EDE2` | review sidebar |
-| `--color-surface` | `#FFFFFF` | cards, panes, inputs |
-| `--color-well` | `#FBF9F3` | inside a pane, around the page image and score |
-| `--color-text` | `#1F1D1A` | body text (15.3 : 1 on ground) |
-| `--color-muted` | `#5F5A50` | secondary text (6.2 : 1 on ground, 5.9 : 1 on side) |
-| `--color-line` | `#DDD6C6` | decorative borders and dividers only |
-| `--color-control-line` | `#857D6D` | borders of buttons and inputs (3.7 : 1 on ground) |
-| `--color-track` | `#E6E0D2` | empty part of progress bars |
-| `--color-accent` | `#2F4B8A` | accent, primary button, links, highlights (7.7 : 1 on ground) |
-| `--color-accent-hover` | `#223867` | hover and pressed accent |
-| `--color-on-accent` | `#FFFFFF` | text on the accent (8.4 : 1) |
-| `--color-accent-soft` | `#E8ECF5` | selected issue, "in progress" badge |
-| `--color-ok` / `--color-ok-soft` | `#2E6B3F` / `#E4F0E6` | done, read, reviewed (5.4 : 1) |
-| `--color-warn` / `--color-warn-soft` | `#8A5A12` / `#F6ECD9` | waits for the user (5.0 : 1) |
-| `--color-bad` / `--color-bad-soft` | `#A3302A` / `#F6E3E1` | failed, errors (5.6 : 1) |
+| Token | Value | Use | Contrast |
+|---|---|---|---|
+| `--color-ground` | `#F7F4EC` | page background (paper) | |
+| `--color-bar` | `#FBF9F3` | top bar | |
+| `--color-side` | `#F1EDE2` | review sidebar | |
+| `--color-surface` | `#FFFFFF` | cards, panes, inputs | |
+| `--color-well` | `#FBF9F3` | inside a pane, around the page image and score | |
+| `--color-text` | `#1F1D1A` | body text | 15.3 : 1 on ground |
+| `--color-muted` | `#5F5A50` | secondary text | 6.2 : 1 on ground, 5.9 : 1 on side |
+| `--color-line` | `#DDD6C6` | decorative borders and dividers only | |
+| `--color-control-line` | `#857D6D` | borders of buttons and inputs | 3.7 : 1 on ground, 3.5 : 1 on side |
+| `--color-track` | `#E6E0D2` | empty part of progress bars | |
+| `--color-accent` | `#2F4B8A` | accent, primary button, links, highlights | 7.7 : 1 on ground |
+| `--color-accent-hover` | `#223867` | hover and pressed accent | |
+| `--color-on-accent` | `#FFFFFF` | text on the accent | 8.4 : 1 on accent |
+| `--color-accent-soft` | `#E8ECF5` | selected issue, `progress` badge | accent 7.1 : 1 on it |
+| `--color-ok` / `--color-ok-soft` | `#2E6B3F` / `#E4F0E6` | done, read, reviewed | 5.4 : 1 on its soft |
+| `--color-warn` / `--color-warn-soft` | `#8A5A12` / `#F6ECD9` | waits for the user | 5.0 : 1 on its soft |
+| `--color-bad` / `--color-bad-soft` | `#A3302A` / `#F6E3E1` | failed, errors | 5.6 : 1 on its soft |
 
-The pencil and paper colours inside the page image are the scan's own; the
-drawn score keeps a white background and black notes, with the highlighted
-element in `--color-accent`.
+The drawn score keeps a white background and black notes; the highlighted
+element and the highlight box on the page image use `--color-accent` (box
+fill at 14 % opacity). The page image itself is shown as scanned.
 
 ### Typography
 
@@ -63,53 +77,72 @@ element in `--color-accent`.
 | `--font-body` | Inter, weights 400 and 600 | everything else |
 | `--font-mono` | JetBrains Mono, weight 400 | issue locations, page chips, key hints |
 
-Fonts are self-hosted from the `@fontsource` npm packages, never loaded from
-Google: no request to a third party (privacy) and the Docker image works
-offline.
+Fonts are self-hosted, never loaded from Google: no request to a third party
+(privacy) and the Docker image works offline. New runtime dependencies:
+`@fontsource/source-serif-4`, `@fontsource/inter` and
+`@fontsource/jetbrains-mono`. Only the weights above and the Latin subset are
+imported (for example `@fontsource/inter/latin-400.css`).
 
 Sizes (`--text-…`): `xs` 12px, `sm` 13px, `md` 15px (body), `lg` 17px,
 `xl` 20px, `2xl` 24px, `3xl` 28px, `display` 40px (start page heading only).
 Line height 1.5 for text, 1.15 for display headings.
 
-### Space, shape, focus
+### Space, shape, states
 
-- Spacing steps of 4px (`--space-1` 4px up to `--space-12` 48px).
-- Radius: `--radius` 6px for buttons, cards and panes; `--radius-pill` for
-  status badges.
+- Spacing steps of 4px: `--space-1` 4px, `--space-2` 8px, `--space-3` 12px,
+  `--space-4` 16px, `--space-5` 20px, `--space-6` 24px, `--space-8` 32px,
+  `--space-10` 40px, `--space-12` 48px.
+- Radius: `--radius` 6px for buttons, cards and panes; `--radius-pill` 999px
+  for status badges.
 - Focus: every focusable element shows `outline: 2px solid var(--color-accent)`
   with `outline-offset: 2px` on `:focus-visible`.
+- Hover: primary buttons go to `--color-accent-hover`; secondary buttons,
+  issue list items and page buttons get `--color-accent-soft` behind them.
+- Disabled: 50 % opacity and `cursor: not-allowed`; no hover change.
 - Click targets are at least 40px high; the main actions 44px.
-- No animation besides the progress bar width, which stops under
+- No animation besides the progress bar width, which does not animate under
   `prefers-reduced-motion: reduce`.
 
 ## Shared components
 
-In `frontend/src/components/`, each with its own CSS module and tests.
+Used by both screens, so they live in `frontend/src/components/`, each with
+its own CSS module and tests.
 
 | Component | What it is |
 |---|---|
-| `AppHeader` | top bar: wordmark (links to `/`), optional breadcrumb, a slot on the right |
-| `Button` | `variant`: `primary` (accent fill) or `secondary` (outlined); optional `shortcutKey` shown as a `Kbd` and set as `aria-keyshortcuts` |
+| `AppHeader` | top bar: wordmark (a link to `/` named "OpenScore AI"), then a slot for the screen's own content |
+| `Button` | a `<button>`; `variant`: `primary` (accent fill) or `secondary` (outlined with `--color-control-line`); optional `shortcutKey` |
+| `ButtonLink` | an `<a>` that looks like `Button` and keeps the link role; same `variant` (Review, Download MusicXML, Download MIDI) |
 | `Kbd` | a key hint in the mono font |
-| `StatusBadge` | pill with dot and words; `tone`: `progress`, `attention`, `done`, `failed` |
-| `PageChip` | one page's number and status, solid or dashed border by status |
-| `ProgressBar` | thin bar with a numeric label next to it; decorative, the label carries the meaning |
-| `Notice` | full-width message; `tone`: `error` (`role="alert"`), `warning` or `info` (`role="status"`) |
+| `ProgressBar` | thin bar; decorative (`aria-hidden`), a text next to it carries the meaning |
+| `Notice` | full-width message; `tone`: `error` (`role="alert"`, bad colours), `warning` (`role="status"`, warn colours) or `info` (`role="status"`, accent-soft) |
+
+With `shortcutKey`, `Button` sets `aria-keyshortcuts` and shows a `Kbd` with
+`aria-hidden="true"`, so the accessible name stays the button text
+("Accept", not "Accept A"), as today.
+
+Only the start page uses these, so they live in `features/jobs/`:
+
+| Component | What it is |
+|---|---|
+| `StatusBadge` | pill with a dot and the job state words; tone from the table below |
+| `PageChip` | one page's entry: today's text ("Page 2: Failed: the AI answer was not valid"), solid or dashed border by status |
 
 ### Status tones
 
-| Job state | Words (unchanged) | Tone |
+| Job state | Words (unchanged) | Badge tone |
 |---|---|---|
-| `uploaded`, `preparing`, `transcribing`, `retrying_page` | Waiting to start, Preparing pages, Reading pages, Retrying a page | progress |
-| `ready_for_review` | Ready for review | attention |
-| `reviewed` | Reviewed | done |
-| `failed` | Failed | failed |
+| `uploaded`, `preparing`, `transcribing`, `retrying_page` | Waiting to start, Preparing pages, Reading pages, Retrying a page | accent on accent-soft |
+| `ready_for_review` | Ready for review | warn on warn-soft |
+| `reviewed` | Reviewed | ok on ok-soft |
+| `failed` | Failed | bad on bad-soft |
 
 | Page status | Chip |
 |---|---|
-| `pending`, `reading`, `retry_queued` | dashed border; muted, accent, accent |
-| `ok` | solid border, ok colour |
-| `failed` | solid border, bad colour |
+| `pending` | dashed border, muted |
+| `reading`, `retry_queued` | dashed border, accent |
+| `ok` | solid border, ok |
+| `failed` | solid border, bad |
 
 ## Screens
 
@@ -119,31 +152,50 @@ In `frontend/src/components/`, each with its own CSS module and tests.
 flowchart TD
     header[Top bar<br/>wordmark, backend status]
     intro[Heading and one-line explanation]
-    drop[Drop zone<br/>drag a PDF or choose one]
-    error[Upload error notice]
+    upload[Upload a sheet<br/>drop zone with file picker and Upload]
     list[Uploads<br/>one card per job]
-    header --> intro --> drop --> error --> list
+    header --> intro --> upload --> list
 ```
 
 - Centred column, at most 880px wide.
-- Backend status moves into the top bar as a dot plus words ("Backend
-  connected", "Backend unreachable").
-- The drop zone accepts a dragged PDF as well as the file picker; the picked
-  file uploads at once, so there is no separate Upload button. Under it:
-  "PDF files only".
-- Each job card: file name, page count and upload time (`created_at`), status badge, a
-  progress bar while pages are read, page chips, then the action: **Review**
-  (primary) when reviewable, **Download MusicXML** and **Download MIDI**
-  (secondary) when reviewed, the failure reason when failed.
+- **Top bar**: `AppHeader` with the backend status on the right as a dot and
+  the existing words: "Backend status: checking" (muted dot), "… ok" (ok
+  dot), "… unreachable" (bad dot).
+- **Intro**: `h1` "OpenScore AI" in display size, then one line in `lg`
+  muted: "Upload a scanned PDF. The AI reads each page, rule checks flag
+  doubtful notes, and you confirm every fix before you export."
+- **Upload a sheet** (`h2`, as today): a dashed drop zone on surface. Inside:
+  a document icon, the label "PDF of a music sheet" (as today), a
+  secondary "Choose a PDF" control for the file input, and the picked file's
+  name. Dropping a PDF on the zone picks it as the input does. The primary
+  **Upload** button stays and works as today (disabled until a file is picked,
+  "Uploading…" while it runs). Upload errors show as an `error` `Notice` under
+  the zone.
+- **Uploads** (`h2`, as today): one card per job (list name "Uploads"
+  unchanged). A card shows:
+  1. the file name (semibold) and below it, muted, "N pages · uploaded
+     <time>", with `created_at` in the browser's locale (`toLocaleString`,
+     date and time, no seconds); "N pages ·" is left out while `page_count` is
+     null;
+  2. the `StatusBadge` on the right;
+  3. while the job is in progress (`isJobInProgress`): the existing progress
+     text ("1 of 3 pages done" or "Counting pages…") with a `ProgressBar`
+     beside it once the page count is known;
+  4. the page chips;
+  5. the action: **Review** (`ButtonLink`, primary) when reviewable, **Download
+     MusicXML** and **Download MIDI** (`ButtonLink`, secondary) when
+     reviewed. A failed job shows its failure reason in bad colour instead of
+     items 3 to 5, as in [upload](stages/1-upload.md).
 
 ### Review screen
 
 ```mermaid
 flowchart TD
-    header[Top bar<br/>breadcrumb, decided count and progress, Finish review]
+    header[Top bar<br/>back link, decided count and progress, Finish review]
     subgraph body[ ]
         side[Sidebar<br/>open issues, key hints]
         subgraph main[Main area]
+            title[Heading and notices]
             panes[Uploaded sheet beside transcribed score]
             current[Current issue<br/>location, message, suggestion, buttons]
         end
@@ -151,38 +203,43 @@ flowchart TD
     header --> body
 ```
 
-- **Top bar**: breadcrumb "Uploads / file name", "N of M issues decided"
-  (`decided_count` of `decided_count` plus open issues) with a progress bar, and **Finish review** (secondary; its confirmation for failed
-  pages stays as today).
-- **Sidebar** (300 to 340px): "Open issues" with the count; each issue shows
-  its location and kind in the mono font and the message below. The selected
-  one has the accent border and soft accent fill. Key hints for `N` and `P` at
-  the bottom.
-- **Panes**: two equal panes with a small header each: "Uploaded sheet" with
-  previous and next page buttons, "Transcribed score" with the score version.
-- **Current issue**: under the panes, with an accent top edge. Location, the
-  message in larger type, "Suggested fix: …", and the buttons **Accept fix**
-  `A` (primary), **Keep as read** `K` (secondary) or **Retry page**.
+- **Top bar**: `AppHeader` with the "Back to uploads" link (as today), then
+  on the right "N of M issues decided" with a `ProgressBar`, and **Finish
+  review** (`Button`, secondary). N is `decided_count`, M is `decided_count`
+  plus the open issues, page issues included; so the bar reaches 100 % only
+  when nothing is open, and it can go down after a page retry adds issues.
+  Clicking Finish review opens today's confirmation (failed pages warning and
+  confirm button) as a `warning` `Notice` directly under the top bar.
+- **Sidebar** (300 to 340px, `--color-side`): today's "Issues" section
+  (`h2` "Issues", then the `h3` "2 open issues" and the list "Open issues"). Each item shows the
+  location in the mono font and the message below. The selected one has an
+  accent border and accent-soft fill. At the bottom: "N and P go to the next
+  and previous issue." with `Kbd` for N and P.
+- **Main area**: `h1` "Review <file name>" (today's text, `3xl`), then
+  notices: "Page 3 is being read again" as an `info` `Notice`, action errors as
+  an `error` `Notice`.
+- **Panes**: two equal panes on surface, each with a small header: "Uploaded
+  sheet" (`h2`) with the previous and next page buttons and "Page 1 of 2", and
+  "Transcribed score" (`h2`) with "Version 3" from `score_version`.
+- **Current issue**: under the panes, on surface with a 3px accent top edge.
+  Location in mono caps, the message in `lg` semibold, "Suggested fix: …"
+  below, and on the right the buttons **Accept** `A` (primary), **Keep** `K`
+  (secondary) or **Retry page** (primary). Texts as today.
+- **No open issues**: the sidebar shows today's sentence "No open issues
+  left. Finish the review to export the score." and the current issue area
+  is not shown.
+- **Reviewed**: the main area shows the finished view as today, with the
+  download links as `ButtonLink`s.
 - Narrow screens (under 64rem): the sidebar moves above the main area and the
-  two panes stack, as today.
+  two panes stack.
 
-Behaviour, texts and keys are as in [the review screen spec](modules/review.md#the-screen);
-this page only changes where things are and how they look.
+## Work packages
+
+Listed in [work packages](work-packages.md): 27 tokens and base styles,
+30 shared components, 28 start page look, 29 review screen look.
 
 ## Later
 
 - **Dark mode**: a second set of token values under
   `@media (prefers-color-scheme: dark)`; components need no change. Until then
-  the app sets `color-scheme: light`.
-
-## Work packages
-
-| # | Package | Needs |
-|---|---|---|
-| 27 | **Design tokens and components**: `@fontsource` fonts, `styles/tokens.css` and base element styles, the no-colour-literal test, the shared components above | 15 |
-| 28 | **Start page look**: top bar, intro, drop zone with drag and drop, job cards | 27 |
-| 29 | **Review screen look**: top bar with progress and Finish, sidebar, panes, current issue bar | 23, 27 |
-
-28 and 29 can run in parallel. Existing tests that find elements by text or
-role must keep passing; a test changed because a text or role moved needs a
-reason in the PR.
+  `base.css` sets `color-scheme: light`.

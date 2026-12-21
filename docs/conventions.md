@@ -132,7 +132,7 @@ Architecture decisions that are hard to reverse get a short ADR in `docs/adr/`.
 - API types generated from the backend's OpenAPI schema (`openapi-typescript`) so frontend and backend can't drift. After a backend API change, run `python -m app.openapi_schema_export ../frontend/openapi.json` in `backend/` and `npm run api:generate` in `frontend/`, and commit both files; CI fails while either is stale. The generator lives in `frontend/tools/api-type-generator/` with its own lockfile, because `openapi-typescript` needs TypeScript 5 while the app builds with TypeScript 7.
 
 ### Styling and accessibility
-- Styling approach: CSS Modules *(revisit in spec)* (alternative: Tailwind).
+- Styling: hand-written CSS Modules on shared design tokens; see [visual design](spec/visual-design.md).
 - Semantic HTML, labelled form controls, keyboard-usable. Every image (e.g. sheet previews) has alt text.
 
 ## 5. Testing
