@@ -3,6 +3,7 @@
 Review uses this to highlight an element on the page image and to offer other readings.
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 
@@ -23,8 +24,9 @@ class ProvenanceOrigin(StrEnum):
 
     Attributes:
         READ: Read from the page image.
-        PADDED: Added by page conversion where a staff had fewer measures than the others of its
-            system; nothing was read for it.
+        PADDED: Added to keep the measure columns aligned; nothing was read for it. Page
+            conversion adds it where a staff has fewer measures than the others of its system,
+            assembly where a system has no staff for a part.
     """
 
     READ = "read"
@@ -61,6 +63,20 @@ class BoundingBox:
         if self.y0 >= self.y1:
             message = f"y0 must be above y1, got y0={self.y0}, y1={self.y1}"
             raise InvalidDomainValueError(message)
+
+
+def bounding_box_around(boxes: Sequence[BoundingBox]) -> BoundingBox:
+    """Return the smallest box that holds all the given boxes.
+
+    Args:
+        boxes: Boxes on the same page, at least one.
+    """
+    return BoundingBox(
+        x0=min(box.x0 for box in boxes),
+        y0=min(box.y0 for box in boxes),
+        x1=max(box.x1 for box in boxes),
+        y1=max(box.y1 for box in boxes),
+    )
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -124,7 +140,7 @@ class Provenance:
             sure. Measures have none, because the AI reads alternatives only for events.
         system_number: The system on the page the element is in, counted from 1 from the top;
             `None` where the page was read without a layout.
-        origin: Whether the element was read or added by assembly.
+        origin: Whether the element was read or added as padding.
     """
 
     page_number: int
