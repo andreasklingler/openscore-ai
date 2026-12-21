@@ -1,0 +1,229 @@
+"""Evaluate one sheet: read it with the app's own code and compare it with its answer key.
+
+Steps per sheet (docs/spec/modules/evaluation.md#flow):
+
+1. Read the answer key. A missing or rejected key skips the sheet, before any AI call.
+2. Prepare the pages from `sheet.pdf`, as the worker does.
+3. Read the pages with `transcribe_sheet_pages`, reusing stored AI results.
+4. Assemble the score, compare it with the answer key and count the rule check issues.
+
+A sheet the app could not read fails with the job failure reason the worker would give it.
+"""
+
+import logging
+import uuid
+from dataclasses import dataclass
+from typing import assert_never
+
+from app.core.config import AppSettings
+from app.domain.assembly import assemble_score_from_pages
+from app.domain.jobs import JobFailureReason, JobId
+from app.domain.pages import FailedPage, TranscribedPage
+from app.domain.review.rule_checks.rule_check_layer import RuleCheckLayer
+from app.domain.score.score import Score
+from app.domain.score_comparison import (
+    ComparedScore,
+    ScoreComparison,
+    compare_scores,
+    compared_score_from_score,
+)
+from app.domain.uploads import PdfUnreadableError
+from app.evaluation.answer_key import InvalidAnswerKeyError, compared_score_from_answer_key
+from app.evaluation.evaluation_set import EvaluationSheet
+from app.llm.transcription.settings import transcription_settings_from_app_settings
+from app.llm.transcription.sheet_budget import InMemorySheetBudget
+from app.services.page_preparation import page_images_from_pdf
+from app.services.review_service import rule_check_settings_from_app_settings
+from app.services.sheet_transcription import (
+    SHEET_PART_IDENTITY,
+    SheetPage,
+    SheetReadability,
+    SheetTranscriptionRequest,
+    SheetTranscriptionResult,
+    SheetTranscriptionService,
+)
+
+logger = logging.getLogger(__name__)
+
+NO_TOKENS = 0
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ComparedSheet:
+    """A sheet the app read and assembled, compared with its answer key.
+
+    Attributes:
+        sheet_name: The sheet's folder name.
+        comparison: The counts of the comparison.
+        flagged_issue_count: Issues the rule checks raised on the assembled score.
+        tokens_used: Tokens of new AI calls; stored results cost nothing.
+    """
+
+    sheet_name: str
+    comparison: ScoreComparison
+    flagged_issue_count: int
+    tokens_used: int
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class FailedSheet:
+    """A sheet the app could not read. It counts as if every answer-key event were missed.
+
+    Attributes:
+        sheet_name: The sheet's folder name.
+        failure_reason: The reason the worker would fail its job with.
+        answer_key_event_count: Events in the answer key, all counted as errors.
+        tokens_used: Tokens of new AI calls; stored results cost nothing.
+    """
+
+    sheet_name: str
+    failure_reason: JobFailureReason
+    answer_key_event_count: int
+    tokens_used: int
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class SkippedSheet:
+    """A sheet left out of the run, because its files are missing or its answer key is rejected.
+
+    Attributes:
+        sheet_name: The sheet's folder name.
+        problem: What is wrong, for the error line of the run.
+    """
+
+    sheet_name: str
+    problem: str
+
+
+type SheetOutcome = ComparedSheet | FailedSheet | SkippedSheet
+
+
+class SheetEvaluator:
+    """Evaluates sheets with the same settings and reading code as the app."""
+
+    def __init__(
+        self, *, sheet_transcription: SheetTranscriptionService, settings: AppSettings
+    ) -> None:
+        """Read sheets with `sheet_transcription`, using the app's `settings`."""
+        self._sheet_transcription = sheet_transcription
+        self._settings = settings
+
+    async def evaluate_sheet(self, sheet: EvaluationSheet) -> SheetOutcome:
+        """Read the sheet and compare it with its answer key.
+
+        The answer key is read first, so a sheet that is skipped costs no AI call.
+        """
+        missing_file_names = [
+            path.name for path in (sheet.sheet_path, sheet.answer_key_path) if not path.is_file()
+        ]
+        if missing_file_names:
+            problem = f"missing {' and '.join(missing_file_names)}"
+            return SkippedSheet(sheet_name=sheet.name, problem=problem)
+        try:
+            answer_key = self._read_answer_key(sheet)
+        except InvalidAnswerKeyError as error:
+            return SkippedSheet(sheet_name=sheet.name, problem=error.message)
+        try:
+            sheet_pages = self._prepare_pages(sheet.sheet_path.read_bytes())
+        except PdfUnreadableError:
+            logger.info("Sheet %s failed: the PDF cannot be read", sheet.name)
+            return FailedSheet(
+                sheet_name=sheet.name,
+                failure_reason=JobFailureReason.PDF_UNREADABLE,
+                answer_key_event_count=_event_count(answer_key),
+                tokens_used=NO_TOKENS,
+            )
+        result = await self._transcribe_pages(sheet_pages)
+        return await self._outcome_of_transcription(
+            sheet=sheet, result=result, answer_key=answer_key
+        )
+
+    def _read_answer_key(self, sheet: EvaluationSheet) -> ComparedScore:
+        """Read the answer key into the comparison types."""
+        musicxml_bytes = sheet.answer_key_path.read_bytes()
+        return compared_score_from_answer_key(musicxml_bytes)
+
+    def _prepare_pages(self, pdf_bytes: bytes) -> tuple[SheetPage, ...]:
+        """Render the pages as the worker does, so the stored results of the app match."""
+        page_images = page_images_from_pdf(pdf_bytes=pdf_bytes, settings=self._settings)
+        return tuple(
+            SheetPage(page_number=page_image.page_number, png_bytes=page_image.png_bytes)
+            for page_image in page_images
+        )
+
+    async def _transcribe_pages(
+        self, sheet_pages: tuple[SheetPage, ...]
+    ) -> SheetTranscriptionResult:
+        """Read the pages with a fresh sheet budget and a fresh job id, used only in logs."""
+        request = SheetTranscriptionRequest(
+            job_id=JobId(uuid.uuid4()),
+            pages=sheet_pages,
+            settings=transcription_settings_from_app_settings(settings=self._settings),
+            budget=InMemorySheetBudget(
+                token_limit=self._settings.sheet_token_limit, tokens_already_used=NO_TOKENS
+            ),
+        )
+        return await self._sheet_transcription.transcribe_sheet_pages(request=request)
+
+    async def _outcome_of_transcription(
+        self,
+        *,
+        sheet: EvaluationSheet,
+        result: SheetTranscriptionResult,
+        answer_key: ComparedScore,
+    ) -> SheetOutcome:
+        """Compare a readable sheet, or fail it with the reason the worker would give."""
+        match result.readability:
+            case SheetReadability.READABLE:
+                return await self._compared_sheet(sheet=sheet, result=result, answer_key=answer_key)
+            case SheetReadability.ALL_PAGES_FAILED:
+                failure_reason = JobFailureReason.ALL_PAGES_FAILED
+            case SheetReadability.NO_MUSIC_FOUND:
+                failure_reason = JobFailureReason.NO_MUSIC_FOUND
+            case _:
+                assert_never(result.readability)
+        logger.info("Sheet %s failed: %s", sheet.name, failure_reason)
+        return FailedSheet(
+            sheet_name=sheet.name,
+            failure_reason=failure_reason,
+            answer_key_event_count=_event_count(answer_key),
+            tokens_used=result.tokens_used,
+        )
+
+    async def _compared_sheet(
+        self,
+        *,
+        sheet: EvaluationSheet,
+        result: SheetTranscriptionResult,
+        answer_key: ComparedScore,
+    ) -> ComparedSheet:
+        """Assemble the pages, compare the score and count the rule check issues."""
+        score = assemble_score_from_pages(pages=result.pages, part_identity=SHEET_PART_IDENTITY)
+        transcribed = compared_score_from_score(score)
+        comparison = compare_scores(transcribed=transcribed, answer_key=answer_key)
+        flagged_issue_count = await self._count_rule_check_issues(score=score, pages=result.pages)
+        return ComparedSheet(
+            sheet_name=sheet.name,
+            comparison=comparison,
+            flagged_issue_count=flagged_issue_count,
+            tokens_used=result.tokens_used,
+        )
+
+    async def _count_rule_check_issues(
+        self, *, score: Score, pages: tuple[TranscribedPage | FailedPage, ...]
+    ) -> int:
+        """Run the rule checks with the app's thresholds, as the review does, and count issues."""
+        failed_page_numbers = frozenset(
+            page.page_number for page in pages if isinstance(page, FailedPage)
+        )
+        rule_check_layer = RuleCheckLayer(
+            settings=rule_check_settings_from_app_settings(self._settings),
+            failed_page_numbers=failed_page_numbers,
+        )
+        issues = await rule_check_layer.run(score)
+        return len(issues)
+
+
+def _event_count(compared_score: ComparedScore) -> int:
+    """Count the events of every voice line."""
+    return sum(len(voice_line.events) for voice_line in compared_score.voice_lines)

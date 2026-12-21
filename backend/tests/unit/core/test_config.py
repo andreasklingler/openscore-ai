@@ -207,3 +207,23 @@ def test_settings_reject_an_unknown_reasoning_effort(monkeypatch: pytest.MonkeyP
 
     with pytest.raises(ValidationError):
         AppSettings()
+
+
+def test_settings_have_no_evaluation_directory_by_default() -> None:
+    assert AppSettings().evaluation_directory is None
+
+
+def test_settings_read_the_evaluation_directory(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("OPENSCORE_EVALUATION_DIRECTORY", str(tmp_path))
+
+    assert AppSettings().evaluation_directory == tmp_path
+
+
+def test_settings_read_an_empty_evaluation_directory_as_not_set(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("OPENSCORE_EVALUATION_DIRECTORY", "")
+
+    assert AppSettings().evaluation_directory is None
