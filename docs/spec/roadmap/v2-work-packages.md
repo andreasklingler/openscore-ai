@@ -59,7 +59,13 @@ evaluation run.
 - **Not in v2** (v2.x, after the evaluation run): the
   [sheet survey](sheet-survey.md) and confirm step, a review fix for layout
   issues (pick staff count or part mapping, read again), `Part.abbreviation`,
-  runner options for system crops (A1) and double reading (A8).
+  runner options for system crops (A1) and double reading (A8), and **part
+  mapping by printed labels** (the [layout open points](../modules/layout.md#open-points):
+  a system that leaves out a resting part, or a first system that does). It
+  is not a numbered package yet, because it needs design choices that the
+  run decides: where element ids get their part (page conversion or after
+  assignment), how labels match part names, and which system names the parts.
+  Until then, position decides and those systems are marked as guesses.
 
 ## Order
 
@@ -72,7 +78,7 @@ flowchart TD
     w5[Wave 5<br/>37 Switch the pipeline to parts, 42 Export with parts]
     w6[Wave 6<br/>38 System issues]
     w7[Wave 7<br/>39 Alignment check, 41 Review API with parts,<br/>48 Cross-part checks]
-    w8[Wave 8<br/>49 Review screen with parts,<br/>50 Part mapping by label if needed]
+    w8[Wave 8<br/>49 Review screen with parts]
 
     w1 --> w2 --> w3 --> w4 --> w5 --> w6 --> w7 --> w8
 ```
@@ -101,7 +107,6 @@ flowchart TD
 | 47 | **Stored page layout**: `PageLayout` as JSON on the page row (layout format version, migration), repository read and write | [jobs and storage](../modules/jobs-and-storage.md#data) | 31, 32 |
 | 48 | **Cross-part checks**: padded measures (and the low-confidence check skips them); measures per staff vs bar lines found; staves of a system have the same number of bar lines; key signatures agree across parts; clef and key at a system start match the part's previous ones | [pipeline checks](pipeline.md#checks-per-checkpoint) | 38 |
 | 49 | **Review screen with parts**: issue list shows the part name and filters by part; rendered score shows all parts; highlight in the right staff; region highlight for system issues; tests with a two-part sample | [v2 review screen](v2-several-parts.md#review-screen) | 41, 42 |
-| 50 | **Part mapping by label** (only if the evaluation run with parts (44) shows wrong part mappings): a system whose staff count differs from the expected one maps its staves to parts by their printed labels (case-insensitive prefix match, so "S." or "Ten." match), falling back to position; part names come from the system with the most staves, not only the first one; element ids follow the assigned part, not the staff position | [layout open points](../modules/layout.md) | 35, 37, 44 |
 
 ## When v2 is done
 
@@ -111,4 +116,5 @@ sheets with answer keys from Andreas, against the
 measures whole-page reading, staff detection (staff and measure counts
 against the answer keys, [A2](assumptions.md)), part mapping (A3) and the
 alignment check (A4). Its numbers decide the v2.x list: system crops (A1),
-double reading (A8), the sheet survey, and the layout fix in the review.
+double reading (A8), the sheet survey, the layout fix in the review, and part
+mapping by label.
