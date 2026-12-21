@@ -103,6 +103,11 @@ class PageRepository:
         rows = self._session.scalars(query).all()
         return [_job_page_from_row(row) for row in rows]
 
+    def get_page(self, page: PageKey) -> JobPage:
+        """Return the page, or raise `JobPageNotFoundError` if the job has no such page."""
+        row = self._load_row(page)
+        return _job_page_from_row(row)
+
     def set_page_status(self, *, page: PageKey, status: PageStatus) -> JobPage:
         """Move the page to `status`, which must not be `failed` (use `mark_page_failed`)."""
         if status is PageStatus.FAILED:

@@ -143,3 +143,19 @@ def test_settings_read_an_empty_temperature_as_not_sent(monkeypatch: pytest.Monk
     settings = AppSettings()
 
     assert settings.transcription_temperature is None
+
+
+def test_settings_default_to_the_first_guess_rule_check_thresholds() -> None:
+    settings = AppSettings()
+
+    assert settings.review_low_confidence_threshold == 0.6
+    assert settings.review_max_ledger_lines == 5
+
+
+def test_settings_reject_a_low_confidence_threshold_above_one(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("OPENSCORE_REVIEW_LOW_CONFIDENCE_THRESHOLD", "1.5")
+
+    with pytest.raises(ValidationError):
+        AppSettings()

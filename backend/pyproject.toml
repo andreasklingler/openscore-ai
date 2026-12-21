@@ -6,6 +6,8 @@ readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "alembic>=1.13",
+    # The review service runs blocking database work in a worker thread from async code.
+    "anyio>=4.4",
     "fastapi>=0.115",
     # Writes MusicXML and MIDI, and reads evaluation answer keys. Only
     # app/exporters/music21_export.py and app/evaluation/answer_key.py import it.

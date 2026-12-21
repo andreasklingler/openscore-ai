@@ -13,7 +13,7 @@ flowchart TD
     service[Review service<br/>services/]
     layer[Rule check layer<br/>domain/review/]
     checks[One function per check]
-    page_issues[/Page issues<br/>from failed pages/]
+    page_issues[/Page issues<br/>from missing pages/]
     issues[/ReviewIssue list/]
 
     service -- "score, settings" --> layer --> checks --> issues
@@ -26,7 +26,8 @@ flowchart TD
   and `failed_page_numbers` (a `frozenset[int]` of pages that could not be
   read).
 - `RuleCheckSettings` is a frozen dataclass in `domain/review/`. The service
-  builds it from the app config and passes it in.
+  builds it from the app config (`review_low_confidence_threshold`,
+  `review_max_ledger_lines`) and passes it in.
 - `CheckContext` holds the score, the settings, the failed page numbers and
   one `PartViews` per part (effective signatures and timed events), so
   score-level checks can be added later without changing it.
@@ -34,7 +35,8 @@ flowchart TD
   `check_<name>(context: CheckContext) -> tuple[ReviewIssue, ...]`. Adding a
   check means one new function plus its tests, and one line in the layer's
   list of checks.
-- The service adds page issues (from the job's stored `FailedPage`s) after
+- The service adds page issues (one per page missing from the score: its
+  status is not `ok`, see [review API](review.md#api)) after
   every check run, and sorts the list.
 
 ## Issues and fixes
