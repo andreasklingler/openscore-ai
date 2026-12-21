@@ -1,0 +1,138 @@
+"""The export route: a reviewed job as a MusicXML or MIDI download."""
+
+from dataclasses import replace
+from http import HTTPStatus
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.core.config import AppSettings
+from app.domain.errors import ErrorCode
+from app.domain.jobs import Job, JobState
+from app.domain.score.score import Score
+from app.main import create_app
+from tests.integration.api.stored_jobs import StoredJobs, read_error_code
+from tests.sample_scores import score_with_a_tie_into_a_rest, smallest_score
+from tests.unit.exporters.music21_reader import read_back_midi
+
+JOBS_URL = "/api/v1/jobs"
+UNKNOWN_JOB_ID = "00000000-0000-4000-8000-000000000099"
+MIDI_FILE_START = b"MThd"
+
+
+@pytest.fixture
+def client(app_settings: AppSettings) -> TestClient:
+    return TestClient(create_app(settings=app_settings))
+
+
+def create_reviewed_job(*, stored_jobs: StoredJobs, score: Score) -> Job:
+    job = stored_jobs.create_job_ready_for_review(score=score)
+    stored_jobs.set_job_state(job=job, state=JobState.REVIEWED)
+    return job
+
+
+def score_with_a_voice_on_a_second_staff() -> Score:
+    score = smallest_score()
+    part = score.parts[0]
+    measure = part.measures[0]
+    second_staff_voice = replace(measure.voices[0], staff_number=2)
+    second_staff_measure = replace(measure, voices=(second_staff_voice,))
+    return replace(score, parts=(replace(part, measures=(second_staff_measure,)),))
+
+
+def test_musicxml_export_downloads_the_last_score_version_named_after_the_upload(
+    client: TestClient, stored_jobs: StoredJobs
+) -> None:
+    job = stored_jobs.create_job_ready_for_review(score=smallest_score())
+    second_version_score = replace(score_with_a_tie_into_a_rest(), title="Second version")
+    stored_jobs.save_next_version(job=job, score=second_version_score)
+    stored_jobs.set_job_state(job=job, state=JobState.REVIEWED)
+
+    response = client.get(f"{JOBS_URL}/{job.id}/export/musicxml")
+
+    assert response.status_code == HTTPStatus.OK
+    assert response.headers["content-type"] == "application/vnd.recordare.musicxml+xml"
+    assert response.headers["content-disposition"] == 'attachment; filename="etude.musicxml"'
+    assert b"Second version" in response.content
+
+
+def test_midi_export_downloads_a_midi_file(client: TestClient, stored_jobs: StoredJobs) -> None:
+    job = create_reviewed_job(stored_jobs=stored_jobs, score=score_with_a_tie_into_a_rest())
+
+    response = client.get(f"{JOBS_URL}/{job.id}/export/midi")
+
+    assert response.status_code == HTTPStatus.OK
+    assert response.headers["content-type"] == "audio/midi"
+    assert response.headers["content-disposition"] == 'attachment; filename="etude.mid"'
+    assert response.content.startswith(MIDI_FILE_START)
+
+
+@pytest.mark.parametrize(
+    "state", [JobState.READY_FOR_REVIEW, JobState.RETRYING_PAGE, JobState.TRANSCRIBING]
+)
+def test_export_before_the_review_is_finished_answers_conflict(
+    client: TestClient, stored_jobs: StoredJobs, state: JobState
+) -> None:
+    job = stored_jobs.create_job_ready_for_review(score=smallest_score())
+    stored_jobs.set_job_state(job=job, state=state)
+
+    response = client.get(f"{JOBS_URL}/{job.id}/export/musicxml")
+
+    assert response.status_code == HTTPStatus.CONFLICT
+    assert read_error_code(response.content) is ErrorCode.JOB_STATE_CONFLICT
+
+
+def test_export_of_a_failed_job_answers_conflict(
+    client: TestClient, stored_jobs: StoredJobs
+) -> None:
+    job = stored_jobs.create_job_with_pages(state=JobState.TRANSCRIBING)
+    stored_jobs.fail_job(job)
+
+    response = client.get(f"{JOBS_URL}/{job.id}/export/midi")
+
+    assert response.status_code == HTTPStatus.CONFLICT
+    assert read_error_code(response.content) is ErrorCode.JOB_STATE_CONFLICT
+
+
+def test_export_of_an_unknown_job_answers_not_found(client: TestClient) -> None:
+    response = client.get(f"{JOBS_URL}/{UNKNOWN_JOB_ID}/export/musicxml")
+
+    assert response.status_code == HTTPStatus.NOT_FOUND
+    assert read_error_code(response.content) is ErrorCode.NOT_FOUND
+
+
+def test_export_in_an_unknown_format_is_an_invalid_request(
+    client: TestClient, stored_jobs: StoredJobs
+) -> None:
+    job = create_reviewed_job(stored_jobs=stored_jobs, score=smallest_score())
+
+    response = client.get(f"{JOBS_URL}/{job.id}/export/pdf")
+
+    assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+    assert read_error_code(response.content) is ErrorCode.INVALID_REQUEST
+
+
+@pytest.mark.parametrize("export_format", ["musicxml", "midi"])
+def test_export_of_a_score_with_a_second_staff_is_not_supported_yet(
+    client: TestClient, stored_jobs: StoredJobs, export_format: str
+) -> None:
+    job = create_reviewed_job(stored_jobs=stored_jobs, score=score_with_a_voice_on_a_second_staff())
+
+    response = client.get(f"{JOBS_URL}/{job.id}/export/{export_format}")
+
+    assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+    assert read_error_code(response.content) is ErrorCode.UNSUPPORTED_SCORE_FOR_EXPORT
+
+
+def test_midi_export_plays_at_the_configured_tempo_and_sound(
+    app_settings: AppSettings, stored_jobs: StoredJobs
+) -> None:
+    violin_settings = app_settings.model_copy(update={"midi_tempo": 60, "midi_program": 40})
+    client = TestClient(create_app(settings=violin_settings))
+    job = create_reviewed_job(stored_jobs=stored_jobs, score=score_with_a_tie_into_a_rest())
+
+    response = client.get(f"{JOBS_URL}/{job.id}/export/midi")
+
+    read_back = read_back_midi(response.content)
+    assert read_back.tempos == (60.0,)
+    assert set(read_back.midi_programs) == {40}
