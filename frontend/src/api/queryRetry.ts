@@ -1,16 +1,13 @@
-import { ApiRequestError } from './apiRequestError.ts'
-
-/** How often a failed request is sent again when the server could not be reached. */
+/** How often a request that failed on the network is sent again. */
 export const MAXIMUM_QUERY_RETRY_COUNT = 3
 
 /**
- * Whether TanStack Query sends a failed request again. An answer from the backend
- * (`ApiRequestError`, for example 404 or 409) stays the same on retry, so it is shown at once;
- * only network failures are retried.
+ * Whether TanStack Query sends a failed request again. Only network failures are retried: `fetch`
+ * reports them as `TypeError`. Every other error, such as an answer of the backend
+ * (`ApiRequestError`, for example 404 or 409) or a score Verovio cannot draw, fails the same way
+ * on every try, so it is shown at once.
  */
 export function shouldRetryQuery(failureCount: number, error: Error): boolean {
-  if (error instanceof ApiRequestError) {
-    return false
-  }
-  return failureCount < MAXIMUM_QUERY_RETRY_COUNT
+  const isNetworkFailure = error instanceof TypeError
+  return isNetworkFailure && failureCount < MAXIMUM_QUERY_RETRY_COUNT
 }

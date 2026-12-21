@@ -28,6 +28,22 @@ function highlightPlacement(highlight: PageHighlight): CSSProperties {
   }
 }
 
+/**
+ * A text that changes only when the highlight moves. A new highlight object comes with every
+ * render of the screen, so the scroll effect depends on this key instead: a poll that brings the
+ * same issue back must not pull the user's scroll position back.
+ */
+function highlightPlaceKey(highlight: PageHighlight | null): string | null {
+  if (highlight === null) {
+    return null
+  }
+  if (highlight.kind === 'whole_page') {
+    return `page ${highlight.pageNumber}`
+  }
+  const { x0, y0, x1, y1 } = highlight.box
+  return `page ${highlight.pageNumber} box ${x0} ${y0} ${x1} ${y1}`
+}
+
 /** One page image of the uploaded sheet, with page buttons and the highlight of the issue. */
 export function PageImageView({
   jobId,
@@ -38,9 +54,7 @@ export function PageImageView({
 }: PageImageViewProps) {
   const highlightRef = useRef<HTMLDivElement>(null)
   const highlightOnThisPage = highlight?.pageNumber === pageNumber ? highlight : null
-  // A new highlight object comes with every render of the screen; scroll only when its place
-  // changes, so a poll does not pull the user's scroll position back.
-  const highlightPlace = highlightOnThisPage === null ? null : JSON.stringify(highlightOnThisPage)
+  const highlightPlace = highlightPlaceKey(highlightOnThisPage)
 
   function scrollHighlightIntoView(): void {
     highlightRef.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
@@ -48,7 +62,10 @@ export function PageImageView({
 
   // Scroll when the highlight moves, and again once the image has loaded: before that the
   // image has no height, so the highlight has no place to scroll to.
-  useEffect(scrollHighlightIntoView, [highlightPlace])
+  useEffect(() => {
+    // Only the ref is read, so the effect needs no other dependency than the highlight's place.
+    scrollHighlightIntoView()
+  }, [highlightPlace])
 
   return (
     <div className={styles.view}>

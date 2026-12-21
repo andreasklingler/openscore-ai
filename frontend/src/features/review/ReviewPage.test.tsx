@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -277,5 +277,53 @@ describe('ReviewPage', () => {
       await screen.findByText('No open issues. The score is ready to export.'),
     ).toBeInTheDocument()
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
+  })
+
+  it('scrolls the page image to the highlight once the image has loaded', async () => {
+    const scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView')
+    renderReviewPage({ reviewState: sampleReviewState({ open_issues: [NOTE_ISSUE] }) })
+    const pageImage = await screen.findByRole('img', { name: 'Page 1 of the uploaded sheet' })
+    scrollIntoView.mockClear()
+
+    fireEvent.load(pageImage)
+
+    expect(scrollIntoView.mock.contexts).toContain(pageHighlight())
+  })
+
+  it('keeps the scroll position when a poll brings the same issue back', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView')
+    const retryingJob = sampleJob({ ...JOB, state: 'retrying_page' })
+    renderReviewPage({
+      job: retryingJob,
+      reviewState: sampleReviewState({ job_state: 'retrying_page', open_issues: [NOTE_ISSUE] }),
+    })
+    await screen.findByTestId('rendered-score')
+    scrollIntoView.mockClear()
+
+    await vi.advanceTimersByTimeAsync(REVIEW_POLL_INTERVAL_MILLISECONDS)
+
+    expect(scrollIntoView).not.toHaveBeenCalled()
+  })
+
+  it('keeps the review on screen when a later poll fails', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const retryingJob = sampleJob({ ...JOB, state: 'retrying_page' })
+    const { responsesByPath } = renderReviewPage({
+      job: retryingJob,
+      reviewState: sampleReviewState({ job_state: 'retrying_page', open_issues: [NOTE_ISSUE] }),
+    })
+    await screen.findByRole('list', { name: 'Open issues' })
+
+    responsesByPath.set(`/api/v1/jobs/${JOB.id}/review`, {
+      status: 500,
+      body: { error: { code: 'internal_error', message: 'Failed.' } },
+    })
+    await vi.advanceTimersByTimeAsync(REVIEW_POLL_INTERVAL_MILLISECONDS)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The review could not be loaded: Failed.',
+    )
+    expect(screen.getByRole('list', { name: 'Open issues' })).toBeInTheDocument()
   })
 })
