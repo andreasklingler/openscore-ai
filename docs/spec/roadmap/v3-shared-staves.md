@@ -2,6 +2,8 @@
 
 [Back to roadmap](README.md) · Previous: [v2 several parts](v2-several-parts.md) · Next: [v4 text and expression](v4-text-and-expression.md)
 
+Implementation plan: [v3 work packages](v3-work-packages.md).
+
 ## Goal
 
 Read the staff layouts of a real choir score: two singers on one staff,
@@ -89,16 +91,7 @@ The [score model](../modules/score-model.md) already has most of this.
 
 ## Open
 
-- Where element ids get their part once mapping uses labels: either ids
-  are rewritten after part assignment (no reordering needed), or the
-  assignment is computed before page conversion, from the stored
-  `PageLayout` and the labels, and conversion takes it as input.
-- **Part ids for split, joint and keyboard parts.** Today `Pk` is staff k.
-  A split staff gives two parts and a brace group one part from several
-  staves, so v3 needs an id scheme (for example `Pk` for the k-th part after
-  assignment) and a rule for skipped staves; settled with the v3 packages.
-- **`AssignedVoice`** (in `domain/part_assignment.py`) must say which read
-  voice (voice number or stem direction) goes to which part, and which
-  `voice_number` it gets in that part; settled with the v3 packages.
+- Element ids, part ids, `AssignedVoice`, skipped parts and chord ids are
+  settled in the [v3 work packages](v3-work-packages.md#design-decisions-for-v3).
 - Organ pedal staff: read as staff 3 of the organ part when the survey labels
   it as pedal (see [sheet survey](sheet-survey.md#parts-and-instruments)).
