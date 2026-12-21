@@ -95,7 +95,9 @@ classDiagram
   sheet budget.
 - The API key comes from config (`OPENSCORE_OPENAI_API_KEY`); creating the
   client without one raises `LlmNotConfiguredError`.
-- Temperature is 0. Model, temperature, token limits, timeout, retry count and
+- Temperature is not sent by default, because the default reader (a reasoning
+  model) rejects the parameter; for a model that accepts it, it is set to 0.
+  Model, temperature, token limits, timeout, retry count and
   the sheet budget come from config (`pydantic-settings`).
 - Logged per call by the client: provider, model, tokens and outcome. The
   stage logs job and page around each attempt, since the client doesn't know
@@ -129,9 +131,9 @@ classDiagram
   `llm/call_provenance.py`, shared by all stages). Its tokens are those of the
   successful attempt; failed attempts count in the budget.
 - Settings (`OPENSCORE_` prefix): `TRANSCRIPTION_MODEL` (default
-  `gpt-6.2-sol`), `TRANSCRIPTION_TEMPERATURE` (0; empty means
-  not sent, for models that reject it: `LlmRequest.temperature` is
-  `float | None` and the provider leaves out `None`),
+  `gpt-6.2-sol`), `TRANSCRIPTION_TEMPERATURE` (empty, which means
+  not sent, because `gpt-6.2-sol` rejects it; 0 for models that accept it:
+  `LlmRequest.temperature` is `float | None` and the provider leaves out `None`),
   `TRANSCRIPTION_MAX_OUTPUT_TOKENS` (32000, reasoning tokens included),
   `TRANSCRIPTION_TIMEOUT_SECONDS` (300), `TRANSCRIPTION_MAX_ATTEMPTS` (3),
   `TRANSCRIPTION_RETRY_BASE_DELAY_SECONDS` (2), `SHEET_TOKEN_LIMIT` (800000),
@@ -296,7 +298,7 @@ flowchart TD
 | `TransientLlmError` | client | stage retries; when out of retries, the page fails and can be retried |
 | `LlmRefusalError` | client | page fails, reason shown |
 | `LlmRequestRejectedError` | client | page fails, not retried (`request_rejected`) |
-| `LlmOutputTruncatedError` | client | page fails, not retried: the same request at temperature 0 cuts off again (`output_truncated`) |
+| `LlmOutputTruncatedError` | client | page fails, not retried: the same token limit cuts off again (`output_truncated`) |
 | `InvalidLlmOutputError` | stage, after retries | page fails, can be retried |
 | `SheetBudgetExceededError` | stage | the page fails with `budget_exceeded`; later pages with a stored result are still read for free, later pages that would need a new call fail the same way without a call; the job goes on to review |
 

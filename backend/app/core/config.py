@@ -38,8 +38,9 @@ HIGHEST_MIDI_PROGRAM = 127
 # The reader the AI research recommends (docs/spec/stages/3-transcription.md); the evaluation
 # set decides the final choice.
 DEFAULT_TRANSCRIPTION_MODEL = "gpt-6.2-sol"
-# Extraction should be repeatable, so the model gets no room for variety.
-DEFAULT_TRANSCRIPTION_TEMPERATURE = 0.0
+# Not sent by default: the default reader, a reasoning model, rejects the parameter. For a model
+# that accepts it, set 0 so extraction is repeatable (docs/conventions.md, LLM calls).
+DEFAULT_TRANSCRIPTION_TEMPERATURE: float | None = None
 HIGHEST_TEMPERATURE = 2.0
 # A dense page is a few hundred events at about 60 tokens each, plus the reasoning tokens a
 # reasoning model counts as output.
