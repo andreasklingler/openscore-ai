@@ -8,7 +8,7 @@ rates (docs/spec/modules/evaluation.md).
 """
 
 from collections.abc import Iterable
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from enum import StrEnum
 from fractions import Fraction
 from typing import assert_never
@@ -17,11 +17,14 @@ from app.domain.score.events import Note, Rest
 from app.domain.score.measure import FIRST_MEASURE_INDEX, FIRST_VOICE_NUMBER
 from app.domain.score.pitch import Pitch
 from app.domain.score.score import Part, Score
-from app.domain.score.views.timed_events import TimedEvent, TimedVoiceLine, timed_events
+from app.domain.score.views.timed_events import (
+    TimedEvent,
+    TimedVoiceInMeasure,
+    TimedVoiceLine,
+    timed_events,
+)
+from app.domain.sequence_alignment import AlignedPair, SequencePair, align_sequences
 from app.domain.validation import InvalidDomainValueError, require_at_least, require_unique
-
-EDIT_COST = 1
-"""Inserting, deleting and substituting an event all cost the same."""
 
 FIRST_PART_NUMBER = 1
 """Part numbers in the comparison count from 1, in score order."""
@@ -261,14 +264,18 @@ class ScoreComparison:
     """The counts of one transcribed score compared with its answer key.
 
     Attributes:
-        event_counts: The counts summed over all parts.
         part_comparisons: The counts per part position, in score order.
         measure_count_difference: Transcribed minus answer-key measures.
     """
 
-    event_counts: EventCounts
     part_comparisons: tuple[PartComparison, ...]
     measure_count_difference: int
+
+    def event_counts(self) -> EventCounts:
+        """The counts summed over all parts."""
+        return sum_event_counts(
+            part_comparison.event_counts for part_comparison in self.part_comparisons
+        )
 
 
 def _rate_or_none(*, part: int, whole: int) -> float | None:
@@ -303,15 +310,14 @@ def _compared_part_from_part(part: Part) -> ComparedPart:
 
 def _compared_voice_line_from_timed_line(timed_line: TimedVoiceLine) -> ComparedVoiceLine:
     compared_measures = tuple(
-        ComparedVoiceInMeasure(
-            measure_index=voice_in_measure.measure_index,
-            events=tuple(
-                _compared_event_from_timed_event(timed) for timed in voice_in_measure.events
-            ),
-        )
-        for voice_in_measure in timed_line.measures
+        _compared_voice_in_measure(voice_in_measure) for voice_in_measure in timed_line.measures
     )
     return ComparedVoiceLine(voice_number=timed_line.voice_number, measures=compared_measures)
+
+
+def _compared_voice_in_measure(voice_in_measure: TimedVoiceInMeasure) -> ComparedVoiceInMeasure:
+    events = tuple(_compared_event_from_timed_event(timed) for timed in voice_in_measure.events)
+    return ComparedVoiceInMeasure(measure_index=voice_in_measure.measure_index, events=events)
 
 
 def _compared_event_from_timed_event(timed_event: TimedEvent) -> ComparedEvent:
@@ -333,7 +339,8 @@ def compare_scores(*, transcribed: ComparedScore, answer_key: ComparedScore) -> 
     Parts are paired by their place in score order, and within a part pair voice lines by
     voice number. A part or line without a partner counts fully as insertions (only
     transcribed) or deletions (only in the answer key). Each line pair is aligned with an edit
-    distance, see `_align_voice_line_pair`.
+    distance, see `app.domain.sequence_alignment`. Two events are equal when kind, pitch
+    and length match.
 
     Args:
         transcribed: What the AI read.
@@ -352,20 +359,9 @@ def compare_scores(*, transcribed: ComparedScore, answer_key: ComparedScore) -> 
         for part_index in range(part_count)
     )
     return ScoreComparison(
-        event_counts=sum_event_counts(
-            part_comparison.event_counts for part_comparison in part_comparisons
-        ),
         part_comparisons=part_comparisons,
         measure_count_difference=transcribed.measure_count - answer_key.measure_count,
     )
-
-
-def edit_distance_of_events(
-    *, transcribed: tuple[ComparedEvent, ...], answer_key: tuple[ComparedEvent, ...]
-) -> int:
-    """The edit distance of two event sequences: insert, delete and substitute all cost 1."""
-    voice_line_pair = _VoiceLinePair(transcribed_events=transcribed, answer_key_events=answer_key)
-    return _align_voice_line_pair(voice_line_pair).edit_distance
 
 
 def _part_at_or_none(*, parts: tuple[ComparedPart, ...], index: int) -> ComparedPart | None:
@@ -382,16 +378,16 @@ def _compare_parts(
         transcribed_lines=_voice_lines_or_none(transcribed),
         answer_key_lines=_voice_lines_or_none(answer_key),
     )
-    alignments = [_align_voice_line_pair(voice_line_pair) for voice_line_pair in voice_line_pairs]
+    alignments = [align_sequences(voice_line_pair) for voice_line_pair in voice_line_pairs]
     aligned_pairs = [pair for alignment in alignments for pair in alignment.aligned_pairs]
-    aligned_note_pairs = [pair for pair in aligned_pairs if pair.are_both_notes()]
+    aligned_note_pairs = [pair for pair in aligned_pairs if _are_both_notes(pair)]
     event_counts = EventCounts(
         edit_distance=sum(alignment.edit_distance for alignment in alignments),
-        answer_key_event_count=sum(len(pair.answer_key_events) for pair in voice_line_pairs),
+        answer_key_event_count=sum(len(pair.answer_key) for pair in voice_line_pairs),
         aligned_pair_count=len(aligned_pairs),
-        equal_length_count=sum(1 for pair in aligned_pairs if pair.have_equal_lengths()),
+        equal_length_count=sum(1 for pair in aligned_pairs if _have_equal_lengths(pair)),
         aligned_note_pair_count=len(aligned_note_pairs),
-        equal_pitch_count=sum(1 for pair in aligned_note_pairs if pair.have_equal_pitches()),
+        equal_pitch_count=sum(1 for pair in aligned_note_pairs if _have_equal_pitches(pair)),
     )
     return PartComparison(
         part_number=part_number,
@@ -407,52 +403,15 @@ def _voice_lines_or_none(part: ComparedPart | None) -> tuple[ComparedVoiceLine, 
     return part.voice_lines
 
 
-@dataclass(frozen=True, slots=True, kw_only=True)
-class _VoiceLinePair:
-    """The events of both sides for one voice number; a side without the line has none."""
-
-    transcribed_events: tuple[ComparedEvent, ...]
-    answer_key_events: tuple[ComparedEvent, ...]
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class _AlignedPair:
-    """A transcribed event aligned with an answer-key event: a match or a substitution."""
-
-    transcribed: ComparedEvent
-    answer_key: ComparedEvent
-
-    def are_both_notes(self) -> bool:
-        is_transcribed_note = self.transcribed.kind == ComparedEventKind.NOTE
-        is_answer_key_note = self.answer_key.kind == ComparedEventKind.NOTE
-        return is_transcribed_note and is_answer_key_note
-
-    def have_equal_lengths(self) -> bool:
-        return self.transcribed.length == self.answer_key.length
-
-    def have_equal_pitches(self) -> bool:
-        return self.transcribed.pitch == self.answer_key.pitch
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class _VoiceLineAlignment:
-    """The cheapest alignment of one voice line pair.
-
-    Attributes:
-        edit_distance: The cost of the alignment.
-        aligned_pairs: The matched and substituted pairs, in line order.
-    """
-
-    edit_distance: int
-    aligned_pairs: tuple[_AlignedPair, ...]
-
-
 def _voice_line_pairs(
     *,
     transcribed_lines: tuple[ComparedVoiceLine, ...],
     answer_key_lines: tuple[ComparedVoiceLine, ...],
-) -> list[_VoiceLinePair]:
-    """Pair the voice lines of one part position by voice number, in voice number order."""
+) -> list[SequencePair[ComparedEvent]]:
+    """Pair the voice lines of one part position by voice number, in voice number order.
+
+    A side without the line gets no events.
+    """
     transcribed_events_by_voice = {
         voice_line.voice_number: voice_line.events() for voice_line in transcribed_lines
     }
@@ -461,133 +420,23 @@ def _voice_line_pairs(
     }
     all_voice_numbers = transcribed_events_by_voice.keys() | answer_key_events_by_voice.keys()
     return [
-        _VoiceLinePair(
-            transcribed_events=transcribed_events_by_voice.get(voice_number, ()),
-            answer_key_events=answer_key_events_by_voice.get(voice_number, ()),
+        SequencePair(
+            transcribed=transcribed_events_by_voice.get(voice_number, ()),
+            answer_key=answer_key_events_by_voice.get(voice_number, ()),
         )
         for voice_number in sorted(all_voice_numbers)
     ]
 
 
-def _align_voice_line_pair(voice_line_pair: _VoiceLinePair) -> _VoiceLineAlignment:
-    """Align a pair with an edit distance: insert, delete and substitute all cost 1.
-
-    Two events are equal when kind, pitch and length match. Among alignments of equal cost,
-    the walk back through the cost table prefers substitution, then deletion, then insertion,
-    so results are repeatable.
-    """
-    costs = _edit_distance_table(voice_line_pair)
-    aligned_pairs = _aligned_pairs_from_cost_table(costs=costs, voice_line_pair=voice_line_pair)
-    answer_key_event_count = len(voice_line_pair.answer_key_events)
-    transcribed_event_count = len(voice_line_pair.transcribed_events)
-    edit_distance = costs[answer_key_event_count][transcribed_event_count]
-    return _VoiceLineAlignment(edit_distance=edit_distance, aligned_pairs=aligned_pairs)
+def _are_both_notes(aligned_pair: AlignedPair[ComparedEvent]) -> bool:
+    is_transcribed_note = aligned_pair.transcribed.kind == ComparedEventKind.NOTE
+    is_answer_key_note = aligned_pair.answer_key.kind == ComparedEventKind.NOTE
+    return is_transcribed_note and is_answer_key_note
 
 
-type _CostTable = list[list[int]]
-"""`costs[i][j]`: the edit distance of the first i answer-key and first j transcribed events."""
+def _have_equal_lengths(aligned_pair: AlignedPair[ComparedEvent]) -> bool:
+    return aligned_pair.transcribed.length == aligned_pair.answer_key.length
 
 
-def _edit_distance_table(voice_line_pair: _VoiceLinePair) -> _CostTable:
-    """Fill the classic Levenshtein table over events."""
-    answer_key_events = voice_line_pair.answer_key_events
-    transcribed_events = voice_line_pair.transcribed_events
-    costs: _CostTable = [
-        [0] * (len(transcribed_events) + 1) for _ in range(len(answer_key_events) + 1)
-    ]
-    for answer_key_index in range(len(answer_key_events) + 1):
-        costs[answer_key_index][0] = answer_key_index * EDIT_COST
-    for transcribed_index in range(len(transcribed_events) + 1):
-        costs[0][transcribed_index] = transcribed_index * EDIT_COST
-    for answer_key_index, answer_key_event in enumerate(answer_key_events, start=1):
-        for transcribed_index, transcribed_event in enumerate(transcribed_events, start=1):
-            cost_before_diagonal = costs[answer_key_index - 1][transcribed_index - 1]
-            diagonal_cost = cost_before_diagonal + _diagonal_step_cost(
-                transcribed_event=transcribed_event, answer_key_event=answer_key_event
-            )
-            deletion_cost = costs[answer_key_index - 1][transcribed_index] + EDIT_COST
-            insertion_cost = costs[answer_key_index][transcribed_index - 1] + EDIT_COST
-            costs[answer_key_index][transcribed_index] = min(
-                diagonal_cost, deletion_cost, insertion_cost
-            )
-    return costs
-
-
-def _diagonal_step_cost(
-    *, transcribed_event: ComparedEvent, answer_key_event: ComparedEvent
-) -> int:
-    """0 for a match, the edit cost for a substitution."""
-    if transcribed_event == answer_key_event:
-        return 0
-    return EDIT_COST
-
-
-class _AlignmentStep(StrEnum):
-    """One step back through the cost table."""
-
-    MATCH_OR_SUBSTITUTION = "match_or_substitution"
-    DELETION = "deletion"
-    INSERTION = "insertion"
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class _TableCell:
-    """A cell of the cost table: how many answer-key and transcribed events are covered."""
-
-    answer_key_index: int
-    transcribed_index: int
-
-    def is_start(self) -> bool:
-        return self.answer_key_index == 0 and self.transcribed_index == 0
-
-
-def _aligned_pairs_from_cost_table(
-    *, costs: _CostTable, voice_line_pair: _VoiceLinePair
-) -> tuple[_AlignedPair, ...]:
-    """Walk back from the end of the table to its start and collect the diagonal steps."""
-    cell = _TableCell(
-        answer_key_index=len(voice_line_pair.answer_key_events),
-        transcribed_index=len(voice_line_pair.transcribed_events),
-    )
-    aligned_pairs_from_the_end: list[_AlignedPair] = []
-    while not cell.is_start():
-        step = _step_back(costs=costs, voice_line_pair=voice_line_pair, cell=cell)
-        match step:
-            case _AlignmentStep.MATCH_OR_SUBSTITUTION:
-                aligned_pair = _AlignedPair(
-                    transcribed=voice_line_pair.transcribed_events[cell.transcribed_index - 1],
-                    answer_key=voice_line_pair.answer_key_events[cell.answer_key_index - 1],
-                )
-                aligned_pairs_from_the_end.append(aligned_pair)
-                cell = _TableCell(
-                    answer_key_index=cell.answer_key_index - 1,
-                    transcribed_index=cell.transcribed_index - 1,
-                )
-            case _AlignmentStep.DELETION:
-                cell = replace(cell, answer_key_index=cell.answer_key_index - 1)
-            case _AlignmentStep.INSERTION:
-                cell = replace(cell, transcribed_index=cell.transcribed_index - 1)
-            case _:
-                assert_never(step)
-    return tuple(reversed(aligned_pairs_from_the_end))
-
-
-def _step_back(
-    *, costs: _CostTable, voice_line_pair: _VoiceLinePair, cell: _TableCell
-) -> _AlignmentStep:
-    """The first step that explains the cell's cost: substitution, then deletion, then insertion."""
-    answer_key_index = cell.answer_key_index
-    transcribed_index = cell.transcribed_index
-    cell_cost = costs[answer_key_index][transcribed_index]
-    can_step_diagonally = answer_key_index > 0 and transcribed_index > 0
-    if can_step_diagonally:
-        diagonal_step_cost = _diagonal_step_cost(
-            transcribed_event=voice_line_pair.transcribed_events[transcribed_index - 1],
-            answer_key_event=voice_line_pair.answer_key_events[answer_key_index - 1],
-        )
-        if costs[answer_key_index - 1][transcribed_index - 1] + diagonal_step_cost == cell_cost:
-            return _AlignmentStep.MATCH_OR_SUBSTITUTION
-    can_delete = answer_key_index > 0
-    if can_delete and costs[answer_key_index - 1][transcribed_index] + EDIT_COST == cell_cost:
-        return _AlignmentStep.DELETION
-    return _AlignmentStep.INSERTION
+def _have_equal_pitches(aligned_pair: AlignedPair[ComparedEvent]) -> bool:
+    return aligned_pair.transcribed.pitch == aligned_pair.answer_key.pitch

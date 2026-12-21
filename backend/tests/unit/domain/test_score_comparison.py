@@ -21,7 +21,6 @@ from app.domain.score_comparison import (
     ScoreComparison,
     compare_scores,
     compared_score_from_score,
-    edit_distance_of_events,
     sum_event_counts,
 )
 from app.domain.validation import InvalidDomainValueError
@@ -250,8 +249,8 @@ def test_compare_scores_of_equal_scores_is_perfect() -> None:
         answer_key_part_name="Melody",
         event_counts=expected_counts,
     )
+    assert comparison.event_counts() == expected_counts
     assert comparison == ScoreComparison(
-        event_counts=expected_counts,
         part_comparisons=(expected_part_comparison,),
         measure_count_difference=0,
     )
@@ -263,9 +262,9 @@ def test_compare_scores_counts_a_wrong_pitch_as_substitution_with_equal_length()
 
     comparison = compare_scores(transcribed=transcribed, answer_key=answer_key)
 
-    assert comparison.event_counts.edit_distance == 1
-    assert comparison.event_counts.pitch_accuracy() == 0.5
-    assert comparison.event_counts.length_accuracy() == 1.0
+    assert comparison.event_counts().edit_distance == 1
+    assert comparison.event_counts().pitch_accuracy() == 0.5
+    assert comparison.event_counts().length_accuracy() == 1.0
 
 
 def test_compare_scores_counts_a_missing_event_as_deletion() -> None:
@@ -274,9 +273,9 @@ def test_compare_scores_counts_a_missing_event_as_deletion() -> None:
 
     comparison = compare_scores(transcribed=transcribed, answer_key=answer_key)
 
-    assert comparison.event_counts.edit_distance == 1
-    assert comparison.event_counts.aligned_pair_count == 2
-    assert comparison.event_counts.equal_pitch_count == 2
+    assert comparison.event_counts().edit_distance == 1
+    assert comparison.event_counts().aligned_pair_count == 2
+    assert comparison.event_counts().equal_pitch_count == 2
 
 
 def test_compare_scores_counts_an_extra_event_as_insertion() -> None:
@@ -285,9 +284,9 @@ def test_compare_scores_counts_an_extra_event_as_insertion() -> None:
 
     comparison = compare_scores(transcribed=transcribed, answer_key=answer_key)
 
-    assert comparison.event_counts.edit_distance == 1
-    assert comparison.event_counts.event_error_rate() == 0.5
-    assert comparison.event_counts.aligned_pair_count == 2
+    assert comparison.event_counts().edit_distance == 1
+    assert comparison.event_counts().event_error_rate() == 0.5
+    assert comparison.event_counts().aligned_pair_count == 2
 
 
 def test_compare_scores_does_not_count_a_note_aligned_with_a_rest_as_note_pair() -> None:
@@ -296,8 +295,8 @@ def test_compare_scores_does_not_count_a_note_aligned_with_a_rest_as_note_pair()
 
     comparison = compare_scores(transcribed=transcribed, answer_key=answer_key)
 
-    assert comparison.event_counts.aligned_pair_count == 2
-    assert comparison.event_counts.aligned_note_pair_count == 1
+    assert comparison.event_counts().aligned_pair_count == 2
+    assert comparison.event_counts().aligned_note_pair_count == 1
 
 
 def test_compare_scores_prefers_substitution_when_walking_back_from_the_end() -> None:
@@ -306,8 +305,8 @@ def test_compare_scores_prefers_substitution_when_walking_back_from_the_end() ->
 
     comparison = compare_scores(transcribed=transcribed, answer_key=answer_key)
 
-    assert comparison.event_counts.edit_distance == 2
-    assert comparison.event_counts.equal_length_count == 1
+    assert comparison.event_counts().edit_distance == 2
+    assert comparison.event_counts().equal_length_count == 1
 
 
 def test_compare_scores_counts_a_transcribed_line_without_partner_as_insertions() -> None:
@@ -318,8 +317,8 @@ def test_compare_scores_counts_a_transcribed_line_without_partner_as_insertions(
 
     comparison = compare_scores(transcribed=transcribed, answer_key=answer_key)
 
-    assert comparison.event_counts.edit_distance == 2
-    assert comparison.event_counts.answer_key_event_count == 1
+    assert comparison.event_counts().edit_distance == 2
+    assert comparison.event_counts().answer_key_event_count == 1
 
 
 def test_compare_scores_counts_an_answer_key_line_without_partner_as_deletions() -> None:
@@ -328,8 +327,8 @@ def test_compare_scores_counts_an_answer_key_line_without_partner_as_deletions()
 
     comparison = compare_scores(transcribed=transcribed, answer_key=answer_key)
 
-    assert comparison.event_counts.edit_distance == 2
-    assert comparison.event_counts.event_error_rate() == 1.0
+    assert comparison.event_counts().edit_distance == 2
+    assert comparison.event_counts().event_error_rate() == 1.0
 
 
 def test_compare_scores_subtracts_answer_key_measures_from_transcribed_measures() -> None:
@@ -346,9 +345,9 @@ def test_score_comparison_rates_are_none_without_anything_to_divide_by() -> None
 
     comparison = compare_scores(transcribed=empty_score, answer_key=empty_score)
 
-    assert comparison.event_counts.event_error_rate() is None
-    assert comparison.event_counts.pitch_accuracy() is None
-    assert comparison.event_counts.length_accuracy() is None
+    assert comparison.event_counts().event_error_rate() is None
+    assert comparison.event_counts().pitch_accuracy() is None
+    assert comparison.event_counts().length_accuracy() is None
 
 
 def test_compare_scores_pairs_parts_by_place_and_counts_each_part() -> None:
@@ -365,8 +364,8 @@ def test_compare_scores_pairs_parts_by_place_and_counts_each_part() -> None:
     assert alto_comparison.transcribed_part_name == "Alt"
     assert alto_comparison.answer_key_part_name == "Alto"
     assert alto_comparison.event_counts.pitch_accuracy() == 0
-    assert comparison.event_counts.edit_distance == 1
-    assert comparison.event_counts.answer_key_event_count == 3
+    assert comparison.event_counts().edit_distance == 1
+    assert comparison.event_counts().answer_key_event_count == 3
 
 
 def test_compare_scores_counts_an_answer_key_part_without_partner_as_deletions() -> None:
@@ -380,7 +379,7 @@ def test_compare_scores_counts_an_answer_key_part_without_partner_as_deletions()
     assert missing_part.transcribed_part_name is None
     assert missing_part.answer_key_part_name == "Tenor"
     assert missing_part.event_counts.edit_distance == 2
-    assert comparison.event_counts.event_error_rate() == 2 / 3
+    assert comparison.event_counts().event_error_rate() == 2 / 3
 
 
 def test_compare_scores_counts_a_transcribed_part_without_partner_as_insertions() -> None:
@@ -399,7 +398,7 @@ def test_sum_event_counts_adds_every_count() -> None:
     counts = compare_scores(
         transcribed=_one_line_score(QUARTER_C4, QUARTER_E4),
         answer_key=_one_line_score(QUARTER_C4, QUARTER_D4),
-    ).event_counts
+    ).event_counts()
 
     total = sum_event_counts([counts, counts])
 
@@ -411,11 +410,3 @@ def test_sum_event_counts_adds_every_count() -> None:
         aligned_note_pair_count=4,
         equal_pitch_count=2,
     )
-
-
-def test_edit_distance_of_events_counts_the_cheapest_edits() -> None:
-    distance = edit_distance_of_events(
-        transcribed=(QUARTER_C4, QUARTER_E4), answer_key=(QUARTER_C4, QUARTER_D4, QUARTER_E4)
-    )
-
-    assert distance == 1

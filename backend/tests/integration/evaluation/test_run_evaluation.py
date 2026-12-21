@@ -39,7 +39,8 @@ ONE_NOTE_ANSWER_KEY = b"""<?xml version="1.0" encoding="UTF-8"?>
   </measure></part>
 </score-partwise>
 """
-TWO_PART_ANSWER_KEY = ONE_NOTE_ANSWER_KEY.replace(
+# A second part without measures: parts with different measure counts are rejected.
+UNEQUAL_MEASURES_ANSWER_KEY = ONE_NOTE_ANSWER_KEY.replace(
     b"</part-list>", b'<score-part id="P2"><part-name>Oboe</part-name></score-part></part-list>'
 ).replace(b"</score-partwise>", b'<part id="P2"></part></score-partwise>')
 ONE_NOTE_DUET_ANSWER_KEY = ONE_NOTE_ANSWER_KEY.replace(
@@ -84,10 +85,10 @@ def evaluation_directory(tmp_path: Path) -> Path:
     )
     add_sheet(
         evaluation_directory=directory,
-        name="b-two-parts",
+        name="b-unequal-measures",
         files={
             "sheet.pdf": pdf_with_ink_pages(page_count=1),
-            "answer.musicxml": TWO_PART_ANSWER_KEY,
+            "answer.musicxml": UNEQUAL_MEASURES_ANSWER_KEY,
         },
     )
     add_sheet(
@@ -136,7 +137,7 @@ async def test_each_sheet_is_compared_failed_or_skipped_and_the_report_is_writte
     app_settings: AppSettings, evaluation_directory: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
     # Sheets run in name order: "a-readable" reads with the default answer, "d-refused" is
-    # refused. "b-two-parts" is skipped before its page is read.
+    # refused. "b-unequal-measures" is skipped before its page is read.
     client = ScriptedLlmClient(outcomes=[ScriptedLlmClient().then, refusal()])
 
     run_result = await evaluate(
@@ -154,8 +155,9 @@ async def test_each_sheet_is_compared_failed_or_skipped_and_the_report_is_writte
         ("c-not-a-pdf", JobFailureReason.PDF_UNREADABLE),
         ("d-refused", JobFailureReason.ALL_PAGES_FAILED),
     ]
-    assert report.skipped_sheet_names == ("b-two-parts", "e-without-answer")
+    assert report.skipped_sheet_names == ("b-unequal-measures", "e-without-answer")
     assert "Sheet e-without-answer skipped: missing answer.musicxml" in caplog.messages
+    assert any("different measure counts" in message for message in caplog.messages)
     # Two failed sheets of one event each count fully; the readable sheet adds none.
     assert report.totals.event_error_rate == 2 / 3
     assert report.totals.tokens_used == 2 * SCRIPTED_TOKENS_PER_CALL

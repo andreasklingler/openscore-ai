@@ -213,7 +213,7 @@ def evaluation_totals(
     *, compared_sheets: Sequence[ComparedSheet], failed_sheets: Sequence[FailedSheet]
 ) -> EvaluationTotals:
     """Pool the raw counts of every compared and failed sheet."""
-    compared_counts = sum_event_counts(sheet.comparison.event_counts for sheet in compared_sheets)
+    compared_counts = sum_event_counts(sheet.comparison.event_counts() for sheet in compared_sheets)
     failed_event_count = sum(sheet.answer_key_event_count for sheet in failed_sheets)
     total_edit_distance = compared_counts.edit_distance + failed_event_count
     total_answer_key_events = compared_counts.answer_key_event_count + failed_event_count
@@ -299,7 +299,7 @@ def report_table_text(report: EvaluationReport) -> str:
 
 def _compared_sheet_report(sheet: ComparedSheet) -> ComparedSheetReport:
     comparison = sheet.comparison
-    event_counts = comparison.event_counts
+    event_counts = comparison.event_counts()
     return ComparedSheetReport(
         sheet_name=sheet.sheet_name,
         event_error_rate=event_counts.event_error_rate(),

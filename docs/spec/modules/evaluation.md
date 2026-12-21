@@ -143,7 +143,7 @@ The runner pools the counts for the totals.
    as insertions (only transcribed) or deletions (only in the answer key).
    Within a part pair, lines are paired by voice number; a line without a
    partner counts the same way.
-2. Each pair is aligned with an edit distance (insert, delete, substitute; all
+2. Each pair is aligned with an edit distance (`domain/sequence_alignment.py`) (insert, delete, substitute; all
    cost 1). Two events are equal when kind, pitch and length match. Among
    alignments of equal cost, prefer substitution, then deletion, then
    insertion, taking the steps while walking back from the end of both lines,
@@ -183,11 +183,18 @@ the systems come from the transcribed score.
 - `compare_part_mapping(transcribed, answer_key, systems) ->
   PartMappingComparison(system_count, wrongly_mapped_systems)`. A system is
   mapped right when the transcription has as many parts as the answer key,
-  and each transcribed part's events in the system's measures (matched by
-  index) are at least as close, by edit distance, to the answer-key part at
-  its own place as to any other answer-key part. Ties count as right, so a
-  system where parts look alike (all resting) is not counted as wrong. A
-  misread note leaves the mapping right; swapped staves make it wrong.
+  and no assignment of transcribed parts to answer-key parts fits the
+  system's music better than the given one (part 1 to part 1, and so on).
+  The fit of an assignment is the summed edit distance of each transcribed
+  part's events in the system's measures (matched by index) to its
+  answer-key part's. Ties count as right, so a system where parts look alike
+  (all resting) is not counted as wrong.
+- Why the whole assignment and not part by part: edit distance favours short
+  lines, so a quick soprano staff read almost empty would, on its own, be
+  closer to a slow alto than to the soprano, and a reading error would count
+  as a mapping error. As a whole, the given mapping still wins; swapped
+  staves still lose. Every assignment is tried (24 for SATB); scores with
+  many more parts (v7) need a faster assignment method.
 - Measures matched by index: a measure the AI dropped shifts later measures
   of every part alike, so the comparison stays fair between parts.
 - Report: per sheet `part_mapping` (system count, correctly mapped systems,
@@ -210,6 +217,7 @@ goes on.
 | Part | Where |
 |---|---|
 | Comparison types, `compared_score_from_score`, `compare_scores` | `domain/score_comparison.py` (pure) |
+| Edit distance and alignment of any two sequences (`align_sequences`, `edit_distance_of_sequences`) | `domain/sequence_alignment.py` (pure) |
 | Systems of the transcription, part mapping check | `domain/part_mapping_comparison.py` (pure) |
 | Answer key reader | `evaluation/answer_key.py`, the one other module allowed to import music21 (same file-level suppression; WP18 updates the notes in `backend/pyproject.toml` and `app/exporters/__init__.py`) |
 | Evaluation set on disk (sheet folders, file names) | `evaluation/evaluation_set.py` |

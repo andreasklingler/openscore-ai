@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import UTC, datetime
 
 from app.domain.jobs import JobFailureReason
@@ -46,7 +47,6 @@ def one_part_comparison(
         event_counts=event_counts,
     )
     return ScoreComparison(
-        event_counts=event_counts,
         part_comparisons=(part_comparison,),
         measure_count_difference=measure_count_difference,
     )
@@ -161,14 +161,6 @@ SWAPPED_SYSTEM = ComparedSystem(page_number=2, system_number=1, measure_indexes=
 CHORALE = ComparedSheet(
     sheet_name="chorale",
     comparison=ScoreComparison(
-        event_counts=EventCounts(
-            edit_distance=5,
-            answer_key_event_count=8,
-            aligned_pair_count=4,
-            equal_length_count=4,
-            aligned_note_pair_count=4,
-            equal_pitch_count=3,
-        ),
         part_comparisons=(
             PartComparison(
                 part_number=1,
@@ -243,3 +235,23 @@ def test_the_table_has_no_part_lines_when_every_sheet_has_one_part() -> None:
 
     assert lines[3].split()[0] == "TOTAL"
     assert lines[4] == "Part mapping right on 1 of 1 systems"
+
+
+def test_a_part_only_the_ai_read_is_named_by_its_transcribed_name() -> None:
+    extra_part = PartComparison(
+        part_number=2,
+        transcribed_part_name="Tenor",
+        answer_key_part_name=None,
+        event_counts=ALTO_COUNTS,
+    )
+    unnamed_part = replace(extra_part, part_number=3, transcribed_part_name="")
+    first_part = CHORALE.comparison.part_comparisons[0]
+    comparison = ScoreComparison(
+        part_comparisons=(first_part, extra_part, unnamed_part), measure_count_difference=0
+    )
+    sheet = replace(CHORALE, comparison=comparison)
+
+    lines = report_table_text(evaluation_report_from_outcomes(run=RUN, outcomes=[sheet]))
+
+    assert lines.splitlines()[4].split()[:3] == ["part", "2", "Tenor"]
+    assert lines.splitlines()[5].split()[:3] == ["part", "3", "1.000"]
