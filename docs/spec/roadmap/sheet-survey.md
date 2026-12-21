@@ -72,30 +72,43 @@ flowchart TD
     upload --> survey --> confirm --> read --> score
 ```
 
-- **Sheet survey.** One cheap call on the first page (and a low-resolution
-  look at all pages), with a small, fast model and low reasoning effort. It
-  returns a `SheetSurveyOutput` (Pydantic): metadata, the part list with
-  clefs, which pages hold music, and which features it sees (lyrics,
-  dynamics, two voices per staff, chords). Image analysis adds the staff
-  count per system (from v2's [layout stage](v2-several-parts.md#flow)).
-- **Confirm.** The upload page shows the survey: metadata (editable), the
-  part list (rename, merge, mark as "skip") and a preset, pre-selected from
-  the features found. **The job need not wait:** a setting
-  (`OPENSCORE_SURVEY_CONFIRMATION`: `auto` or `wait`, default `auto`) decides
-  whether reading starts at once with the suggestion or waits for the user's
-  OK. With `auto`, a later change of preset or parts re-reads only what the
-  change adds.
-- **Reading presets.** A few named presets, each a fixed, versioned prompt
-  and output schema:
+- **Sheet survey.** Two parts. Image analysis (the staff detection of v2's
+  [layout stage](v2-several-parts.md#flow)) runs on every page and finds which
+  pages hold music and how many staves each system has; it is free. One cheap
+  AI call on the first music page, with a small, fast model and low reasoning
+  effort, returns a `SheetSurveyOutput` (Pydantic): metadata, the part list
+  with clefs, and which features it sees (lyrics, dynamics, two voices per
+  staff, chords).
+- **The survey call follows the LLM rules** like transcription: its own
+  versioned prompt (`llm/prompts/survey/v1.md`), settings
+  `OPENSCORE_SURVEY_MODEL`, `_REASONING_EFFORT`, `_MAX_OUTPUT_TOKENS`,
+  `_TIMEOUT_SECONDS`, a stored result under its own cache key (image hash,
+  provider, model, prompt and schema version, reasoning effort), recorded
+  provenance, and its tokens count toward the job's `SheetBudget`.
+- **Confirm.** The upload page shows the survey: metadata (editable) and the
+  part list (rename, mark as "skip"). **The job need not wait:** at upload the
+  user ticks whether to check the parts first. Without the tick, reading
+  starts at once with the suggestion. With it, the job waits in a new
+  `JobState.awaiting_choice` until the user confirms; a waiting job holds no
+  worker and needs no recovery.
+- **Reading scope.** The reading call gets the parts to read (and, from v4,
+  a preset). Both are part of the stored-result cache key (a new
+  `reading_scope` field: preset name and sorted part ids), so a page read
+  with another scope is never answered from the wrong stored result. A later
+  change of the choice re-reads the pages whose scope changed.
+- **Skipped parts** are not read at all: on a full score with 8 staves,
+  reading only the 4 choir staves roughly halves the output. This works from
+  v2 on.
+- **Reading presets (from v4).** In v2 and v3 there is nothing optional to
+  leave out (only notes and rests are read), so presets start with v4, when
+  lyrics and dynamics arrive. Each preset is its own versioned prompt file and
+  output schema:
 
 | Preset | Reads | For |
 |---|---|---|
 | `notes` | notes, rests, signatures | fastest check of the music |
 | `notes_and_lyrics` | plus lyrics | choir parts for singing |
 | `full` | everything the version supports | final transcription |
-
-  Parts marked "skip" are not read at all: on a full score with 8 staves,
-  reading only the choir saves most of the output.
 
 ### Metadata
 
@@ -104,15 +117,22 @@ flowchart TD
 | title, subtitle | "Mass in G", "Kyrie" | `Score.title` (exists), new optional `Score.subtitle` |
 | composer, lyricist, arranger | | `Score.composer` (exists), new optional `Score.lyricist`, `Score.arranger` |
 | date or year | "1891" | new optional `Score.date_text`, kept as written (sheets write "Ostern 1891") |
-| other text (opus, dedication, copyist) | | new optional `Score.other_credits`, a tuple of labelled texts |
+| other text (opus, dedication, copyist) | | new optional `Score.other_credits`, a tuple of `CreditText(label, text)` |
 
 - All new fields are optional with empty defaults (additive). Export writes
   them to MusicXML `work`, `identification` and `credit`.
+- `score_metadata_from_survey` (and in v1.x `score_metadata_from_page_output`)
+  converts the AI output into these fields. When both exist, the survey wins.
 - Metadata is shown on the review screen and can be edited there; it gets no
-  review issues of its own.
-- **Small first step (v1.x):** the existing v1 reading already has
-  `Score.title` and `composer` (empty today). Adding title, composer and date
-  to the v1 output schema of page 1 needs no survey and can come any time.
+  review issues of its own. An edit is a new `ScoreEdit` member,
+  `SetScoreMetadata`, saved like an accepted fix, so it is replayed after a
+  page retry.
+- **Small first step (v1.x):** `Score.title` and `composer` exist but stay
+  empty in v1 ([transcription module](../modules/transcription.md)). The page
+  output schema gains nullable title, composer and date fields, filled only
+  where printed (usually page 1). This is a new schema version, so every
+  stored page is read again once; the module spec changes when this is
+  built.
 
 ### Speed and cost
 
@@ -122,16 +142,17 @@ Levers, cheapest first. Each is measured with the
 
 | Lever | Saves | Note |
 |---|---|---|
-| Lower reasoning effort | time and cost | configurable since PR 50; being tested now |
-| Read pages in parallel | time only (wall clock) | v1 reads one page at a time by decision; a limit of 3 to 4 parallel calls keeps rate limits and the budget check safe |
-| Reading presets and skipped parts | time and cost | from this add-on |
+| Lower reasoning effort | time and cost | `OPENSCORE_TRANSCRIPTION_REASONING_EFFORT` ([transcription module](../modules/transcription.md#transcription-stage)) |
+| Read pages in parallel | time only (wall clock) | v1 reads one page at a time by decision; a limit of N parallel calls (3 or 4) stays within rate limits; the budget can then overshoot by up to N calls instead of one |
+| Skipped parts (v2), reading presets (v4) | time and cost | from this add-on |
 | Compact output schema (short keys, no repeated defaults) | time and cost | a new schema version; measured on the same sheets |
 | Smaller model for the survey and first pass | cost, often time | escalation ladder catches what it misses |
 | Progress per page in the UI | perceived time | already shown per page since WP17 |
 
 New assumptions (in the [assumption table](assumptions.md)): A15, a small
-model reads metadata, parts and features reliably from page 1; A16, presets
-and skipped parts cut reading time noticeably.
+model reads metadata, parts and features reliably from page 1; A16, skipped
+parts cut reading time in proportion to the staves left out. Presets alone
+are expected to save less (5 to 15%), which is measured in v4.
 
 ### Model levels
 
@@ -143,11 +164,14 @@ and skipped parts cut reading time noticeably.
 | Choice | `ReadingChoice` (preset, parts to read, edited metadata) | dataclass |
 
 Conversions: `sheet_survey_from_output`, `reading_choice_from_request`,
-`reading_request_from_choice`.
+`score_metadata_from_survey`, and `reading_scope_from_choice`, which the
+transcription stage's request (`PageTranscriptionRequest`) gains as a new
+field.
 
 ## Where it fits
 
 - **v1.x:** metadata from page 1 in the normal reading; parallel page
   reading; reasoning effort and compact schema measured.
-- **v2:** the survey merges with the layout stage; presets and skipped
-  parts.
+- **v2:** the survey merges with the layout stage; skipped parts; the
+  confirm step.
+- **v4:** reading presets.
