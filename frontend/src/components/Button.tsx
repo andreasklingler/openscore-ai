@@ -5,6 +5,8 @@ import { Kbd } from './Kbd.tsx'
 
 type ButtonProps = Omit<ComponentPropsWithoutRef<'button'>, 'className'> & {
   variant: ButtonVariant
+  /** True for the main actions of a screen, which are taller (44px instead of 40px). */
+  isMainAction?: boolean
   /** The key that triggers this button, shown as a hint and announced as `aria-keyshortcuts`. */
   shortcutKey?: string
 }
@@ -16,6 +18,7 @@ type ButtonProps = Omit<ComponentPropsWithoutRef<'button'>, 'className'> & {
  */
 export function Button({
   variant,
+  isMainAction = false,
   shortcutKey,
   type = 'button',
   children,
@@ -23,7 +26,7 @@ export function Button({
 }: ButtonProps) {
   return (
     <button
-      className={buttonClassName(variant)}
+      className={buttonClassName({ variant, isMainAction })}
       type={type}
       aria-keyshortcuts={shortcutKey}
       {...buttonProps}

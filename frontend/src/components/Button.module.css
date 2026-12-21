@@ -18,13 +18,23 @@
   cursor: pointer;
 }
 
+/* The module loads after base.css, so it repeats the disabled cursor. */
+.button:disabled {
+  cursor: not-allowed;
+}
+
+.mainAction {
+  min-height: var(--control-height-main);
+}
+
 .primary {
   border-color: var(--color-accent);
   background-color: var(--color-accent);
   color: var(--color-on-accent);
 }
 
-.primary:hover:not(:disabled) {
+.primary:hover:not(:disabled),
+.primary:active:not(:disabled) {
   border-color: var(--color-accent-hover);
   background-color: var(--color-accent-hover);
   color: var(--color-on-accent);
@@ -36,7 +46,8 @@
   color: var(--color-text);
 }
 
-.secondary:hover:not(:disabled) {
+.secondary:hover:not(:disabled),
+.secondary:active:not(:disabled) {
   background-color: var(--color-accent-soft);
   color: var(--color-text);
 }
