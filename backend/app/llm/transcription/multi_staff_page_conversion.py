@@ -13,18 +13,19 @@ up across parts: `P2-pg3-m5-v1-e4` is part 2, page 3, measure column 5, voice 1,
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from app.domain.measure_columns import (
+    MeasureColumn,
+    measure_id_in_column,
+    padded_page_measure,
+)
 from app.domain.pages import MultiStaffPage, PageMeasure, PageMetadata, PageStaff, PageSystem
 from app.domain.part_assignment import part_id_for_staff
-from app.domain.score.element_id import ElementId, element_id_from_text
-from app.domain.score.measure import FIRST_VOICE_NUMBER, Voice
 from app.domain.score.provenance import (
     FIRST_PAGE_NUMBER,
     FIRST_SYSTEM_NUMBER,
     BoundingBox,
-    Provenance,
-    ProvenanceOrigin,
+    bounding_box_around,
 )
-from app.domain.score.signatures import FIRST_STAFF_NUMBER
 from app.domain.validation import InvalidDomainValueError
 from app.llm.transcription.multi_staff_output_schema import (
     MultiStaffPageOutput,
@@ -40,9 +41,6 @@ from app.llm.transcription.page_conversion import (
     measures_standing_for,
     page_measure_from_output,
 )
-
-PADDED_MEASURE_CONFIDENCE = 0.0
-"""Nothing was read for a padded measure, so nothing about it is sure."""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -160,7 +158,7 @@ def _column_boxes(*, read_staves: Sequence[_ReadStaff]) -> tuple[BoundingBox, ..
             for read_staff in read_staves
             if column_offset < len(read_staff.measure_outputs)
         ]
-        column_boxes.append(_box_around(boxes=boxes_in_column))
+        column_boxes.append(bounding_box_around(boxes_in_column))
     return tuple(column_boxes)
 
 
@@ -189,8 +187,11 @@ def _read_page_measures(
     measures: list[PageMeasure] = []
     for column_offset, measure_output in enumerate(read_staff.measure_outputs):
         measure_on_page = MeasureOnPage(
-            element_id=_measure_id_in_column(
-                part_id=part_id, system_on_page=system_on_page, column_offset=column_offset
+            element_id=measure_id_in_column(
+                part_id=part_id,
+                measure_column=_measure_column(
+                    system_on_page=system_on_page, column_offset=column_offset
+                ),
             ),
             page_number=system_on_page.page_number,
             system_number=system_on_page.system_number,
@@ -207,8 +208,7 @@ def _padded_page_measures(
 ) -> tuple[PageMeasure, ...]:
     """Build empty measures for the columns after a staff's last read measure.
 
-    Each holds voice 1 without events, and its provenance says it was padded, so a check can
-    flag it. Its box spans the column's width and the staff's height, taken from the staff's
+    Each box spans the column's width and the staff's height, taken from the staff's
     read measures; a staff with none gets the whole column box.
     """
     part_id = part_id_for_staff(staff_number=read_staff.staff_number)
@@ -216,7 +216,7 @@ def _padded_page_measures(
         bounding_box_from_output(box=measure_output.box)
         for measure_output in read_staff.measure_outputs
     ]
-    staff_box = _box_around(boxes=read_boxes) if read_boxes else None
+    staff_box = bounding_box_around(read_boxes) if read_boxes else None
     first_padded_offset = len(read_staff.measure_outputs)
     padded_measures: list[PageMeasure] = []
     for column_offset in range(first_padded_offset, len(system_on_page.column_boxes)):
@@ -226,48 +226,29 @@ def _padded_page_measures(
             padded_box = BoundingBox(
                 x0=column_box.x0, y0=staff_box.y0, x1=column_box.x1, y1=staff_box.y1
             )
-        provenance = Provenance(
-            page_number=system_on_page.page_number,
+        padded_measure = padded_page_measure(
+            part_id=part_id,
+            measure_column=_measure_column(
+                system_on_page=system_on_page, column_offset=column_offset
+            ),
             bounding_box=padded_box,
-            confidence=PADDED_MEASURE_CONFIDENCE,
-            system_number=system_on_page.system_number,
-            origin=ProvenanceOrigin.PADDED,
-        )
-        empty_voice = Voice(
-            voice_number=FIRST_VOICE_NUMBER, staff_number=FIRST_STAFF_NUMBER, events=()
-        )
-        element_id = _measure_id_in_column(
-            part_id=part_id, system_on_page=system_on_page, column_offset=column_offset
-        )
-        padded_measure = PageMeasure(
-            element_id=element_id, voices=(empty_voice,), provenance=provenance
         )
         padded_measures.append(padded_measure)
     return tuple(padded_measures)
 
 
-def _box_around(*, boxes: Sequence[BoundingBox]) -> BoundingBox:
-    """Return the smallest box that holds all the given boxes (at least one)."""
-    return BoundingBox(
-        x0=min(box.x0 for box in boxes),
-        y0=min(box.y0 for box in boxes),
-        x1=max(box.x1 for box in boxes),
-        y1=max(box.y1 for box in boxes),
-    )
-
-
-def _measure_id_in_column(
-    *, part_id: ElementId, system_on_page: _SystemOnPage, column_offset: int
-) -> ElementId:
-    """Build the id of a staff's measure in a column of its system, e.g. `P2-pg3-m5`.
+def _measure_column(*, system_on_page: _SystemOnPage, column_offset: int) -> MeasureColumn:
+    """Locate a column of a system on the page.
 
     Args:
-        part_id: The part the staff belongs to.
         system_on_page: The system, with its page and first column number.
         column_offset: The column within the system, 0 for its first column.
     """
-    column_number = system_on_page.first_column_number + column_offset
-    return element_id_from_text(f"{part_id}-pg{system_on_page.page_number}-m{column_number}")
+    return MeasureColumn(
+        page_number=system_on_page.page_number,
+        system_number=system_on_page.system_number,
+        column_number=system_on_page.first_column_number + column_offset,
+    )
 
 
 def _page_metadata_from_output(*, output: MultiStaffPageOutput) -> PageMetadata:
