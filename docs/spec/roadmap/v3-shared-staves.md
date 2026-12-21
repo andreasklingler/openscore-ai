@@ -41,7 +41,13 @@ The [score model](../modules/score-model.md) already has most of this.
 - The layout stage records stem directions per shared staff and which parts
   each system shows (a system with fewer staves).
 - Part mapping per system now uses labels, clefs and the previous system,
-  since staves come and go.
+  since staves come and go. Element ids must then follow the assigned part,
+  not the staff's place in the system: in v2, read measures get `Pk` from
+  staff *k* while measures filled by assembly get the assigned part's id, so
+  label mapping alone would give a filled measure the id of a read one
+  ([conversion and assembly](../modules/transcription.md#conversion-and-assembly)).
+  v3 decides where ids get their part (page conversion takes the assignment,
+  or ids are rewritten after it) before mapping by label.
 - Reading a shared staff asks for both voices at once; if voices get mixed up
   ([A5](assumptions.md)), each voice is read in its own call.
 
