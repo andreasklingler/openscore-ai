@@ -30,8 +30,12 @@ flowchart LR
 
 - **The pipeline runs in a worker, not in the request.** AI calls take seconds
   to minutes per page. The API creates a job and the browser polls its status.
-- **One AI API key** in `.env`, read from environment variables, never from
-  code. No accounts for now: private use only.
+- **One AI API key** in `.env` (`OPENSCORE_OPENAI_API_KEY`), read from
+  environment variables, never from code. No accounts for now: private use
+  only. Without a key the worker still starts and logs one warning: it
+  prepares pages and reuses stored AI results, and every page that needs a new
+  call fails with `request_rejected` ("No OpenAI API key is configured."), so
+  it can be retried once a key is set.
 - **Sheet contents are never logged.**
 - **Only the web container is published.** It serves the frontend, forwards
   `/api` to the API and refuses requests more than 1 MB above the upload limit before

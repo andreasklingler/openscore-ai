@@ -1,0 +1,105 @@
+from collections.abc import Iterator
+
+import pytest
+from sqlalchemy.orm import Session, sessionmaker
+
+from app.core.config import AppSettings
+from app.domain.jobs import Job, JobPage, PageFailureReason, PageStatus
+from app.domain.pages import FailedPage, TranscribedPage
+from app.llm.client import LlmTokenUsage
+from app.services.job_transcription_progress import JobPageProgress, JobTokenBudget
+from app.storage.database import create_database_engine, create_session_factory
+from app.storage.job_repository import JobRepository, NewJob
+from app.storage.page_repository import PageKey, PageRepository, PreparedPage
+
+IMAGE_SHA256 = "1" * 64
+USAGE = LlmTokenUsage(input_tokens=30, output_tokens=20)
+
+
+@pytest.fixture
+def session_factory(app_settings: AppSettings) -> Iterator[sessionmaker[Session]]:
+    engine = create_database_engine(app_settings.database_url)
+    yield create_session_factory(engine)
+    engine.dispose()
+
+
+@pytest.fixture
+def job(session_factory: sessionmaker[Session]) -> Job:
+    with session_factory() as session:
+        new_job = NewJob(upload_file_name="etude.pdf", pdf_sha256="a" * 64)
+        created_job = JobRepository(session=session).create_job(new_job)
+        page = PageKey(job_id=created_job.id, page_number=1)
+        PageRepository(session=session).save_prepared_page(
+            PreparedPage(page=page, image_sha256=IMAGE_SHA256)
+        )
+        session.commit()
+    return created_job
+
+
+def reload_tokens_used(*, session_factory: sessionmaker[Session], job: Job) -> int:
+    with session_factory() as session:
+        return JobRepository(session=session).get_job(job.id).tokens_used
+
+
+def first_page(*, session_factory: sessionmaker[Session], job: Job) -> JobPage:
+    with session_factory() as session:
+        return PageRepository(session=session).list_pages(job.id)[0]
+
+
+def test_the_budget_adds_each_attempt_to_the_job_at_once(
+    session_factory: sessionmaker[Session], job: Job
+) -> None:
+    budget = JobTokenBudget(job=job, session_factory=session_factory, token_limit=1000)
+
+    budget.record_usage(usage=USAGE)
+    budget.record_usage(usage=USAGE)
+
+    assert reload_tokens_used(session_factory=session_factory, job=job) == 100
+
+
+def test_the_budget_runs_out_at_the_limit_counting_earlier_tokens(
+    session_factory: sessionmaker[Session], job: Job
+) -> None:
+    with session_factory() as session:
+        job_with_earlier_tokens = JobRepository(session=session).add_tokens_used(
+            job_id=job.id, tokens=50
+        )
+        session.commit()
+    budget = JobTokenBudget(
+        job=job_with_earlier_tokens, session_factory=session_factory, token_limit=100
+    )
+    assert budget.has_tokens_left()
+
+    budget.record_usage(usage=USAGE)
+
+    assert not budget.has_tokens_left()
+
+
+def test_a_started_page_is_reading(session_factory: sessionmaker[Session], job: Job) -> None:
+    progress = JobPageProgress(job_id=job.id, session_factory=session_factory)
+
+    progress.page_started(page_number=1)
+
+    assert first_page(session_factory=session_factory, job=job).status is PageStatus.READING
+
+
+def test_a_read_page_is_ok(session_factory: sessionmaker[Session], job: Job) -> None:
+    progress = JobPageProgress(job_id=job.id, session_factory=session_factory)
+    progress.page_started(page_number=1)
+
+    progress.page_finished(page=TranscribedPage(page_number=1, measures=()))
+
+    assert first_page(session_factory=session_factory, job=job).status is PageStatus.OK
+
+
+def test_a_page_that_could_not_be_read_is_failed_with_its_reason(
+    session_factory: sessionmaker[Session], job: Job
+) -> None:
+    progress = JobPageProgress(job_id=job.id, session_factory=session_factory)
+    progress.page_started(page_number=1)
+
+    progress.page_finished(page=FailedPage(page_number=1, reason=PageFailureReason.REFUSED))
+
+    page = first_page(session_factory=session_factory, job=job)
+    assert page.status is PageStatus.FAILED
+    assert page.failure_reason is PageFailureReason.REFUSED

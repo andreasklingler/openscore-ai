@@ -1,5 +1,7 @@
+import asyncio
 import threading
 from collections.abc import Iterator
+from dataclasses import replace
 from typing import override
 
 import pytest
@@ -14,6 +16,7 @@ from app.storage.file_store import FileStore
 from app.storage.job_repository import JobRepository, NewJob
 from app.storage.page_repository import PageRepository
 from tests.sample_pdfs import pdf_with_an_oversized_page, pdf_with_ink_pages
+from tests.scripted_llm_client import ScriptedLlmClient
 
 MISSING_PDF_SHA256 = "c" * 64
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
@@ -32,12 +35,29 @@ def file_store(app_settings: AppSettings) -> FileStore:
 
 
 @pytest.fixture
-def worker(
-    app_settings: AppSettings, session_factory: sessionmaker[Session], file_store: FileStore
-) -> JobWorker:
-    dependencies = WorkerDependencies(
-        session_factory=session_factory, file_store=file_store, settings=app_settings
+def llm_client() -> ScriptedLlmClient:
+    # Answers every call with a valid page holding one measure.
+    return ScriptedLlmClient()
+
+
+@pytest.fixture
+def worker_dependencies(
+    app_settings: AppSettings,
+    session_factory: sessionmaker[Session],
+    event_loop_runner: asyncio.Runner,
+) -> WorkerDependencies:
+    return WorkerDependencies(
+        session_factory=session_factory,
+        file_store=FileStore(data_directory=app_settings.data_directory),
+        settings=app_settings,
+        llm_client=ScriptedLlmClient(),
+        event_loop_runner=event_loop_runner,
     )
+
+
+@pytest.fixture
+def worker(worker_dependencies: WorkerDependencies, llm_client: ScriptedLlmClient) -> JobWorker:
+    dependencies = replace(worker_dependencies, llm_client=llm_client)
     return JobWorker(dependencies=dependencies)
 
 
@@ -61,7 +81,7 @@ def reload_job(*, session_factory: sessionmaker[Session], job: Job) -> Job:
         return JobRepository(session=session).get_job(job.id)
 
 
-def test_run_next_job_prepares_every_page_and_moves_on_to_transcribing(
+def test_run_next_job_prepares_and_reads_every_page_and_moves_on_to_review(
     worker: JobWorker, session_factory: sessionmaker[Session], file_store: FileStore
 ) -> None:
     pdf_bytes = pdf_with_ink_pages(page_count=2)
@@ -70,13 +90,13 @@ def test_run_next_job_prepares_every_page_and_moves_on_to_transcribing(
     has_run_a_job = worker.run_next_job()
 
     assert has_run_a_job
-    prepared_job = reload_job(session_factory=session_factory, job=job)
-    assert prepared_job.state is JobState.TRANSCRIBING
-    assert prepared_job.page_count == 2
+    read_job = reload_job(session_factory=session_factory, job=job)
+    assert read_job.state is JobState.READY_FOR_REVIEW
+    assert read_job.page_count == 2
     with session_factory() as session:
         pages = PageRepository(session=session).list_pages(job.id)
     assert [page.page_number for page in pages] == [1, 2]
-    assert [page.status for page in pages] == [PageStatus.PENDING, PageStatus.PENDING]
+    assert [page.status for page in pages] == [PageStatus.OK, PageStatus.OK]
 
 
 def test_prepared_page_images_are_in_the_file_store(
@@ -119,14 +139,12 @@ class BrokenFileStore(FileStore):
 
 
 def test_an_unexpected_error_fails_the_job_with_internal_error(
-    app_settings: AppSettings,
+    worker_dependencies: WorkerDependencies,
     session_factory: sessionmaker[Session],
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    broken_file_store = BrokenFileStore(data_directory=app_settings.data_directory)
-    dependencies = WorkerDependencies(
-        session_factory=session_factory, file_store=broken_file_store, settings=app_settings
-    )
+    broken_file_store = BrokenFileStore(data_directory=worker_dependencies.settings.data_directory)
+    dependencies = replace(worker_dependencies, file_store=broken_file_store)
     new_job = NewJob(upload_file_name="etude.pdf", pdf_sha256=MISSING_PDF_SHA256)
     job = create_job(session_factory=session_factory, new_job=new_job)
 
@@ -177,7 +195,7 @@ def test_recovery_returns_an_interrupted_job_that_then_runs_again(
     worker.recover_interrupted_jobs()
     worker.run_next_job()
 
-    assert reload_job(session_factory=session_factory, job=job).state is JobState.TRANSCRIBING
+    assert reload_job(session_factory=session_factory, job=job).state is JobState.READY_FOR_REVIEW
 
 
 def test_preparing_again_keeps_one_row_per_page(
@@ -214,7 +232,7 @@ def test_run_until_stopped_runs_waiting_jobs_until_idle_and_stopped(
 
     worker.run_until_stopped(stop_event=StopWhenIdleEvent())
 
-    assert reload_job(session_factory=session_factory, job=job).state is JobState.TRANSCRIBING
+    assert reload_job(session_factory=session_factory, job=job).state is JobState.READY_FOR_REVIEW
 
 
 def test_run_until_stopped_runs_nothing_once_stopped(
