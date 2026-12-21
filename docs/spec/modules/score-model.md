@@ -99,7 +99,7 @@ code and stored scores need no change:
 | Field | Type | Meaning |
 |---|---|---|
 | `Score.date_text` | `str \| None` | the date or year as written on the sheet ("Ostern 1891"), not parsed |
-| `Provenance.system_number` | `int \| None`, from 1 | the system on the page, counted from the top; `None` when the page was read without a layout |
+| `Provenance.system_number` | `int \| None`, from 1 | the system on the page, counted from the top; `None` in scores read before sheets were read by staff (before WP37) |
 | `Provenance.origin` | `ProvenanceOrigin`: `read` (default), `padded` | `padded` marks the empty measures that page conversion adds where a staff has fewer measures than the others in its system, and assembly where a system has no staff for a part |
 
 A fix keeps an event's `system_number` and `origin`; it only drops the

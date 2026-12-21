@@ -13,7 +13,6 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.core.config import AppSettings
 from app.domain.jobs import Job, JobState, PageStatus
 from app.domain.layout import PageLayout
-from app.domain.page_images import PageImage
 from app.domain.review.apply_fix import apply_score_edit
 from app.domain.review.decisions import DecisionKind
 from app.domain.review.edits import SetPrintedKeySignature
@@ -178,14 +177,9 @@ def part_names(score: Score) -> list[str]:
     return [part.name for part in score.parts]
 
 
-def fail_page_layout_analysis(page_image: PageImage) -> None:
-    """Stands in for an analysis that failed: no layout."""
-    del page_image
-
-
 def fail_to_analyze(png_bytes: bytes) -> AnalyzedPage:
     del png_bytes
-    message = "the page was analyzed again"
+    message = "the analysis failed"
     raise AssertionError(message)
 
 
@@ -221,7 +215,7 @@ def test_the_layout_found_while_preparing_is_stored_and_sent_to_the_ai(
 def test_a_page_whose_layout_analysis_failed_is_read_without_a_hint(
     harness: SeveralPartsHarness, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr("app.services.worker.find_page_layout", fail_page_layout_analysis)
+    monkeypatch.setattr("app.services.page_layout_finding.analyzed_page_from_png", fail_to_analyze)
     job = harness.upload_duet()
     llm_client = ScriptedLlmClient(then=response_with_staves(None, None))
 

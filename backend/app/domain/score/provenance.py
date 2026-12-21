@@ -139,7 +139,7 @@ class Provenance:
         alternative_readings: Other readings of the same note or rest, empty when the AI is
             sure. Measures have none, because the AI reads alternatives only for events.
         system_number: The system on the page the element is in, counted from 1 from the top;
-            `None` where the page was read without a layout.
+            `None` in scores stored before pages were read system by system.
         origin: Whether the element was read or added as padding.
     """
 

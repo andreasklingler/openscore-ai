@@ -176,7 +176,9 @@ flowchart LR
   - Every staff read before keeps its part, because its place in its system
     decides. So element ids, and the decisions on them, stay valid.
   - Names can change, only when the retried page now holds the sheet's first
-    system: `Part 1` becomes `Soprano`.
+    system: `Part 1` becomes `Soprano`. If that system prints no labels but a
+    later page does, the names go back to `Part 1`, `Part 2`, as if all pages
+    had been read at once.
   - The part count can grow. If a system of the retried page has more staves
     than all others, a new part `P(k+1)` appears, and every other page gets
     padded measures for it, which are flagged.
