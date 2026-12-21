@@ -144,16 +144,17 @@ class ReviewService:
             missing_page_numbers=stored_input.missing_page_numbers,
         )
 
-    def load_page_image(self, page: PageKey) -> bytes:
+    def load_page_image(self, *, job_id: JobId, page_number: int) -> bytes:
         """Return the PNG of one page of a job, from `transcribing` on.
 
         Raises:
-            JobNotFoundError: If there is no job with the page's job id.
+            JobNotFoundError: If there is no job with `job_id`.
             JobStateConflictError: If the job's pages are not prepared yet.
             JobPageNotFoundError: If the job has no page with that number.
         """
+        page = PageKey(job_id=job_id, page_number=page_number)
         with self._session_factory() as session:
-            job = JobRepository(session=session).get_job(page.job_id)
+            job = JobRepository(session=session).get_job(job_id)
             _require_job_state_in(job=job, allowed_states=JOB_STATES_WITH_PAGE_IMAGES)
             job_page = PageRepository(session=session).get_page(page)
         image_hash = ContentHash(sha256_hex=job_page.image_sha256)

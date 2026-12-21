@@ -14,7 +14,7 @@ def test_a_failed_page_gives_a_page_issue_offering_a_retry() -> None:
 def test_the_message_names_the_missing_page() -> None:
     issue = transcription_failed_issue(3)
 
-    assert issue.message == "Page 3 could not be read, so it is missing from the score."
+    assert issue.message == "Page 3 is missing from the score: it could not be read yet."
 
 
 def test_page_issues_come_in_page_order() -> None:

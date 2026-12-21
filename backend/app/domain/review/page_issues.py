@@ -24,7 +24,7 @@ def transcription_failed_issue(page_number: int) -> ReviewIssue:
         page_number=page_number,
         finding_key=str(page_number),
     )
-    message = f"Page {page_number} could not be read, so it is missing from the score."
+    message = f"Page {page_number} is missing from the score: it could not be read yet."
     return ReviewIssue(
         issue_id=issue_id,
         check_name=TRANSCRIPTION_FAILED_CHECK_NAME,

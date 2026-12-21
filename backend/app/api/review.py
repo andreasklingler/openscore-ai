@@ -21,7 +21,6 @@ from app.domain.score.provenance import FIRST_PAGE_NUMBER, BoundingBox
 from app.domain.score.score import Score
 from app.domain.score_versions import FIRST_SCORE_VERSION, ScoreVersion
 from app.services.review_service import ReviewService, ReviewState, ScoreVersionKey
-from app.storage.page_repository import PageKey
 
 REVIEW_PATH = "/api/v1/jobs/{job_id}/review"
 PAGE_IMAGE_PATH = "/api/v1/jobs/{job_id}/pages/{page_number}/image"
@@ -131,6 +130,7 @@ def review_state_response_from_review_state(review_state: ReviewState) -> Review
         job_state=review_state.job_state,
         open_issues=issue_responses,
         decided_count=review_state.decided_count,
+        # The spec calls the pages missing from the score "failed pages" in the API.
         failed_page_numbers=sorted(review_state.missing_page_numbers),
     )
 
@@ -186,8 +186,7 @@ def create_review_router(review_service: ReviewService) -> APIRouter:
         job_id: UUID, page_number: Annotated[int, Path(ge=FIRST_PAGE_NUMBER)]
     ) -> Response:
         """Return one page image of the job as PNG, from `transcribing` on."""
-        page = PageKey(job_id=JobId(job_id), page_number=page_number)
-        png_bytes = review_service.load_page_image(page)
+        png_bytes = review_service.load_page_image(job_id=JobId(job_id), page_number=page_number)
         return Response(content=png_bytes, media_type=PNG_MEDIA_TYPE)
 
     def get_score_musicxml(

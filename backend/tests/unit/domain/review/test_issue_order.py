@@ -70,6 +70,28 @@ def test_an_issue_without_a_page_comes_after_those_with_one() -> None:
     assert ordered == (with_page, without_page)
 
 
+def test_an_issue_without_a_position_comes_after_those_with_one_on_its_page() -> None:
+    measure_id = element_id_from_text("P1-pg1-m9")
+    issue_id = issue_id_for_element(
+        check_name="page_break_signatures", target_id=measure_id, finding_key="key"
+    )
+    without_position = ReviewIssue(
+        issue_id=issue_id,
+        check_name="page_break_signatures",
+        level=IssueLevel.PART,
+        target_id=measure_id,
+        page_number=1,
+        message="The key changes at the page break.",
+    )
+    with_position = element_issue(target_id="P1-pg1-m9-v1-e1", page_number=1, measure_index=8)
+
+    ordered = open_issues_in_review_order(
+        issues=[without_position, with_position], decided_issue_ids=frozenset()
+    )
+
+    assert ordered == (with_position, without_position)
+
+
 def test_issues_at_the_same_place_are_ordered_by_issue_id() -> None:
     second = score_issue("voices")
     first = score_issue("measures")

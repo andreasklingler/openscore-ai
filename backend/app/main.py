@@ -4,6 +4,8 @@ Importing this module reads the settings and configures logging once for the pro
 builds the served `app`. Tests that need a fresh application call `create_app()` instead.
 """
 
+from dataclasses import dataclass
+
 from fastapi import FastAPI
 
 from app.api.error_responses import register_error_handlers
@@ -35,23 +37,42 @@ def create_app(*, settings: AppSettings | None = None) -> FastAPI:
     # middleware are answered by it too instead of leaking their text to the server log.
     application.add_middleware(UnexpectedErrorMiddleware)
     application.add_api_route(path="/api/health", endpoint=health, methods=["GET"])
+    services = create_services(settings=settings)
+    jobs_router = create_jobs_router(
+        job_service=services.job_service, max_upload_bytes=settings.max_upload_bytes
+    )
+    application.include_router(jobs_router)
+    application.include_router(create_review_router(services.review_service))
+    return application
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class AppServices:
+    """The services behind the routes, sharing one database engine and file store.
+
+    Attributes:
+        job_service: Uploads and job status.
+        review_service: Review state, page images and the score as MusicXML.
+    """
+
+    job_service: JobService
+    review_service: ReviewService
+
+
+def create_services(*, settings: AppSettings) -> AppServices:
+    """Connect the services to the database and the file store named in `settings`."""
     engine = create_database_engine(settings.database_url)
     session_factory = create_session_factory(engine)
     file_store = FileStore(data_directory=settings.data_directory)
     job_service = JobService(
         session_factory=session_factory, file_store=file_store, settings=settings
     )
-    jobs_router = create_jobs_router(
-        job_service=job_service, max_upload_bytes=settings.max_upload_bytes
-    )
-    application.include_router(jobs_router)
     review_service = ReviewService(
         session_factory=session_factory,
         file_store=file_store,
         rule_check_settings=rule_check_settings_from_app_settings(settings),
     )
-    application.include_router(create_review_router(review_service))
-    return application
+    return AppServices(job_service=job_service, review_service=review_service)
 
 
 def health() -> dict[str, str]:
