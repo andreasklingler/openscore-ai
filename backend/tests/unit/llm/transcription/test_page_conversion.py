@@ -19,6 +19,7 @@ from app.llm.transcription.page_conversion import (
     transcribed_page_from_ai_output,
 )
 from tests.unit.llm.transcription.sample_outputs import (
+    JsonObject,
     sample_measure_output,
     sample_note_output,
     sample_one_note_page,
@@ -227,3 +228,57 @@ def test_an_output_the_score_model_rejects_fails_the_check_without_its_values() 
 
     assert "0.75" not in str(raised.value)
     assert raised.value.__cause__ is None
+
+
+def multi_measure_rest_measure(*, rest_count: int) -> JsonObject:
+    full_measure_rest = sample_rest_output()
+    full_measure_rest["is_full_measure"] = True
+    measure_output = sample_measure_output(events=[full_measure_rest])
+    measure_output["multi_measure_rest_count"] = rest_count
+    return measure_output
+
+
+def test_multi_measure_rest_becomes_that_many_measures_of_one_full_measure_rest() -> None:
+    measures = [
+        sample_measure_output(events=[sample_note_output()]),
+        multi_measure_rest_measure(rest_count=3),
+        sample_measure_output(events=[sample_note_output()]),
+    ]
+    output = validated(sample_page_output(measures=measures))
+
+    page = transcribed_page_from_ai_output(output=output, page_number=2, part_id=PART_ID)
+
+    assert [measure.element_id for measure in page.measures] == [
+        "P1-pg2-m1",
+        "P1-pg2-m2",
+        "P1-pg2-m3",
+        "P1-pg2-m4",
+        "P1-pg2-m5",
+    ]
+    for rest_measure in page.measures[1:4]:
+        (rest,) = rest_measure.voices[0].events
+        assert isinstance(rest, Rest)
+        assert rest.is_full_measure
+        assert rest.element_id == f"{rest_measure.element_id}-v1-e1"
+
+
+def test_signatures_of_a_multi_measure_rest_stay_on_its_first_measure() -> None:
+    rest_measure = multi_measure_rest_measure(rest_count=2)
+    rest_measure["printed_number"] = "33"
+    rest_measure["time_signature"] = {"beats": 4, "beat_unit": 4}
+    rest_measure["key_signature"] = {"fifths": -1}
+    rest_measure["clef"] = "treble"
+    output = validated(sample_page_output(measures=[rest_measure]))
+
+    page = transcribed_page_from_ai_output(output=output, page_number=1, part_id=PART_ID)
+
+    first_measure, second_measure = page.measures
+    assert first_measure.printed_number == "33"
+    assert first_measure.printed_time_signature == TimeSignature(beats=4, beat_unit=4)
+    assert first_measure.printed_key_signature == KeySignature(fifths=-1)
+    assert first_measure.printed_clefs == (StaffClef(staff_number=1, clef=Clef.TREBLE),)
+    assert second_measure.printed_number is None
+    assert second_measure.printed_time_signature is None
+    assert second_measure.printed_key_signature is None
+    assert second_measure.printed_clefs == ()
+    assert second_measure.provenance == first_measure.provenance

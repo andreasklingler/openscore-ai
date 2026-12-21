@@ -3,6 +3,7 @@ from dataclasses import replace
 import pytest
 
 from app.domain.content_hash import ContentHash
+from app.domain.stored_transcriptions import TranscriptionCacheKey
 from app.llm.call_provenance import LlmCallProvenance
 from app.llm.client import LlmProvider
 from app.llm.errors import InvalidLlmOutputError
@@ -26,6 +27,15 @@ from tests.sample_transcriptions import (
 from tests.unit.llm.transcription.sample_outputs import sample_one_note_page, validated
 
 IMAGE_HASH = ContentHash(sha256_hex="c" * 64)
+
+
+def current_cache_key(*, temperature: float | None = 0.0) -> TranscriptionCacheKey:
+    """The sample key with the current prompt and schema versions, which records must carry."""
+    return replace(
+        sample_cache_key(temperature=temperature),
+        prompt_version=TRANSCRIPTION_PROMPT_VERSION,
+        schema_version=PAGE_TRANSCRIPTION_SCHEMA_VERSION,
+    )
 
 
 def transcription_settings(*, temperature: float | None) -> TranscriptionSettings:
@@ -62,7 +72,7 @@ def test_cache_key_holds_image_settings_provider_prompt_and_schema() -> None:
         provider=LlmProvider.OPENAI,
     )
 
-    assert cache_key == sample_cache_key(temperature=0.0)
+    assert cache_key == current_cache_key(temperature=0.0)
 
 
 def test_cache_key_keeps_a_temperature_left_out_of_the_call() -> None:
@@ -78,14 +88,14 @@ def test_cache_key_keeps_a_temperature_left_out_of_the_call() -> None:
 def test_result_survives_the_trip_through_a_record() -> None:
     result = stage_result()
 
-    record = transcription_record_from_result(cache_key=sample_cache_key(), result=result)
+    record = transcription_record_from_result(cache_key=current_cache_key(), result=result)
     result_read_back = transcription_result_from_record(record=record)
 
     assert result_read_back == result
 
 
 def test_record_takes_time_and_tokens_from_the_provenance() -> None:
-    record = transcription_record_from_result(cache_key=sample_cache_key(), result=stage_result())
+    record = transcription_record_from_result(cache_key=current_cache_key(), result=stage_result())
 
     assert record.called_at == CALLED_AT
     assert (record.input_tokens, record.output_tokens) == (
@@ -99,21 +109,21 @@ def test_record_takes_time_and_tokens_from_the_provenance() -> None:
     [
         ("provider", "other-provider"),
         ("model", "gpt-other"),
-        ("prompt_version", "transcription/v2"),
-        ("schema_version", 2),
+        ("prompt_version", "transcription/other"),
+        ("schema_version", 99),
     ],
 )
 def test_result_is_not_stored_under_a_key_it_was_not_asked_with(
     field_name: str, other_value: object
 ) -> None:
-    other_key = replace(sample_cache_key(), **{field_name: other_value})
+    other_key = replace(current_cache_key(), **{field_name: other_value})
 
     with pytest.raises(StoredResultMismatchError, match=field_name):
         transcription_record_from_result(cache_key=other_key, result=stage_result())
 
 
 def test_record_of_another_schema_version_is_not_read() -> None:
-    old_key = replace(sample_cache_key(), schema_version=PAGE_TRANSCRIPTION_SCHEMA_VERSION + 1)
+    old_key = replace(current_cache_key(), schema_version=PAGE_TRANSCRIPTION_SCHEMA_VERSION + 1)
     record = sample_record(cache_key=old_key)
 
     with pytest.raises(StoredResultMismatchError, match="schema version"):
@@ -121,7 +131,7 @@ def test_record_of_another_schema_version_is_not_read() -> None:
 
 
 def test_stored_output_that_breaks_the_schema_is_rejected() -> None:
-    record = replace(sample_record(cache_key=sample_cache_key()), output_json='{"measures": 3}')
+    record = replace(sample_record(cache_key=current_cache_key()), output_json='{"measures": 3}')
 
     with pytest.raises(InvalidLlmOutputError):
         transcription_result_from_record(record=record)
@@ -139,14 +149,14 @@ def test_stored_output_the_score_model_rejects_is_rejected(
     monkeypatch.setattr(
         "app.llm.transcription.stage.require_ai_output_converts", reject_every_output
     )
-    record = sample_record(cache_key=sample_cache_key())
+    record = sample_record(cache_key=current_cache_key())
 
     with pytest.raises(InvalidLlmOutputError, match="score model"):
         transcription_result_from_record(record=record)
 
 
 def test_record_of_an_unknown_provider_is_rejected() -> None:
-    unknown_provider_key = replace(sample_cache_key(), provider="other-provider")
+    unknown_provider_key = replace(current_cache_key(), provider="other-provider")
     # The sample output is valid, so reading gets past validation to the provider.
     record = sample_record(cache_key=unknown_provider_key)
 

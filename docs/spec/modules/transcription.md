@@ -108,7 +108,7 @@ classDiagram
 - Input: `PageTranscriptionRequest` (job id and page number for the logs, page
   PNG, `TranscriptionSettings`, `SheetBudget`).
 - `run_transcription_stage(request, client) -> StoredTranscription`, in
-  `llm/transcription/stage.py`. The prompt is `transcription/v1`.
+  `llm/transcription/stage.py`. The prompt is `transcription/v2`.
 - The retry loop lives here. Before each attempt it asks the `SheetBudget`;
   after each attempt, successful or not, it records the tokens used. Retries
   happen on `TransientLlmError` and invalid output, with exponential backoff
@@ -155,6 +155,7 @@ classDiagram
         time_signature?
         key_signature?
         clef?
+        multi_measure_rest_count?
         box
         confidence
         events
@@ -192,6 +193,7 @@ classDiagram
 | `time_signature` | `{beats, beat_unit}` |
 | `key_signature` | `fifths`, -7 to 7 |
 | `printed_number` | string, since sheets print things like `12a` |
+| `multi_measure_rest_count` | only for a multi-measure rest (a bar with a number like `3`): the number, 2 to 99; the measure must then hold exactly one full-measure rest, else the output is invalid. Null otherwise |
 | `box` | `{x0, y0, x1, y1}` relative to the page, 0 to 1, with x0 < x1 and y0 < y1 |
 | `confidence` | 0 to 1 |
 | `alternatives` | other readings of the same event (note or rest, without box or alternatives), each with a confidence; empty when sure |
@@ -207,12 +209,14 @@ classDiagram
 
 ## Prompt
 
-`llm/prompts/transcription/v1.md`. It tells the model to:
+`llm/prompts/transcription/v2.md` (v1 is kept for the provenance of stored
+results). It tells the model to:
 
 - read only what is on the page, measure by measure, in reading order;
 - always give a best guess, with an honest confidence;
 - give alternatives where unsure, instead of leaving gaps;
 - mark signatures only where they are printed;
+- return a multi-measure rest as one measure with its number;
 - write sounding pitches, with the key signature and earlier accidentals in
   the measure applied (like MusicXML), so `F#4` means F sharp even when the
   sharp is only in the key signature;
@@ -257,9 +261,15 @@ flowchart TD
   model. It:
   - puts all events into `Voice(voice_number=1, staff_number=1)`;
   - maps the printed clef to `StaffClef(staff_number=1, ...)`;
+  - turns a multi-measure rest of N measures into N measures, each with one
+    full-measure rest; the first keeps the printed number, signatures and clef,
+    all keep the rest's box and confidence. It happens here, not in assembly,
+    because element ids and boxes come from the page. The export writes N
+    whole-bar rests, not one multi-measure rest sign;
   - assigns element ids from the page, not from the running index:
     `P1-pg3-m2-v1-e4` is part 1, page 3, second measure on that page,
-    voice 1, fourth event. Retrying one page never changes ids on others.
+    voice 1, fourth event. Each measure of a multi-measure rest counts. Retrying
+    one page never changes ids on others.
 - `assemble_score_from_pages(pages, part_identity)` is pure domain code:
   - builds one `Part` from `PartIdentity` (element id and name, e.g. `P1`);
     title and composer stay empty in v1;

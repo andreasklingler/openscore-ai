@@ -6,8 +6,8 @@
 
 Read everything on the page that is not a note head: lyrics, dynamics,
 hairpins, articulations, slurs, rehearsal marks, tempo and expression words,
-and the rhythm features left out so far (tuplets, repeats, multi-measure
-rests).
+and the rhythm features left out so far (tuplets and repeats; multi-measure
+rests moved to v1).
 
 ## Scope
 
@@ -21,7 +21,7 @@ rests).
 | Rehearsal marks | a direction kind with its text ("E") |
 | Tuplets | a `Tuplet` event grouping notes (design decision already noted in the score model) |
 | Repeats and endings | barline fields on `Measure`; a view expands them for MIDI |
-| Multi-measure rests | read as one mark, expanded by assembly into full-measure rests |
+| Multi-measure rests | moved to v1 (Andreas, 2026-12-21, after the first test sheets): read as one measure with its number, expanded by page conversion into full-measure rests (see [transcription](../modules/transcription.md)). The score keeps no mark of the grouping yet; v5 alignment can add one if it needs the rests as anchors |
 
 ## Pipeline changes
 
