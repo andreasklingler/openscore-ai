@@ -35,16 +35,19 @@ flowchart TD
   line breaks. Alignment expands multi-measure rests and uses rehearsal marks
   and printed measure numbers as anchors ([A9](assumptions.md)). Cue notes
   (small notes of another part) are left out of the comparison.
-- **Comparison.** Reuses the evaluation comparison (`compare_scores` from
-  [WP18](../modules/evaluation.md#comparison-level)), which already compares
-  two readings voice line by voice line. Each difference becomes a
-  `SourceDisagreement`.
+- **Comparison.** A new function, `source_disagreements_from_scores`. It can
+  reuse the edit-distance alignment of the
+  [evaluation comparison](../modules/evaluation.md#comparison-level), but not
+  `compare_scores` itself, which only returns counts and has no element ids.
+  The new function keeps the element ids of both sides, so each difference
+  becomes a `SourceDisagreement` pointing at a score element.
 
 ## Review
 
-- A disagreement is a review issue on the score element, with two suggested
-  fixes: "take the score's reading" and "take the part's reading". The review
-  shows both page images, score and part, side by side at that measure.
+- A disagreement is a review issue on the score element. Its `SuggestedFix`
+  is the part's reading; keeping the score's reading is the existing
+  `DecisionKind.keep`. The review shows both page images, score and part,
+  side by side at that measure.
 - Agreement raises confidence: an element both sources read the same way
   with high confidence needs no review, even if one reading alone was
   doubtful. This can cut review work, not only add issues.
@@ -52,12 +55,15 @@ flowchart TD
 
 ## Model changes
 
-- `SourceDocument` (kind: full score or part sheet, part id) and per-source
-  page numbers in `Provenance` (which source the page belongs to).
+- `SourceDocument` (kind: main or part sheet, part id for a part sheet) and
+  an optional source number in `Provenance` (which source the page belongs
+  to).
+- Element ids of part-sheet elements get a source prefix (`S2-P1-pg3-m2`), so
+  they never collide with the score's ids for the same page number.
 - `SourceDisagreement` (score element, part sheet element, kind of
   difference).
 - Jobs and the database get a source per uploaded PDF; existing jobs have one
-  source of kind full score.
+  source of kind main.
 
 ## Evaluation and exit criteria
 
@@ -65,11 +71,11 @@ flowchart TD
 - Exit (proposal): alignment succeeds for every part sheet in the set; at
   least half of the remaining reading errors in the score are found as
   disagreements.
-- Assumptions tested: A8 (disagreement points at real errors), A9.
+- Assumptions tested: A9, A14.
 
 ## Open
 
-- Should a disagreement where both sources read the same wrong thing be
-  possible to spot at all? Not by comparison; only by the other checks.
+- Known limit: where both sources are misread the same way, comparison
+  can't see it; only the other checks can.
 - Whether the export may also produce the part sheets as separate MusicXML
   files (easy with music21), as a by-product.

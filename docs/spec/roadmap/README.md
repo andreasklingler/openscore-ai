@@ -92,7 +92,7 @@ Cross-cutting pages:
 ## Open questions for Andreas
 
 - **Order of v5 and v6.** Photos come last because a scanner app on the phone
-  already flattens pages into a PDF. If you will mostly photograph sheets,
+  already flattens pages into a PDF. If Andreas will mostly photograph sheets,
   photo support moves up to right after v2.
 - **Red ink.** Should red marks be part of the result (corrections by the
   composer), a separate layer you can switch off (a conductor's marks), or be
@@ -100,5 +100,9 @@ Cross-cutting pages:
 - **Instrument parts.** Is the goal the full score with orchestra, or the
   choir parts first with instruments later? Choir-only would let v3 skip
   transposition.
+- **Staff vs voice** for two singers on one staff: see the proposal in
+  [v3](v3-shared-staves.md#model-changes).
 - **Cost bound per page.** A dense full-score page will need several AI calls.
-  What may one page cost at most? (v1 estimate: about $0.15 per page.)
+  What may one page cost at most? The bound is enforced in tokens by the
+  existing sheet budget; the first evaluation runs give the real cost per
+  page to decide on.

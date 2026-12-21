@@ -38,7 +38,7 @@ flowchart LR
 - **Ink colour per element.** Optional `Provenance.ink`, filled by image
   analysis ([A11](assumptions.md)) or by the AI. The user decides per job
   what added ink means: part of the music, a separate layer (exported as
-  MusicXML editorial marks), or ignored.
+  MusicXML elements marked editorial with `<level>`), or ignored.
 
 ## AI review layers
 
@@ -53,19 +53,24 @@ unlikely, the way a musician spots a wrong note by ear. They implement the
 | Voice leading | each part's line with its neighbours | unlikely leaps, a part suddenly an octave off |
 | Copy consistency | repeated passages (the same music twice) | a passage that differs slightly from its repeat |
 
-- They run only after the free checks, and only on regions those checks did
-  not already flag.
+- They run only after the free checks. The `ReviewLayer` protocol stays as
+  it is; the review service drops AI findings on elements that a rule check
+  already flagged, so the user sees each place once.
 - They send music as text (our model as compact JSON), not images, so they
   are cheap.
-- Every finding is a review issue with a suggested fix and the layer's
-  reason in plain words. An AI layer never changes the score itself.
+- The AI returns a structured finding: a reason category (StrEnum, e.g.
+  `outside_chord`, `unlikely_leap`, `differs_from_repeat`), the element ids
+  involved and a suggested replacement. Our code writes the issue message
+  from that, so `ReviewIssue.message` still never holds AI text verbatim. An
+  AI layer never changes the score itself.
 - Versioned prompts, Pydantic output, budget and stored results, like
   transcription.
 
 ## Evaluation and exit criteria
 
 - Photos: the evaluation set gets each of a few sheets as scan and as photo.
-  Exit: photo accuracy within 3 points of the scan.
+  Exit: `event_error_rate` on the photo no more than 3 percentage points
+  above the scan.
 - AI review: share of its findings that are real errors (precision) and share
   of remaining errors it finds (recall), on sheets with known errors left
   after rule checks. Exit (proposal): precision above 50%, so it doesn't flood

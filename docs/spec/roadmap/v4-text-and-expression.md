@@ -13,10 +13,10 @@ rests).
 
 | Feature | Model change (all additive) |
 |---|---|
-| Lyrics | `Note.lyrics`: a tuple of `Lyric` (verse number, syllable text, syllable kind: single, begin, middle, end, extender) |
+| Lyrics | `Note.lyrics`: a tuple of `Lyric(verse_number, text, syllabic, has_extender)`, `syllabic` a StrEnum (single, begin, middle, end) like MusicXML; a tuple because of verses (replaces the planned single `Note.lyric`) |
 | One lyric line for two staves or two voices | the layout says which parts a lyric line belongs to; each part gets its own copy |
 | Articulations (accent, staccato, tenuto, marcato) | `Note.articulations`, a tuple of a StrEnum |
-| Dynamics (p, mf, f, sf, fp) and expression words ("Marcato") | `Measure.directions`, each placed by offset (already planned) |
+| Dynamics (p, mf, f, sf, fp), expression words ("Marcato") and clef changes inside a measure | `Measure.directions`, each placed by offset and staff number (already planned) |
 | Hairpins and slurs | spanners: proposal `Part.spanners`, each with a kind, a start element id and an end element id, so it can cross bar lines, systems and pages |
 | Rehearsal marks | a direction kind with its text ("E") |
 | Tuplets | a `Tuplet` event grouping notes (design decision already noted in the score model) |
@@ -25,7 +25,7 @@ rests).
 
 ## Pipeline changes
 
-- Output schema v4 adds these fields. Each new field is a separate,
+- A new output schema version adds these fields. Each new field is a separate,
   measurable addition, so if one makes reading worse (a longer answer can
   lower note accuracy), it can be read in its own pass instead.
 - **Lyrics pass (proposal).** Lyrics are read in a separate call per system
@@ -35,11 +35,12 @@ rests).
 
 ## New checks
 
-- Every sung note has a syllable or an extender; no syllable sits on a rest.
+- Every sung note has a syllable or lies under the extender or melisma of an
+  earlier syllable; no syllable sits on a rest.
 - Hyphenated syllables continue on the next note.
 - Spanners have both ends, also across system and page breaks.
 - Rehearsal marks run in order (A, B, C ...), and measure numbers run on.
-- Dynamics: a hairpin ends before the next dynamic starts.
+- Dynamics: a hairpin ends no later than the next dynamic.
 
 ## Review screen
 
@@ -57,7 +58,8 @@ supports all of them). MIDI takes dynamics as velocities and expands repeats.
 - Answer keys: a texted choir piece with dynamics and slurs; one sheet with
   repeats and tuplets.
 - Exit (proposal): syllable text and alignment correct for 90% of sung notes;
-  note accuracy no more than 2 points below v3 on the same sheets.
+  `pitch_accuracy` and `length_accuracy` no more than 2 percentage points
+  below v3 on the same sheets.
 - Assumptions tested: A7, A13.
 
 ## Open

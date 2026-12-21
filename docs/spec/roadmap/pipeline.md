@@ -51,7 +51,10 @@ flowchart LR
   [escalation ladder](#escalation-ladder), and always within the sheet's
   token budget.
 - A failure that is not fixed by a re-read becomes a `ReviewIssue` that points
-  at the region, so the human sees why the place is doubtful.
+  at the region, so the human sees why the place is doubtful. This needs two
+  additive changes to the [review types](../modules/rule-checks.md#issues-and-fixes):
+  an `IssueLevel.system` member and an optional `region` box on
+  `ReviewIssue`.
 - Every checkpoint result is stored with the job, so the review screen and the
   evaluation report can show which checks fired and how often a re-read helped.
 
@@ -63,7 +66,7 @@ flowchart LR
 | Layout | every system has the expected staff groups; staves in a system have the same number of bar lines | a missed or invented staff or bar line | v2 |
 | Layout | every staff is assigned to exactly one part; part order is the same in every system | wrong part mapping | v2 |
 | Layout | clef and key signature at a system start match the part's previous ones | a staff given to the wrong part | v2, v3 |
-| Reading | each staff has as many measures as the layout found bar lines | measures merged or split by the AI | v2 |
+| Reading | each staff has as many measures as the layout found bar lines (only meaningful where the bar lines were found by image analysis, not given to the AI in the prompt) | measures merged or split by the AI | v2 |
 | Reading | each voice fills its measure (v1 check, per voice) | rhythm errors | v1 |
 | Reading | notes that sound at the same time in different staves sit at about the same horizontal position on the page | a wrong duration earlier in the measure | v2 |
 | Reading | key signatures agree across parts, after transposition | a misread key or a wrong instrument transposition | v3 |
@@ -71,7 +74,7 @@ flowchart LR
 | Assembly | ties, slurs and hairpins that cross a system or page break have both ends | broken spanners | v4 |
 | Assembly | every sung note in a texted part has a syllable or a continuation | misaligned lyrics | v4 |
 | Second sources | each part sheet agrees with its part in the score | any reading error in either source | v5 |
-| Review layers | notes stay in the range of their voice or instrument; harmony at each beat is plausible | wrong pitches | v2 (range), v6 (harmony) |
+| Review layers | notes stay in the range of their voice or instrument (extends `check_extreme_pitch`); harmony at each beat is plausible | wrong pitches | v2 (range), v6 (harmony) |
 
 The horizontal-position check deserves a note: on a full score, everything
 that sounds together is written above each other. Our model knows the time of
@@ -101,9 +104,14 @@ flowchart LR
   keeps cost close to v1.
 - Crops keep their offset on the page, so boxes from a crop map back to page
   positions and the review still highlights the right spot.
-- When two readings of the same region disagree, the disagreement itself is a
-  signal: the places where they differ get low confidence and become review
-  issues with both readings as suggested fixes.
+- **Which reading wins.** The reading of the last step taken goes into the
+  `Score`, because it was read closer up or by a stronger model.
+- **Disagreement is a signal.** Where two readings of the same region differ,
+  the element gets low confidence and a review issue: its `SuggestedFix` is
+  the earlier reading, and keeping the score as it is means taking the later
+  one (`DecisionKind.keep`), so the existing review types fit.
+- **Double reading** (optional, [A8](assumptions.md)) reads a region twice on
+  purpose, with the same model on two crop sizes, only to get that signal.
 - Every step is a stored AI result under its own cache key (the crop has its
   own image hash), so a retried job never pays twice.
 
@@ -116,10 +124,10 @@ and named, tested conversions. Names are proposals.
 |---|---|---|
 | Page layout from the AI or image analysis | `PageLayoutOutput` | Pydantic (boundary) |
 | Page layout | `PageLayout` with `SystemLayout`, `StaffLayout`, `BarLinePosition` | dataclass |
-| Which staff is which part | `StaffAssignment` (system, staff, part id, staff number in the part) | dataclass |
+| Which staff is which part | `StaffAssignment` (system, staff, `voices`: one or more entries of part id, staff number in the part and stem direction; one entry in v2, two on a shared staff in v3) | dataclass |
 | Image region to read | `ReadingRegion` (page, box, staves, escalation step) | dataclass |
 | Checkpoint result | `CheckpointResult` (checkpoint, region, passed checks, failures) | dataclass |
-| Second source | `SourceDocument` (kind: full score or part sheet, part name) | dataclass |
+| Second source | `SourceDocument` (kind: main or part sheet, part id for a part sheet) | dataclass |
 | Source comparison | `SourceDisagreement` | dataclass |
 
 Conversions (proposed): `page_layout_from_output`,

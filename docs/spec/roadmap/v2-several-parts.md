@@ -43,8 +43,8 @@ flowchart TD
   `StaffAssignment` per staff.
 - **Read.** The prompt gets the layout: how many staves, which part each one
   is, how many measures per system. The AI fills in the music per staff, so it
-  doesn't have to find the structure itself. Output schema v2 groups measures
-  by staff.
+  doesn't have to find the structure itself. A new output schema version
+  groups measures by staff.
 - **Assemble.** `assemble_score_from_systems` joins systems and pages into one
   `Score` with one `Part` per assigned part. Measure indexes are the same in
   every part.
@@ -64,7 +64,8 @@ All additive:
 From the [checkpoint table](pipeline.md#checks-per-checkpoint), marked v2:
 staff count and part order per system, bar lines per staff, measures per staff,
 horizontal alignment of simultaneous notes, equal measure count across parts,
-and range per voice type (a soprano note below G3 is suspicious).
+and range per voice type (a soprano note below G3 is suspicious; this
+extends the existing `check_extreme_pitch`).
 
 ## Review screen
 
@@ -84,8 +85,12 @@ track per part.
 
 - Answer keys: 3 to 5 short open-score pieces (SATB), at least one over two
   pages, written by hand in MuseScore.
-- Exit (proposal): pitch and rhythm accuracy per part within 5 points of v1's
-  single-line accuracy; part mapping correct on every system of the set.
+- The evaluation needs an extension first: the answer-key reader accepts
+  several parts, and the comparison pairs lines by part and voice number
+  (today by voice number only, one part).
+- Exit (proposal): `pitch_accuracy` and `length_accuracy` per part no more
+  than 5 percentage points below v1's single-line results; part mapping
+  correct on every system of the set.
 - Assumptions tested: A1, A2, A3, A4, A8, A12.
 
 ## Open

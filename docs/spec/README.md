@@ -70,7 +70,7 @@ Cross-cutting pages:
 | | v1 | Later |
 |---|---|---|
 | Music | one melody line | full vocal score (Partitur) with several voices, see [roadmap](roadmap/README.md) |
-| Input | multi-page PDF | |
+| Input | multi-page PDF | part sheets as a second source, phone photos, see [roadmap](roadmap/README.md) |
 | Review | rule checks, then human review | AI review layers, cross-voice consistency checks |
 | Output | MusicXML, MIDI | more formats as needed |
 | Users | private use, one AI API key in `.env`, backend in Docker | accounts and per-user limits if others use it |
