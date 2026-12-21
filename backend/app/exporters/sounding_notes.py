@@ -1,8 +1,8 @@
 """The notes of a part as they sound: pitch, start and length in time, ties joined.
 
 MIDI has no measures and no ties, only notes that start and stop. Measures start where the
-earlier measures end by their time signature (4/4 where none is printed), so all parts line up
-by measure index even where a measure was read with too few notes.
+earlier measures end by their time signature (4/4 where none is printed), so parts with the same
+time signatures line up by measure index even where a measure was read with too few notes.
 """
 
 from collections.abc import Mapping

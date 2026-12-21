@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from fractions import Fraction
 
 from music21 import clef as music21_clef
-from music21 import converter, instrument, key, meter, note, stream, tempo
+from music21 import converter, key, meter, midi, note, stream, tempo, text
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -52,6 +52,7 @@ class ReadBackScore:
     title: str | None
     composer: str | None
     parts: tuple[ReadBackPart, ...]
+    credit_texts: tuple[str, ...]
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -69,7 +70,9 @@ class ReadBackMidi:
 
     notes_per_track: tuple[tuple[ReadBackMidiNote, ...], ...]
     tempos: tuple[float, ...]
-    midi_programs: tuple[int | None, ...]
+    midi_programs: tuple[int, ...]
+    track_names: tuple[str | None, ...]
+    channels_per_track: tuple[frozenset[int], ...]
 
 
 def read_back_musicxml(musicxml: bytes) -> ReadBackScore:
@@ -78,16 +81,20 @@ def read_back_musicxml(musicxml: bytes) -> ReadBackScore:
         message = "expected a score"
         raise TypeError(message)
     score_metadata = music21_score.metadata
+    credit_texts = tuple(
+        str(text_box.content) for text_box in music21_score.getElementsByClass(text.TextBox)
+    )
     parts = tuple(_read_back_part(music21_part) for music21_part in music21_score.parts)
     return ReadBackScore(
         title=None if score_metadata is None else score_metadata.bestTitle,
         composer=None if score_metadata is None else score_metadata.composer,
         parts=parts,
+        credit_texts=credit_texts,
     )
 
 
-def read_back_midi(midi: bytes) -> ReadBackMidi:
-    parsed_score = converter.parse(midi, format="midi")
+def read_back_midi(midi_bytes: bytes) -> ReadBackMidi:
+    parsed_score = converter.parse(midi_bytes, format="midi")
     if not isinstance(parsed_score, stream.Score):
         message = "expected a score"
         raise TypeError(message)
@@ -101,11 +108,41 @@ def read_back_midi(midi: bytes) -> ReadBackMidi:
         float(mark.number)
         for mark in music21_score.recurse().getElementsByClass(tempo.MetronomeMark)
     )
-    midi_programs = tuple(
-        found_instrument.midiProgram
-        for found_instrument in music21_score.recurse().getElementsByClass(instrument.Instrument)
+    track_names = tuple(music21_part.partName for music21_part in music21_score.parts)
+    return ReadBackMidi(
+        notes_per_track=notes_per_track,
+        tempos=tempos,
+        midi_programs=_midi_programs_in_file(midi_bytes),
+        track_names=track_names,
+        channels_per_track=_note_channels_per_track(midi_bytes),
     )
-    return ReadBackMidi(notes_per_track=notes_per_track, tempos=tempos, midi_programs=midi_programs)
+
+
+def _midi_programs_in_file(midi_bytes: bytes) -> tuple[int, ...]:
+    """The sounds the file asks for, read from its events.
+
+    Not from music21's instruments: it guesses those from track names, so a track called
+    "Soprano" would get a singer's sound that is not in the file.
+    """
+    midi_file = midi.MidiFile()
+    midi_file.readstr(midi_bytes)
+    return tuple(
+        event.data
+        for track in midi_file.tracks
+        for event in track.events
+        if event.type == midi.ChannelVoiceMessages.PROGRAM_CHANGE and isinstance(event.data, int)
+    )
+
+
+def _note_channels_per_track(midi_bytes: bytes) -> tuple[frozenset[int], ...]:
+    """The channels the notes of each track are on, without the leading tempo track."""
+    midi_file = midi.MidiFile()
+    midi_file.readstr(midi_bytes)
+    _tempo_track, *voice_line_tracks = midi_file.tracks
+    return tuple(
+        frozenset(event.channel for event in track.events if event.isNoteOn() or event.isNoteOff())
+        for track in voice_line_tracks
+    )
 
 
 def _read_back_part(music21_part: stream.Part) -> ReadBackPart:
