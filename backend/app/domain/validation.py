@@ -74,3 +74,15 @@ def require_not_empty[T](*, field_name: str, values: Sequence[T]) -> None:
     if len(values) == 0:
         message = f"{field_name} must not be empty"
         raise InvalidDomainValueError(message)
+
+
+def require_counted_from_one(*, field_name: str, numbers: Sequence[int]) -> None:
+    """Require the numbers 1, 2, 3, ... in this order, without gaps or repeats.
+
+    Raises:
+        InvalidDomainValueError: If the numbers are anything else.
+    """
+    expected_numbers = list(range(1, len(numbers) + 1))
+    if list(numbers) != expected_numbers:
+        message = f"{field_name} must be 1, 2, 3, ... in order, got {list(numbers)}"
+        raise InvalidDomainValueError(message)

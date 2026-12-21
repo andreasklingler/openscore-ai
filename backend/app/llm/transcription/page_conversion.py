@@ -61,10 +61,13 @@ class MeasureOnPage:
     Attributes:
         element_id: The measure's id, e.g. `P1-pg3-m2`.
         page_number: The page the measure is on, counted from 1.
+        system_number: The system the measure is in, counted from 1; `None` where the page
+            was read without systems (v1).
     """
 
     element_id: ElementId
     page_number: int
+    system_number: int | None = None
 
 
 CONVERSION_CHECK_PART_ID = element_id_from_text("P1")
@@ -189,6 +192,7 @@ def page_measure_from_output(
         page_number=measure_on_page.page_number,
         bounding_box=bounding_box_from_output(box=measure_output.box),
         confidence=measure_output.confidence,
+        system_number=measure_on_page.system_number,
     )
     return PageMeasure(
         element_id=measure_on_page.element_id,
@@ -211,7 +215,7 @@ def events_from_output(
             f"{measure_on_page.element_id}-v{FIRST_VOICE_NUMBER}-e{event_number}"
         )
         provenance = event_provenance_from_output(
-            event_output=event_output, page_number=measure_on_page.page_number
+            event_output=event_output, measure_on_page=measure_on_page
         )
         event = event_from_output(
             event_output=event_output, event_id=event_id, provenance=provenance
@@ -244,17 +248,20 @@ def event_from_output(
             assert_never(event_output)
 
 
-def event_provenance_from_output(*, event_output: EventOutput, page_number: int) -> Provenance:
-    """Build an event's provenance: its box, confidence and alternative readings."""
+def event_provenance_from_output(
+    *, event_output: EventOutput, measure_on_page: MeasureOnPage
+) -> Provenance:
+    """Build an event's provenance: its box, confidence, alternative readings and place."""
     alternative_readings = tuple(
         alternative_reading_from_output(alternative_output=alternative_output)
         for alternative_output in event_output.alternatives
     )
     return Provenance(
-        page_number=page_number,
+        page_number=measure_on_page.page_number,
         bounding_box=bounding_box_from_output(box=event_output.box),
         confidence=event_output.confidence,
         alternative_readings=alternative_readings,
+        system_number=measure_on_page.system_number,
     )
 
 
