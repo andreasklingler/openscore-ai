@@ -5,10 +5,12 @@ abbreviated: `Soprano`, `Sopran`, `S.`, `Alto 2`, `Alt`, `Tenor I`, `Bass`, `BaÃ
 names no voice type (e.g. `Melody`, `Part 1`, `Bariton`) has none.
 """
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import StrEnum
+from types import MappingProxyType
 
-from app.domain.score.pitch import Pitch, Step
+from app.domain.score.pitch import Pitch, Step, semitones_above_c0
 from app.domain.validation import InvalidDomainValueError
 
 
@@ -37,17 +39,6 @@ _VOICE_TYPES_BY_NAME_WORD: dict[str, VoiceType] = {
 }
 """The first word of a part name, lower case and without a trailing dot, per voice type."""
 
-_SEMITONES_ABOVE_C: dict[Step, int] = {
-    Step.C: 0,
-    Step.D: 2,
-    Step.E: 4,
-    Step.F: 5,
-    Step.G: 7,
-    Step.A: 9,
-    Step.B: 11,
-}
-SEMITONES_PER_OCTAVE = 12
-
 
 def voice_type_from_part_name(part_name: str) -> VoiceType | None:
     """Recognise the voice type a part name stands for, from its first word.
@@ -66,20 +57,6 @@ def voice_type_from_part_name(part_name: str) -> VoiceType | None:
         return None
     first_word = words[0].lower().removesuffix(".")
     return _VOICE_TYPES_BY_NAME_WORD.get(first_word)
-
-
-def semitones_above_c0(pitch: Pitch) -> int:
-    """Count the semitones from C0 up to a pitch, so pitches can be compared by height.
-
-    Args:
-        pitch: The sounding pitch.
-
-    Returns:
-        Semitones above C0; Cb4 counts as B3 and B#3 as C4.
-    """
-    octave_semitones = pitch.octave * SEMITONES_PER_OCTAVE
-    step_semitones = _SEMITONES_ABOVE_C[pitch.step]
-    return octave_semitones + step_semitones + pitch.alteration
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -127,20 +104,22 @@ def _natural(*, step: Step, octave: int) -> Pitch:
     return Pitch(step=step, alteration=0, octave=octave)
 
 
-USUAL_VOICE_RANGES: dict[VoiceType, VoiceRange] = {
-    VoiceType.SOPRANO: VoiceRange(
-        lowest=_natural(step=Step.G, octave=3), highest=_natural(step=Step.C, octave=6)
-    ),
-    VoiceType.ALTO: VoiceRange(
-        lowest=_natural(step=Step.D, octave=3), highest=_natural(step=Step.F, octave=5)
-    ),
-    VoiceType.TENOR: VoiceRange(
-        lowest=_natural(step=Step.A, octave=2), highest=_natural(step=Step.C, octave=5)
-    ),
-    VoiceType.BASS: VoiceRange(
-        lowest=_natural(step=Step.C, octave=2), highest=_natural(step=Step.F, octave=4)
-    ),
-}
-"""Sounding ranges per voice type: the usual choir range plus a margin of two to four
-semitones on each side, so only notes a choir part would hardly ever write are flagged.
-First guesses, to be tuned on the evaluation set."""
+USUAL_VOICE_RANGES: Mapping[VoiceType, VoiceRange] = MappingProxyType(
+    {
+        VoiceType.SOPRANO: VoiceRange(
+            lowest=_natural(step=Step.G, octave=3), highest=_natural(step=Step.C, octave=6)
+        ),
+        VoiceType.ALTO: VoiceRange(
+            lowest=_natural(step=Step.D, octave=3), highest=_natural(step=Step.F, octave=5)
+        ),
+        VoiceType.TENOR: VoiceRange(
+            lowest=_natural(step=Step.A, octave=2), highest=_natural(step=Step.C, octave=5)
+        ),
+        VoiceType.BASS: VoiceRange(
+            lowest=_natural(step=Step.C, octave=2), highest=_natural(step=Step.F, octave=4)
+        ),
+    }
+)
+"""Sounding ranges per voice type. They widen the common choir ranges (soprano C4 to A5, alto
+F3 to D5, tenor C3 to A4, bass E2 to E4) by a few semitones, so only notes a choir part would
+hardly ever write are flagged. First guesses, to be tuned on the evaluation set."""

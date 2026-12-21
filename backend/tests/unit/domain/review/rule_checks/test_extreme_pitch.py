@@ -118,6 +118,7 @@ E_3 = Pitch(step=Step.E, alteration=0, octave=3)
 D_6 = Pitch(step=Step.D, alteration=0, octave=6)
 G_3 = Pitch(step=Step.G, alteration=0, octave=3)
 G_4 = Pitch(step=Step.G, alteration=0, octave=4)
+F_2 = Pitch(step=Step.F, alteration=0, octave=2)
 
 
 def _score_in_part_named(*, part_name: str, pitch: Pitch, clef: Clef | None) -> Score:
@@ -148,6 +149,7 @@ def test_note_above_the_voice_range_is_reported() -> None:
 
     issues = check_extreme_pitch(context)
 
+    assert len(issues) == 1
     assert issues[0].message == (
         "This G4 is above the usual bass range (C2 to F4). Please check its pitch and the clef."
     )
@@ -181,8 +183,9 @@ def test_voice_range_is_checked_without_a_clef_in_force() -> None:
 
     issues = check_extreme_pitch(context)
 
+    assert len(issues) == 1
     assert issues[0].message == (
-        "This D6 is above the usual alto range (D3 to F5). Please check its pitch and the clef."
+        "This D6 is above the usual alto range (D3 to F5). Please check its pitch."
     )
 
 
@@ -193,3 +196,15 @@ def test_part_without_a_voice_type_keeps_only_the_ledger_line_check() -> None:
     issues = check_extreme_pitch(context)
 
     assert issues == ()
+
+
+def test_tenor_note_the_octave_down_clef_accepts_can_still_be_below_the_tenor_range() -> None:
+    score = _score_in_part_named(part_name="Tenor", pitch=F_2, clef=Clef.TREBLE_OCTAVE_DOWN)
+    context = context_of(score)
+
+    issues = check_extreme_pitch(context)
+
+    assert len(issues) == 1
+    assert issues[0].message == (
+        "This F2 is below the usual tenor range (A2 to C5). Please check its pitch and the clef."
+    )

@@ -5,15 +5,11 @@ from app.domain.score.voice_type import (
     USUAL_VOICE_RANGES,
     VoiceRange,
     VoiceType,
-    semitones_above_c0,
     voice_type_from_part_name,
 )
 from app.domain.validation import InvalidDomainValueError
 
 C_4 = Pitch(step=Step.C, alteration=0, octave=4)
-B_SHARP_3 = Pitch(step=Step.B, alteration=1, octave=3)
-C_FLAT_4 = Pitch(step=Step.C, alteration=-1, octave=4)
-B_3 = Pitch(step=Step.B, alteration=0, octave=3)
 G_3 = Pitch(step=Step.G, alteration=0, octave=3)
 F_SHARP_3 = Pitch(step=Step.F, alteration=1, octave=3)
 C_6 = Pitch(step=Step.C, alteration=0, octave=6)
@@ -50,13 +46,6 @@ def test_names_without_a_voice_type_have_none(part_name: str) -> None:
     voice_type = voice_type_from_part_name(part_name)
 
     assert voice_type is None
-
-
-def test_semitones_above_c0_count_octaves_steps_and_alterations() -> None:
-    assert semitones_above_c0(C_4) == 48
-    assert semitones_above_c0(F_SHARP_3) == 42
-    assert semitones_above_c0(B_SHARP_3) == semitones_above_c0(C_4)
-    assert semitones_above_c0(C_FLAT_4) == semitones_above_c0(B_3)
 
 
 def test_voice_range_includes_both_ends() -> None:

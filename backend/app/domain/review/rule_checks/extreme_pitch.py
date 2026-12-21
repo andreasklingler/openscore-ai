@@ -65,7 +65,8 @@ def check_extreme_pitch(context: CheckContext) -> tuple[ReviewIssue, ...]:
     this is only checked where a clef is in force (`check_missing_start_signatures` reports a
     missing clef). The voice range is checked for every note of a part whose name names a voice
     type; parts with other names get only the ledger-line check. A note with both findings gets
-    one issue naming both. No fix is offered: the right pitch is unknown.
+    one issue naming both; the message asks to check the clef only where one is in force. No fix
+    is offered: the right pitch is unknown.
 
     Args:
         context: The score, settings and views to check.
@@ -160,9 +161,12 @@ def _out_of_range_issue(*, note_on_staff: _NoteOnStaff, findings: tuple[str, ...
         finding_key=EXTREME_PITCH_FINDING_KEY,
     )
     joined_findings = " and ".join(findings)
-    message = (
-        f"This {describe_pitch(note.pitch)} {joined_findings}. Please check its pitch and the clef."
+    request = (
+        "Please check its pitch."
+        if note_on_staff.clef is None
+        else "Please check its pitch and the clef."
     )
+    message = f"This {describe_pitch(note.pitch)} {joined_findings}. {request}"
     return ReviewIssue(
         issue_id=issue_id,
         check_name=EXTREME_PITCH_CHECK_NAME,

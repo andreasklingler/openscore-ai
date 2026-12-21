@@ -106,7 +106,8 @@ Skips, to avoid false findings:
 - A time signature printed at a page start is a real change, so it is not
   flagged.
 
-Thresholds live in `RuleCheckSettings`.
+Thresholds live in `RuleCheckSettings`; the usual voice ranges are domain
+constants in `domain/score/voice_type.py`, not settings.
 
 ### Voice ranges
 
@@ -120,15 +121,21 @@ Added in v2 (WP40), in `domain/score/voice_type.py`:
   (`Melody`, `Part 1`, `Bariton`) has no voice type, and its notes get only
   the ledger-line check.
 - `VoiceRange(lowest, highest)` with `is_below(pitch)` and `is_above(pitch)`,
-  both ends included, compared by `semitones_above_c0(pitch)` (sounding
-  pitch, so `Cb4` counts as `B3`).
+  both ends included, compared by `semitones_above_c0(pitch)` in
+  `domain/score/pitch.py` (sounding pitch, so `Cb4` counts as `B3`).
 - `USUAL_VOICE_RANGES`, sounding pitches: soprano G3 to C6, alto D3 to F5,
-  tenor A2 to C5, bass C2 to F4: the usual choir range plus a margin of two
-  to four semitones on each side.
+  tenor A2 to C5, bass C2 to F4. They widen the common choir ranges
+  (soprano C4 to A5, alto F3 to D5, tenor C3 to A4, bass E2 to E4) by a few
+  semitones; the soprano's G3 comes from the [v2 page](../roadmap/v2-several-parts.md#new-checks).
+  A read-only `Mapping`.
 - The voice range does not need a clef, so it is checked also where no clef
   is in force; the ledger-line part is skipped there.
+- Known gaps: labels like `Sop.`, `Ten.`, `S1` or `Contralto` are not
+  recognised (they fall back to the ledger-line check), and a shared staff
+  labelled `Tenor Bass` (v3) would count as tenor.
 - Message, e.g. "This E3 is below the usual soprano range (G3 to C6). Please
-  check its pitch and the clef."; with both findings, "This G0 needs 7 ledger
+  check its pitch and the clef." ("Please check its pitch." where no clef is
+  in force); with both findings, "This G0 needs 7 ledger
   lines below the staff and is below the usual bass range (C2 to F4). ..."
 
 ## Decisions and re-checks
