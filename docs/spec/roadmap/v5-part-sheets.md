@@ -44,9 +44,13 @@ flowchart TD
 
 ## Review
 
-- A disagreement is a review issue on the score element. Its `SuggestedFix`
-  is the part's reading; keeping the score's reading is the existing
-  `DecisionKind.keep`. The review shows both page images, score and part,
+- A disagreement is a review issue on the score element, raised by a
+  `PartSheetComparisonLayer` built from the stored comparison (see
+  [pipeline](pipeline.md#a-checkpoint)). Its `SuggestedFix` is the part's
+  reading; keeping the score's reading is the existing `DecisionKind.keep`.
+  Differences by an extra or missing event need new additive `ScoreEdit`
+  members (`InsertEvent`, `RemoveEvent`); until they exist, such
+  disagreements come without a suggested fix. The review shows both page images, score and part,
   side by side at that measure.
 - Agreement raises confidence: an element both sources read the same way
   with high confidence needs no review, even if one reading alone was
@@ -55,8 +59,9 @@ flowchart TD
 
 ## Model changes
 
-- `SourceDocument` (kind: main or part sheet, part id for a part sheet) and
-  an optional source number in `Provenance` (which source the page belongs
+- `SourceDocument` (source number, 1 for the main source; kind: main or
+  part sheet; part id for a part sheet) and an optional source number in
+  `Provenance` (which source the page belongs
   to).
 - Element ids of part-sheet elements get a source prefix (`S2-P1-pg3-m2`), so
   they never collide with the score's ids for the same page number.

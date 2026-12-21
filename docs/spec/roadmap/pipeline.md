@@ -54,7 +54,13 @@ flowchart LR
   at the region, so the human sees why the place is doubtful. This needs two
   additive changes to the [review types](../modules/rule-checks.md#issues-and-fixes):
   an `IssueLevel.system` member and an optional `region` box on
-  `ReviewIssue`.
+  `ReviewIssue`, which `review_issue_response_from_issue` uses for the
+  highlight when it is set.
+- Issues are not stored ([review](../modules/review.md)): they are rebuilt on
+  every check run. So each new source of issues (stored checkpoint results,
+  part-sheet comparisons) is a `ReviewLayer` whose constructor takes the
+  stored results; it builds its issues from them plus the current score, with
+  stable `IssueId`s, and drops those a decision has resolved.
 - Every checkpoint result is stored with the job, so the review screen and the
   evaluation report can show which checks fired and how often a re-read helped.
 
@@ -107,9 +113,10 @@ flowchart LR
 - **Which reading wins.** The reading of the last step taken goes into the
   `Score`, because it was read closer up or by a stronger model.
 - **Disagreement is a signal.** Where two readings of the same region differ,
-  the element gets low confidence and a review issue: its `SuggestedFix` is
-  the earlier reading, and keeping the score as it is means taking the later
-  one (`DecisionKind.keep`), so the existing review types fit.
+  the earlier reading goes into the element's `Provenance` alternative
+  readings and its confidence is lowered. The existing low-confidence check
+  then raises the issue with that reading as its fix, on every re-run of the
+  checks, with no new issue path.
 - **Double reading** (optional, [A8](assumptions.md)) reads a region twice on
   purpose, with the same model on two crop sizes, only to get that signal.
 - Every step is a stored AI result under its own cache key (the crop has its
@@ -127,7 +134,7 @@ and named, tested conversions. Names are proposals.
 | Which staff is which part | `StaffAssignment` (system, staff, `voices`: one or more entries of part id, staff number in the part and stem direction; one entry in v2, two on a shared staff in v3) | dataclass |
 | Image region to read | `ReadingRegion` (page, box, staves, escalation step) | dataclass |
 | Checkpoint result | `CheckpointResult` (checkpoint, region, passed checks, failures) | dataclass |
-| Second source | `SourceDocument` (kind: main or part sheet, part id for a part sheet) | dataclass |
+| Second source | `SourceDocument` (source number, 1 for the main source; kind: main or part sheet; part id for a part sheet) | dataclass |
 | Source comparison | `SourceDisagreement` | dataclass |
 
 Conversions (proposed): `page_layout_from_output`,

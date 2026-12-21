@@ -37,9 +37,12 @@ makes the open decisions.
 - **Multi-staff parts.** `Voice.staff_number` and per-staff clefs (already in
   v1).
 - **Transposition.** Optional `Part.transposition` (interval from written to
-  concert pitch). `Pitch` keeps its meaning: the pitch as written, with the
-  key signature and earlier accidentals applied. Without a transposition that
-  is what sounds, so nothing changes for existing parts. Views and checks that
+  concert pitch). `Pitch` stays the pitch as written, with the key signature
+  and earlier accidentals applied. The module spec calls this "sounding pitch"
+  today ([score model](../modules/score-model.md#v1-types),
+  [export](../modules/export.md)), which is the same thing as long as no part
+  transposes; when v3 starts, both pages change that wording to "written
+  pitch, accidentals applied". Nothing changes for existing parts. Views and checks that
   compare parts use a new named function `concert_pitch(note, part)`. MIDI
   export (`sounding_notes.py`) applies `Part.transposition`, and the prompt
   asks for written pitch on transposing staves ([A6](assumptions.md)).
