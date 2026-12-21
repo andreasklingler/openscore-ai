@@ -93,7 +93,7 @@ def test_settings_read_database_url_from_environment(monkeypatch: pytest.MonkeyP
     assert settings.database_url == "sqlite:///data/jobs.db"
 
 
-def test_settings_default_to_the_recommended_reader_at_temperature_zero(
+def test_settings_default_to_the_recommended_reader_without_a_temperature(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.delenv("OPENSCORE_TRANSCRIPTION_MODEL", raising=False)
@@ -102,7 +102,8 @@ def test_settings_default_to_the_recommended_reader_at_temperature_zero(
     settings = AppSettings()
 
     assert settings.transcription_model == "gpt-6.2-sol"
-    assert settings.transcription_temperature == 0
+    # gpt-6.2-sol rejects the temperature parameter, so by default none is sent.
+    assert settings.transcription_temperature is None
 
 
 def test_settings_read_transcription_limits_from_environment(
