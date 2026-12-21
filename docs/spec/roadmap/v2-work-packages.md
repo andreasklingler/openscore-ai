@@ -30,7 +30,11 @@ evaluation run.
   `app/domain/layout.py`. The layout of each page is **stored with the
   page**, so checks can read it on every review run.
 - **Every system shows every part, one staff each.** Parts left out of a
-  system come in v3. Part *k* is the *k*-th staff of every system. Names come
+  system come in [v3](v3-shared-staves.md), which maps parts per system by
+  labels, clefs and the previous system; that also settles the
+  [layout open points](../modules/layout.md#open-points) on a system, or a
+  first system, that leaves out a resting part. Until then such systems are
+  mapped by position and marked as guesses. Part *k* is the *k*-th staff of every system. Names come
   from the first system's labels (`Soprano`, `S.`), else `Part 1`,
   `Part 2`, ... A page whose systems have different staff counts gets a page
   issue; without a usable layout the page is read without a layout hint and
@@ -59,13 +63,7 @@ evaluation run.
 - **Not in v2** (v2.x, after the evaluation run): the
   [sheet survey](sheet-survey.md) and confirm step, a review fix for layout
   issues (pick staff count or part mapping, read again), `Part.abbreviation`,
-  runner options for system crops (A1) and double reading (A8), and **part
-  mapping by printed labels** (the [layout open points](../modules/layout.md#open-points):
-  a system that leaves out a resting part, or a first system that does). It
-  is not a numbered package yet, because it needs design choices that the
-  run decides: where element ids get their part (page conversion or after
-  assignment), how labels match part names, and which system names the parts.
-  Until then, position decides and those systems are marked as guesses.
+  runner options for system crops (A1) and double reading (A8).
 
 ## Order
 
@@ -116,5 +114,4 @@ sheets with answer keys from Andreas, against the
 measures whole-page reading, staff detection (staff and measure counts
 against the answer keys, [A2](assumptions.md)), part mapping (A3) and the
 alignment check (A4). Its numbers decide the v2.x list: system crops (A1),
-double reading (A8), the sheet survey, the layout fix in the review, and part
-mapping by label.
+double reading (A8), the sheet survey, and the layout fix in the review.
