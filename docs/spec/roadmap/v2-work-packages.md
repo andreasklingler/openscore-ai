@@ -72,7 +72,7 @@ flowchart TD
     w5[Wave 5<br/>37 Switch the pipeline to parts, 42 Export with parts]
     w6[Wave 6<br/>38 System issues]
     w7[Wave 7<br/>39 Alignment check, 41 Review API with parts,<br/>48 Cross-part checks]
-    w8[Wave 8<br/>49 Review screen with parts]
+    w8[Wave 8<br/>49 Review screen with parts,<br/>50 Part mapping by label if needed]
 
     w1 --> w2 --> w3 --> w4 --> w5 --> w6 --> w7 --> w8
 ```
@@ -101,6 +101,7 @@ flowchart TD
 | 47 | **Stored page layout**: `PageLayout` as JSON on the page row (layout format version, migration), repository read and write | [jobs and storage](../modules/jobs-and-storage.md#data) | 31, 32 |
 | 48 | **Cross-part checks**: padded measures (and the low-confidence check skips them); measures per staff vs bar lines found; staves of a system have the same number of bar lines; key signatures agree across parts; clef and key at a system start match the part's previous ones | [pipeline checks](pipeline.md#checks-per-checkpoint) | 38 |
 | 49 | **Review screen with parts**: issue list shows the part name and filters by part; rendered score shows all parts; highlight in the right staff; region highlight for system issues; tests with a two-part sample | [v2 review screen](v2-several-parts.md#review-screen) | 41, 42 |
+| 50 | **Part mapping by label** (only if the evaluation run with parts (44) shows wrong part mappings): a system whose staff count differs from the expected one maps its staves to parts by their printed labels (case-insensitive prefix match, so "S." or "Ten." match), falling back to position; part names come from the system with the most staves, not only the first one; element ids follow the assigned part, not the staff position | [layout open points](../modules/layout.md) | 35, 37, 44 |
 
 ## When v2 is done
 
