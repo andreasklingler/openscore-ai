@@ -1,6 +1,6 @@
 import type { JobResponse, JobState } from '../../api/apiClient.ts'
 import { reviewPathOfJob } from '../review/reviewPath.ts'
-import { ExportLinks } from './ExportLinks.tsx'
+import { ExportLinks } from '../export/ExportLinks.tsx'
 import { JOB_FAILURE_REASON_LABELS, JOB_STATE_LABELS } from './jobLabels.ts'
 import styles from './JobListItem.module.css'
 import { isJobInProgress, summarizePageProgress } from './jobProgress.ts'
