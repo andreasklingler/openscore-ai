@@ -107,3 +107,27 @@ def png_of(page: GrayPixels) -> bytes:
     buffer = io.BytesIO()
     Image.fromarray(page).save(buffer, format="PNG")
     return buffer.getvalue()
+
+
+BAR_LINE_THICKNESS = 2
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class DrawnBarLine:
+    """A straight bar line from the upper staff's top line to the lower staff's bottom line.
+
+    Attributes:
+        x: The line's left column, in pixels.
+        upper_staff: The staff it starts at.
+        lower_staff: The staff it ends at; the same as the upper one for a single staff.
+    """
+
+    x: int
+    upper_staff: DrawnStaff
+    lower_staff: DrawnStaff
+
+
+def draw_bar_line(*, page: GrayPixels, bar_line: DrawnBarLine) -> None:
+    top = bar_line.upper_staff.top_line_y
+    bottom = bar_line.lower_staff.top_line_y + 4 * LINE_GAP + LINE_THICKNESS
+    page[top:bottom, bar_line.x : bar_line.x + BAR_LINE_THICKNESS] = PEN
