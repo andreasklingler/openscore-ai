@@ -175,14 +175,15 @@ flowchart LR
 
 - A system that leaves out a resting part (soprano, tenor and bass without
   the alto) is mapped by position, so the tenor lands in the alto part. The
-  page is reported, but not corrected. Follow-up package: where such a system
-  has its own labels (`S.`, `Ten.`), match them to the first system's names
-  (case-insensitive prefix) and use the position only without a match. The
-  evaluation run shows how often this matters.
+  page is reported, but not corrected. Settled in
+  [v3](../roadmap/v3-shared-staves.md), which maps parts per system by labels
+  (`S.`, `Ten.`), clefs and the previous system. The evaluation run shows how
+  often this matters before then.
 - If the first system itself leaves out a part, its labels name the wrong
   parts on the whole sheet (`Soprano`, `Tenor`, `Bass`, `Part 4`), while only
-  that system is reported. The same follow-up decides whether names should
-  come from the first system with the expected staff count instead.
+  that system is reported. Also settled in
+  [v3](../roadmap/v3-shared-staves.md), including whether names come from the
+  first system with the expected staff count instead.
 - Choir staves with no stroke between them and no clearly wider gap between
   systems read as one system per staff, so the page would be read as a single
   part. How often choir pages look like this is measured in the evaluation
