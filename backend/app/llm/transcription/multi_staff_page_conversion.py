@@ -14,6 +14,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from app.domain.pages import MultiStaffPage, PageMeasure, PageMetadata, PageStaff, PageSystem
+from app.domain.part_assignment import part_id_for_staff
 from app.domain.score.element_id import ElementId, element_id_from_text
 from app.domain.score.measure import FIRST_VOICE_NUMBER, Voice
 from app.domain.score.provenance import (
@@ -184,7 +185,7 @@ def _read_page_measures(
     *, read_staff: _ReadStaff, system_on_page: _SystemOnPage
 ) -> tuple[PageMeasure, ...]:
     """Convert the measures read on a staff, numbering them from the system's first column."""
-    part_id = _part_id_for_staff(staff_number=read_staff.staff_number)
+    part_id = part_id_for_staff(staff_number=read_staff.staff_number)
     measures: list[PageMeasure] = []
     for column_offset, measure_output in enumerate(read_staff.measure_outputs):
         measure_on_page = MeasureOnPage(
@@ -210,7 +211,7 @@ def _padded_page_measures(
     flag it. Its box spans the column's width and the staff's height, taken from the staff's
     read measures; a staff with none gets the whole column box.
     """
-    part_id = _part_id_for_staff(staff_number=read_staff.staff_number)
+    part_id = part_id_for_staff(staff_number=read_staff.staff_number)
     read_boxes = [
         bounding_box_from_output(box=measure_output.box)
         for measure_output in read_staff.measure_outputs
@@ -253,11 +254,6 @@ def _box_around(*, boxes: Sequence[BoundingBox]) -> BoundingBox:
         x1=max(box.x1 for box in boxes),
         y1=max(box.y1 for box in boxes),
     )
-
-
-def _part_id_for_staff(*, staff_number: int) -> ElementId:
-    """Return the part id of the k-th staff of a system: `Pk`."""
-    return element_id_from_text(f"P{staff_number}")
 
 
 def _measure_id_in_column(
