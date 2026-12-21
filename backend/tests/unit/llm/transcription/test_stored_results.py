@@ -184,3 +184,15 @@ def test_record_of_an_unknown_provider_is_rejected() -> None:
 
     with pytest.raises(ValueError, match="other-provider"):
         transcription_result_from_record(record=record)
+
+
+def test_the_call_duration_survives_the_trip_through_a_record() -> None:
+    result = stage_result()
+    timed_result = replace(
+        result, provenance=replace(result.provenance, call_duration_seconds=12.5)
+    )
+
+    record = transcription_record_from_result(cache_key=current_cache_key(), result=timed_result)
+
+    assert record.call_duration_seconds == 12.5
+    assert transcription_result_from_record(record=record) == timed_result

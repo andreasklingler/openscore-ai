@@ -72,6 +72,7 @@ classDiagram
         timestamp
         input_tokens
         output_tokens
+        call_duration_seconds
     }
 ```
 
@@ -129,8 +130,10 @@ classDiagram
   memory. An attempt may start while any token is left, so the last attempt
   can overshoot by one call; the limit stops runaway costs, it is no exact cap.
 - `StoredTranscription`: output, schema version, `LlmCallProvenance` (in
-  `llm/call_provenance.py`, shared by all stages). Its tokens are those of the
-  successful attempt; failed attempts count in the budget.
+  `llm/call_provenance.py`, shared by all stages). Its tokens and
+  `call_duration_seconds` (from sending the request to the answer, measured by
+  the stage) are those of the successful attempt; failed attempts count in the
+  budget. The duration is `None` only for answers stored before it was recorded.
 - Settings (`OPENSCORE_` prefix): `TRANSCRIPTION_MODEL` (default
   `gpt-6.2-sol`), `TRANSCRIPTION_TEMPERATURE` (empty, which means
   not sent, because `gpt-6.2-sol` rejects it; 0 for models that accept it:
@@ -239,13 +242,15 @@ service reads it back with `PageTranscriptionOutput.model_validate_json`, so
 `storage/` never imports `llm/`.
 
 - `TranscriptionCacheKey` and `TranscriptionRecord` (key, output JSON text, call
-  time, tokens) live in `domain/stored_transcriptions.py`, with plain strings
+  time, tokens, call duration) live in `domain/stored_transcriptions.py`, with plain strings
   for provider and prompt version, because both `storage` and `llm` use them.
 - `StoredTranscriptionRepository` (`find_transcription`, `save_transcription`)
   keys rows by the canonical JSON text of the key, so a temperature left out of
   the call (NULL) still matches exactly one row. The reasoning effort is in the
   key text only when one was sent, so answers stored before the setting existed
-  keep their key and are still found.
+  keep their key and are still found. The call duration (column
+  `call_duration_seconds`, migration 0008) is not part of the key; it is NULL
+  for answers stored before it.
 - `llm/transcription/stored_results.py` builds the key from the settings and
   converts between `StoredTranscription` and `TranscriptionRecord`.
 

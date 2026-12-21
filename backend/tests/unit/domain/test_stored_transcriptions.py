@@ -43,3 +43,16 @@ def test_record_repr_leaves_out_the_output() -> None:
     record = sample_record(cache_key=sample_cache_key())
 
     assert "measures" not in repr(record)
+
+
+def test_record_rejects_a_negative_call_duration() -> None:
+    record = sample_record(cache_key=sample_cache_key())
+
+    with pytest.raises(InvalidDomainValueError, match="call_duration_seconds"):
+        replace(record, call_duration_seconds=-0.5)
+
+
+def test_record_allows_an_unknown_call_duration() -> None:
+    record = sample_record(cache_key=sample_cache_key())
+
+    assert record.call_duration_seconds is None

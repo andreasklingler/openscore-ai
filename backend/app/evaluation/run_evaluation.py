@@ -1,5 +1,8 @@
 """Command-line evaluation run: `python -m app.evaluation.run_evaluation` from `backend/`.
 
+`--model`, `--reasoning-effort` and `--temperature` override the transcription settings for
+one run, so each setup to compare gets its own run and report without editing `.env`.
+
 Reads every sheet of the evaluation set (`OPENSCORE_EVALUATION_DIRECTORY`) with the app's own
 reading code and settings, compares it with its answer key, prints a table and writes the
 report to `results/` in the evaluation folder (docs/spec/modules/evaluation.md). It uses the
@@ -10,16 +13,24 @@ sheet stops the whole run with a traceback: it is a developer command, and a run
 sheet should not produce totals that look comparable.
 """
 
+import argparse
 import asyncio
 import logging
 import sys
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.core.config import AppSettings, load_settings
+from app.core.config import (
+    HIGHEST_TEMPERATURE,
+    AppSettings,
+    ReasoningEffortName,
+    load_settings,
+)
 from app.core.logging_setup import configure_logging
 from app.evaluation.evaluation_report import (
     EvaluationReport,
@@ -30,9 +41,10 @@ from app.evaluation.evaluation_report import (
 )
 from app.evaluation.evaluation_set import RESULTS_FOLDER_NAME, find_evaluation_sheets
 from app.evaluation.sheet_evaluation import SheetEvaluator, SheetOutcome, SkippedSheet
-from app.llm.client import LlmClient
+from app.llm.client import LlmClient, ReasoningEffort
 from app.llm.providers.unconfigured_client import create_llm_client_or_stand_in
 from app.llm.transcription.output_schema import PAGE_TRANSCRIPTION_SCHEMA_VERSION
+from app.llm.transcription.settings import reasoning_effort_from_setting
 from app.llm.transcription.stage import TRANSCRIPTION_PROMPT_VERSION
 from app.services.sheet_transcription import SheetTranscriptionService
 from app.storage.database import (
@@ -47,6 +59,26 @@ MISSING_DIRECTORY_MESSAGE = (
     "Set OPENSCORE_EVALUATION_DIRECTORY to the folder of the evaluation set "
     "(docs/spec/modules/evaluation.md)."
 )
+REASONING_EFFORT_NAMES = tuple(effort.value for effort in ReasoningEffort)
+"""The efforts `--reasoning-effort` accepts, the same as the setting's."""
+
+
+class SetupOverrides(BaseModel):
+    """The transcription settings the command line replaces for one run; None keeps the setting.
+
+    Validated like the settings themselves, because the command line is outside input.
+
+    Attributes:
+        model: The model that reads the pages.
+        reasoning_effort: How long a reasoning model thinks before it answers.
+        temperature: The sampling temperature.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    model: str | None = Field(default=None, min_length=1)
+    reasoning_effort: ReasoningEffortName | None = None
+    temperature: float | None = Field(default=None, ge=0, le=HIGHEST_TEMPERATURE)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -103,12 +135,18 @@ async def run_evaluation(
         if isinstance(outcome, SkippedSheet):
             logger.error("Sheet %s skipped: %s", outcome.sheet_name, outcome.problem)
         outcomes.append(outcome)
+    settings = dependencies.settings
     run_info = EvaluationRunInfo(
         started_at=started_at,
         provider=dependencies.llm_client.provider,
-        model=dependencies.settings.transcription_model,
+        model=settings.transcription_model,
         prompt_version=TRANSCRIPTION_PROMPT_VERSION,
         schema_version=PAGE_TRANSCRIPTION_SCHEMA_VERSION,
+        reasoning_effort=reasoning_effort_from_setting(
+            setting=settings.transcription_reasoning_effort
+        ),
+        temperature=settings.transcription_temperature,
+        model_price=settings.llm_model_prices.get(settings.transcription_model),
     )
     report = evaluation_report_from_outcomes(run=run_info, outcomes=outcomes)
     report_path = _write_report(report=report, evaluation_directory=evaluation_directory)
@@ -134,9 +172,45 @@ def require_evaluation_directory(settings: AppSettings) -> Path:
     return evaluation_directory
 
 
-def main() -> None:
-    """Run the evaluation with the app settings, print the table and say where the report is."""
-    settings = load_settings()
+def setup_overrides_from_arguments(arguments: Sequence[str]) -> SetupOverrides:
+    """Read the setup overrides from the command line; stop with a message if one is invalid."""
+    parser = argparse.ArgumentParser(
+        prog="python -m app.evaluation.run_evaluation",
+        description="Read the evaluation set and compare it with its answer keys.",
+    )
+    parser.add_argument("--model", help="the model that reads the pages")
+    parser.add_argument(
+        "--reasoning-effort", choices=REASONING_EFFORT_NAMES, help="how long the model thinks"
+    )
+    parser.add_argument("--temperature", type=float, help="the sampling temperature")
+    parsed_arguments = parser.parse_args(arguments)
+    try:
+        return SetupOverrides.model_validate(vars(parsed_arguments))
+    except ValidationError as error:
+        raise SystemExit(f"Invalid setup on the command line: {error}") from None
+
+
+def settings_with_overrides(*, settings: AppSettings, overrides: SetupOverrides) -> AppSettings:
+    """Replace the transcription settings the command line sets, keeping all others."""
+    setting_updates: dict[str, str | float] = {}
+    if overrides.model is not None:
+        setting_updates["transcription_model"] = overrides.model
+    if overrides.reasoning_effort is not None:
+        setting_updates["transcription_reasoning_effort"] = overrides.reasoning_effort
+    if overrides.temperature is not None:
+        setting_updates["transcription_temperature"] = overrides.temperature
+    # The overrides are validated already, so copying without validation is safe.
+    return settings.model_copy(update=setting_updates)
+
+
+def main(arguments: Sequence[str] = ()) -> None:
+    """Run the evaluation with the app settings, print the table and say where the report is.
+
+    Args:
+        arguments: The command-line arguments after the program name; none keeps every setting.
+    """
+    overrides = setup_overrides_from_arguments(arguments)
+    settings = settings_with_overrides(settings=load_settings(), overrides=overrides)
     configure_logging(settings=settings)
     evaluation_directory = require_evaluation_directory(settings)
     upgrade_database_to_latest(settings.database_url)
@@ -162,4 +236,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    main(sys.argv[1:])

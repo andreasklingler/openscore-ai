@@ -139,3 +139,14 @@ def test_another_reasoning_effort_misses_the_stored_record(
     key_with_effort = replace(sample_cache_key(), reasoning_effort="low")
 
     assert repository.find_transcription(key_with_effort) is None
+
+
+def test_record_with_call_duration_reads_back_equal(
+    session: Session, repository: StoredTranscriptionRepository
+) -> None:
+    record = replace(sample_record(cache_key=sample_cache_key()), call_duration_seconds=42.5)
+    repository.save_transcription(record)
+    session.commit()
+    session.expire_all()
+
+    assert repository.find_transcription(sample_cache_key()) == record

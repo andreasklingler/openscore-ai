@@ -89,6 +89,7 @@ def _row_from_record(record: TranscriptionRecord) -> StoredTranscriptionRow:
         called_at=record.called_at,
         input_tokens=record.input_tokens,
         output_tokens=record.output_tokens,
+        call_duration_seconds=record.call_duration_seconds,
     )
 
 
@@ -109,6 +110,7 @@ def _record_from_row(row: StoredTranscriptionRow) -> TranscriptionRecord:
         called_at=row.called_at,
         input_tokens=row.input_tokens,
         output_tokens=row.output_tokens,
+        call_duration_seconds=row.call_duration_seconds,
     )
 
 

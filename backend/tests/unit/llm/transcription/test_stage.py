@@ -393,3 +393,19 @@ async def test_output_the_score_model_rejects_on_the_last_attempt_is_invalid_out
 
     with pytest.raises(InvalidLlmOutputError, match="score model"):
         await run_transcription_stage(request=request, client=client)
+
+
+async def test_provenance_records_how_long_the_successful_call_took(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The clock is read once before and once after the call.
+    clock_readings = iter([100.0, 112.5])
+    monkeypatch.setattr(
+        "app.llm.transcription.stage.time.perf_counter", lambda: next(clock_readings)
+    )
+    client = ScriptedLlmClient(outcomes=[valid_response()])
+    request = page_request(budget=roomy_budget(), settings=stage_settings())
+
+    stored = await run_transcription_stage(request=request, client=client)
+
+    assert stored.provenance.call_duration_seconds == 12.5

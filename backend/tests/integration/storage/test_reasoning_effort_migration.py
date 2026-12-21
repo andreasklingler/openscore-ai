@@ -16,6 +16,9 @@ from tests.sample_transcriptions import sample_cache_key
 
 REVISION_BEFORE_REASONING_EFFORT = "0006"
 REVISION_WITH_REASONING_EFFORT = "0007"
+# The repository reads every column of the current table, so reading through it needs the
+# latest revision, not only the one that added the effort.
+LATEST_REVISION = "head"
 
 
 @pytest.fixture
@@ -65,7 +68,7 @@ def test_upgrade_keeps_answers_stored_without_an_effort_findable(
     command.upgrade(config=alembic_config, revision=REVISION_BEFORE_REASONING_EFFORT)
     insert_transcription_stored_without_effort(engine)
 
-    command.upgrade(config=alembic_config, revision=REVISION_WITH_REASONING_EFFORT)
+    command.upgrade(config=alembic_config, revision=LATEST_REVISION)
 
     with Session(engine) as session:
         record = StoredTranscriptionRepository(session=session).find_transcription(

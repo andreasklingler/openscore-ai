@@ -71,6 +71,7 @@ def transcription_record_from_result(
         called_at=provenance.timestamp,
         input_tokens=provenance.input_tokens,
         output_tokens=provenance.output_tokens,
+        call_duration_seconds=provenance.call_duration_seconds,
     )
 
 
@@ -101,6 +102,7 @@ def transcription_result_from_record(*, record: TranscriptionRecord) -> StoredTr
         timestamp=record.called_at,
         input_tokens=record.input_tokens,
         output_tokens=record.output_tokens,
+        call_duration_seconds=record.call_duration_seconds,
     )
     return StoredTranscription(
         output=output, schema_version=cache_key.schema_version, provenance=provenance

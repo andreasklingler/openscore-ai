@@ -7,6 +7,7 @@ Looking up and storing results is the transcription service's job.
 """
 
 import logging
+import time
 from asyncio import sleep
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -104,6 +105,14 @@ class _Attempt:
     page_request: PageTranscriptionRequest
     llm_request: LlmRequest
     attempt_number: int
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _TimedResponse:
+    """A successful answer together with how long the call took."""
+
+    response: LlmResponse
+    call_duration_seconds: float
 
 
 async def run_transcription_stage(
@@ -220,12 +229,14 @@ async def _run_attempt(*, attempt: _Attempt, client: LlmClient) -> StoredTranscr
     """Call the model once, record the tokens and validate the output."""
     _log_attempt_start(attempt=attempt)
     budget = attempt.page_request.budget
+    call_started_at = time.perf_counter()
     try:
         response = await client.complete(request=attempt.llm_request)
     except LlmCallError as error:
         budget.record_usage(usage=error.usage)
         _log_attempt_outcome(attempt=attempt, outcome=type(error).__name__)
         raise
+    call_duration_seconds = time.perf_counter() - call_started_at
     budget.record_usage(usage=response.usage)
     try:
         output = page_output_from_text(output_text=response.output_text)
@@ -234,7 +245,11 @@ async def _run_attempt(*, attempt: _Attempt, client: LlmClient) -> StoredTranscr
         raise
     _log_attempt_outcome(attempt=attempt, outcome=SUCCESS_OUTCOME)
     provenance = _provenance_of_response(
-        llm_request=attempt.llm_request, response=response, client=client
+        llm_request=attempt.llm_request,
+        timed_response=_TimedResponse(
+            response=response, call_duration_seconds=call_duration_seconds
+        ),
+        client=client,
     )
     return StoredTranscription(
         output=output, schema_version=PAGE_TRANSCRIPTION_SCHEMA_VERSION, provenance=provenance
@@ -242,16 +257,18 @@ async def _run_attempt(*, attempt: _Attempt, client: LlmClient) -> StoredTranscr
 
 
 def _provenance_of_response(
-    *, llm_request: LlmRequest, response: LlmResponse, client: LlmClient
+    *, llm_request: LlmRequest, timed_response: _TimedResponse, client: LlmClient
 ) -> LlmCallProvenance:
-    """Record which provider, model and prompt produced the response, when and for how much."""
+    """Record which provider, model and prompt answered, when, how fast and for how much."""
+    usage = timed_response.response.usage
     return LlmCallProvenance(
         provider=client.provider,
         model=llm_request.model,
         prompt_version=llm_request.prompt_version,
         timestamp=datetime.now(tz=UTC),
-        input_tokens=response.usage.input_tokens,
-        output_tokens=response.usage.output_tokens,
+        input_tokens=usage.input_tokens,
+        output_tokens=usage.output_tokens,
+        call_duration_seconds=timed_response.call_duration_seconds,
     )
 
 

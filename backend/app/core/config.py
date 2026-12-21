@@ -7,7 +7,7 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, SecretStr, field_validator
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ENVIRONMENT_VARIABLE_PREFIX = "OPENSCORE_"
@@ -84,6 +84,18 @@ class LogFormat(StrEnum):
     JSON = "json"
 
 
+class ModelPrice(BaseModel):
+    """What a model costs per million tokens, in US dollars, from the provider's price list.
+
+    Output tokens include the reasoning tokens of a reasoning model, which are billed as output.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    input_usd_per_million_tokens: float = Field(ge=0)
+    output_usd_per_million_tokens: float = Field(ge=0)
+
+
 class AppSettings(BaseSettings):
     """All settings of the backend.
 
@@ -137,6 +149,10 @@ class AppSettings(BaseSettings):
     transcription_retry_base_delay_seconds: float = Field(
         default=DEFAULT_TRANSCRIPTION_RETRY_BASE_DELAY_SECONDS, ge=0
     )
+    # Prices per model name, for the cost per page in the evaluation report. Prices change, so
+    # nothing is assumed: a model without a price gets no cost ("n/a"). Set as JSON, e.g.
+    # {"gpt-6.2-sol": {"input_usd_per_million_tokens": 2, "output_usd_per_million_tokens": 10}}.
+    llm_model_prices: dict[str, ModelPrice] = Field(default_factory=dict[str, ModelPrice])
     # Tokens one sheet may use in total, failed attempts included.
     sheet_token_limit: int = Field(default=DEFAULT_SHEET_TOKEN_LIMIT, gt=0)
     # Tokens one page retry may use, failed attempts included. A retry has its own budget,
