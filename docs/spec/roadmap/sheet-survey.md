@@ -83,7 +83,7 @@ flowchart TD
   versioned prompt (`llm/prompts/survey/v1.md`), settings
   `OPENSCORE_SURVEY_MODEL`, `_REASONING_EFFORT`, `_MAX_OUTPUT_TOKENS`,
   `_TIMEOUT_SECONDS`, a stored result under its own cache key (image hash,
-  provider, model, prompt and schema version, reasoning effort), recorded
+  provider, model, temperature, prompt and schema version, reasoning effort), recorded
   provenance, and its tokens count toward the job's `SheetBudget`.
 - **Confirm.** The upload page shows the survey: metadata (editable) and the
   part list (rename, mark as "skip"). **The job need not wait:** at upload the
@@ -128,8 +128,16 @@ sings it (Andreas, 2026-12-21):
   score (choir staves under the wind and brass staves, for example), with a
   low confidence; the confirm step shows that guess for the user to correct.
 - The `Score` takes it as two new optional fields, `Part.voice_type` and
-  `Part.instrument` (additive). The voice range check uses `Part.voice_type`
-  when it is set, and the part name otherwise. Transposition per instrument
+  `Part.instrument` (additive, at most one of them set). The voice range
+  check uses `Part.voice_type` when it is set; it falls back to the part name
+  only when neither field is set, so a "Bass clarinet" never gets choir
+  ranges.
+- **Survey vs layout.** The survey describes the staves of the first system
+  on the first page where staves are found. When its part count equals the
+  layout's staves per system, the survey's names, voices and instruments win
+  over labels read per page. When the counts differ, the survey's parts are
+  not used (the layout and page labels decide, as in v2) and a score-level
+  issue says so; its metadata is still used. Transposition per instrument
   stays in [v7](v7-instruments.md); the field is ready for it.
 - Export writes the instrument as the MusicXML `score-instrument` and the
   matching General MIDI program, so a clarinet part plays as a clarinet.
@@ -143,6 +151,9 @@ sings it (Andreas, 2026-12-21):
 | date or year | "1891" | new optional `Score.date_text`, kept as written (sheets write "Ostern 1891") |
 | other text (opus, dedication, copyist) | | new optional `Score.other_credits`, a tuple of `CreditText(label, text)` |
 
+- **Survey add-on scope:** the survey packages fill only title, composer and
+  `date_text` (all exist). Subtitle, lyricist, arranger, other credits and
+  `SetScoreMetadata` come later (v2.x).
 - All new fields are optional with empty defaults (additive). Export writes
   them to MusicXML `work`, `identification` and `credit`.
 - `score_metadata_from_survey` (and from v2 `score_metadata_from_page_output`)
@@ -195,10 +206,10 @@ field.
 ## Where it fits
 
 Work packages: [survey packages](v2-work-packages.md#add-on-sheet-survey)
-(50 to 57), after the v2 pipeline switch.
+(50 to 59), after the v2 pipeline switch.
 
 - **v2** ([work packages](v2-work-packages.md)): metadata from the normal
   reading, parallel page reading, timing in the benchmark.
-- **v2 add-on** (packages 50 to 57): the survey with parts and instruments,
+- **v2 add-on** (packages 50 to 59): the survey with parts and instruments,
   skipped parts, the confirm step.
 - **v4:** reading presets.

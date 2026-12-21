@@ -113,7 +113,7 @@ sheets with answer keys from Andreas, against the
 measures whole-page reading, staff detection (staff and measure counts
 against the answer keys, [A2](assumptions.md)), part mapping (A3) and the
 alignment check (A4). Its numbers decide the v2.x list: system crops (A1),
-double reading (A8), the sheet survey, and the layout fix in the review.
+double reading (A8) and the layout fix in the review.
 
 ## Add-on: sheet survey
 
@@ -125,26 +125,29 @@ evaluation run.
 
 ```mermaid
 flowchart TD
-    s1[Survey wave 1<br/>50 Survey output and prompt, 52 Music pages]
-    s2[Survey wave 2<br/>51 Survey stage]
-    s3[Survey wave 3<br/>53 Survey in the worker, after 37;<br/>56 Survey in the evaluation]
-    s4[Survey wave 4<br/>54 Confirm step API]
-    s5[Survey wave 5<br/>55 Skipped parts, 57 Confirm screen]
+    s1[Survey wave 1<br/>50 Survey output and prompt]
+    s2[Survey wave 2<br/>51 Survey stage, 52 Voice and instrument on parts]
+    s3[Survey wave 3, after 37<br/>53 Survey in the worker, 54 Instruments in the export,<br/>59 Survey in the evaluation]
+    s4[Survey wave 4<br/>55 Reading choice and resume]
+    s5[Survey wave 5<br/>56 Confirm step API, 58 Skipped parts]
+    s6[Survey wave 6<br/>57 Confirm screen]
 
-    s1 --> s2 --> s3 --> s4 --> s5
+    s1 --> s2 --> s3 --> s4 --> s5 --> s6
 ```
 
 | # | Package | Implements | Needs |
 |---|---|---|---|
-| 50 | **Survey output and prompt**: `SheetSurveyOutput` (metadata, `SurveyPartOutput` per staff position with label, performer kind, voice type, instrument, clef, confidence; features), prompt `survey/v1`, `Instrument` StrEnum, `SheetSurvey`/`SurveyPart` and `sheet_survey_from_output` | [parts and instruments](sheet-survey.md#parts-and-instruments), [model levels](sheet-survey.md#model-levels) | 40, 43 |
-| 51 | **Survey stage**: one call on the first music page with `OPENSCORE_SURVEY_*` settings (model, reasoning effort, token limit, timeout), retries like transcription, tokens count toward the `SheetBudget`; stored result under its own cache key (`stored_surveys` table, migration) | [the spec](sheet-survey.md#the-spec), [transcription module](../modules/transcription.md#transcription-stage) | 50 |
-| 52 | **Music pages**: `music_pages_from_layouts` (pages where `find_staves` finds no staff hold no music); such pages are skipped by the reading and shown as "no music" | [the spec](sheet-survey.md#the-spec) | 31 |
-| 53 | **Survey in the worker**: new `JobState.surveying` after preparation; layout and survey run before reading; parts take name, `voice_type` and `instrument` from the survey (new optional `Part.voice_type`, `Part.instrument`, stored score round trip); `score_metadata_from_survey` wins over page metadata; voice range check uses `Part.voice_type`; export writes instrument and MIDI program | [parts and instruments](sheet-survey.md#parts-and-instruments), [metadata](sheet-survey.md#metadata) | 37, 51, 52 |
-| 54 | **Confirm step API**: upload flag `check_parts_first`; `JobState.awaiting_choice` (holds no worker, no recovery needed); `GET /jobs/{id}/survey`; `POST /jobs/{id}/reading-choice` with `ReadingChoiceRequest` (part names, voice or instrument, parts to skip, metadata); `reading_choice_from_request`; reading starts after the choice | [the spec](sheet-survey.md#the-spec), [jobs and storage](../modules/jobs-and-storage.md) | 53 |
-| 55 | **Skipped parts**: `reading_scope_from_choice`; the prompt names the staves to leave out; `reading_scope` in `TranscriptionCacheKey` (migration); skipped parts are absent from the score and the export | [the spec](sheet-survey.md#the-spec) | 54 |
-| 56 | **Survey in the evaluation**: answer keys' part names and instruments compared with the survey; report gives metadata and part list accuracy (assumption A15) | [assumptions](assumptions.md) | 44, 51 |
-| 57 | **Confirm screen**: on the start page, a tick "check parts first" at upload; a job in `awaiting_choice` opens a screen with metadata and the part list (name, voice or instrument, skip), pre-filled from the survey, and a "Start reading" button | [the spec](sheet-survey.md#the-spec), [visual design](../visual-design.md) | 54 |
+| 50 | **Survey output and prompt**: `SheetSurveyOutput` (metadata: title, composer, date; `SurveyPartOutput` per staff position with label, performer kind, voice type, instrument, clef, confidence; features), prompt `survey/v1`, `Instrument` StrEnum, `SheetSurvey`/`SurveyPart` and `sheet_survey_from_output` (AI output only; which page was surveyed is the caller's input) | [parts and instruments](sheet-survey.md#parts-and-instruments), [model levels](sheet-survey.md#model-levels) | 40, 43 |
+| 51 | **Survey stage**: one call with `OPENSCORE_SURVEY_*` settings (model, reasoning effort, token limit, timeout), bounded retries, tokens count toward the `SheetBudget`; stored under its own cache key (with temperature) in a `stored_surveys` table (migration) | [the spec](sheet-survey.md#the-spec), [jobs and storage](../modules/jobs-and-storage.md#data), [transcription module](../modules/transcription.md#transcription-stage) | 50 |
+| 52 | **Voice and instrument on parts**: optional `Part.voice_type` and `Part.instrument` (at most one set), stored score round trip; voice range check uses `voice_type`, name fallback only when neither is set | [score model module](../modules/score-model.md), [rule checks](../modules/rule-checks.md), [parts and instruments](sheet-survey.md#parts-and-instruments) | 50 |
+| 53 | **Survey in the worker**: `JobState.surveying` (migration, a running and recovered state with the recovery limit, frontend label and tone); surveys the first page where `find_staves` finds staves (page 1 if none); `jobs.survey_key` links the job to its survey; parts take names, voices and instruments from the survey when part counts match, else a score-level issue; survey metadata wins | [parts and instruments](sheet-survey.md#parts-and-instruments), [jobs and storage](../modules/jobs-and-storage.md#worker) | 37, 51, 52 |
+| 54 | **Instruments in the export**: MusicXML `score-instrument` and the General MIDI program per part, from `Part.instrument` (voices keep the choir program) | [export module](../modules/export.md) | 42, 52 |
+| 55 | **Reading choice and resume**: upload flag `check_parts_first` (job column); `JobState.awaiting_choice` (migration, frontend label and tone, holds no worker, not recovered); `reading_choices` table; the worker claims an `awaiting_choice` job once its choice is stored and reads with it | [jobs and storage](../modules/jobs-and-storage.md) | 53 |
+| 56 | **Confirm step API**: `GET /jobs/{id}/survey`; `POST /jobs/{id}/reading-choice` with `ReadingChoiceRequest` (part names, voice or instrument, staff positions to skip, metadata) and `reading_choice_from_request`; 409 when the job is not waiting | [the spec](sheet-survey.md#the-spec), [jobs and storage](../modules/jobs-and-storage.md#api) | 55 |
+| 57 | **Confirm screen**: the tick "check parts first" at upload; a job in `awaiting_choice` opens a screen with metadata and the part list (name, voice or instrument, skip), pre-filled from the survey, and a "Start reading" button | [the spec](sheet-survey.md#the-spec), [visual design](../visual-design.md) | 56 |
+| 58 | **Skipped parts**: `reading_scope_from_choice` keyed on staff positions (part ids stay positional, so a skipped P3 is just absent); the prompt names the staves to leave out as a parameter; `reading_scope` in `TranscriptionCacheKey` and the page retry's key (migration); padding, part assignment and the staff-count issue ignore skipped positions | [the spec](sheet-survey.md#the-spec), [transcription module](../modules/transcription.md#what-is-stored) | 55 |
+| 59 | **Survey in the evaluation**: the survey runs on each evaluation sheet; part names and instruments come from the answer key's MusicXML (`part-name`, `score-instrument`); the report gives metadata and part list accuracy (assumption A15) | [evaluation module](../modules/evaluation.md), [assumptions](assumptions.md) | 44, 51 |
 
-The voice or instrument of each part is shown in the review title row and
-written to the export from 53 on; Andreas can test the survey without the
-confirm step as soon as 53 is merged.
+The voice or instrument of each part reaches the score and the export with
+53 and 54; Andreas can test the survey without the confirm step as soon as
+both are merged.
