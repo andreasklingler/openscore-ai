@@ -145,6 +145,28 @@ def test_settings_read_an_empty_temperature_as_not_sent(monkeypatch: pytest.Monk
     assert settings.transcription_temperature is None
 
 
+@pytest.mark.parametrize("empty_key", ["", "   "])
+def test_settings_read_an_empty_api_key_as_no_key(
+    monkeypatch: pytest.MonkeyPatch, empty_key: str
+) -> None:
+    monkeypatch.setenv("OPENSCORE_OPENAI_API_KEY", empty_key)
+
+    settings = AppSettings()
+
+    assert settings.openai_api_key is None
+
+
+def test_settings_read_the_api_key_line_left_empty_in_dotenv_as_no_key(
+    monkeypatch: pytest.MonkeyPatch, working_directory_without_settings: Path
+) -> None:
+    monkeypatch.delenv("OPENSCORE_OPENAI_API_KEY", raising=False)
+    (working_directory_without_settings / ".env").write_text("OPENSCORE_OPENAI_API_KEY=\n")
+
+    settings = AppSettings()
+
+    assert settings.openai_api_key is None
+
+
 def test_settings_default_to_the_first_guess_rule_check_thresholds() -> None:
     settings = AppSettings()
 
