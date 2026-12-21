@@ -1,5 +1,6 @@
 """The transcription service reads several pages of a sheet at once, within its limits."""
 
+import asyncio
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from uuid import UUID
@@ -10,6 +11,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.core.config import AppSettings
 from app.domain.jobs import JobId, PageFailureReason
 from app.domain.pages import FailedPage, TranscribedPage
+from app.llm.client import LlmProvider, LlmRequest, LlmResponse
 from app.llm.transcription.settings import TranscriptionSettings
 from app.llm.transcription.sheet_budget import InMemorySheetBudget
 from app.services.sheet_transcription import (
@@ -19,7 +21,7 @@ from app.services.sheet_transcription import (
 )
 from app.storage.database import create_database_engine, create_session_factory
 from tests.overlapping_llm_client import OverlappingLlmClient
-from tests.scripted_llm_client import SCRIPTED_TOKENS_PER_CALL
+from tests.scripted_llm_client import SCRIPTED_TOKENS_PER_CALL, one_note_page_response
 
 pytestmark = pytest.mark.anyio
 
@@ -32,6 +34,7 @@ SETTINGS = TranscriptionSettings(
     retry_base_delay_seconds=0,
 )
 PARALLEL_PAGES = 3
+TEST_TIMEOUT_SECONDS = 5
 
 
 @pytest.fixture
@@ -135,3 +138,51 @@ async def test_the_budget_is_exceeded_by_no_more_than_the_calls_already_running(
         FailedPage(page_number=4, reason=PageFailureReason.BUDGET_EXCEEDED),
         FailedPage(page_number=5, reason=PageFailureReason.BUDGET_EXCEEDED),
     )
+
+
+@dataclass(kw_only=True)
+class ClientThatBreaksOnOnePage:
+    """Answers the image "answered", breaks on "broken" and never answers any other image."""
+
+    cancelled_images: list[bytes] = field(default_factory=list[bytes])
+
+    @property
+    def provider(self) -> LlmProvider:
+        return LlmProvider.OPENAI
+
+    async def complete(self, *, request: LlmRequest) -> LlmResponse:
+        image = request.page_image.data
+        if image == b"answered":
+            return one_note_page_response()
+        if image == b"broken":
+            message = "not a page reading error"
+            raise OSError(message)
+        try:
+            await asyncio.Event().wait()
+        except asyncio.CancelledError:
+            self.cancelled_images.append(image)
+            raise
+        return one_note_page_response()
+
+
+async def test_an_unexpected_error_ends_the_sheet_but_keeps_the_answers_already_received(
+    session_factory: sessionmaker[Session],
+) -> None:
+    breaking_client = ClientThatBreaksOnOnePage()
+    breaking_service = SheetTranscriptionService(
+        client=breaking_client, session_factory=session_factory
+    )
+
+    async with asyncio.timeout(TEST_TIMEOUT_SECONDS):
+        with pytest.raises(OSError, match="not a page reading error"):
+            await breaking_service.transcribe_sheet_pages(
+                request=sheet_request(image_texts=["answered", "endless", "broken"])
+            )
+
+    assert breaking_client.cancelled_images == [b"endless"]
+    second_client = OverlappingLlmClient()
+    second_service = SheetTranscriptionService(
+        client=second_client, session_factory=session_factory
+    )
+    await second_service.transcribe_sheet_pages(request=sheet_request(image_texts=["answered"]))
+    assert second_client.requests == []

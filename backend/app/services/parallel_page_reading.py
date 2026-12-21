@@ -39,13 +39,15 @@ async def results_of_parallel_readings[PageResult](
     """Run the readings together and return their results in the order given.
 
     If a reading raises, the others are cancelled and that error is raised as it is, not
-    wrapped in an `ExceptionGroup`, so callers handle and log the real error type.
+    wrapped in an `ExceptionGroup`, so callers handle and log the real error type. A reading
+    that waited for the failed one's place may still start just before it is cancelled.
     """
     try:
         async with asyncio.TaskGroup() as task_group:
             reading_tasks = [task_group.create_task(reading) for reading in readings]
     except ExceptionGroup as error_group:
         first_error = error_group.exceptions[0]
-        # `from None`: the group only wraps this same error.
+        # Only the first error is reported: any other came while the sheet was already ending.
+        # `from None`: the group would only repeat the error.
         raise first_error from None
     return tuple(task.result() for task in reading_tasks)

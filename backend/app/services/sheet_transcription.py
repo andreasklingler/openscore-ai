@@ -261,7 +261,7 @@ class _SheetReading:
 
 
 class SheetTranscriptionService:
-    """Reads sheets page by page with one AI client and the store of AI results."""
+    """Reads the pages of sheets, each in its own AI call, and keeps the AI results."""
 
     def __init__(self, *, client: LlmClient, session_factory: sessionmaker[Session]) -> None:
         """Read with `client`; find and store AI results through sessions from `session_factory`.
