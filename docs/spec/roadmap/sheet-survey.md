@@ -96,8 +96,8 @@ flowchart TD
   a preset). Both are part of the stored-result cache key (a new
   `reading_scope` field: preset name and the sorted staff positions to read;
   part ids are assigned only after reading), so a page read
-  with another scope is never answered from the wrong stored result. A later
-  change of the choice re-reads the pages whose scope changed.
+  with another scope is never answered from the wrong stored result. Changing
+  the choice after reading has started comes later (v2.x).
 - **Skipped parts** are not read at all: on a full score with 8 staves,
   reading only the 4 choir staves roughly halves the output. This works from
   v2 on.
@@ -135,7 +135,7 @@ sings it (Andreas, 2026-12-21):
   only when neither field is set, so a "Bass clarinet" never gets choir
   ranges.
 - **Who wins.** The user's confirmed choice wins over the survey, and the
-  survey wins over labels read per page; `score_parts_from_choice` and
+  survey wins over labels read per page; `score_parts_and_metadata_from_choice` and
   `score_metadata_from_survey` apply this at assembly.
 - **Survey vs layout.** The survey describes the staves of the first system
   on the first page where staves are found. When its part count equals the
@@ -204,7 +204,7 @@ are expected to save less (5 to 15%), which is measured in v4.
 | Choice | `ReadingChoice` (preset, parts to read, edited metadata) | dataclass |
 
 Conversions: `sheet_survey_from_output`, `reading_choice_from_request`,
-`score_metadata_from_survey`, and `reading_scope_from_choice`, which the
+`score_metadata_from_survey`, `score_parts_and_metadata_from_choice`, and `reading_scope_from_choice`, which the
 transcription stage's request (`PageTranscriptionRequest`) gains as a new
 field.
 
