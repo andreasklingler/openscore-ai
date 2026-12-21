@@ -1,0 +1,109 @@
+"""Draw simple synthetic pages for image analysis tests: staves, note heads and stems.
+
+Pages are drawn, never taken from real sheets, so no sheet contents end up in the tests.
+Positions follow `staff_position`: 0 is the bottom line, 1 the space above, 8 the top line.
+"""
+
+import io
+from dataclasses import dataclass
+
+import numpy as np
+from PIL import Image
+
+from app.imaging.note_heads import PixelBox
+from app.imaging.page_pixels import GrayPixels, InkMask
+
+PAPER = 255
+PEN = 20
+LINE_GAP = 20
+LINE_THICKNESS = 2
+STEM_LENGTH_IN_SPACES = 3
+HEAD_HALF_WIDTH = 13
+HEAD_HALF_HEIGHT = 9
+RING_THICKNESS = 3
+STEM_THICKNESS = 2
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class DrawnStaff:
+    """Where a staff was drawn.
+
+    Attributes:
+        top_line_y: The height of the top line at the left edge, in pixels.
+        slope: How many pixels the lines drop per pixel to the right.
+    """
+
+    top_line_y: int
+    slope: float = 0.0
+
+    def bottom_line_y_at(self, x: float) -> float:
+        return self.top_line_y + 4 * LINE_GAP + self.slope * x
+
+    def y_of_position(self, *, position: float, x: float) -> float:
+        return self.bottom_line_y_at(x) - position * LINE_GAP / 2
+
+
+def blank_page(*, width: int = 1200, height: int = 600) -> GrayPixels:
+    return np.full((height, width), PAPER, dtype=np.uint8)
+
+
+STAFF_LEFT = 40
+STAFF_RIGHT = 1160
+
+
+def draw_staff(*, page: GrayPixels, staff: DrawnStaff) -> None:
+    for line_index in range(5):
+        for x in range(STAFF_LEFT, STAFF_RIGHT):
+            line_y = round(staff.top_line_y + line_index * LINE_GAP + staff.slope * x)
+            page[line_y : line_y + LINE_THICKNESS, x] = PEN
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class DrawnNote:
+    """A note to draw: a head at a staff position with a stem going up.
+
+    Attributes:
+        x: The head's horizontal center, in pixels.
+        position: The head's staff position; halves lie between a line and a space.
+        is_hollow: A ring (half or whole note) instead of a filled head.
+    """
+
+    x: int
+    position: float
+    is_hollow: bool = False
+
+
+def draw_note(*, page: GrayPixels, staff: DrawnStaff, note: DrawnNote) -> PixelBox:
+    """Draw the note and return its box, as the AI would give it."""
+    x = note.x
+    position = note.position
+    is_hollow = note.is_hollow
+    center_y = staff.y_of_position(position=position, x=x)
+    rows, columns = np.ogrid[: page.shape[0], : page.shape[1]]
+    distance = ((columns - x) / HEAD_HALF_WIDTH) ** 2 + ((rows - center_y) / HEAD_HALF_HEIGHT) ** 2
+    inside_head = distance <= 1
+    if is_hollow:
+        inner_distance = ((columns - x) / (HEAD_HALF_WIDTH - RING_THICKNESS)) ** 2 + (
+            (rows - center_y) / (HEAD_HALF_HEIGHT - RING_THICKNESS)
+        ) ** 2
+        inside_head &= inner_distance > 1
+    page[inside_head] = PEN
+    stem_x = x + HEAD_HALF_WIDTH - STEM_THICKNESS
+    stem_top = round(center_y - STEM_LENGTH_IN_SPACES * LINE_GAP)
+    page[stem_top : round(center_y), stem_x : stem_x + STEM_THICKNESS] = PEN
+    return PixelBox(
+        left=x - HEAD_HALF_WIDTH,
+        top=stem_top,
+        right=x + HEAD_HALF_WIDTH + 1,
+        bottom=round(center_y + HEAD_HALF_HEIGHT) + 1,
+    )
+
+
+def ink_of(page: GrayPixels) -> InkMask:
+    return page < PAPER // 2
+
+
+def png_of(page: GrayPixels) -> bytes:
+    buffer = io.BytesIO()
+    Image.fromarray(page).save(buffer, format="PNG")
+    return buffer.getvalue()

@@ -1,0 +1,103 @@
+# Module: note head check
+
+[Back to overview](../README.md) · Stage: [Rule checks](../stages/4-rule-checks.md) · Related: [rule checks module](rule-checks.md), [review module](review.md)
+
+The AI sometimes reads a note one line or space too high or too low, and
+handwritten heads often sit half on a line. This review layer measures every
+note head on the page image with plain image analysis (no AI, no cost) and
+flags notes whose head sits elsewhere than their pitch says. It never changes a
+note: the user decides, as for every other issue. Asked for by Andreas after
+the first test sheets (2026-12-21).
+
+## Parts
+
+```mermaid
+flowchart TD
+    service[Review service]
+    cache[PageAnalysisCache<br/>services/]
+    analyze[Page analysis<br/>ink + staves<br/>imaging/]
+    layer[NoteHeadPositionLayer<br/>imaging/]
+    measure[Measure head<br/>in the note's box]
+    issues[/ReviewIssue list/]
+
+    service -- "page image hashes" --> cache --> analyze
+    service -- "score, analyzed pages" --> layer --> measure --> issues
+```
+
+- `app/imaging/` is a new layer: pure functions on numpy arrays, no I/O. It
+  imports `domain` only; only `services` imports it.
+  - `page_pixels.py`: decode the PNG, ink mask by Otsu's threshold.
+  - `staff_lines.py`: `find_staves(ink)`. The page is cut into 12 vertical
+    strips; runs of rows that are at least 35% ink are line rows, minus runs
+    more than twice as thick as the usual one (beams); five rows one usual gap
+    apart form a staff (strokes between the lines are skipped). Each staff
+    keeps its line heights per strip, so slanted and curved lines are
+    followed; a strip off the robust straight line through the others by half
+    a space or more (a stroke taken for a line) is left out for that staff.
+  - `note_heads.py`: `staff_of_box` (the staff within six ledger lines of the
+    box; when two reach it, the one whose lines the box lies on, else none)
+    and `measured_staff_position(ink, staff, box)`: inside the AI's box,
+    widened by a quarter space, staff and ledger line pixels with no ink right
+    above or below are cleared, columns taller than 1.5 spaces (stems, bar
+    lines) are cleared, and the largest ink shape is the head. Its rows at
+    least half a space wide give the head's top and bottom; the center, in
+    half spaces above the bottom line, is the measured staff position (same
+    scale as `staff_position`). None when the box holds no head-sized shape or
+    a second shape at least half as large.
+  - `note_head_check.py`: the layer. For each note with a clef in force
+    (effective signatures, so `treble_octave_down` counts), it compares the
+    measured position with `staff_position(pitch, clef)`.
+- `services/page_analysis_cache.py`: analyzed pages by image hash, in memory,
+  least recently used dropped after 64 pages; the ink is kept bit-packed. Only
+  pages in the score are analyzed. A
+  page image never changes for its hash, so entries never go stale. Loading
+  and measuring run in worker threads, off the event loop.
+
+## Findings
+
+| Distance between measured and read position | Message | Suggested fix |
+|---|---|---|
+| below `unclear_distance` (0.4) | none | |
+| from 0.4 to below `wrong_position_distance` (0.75) | the head lies between two lines or spaces | the neighbouring position on the measured side |
+| 0.75 and more | the head sits where another pitch is written | the nearest measured position |
+
+- Check name `note_head_position`, level element, finding key `position` for
+  both findings. The key never contains a pitch, so the issue keeps its id when
+  the pitch changes: after an accept or a keep, the decision hides it for good.
+- The suggested pitch takes letter and octave from the position and the clef,
+  and the alteration from the key signature in force
+  (`pitch_at_staff_position` in `domain/score/staff_position.py`). Accidentals
+  written in the measure are not measured (v1).
+- Skipped rather than guessed: notes without a clef in force, notes on a page
+  whose image is missing or unreadable (logged as a warning), notes outside
+  every staff, and boxes without exactly one head.
+
+## Settings
+
+`OPENSCORE_REVIEW_NOTE_HEAD_CHECK_ENABLED` (true),
+`OPENSCORE_REVIEW_NOTE_HEAD_UNCLEAR_DISTANCE` (0.4),
+`OPENSCORE_REVIEW_NOTE_HEAD_WRONG_POSITION_DISTANCE` (0.75), grouped with the
+rule check settings in `ReviewCheckSettings`.
+
+## Tuning and open points
+
+- The AI's boxes are rough, so false flags are the main risk. The thresholds
+  are first guesses from the first test sheets (bar 13 of test set 1 measures
+  0.05, the AI read -1). They are tuned on the evaluation set with a measure of
+  their own, not `flagged_issue_count` (which counts rule check issues per
+  sheet). Per aligned note pair of the evaluation comparison, a flagged note is
+  a **hit** when its pitch differs from the answer key and a **false flag**
+  when it matches; a note that differs and is not flagged is a **miss**. For
+  each threshold pair the runner reports hits, false flags and misses, and the
+  pair with the most hits at a false-flag share below one in five is chosen.
+  This needs the evaluation runner (`evaluation/run_evaluation.py`, not built
+  yet) to run this layer and keep per-note flags; it is added there, and
+  `evaluation.md` names the measure.
+- Box precision on real readings is not measured yet; if boxes often miss the
+  head, the layer finds nothing rather than wrong things.
+- Not measured yet: accidentals, chords, notes with two heads in one box.
+- Several staves per part (piano, grand staff, later versions): the staff is
+  chosen by geometry, the clef by the voice's staff number. A box between two
+  staves that both reach it is skipped, but a note with many ledger lines can
+  still be measured against the other staff. Before parts get more than one
+  staff, the layer must match the measured staff with the voice's staff.

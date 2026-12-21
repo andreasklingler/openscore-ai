@@ -57,6 +57,7 @@ openscore-ai/
 │   │   ├── services/    use cases: orchestrate domain + adapters
 │   │   ├── llm/         provider clients, prompts, review stages
 │   │   ├── exporters/   one module per export format
+│   │   ├── imaging/     image analysis on page images (numpy, pure, no I/O)
 │   │   ├── storage/     repositories: database and files
 │   │   └── evaluation/  accuracy runs on the evaluation set (command line only)
 │   └── tests/
@@ -71,7 +72,7 @@ openscore-ai/
         └── lib/         framework-free helpers
 ```
 
-Dependency direction (backend): `api -> services -> domain`; `services -> llm, exporters, storage`; `llm, exporters, storage -> domain`; `evaluation -> services, llm, storage, domain`, and nothing imports `evaluation`. `domain` imports nothing from the other layers. (layered, lightweight; not full hexagonal)
+Dependency direction (backend): `api -> services -> domain`; `services -> llm, exporters, storage, imaging`; `llm, exporters, storage, imaging -> domain`; `imaging` imports nothing from `llm`, `storage` or `api`; `evaluation -> services, llm, storage, domain`, and nothing imports `evaluation`. `domain` imports nothing from the other layers. (layered, lightweight; not full hexagonal)
 
 Architecture decisions that are hard to reverse get a short ADR in `docs/adr/`.
 

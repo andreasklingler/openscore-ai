@@ -5,6 +5,8 @@ version (they are pure and fast), adds one page issue per page missing from the 
 hides the issues that have a decision. Only score versions and decisions are stored.
 """
 
+import logging
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import assert_never
 
@@ -41,12 +43,18 @@ from app.domain.score_versions import (
     next_score_version,
 )
 from app.exporters.music21_export import musicxml_from_score
+from app.imaging.note_head_check import NoteHeadCheckSettings, NoteHeadPositionLayer
+from app.imaging.page_analysis import AnalyzedPage
+from app.imaging.page_pixels import UnreadablePageImageError
 from app.services.job_service import JobWithPages
-from app.storage.file_store import FileStore
+from app.services.page_analysis_cache import PageAnalysisCache
+from app.storage.file_store import FileStore, StoredFileMissingError
 from app.storage.job_repository import JobRepository
 from app.storage.page_repository import PageKey, PageRepository
 from app.storage.review_decision_repository import ReviewDecisionRepository
 from app.storage.score_version_repository import ScoreVersionRepository
+
+logger = logging.getLogger(__name__)
 
 REVIEWABLE_JOB_STATES = frozenset({JobState.READY_FOR_REVIEW, JobState.RETRYING_PAGE})
 """States in which the review screen can show a job."""
@@ -108,6 +116,22 @@ class _StoredReviewInput:
     current_version: SavedScoreVersion
     missing_page_numbers: frozenset[int]
     decisions: tuple[RecordedDecision, ...]
+    page_image_hashes: Mapping[int, ContentHash]
+    """The image of each page that is in the score."""
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ReviewCheckSettings:
+    """How the review checks a score.
+
+    Attributes:
+        rule_checks: The rule check thresholds.
+        note_head_check: When a measured note head is flagged, or None to switch the note head
+            check off.
+    """
+
+    rule_checks: RuleCheckSettings
+    note_head_check: NoteHeadCheckSettings | None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -144,6 +168,26 @@ def rule_check_settings_from_app_settings(settings: AppSettings) -> RuleCheckSet
     )
 
 
+def note_head_check_settings_from_app_settings(
+    settings: AppSettings,
+) -> NoteHeadCheckSettings | None:
+    """Take the note head check thresholds from the app config; None if it is switched off."""
+    if not settings.review_note_head_check_enabled:
+        return None
+    return NoteHeadCheckSettings(
+        unclear_distance=settings.review_note_head_unclear_distance,
+        wrong_position_distance=settings.review_note_head_wrong_position_distance,
+    )
+
+
+def review_check_settings_from_app_settings(settings: AppSettings) -> ReviewCheckSettings:
+    """Take every review check setting from the app config."""
+    return ReviewCheckSettings(
+        rule_checks=rule_check_settings_from_app_settings(settings),
+        note_head_check=note_head_check_settings_from_app_settings(settings),
+    )
+
+
 class ReviewService:
     """Builds review states and loads the files the review screen shows."""
 
@@ -152,12 +196,13 @@ class ReviewService:
         *,
         session_factory: sessionmaker[Session],
         file_store: FileStore,
-        rule_check_settings: RuleCheckSettings,
+        check_settings: ReviewCheckSettings,
     ) -> None:
         """Use `session_factory` for the database, `file_store` for page images, and thresholds."""
         self._session_factory = session_factory
         self._file_store = file_store
-        self._rule_check_settings = rule_check_settings
+        self._check_settings = check_settings
+        self._page_analysis_cache = PageAnalysisCache(file_store=file_store)
 
     async def get_review_state(self, job_id: JobId) -> ReviewState:
         """Check the current score version and return its open issues in review order.
@@ -297,16 +342,51 @@ class ReviewService:
 
     async def _find_open_issues(self, stored_input: _StoredReviewInput) -> tuple[ReviewIssue, ...]:
         """Run the checks, add the page issues, hide decided issues and sort them."""
+        score = stored_input.current_version.score
         rule_check_layer = RuleCheckLayer(
-            settings=self._rule_check_settings,
+            settings=self._check_settings.rule_checks,
             failed_page_numbers=stored_input.missing_page_numbers,
         )
-        rule_check_issues = await rule_check_layer.run(stored_input.current_version.score)
+        rule_check_issues = await rule_check_layer.run(score)
+        note_head_issues = await self._note_head_issues(
+            score=score, page_image_hashes=stored_input.page_image_hashes
+        )
         page_issues = transcription_failed_issues(stored_input.missing_page_numbers)
         return open_issues_in_review_order(
-            issues=(*page_issues, *rule_check_issues),
+            issues=(*page_issues, *rule_check_issues, *note_head_issues),
             decided_issue_ids=decided_issue_ids(stored_input.decisions),
         )
+
+    async def _note_head_issues(
+        self, *, score: Score, page_image_hashes: Mapping[int, ContentHash]
+    ) -> tuple[ReviewIssue, ...]:
+        """Measure the note heads on the page images, unless the check is switched off."""
+        note_head_check_settings = self._check_settings.note_head_check
+        if note_head_check_settings is None:
+            return ()
+        analyzed_pages = await anyio.to_thread.run_sync(self._analyzed_pages, page_image_hashes)
+        note_head_layer = NoteHeadPositionLayer(
+            settings=note_head_check_settings, pages=analyzed_pages
+        )
+        return await note_head_layer.run(score)
+
+    def _analyzed_pages(
+        self, page_image_hashes: Mapping[int, ContentHash]
+    ) -> dict[int, AnalyzedPage]:
+        """Load and analyze each page image, from the cache where possible.
+
+        A page whose image is missing or unreadable is left out, so the note head check skips
+        its notes instead of failing the whole review state.
+        """
+        analyzed_pages: dict[int, AnalyzedPage] = {}
+        for page_number, image_hash in page_image_hashes.items():
+            try:
+                analyzed_pages[page_number] = self._page_analysis_cache.analyzed_page(image_hash)
+            except (StoredFileMissingError, UnreadablePageImageError) as error:
+                logger.warning(
+                    "Note head check skips page %d: %s", page_number, type(error).__name__
+                )
+        return analyzed_pages
 
     def _load_review_input(self, job_id: JobId) -> _StoredReviewInput:
         """Load the job, its current score version, missing pages and decisions in one session."""
@@ -317,11 +397,17 @@ class ReviewService:
             pages = PageRepository(session=session).list_pages(job_id)
             decisions = ReviewDecisionRepository(session=session).list_decisions(job_id)
         missing_page_numbers = page_numbers_missing_from_score(pages)
+        page_image_hashes = {
+            page.page_number: ContentHash(sha256_hex=page.image_sha256)
+            for page in pages
+            if page.page_number not in missing_page_numbers
+        }
         return _StoredReviewInput(
             job=job,
             current_version=current_version,
             missing_page_numbers=missing_page_numbers,
             decisions=decisions,
+            page_image_hashes=page_image_hashes,
         )
 
     def _save_decision(self, decision_to_save: _DecisionToSave) -> None:

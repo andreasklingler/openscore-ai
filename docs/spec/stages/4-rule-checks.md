@@ -38,3 +38,7 @@ flowchart TD
 
 The full v1 check list and thresholds are in the
 [rule checks module](../modules/rule-checks.md#v1-checks).
+
+Next to the rule checks, the [note head check](../modules/note-head-check.md)
+measures each note head on the page image and flags notes whose head sits on
+another line or space than their pitch says.

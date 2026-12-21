@@ -12,6 +12,8 @@ dependencies = [
     # Writes MusicXML and MIDI, and reads evaluation answer keys. Only
     # app/exporters/music21_export.py and app/evaluation/answer_key.py import it.
     "music21>=10.5",
+    # Image analysis of page images (app/imaging/): staff lines and note head positions.
+    "numpy>=2.0",
     "openai>=3.74",
     # Pinned: the renderer and the PNG encoder decide the page image bytes, whose hashes are
     # the cache keys of stored AI results. A new version means new hashes and new AI calls

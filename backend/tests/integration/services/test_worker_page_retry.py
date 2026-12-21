@@ -20,7 +20,7 @@ from app.domain.score.signatures import KeySignature
 from app.domain.score_versions import SavedScoreVersion, ScoreVersion, next_score_version
 from app.llm.client import LlmClient
 from app.llm.errors import LlmRefusalError, TransientLlmError
-from app.services.review_service import ReviewService
+from app.services.review_service import ReviewCheckSettings, ReviewService
 from app.services.worker import JobWorker, WorkerDependencies
 from app.storage.database import create_database_engine, create_session_factory
 from app.storage.file_store import FileStore
@@ -91,7 +91,9 @@ class RetryHarness:
         review_service = ReviewService(
             session_factory=self.dependencies.session_factory,
             file_store=self.dependencies.file_store,
-            rule_check_settings=RuleCheckSettings(),
+            check_settings=ReviewCheckSettings(
+                rule_checks=RuleCheckSettings(), note_head_check=None
+            ),
         )
         review_service.queue_page_retry(job_id=job.id, page_number=FAILED_PAGE_NUMBER)
 

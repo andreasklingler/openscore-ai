@@ -118,6 +118,7 @@ the counts for the totals.
 | `length_accuracy` | equal lengths / aligned pairs | pooled over all aligned pairs |
 | `measure_count_difference` | transcribed minus answer-key measures | sum of absolute differences |
 | `flagged_issue_count` | issues raised by the rule checks | sum |
+| `note_head_flags` (planned) | per threshold pair of the [note head check](note-head-check.md#tuning-and-open-points): flagged notes whose pitch differs from the answer key (hits), flagged notes that match (false flags), unflagged notes that differ (misses), over aligned note pairs | sums |
 
 With no aligned pairs, an accuracy is reported as "n/a", not 0.
 

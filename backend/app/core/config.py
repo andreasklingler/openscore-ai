@@ -59,6 +59,9 @@ DEFAULT_PAGE_RETRY_TOKEN_LIMIT = 120_000
 # defaults of `RuleCheckSettings` in the domain, which the review service builds from these.
 DEFAULT_REVIEW_LOW_CONFIDENCE_THRESHOLD = 0.6
 DEFAULT_REVIEW_MAX_LEDGER_LINES = 5
+DEFAULT_REVIEW_NOTE_HEAD_CHECK_ENABLED = True
+DEFAULT_REVIEW_NOTE_HEAD_UNCLEAR_DISTANCE = 0.4
+DEFAULT_REVIEW_NOTE_HEAD_WRONG_POSITION_DISTANCE = 0.75
 
 
 class LogLevel(StrEnum):
@@ -136,6 +139,16 @@ class AppSettings(BaseSettings):
     )
     # A note needing more ledger lines than this, above or below the staff, is reported.
     review_max_ledger_lines: int = Field(default=DEFAULT_REVIEW_MAX_LEDGER_LINES, ge=0)
+    # Measure each note head on the page image and flag notes whose head sits elsewhere.
+    review_note_head_check_enabled: bool = DEFAULT_REVIEW_NOTE_HEAD_CHECK_ENABLED
+    # A head this many staff positions (lines and spaces) from its pitch's position is unclear.
+    review_note_head_unclear_distance: float = Field(
+        default=DEFAULT_REVIEW_NOTE_HEAD_UNCLEAR_DISTANCE, gt=0
+    )
+    # A head this many staff positions from its pitch's position sits on another position.
+    review_note_head_wrong_position_distance: float = Field(
+        default=DEFAULT_REVIEW_NOTE_HEAD_WRONG_POSITION_DISTANCE, gt=0
+    )
 
     @field_validator("transcription_temperature", mode="before")
     @classmethod
