@@ -76,15 +76,39 @@ describe('UploadForm drop zone', () => {
     expect(fakeFetch.mock.calls[0]?.[0].method).toBe('POST')
   })
 
-  it('keeps the picked file when nothing is dropped', () => {
+  it('keeps the picked file when nothing is dropped', async () => {
+    const user = userEvent.setup()
     renderWithQueryClient(<UploadForm />)
+    await user.upload(screen.getByLabelText('PDF of a music sheet'), SAMPLE_PDF)
 
     fireEvent.drop(screen.getByText('PDF of a music sheet'), {
       dataTransfer: { files: fileListOf() },
     })
 
-    expect(screen.getByText('No file chosen')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Upload' })).toBeDisabled()
+    expect(screen.getByText('melody.pdf')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Upload' })).toBeEnabled()
+  })
+
+  it('highlights the drop zone while a file is dragged over it', () => {
+    renderWithQueryClient(<UploadForm />)
+    const dropZone = dropZoneOf(screen.getByText('PDF of a music sheet'))
+
+    fireEvent.dragOver(dropZone)
+    expect(dropZone).toHaveAttribute('data-file-dragged-over', 'true')
+
+    fireEvent(dropZone, dragLeaveEventTowards(screen.getByText('No file chosen')))
+    expect(dropZone).toHaveAttribute('data-file-dragged-over', 'true')
+
+    fireEvent(dropZone, dragLeaveEventTowards(document.body))
+    expect(dropZone).toHaveAttribute('data-file-dragged-over', 'false')
+  })
+
+  it('names the picked file on the choose button', () => {
+    renderWithQueryClient(<UploadForm />)
+
+    expect(screen.getByRole('button', { name: 'Choose a PDF' })).toHaveAccessibleDescription(
+      'No file chosen',
+    )
   })
 
   it('shows the picked file name', async () => {
@@ -107,6 +131,23 @@ describe('UploadForm drop zone', () => {
     expect(openPicker).toHaveBeenCalled()
   })
 })
+
+/** The drop zone around the label: the element that handles the drag events. */
+function dropZoneOf(labelElement: HTMLElement): HTMLElement {
+  const dropZone = labelElement.parentElement
+  if (dropZone === null) {
+    throw new Error('The label has no drop zone around it')
+  }
+  return dropZone
+}
+
+/**
+ * A `dragleave` event that names the element the pointer moved to. happy-dom builds drag events
+ * as plain `Event`s without `relatedTarget`, so the test builds a `MouseEvent` itself.
+ */
+function dragLeaveEventTowards(relatedTarget: Element): MouseEvent {
+  return new MouseEvent('dragleave', { bubbles: true, relatedTarget })
+}
 
 /** A minimal `FileList` for drop events, which happy-dom does not let tests build. */
 function fileListOf(...files: File[]): Pick<FileList, 'length' | 'item'> {

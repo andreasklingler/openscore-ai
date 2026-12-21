@@ -8,6 +8,7 @@ import { uploadErrorMessage } from './uploadErrorMessage.ts'
 import { useUploadPdf } from './useUploadPdf.ts'
 
 const FILE_INPUT_ID = 'sheet-pdf'
+const PICKED_FILE_NAME_ID = 'sheet-pdf-name'
 
 /**
  * Pick a PDF of a music sheet, with the file picker or by dropping it on the drop zone, and upload
@@ -55,6 +56,10 @@ export function UploadForm() {
   function handleDrop(event: DragEvent<HTMLDivElement>) {
     event.preventDefault()
     setIsFileDraggedOver(false)
+    // Picking a file resets the upload, so a drop must not cut off an upload that is running.
+    if (uploadMutation.isPending) {
+      return
+    }
     const droppedFile = event.dataTransfer.files.item(0)
     if (droppedFile === null) {
       return
@@ -91,7 +96,6 @@ export function UploadForm() {
         <label className={styles.label} htmlFor={FILE_INPUT_ID}>
           PDF of a music sheet
         </label>
-        <p className={styles.hint}>Drop it here or choose it from your files.</p>
         {/* Hidden: the "Choose a PDF" button opens it, so it needs no own tab stop. */}
         <input
           key={fileInputKey}
@@ -104,10 +108,17 @@ export function UploadForm() {
           onChange={handleFileChange}
         />
         <div className={styles.picker}>
-          <Button variant="secondary" onClick={openFilePicker}>
+          <Button
+            variant="secondary"
+            onClick={openFilePicker}
+            disabled={uploadMutation.isPending}
+            aria-describedby={PICKED_FILE_NAME_ID}
+          >
             Choose a PDF
           </Button>
-          <span className={styles.fileName}>{selectedFile?.name ?? 'No file chosen'}</span>
+          <span id={PICKED_FILE_NAME_ID} className={styles.fileName}>
+            {selectedFile?.name ?? 'No file chosen'}
+          </span>
         </div>
       </div>
       <div className={styles.actions}>

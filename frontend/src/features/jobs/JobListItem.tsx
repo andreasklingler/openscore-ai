@@ -1,37 +1,12 @@
-import type { JobResponse, JobState } from '../../api/apiClient.ts'
-import { ButtonLink } from '../../components/ButtonLink.tsx'
-import { ExportLinks } from '../export/ExportLinks.tsx'
-import { reviewPathOfJob } from '../review/reviewPath.ts'
+import type { JobResponse } from '../../api/apiClient.ts'
 import { describeUploadDetails } from './jobCardText.ts'
 import { JOB_FAILURE_REASON_LABELS } from './jobLabels.ts'
 import styles from './JobListItem.module.css'
-import { isJobInProgress } from './jobProgress.ts'
-import { JobProgress } from './JobProgress.tsx'
-import { PageProgress } from './PageProgress.tsx'
+import { JobDetails } from './JobDetails.tsx'
 import { StatusBadge } from './StatusBadge.tsx'
-
-const REVIEWABLE_JOB_STATES: ReadonlySet<JobState> = new Set(['ready_for_review', 'retrying_page'])
 
 type JobListItemProps = {
   job: JobResponse
-}
-
-/** Progress, pages and the next action of a job that has not failed. */
-function JobDetails({ job }: JobListItemProps) {
-  return (
-    <>
-      {isJobInProgress(job) && <JobProgress job={job} />}
-      {job.pages.length > 0 && <PageProgress pages={job.pages} />}
-      {REVIEWABLE_JOB_STATES.has(job.state) && (
-        <div>
-          <ButtonLink variant="primary" href={reviewPathOfJob(job.id)}>
-            Review
-          </ButtonLink>
-        </div>
-      )}
-      {job.state === 'reviewed' && <ExportLinks jobId={job.id} />}
-    </>
-  )
 }
 
 /**

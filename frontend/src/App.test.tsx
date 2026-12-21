@@ -51,6 +51,7 @@ describe('App start page', () => {
     renderWithQueryClient(<App />)
 
     expect(screen.getByRole('banner')).toHaveTextContent('Backend status:')
+    expect(screen.getByRole('main')).not.toContainElement(screen.getByRole('banner'))
     expect(screen.getByRole('heading', { level: 1, name: 'OpenScore AI' })).toBeInTheDocument()
     expect(await screen.findByText('No uploads yet.')).toBeInTheDocument()
   })

@@ -30,12 +30,6 @@
   font-weight: var(--font-weight-strong);
 }
 
-.hint {
-  margin: 0;
-  color: var(--color-muted);
-  font-size: var(--text-sm);
-}
-
 /* Visually hidden but still in the page, so its label and the picker keep working. */
 .fileInput {
   position: absolute;

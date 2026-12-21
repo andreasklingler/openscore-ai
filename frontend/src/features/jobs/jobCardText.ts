@@ -21,7 +21,11 @@ export function describeUploadDetails(job: JobResponse): string {
   return `${describePageCount(job.page_count)} · ${uploadedText}`
 }
 
-/** "1 of 3 pages done", or "Counting pages…" while the PDF is still being prepared. */
+/**
+ * The progress text of a job in progress: "1 of 3 pages done", or "Counting pages…" while the PDF
+ * is still being prepared. Only meant for jobs in progress: a job that failed before its pages
+ * were counted would also read "Counting pages…".
+ */
 export function describePageProgress(job: JobResponse): string {
   const progressSummary = summarizePageProgress(job)
   if (progressSummary === null) {
