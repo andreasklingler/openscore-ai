@@ -298,12 +298,56 @@ results). It tells the model to:
   sharp is only in the key signature;
 - not correct the music, even if it looks wrong. Correcting is the review's job.
 
+### Version 3: with the page layout (v2, not live yet)
+
+`llm/prompts/transcription/v3.md` goes with output schema version 3 and is used
+once the pipeline switches to parts (WP37). On top of the rules above it tells
+the model to:
+
+- return every staff of every system once, numbered from the top, each staff
+  with its own measures and signatures;
+- copy a part label, title, composer or date only where it is written;
+- return the measures each staff really shows, not make the staves of a system
+  match.
+
+```mermaid
+flowchart LR
+    layout[/PageLayout<br/>or none/]
+    hint[layout_hint_from_page_layout]
+    prompt[/Prompt file v3/]
+    request[multi_staff_llm_request_for_page]
+    key[multi_staff_cache_key]
+
+    layout --> hint
+    hint -- "text" --> request
+    prompt --> request
+    hint -- "hash" --> key
+```
+
+`PageTranscriptionRequest.page_layout` is optional. With a layout, the systems
+and their staff counts follow the prompt file as a **layout hint**, and the
+model must fill exactly these:
+
+```
+## Layout of this page
+
+- System 1: 4 staves
+- System 2: 4 staves
+```
+
+- The rules for using the hint are in the prompt file; the code only adds the
+  page's numbers (`llm/transcription/page_layout_hint.py`).
+- The hint leaves out measure counts, so the check "measures read = bar lines
+  found" stays meaningful.
+- Without a layout, or with one that has no system, there is no hint and the
+  model finds the systems and staves itself.
+
 ## What is stored
 
 `StoredTranscription`: the validated `PageTranscriptionOutput`, its schema
 version and the `LlmCallProvenance`, under a `TranscriptionCacheKey` (image
 hash, provider, model, temperature, prompt version, schema version, reasoning
-effort). We store
+effort, layout hint hash). We store
 the AI output, not our converted page, so a bug fix in the conversion never
 needs a new paid call. Storage keeps the output as JSON text; the transcription
 service reads it back with `PageTranscriptionOutput.model_validate_json`, so
@@ -316,7 +360,12 @@ service reads it back with `PageTranscriptionOutput.model_validate_json`, so
   keys rows by the canonical JSON text of the key, so a temperature left out of
   the call (NULL) still matches exactly one row. The reasoning effort is in the
   key text only when one was sent, so answers stored before the setting existed
-  keep their key and are still found.
+  keep their key and are still found. The layout hint hash works the same way.
+- `layout_hint_hash` is the SHA-256 of the layout hint text sent in the prompt,
+  None without a hint. So a page whose systems or staff counts changed is read
+  again, while a layout that only moved its boxes, which are not sent, keeps
+  its answer. `multi_staff_cache_key` sets it, for reading and for page retry
+  alike once WP37 switches to it; the v1 key never has one.
 - `llm/transcription/stored_results.py` builds the key from the settings and
   converts between `StoredTranscription` and `TranscriptionRecord`.
 
