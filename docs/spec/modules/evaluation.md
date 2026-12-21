@@ -21,8 +21,10 @@ evaluation/
 └── results/               written by the evaluation run
 ```
 
-- v1: one part with one voice per answer key. The reader rejects other files
-  with a clear error naming the sheet.
+- One or more parts per answer key (v2, WP44), each on its own staff with one
+  voice, in score order (for choir sheets: one part per singer, SATB from the
+  top). All parts must have the same number of measures. The reader rejects
+  other files with a clear error naming the sheet.
 - Start small: 3 to 10 sheets, a few pages each, mixing clean and messy ones.
 - Every folder except `results/` and hidden ones (`.git`) is a sheet, run in
   name order. A folder
@@ -48,13 +50,19 @@ flowchart TD
     answer[/answer.musicxml/]
     read_sheet[Page preparation, then<br/>transcribe_sheet_pages, assembly]
     lines_t[compared_score_from_score]
+    systems[compared_systems_from_score]
     lines_a[compared_score_from_answer_key]
     compare[compare_scores]
-    report[/Report: numbers per sheet<br/>and in total/]
+    mapping[compare_part_mapping]
+    report[/Report: numbers per sheet,<br/>per part and in total/]
 
     sheet --> read_sheet --> lines_t --> compare
+    read_sheet --> systems --> mapping
+    lines_t --> mapping
     answer --> lines_a --> compare
+    lines_a --> mapping
     compare --> report
+    mapping --> report
 ```
 
 - **Same reading code as the app.** WP17 provides a job-independent service
@@ -105,31 +113,46 @@ confidence or element ids, and the `Score` must not get fake ones.
 | Type | Fields |
 |---|---|
 | `ComparedEvent` | kind (note or rest), pitch (notes only), length as a `Fraction` |
-| `ComparedVoiceLine` | voice number, events in order |
-| `ComparedScore` | measure count, voice lines (each voice number once) |
+| `ComparedVoiceInMeasure` | measure index (from 0, the same in every part), events in order |
+| `ComparedVoiceLine` | voice number, its voice in each measure that has one (measure indexes increasing); `events()` joins them, `events_in_measures(indexes)` picks some |
+| `ComparedPart` | name, voice lines (each voice number once); `events_in_measures(indexes)` gives the events voice line after voice line |
+| `ComparedScore` | measure count (shared by all parts), parts in score order |
 
-- `compared_score_from_score(score)` in `domain/score_comparison.py`: uses the
-  timed events, so a full-measure rest gets the measure's real length.
+Measures are kept on the voice lines so the [part mapping](#part-mapping) can
+look at the events of one system.
+
+- `compared_score_from_score(score)` in `domain/score_comparison.py`: every
+  part with its name, in score order; uses the timed events, so a
+  full-measure rest gets the measure's real length.
 - `compared_score_from_answer_key(musicxml_bytes)` in `evaluation/answer_key.py`:
   reads the MuseScore file with music21; `<rest measure="yes">` gets the
-  measure's length. Anything beyond one part on one staff with one voice of
-  notes and rests (more parts or staves, a second voice, chords, grace notes,
-  microtones) or an unreadable file raises `InvalidAnswerKeyError` naming the
-  problem; the runner adds the sheet name.
+  measure's length; a part without a name gets an empty name. Anything beyond
+  parts on one staff each with one voice of notes and rests (no part, a part
+  on two staves, parts with different measure counts, a second voice, chords,
+  grace notes, microtones) or an unreadable file raises `InvalidAnswerKeyError`
+  naming the problem; the runner adds the sheet name.
 - Ties are ignored in v1: tied notes stay separate events, as written.
 
 ## How voice lines are compared
 
 `compare_scores(transcribed, answer_key) -> ScoreComparison`, pure, in
-`domain/score_comparison.py`. Both sides are `ComparedScore`s. `ScoreComparison`
-holds the raw counts (edit distance, answer-key events, aligned pairs, equal
-lengths, aligned note pairs, equal pitches, measure count difference), with
-the per-sheet rates as methods that return `None` for "n/a"; the runner pools
-the counts for the totals.
+`domain/score_comparison.py`. Both sides are `ComparedScore`s.
 
-1. Lines are paired by voice number (one part in v1). A line without a partner
-   counts fully as insertions or deletions.
-2. Each pair is aligned with an edit distance (insert, delete, substitute; all
+| Type | Fields |
+|---|---|
+| `EventCounts` | the raw counts: edit distance, answer-key events, aligned pairs, equal lengths, aligned note pairs, equal pitches; the rates as methods that return `None` for "n/a"; `sum_event_counts` pools them |
+| `PartComparison` | part number (from 1, score order), transcribed part name and answer-key part name (`None` on the side without the part), `EventCounts` |
+| `ScoreComparison` | `EventCounts` summed over all parts, the `PartComparison`s, measure count difference |
+
+The runner pools the counts for the totals.
+
+1. Parts are paired by their place in score order (part 1 with part 1, and so
+   on), not by name: the AI's part names come from the sheet's labels and
+   may differ from the answer key's. A part without a partner counts fully
+   as insertions (only transcribed) or deletions (only in the answer key).
+   Within a part pair, lines are paired by voice number; a line without a
+   partner counts the same way.
+2. Each pair is aligned with an edit distance (`domain/sequence_alignment.py`) (insert, delete, substitute; all
    cost 1). Two events are equal when kind, pitch and length match. Among
    alignments of equal cost, prefer substitution, then deletion, then
    insertion, taking the steps while walking back from the end of both lines,
@@ -142,10 +165,51 @@ the counts for the totals.
 | `pitch_accuracy` | equal pitches / aligned note pairs | pooled over all aligned note pairs |
 | `length_accuracy` | equal lengths / aligned pairs | pooled over all aligned pairs |
 | `measure_count_difference` | transcribed minus answer-key measures | sum of absolute differences |
+| `part_mapping` | systems with every part on the right staff, of all systems ([part mapping](#part-mapping)) | sums |
 | `flagged_issue_count` | issues raised by the rule checks | sum |
 | `note_head_flags` (planned) | per threshold pair of the [note head check](note-head-check.md#tuning-and-open-points): flagged notes whose pitch differs from the answer key (hits), flagged notes that match (false flags), unflagged notes that differ (misses), over aligned note pairs | sums |
 
 With no aligned pairs, an accuracy is reported as "n/a", not 0.
+
+Each compared sheet also gets these rates per part (`parts`), and the totals
+per part number (`totals.parts`), pooled over the compared sheets only:
+failed sheets have no parts. With SATB answer keys, part 1 is the soprano on
+every sheet, so the per-part totals give the accuracy per voice, as the
+[v2 exit criteria](../roadmap/v2-several-parts.md#evaluation-and-exit-criteria)
+ask.
+
+## Part mapping
+
+Whether the AI gave every staff to the right part, checked per system, in
+`domain/part_mapping_comparison.py` (pure). Answer keys have no systems, so
+the systems come from the transcribed score.
+
+- `compared_systems_from_score(score)`: groups neighbouring measures of the
+  first part (all parts share measure indexes) by `Provenance.page_number`
+  and `system_number` into `ComparedSystem(page_number, system_number,
+  measure_indexes)`. A reading without system numbers (the v1 reading) makes
+  each page one system.
+- `compare_part_mapping(transcribed, answer_key, systems) ->
+  PartMappingComparison(system_count, wrongly_mapped_systems)`. A system is
+  mapped right when the transcription has as many parts as the answer key,
+  and no assignment of transcribed parts to answer-key parts fits the
+  system's music better than the given one (part 1 to part 1, and so on).
+  The fit of an assignment is the summed edit distance of each transcribed
+  part's events in the system's measures (matched by index) to its
+  answer-key part's. Ties count as right, so a system where parts look alike
+  (all resting) is not counted as wrong.
+- Why the whole assignment and not part by part: edit distance favours short
+  lines, so a quick soprano staff read almost empty would, on its own, be
+  closer to a slow alto than to the soprano, and a reading error would count
+  as a mapping error. As a whole, the given mapping still wins; swapped
+  staves still lose. Every assignment is tried (24 for SATB); scores with
+  many more parts (v7) need a faster assignment method.
+- Measures matched by index: a measure the AI dropped shifts later measures
+  of every part alike, so the comparison stays fair between parts.
+- Report: per sheet `part_mapping` (system count, correctly mapped systems,
+  the wrongly mapped ones by page and system number); in the totals the sums.
+  The exit criterion "part mapping correct on every system" reads as
+  `correctly_mapped_system_count == system_count`.
 
 **Failed sheets** use the `JobFailureReason` codes `pdf_unreadable`,
 `all_pages_failed` (also when every page ran out of budget) and
@@ -162,6 +226,8 @@ goes on.
 | Part | Where |
 |---|---|
 | Comparison types, `compared_score_from_score`, `compare_scores` | `domain/score_comparison.py` (pure) |
+| Edit distance and alignment of any two sequences (`align_sequences`, `edit_distance_of_sequences`) | `domain/sequence_alignment.py` (pure) |
+| Systems of the transcription, part mapping check | `domain/part_mapping_comparison.py` (pure) |
 | Answer key reader | `evaluation/answer_key.py`, the one other module allowed to import music21 (same file-level suppression; WP18 updates the notes in `backend/pyproject.toml` and `app/exporters/__init__.py`) |
 | Evaluation set on disk (sheet folders, file names) | `evaluation/evaluation_set.py` |
 | One sheet: read, compare, count issues; `ComparedSheet`, `FailedSheet`, `SkippedSheet` | `evaluation/sheet_evaluation.py` |
@@ -184,9 +250,14 @@ goes on.
 - JSON layout (`EvaluationReport`): `run` (start time, provider, model, prompt
   version, schema version, reasoning effort, temperature, model price; the
   last three `null` when not set), `compared_sheets` (the per-sheet measures,
-  tokens and `reading`), `failed_sheets` (failure code, answer-key events,
-  tokens, `reading`), `skipped_sheet_names` and `totals` (with `reading` over
-  every read page). Rates are `null` for "n/a".
+  tokens, `reading`, `parts` with both part names and the rates per part, and
+  `part_mapping`), `failed_sheets` (failure code, answer-key events, tokens,
+  `reading`), `skipped_sheet_names` and `totals` (with `reading` over every
+  read page, `system_count`, `correctly_mapped_system_count` and `parts` per
+  part number). Rates are `null` for "n/a".
+- The quality table gives a line per part below a sheet with several parts,
+  and below the totals when any sheet has several; a line below the totals
+  reads "Part mapping right on X of Y systems".
 - Holds numbers only, plus the setup and tokens used per sheet. Logs name only
   sheet folders and numbers, never page images or AI output.
 
