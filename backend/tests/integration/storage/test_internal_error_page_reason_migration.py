@@ -80,6 +80,17 @@ def test_upgrade_allows_internal_error_and_keeps_the_rows(
     assert failure_reason == "internal_error"
 
 
+def test_after_the_upgrade_an_unknown_reason_is_still_refused(
+    alembic_config: Config, engine: Engine
+) -> None:
+    command.upgrade(config=alembic_config, revision=REVISION_BEFORE_INTERNAL_ERROR)
+    insert_job_with_one_failed_page(engine)
+    command.upgrade(config=alembic_config, revision=REVISION_WITH_INTERNAL_ERROR)
+
+    with pytest.raises(IntegrityError), engine.begin() as connection:
+        connection.execute(text("UPDATE pages SET failure_reason = 'unknown_reason'"))
+
+
 def test_downgrade_keeps_pages_with_older_reasons(alembic_config: Config, engine: Engine) -> None:
     command.upgrade(config=alembic_config, revision=REVISION_BEFORE_INTERNAL_ERROR)
     insert_job_with_one_failed_page(engine)

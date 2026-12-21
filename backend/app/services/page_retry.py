@@ -25,6 +25,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import AppSettings
 from app.domain.assembly import assemble_score_from_pages
+from app.domain.content_hash import ContentHash
 from app.domain.jobs import JobId, JobPage, JobState, PageFailureReason, PageStatus
 from app.domain.pages import FailedPage, TranscribedPage
 from app.domain.review.replay import replay_accepted_decisions
@@ -40,6 +41,7 @@ from app.services.sheet_transcription import (
     IgnorePageProgress,
     SheetTranscriptionRequest,
     SheetTranscriptionService,
+    StoredPageImage,
     load_sheet_page,
 )
 from app.storage.file_store import FileStore
@@ -106,7 +108,7 @@ class PageRetryRunner:
         page = PageKey(job_id=claimed_page.job_id, page_number=claimed_page.page_number)
         logger.info("Job %s page %d is read again", page.job_id, page.page_number)
         try:
-            self._retry_page(claimed_page)
+            self._retry_page(page=page, claimed_page=claimed_page)
         # Any other error is a bug, a broken volume or a stored result that no longer fits.
         # Catching everything keeps the review and the worker alive. Only the error type is
         # logged: messages and tracebacks may contain sheet contents.
@@ -119,12 +121,13 @@ class PageRetryRunner:
             )
             self._fail_retry(page=page, failure_reason=PageFailureReason.INTERNAL_ERROR)
 
-    def _retry_page(self, claimed_page: JobPage) -> None:
+    def _retry_page(self, *, page: PageKey, claimed_page: JobPage) -> None:
         """Load the other pages, read the claimed one, then save or fail the retry."""
-        page = PageKey(job_id=claimed_page.job_id, page_number=claimed_page.page_number)
         transcription_settings = transcription_settings_from_app_settings(settings=self._settings)
         other_pages = self._load_other_pages(page=page, settings=transcription_settings)
-        retried_page = self._read_retried_page(page=claimed_page, settings=transcription_settings)
+        retried_page = self._read_retried_page(
+            claimed_page=claimed_page, settings=transcription_settings
+        )
         match retried_page:
             case TranscribedPage():
                 score = assemble_score_from_pages(
@@ -152,13 +155,16 @@ class PageRetryRunner:
         with self._session_factory() as session:
             pages = PageRepository(session=session).list_pages(page.job_id)
         other_pages = [job_page for job_page in pages if job_page.page_number != page.page_number]
-        sheet_pages_read = tuple(
-            load_sheet_page(page=job_page, file_store=self._file_store)
+        images_of_read_pages = tuple(
+            StoredPageImage(
+                page_number=job_page.page_number,
+                image_hash=ContentHash(sha256_hex=job_page.image_sha256),
+            )
             for job_page in other_pages
             if job_page.status is PageStatus.OK
         )
         read_pages = self._sheet_transcription.transcribed_pages_from_stored_results(
-            pages=sheet_pages_read, settings=settings
+            pages=images_of_read_pages, settings=settings
         )
         failed_pages = tuple(
             _failed_page_of(job_page)
@@ -168,21 +174,23 @@ class PageRetryRunner:
         return _OtherPages(read_pages=read_pages, failed_pages=failed_pages)
 
     def _read_retried_page(
-        self, *, page: JobPage, settings: TranscriptionSettings
+        self, *, claimed_page: JobPage, settings: TranscriptionSettings
     ) -> TranscribedPage | FailedPage:
         """Read the page with the AI, or from a stored result, within the retry's budget.
 
         The page keeps its status `reading` while it is read: the outcome is stored only by the
-        final transaction.
+        final transaction. A stored result of this page is used when there is one, so the re-run
+        after a crash is free; a stored result that the conversion rejects therefore fails
+        every retry of the page with `internal_error` until the conversion is fixed.
         """
         budget = PageRetryTokenBudget(
-            job_id=page.job_id,
+            job_id=claimed_page.job_id,
             session_factory=self._session_factory,
             token_limit=self._settings.page_retry_token_limit,
         )
         request = SheetTranscriptionRequest(
-            job_id=page.job_id,
-            pages=(load_sheet_page(page=page, file_store=self._file_store),),
+            job_id=claimed_page.job_id,
+            pages=(load_sheet_page(page=claimed_page, file_store=self._file_store),),
             settings=settings,
             budget=budget,
             progress=IgnorePageProgress(),
@@ -191,8 +199,8 @@ class PageRetryRunner:
         result = self._event_loop_runner.run(reading)
         logger.info(
             "Job %s page %d was read again using %d new tokens",
-            page.job_id,
-            page.page_number,
+            claimed_page.job_id,
+            claimed_page.page_number,
             result.tokens_used,
         )
         return result.pages[0]

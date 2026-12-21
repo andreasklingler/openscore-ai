@@ -28,6 +28,7 @@ from app.services.sheet_transcription import (
     SheetReadability,
     SheetTranscriptionRequest,
     SheetTranscriptionService,
+    StoredPageImage,
     StoredTranscriptionMissingError,
 )
 from app.storage.database import create_database_engine, create_session_factory
@@ -90,6 +91,12 @@ def roomy_budget() -> InMemorySheetBudget:
 
 def refusal() -> LlmRefusalError:
     return LlmRefusalError(message=f"refused to read {SHEET_CONTENT}", usage=SCRIPTED_USAGE)
+
+
+def stored_image_of(page: SheetPage) -> StoredPageImage:
+    return StoredPageImage(
+        page_number=page.page_number, image_hash=content_hash_of_bytes(page.png_bytes)
+    )
 
 
 def stored_transcription_count(session_factory: sessionmaker[Session]) -> int:
@@ -381,7 +388,7 @@ async def test_stored_results_of_pages_read_before_convert_without_a_call(
     )
 
     stored_pages = second_service.transcribed_pages_from_stored_results(
-        pages=pages, settings=SETTINGS
+        pages=tuple(stored_image_of(page) for page in pages), settings=SETTINGS
     )
 
     assert stored_pages == first_run.pages
@@ -396,7 +403,7 @@ async def test_a_page_without_a_stored_result_is_never_read_with_the_ai(
 
     with pytest.raises(StoredTranscriptionMissingError, match="page 1"):
         service.transcribed_pages_from_stored_results(
-            pages=(sheet_page(page_number=1),), settings=SETTINGS
+            pages=(stored_image_of(sheet_page(page_number=1)),), settings=SETTINGS
         )
     assert client.requests == []
 
@@ -410,4 +417,6 @@ async def test_a_stored_result_read_with_another_model_is_not_used(
     other_model_settings = replace(SETTINGS, model="gpt-other")
 
     with pytest.raises(StoredTranscriptionMissingError):
-        service.transcribed_pages_from_stored_results(pages=pages, settings=other_model_settings)
+        service.transcribed_pages_from_stored_results(
+            pages=(stored_image_of(pages[0]),), settings=other_model_settings
+        )

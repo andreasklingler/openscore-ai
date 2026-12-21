@@ -2,8 +2,9 @@
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from uuid import UUID
 
-from sqlalchemy import ColumnElement, and_, select, update
+from sqlalchemy import ColumnElement, Select, and_, select, update
 from sqlalchemy.orm import Session
 
 from app.domain.jobs import (
@@ -164,7 +165,8 @@ class PageRepository:
 
         Claiming is one conditional `UPDATE`: it only changes a page that is still
         `retry_queued` while its job is `retrying_page`, so a retry is never claimed twice.
-        "Oldest" goes by when the job last changed, which is when the retry was queued.
+        "Oldest" goes by when the job last changed, usually when the retry was queued (token
+        counts and recovery change it too); with one retry per job that order is enough.
         """
         oldest_queued_page = (
             select(PageRow.job_id, PageRow.page_number)
@@ -185,6 +187,7 @@ class PageRepository:
                 PageRow.job_id == queued_page.job_id,
                 PageRow.page_number == queued_page.page_number,
                 PageRow.status == PageStatus.RETRY_QUEUED,
+                PageRow.job_id.in_(_retrying_job_ids()),
             )
             .values(status=PageStatus.READING)
             .returning(PageRow)
@@ -245,14 +248,18 @@ class PageRepository:
         return row
 
 
+def _retrying_job_ids() -> Select[UUID]:
+    """The ids of the jobs that are `retrying_page`."""
+    return select(JobRow.id).where(JobRow.state == JobState.RETRYING_PAGE)
+
+
 def _is_interrupted_retry() -> ColumnElement[bool]:
     """Matches pages left `reading` while their job is `retrying_page`.
 
     Pages left `reading` while their job is `transcribing` are not retries: recovering the job
     prepares them again.
     """
-    retrying_job_ids = select(JobRow.id).where(JobRow.state == JobState.RETRYING_PAGE)
-    return and_(PageRow.status == PageStatus.READING, PageRow.job_id.in_(retrying_job_ids))
+    return and_(PageRow.status == PageStatus.READING, PageRow.job_id.in_(_retrying_job_ids()))
 
 
 def _pages_in_order(rows: Sequence[PageRow]) -> tuple[JobPage, ...]:

@@ -198,7 +198,10 @@ flowchart TD
   result is gone (for example after a model or prompt change): the page
   fails with `internal_error` and the job returns to `ready_for_review` with
   its score and decisions unchanged. A retry never fails the whole job. The
-  log gets the job id, page number and error type only.
+  log gets the job id, page number and error type only. Known limit: the
+  retried page also uses its own stored result when it has one (that makes
+  the re-run after a crash free), so a stored result that the conversion
+  rejects fails every retry of that page until the code is fixed.
 - While a page is being retried, decisions and finishing answer 409; the
   screen shows "Page 3 is being read again".
 

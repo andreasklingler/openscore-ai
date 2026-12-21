@@ -111,7 +111,11 @@ class RetryHarness:
             session.commit()
 
     def save_accepted_decision_only(self, *, job: Job, fix: FixToAccept) -> None:
-        """Save an accepted decision whose edits the current score no longer has a target for."""
+        """Save an accepted decision whose edits the current score no longer has a target for.
+
+        No score version is saved for it: the test only needs a stored decision whose edits
+        no longer fit, as if its target had disappeared when a page was read again.
+        """
         with self.dependencies.session_factory() as session:
             current_version = ScoreVersionRepository(session=session).get_current_version(job.id)
             decision = accepted_decision(job=job, seen=current_version.version, fix=fix)

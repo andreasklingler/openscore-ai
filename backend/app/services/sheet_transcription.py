@@ -111,6 +111,25 @@ def load_sheet_page(*, page: JobPage, file_store: FileStore) -> SheetPage:
     return SheetPage(page_number=page.page_number, png_bytes=png_bytes)
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class StoredPageImage:
+    """A prepared page image named by its content hash, without loading the image.
+
+    Attributes:
+        page_number: The page in the uploaded PDF, counted from 1.
+        image_hash: The content hash of the page image, part of the stored result's key.
+    """
+
+    page_number: int
+    image_hash: ContentHash
+
+    def __post_init__(self) -> None:
+        """Check that the page number is counted from 1."""
+        require_at_least(
+            field_name="page_number", value=self.page_number, minimum=FIRST_PAGE_NUMBER
+        )
+
+
 class PageProgressListener(Protocol):
     """Hears when a page starts and finishes being read, for example to show page progress."""
 
@@ -273,7 +292,7 @@ class SheetTranscriptionService:
         )
 
     def transcribed_pages_from_stored_results(
-        self, *, pages: tuple[SheetPage, ...], settings: TranscriptionSettings
+        self, *, pages: tuple[StoredPageImage, ...], settings: TranscriptionSettings
     ) -> tuple[TranscribedPage, ...]:
         """Convert the stored AI results of pages that were read before, never calling the AI.
 
@@ -289,19 +308,17 @@ class SheetTranscriptionService:
             InvalidLlmOutputError: If a stored result no longer matches the page schema.
         """
         transcribed_pages: list[TranscribedPage] = []
-        for sheet_page in pages:
+        for page in pages:
             cache_key = transcription_cache_key(
-                image_hash=content_hash_of_bytes(sheet_page.png_bytes),
-                settings=settings,
-                provider=self._client.provider,
+                image_hash=page.image_hash, settings=settings, provider=self._client.provider
             )
             stored_result = self._find_stored_result(cache_key)
             if stored_result is None:
-                message = f"page {sheet_page.page_number} has no stored AI result for the request"
+                message = f"page {page.page_number} has no stored AI result for the request"
                 raise StoredTranscriptionMissingError(message)
             transcribed_page = transcribed_page_from_ai_output(
                 output=stored_result.output,
-                page_number=sheet_page.page_number,
+                page_number=page.page_number,
                 part_id=SHEET_PART_IDENTITY.element_id,
             )
             transcribed_pages.append(transcribed_page)
