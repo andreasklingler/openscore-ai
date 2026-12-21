@@ -200,6 +200,29 @@ class SheetReadability(StrEnum):
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class PageReadingCost:
+    """What the AI answer of one page cost when it was made, whether this run made it or not.
+
+    A stored answer keeps the tokens and duration of the call that made it, so a repeated run
+    reports what reading the page costs with this setup, while paying nothing.
+
+    Attributes:
+        page_number: The page in the uploaded PDF, counted from 1.
+        input_tokens: Input tokens of the successful attempt.
+        output_tokens: Output tokens of the successful attempt, reasoning tokens included.
+        call_duration_seconds: How long the successful attempt took; None for answers stored
+            before durations were recorded.
+        from_stored_result: Whether the answer came from the store instead of a new call.
+    """
+
+    page_number: int
+    input_tokens: int
+    output_tokens: int
+    call_duration_seconds: float | None
+    from_stored_result: bool
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class SheetTranscriptionResult:
     """What reading one sheet gave.
 
@@ -208,11 +231,14 @@ class SheetTranscriptionResult:
         tokens_used: Tokens of the AI attempts this run made, failed attempts included. Stored
             results cost nothing.
         readability: Whether the pages can be assembled; check it before assembly.
+        page_costs: The cost of each page that has an AI answer, stored or new, in page order.
+            Failed attempts are not in it; they count in `tokens_used` only.
     """
 
     pages: tuple[TranscribedPage | FailedPage, ...]
     tokens_used: int
     readability: SheetReadability
+    page_costs: tuple[PageReadingCost, ...]
 
 
 class StoredTranscriptionMissingError(Exception):
@@ -239,6 +265,14 @@ class _CountingSheetBudget:
         """Count the tokens, then record them in the wrapped budget."""
         self.tokens_recorded += usage.input_tokens + usage.output_tokens
         self._budget.record_usage(usage=usage)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _PageReading:
+    """One page as read, with the cost of its AI answer; a page without an answer has none."""
+
+    page: TranscribedPage | FailedPage
+    cost: PageReadingCost | None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -314,15 +348,21 @@ class SheetTranscriptionService:
             )
             for sheet_page in request.pages
         ]
-        page_readings = [
-            self._read_page_in_turn(page_to_read=page_to_read, sheet_reading=sheet_reading)
-            for page_to_read in pages_to_read
+        page_readings = await results_of_parallel_readings(
+            [
+                self._read_page_in_turn(page_to_read=page_to_read, sheet_reading=sheet_reading)
+                for page_to_read in pages_to_read
+            ]
+        )
+        pages = tuple(page_reading.page for page_reading in page_readings)
+        page_costs = [
+            page_reading.cost for page_reading in page_readings if page_reading.cost is not None
         ]
-        pages = await results_of_parallel_readings(page_readings)
         return SheetTranscriptionResult(
             pages=pages,
             tokens_used=counting_budget.tokens_recorded,
             readability=sheet_readability_of_pages(pages),
+            page_costs=tuple(page_costs),
         )
 
     def transcribed_pages_from_stored_results(
@@ -360,16 +400,16 @@ class SheetTranscriptionService:
 
     async def _read_page_in_turn(
         self, *, page_to_read: _PageToRead, sheet_reading: _SheetReading
-    ) -> TranscribedPage | FailedPage:
+    ) -> _PageReading:
         """Wait for the page's turn, then read it and tell the listener when it starts and ends."""
         async with sheet_reading.turns.turn_for_image(page_to_read.image_hash):
             page_number = page_to_read.sheet_page.page_number
             sheet_reading.progress.page_started(page_number=page_number)
-            page = await self._read_page(page_to_read)
-            sheet_reading.progress.page_finished(page=page)
-        return page
+            page_reading = await self._read_page(page_to_read)
+            sheet_reading.progress.page_finished(page=page_reading.page)
+        return page_reading
 
-    async def _read_page(self, page_to_read: _PageToRead) -> TranscribedPage | FailedPage:
+    async def _read_page(self, page_to_read: _PageToRead) -> _PageReading:
         """Read one page from the stored results or with the AI, and convert it."""
         sheet_page = page_to_read.sheet_page
         cache_key = transcription_cache_key(
@@ -382,20 +422,30 @@ class SheetTranscriptionService:
         except InvalidLlmOutputError as error:
             # A stored answer that no longer matches the schema or the score model fails only its
             # page.
-            return _failed_page(page_to_read=page_to_read, error=error)
+            return _PageReading(
+                page=_failed_page(page_to_read=page_to_read, error=error), cost=None
+            )
+        from_stored_result = stored_result is not None
         if stored_result is None:
             try:
                 stored_result = await self._run_stage(page_to_read)
             except PAGE_READING_ERRORS as error:
-                return _failed_page(page_to_read=page_to_read, error=error)
+                failed_page = _failed_page(page_to_read=page_to_read, error=error)
+                return _PageReading(page=failed_page, cost=None)
             self._store_result(cache_key=cache_key, result=stored_result)
         else:
             _log_page_outcome(page_to_read=page_to_read, outcome=PageOutcome.STORED_RESULT)
-        return transcribed_page_from_ai_output(
+        transcribed_page = transcribed_page_from_ai_output(
             output=stored_result.output,
             page_number=sheet_page.page_number,
             part_id=SHEET_PART_IDENTITY.element_id,
         )
+        cost = _page_reading_cost(
+            page_number=sheet_page.page_number,
+            result=stored_result,
+            from_stored_result=from_stored_result,
+        )
+        return _PageReading(page=transcribed_page, cost=cost)
 
     async def _run_stage(self, page_to_read: _PageToRead) -> StoredTranscription:
         """Read the page with the AI, with the stage's retries and budget checks."""
@@ -472,6 +522,20 @@ def sheet_readability_of_pages(
     if measure_count == 0:
         return SheetReadability.NO_MUSIC_FOUND
     return SheetReadability.READABLE
+
+
+def _page_reading_cost(
+    *, page_number: int, result: StoredTranscription, from_stored_result: bool
+) -> PageReadingCost:
+    """Take the tokens and duration of the call that made the page's AI answer."""
+    provenance = result.provenance
+    return PageReadingCost(
+        page_number=page_number,
+        input_tokens=provenance.input_tokens,
+        output_tokens=provenance.output_tokens,
+        call_duration_seconds=provenance.call_duration_seconds,
+        from_stored_result=from_stored_result,
+    )
 
 
 def _failed_page(*, page_to_read: _PageToRead, error: PageReadingError) -> FailedPage:

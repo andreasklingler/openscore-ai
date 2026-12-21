@@ -36,6 +36,7 @@ from app.services.page_preparation import page_images_from_pdf
 from app.services.review_service import rule_check_settings_from_app_settings
 from app.services.sheet_transcription import (
     SHEET_PART_IDENTITY,
+    PageReadingCost,
     SheetPage,
     SheetReadability,
     SheetTranscriptionRequest,
@@ -58,12 +59,15 @@ class ComparedSheet:
         comparison: The counts of the comparison.
         flagged_issue_count: Issues the rule checks raised on the assembled score.
         tokens_used: Tokens of new AI calls; stored results cost nothing.
+        page_costs: Tokens and duration of each page's AI answer, stored or new.
     """
 
     sheet_name: str
     comparison: ScoreComparison
     flagged_issue_count: int
     tokens_used: int
+    # Empty by default, the cost of a sheet that read no page; every reading site passes it.
+    page_costs: tuple[PageReadingCost, ...] = ()
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -75,12 +79,16 @@ class FailedSheet:
         failure_reason: The reason the worker would fail its job with.
         answer_key_event_count: Events in the answer key, all counted as errors.
         tokens_used: Tokens of new AI calls; stored results cost nothing.
+        page_costs: Tokens and duration of each page's AI answer, stored or new; empty when
+            no page was read.
     """
 
     sheet_name: str
     failure_reason: JobFailureReason
     answer_key_event_count: int
     tokens_used: int
+    # Empty by default, the cost of a sheet that read no page; every reading site passes it.
+    page_costs: tuple[PageReadingCost, ...] = ()
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -131,6 +139,7 @@ class SheetEvaluator:
                 failure_reason=JobFailureReason.PDF_UNREADABLE,
                 answer_key_event_count=_event_count(answer_key),
                 tokens_used=NO_TOKENS,
+                page_costs=(),
             )
         result = await self._transcribe_pages(sheet_pages)
         return await self._outcome_of_transcription(
@@ -183,6 +192,7 @@ class SheetEvaluator:
             failure_reason=failure_reason,
             answer_key_event_count=_event_count(answer_key),
             tokens_used=result.tokens_used,
+            page_costs=result.page_costs,
         )
 
     async def _compared_sheet(
@@ -202,6 +212,7 @@ class SheetEvaluator:
             comparison=comparison,
             flagged_issue_count=flagged_issue_count,
             tokens_used=result.tokens_used,
+            page_costs=result.page_costs,
         )
 
     async def _count_rule_check_issues(

@@ -175,3 +175,14 @@ def test_another_layout_hint_misses_the_stored_record(
         repository.find_transcription(replace(key_with_hint, layout_hint_hash=other_hint_hash))
         is None
     )
+
+
+def test_record_with_call_duration_reads_back_equal(
+    session: Session, repository: StoredTranscriptionRepository
+) -> None:
+    record = replace(sample_record(cache_key=sample_cache_key()), call_duration_seconds=42.5)
+    repository.save_transcription(record)
+    session.commit()
+    session.expire_all()
+
+    assert repository.find_transcription(sample_cache_key()) == record
