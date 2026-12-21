@@ -11,7 +11,13 @@ from app.domain.score.provenance import (
     RestReading,
 )
 from app.domain.score.signatures import Clef, KeySignature, StaffClef, TimeSignature
-from app.llm.transcription.page_conversion import pitch_from_text, transcribed_page_from_ai_output
+from app.llm.transcription.output_schema import BoundingBoxOutput
+from app.llm.transcription.page_conversion import (
+    UnconvertibleAiOutputError,
+    pitch_from_text,
+    require_ai_output_converts,
+    transcribed_page_from_ai_output,
+)
 from tests.unit.llm.transcription.sample_outputs import (
     sample_measure_output,
     sample_note_output,
@@ -203,3 +209,21 @@ def test_pitch_text_is_parsed_into_step_alteration_and_octave(
 def test_malformed_pitch_text_is_a_programming_error() -> None:
     with pytest.raises(ValueError, match="Not a pitch"):
         pitch_from_text("H4")
+
+
+def test_an_output_that_matches_the_schema_converts() -> None:
+    require_ai_output_converts(validated(sample_one_note_page()))
+
+
+def test_an_output_the_score_model_rejects_fails_the_check_without_its_values() -> None:
+    output = validated(sample_one_note_page())
+    # Built without validation: a box whose left edge is right of its right edge.
+    inverted_box = BoundingBoxOutput.model_construct(x0=0.75, y0=0.1, x1=0.25, y1=0.3)
+    broken_measure = output.measures[0].model_copy(update={"box": inverted_box})
+    broken_output = output.model_copy(update={"measures": (broken_measure,)})
+
+    with pytest.raises(UnconvertibleAiOutputError) as raised:
+        require_ai_output_converts(broken_output)
+
+    assert "0.75" not in str(raised.value)
+    assert raised.value.__cause__ is None
