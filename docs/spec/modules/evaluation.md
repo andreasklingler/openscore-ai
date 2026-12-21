@@ -67,7 +67,9 @@ flowchart TD
   check.
   - Request: `job_id`, `pages` (each a `SheetPage(page_number, png_bytes)`,
     at least one, page numbers unique), `settings`
-    (`TranscriptionSettings`), `budget` (`SheetBudget`) and `progress`, a
+    (`TranscriptionSettings`), `budget` (`SheetBudget`), `parallel_pages`
+    (pages read at once; the request's default is 1, the worker and the runner
+    pass `OPENSCORE_TRANSCRIPTION_PARALLEL_PAGES`) and `progress`, a
     `PageProgressListener` protocol with `page_started(page_number)` and
     `page_finished(page)`; the default `IgnorePageProgress` does nothing.
     The worker's listener stores each page as `reading`, then `ok` or
@@ -209,6 +211,9 @@ whether the answer came from the store.
   a repeated run reports what the setup costs per page while paying nothing.
   What the run itself paid stays in `tokens_used` (new calls, failed attempts
   included). Failed attempts are not in `reading`.
+- `seconds_per_page` is the duration of one call. With parallel pages
+  (`OPENSCORE_TRANSCRIPTION_PARALLEL_PAGES`) a sheet takes less wall-clock time
+  than its pages' seconds added up.
 - Answers stored before durations were recorded have none: they count in the
   tokens and cost but not in `seconds_per_page`.
 - Prices come from the `llm_model_prices` setting

@@ -5,7 +5,8 @@ Job-independent, so the worker and the evaluation runner share the same reading 
 docs/spec/modules/transcription.md). Per page it looks up a stored result for the exact
 request, or runs the transcription stage and stores the new result at once, so a crash never
 loses a paid answer. Then it converts the AI output into a `TranscribedPage`. A page that
-cannot be read becomes a `FailedPage`; one failed page never ends the sheet.
+cannot be read becomes a `FailedPage`; one failed page never ends the sheet. Several pages can
+be read at once (`app.services.parallel_page_reading`).
 
 The caller assembles the pages with `assemble_score_from_pages` and `SHEET_PART_IDENTITY`,
 after checking the sheet's readability.
@@ -49,10 +50,14 @@ from app.llm.transcription.stored_results import (
     transcription_record_from_result,
     transcription_result_from_record,
 )
+from app.services.parallel_page_reading import PageReadingTurns, results_of_parallel_readings
 from app.storage.file_store import FileStore
 from app.storage.stored_transcription_repository import StoredTranscriptionRepository
 
 logger = logging.getLogger(__name__)
+
+ONE_PAGE_AT_A_TIME = 1
+"""The smallest number of parallel pages, and what a request uses unless told otherwise."""
 
 SHEET_PART_IDENTITY = PartIdentity(element_id=element_id_from_text("P1"), name="Part 1")
 """The one part of a sheet in v1, which reads a single melody line per sheet."""
@@ -164,6 +169,7 @@ class SheetTranscriptionRequest:
         settings: Model, parameters and limits of reading one page.
         budget: The sheet's token budget, asked before and updated after every AI attempt.
         progress: Hears when each page starts and finishes.
+        parallel_pages: How many pages may be read at once, at least 1.
     """
 
     job_id: JobId
@@ -171,14 +177,18 @@ class SheetTranscriptionRequest:
     settings: TranscriptionSettings
     budget: SheetBudget
     progress: PageProgressListener = field(default_factory=IgnorePageProgress)
+    parallel_pages: int = ONE_PAGE_AT_A_TIME
 
     def __post_init__(self) -> None:
-        """Require at least one page and unique page numbers."""
+        """Require at least one page, unique page numbers and at least one page at once."""
         if len(self.pages) == 0:
             message = "a sheet has at least one page"
             raise InvalidDomainValueError(message)
         page_numbers = [page.page_number for page in self.pages]
         require_unique(field_name="page numbers", values=page_numbers)
+        require_at_least(
+            field_name="parallel_pages", value=self.parallel_pages, minimum=ONE_PAGE_AT_A_TIME
+        )
 
 
 class SheetReadability(StrEnum):
@@ -270,13 +280,22 @@ class _PageToRead:
     """One page of a sheet together with what reading it needs."""
 
     sheet_page: SheetPage
+    image_hash: ContentHash
     job_id: JobId
     settings: TranscriptionSettings
     budget: SheetBudget
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _SheetReading:
+    """What the pages of one sheet share while they are read."""
+
+    turns: PageReadingTurns
+    progress: PageProgressListener
+
+
 class SheetTranscriptionService:
-    """Reads sheets page by page with one AI client and the store of AI results."""
+    """Reads the pages of sheets, each in its own AI call, and keeps the AI results."""
 
     def __init__(self, *, client: LlmClient, session_factory: sessionmaker[Session]) -> None:
         """Read with `client`; find and store AI results through sessions from `session_factory`.
@@ -290,9 +309,12 @@ class SheetTranscriptionService:
     async def transcribe_sheet_pages(
         self, *, request: SheetTranscriptionRequest
     ) -> SheetTranscriptionResult:
-        """Read the sheet's pages one at a time and say whether they can be assembled.
+        """Read the sheet's pages and say whether they can be assembled.
 
-        Steps for each page, in the order requested:
+        Up to `request.parallel_pages` pages are read at once. They start in the order
+        requested, except that a page with the same image as a page being read waits for it.
+
+        Steps for each page:
             1. Tell the progress listener that the page starts.
             2. Use the stored result for this exact request, or run the transcription stage
                and store its result.
@@ -301,29 +323,43 @@ class SheetTranscriptionService:
             4. Tell the progress listener that the page finished.
 
         Once the budget is used up, every later page that has no stored result fails with
-        `budget_exceeded` without a call, while stored results are still used for free.
+        `budget_exceeded` without a call, while stored results are still used for free. The
+        calls running at that moment finish, so the sheet can go over its budget by up to
+        `request.parallel_pages` calls.
 
         A stored result that no longer matches the page schema fails its page with
         `invalid_output`.
+
+        An unexpected error, one that is not a `PageReadingError`, ends the sheet: the pages
+        still being read are cancelled and the error is raised.
         """
         counting_budget = _CountingSheetBudget(budget=request.budget)
-        pages: list[TranscribedPage | FailedPage] = []
-        page_costs: list[PageReadingCost] = []
-        for sheet_page in request.pages:
-            request.progress.page_started(page_number=sheet_page.page_number)
-            page_to_read = _PageToRead(
+        sheet_reading = _SheetReading(
+            turns=PageReadingTurns(parallel_pages=request.parallel_pages),
+            progress=request.progress,
+        )
+        pages_to_read = [
+            _PageToRead(
                 sheet_page=sheet_page,
+                image_hash=content_hash_of_bytes(sheet_page.png_bytes),
                 job_id=request.job_id,
                 settings=request.settings,
                 budget=counting_budget,
             )
-            page_reading = await self._read_page(page_to_read)
-            request.progress.page_finished(page=page_reading.page)
-            pages.append(page_reading.page)
-            if page_reading.cost is not None:
-                page_costs.append(page_reading.cost)
+            for sheet_page in request.pages
+        ]
+        page_readings = await results_of_parallel_readings(
+            [
+                self._read_page_in_turn(page_to_read=page_to_read, sheet_reading=sheet_reading)
+                for page_to_read in pages_to_read
+            ]
+        )
+        pages = tuple(page_reading.page for page_reading in page_readings)
+        page_costs = [
+            page_reading.cost for page_reading in page_readings if page_reading.cost is not None
+        ]
         return SheetTranscriptionResult(
-            pages=tuple(pages),
+            pages=pages,
             tokens_used=counting_budget.tokens_recorded,
             readability=sheet_readability_of_pages(pages),
             page_costs=tuple(page_costs),
@@ -362,11 +398,22 @@ class SheetTranscriptionService:
             transcribed_pages.append(transcribed_page)
         return tuple(transcribed_pages)
 
+    async def _read_page_in_turn(
+        self, *, page_to_read: _PageToRead, sheet_reading: _SheetReading
+    ) -> _PageReading:
+        """Wait for the page's turn, then read it and tell the listener when it starts and ends."""
+        async with sheet_reading.turns.turn_for_image(page_to_read.image_hash):
+            page_number = page_to_read.sheet_page.page_number
+            sheet_reading.progress.page_started(page_number=page_number)
+            page_reading = await self._read_page(page_to_read)
+            sheet_reading.progress.page_finished(page=page_reading.page)
+        return page_reading
+
     async def _read_page(self, page_to_read: _PageToRead) -> _PageReading:
         """Read one page from the stored results or with the AI, and convert it."""
         sheet_page = page_to_read.sheet_page
         cache_key = transcription_cache_key(
-            image_hash=content_hash_of_bytes(sheet_page.png_bytes),
+            image_hash=page_to_read.image_hash,
             settings=page_to_read.settings,
             provider=self._client.provider,
         )

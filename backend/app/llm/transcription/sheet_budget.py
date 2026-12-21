@@ -28,9 +28,9 @@ class SheetBudget(Protocol):
 class InMemorySheetBudget:
     """A `SheetBudget` that counts in memory, starting from the tokens already used.
 
-    An attempt may start while any token is left, so the last attempt can go over the limit
-    by up to one call's input and `max_output_tokens`. The limit stops runaway costs; it is
-    not an exact cap.
+    An attempt may start while any token is left, so the attempts running when the
+    limit is reached can go over it, each by up to its input and `max_output_tokens`: one
+    attempt per page read at once. The limit stops runaway costs; it is not an exact cap.
     """
 
     def __init__(self, *, token_limit: int, tokens_already_used: int) -> None:

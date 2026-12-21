@@ -82,8 +82,8 @@ Cross-cutting pages:
   models. Formats like MusicXML only exist at the edges.
 - **Free checks before paid checks.** Deterministic rule checks run before any
   AI review layer.
-- **Page by page.** The AI reads one page at a time, so one misread beat can't
-  shift the whole piece.
+- **Page by page.** The AI reads each page in a call of its own, so one misread
+  beat can't shift the whole piece.
 - **Every element knows where it came from.** Page, position on the image and
   confidence, so the review can point at the exact spot.
 - **Never pay twice.** Every AI result is stored, so the same page with the

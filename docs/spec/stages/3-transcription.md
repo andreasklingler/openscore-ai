@@ -16,6 +16,9 @@ flowchart TD
     images --> per_page --> convert --> assemble --> score
 ```
 
+Up to 3 pages are read at once (configurable), see
+[reading pages in parallel](../modules/transcription.md#reading-pages-in-parallel).
+
 ## Transcribe one page
 
 ```mermaid
