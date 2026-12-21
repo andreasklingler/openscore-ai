@@ -58,7 +58,7 @@ services:
         condition: service_completed_successfully
     # On `docker compose stop` the worker gets SIGTERM and finishes the job it is running if
     # it can within this time; otherwise Docker kills it and the job is recovered on the next
-    # start (today only page preparation; recovery of reading pages comes with WP17).
+    # start. Pages already read come from the stored AI results, so the re-run is free.
     stop_grace_period: 2m
     restart: unless-stopped
 

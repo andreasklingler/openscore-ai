@@ -1,0 +1,382 @@
+"""The transcription service: read every page of one sheet, reusing stored AI results.
+
+Job-independent, so the worker and the evaluation runner share the same reading code (see
+"Flow" in docs/spec/modules/evaluation.md and the transcription module in
+docs/spec/modules/transcription.md). Per page it looks up a stored result for the exact
+request, or runs the transcription stage and stores the new result at once, so a crash never
+loses a paid answer. Then it converts the AI output into a `TranscribedPage`. A page that
+cannot be read becomes a `FailedPage`; one failed page never ends the sheet.
+
+The caller assembles the pages with `assemble_score_from_pages` and `SHEET_PART_IDENTITY`,
+after checking the sheet's readability.
+"""
+
+import logging
+from collections.abc import Sequence
+from dataclasses import dataclass, field
+from enum import StrEnum
+from typing import Protocol, assert_never
+
+from sqlalchemy.orm import Session, sessionmaker
+
+from app.domain.assembly import PartIdentity
+from app.domain.content_hash import content_hash_of_bytes
+from app.domain.jobs import JobId, PageFailureReason
+from app.domain.pages import FailedPage, TranscribedPage
+from app.domain.score.element_id import element_id_from_text
+from app.domain.score.provenance import FIRST_PAGE_NUMBER
+from app.domain.stored_transcriptions import TranscriptionAlreadyStoredError, TranscriptionCacheKey
+from app.domain.validation import InvalidDomainValueError, require_at_least, require_unique
+from app.llm.client import LlmClient, LlmTokenUsage
+from app.llm.errors import (
+    InvalidLlmOutputError,
+    LlmOutputTruncatedError,
+    LlmRefusalError,
+    LlmRequestRejectedError,
+    SheetBudgetExceededError,
+    TransientLlmError,
+)
+from app.llm.transcription.page_conversion import transcribed_page_from_ai_output
+from app.llm.transcription.settings import TranscriptionSettings
+from app.llm.transcription.sheet_budget import SheetBudget
+from app.llm.transcription.stage import (
+    PageTranscriptionRequest,
+    StoredTranscription,
+    run_transcription_stage,
+)
+from app.llm.transcription.stored_results import (
+    transcription_cache_key,
+    transcription_record_from_result,
+    transcription_result_from_record,
+)
+from app.storage.stored_transcription_repository import StoredTranscriptionRepository
+
+logger = logging.getLogger(__name__)
+
+SHEET_PART_IDENTITY = PartIdentity(element_id=element_id_from_text("P1"), name="Part 1")
+"""The one part of a sheet in v1, which reads a single melody line per sheet."""
+
+type PageReadingError = (
+    TransientLlmError
+    | LlmRefusalError
+    | LlmRequestRejectedError
+    | LlmOutputTruncatedError
+    | InvalidLlmOutputError
+    | SheetBudgetExceededError
+)
+"""The errors that fail one page instead of the whole sheet (the errors table of the spec)."""
+
+# The same classes as `PageReadingError`, as a tuple for `except`; a unit test keeps them equal.
+PAGE_READING_ERRORS = (
+    TransientLlmError,
+    LlmRefusalError,
+    LlmRequestRejectedError,
+    LlmOutputTruncatedError,
+    InvalidLlmOutputError,
+    SheetBudgetExceededError,
+)
+
+
+class PageOutcome(StrEnum):
+    """How a page that was read got its AI output, as logged. Failed pages log their reason."""
+
+    STORED_RESULT = "stored_result"
+    NEW_RESULT = "new_result"
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class SheetPage:
+    """One prepared page of a sheet, ready to be read.
+
+    Attributes:
+        page_number: The page in the uploaded PDF, counted from 1.
+        png_bytes: The rendered page image. Left out of `repr`, so it never ends up in a log.
+    """
+
+    page_number: int
+    png_bytes: bytes = field(repr=False)
+
+    def __post_init__(self) -> None:
+        """Check that the page number is counted from 1."""
+        require_at_least(
+            field_name="page_number", value=self.page_number, minimum=FIRST_PAGE_NUMBER
+        )
+
+
+class PageProgressListener(Protocol):
+    """Hears when a page starts and finishes being read, for example to show page progress."""
+
+    def page_started(self, *, page_number: int) -> None:
+        """The page is about to be read."""
+        ...
+
+    def page_finished(self, *, page: TranscribedPage | FailedPage) -> None:
+        """The page was read, or could not be read."""
+        ...
+
+
+class IgnorePageProgress:
+    """A `PageProgressListener` for callers that show no progress, such as the evaluation."""
+
+    def page_started(self, *, page_number: int) -> None:
+        """Do nothing."""
+        del page_number  # required by the protocol, not needed here
+
+    def page_finished(self, *, page: TranscribedPage | FailedPage) -> None:
+        """Do nothing."""
+        del page  # required by the protocol, not needed here
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class SheetTranscriptionRequest:
+    """Everything needed to read one sheet.
+
+    Attributes:
+        job_id: Tags the log lines; the evaluation runner passes a fresh id per sheet run.
+        pages: Every page of the sheet, at least one, each page number once.
+        settings: Model, parameters and limits of reading one page.
+        budget: The sheet's token budget, asked before and updated after every AI attempt.
+        progress: Hears when each page starts and finishes.
+    """
+
+    job_id: JobId
+    pages: tuple[SheetPage, ...]
+    settings: TranscriptionSettings
+    budget: SheetBudget
+    progress: PageProgressListener = field(default_factory=IgnorePageProgress)
+
+    def __post_init__(self) -> None:
+        """Require at least one page and unique page numbers."""
+        if len(self.pages) == 0:
+            message = "a sheet has at least one page"
+            raise InvalidDomainValueError(message)
+        page_numbers = [page.page_number for page in self.pages]
+        require_unique(field_name="page numbers", values=page_numbers)
+
+
+class SheetReadability(StrEnum):
+    """Whether the pages that were read hold music that can be assembled into a score."""
+
+    READABLE = "readable"
+    ALL_PAGES_FAILED = "all_pages_failed"
+    NO_MUSIC_FOUND = "no_music_found"
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class SheetTranscriptionResult:
+    """What reading one sheet gave.
+
+    Attributes:
+        pages: One result per requested page, in the order requested.
+        tokens_used: Tokens of the AI attempts this run made, failed attempts included. Stored
+            results cost nothing.
+        readability: Whether the pages can be assembled; check it before assembly.
+    """
+
+    pages: tuple[TranscribedPage | FailedPage, ...]
+    tokens_used: int
+    readability: SheetReadability
+
+
+class _CountingSheetBudget:
+    """A `SheetBudget` that passes everything on and counts the tokens recorded through it."""
+
+    def __init__(self, *, budget: SheetBudget) -> None:
+        """Count the tokens recorded in `budget` from now on."""
+        self._budget = budget
+        self.tokens_recorded = 0
+
+    def has_tokens_left(self) -> bool:
+        """Ask the wrapped budget."""
+        return self._budget.has_tokens_left()
+
+    def record_usage(self, *, usage: LlmTokenUsage) -> None:
+        """Count the tokens, then record them in the wrapped budget."""
+        self.tokens_recorded += usage.input_tokens + usage.output_tokens
+        self._budget.record_usage(usage=usage)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _PageToRead:
+    """One page of a sheet together with what reading it needs."""
+
+    sheet_page: SheetPage
+    job_id: JobId
+    settings: TranscriptionSettings
+    budget: SheetBudget
+
+
+class SheetTranscriptionService:
+    """Reads sheets page by page with one AI client and the store of AI results."""
+
+    def __init__(self, *, client: LlmClient, session_factory: sessionmaker[Session]) -> None:
+        """Read with `client`; find and store AI results through sessions from `session_factory`.
+
+        Each new result is committed in its own transaction right after the call, so it is kept
+        whatever happens to the rest of the sheet.
+        """
+        self._client = client
+        self._session_factory = session_factory
+
+    async def transcribe_sheet_pages(
+        self, *, request: SheetTranscriptionRequest
+    ) -> SheetTranscriptionResult:
+        """Read the sheet's pages one at a time and say whether they can be assembled.
+
+        Steps for each page, in the order requested:
+            1. Tell the progress listener that the page starts.
+            2. Use the stored result for this exact request, or run the transcription stage
+               and store its result.
+            3. Convert the AI output into a `TranscribedPage`; a page that could not be read
+               becomes a `FailedPage` with the reason.
+            4. Tell the progress listener that the page finished.
+
+        Once the budget is used up, every later page that has no stored result fails with
+        `budget_exceeded` without a call, while stored results are still used for free.
+
+        A stored result that no longer matches the page schema fails its page with
+        `invalid_output`.
+        """
+        counting_budget = _CountingSheetBudget(budget=request.budget)
+        pages: list[TranscribedPage | FailedPage] = []
+        for sheet_page in request.pages:
+            request.progress.page_started(page_number=sheet_page.page_number)
+            page_to_read = _PageToRead(
+                sheet_page=sheet_page,
+                job_id=request.job_id,
+                settings=request.settings,
+                budget=counting_budget,
+            )
+            page = await self._read_page(page_to_read)
+            request.progress.page_finished(page=page)
+            pages.append(page)
+        return SheetTranscriptionResult(
+            pages=tuple(pages),
+            tokens_used=counting_budget.tokens_recorded,
+            readability=sheet_readability_of_pages(pages),
+        )
+
+    async def _read_page(self, page_to_read: _PageToRead) -> TranscribedPage | FailedPage:
+        """Read one page from the stored results or with the AI, and convert it."""
+        sheet_page = page_to_read.sheet_page
+        cache_key = transcription_cache_key(
+            image_hash=content_hash_of_bytes(sheet_page.png_bytes),
+            settings=page_to_read.settings,
+            provider=self._client.provider,
+        )
+        try:
+            stored_result = self._find_stored_result(cache_key)
+        except InvalidLlmOutputError as error:
+            # A stored answer that no longer matches the schema fails only its page.
+            return _failed_page(page_to_read=page_to_read, error=error)
+        if stored_result is None:
+            try:
+                stored_result = await self._run_stage(page_to_read)
+            except PAGE_READING_ERRORS as error:
+                return _failed_page(page_to_read=page_to_read, error=error)
+            self._store_result(cache_key=cache_key, result=stored_result)
+        else:
+            _log_page_outcome(page_to_read=page_to_read, outcome=PageOutcome.STORED_RESULT)
+        return transcribed_page_from_ai_output(
+            output=stored_result.output,
+            page_number=sheet_page.page_number,
+            part_id=SHEET_PART_IDENTITY.element_id,
+        )
+
+    async def _run_stage(self, page_to_read: _PageToRead) -> StoredTranscription:
+        """Read the page with the AI, with the stage's retries and budget checks."""
+        page_request = PageTranscriptionRequest(
+            job_id=page_to_read.job_id,
+            page_number=page_to_read.sheet_page.page_number,
+            page_image_png=page_to_read.sheet_page.png_bytes,
+            settings=page_to_read.settings,
+            budget=page_to_read.budget,
+        )
+        stored_result = await run_transcription_stage(request=page_request, client=self._client)
+        _log_page_outcome(page_to_read=page_to_read, outcome=PageOutcome.NEW_RESULT)
+        return stored_result
+
+    def _find_stored_result(self, cache_key: TranscriptionCacheKey) -> StoredTranscription | None:
+        """Return the stored result for exactly this request, or None if there is none."""
+        with self._session_factory() as session:
+            record = StoredTranscriptionRepository(session=session).find_transcription(cache_key)
+        if record is None:
+            return None
+        return transcription_result_from_record(record=record)
+
+    def _store_result(
+        self, *, cache_key: TranscriptionCacheKey, result: StoredTranscription
+    ) -> None:
+        """Store a new result in its own committed transaction.
+
+        If another run (for example the evaluation runner next to the worker) stored a result
+        under the same key first, that one is kept: both answer the same request.
+        """
+        record = transcription_record_from_result(cache_key=cache_key, result=result)
+        with self._session_factory() as session:
+            try:
+                StoredTranscriptionRepository(session=session).save_transcription(record)
+            except TranscriptionAlreadyStoredError:
+                session.rollback()
+                logger.info("Another run stored this transcription first; it is kept")
+                return
+            session.commit()
+
+
+def page_failure_reason_for_error(error: PageReadingError) -> PageFailureReason:
+    """Name why a page could not be read, as stored on the page and shown in review."""
+    match error:
+        case TransientLlmError():
+            return PageFailureReason.PROVIDER_UNAVAILABLE
+        case LlmRefusalError():
+            return PageFailureReason.REFUSED
+        case LlmRequestRejectedError():
+            return PageFailureReason.REQUEST_REJECTED
+        case LlmOutputTruncatedError():
+            return PageFailureReason.OUTPUT_TRUNCATED
+        case InvalidLlmOutputError():
+            return PageFailureReason.INVALID_OUTPUT
+        case SheetBudgetExceededError():
+            return PageFailureReason.BUDGET_EXCEEDED
+        case _:
+            assert_never(error)
+
+
+def sheet_readability_of_pages(
+    pages: Sequence[TranscribedPage | FailedPage],
+) -> SheetReadability:
+    """Say whether the pages can be assembled into a score.
+
+    `all_pages_failed` when no page was read, `no_music_found` when the pages that were read
+    hold no measure at all (blank or non-music pages), otherwise `readable`. Assembly needs at
+    least one measure, so it runs only on readable sheets.
+    """
+    transcribed_pages = [page for page in pages if isinstance(page, TranscribedPage)]
+    if len(transcribed_pages) == 0:
+        return SheetReadability.ALL_PAGES_FAILED
+    measure_count = sum(len(page.measures) for page in transcribed_pages)
+    if measure_count == 0:
+        return SheetReadability.NO_MUSIC_FOUND
+    return SheetReadability.READABLE
+
+
+def _failed_page(*, page_to_read: _PageToRead, error: PageReadingError) -> FailedPage:
+    """Record why the page could not be read. Only the reason is logged, never the message."""
+    reason = page_failure_reason_for_error(error)
+    logger.info(
+        "Page failed job_id=%s page_number=%d reason=%s",
+        page_to_read.job_id,
+        page_to_read.sheet_page.page_number,
+        reason,
+    )
+    return FailedPage(page_number=page_to_read.sheet_page.page_number, reason=reason)
+
+
+def _log_page_outcome(*, page_to_read: _PageToRead, outcome: PageOutcome) -> None:
+    """Log job, page and how the page was read; never the page's contents."""
+    logger.info(
+        "Page read job_id=%s page_number=%d outcome=%s",
+        page_to_read.job_id,
+        page_to_read.sheet_page.page_number,
+        outcome,
+    )

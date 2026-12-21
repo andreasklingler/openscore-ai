@@ -18,14 +18,17 @@ flowchart TD
     openai[OpenAI provider<br/>llm/providers/]
     assembly[Page assembly<br/>domain/assembly.py]
 
+    caller[Worker or<br/>evaluation runner]
+
+    caller --> service
+    caller --> assembly
     service --> store
     service --> stage --> client --> openai
-    service --> assembly
 ```
 
 | Part | Job | Knows about |
 |---|---|---|
-| Transcription service | per page: look up a stored result or run the stage, store new results, convert; then assemble | stage, storage, assembly |
+| Transcription service | per page: look up a stored result or run the stage, store new results, convert; say whether the sheet is readable. The caller (worker, evaluation runner) assembles | stage, storage |
 | Transcription stage | build the request from the versioned prompt; own the retry loop, checking the sheet budget before every attempt; validate the output | client, output schema |
 | LLM client interface | one attempt of one call for any provider, with a timeout; reports usage | nothing music-specific |
 | OpenAI provider | the only place that imports the OpenAI SDK | client interface |
@@ -280,7 +283,7 @@ flowchart TD
 | `LlmRequestRejectedError` | client | page fails, not retried (`request_rejected`) |
 | `LlmOutputTruncatedError` | client | page fails, not retried: the same request at temperature 0 cuts off again (`output_truncated`) |
 | `InvalidLlmOutputError` | stage, after retries | page fails, can be retried |
-| `SheetBudgetExceededError` | stage | the service records this page and all remaining pages as failed; the job goes on to review |
+| `SheetBudgetExceededError` | stage | the page fails with `budget_exceeded`; later pages with a stored result are still read for free, later pages that would need a new call fail the same way without a call; the job goes on to review |
 
 All are subclasses of `OpenScoreError`. The service catches them per page, so
 one page never ends the job.

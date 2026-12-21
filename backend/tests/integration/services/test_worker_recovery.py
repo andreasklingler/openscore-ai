@@ -1,3 +1,4 @@
+import asyncio
 from collections.abc import Iterator
 
 import pytest
@@ -20,6 +21,7 @@ from app.storage.database import create_database_engine, create_session_factory
 from app.storage.file_store import FileStore
 from app.storage.job_repository import JobRepository, NewJob
 from app.storage.page_repository import PageKey, PageRepository, PreparedPage
+from tests.scripted_llm_client import ScriptedLlmClient
 
 # The file name stands in for sheet contents, which must never reach the log.
 PRIVATE_FILE_NAME = "private-etude.pdf"
@@ -35,11 +37,17 @@ def session_factory(app_settings: AppSettings) -> Iterator[sessionmaker[Session]
 
 
 @pytest.fixture
-def worker(app_settings: AppSettings, session_factory: sessionmaker[Session]) -> JobWorker:
+def worker(
+    app_settings: AppSettings,
+    session_factory: sessionmaker[Session],
+    event_loop_runner: asyncio.Runner,
+) -> JobWorker:
     dependencies = WorkerDependencies(
         session_factory=session_factory,
         file_store=FileStore(data_directory=app_settings.data_directory),
         settings=app_settings,
+        llm_client=ScriptedLlmClient(),
+        event_loop_runner=event_loop_runner,
     )
     return JobWorker(dependencies=dependencies)
 
@@ -119,16 +127,16 @@ def test_a_job_interrupted_a_third_time_fails_with_internal_error(
     assert PRIVATE_FILE_NAME not in caplog.text
 
 
-def test_jobs_waiting_in_transcribing_are_not_restarted(
+def test_an_interrupted_transcribing_job_is_restarted_and_its_recovery_counted(
     worker: JobWorker, session_factory: sessionmaker[Session]
 ) -> None:
     job = job_in_state(session_factory=session_factory, state=JobState.TRANSCRIBING)
 
     worker.recover_interrupted_jobs()
 
-    waiting_job = reload_job(session_factory=session_factory, job_id=job.id)
-    assert waiting_job.state is JobState.TRANSCRIBING
-    assert waiting_job.recovery_count == 0
+    recovered_job = reload_job(session_factory=session_factory, job_id=job.id)
+    assert recovered_job.state is JobState.UPLOADED
+    assert recovered_job.recovery_count == 1
 
 
 def test_an_interrupted_page_retry_is_queued_again(
