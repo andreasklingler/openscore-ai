@@ -16,7 +16,7 @@ flowchart TD
     stage[Transcription stage<br/>llm/transcription/]
     client[LLM client interface<br/>llm/client.py]
     openai[OpenAI provider<br/>llm/providers/]
-    assembly[Page assembly<br/>domain/assembly.py]
+    assembly[Page assembly<br/>domain/assembly.py,<br/>multi_part_assembly.py]
 
     caller[Worker or<br/>evaluation runner]
 
@@ -298,12 +298,56 @@ results). It tells the model to:
   sharp is only in the key signature;
 - not correct the music, even if it looks wrong. Correcting is the review's job.
 
+### Version 3: with the page layout (v2, not live yet)
+
+`llm/prompts/transcription/v3.md` goes with output schema version 3 and is used
+once the pipeline switches to parts (WP37). On top of the rules above it tells
+the model to:
+
+- return every staff of every system once, numbered from the top, each staff
+  with its own measures and signatures;
+- copy a part label, title, composer or date only where it is written;
+- return the measures each staff really shows, not make the staves of a system
+  match.
+
+```mermaid
+flowchart LR
+    layout[/PageLayout<br/>or none/]
+    hint[layout_hint_from_page_layout]
+    prompt[/Prompt file v3/]
+    request[multi_staff_llm_request_for_page]
+    key[multi_staff_cache_key]
+
+    layout --> hint
+    hint -- "text" --> request
+    prompt --> request
+    hint -- "hash" --> key
+```
+
+`PageTranscriptionRequest.page_layout` is optional. With a layout, the systems
+and their staff counts follow the prompt file as a **layout hint**, and the
+model must fill exactly these:
+
+```
+## Layout of this page
+
+- System 1: 4 staves
+- System 2: 4 staves
+```
+
+- The rules for using the hint are in the prompt file; the code only adds the
+  page's numbers (`llm/transcription/page_layout_hint.py`).
+- The hint leaves out measure counts, so the check "measures read = bar lines
+  found" stays meaningful.
+- Without a layout, or with one that has no system, there is no hint and the
+  model finds the systems and staves itself.
+
 ## What is stored
 
 `StoredTranscription`: the validated `PageTranscriptionOutput`, its schema
 version and the `LlmCallProvenance`, under a `TranscriptionCacheKey` (image
 hash, provider, model, temperature, prompt version, schema version, reasoning
-effort). We store
+effort, layout hint hash). We store
 the AI output, not our converted page, so a bug fix in the conversion never
 needs a new paid call. Storage keeps the output as JSON text; the transcription
 service reads it back with `PageTranscriptionOutput.model_validate_json`, so
@@ -316,7 +360,12 @@ service reads it back with `PageTranscriptionOutput.model_validate_json`, so
   keys rows by the canonical JSON text of the key, so a temperature left out of
   the call (NULL) still matches exactly one row. The reasoning effort is in the
   key text only when one was sent, so answers stored before the setting existed
-  keep their key and are still found.
+  keep their key and are still found. The layout hint hash works the same way.
+- `layout_hint_hash` is the SHA-256 of the layout hint text sent in the prompt,
+  None without a hint. So a page whose systems or staff counts changed is read
+  again, while a layout that only moved its boxes, which are not sent, keeps
+  its answer. `multi_staff_cache_key` sets it, for reading and for page retry
+  alike once WP37 switches to it; the v1 key never has one.
 - `llm/transcription/stored_results.py` builds the key from the settings and
   converts between `StoredTranscription` and `TranscriptionRecord`.
 
@@ -390,10 +439,57 @@ flowchart TD
   - sets `Provenance.system_number` on every measure and event.
   `require_multi_staff_output_converts` is the version 3 counterpart of
   `require_ai_output_converts`.
+- `assemble_score_from_multi_staff_pages(pages, part_assignment)`
+  (`domain/multi_part_assembly.py`, pure, v2, not live yet) builds the `Score`
+  with one `Part` per part of the
+  [part assignment](layout.md#part-assignment). See
+  [several parts](#assembly-with-several-parts).
 - The service turns every `FailedPage` into a page-level `ReviewIssue` that
   points at the page number. Retrying the page re-runs assembly and replays
   the accepted fixes (see [review](review.md#retrying-a-page)); indexes after
   it may shift, ids don't.
+
+### Assembly with several parts
+
+```mermaid
+flowchart TD
+    pages[/MultiStaffPages and FailedPages/]
+    assignment[/PartAssignment/]
+    take[Take each part's measures<br/>out of every page]
+    fill[Fill systems without<br/>a staff for the part]
+    join[assemble_part_from_pages<br/>once per part]
+    metadata[score_metadata_from_page_output]
+    score[/Score/]
+
+    pages --> take
+    assignment --> take
+    take --> fill --> join --> score
+    pages --> metadata --> score
+```
+
+- **One part at a time.** One part's measures on a page are a
+  `TranscribedPage`, so `assemble_part_from_pages` (`domain/assembly.py`) joins
+  them by the v1 rules above: page order, failed pages skipped, ties into a
+  failed page dropped, signatures only where printed. v1 assembly uses the
+  same function for its single part.
+- **Same indexes.** Every part gets one measure per column of the read pages,
+  so an index is the same moment in all parts.
+- **A system without a staff for a part** fills that part with the same empty
+  measures as page conversion's padding (`padded_page_measure` in
+  `domain/measure_columns.py`): `origin = padded`, confidence 0, id from the
+  column (`P4-pg3-m5`), box around the column on the staves that are there.
+  Read measures keep the ids of page conversion (staff k is `Pk`), so this
+  only works while such a system is assigned by position. Mapping by label
+  (v3) must first settle the ids, or a filled measure can get the id of a
+  read one.
+- **The assignment is an argument**, not computed here, so a page retry can
+  keep the first read's assignment. A staff without an assigned part raises
+  `InvalidDomainValueError`, so read music is never dropped silently. So do two
+  staves of one system in the same part.
+- **Metadata.** `score_metadata_from_page_output` takes title, composer and
+  date each from the lowest read page that prints that field, so they can come
+  from different pages.
+- `NoMeasuresToAssembleError` is raised as in v1 when no page holds a measure.
 
 ## Errors
 

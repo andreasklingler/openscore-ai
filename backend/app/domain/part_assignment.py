@@ -168,6 +168,23 @@ def part_id_for_staff(*, staff_number: int) -> ElementId:
     return element_id_from_text(f"P{staff_number}")
 
 
+def staff_positions_on_page(page: MultiStaffPage) -> list[StaffPosition]:
+    """Return the position of every staff on a page, in reading order.
+
+    Args:
+        page: A page that was read.
+    """
+    return [
+        StaffPosition(
+            page_number=page.page_number,
+            system_number=system.system_number,
+            staff_number=staff.staff_number,
+        )
+        for system in page.systems
+        for staff in system.staves
+    ]
+
+
 def staff_assignments_from_pages(pages: Sequence[MultiStaffPage]) -> PartAssignment:
     """Assign every staff of the read pages to a part by its place in its system.
 
@@ -228,15 +245,9 @@ def _staff_assignments_by_position(
     """Assign the k-th staff of every system to part k."""
     staff_assignments: list[StaffAssignment] = []
     for page in pages_in_order:
-        for system in page.systems:
-            for staff in system.staves:
-                position = StaffPosition(
-                    page_number=page.page_number,
-                    system_number=system.system_number,
-                    staff_number=staff.staff_number,
-                )
-                voice = AssignedVoice(part_id=part_id_for_staff(staff_number=staff.staff_number))
-                staff_assignments.append(StaffAssignment(position=position, voices=(voice,)))
+        for position in staff_positions_on_page(page):
+            voice = AssignedVoice(part_id=part_id_for_staff(staff_number=position.staff_number))
+            staff_assignments.append(StaffAssignment(position=position, voices=(voice,)))
     return tuple(staff_assignments)
 
 
