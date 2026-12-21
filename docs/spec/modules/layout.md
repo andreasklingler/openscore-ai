@@ -117,6 +117,10 @@ flowchart LR
   has its own labels (`S.`, `Ten.`), match them to the first system's names
   (case-insensitive prefix) and use the position only without a match. The
   evaluation run shows how often this matters.
+- If the first system itself leaves out a part, its labels name the wrong
+  parts on the whole sheet (`Soprano`, `Tenor`, `Bass`, `Part 4`), while only
+  that system is reported. The same follow-up decides whether names should
+  come from the first system with the expected staff count instead.
 - Choir staves with no stroke between them and no clearly wider gap between
   systems read as one system per staff, so the page would be read as a single
   part. How often choir pages look like this is measured in the evaluation

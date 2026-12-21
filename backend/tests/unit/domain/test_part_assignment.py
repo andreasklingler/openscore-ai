@@ -117,6 +117,24 @@ def test_part_without_a_label_in_the_first_system_gets_a_numbered_name() -> None
     assert _part_names(part_assignment) == ["Soprano", "Part 2"]
 
 
+def test_short_first_system_still_names_the_parts_and_is_reported() -> None:
+    page = MultiStaffPage(
+        page_number=1,
+        systems=(
+            _system(system_number=1, part_labels=["Soprano", "Bass"]),
+            _system(system_number=2, part_labels=["S.", "A.", "B."]),
+            _system(system_number=3, part_labels=["S.", "A.", "B."]),
+        ),
+    )
+
+    part_assignment = staff_assignments_from_pages([page])
+
+    assert _part_names(part_assignment) == ["Soprano", "Bass", "Part 3"]
+    assert part_assignment.staff_count_mismatches == (
+        StaffCountMismatch(page_number=1, expected_staff_count=3, staff_counts=(2, 3, 3)),
+    )
+
+
 def test_larger_system_adds_a_part_and_is_reported() -> None:
     page = _page_with_staff_counts(page_number=1, staff_counts=[2, 3, 2])
 

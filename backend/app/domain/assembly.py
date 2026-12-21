@@ -30,9 +30,10 @@ class NoMeasuresToAssembleError(InvalidDomainValueError):
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class PartIdentity:
-    """The part that the assembled measures belong to.
+    """A part's id and name.
 
-    v1 reads one melody line per sheet, so a sheet becomes exactly one part.
+    The v1 path uses exactly one per sheet, because it reads one melody line; part assignment
+    gives one per part.
 
     Attributes:
         element_id: The part's id, the same one the page conversion used for element ids,
