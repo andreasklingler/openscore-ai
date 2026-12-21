@@ -1,6 +1,6 @@
 import logging
 from collections.abc import Iterator
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from uuid import UUID
 
@@ -178,7 +178,7 @@ async def test_the_page_log_names_job_page_and_outcome_but_no_sheet_contents(
 
     await service.transcribe_sheet_pages(request=sheet_request(pages=(sheet_page(page_number=3),)))
 
-    assert f"Page read job_id={JOB_ID} page_number=3 outcome=failed_refused" in caplog.text
+    assert f"Page failed job_id={JOB_ID} page_number=3 reason=refused" in caplog.text
     assert SHEET_CONTENT not in caplog.text
 
 
@@ -338,3 +338,29 @@ async def test_a_result_another_run_stored_first_is_kept(
     assert first_run.readability is SheetReadability.READABLE
     assert second_run.readability is SheetReadability.NO_MUSIC_FOUND
     assert stored_transcription_count(session_factory) == 1
+
+
+async def test_a_stored_result_that_no_longer_matches_the_schema_fails_only_its_page(
+    session_factory: sessionmaker[Session],
+) -> None:
+    broken_page = sheet_page(page_number=1)
+    cache_key = transcription_cache_key(
+        image_hash=content_hash_of_bytes(broken_page.png_bytes),
+        settings=SETTINGS,
+        provider=LlmProvider.OPENAI,
+    )
+    broken_record = replace(
+        transcription_record_from_result(cache_key=cache_key, result=earlier_result()),
+        output_json='{"measures": "not a list"}',
+    )
+    with session_factory() as session:
+        StoredTranscriptionRepository(session=session).save_transcription(broken_record)
+        session.commit()
+    client = ScriptedLlmClient()
+    service = SheetTranscriptionService(client=client, session_factory=session_factory)
+    pages = (broken_page, sheet_page(page_number=2))
+
+    result = await service.transcribe_sheet_pages(request=sheet_request(pages=pages))
+
+    assert result.pages[0] == FailedPage(page_number=1, reason=PageFailureReason.INVALID_OUTPUT)
+    assert isinstance(result.pages[1], TranscribedPage)

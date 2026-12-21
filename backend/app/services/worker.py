@@ -10,6 +10,7 @@ import asyncio
 import logging
 import threading
 from dataclasses import dataclass
+from typing import assert_never
 
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -40,12 +41,6 @@ logger = logging.getLogger(__name__)
 # The running states whose jobs crash recovery restarts. Restarting a `transcribing` job
 # prepares its pages again and reads them from the stored AI results, so the re-run is free.
 RECOVERED_JOB_STATES = frozenset({JobState.PREPARING, JobState.TRANSCRIBING})
-
-# Why a sheet that cannot be assembled fails its job.
-JOB_FAILURE_REASON_BY_UNREADABLE_SHEET = {
-    SheetReadability.ALL_PAGES_FAILED: JobFailureReason.ALL_PAGES_FAILED,
-    SheetReadability.NO_MUSIC_FOUND: JobFailureReason.NO_MUSIC_FOUND,
-}
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -213,7 +208,8 @@ class JobWorker:
         Page statuses and the job's token count are stored while the pages are read, so the
         user sees progress and the budget holds across crashes.
         """
-        job, pages = self._load_job_with_pages(job_id)
+        job = self._load_job(job_id)
+        pages = self._load_pages(job_id)
         request = SheetTranscriptionRequest(
             job_id=job.id,
             pages=tuple(self._sheet_page_of(page) for page in pages),
@@ -230,12 +226,15 @@ class JobWorker:
         logger.info("Job %s read its pages using %d new tokens", job.id, result.tokens_used)
         self._finish_transcription(job_id=job.id, result=result)
 
-    def _load_job_with_pages(self, job_id: JobId) -> tuple[Job, list[JobPage]]:
-        """Load the job, with the tokens it used so far, and its prepared pages."""
+    def _load_job(self, job_id: JobId) -> Job:
+        """Load the job, with the tokens it used so far."""
         with self._session_factory() as session:
-            job = JobRepository(session=session).get_job(job_id)
-            pages = PageRepository(session=session).list_pages(job_id)
-        return job, pages
+            return JobRepository(session=session).get_job(job_id)
+
+    def _load_pages(self, job_id: JobId) -> list[JobPage]:
+        """Load the job's prepared pages in page order."""
+        with self._session_factory() as session:
+            return PageRepository(session=session).list_pages(job_id)
 
     def _sheet_page_of(self, page: JobPage) -> SheetPage:
         """Load the prepared image of `page` from the file store."""
@@ -245,10 +244,22 @@ class JobWorker:
 
     def _finish_transcription(self, *, job_id: JobId, result: SheetTranscriptionResult) -> None:
         """Save the assembled score and move on to review, or fail an unreadable sheet."""
-        if result.readability is SheetReadability.READABLE:
-            self._save_first_score_version(job_id=job_id, result=result)
-            return
-        failure_reason = JOB_FAILURE_REASON_BY_UNREADABLE_SHEET[result.readability]
+        match result.readability:
+            case SheetReadability.READABLE:
+                self._save_first_score_version(job_id=job_id, result=result)
+            case SheetReadability.ALL_PAGES_FAILED:
+                self._fail_unreadable_sheet(
+                    job_id=job_id, failure_reason=JobFailureReason.ALL_PAGES_FAILED
+                )
+            case SheetReadability.NO_MUSIC_FOUND:
+                self._fail_unreadable_sheet(
+                    job_id=job_id, failure_reason=JobFailureReason.NO_MUSIC_FOUND
+                )
+            case _:
+                assert_never(result.readability)
+
+    def _fail_unreadable_sheet(self, *, job_id: JobId, failure_reason: JobFailureReason) -> None:
+        """Fail a job whose pages cannot be assembled, saying why."""
         logger.info("Job %s failed: %s", job_id, failure_reason)
         self._mark_job_failed(job_id=job_id, failure_reason=failure_reason)
 

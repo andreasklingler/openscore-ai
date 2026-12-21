@@ -66,6 +66,7 @@ type PageReadingError = (
 )
 """The errors that fail one page instead of the whole sheet (the errors table of the spec)."""
 
+# The same classes as `PageReadingError`, as a tuple for `except`; a unit test keeps them equal.
 PAGE_READING_ERRORS = (
     TransientLlmError,
     LlmRefusalError,
@@ -74,6 +75,13 @@ PAGE_READING_ERRORS = (
     InvalidLlmOutputError,
     SheetBudgetExceededError,
 )
+
+
+class PageOutcome(StrEnum):
+    """How a page that was read got its AI output, as logged. Failed pages log their reason."""
+
+    STORED_RESULT = "stored_result"
+    NEW_RESULT = "new_result"
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -226,8 +234,8 @@ class SheetTranscriptionService:
         Once the budget is used up, every later page that has no stored result fails with
         `budget_exceeded` without a call, while stored results are still used for free.
 
-        Raises:
-            InvalidLlmOutputError: A stored result no longer matches the page schema.
+        A stored result that no longer matches the page schema fails its page with
+        `invalid_output`.
         """
         counting_budget = _CountingSheetBudget(budget=request.budget)
         pages: list[TranscribedPage | FailedPage] = []
@@ -256,7 +264,11 @@ class SheetTranscriptionService:
             settings=page_to_read.settings,
             provider=self._client.provider,
         )
-        stored_result = self._find_stored_result(cache_key)
+        try:
+            stored_result = self._find_stored_result(cache_key)
+        except InvalidLlmOutputError as error:
+            # A stored answer that no longer matches the schema fails only its page.
+            return _failed_page(page_to_read=page_to_read, error=error)
         if stored_result is None:
             try:
                 stored_result = await self._run_stage(page_to_read)
@@ -264,7 +276,7 @@ class SheetTranscriptionService:
                 return _failed_page(page_to_read=page_to_read, error=error)
             self._store_result(cache_key=cache_key, result=stored_result)
         else:
-            _log_page_outcome(page_to_read=page_to_read, outcome="stored_result")
+            _log_page_outcome(page_to_read=page_to_read, outcome=PageOutcome.STORED_RESULT)
         return transcribed_page_from_ai_output(
             output=stored_result.output,
             page_number=sheet_page.page_number,
@@ -281,7 +293,7 @@ class SheetTranscriptionService:
             budget=page_to_read.budget,
         )
         stored_result = await run_transcription_stage(request=page_request, client=self._client)
-        _log_page_outcome(page_to_read=page_to_read, outcome="new_result")
+        _log_page_outcome(page_to_read=page_to_read, outcome=PageOutcome.NEW_RESULT)
         return stored_result
 
     def _find_stored_result(self, cache_key: TranscriptionCacheKey) -> StoredTranscription | None:
@@ -351,11 +363,16 @@ def sheet_readability_of_pages(
 def _failed_page(*, page_to_read: _PageToRead, error: PageReadingError) -> FailedPage:
     """Record why the page could not be read. Only the reason is logged, never the message."""
     reason = page_failure_reason_for_error(error)
-    _log_page_outcome(page_to_read=page_to_read, outcome=f"failed_{reason}")
+    logger.info(
+        "Page failed job_id=%s page_number=%d reason=%s",
+        page_to_read.job_id,
+        page_to_read.sheet_page.page_number,
+        reason,
+    )
     return FailedPage(page_number=page_to_read.sheet_page.page_number, reason=reason)
 
 
-def _log_page_outcome(*, page_to_read: _PageToRead, outcome: str) -> None:
+def _log_page_outcome(*, page_to_read: _PageToRead, outcome: PageOutcome) -> None:
     """Log job, page and how the page was read; never the page's contents."""
     logger.info(
         "Page read job_id=%s page_number=%d outcome=%s",

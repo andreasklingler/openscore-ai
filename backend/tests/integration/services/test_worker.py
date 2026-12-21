@@ -15,13 +15,8 @@ from app.storage.database import create_database_engine, create_session_factory
 from app.storage.file_store import FileStore
 from app.storage.job_repository import JobRepository, NewJob
 from app.storage.page_repository import PageRepository
-from tests.sample_pdfs import (
-    pdf_with_an_oversized_page,
-    pdf_with_ink_pages,
-)
-from tests.scripted_llm_client import (
-    ScriptedLlmClient,
-)
+from tests.sample_pdfs import pdf_with_an_oversized_page, pdf_with_ink_pages
+from tests.scripted_llm_client import ScriptedLlmClient
 
 MISSING_PDF_SHA256 = "c" * 64
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"

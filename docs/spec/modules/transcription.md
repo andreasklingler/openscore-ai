@@ -18,14 +18,17 @@ flowchart TD
     openai[OpenAI provider<br/>llm/providers/]
     assembly[Page assembly<br/>domain/assembly.py]
 
+    caller[Worker or<br/>evaluation runner]
+
+    caller --> service
+    caller --> assembly
     service --> store
     service --> stage --> client --> openai
-    service --> assembly
 ```
 
 | Part | Job | Knows about |
 |---|---|---|
-| Transcription service | per page: look up a stored result or run the stage, store new results, convert; then assemble | stage, storage, assembly |
+| Transcription service | per page: look up a stored result or run the stage, store new results, convert; say whether the sheet is readable. The caller (worker, evaluation runner) assembles | stage, storage |
 | Transcription stage | build the request from the versioned prompt; own the retry loop, checking the sheet budget before every attempt; validate the output | client, output schema |
 | LLM client interface | one attempt of one call for any provider, with a timeout; reports usage | nothing music-specific |
 | OpenAI provider | the only place that imports the OpenAI SDK | client interface |

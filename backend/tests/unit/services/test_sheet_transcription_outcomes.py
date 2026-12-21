@@ -1,3 +1,4 @@
+from typing import get_args
 from uuid import UUID
 
 import pytest
@@ -18,6 +19,7 @@ from app.llm.transcription.page_conversion import transcribed_page_from_ai_outpu
 from app.llm.transcription.settings import TranscriptionSettings
 from app.llm.transcription.sheet_budget import InMemorySheetBudget
 from app.services.sheet_transcription import (
+    PAGE_READING_ERRORS,
     SHEET_PART_IDENTITY,
     IgnorePageProgress,
     PageReadingError,
@@ -129,3 +131,7 @@ def test_a_sheet_page_is_counted_from_1_and_keeps_its_image_out_of_repr() -> Non
     with pytest.raises(InvalidDomainValueError):
         SheetPage(page_number=0, png_bytes=b"png")
     assert "secret" not in repr(SheetPage(page_number=1, png_bytes=b"secret"))
+
+
+def test_the_caught_page_reading_errors_are_the_classes_of_the_type_alias() -> None:
+    assert set(PAGE_READING_ERRORS) == set(get_args(PageReadingError.__value__))
