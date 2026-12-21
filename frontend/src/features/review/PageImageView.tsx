@@ -38,10 +38,17 @@ export function PageImageView({
 }: PageImageViewProps) {
   const highlightRef = useRef<HTMLDivElement>(null)
   const highlightOnThisPage = highlight?.pageNumber === pageNumber ? highlight : null
+  // A new highlight object comes with every render of the screen; scroll only when its place
+  // changes, so a poll does not pull the user's scroll position back.
+  const highlightPlace = highlightOnThisPage === null ? null : JSON.stringify(highlightOnThisPage)
 
-  useEffect(() => {
+  function scrollHighlightIntoView(): void {
     highlightRef.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-  }, [highlightOnThisPage])
+  }
+
+  // Scroll when the highlight moves, and again once the image has loaded: before that the
+  // image has no height, so the highlight has no place to scroll to.
+  useEffect(scrollHighlightIntoView, [highlightPlace])
 
   return (
     <div className={styles.view}>
@@ -66,6 +73,7 @@ export function PageImageView({
             className={styles.image}
             src={pageImageUrl({ jobId, pageNumber })}
             alt={`Page ${pageNumber} of the uploaded sheet`}
+            onLoad={scrollHighlightIntoView}
           />
           {highlightOnThisPage !== null && (
             <div

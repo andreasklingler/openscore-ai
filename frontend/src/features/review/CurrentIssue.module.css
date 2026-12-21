@@ -1,0 +1,18 @@
+.currentIssue {
+  padding: 0.75rem 1rem;
+  border: 2px solid #d6336c;
+  border-radius: 0.5rem;
+}
+
+.currentIssue h3 {
+  margin: 0;
+}
+
+.message {
+  margin: 0.25rem 0 0;
+}
+
+.suggestion {
+  margin: 0.25rem 0 0;
+  font-weight: 600;
+}

@@ -30,8 +30,14 @@ describe('pageHighlightOfIssue', () => {
     expect(pageHighlightOfIssue(issue)).toBeNull()
   })
 
-  it('highlights nothing for an issue without a box', () => {
-    const issue = sampleIssue({ level: 'part', page_number: 1, target_id: 'P1', box: null })
+  it('highlights nothing for a part issue', () => {
+    const issue = sampleIssue({ level: 'part', page_number: 1, target_id: 'P1', box: BOX })
+
+    expect(pageHighlightOfIssue(issue)).toBeNull()
+  })
+
+  it('highlights nothing for an element issue without a box', () => {
+    const issue = sampleIssue({ level: 'element', page_number: 1, box: null })
 
     expect(pageHighlightOfIssue(issue)).toBeNull()
   })

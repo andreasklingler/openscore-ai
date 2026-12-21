@@ -39,6 +39,12 @@ describe('describeSuggestedAction', () => {
     expect(describeSuggestedAction(issue)).toBe('Suggested fix: Change to F#4, quarter')
   })
 
+  it('says a fix is available when it has no description', () => {
+    const issue = sampleIssue({ suggested_action: 'fix', fix_description: null })
+
+    expect(describeSuggestedAction(issue)).toBe('A suggested fix is available.')
+  })
+
   it('suggests reading a page again', () => {
     const issue = sampleIssue({ suggested_action: 'retry_page', fix_description: null })
 

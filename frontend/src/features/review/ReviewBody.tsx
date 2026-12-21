@@ -1,0 +1,31 @@
+import type { JobResponse, ReviewStateResponse } from '../../api/apiClient.ts'
+import { ReviewWorkspace } from './ReviewWorkspace.tsx'
+
+type ReviewBodyProps = {
+  job: JobResponse | undefined
+  reviewState: ReviewStateResponse | undefined
+  loadError: Error | null
+}
+
+function describeLoadError(loadError: Error): string {
+  return `The review could not be loaded: ${loadError.message}`
+}
+
+/**
+ * The workspace once the job and its review are loaded, otherwise the load error or a loading
+ * line. A failed poll keeps the last workspace on screen and shows the error above it.
+ */
+export function ReviewBody({ job, reviewState, loadError }: ReviewBodyProps) {
+  if (job !== undefined && reviewState !== undefined) {
+    return (
+      <>
+        {loadError !== null && <p role="alert">{describeLoadError(loadError)}</p>}
+        <ReviewWorkspace job={job} reviewState={reviewState} />
+      </>
+    )
+  }
+  if (loadError !== null) {
+    return <p role="alert">{describeLoadError(loadError)}</p>
+  }
+  return <p>Loading the review…</p>
+}

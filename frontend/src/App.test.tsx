@@ -1,5 +1,5 @@
 import { screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 
 import { App } from './App.tsx'
 import { reviewPathOfJob } from './features/review/reviewPath.ts'
@@ -21,6 +21,10 @@ describe('App', () => {
 })
 
 describe('App on a review address', () => {
+  afterEach(() => {
+    window.history.pushState({}, '', '/')
+  })
+
   it('shows the review screen of the job', async () => {
     const job = sampleJob({ upload_file_name: 'waltz.pdf', state: 'ready_for_review' })
     window.history.pushState({}, '', reviewPathOfJob(job.id))
@@ -37,6 +41,5 @@ describe('App on a review address', () => {
 
     expect(await screen.findByRole('heading', { name: 'Review waltz.pdf' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Back to uploads' })).toHaveAttribute('href', '/')
-    window.history.pushState({}, '', '/')
   })
 })

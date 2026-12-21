@@ -1,4 +1,4 @@
-import { skipToken, useQuery } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 
 import { fetchJob } from '../../api/jobs.ts'
 import { fetchReviewState, fetchScoreMusicXml, type ScoreVersionOfJob } from '../../api/review.ts'
@@ -33,21 +33,11 @@ async function fetchAndRenderScore({ jobId, scoreVersion }: ScoreVersionOfJob): 
   return renderMusicXmlAsSvgPages(musicXml)
 }
 
-/**
- * One score version drawn as SVG pages; waits until the version is known. A score version never
- * changes, so its drawing is never fetched again.
- */
-export function useRenderedScore({
-  jobId,
-  scoreVersion,
-}: {
-  jobId: string
-  scoreVersion: number | undefined
-}) {
+/** One score version drawn as SVG pages. A score version never changes, so it is drawn once. */
+export function useRenderedScore(scoreVersionOfJob: ScoreVersionOfJob) {
   return useQuery({
-    queryKey: renderedScoreQueryKey({ jobId, scoreVersion }),
-    queryFn:
-      scoreVersion === undefined ? skipToken : () => fetchAndRenderScore({ jobId, scoreVersion }),
+    queryKey: renderedScoreQueryKey(scoreVersionOfJob),
+    queryFn: () => fetchAndRenderScore(scoreVersionOfJob),
     staleTime: Infinity,
   })
 }

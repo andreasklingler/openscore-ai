@@ -2,26 +2,28 @@ import type { ReviewIssueResponse } from '../../api/apiClient.ts'
 
 /** Where the issue is, in words: "Page 2, measure 5". Measures are counted from 1 for people. */
 export function describeIssueLocation(issue: ReviewIssueResponse): string {
-  const locationParts: string[] = []
-  if (issue.page_number !== null) {
-    locationParts.push(`Page ${issue.page_number}`)
+  const { page_number: pageNumber, measure_index: measureIndex } = issue
+  const measureNumber = measureIndex === null ? null : measureIndex + 1
+  if (pageNumber !== null && measureNumber !== null) {
+    return `Page ${pageNumber}, measure ${measureNumber}`
   }
-  if (issue.measure_index !== null) {
-    const measureNumber = issue.measure_index + 1
-    locationParts.push(`measure ${measureNumber}`)
+  if (pageNumber !== null) {
+    return `Page ${pageNumber}`
   }
-  if (locationParts.length === 0) {
-    return 'Whole score'
+  if (measureNumber !== null) {
+    return `Measure ${measureNumber}`
   }
-  const location = locationParts.join(', ')
-  return location.charAt(0).toUpperCase() + location.slice(1)
+  return 'Whole score'
 }
 
 /** What the user can do about the issue, in words. */
 export function describeSuggestedAction(issue: ReviewIssueResponse): string {
   switch (issue.suggested_action) {
     case 'fix':
-      return `Suggested fix: ${issue.fix_description ?? 'no description'}`
+      if (issue.fix_description === null) {
+        return 'A suggested fix is available.'
+      }
+      return `Suggested fix: ${issue.fix_description}`
     case 'retry_page':
       return 'Suggested: read this page again.'
     case null:

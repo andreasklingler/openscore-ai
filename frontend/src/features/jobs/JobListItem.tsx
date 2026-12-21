@@ -23,7 +23,10 @@ function describePageProgress(job: JobResponse): string | null {
   return null
 }
 
-/** One uploaded PDF: its name, state, failure reason (if it failed), its pages and, once it can be reviewed, a link to the review screen. */
+/**
+ * One uploaded PDF: its name, state, failure reason (if it failed), its pages and, once it can
+ * be reviewed, a link to the review screen.
+ */
 export function JobListItem({ job }: JobListItemProps) {
   const pageProgressDescription = describePageProgress(job)
   return (

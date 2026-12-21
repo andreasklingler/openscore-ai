@@ -87,11 +87,17 @@ function reviewRoutes({
 function renderReviewPage({
   job = JOB,
   reviewState,
+  renderingError,
 }: {
   job?: JobResponse
   reviewState: ReviewStateResponse
+  renderingError?: Error
 }) {
-  vi.mocked(renderMusicXmlAsSvgPages).mockResolvedValue([DRAWN_SCORE_SVG])
+  if (renderingError === undefined) {
+    vi.mocked(renderMusicXmlAsSvgPages).mockResolvedValue([DRAWN_SCORE_SVG])
+  } else {
+    vi.mocked(renderMusicXmlAsSvgPages).mockRejectedValue(renderingError)
+  }
   const fetchStub = stubFetchByPath(reviewRoutes({ job, reviewState }))
   renderWithQueryClient(<ReviewPage jobId={job.id} />)
   return fetchStub
@@ -226,8 +232,10 @@ describe('ReviewPage', () => {
   })
 
   it('says so when the score cannot be drawn', async () => {
-    renderReviewPage({ reviewState: sampleReviewState({ open_issues: [NOTE_ISSUE] }) })
-    vi.mocked(renderMusicXmlAsSvgPages).mockRejectedValue(new ScoreRenderingError())
+    renderReviewPage({
+      reviewState: sampleReviewState({ open_issues: [NOTE_ISSUE] }),
+      renderingError: new ScoreRenderingError(),
+    })
 
     expect(await screen.findByRole('alert')).toHaveTextContent('The score could not be drawn.')
   })
