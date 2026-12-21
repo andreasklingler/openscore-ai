@@ -1,7 +1,8 @@
-"""Turn the validated AI output for one page into a `TranscribedPage`.
+"""Turn the AI's measures, notes and rests into those of the score model.
 
-It lives in `llm/transcription/`, because it knows both the AI schema and the score model
-(see conversion and assembly in docs/spec/modules/transcription.md). Pure, without I/O.
+`multi_staff_page_conversion.py` builds whole pages from these conversions. They live in
+`llm/transcription/`, because they know both the AI schema and the score model (see conversion
+and assembly in docs/spec/modules/transcription.md). Pure, without I/O.
 
 Element ids come from the page, not from the running measure index, so retrying one page never
 changes the ids on other pages: `P1-pg3-m2-v1-e4` is part 1, page 3, second measure on that
@@ -13,14 +14,13 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import assert_never
 
-from app.domain.pages import PageMeasure, TranscribedPage
+from app.domain.pages import PageMeasure
 from app.domain.score.duration import Duration
 from app.domain.score.element_id import ElementId, element_id_from_text
 from app.domain.score.events import Event, Note, Rest
 from app.domain.score.measure import FIRST_VOICE_NUMBER, Voice
 from app.domain.score.pitch import Pitch, Step
 from app.domain.score.provenance import (
-    FIRST_PAGE_NUMBER,
     AlternativeReading,
     BoundingBox,
     NoteReading,
@@ -33,7 +33,6 @@ from app.domain.score.signatures import (
     StaffClef,
     TimeSignature,
 )
-from app.domain.validation import InvalidDomainValueError
 from app.llm.transcription.output_schema import (
     PITCH_TEXT_PATTERN,
     AlternativeOutput,
@@ -42,7 +41,6 @@ from app.llm.transcription.output_schema import (
     MeasureOutput,
     NoteAlternativeOutput,
     NoteOutput,
-    PageTranscriptionOutput,
     RestAlternativeOutput,
     RestOutput,
 )
@@ -61,86 +59,16 @@ class MeasureOnPage:
     Attributes:
         element_id: The measure's id, e.g. `P1-pg3-m2`.
         page_number: The page the measure is on, counted from 1.
-        system_number: The system the measure is in, counted from 1; `None` where the page
-            was read without systems (v1).
+        system_number: The system the measure is in, counted from 1 from the top.
     """
 
     element_id: ElementId
     page_number: int
-    system_number: int | None = None
-
-
-CONVERSION_CHECK_PART_ID = element_id_from_text("P1")
-"""The part id used only to check that an output converts; ids don't affect what converts."""
+    system_number: int
 
 
 class UnconvertibleAiOutputError(ValueError):
     """The AI output matches the page schema, but the score model rejects what it says."""
-
-
-def require_ai_output_converts(output: PageTranscriptionOutput) -> None:
-    """Check that the output converts into a `TranscribedPage`, without keeping the page.
-
-    The page schema mirrors the score model's rules, so this should always pass. It is checked
-    anyway before an AI answer is used or stored: an answer the model rejects must count as
-    invalid output (retried, never stored), or one bad answer would block its page for good.
-
-    Raises:
-        UnconvertibleAiOutputError: If the score model rejects the output. The message names
-            only the error type, never the values, which are sheet contents.
-    """
-    try:
-        transcribed_page_from_ai_output(
-            output=output, page_number=FIRST_PAGE_NUMBER, part_id=CONVERSION_CHECK_PART_ID
-        )
-    except InvalidDomainValueError as error:
-        message = f"the score model rejects the output ({type(error).__name__})"
-        raise UnconvertibleAiOutputError(message) from None
-
-
-def transcribed_page_from_ai_output(
-    *, output: PageTranscriptionOutput, page_number: int, part_id: ElementId
-) -> TranscribedPage:
-    """Convert the AI output for one page into a `TranscribedPage`.
-
-    Every event goes into voice 1 on staff 1, and the printed clef goes to staff 1: v1 reads
-    one voice on one staff. A multi-measure rest becomes one measure per measure it stands for.
-
-    Args:
-        output: The validated AI output for the page.
-        page_number: The page in the uploaded PDF, counted from 1.
-        part_id: The id of the part the page belongs to, e.g. `P1`.
-
-    Returns:
-        The page with its measures in reading order.
-    """
-    measures: list[PageMeasure] = []
-    measure_outputs = measure_outputs_with_multi_measure_rests_expanded(output)
-    for measure_number, measure_output in enumerate(measure_outputs, start=FIRST_NUMBER_ON_PAGE):
-        measure_id = element_id_from_text(f"{part_id}-pg{page_number}-m{measure_number}")
-        measure_on_page = MeasureOnPage(element_id=measure_id, page_number=page_number)
-        measure = page_measure_from_output(
-            measure_output=measure_output, measure_on_page=measure_on_page
-        )
-        measures.append(measure)
-    return TranscribedPage(page_number=page_number, measures=tuple(measures))
-
-
-def measure_outputs_with_multi_measure_rests_expanded(
-    output: PageTranscriptionOutput,
-) -> tuple[MeasureOutput, ...]:
-    """List the page's measures with every multi-measure rest turned into its measures.
-
-    Args:
-        output: The validated AI output for the page.
-
-    Returns:
-        The measures in reading order. None of them is a multi-measure rest any more.
-    """
-    expanded_measures: list[MeasureOutput] = []
-    for measure_output in output.measures:
-        expanded_measures.extend(measures_standing_for(measure_output=measure_output))
-    return tuple(expanded_measures)
 
 
 def measures_standing_for(*, measure_output: MeasureOutput) -> tuple[MeasureOutput, ...]:

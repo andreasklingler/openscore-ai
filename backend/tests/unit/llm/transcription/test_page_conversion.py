@@ -1,7 +1,7 @@
 import pytest
 
+from app.domain.pages import PageStaff
 from app.domain.score.duration import Duration, NoteValue
-from app.domain.score.element_id import element_id_from_text
 from app.domain.score.events import Note, Rest
 from app.domain.score.pitch import Pitch, Step
 from app.domain.score.provenance import (
@@ -11,13 +11,9 @@ from app.domain.score.provenance import (
     RestReading,
 )
 from app.domain.score.signatures import Clef, KeySignature, StaffClef, TimeSignature
-from app.llm.transcription.output_schema import BoundingBoxOutput
-from app.llm.transcription.page_conversion import (
-    UnconvertibleAiOutputError,
-    pitch_from_text,
-    require_ai_output_converts,
-    transcribed_page_from_ai_output,
-)
+from app.llm.transcription.multi_staff_output_schema import MultiStaffPageOutput
+from app.llm.transcription.multi_staff_page_conversion import multi_staff_page_from_ai_output
+from app.llm.transcription.page_conversion import pitch_from_text
 from tests.unit.llm.transcription.sample_outputs import (
     JsonObject,
     sample_measure_output,
@@ -28,43 +24,48 @@ from tests.unit.llm.transcription.sample_outputs import (
     validated,
 )
 
-PART_ID = element_id_from_text("P1")
+
+def converted_staff(*, output: MultiStaffPageOutput, page_number: int) -> PageStaff:
+    """Convert a page of one system with one staff, and return that staff."""
+    page = multi_staff_page_from_ai_output(output=output, page_number=page_number)
+    [system] = page.systems
+    [staff] = system.staves
+    return staff
 
 
-def test_page_number_and_measures_come_from_the_output() -> None:
+def test_every_measure_comes_from_the_output() -> None:
     measures = [sample_measure_output(events=[]), sample_measure_output(events=[])]
     output = validated(sample_page_output(measures=measures))
 
-    page = transcribed_page_from_ai_output(output=output, page_number=3, part_id=PART_ID)
+    staff = converted_staff(output=output, page_number=3)
 
-    assert page.page_number == 3
-    assert len(page.measures) == 2
+    assert len(staff.measures) == 2
 
 
-def test_page_without_measures_becomes_an_empty_page() -> None:
+def test_staff_without_measures_stays_empty() -> None:
     output = validated(sample_page_output(measures=[]))
 
-    page = transcribed_page_from_ai_output(output=output, page_number=1, part_id=PART_ID)
+    staff = converted_staff(output=output, page_number=1)
 
-    assert page.measures == ()
+    assert staff.measures == ()
 
 
 def test_measure_ids_count_measures_on_the_page() -> None:
     measures = [sample_measure_output(events=[]), sample_measure_output(events=[])]
     output = validated(sample_page_output(measures=measures))
 
-    page = transcribed_page_from_ai_output(output=output, page_number=3, part_id=PART_ID)
+    staff = converted_staff(output=output, page_number=3)
 
-    assert [measure.element_id for measure in page.measures] == ["P1-pg3-m1", "P1-pg3-m2"]
+    assert [measure.element_id for measure in staff.measures] == ["P1-pg3-m1", "P1-pg3-m2"]
 
 
 def test_event_ids_count_events_in_voice_one() -> None:
     measure = sample_measure_output(events=[sample_note_output(), sample_rest_output()])
     output = validated(sample_page_output(measures=[sample_measure_output(events=[]), measure]))
 
-    page = transcribed_page_from_ai_output(output=output, page_number=3, part_id=PART_ID)
+    staff = converted_staff(output=output, page_number=3)
 
-    event_ids = [event.element_id for event in page.measures[1].voices[0].events]
+    event_ids = [event.element_id for event in staff.measures[1].voices[0].events]
     assert event_ids == ["P1-pg3-m2-v1-e1", "P1-pg3-m2-v1-e2"]
 
 
@@ -72,9 +73,9 @@ def test_all_events_go_into_voice_one_on_staff_one() -> None:
     measure = sample_measure_output(events=[sample_note_output(), sample_rest_output()])
     output = validated(sample_page_output(measures=[measure]))
 
-    page = transcribed_page_from_ai_output(output=output, page_number=1, part_id=PART_ID)
+    staff = converted_staff(output=output, page_number=1)
 
-    voices = page.measures[0].voices
+    voices = staff.measures[0].voices
     assert len(voices) == 1
     assert voices[0].voice_number == 1
     assert voices[0].staff_number == 1
@@ -86,9 +87,9 @@ def test_note_keeps_pitch_duration_tie_and_provenance() -> None:
     note_output["tied_to_next"] = True
     output = validated(sample_page_output(measures=[sample_measure_output(events=[note_output])]))
 
-    page = transcribed_page_from_ai_output(output=output, page_number=2, part_id=PART_ID)
+    staff = converted_staff(output=output, page_number=2)
 
-    note = page.measures[0].voices[0].events[0]
+    note = staff.measures[0].voices[0].events[0]
     assert isinstance(note, Note)
     assert note.pitch == Pitch(step=Step.F, alteration=1, octave=4)
     assert note.duration == Duration(note_value=NoteValue.QUARTER, dots=1)
@@ -103,9 +104,9 @@ def test_rest_keeps_duration_and_full_measure_flag() -> None:
     rest_output["is_full_measure"] = True
     output = validated(sample_page_output(measures=[sample_measure_output(events=[rest_output])]))
 
-    page = transcribed_page_from_ai_output(output=output, page_number=1, part_id=PART_ID)
+    staff = converted_staff(output=output, page_number=1)
 
-    rest = page.measures[0].voices[0].events[0]
+    rest = staff.measures[0].voices[0].events[0]
     assert isinstance(rest, Rest)
     assert rest.duration == Duration(note_value=NoteValue.HALF, dots=1)
     assert rest.is_full_measure is True
@@ -132,9 +133,9 @@ def test_alternatives_become_alternative_readings() -> None:
     ]
     output = validated(sample_page_output(measures=[sample_measure_output(events=[note_output])]))
 
-    page = transcribed_page_from_ai_output(output=output, page_number=1, part_id=PART_ID)
+    staff = converted_staff(output=output, page_number=1)
 
-    readings = page.measures[0].voices[0].events[0].provenance.alternative_readings
+    readings = staff.measures[0].voices[0].events[0].provenance.alternative_readings
     assert readings == (
         AlternativeReading(
             reading=NoteReading(
@@ -159,9 +160,9 @@ def test_printed_signatures_and_clef_are_copied() -> None:
     measure_output["clef"] = "treble"
     output = validated(sample_page_output(measures=[measure_output]))
 
-    page = transcribed_page_from_ai_output(output=output, page_number=1, part_id=PART_ID)
+    staff = converted_staff(output=output, page_number=1)
 
-    measure = page.measures[0]
+    measure = staff.measures[0]
     assert measure.printed_number == "12a"
     assert measure.printed_time_signature == TimeSignature(beats=3, beat_unit=4)
     assert measure.printed_key_signature == KeySignature(fifths=2)
@@ -171,9 +172,9 @@ def test_printed_signatures_and_clef_are_copied() -> None:
 def test_measure_without_printed_signatures_has_none() -> None:
     output = validated(sample_one_note_page())
 
-    page = transcribed_page_from_ai_output(output=output, page_number=1, part_id=PART_ID)
+    staff = converted_staff(output=output, page_number=1)
 
-    measure = page.measures[0]
+    measure = staff.measures[0]
     assert measure.printed_number is None
     assert measure.printed_time_signature is None
     assert measure.printed_key_signature is None
@@ -183,9 +184,9 @@ def test_measure_without_printed_signatures_has_none() -> None:
 def test_measure_provenance_has_box_and_confidence_without_alternatives() -> None:
     output = validated(sample_one_note_page())
 
-    page = transcribed_page_from_ai_output(output=output, page_number=4, part_id=PART_ID)
+    staff = converted_staff(output=output, page_number=4)
 
-    provenance = page.measures[0].provenance
+    provenance = staff.measures[0].provenance
     assert provenance.page_number == 4
     assert provenance.confidence == 0.95
     assert provenance.alternative_readings == ()
@@ -212,24 +213,6 @@ def test_malformed_pitch_text_is_a_programming_error() -> None:
         pitch_from_text("H4")
 
 
-def test_an_output_that_matches_the_schema_converts() -> None:
-    require_ai_output_converts(validated(sample_one_note_page()))
-
-
-def test_an_output_the_score_model_rejects_fails_the_check_without_its_values() -> None:
-    output = validated(sample_one_note_page())
-    # Built without validation: a box whose left edge is right of its right edge.
-    inverted_box = BoundingBoxOutput.model_construct(x0=0.75, y0=0.1, x1=0.25, y1=0.3)
-    broken_measure = output.measures[0].model_copy(update={"box": inverted_box})
-    broken_output = output.model_copy(update={"measures": (broken_measure,)})
-
-    with pytest.raises(UnconvertibleAiOutputError) as raised:
-        require_ai_output_converts(broken_output)
-
-    assert "0.75" not in str(raised.value)
-    assert raised.value.__cause__ is None
-
-
 def multi_measure_rest_measure(*, rest_count: int) -> JsonObject:
     full_measure_rest = sample_rest_output()
     full_measure_rest["is_full_measure"] = True
@@ -246,16 +229,16 @@ def test_multi_measure_rest_becomes_that_many_measures_of_one_full_measure_rest(
     ]
     output = validated(sample_page_output(measures=measures))
 
-    page = transcribed_page_from_ai_output(output=output, page_number=2, part_id=PART_ID)
+    staff = converted_staff(output=output, page_number=2)
 
-    assert [measure.element_id for measure in page.measures] == [
+    assert [measure.element_id for measure in staff.measures] == [
         "P1-pg2-m1",
         "P1-pg2-m2",
         "P1-pg2-m3",
         "P1-pg2-m4",
         "P1-pg2-m5",
     ]
-    for rest_measure in page.measures[1:4]:
+    for rest_measure in staff.measures[1:4]:
         (rest,) = rest_measure.voices[0].events
         assert isinstance(rest, Rest)
         assert rest.is_full_measure
@@ -270,9 +253,9 @@ def test_signatures_of_a_multi_measure_rest_stay_on_its_first_measure() -> None:
     rest_measure["clef"] = "treble"
     output = validated(sample_page_output(measures=[rest_measure]))
 
-    page = transcribed_page_from_ai_output(output=output, page_number=1, part_id=PART_ID)
+    staff = converted_staff(output=output, page_number=1)
 
-    first_measure, second_measure = page.measures
+    first_measure, second_measure = staff.measures
     assert first_measure.printed_number == "33"
     assert first_measure.printed_time_signature == TimeSignature(beats=4, beat_unit=4)
     assert first_measure.printed_key_signature == KeySignature(fifths=-1)
@@ -282,13 +265,3 @@ def test_signatures_of_a_multi_measure_rest_stay_on_its_first_measure() -> None:
     assert second_measure.printed_key_signature is None
     assert second_measure.printed_clefs == ()
     assert second_measure.provenance == first_measure.provenance
-
-
-def test_page_read_without_systems_leaves_the_system_number_empty() -> None:
-    output = validated(sample_one_note_page())
-
-    page = transcribed_page_from_ai_output(output=output, page_number=1, part_id=PART_ID)
-
-    measure = page.measures[0]
-    assert measure.provenance.system_number is None
-    assert measure.voices[0].events[0].provenance.system_number is None

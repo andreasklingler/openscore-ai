@@ -17,17 +17,18 @@ from typing import assert_never
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import AppSettings
-from app.domain.assembly import assemble_score_from_pages
 from app.domain.content_hash import ContentHash
 from app.domain.jobs import Job, JobFailureReason, JobId, JobPage, JobState
+from app.domain.multi_part_assembly import assemble_score_with_parts_by_position
 from app.domain.uploads import PdfUnreadableError
 from app.llm.client import LlmClient
 from app.llm.transcription.settings import transcription_settings_from_app_settings
 from app.services.job_transcription_progress import JobPageProgress, JobTokenBudget
+from app.services.page_layout_finding import find_page_layout
 from app.services.page_preparation import page_images_from_pdf
 from app.services.page_retry import PageRetryDependencies, PageRetryRunner
 from app.services.sheet_transcription import (
-    SHEET_PART_IDENTITY,
+    SheetPage,
     SheetReadability,
     SheetTranscriptionRequest,
     SheetTranscriptionResult,
@@ -36,7 +37,7 @@ from app.services.sheet_transcription import (
 )
 from app.storage.file_store import FileStore
 from app.storage.job_repository import JobRepository
-from app.storage.page_repository import PageKey, PageRepository, PreparedPage
+from app.storage.page_repository import PageKey, PageRepository, PreparedPage, page_key_of
 from app.storage.score_version_repository import ScoreVersionRepository
 
 logger = logging.getLogger(__name__)
@@ -223,7 +224,7 @@ class JobWorker:
         return job
 
     def _prepare_pages(self, job: Job) -> None:
-        """Render the job's pages, store their images and move the job to `transcribing`.
+        """Render the job's pages, store images and layouts, move the job to `transcribing`.
 
         Pages are upserted on (job, page number) in one transaction with the state change, so
         a re-run after a crash leaves exactly one row per page.
@@ -231,13 +232,18 @@ class JobWorker:
         pdf_hash = ContentHash(sha256_hex=job.pdf_sha256)
         pdf_bytes = self._file_store.load_pdf(pdf_hash=pdf_hash)
         page_images = page_images_from_pdf(pdf_bytes=pdf_bytes, settings=self._settings)
+        # Found before the transaction starts: the analysis takes a while, and an open write
+        # transaction would make the API wait.
+        page_layouts = [find_page_layout(page_image) for page_image in page_images]
         with self._session_factory() as session:
             page_repository = PageRepository(session=session)
-            for page_image in page_images:
+            for page_image, page_layout in zip(page_images, page_layouts, strict=True):
                 image_hash = self._file_store.save_page_image(png_bytes=page_image.png_bytes)
                 page_key = PageKey(job_id=job.id, page_number=page_image.page_number)
                 prepared_page = PreparedPage(page=page_key, image_sha256=image_hash.sha256_hex)
                 page_repository.save_prepared_page(prepared_page)
+                if page_layout is not None:
+                    page_repository.save_page_layout(page=page_key, page_layout=page_layout)
             job_repository = JobRepository(session=session)
             job_repository.set_page_count(job_id=job.id, page_count=len(page_images))
             job_repository.set_job_state(job_id=job.id, state=JobState.TRANSCRIBING)
@@ -251,10 +257,9 @@ class JobWorker:
         user sees progress and the budget holds across crashes.
         """
         job = self._load_job(job_id)
-        pages = self._load_pages(job_id)
         request = SheetTranscriptionRequest(
             job_id=job.id,
-            pages=tuple(load_sheet_page(page=page, file_store=self._file_store) for page in pages),
+            pages=self._load_sheet_pages(job_id),
             settings=transcription_settings_from_app_settings(settings=self._settings),
             budget=JobTokenBudget(
                 job=job,
@@ -274,10 +279,18 @@ class JobWorker:
         with self._session_factory() as session:
             return JobRepository(session=session).get_job(job_id)
 
-    def _load_pages(self, job_id: JobId) -> list[JobPage]:
-        """Load the job's prepared pages in page order."""
+    def _load_sheet_pages(self, job_id: JobId) -> tuple[SheetPage, ...]:
+        """Load the job's prepared pages with their images and layouts, in page order."""
         with self._session_factory() as session:
-            return PageRepository(session=session).list_pages(job_id)
+            page_repository = PageRepository(session=session)
+            return tuple(
+                load_sheet_page(
+                    page=page,
+                    page_layout=page_repository.get_page_layout(page_key_of(page)),
+                    file_store=self._file_store,
+                )
+                for page in page_repository.list_pages(job_id)
+            )
 
     def _finish_transcription(self, *, job_id: JobId, result: SheetTranscriptionResult) -> None:
         """Save the assembled score and move on to review, or fail an unreadable sheet."""
@@ -305,7 +318,7 @@ class JobWorker:
 
         Both happen in one transaction, so a crash leaves either both or neither.
         """
-        score = assemble_score_from_pages(pages=result.pages, part_identity=SHEET_PART_IDENTITY)
+        score = assemble_score_with_parts_by_position(result.pages)
         with self._session_factory() as session:
             ScoreVersionRepository(session=session).save_first_version(job_id=job_id, score=score)
             JobRepository(session=session).set_job_state(

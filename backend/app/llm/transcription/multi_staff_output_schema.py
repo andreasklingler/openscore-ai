@@ -1,9 +1,8 @@
 """What the AI returns for one page of several staves per system: output schema version 3.
 
-Built beside version 2, the v1 pipeline's schema (`output_schema.py`), and not live until the
-pipeline switches to parts. Measures, notes and rests are the version 2 models; this schema
-groups the measures by staff and adds the printed part labels and metadata. See the output schema in
-docs/spec/modules/transcription.md. It follows the same OpenAI strict-mode rules as v1.
+Measures, notes and rests are the models of `output_schema.py`; this schema groups the measures
+by staff and adds the printed part labels and metadata. See the output schema in
+docs/spec/modules/transcription.md. It follows the OpenAI strict-mode rules named there.
 
 Class docstrings and field descriptions end up in the JSON schema the model reads.
 """
@@ -22,8 +21,8 @@ from app.llm.transcription.output_schema import MeasureOutput, OutputModel
 
 MULTI_STAFF_SCHEMA_VERSION = 3
 """Version of this schema. Attached when storing, part of the stored-result key, never asked
-from the AI. Any change to the models below, or to the version 2 models they hold
-(`MeasureOutput` and what it contains), needs a new version."""
+from the AI. Any change to the models below, or to `MeasureOutput` and what it holds, needs a
+new version."""
 
 MULTI_STAFF_SCHEMA_NAME = "multi_staff_page_transcription"
 """The name the provider shows for the schema."""

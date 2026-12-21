@@ -6,8 +6,8 @@ from app.domain.content_hash import ContentHash
 from app.domain.stored_transcriptions import TranscriptionCacheKey, TranscriptionRecord
 
 CALLED_AT = datetime(2026, 12, 20, 21, 30, tzinfo=UTC)
-# A page with no measures: valid against the page schema, so tests can reach later checks.
-SAMPLE_OUTPUT_JSON = '{"measures":[]}'
+# A page with no staves: valid against the page schema, so tests can reach later checks.
+SAMPLE_OUTPUT_JSON = '{"title":null,"composer":null,"date_text":null,"staves":[]}'
 SAMPLE_INPUT_TOKENS = 1200
 SAMPLE_OUTPUT_TOKENS = 340
 

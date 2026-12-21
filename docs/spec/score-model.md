@@ -101,17 +101,18 @@ classDiagram
 | Uploaded file | `UploadedDocument` | Pydantic (boundary) |
 | Job | `Job` with `JobState` and `PageStatus` (StrEnums) | dataclass |
 | Page image | `PageImage` | dataclass |
-| AI output for one page | `PageTranscriptionOutput` | Pydantic (validates AI output) |
+| AI output for one page | `MultiStaffPageOutput` | Pydantic (validates AI output) |
 | Stored AI result | `StoredTranscription` (output plus provenance) | dataclass |
-| One page, internal | `TranscribedPage` | dataclass |
+| Layout of a page | `PageLayout` | dataclass |
+| One page, internal | `MultiStaffPage` | dataclass |
 | Whole piece | `Score` and the classes above | dataclass |
 | Review | `ReviewIssue`, `SuggestedFix`, `ReviewDecision` | dataclass |
 | User decision from the browser | `ReviewDecisionRequest` | Pydantic (API input) |
 
 Named conversions, each tested:
 
-- `transcribed_page_from_ai_output`: AI output to internal page model
-- `assemble_score_from_pages`: pages to one `Score`
+- `multi_staff_page_from_ai_output`: AI output to internal page model
+- `assemble_score_with_parts_by_position`: pages to one `Score`
 - `review_decision_from_request`: API input to domain decision
 - `apply_suggested_fix`: `Score` plus fix to a new `Score`
 - `musicxml_from_score`, `midi_from_score`: export

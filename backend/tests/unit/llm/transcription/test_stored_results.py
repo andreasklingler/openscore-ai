@@ -7,13 +7,14 @@ from app.domain.stored_transcriptions import TranscriptionCacheKey
 from app.llm.call_provenance import LlmCallProvenance
 from app.llm.client import LlmProvider, ReasoningEffort
 from app.llm.errors import InvalidLlmOutputError
-from app.llm.transcription.output_schema import PAGE_TRANSCRIPTION_SCHEMA_VERSION
+from app.llm.transcription.multi_staff_output_schema import MULTI_STAFF_SCHEMA_VERSION
 from app.llm.transcription.page_conversion import UnconvertibleAiOutputError
 from app.llm.transcription.settings import TranscriptionSettings
-from app.llm.transcription.stage import TRANSCRIPTION_PROMPT_VERSION, StoredTranscription
+from app.llm.transcription.stage import MULTI_STAFF_PROMPT_VERSION, StoredTranscription
 from app.llm.transcription.stored_results import (
+    PageImageWithLayout,
     StoredResultMismatchError,
-    transcription_cache_key,
+    multi_staff_cache_key,
     transcription_record_from_result,
     transcription_result_from_record,
 )
@@ -26,15 +27,17 @@ from tests.sample_transcriptions import (
 )
 from tests.unit.llm.transcription.sample_outputs import sample_one_note_page, validated
 
-IMAGE_HASH = ContentHash(sha256_hex="c" * 64)
+PAGE_WITHOUT_LAYOUT = PageImageWithLayout(
+    image_hash=ContentHash(sha256_hex="c" * 64), page_layout=None
+)
 
 
 def current_cache_key(*, temperature: float | None = 0.0) -> TranscriptionCacheKey:
     """The sample key with the current prompt and schema versions, which records must carry."""
     return replace(
         sample_cache_key(temperature=temperature),
-        prompt_version=TRANSCRIPTION_PROMPT_VERSION,
-        schema_version=PAGE_TRANSCRIPTION_SCHEMA_VERSION,
+        prompt_version=MULTI_STAFF_PROMPT_VERSION,
+        schema_version=MULTI_STAFF_SCHEMA_VERSION,
     )
 
 
@@ -53,21 +56,21 @@ def stage_result() -> StoredTranscription:
     provenance = LlmCallProvenance(
         provider=LlmProvider.OPENAI,
         model="gpt-test",
-        prompt_version=TRANSCRIPTION_PROMPT_VERSION,
+        prompt_version=MULTI_STAFF_PROMPT_VERSION,
         timestamp=CALLED_AT,
         input_tokens=SAMPLE_INPUT_TOKENS,
         output_tokens=SAMPLE_OUTPUT_TOKENS,
     )
     return StoredTranscription(
         output=validated(sample_one_note_page()),
-        schema_version=PAGE_TRANSCRIPTION_SCHEMA_VERSION,
+        schema_version=MULTI_STAFF_SCHEMA_VERSION,
         provenance=provenance,
     )
 
 
 def test_cache_key_holds_image_settings_provider_prompt_and_schema() -> None:
-    cache_key = transcription_cache_key(
-        image_hash=IMAGE_HASH,
+    cache_key = multi_staff_cache_key(
+        page=PAGE_WITHOUT_LAYOUT,
         settings=transcription_settings(temperature=0.0),
         provider=LlmProvider.OPENAI,
     )
@@ -76,8 +79,8 @@ def test_cache_key_holds_image_settings_provider_prompt_and_schema() -> None:
 
 
 def test_cache_key_keeps_a_temperature_left_out_of_the_call() -> None:
-    cache_key = transcription_cache_key(
-        image_hash=IMAGE_HASH,
+    cache_key = multi_staff_cache_key(
+        page=PAGE_WITHOUT_LAYOUT,
         settings=transcription_settings(temperature=None),
         provider=LlmProvider.OPENAI,
     )
@@ -90,16 +93,16 @@ def test_cache_key_names_the_reasoning_effort_sent() -> None:
         transcription_settings(temperature=None), reasoning_effort=ReasoningEffort.LOW
     )
 
-    cache_key = transcription_cache_key(
-        image_hash=IMAGE_HASH, settings=settings, provider=LlmProvider.OPENAI
+    cache_key = multi_staff_cache_key(
+        page=PAGE_WITHOUT_LAYOUT, settings=settings, provider=LlmProvider.OPENAI
     )
 
     assert cache_key.reasoning_effort == "low"
 
 
 def test_cache_key_leaves_out_a_reasoning_effort_not_sent() -> None:
-    cache_key = transcription_cache_key(
-        image_hash=IMAGE_HASH,
+    cache_key = multi_staff_cache_key(
+        page=PAGE_WITHOUT_LAYOUT,
         settings=transcription_settings(temperature=None),
         provider=LlmProvider.OPENAI,
     )
@@ -145,7 +148,7 @@ def test_result_is_not_stored_under_a_key_it_was_not_asked_with(
 
 
 def test_record_of_another_schema_version_is_not_read() -> None:
-    old_key = replace(current_cache_key(), schema_version=PAGE_TRANSCRIPTION_SCHEMA_VERSION + 1)
+    old_key = replace(current_cache_key(), schema_version=MULTI_STAFF_SCHEMA_VERSION + 1)
     record = sample_record(cache_key=old_key)
 
     with pytest.raises(StoredResultMismatchError, match="schema version"):
@@ -153,7 +156,7 @@ def test_record_of_another_schema_version_is_not_read() -> None:
 
 
 def test_stored_output_that_breaks_the_schema_is_rejected() -> None:
-    record = replace(sample_record(cache_key=current_cache_key()), output_json='{"measures": 3}')
+    record = replace(sample_record(cache_key=current_cache_key()), output_json='{"staves": 3}')
 
     with pytest.raises(InvalidLlmOutputError):
         transcription_result_from_record(record=record)
@@ -169,7 +172,7 @@ def test_stored_output_the_score_model_rejects_is_rejected(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(
-        "app.llm.transcription.stage.require_ai_output_converts", reject_every_output
+        "app.llm.transcription.stage.require_multi_staff_output_converts", reject_every_output
     )
     record = sample_record(cache_key=current_cache_key())
 

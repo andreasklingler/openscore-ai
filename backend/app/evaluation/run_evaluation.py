@@ -45,9 +45,9 @@ from app.evaluation.evaluation_set import RESULTS_FOLDER_NAME, find_evaluation_s
 from app.evaluation.sheet_evaluation import SheetEvaluator, SheetOutcome, SkippedSheet
 from app.llm.client import LlmClient, ReasoningEffort
 from app.llm.providers.unconfigured_client import create_llm_client_or_stand_in
-from app.llm.transcription.output_schema import PAGE_TRANSCRIPTION_SCHEMA_VERSION
+from app.llm.transcription.multi_staff_output_schema import MULTI_STAFF_SCHEMA_VERSION
 from app.llm.transcription.settings import reasoning_effort_from_setting
-from app.llm.transcription.stage import TRANSCRIPTION_PROMPT_VERSION
+from app.llm.transcription.stage import MULTI_STAFF_PROMPT_VERSION
 from app.services.sheet_transcription import SheetTranscriptionService
 from app.storage.database import (
     create_database_engine,
@@ -155,8 +155,8 @@ async def run_evaluation(
         started_at=started_at,
         provider=dependencies.llm_client.provider,
         model=settings.transcription_model,
-        prompt_version=TRANSCRIPTION_PROMPT_VERSION,
-        schema_version=PAGE_TRANSCRIPTION_SCHEMA_VERSION,
+        prompt_version=MULTI_STAFF_PROMPT_VERSION,
+        schema_version=MULTI_STAFF_SCHEMA_VERSION,
         reasoning_effort=reasoning_effort_from_setting(
             setting=settings.transcription_reasoning_effort
         ),

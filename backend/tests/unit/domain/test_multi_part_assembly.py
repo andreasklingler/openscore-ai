@@ -8,6 +8,7 @@ from app.domain.jobs import PageFailureReason
 from app.domain.multi_part_assembly import (
     ScoreMetadata,
     assemble_score_from_multi_staff_pages,
+    assemble_score_with_parts_by_position,
     score_metadata_from_page_output,
 )
 from app.domain.pages import (
@@ -343,3 +344,35 @@ def test_raises_when_the_staves_hold_no_measure() -> None:
 
     with pytest.raises(NoMeasuresToAssembleError):
         _assembled_score([page])
+
+
+def test_a_page_with_a_larger_system_adds_a_part_that_other_pages_fill_with_padding() -> None:
+    larger_page = MultiStaffPage(
+        page_number=2,
+        systems=(
+            _system(
+                system_number=1,
+                measure_ids_of_staves=[["P1-pg2-m1"], ["P2-pg2-m1"], ["P3-pg2-m1"]],
+            ),
+        ),
+    )
+
+    score = assemble_score_with_parts_by_position([_two_part_page(page_number=1), larger_page])
+
+    third_part = score.parts[2]
+    assert _ids_and_indexes(third_part) == [("P3-pg1-m1", 0), ("P3-pg2-m1", 1)]
+    assert [measure.provenance.origin for measure in third_part.measures] == [
+        ProvenanceOrigin.PADDED,
+        ProvenanceOrigin.READ,
+    ]
+
+
+def test_staves_keep_their_parts_when_a_failed_page_is_read_later() -> None:
+    first_page = _two_part_page(page_number=1)
+    first_score = assemble_score_with_parts_by_position([first_page, FAILED_SECOND_PAGE])
+
+    later_score = assemble_score_with_parts_by_position([first_page, _two_part_page(page_number=2)])
+
+    for first_part, later_part in zip(first_score.parts, later_score.parts, strict=True):
+        assert later_part.element_id == first_part.element_id
+        assert later_part.measures[0].element_id == first_part.measures[0].element_id

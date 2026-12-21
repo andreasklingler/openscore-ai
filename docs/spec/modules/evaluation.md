@@ -70,11 +70,11 @@ flowchart TD
   request dataclass holds the page images, the transcription settings, the
   job id for logs, the `SheetBudget` and a progress listener; the AI client
   and the database sessions come from the service's constructor. It returns
-  a `TranscribedPage` or `FailedPage` per page, the tokens used, and the sheet-level outcome (`all_pages_failed`,
+  a `MultiStaffPage` or `FailedPage` per page, the tokens used, and the sheet-level outcome (`all_pages_failed`,
   `no_music_found` or readable), so the worker and the runner share that
   check.
-  - Request: `job_id`, `pages` (each a `SheetPage(page_number, png_bytes)`,
-    at least one, page numbers unique), `settings`
+  - Request: `job_id`, `pages` (each a `SheetPage(page_number, png_bytes,
+    page_layout)`, at least one, page numbers unique), `settings`
     (`TranscriptionSettings`), `budget` (`SheetBudget`), `parallel_pages`
     (pages read at once; the request's default is 1, the worker and the runner
     pass `OPENSCORE_TRANSCRIPTION_PARALLEL_PAGES`) and `progress`, a
@@ -86,7 +86,8 @@ flowchart TD
     new AI result is committed in its own transaction right after the call.
   - Result: `SheetTranscriptionResult(pages, tokens_used, readability)`;
     `readability` is `readable`, `all_pages_failed` or `no_music_found`.
-    The caller assembles readable sheets with `SHEET_PART_IDENTITY` (`P1`).
+    The caller assembles readable sheets with
+    `assemble_score_with_parts_by_position`.
   - Code: `app/services/sheet_transcription.py`.
 
   The worker wraps it with job state; the runner calls it directly. The runner
@@ -99,8 +100,9 @@ flowchart TD
 - Rule checks run with the same `RuleCheckSettings` as the app, from config.
   The note head check is not a rule check and is not counted here; its
   numbers come with `note_head_flags`.
-- Pages are prepared with the worker's `page_images_from_pdf` and settings, so
-  page image hashes, and with them stored AI results, match the app's. A page
+- Pages are prepared with the worker's `page_images_from_pdf`, `find_page_layout`
+  and settings, so page image hashes and layout hints, and with them stored AI
+  results, match the app's. A page
   larger than the page size limit fails the sheet with `pdf_unreadable`, as in
   the worker.
 - Each sheet gets its own in-memory `SheetBudget` of `sheet_token_limit`.
@@ -187,8 +189,8 @@ the systems come from the transcribed score.
 - `compared_systems_from_score(score)`: groups neighbouring measures of the
   first part (all parts share measure indexes) by `Provenance.page_number`
   and `system_number` into `ComparedSystem(page_number, system_number,
-  measure_indexes)`. A reading without system numbers (the v1 reading) makes
-  each page one system.
+  measure_indexes)`. A score without system numbers makes each page
+  one system.
 - `compare_part_mapping(transcribed, answer_key, systems) ->
   PartMappingComparison(system_count, wrongly_mapped_systems)`. A system is
   mapped right when the transcription has as many parts as the answer key,

@@ -7,10 +7,12 @@ the page, the staves in each system and the bar lines of each staff. The prompt 
 and staves to fill, and checks compare the AI's reading with what the image
 shows. Plain image analysis, no AI and no cost ([A2](../roadmap/assumptions.md)).
 
-Built so far: systems and staves (WP31), bar lines (WP32), part assignment
-(WP35, [below](#part-assignment)) and the stored layout (WP47,
-[below](#stored-layout)). Nothing in the live pipeline uses the layout yet;
-WP37 switches it on.
+The worker finds the layout while it prepares a page (`find_page_layout` in
+`services/page_layout_finding.py`) and stores it with the page
+([below](#stored-layout)); the evaluation runner finds it for the pages it
+prepares. If the analysis of a page fails, the page has no layout and is read
+without a hint. After the reading, staves are
+[assigned to parts](#part-assignment).
 
 ## Parts
 
@@ -132,7 +134,7 @@ bar line ends the last measure, so the two differ by design.
 After the AI has read the pages, `staff_assignments_from_pages`
 (`domain/part_assignment.py`, pure) decides which part each staff belongs to.
 It works on the read `MultiStaffPage`s, not on the image layout, because the
-part labels come from the reading. Not live until WP37.
+part labels come from the reading.
 
 ```mermaid
 flowchart LR
@@ -168,10 +170,22 @@ flowchart LR
   part mapping is a guess (`guessed_system_numbers`), and the page issue made
   from this data must say so.
 
+- **After a page retry** the assignment is worked out again from all read
+  pages, the retried one included, so the result doesn't depend on the order of
+  retries:
+  - Every staff read before keeps its part, because its place in its system
+    decides. So element ids, and the decisions on them, stay valid.
+  - Names can change, only when the retried page now holds the sheet's first
+    system: `Part 1` becomes `Soprano`.
+  - The part count can grow. If a system of the retried page has more staves
+    than all others, a new part `P(k+1)` appears, and every other page gets
+    padded measures for it, which are flagged.
+
 ## Stored layout
 
 Each page's layout is stored with the page, so the checks can read it on every
-review run without analyzing the image again. Not live until WP37 saves it.
+review run without analyzing the image again, and a page retry sends the same
+layout and finds stored AI results by it.
 
 ```mermaid
 flowchart LR
@@ -188,8 +202,8 @@ flowchart LR
 - `save_page_layout(page, page_layout)` stores the layout, replacing an earlier
   one. `get_page_layout(page)` returns it, or `None` if none was stored. A
   layout without systems is stored too: the page was analyzed and has no staff.
-- Preparing a page again drops its layout, which belongs to the earlier image.
-  A page retry keeps it: the image stays the same.
+- Preparing a page again drops its layout, which belongs to the earlier image,
+  and finds it anew. A page retry keeps it: the image stays the same.
 - The JSON carries its own **layout format version** (now 1), with the same
   rules as the [score format version](jobs-and-storage.md#data).
 - `bar_lines_were_searched` is stored with the layout, so a staff where no bar

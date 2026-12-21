@@ -17,9 +17,9 @@ from dataclasses import dataclass
 from typing import assert_never
 
 from app.core.config import AppSettings
-from app.domain.assembly import assemble_score_from_pages
 from app.domain.jobs import JobFailureReason, JobId
-from app.domain.pages import FailedPage, TranscribedPage
+from app.domain.multi_part_assembly import assemble_score_with_parts_by_position
+from app.domain.pages import FailedPage, MultiStaffPage
 from app.domain.part_mapping_comparison import (
     PartMappingComparison,
     compare_part_mapping,
@@ -38,10 +38,10 @@ from app.evaluation.answer_key import InvalidAnswerKeyError, compared_score_from
 from app.evaluation.evaluation_set import EvaluationSheet
 from app.llm.transcription.settings import transcription_settings_from_app_settings
 from app.llm.transcription.sheet_budget import InMemorySheetBudget
+from app.services.page_layout_finding import find_page_layout
 from app.services.page_preparation import page_images_from_pdf
 from app.services.review_service import rule_check_settings_from_app_settings
 from app.services.sheet_transcription import (
-    SHEET_PART_IDENTITY,
     PageReadingCost,
     SheetPage,
     SheetReadability,
@@ -155,10 +155,14 @@ class SheetEvaluator:
         )
 
     def _prepare_pages(self, pdf_bytes: bytes) -> tuple[SheetPage, ...]:
-        """Render the pages as the worker does, so the stored results of the app match."""
+        """Prepare the pages as the worker does, so the stored results of the app match."""
         page_images = page_images_from_pdf(pdf_bytes=pdf_bytes, settings=self._settings)
         return tuple(
-            SheetPage(page_number=page_image.page_number, png_bytes=page_image.png_bytes)
+            SheetPage(
+                page_number=page_image.page_number,
+                png_bytes=page_image.png_bytes,
+                page_layout=find_page_layout(page_image),
+            )
             for page_image in page_images
         )
 
@@ -211,7 +215,7 @@ class SheetEvaluator:
         answer_key: ComparedScore,
     ) -> ComparedSheet:
         """Assemble the pages, compare the score, check the part mapping and count issues."""
-        score = assemble_score_from_pages(pages=result.pages, part_identity=SHEET_PART_IDENTITY)
+        score = assemble_score_with_parts_by_position(result.pages)
         transcribed = compared_score_from_score(score)
         comparison = compare_scores(transcribed=transcribed, answer_key=answer_key)
         part_mapping = compare_part_mapping(
@@ -230,7 +234,7 @@ class SheetEvaluator:
         )
 
     async def _count_rule_check_issues(
-        self, *, score: Score, pages: tuple[TranscribedPage | FailedPage, ...]
+        self, *, score: Score, pages: tuple[MultiStaffPage | FailedPage, ...]
     ) -> int:
         """Run the rule checks with the app's thresholds, as the review does, and count issues."""
         failed_page_numbers = frozenset(

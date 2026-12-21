@@ -6,8 +6,9 @@ The user queues the retry from the review screen; the worker claims it (page `re
 1. Load the other pages that were read from their stored AI results. They never cost a new
    call and come out exactly as they were read, so decisions on them stay valid.
 2. Read the retried page with the AI, with its own token budget.
-3. If it was read: assemble all pages, replay the accepted fixes in their original order and
-   save the result as the next score version. If not: the page fails again with the new reason.
+3. If it was read: assign the staves of all read pages to parts, assemble the pages, replay the
+   accepted fixes in their original order and save the result as the next score version. If
+   not: the page fails again with the new reason.
 
 Crash safety: the page stays `reading` until one final transaction stores the outcome (page
 status, score version, stale decisions, job back to `ready_for_review`). A crash before that
@@ -24,10 +25,10 @@ from typing import assert_never
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import AppSettings
-from app.domain.assembly import assemble_score_from_pages
 from app.domain.content_hash import ContentHash
 from app.domain.jobs import JobId, JobPage, JobState, PageFailureReason, PageStatus
-from app.domain.pages import FailedPage, TranscribedPage
+from app.domain.multi_part_assembly import assemble_score_with_parts_by_position
+from app.domain.pages import FailedPage, MultiStaffPage
 from app.domain.review.replay import replay_accepted_decisions
 from app.domain.score.score import Score
 from app.domain.validation import InvalidDomainValueError
@@ -37,7 +38,6 @@ from app.llm.transcription.settings import (
 )
 from app.services.job_transcription_progress import PageRetryTokenBudget
 from app.services.sheet_transcription import (
-    SHEET_PART_IDENTITY,
     IgnorePageProgress,
     SheetTranscriptionRequest,
     SheetTranscriptionService,
@@ -46,7 +46,7 @@ from app.services.sheet_transcription import (
 )
 from app.storage.file_store import FileStore
 from app.storage.job_repository import JobRepository
-from app.storage.page_repository import PageKey, PageRepository
+from app.storage.page_repository import PageKey, PageRepository, page_key_of
 from app.storage.review_decision_repository import ReviewDecisionRepository
 from app.storage.score_version_repository import ScoreVersionRepository
 
@@ -81,7 +81,7 @@ class _OtherPages:
         failed_pages: The pages that failed and are not part of this retry.
     """
 
-    read_pages: tuple[TranscribedPage, ...]
+    read_pages: tuple[MultiStaffPage, ...]
     failed_pages: tuple[FailedPage, ...]
 
 
@@ -105,7 +105,7 @@ class PageRetryRunner:
         Args:
             claimed_page: The page the worker just moved from `retry_queued` to `reading`.
         """
-        page = PageKey(job_id=claimed_page.job_id, page_number=claimed_page.page_number)
+        page = page_key_of(claimed_page)
         logger.info("Job %s page %d is read again", page.job_id, page.page_number)
         try:
             self._retry_page(page=page, claimed_page=claimed_page)
@@ -129,10 +129,9 @@ class PageRetryRunner:
             claimed_page=claimed_page, settings=transcription_settings
         )
         match retried_page:
-            case TranscribedPage():
-                score = assemble_score_from_pages(
-                    pages=(*other_pages.read_pages, *other_pages.failed_pages, retried_page),
-                    part_identity=SHEET_PART_IDENTITY,
+            case MultiStaffPage():
+                score = assemble_score_with_parts_by_position(
+                    (*other_pages.read_pages, *other_pages.failed_pages, retried_page)
                 )
                 self._save_retried_score(page=page, assembled_score=score)
             case FailedPage():
@@ -153,16 +152,20 @@ class PageRetryRunner:
             StoredTranscriptionMissingError: If a read page has no stored result any more.
         """
         with self._session_factory() as session:
-            pages = PageRepository(session=session).list_pages(page.job_id)
-        other_pages = [job_page for job_page in pages if job_page.page_number != page.page_number]
-        images_of_read_pages = tuple(
-            StoredPageImage(
-                page_number=job_page.page_number,
-                image_hash=ContentHash(sha256_hex=job_page.image_sha256),
+            page_repository = PageRepository(session=session)
+            pages = page_repository.list_pages(page.job_id)
+            other_pages = [
+                job_page for job_page in pages if job_page.page_number != page.page_number
+            ]
+            images_of_read_pages = tuple(
+                StoredPageImage(
+                    page_number=job_page.page_number,
+                    image_hash=ContentHash(sha256_hex=job_page.image_sha256),
+                    page_layout=page_repository.get_page_layout(page_key_of(job_page)),
+                )
+                for job_page in other_pages
+                if job_page.status is PageStatus.OK
             )
-            for job_page in other_pages
-            if job_page.status is PageStatus.OK
-        )
         read_pages = self._sheet_transcription.transcribed_pages_from_stored_results(
             pages=images_of_read_pages, settings=settings
         )
@@ -175,14 +178,20 @@ class PageRetryRunner:
 
     def _read_retried_page(
         self, *, claimed_page: JobPage, settings: TranscriptionSettings
-    ) -> TranscribedPage | FailedPage:
+    ) -> MultiStaffPage | FailedPage:
         """Read the page with the AI, or from a stored result, within the retry's budget.
 
+        The page is read with the layout stored when it was prepared; it is not analyzed again.
         The page keeps its status `reading` while it is read: the outcome is stored only by the
         final transaction. A stored result of this page is used when there is one, so the re-run
         after a crash is free; a stored result that the conversion rejects therefore fails
         every retry of the page with `internal_error` until the conversion is fixed.
         """
+        with self._session_factory() as session:
+            page_layout = PageRepository(session=session).get_page_layout(page_key_of(claimed_page))
+        sheet_page = load_sheet_page(
+            page=claimed_page, page_layout=page_layout, file_store=self._file_store
+        )
         budget = PageRetryTokenBudget(
             job_id=claimed_page.job_id,
             session_factory=self._session_factory,
@@ -190,7 +199,7 @@ class PageRetryRunner:
         )
         request = SheetTranscriptionRequest(
             job_id=claimed_page.job_id,
-            pages=(load_sheet_page(page=claimed_page, file_store=self._file_store),),
+            pages=(sheet_page,),
             settings=settings,
             budget=budget,
             progress=IgnorePageProgress(),

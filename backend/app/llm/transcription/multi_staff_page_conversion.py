@@ -1,8 +1,7 @@
 """Turn the validated AI output for one page of several staves into a `MultiStaffPage`.
 
-Built beside the v1 conversion (`page_conversion.py`), whose measure, note and rest conversion
-it reuses, and not live until the pipeline switches to parts. Pure, without I/O. See conversion
-and assembly in docs/spec/modules/transcription.md.
+The measures, notes and rests are converted by `page_conversion.py`. Pure, without I/O. See
+conversion and assembly in docs/spec/modules/transcription.md.
 
 Measures on a page are numbered by measure *column*: the n-th measure of every staff of a
 system has the same number, and the next system goes on from there. A staff with fewer
@@ -79,8 +78,9 @@ class _SystemOnPage:
 def require_multi_staff_output_converts(output: MultiStaffPageOutput) -> None:
     """Check that the output converts into a `MultiStaffPage`, without keeping the page.
 
-    The same safeguard as `require_ai_output_converts` for v1: an answer the score model
-    rejects must count as invalid output (retried, never stored).
+    The page schema mirrors the score model's rules, so this should always pass. It is checked
+    anyway before an AI answer is used or stored: an answer the model rejects must count as
+    invalid output (retried, never stored), or one bad answer would block its page for good.
 
     Raises:
         UnconvertibleAiOutputError: If the score model rejects the output. The message names

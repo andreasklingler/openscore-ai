@@ -2,18 +2,19 @@
 
 [Back to overview](../README.md) · Previous: [Page preparation](2-page-preparation.md) · Next: [Rule checks](4-rule-checks.md) · Details: [transcription module](../modules/transcription.md)
 
-The AI reads each page. Each result becomes a `TranscribedPage`, and all pages
-are joined into one `Score`.
+The AI reads each page, staff by staff. Each result becomes a `MultiStaffPage`,
+and all pages are joined into one `Score` with one part per staff of a system.
 
 ```mermaid
 flowchart TD
-    images[/PageImage per page/]
+    images[/PageImage and<br/>PageLayout per page/]
     per_page[Transcribe one page]
-    convert[Convert to TranscribedPage]
+    convert[Convert to MultiStaffPage]
+    assign[Assign staves to parts]
     assemble[Assemble pages<br/>into one Score]
     score[/Score/]
 
-    images --> per_page --> convert --> assemble --> score
+    images --> per_page --> convert --> assign --> assemble --> score
 ```
 
 Up to 3 pages are read at once (configurable), see
@@ -47,7 +48,8 @@ flowchart TD
 
 - **No paid call twice for the same thing.** Every result is stored in the
   database. The key is the page image's hash, provider, model, model
-  parameters, prompt version and output schema version. Uploading the same
+  parameters, prompt version, output schema version and the layout stated in
+  the prompt. Uploading the same
   sheet again reuses the stored result. Changing any part of the key means a
   new call, on purpose.
 - **Provenance** stored with each result: provider, model, prompt version,
@@ -67,6 +69,8 @@ flowchart TD
 
 ## Assemble pages
 
+- Staff k of every system belongs to part k
+  ([part assignment](../modules/layout.md#part-assignment)).
 - Measure numbers continue across pages.
 - Ties carry over page breaks.
 - Signatures are kept exactly as printed on each page. Assembly doesn't decide

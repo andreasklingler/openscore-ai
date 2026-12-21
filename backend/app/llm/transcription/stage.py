@@ -36,28 +36,20 @@ from app.llm.errors import (
 from app.llm.prompt_files import load_prompt_instructions
 from app.llm.transcription.multi_staff_output_schema import (
     MULTI_STAFF_SCHEMA_NAME,
+    MULTI_STAFF_SCHEMA_VERSION,
+    MultiStaffPageOutput,
     multi_staff_page_json_schema,
 )
-from app.llm.transcription.output_schema import (
-    PAGE_TRANSCRIPTION_SCHEMA_NAME,
-    PAGE_TRANSCRIPTION_SCHEMA_VERSION,
-    PageTranscriptionOutput,
-    page_transcription_json_schema,
-)
-from app.llm.transcription.page_conversion import (
-    UnconvertibleAiOutputError,
-    require_ai_output_converts,
-)
+from app.llm.transcription.multi_staff_page_conversion import require_multi_staff_output_converts
+from app.llm.transcription.page_conversion import UnconvertibleAiOutputError
 from app.llm.transcription.page_layout_hint import layout_hint_from_page_layout
 from app.llm.transcription.settings import TranscriptionSettings
 from app.llm.transcription.sheet_budget import SheetBudget
 
 logger = logging.getLogger(__name__)
 
-TRANSCRIPTION_PROMPT_VERSION = PromptVersion("transcription/v2")
 MULTI_STAFF_PROMPT_VERSION = PromptVersion("transcription/v3")
-"""The prompt for several staves per system, with output schema version 3. Not live until the
-pipeline switches to parts."""
+"""The prompt for several staves per system; it goes with output schema version 3."""
 
 FIRST_ATTEMPT_NUMBER = 1
 SUCCESS_OUTCOME = "success"
@@ -76,8 +68,7 @@ class PageTranscriptionRequest:
         settings: Model, parameters and limits.
         budget: The sheet's token budget, asked before and updated after every attempt.
         page_layout: The systems and staves image analysis found, or None to read the page
-            without a layout hint. Only `multi_staff_llm_request_for_page` uses it; the live
-            single-staff prompt takes no layout.
+            without a layout hint.
     """
 
     job_id: JobId
@@ -85,7 +76,7 @@ class PageTranscriptionRequest:
     page_image_png: bytes = field(repr=False)
     settings: TranscriptionSettings
     budget: SheetBudget
-    page_layout: PageLayout | None = None
+    page_layout: PageLayout | None
 
     def __post_init__(self) -> None:
         """Check that the page number is counted from 1."""
@@ -107,7 +98,7 @@ class StoredTranscription:
         provenance: The call that produced the output.
     """
 
-    output: PageTranscriptionOutput
+    output: MultiStaffPageOutput
     schema_version: int
     provenance: LlmCallProvenance
 
@@ -150,7 +141,7 @@ async def run_transcription_stage(
         InvalidLlmOutputError: The last attempt's output did not match the schema.
         LlmCallError: Any other failed call, for example a refusal, raised at once.
     """
-    llm_request = llm_request_for_page(page_request=request)
+    llm_request = multi_staff_llm_request_for_page(page_request=request)
     max_attempts = request.settings.max_attempts
     attempt_number = FIRST_ATTEMPT_NUMBER
     while True:
@@ -172,28 +163,8 @@ async def run_transcription_stage(
         attempt_number += 1
 
 
-def llm_request_for_page(*, page_request: PageTranscriptionRequest) -> LlmRequest:
-    """Build the provider request from the prompt, the output schema and the settings."""
-    settings = page_request.settings
-    return LlmRequest(
-        model=settings.model,
-        temperature=settings.temperature,
-        reasoning_effort=settings.reasoning_effort,
-        prompt_version=TRANSCRIPTION_PROMPT_VERSION,
-        instructions=load_prompt_instructions(prompt_version=TRANSCRIPTION_PROMPT_VERSION),
-        page_image=LlmImage(media_type=ImageMediaType.PNG, data=page_request.page_image_png),
-        output_schema_name=PAGE_TRANSCRIPTION_SCHEMA_NAME,
-        output_json_schema=page_transcription_json_schema(),
-        max_output_tokens=settings.max_output_tokens,
-        timeout_seconds=settings.timeout_seconds,
-    )
-
-
 def multi_staff_llm_request_for_page(*, page_request: PageTranscriptionRequest) -> LlmRequest:
-    """Build the request for a page of several staves per system, with its layout if known.
-
-    Built beside `llm_request_for_page`, which stays live until the pipeline switches to parts.
-    """
+    """Build the request from the prompt, the page's layout if known, the schema and settings."""
     settings = page_request.settings
     return LlmRequest(
         model=settings.model,
@@ -229,7 +200,7 @@ def retry_delay_seconds(*, retry_number: int, base_delay_seconds: float) -> floa
     return base_delay_seconds * 2**earlier_retries
 
 
-def page_output_from_text(*, output_text: str) -> PageTranscriptionOutput:
+def page_output_from_text(*, output_text: str) -> MultiStaffPageOutput:
     """Validate the raw JSON output against the page schema and the score model.
 
     An output the score model rejects counts as invalid output too, so the stage retries it
@@ -240,7 +211,7 @@ def page_output_from_text(*, output_text: str) -> PageTranscriptionOutput:
             convert into a page of the score model.
     """
     try:
-        output = PageTranscriptionOutput.model_validate_json(output_text)
+        output = MultiStaffPageOutput.model_validate_json(output_text)
     except ValidationError as error:
         _log_validation_problems(error=error)
         # `from None`: the chained ValidationError would print the invalid values, which are
@@ -249,7 +220,7 @@ def page_output_from_text(*, output_text: str) -> PageTranscriptionOutput:
             message=f"The AI output did not match the page schema ({error.error_count()} errors)."
         ) from None
     try:
-        require_ai_output_converts(output)
+        require_multi_staff_output_converts(output)
     except UnconvertibleAiOutputError as error:
         logger.warning("AI output does not convert: %s", error)
         raise InvalidLlmOutputError(message="The AI output does not fit the score model.") from None
@@ -295,7 +266,7 @@ async def _run_attempt(*, attempt: _Attempt, client: LlmClient) -> StoredTranscr
         client=client,
     )
     return StoredTranscription(
-        output=output, schema_version=PAGE_TRANSCRIPTION_SCHEMA_VERSION, provenance=provenance
+        output=output, schema_version=MULTI_STAFF_SCHEMA_VERSION, provenance=provenance
     )
 
 

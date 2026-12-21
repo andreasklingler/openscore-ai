@@ -1,4 +1,6 @@
-"""Page assembly: join the transcribed pages of one sheet into one `Score`.
+"""Page assembly: join the measures one part has on each page into one `Part`.
+
+`app.domain.multi_part_assembly` does this for every part of a sheet and builds the `Score`.
 
 It lives next to the page types rather than in `score/`, because it knows both levels; the
 score model never imports page types.
@@ -16,7 +18,7 @@ from app.domain.pages import FailedPage, PageMeasure, TranscribedPage
 from app.domain.score.element_id import ElementId
 from app.domain.score.events import Event, Note, Rest
 from app.domain.score.measure import FIRST_MEASURE_INDEX, Measure, Voice
-from app.domain.score.score import Part, Score
+from app.domain.score.score import Part
 from app.domain.validation import InvalidDomainValueError, require_unique
 
 
@@ -32,8 +34,7 @@ class NoMeasuresToAssembleError(InvalidDomainValueError):
 class PartIdentity:
     """A part's id and name.
 
-    The v1 path uses exactly one per sheet, because it reads one melody line; part assignment
-    gives one per part.
+    Part assignment gives one per part.
 
     Attributes:
         element_id: The part's id, the same one the page conversion used for element ids,
@@ -43,30 +44,6 @@ class PartIdentity:
 
     element_id: ElementId
     name: str
-
-
-def assemble_score_from_pages(
-    *,
-    pages: Sequence[TranscribedPage | FailedPage],
-    part_identity: PartIdentity,
-) -> Score:
-    """Join the transcribed pages of one sheet into a one-part `Score`.
-
-    How pages are joined is described at `assemble_part_from_pages`.
-
-    Args:
-        pages: Every page of the sheet, transcribed or failed, in any order.
-        part_identity: The id and name of the part the measures belong to.
-
-    Returns:
-        A score with one part and no title or composer.
-
-    Raises:
-        InvalidDomainValueError: As `assemble_part_from_pages`.
-        NoMeasuresToAssembleError: If the transcribed pages hold no measure at all.
-    """
-    part = assemble_part_from_pages(pages=pages, part_identity=part_identity)
-    return Score(parts=(part,))
 
 
 def assemble_part_from_pages(

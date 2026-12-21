@@ -1,9 +1,8 @@
 """Multi-part assembly: join pages of several staves into one `Score` with several parts.
 
-Part assignment has already decided which staff belongs to which part. Assembly takes each
-part's measures out of the pages and joins them like the single melody line of v1, so every
-part gets the same measure indexes. See conversion and assembly in
-docs/spec/modules/transcription.md. Pure domain code without I/O.
+Part assignment decides which staff belongs to which part. Assembly takes each part's measures
+out of the pages and joins them page by page, so every part gets the same measure indexes. See
+conversion and assembly in docs/spec/modules/transcription.md. Pure domain code without I/O.
 """
 
 from collections.abc import Sequence
@@ -23,7 +22,12 @@ from app.domain.pages import (
     PageSystem,
     TranscribedPage,
 )
-from app.domain.part_assignment import PartAssignment, StaffPosition, staff_positions_on_page
+from app.domain.part_assignment import (
+    PartAssignment,
+    StaffPosition,
+    staff_assignments_from_pages,
+    staff_positions_on_page,
+)
 from app.domain.score.element_id import ElementId
 from app.domain.score.provenance import bounding_box_around
 from app.domain.score.score import Part, Score
@@ -56,6 +60,26 @@ class _AssignedPart:
 
     identity: PartIdentity
     staff_positions: frozenset[StaffPosition]
+
+
+def assemble_score_with_parts_by_position(pages: Sequence[MultiStaffPage | FailedPage]) -> Score:
+    """Assign the staves of all read pages to parts by position, then join the pages.
+
+    The first reading of a sheet and every page retry use this function on all pages of the
+    sheet. A staff read before keeps its part, because its place in its system decides. A
+    retried page can still rename parts, if it now holds the sheet's first system, and add
+    parts, if one of its systems has more staves than all others.
+
+    Args:
+        pages: Every page of the sheet, read or failed, in any order.
+
+    Raises:
+        InvalidDomainValueError: If two pages have the same page number.
+        NoMeasuresToAssembleError: If the read pages hold no measure at all.
+    """
+    read_pages = [page for page in pages if isinstance(page, MultiStaffPage)]
+    part_assignment = staff_assignments_from_pages(read_pages)
+    return assemble_score_from_multi_staff_pages(pages=pages, part_assignment=part_assignment)
 
 
 def assemble_score_from_multi_staff_pages(

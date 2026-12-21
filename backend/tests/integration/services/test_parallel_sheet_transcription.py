@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import AppSettings
 from app.domain.jobs import JobId, PageFailureReason
-from app.domain.pages import FailedPage, TranscribedPage
+from app.domain.pages import FailedPage, MultiStaffPage
 from app.llm.client import LlmProvider, LlmRequest, LlmResponse
 from app.llm.transcription.settings import TranscriptionSettings
 from app.llm.transcription.sheet_budget import InMemorySheetBudget
@@ -57,7 +57,7 @@ class RecordingProgress:
     def page_started(self, *, page_number: int) -> None:
         self.events.append(f"started {page_number}")
 
-    def page_finished(self, *, page: TranscribedPage | FailedPage) -> None:
+    def page_finished(self, *, page: MultiStaffPage | FailedPage) -> None:
         self.events.append(f"finished {page.page_number}")
 
 
@@ -65,7 +65,7 @@ def sheet_request(
     *, image_texts: list[str], token_limit: int = 100_000, progress: RecordingProgress | None = None
 ) -> SheetTranscriptionRequest:
     pages = tuple(
-        SheetPage(page_number=page_number, png_bytes=image_text.encode())
+        SheetPage(page_number=page_number, png_bytes=image_text.encode(), page_layout=None)
         for page_number, image_text in enumerate(image_texts, start=1)
     )
     return SheetTranscriptionRequest(
@@ -119,7 +119,7 @@ async def test_pages_with_the_same_image_are_paid_for_once(
     )
 
     assert len(client.requests) == 2
-    assert all(isinstance(page, TranscribedPage) for page in result.pages)
+    assert all(isinstance(page, MultiStaffPage) for page in result.pages)
 
 
 async def test_the_budget_is_exceeded_by_no_more_than_the_calls_already_running(

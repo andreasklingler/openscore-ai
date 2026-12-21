@@ -176,7 +176,11 @@ flowchart TD
 - **The other pages never cost a new call and never change.** Pages that are
   `ok` are loaded only from their stored AI results, in a stored-only mode
   that never calls the AI. Other failed pages are not read again; assembly
-  gets them as failed pages. Only the retried page is read with the AI.
+  gets them as failed pages. Only the retried page is read with the AI, with
+  the page layout stored when it was prepared.
+- **Parts** are assigned again over all read pages. Staves read before keep
+  their part and ids, so decisions stay valid; part names can change and a part
+  can be added ([part assignment](layout.md#part-assignment)).
 - **Budget:** each retry run has its own budget, `page_retry_token_limit`
   (default 120000, about three attempts at the output limit). The sheet
   budget is not checked, but every attempt is still added to the job's tokens
