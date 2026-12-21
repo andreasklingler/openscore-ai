@@ -14,8 +14,8 @@ class TranscriptionSettings:
 
     Attributes:
         model: The model name sent to the provider.
-        temperature: The sampling temperature, 0 for repeatable extraction; None leaves it
-            out of the call, for models that reject the parameter.
+        temperature: The sampling temperature, 0 for repeatable extraction; None (the
+            default) leaves it out of the call, for models that reject the parameter.
         max_output_tokens: The output limit of one attempt, reasoning tokens included.
         timeout_seconds: How long one attempt may take.
         max_attempts: Attempts per page, the first one included.

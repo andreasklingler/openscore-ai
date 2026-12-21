@@ -155,7 +155,7 @@ Architecture decisions that are hard to reverse get a short ADR in `docs/adr/`.
 - Every call has an explicit timeout, bounded retries with exponential backoff (only on transient errors), and a model name from config, not hard-coded.
 - Each result records provenance: provider, model, prompt version, timestamp, token usage. This makes reviews reproducible and costs visible.
 - **Budgets:** hard spending caps are set in each provider's console. In code: every call has a configured `max_tokens`, token usage is logged per call and summed per sheet, and a configurable per-sheet token limit stops a review before it runs away.
-- Low temperature (0 or close) for extraction/validation stages unless a stage explicitly needs variety.
+- Low temperature (0 or close) for extraction/validation stages unless a stage explicitly needs variety; models that reject the parameter (reasoning models) get none.
 - API keys only via env/config; never in code, logs, or test fixtures.
 - An evaluation set (sample sheets + expected output) is used to check prompt/model changes before merging. Real sheets stay outside the repository; see the [evaluation module](spec/modules/evaluation.md).
 
