@@ -46,7 +46,7 @@ export function ReviewWorkspace({ job, reviewState }: ReviewWorkspaceProps) {
     }
     const decidedIssueId = selectedIssue.issue_id
     reviewActions.decideIssue(
-      { jobId: job.id, issueId: decidedIssueId, kind, scoreVersion: reviewState.score_version },
+      { issueId: decidedIssueId, kind, scoreVersion: reviewState.score_version },
       {
         onSuccess: (reviewStateAfter) =>
           selection.selectIssueAfterDecision({
@@ -58,7 +58,7 @@ export function ReviewWorkspace({ job, reviewState }: ReviewWorkspaceProps) {
   }
 
   function retryPage(pageNumber: number): void {
-    reviewActions.retryPage({ jobId: job.id, pageNumber })
+    reviewActions.retryPage(pageNumber)
   }
 
   function runShortcut(shortcut: ReviewShortcut): void {
@@ -133,7 +133,7 @@ export function ReviewWorkspace({ job, reviewState }: ReviewWorkspaceProps) {
         <FinishReview
           failedPageNumbers={reviewState.failed_page_numbers}
           isDisabled={!isReadyForDecisions}
-          onFinish={() => reviewActions.finishReview(job.id)}
+          onFinish={() => reviewActions.finishReview()}
         />
       </section>
     </>

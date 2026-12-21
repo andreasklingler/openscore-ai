@@ -1,10 +1,22 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 
+import type { DecisionKind } from '../../api/apiClient.ts'
 import { decideIssue, finishReview, retryPage } from '../../api/review.ts'
 import { jobQueryKey, reviewStateQueryKey } from './reviewQueryKeys.ts'
 
-function describeActionError({ failedAction, error }: { failedAction: string; error: Error }) {
+type FailedAction = {
+  failedAction: string
+  error: Error
+}
+
+export type DecisionOnIssue = {
+  issueId: string
+  kind: DecisionKind
+  scoreVersion: number
+}
+
+function describeActionError({ failedAction, error }: FailedAction): string {
   return `${failedAction}: ${error.message}`
 }
 
@@ -25,19 +37,13 @@ export function useReviewActions(jobId: string) {
     ])
   }
 
-  async function keepErrorAndFetchAgain({
-    failedAction,
-    error,
-  }: {
-    failedAction: string
-    error: Error
-  }): Promise<void> {
+  async function keepErrorAndFetchAgain({ failedAction, error }: FailedAction): Promise<void> {
     setActionError(describeActionError({ failedAction, error }))
     await fetchJobAndReviewAgain()
   }
 
   const decideMutation = useMutation({
-    mutationFn: decideIssue,
+    mutationFn: (decision: DecisionOnIssue) => decideIssue({ jobId, ...decision }),
     onMutate: () => setActionError(null),
     onSuccess: (reviewState) => {
       queryClient.setQueryData(reviewStateQueryKey(jobId), reviewState)
@@ -47,7 +53,7 @@ export function useReviewActions(jobId: string) {
   })
 
   const retryMutation = useMutation({
-    mutationFn: retryPage,
+    mutationFn: (pageNumber: number) => retryPage({ jobId, pageNumber }),
     onMutate: () => setActionError(null),
     onSuccess: async (job) => {
       queryClient.setQueryData(jobQueryKey(jobId), job)
@@ -59,7 +65,7 @@ export function useReviewActions(jobId: string) {
   })
 
   const finishMutation = useMutation({
-    mutationFn: finishReview,
+    mutationFn: () => finishReview(jobId),
     onMutate: () => setActionError(null),
     onSuccess: (job) => {
       queryClient.setQueryData(jobQueryKey(jobId), job)

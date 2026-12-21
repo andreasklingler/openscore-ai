@@ -29,7 +29,7 @@ export function IssuePanel({
 }: IssuePanelProps) {
   const issueListHeadingId = useId()
   if (selectedIssue === null) {
-    return <p>No open issues. The score is ready to export.</p>
+    return <p>No open issues left. Finish the review to export the score.</p>
   }
   return (
     <div className={styles.panel}>

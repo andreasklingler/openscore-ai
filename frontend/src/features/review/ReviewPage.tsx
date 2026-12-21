@@ -20,6 +20,8 @@ function reviewHeading(uploadFileName: string | undefined): string {
 export function ReviewPage({ jobId }: ReviewPageProps) {
   const jobQuery = useReviewedJob(jobId)
   const isReviewFinished = jobQuery.data?.state === 'reviewed'
+  // The review loads beside the job; for a job opened after finishing, its 409 is expected and
+  // not shown, because a finished job shows its downloads instead.
   const reviewStateQuery = useReviewState({ jobId, isEnabled: !isReviewFinished })
   const loadError = jobQuery.error ?? reviewStateQuery.error
 

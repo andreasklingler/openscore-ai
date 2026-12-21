@@ -213,14 +213,21 @@ describe('ReviewPage decisions', () => {
     })
     await findCurrentIssue('Page 1, measure 1')
 
-    await user.keyboard('n')
+    await user.keyboard('nnp')
+
     expect(await findCurrentIssue('Page 1, measure 2')).toBeInTheDocument()
-    await user.keyboard('n')
+  })
+
+  it('stays at the last issue when N is pressed there', async () => {
+    const user = userEvent.setup()
+    renderReviewPage({
+      reviewState: sampleReviewState({ open_issues: [FIX_ISSUE, PAGE_ISSUE] }),
+    })
+    await findCurrentIssue('Page 1, measure 1')
+
+    await user.keyboard('nn')
+
     expect(await findCurrentIssue('Page 2')).toBeInTheDocument()
-    await user.keyboard('n')
-    expect(await findCurrentIssue('Page 2')).toBeInTheDocument()
-    await user.keyboard('p')
-    expect(await findCurrentIssue('Page 1, measure 2')).toBeInTheDocument()
   })
 
   it('retries a failed page and says the page is being read again', async () => {
