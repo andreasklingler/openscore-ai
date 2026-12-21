@@ -10,7 +10,7 @@ from app.storage.stored_score import (
     stored_score_from_json,
 )
 from app.storage.stored_score_conversion import score_from_stored_score, stored_score_from_score
-from tests.sample_scores import score_with_every_field, smallest_score
+from tests.sample_scores import score_with_every_field, score_with_v2_fields, smallest_score
 
 # The stored format of `smallest_score()`. If this test fails, the stored format changed: add
 # the new field with a default, or raise CURRENT_SCORE_FORMAT_VERSION and write an upgrade.
@@ -107,6 +107,37 @@ def test_pinned_json_reads_back_as_the_score() -> None:
     stored_score = stored_score_from_json(json.dumps(SMALLEST_SCORE_JSON))
 
     assert score_from_stored_score(stored_score) == smallest_score()
+
+
+def test_score_with_v2_fields_survives_a_round_trip_through_json() -> None:
+    score = score_with_v2_fields()
+    json_text = stored_score_from_score(score).model_dump_json()
+
+    stored_score = stored_score_from_json(json_text)
+
+    assert score_from_stored_score(stored_score) == score
+
+
+def test_v2_fields_are_stored_when_set() -> None:
+    json_text = stored_score_from_score(score_with_v2_fields()).model_dump_json()
+
+    stored_json = json.loads(json_text)
+    first_measure, padded_measure = stored_json["parts"][0]["measures"]
+    assert stored_json["format_version"] == 1
+    assert stored_json["date_text"] == "Ostern 1891"
+    assert first_measure["provenance"]["system_number"] == 1
+    assert "origin" not in first_measure["provenance"]
+    assert padded_measure["provenance"]["system_number"] == 2
+    assert padded_measure["provenance"]["origin"] == "padded"
+
+
+def test_unknown_origin_is_rejected() -> None:
+    stored_json = json.loads(stored_score_from_score(score_with_v2_fields()).model_dump_json())
+    padded_measure = stored_json["parts"][0]["measures"][1]
+    padded_measure["provenance"]["origin"] = "guessed"
+
+    with pytest.raises(ValidationError, match="origin"):
+        stored_score_from_json(json.dumps(stored_json))
 
 
 def test_unknown_format_version_is_rejected_before_the_rest_is_read() -> None:

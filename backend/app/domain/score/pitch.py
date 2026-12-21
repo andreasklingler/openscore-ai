@@ -46,3 +46,29 @@ class Pitch:
             field_name="alteration", value=self.alteration, allowed_values=ALLOWED_ALTERATIONS
         )
         require_int_in_range(field_name="octave", value=self.octave, allowed_values=ALLOWED_OCTAVES)
+
+
+_SEMITONES_ABOVE_C: dict[Step, int] = {
+    Step.C: 0,
+    Step.D: 2,
+    Step.E: 4,
+    Step.F: 5,
+    Step.G: 7,
+    Step.A: 9,
+    Step.B: 11,
+}
+_SEMITONES_PER_OCTAVE = 12
+
+
+def semitones_above_c0(pitch: Pitch) -> int:
+    """Count the semitones from C0 up to a pitch, so pitches can be compared by height.
+
+    Args:
+        pitch: The sounding pitch.
+
+    Returns:
+        Semitones above C0; Cb4 counts as B3 and B#3 as C4.
+    """
+    octave_semitones = pitch.octave * _SEMITONES_PER_OCTAVE
+    step_semitones = _SEMITONES_ABOVE_C[pitch.step]
+    return octave_semitones + step_semitones + pitch.alteration

@@ -15,6 +15,7 @@ classDiagram
     class Score {
         title?
         composer?
+        date_text?
         parts
     }
     class Part {
@@ -85,10 +86,25 @@ classDiagram
 | `Pitch` | sounding pitch: key signature and earlier accidentals in the measure applied, like MusicXML | |
 | `Pitch.octave` | scientific pitch notation, 0 to 9 like MusicXML | C4 is middle C |
 | `ElementId` | NewType of str | rules below |
-| `Provenance` | page_number, bounding box, confidence, alternative readings | see [overview](../score-model.md) |
+| `Provenance` | page_number, bounding box, confidence, alternative readings, system_number?, origin | see [overview](../score-model.md) and [v2 fields](#v2-fields) |
 
 All are `@dataclass(frozen=True, slots=True, kw_only=True)`. Collections are
 tuples.
+
+### v2 fields
+
+Added in WP43 for [v2](../roadmap/v2-several-parts.md), all optional, so v1
+code and stored scores need no change:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `Score.date_text` | `str \| None` | the date or year as written on the sheet ("Ostern 1891"), not parsed |
+| `Provenance.system_number` | `int \| None`, from 1 | the system on the page, counted from the top; `None` when the page was read without a layout |
+| `Provenance.origin` | `ProvenanceOrigin`: `read` (default), `padded` | `padded` marks the empty measures that assembly adds where a staff has fewer measures than the others in its system |
+
+A fix keeps an event's `system_number` and `origin`; it only drops the
+alternatives and sets the confidence to 1. The review title row shows title,
+composer and date.
 
 ### Rules
 
@@ -141,8 +157,13 @@ keeper for WP06 (2026-12-20):
   (`format_version`) and in the `score_format_version` column.
   `stored_score_from_json` reads the JSON's version first and raises
   `UnsupportedScoreFormatError` (a plain `ValueError`) for any other; named
-  upgrade functions plug in there. A new optional field with a default keeps
-  the format version; any other change raises it.
+  upgrade functions plug in there.
+- **Format rule (WP43).** A new field with a default that the JSON leaves
+  out while it holds that default (Pydantic `exclude_if`) keeps
+  `format_version`: v1 JSON reads back unchanged and scores that don't use
+  the field are stored byte for byte as before. Any change to an existing
+  field raises the format version. `date_text`, `system_number` and `origin`
+  were added this way.
 
 ## Derived views
 

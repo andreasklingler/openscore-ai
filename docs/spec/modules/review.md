@@ -85,7 +85,8 @@ and the frontend types are generated from the OpenAPI schema
   answers 404 `not_found`. `GET /pages/{page_number}/image` answers 409 while
   the job is `uploaded` or `preparing`; a failed job keeps its page images.
 - `ReviewStateResponse`: `score_version`, `job_state`, open issues as
-  `ReviewIssueResponse`s, decided count, failed page numbers.
+  `ReviewIssueResponse`s, decided count, failed page numbers, and the current
+  version's `title`, `composer` and `date_text` (each nullable; WP43).
 - A page whose status is not `ok` (failed, `retry_queued`, or `reading`
   during a retry) counts as missing from the score. Missing pages are the
   failed page numbers: they go to the rule checks as `failed_page_numbers`

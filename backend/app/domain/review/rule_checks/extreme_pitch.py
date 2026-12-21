@@ -1,7 +1,8 @@
-"""Check: notes far above or below the staff are probably misread.
+"""Check: notes far above or below the staff, or outside their voice's range, are probably misread.
 
 Handwritten music rarely needs many ledger lines, while a misread octave or clef easily puts a
-note far off the staff.
+note far off the staff. In a choir part named after its voice type (`Soprano`, `Alt`, `T.`), a
+note outside that voice's usual range is just as suspicious, even on the staff.
 """
 
 from dataclasses import dataclass
@@ -18,6 +19,12 @@ from app.domain.score.staff_position import (
     staff_position,
 )
 from app.domain.score.views.timed_events import TimedEvent
+from app.domain.score.voice_type import (
+    USUAL_VOICE_RANGES,
+    VoiceRange,
+    VoiceType,
+    voice_type_from_part_name,
+)
 
 EXTREME_PITCH_CHECK_NAME = "extreme_pitch"
 EXTREME_PITCH_FINDING_KEY = "range"
@@ -30,19 +37,36 @@ class _NoteOnStaff:
     Attributes:
         timed_note: The note, placed in time.
         note: The same note, typed as `Note`.
-        clef: The clef in force on the staff the note is written on.
+        clef: The clef in force on the staff the note is written on, or None before any.
     """
 
     timed_note: TimedEvent
     note: Note
-    clef: Clef
+    clef: Clef | None
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _UsualVoiceRange:
+    """A part's voice type with its usual range.
+
+    Attributes:
+        voice_type: The voice type recognised from the part name.
+        voice_range: The usual sounding range of that voice type.
+    """
+
+    voice_type: VoiceType
+    voice_range: VoiceRange
 
 
 def check_extreme_pitch(context: CheckContext) -> tuple[ReviewIssue, ...]:
-    """Find notes that need more ledger lines than `max_ledger_lines`, above or below the staff.
+    """Find notes too far off the staff, or outside the usual range of their part's voice type.
 
-    Notes on a staff without a clef in force are skipped; `check_missing_start_signatures`
-    reports the missing clef. No fix is offered: the right pitch is unknown.
+    A note is too far off the staff when it needs more than `max_ledger_lines` ledger lines;
+    this is only checked where a clef is in force (`check_missing_start_signatures` reports a
+    missing clef). The voice range is checked for every note of a part whose name names a voice
+    type; parts with other names get only the ledger-line check. A note with both findings gets
+    one issue naming both; the message asks to check the clef only where one is in force. No fix
+    is offered: the right pitch is unknown.
 
     Args:
         context: The score, settings and views to check.
@@ -53,22 +77,36 @@ def check_extreme_pitch(context: CheckContext) -> tuple[ReviewIssue, ...]:
     max_ledger_lines = context.settings.max_ledger_lines
     issues: list[ReviewIssue] = []
     for part_views in context.part_views:
-        for note_on_staff in _notes_with_clef(part_views):
-            position = staff_position(pitch=note_on_staff.note.pitch, clef=note_on_staff.clef)
-            if ledger_lines_outside_staff(position) > max_ledger_lines:
-                issue = _out_of_range_issue(note_on_staff=note_on_staff, position=position)
+        usual_voice_range = _usual_voice_range_of(part_views)
+        for note_on_staff in _notes_of_part(part_views):
+            findings = (
+                *_ledger_line_findings(
+                    note_on_staff=note_on_staff, max_ledger_lines=max_ledger_lines
+                ),
+                *_voice_range_findings(
+                    note=note_on_staff.note, usual_voice_range=usual_voice_range
+                ),
+            )
+            if findings:
+                issue = _out_of_range_issue(note_on_staff=note_on_staff, findings=findings)
                 issues.append(issue)
     return tuple(issues)
 
 
-def _notes_with_clef(part_views: PartViews) -> list[_NoteOnStaff]:
+def _usual_voice_range_of(part_views: PartViews) -> _UsualVoiceRange | None:
+    voice_type = voice_type_from_part_name(part_views.part.name)
+    if voice_type is None:
+        return None
+    voice_range = USUAL_VOICE_RANGES[voice_type]
+    return _UsualVoiceRange(voice_type=voice_type, voice_range=voice_range)
+
+
+def _notes_of_part(part_views: PartViews) -> list[_NoteOnStaff]:
     notes_on_staff: list[_NoteOnStaff] = []
     for voice_line in part_views.voice_lines:
         for voice_in_measure in voice_line.measures:
             signatures = part_views.signatures_per_measure[voice_in_measure.measure_index]
             clef = signatures.clef_on_staff(voice_in_measure.staff_number)
-            if clef is None:
-                continue
             for timed_event in voice_in_measure.events:
                 event = timed_event.event
                 if isinstance(event, Note):
@@ -77,19 +115,58 @@ def _notes_with_clef(part_views: PartViews) -> list[_NoteOnStaff]:
     return notes_on_staff
 
 
-def _out_of_range_issue(*, note_on_staff: _NoteOnStaff, position: int) -> ReviewIssue:
+def _ledger_line_findings(*, note_on_staff: _NoteOnStaff, max_ledger_lines: int) -> tuple[str, ...]:
+    """Describe the ledger lines a note needs, e.g. `needs 6 ledger lines above the staff`.
+
+    Returns:
+        One finding when the note needs more than `max_ledger_lines`; none otherwise or when no
+        clef is in force.
+    """
+    if note_on_staff.clef is None:
+        return ()
+    position = staff_position(pitch=note_on_staff.note.pitch, clef=note_on_staff.clef)
+    ledger_lines = ledger_lines_outside_staff(position)
+    if ledger_lines <= max_ledger_lines:
+        return ()
+    direction = "above" if position > TOP_LINE_POSITION else "below"
+    return (f"needs {ledger_lines} ledger lines {direction} the staff",)
+
+
+def _voice_range_findings(
+    *, note: Note, usual_voice_range: _UsualVoiceRange | None
+) -> tuple[str, ...]:
+    """Describe where a note leaves its voice's range, e.g. `is below the usual soprano range`.
+
+    Returns:
+        One finding when the note lies outside the range; none otherwise or without a voice type.
+    """
+    if usual_voice_range is None:
+        return ()
+    voice_range = usual_voice_range.voice_range
+    if voice_range.is_below(note.pitch):
+        direction = "below"
+    elif voice_range.is_above(note.pitch):
+        direction = "above"
+    else:
+        return ()
+    range_text = f"{describe_pitch(voice_range.lowest)} to {describe_pitch(voice_range.highest)}"
+    return (f"is {direction} the usual {usual_voice_range.voice_type} range ({range_text})",)
+
+
+def _out_of_range_issue(*, note_on_staff: _NoteOnStaff, findings: tuple[str, ...]) -> ReviewIssue:
     note = note_on_staff.note
     issue_id = issue_id_for_element(
         check_name=EXTREME_PITCH_CHECK_NAME,
         target_id=note.element_id,
         finding_key=EXTREME_PITCH_FINDING_KEY,
     )
-    ledger_lines = ledger_lines_outside_staff(position)
-    direction = "above" if position > TOP_LINE_POSITION else "below"
-    message = (
-        f"This {describe_pitch(note.pitch)} needs {ledger_lines} ledger lines {direction} the "
-        "staff. Please check its pitch and the clef."
+    joined_findings = " and ".join(findings)
+    request = (
+        "Please check its pitch."
+        if note_on_staff.clef is None
+        else "Please check its pitch and the clef."
     )
+    message = f"This {describe_pitch(note.pitch)} {joined_findings}. {request}"
     return ReviewIssue(
         issue_id=issue_id,
         check_name=EXTREME_PITCH_CHECK_NAME,
