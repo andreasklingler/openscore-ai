@@ -103,7 +103,7 @@ def page_layout_from_staves(*, ink: InkMask, staves: Sequence[Staff]) -> PageLay
         )
         for system_index, system_staves in enumerate(staves_per_system)
     )
-    return PageLayout(systems=systems)
+    return PageLayout(systems=systems, bar_lines_were_searched=True)
 
 
 def new_system_flags_from_gaps(gaps: Sequence[StaffGap]) -> tuple[bool, ...]:

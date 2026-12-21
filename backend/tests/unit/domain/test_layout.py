@@ -166,3 +166,11 @@ def test_bar_lines_of_the_bottom_staff_cannot_join_a_staff_below() -> None:
 
     with pytest.raises(InvalidDomainValueError, match="bottom staff"):
         SystemLayout(system_number=1, staves=staves)
+
+
+def test_page_layout_with_bar_lines_must_say_they_were_searched() -> None:
+    staff = _staff_with_bar_lines(bar_lines=(_bar_line_at(x=0.3),), ends_with_bar_line=False)
+    system = SystemLayout(system_number=1, staves=(staff,))
+
+    with pytest.raises(InvalidDomainValueError, match="searched"):
+        PageLayout(systems=(system,), bar_lines_were_searched=False)

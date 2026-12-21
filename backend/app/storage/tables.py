@@ -107,7 +107,12 @@ class JobRow(TableBase):
 
 
 class PageRow(TableBase):
-    """A row of `pages`, see `app.domain.jobs.JobPage`. Unique per job and page number."""
+    """A row of `pages`, see `app.domain.jobs.JobPage`. Unique per job and page number.
+
+    `page_layout_json` is the JSON of `app.storage.stored_page_layout.StoredPageLayout`, NULL
+    until the page's layout is stored. It is not part of `JobPage`, so it is loaded only when
+    asked for, not every time the pages are listed.
+    """
 
     __tablename__ = "pages"
 
@@ -119,6 +124,7 @@ class PageRow(TableBase):
         _stored_as_value(PageFailureReason)
     )
     retry_recovery_count: Mapped[int] = mapped_column(server_default=text("0"))
+    page_layout_json: Mapped[str | None] = mapped_column(Text, deferred=True)
 
 
 class ScoreVersionRow(TableBase):

@@ -18,8 +18,14 @@ from app.domain.jobs import (
     PageStatus,
     require_sha256_hex,
 )
+from app.domain.layout import PageLayout
 from app.domain.score.provenance import FIRST_PAGE_NUMBER
 from app.domain.validation import require_at_least
+from app.storage.stored_page_layout import (
+    page_layout_from_stored_page_layout,
+    stored_page_layout_from_json,
+    stored_page_layout_from_page_layout,
+)
 from app.storage.tables import JobRow, PageRow
 
 
@@ -83,7 +89,8 @@ class PageRepository:
         """Insert the page as `pending`, or reset it to `pending` if it already exists.
 
         Preparing a job again after a crash upserts on (job, page number), so the step can
-        run any number of times and leaves one row per page.
+        run any number of times and leaves one row per page. A stored layout is dropped: it
+        belongs to the earlier page image.
         """
         row = self._session.get(PageRow, _primary_key(prepared_page.page))
         if row is None:
@@ -96,6 +103,7 @@ class PageRepository:
         row.image_sha256 = prepared_page.image_sha256
         row.status = PageStatus.PENDING
         row.failure_reason = None
+        row.page_layout_json = None
         self._session.flush()
         return _job_page_from_row(row)
 
@@ -128,6 +136,34 @@ class PageRepository:
         row.failure_reason = failure_reason
         self._session.flush()
         return _job_page_from_row(row)
+
+    def save_page_layout(self, *, page: PageKey, page_layout: PageLayout) -> None:
+        """Store the layout found on the page's image, replacing an earlier one.
+
+        Raises:
+            JobPageNotFoundError: If the job has no such page.
+        """
+        row = self._load_row(page)
+        stored_page_layout = stored_page_layout_from_page_layout(page_layout)
+        row.page_layout_json = stored_page_layout.model_dump_json()
+        self._session.flush()
+
+    def get_page_layout(self, page: PageKey) -> PageLayout | None:
+        """Return the page's stored layout, or `None` if none was stored since it was prepared.
+
+        A layout without systems is not `None`: the page was analyzed and no staff was found.
+
+        Raises:
+            JobPageNotFoundError: If the job has no such page.
+            UnsupportedPageLayoutFormatError: If the stored JSON has another format version.
+            pydantic.ValidationError: If the stored JSON does not match `StoredPageLayout`.
+            InvalidDomainValueError: If the stored layout breaks an invariant of the layout types.
+        """
+        row = self._load_row(page)
+        if row.page_layout_json is None:
+            return None
+        stored_page_layout = stored_page_layout_from_json(row.page_layout_json)
+        return page_layout_from_stored_page_layout(stored_page_layout)
 
     def queue_page_retry(self, page: PageKey) -> JobPage:
         """Move a failed page to `retry_queued`, only if it is still `failed`.
