@@ -38,8 +38,9 @@ flowchart TD
     end
 ```
 
-- Wide screens: page image and rendered score side by side, issue panel
-  below. Narrow screens: stacked.
+- Wide screens: issue list as a sidebar, page image and rendered score side
+  by side, the current issue with its buttons below them. Narrow screens:
+  stacked. Look and exact layout: [visual design](../visual-design.md#review-screen).
 - Selecting an issue scrolls both views to it and highlights it:
   - on the image, from the box in the issue response (relative coordinates,
     so any image size works). Page issues outline the whole page; score issues

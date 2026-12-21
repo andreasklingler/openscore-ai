@@ -60,6 +60,7 @@ Cross-cutting pages:
 
 - [Score model](score-model.md): the typed data at the centre of everything
 - [Deployment](deployment.md): containers, storage and jobs
+- [Visual design](visual-design.md): the look of the frontend, tokens and shared components
 - [Evaluation](modules/evaluation.md): measuring reading accuracy on known sheets
 - [Work packages](work-packages.md): the implementation plan, in order
 

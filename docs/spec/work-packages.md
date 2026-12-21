@@ -22,9 +22,10 @@ flowchart TD
     w6[Wave 6<br/>19 Review state API, 26 Evaluation runner]
     w7[Wave 7<br/>20 Review decisions, 21 Review screen: view]
     w8[Wave 8<br/>22 Page retry, 24 Export download]
-    w9[Wave 9<br/>23 Review screen: decide]
+    w9[Wave 9<br/>23 Review screen: decide, 27 Design tokens and components]
+    w10[Wave 10<br/>28 Start page look, 29 Review screen look]
 
-    w1 --> w2 --> w3 --> w4 --> w5 --> w6 --> w7 --> w8 --> w9
+    w1 --> w2 --> w3 --> w4 --> w5 --> w6 --> w7 --> w8 --> w9 --> w10
 ```
 
 ## Packages
@@ -57,6 +58,10 @@ flowchart TD
 | 23 | **Review screen, decide**: Accept/Keep/Retry buttons, keyboard, finish with warning | [the screen](modules/review.md#the-screen), [finishing](modules/review.md#finishing) | 20, 21, 22 |
 | 24 | **Export download**: export route, download buttons on the job list | [export API](modules/export.md#api) | 08, 15, 20 |
 | 25 | **Recovery limit**: `jobs.recovery_count` column and migration, counted on every recovery, `internal_error` after 2 recoveries, the per-page retry recovery count and `worker_crashed`; WP17 and WP22 use them for their recovery paths | [worker](modules/jobs-and-storage.md#worker) | 10 |
+
+| 27 | **Design tokens and components**: self-hosted fonts, `tokens.css`, base styles, no-colour-literal test, shared `AppHeader`, `Button`, `Kbd`, `StatusBadge`, `PageChip`, `ProgressBar`, `Notice` | [visual design](visual-design.md) | 15 |
+| 28 | **Start page look**: top bar with backend status, intro, drop zone with drag and drop (upload on pick), job cards with badges, progress and chips | [visual design: start page](visual-design.md#start-page) | 27 |
+| 29 | **Review screen look**: top bar with breadcrumb, decided progress and Finish, issue sidebar, pane headers, current issue bar | [visual design: review screen](visual-design.md#review-screen) | 23, 27 |
 
 Sheets and answer keys for the evaluation can be collected any time.
 
