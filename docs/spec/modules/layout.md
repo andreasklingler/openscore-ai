@@ -7,14 +7,10 @@ the page, the staves in each system and the bar lines of each staff. The prompt 
 and staves to fill, and checks compare the AI's reading with what the image
 shows. Plain image analysis, no AI and no cost ([A2](../roadmap/assumptions.md)).
 
-<<<<<<< HEAD
-Built so far: systems and staves (WP31), bar lines (WP32). Part assignment
-(WP35) and the stored layout (WP47) extend this page. Nothing in the live
-=======
-Built so far: systems and staves (WP31). Bar lines (WP32), part assignment
-(WP35, [below](#part-assignment)) and the stored layout (WP47) extend this page. Nothing in the live
->>>>>>> origin/main
-pipeline uses the layout yet; WP37 switches it on.
+Built so far: systems and staves (WP31), bar lines (WP32), part assignment
+(WP35, [below](#part-assignment)) and the stored layout (WP47,
+[below](#stored-layout)). Nothing in the live pipeline uses the layout yet;
+WP37 switches it on.
 
 ## Parts
 
@@ -34,7 +30,9 @@ flowchart TD
   `BoundingBox`.
   - `PageLayout`: `systems`, numbered 1, 2, ... from the top; empty when the
     page has no staff (no usable layout). `staff_counts` gives the staff count
-    per system.
+    per system. `bar_lines_were_searched`: whether bar lines were looked for;
+    without it no staff has bar lines and `measure_count` says nothing.
+    `page_layout_from_staves` always sets it.
   - `SystemLayout`: `system_number`, `staves` (at least one, numbered 1, 2,
     ... from the top); `box` is the box around its staves.
   - `StaffLayout`: `staff_number` in its system, `box` from the staff's left
@@ -93,7 +91,6 @@ flowchart TD
 | strokes join the staves of each system | systems split where no stroke joins |
 | a stroke through a wide gap | stays one system |
 
-<<<<<<< HEAD
 ## How bar lines are found
 
 All lengths are in the staff's own staff spaces.
@@ -129,7 +126,7 @@ All lengths are in the staff's own staff spaces.
 Checks on the reading (WP48) compare the measures read with `measure_count`,
 not with the number of bar lines: the opening line is left out and a closing
 bar line ends the last measure, so the two differ by design.
-=======
+
 ## Part assignment
 
 After the AI has read the pages, `staff_assignments_from_pages`
@@ -170,7 +167,33 @@ flowchart LR
   count per system. In a differing system the position alone decides, so its
   part mapping is a guess (`guessed_system_numbers`), and the page issue made
   from this data must say so.
->>>>>>> origin/main
+
+## Stored layout
+
+Each page's layout is stored with the page, so the checks can read it on every
+review run without analyzing the image again. Not live until WP37 saves it.
+
+```mermaid
+flowchart LR
+    layout[/PageLayout<br/>domain/layout.py/]
+    repository[PageRepository<br/>storage/page_repository.py]
+    stored[/StoredPageLayout<br/>storage/stored_page_layout.py/]
+    row[(pages row<br/>page_layout_json)]
+
+    layout <--> repository
+    repository <-- convert --> stored
+    stored <-- JSON --> row
+```
+
+- `save_page_layout(page, page_layout)` stores the layout, replacing an earlier
+  one. `get_page_layout(page)` returns it, or `None` if none was stored. A
+  layout without systems is stored too: the page was analyzed and has no staff.
+- Preparing a page again drops its layout, which belongs to the earlier image.
+  A page retry keeps it: the image stays the same.
+- The JSON carries its own **layout format version** (now 1), with the same
+  rules as the [score format version](jobs-and-storage.md#data).
+- `bar_lines_were_searched` is stored with the layout, so a staff where no bar
+  line was found differs from a layout made without looking for them.
 
 ## Open points
 
@@ -209,9 +232,5 @@ flowchart LR
   like music on a long empty stretch.
 - A start-repeat bar line right after the clef and key at a system start
   counts as ending a measure and adds one to `measure_count`.
-- `StaffLayout` without bar line information (the defaults) reports one
-  measure, the same as a staff where none was found. Once layouts are stored
-  (WP47) or come from elsewhere, a stored layout must say whether bar lines
-  were looked for.
 - Thresholds are first guesses from synthetic pages; they are checked on the
   evaluation set with hand-marked systems.

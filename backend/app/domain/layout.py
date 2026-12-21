@@ -68,7 +68,8 @@ class StaffLayout:
         """How many measures the bar lines mark off.
 
         Each bar line ends one measure; the music after the last bar line is one more, unless a
-        bar line closes the staff. A staff without bar lines is one measure.
+        bar line closes the staff. A staff without bar lines is one measure. Meaningful only
+        where the page's `bar_lines_were_searched` is set.
         """
         measures_ended_by_bar_lines = len(self.bar_lines)
         if self.ends_with_bar_line:
@@ -127,17 +128,24 @@ class PageLayout:
     Attributes:
         systems: The page's systems, numbered 1, 2, ... from the top; empty when no staff was
             found, so the page has no usable layout.
+        bar_lines_were_searched: Whether image analysis looked for bar lines. If not, no staff
+            has bar lines and `StaffLayout.measure_count` says nothing about the page.
     """
 
     systems: tuple[SystemLayout, ...]
+    bar_lines_were_searched: bool = False
 
     def __post_init__(self) -> None:
-        """Check that the systems are numbered 1, 2, ... from the top."""
+        """Check the system numbers and order, and that bar lines come only from a search."""
         system_numbers = [system.system_number for system in self.systems]
         _require_counted_from_one(field_name="system numbers", numbers=system_numbers)
         system_tops = [system.box.y0 for system in self.systems]
         if system_tops != sorted(system_tops):
             message = "the systems of a page must be ordered from top to bottom"
+            raise InvalidDomainValueError(message)
+        has_bar_lines = any(staff.bar_lines for system in self.systems for staff in system.staves)
+        if has_bar_lines and not self.bar_lines_were_searched:
+            message = "a page layout with bar lines must say that bar lines were searched"
             raise InvalidDomainValueError(message)
 
     @property
