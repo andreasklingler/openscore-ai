@@ -72,7 +72,6 @@ def sample_staff_output(
         "system_number": system_number,
         "staff_number": staff_number,
         "part_label": None,
-        "box": {"x0": 0.05, "y0": 0.1, "x1": 0.95, "y1": 0.2},
         "measures": list(measures),
     }
 

@@ -231,7 +231,6 @@ classDiagram
         system_number
         staff_number
         part_label?
-        box
         measures
     }
     MultiStaffPageOutput *-- StaffOutput
@@ -244,7 +243,6 @@ classDiagram
 | `system_number` | the system on the page, from 1 at the top |
 | `staff_number` | the staff in its system, from 1 at the top |
 | `part_label` | the part name printed at the staff's start (`Sopran`, `S.`), null if none |
-| `box` | the staff in this system, top to bottom line, left to right end; the box of padded measures |
 | `measures` | the staff's measures left to right, as in version 2 |
 
 - Every staff position (system, staff) is listed once, and systems and the
@@ -350,8 +348,12 @@ flowchart TD
     staff of every system);
   - pads a staff with fewer measures than the others of its system at its end,
     with empty measures (voice 1 without events) whose provenance has
-    `origin = padded`, the staff's box and confidence 0, so every staff of a
-    system has the same measure count (a `PageSystem` rule). Until a check for
+    `origin = padded` and confidence 0, so every staff of a system has the same
+    measure count (a `PageSystem` rule). Their box spans the column (around the
+    measures read in it on the other staves) at the staff's height (around its
+    read measures; the whole column box for a staff without any). Once the
+    stored layout exists (WP47), the pipeline switch (WP37) may take the staff's
+    box from the layout instead. Until a check for
     padded measures exists (WP48), the low-confidence check flags them;
   - sets `Provenance.system_number` on every measure and event.
   `require_multi_staff_output_converts` is the version 3 counterpart of

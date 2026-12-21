@@ -12,7 +12,6 @@ up across parts: `P2-pg3-m5-v1-e4` is part 2, page 3, measure column 5, voice 1,
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from itertools import groupby
 
 from app.domain.pages import MultiStaffPage, PageMeasure, PageMetadata, PageStaff, PageSystem
 from app.domain.score.element_id import ElementId, element_id_from_text
@@ -26,7 +25,11 @@ from app.domain.score.provenance import (
 )
 from app.domain.score.signatures import FIRST_STAFF_NUMBER
 from app.domain.validation import InvalidDomainValueError
-from app.llm.transcription.multi_staff_output_schema import MultiStaffPageOutput, StaffOutput
+from app.llm.transcription.multi_staff_output_schema import (
+    MultiStaffPageOutput,
+    StaffOutput,
+    staff_outputs_by_system,
+)
 from app.llm.transcription.output_schema import MeasureOutput
 from app.llm.transcription.page_conversion import (
     FIRST_NUMBER_ON_PAGE,
@@ -42,21 +45,36 @@ PADDED_MEASURE_CONFIDENCE = 0.0
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class SystemOnPage:
+class _ReadStaff:
+    """A staff as the AI read it, with multi-measure rests already expanded.
+
+    Attributes:
+        staff_number: The staff in its system, counted from 1 from the top.
+        part_label: The part name printed at the staff's start, as the AI read it.
+        measure_outputs: The read measures left to right; none is a multi-measure rest.
+    """
+
+    staff_number: int
+    part_label: str | None
+    measure_outputs: tuple[MeasureOutput, ...]
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _SystemOnPage:
     """A system's place on the page and the measure columns its staves fill.
 
     Attributes:
         page_number: The page the system is on, counted from 1.
         system_number: The system on the page, counted from 1 from the top.
         first_column_number: The number of the system's first measure column on the page.
-        column_count: How many measure columns the system has: the most measures any of its
-            staves holds.
+        column_boxes: Per column of the system, left to right: the box around the measures
+            read in that column. As many as the most measures any staff of the system holds.
     """
 
     page_number: int
     system_number: int
     first_column_number: int
-    column_count: int
+    column_boxes: tuple[BoundingBox, ...]
 
 
 def require_multi_staff_output_converts(output: MultiStaffPageOutput) -> None:
@@ -94,74 +112,81 @@ def multi_staff_page_from_ai_output(
     """
     systems: list[PageSystem] = []
     first_column_number = FIRST_NUMBER_ON_PAGE
-    staff_outputs_of_systems = staff_outputs_by_system(output=output)
+    staff_outputs_of_systems = staff_outputs_by_system(staves=output.staves)
     for system_number, staff_outputs in enumerate(
         staff_outputs_of_systems, start=FIRST_SYSTEM_NUMBER
     ):
-        system_on_page = SystemOnPage(
+        read_staves = tuple(
+            _read_staff_from_output(staff_output=staff_output) for staff_output in staff_outputs
+        )
+        system_on_page = _SystemOnPage(
             page_number=page_number,
             system_number=system_number,
             first_column_number=first_column_number,
-            column_count=column_count_of_system(staff_outputs=staff_outputs),
+            column_boxes=_column_boxes(read_staves=read_staves),
         )
-        system = page_system_from_output(staff_outputs=staff_outputs, system_on_page=system_on_page)
+        system = _page_system(read_staves=read_staves, system_on_page=system_on_page)
         systems.append(system)
-        first_column_number += system_on_page.column_count
+        first_column_number += len(system_on_page.column_boxes)
     return MultiStaffPage(
         page_number=page_number,
-        metadata=page_metadata_from_output(output=output),
+        metadata=_page_metadata_from_output(output=output),
         systems=tuple(systems),
     )
 
 
-def staff_outputs_by_system(*, output: MultiStaffPageOutput) -> tuple[tuple[StaffOutput, ...], ...]:
-    """Group the staves by system, systems from the top and staves from the top in each.
-
-    The schema has already checked that systems and staves are numbered 1, 2, ... without gaps,
-    so the n-th group is system n.
-    """
-    sorted_staves = sorted(
-        output.staves, key=lambda staff: (staff.system_number, staff.staff_number)
-    )
-    staves_grouped_by_system = groupby(sorted_staves, key=lambda staff: staff.system_number)
-    return tuple(tuple(system_staves) for _, system_staves in staves_grouped_by_system)
-
-
-def expanded_measure_outputs(*, staff_output: StaffOutput) -> tuple[MeasureOutput, ...]:
-    """List the staff's measures with every multi-measure rest turned into its measures."""
-    expanded_measures: list[MeasureOutput] = []
+def _read_staff_from_output(*, staff_output: StaffOutput) -> _ReadStaff:
+    """Take a staff's number, label and measures, with every multi-measure rest expanded."""
+    measure_outputs: list[MeasureOutput] = []
     for measure_output in staff_output.measures:
-        expanded_measures.extend(measures_standing_for(measure_output=measure_output))
-    return tuple(expanded_measures)
-
-
-def column_count_of_system(*, staff_outputs: Sequence[StaffOutput]) -> int:
-    """Count the measure columns of a system: the most measures any of its staves holds."""
-    measure_counts = [
-        len(expanded_measure_outputs(staff_output=staff_output)) for staff_output in staff_outputs
-    ]
-    return max(measure_counts)
-
-
-def page_system_from_output(
-    *, staff_outputs: Sequence[StaffOutput], system_on_page: SystemOnPage
-) -> PageSystem:
-    """Convert the staves of one system, padding each to the system's column count."""
-    staves = tuple(
-        page_staff_from_output(staff_output=staff_output, system_on_page=system_on_page)
-        for staff_output in staff_outputs
+        measure_outputs.extend(measures_standing_for(measure_output=measure_output))
+    return _ReadStaff(
+        staff_number=staff_output.staff_number,
+        part_label=_printed_text_or_none(staff_output.part_label),
+        measure_outputs=tuple(measure_outputs),
     )
-    return PageSystem(system_number=system_on_page.system_number, staves=staves)
 
 
-def page_staff_from_output(*, staff_output: StaffOutput, system_on_page: SystemOnPage) -> PageStaff:
-    """Convert one staff: its read measures, then padded measures up to the column count."""
-    part_id = part_id_for_staff(staff_number=staff_output.staff_number)
+def _column_boxes(*, read_staves: Sequence[_ReadStaff]) -> tuple[BoundingBox, ...]:
+    """Box each measure column of a system around the measures read in it, left to right."""
+    column_count = max(len(read_staff.measure_outputs) for read_staff in read_staves)
+    column_boxes: list[BoundingBox] = []
+    for column_offset in range(column_count):
+        boxes_in_column = [
+            bounding_box_from_output(box=read_staff.measure_outputs[column_offset].box)
+            for read_staff in read_staves
+            if column_offset < len(read_staff.measure_outputs)
+        ]
+        column_boxes.append(_box_around(boxes=boxes_in_column))
+    return tuple(column_boxes)
+
+
+def _page_system(*, read_staves: Sequence[_ReadStaff], system_on_page: _SystemOnPage) -> PageSystem:
+    """Convert the staves of one system, padding each to the system's column count."""
+    staves: list[PageStaff] = []
+    for read_staff in read_staves:
+        read_measures = _read_page_measures(read_staff=read_staff, system_on_page=system_on_page)
+        padded_measures = _padded_page_measures(
+            read_staff=read_staff, system_on_page=system_on_page
+        )
+        staff = PageStaff(
+            staff_number=read_staff.staff_number,
+            part_label=read_staff.part_label,
+            measures=(*read_measures, *padded_measures),
+        )
+        staves.append(staff)
+    return PageSystem(system_number=system_on_page.system_number, staves=tuple(staves))
+
+
+def _read_page_measures(
+    *, read_staff: _ReadStaff, system_on_page: _SystemOnPage
+) -> tuple[PageMeasure, ...]:
+    """Convert the measures read on a staff, numbering them from the system's first column."""
+    part_id = _part_id_for_staff(staff_number=read_staff.staff_number)
     measures: list[PageMeasure] = []
-    read_measure_outputs = expanded_measure_outputs(staff_output=staff_output)
-    for column_offset, measure_output in enumerate(read_measure_outputs):
+    for column_offset, measure_output in enumerate(read_staff.measure_outputs):
         measure_on_page = MeasureOnPage(
-            element_id=measure_id_in_column(
+            element_id=_measure_id_in_column(
                 part_id=part_id, system_on_page=system_on_page, column_offset=column_offset
             ),
             page_number=system_on_page.page_number,
@@ -171,29 +196,70 @@ def page_staff_from_output(*, staff_output: StaffOutput, system_on_page: SystemO
             measure_output=measure_output, measure_on_page=measure_on_page
         )
         measures.append(measure)
-    staff_box = bounding_box_from_output(box=staff_output.box)
-    for column_offset in range(len(read_measure_outputs), system_on_page.column_count):
-        measure_id = measure_id_in_column(
+    return tuple(measures)
+
+
+def _padded_page_measures(
+    *, read_staff: _ReadStaff, system_on_page: _SystemOnPage
+) -> tuple[PageMeasure, ...]:
+    """Build empty measures for the columns after a staff's last read measure.
+
+    Each holds voice 1 without events, and its provenance says it was padded, so a check can
+    flag it. Its box spans the column's width and the staff's height, taken from the staff's
+    read measures; a staff with none gets the whole column box.
+    """
+    part_id = _part_id_for_staff(staff_number=read_staff.staff_number)
+    read_boxes = [
+        bounding_box_from_output(box=measure_output.box)
+        for measure_output in read_staff.measure_outputs
+    ]
+    staff_box = _box_around(boxes=read_boxes) if read_boxes else None
+    first_padded_offset = len(read_staff.measure_outputs)
+    padded_measures: list[PageMeasure] = []
+    for column_offset in range(first_padded_offset, len(system_on_page.column_boxes)):
+        column_box = system_on_page.column_boxes[column_offset]
+        padded_box = column_box
+        if staff_box is not None:
+            padded_box = BoundingBox(
+                x0=column_box.x0, y0=staff_box.y0, x1=column_box.x1, y1=staff_box.y1
+            )
+        provenance = Provenance(
+            page_number=system_on_page.page_number,
+            bounding_box=padded_box,
+            confidence=PADDED_MEASURE_CONFIDENCE,
+            system_number=system_on_page.system_number,
+            origin=ProvenanceOrigin.PADDED,
+        )
+        empty_voice = Voice(
+            voice_number=FIRST_VOICE_NUMBER, staff_number=FIRST_STAFF_NUMBER, events=()
+        )
+        element_id = _measure_id_in_column(
             part_id=part_id, system_on_page=system_on_page, column_offset=column_offset
         )
-        padded_measure = padded_page_measure(
-            element_id=measure_id, staff_box=staff_box, system_on_page=system_on_page
+        padded_measure = PageMeasure(
+            element_id=element_id, voices=(empty_voice,), provenance=provenance
         )
-        measures.append(padded_measure)
-    return PageStaff(
-        staff_number=staff_output.staff_number,
-        part_label=printed_text_or_none(staff_output.part_label),
-        measures=tuple(measures),
+        padded_measures.append(padded_measure)
+    return tuple(padded_measures)
+
+
+def _box_around(*, boxes: Sequence[BoundingBox]) -> BoundingBox:
+    """Return the smallest box that holds all the given boxes (at least one)."""
+    return BoundingBox(
+        x0=min(box.x0 for box in boxes),
+        y0=min(box.y0 for box in boxes),
+        x1=max(box.x1 for box in boxes),
+        y1=max(box.y1 for box in boxes),
     )
 
 
-def part_id_for_staff(*, staff_number: int) -> ElementId:
+def _part_id_for_staff(*, staff_number: int) -> ElementId:
     """Return the part id of the k-th staff of a system: `Pk`."""
     return element_id_from_text(f"P{staff_number}")
 
 
-def measure_id_in_column(
-    *, part_id: ElementId, system_on_page: SystemOnPage, column_offset: int
+def _measure_id_in_column(
+    *, part_id: ElementId, system_on_page: _SystemOnPage, column_offset: int
 ) -> ElementId:
     """Build the id of a staff's measure in a column of its system, e.g. `P2-pg3-m5`.
 
@@ -206,35 +272,16 @@ def measure_id_in_column(
     return element_id_from_text(f"{part_id}-pg{system_on_page.page_number}-m{column_number}")
 
 
-def padded_page_measure(
-    *, element_id: ElementId, staff_box: BoundingBox, system_on_page: SystemOnPage
-) -> PageMeasure:
-    """Build an empty measure that fills a column a staff has no measure for.
-
-    It holds voice 1 without events, has the staff's box in this system, and its provenance
-    says it was padded, so a check can flag it.
-    """
-    empty_voice = Voice(voice_number=FIRST_VOICE_NUMBER, staff_number=FIRST_STAFF_NUMBER, events=())
-    provenance = Provenance(
-        page_number=system_on_page.page_number,
-        bounding_box=staff_box,
-        confidence=PADDED_MEASURE_CONFIDENCE,
-        system_number=system_on_page.system_number,
-        origin=ProvenanceOrigin.PADDED,
-    )
-    return PageMeasure(element_id=element_id, voices=(empty_voice,), provenance=provenance)
-
-
-def page_metadata_from_output(*, output: MultiStaffPageOutput) -> PageMetadata:
+def _page_metadata_from_output(*, output: MultiStaffPageOutput) -> PageMetadata:
     """Take the title, composer and date printed on the page."""
     return PageMetadata(
-        title=printed_text_or_none(output.title),
-        composer=printed_text_or_none(output.composer),
-        date_text=printed_text_or_none(output.date_text),
+        title=_printed_text_or_none(output.title),
+        composer=_printed_text_or_none(output.composer),
+        date_text=_printed_text_or_none(output.date_text),
     )
 
 
-def printed_text_or_none(text: str | None) -> str | None:
+def _printed_text_or_none(text: str | None) -> str | None:
     """Strip surrounding spaces; treat text with nothing else as not printed."""
     if text is None:
         return None

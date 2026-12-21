@@ -20,7 +20,9 @@ from app.llm.client import JsonSchema
 
 PAGE_TRANSCRIPTION_SCHEMA_VERSION = 2
 """Version of this schema. Attached when storing, part of the stored-result key, never asked
-from the AI. Any change to the models below needs a new version."""
+from the AI. Any change to the models below needs a new version. Schema version 3
+(`multi_staff_output_schema.py`) reuses `MeasureOutput` and what it holds, so a change to those
+needs a new version of both."""
 
 PAGE_TRANSCRIPTION_SCHEMA_NAME = "page_transcription"
 """The name the provider shows for the schema."""

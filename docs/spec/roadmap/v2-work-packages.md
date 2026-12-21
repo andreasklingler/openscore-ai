@@ -37,9 +37,10 @@ evaluation run.
   the AI's own staff numbering is used.
 - **Unequal measure counts.** A `Score` needs the same measure count in
   every part. Where one staff of a system has fewer measures than the
-  others, assembly pads it **at the end of that staff in that system** with
-  empty measures whose `Provenance.origin` is `padded` (box: the staff's box
-  in that system); a check flags them.
+  others, page conversion (WP33) pads it **at the end of that staff in that
+  system** with empty measures whose `Provenance.origin` is `padded` (box: the
+  column at the staff's height, from the read measures; the layout's staff box
+  once WP37 has it); a check flags them.
 - **Element ids.** Format as in v1 (`P2-pg3-m5-v1-e4`). The measure number
   on a page counts measure *columns* after padding, so the n-th measure of
   every staff on a page has the same number, and ids line up across parts.

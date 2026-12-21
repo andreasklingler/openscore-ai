@@ -104,8 +104,29 @@ def test_shorter_staff_is_padded_at_its_end_in_its_system() -> None:
     assert page.systems[1].staves[0].measures[0].element_id == "P1-pg2-m4"
 
 
-def test_padded_measure_is_empty_with_the_staff_box_and_no_confidence() -> None:
-    output = validated_multi_staff(two_systems_of_two_staves(measure_counts=(2, 1, 1, 1)))
+def measure_in_box(box: BoundingBox) -> JsonObject:
+    measure = sample_measure_output(events=[sample_note_output()])
+    measure["box"] = {"x0": box.x0, "y0": box.y0, "x1": box.x1, "y1": box.y1}
+    return measure
+
+
+def test_padded_measure_is_empty_in_its_column_at_the_staff_height() -> None:
+    staves: list[JsonValue] = [
+        sample_staff_output(
+            system_number=1,
+            staff_number=1,
+            measures=[
+                measure_in_box(BoundingBox(x0=0.1, y0=0.1, x1=0.4, y1=0.2)),
+                measure_in_box(BoundingBox(x0=0.4, y0=0.1, x1=0.7, y1=0.2)),
+            ],
+        ),
+        sample_staff_output(
+            system_number=1,
+            staff_number=2,
+            measures=[measure_in_box(BoundingBox(x0=0.1, y0=0.3, x1=0.4, y1=0.4))],
+        ),
+    ]
+    output = validated_multi_staff(sample_multi_staff_page_output(staves=staves))
 
     page = multi_staff_page_from_ai_output(output=output, page_number=2)
 
@@ -113,9 +134,27 @@ def test_padded_measure_is_empty_with_the_staff_box_and_no_confidence() -> None:
     assert len(padded_measure.voices) == 1
     assert padded_measure.voices[0].events == ()
     assert padded_measure.printed_clefs == ()
-    assert padded_measure.provenance.bounding_box == BoundingBox(x0=0.05, y0=0.1, x1=0.95, y1=0.2)
+    assert padded_measure.provenance.bounding_box == BoundingBox(x0=0.4, y0=0.3, x1=0.7, y1=0.4)
     assert padded_measure.provenance.confidence == PADDED_MEASURE_CONFIDENCE
     assert padded_measure.provenance.system_number == 1
+
+
+def test_staff_without_measures_is_padded_with_the_column_box() -> None:
+    staves: list[JsonValue] = [
+        sample_staff_output(
+            system_number=1,
+            staff_number=1,
+            measures=[measure_in_box(BoundingBox(x0=0.1, y0=0.1, x1=0.4, y1=0.2))],
+        ),
+        sample_staff_output(system_number=1, staff_number=2, measures=[]),
+    ]
+    output = validated_multi_staff(sample_multi_staff_page_output(staves=staves))
+
+    page = multi_staff_page_from_ai_output(output=output, page_number=1)
+
+    padded_measure = page.systems[0].staves[1].measures[0]
+    assert padded_measure.provenance.bounding_box == BoundingBox(x0=0.1, y0=0.1, x1=0.4, y1=0.2)
+    assert padded_measure.provenance.origin == ProvenanceOrigin.PADDED
 
 
 def test_measures_and_events_know_their_system() -> None:
@@ -143,9 +182,14 @@ def test_multi_measure_rest_fills_columns_before_padding() -> None:
     page = multi_staff_page_from_ai_output(output=output, page_number=1)
 
     rest_staff, note_staff = page.systems[0].staves
-    assert [measure.provenance.origin for measure in rest_staff.measures].count(
-        ProvenanceOrigin.PADDED
-    ) == 0
+    assert [measure.element_id for measure in rest_staff.measures] == [
+        "P1-pg1-m1",
+        "P1-pg1-m2",
+        "P1-pg1-m3",
+    ]
+    assert [measure.provenance.origin for measure in rest_staff.measures] == [
+        ProvenanceOrigin.READ
+    ] * 3
     assert [measure.element_id for measure in note_staff.measures][-1] == "P2-pg1-m3"
     assert note_staff.measures[-1].provenance.origin == ProvenanceOrigin.PADDED
 
@@ -182,11 +226,12 @@ def test_an_output_that_matches_the_schema_converts() -> None:
 
 
 def test_an_output_the_score_model_rejects_fails_the_check_without_its_values() -> None:
-    output = validated_multi_staff(two_systems_of_two_staves(measure_counts=(1, 2, 1, 1)))
-    # Built without validation: a staff box whose left edge is right of its right edge, used
-    # by the padded measure of staff 1.
+    output = validated_multi_staff(two_systems_of_two_staves(measure_counts=(1, 1, 1, 1)))
+    # Built without validation: a measure box whose left edge is right of its right edge.
     inverted_box = BoundingBoxOutput.model_construct(x0=0.75, y0=0.1, x1=0.25, y1=0.3)
-    broken_staff = output.staves[0].model_copy(update={"box": inverted_box})
+    first_staff = output.staves[0]
+    broken_measure = first_staff.measures[0].model_copy(update={"box": inverted_box})
+    broken_staff = first_staff.model_copy(update={"measures": (broken_measure,)})
     broken_output = output.model_copy(update={"staves": (broken_staff, *output.staves[1:])})
 
     with pytest.raises(UnconvertibleAiOutputError) as raised:

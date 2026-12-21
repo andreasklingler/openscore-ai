@@ -282,3 +282,13 @@ def test_signatures_of_a_multi_measure_rest_stay_on_its_first_measure() -> None:
     assert second_measure.printed_key_signature is None
     assert second_measure.printed_clefs == ()
     assert second_measure.provenance == first_measure.provenance
+
+
+def test_page_read_without_systems_leaves_the_system_number_empty() -> None:
+    output = validated(sample_one_note_page())
+
+    page = transcribed_page_from_ai_output(output=output, page_number=1, part_id=PART_ID)
+
+    measure = page.measures[0]
+    assert measure.provenance.system_number is None
+    assert measure.voices[0].events[0].provenance.system_number is None
