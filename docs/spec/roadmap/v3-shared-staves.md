@@ -1,13 +1,15 @@
-# v3: shared choir staves
+# v3: shared choir staves and keyboard
 
 [Back to roadmap](README.md) · Previous: [v2 several parts](v2-several-parts.md) · Next: [v4 text and expression](v4-text-and-expression.md)
 
 ## Goal
 
 Read the staff layouts of a real choir score: two singers on one staff,
-chords (a part split into divisi), and parts that are left out of systems
-where they rest. Instruments come later, in [v7](v7-instruments.md)
-(Andreas, 2026-12-21: choir first).
+chords (a part split into divisi), a piano or organ on a grand staff, and
+parts that are left out of systems where they rest. Most of Andreas's sheets
+are like this (2026-12-21: S/A and T/B on shared staves, sometimes with piano
+or organ), so v3 comes right after v2. Other instruments come in
+[v7](v7-instruments.md).
 
 ## Scope
 
@@ -15,6 +17,7 @@ where they rest. Instruments come later, in [v7](v7-instruments.md)
 |---|---|
 | Two voices on one staff | choir upper voices (soprano and alto) on one staff, stems up for one, down for the other |
 | Chords | several note heads on one stem, e.g. a divisi |
+| Piano or organ | one part on a grand staff (two staves joined by a brace, organ sometimes three), with chords and two voices per staff |
 | Parts left out of a system | a system shows only the parts that play; the rest rest |
 | Clef changes at a measure start | e.g. tenor written in bass clef, then treble; changes inside a measure need `Measure.directions` and come in [v4](v4-text-and-expression.md) |
 
@@ -22,12 +25,22 @@ where they rest. Instruments come later, in [v7](v7-instruments.md)
 
 The [score model](../modules/score-model.md) already has most of this.
 
-- **One part per singer** (decided by Andreas, 2026-12-21). A `Part` is a
-  singer (Soprano, Alto). Two parts written on one staff stay two `Part`s;
-  the layout records that they share the staff (its `voices` list both
-  parts, each with its stem direction). This keeps "what does the alto sing"
-  a simple question, and export can still write them as one staff if
-  wanted.
+- **Split or joint, per shared staff** (Andreas, 2026-12-21). The user
+  chooses for each shared staff whether its two singers become two `Part`s
+  (Soprano, Alto) or one joint `Part` (S/A) with two voices. Default: two
+  parts, as decided earlier, since that keeps "what does the alto sing" a
+  simple question. Both fit the model as it is: a joint part has
+  `Voice(voice_number=1)` and `Voice(voice_number=2)` on staff 1. The layout
+  records the stem direction of each voice either way. The choice is made in
+  the [sheet survey's](sheet-survey.md#parts-and-instruments) confirm step,
+  or kept at the default.
+- **Voice types of a joint part.** `Part.voice_type` is for a part with one
+  singer. A joint part gets a new optional `Part.voice_line_types` (pairs of
+  voice number and `VoiceType`), and the range check works per voice line.
+- **Piano and organ.** One `Part` over several staves:
+  `Voice.staff_number` and per-staff clefs exist since v1. The layout marks
+  staves joined by a brace as one group; the survey says the group is one
+  keyboard part.
 - **Chords.** `Chord` as a new event type holding `Note`s, each with its own
   id, provenance and tie (already planned).
 - **Parts left out of a system.** v2 assembly already fills the missing
@@ -49,6 +62,10 @@ The [score model](../modules/score-model.md) already has most of this.
   label mapping alone would give a filled measure the id of a read one
   ([assembly with several parts](../modules/transcription.md#assembly-with-several-parts)).
   v3 decides where ids get their part before mapping by label (see Open).
+- **Grand staves.** The layout detects curly braces (not tested yet, see
+  the [layout module](../modules/layout.md)) and marks brace groups; the
+  prompt asks for a keyboard part's staves together, with chords and two
+  voices per staff. A choir bracket is not a brace group.
 - Reading a shared staff asks for both voices at once; if voices get mixed up
   ([A5](assumptions.md)), each voice is read in its own call.
 
@@ -61,12 +78,13 @@ The [score model](../modules/score-model.md) already has most of this.
 
 ## Evaluation and exit criteria
 
-- Answer keys: two choir pieces in closed score (SA and TB staves). MuseScore
-  writes a shared staff as one part with two voices; the answer-key reader
-  splits it into one compared line per singer by voice number, the same way
-  our model splits it into parts.
+- Answer keys: two choir pieces in closed score (SA and TB staves), one of
+  them with piano or organ. MuseScore writes a shared staff as one part with
+  two voices; comparison is per voice line (part and voice number), so it
+  works the same whether our score splits the staff or keeps it joint.
 - Exit (proposal): `event_error_rate` per line on shared staves no more than
-  3 percentage points above that of single-voice staves on the same sheets.
+  3 percentage points above that of single-voice staves on the same sheets;
+  keyboard parts within 10 points of choir lines (chords are harder).
 - Assumptions tested: A5, A13.
 
 ## Open
@@ -75,4 +93,12 @@ The [score model](../modules/score-model.md) already has most of this.
   are rewritten after part assignment (no reordering needed), or the
   assignment is computed before page conversion, from the stored
   `PageLayout` and the labels, and conversion takes it as input.
-- A piano or organ part next to the choir comes in [v7](v7-instruments.md).
+- **Part ids for split, joint and keyboard parts.** Today `Pk` is staff k.
+  A split staff gives two parts and a brace group one part from several
+  staves, so v3 needs an id scheme (for example `Pk` for the k-th part after
+  assignment) and a rule for skipped staves; settled with the v3 packages.
+- **`AssignedVoice`** (in `domain/part_assignment.py`) must say which read
+  voice (voice number or stem direction) goes to which part, and which
+  `voice_number` it gets in that part; settled with the v3 packages.
+- Organ pedal staff: read as staff 3 of the organ part when the survey labels
+  it as pedal (see [sheet survey](sheet-survey.md#parts-and-instruments)).

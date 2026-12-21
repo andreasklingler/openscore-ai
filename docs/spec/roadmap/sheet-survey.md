@@ -64,7 +64,7 @@ earlier.
 ```mermaid
 flowchart TD
     upload[/Uploaded PDF/]
-    survey[Sheet survey<br/>first pages, small model]
+    survey[Sheet survey<br/>first music page, small model]
     confirm[User confirms<br/>parts and preset]
     read[Reading with the<br/>preset's prompt and schema]
     score[/Score with metadata/]
@@ -76,26 +76,28 @@ flowchart TD
   [layout stage](v2-several-parts.md#flow)) runs on every page and finds which
   pages hold music and how many staves each system has; it is free. One cheap
   AI call on the first music page, with a small, fast model and low reasoning
-  effort, returns a `SheetSurveyOutput` (Pydantic): metadata, the part list
-  with clefs, and which features it sees (lyrics, dynamics, two voices per
-  staff, chords).
+  effort, returns a `SheetSurveyOutput` (Pydantic): metadata, the staff list
+  with its performers (see [parts and instruments](#parts-and-instruments)), and which features
+  it sees (lyrics, dynamics, two voices per staff, chords).
 - **The survey call follows the LLM rules** like transcription: its own
   versioned prompt (`llm/prompts/survey/v1.md`), settings
   `OPENSCORE_SURVEY_MODEL`, `_REASONING_EFFORT`, `_MAX_OUTPUT_TOKENS`,
   `_TIMEOUT_SECONDS`, a stored result under its own cache key (image hash,
-  provider, model, prompt and schema version, reasoning effort), recorded
+  provider, model, temperature, prompt and schema version, reasoning effort), recorded
   provenance, and its tokens count toward the job's `SheetBudget`.
-- **Confirm.** The upload page shows the survey: metadata (editable) and the
-  part list (rename, mark as "skip"). **The job need not wait:** at upload the
-  user ticks whether to check the parts first. Without the tick, reading
+- **Confirm.** A confirm screen, opened from the job once the survey has
+  run, shows metadata (editable) and the staff list (rename performers, change
+  voice or instrument, mark as "skip", split or join a shared staff). **The job need not wait:** at upload the user
+  ticks whether to check the parts first. Without the tick, reading
   starts at once with the suggestion. With it, the job waits in a new
   `JobState.awaiting_choice` until the user confirms; a waiting job holds no
   worker and needs no recovery.
 - **Reading scope.** The reading call gets the parts to read (and, from v4,
   a preset). Both are part of the stored-result cache key (a new
-  `reading_scope` field: preset name and sorted part ids), so a page read
-  with another scope is never answered from the wrong stored result. A later
-  change of the choice re-reads the pages whose scope changed.
+  `reading_scope` field: preset name and the sorted staff positions to read;
+  part ids are assigned only after reading), so a page read
+  with another scope is never answered from the wrong stored result. Changing
+  the choice after reading has started comes later (v2.x).
 - **Skipped parts** are not read at all: on a full score with 8 staves,
   reading only the 4 choir staves roughly halves the output. This works from
   v2 on.
@@ -110,6 +112,61 @@ flowchart TD
 | `notes_and_lyrics` | plus lyrics | choir parts for singing |
 | `full` | everything the version supports | final transcription |
 
+### Parts and instruments
+
+The survey says, for every staff position of the first system, who plays or
+sings it (Andreas, 2026-12-21). A staff can hold one or two performers (S/A
+on one staff), and several staves can belong to one performer (piano or
+organ on a grand staff).
+
+| Field (per staff) | Example | Note |
+|---|---|---|
+| `printed_label` | "Sopran Alt", "S. A.", "Orgel", none | as written, if anything |
+| `performers` | one or two entries, each with `performer_kind` (`voice`, `instrument`, `unknown`), `voice_type` (`soprano`, the existing `VoiceType`) or `instrument` (new StrEnum `Instrument`: common choir and orchestra instruments, piano, organ, `other`) | two entries for a shared staff such as S/A, upper voice first |
+| `brace_group` | the same number on both piano staves | staves of one keyboard part |
+| `is_pedal` | true for an organ pedal staff | a bass-clef staff labelled "Ped." or sitting right below an organ brace group; it joins that group |
+| `clef` | `treble` | what the AI sees at the first system |
+| `confidence` | 0 to 1 | low when guessed without a label |
+
+- Without a label, the AI guesses from clef, range and the position in the
+  score (choir staves under the wind and brass staves, for example), with a
+  low confidence; the confirm step shows that guess for the user to correct.
+- **Confirm step per staff** (Andreas, 2026-12-21). The user can rename each
+  staff's performers, change voice or instrument, skip a staff, and for a
+  shared staff choose **split** (two parts, e.g. Soprano and Alto; the
+  default) or **joint** (one part "S/A" with two voices). A brace group
+  becomes one part (piano, organ) unless the user splits it. Split, joint
+  and keyboard groups need the v3 reading of shared staves and grand
+  staves; before v3 the confirm step offers names and skipping only.
+- **Brace, not bracket.** Only a curly brace (keyboard) makes a brace group;
+  a square bracket joining choir staves does not. An organ pedal staff
+  outside the brace joins the group when the survey labels it as pedal.
+- **Before v3** (packages 50 to 60): a staff with two performers becomes one
+  part named after both ("Soprano/Alto"), with `voice_type` unset; each
+  staff of a brace group stays its own part with `instrument` set (for
+  example "Piano 1", "Piano 2"). The survey is used when its **staff count**
+  equals the layout's staves per system.
+- **After v3** (package 61): without a confirmed choice, the defaults apply
+  through the same path: shared staves split, brace groups as one part.
+- The `Score` takes it as two new optional fields, `Part.voice_type` and
+  `Part.instrument` (additive, at most one of them set). The voice range
+  check uses `Part.voice_type` when it is set (for a joint part from v3, the
+  per-voice `Part.voice_line_types`, see [v3](v3-shared-staves.md#model-changes)); it falls back to the part name
+  only when neither field is set, so a "Bass clarinet" never gets choir
+  ranges.
+- **Who wins.** The user's confirmed choice wins over the survey, and the
+  survey wins over labels read per page; `score_parts_and_metadata_from_choice` and
+  `score_metadata_from_survey` apply this at assembly.
+- **Survey vs layout.** The survey describes the staves of the first system
+  on the first page where staves are found. When its staff count equals the
+  layout's staves per system, the survey's names, voices and instruments win
+  over labels read per page. When the counts differ, the survey's parts are
+  not used (the layout and page labels decide, as in v2) and a score-level
+  issue says so; its metadata is still used. Transposition per instrument
+  stays in [v7](v7-instruments.md); the field is ready for it.
+- Export writes the instrument as the MusicXML `score-instrument` and the
+  matching General MIDI program, so a clarinet part plays as a clarinet.
+
 ### Metadata
 
 | Field | Example | Where it goes |
@@ -119,6 +176,9 @@ flowchart TD
 | date or year | "1891" | new optional `Score.date_text`, kept as written (sheets write "Ostern 1891") |
 | other text (opus, dedication, copyist) | | new optional `Score.other_credits`, a tuple of `CreditText(label, text)` |
 
+- **Survey add-on scope:** the survey packages fill only title, composer and
+  `date_text` (all exist). Subtitle, lyricist, arranger, other credits and
+  `SetScoreMetadata` come later (v2.x).
 - All new fields are optional with empty defaults (additive). Export writes
   them to MusicXML `work`, `identification` and `credit`.
 - `score_metadata_from_survey` (and from v2 `score_metadata_from_page_output`)
@@ -159,19 +219,22 @@ are expected to save less (5 to 15%), which is measured in v4.
 | Level | Model | Kind |
 |---|---|---|
 | Survey from the AI | `SheetSurveyOutput` | Pydantic (boundary) |
-| Survey | `SheetSurvey` (metadata, parts, music pages, features) | dataclass |
+| Survey | `SheetSurvey` (metadata, `SurveyStaff`s with their `SurveyPerformer`s, features) | dataclass |
 | User's choice | `ReadingChoiceRequest` | Pydantic (API input) |
-| Choice | `ReadingChoice` (preset, parts to read, edited metadata) | dataclass |
+| Choice | `ReadingChoice` (per staff: performer names, voice or instrument, skip, split or joint; preset from v4; edited metadata) | dataclass |
 
 Conversions: `sheet_survey_from_output`, `reading_choice_from_request`,
-`score_metadata_from_survey`, and `reading_scope_from_choice`, which the
+`score_metadata_from_survey`, `score_parts_and_metadata_from_choice`, and `reading_scope_from_choice`, which the
 transcription stage's request (`PageTranscriptionRequest`) gains as a new
 field.
 
 ## Where it fits
 
+Work packages: [survey packages](v2-work-packages.md#add-on-sheet-survey)
+(50 to 61), after the v2 pipeline switch.
+
 - **v2** ([work packages](v2-work-packages.md)): metadata from the normal
   reading, parallel page reading, timing in the benchmark.
-- **v2.x:** the survey merges with the layout stage; skipped parts; the
-  confirm step.
+- **v2 add-on** (packages 50 to 61): the survey with parts and instruments,
+  skipped parts, the confirm step.
 - **v4:** reading presets.

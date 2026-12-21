@@ -267,4 +267,5 @@ flowchart LR
 ## Open
 
 - Staff and voice layout for choir scores: decided (Andreas, 2026-12-21),
-  one `Part` per singer; see [roadmap v3](../roadmap/v3-shared-staves.md#model-changes).
+  split into two parts (default) or kept joint per shared staff; piano or
+  organ is one `Part` over several staves; see [roadmap v3](../roadmap/v3-shared-staves.md#model-changes).
