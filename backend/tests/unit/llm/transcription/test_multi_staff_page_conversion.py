@@ -1,9 +1,9 @@
 import pytest
 from pydantic import JsonValue
 
+from app.domain.measure_columns import PADDED_MEASURE_CONFIDENCE
 from app.domain.score.provenance import BoundingBox, ProvenanceOrigin
 from app.llm.transcription.multi_staff_page_conversion import (
-    PADDED_MEASURE_CONFIDENCE,
     multi_staff_page_from_ai_output,
     require_multi_staff_output_converts,
 )
