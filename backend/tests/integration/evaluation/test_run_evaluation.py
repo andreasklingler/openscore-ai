@@ -7,7 +7,7 @@ from PIL import ImageDraw
 
 from app.core.config import AppSettings
 from app.domain.jobs import JobFailureReason
-from app.evaluation.evaluation_report import EvaluationReport
+from app.evaluation.evaluation_report import EvaluationReport, report_table_text
 from app.evaluation.run_evaluation import (
     EvaluationDependencies,
     EvaluationRunResult,
@@ -42,6 +42,14 @@ ONE_NOTE_ANSWER_KEY = b"""<?xml version="1.0" encoding="UTF-8"?>
 TWO_PART_ANSWER_KEY = ONE_NOTE_ANSWER_KEY.replace(
     b"</part-list>", b'<score-part id="P2"><part-name>Oboe</part-name></score-part></part-list>'
 ).replace(b"</score-partwise>", b'<part id="P2"></part></score-partwise>')
+ONE_NOTE_DUET_ANSWER_KEY = ONE_NOTE_ANSWER_KEY.replace(
+    b"</part-list>", b'<score-part id="P2"><part-name>Oboe</part-name></score-part></part-list>'
+).replace(
+    b"</score-partwise>",
+    b'<part id="P2"><measure number="1"><attributes><divisions>1</divisions></attributes>'
+    b"<note><pitch><step>A</step><octave>4</octave></pitch><duration>1</duration>"
+    b"<voice>1</voice><type>quarter</type></note></measure></part></score-partwise>",
+)
 
 
 @pytest.fixture
@@ -215,6 +223,38 @@ async def test_a_sheet_whose_pages_hold_no_music_fails_with_no_music_found(
     [failed_sheet] = run_result.report.failed_sheets
     assert failed_sheet.failure_reason == JobFailureReason.NO_MUSIC_FOUND
     assert failed_sheet.tokens_used == SCRIPTED_TOKENS_PER_CALL
+
+
+@pytest.mark.anyio
+async def test_a_sheet_with_two_answer_key_parts_read_as_one_is_compared_per_part(
+    app_settings: AppSettings, tmp_path: Path
+) -> None:
+    # The v1 reading gives one part; the answer key's second part counts as all missed, and
+    # with fewer parts than the answer key the page's one system has a wrong part mapping.
+    evaluation_directory = tmp_path / "evaluation"
+    add_sheet(
+        evaluation_directory=evaluation_directory,
+        name="duet",
+        files={
+            "sheet.pdf": pdf_with_ink_pages(page_count=1),
+            "answer.musicxml": ONE_NOTE_DUET_ANSWER_KEY,
+        },
+    )
+
+    run_result = await evaluate(
+        app_settings=app_settings,
+        client=ScriptedLlmClient(),
+        evaluation_directory=evaluation_directory,
+    )
+
+    [duet] = run_result.report.compared_sheets
+    first_part, second_part = duet.parts
+    assert (first_part.answer_key_part_name, first_part.event_error_rate) == ("Flute", 0)
+    assert (second_part.transcribed_part_name, second_part.event_error_rate) == (None, 1.0)
+    assert duet.event_error_rate == 0.5
+    assert duet.part_mapping.system_count == 1
+    assert duet.part_mapping.correctly_mapped_system_count == 0
+    assert "Part mapping right on 0 of 1 systems" in report_table_text(run_result.report)
 
 
 def test_the_command_stops_with_a_hint_without_an_evaluation_directory(

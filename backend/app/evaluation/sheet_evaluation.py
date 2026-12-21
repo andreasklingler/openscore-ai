@@ -5,7 +5,8 @@ Steps per sheet (docs/spec/modules/evaluation.md#flow):
 1. Read the answer key. A missing or rejected key skips the sheet, before any AI call.
 2. Prepare the pages from `sheet.pdf`, as the worker does.
 3. Read the pages with `transcribe_sheet_pages`, reusing stored AI results.
-4. Assemble the score, compare it with the answer key and count the rule check issues.
+4. Assemble the score, compare it with the answer key part by part, check the part mapping
+   of each system and count the rule check issues.
 
 A sheet the app could not read fails with the job failure reason the worker would give it.
 """
@@ -19,6 +20,11 @@ from app.core.config import AppSettings
 from app.domain.assembly import assemble_score_from_pages
 from app.domain.jobs import JobFailureReason, JobId
 from app.domain.pages import FailedPage, TranscribedPage
+from app.domain.part_mapping_comparison import (
+    PartMappingComparison,
+    compare_part_mapping,
+    compared_systems_from_score,
+)
 from app.domain.review.rule_checks.rule_check_layer import RuleCheckLayer
 from app.domain.score.score import Score
 from app.domain.score_comparison import (
@@ -55,13 +61,15 @@ class ComparedSheet:
 
     Attributes:
         sheet_name: The sheet's folder name.
-        comparison: The counts of the comparison.
+        comparison: The counts of the comparison, per part and in total.
+        part_mapping: The systems where every part is mapped to the right staff.
         flagged_issue_count: Issues the rule checks raised on the assembled score.
         tokens_used: Tokens of new AI calls; stored results cost nothing.
     """
 
     sheet_name: str
     comparison: ScoreComparison
+    part_mapping: PartMappingComparison
     flagged_issue_count: int
     tokens_used: int
 
@@ -129,7 +137,7 @@ class SheetEvaluator:
             return FailedSheet(
                 sheet_name=sheet.name,
                 failure_reason=JobFailureReason.PDF_UNREADABLE,
-                answer_key_event_count=_event_count(answer_key),
+                answer_key_event_count=answer_key.event_count(),
                 tokens_used=NO_TOKENS,
             )
         result = await self._transcribe_pages(sheet_pages)
@@ -180,7 +188,7 @@ class SheetEvaluator:
         return FailedSheet(
             sheet_name=sheet.name,
             failure_reason=failure_reason,
-            answer_key_event_count=_event_count(answer_key),
+            answer_key_event_count=answer_key.event_count(),
             tokens_used=result.tokens_used,
         )
 
@@ -191,14 +199,20 @@ class SheetEvaluator:
         result: SheetTranscriptionResult,
         answer_key: ComparedScore,
     ) -> ComparedSheet:
-        """Assemble the pages, compare the score and count the rule check issues."""
+        """Assemble the pages, compare the score, check the part mapping and count issues."""
         score = assemble_score_from_pages(pages=result.pages, part_identity=SHEET_PART_IDENTITY)
         transcribed = compared_score_from_score(score)
         comparison = compare_scores(transcribed=transcribed, answer_key=answer_key)
+        part_mapping = compare_part_mapping(
+            transcribed=transcribed,
+            answer_key=answer_key,
+            systems=compared_systems_from_score(score),
+        )
         flagged_issue_count = await self._count_rule_check_issues(score=score, pages=result.pages)
         return ComparedSheet(
             sheet_name=sheet.name,
             comparison=comparison,
+            part_mapping=part_mapping,
             flagged_issue_count=flagged_issue_count,
             tokens_used=result.tokens_used,
         )
@@ -232,8 +246,3 @@ def _read_answer_key(sheet: EvaluationSheet) -> ComparedScore:
     """Read the answer key into the comparison types."""
     musicxml_bytes = sheet.answer_key_path.read_bytes()
     return compared_score_from_answer_key(musicxml_bytes)
-
-
-def _event_count(compared_score: ComparedScore) -> int:
-    """Count the events of every voice line."""
-    return sum(len(voice_line.events) for voice_line in compared_score.voice_lines)

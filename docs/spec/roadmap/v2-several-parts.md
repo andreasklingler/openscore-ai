@@ -91,9 +91,10 @@ track per part.
 
 - Answer keys: 3 to 5 short open-score pieces (SATB), at least one over two
   pages, written by hand in MuseScore.
-- The evaluation needs an extension first: the answer-key reader accepts
-  several parts, and the comparison pairs lines by part and voice number
-  (today by voice number only, one part).
+- The evaluation extension is built (WP44): the answer-key reader accepts
+  several parts, the comparison pairs lines by part position and voice
+  number, and the report gives numbers per part and the part mapping per
+  system ([evaluation module](../modules/evaluation.md#part-mapping)).
 - Exit (proposal): `pitch_accuracy` and `length_accuracy` per part no more
   than 5 percentage points below v1's single-line results; part mapping
   correct on every system of the set.
