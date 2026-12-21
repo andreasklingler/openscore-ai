@@ -18,7 +18,7 @@ from app.domain.score.duration import ALLOWED_DOTS, NoteValue
 from app.domain.score.signatures import ALLOWED_FIFTHS, MINIMUM_BEATS, Clef
 from app.llm.client import JsonSchema
 
-PAGE_TRANSCRIPTION_SCHEMA_VERSION = 1
+PAGE_TRANSCRIPTION_SCHEMA_VERSION = 2
 """Version of this schema. Attached when storing, part of the stored-result key, never asked
 from the AI. Any change to the models below needs a new version."""
 
@@ -36,6 +36,21 @@ type BeatUnit = Literal[1, 2, 4, 8, 16, 32, 64]
 
 Confidence = Annotated[float, Field(ge=0, le=1, description="How sure you are, 0 to 1.")]
 PageCoordinate = Annotated[float, Field(ge=0, le=1)]
+
+MINIMUM_MULTI_MEASURE_REST_COUNT = 2
+"""A multi-measure rest stands for at least two measures; one measure is a plain measure."""
+
+MAXIMUM_MULTI_MEASURE_REST_COUNT = 99
+"""More is almost surely a misread bar or rehearsal number, which would add dozens of measures."""
+
+MultiMeasureRestCount = Annotated[
+    int,
+    Field(
+        ge=MINIMUM_MULTI_MEASURE_REST_COUNT,
+        le=MAXIMUM_MULTI_MEASURE_REST_COUNT,
+        description="How many measures the multi-measure rest stands for, as its number says.",
+    ),
+]
 DotCount = Annotated[int, Field(ge=ALLOWED_DOTS[0], le=ALLOWED_DOTS[-1])]
 PitchText = Annotated[
     str,
@@ -138,15 +153,32 @@ type EventOutput = NoteOutput | RestOutput
 
 
 class MeasureOutput(_OutputModel):
-    """One measure. Signatures and clef only where printed in this measure, otherwise null."""
+    """One measure. Signatures and clef only where printed in this measure, otherwise null.
+
+    A multi-measure rest (a thick bar with a number like 3) is one measure here, with one
+    full-measure rest and `multi_measure_rest_count` set to its number. Null for other measures.
+    """
 
     printed_number: str | None
     time_signature: TimeSignatureOutput | None
     key_signature: KeySignatureOutput | None
     clef: Clef | None
+    multi_measure_rest_count: MultiMeasureRestCount | None
     box: BoundingBoxOutput
     confidence: Confidence
     events: tuple[EventOutput, ...]
+
+    @model_validator(mode="after")
+    def _check_multi_measure_rest_holds_one_full_measure_rest(self) -> Self:
+        """Reject a multi-measure rest with other events, which would be copied N times."""
+        if self.multi_measure_rest_count is None:
+            return self
+        match self.events:
+            case (RestOutput(is_full_measure=True),):
+                return self
+            case _:
+                message = "a multi-measure rest must hold exactly one full-measure rest"
+                raise ValueError(message)
 
 
 class PageTranscriptionOutput(_OutputModel):

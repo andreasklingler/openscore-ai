@@ -5,7 +5,8 @@ It lives in `llm/transcription/`, because it knows both the AI schema and the sc
 
 Element ids come from the page, not from the running measure index, so retrying one page never
 changes the ids on other pages: `P1-pg3-m2-v1-e4` is part 1, page 3, second measure on that
-page, voice 1, fourth event.
+page, voice 1, fourth event. A multi-measure rest counts as the number of measures it stands for,
+because it becomes that many measures, each with one full-measure rest.
 """
 
 from collections.abc import Mapping
@@ -100,7 +101,7 @@ def transcribed_page_from_ai_output(
     """Convert the AI output for one page into a `TranscribedPage`.
 
     Every event goes into voice 1 on staff 1, and the printed clef goes to staff 1: v1 reads
-    one voice on one staff.
+    one voice on one staff. A multi-measure rest becomes one measure per measure it stands for.
 
     Args:
         output: The validated AI output for the page.
@@ -111,7 +112,8 @@ def transcribed_page_from_ai_output(
         The page with its measures in reading order.
     """
     measures: list[PageMeasure] = []
-    for measure_number, measure_output in enumerate(output.measures, start=FIRST_NUMBER_ON_PAGE):
+    measure_outputs = measure_outputs_with_multi_measure_rests_expanded(output)
+    for measure_number, measure_output in enumerate(measure_outputs, start=FIRST_NUMBER_ON_PAGE):
         measure_id = element_id_from_text(f"{part_id}-pg{page_number}-m{measure_number}")
         measure_on_page = MeasureOnPage(element_id=measure_id, page_number=page_number)
         measure = page_measure_from_output(
@@ -119,6 +121,62 @@ def transcribed_page_from_ai_output(
         )
         measures.append(measure)
     return TranscribedPage(page_number=page_number, measures=tuple(measures))
+
+
+def measure_outputs_with_multi_measure_rests_expanded(
+    output: PageTranscriptionOutput,
+) -> tuple[MeasureOutput, ...]:
+    """List the page's measures with every multi-measure rest turned into its measures.
+
+    Args:
+        output: The validated AI output for the page.
+
+    Returns:
+        The measures in reading order. None of them is a multi-measure rest any more.
+    """
+    expanded_measures: list[MeasureOutput] = []
+    for measure_output in output.measures:
+        expanded_measures.extend(measures_standing_for(measure_output=measure_output))
+    return tuple(expanded_measures)
+
+
+def measures_standing_for(*, measure_output: MeasureOutput) -> tuple[MeasureOutput, ...]:
+    """Turn a multi-measure rest into the measures it stands for; keep any other measure.
+
+    The first measure keeps the printed number, signatures and clef, because they are printed
+    where the rest starts. Every measure keeps the rest's box, confidence and events.
+
+    Args:
+        measure_output: One measure as the AI read it.
+
+    Returns:
+        The measure itself, or one measure per measure the rest stands for.
+    """
+    rest_count = measure_output.multi_measure_rest_count
+    if rest_count is None:
+        return (measure_output,)
+    first_measure = MeasureOutput(
+        printed_number=measure_output.printed_number,
+        time_signature=measure_output.time_signature,
+        key_signature=measure_output.key_signature,
+        clef=measure_output.clef,
+        multi_measure_rest_count=None,
+        box=measure_output.box,
+        confidence=measure_output.confidence,
+        events=measure_output.events,
+    )
+    following_measure = MeasureOutput(
+        printed_number=None,
+        time_signature=None,
+        key_signature=None,
+        clef=None,
+        multi_measure_rest_count=None,
+        box=measure_output.box,
+        confidence=measure_output.confidence,
+        events=measure_output.events,
+    )
+    following_measures = (following_measure,) * (rest_count - 1)
+    return (first_measure, *following_measures)
 
 
 def page_measure_from_output(

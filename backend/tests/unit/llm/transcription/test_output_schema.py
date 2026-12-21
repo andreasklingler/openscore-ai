@@ -14,6 +14,7 @@ from app.llm.transcription.output_schema import (
     page_transcription_json_schema,
 )
 from tests.unit.llm.transcription.sample_outputs import (
+    JsonObject,
     sample_box,
     sample_measure_output,
     sample_note_output,
@@ -227,6 +228,52 @@ def test_unknown_clef_is_rejected() -> None:
     page_output = page_with_measure_field(field_name="clef", value="soprano")
 
     with pytest.raises(ValidationError):
+        validated(page_output)
+
+
+def multi_measure_rest_page(*, rest_count: int, events: list[JsonValue]) -> JsonObject:
+    measure = sample_measure_output(events=events)
+    measure["multi_measure_rest_count"] = rest_count
+    return sample_page_output(measures=[measure])
+
+
+def full_measure_rest_output() -> JsonObject:
+    rest = sample_rest_output()
+    rest["is_full_measure"] = True
+    return rest
+
+
+def test_multi_measure_rest_count_is_read() -> None:
+    page_output = multi_measure_rest_page(rest_count=3, events=[full_measure_rest_output()])
+
+    assert validated(page_output).measures[0].multi_measure_rest_count == 3
+
+
+@pytest.mark.parametrize("rest_count", [0, 1, 100])
+def test_multi_measure_rest_count_out_of_range_is_rejected(rest_count: int) -> None:
+    page_output = multi_measure_rest_page(
+        rest_count=rest_count, events=[full_measure_rest_output()]
+    )
+
+    with pytest.raises(ValidationError):
+        validated(page_output)
+
+
+@pytest.mark.parametrize(
+    "events",
+    [
+        pytest.param([], id="no event"),
+        pytest.param([sample_note_output()], id="a note"),
+        pytest.param([sample_rest_output()], id="a rest not filling the measure"),
+        pytest.param([full_measure_rest_output(), full_measure_rest_output()], id="two rests"),
+    ],
+)
+def test_multi_measure_rest_without_exactly_one_full_measure_rest_is_rejected(
+    events: list[JsonValue],
+) -> None:
+    page_output = multi_measure_rest_page(rest_count=2, events=events)
+
+    with pytest.raises(ValidationError, match="multi-measure rest"):
         validated(page_output)
 
 

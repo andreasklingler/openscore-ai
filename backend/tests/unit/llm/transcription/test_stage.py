@@ -128,7 +128,7 @@ async def test_provenance_records_provider_model_prompt_and_tokens() -> None:
     provenance = stored.provenance
     assert provenance.provider is LlmProvider.OPENAI
     assert provenance.model == "gpt-test"
-    assert provenance.prompt_version == PromptVersion("transcription/v1")
+    assert provenance.prompt_version == PromptVersion("transcription/v2")
     assert provenance.input_tokens == 100
     assert provenance.output_tokens == 50
     assert provenance.timestamp.tzinfo is UTC

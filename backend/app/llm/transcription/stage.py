@@ -47,7 +47,7 @@ from app.llm.transcription.sheet_budget import SheetBudget
 
 logger = logging.getLogger(__name__)
 
-TRANSCRIPTION_PROMPT_VERSION = PromptVersion("transcription/v1")
+TRANSCRIPTION_PROMPT_VERSION = PromptVersion("transcription/v2")
 FIRST_ATTEMPT_NUMBER = 1
 SUCCESS_OUTCOME = "success"
 INVALID_OUTPUT_OUTCOME = "invalid_output"

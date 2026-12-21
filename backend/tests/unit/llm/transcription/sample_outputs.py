@@ -44,6 +44,7 @@ def sample_measure_output(*, events: Sequence[JsonValue]) -> JsonObject:
         "time_signature": None,
         "key_signature": None,
         "clef": None,
+        "multi_measure_rest_count": None,
         "box": sample_box(),
         "confidence": 0.95,
         "events": list(events),
