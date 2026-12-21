@@ -124,6 +124,7 @@ organ on a grand staff).
 | `printed_label` | "Sopran Alt", "S. A.", "Orgel", none | as written, if anything |
 | `performers` | one or two entries, each with `performer_kind` (`voice`, `instrument`, `unknown`), `voice_type` (`soprano`, the existing `VoiceType`) or `instrument` (new StrEnum `Instrument`: common choir and orchestra instruments, piano, organ, `other`) | two entries for a shared staff such as S/A, upper voice first |
 | `brace_group` | the same number on both piano staves | staves of one keyboard part |
+| `is_pedal` | true for an organ pedal staff | a bass-clef staff labelled "Ped." or sitting right below an organ brace group; it joins that group |
 | `clef` | `treble` | what the AI sees at the first system |
 | `confidence` | 0 to 1 | low when guessed without a label |
 
