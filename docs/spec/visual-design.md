@@ -18,7 +18,9 @@ differs from this page (for example in button texts), this page wins.
   room. Everything around them is quiet: a warm paper ground, thin lines, one
   accent colour.
 - **One accent.** Ink blue marks what to look at or press next: the selected
-  issue, the highlight on the page and in the score, the primary button.
+  issue and the primary button. The highlight on the page and in the score is
+  the one exception: it is magenta (`--color-highlight`), because ink blue is
+  hard to tell from black notes.
 - **Colour is never the only signal.** Every status has words, and page
   chips also differ in border style (solid when settled, dashed while
   waiting or reading).
@@ -60,7 +62,7 @@ green from the start; the screens get their full look in WP29 and WP30.
 | `--color-line` | `#DDD6C6` | decorative borders and dividers only | |
 | `--color-control-line` | `#857D6D` | borders of buttons and inputs | 3.7 : 1 on ground, 3.5 : 1 on side |
 | `--color-track` | `#E6E0D2` | empty part of progress bars | |
-| `--color-accent` | `#2F4B8A` | accent, primary button, links, highlights | 7.7 : 1 on ground |
+| `--color-accent` | `#2F4B8A` | accent, primary button, links | 7.7 : 1 on ground |
 | `--color-accent-hover` | `#223867` | hover and pressed accent | |
 | `--color-on-accent` | `#FFFFFF` | text on the accent | 8.4 : 1 on accent |
 | `--color-accent-soft` | `#E8ECF5` | selected issue, `progress` badge | accent 7.1 : 1 on it |
@@ -69,11 +71,17 @@ green from the start; the screens get their full look in WP29 and WP30.
 | `--color-bad` / `--color-bad-soft` | `#A3302A` / `#F6E3E1` | failed, errors | 5.6 : 1 on its soft |
 | `--color-score-paper` | `#FFFFFF` | background of the drawn score | |
 | `--color-score-ink` | `#000000` | notes and lines of the drawn score | 21 : 1 on score paper |
-| `--color-highlight-fill` | `color-mix(in srgb, var(--color-accent) 14%, transparent)` | fill of the highlight box on the page image | |
+| `--color-highlight` | `#D6336C` | highlighted element in the drawn score | 4.6 : 1 on score paper |
+| `--color-highlight-border` | `--color-highlight` at 80 % | border of the highlight box on the page image | |
+| `--color-highlight-fill` | `--color-highlight` at 22 % | fill of the highlight box on the page image | |
+| `--color-highlight-glow` | `--color-highlight` at 50 % | halo around the highlighted element in the drawn score | |
 
 The drawn score keeps a white background and black notes (score tokens); the
-highlighted element and the border of the highlight box on the page image use
-`--color-accent`. The page image itself is shown as scanned.
+highlighted element is drawn in magenta `--color-highlight` with a soft halo, and
+the page image gets a see-through magenta box that reaches 0.6rem beyond the
+issue's box on every side, because the AI's box is often tight. Magenta, not the
+ink-blue accent, because blue is hard to tell from black notes. The page image
+itself is shown as scanned.
 
 ### Typography
 
