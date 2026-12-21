@@ -1,10 +1,11 @@
-"""Group the staves of a page into systems.
+"""Group the staves of a page into systems and find the bar lines of each staff.
 
 Two neighbouring staves belong to one system when a stroke joins them: a bar line, or the line
 at the start of a system, drawn through the gap between them. Choir staves are often not joined,
 so the gap counts too: systems lie further apart than the staves inside a system. On a page whose
 gaps are all about the same and where no stroke joins two staves (a single melody line), each
-staff is a system of its own.
+staff is a system of its own. Once the systems are known, each staff's bar lines are found
+(`find_staff_bar_lines`), since a bar line may run on to the neighbouring staves of its system.
 """
 
 import itertools
@@ -14,10 +15,31 @@ from dataclasses import dataclass
 import numpy as np
 from numpy.typing import NDArray
 
-from app.domain.layout import FIRST_NUMBER, PageLayout, StaffLayout, SystemLayout
+from app.domain.layout import (
+    FIRST_NUMBER,
+    BarLinePosition,
+    PageLayout,
+    StaffLayout,
+    SystemLayout,
+)
 from app.domain.score.provenance import BoundingBox
+from app.imaging.bar_lines import (
+    LEAN_HALF_WIDTH_IN_SPACES,
+    FoundBarLine,
+    StaffInSystem,
+    find_staff_bar_lines,
+)
 from app.imaging.page_analysis import PageSize
 from app.imaging.page_pixels import InkMask
+from app.imaging.staff_geometry import (
+    PlacedStaff,
+    StaffExtent,
+    ink_with_neighbour_columns,
+    line_gap,
+    line_rows_at,
+    line_ys_at,
+    staff_space_between,
+)
 from app.imaging.staff_lines import LINES_PER_STAFF, Staff
 
 MINIMUM_INKED_LINES = 4
@@ -32,30 +54,11 @@ JOINING_STROKE_INK_SHARE = 0.9
 JOINING_STROKE_MARGIN_IN_SPACES = 1
 """A joining stroke may lie this far left or right of the columns both staves cover."""
 
-JOINING_STROKE_HALF_WIDTH_IN_SPACES = 0.25
+JOINING_STROKE_HALF_WIDTH_IN_SPACES = LEAN_HALF_WIDTH_IN_SPACES
 """A leaning stroke may drift this far left or right while crossing the gap."""
-
-MINIMUM_SAMPLES_FOR_SLOPE = 2
-"""Beyond its samples a staff keeps the slant of its samples; one sample gives no slant."""
 
 SYSTEM_GAP_RATIO = 1.5
 """A gap this many times the usual gap, and the narrow gaps, separates two systems."""
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class StaffExtent:
-    """The columns a staff's lines cover, in pixels, both ends included."""
-
-    left: int
-    right: int
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class PlacedStaff:
-    """A staff with the columns its lines cover."""
-
-    staff: Staff
-    extent: StaffExtent
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -73,14 +76,15 @@ class StaffGap:
 
 
 def page_layout_from_staves(*, ink: InkMask, staves: Sequence[Staff]) -> PageLayout:
-    """Group the staves of a page into systems.
+    """Group the staves of a page into systems and find the bar lines of each staff.
 
     Args:
         ink: The page's ink mask.
         staves: The page's staves from `find_staves`, top to bottom.
 
     Returns:
-        The page's systems, top to bottom; no systems if there are no staves.
+        The page's systems, top to bottom, with the bar lines of every staff; no systems if
+        there are no staves.
     """
     placed_staves = [
         PlacedStaff(staff=staff, extent=staff_extent(ink=ink, staff=staff)) for staff in staves
@@ -93,13 +97,9 @@ def page_layout_from_staves(*, ink: InkMask, staves: Sequence[Staff]) -> PageLay
     staves_per_system = _split_into_systems(
         placed_staves=placed_staves, new_system_flags=new_system_flags
     )
-    page_height, page_width = ink.shape
-    page_size = PageSize(width=page_width, height=page_height)
     systems = tuple(
         _system_layout(
-            system_number=system_index + FIRST_NUMBER,
-            placed_staves=system_staves,
-            page_size=page_size,
+            ink=ink, system_number=system_index + FIRST_NUMBER, placed_staves=system_staves
         )
         for system_index, system_staves in enumerate(staves_per_system)
     )
@@ -186,13 +186,13 @@ def staff_extent(*, ink: InkMask, staff: Staff) -> StaffExtent:
     columns = np.arange(page_width, dtype=np.int64)
     inked_line_counts = np.zeros(page_width, dtype=np.int64)
     for line_index in range(LINES_PER_STAFF):
-        line_rows = _line_rows_at(staff=staff, line_index=line_index, columns=columns)
+        line_rows = line_rows_at(staff=staff, line_index=line_index, columns=columns)
         inked_line_counts += _has_ink_near_rows(ink=ink, rows=line_rows, columns=columns)
     staff_columns = np.flatnonzero(inked_line_counts >= MINIMUM_INKED_LINES)
     if staff_columns.size == 0:
         return StaffExtent(left=round(min(staff.sample_xs)), right=round(max(staff.sample_xs)))
     longest_run = _longest_run(
-        columns=staff_columns, maximum_break=LINE_BREAK_IN_SPACES * _line_gap(staff)
+        columns=staff_columns, maximum_break=LINE_BREAK_IN_SPACES * line_gap(staff)
     )
     return StaffExtent(left=int(longest_run[0]), right=int(longest_run[-1]))
 
@@ -212,11 +212,11 @@ def staff_gap(*, ink: InkMask, upper: PlacedStaff, lower: PlacedStaff) -> StaffG
     common_left = max(upper.extent.left, lower.extent.left)
     common_right = min(upper.extent.right, lower.extent.right)
     middle_x = np.array([(common_left + common_right) / 2], dtype=np.float64)
-    upper_bottom_y = _line_ys_at(staff=upper.staff, line_index=LINES_PER_STAFF - 1, xs=middle_x)
-    lower_top_y = _line_ys_at(staff=lower.staff, line_index=0, xs=middle_x)
+    upper_bottom_y = line_ys_at(staff=upper.staff, line_index=LINES_PER_STAFF - 1, xs=middle_x)
+    lower_top_y = line_ys_at(staff=lower.staff, line_index=0, xs=middle_x)
     gap_height = float(lower_top_y[0] - upper_bottom_y[0])
     return StaffGap(
-        height_in_spaces=gap_height / _staff_space_between(upper=upper, lower=lower),
+        height_in_spaces=gap_height / staff_space_between(upper=upper, lower=lower),
         is_joined_by_stroke=_has_joining_stroke(ink=ink, upper=upper, lower=lower),
     )
 
@@ -227,17 +227,17 @@ def _has_joining_stroke(*, ink: InkMask, upper: PlacedStaff, lower: PlacedStaff)
     Hand-drawn strokes lean, so each column also takes the ink of its neighbours up to
     `JOINING_STROKE_HALF_WIDTH_IN_SPACES` left and right.
     """
-    staff_space = _staff_space_between(upper=upper, lower=lower)
+    staff_space = staff_space_between(upper=upper, lower=lower)
     columns = _stroke_search_columns(page_width=ink.shape[1], upper=upper, lower=lower)
-    gap_tops = _line_rows_at(staff=upper.staff, line_index=LINES_PER_STAFF - 1, columns=columns)
-    gap_bottoms = _line_rows_at(staff=lower.staff, line_index=0, columns=columns)
+    gap_tops = line_rows_at(staff=upper.staff, line_index=LINES_PER_STAFF - 1, columns=columns)
+    gap_bottoms = line_rows_at(staff=lower.staff, line_index=0, columns=columns)
     if columns.size == 0 or np.any(gap_bottoms <= gap_tops):
         return False
     last_page_row = ink.shape[0] - 1
     first_row = max(int(gap_tops.min()), 0)
     last_row = min(int(gap_bottoms.max()), last_page_row)
     rows = np.arange(first_row, last_row + 1, dtype=np.int64)
-    leaning_ink = _ink_with_neighbour_columns(
+    leaning_ink = ink_with_neighbour_columns(
         ink=ink[rows[0] : rows[-1] + 1],
         columns=columns,
         half_width=round(JOINING_STROKE_HALF_WIDTH_IN_SPACES * staff_space),
@@ -252,51 +252,11 @@ def _stroke_search_columns(
     *, page_width: int, upper: PlacedStaff, lower: PlacedStaff
 ) -> NDArray[np.int64]:
     """The columns both staves cover, widened by `JOINING_STROKE_MARGIN_IN_SPACES`."""
-    staff_space = _staff_space_between(upper=upper, lower=lower)
+    staff_space = staff_space_between(upper=upper, lower=lower)
     margin = round(JOINING_STROKE_MARGIN_IN_SPACES * staff_space)
     first_column = max(max(upper.extent.left, lower.extent.left) - margin, 0)
     last_column = min(min(upper.extent.right, lower.extent.right) + margin, page_width - 1)
     return np.arange(first_column, last_column + 1, dtype=np.int64)
-
-
-def _ink_with_neighbour_columns(
-    *, ink: InkMask, columns: NDArray[np.int64], half_width: int
-) -> InkMask:
-    """For each of the columns, whether it or a column up to `half_width` away has ink."""
-    last_column = ink.shape[1] - 1
-    widened_ink = np.zeros((ink.shape[0], columns.size), dtype=np.bool_)
-    for column_offset in range(-half_width, half_width + 1):
-        shifted_columns = np.clip(columns + column_offset, 0, last_column)
-        widened_ink |= ink[:, shifted_columns]
-    return widened_ink
-
-
-def _line_ys_at(*, staff: Staff, line_index: int, xs: NDArray[np.float64]) -> NDArray[np.float64]:
-    """The height of one staff line at each x.
-
-    Between the staff's samples, read in between; beyond them, continued along the straight
-    line through all samples, because the samples often stop short of the staff's ends and
-    slanted lines keep their slant there.
-    """
-    sample_xs = np.array(staff.sample_xs, dtype=np.float64)
-    sample_ys = np.array([line_ys[line_index] for line_ys in staff.line_ys], dtype=np.float64)
-    line_ys = np.interp(xs, sample_xs, sample_ys)
-    if sample_xs.size < MINIMUM_SAMPLES_FOR_SLOPE:
-        return line_ys
-    slope, _ = np.polyfit(sample_xs, sample_ys, deg=1)
-    left_of_samples = xs < sample_xs[0]
-    right_of_samples = xs > sample_xs[-1]
-    line_ys[left_of_samples] = sample_ys[0] + slope * (xs[left_of_samples] - sample_xs[0])
-    line_ys[right_of_samples] = sample_ys[-1] + slope * (xs[right_of_samples] - sample_xs[-1])
-    return line_ys
-
-
-def _line_rows_at(
-    *, staff: Staff, line_index: int, columns: NDArray[np.int64]
-) -> NDArray[np.int64]:
-    """The row of one staff line at each column."""
-    line_ys = _line_ys_at(staff=staff, line_index=line_index, xs=columns.astype(np.float64))
-    return np.rint(line_ys).astype(np.int64)
 
 
 def _has_ink_near_rows(
@@ -318,16 +278,6 @@ def _longest_run(*, columns: NDArray[np.int64], maximum_break: float) -> NDArray
     return max(runs, key=lambda run: int(run[-1] - run[0]))
 
 
-def _staff_space_between(*, upper: PlacedStaff, lower: PlacedStaff) -> float:
-    """The mean staff space of two staves, in pixels."""
-    return (_line_gap(upper.staff) + _line_gap(lower.staff)) / 2
-
-
-def _line_gap(staff: Staff) -> float:
-    """The staff's usual distance between two neighbouring lines, in pixels."""
-    return float(np.median([staff.line_gap_at(x) for x in staff.sample_xs]))
-
-
 def _split_into_systems(
     *, placed_staves: Sequence[PlacedStaff], new_system_flags: Sequence[bool]
 ) -> list[list[PlacedStaff]]:
@@ -343,16 +293,68 @@ def _split_into_systems(
 
 
 def _system_layout(
-    *, system_number: int, placed_staves: Sequence[PlacedStaff], page_size: PageSize
+    *, ink: InkMask, system_number: int, placed_staves: Sequence[PlacedStaff]
 ) -> SystemLayout:
+    """The system's staves with their boxes and bar lines, numbered from the top."""
     staff_layouts = tuple(
-        StaffLayout(
-            staff_number=staff_index + FIRST_NUMBER,
-            box=_staff_box(placed_staff=placed_staff, page_size=page_size),
+        _staff_layout(
+            ink=ink, staff_number=staff_index + FIRST_NUMBER, staff_in_system=staff_in_system
         )
-        for staff_index, placed_staff in enumerate(placed_staves)
+        for staff_index, staff_in_system in enumerate(_staves_with_neighbours(placed_staves))
     )
     return SystemLayout(system_number=system_number, staves=staff_layouts)
+
+
+def _staves_with_neighbours(placed_staves: Sequence[PlacedStaff]) -> list[StaffInSystem]:
+    """Each staff of a system with the staves right above and below it in that system."""
+    staves_above: list[PlacedStaff | None] = [None, *placed_staves[:-1]]
+    staves_below: list[PlacedStaff | None] = [*placed_staves[1:], None]
+    return [
+        StaffInSystem(staff=placed_staff, staff_above=staff_above, staff_below=staff_below)
+        for placed_staff, staff_above, staff_below in zip(
+            placed_staves, staves_above, staves_below, strict=True
+        )
+    ]
+
+
+def _staff_layout(
+    *, ink: InkMask, staff_number: int, staff_in_system: StaffInSystem
+) -> StaffLayout:
+    """The staff's box and its bar lines, relative to the page."""
+    page_height, page_width = ink.shape
+    page_size = PageSize(width=page_width, height=page_height)
+    placed_staff = staff_in_system.staff
+    staff_bar_lines = find_staff_bar_lines(ink=ink, staff_in_system=staff_in_system)
+    bar_line_positions = tuple(
+        _bar_line_position(bar_line=bar_line, placed_staff=placed_staff, page_size=page_size)
+        for bar_line in staff_bar_lines.bar_lines
+    )
+    return StaffLayout(
+        staff_number=staff_number,
+        box=_staff_box(placed_staff=placed_staff, page_size=page_size),
+        bar_lines=bar_line_positions,
+        ends_with_bar_line=staff_bar_lines.ends_with_bar_line,
+    )
+
+
+def _bar_line_position(
+    *, bar_line: FoundBarLine, placed_staff: PlacedStaff, page_size: PageSize
+) -> BarLinePosition:
+    """The bar line's box on the page.
+
+    From the bar line's left to its right edge, and from the staff's top to its bottom line there.
+    """
+    staff = placed_staff.staff
+    edge_xs = np.array([bar_line.left, bar_line.right], dtype=np.float64)
+    top_line_ys = line_ys_at(staff=staff, line_index=0, xs=edge_xs)
+    bottom_line_ys = line_ys_at(staff=staff, line_index=LINES_PER_STAFF - 1, xs=edge_xs)
+    box = BoundingBox(
+        x0=_fraction_of(pixels=bar_line.left, total=page_size.width),
+        y0=_fraction_of(pixels=float(top_line_ys.min()), total=page_size.height),
+        x1=_fraction_of(pixels=bar_line.right + 1, total=page_size.width),
+        y1=_fraction_of(pixels=float(bottom_line_ys.max()) + 1, total=page_size.height),
+    )
+    return BarLinePosition(box=box, is_joined_to_staff_below=bar_line.is_joined_to_staff_below)
 
 
 def _staff_box(*, placed_staff: PlacedStaff, page_size: PageSize) -> BoundingBox:
@@ -363,8 +365,8 @@ def _staff_box(*, placed_staff: PlacedStaff, page_size: PageSize) -> BoundingBox
     staff = placed_staff.staff
     extent = placed_staff.extent
     end_xs = np.array([extent.left, extent.right], dtype=np.float64)
-    top_line_ys = _line_ys_at(staff=staff, line_index=0, xs=end_xs)
-    bottom_line_ys = _line_ys_at(staff=staff, line_index=LINES_PER_STAFF - 1, xs=end_xs)
+    top_line_ys = line_ys_at(staff=staff, line_index=0, xs=end_xs)
+    bottom_line_ys = line_ys_at(staff=staff, line_index=LINES_PER_STAFF - 1, xs=end_xs)
     top_row = float(top_line_ys.min())
     bottom_row = float(bottom_line_ys.max())
     return BoundingBox(

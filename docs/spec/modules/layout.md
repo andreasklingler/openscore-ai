@@ -3,12 +3,17 @@
 [Back to overview](../README.md) · Roadmap: [v2 several parts](../roadmap/v2-several-parts.md), [v2 work packages](../roadmap/v2-work-packages.md) · Related: [note head check](note-head-check.md)
 
 Before the AI reads a page, image analysis finds its layout: the systems on
-the page and the staves in each system. The prompt then says how many systems
+the page, the staves in each system and the bar lines of each staff. The prompt then says how many systems
 and staves to fill, and checks compare the AI's reading with what the image
 shows. Plain image analysis, no AI and no cost ([A2](../roadmap/assumptions.md)).
 
+<<<<<<< HEAD
+Built so far: systems and staves (WP31), bar lines (WP32). Part assignment
+(WP35) and the stored layout (WP47) extend this page. Nothing in the live
+=======
 Built so far: systems and staves (WP31). Bar lines (WP32), part assignment
 (WP35, [below](#part-assignment)) and the stored layout (WP47) extend this page. Nothing in the live
+>>>>>>> origin/main
 pipeline uses the layout yet; WP37 switches it on.
 
 ## Parts
@@ -18,9 +23,11 @@ flowchart TD
     image[/Page image/]
     analyze[Page analysis<br/>ink + staves<br/>imaging/]
     group[page_layout_from_staves<br/>imaging/page_layout.py]
+    bars[find_staff_bar_lines<br/>imaging/bar_lines.py]
     layout[/PageLayout<br/>domain/layout.py/]
 
     image --> analyze --> group --> layout
+    group -- each staff --> bars --> group
 ```
 
 - `domain/layout.py`: the typed layout, boxes relative to the page like
@@ -32,10 +39,27 @@ flowchart TD
     ... from the top); `box` is the box around its staves.
   - `StaffLayout`: `staff_number` in its system, `box` from the staff's left
     to its right end and from its top line to its bottom line (around both
-    ends on a slanted staff; ledger lines lie outside).
+    ends on a slanted staff; ledger lines lie outside). `bar_lines`: the bar
+    lines that end a measure, left to right (empty by default).
+    `ends_with_bar_line`: no music follows the last bar line.
+    `measure_count`: one per bar line, plus one for the music after the last
+    bar line unless it closes the staff; 1 without bar lines.
+  - `BarLinePosition`: `box` from the stroke's left to its right edge and
+    from the staff's top to its bottom line; `is_joined_to_staff_below` where
+    the stroke runs on through the gap to the next staff of the system (never
+    on the bottom staff).
 - `imaging/page_layout.py`: `page_layout_from_staves(ink, staves)` takes the
   staves of `find_staves` (see [note head check](note-head-check.md#parts))
-  and groups them, in three steps.
+  and groups them, in three steps; then finds the bar lines of each staff.
+- `imaging/bar_lines.py`: `find_staff_bar_lines(ink, staff_in_system)` for one
+  staff with its neighbours in the system (`StaffInSystem`).
+- `imaging/staff_ink.py`: ink between a staff's lines (note head on a
+  stroke, music in a stretch of staff); rows within half the staff's measured
+  line thickness of a line's center, plus one row (note head) or two rows
+  (music, so a slightly wavy line on a long empty stretch is not music), are
+  skipped as the line.
+- `imaging/staff_geometry.py`: line heights along a staff, leaning ink and
+  column ranges, shared by these modules.
 
 ## How staves are grouped into systems
 
@@ -69,6 +93,43 @@ flowchart TD
 | strokes join the staves of each system | systems split where no stroke joins |
 | a stroke through a wide gap | stays one system |
 
+<<<<<<< HEAD
+## How bar lines are found
+
+All lengths are in the staff's own staff spaces.
+
+1. **Columns crossing the staff.** A column is part of a bar line where ink
+   covers at least 90% of the rows from the top to the bottom line, counting
+   ink up to a quarter space left or right (hand-drawn strokes lean).
+2. **Stays at the staff.** The stroke must not have ink in half or more of
+   the band 1 to 2 spaces above the top line, or below the bottom line,
+   unless it runs on through 90% of the gap to the neighbouring staff of its
+   system there. A stem of a note far outside the staff reaches out; a bar
+   line drawn across the system joins.
+3. **No note head on it.** Rows between the staff lines (the lines' own
+   rows skipped) that are more than half a space wider than the stroke within
+   0.75 spaces of it, a quarter space of rows in a row, mean a filled note
+   head sits on the stroke: a long stem, not a bar line.
+4. **Double bar lines.** Strokes at most one space apart are one bar line.
+5. **Opening line.** A stroke starting within one space of the staff's left
+   end opens the system and ends no measure.
+6. **Closing bar line.** The last bar line closes the staff unless the stretch
+   from half a space right of it to the staff's end has ink between the lines
+   (the lines' own rows skipped) covering 0.15 square spaces or more; a
+   whole rest hanging from a line covers about 0.4.
+
+| Staff | Bar lines | Measures |
+|---|---|---|
+| bar lines and a closing bar line at the end | all but an opening line | one per bar line |
+| music after the last bar line | all | one more |
+| empty staff after the last bar line (printed paper) | all, closes the staff | one per bar line |
+| no bar line | none | 1 |
+| bar lines drawn through the whole system | joined to the staff below, except on the bottom staff | same in every staff |
+
+Checks on the reading (WP48) compare the measures read with `measure_count`,
+not with the number of bar lines: the opening line is left out and a closing
+bar line ends the last measure, so the two differ by design.
+=======
 ## Part assignment
 
 After the AI has read the pages, `staff_assignments_from_pages`
@@ -109,6 +170,7 @@ flowchart LR
   count per system. In a differing system the position alone decides, so its
   part mapping is a guess (`guessed_system_numbers`), and the page issue made
   from this data must say so.
+>>>>>>> origin/main
 
 ## Open points
 
@@ -136,5 +198,20 @@ flowchart LR
   covers all five line heights and widens the staff's box to include it.
   Brackets joining staves count as joining strokes; curved braces are not
   tested yet.
+- Bar lines: a hollow note head on a stem as tall as the staff is not
+  caught by the note head test (its ring is thin beside the stem), so such a
+  stem counts as a bar line. An accidental or note touching a bar line, or
+  lyrics right below it, can hide the bar line. The measure count check
+  (WP48) shows such misses; the evaluation run counts them.
+- Music after the last bar line is ink between the lines: a measure whose
+  notes all lie above or below the staff (stems included) is not seen, and
+  wavy lines drifting more than two pixels off their fitted course can look
+  like music on a long empty stretch.
+- A start-repeat bar line right after the clef and key at a system start
+  counts as ending a measure and adds one to `measure_count`.
+- `StaffLayout` without bar line information (the defaults) reports one
+  measure, the same as a staff where none was found. Once layouts are stored
+  (WP47) or come from elsewhere, a stored layout must say whether bar lines
+  were looked for.
 - Thresholds are first guesses from synthetic pages; they are checked on the
   evaluation set with hand-marked systems.
