@@ -31,6 +31,8 @@ class TranscriptionCacheKey:
         schema_version: The version of the output schema the answer follows, from 1.
         reasoning_effort: The reasoning effort sent, for example `low`, or None when it was
             left out of the call.
+        layout_hint_hash: The content hash of the layout hint in the prompt, or None when the
+            page was read without one.
     """
 
     image_hash: ContentHash
@@ -40,6 +42,7 @@ class TranscriptionCacheKey:
     prompt_version: str
     schema_version: int
     reasoning_effort: str | None = None
+    layout_hint_hash: ContentHash | None = None
 
     def __post_init__(self) -> None:
         """Reject empty names and a schema version below 1."""
@@ -75,7 +78,7 @@ class TranscriptionRecord:
     input_tokens: int
     output_tokens: int
     # Defaults to None only so the field is an additive change (answers stored before migration
-    # 0008 have no duration); every conversion passes it on explicitly.
+    # 0009 have no duration); every conversion passes it on explicitly.
     call_duration_seconds: float | None = None
 
     def __post_init__(self) -> None:

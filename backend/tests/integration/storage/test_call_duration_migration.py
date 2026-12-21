@@ -10,8 +10,8 @@ from app.storage.database import MIGRATIONS_DIRECTORY, create_database_engine
 from app.storage.stored_transcription_repository import cache_key_text
 from tests.sample_transcriptions import sample_cache_key
 
-REVISION_BEFORE_CALL_DURATION = "0007"
-REVISION_WITH_CALL_DURATION = "0008"
+REVISION_BEFORE_CALL_DURATION = "0008"
+REVISION_WITH_CALL_DURATION = "0009"
 
 
 @pytest.fixture

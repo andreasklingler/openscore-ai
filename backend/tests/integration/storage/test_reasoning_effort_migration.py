@@ -16,8 +16,7 @@ from tests.sample_transcriptions import sample_cache_key
 
 REVISION_BEFORE_REASONING_EFFORT = "0006"
 REVISION_WITH_REASONING_EFFORT = "0007"
-# The repository reads every column of the current table, so reading through it needs the
-# latest revision, not only the one that added the effort.
+# The repository reads every column of the current table, so finding a row needs all migrations.
 LATEST_REVISION = "head"
 
 

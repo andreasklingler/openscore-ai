@@ -12,6 +12,8 @@ from app.storage.stored_transcription_repository import (
 )
 from tests.sample_transcriptions import sample_cache_key, sample_record
 
+LAYOUT_HINT_HASH = ContentHash(sha256_hex="d" * 64)
+
 
 @pytest.fixture
 def repository(session: Session) -> StoredTranscriptionRepository:
@@ -139,6 +141,40 @@ def test_another_reasoning_effort_misses_the_stored_record(
     key_with_effort = replace(sample_cache_key(), reasoning_effort="low")
 
     assert repository.find_transcription(key_with_effort) is None
+
+
+def test_key_text_names_the_layout_hint_only_when_sent() -> None:
+    key_without_hint = sample_cache_key()
+    key_with_hint = replace(key_without_hint, layout_hint_hash=LAYOUT_HINT_HASH)
+
+    assert "layout_hint" not in cache_key_text(key_without_hint)
+    assert f'"layout_hint_sha256":"{LAYOUT_HINT_HASH.sha256_hex}"' in cache_key_text(key_with_hint)
+
+
+def test_record_with_layout_hint_reads_back_equal(
+    session: Session, repository: StoredTranscriptionRepository
+) -> None:
+    cache_key = replace(sample_cache_key(), layout_hint_hash=LAYOUT_HINT_HASH)
+    record = sample_record(cache_key=cache_key)
+    repository.save_transcription(record)
+    session.commit()
+    session.expire_all()
+
+    assert repository.find_transcription(cache_key) == record
+
+
+def test_another_layout_hint_misses_the_stored_record(
+    repository: StoredTranscriptionRepository,
+) -> None:
+    key_with_hint = replace(sample_cache_key(), layout_hint_hash=LAYOUT_HINT_HASH)
+    repository.save_transcription(sample_record(cache_key=key_with_hint))
+    other_hint_hash = ContentHash(sha256_hex="e" * 64)
+
+    assert repository.find_transcription(sample_cache_key()) is None
+    assert (
+        repository.find_transcription(replace(key_with_hint, layout_hint_hash=other_hint_hash))
+        is None
+    )
 
 
 def test_record_with_call_duration_reads_back_equal(
