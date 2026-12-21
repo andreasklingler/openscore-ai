@@ -19,6 +19,7 @@ from app.storage.file_store import FileStore
 from app.storage.job_repository import JobRepository, NewJob
 from app.storage.page_repository import PageRepository
 from app.storage.score_version_repository import ScoreVersionRepository
+from tests.overlapping_llm_client import OverlappingLlmClient
 from tests.sample_pdfs import blank_page, page_with_ink_box, pdf_from_pages
 from tests.scripted_llm_client import (
     SCRIPTED_TOKENS_PER_CALL,
@@ -101,6 +102,29 @@ def test_version_1_holds_the_measures_of_every_page_and_the_tokens_are_counted(
     read_job = harness.reload_job(job)
     assert read_job.state is JobState.READY_FOR_REVIEW
     assert read_job.tokens_used == 2 * SCRIPTED_TOKENS_PER_CALL
+
+
+def test_the_pages_of_a_job_are_read_at_once(harness: WorkerHarness) -> None:
+    job = harness.upload_two_page_job()
+    llm_client = OverlappingLlmClient()
+
+    harness.worker(llm_client=llm_client).run_next_job()
+
+    assert llm_client.most_calls_at_once == 2
+    assert [page.status for page in harness.list_pages(job)] == [PageStatus.OK, PageStatus.OK]
+
+
+def test_with_one_parallel_page_the_pages_are_read_one_at_a_time(harness: WorkerHarness) -> None:
+    one_page_settings = harness.dependencies.settings.model_copy(
+        update={"transcription_parallel_pages": 1}
+    )
+    llm_client = OverlappingLlmClient()
+    dependencies = replace(harness.dependencies, settings=one_page_settings, llm_client=llm_client)
+    harness.upload_two_page_job()
+
+    JobWorker(dependencies=dependencies).run_next_job()
+
+    assert llm_client.most_calls_at_once == 1
 
 
 def test_a_page_that_fails_is_marked_failed_and_the_job_still_goes_to_review(

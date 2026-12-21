@@ -15,9 +15,17 @@ from app.evaluation.run_evaluation import (
     require_evaluation_directory,
     run_evaluation,
 )
+from app.llm.client import LlmClient
 from app.llm.errors import LlmRefusalError
 from app.storage.database import create_database_engine, create_session_factory
-from tests.sample_pdfs import BLACK, page_with_ink_box, pdf_from_pages, pdf_with_ink_pages
+from tests.overlapping_llm_client import OverlappingLlmClient
+from tests.sample_pdfs import (
+    BLACK,
+    blank_page,
+    page_with_ink_box,
+    pdf_from_pages,
+    pdf_with_ink_pages,
+)
 from tests.scripted_llm_client import (
     SCRIPTED_TOKENS_PER_CALL,
     SCRIPTED_USAGE,
@@ -114,7 +122,7 @@ def refusal() -> LlmRefusalError:
 
 
 async def evaluate(
-    *, app_settings: AppSettings, client: ScriptedLlmClient, evaluation_directory: Path
+    *, app_settings: AppSettings, client: LlmClient, evaluation_directory: Path
 ) -> EvaluationRunResult:
     engine = create_database_engine(app_settings.database_url)
     dependencies = EvaluationDependencies(
@@ -164,6 +172,26 @@ async def test_each_sheet_is_compared_failed_or_skipped_and_the_report_is_writte
     assert run_result.report_path == evaluation_directory / "results" / REPORT_FILE_NAME
     written_report = EvaluationReport.model_validate_json(run_result.report_path.read_text())
     assert written_report == report
+
+
+@pytest.mark.anyio
+async def test_the_pages_of_a_sheet_are_read_at_once_as_in_the_app(
+    app_settings: AppSettings, tmp_path: Path
+) -> None:
+    evaluation_directory = tmp_path / "evaluation"
+    two_different_pages = pdf_from_pages(pages=[page_with_ink_box(), blank_page()])
+    add_sheet(
+        evaluation_directory=evaluation_directory,
+        name="two-pages",
+        files={"sheet.pdf": two_different_pages, "answer.musicxml": ONE_NOTE_ANSWER_KEY},
+    )
+    client = OverlappingLlmClient()
+
+    await evaluate(
+        app_settings=app_settings, client=client, evaluation_directory=evaluation_directory
+    )
+
+    assert client.most_calls_at_once == 2
 
 
 @pytest.mark.anyio

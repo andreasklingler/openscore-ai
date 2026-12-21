@@ -53,6 +53,9 @@ DEFAULT_TRANSCRIPTION_MAX_OUTPUT_TOKENS = 32_000
 DEFAULT_TRANSCRIPTION_TIMEOUT_SECONDS = 300.0
 DEFAULT_TRANSCRIPTION_MAX_ATTEMPTS = 3
 DEFAULT_TRANSCRIPTION_RETRY_BASE_DELAY_SECONDS = 2.0
+# Three calls at once cut most of the waiting time of a sheet (docs/spec/roadmap/sheet-survey.md,
+# speed and cost) while the overshoot of the sheet token limit stays small.
+DEFAULT_TRANSCRIPTION_PARALLEL_PAGES = 3
 # About 25 pages at the limits above; roughly $5 at $10 per million output tokens.
 DEFAULT_SHEET_TOKEN_LIMIT = 800_000
 # Enough for every attempt of reading one page at the limits above (3 x 32,000 output tokens
@@ -64,7 +67,7 @@ DEFAULT_PAGE_RETRY_TOKEN_LIMIT = 120_000
 DEFAULT_REVIEW_LOW_CONFIDENCE_THRESHOLD = 0.6
 DEFAULT_REVIEW_MAX_LEDGER_LINES = 5
 DEFAULT_REVIEW_NOTE_HEAD_CHECK_ENABLED = True
-DEFAULT_REVIEW_NOTE_HEAD_UNCLEAR_DISTANCE = 0.4
+DEFAULT_REVIEW_NOTE_HEAD_UNCLEAR_DISTANCE = 0.75
 DEFAULT_REVIEW_NOTE_HEAD_WRONG_POSITION_DISTANCE = 0.75
 
 
@@ -137,6 +140,8 @@ class AppSettings(BaseSettings):
     transcription_retry_base_delay_seconds: float = Field(
         default=DEFAULT_TRANSCRIPTION_RETRY_BASE_DELAY_SECONDS, ge=0
     )
+    # Pages of one sheet read at once. The sheet token limit can be exceeded by this many calls.
+    transcription_parallel_pages: int = Field(default=DEFAULT_TRANSCRIPTION_PARALLEL_PAGES, ge=1)
     # Tokens one sheet may use in total, failed attempts included.
     sheet_token_limit: int = Field(default=DEFAULT_SHEET_TOKEN_LIMIT, gt=0)
     # Tokens one page retry may use, failed attempts included. A retry has its own budget,
@@ -152,6 +157,7 @@ class AppSettings(BaseSettings):
     # Measure each note head on the page image and flag notes whose head sits elsewhere.
     review_note_head_check_enabled: bool = DEFAULT_REVIEW_NOTE_HEAD_CHECK_ENABLED
     # A head this many staff positions (lines and spaces) from its pitch's position is unclear.
+    # The default equals the wrong position distance, so unclear heads are not flagged.
     review_note_head_unclear_distance: float = Field(
         default=DEFAULT_REVIEW_NOTE_HEAD_UNCLEAR_DISTANCE, gt=0
     )

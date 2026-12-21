@@ -8,7 +8,7 @@ and staves to fill, and checks compare the AI's reading with what the image
 shows. Plain image analysis, no AI and no cost ([A2](../roadmap/assumptions.md)).
 
 Built so far: systems and staves (WP31). Bar lines (WP32), part assignment
-(WP35) and the stored layout (WP47) extend this page. Nothing in the live
+(WP35, [below](#part-assignment)) and the stored layout (WP47) extend this page. Nothing in the live
 pipeline uses the layout yet; WP37 switches it on.
 
 ## Parts
@@ -69,8 +69,59 @@ flowchart TD
 | strokes join the staves of each system | systems split where no stroke joins |
 | a stroke through a wide gap | stays one system |
 
+## Part assignment
+
+After the AI has read the pages, `staff_assignments_from_pages`
+(`domain/part_assignment.py`, pure) decides which part each staff belongs to.
+It works on the read `MultiStaffPage`s, not on the image layout, because the
+part labels come from the reading. Not live until WP37.
+
+```mermaid
+flowchart LR
+    pages[/MultiStaffPages<br/>domain/pages.py/]
+    assign[staff_assignments_from_pages<br/>domain/part_assignment.py]
+    result[/PartAssignment/]
+    parts[/parts<br/>id and name/]
+    staves[/StaffAssignment<br/>one per staff/]
+    mismatches[/StaffCountMismatch<br/>one per doubtful page/]
+
+    pages --> assign --> result
+    result --> parts
+    result --> staves
+    result --> mismatches
+```
+
+- **Which part.** The k-th staff of every system belongs to part `Pk`, the id
+  the page conversion already uses in element ids (`part_id_for_staff`).
+- **How many parts.** As many as the largest system has staves, so no staff
+  that was read is dropped. A system with fewer staves leaves the last parts
+  without a staff there; assembly (WP36) fills them.
+- **Names.** The labels printed at the first system of the lowest page that
+  has one, as printed (`Soprano`, `S.`); a part without a label there is
+  `Part k`. Labels of later systems are not used.
+- **`StaffAssignment`**: `position` (page, system and staff number) and
+  `voices`, the parts on the staff: part id and staff number within the part.
+  One entry in v2, two on a shared staff in v3.
+- **Unexpected staff counts.** The expected count is the one most systems of
+  the sheet have, the larger one on a tie. Every page with a system that
+  differs gets one `StaffCountMismatch`: page number, expected count and the
+  count per system. In a differing system the position alone decides, so its
+  part mapping is a guess (`guessed_system_numbers`), and the page issue made
+  from this data must say so.
+
 ## Open points
 
+- A system that leaves out a resting part (soprano, tenor and bass without
+  the alto) is mapped by position, so the tenor lands in the alto part. The
+  page is reported, but not corrected. Settled in
+  [v3](../roadmap/v3-shared-staves.md), which maps parts per system by labels
+  (`S.`, `Ten.`), clefs and the previous system. The evaluation run shows how
+  often this matters before then.
+- If the first system itself leaves out a part, its labels name the wrong
+  parts on the whole sheet (`Soprano`, `Tenor`, `Bass`, `Part 4`), while only
+  that system is reported. Also settled in
+  [v3](../roadmap/v3-shared-staves.md), including whether names come from the
+  first system with the expected staff count instead.
 - Choir staves with no stroke between them and no clearly wider gap between
   systems read as one system per staff, so the page would be read as a single
   part. How often choir pages look like this is measured in the evaluation
