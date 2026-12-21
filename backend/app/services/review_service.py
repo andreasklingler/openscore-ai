@@ -145,7 +145,7 @@ class ReviewService:
         )
 
     def load_page_image(self, *, job_id: JobId, page_number: int) -> bytes:
-        """Return the PNG of one page of a job, from `transcribing` on.
+        """Return the PNG of one page of a job, in any state after `preparing`.
 
         Raises:
             JobNotFoundError: If there is no job with `job_id`.

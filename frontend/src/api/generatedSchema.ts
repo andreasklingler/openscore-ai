@@ -81,7 +81,7 @@ export interface paths {
         };
         /**
          * Get Page Image
-         * @description Return one page image of the job as PNG, from `transcribing` on.
+         * @description Return one page image of the job as PNG, in any state after `preparing`.
          */
         get: operations["get_page_image_api_v1_jobs__job_id__pages__page_number__image_get"];
         put?: never;

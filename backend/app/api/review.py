@@ -185,7 +185,7 @@ def create_review_router(review_service: ReviewService) -> APIRouter:
     def get_page_image(
         job_id: UUID, page_number: Annotated[int, Path(ge=FIRST_PAGE_NUMBER)]
     ) -> Response:
-        """Return one page image of the job as PNG, from `transcribing` on."""
+        """Return one page image of the job as PNG, in any state after `preparing`."""
         png_bytes = review_service.load_page_image(job_id=JobId(job_id), page_number=page_number)
         return Response(content=png_bytes, media_type=PNG_MEDIA_TYPE)
 
