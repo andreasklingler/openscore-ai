@@ -6,7 +6,7 @@ from app.domain.jobs import JobId
 from app.domain.review.decisions import DecisionKind
 from app.domain.review.edits import RemoveTie
 from app.domain.review.issue_id import IssueId
-from app.domain.review_decisions import RecordedDecision, decided_issue_ids
+from app.domain.review.recorded_decisions import RecordedDecision, decided_issue_ids
 from app.domain.score.element_id import ElementId
 from app.domain.score_versions import ScoreVersion
 from app.domain.validation import InvalidDomainValueError

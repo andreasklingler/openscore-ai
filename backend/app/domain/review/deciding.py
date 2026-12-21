@@ -50,7 +50,7 @@ def open_issue_with_id(*, open_issues: Iterable[ReviewIssue], issue_id: IssueId)
     raise IssueNotOpenError(message="This issue is not open: it was decided or is gone.")
 
 
-def require_issue_takes_decisions(issue: ReviewIssue) -> None:
+def require_not_a_page_issue(issue: ReviewIssue) -> None:
     """Raise `UsePageRetryError` for a page issue, which stores no decision."""
     if issue.level is IssueLevel.PAGE:
         raise UsePageRetryError(message="A page that could not be read is retried, not decided.")

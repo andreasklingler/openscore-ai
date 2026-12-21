@@ -23,17 +23,16 @@ from app.domain.jobs import (
 from app.domain.review.apply_fix import StaleEditError, apply_suggested_fix
 from app.domain.review.deciding import (
     open_issue_with_id,
-    require_issue_takes_decisions,
+    require_not_a_page_issue,
     suggested_fix_to_accept,
 )
-from app.domain.review.decisions import DecisionKind
-from app.domain.review.issue_id import IssueId
+from app.domain.review.decisions import DecisionKind, ReviewDecision
 from app.domain.review.issue_order import open_issues_in_review_order
 from app.domain.review.issues import ReviewIssue
 from app.domain.review.page_issues import transcription_failed_issues
+from app.domain.review.recorded_decisions import RecordedDecision, decided_issue_ids
 from app.domain.review.rule_checks.rule_check_layer import RuleCheckLayer
 from app.domain.review.rule_checks.settings import RuleCheckSettings
-from app.domain.review_decisions import RecordedDecision, decided_issue_ids
 from app.domain.score.score import Score
 from app.domain.score_versions import (
     SavedScoreVersion,
@@ -92,14 +91,12 @@ class IssueDecision:
 
     Attributes:
         job_id: The job under review.
-        issue_id: The issue decided on.
-        kind: Accept the issue's suggested fix, or keep the score as it is.
+        decision: The issue decided on, and whether to accept its fix or keep the score.
         seen_score_version: The score version the user was looking at.
     """
 
     job_id: JobId
-    issue_id: IssueId
-    kind: DecisionKind
+    decision: ReviewDecision
     seen_score_version: ScoreVersion
 
 
@@ -204,12 +201,14 @@ class ReviewService:
         stored_input = await anyio.to_thread.run_sync(self._load_review_input, job_id)
         _require_job_state_in(job=stored_input.job, allowed_states=DECIDABLE_JOB_STATES)
         _require_seen_version_is_current(
-            seen_version=issue_decision.seen_score_version,
+            seen_score_version=issue_decision.seen_score_version,
             current_version=stored_input.current_version.version,
         )
         open_issues = await self._find_open_issues(stored_input)
-        issue = open_issue_with_id(open_issues=open_issues, issue_id=issue_decision.issue_id)
-        require_issue_takes_decisions(issue)
+        issue = open_issue_with_id(
+            open_issues=open_issues, issue_id=issue_decision.decision.issue_id
+        )
+        require_not_a_page_issue(issue)
         decision_to_save = _build_decision_to_save(
             issue_decision=issue_decision, issue=issue, score=stored_input.current_version.score
         )
@@ -316,7 +315,7 @@ class ReviewService:
             score_version_repository = ScoreVersionRepository(session=session)
             if decision_to_save.fixed_score is None:
                 _require_seen_version_is_current(
-                    seen_version=decision.seen_score_version,
+                    seen_score_version=decision.seen_score_version,
                     current_version=score_version_repository.get_current_version_number(job_id),
                 )
             else:
@@ -338,7 +337,7 @@ def _build_decision_to_save(
         NoSuggestedFixError: If an accept was sent for an issue without a suggested fix.
         ScoreVersionConflictError: If the fix no longer fits the score.
     """
-    match issue_decision.kind:
+    match issue_decision.decision.kind:
         case DecisionKind.ACCEPT:
             return _accept_to_save(issue_decision=issue_decision, issue=issue, score=score)
         case DecisionKind.KEEP:
@@ -352,7 +351,7 @@ def _build_decision_to_save(
             )
             return _DecisionToSave(decision=keep, fixed_score=None)
         case _:
-            assert_never(issue_decision.kind)
+            assert_never(issue_decision.decision.kind)
 
 
 def _accept_to_save(
@@ -378,12 +377,12 @@ def _accept_to_save(
 
 
 def _require_seen_version_is_current(
-    *, seen_version: ScoreVersion, current_version: ScoreVersion | None
+    *, seen_score_version: ScoreVersion, current_version: ScoreVersion | None
 ) -> None:
     """Raise `ScoreVersionConflictError` unless the user decided on the current version."""
-    if seen_version != current_version:
+    if seen_score_version != current_version:
         message = (
-            f"You looked at score version {seen_version}, but the current one is "
+            f"You looked at score version {seen_score_version}, but the current one is "
             f"{current_version}; reload the review."
         )
         raise ScoreVersionConflictError(message=message)

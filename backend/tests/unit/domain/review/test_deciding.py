@@ -5,7 +5,7 @@ from app.domain.review.deciding import (
     NoSuggestedFixError,
     UsePageRetryError,
     open_issue_with_id,
-    require_issue_takes_decisions,
+    require_not_a_page_issue,
     suggested_fix_to_accept,
 )
 from app.domain.review.edits import RemoveTie
@@ -63,11 +63,11 @@ def test_issue_that_is_not_open_is_refused() -> None:
 
 def test_page_issue_is_answered_by_a_page_retry() -> None:
     with pytest.raises(UsePageRetryError):
-        require_issue_takes_decisions(FAILED_PAGE_ISSUE)
+        require_not_a_page_issue(FAILED_PAGE_ISSUE)
 
 
-def test_element_issue_takes_decisions() -> None:
-    require_issue_takes_decisions(TIE_ISSUE)
+def test_element_issue_passes_the_page_issue_check() -> None:
+    require_not_a_page_issue(TIE_ISSUE)
 
 
 def test_accepting_takes_the_issues_own_fix() -> None:

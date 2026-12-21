@@ -10,7 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.api.jobs import JobResponse, job_response_from_job_with_pages
 from app.domain.jobs import JobId, JobState
-from app.domain.review.decisions import DecisionKind
+from app.domain.review.decisions import DecisionKind, ReviewDecision
 from app.domain.review.issue_id import IssueId
 from app.domain.review.issues import (
     IssueLevel,
@@ -114,10 +114,12 @@ def issue_decision_from_request(
     *, job_id: JobId, decision_request: ReviewDecisionRequest
 ) -> IssueDecision:
     """Turn a decision request for a job into the service's input."""
+    decision = ReviewDecision(
+        issue_id=IssueId(decision_request.issue_id), kind=decision_request.kind
+    )
     return IssueDecision(
         job_id=job_id,
-        issue_id=IssueId(decision_request.issue_id),
-        kind=decision_request.kind,
+        decision=decision,
         seen_score_version=ScoreVersion(decision_request.score_version),
     )
 

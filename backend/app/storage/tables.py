@@ -165,7 +165,7 @@ class StoredTranscriptionRow(TableBase):
 
 
 class ReviewDecisionRow(TableBase):
-    """A row of `review_decisions`, see `app.domain.review_decisions.RecordedDecision`.
+    """A row of `review_decisions`, see `app.domain.review.recorded_decisions.RecordedDecision`.
 
     `decision_number` counts a job's decisions from 1 in the order they were made, which is
     the order a page retry replays accepted edits in. Job and number are the primary key, and

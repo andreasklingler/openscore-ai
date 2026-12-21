@@ -84,7 +84,7 @@ class StoredAcceptedEdits(StoredModel):
     """
 
     format_version: Literal[1]  # change together with CURRENT_SCORE_FORMAT_VERSION
-    edits: tuple[StoredScoreEdit, ...]
+    edits: tuple[StoredScoreEdit, ...] = Field(min_length=1)
 
 
 class _StoredEditsFormat(BaseModel):

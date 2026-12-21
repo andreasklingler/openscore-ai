@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from app.domain.jobs import JobId
 from app.domain.review.decisions import DecisionKind
 from app.domain.review.issue_id import IssueId
-from app.domain.review_decisions import RecordedDecision
+from app.domain.review.recorded_decisions import RecordedDecision
 from app.domain.score_versions import ScoreVersion, ScoreVersionConflictError
 from app.storage.stored_score_edit import (
     edits_from_stored_accepted_edits,
