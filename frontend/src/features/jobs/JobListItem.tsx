@@ -1,5 +1,6 @@
 import type { JobResponse, JobState } from '../../api/apiClient.ts'
 import { reviewPathOfJob } from '../review/reviewPath.ts'
+import { ExportLinks } from '../export/ExportLinks.tsx'
 import { JOB_FAILURE_REASON_LABELS, JOB_STATE_LABELS } from './jobLabels.ts'
 import styles from './JobListItem.module.css'
 import { isJobInProgress, summarizePageProgress } from './jobProgress.ts'
@@ -25,7 +26,7 @@ function describePageProgress(job: JobResponse): string | null {
 
 /**
  * One uploaded PDF: its name, state, failure reason (if it failed), its pages and, once it can
- * be reviewed, a link to the review screen.
+ * be reviewed, a link to the review screen; once reviewed, its download links.
  */
 export function JobListItem({ job }: JobListItemProps) {
   const pageProgressDescription = describePageProgress(job)
@@ -47,6 +48,7 @@ export function JobListItem({ job }: JobListItemProps) {
           Review
         </a>
       )}
+      {job.state === 'reviewed' && <ExportLinks jobId={job.id} />}
     </li>
   )
 }

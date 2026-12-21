@@ -17,8 +17,8 @@ from app.domain.jobs import (
     Job,
     JobId,
     JobState,
-    JobStateConflictError,
     page_numbers_missing_from_score,
+    require_job_state_in,
 )
 from app.domain.review.apply_fix import StaleEditError, apply_suggested_fix
 from app.domain.review.deciding import (
@@ -199,7 +199,7 @@ class ReviewService:
         """
         job_id = issue_decision.job_id
         stored_input = await anyio.to_thread.run_sync(self._load_review_input, job_id)
-        _require_job_state_in(job=stored_input.job, allowed_states=DECIDABLE_JOB_STATES)
+        require_job_state_in(job=stored_input.job, allowed_states=DECIDABLE_JOB_STATES)
         _require_seen_version_is_current(
             seen_score_version=issue_decision.seen_score_version,
             current_version=stored_input.current_version.version,
@@ -244,7 +244,7 @@ class ReviewService:
         page = PageKey(job_id=job_id, page_number=page_number)
         with self._session_factory() as session:
             job = JobRepository(session=session).get_job(job_id)
-            _require_job_state_in(job=job, allowed_states=JOB_STATES_WITH_PAGE_IMAGES)
+            require_job_state_in(job=job, allowed_states=JOB_STATES_WITH_PAGE_IMAGES)
             job_page = PageRepository(session=session).get_page(page)
         image_hash = ContentHash(sha256_hex=job_page.image_sha256)
         return self._file_store.load_page_image(image_hash=image_hash)
@@ -262,7 +262,7 @@ class ReviewService:
         job_id = score_version_key.job_id
         with self._session_factory() as session:
             job = JobRepository(session=session).get_job(job_id)
-            _require_job_state_in(job=job, allowed_states=JOB_STATES_WITH_A_SCORE)
+            require_job_state_in(job=job, allowed_states=JOB_STATES_WITH_A_SCORE)
             saved_version = ScoreVersionRepository(session=session).get_version(
                 job_id=job_id, version=score_version_key.version
             )
@@ -285,7 +285,7 @@ class ReviewService:
         """Load the job, its current score version, missing pages and decisions in one session."""
         with self._session_factory() as session:
             job = JobRepository(session=session).get_job(job_id)
-            _require_job_state_in(job=job, allowed_states=REVIEWABLE_JOB_STATES)
+            require_job_state_in(job=job, allowed_states=REVIEWABLE_JOB_STATES)
             current_version = ScoreVersionRepository(session=session).get_current_version(job_id)
             pages = PageRepository(session=session).list_pages(job_id)
             decisions = ReviewDecisionRepository(session=session).list_decisions(job_id)
@@ -386,10 +386,3 @@ def _require_seen_version_is_current(
             f"{current_version}; reload the review."
         )
         raise ScoreVersionConflictError(message=message)
-
-
-def _require_job_state_in(*, job: Job, allowed_states: frozenset[JobState]) -> None:
-    """Raise `JobStateConflictError` unless the job is in one of `allowed_states`."""
-    if job.state not in allowed_states:
-        message = f"This is not possible while the job is {job.state}."
-        raise JobStateConflictError(message=message)
