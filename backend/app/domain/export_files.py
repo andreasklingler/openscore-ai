@@ -1,6 +1,7 @@
 """The file formats a reviewed job can be downloaded in, and the names of those files."""
 
 import re
+import unicodedata
 from collections.abc import Mapping
 from enum import StrEnum
 from types import MappingProxyType
@@ -42,12 +43,14 @@ def export_file_name(*, upload_file_name: str, export_format: ExportFormat) -> s
         export_format: The format of the file, which picks the extension.
 
     Returns:
-        The upload's name without `.pdf`, with every run of characters other than ASCII
-        letters, digits, `-` and `_` replaced by one `-`, at most 100 characters long, and
-        the format's extension. `score` stands in when nothing safe is left.
+        The upload's name without `.pdf` and accents (`é` becomes `e`), with every run of
+        characters other than ASCII letters, digits, `-` and `_` replaced by one `-`, at most
+        100 characters long, and the format's extension. `score` stands in when nothing safe
+        is left.
     """
     stem = _remove_upload_extension(upload_file_name)
-    safe_stem = UNSAFE_FILE_NAME_CHARACTERS.sub(UNSAFE_CHARACTER_REPLACEMENT, stem)
+    stem_without_accents = _remove_accents(stem)
+    safe_stem = UNSAFE_FILE_NAME_CHARACTERS.sub(UNSAFE_CHARACTER_REPLACEMENT, stem_without_accents)
     shortened_stem = safe_stem[:FILE_NAME_STEM_MAX_LENGTH].strip(UNSAFE_CHARACTER_REPLACEMENT)
     if shortened_stem == "":
         shortened_stem = FALLBACK_FILE_NAME_STEM
@@ -59,3 +62,14 @@ def _remove_upload_extension(upload_file_name: str) -> str:
     if upload_file_name.lower().endswith(UPLOAD_EXTENSION):
         return upload_file_name[: -len(UPLOAD_EXTENSION)]
     return upload_file_name
+
+
+def _remove_accents(text: str) -> str:
+    """Split accented letters into letter and accent, then drop the accents.
+
+    Letters without such a split, like `ß`, stay and are replaced later as unsafe.
+    """
+    decomposed_text = unicodedata.normalize("NFKD", text)
+    return "".join(
+        character for character in decomposed_text if not unicodedata.combining(character)
+    )

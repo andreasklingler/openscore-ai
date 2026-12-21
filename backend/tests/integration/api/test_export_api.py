@@ -13,6 +13,7 @@ from app.domain.score.score import Score
 from app.main import create_app
 from tests.integration.api.stored_jobs import StoredJobs, read_error_code
 from tests.sample_scores import score_with_a_tie_into_a_rest, smallest_score
+from tests.unit.exporters.music21_reader import read_back_midi
 
 JOBS_URL = "/api/v1/jobs"
 UNKNOWN_JOB_ID = "00000000-0000-4000-8000-000000000099"
@@ -121,3 +122,17 @@ def test_export_of_a_score_with_a_second_staff_is_not_supported_yet(
 
     assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
     assert read_error_code(response.content) is ErrorCode.UNSUPPORTED_SCORE_FOR_EXPORT
+
+
+def test_midi_export_plays_at_the_configured_tempo_and_sound(
+    app_settings: AppSettings, stored_jobs: StoredJobs
+) -> None:
+    violin_settings = app_settings.model_copy(update={"midi_tempo": 60, "midi_program": 40})
+    client = TestClient(create_app(settings=violin_settings))
+    job = create_reviewed_job(stored_jobs=stored_jobs, score=score_with_a_tie_into_a_rest())
+
+    response = client.get(f"{JOBS_URL}/{job.id}/export/midi")
+
+    read_back = read_back_midi(response.content)
+    assert read_back.tempos == (60.0,)
+    assert set(read_back.midi_programs) == {40}

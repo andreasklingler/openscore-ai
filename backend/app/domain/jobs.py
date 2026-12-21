@@ -216,3 +216,10 @@ class JobStateConflictError(OpenScoreError):
 
     error_code = ErrorCode.JOB_STATE_CONFLICT
     http_status = HTTPStatus.CONFLICT
+
+
+def require_job_state_in(*, job: Job, allowed_states: frozenset[JobState]) -> None:
+    """Raise `JobStateConflictError` unless the job is in one of `allowed_states`."""
+    if job.state not in allowed_states:
+        message = f"This is not possible while the job is {job.state}."
+        raise JobStateConflictError(message=message)

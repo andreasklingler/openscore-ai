@@ -8,13 +8,16 @@ from typing import assert_never
 
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.domain.jobs import JobId, JobState, JobStateConflictError
+from app.domain.export_files import ExportFormat, export_file_name
+from app.domain.jobs import JobId, JobState, require_job_state_in
 from app.domain.score.score import Score
-from app.exporters.export_files import ExportFormat, export_file_name
 from app.exporters.midi_settings import MidiSettings
 from app.exporters.music21_export import midi_from_score, musicxml_from_score
 from app.storage.job_repository import JobRepository
 from app.storage.score_version_repository import ScoreVersionRepository
+
+EXPORTABLE_JOB_STATES = frozenset({JobState.REVIEWED})
+"""States in which a job can be downloaded: only after the review is finished."""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -70,9 +73,7 @@ class ExportService:
         """Load the job's upload name and last score version; the job must be `reviewed`."""
         with self._session_factory() as session:
             job = JobRepository(session=session).get_job(job_id)
-            if job.state is not JobState.REVIEWED:
-                message = f"Only a reviewed job can be exported; this job is {job.state}."
-                raise JobStateConflictError(message=message)
+            require_job_state_in(job=job, allowed_states=EXPORTABLE_JOB_STATES)
             last_version = ScoreVersionRepository(session=session).get_current_version(job_id)
         return _ReviewedScore(upload_file_name=job.upload_file_name, score=last_version.score)
 

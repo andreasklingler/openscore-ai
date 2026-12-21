@@ -1,6 +1,6 @@
 import pytest
 
-from app.exporters.export_files import ExportFormat, export_file_name
+from app.domain.export_files import ExportFormat, export_file_name
 
 
 @pytest.mark.parametrize(
@@ -19,7 +19,8 @@ def test_file_name_replaces_the_pdf_extension_with_the_format_extension(
     ("upload_file_name", "expected_file_name"),
     [
         ("Ave verum (alto).pdf", "Ave-verum-alto.musicxml"),
-        ("étude_no_2.PDF", "tude_no_2.musicxml"),
+        ("étude_no_2.PDF", "etude_no_2.musicxml"),
+        ("Größe.pdf", "Gro-e.musicxml"),
         ('a"b;c.pdf', "a-b-c.musicxml"),
         ("scan.pdf.pdf", "scan-pdf.musicxml"),
         ("notes", "notes.musicxml"),
@@ -35,7 +36,7 @@ def test_file_name_keeps_only_letters_digits_dashes_and_underscores(
     assert file_name == expected_file_name
 
 
-@pytest.mark.parametrize("upload_file_name", ["?.pdf", ".pdf", "äöü.pdf", ""])
+@pytest.mark.parametrize("upload_file_name", ["?.pdf", ".pdf", "ßß.pdf", "東京.pdf", ""])
 def test_file_name_falls_back_to_score_when_nothing_safe_is_left(upload_file_name: str) -> None:
     file_name = export_file_name(upload_file_name=upload_file_name, export_format=ExportFormat.MIDI)
 

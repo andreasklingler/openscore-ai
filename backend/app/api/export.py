@@ -7,13 +7,12 @@ from uuid import UUID
 
 from fastapi import APIRouter, Response
 
-from app.api.review import MUSICXML_MEDIA_TYPE
+from app.api.media_types import MIDI_MEDIA_TYPE, MUSICXML_MEDIA_TYPE
+from app.domain.export_files import ExportFormat
 from app.domain.jobs import JobId
-from app.exporters.export_files import ExportFormat
 from app.services.export_service import ExportedFile, ExportService
 
 EXPORT_PATH = "/api/v1/jobs/{job_id}/export/{export_format}"
-MIDI_MEDIA_TYPE = "audio/midi"
 MEDIA_TYPES: Mapping[ExportFormat, str] = MappingProxyType(
     {
         ExportFormat.MUSICXML: MUSICXML_MEDIA_TYPE,
