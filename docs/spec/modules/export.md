@@ -92,3 +92,6 @@ even where a measure was read with too few notes.
 - MIDI measure starts follow each part's own time signatures. Where a time
   signature was read in one part but not in another, the parts drift apart
   until the reviewer fixes it.
+- All MIDI tracks share one channel. Where two parts sing the same pitch at the
+  same time, a player that merges tracks by channel may end the longer note
+  early. One channel per track (without channel 10, percussion) would avoid it.

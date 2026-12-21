@@ -163,9 +163,9 @@ def _music21_score_with_metadata(score: Score) -> music21_stream.Score:
     score_metadata = music21_metadata.Metadata()
     score_metadata.title = UNKNOWN_TEXT if score.title is None else score.title
     score_metadata.composer = UNKNOWN_TEXT if score.composer is None else score.composer
-    if score.date_text is not None:
+    if score.date_text:
         # Not `dateCreated`: music21 parses it and rewrites dates, e.g. "1891" as "1891/--/--".
-        score_metadata.addCustom(DATE_TEXT_FIELD_NAME, score.date_text)
+        score_metadata.addCustom(name=DATE_TEXT_FIELD_NAME, value=score.date_text)
     music21_score = music21_stream.Score()
     music21_score.metadata = score_metadata
     return music21_score

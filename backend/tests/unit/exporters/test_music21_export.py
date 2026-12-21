@@ -13,6 +13,7 @@ from app.domain.score.signatures import Clef, KeySignature, StaffClef, TimeSigna
 from app.exporters.export_errors import UnsupportedScoreForExportError
 from app.exporters.midi_settings import MidiSettings
 from app.exporters.music21_export import midi_from_score, musicxml_from_score
+from app.exporters.title_credits import COMPOSER_PLACEMENT
 from tests.unit.exporters.music21_reader import (
     ReadBackEvent,
     ReadBackMidiNote,
@@ -440,8 +441,23 @@ def test_date_is_written_into_the_identification_as_on_the_sheet(date_text: str)
     assert date_field.text == date_text
 
 
-def test_score_without_title_composer_and_date_has_no_credits() -> None:
-    musicxml = musicxml_from_score(melody_score())
+def test_credit_is_written_at_its_place_on_the_first_page() -> None:
+    musicxml = musicxml_from_score(replace(melody_score(), composer="Anonymous"))
+
+    root = ElementTree.fromstring(musicxml)  # noqa: S314 - our own exporter's output
+    credit = root.find("credit")
+    assert credit is not None
+    assert credit.get("page") == "1"
+    credit_words = credit.find("credit-words")
+    assert credit_words is not None
+    assert credit_words.get("default-x") == str(COMPOSER_PLACEMENT.x_in_tenths)
+    assert credit_words.get("default-y") == str(COMPOSER_PLACEMENT.y_in_tenths)
+    assert credit_words.get("halign") == COMPOSER_PLACEMENT.alignment.value
+
+
+@pytest.mark.parametrize("date_text", [None, ""])
+def test_score_without_title_composer_and_date_has_no_credits(date_text: str | None) -> None:
+    musicxml = musicxml_from_score(replace(melody_score(), date_text=date_text))
 
     assert b"<credit" not in musicxml
     assert b"<miscellaneous" not in musicxml
