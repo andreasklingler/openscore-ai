@@ -160,6 +160,7 @@ class StoredTranscriptionRow(TableBase):
     prompt_version: Mapped[str] = mapped_column(String(PROMPT_VERSION_MAX_LENGTH))
     schema_version: Mapped[int]
     reasoning_effort: Mapped[str | None] = mapped_column(String(REASONING_EFFORT_MAX_LENGTH))
+    layout_hint_sha256: Mapped[str | None] = mapped_column(String(SHA256_HEX_LENGTH))
     output_json: Mapped[str] = mapped_column(Text)
     called_at: Mapped[datetime] = mapped_column(UtcDateTime)
     input_tokens: Mapped[int]
