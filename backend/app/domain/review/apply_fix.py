@@ -146,7 +146,10 @@ def _event_from_reading(*, old_event: Event, reading: EventReading) -> Event:
 
 
 def _confirmed_provenance(old_provenance: Provenance) -> Provenance:
-    """Keep where the event was read; drop the alternatives, which were for the old reading."""
+    """Keep where the event was read; drop the alternatives, which were for the old reading.
+
+    `replace` on purpose: page, box, system number and origin (also `padded`) carry over.
+    """
     return replace(old_provenance, confidence=CONFIRMED_CONFIDENCE, alternative_readings=())
 
 

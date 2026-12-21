@@ -132,11 +132,12 @@ def test_v2_fields_are_stored_when_set() -> None:
 
 
 def test_unknown_origin_is_rejected() -> None:
-    stored_score = stored_score_from_score(score_with_v2_fields())
-    json_text = stored_score.model_dump_json().replace('"padded"', '"guessed"')
+    stored_json = json.loads(stored_score_from_score(score_with_v2_fields()).model_dump_json())
+    padded_measure = stored_json["parts"][0]["measures"][1]
+    padded_measure["provenance"]["origin"] = "guessed"
 
     with pytest.raises(ValidationError, match="origin"):
-        stored_score_from_json(json_text)
+        stored_score_from_json(json.dumps(stored_json))
 
 
 def test_unknown_format_version_is_rejected_before_the_rest_is_read() -> None:

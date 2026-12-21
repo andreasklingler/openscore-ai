@@ -10,9 +10,8 @@ const METADATA_SEPARATOR = ' · '
  * in that order, leaving out what is not known. `null` when nothing is known.
  */
 export function scoreMetadataLine({ title, composer, date_text }: ScoreMetadata): string | null {
-  const knownValues = [title, composer, date_text].filter(
-    (value): value is string => value !== null && value.trim() !== '',
-  )
+  const trimmedValues = [title, composer, date_text].map((value) => value?.trim() ?? '')
+  const knownValues = trimmedValues.filter((value) => value !== '')
   if (knownValues.length === 0) {
     return null
   }
