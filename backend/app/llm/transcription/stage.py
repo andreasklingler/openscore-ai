@@ -14,6 +14,7 @@ from datetime import UTC, datetime
 from pydantic import ValidationError
 
 from app.domain.jobs import JobId
+from app.domain.layout import PageLayout
 from app.domain.score.provenance import FIRST_PAGE_NUMBER
 from app.domain.validation import require_at_least
 from app.llm.call_provenance import LlmCallProvenance
@@ -32,6 +33,10 @@ from app.llm.errors import (
     TransientLlmError,
 )
 from app.llm.prompt_files import load_prompt_instructions
+from app.llm.transcription.multi_staff_output_schema import (
+    MULTI_STAFF_SCHEMA_NAME,
+    multi_staff_page_json_schema,
+)
 from app.llm.transcription.output_schema import (
     PAGE_TRANSCRIPTION_SCHEMA_NAME,
     PAGE_TRANSCRIPTION_SCHEMA_VERSION,
@@ -42,12 +47,17 @@ from app.llm.transcription.page_conversion import (
     UnconvertibleAiOutputError,
     require_ai_output_converts,
 )
+from app.llm.transcription.page_layout_hint import layout_hint_from_page_layout
 from app.llm.transcription.settings import TranscriptionSettings
 from app.llm.transcription.sheet_budget import SheetBudget
 
 logger = logging.getLogger(__name__)
 
 TRANSCRIPTION_PROMPT_VERSION = PromptVersion("transcription/v2")
+MULTI_STAFF_PROMPT_VERSION = PromptVersion("transcription/v3")
+"""The prompt for several staves per system, with output schema version 3. Not live until the
+pipeline switches to parts."""
+
 FIRST_ATTEMPT_NUMBER = 1
 SUCCESS_OUTCOME = "success"
 INVALID_OUTPUT_OUTCOME = "invalid_output"
@@ -64,6 +74,9 @@ class PageTranscriptionRequest:
             a log.
         settings: Model, parameters and limits.
         budget: The sheet's token budget, asked before and updated after every attempt.
+        page_layout: The systems and staves image analysis found, or None to read the page
+            without a layout hint. Only `multi_staff_llm_request_for_page` uses it; the live
+            single-staff prompt takes no layout.
     """
 
     job_id: JobId
@@ -71,6 +84,7 @@ class PageTranscriptionRequest:
     page_image_png: bytes = field(repr=False)
     settings: TranscriptionSettings
     budget: SheetBudget
+    page_layout: PageLayout | None = None
 
     def __post_init__(self) -> None:
         """Check that the page number is counted from 1."""
@@ -164,6 +178,35 @@ def llm_request_for_page(*, page_request: PageTranscriptionRequest) -> LlmReques
         max_output_tokens=settings.max_output_tokens,
         timeout_seconds=settings.timeout_seconds,
     )
+
+
+def multi_staff_llm_request_for_page(*, page_request: PageTranscriptionRequest) -> LlmRequest:
+    """Build the request for a page of several staves per system, with its layout if known.
+
+    Built beside `llm_request_for_page`, which stays live until the pipeline switches to parts.
+    """
+    settings = page_request.settings
+    return LlmRequest(
+        model=settings.model,
+        temperature=settings.temperature,
+        reasoning_effort=settings.reasoning_effort,
+        prompt_version=MULTI_STAFF_PROMPT_VERSION,
+        instructions=multi_staff_instructions(page_layout=page_request.page_layout),
+        page_image=LlmImage(media_type=ImageMediaType.PNG, data=page_request.page_image_png),
+        output_schema_name=MULTI_STAFF_SCHEMA_NAME,
+        output_json_schema=multi_staff_page_json_schema(),
+        max_output_tokens=settings.max_output_tokens,
+        timeout_seconds=settings.timeout_seconds,
+    )
+
+
+def multi_staff_instructions(*, page_layout: PageLayout | None) -> str:
+    """Return the multi-staff prompt, followed by the layout hint when there is a usable layout."""
+    prompt = load_prompt_instructions(prompt_version=MULTI_STAFF_PROMPT_VERSION)
+    layout_hint = layout_hint_from_page_layout(page_layout=page_layout)
+    if layout_hint is None:
+        return prompt
+    return f"{prompt}\n{layout_hint}\n"
 
 
 def retry_delay_seconds(*, retry_number: int, base_delay_seconds: float) -> float:

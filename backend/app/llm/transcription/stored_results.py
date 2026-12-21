@@ -5,13 +5,19 @@ on a hit turns the record back into a `StoredTranscription`. After a new call it
 result into a record and saves it. See "What is stored" in docs/spec/modules/transcription.md.
 """
 
+from dataclasses import dataclass
+
 from app.domain.content_hash import ContentHash
+from app.domain.layout import PageLayout
 from app.domain.stored_transcriptions import TranscriptionCacheKey, TranscriptionRecord
 from app.llm.call_provenance import LlmCallProvenance
 from app.llm.client import LlmProvider, PromptVersion, ReasoningEffort
+from app.llm.transcription.multi_staff_output_schema import MULTI_STAFF_SCHEMA_VERSION
 from app.llm.transcription.output_schema import PAGE_TRANSCRIPTION_SCHEMA_VERSION
+from app.llm.transcription.page_layout_hint import layout_hint_hash
 from app.llm.transcription.settings import TranscriptionSettings
 from app.llm.transcription.stage import (
+    MULTI_STAFF_PROMPT_VERSION,
     TRANSCRIPTION_PROMPT_VERSION,
     StoredTranscription,
     page_output_from_text,
@@ -24,6 +30,19 @@ class StoredResultMismatchError(ValueError):
     Both mean a caller bug: a result is stored under the key it was asked with, and records
     are only looked up with the current schema version.
     """
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class PageImageWithLayout:
+    """The page a multi-staff reading is asked for: its image and the layout sent with it.
+
+    Attributes:
+        image_hash: The content hash of the page image.
+        page_layout: The layout the prompt states, or None when the page is read without one.
+    """
+
+    image_hash: ContentHash
+    page_layout: PageLayout | None
 
 
 def transcription_cache_key(
@@ -44,6 +63,31 @@ def transcription_cache_key(
         prompt_version=TRANSCRIPTION_PROMPT_VERSION,
         schema_version=PAGE_TRANSCRIPTION_SCHEMA_VERSION,
         reasoning_effort=reasoning_effort_name(reasoning_effort=settings.reasoning_effort),
+    )
+
+
+def multi_staff_cache_key(
+    *, page: PageImageWithLayout, settings: TranscriptionSettings, provider: LlmProvider
+) -> TranscriptionCacheKey:
+    """Build the key of reading this page with the multi-staff prompt, schema and layout hint.
+
+    Built beside `transcription_cache_key`, which stays live until the pipeline switches to
+    parts. Reading a page and retrying one must both use this key from then on.
+
+    Args:
+        page: The page image and the layout stated in the prompt.
+        settings: The model, temperature and reasoning effort the stage will send.
+        provider: The provider of the client the stage will call.
+    """
+    return TranscriptionCacheKey(
+        image_hash=page.image_hash,
+        provider=provider.value,
+        model=settings.model,
+        temperature=settings.temperature,
+        prompt_version=MULTI_STAFF_PROMPT_VERSION,
+        schema_version=MULTI_STAFF_SCHEMA_VERSION,
+        reasoning_effort=reasoning_effort_name(reasoning_effort=settings.reasoning_effort),
+        layout_hint_hash=layout_hint_hash(page_layout=page.page_layout),
     )
 
 
@@ -112,7 +156,8 @@ def _require_result_matches_key(
 ) -> None:
     """Raise `StoredResultMismatchError` naming each part where result and key differ.
 
-    The temperature is not in the provenance, so it cannot be compared.
+    The temperature, reasoning effort and layout hint are not in the provenance, so they cannot
+    be compared.
     """
     provenance = result.provenance
     result_and_key_parts = {
