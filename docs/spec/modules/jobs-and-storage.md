@@ -67,7 +67,8 @@ the image hashes, which would make stored AI results miss and cost new calls.
 - **Tokens used** per job are added after every AI attempt, failed ones too, so
   the sheet budget holds across crashes and retries.
 - **Accepted edits** are stored as a Pydantic `StoredScoreEdit` union, so page
-  retries can replay exactly what was accepted.
+  retries can replay exactly what was accepted. The stored accepted edits carry
+  the score format version and follow the same upgrade rules.
 - **Score format version**: the score JSON carries its own version, because
   Alembic doesn't migrate JSON contents. Old versions get a named upgrade
   function when the format changes.
