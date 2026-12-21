@@ -43,3 +43,16 @@ describe('App on a review address', () => {
     expect(screen.getByRole('link', { name: 'Back to uploads' })).toHaveAttribute('href', '/')
   })
 })
+
+describe('App start page', () => {
+  it('shows the top bar outside the main area', async () => {
+    stubFetchWithResponses([{ status: 200, body: { jobs: [], status: 'ok' } }])
+
+    renderWithQueryClient(<App />)
+
+    expect(screen.getByRole('banner')).toHaveTextContent('Backend status:')
+    expect(screen.getByRole('main')).not.toContainElement(screen.getByRole('banner'))
+    expect(screen.getByRole('heading', { level: 1, name: 'OpenScore AI' })).toBeInTheDocument()
+    expect(await screen.findByText('No uploads yet.')).toBeInTheDocument()
+  })
+})

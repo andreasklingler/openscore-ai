@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { stubFetchWithResponses } from '../../testing/fakeFetch.ts'
 import { renderWithQueryClient } from '../../testing/renderWithQueryClient.tsx'
 import { sampleJob, samplePage } from '../../testing/sampleJobs.ts'
+import { formatUploadTime } from './jobCardText.ts'
 import { JobList } from './JobList.tsx'
 import { JOB_POLL_INTERVAL_MILLISECONDS } from './useJobs.ts'
 
@@ -183,4 +184,41 @@ describe('JobList download links', () => {
       expect(screen.queryByRole('list', { name: 'Downloads' })).not.toBeInTheDocument()
     },
   )
+})
+
+describe('JobList cards', () => {
+  it('shows the page count and upload time under the file name', async () => {
+    const job = sampleJob({ page_count: 2, created_at: '2026-12-20T12:00:00Z' })
+    stubFetchWithResponses([{ status: 200, body: { jobs: [job] } }])
+
+    renderWithQueryClient(<JobList />)
+
+    expect(
+      await screen.findByText(`2 pages · uploaded ${formatUploadTime(job.created_at)}`),
+    ).toBeInTheDocument()
+  })
+
+  it('shows no progress text once the job is no longer in progress', async () => {
+    const job = sampleJob({ state: 'ready_for_review' })
+    stubFetchWithResponses([{ status: 200, body: { jobs: [job] } }])
+
+    renderWithQueryClient(<JobList />)
+
+    await screen.findByText('Ready for review')
+    expect(screen.queryByText(/pages done/)).not.toBeInTheDocument()
+  })
+
+  it('shows a failed job without its pages', async () => {
+    const job = sampleJob({
+      state: 'failed',
+      failure_reason: 'all_pages_failed',
+      pages: [samplePage({ page_number: 1, status: 'failed', failure_reason: 'refused' })],
+    })
+    stubFetchWithResponses([{ status: 200, body: { jobs: [job] } }])
+
+    renderWithQueryClient(<JobList />)
+
+    expect(await screen.findByText('No page could be read.')).toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: 'Pages' })).not.toBeInTheDocument()
+  })
 })

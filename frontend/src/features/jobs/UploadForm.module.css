@@ -1,12 +1,61 @@
 .form {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  align-items: center;
+  flex-direction: column;
+  gap: var(--space-4);
 }
 
-.error {
-  flex-basis: 100%;
-  margin: 0;
-  color: var(--color-bad);
+.dropZone {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  align-items: center;
+  padding: var(--space-8) var(--space-6);
+  border: 1.5px dashed var(--color-control-line);
+  border-radius: var(--radius);
+  background-color: var(--color-surface);
+  text-align: center;
+}
+
+.dropZone[data-file-dragged-over='true'] {
+  border-color: var(--color-accent);
+  background-color: var(--color-accent-soft);
+}
+
+.icon {
+  color: var(--color-muted);
+}
+
+.label {
+  font-weight: var(--font-weight-strong);
+}
+
+/* Visually hidden but still in the page, so its label and the picker keep working. */
+.fileInput {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+  justify-content: center;
+  margin-top: var(--space-2);
+}
+
+.fileName {
+  overflow-wrap: anywhere;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
 }
