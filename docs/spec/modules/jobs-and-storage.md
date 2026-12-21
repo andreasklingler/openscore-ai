@@ -81,7 +81,7 @@ the image hashes, which would make stored AI results miss and cost new calls.
 flowchart TD
     poll[Every 2 seconds:<br/>claim work]
     prepare[preparing:<br/>render pages]
-    read[transcribing:<br/>read pages one at a time]
+    read[transcribing:<br/>read up to 3 pages at once]
     assemble[Assemble, save version 1,<br/>set ready_for_review]
     retry[Page retry:<br/>read page, re-assemble,<br/>replay accepted edits]
 
@@ -93,7 +93,7 @@ flowchart TD
   `preparing`, or a page from `retry_queued` to `reading`. Nothing runs twice.
   A queued page retry is claimed before an uploaded job.
 - **Page progress:** pages start `pending`, become `reading` while their call
-  runs, then `ok` or `failed`.
+  runs, then `ok` or `failed`. Several pages can be `reading` at once.
 - **Idempotent steps:** pages are upserted on (job, page number); saving
   version 1 and setting `ready_for_review` happen in one transaction.
 - **Crash recovery** on worker start:

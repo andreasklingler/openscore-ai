@@ -126,8 +126,9 @@ classDiagram
 - `SheetBudget` is a protocol (`has_tokens_left()`, `record_usage(usage)`), so
   the worker decides where the count lives (tokens used per job in the
   database). `InMemorySheetBudget(token_limit, tokens_already_used)` counts in
-  memory. An attempt may start while any token is left, so the last attempt
-  can overshoot by one call; the limit stops runaway costs, it is no exact cap.
+  memory. An attempt may start while any token is left, so every call running
+  when the limit is reached can overshoot it: up to one call per page read at
+  once. The limit stops runaway costs, it is no exact cap.
 - `StoredTranscription`: output, schema version, `LlmCallProvenance` (in
   `llm/call_provenance.py`, shared by all stages). Its tokens are those of the
   successful attempt; failed attempts count in the budget.
@@ -142,7 +143,38 @@ classDiagram
   `TRANSCRIPTION_MAX_OUTPUT_TOKENS` (32000, reasoning tokens included),
   `TRANSCRIPTION_TIMEOUT_SECONDS` (300), `TRANSCRIPTION_MAX_ATTEMPTS` (3),
   `TRANSCRIPTION_RETRY_BASE_DELAY_SECONDS` (2), `SHEET_TOKEN_LIMIT` (800000),
+  `TRANSCRIPTION_PARALLEL_PAGES` (3, see
+  [reading pages in parallel](#reading-pages-in-parallel)),
   `PAGE_RETRY_TOKEN_LIMIT` (120000, see [retrying a page](review.md#retrying-a-page)).
+
+## Reading pages in parallel
+
+`transcribe_sheet_pages` reads up to `SheetTranscriptionRequest.parallel_pages`
+pages of a sheet at once (`OPENSCORE_TRANSCRIPTION_PARALLEL_PAGES`, default 3;
+1 reads page by page). Jobs still run one after the other.
+
+```mermaid
+flowchart LR
+    pages[/Pages in order/]
+    same_image[Wait while the same<br/>image is being read]
+    place[Wait for one of<br/>3 places]
+    read[Read page:<br/>stored result or AI]
+    results[/Results in page order/]
+
+    pages --> same_image --> place --> read --> results
+```
+
+- A finished page frees its place at once, so a slow page doesn't hold up the
+  others. Progress and stored results stay per page, and the results come back
+  in the order requested.
+- Pages with the same image are read one after the other, so the second one uses
+  the stored result instead of paying twice.
+- A page keeps its place while it waits before a retry, so a busy provider gets
+  fewer calls, not more.
+- A page that can't be read fails alone. An unexpected error cancels the pages
+  still being read and fails the job; answers already received are stored.
+- Code: `services/parallel_page_reading.py`, called by
+  `services/sheet_transcription.py`.
 
 ## Output schema
 
@@ -431,6 +463,5 @@ one page never ends the job.
 - Automatic fallback to a stronger model for hard pages: decided once we have
   measured the models on the evaluation set.
 
-Decided for v1 (Andreas, 2026-12-20): pages are read one at a time, which
-keeps the code and the budget check simple; parallel reading later is a change
-in the service only. No Batch API.
+Decided (Andreas, 2026-12-21): pages are [read in parallel](#reading-pages-in-parallel).
+This replaces the v1 decision to read one page at a time. No Batch API.
