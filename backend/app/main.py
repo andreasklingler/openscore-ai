@@ -18,7 +18,7 @@ from app.core.logging_setup import configure_logging
 from app.exporters.midi_settings import midi_settings_from_app_settings
 from app.services.export_service import ExportService
 from app.services.job_service import JobService
-from app.services.review_service import ReviewService, rule_check_settings_from_app_settings
+from app.services.review_service import ReviewService, review_check_settings_from_app_settings
 from app.storage.database import create_database_engine, create_session_factory
 from app.storage.file_store import FileStore
 
@@ -76,7 +76,7 @@ def create_services(*, settings: AppSettings) -> AppServices:
     review_service = ReviewService(
         session_factory=session_factory,
         file_store=file_store,
-        rule_check_settings=rule_check_settings_from_app_settings(settings),
+        check_settings=review_check_settings_from_app_settings(settings),
     )
     export_service = ExportService(
         session_factory=session_factory,

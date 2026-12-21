@@ -98,9 +98,10 @@ and the frontend types are generated from the OpenAPI schema
   provenance; none for page and score issues and for a part target),
   `suggested_action` (`fix`, `retry_page` or none) and `fix_description`. The
   fix's edits are never sent.
-- Issues are not stored. `GET /review` re-runs the rule checks on the current
-  version; they are pure and fast. Only score versions and decisions are
-  stored.
+- Issues are not stored. `GET /review` re-runs the rule checks and the
+  [note head check](note-head-check.md) on the current version; the rule checks
+  are pure and fast, and the note head check reads analyzed page images from an
+  in-memory cache. Only score versions and decisions are stored.
 
 ### Types and errors
 

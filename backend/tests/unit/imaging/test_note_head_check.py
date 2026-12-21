@@ -1,0 +1,261 @@
+from dataclasses import replace
+
+import pytest
+
+from app.domain.review.apply_fix import apply_suggested_fix
+from app.domain.review.edits import ReplaceEvent
+from app.domain.review.issue_order import open_issues_in_review_order
+from app.domain.review.issues import ReviewIssue, SuggestedFix
+from app.domain.score.element_id import element_id_from_text
+from app.domain.score.events import Note
+from app.domain.score.pitch import Pitch, Step
+from app.domain.score.provenance import BoundingBox, NoteReading, Provenance
+from app.domain.score.score import Score
+from app.domain.score.signatures import Clef, KeySignature, StaffClef
+from app.imaging.note_head_check import (
+    NOTE_HEAD_CHECK_NAME,
+    NoteHeadCheckSettings,
+    NoteHeadFinding,
+    NoteHeadPositionLayer,
+    finding_of_measurement,
+    pixel_box_on_page,
+)
+from app.imaging.note_heads import PixelBox
+from app.imaging.page_analysis import AnalyzedPage
+from app.imaging.staff_lines import find_staves
+from tests.unit.domain.review.rule_checks.score_builders import measure_with_events, score_of
+from tests.unit.domain.sample_elements import QUARTER
+from tests.unit.imaging.synthetic_pages import (
+    DrawnNote,
+    DrawnStaff,
+    blank_page,
+    draw_note,
+    draw_staff,
+    ink_of,
+)
+
+SETTINGS = NoteHeadCheckSettings()
+STAFF = DrawnStaff(top_line_y=200)
+NOTE_ID = "P1-pg1-m1-v1-e1"
+D4 = Pitch(step=Step.D, alteration=0, octave=4)
+E4 = Pitch(step=Step.E, alteration=0, octave=4)
+F4 = Pitch(step=Step.F, alteration=0, octave=4)
+
+
+def page_with_one_note(*, position: float) -> tuple[AnalyzedPage, PixelBox]:
+    """A page with one hollow note head at a staff position."""
+    page = blank_page()
+    draw_staff(page=page, staff=STAFF)
+    box = draw_note(
+        page=page, staff=STAFF, note=DrawnNote(x=500, position=position, is_hollow=True)
+    )
+    ink = ink_of(page)
+    return AnalyzedPage(ink=ink, staves=find_staves(ink)), box
+
+
+def relative_box(*, box: PixelBox, page: AnalyzedPage) -> BoundingBox:
+    page_height, page_width = page.ink.shape
+    return BoundingBox(
+        x0=box.left / page_width,
+        y0=box.top / page_height,
+        x1=box.right / page_width,
+        y1=box.bottom / page_height,
+    )
+
+
+def score_with_one_note(
+    *, pitch: Pitch, bounding_box: BoundingBox, key_signature: KeySignature | None = None
+) -> Score:
+    note = Note(
+        element_id=element_id_from_text(NOTE_ID),
+        pitch=pitch,
+        duration=QUARTER,
+        provenance=Provenance(page_number=1, bounding_box=bounding_box, confidence=0.9),
+    )
+    measure = replace(
+        measure_with_events(index=0, events=(note,)), printed_key_signature=key_signature
+    )
+    return score_of(measure)
+
+
+def issues_for(*, pitch: Pitch, head_position: float) -> tuple[ReviewIssue, ...]:
+    page, box = page_with_one_note(position=head_position)
+    score = score_with_one_note(pitch=pitch, bounding_box=relative_box(box=box, page=page))
+    layer = NoteHeadPositionLayer(settings=SETTINGS, pages={1: page})
+    return layer.issues_of_score(score)
+
+
+def suggested_pitch(issue: ReviewIssue) -> Pitch:
+    fix = issue.suggested_action
+    assert isinstance(fix, SuggestedFix)
+    (edit,) = fix.edits
+    assert isinstance(edit, ReplaceEvent)
+    assert isinstance(edit.replacement, NoteReading)
+    return edit.replacement.pitch
+
+
+def test_note_whose_head_fits_its_pitch_is_not_flagged() -> None:
+    assert issues_for(pitch=E4, head_position=0) == ()
+
+
+def test_head_on_another_line_is_flagged_with_the_measured_pitch() -> None:
+    (issue,) = issues_for(pitch=D4, head_position=0)
+
+    assert issue.check_name == NOTE_HEAD_CHECK_NAME
+    assert str(issue.target_id) == NOTE_ID
+    assert issue.page_number == 1
+    assert "sits where E4 is written" in issue.message
+    assert suggested_pitch(issue) == E4
+
+
+def test_head_between_two_positions_suggests_the_neighbour() -> None:
+    (issue,) = issues_for(pitch=D4, head_position=-0.5)
+
+    assert "between two lines or spaces" in issue.message
+    assert suggested_pitch(issue) == E4
+
+
+def test_suggested_pitch_takes_the_alteration_from_the_key_signature() -> None:
+    page, box = page_with_one_note(position=4)
+    a4 = Pitch(step=Step.A, alteration=0, octave=4)
+    score = score_with_one_note(
+        pitch=a4,
+        bounding_box=relative_box(box=box, page=page),
+        key_signature=KeySignature(fifths=-1),
+    )
+
+    (issue,) = NoteHeadPositionLayer(settings=SETTINGS, pages={1: page}).issues_of_score(score)
+
+    assert suggested_pitch(issue) == Pitch(step=Step.B, alteration=-1, octave=4)
+
+
+def test_clef_in_force_decides_the_suggested_pitch() -> None:
+    page, box = page_with_one_note(position=0)
+    score = score_with_one_note(pitch=D4, bounding_box=relative_box(box=box, page=page))
+    first_measure = score.parts[0].measures[0]
+    octave_down_measure = replace(
+        first_measure,
+        printed_clefs=(StaffClef(staff_number=1, clef=Clef.TREBLE_OCTAVE_DOWN),),
+    )
+    octave_down_score = score_of(octave_down_measure)
+
+    (issue,) = NoteHeadPositionLayer(settings=SETTINGS, pages={1: page}).issues_of_score(
+        octave_down_score
+    )
+
+    assert suggested_pitch(issue) == Pitch(step=Step.E, alteration=0, octave=3)
+
+
+def test_note_on_a_page_without_an_image_is_skipped() -> None:
+    page, box = page_with_one_note(position=0)
+    score = score_with_one_note(pitch=D4, bounding_box=relative_box(box=box, page=page))
+
+    assert NoteHeadPositionLayer(settings=SETTINGS, pages={}).issues_of_score(score) == ()
+
+
+def test_note_whose_box_holds_no_head_is_skipped() -> None:
+    page, _ = page_with_one_note(position=0)
+    empty_box = BoundingBox(x0=0.8, y0=0.3, x1=0.85, y1=0.5)
+    score = score_with_one_note(pitch=D4, bounding_box=empty_box)
+
+    assert NoteHeadPositionLayer(settings=SETTINGS, pages={1: page}).issues_of_score(score) == ()
+
+
+def test_issue_keeps_its_id_whatever_the_pitch() -> None:
+    (issue_for_d4,) = issues_for(pitch=D4, head_position=-0.5)
+    (issue_for_f4,) = issues_for(pitch=F4, head_position=0)
+
+    assert issue_for_d4.issue_id == issue_for_f4.issue_id
+
+
+@pytest.mark.parametrize("head_position", [0, -0.5])
+def test_no_issue_stays_open_after_accepting_the_fix(head_position: float) -> None:
+    page, box = page_with_one_note(position=head_position)
+    score = score_with_one_note(pitch=D4, bounding_box=relative_box(box=box, page=page))
+    layer = NoteHeadPositionLayer(settings=SETTINGS, pages={1: page})
+    (issue,) = layer.issues_of_score(score)
+    fix = issue.suggested_action
+    assert isinstance(fix, SuggestedFix)
+
+    fixed_score = apply_suggested_fix(score=score, fix=fix)
+    open_issues = open_issues_in_review_order(
+        issues=layer.issues_of_score(fixed_score), decided_issue_ids=frozenset({issue.issue_id})
+    )
+
+    assert open_issues == ()
+
+
+def test_no_issue_stays_open_after_keeping_the_reading() -> None:
+    page, box = page_with_one_note(position=0)
+    score = score_with_one_note(pitch=D4, bounding_box=relative_box(box=box, page=page))
+    layer = NoteHeadPositionLayer(settings=SETTINGS, pages={1: page})
+    (issue,) = layer.issues_of_score(score)
+
+    open_issues = open_issues_in_review_order(
+        issues=layer.issues_of_score(score), decided_issue_ids=frozenset({issue.issue_id})
+    )
+
+    assert open_issues == ()
+
+
+@pytest.mark.anyio
+async def test_layer_runs_the_measuring_off_the_event_loop() -> None:
+    page, box = page_with_one_note(position=0)
+    score = score_with_one_note(pitch=D4, bounding_box=relative_box(box=box, page=page))
+    layer = NoteHeadPositionLayer(settings=SETTINGS, pages={1: page})
+
+    assert layer.name == NOTE_HEAD_CHECK_NAME
+    assert await layer.run(score) == layer.issues_of_score(score)
+
+
+@pytest.mark.parametrize(
+    ("measured_position", "read_position", "expected_finding"),
+    [
+        (0.1, 0, None),
+        (-0.35, 0, None),
+        (0.5, 0, NoteHeadFinding(is_unclear=True, suggested_position=1)),
+        (-0.6, 0, NoteHeadFinding(is_unclear=True, suggested_position=-1)),
+        (1.05, 0, NoteHeadFinding(is_unclear=False, suggested_position=1)),
+        (-2.4, 0, NoteHeadFinding(is_unclear=False, suggested_position=-2)),
+        (1.5, 0, NoteHeadFinding(is_unclear=False, suggested_position=2)),
+    ],
+)
+def test_finding_depends_on_the_distance_between_head_and_reading(
+    measured_position: float, read_position: int, expected_finding: NoteHeadFinding | None
+) -> None:
+    finding = finding_of_measurement(
+        measured_position=measured_position, read_position=read_position, settings=SETTINGS
+    )
+
+    assert finding == expected_finding
+
+
+def test_relative_box_becomes_pixels_of_the_page() -> None:
+    page, _ = page_with_one_note(position=0)
+
+    box = pixel_box_on_page(
+        bounding_box=BoundingBox(x0=0.25, y0=0.5, x1=0.5, y1=0.75), page_size=page.size
+    )
+
+    assert box == PixelBox(left=300, top=300, right=600, bottom=450)
+
+
+def test_note_outside_every_staff_is_skipped() -> None:
+    page, _ = page_with_one_note(position=0)
+    box_in_the_title = BoundingBox(x0=0.1, y0=0.0, x1=0.15, y1=0.05)
+    score = score_with_one_note(pitch=D4, bounding_box=box_in_the_title)
+
+    assert NoteHeadPositionLayer(settings=SETTINGS, pages={1: page}).issues_of_score(score) == ()
+
+
+@pytest.mark.parametrize(
+    ("unclear_distance", "wrong_position_distance"),
+    [(0.0, 0.75), (0.8, 0.75), (0.3, 0.5)],
+)
+def test_settings_reject_thresholds_that_make_no_sense(
+    unclear_distance: float, wrong_position_distance: float
+) -> None:
+    with pytest.raises(ValueError, match="distance"):
+        NoteHeadCheckSettings(
+            unclear_distance=unclear_distance, wrong_position_distance=wrong_position_distance
+        )
