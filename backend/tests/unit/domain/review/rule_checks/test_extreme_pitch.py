@@ -112,3 +112,84 @@ def test_ledger_line_limit_comes_from_the_settings() -> None:
     issues = check_extreme_pitch(context)
 
     assert len(issues) == 1
+
+
+E_3 = Pitch(step=Step.E, alteration=0, octave=3)
+D_6 = Pitch(step=Step.D, alteration=0, octave=6)
+G_3 = Pitch(step=Step.G, alteration=0, octave=3)
+G_4 = Pitch(step=Step.G, alteration=0, octave=4)
+
+
+def _score_in_part_named(*, part_name: str, pitch: Pitch, clef: Clef | None) -> Score:
+    score = _score_with_one_note(pitch=pitch, clef=clef)
+    named_part = replace(score.parts[0], name=part_name)
+    return replace(score, parts=(named_part,))
+
+
+def test_note_below_the_voice_range_is_reported_even_on_the_staff() -> None:
+    score = _score_in_part_named(part_name="Sopran", pitch=E_3, clef=Clef.TREBLE)
+    context = context_of(score)
+
+    issues = check_extreme_pitch(context)
+
+    only_issue = issues[0]
+    assert len(issues) == 1
+    assert only_issue.issue_id == "extreme_pitch:P1-pg1-m1-v1-e1:range"
+    assert only_issue.target_id == NOTE_ID
+    assert only_issue.message == (
+        "This E3 is below the usual soprano range (G3 to C6). Please check its pitch and the clef."
+    )
+    assert only_issue.suggested_action is None
+
+
+def test_note_above_the_voice_range_is_reported() -> None:
+    score = _score_in_part_named(part_name="B.", pitch=G_4, clef=Clef.BASS)
+    context = context_of(score)
+
+    issues = check_extreme_pitch(context)
+
+    assert issues[0].message == (
+        "This G4 is above the usual bass range (C2 to F4). Please check its pitch and the clef."
+    )
+
+
+def test_note_at_the_edge_of_the_voice_range_is_not_reported() -> None:
+    score = _score_in_part_named(part_name="Soprano", pitch=G_3, clef=Clef.TREBLE)
+    context = context_of(score)
+
+    issues = check_extreme_pitch(context)
+
+    assert issues == ()
+
+
+def test_note_with_both_findings_gets_one_issue_naming_both() -> None:
+    score = _score_in_part_named(part_name="Bass", pitch=G_0, clef=Clef.BASS)
+    context = context_of(score)
+
+    issues = check_extreme_pitch(context)
+
+    assert len(issues) == 1
+    assert issues[0].message == (
+        "This G0 needs 7 ledger lines below the staff and is below the usual bass range "
+        "(C2 to F4). Please check its pitch and the clef."
+    )
+
+
+def test_voice_range_is_checked_without_a_clef_in_force() -> None:
+    score = _score_in_part_named(part_name="Alto", pitch=D_6, clef=None)
+    context = context_of(score)
+
+    issues = check_extreme_pitch(context)
+
+    assert issues[0].message == (
+        "This D6 is above the usual alto range (D3 to F5). Please check its pitch and the clef."
+    )
+
+
+def test_part_without_a_voice_type_keeps_only_the_ledger_line_check() -> None:
+    score = _score_in_part_named(part_name="Melody", pitch=E_3, clef=Clef.TREBLE)
+    context = context_of(score)
+
+    issues = check_extreme_pitch(context)
+
+    assert issues == ()
