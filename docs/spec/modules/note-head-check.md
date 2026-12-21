@@ -59,7 +59,7 @@ flowchart TD
 |---|---|---|
 | below `unclear_distance` (0.75 by default) | none | |
 | from `unclear_distance` to below `wrong_position_distance` (0.75), only when set lower | the head lies between two lines or spaces | the neighbouring position on the measured side |
-| 0.75 and more | the head sits where another pitch is written | the nearest measured position |
+| `wrong_position_distance` (0.75) and more | the head sits where another pitch is written | the nearest measured position |
 
 - Check name `note_head_position`, level element, finding key `position` for
   both findings. The key never contains a pitch, so the issue keeps its id when
@@ -83,8 +83,8 @@ rule check settings in `ReviewCheckSettings`.
 
 - Unclear heads are not flagged by default (both distances 0.75). On Andreas's
   first two test pages, 17 of 18 review issues came from this check and he
-  accepted 2; 15 of the 17 heads measured 0.4 to 0.7 positions off and were
-  read right. Hand-drawn heads are often off-center, and the AI's boxes
+  accepted 2. 15 of the 17 heads measured 0.4 to 0.7 positions off, so at
+  least 13 of those were read right. Hand-drawn heads are often off-center, and the AI's boxes
   include the stem. Setting `unclear_distance` lower brings the unclear
   finding back.
 

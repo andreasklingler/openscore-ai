@@ -272,9 +272,10 @@ def test_default_settings_do_not_flag_a_head_between_two_positions(
     assert finding is None
 
 
-def test_default_settings_flag_a_head_on_another_position() -> None:
+@pytest.mark.parametrize("measured_position", [0.75, 0.8])
+def test_default_settings_flag_a_head_on_another_position(measured_position: float) -> None:
     finding = finding_of_measurement(
-        measured_position=0.8, read_position=0, settings=NoteHeadCheckSettings()
+        measured_position=measured_position, read_position=0, settings=NoteHeadCheckSettings()
     )
 
     assert finding == NoteHeadFinding(is_unclear=False, suggested_position=1)
