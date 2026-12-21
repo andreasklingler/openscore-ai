@@ -75,3 +75,36 @@ def test_a_second_decision_on_the_same_issue_is_a_conflict(
 
     with pytest.raises(ScoreVersionConflictError):
         repository.save_decision(accept_of_tie_issue(job_id))
+
+
+def test_deleting_a_decision_keeps_the_others_in_order(
+    repository: ReviewDecisionRepository, job_id: JobId
+) -> None:
+    accept = accept_of_tie_issue(job_id)
+    keep = keep_of_rest_issue(job_id)
+    repository.save_decision(accept)
+    repository.save_decision(keep)
+
+    repository.delete_decision(job_id=job_id, issue_id=TIE_ISSUE_ID)
+
+    assert repository.list_decisions(job_id) == (keep,)
+
+
+def test_a_deleted_issue_can_be_decided_again(
+    repository: ReviewDecisionRepository, job_id: JobId
+) -> None:
+    repository.save_decision(accept_of_tie_issue(job_id))
+    repository.save_decision(keep_of_rest_issue(job_id))
+    repository.delete_decision(job_id=job_id, issue_id=TIE_ISSUE_ID)
+
+    repository.save_decision(accept_of_tie_issue(job_id))
+
+    issue_ids = [decision.issue_id for decision in repository.list_decisions(job_id)]
+    assert issue_ids == [REST_ISSUE_ID, TIE_ISSUE_ID]
+
+
+def test_deleting_a_decision_that_does_not_exist_is_a_bug(
+    repository: ReviewDecisionRepository, job_id: JobId
+) -> None:
+    with pytest.raises(ValueError, match="no decision"):
+        repository.delete_decision(job_id=job_id, issue_id=TIE_ISSUE_ID)

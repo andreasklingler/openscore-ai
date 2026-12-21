@@ -7,7 +7,11 @@ from app.core.config import AppSettings
 from app.domain.jobs import Job, JobPage, PageFailureReason, PageStatus
 from app.domain.pages import FailedPage, TranscribedPage
 from app.llm.client import LlmTokenUsage
-from app.services.job_transcription_progress import JobPageProgress, JobTokenBudget
+from app.services.job_transcription_progress import (
+    JobPageProgress,
+    JobTokenBudget,
+    PageRetryTokenBudget,
+)
 from app.storage.database import create_database_engine, create_session_factory
 from app.storage.job_repository import JobRepository, NewJob
 from app.storage.page_repository import PageKey, PageRepository, PreparedPage
@@ -103,3 +107,29 @@ def test_a_page_that_could_not_be_read_is_failed_with_its_reason(
     page = first_page(session_factory=session_factory, job=job)
     assert page.status is PageStatus.FAILED
     assert page.failure_reason is PageFailureReason.REFUSED
+
+
+def test_a_page_retry_has_its_own_limit_even_after_the_sheet_budget_ran_out(
+    session_factory: sessionmaker[Session], job: Job
+) -> None:
+    with session_factory() as session:
+        JobRepository(session=session).add_tokens_used(job_id=job.id, tokens=5000)
+        session.commit()
+
+    budget = PageRetryTokenBudget(job_id=job.id, session_factory=session_factory, token_limit=60)
+
+    assert budget.has_tokens_left()
+    budget.record_usage(usage=USAGE)
+    assert budget.has_tokens_left()
+    budget.record_usage(usage=USAGE)
+    assert not budget.has_tokens_left()
+
+
+def test_a_page_retry_adds_each_attempt_to_the_job(
+    session_factory: sessionmaker[Session], job: Job
+) -> None:
+    budget = PageRetryTokenBudget(job_id=job.id, session_factory=session_factory, token_limit=1000)
+
+    budget.record_usage(usage=USAGE)
+
+    assert reload_tokens_used(session_factory=session_factory, job=job) == 50

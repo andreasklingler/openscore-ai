@@ -139,6 +139,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs/{job_id}/pages/{page_number}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Retry Page
+         * @description Queue a failed page to be read again; the job is `retrying_page` until it is done.
+         *
+         *     Answers 409 `job_state_conflict` unless the job is `ready_for_review`, 404 `not_found`
+         *     for an unknown page and 409 `page_not_failed` unless the page is `failed`.
+         */
+        post: operations["retry_page_api_v1_jobs__job_id__pages__page_number__retry_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs/{job_id}/review": {
         parameters: {
             query?: never;
@@ -313,7 +336,7 @@ export interface components {
          * @description Why a page could not be read.
          * @enum {string}
          */
-        PageFailureReason: "refused" | "invalid_output" | "budget_exceeded" | "provider_unavailable" | "request_rejected" | "output_truncated" | "worker_crashed";
+        PageFailureReason: "refused" | "invalid_output" | "budget_exceeded" | "provider_unavailable" | "request_rejected" | "output_truncated" | "worker_crashed" | "internal_error";
         /**
          * PageResponse
          * @description How far one page of a job got.
@@ -607,6 +630,38 @@ export interface operations {
                 };
                 content: {
                     "image/png": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    retry_page_api_v1_jobs__job_id__pages__page_number__retry_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+                page_number: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobResponse"];
                 };
             };
             /** @description Validation Error */

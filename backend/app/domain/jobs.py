@@ -83,6 +83,7 @@ class PageFailureReason(StrEnum):
     REQUEST_REJECTED = "request_rejected"
     OUTPUT_TRUNCATED = "output_truncated"
     WORKER_CRASHED = "worker_crashed"
+    INTERNAL_ERROR = "internal_error"
 
 
 class JobFailureReason(StrEnum):
@@ -223,3 +224,10 @@ def require_job_state_in(*, job: Job, allowed_states: frozenset[JobState]) -> No
     if job.state not in allowed_states:
         message = f"This is not possible while the job is {job.state}."
         raise JobStateConflictError(message=message)
+
+
+class PageNotFailedError(OpenScoreError):
+    """Only a failed page can be read again; this one was read or is already queued."""
+
+    error_code = ErrorCode.PAGE_NOT_FAILED
+    http_status = HTTPStatus.CONFLICT

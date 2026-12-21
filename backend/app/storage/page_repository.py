@@ -2,8 +2,9 @@
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from uuid import UUID
 
-from sqlalchemy import ColumnElement, and_, select, update
+from sqlalchemy import ColumnElement, Select, and_, select, update
 from sqlalchemy.orm import Session
 
 from app.domain.jobs import (
@@ -13,6 +14,7 @@ from app.domain.jobs import (
     JobPageNotFoundError,
     JobState,
     PageFailureReason,
+    PageNotFailedError,
     PageStatus,
     require_sha256_hex,
 )
@@ -127,6 +129,74 @@ class PageRepository:
         self._session.flush()
         return _job_page_from_row(row)
 
+    def queue_page_retry(self, page: PageKey) -> JobPage:
+        """Move a failed page to `retry_queued`, only if it is still `failed`.
+
+        One conditional `UPDATE`, so the same page is never queued twice. The failure reason is
+        cleared and the retry recovery count starts again at 0: the recovery limit counts the
+        crashes of this retry, not of earlier ones.
+
+        Raises:
+            JobPageNotFoundError: If the job has no such page.
+            PageNotFailedError: If the page is not `failed`.
+        """
+        queue_statement = (
+            update(PageRow)
+            .where(
+                PageRow.job_id == page.job_id,
+                PageRow.page_number == page.page_number,
+                PageRow.status == PageStatus.FAILED,
+            )
+            .values(status=PageStatus.RETRY_QUEUED, failure_reason=None, retry_recovery_count=0)
+            .returning(PageRow)
+        )
+        queued_row = self._session.scalars(queue_statement).one_or_none()
+        if queued_row is None:
+            current_row = self._load_row(page)
+            message = (
+                f"Page {page.page_number} is {current_row.status}; "
+                "only a failed page can be read again."
+            )
+            raise PageNotFailedError(message=message)
+        return _job_page_from_row(queued_row)
+
+    def claim_oldest_queued_page_retry(self) -> JobPage | None:
+        """Move the oldest queued page retry to `reading` and return it; `None` if there is none.
+
+        Claiming is one conditional `UPDATE`: it only changes a page that is still
+        `retry_queued` while its job is `retrying_page`, so a retry is never claimed twice.
+        "Oldest" goes by when the job last changed, usually when the retry was queued (token
+        counts and recovery change it too); with one retry per job that order is enough.
+        """
+        oldest_queued_page = (
+            select(PageRow.job_id, PageRow.page_number)
+            .join(JobRow, JobRow.id == PageRow.job_id)
+            .where(
+                PageRow.status == PageStatus.RETRY_QUEUED,
+                JobRow.state == JobState.RETRYING_PAGE,
+            )
+            .order_by(JobRow.updated_at, JobRow.id, PageRow.page_number)
+            .limit(1)
+        )
+        queued_page = self._session.execute(oldest_queued_page).one_or_none()
+        if queued_page is None:
+            return None
+        claim_statement = (
+            update(PageRow)
+            .where(
+                PageRow.job_id == queued_page.job_id,
+                PageRow.page_number == queued_page.page_number,
+                PageRow.status == PageStatus.RETRY_QUEUED,
+                PageRow.job_id.in_(_retrying_job_ids()),
+            )
+            .values(status=PageStatus.READING)
+            .returning(PageRow)
+        )
+        claimed_row = self._session.scalars(claim_statement).one_or_none()
+        if claimed_row is None:
+            return None
+        return _job_page_from_row(claimed_row)
+
     def recover_interrupted_page_retries(self) -> PageRetryRecovery:
         """Queue again every page retry a crash interrupted, up to the limit.
 
@@ -178,14 +248,18 @@ class PageRepository:
         return row
 
 
+def _retrying_job_ids() -> Select[UUID]:
+    """The ids of the jobs that are `retrying_page`."""
+    return select(JobRow.id).where(JobRow.state == JobState.RETRYING_PAGE)
+
+
 def _is_interrupted_retry() -> ColumnElement[bool]:
     """Matches pages left `reading` while their job is `retrying_page`.
 
     Pages left `reading` while their job is `transcribing` are not retries: recovering the job
     prepares them again.
     """
-    retrying_job_ids = select(JobRow.id).where(JobRow.state == JobState.RETRYING_PAGE)
-    return and_(PageRow.status == PageStatus.READING, PageRow.job_id.in_(retrying_job_ids))
+    return and_(PageRow.status == PageStatus.READING, PageRow.job_id.in_(_retrying_job_ids()))
 
 
 def _pages_in_order(rows: Sequence[PageRow]) -> tuple[JobPage, ...]:

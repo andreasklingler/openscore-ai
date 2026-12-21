@@ -82,6 +82,7 @@ def test_page_failure_reason_values_are_the_stored_names_from_the_spec() -> None
         "request_rejected",
         "output_truncated",
         "worker_crashed",
+        "internal_error",
     ]
 
 

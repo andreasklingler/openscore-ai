@@ -73,7 +73,7 @@ and the frontend types are generated from the OpenAPI schema
 | `GET /pages/{page_number}/image` | any after preparing | the page image | PNG |
 | `GET /score.musicxml?version=` | ready_for_review and later | that score version, for Verovio | MusicXML |
 | `POST /decisions` | ready_for_review | accept or keep one issue | `ReviewStateResponse` |
-| `POST /pages/{page_number}/retry` | ready_for_review | re-read a failed page in the worker; also allowed after a budget failure, with its own `page_retry_token_limit` | job status |
+| `POST /pages/{page_number}/retry` | ready_for_review | queue a failed page to be read again by the worker; also allowed after a budget failure, with its own `page_retry_token_limit` | 202, `JobResponse` |
 | `POST /review/finish` | ready_for_review | mark the job reviewed | job status |
 
 - A route called in the wrong job state answers 409 `job_state_conflict`.
@@ -116,6 +116,7 @@ and the frontend types are generated from the OpenAPI schema
 | issue not open (unknown or already decided) | `issue_not_open` | 409 |
 | accept on an issue without a suggested fix | `no_suggested_fix` | 422 |
 | a page issue sent to `/decisions` | `use_page_retry` | 422 |
+| retry of a page that is not `failed` | `page_not_failed` | 409 |
 
 - Saving a new version is conditional on the current version, in one
   transaction with the decision (optimistic lock).
@@ -162,11 +163,45 @@ flowchart TD
     retry --> state --> read --> assemble --> replay --> save --> back
 ```
 
-- The accepted edits are stored with each decision, so replay applies exactly
+- **Queueing** is one transaction: the job moves from `ready_for_review` to
+  `retrying_page` (conditional update) and the page from `failed` to
+  `retry_queued` (conditional update), its failure reason cleared and its
+  retry recovery count reset to 0. The route answers 202 with the job.
+- **Claiming:** the worker runs a queued page retry before any uploaded job,
+  because the user is waiting on the review screen. Claiming moves the page
+  from `retry_queued` to `reading` in one conditional update.
+- **The other pages never cost a new call and never change.** Pages that are
+  `ok` are loaded only from their stored AI results, in a stored-only mode
+  that never calls the AI. Other failed pages are not read again; assembly
+  gets them as failed pages. Only the retried page is read with the AI.
+- **Budget:** each retry run has its own budget, `page_retry_token_limit`
+  (default 120000, about three attempts at the output limit). The sheet
+  budget is not checked, but every attempt is still added to the job's tokens
+  used.
+- **Replay:** `replay_accepted_decisions(score, decisions)` (pure domain code)
+  applies the stored edits of each accepted decision in decision order. The
+  accepted edits are stored with each decision, so replay applies exactly
   what the user accepted, not a fix worked out again.
 - Ids are stable, so accepted fixes on other pages apply again unchanged.
 - A fix that no longer fits (`StaleEditError` during replay) is dropped with
-  its decision; if the finding is still there, its issue shows up again.
+  its decision: none of its edits is applied and the decision is deleted. If
+  the finding is still there, its issue shows up again. Keep decisions stay.
+- **One final transaction** stores the outcome: page `ok`, the next score
+  version, the deleted stale decisions and the job back to
+  `ready_for_review`. Until then the page stays `reading`, so a crash at any
+  point (also after the page was read) leaves it to
+  [crash recovery](jobs-and-storage.md#worker), which queues it again. The
+  AI result was stored at once, so the re-run reads it for free.
+- **The retried page fails again:** the page goes back to `failed` with the
+  new reason and the job returns to `ready_for_review`; no new version.
+- **Unexpected error** during a retry, including a read page whose stored
+  result is gone (for example after a model or prompt change): the page
+  fails with `internal_error` and the job returns to `ready_for_review` with
+  its score and decisions unchanged. A retry never fails the whole job. The
+  log gets the job id, page number and error type only. Known limit: the
+  retried page also uses its own stored result when it has one (that makes
+  the re-run after a crash free), so a stored result that the conversion
+  rejects fails every retry of that page until the code is fixed.
 - While a page is being retried, decisions and finishing answer 409; the
   screen shows "Page 3 is being read again".
 

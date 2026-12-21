@@ -4,7 +4,7 @@ The repository flushes but never commits, so the review service saves an accepte
 together with the score version it produced, in one transaction.
 """
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -72,6 +72,26 @@ class ReviewDecisionRepository:
         )
         rows = self._session.scalars(query).all()
         return tuple(_recorded_decision_from_row(row) for row in rows)
+
+    def delete_decision(self, *, job_id: JobId, issue_id: IssueId) -> None:
+        """Delete the job's decision on `issue_id`, e.g. an accepted fix a page retry made stale.
+
+        The issue is open again afterwards, if a check still finds it. Later decisions keep
+        their numbers; the gap does no harm, because new numbers count on from the highest.
+
+        Raises:
+            ValueError: If the job has no decision on `issue_id`: the caller works from the
+                decisions it listed, so a missing one is a bug.
+        """
+        delete_statement = (
+            delete(ReviewDecisionRow)
+            .where(ReviewDecisionRow.job_id == job_id, ReviewDecisionRow.issue_id == issue_id)
+            .returning(ReviewDecisionRow.decision_number)
+        )
+        deleted_decision_number = self._session.scalars(delete_statement).one_or_none()
+        if deleted_decision_number is None:
+            message = f"job {job_id} has no decision on issue {issue_id}"
+            raise ValueError(message)
 
     def _next_decision_number(self, job_id: JobId) -> int:
         """One more than the job's highest decision number, or the first number."""

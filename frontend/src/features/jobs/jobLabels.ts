@@ -40,4 +40,5 @@ export const PAGE_FAILURE_REASON_LABELS: Record<PageFailureReason, string> = {
   request_rejected: 'the AI provider rejected the request',
   output_truncated: 'the AI answer was cut off',
   worker_crashed: 'reading it crashed the worker several times',
+  internal_error: 'an unexpected error stopped reading it again',
 }

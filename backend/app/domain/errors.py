@@ -34,6 +34,7 @@ class ErrorCode(StrEnum):
     ISSUE_NOT_OPEN = "issue_not_open"
     NO_SUGGESTED_FIX = "no_suggested_fix"
     USE_PAGE_RETRY = "use_page_retry"
+    PAGE_NOT_FAILED = "page_not_failed"
 
 
 class OpenScoreError(Exception):

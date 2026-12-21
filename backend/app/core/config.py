@@ -50,6 +50,9 @@ DEFAULT_TRANSCRIPTION_MAX_ATTEMPTS = 3
 DEFAULT_TRANSCRIPTION_RETRY_BASE_DELAY_SECONDS = 2.0
 # About 25 pages at the limits above; roughly $5 at $10 per million output tokens.
 DEFAULT_SHEET_TOKEN_LIMIT = 800_000
+# Enough for every attempt of reading one page at the limits above (3 x 32,000 output tokens
+# plus the image and prompt), so a retry is not cut short; it keeps one retry's cost bounded.
+DEFAULT_PAGE_RETRY_TOKEN_LIMIT = 120_000
 
 # The rule check thresholds are first guesses, to be tuned on the evaluation set. They match the
 # defaults of `RuleCheckSettings` in the domain, which the review service builds from these.
@@ -122,6 +125,9 @@ class AppSettings(BaseSettings):
     )
     # Tokens one sheet may use in total, failed attempts included.
     sheet_token_limit: int = Field(default=DEFAULT_SHEET_TOKEN_LIMIT, gt=0)
+    # Tokens one page retry may use, failed attempts included. A retry has its own budget,
+    # so a page that failed because the sheet budget ran out can still be read again.
+    page_retry_token_limit: int = Field(default=DEFAULT_PAGE_RETRY_TOKEN_LIMIT, gt=0)
 
     # A note, rest or measure read with a confidence below this is reported as hard to read.
     review_low_confidence_threshold: float = Field(

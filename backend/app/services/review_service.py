@@ -1,4 +1,4 @@
-"""Review use cases of the API: review state, decisions, finishing, page images and score.
+"""Review use cases of the API: review state, decisions, page retry, finishing, files.
 
 Issues are never stored. Every review state runs the rule checks again on the current score
 version (they are pure and fast), adds one page issue per page missing from the score and
@@ -230,6 +230,33 @@ class ReviewService:
                 job_id=job_id, from_state=JobState.READY_FOR_REVIEW, to_state=JobState.REVIEWED
             )
             pages = PageRepository(session=session).list_pages(job_id)
+            session.commit()
+        return JobWithPages(job=job, pages=tuple(pages))
+
+    def queue_page_retry(self, *, job_id: JobId, page_number: int) -> JobWithPages:
+        """Queue a failed page to be read again; the job is `retrying_page` until it is done.
+
+        One transaction moves the job from `ready_for_review` to `retrying_page` and the page
+        from `failed` to `retry_queued`, so either both change or neither. The worker picks the
+        retry up within seconds. Also allowed after the sheet budget ran out: a retry has its
+        own token limit.
+
+        Raises:
+            JobNotFoundError: If there is no job with `job_id`.
+            JobStateConflictError: If the job is not `ready_for_review`.
+            JobPageNotFoundError: If the job has no page with that number.
+            PageNotFailedError: If the page is not `failed`.
+        """
+        page = PageKey(job_id=job_id, page_number=page_number)
+        with self._session_factory() as session:
+            job = JobRepository(session=session).move_job_from_state(
+                job_id=job_id,
+                from_state=JobState.READY_FOR_REVIEW,
+                to_state=JobState.RETRYING_PAGE,
+            )
+            page_repository = PageRepository(session=session)
+            page_repository.queue_page_retry(page)
+            pages = page_repository.list_pages(job_id)
             session.commit()
         return JobWithPages(job=job, pages=tuple(pages))
 

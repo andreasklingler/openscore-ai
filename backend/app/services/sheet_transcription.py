@@ -20,8 +20,8 @@ from typing import Protocol, assert_never
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.domain.assembly import PartIdentity
-from app.domain.content_hash import content_hash_of_bytes
-from app.domain.jobs import JobId, PageFailureReason
+from app.domain.content_hash import ContentHash, content_hash_of_bytes
+from app.domain.jobs import JobId, JobPage, PageFailureReason
 from app.domain.pages import FailedPage, TranscribedPage
 from app.domain.score.element_id import element_id_from_text
 from app.domain.score.provenance import FIRST_PAGE_NUMBER
@@ -49,6 +49,7 @@ from app.llm.transcription.stored_results import (
     transcription_record_from_result,
     transcription_result_from_record,
 )
+from app.storage.file_store import FileStore
 from app.storage.stored_transcription_repository import StoredTranscriptionRepository
 
 logger = logging.getLogger(__name__)
@@ -95,6 +96,32 @@ class SheetPage:
 
     page_number: int
     png_bytes: bytes = field(repr=False)
+
+    def __post_init__(self) -> None:
+        """Check that the page number is counted from 1."""
+        require_at_least(
+            field_name="page_number", value=self.page_number, minimum=FIRST_PAGE_NUMBER
+        )
+
+
+def load_sheet_page(*, page: JobPage, file_store: FileStore) -> SheetPage:
+    """Load the prepared image of a job's page from the file store, ready to be read."""
+    image_hash = ContentHash(sha256_hex=page.image_sha256)
+    png_bytes = file_store.load_page_image(image_hash=image_hash)
+    return SheetPage(page_number=page.page_number, png_bytes=png_bytes)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class StoredPageImage:
+    """A prepared page image named by its content hash, without loading the image.
+
+    Attributes:
+        page_number: The page in the uploaded PDF, counted from 1.
+        image_hash: The content hash of the page image, part of the stored result's key.
+    """
+
+    page_number: int
+    image_hash: ContentHash
 
     def __post_init__(self) -> None:
         """Check that the page number is counted from 1."""
@@ -178,6 +205,14 @@ class SheetTranscriptionResult:
     readability: SheetReadability
 
 
+class StoredTranscriptionMissingError(Exception):
+    """A page that was read before has no stored AI result for the current request.
+
+    Happens when the model, its parameters, the prompt or the output schema changed since the
+    page was read. Reading only stored results never calls the AI, so this is not retried.
+    """
+
+
 class _CountingSheetBudget:
     """A `SheetBudget` that passes everything on and counts the tokens recorded through it."""
 
@@ -255,6 +290,39 @@ class SheetTranscriptionService:
             tokens_used=counting_budget.tokens_recorded,
             readability=sheet_readability_of_pages(pages),
         )
+
+    def transcribed_pages_from_stored_results(
+        self, *, pages: tuple[StoredPageImage, ...], settings: TranscriptionSettings
+    ) -> tuple[TranscribedPage, ...]:
+        """Convert the stored AI results of pages that were read before, never calling the AI.
+
+        A page retry assembles the other pages of the sheet from these, so they cost nothing
+        and come out exactly as they were read.
+
+        Args:
+            pages: Pages that were read before, in the order to return them.
+            settings: The model and parameters the pages were read with.
+
+        Raises:
+            StoredTranscriptionMissingError: If a page has no stored result for the request.
+            InvalidLlmOutputError: If a stored result no longer matches the page schema.
+        """
+        transcribed_pages: list[TranscribedPage] = []
+        for page in pages:
+            cache_key = transcription_cache_key(
+                image_hash=page.image_hash, settings=settings, provider=self._client.provider
+            )
+            stored_result = self._find_stored_result(cache_key)
+            if stored_result is None:
+                message = f"page {page.page_number} has no stored AI result for the request"
+                raise StoredTranscriptionMissingError(message)
+            transcribed_page = transcribed_page_from_ai_output(
+                output=stored_result.output,
+                page_number=page.page_number,
+                part_id=SHEET_PART_IDENTITY.element_id,
+            )
+            transcribed_pages.append(transcribed_page)
+        return tuple(transcribed_pages)
 
     async def _read_page(self, page_to_read: _PageToRead) -> TranscribedPage | FailedPage:
         """Read one page from the stored results or with the AI, and convert it."""
