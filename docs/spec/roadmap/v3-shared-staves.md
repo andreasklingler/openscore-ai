@@ -30,18 +30,25 @@ The [score model](../modules/score-model.md) already has most of this.
   wanted.
 - **Chords.** `Chord` as a new event type holding `Note`s, each with its own
   id, provenance and tie (already planned).
-- **Parts left out of a system.** Assembly fills the missing measures with
-  full-measure rests. Their box is the staff's place in that system from the
-  layout (or the system's box if the staff is not drawn), and a new optional
-  `Provenance.origin` (StrEnum `read` or `implied_by_layout`, default `read`)
-  lets the review tell them from rests that are written.
+- **Parts left out of a system.** v2 assembly already fills the missing
+  measures with empty `padded` measures and flags them. v3 fills them with
+  full-measure rests instead, because a left-out part rests there. Their box
+  is the staff's place in that system from the layout (or the system's box if
+  the staff is not drawn), and the existing `ProvenanceOrigin` gains
+  `implied_by_layout`, so the review can tell them from written rests and
+  from `padded` measures.
 
 ## Pipeline changes
 
 - The layout stage records stem directions per shared staff and which parts
   each system shows (a system with fewer staves).
 - Part mapping per system now uses labels, clefs and the previous system,
-  since staves come and go.
+  since staves come and go. Element ids must then follow the assigned part,
+  not the staff's place in the system: in v2, read measures get `Pk` from
+  staff *k* while measures filled by assembly get the assigned part's id, so
+  label mapping alone would give a filled measure the id of a read one
+  ([assembly with several parts](../modules/transcription.md#assembly-with-several-parts)).
+  v3 decides where ids get their part before mapping by label (see Open).
 - Reading a shared staff asks for both voices at once; if voices get mixed up
   ([A5](assumptions.md)), each voice is read in its own call.
 
@@ -64,5 +71,8 @@ The [score model](../modules/score-model.md) already has most of this.
 
 ## Open
 
-- None yet. A piano or organ part next to the choir comes in
-  [v7](v7-instruments.md).
+- Where element ids get their part once mapping uses labels: either ids
+  are rewritten after part assignment (no reordering needed), or the
+  assignment is computed before page conversion, from the stored
+  `PageLayout` and the labels, and conversion takes it as input.
+- A piano or organ part next to the choir comes in [v7](v7-instruments.md).
