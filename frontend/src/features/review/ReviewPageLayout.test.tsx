@@ -1,12 +1,13 @@
 import { screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
-import type { ReviewStateResponse } from '../../api/apiClient.ts'
+import type { JobResponse, ReviewStateResponse } from '../../api/apiClient.ts'
 import { stubFetchByPath } from '../../testing/fakeFetch.ts'
 import { renderWithQueryClient } from '../../testing/renderWithQueryClient.tsx'
 import { sampleJob } from '../../testing/sampleJobs.ts'
 import { sampleIssue, sampleReviewState } from '../../testing/sampleReview.ts'
 import { ReviewPage } from './ReviewPage.tsx'
+import { REVIEW_POLL_INTERVAL_MILLISECONDS } from './useReviewData.ts'
 import { renderMusicXmlAsSvgPages } from './verovioScoreRenderer.ts'
 
 // The layout needs no real drawing; Verovio itself is tested in verovioScoreRenderer.test.ts.
@@ -22,22 +23,31 @@ const OPEN_ISSUES = [
   sampleIssue({ issue_id: 'second', measure_index: 1 }),
 ]
 
-function renderReviewPage(reviewState: ReviewStateResponse): void {
+function renderReviewPage({
+  job = JOB,
+  reviewState,
+}: {
+  job?: JobResponse
+  reviewState: ReviewStateResponse
+}) {
   vi.mocked(renderMusicXmlAsSvgPages).mockResolvedValue(['<svg></svg>'])
-  stubFetchByPath({
-    [`/api/v1/jobs/${JOB.id}`]: { status: 200, body: JOB },
-    [`/api/v1/jobs/${JOB.id}/review`]: { status: 200, body: reviewState },
-    [`/api/v1/jobs/${JOB.id}/score.musicxml?version=${reviewState.score_version}`]: {
+  const fetchStub = stubFetchByPath({
+    [`/api/v1/jobs/${job.id}`]: { status: 200, body: job },
+    [`/api/v1/jobs/${job.id}/review`]: { status: 200, body: reviewState },
+    [`/api/v1/jobs/${job.id}/score.musicxml?version=${reviewState.score_version}`]: {
       status: 200,
       text: '<score-partwise/>',
     },
   })
-  renderWithQueryClient(<ReviewPage jobId={JOB.id} />)
+  renderWithQueryClient(<ReviewPage jobId={job.id} />)
+  return fetchStub
 }
 
 describe('ReviewPage layout', () => {
   it('shows the back link and the decided issues in the top bar', async () => {
-    renderReviewPage(sampleReviewState({ decided_count: 1, open_issues: OPEN_ISSUES }))
+    renderReviewPage({
+      reviewState: sampleReviewState({ decided_count: 1, open_issues: OPEN_ISSUES }),
+    })
 
     const topBar = screen.getByRole('banner')
     expect(await within(topBar).findByText('1 of 3 issues decided')).toBeInTheDocument()
@@ -64,8 +74,42 @@ describe('ReviewPage layout', () => {
     expect(screen.queryByText(/issues decided/)).toBeNull()
   })
 
-  it('names the current issue with a second-level heading beside the Issues sidebar', async () => {
-    renderReviewPage(sampleReviewState({ open_issues: OPEN_ISSUES }))
+  it('hides the decided issues once the review is finished', async () => {
+    const reviewedJob = sampleJob({ upload_file_name: 'waltz.pdf', state: 'reviewed' })
+    stubFetchByPath({ [`/api/v1/jobs/${reviewedJob.id}`]: { status: 200, body: reviewedJob } })
+
+    renderWithQueryClient(<ReviewPage jobId={reviewedJob.id} />)
+
+    expect(await screen.findByRole('list', { name: 'Downloads' })).toBeInTheDocument()
+    expect(screen.queryByText(/issues decided/)).toBeNull()
+  })
+
+  it('hides the decided issues when a later poll fails, while the last workspace stays', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const retryingJob = sampleJob({ ...JOB, state: 'retrying_page' })
+    const { responsesByPath } = renderReviewPage({
+      job: retryingJob,
+      reviewState: sampleReviewState({
+        job_state: 'retrying_page',
+        decided_count: 1,
+        open_issues: OPEN_ISSUES,
+      }),
+    })
+    expect(await screen.findByText('1 of 3 issues decided')).toBeInTheDocument()
+
+    responsesByPath.set(`/api/v1/jobs/${JOB.id}/review`, {
+      status: 500,
+      body: { error: { code: 'internal_error', message: 'Failed.' } },
+    })
+    await vi.advanceTimersByTimeAsync(REVIEW_POLL_INTERVAL_MILLISECONDS)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('The review could not be loaded')
+    expect(screen.getByRole('list', { name: 'Open issues' })).toBeInTheDocument()
+    expect(screen.queryByText(/issues decided/)).toBeNull()
+  })
+
+  it('names the current issue with a second-level heading and puts key hint and finish in the sidebar', async () => {
+    renderReviewPage({ reviewState: sampleReviewState({ open_issues: OPEN_ISSUES }) })
 
     expect(
       await screen.findByRole('heading', { level: 2, name: 'Page 1, measure 1' }),
@@ -76,7 +120,7 @@ describe('ReviewPage layout', () => {
   })
 
   it('shows neither a current issue nor key hints once no issue is open', async () => {
-    renderReviewPage(sampleReviewState({ decided_count: 2, open_issues: [] }))
+    renderReviewPage({ reviewState: sampleReviewState({ decided_count: 2, open_issues: [] }) })
 
     expect(await screen.findByText('2 of 2 issues decided')).toBeInTheDocument()
     expect(

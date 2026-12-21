@@ -13,14 +13,6 @@ function describeLoadError(loadError: Error): string {
   return `The review could not be loaded: ${loadError.message}`
 }
 
-function LoadErrorNotice({ loadError }: { loadError: Error }) {
-  return (
-    <Notice tone="error" role="alert">
-      {describeLoadError(loadError)}
-    </Notice>
-  )
-}
-
 /**
  * The workspace once the job and its review are loaded, otherwise the load error or a loading
  * line. A failed poll keeps the last workspace on screen and shows the error above it. A
@@ -33,13 +25,21 @@ export function ReviewBody({ job, reviewState, loadError }: ReviewBodyProps) {
   if (job !== undefined && reviewState !== undefined) {
     return (
       <>
-        {loadError !== null && <LoadErrorNotice loadError={loadError} />}
+        {loadError !== null && (
+          <Notice tone="error" role="alert">
+            {describeLoadError(loadError)}
+          </Notice>
+        )}
         <ReviewWorkspace job={job} reviewState={reviewState} />
       </>
     )
   }
   if (loadError !== null) {
-    return <LoadErrorNotice loadError={loadError} />
+    return (
+      <Notice tone="error" role="alert">
+        {describeLoadError(loadError)}
+      </Notice>
+    )
   }
   return <p>Loading the review…</p>
 }
