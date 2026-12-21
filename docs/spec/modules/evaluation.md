@@ -24,7 +24,8 @@ evaluation/
 - v1: one part with one voice per answer key. The reader rejects other files
   with a clear error naming the sheet.
 - Start small: 3 to 10 sheets, a few pages each, mixing clean and messy ones.
-- Every folder except `results/` is a sheet, run in name order. A folder
+- Every folder except `results/` and hidden ones (`.git`) is a sheet, run in
+  name order. A folder
   missing one of its two files is skipped with an error line, never quietly
   left out.
 
@@ -79,8 +80,8 @@ flowchart TD
   and prompt costs nothing. A new prompt version or model means new calls, on
   purpose.
 - Rule checks run with the same `RuleCheckSettings` as the app, from config.
-  The note head check is not counted: it lives in `imaging/`, which
-  `evaluation/` does not import; its numbers come with `note_head_flags`.
+  The note head check is not a rule check and is not counted here; its
+  numbers come with `note_head_flags`.
 - Pages are prepared with the worker's `page_images_from_pdf` and settings, so
   page image hashes, and with them stored AI results, match the app's. A page
   larger than the page size limit fails the sheet with `pdf_unreadable`, as in

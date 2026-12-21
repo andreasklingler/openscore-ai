@@ -46,6 +46,7 @@ from app.services.sheet_transcription import (
 logger = logging.getLogger(__name__)
 
 NO_TOKENS = 0
+"""Tokens of a sheet that made no AI call, e.g. one whose PDF could not be read."""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -113,18 +114,16 @@ class SheetEvaluator:
 
         The answer key is read first, so a sheet that is skipped costs no AI call.
         """
-        missing_file_names = [
-            path.name for path in (sheet.sheet_path, sheet.answer_key_path) if not path.is_file()
-        ]
-        if missing_file_names:
-            problem = f"missing {' and '.join(missing_file_names)}"
-            return SkippedSheet(sheet_name=sheet.name, problem=problem)
+        missing_files_problem = _missing_files_problem(sheet)
+        if missing_files_problem is not None:
+            return SkippedSheet(sheet_name=sheet.name, problem=missing_files_problem)
         try:
-            answer_key = self._read_answer_key(sheet)
+            answer_key = _read_answer_key(sheet)
         except InvalidAnswerKeyError as error:
             return SkippedSheet(sheet_name=sheet.name, problem=error.message)
+        pdf_bytes = sheet.sheet_path.read_bytes()
         try:
-            sheet_pages = self._prepare_pages(sheet.sheet_path.read_bytes())
+            sheet_pages = self._prepare_pages(pdf_bytes)
         except PdfUnreadableError:
             logger.info("Sheet %s failed: the PDF cannot be read", sheet.name)
             return FailedSheet(
@@ -137,11 +136,6 @@ class SheetEvaluator:
         return await self._outcome_of_transcription(
             sheet=sheet, result=result, answer_key=answer_key
         )
-
-    def _read_answer_key(self, sheet: EvaluationSheet) -> ComparedScore:
-        """Read the answer key into the comparison types."""
-        musicxml_bytes = sheet.answer_key_path.read_bytes()
-        return compared_score_from_answer_key(musicxml_bytes)
 
     def _prepare_pages(self, pdf_bytes: bytes) -> tuple[SheetPage, ...]:
         """Render the pages as the worker does, so the stored results of the app match."""
@@ -222,6 +216,22 @@ class SheetEvaluator:
         )
         issues = await rule_check_layer.run(score)
         return len(issues)
+
+
+def _missing_files_problem(sheet: EvaluationSheet) -> str | None:
+    """Name the sheet's missing files, or return None when both are there."""
+    missing_file_names = [
+        path.name for path in (sheet.sheet_path, sheet.answer_key_path) if not path.is_file()
+    ]
+    if not missing_file_names:
+        return None
+    return f"missing {' and '.join(missing_file_names)}"
+
+
+def _read_answer_key(sheet: EvaluationSheet) -> ComparedScore:
+    """Read the answer key into the comparison types."""
+    musicxml_bytes = sheet.answer_key_path.read_bytes()
+    return compared_score_from_answer_key(musicxml_bytes)
 
 
 def _event_count(compared_score: ComparedScore) -> int:

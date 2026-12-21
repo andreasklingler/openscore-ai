@@ -16,6 +16,7 @@ from pydantic import BaseModel, ConfigDict
 
 from app.domain.jobs import JobFailureReason
 from app.evaluation.sheet_evaluation import ComparedSheet, FailedSheet, SheetOutcome, SkippedSheet
+from app.llm.client import LlmProvider
 
 CHARACTERS_REPLACED_IN_FILE_NAMES = ("/", ":", " ")
 FILE_NAME_REPLACEMENT = "-"
@@ -44,7 +45,7 @@ class EvaluationRunInfo(_ReportModel):
     """
 
     started_at: datetime
-    provider: str
+    provider: LlmProvider
     model: str
     prompt_version: str
     schema_version: int
@@ -133,27 +134,26 @@ def evaluation_totals(
     """Pool the raw counts of every compared and failed sheet."""
     comparisons = [sheet.comparison for sheet in compared_sheets]
     failed_event_count = sum(sheet.answer_key_event_count for sheet in failed_sheets)
-    total_edit_distance = (
-        sum(comparison.edit_distance for comparison in comparisons) + failed_event_count
+    compared_edit_distance = sum(comparison.edit_distance for comparison in comparisons)
+    compared_event_count = sum(comparison.answer_key_event_count for comparison in comparisons)
+    total_edit_distance = compared_edit_distance + failed_event_count
+    total_answer_key_events = compared_event_count + failed_event_count
+    total_equal_pitches = sum(comparison.equal_pitch_count for comparison in comparisons)
+    total_aligned_note_pairs = sum(comparison.aligned_note_pair_count for comparison in comparisons)
+    total_equal_lengths = sum(comparison.equal_length_count for comparison in comparisons)
+    total_aligned_pairs = sum(comparison.aligned_pair_count for comparison in comparisons)
+    total_measure_count_difference = sum(
+        abs(comparison.measure_count_difference) for comparison in comparisons
     )
-    total_answer_key_events = (
-        sum(comparison.answer_key_event_count for comparison in comparisons) + failed_event_count
-    )
+    total_flagged_issues = sum(sheet.flagged_issue_count for sheet in compared_sheets)
+    total_tokens_used = sum(sheet.tokens_used for sheet in [*compared_sheets, *failed_sheets])
     return EvaluationTotals(
         event_error_rate=_rate_or_none(part=total_edit_distance, whole=total_answer_key_events),
-        pitch_accuracy=_rate_or_none(
-            part=sum(comparison.equal_pitch_count for comparison in comparisons),
-            whole=sum(comparison.aligned_note_pair_count for comparison in comparisons),
-        ),
-        length_accuracy=_rate_or_none(
-            part=sum(comparison.equal_length_count for comparison in comparisons),
-            whole=sum(comparison.aligned_pair_count for comparison in comparisons),
-        ),
-        measure_count_difference=sum(
-            abs(comparison.measure_count_difference) for comparison in comparisons
-        ),
-        flagged_issue_count=sum(sheet.flagged_issue_count for sheet in compared_sheets),
-        tokens_used=sum(sheet.tokens_used for sheet in [*compared_sheets, *failed_sheets]),
+        pitch_accuracy=_rate_or_none(part=total_equal_pitches, whole=total_aligned_note_pairs),
+        length_accuracy=_rate_or_none(part=total_equal_lengths, whole=total_aligned_pairs),
+        measure_count_difference=total_measure_count_difference,
+        flagged_issue_count=total_flagged_issues,
+        tokens_used=total_tokens_used,
     )
 
 

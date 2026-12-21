@@ -220,8 +220,19 @@ async def test_a_sheet_whose_pages_hold_no_music_fails_with_no_music_found(
 def test_the_command_stops_with_a_hint_without_an_evaluation_directory(
     app_settings: AppSettings,
 ) -> None:
-    with pytest.raises(SystemExit, match="OPENSCORE_EVALUATION_DIRECTORY"):
-        require_evaluation_directory(app_settings)
+    settings = app_settings.model_copy(update={"evaluation_directory": None})
+
+    with pytest.raises(SystemExit, match="Set OPENSCORE_EVALUATION_DIRECTORY"):
+        require_evaluation_directory(settings)
+
+
+def test_the_command_stops_when_the_evaluation_directory_does_not_exist(
+    app_settings: AppSettings, tmp_path: Path
+) -> None:
+    settings = app_settings.model_copy(update={"evaluation_directory": tmp_path / "typo"})
+
+    with pytest.raises(SystemExit, match="is not a folder"):
+        require_evaluation_directory(settings)
 
 
 def test_the_command_prints_the_table_and_where_the_report_is(

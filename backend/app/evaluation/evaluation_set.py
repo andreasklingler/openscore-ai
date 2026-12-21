@@ -15,6 +15,7 @@ from pathlib import Path
 SHEET_FILE_NAME = "sheet.pdf"
 ANSWER_KEY_FILE_NAME = "answer.musicxml"
 RESULTS_FOLDER_NAME = "results"
+HIDDEN_NAME_PREFIX = "."
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -43,14 +44,20 @@ class EvaluationSheet:
 def find_evaluation_sheets(evaluation_directory: Path) -> tuple[EvaluationSheet, ...]:
     """List every sheet folder of the evaluation set, sorted by name.
 
-    Every folder except `results` counts as a sheet; files next to the folders are ignored.
+    Every folder except `results` counts as a sheet; files next to the folders and hidden
+    folders (names starting with `.`, e.g. `.git`) are ignored.
     A folder that lacks one of its two files is still listed, so the run reports it as skipped
     instead of quietly leaving it out.
     """
     sheet_folders = [
         path
         for path in evaluation_directory.iterdir()
-        if path.is_dir() and path.name != RESULTS_FOLDER_NAME
+        if path.is_dir() and path.name != RESULTS_FOLDER_NAME and not _is_hidden(path)
     ]
     sorted_folders = sorted(sheet_folders, key=lambda folder: folder.name)
     return tuple(EvaluationSheet(name=folder.name, folder=folder) for folder in sorted_folders)
+
+
+def _is_hidden(path: Path) -> bool:
+    """Whether the folder is hidden, by the Unix convention of a leading dot."""
+    return path.name.startswith(HIDDEN_NAME_PREFIX)

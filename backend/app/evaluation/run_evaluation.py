@@ -5,7 +5,9 @@ reading code and settings, compares it with its answer key, prints a table and w
 report to `results/` in the evaluation folder (docs/spec/modules/evaluation.md). It uses the
 app database, so stored AI results are reused and a repeated run costs nothing.
 
-Not run in CI: it needs the real sheets and pays for new AI calls.
+Not run in CI: it needs the real sheets and pays for new AI calls. An unexpected error in one
+sheet stops the whole run with a traceback: it is a developer command, and a run with a broken
+sheet should not produce totals that look comparable.
 """
 
 import asyncio
@@ -123,10 +125,12 @@ def _write_report(*, report: EvaluationReport, evaluation_directory: Path) -> Pa
 
 
 def require_evaluation_directory(settings: AppSettings) -> Path:
-    """Return the configured evaluation folder, or stop with a message saying how to set it."""
+    """Return the configured evaluation folder, or stop with a message saying what is wrong."""
     evaluation_directory = settings.evaluation_directory
-    if evaluation_directory is None or not evaluation_directory.is_dir():
+    if evaluation_directory is None:
         raise SystemExit(MISSING_DIRECTORY_MESSAGE)
+    if not evaluation_directory.is_dir():
+        raise SystemExit(f"OPENSCORE_EVALUATION_DIRECTORY {evaluation_directory} is not a folder.")
     return evaluation_directory
 
 
@@ -152,6 +156,7 @@ def main() -> None:
         )
     finally:
         engine.dispose()
+    # The table is the command's output, not a log line, so it goes to stdout on purpose.
     sys.stdout.write(report_table_text(run_result.report))
     sys.stdout.write(f"Report written to {run_result.report_path}\n")
 

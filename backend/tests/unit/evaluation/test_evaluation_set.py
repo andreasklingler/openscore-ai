@@ -3,8 +3,8 @@ from pathlib import Path
 from app.evaluation.evaluation_set import EvaluationSheet, find_evaluation_sheets
 
 
-def test_every_folder_but_results_is_a_sheet_sorted_by_name(tmp_path: Path) -> None:
-    for folder_name in ("waltz", "results", "anthem"):
+def test_every_folder_but_results_and_hidden_ones_is_a_sheet_sorted_by_name(tmp_path: Path) -> None:
+    for folder_name in ("waltz", "results", ".git", "anthem"):
         (tmp_path / folder_name).mkdir()
     (tmp_path / "notes.txt").write_text("not a sheet")
 

@@ -9,10 +9,11 @@ from app.evaluation.evaluation_report import (
     report_table_text,
 )
 from app.evaluation.sheet_evaluation import ComparedSheet, FailedSheet, SkippedSheet
+from app.llm.client import LlmProvider
 
 RUN = EvaluationRunInfo(
     started_at=datetime(2026, 12, 21, 18, 4, 5, tzinfo=UTC),
-    provider="openai",
+    provider=LlmProvider.OPENAI,
     model="gpt 6/sol",
     prompt_version="transcription/v2",
     schema_version=2,

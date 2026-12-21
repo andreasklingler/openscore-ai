@@ -12,6 +12,7 @@ def working_directory_without_settings(monkeypatch: pytest.MonkeyPatch, tmp_path
     monkeypatch.chdir(tmp_path)
     monkeypatch.delenv("OPENSCORE_LOG_LEVEL", raising=False)
     monkeypatch.delenv("OPENSCORE_LOG_FORMAT", raising=False)
+    monkeypatch.delenv("OPENSCORE_EVALUATION_DIRECTORY", raising=False)
     return tmp_path
 
 
