@@ -3,6 +3,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 
 import './index.css'
+import { shouldRetryQuery } from './api/queryRetry.ts'
 import { App } from './App.tsx'
 
 const rootElement = document.getElementById('root')
@@ -10,7 +11,9 @@ if (rootElement === null) {
   throw new Error('Missing #root element in index.html')
 }
 
-const queryClient = new QueryClient()
+const queryClient = new QueryClient({
+  defaultOptions: { queries: { retry: shouldRetryQuery } },
+})
 
 createRoot(rootElement).render(
   <StrictMode>

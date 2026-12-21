@@ -2,3 +2,8 @@
   width: 100%;
   max-width: 48rem;
 }
+
+.widePage {
+  width: 100%;
+  max-width: 96rem;
+}

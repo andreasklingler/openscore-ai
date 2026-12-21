@@ -8,6 +8,11 @@ export type JobState = components['schemas']['JobState']
 export type PageStatus = components['schemas']['PageStatus']
 export type JobFailureReason = components['schemas']['JobFailureReason']
 export type PageFailureReason = components['schemas']['PageFailureReason']
+export type ReviewStateResponse = components['schemas']['ReviewStateResponse']
+export type ReviewIssueResponse = components['schemas']['ReviewIssueResponse']
+export type BoxResponse = components['schemas']['BoxResponse']
+export type IssueLevel = components['schemas']['IssueLevel']
+export type SuggestedActionKind = components['schemas']['SuggestedActionKind']
 
 /**
  * The typed HTTP client for the backend API. Paths, parameters and response bodies come from
