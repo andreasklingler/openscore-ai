@@ -14,6 +14,7 @@ from app.domain.jobs import (
     JobState,
     PageFailureReason,
     PageStatus,
+    page_numbers_missing_from_score,
     require_sha256_hex,
 )
 from app.domain.validation import InvalidDomainValueError
@@ -197,3 +198,18 @@ def test_page_rejects_a_retry_recovery_count_outside_the_limit(
 def test_the_agreed_recovery_limits_are_two() -> None:
     assert MAXIMUM_JOB_RECOVERIES == 2
     assert MAXIMUM_PAGE_RETRY_RECOVERIES == 2
+
+
+def test_every_page_that_is_not_ok_is_missing_from_the_score() -> None:
+    ok_page = sample_page(status=PageStatus.OK, failure_reason=None)
+    failed_page = sample_page(status=PageStatus.FAILED, failure_reason=PageFailureReason.REFUSED)
+    queued_page = sample_page(status=PageStatus.RETRY_QUEUED, failure_reason=None)
+    reading_page = sample_page(status=PageStatus.READING, failure_reason=None)
+    pages = [
+        replace(ok_page, page_number=1),
+        replace(failed_page, page_number=2),
+        replace(queued_page, page_number=3),
+        replace(reading_page, page_number=4),
+    ]
+
+    assert page_numbers_missing_from_score(pages) == frozenset({2, 3, 4})

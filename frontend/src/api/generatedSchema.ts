@@ -72,6 +72,71 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs/{job_id}/pages/{page_number}/image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Page Image
+         * @description Return one page image of the job as PNG, from `transcribing` on.
+         */
+        get: operations["get_page_image_api_v1_jobs__job_id__pages__page_number__image_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/{job_id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Review State
+         * @description Re-run the checks on the current score version and return the open issues.
+         *
+         *     Answers 409 `job_state_conflict` unless the job is `ready_for_review` or
+         *     `retrying_page`.
+         */
+        get: operations["get_review_state_api_v1_jobs__job_id__review_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/{job_id}/score.musicxml": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Score Musicxml
+         * @description Return one score version as MusicXML, for rendering, from `ready_for_review` on.
+         *
+         *     The version is part of the URL, so the browser never shows a cached older score.
+         */
+        get: operations["get_score_musicxml_api_v1_jobs__job_id__score_musicxml_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -84,11 +149,31 @@ export interface components {
              */
             file: Blob;
         };
+        /**
+         * BoxResponse
+         * @description A rectangle on the page image, relative to the page size: (0, 0) is the top left.
+         */
+        BoxResponse: {
+            /** X0 */
+            x0: number;
+            /** X1 */
+            x1: number;
+            /** Y0 */
+            y0: number;
+            /** Y1 */
+            y1: number;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /**
+         * IssueLevel
+         * @description What an issue is about: a page, one element (note, rest), a measure, a part or the score.
+         * @enum {string}
+         */
+        IssueLevel: "page" | "element" | "measure" | "part" | "score";
         /**
          * JobFailureReason
          * @description Why a job failed. Shown to the user, so a failed job explains itself.
@@ -164,6 +249,52 @@ export interface components {
          * @enum {string}
          */
         PageStatus: "pending" | "reading" | "ok" | "failed" | "retry_queued";
+        /**
+         * ReviewIssueResponse
+         * @description One open issue, with what the review screen needs to show it.
+         *
+         *     The fix's edits are never sent: accepting a fix applies the server's own issue.
+         */
+        ReviewIssueResponse: {
+            box: components["schemas"]["BoxResponse"] | null;
+            /** Check Name */
+            check_name: string;
+            /** Fix Description */
+            fix_description: string | null;
+            /** Issue Id */
+            issue_id: string;
+            level: components["schemas"]["IssueLevel"];
+            /** Measure Index */
+            measure_index: number | null;
+            /** Message */
+            message: string;
+            /** Page Number */
+            page_number: number | null;
+            suggested_action: components["schemas"]["SuggestedActionKind"] | null;
+            /** Target Id */
+            target_id: string | null;
+        };
+        /**
+         * ReviewStateResponse
+         * @description The review of a job: its current score version and the open issues, in review order.
+         */
+        ReviewStateResponse: {
+            /** Decided Count */
+            decided_count: number;
+            /** Failed Page Numbers */
+            failed_page_numbers: number[];
+            job_state: components["schemas"]["JobState"];
+            /** Open Issues */
+            open_issues: components["schemas"]["ReviewIssueResponse"][];
+            /** Score Version */
+            score_version: number;
+        };
+        /**
+         * SuggestedActionKind
+         * @description What the user can do about an issue besides keeping it.
+         * @enum {string}
+         */
+        SuggestedActionKind: "fix" | "retry_page";
         /** ValidationError */
         ValidationError: {
             /** Context */
@@ -279,6 +410,102 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_page_image_api_v1_jobs__job_id__pages__page_number__image_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+                page_number: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_review_state_api_v1_jobs__job_id__review_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewStateResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_score_musicxml_api_v1_jobs__job_id__score_musicxml_get: {
+        parameters: {
+            query: {
+                version: number;
+            };
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.recordare.musicxml+xml": unknown;
                 };
             };
             /** @description Validation Error */

@@ -8,10 +8,12 @@ from fastapi import FastAPI
 
 from app.api.error_responses import register_error_handlers
 from app.api.jobs import create_jobs_router
+from app.api.review import create_review_router
 from app.api.unexpected_error_middleware import UnexpectedErrorMiddleware
 from app.core.config import AppSettings, load_settings
 from app.core.logging_setup import configure_logging
 from app.services.job_service import JobService
+from app.services.review_service import ReviewService, rule_check_settings_from_app_settings
 from app.storage.database import create_database_engine, create_session_factory
 from app.storage.file_store import FileStore
 
@@ -33,20 +35,23 @@ def create_app(*, settings: AppSettings | None = None) -> FastAPI:
     # middleware are answered by it too instead of leaking their text to the server log.
     application.add_middleware(UnexpectedErrorMiddleware)
     application.add_api_route(path="/api/health", endpoint=health, methods=["GET"])
-    job_service = create_job_service(settings=settings)
+    engine = create_database_engine(settings.database_url)
+    session_factory = create_session_factory(engine)
+    file_store = FileStore(data_directory=settings.data_directory)
+    job_service = JobService(
+        session_factory=session_factory, file_store=file_store, settings=settings
+    )
     jobs_router = create_jobs_router(
         job_service=job_service, max_upload_bytes=settings.max_upload_bytes
     )
     application.include_router(jobs_router)
+    review_service = ReviewService(
+        session_factory=session_factory,
+        file_store=file_store,
+        rule_check_settings=rule_check_settings_from_app_settings(settings),
+    )
+    application.include_router(create_review_router(review_service))
     return application
-
-
-def create_job_service(*, settings: AppSettings) -> JobService:
-    """Connect the job service to the database and the file store named in `settings`."""
-    engine = create_database_engine(settings.database_url)
-    session_factory = create_session_factory(engine)
-    file_store = FileStore(data_directory=settings.data_directory)
-    return JobService(session_factory=session_factory, file_store=file_store, settings=settings)
 
 
 def health() -> dict[str, str]:

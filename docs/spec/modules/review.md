@@ -80,12 +80,23 @@ and the frontend types are generated from the OpenAPI schema
 - The two file routes use an explicit `response_class` instead of a Pydantic
   `response_model` (documented exception to conventions §3). The version in
   the URL keeps the browser from showing a cached old score.
+- `GET /score.musicxml` requires `version`; a version the job doesn't have
+  answers 404 `not_found`. `GET /pages/{page_number}/image` answers 409 while
+  the job is `uploaded` or `preparing`; a failed job keeps its page images.
 - `ReviewStateResponse`: `score_version`, `job_state`, open issues as
   `ReviewIssueResponse`s, decided count, failed page numbers.
-- `ReviewIssueResponse` adds what the screen needs to the domain issue: the
-  box (from the target's provenance) and the fix description. Built by
+- A page whose status is not `ok` (failed, `retry_queued`, or `reading`
+  during a retry) counts as missing from the score. Missing pages are the
+  failed page numbers: they go to the rule checks as `failed_page_numbers`
+  and each gets one `transcription_failed` page issue.
+- `ReviewIssueResponse` adds what the screen needs to the domain issue. Built by
   `review_issue_response_from_issue(issue, score)`, a named, tested
-  conversion.
+  conversion. Fields: `issue_id`, `check_name`, `level`, `target_id`,
+  `page_number`, `measure_index` (from the position; the exact offset is only
+  used for sorting and is not sent), `message`, `box` (from the target's
+  provenance; none for page and score issues and for a part target),
+  `suggested_action` (`fix`, `retry_page` or none) and `fix_description`. The
+  fix's edits are never sent.
 - Issues are not stored. `GET /review` re-runs the rule checks on the current
   version; they are pure and fast. Only score versions and decisions are
   stored.

@@ -51,6 +51,11 @@ DEFAULT_TRANSCRIPTION_RETRY_BASE_DELAY_SECONDS = 2.0
 # About 25 pages at the limits above; roughly $5 at $10 per million output tokens.
 DEFAULT_SHEET_TOKEN_LIMIT = 800_000
 
+# The rule check thresholds are first guesses, to be tuned on the evaluation set. They match the
+# defaults of `RuleCheckSettings` in the domain, which the review service builds from these.
+DEFAULT_REVIEW_LOW_CONFIDENCE_THRESHOLD = 0.6
+DEFAULT_REVIEW_MAX_LEDGER_LINES = 5
+
 
 class LogLevel(StrEnum):
     """Lowest severity of log records that are written."""
@@ -117,6 +122,13 @@ class AppSettings(BaseSettings):
     )
     # Tokens one sheet may use in total, failed attempts included.
     sheet_token_limit: int = Field(default=DEFAULT_SHEET_TOKEN_LIMIT, gt=0)
+
+    # A note, rest or measure read with a confidence below this is reported as hard to read.
+    review_low_confidence_threshold: float = Field(
+        default=DEFAULT_REVIEW_LOW_CONFIDENCE_THRESHOLD, ge=0, le=1
+    )
+    # A note needing more ledger lines than this, above or below the staff, is reported.
+    review_max_ledger_lines: int = Field(default=DEFAULT_REVIEW_MAX_LEDGER_LINES, ge=0)
 
     @field_validator("transcription_temperature", mode="before")
     @classmethod

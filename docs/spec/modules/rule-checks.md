@@ -26,7 +26,8 @@ flowchart TD
   and `failed_page_numbers` (a `frozenset[int]` of pages that could not be
   read).
 - `RuleCheckSettings` is a frozen dataclass in `domain/review/`. The service
-  builds it from the app config and passes it in.
+  builds it from the app config (`review_low_confidence_threshold`,
+  `review_max_ledger_lines`) and passes it in.
 - `CheckContext` holds the score, the settings, the failed page numbers and
   one `PartViews` per part (effective signatures and timed events), so
   score-level checks can be added later without changing it.

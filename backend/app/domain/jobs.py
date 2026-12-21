@@ -1,6 +1,7 @@
 """Jobs and their pages: the states they go through and what is stored about them."""
 
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
@@ -181,6 +182,21 @@ class JobPage:
         )
 
 
+def page_numbers_missing_from_score(pages: Iterable[JobPage]) -> frozenset[int]:
+    """Return the pages of a transcribed job that are missing from its score.
+
+    A page counts as missing whenever its status is not `ok`: it failed, its retry is queued,
+    or it is being read again in a retry.
+
+    Args:
+        pages: The pages of a job that has a score, in any order.
+
+    Returns:
+        The numbers of the missing pages.
+    """
+    return frozenset(page.page_number for page in pages if page.status is not PageStatus.OK)
+
+
 class JobNotFoundError(OpenScoreError):
     """No job has the requested id."""
 
@@ -193,3 +209,10 @@ class JobPageNotFoundError(OpenScoreError):
 
     error_code = ErrorCode.NOT_FOUND
     http_status = HTTPStatus.NOT_FOUND
+
+
+class JobStateConflictError(OpenScoreError):
+    """The job's state does not allow the request, e.g. reviewing a job still being read."""
+
+    error_code = ErrorCode.JOB_STATE_CONFLICT
+    http_status = HTTPStatus.CONFLICT

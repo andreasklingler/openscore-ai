@@ -16,7 +16,7 @@ from typing import ClassVar
 class ErrorCode(StrEnum):
     """Machine-readable error codes sent in the `code` field of an error response.
 
-    Later features add their codes here (for example `job_state_conflict`).
+    Later features add their codes here.
     """
 
     INVALID_REQUEST = "invalid_request"
@@ -30,6 +30,7 @@ class ErrorCode(StrEnum):
     LLM_OUTPUT_INVALID = "llm_output_invalid"
     SHEET_BUDGET_EXCEEDED = "sheet_budget_exceeded"
     SCORE_VERSION_CONFLICT = "score_version_conflict"
+    JOB_STATE_CONFLICT = "job_state_conflict"
 
 
 class OpenScoreError(Exception):
