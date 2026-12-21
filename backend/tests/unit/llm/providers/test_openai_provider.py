@@ -233,6 +233,22 @@ async def test_exhausted_quota_rejects_the_request() -> None:
         await complete_with_fake_server(server=server)
 
 
+async def test_used_up_credits_reject_the_request() -> None:
+    # What OpenAI answered a prepaid account with no credits left (2026-12).
+    body = {
+        "error": {
+            "message": "You have no credits remaining.",
+            "type": "insufficient_quota",
+            "code": "credit_balance_exhausted",
+            "param": None,
+        }
+    }
+    server = FakeOpenAiServer(response=httpx2.Response(429, json=body))
+
+    with pytest.raises(LlmRequestRejectedError):
+        await complete_with_fake_server(server=server)
+
+
 async def test_connection_error_is_transient_without_tokens() -> None:
     def refuse_connection(request: httpx2.Request) -> httpx2.Response:
         raise httpx2.ConnectError("connection refused", request=request)
