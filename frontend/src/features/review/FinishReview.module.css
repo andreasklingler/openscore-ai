@@ -9,13 +9,13 @@
 
 .note {
   margin: 0;
-  color: #616161;
+  color: var(--color-muted);
   font-size: 0.9em;
 }
 
 .confirmation {
   padding: 0.5rem 1rem;
-  border: 1px solid #ef6c00;
+  border: 1px solid var(--color-warn);
   border-radius: 0.5rem;
 }
 

@@ -1,0 +1,82 @@
+/*
+ * Design tokens: every colour, font, size, spacing step and radius of the app.
+ * Component styles (*.module.css) use only these variables for colours.
+ * Values and their use: docs/spec/visual-design.md#design-tokens
+ */
+
+:root {
+  /* Colours: surfaces */
+  --color-ground: #f7f4ec;
+  --color-bar: #fbf9f3;
+  --color-side: #f1ede2;
+  --color-surface: #ffffff;
+  --color-well: #fbf9f3;
+
+  /* Colours: text and lines */
+  --color-text: #1f1d1a;
+  --color-muted: #5f5a50;
+  --color-line: #ddd6c6;
+  --color-control-line: #857d6d;
+  --color-track: #e6e0d2;
+
+  /* Colours: accent */
+  --color-accent: #2f4b8a;
+  --color-accent-hover: #223867;
+  --color-on-accent: #ffffff;
+  --color-accent-soft: #e8ecf5;
+
+  /* Colours: status tones */
+  --color-ok: #2e6b3f;
+  --color-ok-soft: #e4f0e6;
+  --color-warn: #8a5a12;
+  --color-warn-soft: #f6ecd9;
+  --color-bad: #a3302a;
+  --color-bad-soft: #f6e3e1;
+
+  /* Colours: drawn score and page image highlight */
+  --color-score-paper: #ffffff;
+  --color-score-ink: #000000;
+  --color-highlight-fill: color-mix(in srgb, var(--color-accent) 14%, transparent);
+
+  /* Typography: families */
+  --font-display: 'Source Serif 4', Georgia, serif;
+  --font-body: 'Inter', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+
+  /* Typography: weights (only these weights are loaded) */
+  --font-weight-regular: 400;
+  --font-weight-strong: 600;
+
+  /* Typography: sizes */
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-md: 15px;
+  --text-lg: 17px;
+  --text-xl: 20px;
+  --text-2xl: 24px;
+  --text-3xl: 28px;
+  --text-display: 40px;
+
+  /* Typography: line heights */
+  --line-height-text: 1.5;
+  --line-height-display: 1.15;
+
+  /* Spacing: steps of 4px */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+
+  /* Shape */
+  --radius: 6px;
+  --radius-pill: 999px;
+
+  /* Click target heights */
+  --control-height: 40px;
+  --control-height-main: 44px;
+}

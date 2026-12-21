@@ -25,5 +25,7 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["src"]
+  "include": ["src"],
+  // Tests that read files from disk run in Node and are type-checked by tsconfig.node.json.
+  "exclude": ["src/**/*.node.test.ts"]
 }

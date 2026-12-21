@@ -8,5 +8,5 @@
 .error {
   flex-basis: 100%;
   margin: 0;
-  color: #c62828;
+  color: var(--color-bad);
 }
