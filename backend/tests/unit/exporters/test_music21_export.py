@@ -151,6 +151,41 @@ def test_signatures_are_written_where_printed_and_not_repeated() -> None:
     assert [measure.time_signature for measure in read_back_measures] == ["4/4", None, "3/4"]
 
 
+def test_signatures_printed_again_at_a_new_system_are_not_written_again() -> None:
+    score = melody_score()
+    treble_clef = (StaffClef(staff_number=1, clef=Clef.TREBLE),)
+    f_major = KeySignature(fifths=-1)
+    first_measure = replace(
+        score.parts[0].measures[0], printed_key_signature=f_major, printed_clefs=treble_clef
+    )
+    second_measure_starting_a_system = replace(
+        score.parts[0].measures[1], printed_key_signature=f_major, printed_clefs=treble_clef
+    )
+    measures = (first_measure, second_measure_starting_a_system, score.parts[0].measures[2])
+
+    musicxml = musicxml_from_score(score_of(measures))
+
+    read_back_measures = read_back_musicxml(musicxml).parts[0].measures
+    assert [measure.clef_name for measure in read_back_measures] == ["TrebleClef", None, None]
+    assert [measure.key_fifths for measure in read_back_measures] == [-1, None, None]
+
+
+def test_key_change_at_a_new_system_is_written() -> None:
+    score = melody_score()
+    first_measure = replace(
+        score.parts[0].measures[0], printed_key_signature=KeySignature(fifths=-1)
+    )
+    second_measure_in_g_major = replace(
+        score.parts[0].measures[1], printed_key_signature=KeySignature(fifths=1)
+    )
+    measures = (first_measure, second_measure_in_g_major, score.parts[0].measures[2])
+
+    musicxml = musicxml_from_score(score_of(measures))
+
+    read_back_measures = read_back_musicxml(musicxml).parts[0].measures
+    assert [measure.key_fifths for measure in read_back_measures] == [-1, 1, None]
+
+
 @pytest.mark.parametrize(
     ("clef", "music21_clef_name"),
     [
