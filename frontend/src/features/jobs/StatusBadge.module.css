@@ -1,0 +1,38 @@
+.badge {
+  display: inline-flex;
+  flex-shrink: 0;
+  gap: var(--space-2);
+  align-items: center;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-pill);
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-strong);
+  white-space: nowrap;
+}
+
+.dot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background-color: currentcolor;
+}
+
+.badge[data-tone='progress'] {
+  background-color: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+
+.badge[data-tone='waiting_for_user'] {
+  background-color: var(--color-warn-soft);
+  color: var(--color-warn);
+}
+
+.badge[data-tone='done'] {
+  background-color: var(--color-ok-soft);
+  color: var(--color-ok);
+}
+
+.badge[data-tone='failed'] {
+  background-color: var(--color-bad-soft);
+  color: var(--color-bad);
+}

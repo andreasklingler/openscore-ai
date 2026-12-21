@@ -1,3 +1,4 @@
+import { Notice } from '../../components/Notice.tsx'
 import { JobListItem } from './JobListItem.tsx'
 import styles from './JobList.module.css'
 import { useJobs } from './useJobs.ts'
@@ -12,13 +13,19 @@ export function JobList() {
   const jobsQuery = useJobs()
 
   if (jobsQuery.isPending) {
-    return <p>Loading uploads…</p>
+    return <p className={styles.message}>Loading uploads…</p>
   }
   const jobs = jobsQuery.data ?? []
   return (
     <>
-      {jobsQuery.isError && <p role="alert">{LOAD_FAILURE_MESSAGE}</p>}
-      {jobsQuery.isSuccess && jobs.length === 0 && <p>No uploads yet.</p>}
+      {jobsQuery.isError && (
+        <Notice tone="error" role="alert">
+          {LOAD_FAILURE_MESSAGE}
+        </Notice>
+      )}
+      {jobsQuery.isSuccess && jobs.length === 0 && (
+        <p className={styles.message}>No uploads yet.</p>
+      )}
       {jobs.length > 0 && (
         <ul className={styles.jobs} aria-label="Uploads">
           {jobs.map((job) => (

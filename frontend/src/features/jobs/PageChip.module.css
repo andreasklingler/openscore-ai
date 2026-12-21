@@ -1,0 +1,27 @@
+/* Colour is never the only signal: dashed while waiting or reading, solid once settled. */
+.chip {
+  padding: 2px var(--space-2);
+  border: 1px solid currentcolor;
+  border-radius: var(--radius);
+  background-color: var(--color-surface);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+
+.chip[data-tone='waiting'] {
+  border-style: dashed;
+  color: var(--color-muted);
+}
+
+.chip[data-tone='reading'] {
+  border-style: dashed;
+  color: var(--color-accent);
+}
+
+.chip[data-tone='read'] {
+  color: var(--color-ok);
+}
+
+.chip[data-tone='failed'] {
+  color: var(--color-bad);
+}

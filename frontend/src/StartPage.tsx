@@ -1,21 +1,28 @@
-import styles from './App.module.css'
+import { BackendStatusIndicator } from './BackendStatusIndicator.tsx'
+import { AppHeader } from './components/AppHeader.tsx'
 import { UploadPage } from './features/jobs/UploadPage.tsx'
+import styles from './StartPage.module.css'
 import { useBackendStatus } from './useBackendStatus.ts'
 
-/** The start page: backend status, upload form and the list of uploads. */
+const INTRODUCTION =
+  'Upload a scanned PDF. The AI reads each page, rule checks flag doubtful notes, and you confirm every fix before you export.'
+
+/** The start page: top bar with the backend status, introduction, upload form and the uploads. */
 export function StartPage() {
   const backendStatus = useBackendStatus()
 
   return (
-    <main className={styles.page}>
-      <header>
-        <h1>OpenScore AI</h1>
-        <p>Read handwritten music sheets, review them with LLMs, export structured data.</p>
-        <p>
-          Backend status: <strong>{backendStatus}</strong>
-        </p>
-      </header>
-      <UploadPage />
-    </main>
+    <>
+      <AppHeader isWordmarkLink={false}>
+        <BackendStatusIndicator backendStatus={backendStatus} />
+      </AppHeader>
+      <main className={styles.page}>
+        <div className={styles.introduction}>
+          <h1 className={styles.heading}>OpenScore AI</h1>
+          <p className={styles.lead}>{INTRODUCTION}</p>
+        </div>
+        <UploadPage />
+      </main>
+    </>
   )
 }

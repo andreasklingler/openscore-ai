@@ -22,10 +22,8 @@ body {
   font-size: var(--text-md);
   font-weight: var(--font-weight-regular);
   line-height: var(--line-height-text);
-  display: flex;
-  justify-content: center;
+  /* No padding: the top bar spans the full width; each screen pads its own main area. */
   margin: 0;
-  padding: var(--space-12) var(--space-4);
 }
 
 h1,

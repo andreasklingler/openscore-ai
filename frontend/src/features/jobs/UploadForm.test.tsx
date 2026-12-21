@@ -1,6 +1,6 @@
-import { screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { stubFetchWithNetworkFailure, stubFetchWithResponses } from '../../testing/fakeFetch.ts'
 import { renderWithQueryClient } from '../../testing/renderWithQueryClient.tsx'
@@ -57,3 +57,58 @@ describe('UploadForm', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Check that the backend is running.')
   })
 })
+
+describe('UploadForm drop zone', () => {
+  it('picks a dropped PDF and uploads it', async () => {
+    const fakeFetch = stubFetchWithResponses([{ status: 201, body: sampleJob() }])
+    const user = userEvent.setup()
+    renderWithQueryClient(<UploadForm />)
+
+    fireEvent.drop(screen.getByText('PDF of a music sheet'), {
+      dataTransfer: { files: fileListOf(SAMPLE_PDF) },
+    })
+    expect(screen.getByText('melody.pdf')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Upload' }))
+
+    await waitFor(() => {
+      expect(screen.getByText('No file chosen')).toBeInTheDocument()
+    })
+    expect(fakeFetch.mock.calls[0]?.[0].method).toBe('POST')
+  })
+
+  it('keeps the picked file when nothing is dropped', () => {
+    renderWithQueryClient(<UploadForm />)
+
+    fireEvent.drop(screen.getByText('PDF of a music sheet'), {
+      dataTransfer: { files: fileListOf() },
+    })
+
+    expect(screen.getByText('No file chosen')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Upload' })).toBeDisabled()
+  })
+
+  it('shows the picked file name', async () => {
+    const user = userEvent.setup()
+    renderWithQueryClient(<UploadForm />)
+
+    await user.upload(screen.getByLabelText('PDF of a music sheet'), SAMPLE_PDF)
+
+    expect(screen.getByText('melody.pdf')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Upload' })).toBeEnabled()
+  })
+
+  it('opens the file picker from the choose button', async () => {
+    const openPicker = vi.spyOn(HTMLInputElement.prototype, 'click')
+    const user = userEvent.setup()
+    renderWithQueryClient(<UploadForm />)
+
+    await user.click(screen.getByRole('button', { name: 'Choose a PDF' }))
+
+    expect(openPicker).toHaveBeenCalled()
+  })
+})
+
+/** A minimal `FileList` for drop events, which happy-dom does not let tests build. */
+function fileListOf(...files: File[]): Pick<FileList, 'length' | 'item'> {
+  return { length: files.length, item: (index: number) => files[index] ?? null }
+}
