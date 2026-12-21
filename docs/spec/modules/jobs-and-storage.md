@@ -118,9 +118,10 @@ flowchart TD
   one measure.
 - **Pages of a failed job keep their last state.** A job that fails mid-read
   can leave pages `pending` or `reading`. They are not changed: `failed` is
-  final (no retry, no review), and the job's failure reason is the only thing
-  the API reports for it. Page states have meaning only while the job is not
-  `failed`; no reader may treat a leftover `reading` page as work to do.
+  final (no retry, no review). `JobResponse` still lists every page status,
+  but for a `failed` job the frontend shows the job's failure reason instead
+  of page progress. The worker's claiming and crash recovery look only at
+  jobs that are not `failed`, so a leftover `reading` page is never work to do.
 
 ## Page preparation
 

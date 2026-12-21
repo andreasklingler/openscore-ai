@@ -45,7 +45,8 @@ stateDiagram-v2
 - **Export is an action, not a state.** A reviewed job can be exported as often
   as the user likes.
 - The frontend polls the job and shows progress per page (pending, reading,
-  ok, failed).
+  ok, failed). For a `failed` job it shows the job's failure reason instead,
+  because pages may be left `pending` or `reading`.
 
 ## Open
 
