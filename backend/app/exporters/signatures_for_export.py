@@ -1,7 +1,9 @@
 """The signatures an exported measure is written with, filling in defaults where none is printed.
 
 A file needs a clef, a key and a time signature from its first measure on, even where the sheet
-shows none. The defaults are treble clef, C major and 4/4.
+shows none. The defaults are treble clef, C major and 4/4. After the first measure, a signature is
+written only where it changes: handwritten sheets repeat the clef and key at the start of every
+system, and writing those repeats would show a clef and key change at every line.
 """
 
 from dataclasses import dataclass
@@ -53,3 +55,55 @@ def signatures_for_export(signatures: EffectiveSignatures) -> SignaturesForExpor
     return SignaturesForExport(
         time_signature=time_signature, key_signature=key_signature, clef=clef
     )
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class SignatureChanges:
+    """The signatures to write at a measure: all at a part's first measure, later only changes.
+
+    Attributes:
+        time_signature: The new time signature, or None if it stays the same.
+        key_signature: The new key signature, or None if it stays the same.
+        clef: The new clef on the exported staff, or None if it stays the same.
+    """
+
+    time_signature: TimeSignature | None
+    key_signature: KeySignature | None
+    clef: Clef | None
+
+
+def signature_changes(
+    *, signatures: SignaturesForExport, signatures_before: SignaturesForExport | None
+) -> SignatureChanges:
+    """Pick the signatures a measure must write: all at the first measure, later only changes.
+
+    Args:
+        signatures: The signatures in force at the measure.
+        signatures_before: The signatures in force at the measure before, or None at the first
+            measure of a part.
+
+    Returns:
+        The signatures to write, None for each one that stays the same.
+    """
+    if signatures_before is None:
+        return SignatureChanges(
+            time_signature=signatures.time_signature,
+            key_signature=signatures.key_signature,
+            clef=signatures.clef,
+        )
+    time_signature_change = _changed_value(
+        value=signatures.time_signature, value_before=signatures_before.time_signature
+    )
+    key_signature_change = _changed_value(
+        value=signatures.key_signature, value_before=signatures_before.key_signature
+    )
+    clef_change = _changed_value(value=signatures.clef, value_before=signatures_before.clef)
+    return SignatureChanges(
+        time_signature=time_signature_change, key_signature=key_signature_change, clef=clef_change
+    )
+
+
+def _changed_value[Value](*, value: Value, value_before: Value) -> Value | None:
+    if value == value_before:
+        return None
+    return value

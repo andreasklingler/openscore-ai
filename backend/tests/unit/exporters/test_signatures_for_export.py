@@ -4,7 +4,15 @@ from app.exporters.signatures_for_export import (
     DEFAULT_CLEF,
     DEFAULT_KEY_SIGNATURE,
     DEFAULT_TIME_SIGNATURE,
+    SignaturesForExport,
+    signature_changes,
     signatures_for_export,
+)
+
+F_MAJOR = KeySignature(fifths=-1)
+FOUR_FOUR = TimeSignature(beats=4, beat_unit=4)
+TREBLE_IN_F_MAJOR = SignaturesForExport(
+    time_signature=FOUR_FOUR, key_signature=F_MAJOR, clef=Clef.TREBLE
 )
 
 
@@ -46,3 +54,32 @@ def test_clef_of_another_staff_does_not_count_for_the_exported_staff() -> None:
     signatures = signatures_for_export(in_force)
 
     assert signatures.clef == DEFAULT_CLEF
+
+
+def test_first_measure_writes_every_signature() -> None:
+    changes = signature_changes(signatures=TREBLE_IN_F_MAJOR, signatures_before=None)
+
+    assert changes.time_signature == FOUR_FOUR
+    assert changes.key_signature == F_MAJOR
+    assert changes.clef == Clef.TREBLE
+
+
+def test_signatures_repeated_unchanged_are_not_written_again() -> None:
+    changes = signature_changes(signatures=TREBLE_IN_F_MAJOR, signatures_before=TREBLE_IN_F_MAJOR)
+
+    assert changes.time_signature is None
+    assert changes.key_signature is None
+    assert changes.clef is None
+
+
+def test_only_the_signatures_that_change_are_written() -> None:
+    three_four = TimeSignature(beats=3, beat_unit=4)
+    new_time_and_clef = SignaturesForExport(
+        time_signature=three_four, key_signature=F_MAJOR, clef=Clef.BASS
+    )
+
+    changes = signature_changes(signatures=new_time_and_clef, signatures_before=TREBLE_IN_F_MAJOR)
+
+    assert changes.time_signature == three_four
+    assert changes.key_signature is None
+    assert changes.clef == Clef.BASS
