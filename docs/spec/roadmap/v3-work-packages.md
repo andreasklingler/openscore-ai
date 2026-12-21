@@ -16,28 +16,46 @@ wrote it.
 
 - **Assignment before conversion.** v3 maps staves to parts per system (by
   labels, clefs and the previous system), so element ids can no longer come
-  from the staff's place. The assignment is computed from the stored layout
-  and the labels in the AI output first; page conversion then takes it as
-  input and gives every element the id of its assigned part. This settles
-  the open id question on the [v3 page](v3-shared-staves.md#open).
+  from the staff's place (`part_id_for_staff` goes away in 70). The mapping
+  works on `StaffReading`s, a summary per staff position taken from the AI
+  output (`staff_readings_from_output`: printed label, clef, number of
+  voices, brace group) plus the stored `PageLayout`. Page conversion then
+  takes the assignment as input and gives every element the id of its
+  assigned part.
 - **Part ids by score order.** `Pk` is the k-th part in score order: parts in
-  the order of their staves at the first system that shows them all, the
-  upper voice of a split staff first. A page retry keeps the first read's
-  assignment, so ids stay stable.
+  the vertical order of their staves, taken from the system that shows the
+  most parts and merged with parts first seen elsewhere in the place their
+  neighbours give them; the upper voice of a split staff comes first. A page
+  retry keeps the first read's assignment, so ids stay stable.
 - **`AssignedVoice` gains the voice.** It holds the voice number as read on
   the staff (1 = stems up or the only voice, 2 = stems down), the part, the
   part's staff number and the voice number in the part. A split S/A staff
   gives voice 1 to Soprano (voice 1) and voice 2 to Alto (voice 1); a joint
   staff gives both to S/A as voices 1 and 2; a keyboard group gives each
   staff to the keyboard part as staves 1, 2 (and 3 for an organ pedal).
-- **Default split.** A staff whose measures mostly hold two voices is
-  shared. Without a confirmed choice from the sheet survey, shared staves
-  are split and brace groups become one keyboard part.
+- **Split, joint and the user's choice.** A staff whose measures mostly hold
+  two voices is shared. The assignment takes an optional
+  `StaffLayoutChoice` (per first-system staff: split or joint, keyboard
+  group or not, skip). Without one, shared staves are split and brace groups
+  become one keyboard part. Survey package 61 fills it from the confirmed
+  `ReadingChoice`. A combined label ("S. A.", "Sopran Alt") is split into two
+  part names; a joint part is named after both ("S/A").
+- **Skipped parts in v3.** Staves of a skipped part are still read (the
+  prompt can't skip a staff that only the assignment identifies) and
+  dropped after assignment. The cost saving of skipping stays for sheets
+  where every system shows every staff.
+- **Staff counts that differ** between systems are normal in v3 (left-out
+  parts). v2's `StaffCountMismatch` page issue is raised only when the
+  mapping can't place a staff.
 - **Chords.** `Chord` is a new event type holding `Note`s, each with its own
-  id, provenance and tie (already planned in the score model). Every
-  exhaustive `match` over events gets a case; checks treat a chord's notes
-  like notes at the same position.
-- **Left-out parts** get full-measure rests with the new
+  id, provenance and tie; the chord itself has no `ElementId` (MusicXML only
+  carries ids on notes and measures). Note ids in a chord extend the event's
+  id: `P2-pg3-m5-v1-e4-n1`, `-n2`, ... from the lowest note up.
+- **Stored score format 2.** The chord kind in the stored event union and the
+  new `ProvenanceOrigin.implied_by_layout` change what stored JSON may hold,
+  so the format version goes to 2 once, in 62; the reader accepts 1 (valid
+  as 2 without change) and 2.
+- **Left-out parts** get full-measure rests with
   `ProvenanceOrigin.implied_by_layout`, instead of v2's `padded` measures.
 - **Versions.** The next output schema and prompt versions (numbered when
   built) carry voices per measure with their stem direction, chord events and
@@ -48,37 +66,43 @@ wrote it.
 
 ```mermaid
 flowchart TD
-    w1[Wave 1<br/>62 Chord event, 65 Voice line checks, 66 Braces]
-    w2[Wave 2<br/>63 Chords in checks and comparison, 64 Voices, staves and chords in export,<br/>67 Output with voices and chords]
-    w3[Wave 3<br/>68 Prompt for shared and grand staves, 69 Assignment by system, 73 Evaluation with voices]
-    w4[Wave 4<br/>70 Conversion with assignment]
-    w5[Wave 5<br/>71 Assembly of voices into parts]
-    w6[Wave 6<br/>72 Switch the pipeline to v3]
-    w7[Wave 7<br/>74 Review names the voice, survey 61 Split or joint]
+    w1[Wave 1<br/>62 Chord type and stored format, 65 Voice line checks, 66 Braces]
+    w2[Wave 2<br/>63 Chord in the event union]
+    w3[Wave 3<br/>64 Voices and staves in export, 67 Output with voices and chords,<br/>73 Evaluation with voices, 75 Chords wherever notes are handled]
+    w4[Wave 4<br/>68 Prompt for shared and grand staves, 69 Mapping per system]
+    w5[Wave 5<br/>76 Part ids, names and voices]
+    w6[Wave 6<br/>70 Conversion with assignment]
+    w7[Wave 7<br/>71 Assembly of voices into parts]
+    w8[Wave 8<br/>72 Switch the pipeline to v3, 77 Crossing voices check]
+    w9[Wave 9<br/>74 Review names the voice, survey 61 Split or joint]
 
-    w1 --> w2 --> w3 --> w4 --> w5 --> w6 --> w7
+    w1 --> w2 --> w3 --> w4 --> w5 --> w6 --> w7 --> w8 --> w9
 ```
 
 ## Packages
 
 | # | Package | Implements | Needs |
 |---|---|---|---|
-| 62 | **Chord event**: `Chord` in the `Event` union (notes with own ids, provenance, tie; one duration), every exhaustive `match` in the domain and views updated, stored score round trip (new event kind keeps old JSON valid; the format version rule decides) | [score model module](../modules/score-model.md#how-later-features-plug-in) | v2 37 |
-| 63 | **Chords in checks and comparison**: rule checks treat a chord's notes like notes at the same position (low confidence, extreme pitch, note head position, ties per note); evaluation comparison compares a chord as its set of pitches | [rule checks](../modules/rule-checks.md), [evaluation module](../modules/evaluation.md) | 62 |
-| 64 | **Voices, staves and chords in export**: MusicXML and MIDI with two voices on one staff, a part over two or three staves with a clef per staff, and chords; round-trip tests | [export module](../modules/export.md) | 62 |
-| 65 | **Voice line checks**: `Part.voice_line_types` (voice number and `VoiceType` pairs, optional), range check per voice line, voices on a shared staff crossing for longer than a beat, clef plausible for the voice type | [v3 new checks](v3-shared-staves.md#new-checks), [rule checks](../modules/rule-checks.md) | v2 40, survey 52 |
+| 62 | **Chord type and stored format 2**: `Chord` dataclass (not yet in the `Event` union), `ProvenanceOrigin.implied_by_layout`, `StoredChord` and its conversions, stored score format version 2 with the reader accepting 1 | [score model module](../modules/score-model.md#storage) | v2 37 |
+| 63 | **Chord in the event union**: `Chord` joins `Event`; every exhaustive `match` with `assert_never` gets its case: views, `storage/stored_score_conversion.py`, `exporters/music21_export.py` (a music21 chord with an id per note), `domain/score_comparison.py` (a chord compared as its set of pitches) | [score model module](../modules/score-model.md#how-later-features-plug-in), [export module](../modules/export.md), [evaluation module](../modules/evaluation.md) | 62 |
+| 64 | **Voices and staves in export**: MusicXML and MIDI with two voices on one staff and a part over two or three staves with a clef per staff; round-trip tests | [export module](../modules/export.md) | 63 |
+| 65 | **Voice line checks**: `Part.voice_line_types` (voice number and `VoiceType` pairs, optional), range check per voice line, clef plausible for the voice type | [v3 new checks](v3-shared-staves.md#new-checks), [rule checks](../modules/rule-checks.md) | v2 40, survey 52 |
 | 66 | **Braces**: detect curly braces (keyboard) apart from square brackets (choir) at system starts; `SystemLayout` gains brace groups; layout format version raised | [layout module](../modules/layout.md), [v3 pipeline changes](v3-shared-staves.md#pipeline-changes) | v2 47 |
-| 67 | **Output with voices and chords**: next schema version, measures hold `voices` (voice number, stem direction, events) and `kind = chord` events; conversion into the page types (not live) | [transcription module](../modules/transcription.md#output-schema) | 62 |
+| 67 | **Output with voices and chords**: next schema version, measures hold `voices` (voice number, stem direction, events) and `kind = chord` events; `staff_readings_from_output`; conversion into the page types (not live) | [transcription module](../modules/transcription.md#output-schema) | 63 |
 | 68 | **Prompt for shared and grand staves**: next prompt version; the layout hint names brace groups; asks for both voices of a shared staff by stem direction and for chords; not live | [transcription module](../modules/transcription.md#prompt) | 66, 67 |
-| 69 | **Assignment by system**: `AssignedVoice` with read voice number and voice number in part; `staff_assignments_from_pages` maps each system by labels (abbreviations like `S.`, `Ten.`), clefs and the previous system; shared staves split by default or as chosen; brace groups as one part; part ids by score order | [layout module](../modules/layout.md#part-assignment) | 66, 67 |
-| 70 | **Conversion with assignment**: page conversion takes the assignment and gives ids from the assigned parts; left-out parts get full-measure rests with `ProvenanceOrigin.implied_by_layout` | [conversion and assembly](../modules/transcription.md#conversion-and-assembly) | 69 |
-| 71 | **Assembly of voices into parts**: assembly builds split, joint and keyboard parts from the assigned voices; ties followed per voice line | [assembly with several parts](../modules/transcription.md#assembly-with-several-parts) | 70 |
-| 72 | **Switch the pipeline to v3**: worker, page retry and readability move to the new schema, prompt and assembly; retry keeps the first read's assignment; the v2 path is removed | [transcription stage](../stages/3-transcription.md), [page retry](../modules/review.md#retrying-a-page) | 64, 68, 71 |
+| 69 | **Mapping per system**: `StaffReading`; maps each system's staves to part identities by labels (abbreviations like `S.`, `Ten.`, combined labels like "S. A."), clefs and the previous system; `StaffCountMismatch` only where a staff can't be placed | [layout module](../modules/layout.md#part-assignment) | 66, 67 |
+| 70 | **Conversion with assignment**: page conversion takes the assignment and gives ids from the assigned parts (chord note ids as above); `part_id_for_staff` removed; left-out parts get full-measure rests with `implied_by_layout` | [conversion and assembly](../modules/transcription.md#conversion-and-assembly) | 76 |
+| 71 | **Assembly of voices into parts**: assembly builds split, joint and keyboard parts from the assigned voices; ties followed per voice line; sets the optional `Part.shares_staff_with` for split pairs | [assembly with several parts](../modules/transcription.md#assembly-with-several-parts) | 70 |
+| 72 | **Switch the pipeline to v3**: worker, page retry and readability move to the new schema, prompt, assignment and assembly; retry keeps the first read's assignment; skipped parts dropped after assignment; the v2 path is removed | [transcription stage](../stages/3-transcription.md), [page retry](../modules/review.md#retrying-a-page) | 64, 65, 68, 71, 75 |
 | 73 | **Evaluation with voices**: answer keys with two voices per staff, chords and keyboard parts on several staves; lines compared per part and voice number, whether our score split or joined | [evaluation module](../modules/evaluation.md), [v3 evaluation](v3-shared-staves.md#evaluation-and-exit-criteria) | 63 |
 | 74 | **Review names the voice**: issue messages and the issue list name part and voice ("Alto, bar 12"; "S/A voice 2" for a joint part); highlights unchanged | [review module](../modules/review.md) | 72 |
+| 75 | **Chords wherever notes are handled**: the sites that pick notes with `isinstance` also handle a chord's notes: `exporters/tie_marks.py`, `exporters/sounding_notes.py`, `imaging/note_head_check.py`, rule checks (`extreme_pitch`, `tie_target`, low confidence), and `review/apply_fix.py` finding a note inside a chord by id | [rule checks](../modules/rule-checks.md), [export module](../modules/export.md) | 63 |
+| 76 | **Part ids, names and voices**: `AssignedVoice` with read voice number and voice number in part; `StaffLayoutChoice`; shared staves split by default or as chosen; brace groups as one keyboard part; part ids by score order; part names from labels | [layout module](../modules/layout.md#part-assignment) | 69 |
+| 77 | **Crossing voices check**: two voices of one staff (a joint part's voices 1 and 2, or a split pair linked by `Part.shares_staff_with`) that cross for longer than a beat | [v3 new checks](v3-shared-staves.md#new-checks) | 71 |
 
-Survey package 61 (split or joint, keyboard groups on the confirm screen)
-needs 72 and the survey's 57; see the
+Survey package 61 (split or joint and keyboard groups on the confirm screen)
+fills 76's `StaffLayoutChoice` from the confirmed `ReadingChoice`; it needs
+72 and 76 and the survey's 57. See the
 [survey packages](v2-work-packages.md#add-on-sheet-survey).
 
 ## When v3 is done
