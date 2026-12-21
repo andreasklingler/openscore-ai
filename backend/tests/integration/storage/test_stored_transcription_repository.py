@@ -110,3 +110,32 @@ def test_key_text_is_pinned() -> None:
     )
 
     assert cache_key_text(sample_cache_key()) == expected_text
+
+
+def test_key_text_names_the_reasoning_effort_only_when_sent() -> None:
+    key_without_effort = sample_cache_key()
+    key_with_effort = replace(key_without_effort, reasoning_effort="low")
+
+    assert "reasoning_effort" not in cache_key_text(key_without_effort)
+    assert '"reasoning_effort":"low"' in cache_key_text(key_with_effort)
+
+
+def test_record_with_reasoning_effort_reads_back_equal(
+    session: Session, repository: StoredTranscriptionRepository
+) -> None:
+    cache_key = replace(sample_cache_key(), reasoning_effort="low")
+    record = sample_record(cache_key=cache_key)
+    repository.save_transcription(record)
+    session.commit()
+    session.expire_all()
+
+    assert repository.find_transcription(cache_key) == record
+
+
+def test_another_reasoning_effort_misses_the_stored_record(
+    repository: StoredTranscriptionRepository,
+) -> None:
+    repository.save_transcription(sample_record(cache_key=sample_cache_key()))
+    key_with_effort = replace(sample_cache_key(), reasoning_effort="low")
+
+    assert repository.find_transcription(key_with_effort) is None

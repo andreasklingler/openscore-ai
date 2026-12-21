@@ -11,15 +11,16 @@ import logging
 import time
 from dataclasses import dataclass
 from http import HTTPStatus
-from typing import override
+from typing import Literal, override
 
-from openai import APIConnectionError, APIError, APIStatusError, AsyncOpenAI, omit
+from openai import APIConnectionError, APIError, APIStatusError, AsyncOpenAI, Omit, omit
 from openai.types.responses import (
     Response,
     ResponseFormatTextJSONSchemaConfigParam,
     ResponseInputParam,
     ResponseTextConfigParam,
 )
+from openai.types.shared_params import Reasoning
 
 from app.core.config import AppSettings
 from app.llm.client import (
@@ -29,6 +30,7 @@ from app.llm.client import (
     LlmRequest,
     LlmResponse,
     LlmTokenUsage,
+    ReasoningEffort,
 )
 from app.llm.errors import (
     LlmCallError,
@@ -118,6 +120,7 @@ class OpenAiLlmClient:
         """Call the Responses API and turn SDK exceptions into our error types."""
         # A temperature of None is not sent at all; the SDK would send it as null.
         temperature = omit if request.temperature is None else request.temperature
+        reasoning = api_reasoning_from_request(request=request)
         try:
             return await self._sdk_client.responses.create(
                 model=request.model,
@@ -125,6 +128,7 @@ class OpenAiLlmClient:
                 input=api_input_from_image(page_image=request.page_image),
                 text=api_text_config_from_request(request=request),
                 temperature=temperature,
+                reasoning=reasoning,
                 max_output_tokens=request.max_output_tokens,
                 timeout=request.timeout_seconds,
                 store=False,
@@ -192,6 +196,31 @@ def api_input_from_image(*, page_image: LlmImage) -> ResponseInputParam:
             "content": [{"type": "input_image", "image_url": image_data_url, "detail": "high"}],
         }
     ]
+
+
+def api_reasoning_from_request(*, request: LlmRequest) -> Reasoning | Omit:
+    """Send the requested reasoning effort, or nothing so that the model's default applies."""
+    if request.reasoning_effort is None:
+        return omit
+    return {"effort": api_effort_from_reasoning_effort(reasoning_effort=request.reasoning_effort)}
+
+
+def api_effort_from_reasoning_effort(
+    *,
+    reasoning_effort: ReasoningEffort,
+) -> Literal["none", "minimal", "low", "medium", "high"]:
+    """Name the effort the way the Responses API spells it."""
+    match reasoning_effort:
+        case ReasoningEffort.NONE:
+            return "none"
+        case ReasoningEffort.MINIMAL:
+            return "minimal"
+        case ReasoningEffort.LOW:
+            return "low"
+        case ReasoningEffort.MEDIUM:
+            return "medium"
+        case ReasoningEffort.HIGH:
+            return "high"
 
 
 def api_text_config_from_request(*, request: LlmRequest) -> ResponseTextConfigParam:

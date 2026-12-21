@@ -29,6 +29,8 @@ class TranscriptionCacheKey:
         temperature: The sampling temperature sent, or None when it was left out of the call.
         prompt_version: The prompt file the instructions came from, e.g. `transcription/v1`.
         schema_version: The version of the output schema the answer follows, from 1.
+        reasoning_effort: The reasoning effort sent, for example `low`, or None when it was
+            left out of the call.
     """
 
     image_hash: ContentHash
@@ -37,6 +39,7 @@ class TranscriptionCacheKey:
     temperature: float | None
     prompt_version: str
     schema_version: int
+    reasoning_effort: str | None = None
 
     def __post_init__(self) -> None:
         """Reject empty names and a schema version below 1."""

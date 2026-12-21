@@ -15,6 +15,7 @@ from app.llm.client import (
     LlmResponse,
     LlmTokenUsage,
     PromptVersion,
+    ReasoningEffort,
 )
 from app.llm.errors import (
     InvalidLlmOutputError,
@@ -150,6 +151,16 @@ async def test_request_carries_prompt_schema_image_and_settings() -> None:
     assert sent_request.output_schema_name == PAGE_TRANSCRIPTION_SCHEMA_NAME
     assert sent_request.output_json_schema == page_transcription_json_schema()
     assert "handwritten sheet music" in sent_request.instructions
+
+
+async def test_request_carries_the_reasoning_effort() -> None:
+    client = ScriptedLlmClient(outcomes=[valid_response()])
+    settings = replace(stage_settings(), reasoning_effort=ReasoningEffort.LOW)
+    request = page_request(budget=roomy_budget(), settings=settings)
+
+    await run_transcription_stage(request=request, client=client)
+
+    assert client.requests[0].reasoning_effort is ReasoningEffort.LOW
 
 
 async def test_transient_error_is_retried() -> None:

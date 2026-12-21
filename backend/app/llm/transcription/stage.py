@@ -155,6 +155,7 @@ def llm_request_for_page(*, page_request: PageTranscriptionRequest) -> LlmReques
     return LlmRequest(
         model=settings.model,
         temperature=settings.temperature,
+        reasoning_effort=settings.reasoning_effort,
         prompt_version=TRANSCRIPTION_PROMPT_VERSION,
         instructions=load_prompt_instructions(prompt_version=TRANSCRIPTION_PROMPT_VERSION),
         page_image=LlmImage(media_type=ImageMediaType.PNG, data=page_request.page_image_png),

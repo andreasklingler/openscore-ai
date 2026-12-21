@@ -182,3 +182,28 @@ def test_settings_reject_a_low_confidence_threshold_above_one(
 
     with pytest.raises(ValidationError):
         AppSettings()
+
+
+def test_settings_leave_out_the_reasoning_effort_by_default() -> None:
+    assert AppSettings().transcription_reasoning_effort is None
+
+
+def test_settings_read_the_reasoning_effort(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("OPENSCORE_TRANSCRIPTION_REASONING_EFFORT", "low")
+
+    assert AppSettings().transcription_reasoning_effort == "low"
+
+
+def test_settings_read_an_empty_reasoning_effort_as_not_sent(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("OPENSCORE_TRANSCRIPTION_REASONING_EFFORT", "")
+
+    assert AppSettings().transcription_reasoning_effort is None
+
+
+def test_settings_reject_an_unknown_reasoning_effort(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("OPENSCORE_TRANSCRIPTION_REASONING_EFFORT", "fast")
+
+    with pytest.raises(ValidationError):
+        AppSettings()

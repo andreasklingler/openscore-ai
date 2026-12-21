@@ -34,6 +34,7 @@ SHA256_HEX_LENGTH = 64
 PROVIDER_NAME_MAX_LENGTH = 50
 MODEL_NAME_MAX_LENGTH = 200
 PROMPT_VERSION_MAX_LENGTH = 200
+REASONING_EFFORT_MAX_LENGTH = 20
 
 
 class UtcDateTime(TypeDecorator[datetime]):
@@ -158,6 +159,7 @@ class StoredTranscriptionRow(TableBase):
     temperature: Mapped[float | None] = mapped_column(Float)
     prompt_version: Mapped[str] = mapped_column(String(PROMPT_VERSION_MAX_LENGTH))
     schema_version: Mapped[int]
+    reasoning_effort: Mapped[str | None] = mapped_column(String(REASONING_EFFORT_MAX_LENGTH))
     output_json: Mapped[str] = mapped_column(Text)
     called_at: Mapped[datetime] = mapped_column(UtcDateTime)
     input_tokens: Mapped[int]

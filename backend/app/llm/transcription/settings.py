@@ -2,8 +2,9 @@
 
 from dataclasses import dataclass
 
-from app.core.config import AppSettings
+from app.core.config import AppSettings, ReasoningEffortName
 from app.domain.validation import require_at_least
+from app.llm.client import ReasoningEffort
 
 MINIMUM_ATTEMPTS = 1
 
@@ -16,6 +17,8 @@ class TranscriptionSettings:
         model: The model name sent to the provider.
         temperature: The sampling temperature, 0 for repeatable extraction; None (the
             default) leaves it out of the call, for models that reject the parameter.
+        reasoning_effort: How long a reasoning model thinks before it answers; None (the
+            default) leaves it out of the call, so the model's default applies.
         max_output_tokens: The output limit of one attempt, reasoning tokens included.
         timeout_seconds: How long one attempt may take.
         max_attempts: Attempts per page, the first one included.
@@ -25,6 +28,7 @@ class TranscriptionSettings:
 
     model: str
     temperature: float | None
+    reasoning_effort: ReasoningEffort | None = None
     max_output_tokens: int
     timeout_seconds: float
     max_attempts: int
@@ -42,8 +46,18 @@ def transcription_settings_from_app_settings(*, settings: AppSettings) -> Transc
     return TranscriptionSettings(
         model=settings.transcription_model,
         temperature=settings.transcription_temperature,
+        reasoning_effort=reasoning_effort_from_setting(
+            setting=settings.transcription_reasoning_effort
+        ),
         max_output_tokens=settings.transcription_max_output_tokens,
         timeout_seconds=settings.transcription_timeout_seconds,
         max_attempts=settings.transcription_max_attempts,
         retry_base_delay_seconds=settings.transcription_retry_base_delay_seconds,
     )
+
+
+def reasoning_effort_from_setting(*, setting: ReasoningEffortName | None) -> ReasoningEffort | None:
+    """Turn the configured effort name into the client's effort, keeping "not set" as None."""
+    if setting is None:
+        return None
+    return ReasoningEffort(setting)
