@@ -121,13 +121,13 @@ flowchart TD
 
 - All new fields are optional with empty defaults (additive). Export writes
   them to MusicXML `work`, `identification` and `credit`.
-- `score_metadata_from_survey` (and in v1.x `score_metadata_from_page_output`)
+- `score_metadata_from_survey` (and from v2 `score_metadata_from_page_output`)
   converts the AI output into these fields. When both exist, the survey wins.
 - Metadata is shown on the review screen and can be edited there; it gets no
   review issues of its own. An edit is a new `ScoreEdit` member,
   `SetScoreMetadata`, saved like an accepted fix, so it is replayed after a
   page retry.
-- **Small first step (v1.x):** `Score.title` and `composer` exist but stay
+- **Small first step (built in v2, [packages](v2-work-packages.md) 33 and 36):** `Score.title` and `composer` exist but stay
   empty in v1 ([transcription module](../modules/transcription.md)). The page
   output schema gains nullable title, composer and date fields, filled only
   where printed (usually page 1). This is a new schema version, so every
@@ -170,8 +170,8 @@ field.
 
 ## Where it fits
 
-- **v1.x:** metadata from page 1 in the normal reading; parallel page
-  reading; reasoning effort and compact schema measured.
-- **v2:** the survey merges with the layout stage; skipped parts; the
+- **v2** ([work packages](v2-work-packages.md)): metadata from the normal
+  reading, parallel page reading, timing in the benchmark.
+- **v2.x:** the survey merges with the layout stage; skipped parts; the
   confirm step.
 - **v4:** reading presets.

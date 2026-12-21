@@ -66,7 +66,7 @@ flowchart TD
 
 Sheets and answer keys for the evaluation can be collected any time.
 
-v2 packages (31 to 46) are in [v2 work packages](roadmap/v2-work-packages.md).
+v2 packages (26 and 31 to 49) are in [v2 work packages](roadmap/v2-work-packages.md).
 
 ## How a package is done
 
