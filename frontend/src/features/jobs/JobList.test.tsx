@@ -154,3 +154,33 @@ describe('JobList review links', () => {
     },
   )
 })
+
+describe('JobList download links', () => {
+  it('offers a reviewed job as MusicXML and MIDI downloads', async () => {
+    const job = sampleJob({ state: 'reviewed' })
+    stubFetchWithResponses([{ status: 200, body: { jobs: [job] } }])
+
+    renderWithQueryClient(<JobList />)
+
+    const downloads = await screen.findByRole('list', { name: 'Downloads' })
+    const musicXmlLink = within(downloads).getByRole('link', { name: 'Download MusicXML' })
+    expect(musicXmlLink).toHaveAttribute('href', `/api/v1/jobs/${job.id}/export/musicxml`)
+    expect(musicXmlLink).toHaveAttribute('download')
+    const midiLink = within(downloads).getByRole('link', { name: 'Download MIDI' })
+    expect(midiLink).toHaveAttribute('href', `/api/v1/jobs/${job.id}/export/midi`)
+    expect(midiLink).toHaveAttribute('download')
+  })
+
+  it.each(['transcribing', 'ready_for_review', 'retrying_page', 'failed'] as const)(
+    'offers no downloads for a %s job',
+    async (state) => {
+      const job = sampleJob({ state })
+      stubFetchWithResponses([{ status: 200, body: { jobs: [job] } }])
+
+      renderWithQueryClient(<JobList />)
+
+      await screen.findByRole('list', { name: 'Uploads' })
+      expect(screen.queryByRole('list', { name: 'Downloads' })).not.toBeInTheDocument()
+    },
+  )
+})
