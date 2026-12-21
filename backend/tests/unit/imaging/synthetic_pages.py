@@ -107,3 +107,44 @@ def png_of(page: GrayPixels) -> bytes:
     buffer = io.BytesIO()
     Image.fromarray(page).save(buffer, format="PNG")
     return buffer.getvalue()
+
+
+BAR_LINE_THICKNESS = 2
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class DrawnBarLine:
+    """A straight bar line from the upper staff's top line to the lower staff's bottom line.
+
+    Attributes:
+        x: The line's left column, in pixels.
+        upper_staff: The staff it starts at.
+        lower_staff: The staff it ends at; the same as the upper one for a single staff.
+    """
+
+    x: int
+    upper_staff: DrawnStaff
+    lower_staff: DrawnStaff
+
+
+def draw_bar_line(*, page: GrayPixels, bar_line: DrawnBarLine) -> None:
+    """Draw the bar line, following the staves' slope at its column."""
+    x = bar_line.x
+    top = round(bar_line.upper_staff.top_line_y + bar_line.upper_staff.slope * x)
+    bottom = round(bar_line.lower_staff.bottom_line_y_at(x)) + LINE_THICKNESS
+    page[top:bottom, x : x + BAR_LINE_THICKNESS] = PEN
+
+
+LEANING_BAR_LINE_THICKNESS = 3
+
+
+def draw_leaning_bar_line(*, page: GrayPixels, bar_line: DrawnBarLine, drift: int) -> None:
+    """Draw a bar line on level staves that drifts `drift` pixels right from top to bottom.
+
+    A hand-drawn line leans like this; it is `LEANING_BAR_LINE_THICKNESS` pixels wide.
+    """
+    top = bar_line.upper_staff.top_line_y
+    bottom = round(bar_line.lower_staff.bottom_line_y_at(bar_line.x)) + LINE_THICKNESS
+    for row in range(top, bottom):
+        left = bar_line.x + round(drift * (row - top) / (bottom - top))
+        page[row, left : left + LEANING_BAR_LINE_THICKNESS] = PEN
