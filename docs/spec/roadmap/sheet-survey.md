@@ -149,7 +149,8 @@ organ on a grand staff).
   through the same path: shared staves split, brace groups as one part.
 - The `Score` takes it as two new optional fields, `Part.voice_type` and
   `Part.instrument` (additive, at most one of them set). The voice range
-  check uses `Part.voice_type` when it is set; it falls back to the part name
+  check uses `Part.voice_type` when it is set (for a joint part from v3, the
+  per-voice `Part.voice_line_types`, see [v3](v3-shared-staves.md#model-changes)); it falls back to the part name
   only when neither field is set, so a "Bass clarinet" never gets choir
   ranges.
 - **Who wins.** The user's confirmed choice wins over the survey, and the

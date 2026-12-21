@@ -34,6 +34,9 @@ The [score model](../modules/score-model.md) already has most of this.
   records the stem direction of each voice either way. The choice is made in
   the [sheet survey's](sheet-survey.md#parts-and-instruments) confirm step,
   or kept at the default.
+- **Voice types of a joint part.** `Part.voice_type` is for a part with one
+  singer. A joint part gets a new optional `Part.voice_line_types` (pairs of
+  voice number and `VoiceType`), and the range check works per voice line.
 - **Piano and organ.** One `Part` over several staves:
   `Voice.staff_number` and per-staff clefs exist since v1. The layout marks
   staves joined by a brace as one group; the survey says the group is one
@@ -59,6 +62,10 @@ The [score model](../modules/score-model.md) already has most of this.
   label mapping alone would give a filled measure the id of a read one
   ([assembly with several parts](../modules/transcription.md#assembly-with-several-parts)).
   v3 decides where ids get their part before mapping by label (see Open).
+- **Grand staves.** The layout detects curly braces (not tested yet, see
+  the [layout module](../modules/layout.md)) and marks brace groups; the
+  prompt asks for a keyboard part's staves together, with chords and two
+  voices per staff. A choir bracket is not a brace group.
 - Reading a shared staff asks for both voices at once; if voices get mixed up
   ([A5](assumptions.md)), each voice is read in its own call.
 
@@ -71,12 +78,13 @@ The [score model](../modules/score-model.md) already has most of this.
 
 ## Evaluation and exit criteria
 
-- Answer keys: two choir pieces in closed score (SA and TB staves). MuseScore
-  writes a shared staff as one part with two voices; the answer-key reader
-  splits it into one compared line per singer by voice number, the same way
-  our model splits it into parts.
+- Answer keys: two choir pieces in closed score (SA and TB staves), one of
+  them with piano or organ. MuseScore writes a shared staff as one part with
+  two voices; comparison is per voice line (part and voice number), so it
+  works the same whether our score splits the staff or keeps it joint.
 - Exit (proposal): `event_error_rate` per line on shared staves no more than
-  3 percentage points above that of single-voice staves on the same sheets.
+  3 percentage points above that of single-voice staves on the same sheets;
+  keyboard parts within 10 points of choir lines (chords are harder).
 - Assumptions tested: A5, A13.
 
 ## Open
@@ -85,5 +93,12 @@ The [score model](../modules/score-model.md) already has most of this.
   are rewritten after part assignment (no reordering needed), or the
   assignment is computed before page conversion, from the stored
   `PageLayout` and the labels, and conversion takes it as input.
-- Organ pedal staff (a third staff): read as staff 3 of the organ part, if
-  Andreas's sheets have it.
+- **Part ids for split, joint and keyboard parts.** Today `Pk` is staff k.
+  A split staff gives two parts and a brace group one part from several
+  staves, so v3 needs an id scheme (for example `Pk` for the k-th part after
+  assignment) and a rule for skipped staves; settled with the v3 packages.
+- **`AssignedVoice`** (in `domain/part_assignment.py`) must say which read
+  voice (voice number or stem direction) goes to which part, and which
+  `voice_number` it gets in that part; settled with the v3 packages.
+- Organ pedal staff: read as staff 3 of the organ part when the survey labels
+  it as pedal (see [sheet survey](sheet-survey.md#parts-and-instruments)).
