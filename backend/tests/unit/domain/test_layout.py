@@ -149,6 +149,13 @@ def test_bar_lines_must_be_ordered_from_left_to_right() -> None:
         _staff_with_bar_lines(bar_lines=bar_lines, ends_with_bar_line=False)
 
 
+def test_overlapping_bar_lines_are_rejected() -> None:
+    bar_lines = (_bar_line_at(x=0.3), _bar_line_at(x=0.301))
+
+    with pytest.raises(InvalidDomainValueError, match="left to right"):
+        _staff_with_bar_lines(bar_lines=bar_lines, ends_with_bar_line=False)
+
+
 def test_bar_lines_of_the_bottom_staff_cannot_join_a_staff_below() -> None:
     bottom_staff = StaffLayout(
         staff_number=2,

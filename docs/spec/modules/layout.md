@@ -50,7 +50,9 @@ flowchart TD
   staff with its neighbours in the system (`StaffInSystem`).
 - `imaging/staff_ink.py`: ink between a staff's lines (note head on a
   stroke, music in a stretch of staff); rows within half the staff's measured
-  line thickness plus one row of a line's center are skipped as the line.
+  line thickness of a line's center, plus one row (note head) or two rows
+  (music, so a slightly wavy line on a long empty stretch is not music), are
+  skipped as the line.
 - `imaging/staff_geometry.py`: line heights along a staff, leaning ink and
   column ranges, shared by these modules.
 
@@ -142,6 +144,10 @@ bar line ends the last measure, so the two differ by design.
   stem counts as a bar line. An accidental or note touching a bar line, or
   lyrics right below it, can hide the bar line. The measure count check
   (WP48) shows such misses; the evaluation run counts them.
+- Music after the last bar line is ink between the lines: a measure whose
+  notes all lie above or below the staff (stems included) is not seen, and
+  wavy lines drifting more than two pixels off their fitted course can look
+  like music on a long empty stretch.
 - A start-repeat bar line right after the clef and key at a system start
   counts as ending a measure and adds one to `measure_count`.
 - `StaffLayout` without bar line information (the defaults) reports one

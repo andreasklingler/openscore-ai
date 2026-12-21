@@ -13,6 +13,15 @@ from app.imaging.page_pixels import InkMask
 from app.imaging.staff_geometry import ColumnRange, PlacedStaff, line_gap, line_rows_at
 from app.imaging.staff_lines import LINES_PER_STAFF
 
+HEAD_LINE_SPARE_ROWS = 1
+"""Rows beyond half a line's thickness skipped as the line when looking for a note head. Few, so
+a head on the bottom line keeps enough rows above it."""
+
+MUSIC_LINE_SPARE_ROWS = 2
+"""Rows beyond half a line's thickness skipped as the line when looking for music. One more than
+for note heads: on a long empty stretch a hand-drawn or scanned line drifts a pixel off its
+fitted course, and that ink would add up."""
+
 LINE_SEARCH_HALF_HEIGHT_IN_SPACES = 0.25
 """A line's thickness is measured over rows up to this far above and below its center."""
 
@@ -23,7 +32,7 @@ HEAD_EXTRA_WIDTH_IN_SPACES = 0.5
 """A row is wide where its ink near the stroke is this much wider than the stroke."""
 
 HEAD_HEIGHT_IN_SPACES = 0.25
-"""A note head sits on a stroke where this many staff spaces of rows in a row are wide."""
+"""A note head sits on a stroke where a run of wide rows is at least this many staff spaces tall."""
 
 MUSIC_INK_IN_SQUARE_SPACES = 0.15
 """Ink between the lines covering this many square staff spaces is music, not a smudge. A whole
@@ -37,12 +46,12 @@ class StaffInk:
     Attributes:
         ink: The page's ink mask.
         staff: The staff.
-        line_margin: Rows at most this far from a line's center row show the line.
+        line_thickness: How many rows of ink the staff's lines usually have.
     """
 
     ink: InkMask
     staff: PlacedStaff
-    line_margin: int
+    line_thickness: int
 
     @property
     def staff_space(self) -> float:
@@ -65,8 +74,7 @@ class _RowsBetweenLines:
 
 def staff_ink_of(*, ink: InkMask, staff: PlacedStaff) -> StaffInk:
     """Measure how thick the staff's lines are drawn and keep the page's ink with it."""
-    line_thickness = _line_thickness(ink=ink, staff=staff)
-    return StaffInk(ink=ink, staff=staff, line_margin=line_thickness // 2 + 1)
+    return StaffInk(ink=ink, staff=staff, line_thickness=_line_thickness(ink=ink, staff=staff))
 
 
 def has_note_head_on_stroke(*, staff_ink: StaffInk, stroke: ColumnRange) -> bool:
@@ -78,7 +86,11 @@ def has_note_head_on_stroke(*, staff_ink: StaffInk, stroke: ColumnRange) -> bool
     """
     staff_space = staff_ink.staff_space
     center_column = np.array([stroke.center], dtype=np.int64)
-    between_lines = _rows_between_lines(staff_ink=staff_ink, columns=center_column)
+    between_lines = _rows_between_lines(
+        staff_ink=staff_ink,
+        columns=center_column,
+        line_margin=staff_ink.line_thickness // 2 + HEAD_LINE_SPARE_ROWS,
+    )
     rows = between_lines.first_row + np.flatnonzero(between_lines.mask[:, 0])
     window_half_width = round(HEAD_WINDOW_HALF_WIDTH_IN_SPACES * staff_space)
     first_column = max(stroke.center - window_half_width, 0)
@@ -90,7 +102,11 @@ def has_note_head_on_stroke(*, staff_ink: StaffInk, stroke: ColumnRange) -> bool
 
 def has_music_between_lines(*, staff_ink: StaffInk, stretch: ColumnRange) -> bool:
     """Whether a stretch of the staff holds ink between its lines, more than a smudge."""
-    between_lines = _rows_between_lines(staff_ink=staff_ink, columns=stretch.columns())
+    between_lines = _rows_between_lines(
+        staff_ink=staff_ink,
+        columns=stretch.columns(),
+        line_margin=staff_ink.line_thickness // 2 + MUSIC_LINE_SPARE_ROWS,
+    )
     row_count = between_lines.mask.shape[0]
     ink_rows = staff_ink.ink[between_lines.first_row : between_lines.first_row + row_count]
     music_ink = ink_rows[:, stretch.left : stretch.right + 1] & between_lines.mask
@@ -121,8 +137,13 @@ def _line_thickness(*, ink: InkMask, staff: PlacedStaff) -> int:
     return int(np.median(ink_rows_per_line))
 
 
-def _rows_between_lines(*, staff_ink: StaffInk, columns: NDArray[np.int64]) -> _RowsBetweenLines:
-    """The rows from the top to the bottom line at each column, clear of every line."""
+def _rows_between_lines(
+    *, staff_ink: StaffInk, columns: NDArray[np.int64], line_margin: int
+) -> _RowsBetweenLines:
+    """The rows from the top to the bottom line at each column, clear of every line.
+
+    A row is clear where it lies further than `line_margin` from each line's center row.
+    """
     line_rows = _line_rows(staff=staff_ink.staff, columns=columns)
     last_page_row = staff_ink.ink.shape[0] - 1
     first_row = max(int(line_rows[0].min()), 0)
@@ -131,7 +152,7 @@ def _rows_between_lines(*, staff_ink: StaffInk, columns: NDArray[np.int64]) -> _
     is_inside_staff = (rows >= line_rows[0]) & (rows <= line_rows[-1])
     is_clear_of_lines = np.ones(is_inside_staff.shape, dtype=np.bool_)
     for single_line_rows in line_rows:
-        is_clear_of_lines &= np.abs(rows - single_line_rows) > staff_ink.line_margin
+        is_clear_of_lines &= np.abs(rows - single_line_rows) > line_margin
     return _RowsBetweenLines(first_row=first_row, mask=is_inside_staff & is_clear_of_lines)
 
 
