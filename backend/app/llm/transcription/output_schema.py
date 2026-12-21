@@ -12,11 +12,12 @@ Class docstrings and field descriptions end up in the JSON schema the model read
 import re
 from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import Field, model_validator
 
 from app.domain.score.duration import ALLOWED_DOTS, NoteValue
 from app.domain.score.signatures import ALLOWED_FIFTHS, MINIMUM_BEATS, Clef
 from app.llm.client import JsonSchema
+from app.llm.output_model import OutputModel
 
 PAGE_TRANSCRIPTION_SCHEMA_VERSION = 2
 """Version of this schema. Attached when storing, part of the stored-result key, never asked
@@ -61,12 +62,6 @@ PitchText = Annotated[
         description="Sounding pitch like F#4 or Bb3, with key signature and accidentals applied.",
     ),
 ]
-
-
-class OutputModel(BaseModel):
-    """Base of all output models: immutable and strict about unknown fields."""
-
-    model_config = ConfigDict(extra="forbid", frozen=True)
 
 
 class BoundingBoxOutput(OutputModel):
