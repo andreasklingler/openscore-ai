@@ -132,6 +132,29 @@ def test_settings_reject_zero_transcription_attempts(monkeypatch: pytest.MonkeyP
         AppSettings()
 
 
+def test_settings_read_three_pages_in_parallel_by_default(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("OPENSCORE_TRANSCRIPTION_PARALLEL_PAGES", raising=False)
+
+    assert AppSettings().transcription_parallel_pages == 3
+
+
+def test_settings_read_the_parallel_pages_from_environment(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("OPENSCORE_TRANSCRIPTION_PARALLEL_PAGES", "1")
+
+    assert AppSettings().transcription_parallel_pages == 1
+
+
+def test_settings_reject_zero_parallel_pages(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("OPENSCORE_TRANSCRIPTION_PARALLEL_PAGES", "0")
+
+    with pytest.raises(ValidationError):
+        AppSettings()
+
+
 def test_settings_reject_a_temperature_above_two(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("OPENSCORE_TRANSCRIPTION_TEMPERATURE", "2.5")
 
