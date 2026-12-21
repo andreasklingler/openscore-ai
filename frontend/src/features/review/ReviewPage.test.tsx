@@ -127,6 +127,19 @@ describe('ReviewPage', () => {
     expect(renderMusicXmlAsSvgPages).toHaveBeenCalledWith(MUSICXML)
   })
 
+  it('shows the title, composer and date read from the sheet under the heading', async () => {
+    renderReviewPage({
+      reviewState: sampleReviewState({
+        open_issues: [NOTE_ISSUE],
+        title: 'Ave verum',
+        composer: '<b>Mozart</b>',
+        date_text: 'Ostern 1891',
+      }),
+    })
+
+    expect(await screen.findByText('Ave verum · <b>Mozart</b> · Ostern 1891')).toBeInTheDocument()
+  })
+
   it('selects the first issue and shows its message and suggestion', async () => {
     renderReviewPage({
       reviewState: sampleReviewState({ open_issues: [NOTE_ISSUE, MEASURE_ISSUE] }),

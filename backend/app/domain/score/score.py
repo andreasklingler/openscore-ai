@@ -47,12 +47,14 @@ class Score:
     Attributes:
         title: The title, if known.
         composer: The composer, if known.
+        date_text: The date or year as written on the sheet, e.g. "Ostern 1891", if known.
         parts: The parts, at least one, all with the same number of measures. Every element id
             in them is unique.
     """
 
     title: str | None = None
     composer: str | None = None
+    date_text: str | None = None
     parts: tuple[Part, ...]
 
     def __post_init__(self) -> None:
