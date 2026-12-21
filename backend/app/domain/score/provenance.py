@@ -4,6 +4,7 @@ Review uses this to highlight an element on the page image and to offer other re
 """
 
 from dataclasses import dataclass
+from enum import StrEnum
 
 from app.domain.score.duration import Duration
 from app.domain.score.pitch import Pitch
@@ -14,6 +15,20 @@ from app.domain.validation import (
 )
 
 FIRST_PAGE_NUMBER = 1
+FIRST_SYSTEM_NUMBER = 1
+
+
+class ProvenanceOrigin(StrEnum):
+    """How an element came into the score.
+
+    Attributes:
+        READ: Read from the page image.
+        PADDED: Added by assembly where a staff had fewer measures than the others of its
+            system; nothing was read for it.
+    """
+
+    READ = "read"
+    PADDED = "padded"
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -107,16 +122,25 @@ class Provenance:
         confidence: How sure the AI is about its best guess, 0 to 1.
         alternative_readings: Other readings of the same note or rest, empty when the AI is
             sure. Measures have none, because the AI reads alternatives only for events.
+        system_number: The system on the page the element is in, counted from 1 from the top;
+            `None` where the page was read without a layout.
+        origin: Whether the element was read or added by assembly.
     """
 
     page_number: int
     bounding_box: BoundingBox
     confidence: float
     alternative_readings: tuple[AlternativeReading, ...] = ()
+    system_number: int | None = None
+    origin: ProvenanceOrigin = ProvenanceOrigin.READ
 
     def __post_init__(self) -> None:
-        """Check the page number and the confidence."""
+        """Check the page number, the system number and the confidence."""
         require_at_least(
             field_name="page_number", value=self.page_number, minimum=FIRST_PAGE_NUMBER
         )
+        if self.system_number is not None:
+            require_at_least(
+                field_name="system_number", value=self.system_number, minimum=FIRST_SYSTEM_NUMBER
+            )
         require_fraction_of_one(field_name="confidence", value=self.confidence)

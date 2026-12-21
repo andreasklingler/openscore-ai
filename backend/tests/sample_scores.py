@@ -1,4 +1,4 @@
-"""A score that uses every field of the v1 score model, for storage tests."""
+"""Scores that use every field of the score model, for storage and review tests."""
 
 from app.domain.score.duration import Duration, NoteValue
 from app.domain.score.element_id import element_id_from_text
@@ -10,6 +10,7 @@ from app.domain.score.provenance import (
     BoundingBox,
     NoteReading,
     Provenance,
+    ProvenanceOrigin,
     RestReading,
 )
 from app.domain.score.score import Part, Score
@@ -87,6 +88,47 @@ def score_with_every_field() -> Score:
     soprano = _part(part_id="P1", name="Soprano")
     alto = _part(part_id="P2", name="Alto")
     return Score(title="Ave verum", composer="W. A. Mozart", parts=(soprano, alto))
+
+
+def score_with_v2_fields() -> Score:
+    """One part with a date, a read rest in system 1 and a padded measure in system 2."""
+    read_provenance = Provenance(
+        page_number=1,
+        bounding_box=BoundingBox(x0=0.125, y0=0.25, x1=0.375, y1=0.5),
+        confidence=0.75,
+        system_number=1,
+    )
+    padded_provenance = Provenance(
+        page_number=1,
+        bounding_box=BoundingBox(x0=0.5, y0=0.5, x1=0.75, y1=0.625),
+        confidence=1.0,
+        system_number=2,
+        origin=ProvenanceOrigin.PADDED,
+    )
+    rest = Rest(
+        element_id=element_id_from_text("P1-pg1-m1-v1-e1"),
+        duration=WHOLE,
+        is_full_measure=True,
+        provenance=read_provenance,
+    )
+    read_measure = Measure(
+        element_id=element_id_from_text("P1-pg1-m1"),
+        index=0,
+        voices=(Voice(voice_number=1, events=(rest,)),),
+        provenance=read_provenance,
+    )
+    padded_measure = Measure(
+        element_id=element_id_from_text("P1-pg1-m2"),
+        index=1,
+        voices=(Voice(voice_number=1, events=()),),
+        provenance=padded_provenance,
+    )
+    part = Part(
+        element_id=element_id_from_text("P1"),
+        name="Soprano",
+        measures=(read_measure, padded_measure),
+    )
+    return Score(title="Ave verum", date_text="Ostern 1891", parts=(part,))
 
 
 def smallest_score() -> Score:

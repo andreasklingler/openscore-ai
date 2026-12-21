@@ -3,6 +3,7 @@ import { decidedIssueCounts } from './decidedIssues.ts'
 import { DecidedProgress } from './DecidedProgress.tsx'
 import { ReviewBody } from './ReviewBody.tsx'
 import styles from './ReviewPage.module.css'
+import { scoreMetadataLine } from './scoreMetadataLine.ts'
 import { useReviewedJob, useReviewState } from './useReviewData.ts'
 
 type ReviewPageProps = {
@@ -30,6 +31,8 @@ export function ReviewPage({ jobId }: ReviewPageProps) {
   // Only a loaded, unfinished review has a count; a stale one stays hidden after a load error.
   const reviewState = reviewStateQuery.data
   const showsDecidedProgress = reviewState !== undefined && loadError === null && !isReviewFinished
+  // Read from the sheet by the AI: React renders it as plain text.
+  const metadataLine = reviewState === undefined ? null : scoreMetadataLine(reviewState)
 
   return (
     <div className={styles.screen}>
@@ -41,7 +44,10 @@ export function ReviewPage({ jobId }: ReviewPageProps) {
         </div>
       </AppHeader>
       <main className={styles.page}>
-        <h1 className={styles.heading}>{reviewHeading(jobQuery.data?.upload_file_name)}</h1>
+        <div className={styles.titleRow}>
+          <h1 className={styles.heading}>{reviewHeading(jobQuery.data?.upload_file_name)}</h1>
+          {metadataLine !== null && <p className={styles.scoreMetadata}>{metadataLine}</p>}
+        </div>
         <ReviewBody job={jobQuery.data} reviewState={reviewState} loadError={loadError} />
       </main>
     </div>

@@ -16,7 +16,7 @@ from app.domain.score.provenance import RestReading
 from app.domain.score.score_position import ScorePosition
 from app.domain.score_versions import ScoreVersion
 from app.services.review_service import ReviewState
-from tests.sample_scores import WHOLE, score_with_every_field
+from tests.sample_scores import WHOLE, score_with_every_field, score_with_v2_fields
 
 UNSURE_NOTE_ID = element_id_from_text("P1-pg1-m1-v1-e1")
 CHANGE_TO_WHOLE_REST = SuggestedFix(
@@ -111,3 +111,20 @@ def test_review_state_response_lists_failed_pages_in_order() -> None:
     assert response.failed_page_numbers == [2, 4]
     assert response.score_version == 3
     assert [issue.issue_id for issue in response.open_issues] == [score_issue_id]
+
+
+def test_review_state_response_carries_the_score_metadata() -> None:
+    review_state = ReviewState(
+        job_state=JobState.READY_FOR_REVIEW,
+        score_version=ScoreVersion(1),
+        score=score_with_v2_fields(),
+        open_issues=(),
+        decided_count=0,
+        missing_page_numbers=frozenset(),
+    )
+
+    response = review_state_response_from_review_state(review_state)
+
+    assert response.title == "Ave verum"
+    assert response.composer is None
+    assert response.date_text == "Ostern 1891"
