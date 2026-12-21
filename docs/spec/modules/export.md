@@ -24,8 +24,8 @@ flowchart TD
 - Its one suppression is a file-level pyright comment that names the rules
   (`reportMissingTypeStubs`, `reportUnknownMemberType`, ...) and says why.
 - Everything that needs no music21 is decided in typed modules next to it, in
-  `exporters/`: the signatures to write with defaults filled in
-  (`signatures_for_export.py`), tie starts and stops (`tie_marks.py`), the notes
+  `exporters/`: the signatures in force with defaults filled in, and which
+  of them change and are written at each measure (`signatures_for_export.py`), tie starts and stops (`tie_marks.py`), the notes
   as they sound for MIDI (`sounding_notes.py`), the written-id check
   (`element_id_check.py`) and `MidiSettings` (`midi_settings.py`).
 - Files are made on demand and not stored; making them is fast.
@@ -39,7 +39,7 @@ flowchart TD
 | Our model | In the file |
 |---|---|
 | `element_id` | MusicXML `id` attribute on notes, rests and measures ([confirmed by a spike](review.md#element-ids-in-the-drawing)). `Score` already rejects duplicate ids; the exporter checks its written file: every measure, note and rest id appears exactly once, because music21 silently drops ids and neither music21 nor Verovio notices duplicates |
-| printed signatures | written where printed; the first measure always gets the signatures in force, or defaults if none: treble clef, 4/4, C major |
+| printed signatures | the first measure always gets the signatures in force, or defaults if none: treble clef, 4/4, C major. Later measures get a signature only where the one in force changes; a clef or key printed again at the start of a system is not written again |
 | sounding `Pitch` | pitch with accidentals shown as music21 decides from the key |
 | `tied_to_next` | tie start on this note, tie stop on the next (`continue` on a note in the middle of a chain). Only a tie into a note of the same pitch is written; a tie into a rest, another pitch or nothing is left out and reported by rule checks |
 | full-measure rest | a whole-bar rest (`measure="yes"`) |

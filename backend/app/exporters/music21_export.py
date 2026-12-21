@@ -46,6 +46,7 @@ from app.exporters.midi_settings import MidiSettings
 from app.exporters.signatures_for_export import (
     EXPORTED_STAFF_NUMBER,
     SignaturesForExport,
+    signature_changes,
     signatures_for_export,
 )
 from app.exporters.sounding_notes import SoundingNote, SoundingVoiceLine, sounding_voice_lines
@@ -75,11 +76,14 @@ class _MeasureToWrite:
     Attributes:
         measure: The measure itself.
         signatures: The signatures in force at the measure, defaults filled in.
+        signatures_before: The signatures in force at the measure before, or None at the first
+            measure of the part.
         tie_marks: The tie marks of all notes of the part.
     """
 
     measure: Measure
     signatures: SignaturesForExport
+    signatures_before: SignaturesForExport | None
     tie_marks: Mapping[ElementId, TieMark]
 
 
@@ -164,11 +168,17 @@ def _notation_part(part: Part) -> music21_stream.Part:
     music21_part.partName = part.name
     tie_marks = tie_marks_of_part(part)
     signatures_per_measure = effective_signatures(part)
-    for measure, signatures in zip(part.measures, signatures_per_measure, strict=True):
+    signatures_before: SignaturesForExport | None = None
+    for measure, signatures_in_force in zip(part.measures, signatures_per_measure, strict=True):
+        signatures = signatures_for_export(signatures_in_force)
         measure_to_write = _MeasureToWrite(
-            measure=measure, signatures=signatures_for_export(signatures), tie_marks=tie_marks
+            measure=measure,
+            signatures=signatures,
+            signatures_before=signatures_before,
+            tie_marks=tie_marks,
         )
         music21_part.append(_notation_measure(measure_to_write))
+        signatures_before = signatures
     return music21_part
 
 
@@ -190,29 +200,22 @@ def _notation_measure(measure_to_write: _MeasureToWrite) -> music21_stream.Measu
 def _signature_objects_to_write(
     measure_to_write: _MeasureToWrite,
 ) -> list[music21_clef.Clef | music21_key.KeySignature | music21_meter.TimeSignature]:
-    """The first measure gets all signatures in force (or defaults); others what is printed."""
-    measure = measure_to_write.measure
-    signatures = measure_to_write.signatures
-    is_first_measure = measure.index == 0
-    printed_clef = _printed_clef_on_exported_staff(measure)
+    """The first measure gets all signatures in force (or defaults); others only changes."""
+    changes = signature_changes(
+        signatures=measure_to_write.signatures,
+        signatures_before=measure_to_write.signatures_before,
+    )
     objects: list[music21_clef.Clef | music21_key.KeySignature | music21_meter.TimeSignature] = []
-    if is_first_measure or printed_clef is not None:
-        objects.append(_music21_clef(signatures.clef))
-    if is_first_measure or measure.printed_key_signature is not None:
-        objects.append(music21_key.KeySignature(signatures.key_signature.fifths))
-    if is_first_measure or measure.printed_time_signature is not None:
-        time_signature = signatures.time_signature
+    if changes.clef is not None:
+        objects.append(_music21_clef(changes.clef))
+    if changes.key_signature is not None:
+        objects.append(music21_key.KeySignature(changes.key_signature.fifths))
+    if changes.time_signature is not None:
+        time_signature = changes.time_signature
         objects.append(
             music21_meter.TimeSignature(f"{time_signature.beats}/{time_signature.beat_unit}")
         )
     return objects
-
-
-def _printed_clef_on_exported_staff(measure: Measure) -> Clef | None:
-    for staff_clef in measure.printed_clefs:
-        if staff_clef.staff_number == EXPORTED_STAFF_NUMBER:
-            return staff_clef.clef
-    return None
 
 
 def _music21_clef(clef: Clef) -> music21_clef.Clef:
