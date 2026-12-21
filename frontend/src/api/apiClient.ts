@@ -13,6 +13,7 @@ export type ReviewIssueResponse = components['schemas']['ReviewIssueResponse']
 export type BoxResponse = components['schemas']['BoxResponse']
 export type IssueLevel = components['schemas']['IssueLevel']
 export type SuggestedActionKind = components['schemas']['SuggestedActionKind']
+export type DecisionKind = components['schemas']['DecisionKind']
 export type ExportFormat = components['schemas']['ExportFormat']
 
 /**

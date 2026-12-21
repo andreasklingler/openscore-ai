@@ -1,0 +1,26 @@
+.finish,
+.confirmation {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin-top: 1rem;
+}
+
+.note {
+  margin: 0;
+  color: #616161;
+  font-size: 0.9em;
+}
+
+.confirmation {
+  padding: 0.5rem 1rem;
+  border: 1px solid #ef6c00;
+  border-radius: 0.5rem;
+}
+
+.warning {
+  flex-basis: 100%;
+  margin: 0;
+  font-weight: 600;
+}

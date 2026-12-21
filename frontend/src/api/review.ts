@@ -1,4 +1,9 @@
-import { apiClient, type ReviewStateResponse } from './apiClient.ts'
+import {
+  apiClient,
+  type DecisionKind,
+  type JobResponse,
+  type ReviewStateResponse,
+} from './apiClient.ts'
 import { apiRequestErrorFromResponseBody } from './apiRequestError.ts'
 
 /** The review of a job: its current score version and its open issues in review order. */
@@ -41,4 +46,51 @@ export type PageOfJob = {
 export function pageImageUrl({ jobId, pageNumber }: PageOfJob): string {
   const encodedJobId = encodeURIComponent(jobId)
   return `/api/v1/jobs/${encodedJobId}/pages/${pageNumber}/image`
+}
+
+export type IssueDecision = {
+  jobId: string
+  issueId: string
+  kind: DecisionKind
+  /** The score version the user looked at; the backend refuses a decision on an older one. */
+  scoreVersion: number
+}
+
+/** Accept or keep one open issue; returns the review after the decision. */
+export async function decideIssue({
+  jobId,
+  issueId,
+  kind,
+  scoreVersion,
+}: IssueDecision): Promise<ReviewStateResponse> {
+  const { data, error } = await apiClient.POST('/api/v1/jobs/{job_id}/decisions', {
+    params: { path: { job_id: jobId } },
+    body: { issue_id: issueId, kind, score_version: scoreVersion },
+  })
+  if (error !== undefined) {
+    throw apiRequestErrorFromResponseBody(error)
+  }
+  return data
+}
+
+/** Queue a failed page to be read again; returns the job, which is `retrying_page` until done. */
+export async function retryPage({ jobId, pageNumber }: PageOfJob): Promise<JobResponse> {
+  const { data, error } = await apiClient.POST('/api/v1/jobs/{job_id}/pages/{page_number}/retry', {
+    params: { path: { job_id: jobId, page_number: pageNumber } },
+  })
+  if (error !== undefined) {
+    throw apiRequestErrorFromResponseBody(error)
+  }
+  return data
+}
+
+/** Finish the review of a job; open issues stay as transcribed. Returns the reviewed job. */
+export async function finishReview(jobId: string): Promise<JobResponse> {
+  const { data, error } = await apiClient.POST('/api/v1/jobs/{job_id}/review/finish', {
+    params: { path: { job_id: jobId } },
+  })
+  if (error !== undefined) {
+    throw apiRequestErrorFromResponseBody(error)
+  }
+  return data
 }

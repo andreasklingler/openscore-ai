@@ -14,12 +14,13 @@ function reviewHeading(uploadFileName: string | undefined): string {
 }
 
 /**
- * The review screen of one job (view only): the page image with the issue's spot, the score
- * drawn by Verovio with the issue's note or measure, and the open issues.
+ * The review screen of one job: the page image with the issue's spot, the score drawn by
+ * Verovio with the issue's note or measure, and the open issues to decide one by one.
  */
 export function ReviewPage({ jobId }: ReviewPageProps) {
   const jobQuery = useReviewedJob(jobId)
-  const reviewStateQuery = useReviewState(jobId)
+  const isReviewFinished = jobQuery.data?.state === 'reviewed'
+  const reviewStateQuery = useReviewState({ jobId, isEnabled: !isReviewFinished })
   const loadError = jobQuery.error ?? reviewStateQuery.error
 
   return (

@@ -1,4 +1,5 @@
 import type { JobResponse, ReviewStateResponse } from '../../api/apiClient.ts'
+import { FinishedReview } from './FinishedReview.tsx'
 import { ReviewWorkspace } from './ReviewWorkspace.tsx'
 
 type ReviewBodyProps = {
@@ -13,9 +14,13 @@ function describeLoadError(loadError: Error): string {
 
 /**
  * The workspace once the job and its review are loaded, otherwise the load error or a loading
- * line. A failed poll keeps the last workspace on screen and shows the error above it.
+ * line. A failed poll keeps the last workspace on screen and shows the error above it. A
+ * finished review shows its downloads instead.
  */
 export function ReviewBody({ job, reviewState, loadError }: ReviewBodyProps) {
+  if (job?.state === 'reviewed') {
+    return <FinishedReview jobId={job.id} />
+  }
   if (job !== undefined && reviewState !== undefined) {
     return (
       <>

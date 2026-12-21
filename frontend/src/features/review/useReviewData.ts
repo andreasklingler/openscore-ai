@@ -18,11 +18,18 @@ export function useReviewedJob(jobId: string) {
   })
 }
 
+export type ReviewStateQueryInput = {
+  jobId: string
+  /** False once the review is finished: the backend then answers the review with 409. */
+  isEnabled: boolean
+}
+
 /** The open issues and current score version, fetched again while a page is retried. */
-export function useReviewState(jobId: string) {
+export function useReviewState({ jobId, isEnabled }: ReviewStateQueryInput) {
   return useQuery({
     queryKey: reviewStateQueryKey(jobId),
     queryFn: () => fetchReviewState(jobId),
+    enabled: isEnabled,
     refetchInterval: (query) =>
       query.state.data?.job_state === 'retrying_page' ? REVIEW_POLL_INTERVAL_MILLISECONDS : false,
   })
