@@ -1,9 +1,9 @@
 .drawing {
   max-height: 70vh;
   overflow: auto;
-  border: 1px solid #9e9e9e;
-  background-color: #fff;
-  color: #000;
+  border: 1px solid var(--color-line);
+  background-color: var(--color-score-paper);
+  color: var(--color-score-ink);
 }
 
 .drawnPage svg {
@@ -14,6 +14,6 @@
 
 .drawing [data-highlighted],
 .drawing [data-highlighted] * {
-  fill: #d6336c;
-  stroke: #d6336c;
+  fill: var(--color-accent);
+  stroke: var(--color-accent);
 }

@@ -1,0 +1,78 @@
+/*
+ * Element defaults: fonts, colours, headings, links and the focus ring.
+ * Only the font weights and the Latin subset the design uses are loaded.
+ * Spec: docs/spec/visual-design.md#design-tokens
+ */
+
+@import '@fontsource/source-serif-4/latin-600.css';
+@import '@fontsource/inter/latin-400.css';
+@import '@fontsource/inter/latin-600.css';
+@import '@fontsource/jetbrains-mono/latin-400.css';
+
+:root {
+  /* Light only until dark mode gets its own token values. */
+  color-scheme: light;
+  background-color: var(--color-ground);
+  color: var(--color-text);
+  font-family: var(--font-body);
+  font-size: var(--text-md);
+  font-weight: var(--font-weight-regular);
+  line-height: var(--line-height-text);
+}
+
+body {
+  display: flex;
+  justify-content: center;
+  margin: 0;
+  padding: var(--space-12) var(--space-4);
+}
+
+h1,
+h2 {
+  font-family: var(--font-display);
+  font-weight: var(--font-weight-strong);
+  line-height: var(--line-height-display);
+}
+
+h1 {
+  font-size: var(--text-3xl);
+}
+
+h2 {
+  font-size: var(--text-2xl);
+}
+
+h3 {
+  font-size: var(--text-lg);
+  font-weight: var(--font-weight-strong);
+}
+
+strong,
+b {
+  font-weight: var(--font-weight-strong);
+}
+
+a {
+  color: var(--color-accent);
+}
+
+a:hover {
+  color: var(--color-accent-hover);
+}
+
+code,
+kbd,
+pre,
+samp {
+  font-family: var(--font-mono);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

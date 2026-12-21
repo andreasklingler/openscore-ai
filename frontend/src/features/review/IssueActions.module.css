@@ -16,6 +16,6 @@
 
 .keyHint {
   margin: 0;
-  color: #616161;
+  color: var(--color-muted);
   font-size: 0.9em;
 }
