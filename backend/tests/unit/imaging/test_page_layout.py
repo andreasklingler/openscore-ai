@@ -9,7 +9,7 @@ from app.imaging.page_layout import (
     staff_extent,
     staff_gap,
 )
-from app.imaging.staff_lines import Staff, find_staves
+from app.imaging.staff_lines import LINES_PER_STAFF, Staff, find_staves
 from tests.unit.imaging.synthetic_pages import (
     LINE_GAP,
     PEN,
@@ -235,7 +235,7 @@ def _staff_sampled_at(*, drawn_staff: DrawnStaff, sample_xs: tuple[float, ...]) 
     line_ys = tuple(
         tuple(
             drawn_staff.top_line_y + line_index * LINE_GAP + drawn_staff.slope * x
-            for line_index in range(5)
+            for line_index in range(LINES_PER_STAFF)
         )
         for x in sample_xs
     )
@@ -318,3 +318,15 @@ def test_a_leaning_hand_drawn_bar_line_joins_staves() -> None:
     layout = page_layout_from_staves(ink=ink, staves=find_staves(ink))
 
     assert layout.staff_counts == (2,)
+
+
+def test_staff_lines_with_a_break_of_two_spaces_are_split() -> None:
+    page = blank_page(width=PAGE_WIDTH, height=PAGE_HEIGHT)
+    draw_staff(page=page, staff=DrawnStaff(top_line_y=200))
+    page[190:290, 300 : 300 + 2 * LINE_GAP] = 255
+    ink = ink_of(page)
+
+    (staff,) = find_staves(ink)
+    extent = staff_extent(ink=ink, staff=staff)
+
+    assert extent == StaffExtent(left=300 + 2 * LINE_GAP, right=STAFF_RIGHT - 1)

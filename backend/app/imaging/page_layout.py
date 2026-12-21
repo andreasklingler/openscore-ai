@@ -24,7 +24,7 @@ MINIMUM_INKED_LINES = 4
 """A column belongs to a staff where at least this many of its five lines have ink."""
 
 LINE_BREAK_IN_SPACES = 2
-"""Staff lines may be interrupted for up to this many staff spaces and still be one staff."""
+"""Staff lines may be interrupted for less than this many staff spaces and still be one staff."""
 
 JOINING_STROKE_INK_SHARE = 0.9
 """A column joins two staves where at least this share of the gap between them is ink."""
@@ -233,7 +233,10 @@ def _has_joining_stroke(*, ink: InkMask, upper: PlacedStaff, lower: PlacedStaff)
     gap_bottoms = _line_rows_at(staff=lower.staff, line_index=0, columns=columns)
     if columns.size == 0 or np.any(gap_bottoms <= gap_tops):
         return False
-    rows = np.arange(int(gap_tops.min()), int(gap_bottoms.max()) + 1, dtype=np.int64)
+    last_page_row = ink.shape[0] - 1
+    first_row = max(int(gap_tops.min()), 0)
+    last_row = min(int(gap_bottoms.max()), last_page_row)
+    rows = np.arange(first_row, last_row + 1, dtype=np.int64)
     leaning_ink = _ink_with_neighbour_columns(
         ink=ink[rows[0] : rows[-1] + 1],
         columns=columns,

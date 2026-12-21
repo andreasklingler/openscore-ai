@@ -135,11 +135,16 @@ def draw_bar_line(*, page: GrayPixels, bar_line: DrawnBarLine) -> None:
     page[top:bottom, x : x + BAR_LINE_THICKNESS] = PEN
 
 
+LEANING_BAR_LINE_THICKNESS = 3
+
+
 def draw_leaning_bar_line(*, page: GrayPixels, bar_line: DrawnBarLine, drift: int) -> None:
-    """Draw a straight bar line on level staves, three pixels wide, drifting `drift` pixels to
-    the right from top to bottom, as a hand-drawn line leans."""
+    """Draw a bar line on level staves that drifts `drift` pixels right from top to bottom.
+
+    A hand-drawn line leans like this; it is `LEANING_BAR_LINE_THICKNESS` pixels wide.
+    """
     top = bar_line.upper_staff.top_line_y
     bottom = round(bar_line.lower_staff.bottom_line_y_at(bar_line.x)) + LINE_THICKNESS
     for row in range(top, bottom):
         left = bar_line.x + round(drift * (row - top) / (bottom - top))
-        page[row, left : left + 3] = PEN
+        page[row, left : left + LEANING_BAR_LINE_THICKNESS] = PEN
