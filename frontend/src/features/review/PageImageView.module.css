@@ -6,6 +6,8 @@
 
 .imageFrame {
   position: relative;
+  /* A box at the edge of the page reaches past the image; cut it there. */
+  overflow: hidden;
 }
 
 .image {
@@ -14,10 +16,28 @@
 }
 
 .highlight {
+  /* The box comes from the AI reader and is often tight or a little off, so the drawn box
+     reaches this far beyond it on every side. */
+  --highlight-margin: 0.6rem;
+
   position: absolute;
+  pointer-events: none;
+  /* Scroll the drawn box into view, not only the issue's box inside it. */
+  scroll-margin: var(--highlight-margin);
+}
+
+/* Drawn as a larger box around the element: the element's own placement stays as given. */
+.highlight::before {
+  content: '';
+  position: absolute;
+  inset: calc(-1 * var(--highlight-margin));
   box-sizing: border-box;
-  border: 3px solid var(--color-accent);
+  border: 3px solid var(--color-highlight-border);
   border-radius: var(--radius);
   background-color: var(--color-highlight-fill);
-  pointer-events: none;
+}
+
+/* A page issue outlines the whole page, which has no room around it. */
+.highlight[data-kind='whole_page']::before {
+  inset: 0;
 }
