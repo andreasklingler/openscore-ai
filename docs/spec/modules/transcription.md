@@ -217,6 +217,45 @@ classDiagram
   `anyOf` with `kind` (no discriminated `oneOf`), and regexes without Python
   named groups. A unit test checks the generated schema for this.
 
+### Version 3: several staves per system (v2, not live yet)
+
+`MultiStaffPageOutput` in `llm/transcription/multi_staff_output_schema.py`,
+`MULTI_STAFF_SCHEMA_VERSION = 3`. Built beside version 2 and used once the
+pipeline switches to parts (WP37). Measures, notes and rests are the version 2
+models; the page groups them by staff.
+
+```mermaid
+classDiagram
+    class MultiStaffPageOutput {
+        title?
+        composer?
+        date_text?
+        staves
+    }
+    class StaffOutput {
+        system_number
+        staff_number
+        part_label?
+        measures
+    }
+    MultiStaffPageOutput *-- StaffOutput
+    StaffOutput *-- MeasureOutput
+```
+
+| Field | Type and rule |
+|---|---|
+| `title`, `composer`, `date_text` | text as printed on this page, null where not printed |
+| `system_number` | the system on the page, from 1 at the top |
+| `staff_number` | the staff in its system, from 1 at the top |
+| `part_label` | the part name printed at the staff's start (`Sopran`, `S.`), null if none |
+| `measures` | the staff's measures left to right, as in version 2 |
+
+- Every staff position (system, staff) is listed once, and systems and the
+  staves of each system are numbered 1, 2, ... without gaps; the order in the
+  list doesn't matter. Anything else is invalid output.
+- Staff counts may differ between systems; part assignment (WP35) reports that
+  as a page issue.
+
 ## Prompt
 
 `llm/prompts/transcription/v2.md` (v1 is kept for the provenance of stored
@@ -301,6 +340,31 @@ flowchart TD
   - raises `NoMeasuresToAssembleError` when no page holds a measure. The worker
     checks for all pages failed and no music found first, so this only marks
     a caller bug.
+- `multi_staff_page_from_ai_output(output, page_number)` (in
+  `llm/transcription/multi_staff_page_conversion.py`, v2, not live yet) turns
+  a version 3 output into a `MultiStaffPage` (`domain/pages.py`): `systems`
+  from the top, each a `PageSystem` of `PageStaff`s (staff number, printed
+  part label, measures), plus `PageMetadata` (title, composer, date text;
+  blank text counts as not printed). It:
+  - converts measures, notes and rests as above, and expands multi-measure
+    rests before counting;
+  - numbers measures on the page by **column**: the n-th measure of every
+    staff in a system has the same number, and the next system goes on from
+    there. So `P2-pg3-m5-v1-e4` and `P1-pg3-m5-v1-e2` are in the same column;
+  - gives staff k of every system the part id `Pk` (v2: part k is the k-th
+    staff of every system);
+  - pads a staff with fewer measures than the others of its system at its end,
+    with empty measures (voice 1 without events) whose provenance has
+    `origin = padded` and confidence 0, so every staff of a system has the same
+    measure count (a `PageSystem` rule). Their box spans the column (around the
+    measures read in it on the other staves) at the staff's height (around its
+    read measures; the whole column box for a staff without any). Once the
+    stored layout exists (WP47), the pipeline switch (WP37) may take the staff's
+    box from the layout instead. Until a check for
+    padded measures exists (WP48), the low-confidence check flags them;
+  - sets `Provenance.system_number` on every measure and event.
+  `require_multi_staff_output_converts` is the version 3 counterpart of
+  `require_ai_output_converts`.
 - The service turns every `FailedPage` into a page-level `ReviewIssue` that
   points at the page number. Retrying the page re-runs assembly and replays
   the accepted fixes (see [review](review.md#retrying-a-page)); indexes after

@@ -64,7 +64,7 @@ DEFAULT_PAGE_RETRY_TOKEN_LIMIT = 120_000
 DEFAULT_REVIEW_LOW_CONFIDENCE_THRESHOLD = 0.6
 DEFAULT_REVIEW_MAX_LEDGER_LINES = 5
 DEFAULT_REVIEW_NOTE_HEAD_CHECK_ENABLED = True
-DEFAULT_REVIEW_NOTE_HEAD_UNCLEAR_DISTANCE = 0.4
+DEFAULT_REVIEW_NOTE_HEAD_UNCLEAR_DISTANCE = 0.75
 DEFAULT_REVIEW_NOTE_HEAD_WRONG_POSITION_DISTANCE = 0.75
 
 
@@ -168,6 +168,7 @@ class AppSettings(BaseSettings):
     # Measure each note head on the page image and flag notes whose head sits elsewhere.
     review_note_head_check_enabled: bool = DEFAULT_REVIEW_NOTE_HEAD_CHECK_ENABLED
     # A head this many staff positions (lines and spaces) from its pitch's position is unclear.
+    # The default equals the wrong position distance, so unclear heads are not flagged.
     review_note_head_unclear_distance: float = Field(
         default=DEFAULT_REVIEW_NOTE_HEAD_UNCLEAR_DISTANCE, gt=0
     )

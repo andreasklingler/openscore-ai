@@ -29,17 +29,22 @@ evaluation run.
   `BarLinePosition` (boxes relative to the page, like `BoundingBox`) in
   `app/domain/layout.py`. The layout of each page is **stored with the
   page**, so checks can read it on every review run.
-- **Every system shows every part, one staff each.** Parts left out of a
-  system come in v3. Part *k* is the *k*-th staff of every system. Names come
-  from the first system's labels (`Soprano`, `S.`), else `Part 1`,
-  `Part 2`, ... A page whose systems have different staff counts gets a page
-  issue; without a usable layout the page is read without a layout hint and
-  the AI's own staff numbering is used.
+- **Every system shows every part, one staff each.** Part *k* is the *k*-th
+  staff of every system. Names come from the first system's labels
+  (`Soprano`, `S.`), else `Part 1`, `Part 2`, ... A page whose systems have
+  different staff counts gets a page issue; without a usable layout the page
+  is read without a layout hint and the AI's own staff numbering is used.
+  Parts left out of a system come in [v3](v3-shared-staves.md), which maps
+  parts per system by labels, clefs and the previous system. That also
+  settles the [layout open points](../modules/layout.md#open-points) on a
+  system, or a first system, that leaves out a resting part. Until then such
+  systems are mapped by position and marked as guesses.
 - **Unequal measure counts.** A `Score` needs the same measure count in
   every part. Where one staff of a system has fewer measures than the
-  others, assembly pads it **at the end of that staff in that system** with
-  empty measures whose `Provenance.origin` is `padded` (box: the staff's box
-  in that system); a check flags them.
+  others, page conversion (WP33) pads it **at the end of that staff in that
+  system** with empty measures whose `Provenance.origin` is `padded` (box: the
+  column at the staff's height, from the read measures; the layout's staff box
+  once WP37 has it); a check flags them.
 - **Element ids.** Format as in v1 (`P2-pg3-m5-v1-e4`). The measure number
   on a page counts measure *columns* after padding, so the n-th measure of
   every staff on a page has the same number, and ids line up across parts.
@@ -88,7 +93,7 @@ flowchart TD
 | 35 | **Part assignment**: `StaffAssignment`, `staff_assignments_from_pages` (staff position to part, names from first-system labels, fallback names), page issue data when staff counts differ between systems | layout module page (from 31), [pipeline checks](pipeline.md#checks-per-checkpoint) | 33 |
 | 36 | **Multi-part assembly** (domain only): `assemble_score_from_multi_staff_pages` builds one `Part` per assigned part with the same measure indexes, ties into failed pages dropped per part, metadata via `score_metadata_from_page_output` | [conversion and assembly](../modules/transcription.md#conversion-and-assembly) | 35 |
 | 37 | **Switch the pipeline to parts**: `transcribe_sheet_pages` runs layout analysis per page and stores it (47), sends prompt v3 with schema 3, assembles with 36; `sheet_readability_of_pages`, worker and page retry move to `MultiStaffPage` (retry keeps the first read's assignment); v1 path removed | [transcription stage](../stages/3-transcription.md), [page retry](../modules/review.md#retrying-a-page) | 34, 36, 45, 47 |
-| 38 | **System issues**: `IssueLevel.system`, optional `region` box on `ReviewIssue`, `CheckContext` gains the stored page layouts (additive) | [issues and fixes](../modules/rule-checks.md#issues-and-fixes), [a checkpoint](pipeline.md#a-checkpoint) | 37 |
+| 38 | **System issues**: `IssueLevel.system`, optional `region` box on `ReviewIssue`, `CheckContext` gains the stored page layouts (additive); a page issue per `StaffCountMismatch` (35) that says the part mapping of the differing systems is a guess | [issues and fixes](../modules/rule-checks.md#issues-and-fixes), [a checkpoint](pipeline.md#a-checkpoint) | 37 |
 | 39 | **Alignment check**: notes that sound together in different staves of a system sit at about the same x position; flags the measure where the first one is off; threshold as a setting | [pipeline checks](pipeline.md#checks-per-checkpoint), [A4](assumptions.md) | 38 |
 | 40 | **Voice ranges**: `VoiceType` (soprano, alto, tenor, bass) from the part name; `check_extreme_pitch` also flags notes outside the voice type's usual range; unknown names keep today's ledger-line check | [rule checks](../modules/rule-checks.md) | none |
 | 41 | **Review API with parts**: `ReviewIssueResponse` gains part id and name, level `system` and `region`; the issue box uses `region` when set | [review API](../modules/review.md#api) | 38 |
@@ -98,7 +103,7 @@ flowchart TD
 | 45 | **Parallel pages** (needs Andreas's OK: reverses the v1 decision "one page at a time"): `transcribe_sheet_pages` reads up to `OPENSCORE_TRANSCRIPTION_PARALLEL_PAGES` pages at once (default 3); progress and stored results per page unchanged; budget can overshoot by up to that many calls | [transcription module](../modules/transcription.md), [speed and cost](sheet-survey.md#speed-and-cost) | none |
 | 46 | **Timing in the report**: `TranscriptionRecord` stores the call's duration (migration); the report gives seconds and tokens per page, and cost per page from per-model prices in settings; one run per setup, chosen by command-line overrides | [benchmarking](assumptions.md#benchmarking-cost-and-quality) | 26 |
 | 47 | **Stored page layout**: `PageLayout` as JSON on the page row (layout format version, migration), repository read and write | [jobs and storage](../modules/jobs-and-storage.md#data) | 31, 32 |
-| 48 | **Cross-part checks**: padded measures; measures per staff vs bar lines found; staves of a system have the same number of bar lines; key signatures agree across parts; clef and key at a system start match the part's previous ones | [pipeline checks](pipeline.md#checks-per-checkpoint) | 38 |
+| 48 | **Cross-part checks**: padded measures (and the low-confidence check skips them); measures per staff vs bar lines found; staves of a system have the same number of bar lines; key signatures agree across parts; clef and key at a system start match the part's previous ones | [pipeline checks](pipeline.md#checks-per-checkpoint) | 38 |
 | 49 | **Review screen with parts**: issue list shows the part name and filters by part; rendered score shows all parts; highlight in the right staff; region highlight for system issues; tests with a two-part sample | [v2 review screen](v2-several-parts.md#review-screen) | 41, 42 |
 
 ## When v2 is done

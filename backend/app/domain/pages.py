@@ -1,17 +1,23 @@
 """One page after transcription: the level between the AI output and the assembled `Score`.
 
 The transcription stage turns each page into a `TranscribedPage` or a `FailedPage`; assembly
-joins the transcribed pages into one `Score`.
+joins the transcribed pages into one `Score`. `MultiStaffPage` is the v2 page with several
+staves per system, built beside the v1 path until the pipeline switches to parts.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from app.domain.jobs import PageFailureReason
 from app.domain.score.element_id import ElementId
 from app.domain.score.measure import MeasureContentsToCheck, Voice, check_measure_contents
-from app.domain.score.provenance import FIRST_PAGE_NUMBER, Provenance
-from app.domain.score.signatures import KeySignature, StaffClef, TimeSignature
-from app.domain.validation import require_at_least
+from app.domain.score.provenance import FIRST_PAGE_NUMBER, FIRST_SYSTEM_NUMBER, Provenance
+from app.domain.score.signatures import FIRST_STAFF_NUMBER, KeySignature, StaffClef, TimeSignature
+from app.domain.validation import (
+    InvalidDomainValueError,
+    require_at_least,
+    require_counted_from_one,
+    require_not_empty,
+)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -83,3 +89,93 @@ class FailedPage:
         require_at_least(
             field_name="page_number", value=self.page_number, minimum=FIRST_PAGE_NUMBER
         )
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class PageMetadata:
+    """Title, composer and date as printed on a page; each `None` where not printed.
+
+    Attributes:
+        title: The piece's title.
+        composer: The composer, as printed.
+        date_text: A date or year, as printed, e.g. `1723` or `um 1800`.
+    """
+
+    title: str | None = None
+    composer: str | None = None
+    date_text: str | None = None
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class PageStaff:
+    """One staff of one system on a page, with its measures left to right.
+
+    Attributes:
+        staff_number: The staff's place in its system, counted from 1 from the top.
+        part_label: The part name printed at the staff's start, e.g. `Sopran` or `S.`, if any.
+        measures: The measures left to right, padded so every staff of the system has as
+            many measures as the others.
+    """
+
+    staff_number: int
+    part_label: str | None = None
+    measures: tuple[PageMeasure, ...]
+
+    def __post_init__(self) -> None:
+        """Check that the staff number is counted from 1."""
+        require_at_least(
+            field_name="staff_number", value=self.staff_number, minimum=FIRST_STAFF_NUMBER
+        )
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class PageSystem:
+    """One system on a page: staves read at the same time, with their measures in columns.
+
+    The n-th measure of every staff is the same measure column, so its staves hold the same
+    number of measures.
+
+    Attributes:
+        system_number: The system's place on the page, counted from 1 from the top.
+        staves: The staves from top to bottom, numbered 1, 2, ... in that order.
+    """
+
+    system_number: int
+    staves: tuple[PageStaff, ...]
+
+    def __post_init__(self) -> None:
+        """Check the system number, the staff numbering and the measure columns."""
+        require_at_least(
+            field_name="system_number", value=self.system_number, minimum=FIRST_SYSTEM_NUMBER
+        )
+        require_not_empty(field_name="staves", values=self.staves)
+        staff_numbers = [staff.staff_number for staff in self.staves]
+        require_counted_from_one(field_name="staff numbers", numbers=staff_numbers)
+        measure_counts = {len(staff.measures) for staff in self.staves}
+        if len(measure_counts) > 1:
+            message = f"staves of a system must have the same measure count, got {measure_counts}"
+            raise InvalidDomainValueError(message)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class MultiStaffPage:
+    """A page read as systems of several staves, before staves are assigned to parts.
+
+    Attributes:
+        page_number: The page in the uploaded PDF, counted from 1.
+        metadata: Title, composer and date printed on this page.
+        systems: The systems from top to bottom, numbered 1, 2, ... in that order. Staff counts
+            may differ between systems; part assignment reports that as a page issue.
+    """
+
+    page_number: int
+    metadata: PageMetadata = field(default_factory=PageMetadata)
+    systems: tuple[PageSystem, ...]
+
+    def __post_init__(self) -> None:
+        """Check the page number and the system numbering."""
+        require_at_least(
+            field_name="page_number", value=self.page_number, minimum=FIRST_PAGE_NUMBER
+        )
+        system_numbers = [system.system_number for system in self.systems]
+        require_counted_from_one(field_name="system numbers", numbers=system_numbers)
