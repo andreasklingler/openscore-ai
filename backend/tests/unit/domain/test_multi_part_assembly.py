@@ -237,6 +237,22 @@ def test_drops_ties_into_a_failed_page_in_every_part() -> None:
     assert _tie_flags(score.parts[1]) == [False, True]
 
 
+def test_drops_a_tie_into_a_failed_page_before_padded_measures() -> None:
+    first_page = MultiStaffPage(
+        page_number=1,
+        systems=(
+            _system(system_number=1, measure_ids_of_staves=[["P1-pg1-m1"], ["P2-pg1-m1"]]),
+            _system(system_number=2, measure_ids_of_staves=[["P1-pg1-m2"]]),
+        ),
+    )
+
+    score = _assembled_score([first_page, FAILED_SECOND_PAGE])
+
+    second_part = score.parts[1]
+    assert not _is_tied(second_part.measures[0].voices[0].events[0])
+    assert second_part.measures[1].voices[0].events == ()
+
+
 def test_keeps_ties_over_a_page_break_in_every_part() -> None:
     score = _assembled_score([_two_part_page(page_number=1), _two_part_page(page_number=2)])
 

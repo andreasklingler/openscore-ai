@@ -397,6 +397,10 @@ flowchart TD
   measures as page conversion's padding (`padded_page_measure` in
   `domain/measure_columns.py`): `origin = padded`, confidence 0, id from the
   column (`P4-pg3-m5`), box around the column on the staves that are there.
+  Read measures keep the ids of page conversion (staff k is `Pk`), so this
+  only works while such a system is assigned by position. Mapping by label
+  (v3) must first settle the ids, or a filled measure can get the id of a
+  read one.
 - **The assignment is an argument**, not computed here, so a page retry can
   keep the first read's assignment. A staff without an assigned part raises
   `InvalidDomainValueError`, so read music is never dropped silently. So do two

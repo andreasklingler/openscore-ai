@@ -23,7 +23,7 @@ from app.domain.pages import (
     PageSystem,
     TranscribedPage,
 )
-from app.domain.part_assignment import PartAssignment, StaffPosition
+from app.domain.part_assignment import PartAssignment, StaffPosition, staff_positions_on_page
 from app.domain.score.element_id import ElementId
 from app.domain.score.provenance import bounding_box_around
 from app.domain.score.score import Part, Score
@@ -70,6 +70,10 @@ def assemble_score_from_multi_staff_pages(
     with padded measures. Page order, failed pages and ties into them are handled per part as
     in `assemble_part_from_pages`.
 
+    Read measures keep the ids of page conversion, which names staff k `Pk`. So a system that
+    leaves out a part must be assigned by position, as part assignment does; otherwise a
+    padded measure can get the id of a read one, which `Score` rejects.
+
     Args:
         pages: Every page of the sheet, read or failed, in any order.
         part_assignment: The parts of the sheet and the part of every staff on the read pages.
@@ -79,7 +83,8 @@ def assemble_score_from_multi_staff_pages(
 
     Raises:
         InvalidDomainValueError: If two pages have the same page number, a staff is assigned
-            to no part, or two staves of one system are assigned to the same part.
+            to no part, two staves of one system are assigned to the same part, or an element
+            id occurs twice.
         NoMeasuresToAssembleError: If the read pages hold no measure at all.
     """
     read_pages = [page for page in pages if isinstance(page, MultiStaffPage)]
@@ -136,16 +141,10 @@ def _require_every_staff_is_assigned(
     """Check that no staff would be left out of the score unnoticed."""
     assigned_positions = {assignment.position for assignment in part_assignment.staff_assignments}
     for page in read_pages:
-        for system in page.systems:
-            for staff in system.staves:
-                position = StaffPosition(
-                    page_number=page.page_number,
-                    system_number=system.system_number,
-                    staff_number=staff.staff_number,
-                )
-                if position not in assigned_positions:
-                    message = f"no part is assigned to {position}"
-                    raise InvalidDomainValueError(message)
+        for position in staff_positions_on_page(page):
+            if position not in assigned_positions:
+                message = f"no part is assigned to {position}"
+                raise InvalidDomainValueError(message)
 
 
 def _assigned_parts(part_assignment: PartAssignment) -> list[_AssignedPart]:
