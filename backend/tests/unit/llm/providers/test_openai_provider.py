@@ -233,7 +233,7 @@ async def test_exhausted_quota_rejects_the_request() -> None:
         await complete_with_fake_server(server=server)
 
 
-async def test_used_up_credits_reject_the_request_instead_of_waiting() -> None:
+async def test_used_up_credits_reject_the_request() -> None:
     # What OpenAI answered a prepaid account with no credits left (2026-12).
     body = {
         "error": {

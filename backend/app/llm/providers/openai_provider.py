@@ -210,7 +210,9 @@ def llm_error_from_status_error(*, error: APIStatusError) -> LlmCallError:
     """Map an HTTP error answer to a transient or a rejected-request error. Nothing was charged."""
     status_code = error.status_code
     is_server_error = status_code >= HTTPStatus.INTERNAL_SERVER_ERROR
-    is_quota_exhausted = QUOTA_EXHAUSTED_MARKER in (error.code, error.type)
+    is_quota_exhausted_code = error.code == QUOTA_EXHAUSTED_MARKER
+    is_quota_exhausted_type = error.type == QUOTA_EXHAUSTED_MARKER
+    is_quota_exhausted = is_quota_exhausted_code or is_quota_exhausted_type
     if is_quota_exhausted:
         return LlmRequestRejectedError(
             message="The OpenAI account's quota is used up.", usage=NO_TOKENS_USED
