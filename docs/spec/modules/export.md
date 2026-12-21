@@ -61,11 +61,11 @@ first one), so parts with the same time signatures line up by measure index
 even where a measure was read with too few notes.
 Where a time signature was read in one part but not in another, the parts
 drift apart until it is fixed in the review; the cross-part checks
-([WP48](../roadmap/v2-work-packages.md#packages)) flag that.
+will flag that (planned in [WP48](../roadmap/v2-work-packages.md#packages)).
 
-Each track has its own MIDI channel, so the end of a note in one part never
-cuts off the same pitch in another. Channels run from 1 to 16 without 10
-(percussion); from the 16th track on they repeat.
+Each of the first 15 tracks has its own MIDI channel (1 to 16 without 10,
+percussion), so the end of a note in one part does not cut off the same pitch
+in another. From the 16th track on the channels repeat, and this can happen.
 
 ## API
 

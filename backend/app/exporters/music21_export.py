@@ -323,8 +323,8 @@ def _quarter_length(length_in_whole_notes: Fraction) -> Fraction:
 
 def _give_each_track_its_channel(midi_file: MidiFile) -> None:
     """Set the channels after translation: music21 gives all tracks with the same sound one."""
-    _tempo_track, *tracks_with_notes = midi_file.tracks
-    for track_index, track in enumerate(tracks_with_notes):
+    _tempo_track, *voice_line_tracks = midi_file.tracks
+    for track_index, track in enumerate(voice_line_tracks):
         track.setChannel(channel_of_track(track_index))
 
 

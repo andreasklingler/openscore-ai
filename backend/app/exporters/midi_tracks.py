@@ -53,7 +53,8 @@ def channel_of_track(track_index: int) -> int:
     On a shared channel, the end of a note in one part would also end the same pitch in another.
 
     Args:
-        track_index: The position of the track among the tracks with notes, counted from 0.
+        track_index: The position among the voice line tracks, counted from 0. The leading tempo
+            track does not count.
 
     Returns:
         The channel, 1 to 16 without the percussion channel. From the 16th track on, the

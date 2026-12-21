@@ -138,10 +138,10 @@ def _note_channels_per_track(midi_bytes: bytes) -> tuple[frozenset[int], ...]:
     """The channels the notes of each track are on, without the leading tempo track."""
     midi_file = midi.MidiFile()
     midi_file.readstr(midi_bytes)
-    _tempo_track, *tracks_with_notes = midi_file.tracks
+    _tempo_track, *voice_line_tracks = midi_file.tracks
     return tuple(
         frozenset(event.channel for event in track.events if event.isNoteOn() or event.isNoteOff())
-        for track in tracks_with_notes
+        for track in voice_line_tracks
     )
 
 
