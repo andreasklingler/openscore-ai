@@ -1,6 +1,6 @@
 # v2: several parts
 
-[Back to roadmap](README.md) · Next: [v3 shared staves](v3-shared-staves.md)
+[Back to roadmap](README.md) · Next: [v3 shared choir staves](v3-shared-staves.md)
 
 ## Goal
 
@@ -63,6 +63,7 @@ All additive:
 
 From the [checkpoint table](pipeline.md#checks-per-checkpoint), marked v2:
 staff count and part order per system, bar lines per staff, measures per staff,
+key signatures agree across parts,
 horizontal alignment of simultaneous notes, equal measure count across parts,
 and range per voice type (a soprano note below G3 is suspicious; this
 extends the existing `check_extreme_pitch`).

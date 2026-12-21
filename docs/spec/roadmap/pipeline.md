@@ -75,12 +75,12 @@ flowchart LR
 | Reading | each staff has as many measures as the layout found bar lines (only meaningful where the bar lines were found by image analysis, not given to the AI in the prompt) | measures merged or split by the AI | v2 |
 | Reading | each voice fills its measure (v1 check, per voice) | rhythm errors | v1 |
 | Reading | notes that sound at the same time in different staves sit at about the same horizontal position on the page | a wrong duration earlier in the measure | v2 |
-| Reading | key signatures agree across parts, after transposition | a misread key or a wrong instrument transposition | v2 (choir), v7 (after transposition) |
+| Reading | key signatures agree across parts (after transposition, from v7) | a misread key or a wrong instrument transposition | v2, v7 |
 | Assembly | every part has the same number of measures; rehearsal marks and printed numbers run in order | a lost or doubled measure, a lost page | v2, v4 |
 | Assembly | ties, slurs and hairpins that cross a system or page break have both ends | broken spanners | v4 |
 | Assembly | every sung note in a texted part has a syllable or a continuation | misaligned lyrics | v4 |
 | Second sources | each part sheet agrees with its part in the score | any reading error in either source | v5 |
-| Review layers | notes stay in the range of their voice or instrument (extends `check_extreme_pitch`); harmony at each beat is plausible | wrong pitches | v2 (range), v6 (harmony) |
+| Review layers | notes stay in the range of their voice or instrument (extends `check_extreme_pitch`); harmony at each beat is plausible | wrong pitches | v2 (voice range), v6 (harmony), v7 (instrument range) |
 
 The horizontal-position check deserves a note: on a full score, everything
 that sounds together is written above each other. Our model knows the time of

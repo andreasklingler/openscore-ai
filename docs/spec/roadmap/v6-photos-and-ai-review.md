@@ -4,7 +4,7 @@
 
 ## Goal
 
-Two independent topics that complete the target: reading **phone photos**
+Two independent topics (instruments follow in [v7](v7-instruments.md)): reading **phone photos**
 like the example page, and **AI review layers** that check the music itself
 after the deterministic checks. Photos come last (Andreas, 2026-12-21);
 until then, a phone scanner app that saves a PDF is the way to send photos.

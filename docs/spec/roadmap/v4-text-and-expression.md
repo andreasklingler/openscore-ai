@@ -1,6 +1,6 @@
 # v4: text and expression
 
-[Back to roadmap](README.md) · Previous: [v3 shared staves](v3-shared-staves.md) · Next: [v5 part sheets](v5-part-sheets.md)
+[Back to roadmap](README.md) · Previous: [v3 shared choir staves](v3-shared-staves.md) · Next: [v5 part sheets](v5-part-sheets.md)
 
 ## Goal
 

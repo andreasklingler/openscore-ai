@@ -33,6 +33,17 @@ Read the orchestra staves of the target sheet. Choir comes first (Andreas,
   in v1).
 - **Instruments.** Optional `Part.instrument` (a StrEnum of the instruments
   we meet, which gives the default transposition and range).
+- When v7 starts, the [score model module](../modules/score-model.md#how-later-features-plug-in)
+  table gains `Part.instrument` next to the planned transposition.
+
+## Pipeline changes
+
+- Part mapping also uses instrument names and abbreviations at the start of
+  each system, and the instrument's usual clef and key.
+- The reading prompt gets each staff's instrument and transposition from the
+  layout, if [A6](assumptions.md) shows the model needs it.
+- Instrument pairs on one staff are read like two singers on one staff
+  ([v3](v3-shared-staves.md#pipeline-changes)).
 
 ## New checks
 
@@ -46,4 +57,8 @@ Read the orchestra staves of the target sheet. Choir comes first (Andreas,
 - Exit (proposal): every transposing part detected; `pitch_accuracy` on
   transposing parts no more than 3 percentage points below non-transposing
   ones.
-- Assumptions tested: A6.
+- Assumptions tested: A6, and A5 again for instrument pairs.
+
+## Open
+
+- Which instruments Andreas's scores use, for the `Part.instrument` list.

@@ -50,7 +50,6 @@ The [score model](../modules/score-model.md) already has most of this.
 - Each voice on a shared staff fills its measure on its own.
 - Voices on a shared staff that cross (alto above soprano) for longer than a
   beat are suspicious.
-- Key signatures agree across parts.
 - Clef plausible for the part (a bass clef in a soprano part is suspicious).
 
 ## Evaluation and exit criteria
@@ -65,5 +64,5 @@ The [score model](../modules/score-model.md) already has most of this.
 
 ## Open
 
-- Whether a choir score's piano reduction (if any) belongs here or in
+- None yet. A piano or organ part next to the choir comes in
   [v7](v7-instruments.md).
