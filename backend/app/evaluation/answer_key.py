@@ -2,8 +2,9 @@
 
 Besides `app/exporters/music21_export.py`, the one module that imports music21. Only our own
 comparison types leave it, so no music21 object spreads.
-v1 answer keys hold one part on one staff with one voice of notes and rests; anything else is
-rejected with an `InvalidAnswerKeyError` naming the problem.
+Answer keys hold one or more parts, each on one staff with one voice of notes and rests (v2:
+one singer per staff); anything else is rejected with an `InvalidAnswerKeyError` naming the
+problem.
 """
 
 # music21's streams, iterators and pitch attributes are partly untyped, so pyright strict
@@ -25,9 +26,12 @@ from music21.exceptions21 import Music21Exception
 from app.domain.score.measure import FIRST_VOICE_NUMBER
 from app.domain.score.pitch import Pitch, Step
 from app.domain.score_comparison import (
+    FIRST_PART_NUMBER,
     ComparedEvent,
     ComparedEventKind,
+    ComparedPart,
     ComparedScore,
+    ComparedVoiceInMeasure,
     ComparedVoiceLine,
 )
 from app.domain.validation import InvalidDomainValueError
@@ -36,7 +40,10 @@ QUARTER_NOTES_PER_WHOLE_NOTE = 4
 """Our lengths count whole notes; music21 counts quarter notes."""
 
 ANSWER_KEY_VOICE_NUMBER = FIRST_VOICE_NUMBER
-"""A v1 answer key has one voice, paired with the first voice of the transcription."""
+"""Each answer-key part has one voice, paired with the first voice of the transcribed part."""
+
+UNNAMED_PART_NAME = ""
+"""The name of an answer-key part without a part name."""
 
 
 class InvalidAnswerKeyError(Exception):
@@ -66,22 +73,27 @@ def compared_score_from_answer_key(musicxml_bytes: bytes) -> ComparedScore:
         musicxml_bytes: The content of `answer.musicxml`.
 
     Returns:
-        The measure count and the one voice line of the answer key.
+        The measure count and the parts in score order, each with its one voice line.
 
     Raises:
-        InvalidAnswerKeyError: If the file is not readable MusicXML, or holds more than one
-            part or staff, more than one voice in a measure, chords, grace notes, unpitched
-            notes, microtones, or values our types cannot hold (an alteration beyond a
-            double sharp or flat, an octave outside 0 to 9, a note without length).
+        InvalidAnswerKeyError: If the file is not readable MusicXML, has no parts, has a part
+            on more than one staff, parts with different measure counts, more than one voice
+            in a measure, chords, grace notes, unpitched notes, microtones, or values our
+            types cannot hold (an alteration beyond a double sharp or flat, an octave outside
+            0 to 9, a note without length).
     """
     parsed_score = _parse_musicxml(musicxml_bytes)
-    part = _only_part(parsed_score)
-    measures = list(part.getElementsByClass(music21_stream.Measure))
-    events: list[ComparedEvent] = []
-    for measure in measures:
-        events.extend(_compared_events_of_measure(measure))
-    voice_line = ComparedVoiceLine(voice_number=ANSWER_KEY_VOICE_NUMBER, events=tuple(events))
-    return ComparedScore(measure_count=len(measures), voice_lines=(voice_line,))
+    music21_parts = _parts_on_one_staff_each(parsed_score)
+    measures_by_part = [
+        list(music21_part.getElementsByClass(music21_stream.Measure))
+        for music21_part in music21_parts
+    ]
+    measure_count = _common_measure_count(measures_by_part)
+    compared_parts = tuple(
+        _compared_part(music21_part=music21_part, measures=measures)
+        for music21_part, measures in zip(music21_parts, measures_by_part, strict=True)
+    )
+    return ComparedScore(measure_count=measure_count, parts=compared_parts)
 
 
 def _parse_musicxml(musicxml_bytes: bytes) -> music21_stream.Score:
@@ -94,13 +106,48 @@ def _parse_musicxml(musicxml_bytes: bytes) -> music21_stream.Score:
     return parsed
 
 
-def _only_part(parsed_score: music21_stream.Score) -> music21_stream.Part:
-    """The one part of the score. music21 reads each staff of a part as a part of its own."""
-    parts = list(parsed_score.parts)
-    if len(parts) != 1:
-        message = f"expected one part on one staff, found {len(parts)} parts or staves"
+def _parts_on_one_staff_each(parsed_score: music21_stream.Score) -> list[music21_stream.Part]:
+    """The parts of the score. music21 reads each staff of a multi-staff part as a `PartStaff`."""
+    music21_parts = list(parsed_score.parts)
+    if not music21_parts:
+        raise InvalidAnswerKeyError(message="the file holds no part")
+    for part_index, music21_part in enumerate(music21_parts):
+        if isinstance(music21_part, music21_stream.PartStaff):
+            message = (
+                f"part {part_index + FIRST_PART_NUMBER} is written on more than one staff, "
+                "expected one staff per part"
+            )
+            raise InvalidAnswerKeyError(message=message)
+    return music21_parts
+
+
+def _common_measure_count(measures_by_part: list[list[music21_stream.Measure]]) -> int:
+    """The measure count all parts share; parts are compared measure by measure."""
+    measure_counts = [len(measures) for measures in measures_by_part]
+    if len(set(measure_counts)) != 1:
+        message = f"the parts have different measure counts: {measure_counts}"
         raise InvalidAnswerKeyError(message=message)
-    return parts[0]
+    return measure_counts[0]
+
+
+def _compared_part(
+    *, music21_part: music21_stream.Part, measures: list[music21_stream.Measure]
+) -> ComparedPart:
+    compared_measures = tuple(
+        ComparedVoiceInMeasure(
+            measure_index=measure_index, events=tuple(_compared_events_of_measure(measure))
+        )
+        for measure_index, measure in enumerate(measures)
+    )
+    voice_line = ComparedVoiceLine(voice_number=ANSWER_KEY_VOICE_NUMBER, measures=compared_measures)
+    return ComparedPart(name=_part_name(music21_part), voice_lines=(voice_line,))
+
+
+def _part_name(music21_part: music21_stream.Part) -> str:
+    part_name = music21_part.partName
+    if part_name is None:
+        return UNNAMED_PART_NAME
+    return str(part_name)
 
 
 def _compared_events_of_measure(measure: music21_stream.Measure) -> list[ComparedEvent]:

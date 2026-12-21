@@ -5,7 +5,8 @@ import pytest
 
 from app.core.config import ModelPrice
 from app.domain.jobs import JobFailureReason
-from app.domain.score_comparison import ScoreComparison
+from app.domain.part_mapping_comparison import ComparedSystem, PartMappingComparison
+from app.domain.score_comparison import EventCounts, PartComparison, ScoreComparison
 from app.evaluation.evaluation_report import (
     EvaluationRunInfo,
     evaluation_report_from_outcomes,
@@ -25,39 +26,62 @@ RUN = EvaluationRunInfo(
 )
 
 
+ONE_RIGHT_SYSTEM = PartMappingComparison(system_count=1, wrongly_mapped_systems=())
+
+
 def compared_sheet(
     *, sheet_name: str, comparison: ScoreComparison, flagged_issue_count: int = 0
 ) -> ComparedSheet:
     return ComparedSheet(
         sheet_name=sheet_name,
         comparison=comparison,
+        part_mapping=ONE_RIGHT_SYSTEM,
         flagged_issue_count=flagged_issue_count,
         tokens_used=100,
     )
 
 
+def one_part_comparison(
+    *, event_counts: EventCounts, measure_count_difference: int
+) -> ScoreComparison:
+    part_comparison = PartComparison(
+        part_number=1,
+        transcribed_part_name="Melody",
+        answer_key_part_name="Melody",
+        event_counts=event_counts,
+    )
+    return ScoreComparison(
+        part_comparisons=(part_comparison,),
+        measure_count_difference=measure_count_difference,
+    )
+
+
 WALTZ = compared_sheet(
     sheet_name="waltz",
-    comparison=ScoreComparison(
-        edit_distance=2,
-        answer_key_event_count=10,
-        aligned_pair_count=9,
-        equal_length_count=9,
-        aligned_note_pair_count=8,
-        equal_pitch_count=6,
+    comparison=one_part_comparison(
+        event_counts=EventCounts(
+            edit_distance=2,
+            answer_key_event_count=10,
+            aligned_pair_count=9,
+            equal_length_count=9,
+            aligned_note_pair_count=8,
+            equal_pitch_count=6,
+        ),
         measure_count_difference=-1,
     ),
     flagged_issue_count=3,
 )
 ANTHEM = compared_sheet(
     sheet_name="anthem",
-    comparison=ScoreComparison(
-        edit_distance=0,
-        answer_key_event_count=20,
-        aligned_pair_count=20,
-        equal_length_count=19,
-        aligned_note_pair_count=12,
-        equal_pitch_count=12,
+    comparison=one_part_comparison(
+        event_counts=EventCounts(
+            edit_distance=0,
+            answer_key_event_count=20,
+            aligned_pair_count=20,
+            equal_length_count=19,
+            aligned_note_pair_count=12,
+            equal_pitch_count=12,
+        ),
         measure_count_difference=2,
     ),
     flagged_issue_count=1,
@@ -119,6 +143,122 @@ def test_the_table_has_a_line_per_sheet_and_one_for_the_totals() -> None:
     assert lines[3].split() == ["smudged", "all_pages_failed", "1.000", "50"]
     assert lines[4].split() == ["chords", "skipped"]
     assert lines[5].split() == ["TOTAL", "0.600", "0.750", "1.000", "1", "3", "150"]
+
+
+SOPRANO_COUNTS = EventCounts(
+    edit_distance=1,
+    answer_key_event_count=4,
+    aligned_pair_count=4,
+    equal_length_count=4,
+    aligned_note_pair_count=4,
+    equal_pitch_count=3,
+)
+ALTO_COUNTS = EventCounts(
+    edit_distance=4,
+    answer_key_event_count=4,
+    aligned_pair_count=0,
+    equal_length_count=0,
+    aligned_note_pair_count=0,
+    equal_pitch_count=0,
+)
+SWAPPED_SYSTEM = ComparedSystem(page_number=2, system_number=1, measure_indexes=(4, 5))
+CHORALE = ComparedSheet(
+    sheet_name="chorale",
+    comparison=ScoreComparison(
+        part_comparisons=(
+            PartComparison(
+                part_number=1,
+                transcribed_part_name="Sopran",
+                answer_key_part_name="Soprano",
+                event_counts=SOPRANO_COUNTS,
+            ),
+            PartComparison(
+                part_number=2,
+                transcribed_part_name=None,
+                answer_key_part_name="Alto",
+                event_counts=ALTO_COUNTS,
+            ),
+        ),
+        measure_count_difference=0,
+    ),
+    part_mapping=PartMappingComparison(system_count=3, wrongly_mapped_systems=(SWAPPED_SYSTEM,)),
+    flagged_issue_count=0,
+    tokens_used=10,
+)
+
+
+def test_a_sheet_report_holds_its_numbers_per_part_and_its_part_mapping() -> None:
+    report = evaluation_report_from_outcomes(run=RUN, outcomes=[CHORALE])
+
+    [chorale] = report.compared_sheets
+    soprano, alto = chorale.parts
+    assert (soprano.transcribed_part_name, soprano.answer_key_part_name) == ("Sopran", "Soprano")
+    assert soprano.pitch_accuracy == 0.75
+    assert alto.transcribed_part_name is None
+    assert alto.event_error_rate == 1.0
+    assert alto.pitch_accuracy is None
+    assert chorale.part_mapping.system_count == 3
+    assert chorale.part_mapping.correctly_mapped_system_count == 2
+    [swapped] = chorale.part_mapping.wrongly_mapped_systems
+    assert (swapped.page_number, swapped.system_number) == (2, 1)
+
+
+def test_totals_pool_each_part_number_and_the_part_mapping_over_compared_sheets() -> None:
+    report = evaluation_report_from_outcomes(run=RUN, outcomes=[WALTZ, CHORALE, SMUDGED])
+
+    totals = report.totals
+    first_part, second_part = totals.parts
+    # Part 1: waltz's melody (6 of 8 pitches) and chorale's soprano (3 of 4).
+    assert first_part.part_number == 1
+    assert first_part.pitch_accuracy == 9 / 12
+    assert first_part.event_error_rate == 3 / 14
+    assert second_part.event_error_rate == 1.0
+    assert totals.system_count == 4
+    assert totals.correctly_mapped_system_count == 3
+
+
+def test_the_table_has_a_line_per_part_below_a_sheet_with_several_parts() -> None:
+    report = evaluation_report_from_outcomes(run=RUN, outcomes=[WALTZ, CHORALE])
+
+    lines = report_table_text(report).splitlines()
+
+    assert lines[2].split()[0] == "waltz"
+    assert lines[3].split()[0] == "chorale"
+    assert lines[4].split() == ["part", "1", "Soprano", "0.250", "0.750", "1.000"]
+    assert lines[5].split() == ["part", "2", "Alto", "1.000", "n/a", "n/a"]
+    assert lines[6].split()[0] == "TOTAL"
+    assert lines[7].split() == ["part", "1", "0.214", "0.750", "1.000"]
+    assert lines[8].split() == ["part", "2", "1.000", "n/a", "n/a"]
+    assert lines[9] == "Part mapping right on 3 of 4 systems"
+
+
+def test_the_table_has_no_part_lines_when_every_sheet_has_one_part() -> None:
+    report = evaluation_report_from_outcomes(run=RUN, outcomes=[WALTZ])
+
+    lines = report_table_text(report).splitlines()
+
+    assert lines[3].split()[0] == "TOTAL"
+    assert lines[4] == "Part mapping right on 1 of 1 systems"
+
+
+def test_a_part_only_the_ai_read_is_named_by_its_transcribed_name() -> None:
+    extra_part = PartComparison(
+        part_number=2,
+        transcribed_part_name="Tenor",
+        answer_key_part_name=None,
+        event_counts=ALTO_COUNTS,
+    )
+    unnamed_part = replace(extra_part, part_number=3, transcribed_part_name="")
+    first_part = CHORALE.comparison.part_comparisons[0]
+    comparison = ScoreComparison(
+        part_comparisons=(first_part, extra_part, unnamed_part), measure_count_difference=0
+    )
+    sheet = replace(CHORALE, comparison=comparison)
+
+    lines = report_table_text(evaluation_report_from_outcomes(run=RUN, outcomes=[sheet]))
+
+    assert lines.splitlines()[4].split()[:3] == ["part", "2", "Tenor"]
+    assert lines.splitlines()[5].split()[:3] == ["part", "3", "1.000"]
 
 
 PRICE = ModelPrice(input_usd_per_million_tokens=2, output_usd_per_million_tokens=10)

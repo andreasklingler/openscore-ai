@@ -6,7 +6,9 @@ from app.domain.score.pitch import Pitch, Step
 from app.domain.score_comparison import (
     ComparedEvent,
     ComparedEventKind,
+    ComparedPart,
     ComparedScore,
+    ComparedVoiceInMeasure,
     ComparedVoiceLine,
 )
 from app.evaluation.answer_key import InvalidAnswerKeyError, compared_score_from_answer_key
@@ -71,8 +73,10 @@ def test_answer_key_reader_reads_pitch_spelling_and_lengths_of_notes_and_rests()
             length=Fraction(1, 4),
         ),
     )
-    expected_line = ComparedVoiceLine(voice_number=1, events=expected_events)
-    assert compared_score == ComparedScore(measure_count=1, voice_lines=(expected_line,))
+    expected_measure = ComparedVoiceInMeasure(measure_index=0, events=expected_events)
+    expected_line = ComparedVoiceLine(voice_number=1, measures=(expected_measure,))
+    expected_part = ComparedPart(name="Flute", voice_lines=(expected_line,))
+    assert compared_score == ComparedScore(measure_count=1, parts=(expected_part,))
 
 
 def test_answer_key_reader_gives_a_full_measure_rest_the_measure_length() -> None:
@@ -81,7 +85,7 @@ def test_answer_key_reader_gives_a_full_measure_rest_the_measure_length() -> Non
 
     compared_score = compared_score_from_answer_key(_musicxml(measures=measures))
 
-    assert compared_score.voice_lines[0].events[0].length == Fraction(3, 4)
+    assert compared_score.parts[0].voice_lines[0].events()[0].length == Fraction(3, 4)
 
 
 def test_answer_key_reader_counts_measures_and_keeps_tied_notes_separate() -> None:
@@ -101,7 +105,7 @@ def test_answer_key_reader_counts_measures_and_keeps_tied_notes_separate() -> No
     )
 
     assert compared_score.measure_count == 2
-    assert len(compared_score.voice_lines[0].events) == 4
+    assert len(compared_score.parts[0].voice_lines[0].events()) == 4
 
 
 def test_answer_key_reader_rejects_a_file_that_is_not_xml() -> None:
@@ -114,11 +118,26 @@ def test_answer_key_reader_rejects_xml_that_is_not_musicxml() -> None:
         compared_score_from_answer_key(b'<?xml version="1.0"?><notes/>')
 
 
-def test_answer_key_reader_rejects_two_parts() -> None:
+def test_answer_key_reader_reads_each_part_with_its_name_in_score_order() -> None:
     measures = _measure(number=1, contents=THREE_FOUR_ATTRIBUTES + QUARTER_G4)
 
-    with pytest.raises(InvalidAnswerKeyError, match="found 2 parts or staves"):
-        compared_score_from_answer_key(_musicxml(measures=measures, part_count=2))
+    compared_score = compared_score_from_answer_key(_musicxml(measures=measures, part_count=2))
+
+    assert [part.name for part in compared_score.parts] == ["Flute", "Flute"]
+    assert [len(part.voice_lines[0].events()) for part in compared_score.parts] == [1, 1]
+
+
+def test_answer_key_reader_rejects_parts_with_different_measure_counts() -> None:
+    first_measure = _measure(number=1, contents=THREE_FOUR_ATTRIBUTES + QUARTER_G4)
+    second_measure = _measure(number=2, contents=QUARTER_G4)
+    text = _musicxml(measures=first_measure, part_count=2).decode()
+    longer_second_part = text.replace(
+        f'<part id="P2">{first_measure}</part>',
+        f'<part id="P2">{first_measure}{second_measure}</part>',
+    )
+
+    with pytest.raises(InvalidAnswerKeyError, match=r"different measure counts: \[1, 2\]"):
+        compared_score_from_answer_key(longer_second_part.encode())
 
 
 def test_answer_key_reader_rejects_a_part_with_two_staves() -> None:
@@ -132,7 +151,7 @@ def test_answer_key_reader_rejects_a_part_with_two_staves() -> None:
     contents = two_staff_attributes + QUARTER_G4 + backup + lower_staff_rest
     measures = _measure(number=1, contents=contents)
 
-    with pytest.raises(InvalidAnswerKeyError, match="found 2 parts or staves"):
+    with pytest.raises(InvalidAnswerKeyError, match="part 1 is written on more than one staff"):
         compared_score_from_answer_key(_musicxml(measures=measures))
 
 
@@ -221,3 +240,21 @@ def test_answer_key_reader_rejects_a_note_without_length() -> None:
 
     with pytest.raises(InvalidAnswerKeyError, match="length must be positive"):
         compared_score_from_answer_key(_musicxml(measures=measures))
+
+
+def test_answer_key_reader_gives_a_part_without_name_an_empty_name() -> None:
+    measures = _measure(number=1, contents=THREE_FOUR_ATTRIBUTES + QUARTER_G4)
+    unnamed = _musicxml(measures=measures).replace(b"<part-name>Flute</part-name>", b"")
+
+    compared_score = compared_score_from_answer_key(unnamed)
+
+    assert compared_score.parts[0].name == ""
+
+
+def test_answer_key_reader_rejects_a_file_without_parts() -> None:
+    empty_score = (
+        b'<?xml version="1.0"?><score-partwise version="4.0"><part-list/></score-partwise>'
+    )
+
+    with pytest.raises(InvalidAnswerKeyError, match="holds no part"):
+        compared_score_from_answer_key(empty_score)
