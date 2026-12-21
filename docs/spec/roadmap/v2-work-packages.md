@@ -60,8 +60,7 @@ evaluation run.
   `date_text`, filled where printed; `score_metadata_from_page_output` takes
   the first non-empty value from the lowest page. Editing metadata in the
   review is not in v2.
-- **Not in v2** (v2.x, after the evaluation run): the
-  [sheet survey](sheet-survey.md) and confirm step, a review fix for layout
+- **Not in v2** (v2.x, after the evaluation run): a review fix for layout
   issues (pick staff count or part mapping, read again), `Part.abbreviation`,
   runner options for system crops (A1) and double reading (A8).
 
@@ -115,3 +114,37 @@ measures whole-page reading, staff detection (staff and measure counts
 against the answer keys, [A2](assumptions.md)), part mapping (A3) and the
 alignment check (A4). Its numbers decide the v2.x list: system crops (A1),
 double reading (A8), the sheet survey, and the layout fix in the review.
+
+## Add-on: sheet survey
+
+The [sheet survey](sheet-survey.md) ("step 0"): metadata, the part list with
+the voice or instrument of each part, and an optional confirm step where the
+user corrects parts and skips some. Andreas wants to test it (2026-12-21), so
+it follows the v2 pipeline switch (37) instead of waiting for the v2
+evaluation run.
+
+```mermaid
+flowchart TD
+    s1[Survey wave 1<br/>50 Survey output and prompt, 52 Music pages]
+    s2[Survey wave 2<br/>51 Survey stage]
+    s3[Survey wave 3<br/>53 Survey in the worker, after 37;<br/>56 Survey in the evaluation]
+    s4[Survey wave 4<br/>54 Confirm step API]
+    s5[Survey wave 5<br/>55 Skipped parts, 57 Confirm screen]
+
+    s1 --> s2 --> s3 --> s4 --> s5
+```
+
+| # | Package | Implements | Needs |
+|---|---|---|---|
+| 50 | **Survey output and prompt**: `SheetSurveyOutput` (metadata, `SurveyPartOutput` per staff position with label, performer kind, voice type, instrument, clef, confidence; features), prompt `survey/v1`, `Instrument` StrEnum, `SheetSurvey`/`SurveyPart` and `sheet_survey_from_output` | [parts and instruments](sheet-survey.md#parts-and-instruments), [model levels](sheet-survey.md#model-levels) | 40, 43 |
+| 51 | **Survey stage**: one call on the first music page with `OPENSCORE_SURVEY_*` settings (model, reasoning effort, token limit, timeout), retries like transcription, tokens count toward the `SheetBudget`; stored result under its own cache key (`stored_surveys` table, migration) | [the spec](sheet-survey.md#the-spec), [transcription module](../modules/transcription.md#transcription-stage) | 50 |
+| 52 | **Music pages**: `music_pages_from_layouts` (pages where `find_staves` finds no staff hold no music); such pages are skipped by the reading and shown as "no music" | [the spec](sheet-survey.md#the-spec) | 31 |
+| 53 | **Survey in the worker**: new `JobState.surveying` after preparation; layout and survey run before reading; parts take name, `voice_type` and `instrument` from the survey (new optional `Part.voice_type`, `Part.instrument`, stored score round trip); `score_metadata_from_survey` wins over page metadata; voice range check uses `Part.voice_type`; export writes instrument and MIDI program | [parts and instruments](sheet-survey.md#parts-and-instruments), [metadata](sheet-survey.md#metadata) | 37, 51, 52 |
+| 54 | **Confirm step API**: upload flag `check_parts_first`; `JobState.awaiting_choice` (holds no worker, no recovery needed); `GET /jobs/{id}/survey`; `POST /jobs/{id}/reading-choice` with `ReadingChoiceRequest` (part names, voice or instrument, parts to skip, metadata); `reading_choice_from_request`; reading starts after the choice | [the spec](sheet-survey.md#the-spec), [jobs and storage](../modules/jobs-and-storage.md) | 53 |
+| 55 | **Skipped parts**: `reading_scope_from_choice`; the prompt names the staves to leave out; `reading_scope` in `TranscriptionCacheKey` (migration); skipped parts are absent from the score and the export | [the spec](sheet-survey.md#the-spec) | 54 |
+| 56 | **Survey in the evaluation**: answer keys' part names and instruments compared with the survey; report gives metadata and part list accuracy (assumption A15) | [assumptions](assumptions.md) | 44, 51 |
+| 57 | **Confirm screen**: on the start page, a tick "check parts first" at upload; a job in `awaiting_choice` opens a screen with metadata and the part list (name, voice or instrument, skip), pre-filled from the survey, and a "Start reading" button | [the spec](sheet-survey.md#the-spec), [visual design](../visual-design.md) | 54 |
+
+The voice or instrument of each part is shown in the review title row and
+written to the export from 53 on; Andreas can test the survey without the
+confirm step as soon as 53 is merged.

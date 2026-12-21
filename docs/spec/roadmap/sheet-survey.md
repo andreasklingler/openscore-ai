@@ -77,8 +77,8 @@ flowchart TD
   pages hold music and how many staves each system has; it is free. One cheap
   AI call on the first music page, with a small, fast model and low reasoning
   effort, returns a `SheetSurveyOutput` (Pydantic): metadata, the part list
-  with clefs, and which features it sees (lyrics, dynamics, two voices per
-  staff, chords).
+  (see [parts and instruments](#parts-and-instruments)), and which features
+  it sees (lyrics, dynamics, two voices per staff, chords).
 - **The survey call follows the LLM rules** like transcription: its own
   versioned prompt (`llm/prompts/survey/v1.md`), settings
   `OPENSCORE_SURVEY_MODEL`, `_REASONING_EFFORT`, `_MAX_OUTPUT_TOKENS`,
@@ -109,6 +109,30 @@ flowchart TD
 | `notes` | notes, rests, signatures | fastest check of the music |
 | `notes_and_lyrics` | plus lyrics | choir parts for singing |
 | `full` | everything the version supports | final transcription |
+
+### Parts and instruments
+
+The survey says, for every staff position of the first system, who plays or
+sings it (Andreas, 2026-12-21):
+
+| Field | Example | Note |
+|---|---|---|
+| `printed_label` | "Sopran", "Clar. in B", none | as written, if anything |
+| `performer_kind` | `voice`, `instrument`, `unknown` | StrEnum |
+| `voice_type` | `soprano` | the existing `VoiceType`, for voices |
+| `instrument` | `clarinet` | new StrEnum `Instrument` (common choir and orchestra instruments, piano, organ, `other`), for instruments |
+| `clef` | `treble` | what the AI sees at the first system |
+| `confidence` | 0 to 1 | low when guessed without a label |
+
+- Without a label, the AI guesses from clef, range and the position in the
+  score (choir staves under the wind and brass staves, for example), with a
+  low confidence; the confirm step shows that guess for the user to correct.
+- The `Score` takes it as two new optional fields, `Part.voice_type` and
+  `Part.instrument` (additive). The voice range check uses `Part.voice_type`
+  when it is set, and the part name otherwise. Transposition per instrument
+  stays in [v7](v7-instruments.md); the field is ready for it.
+- Export writes the instrument as the MusicXML `score-instrument` and the
+  matching General MIDI program, so a clarinet part plays as a clarinet.
 
 ### Metadata
 
@@ -159,7 +183,7 @@ are expected to save less (5 to 15%), which is measured in v4.
 | Level | Model | Kind |
 |---|---|---|
 | Survey from the AI | `SheetSurveyOutput` | Pydantic (boundary) |
-| Survey | `SheetSurvey` (metadata, parts, music pages, features) | dataclass |
+| Survey | `SheetSurvey` (metadata, `SurveyPart`s, music pages, features) | dataclass |
 | User's choice | `ReadingChoiceRequest` | Pydantic (API input) |
 | Choice | `ReadingChoice` (preset, parts to read, edited metadata) | dataclass |
 
@@ -170,8 +194,11 @@ field.
 
 ## Where it fits
 
+Work packages: [survey packages](v2-work-packages.md#add-on-sheet-survey)
+(50 to 57), after the v2 pipeline switch.
+
 - **v2** ([work packages](v2-work-packages.md)): metadata from the normal
   reading, parallel page reading, timing in the benchmark.
-- **v2.x:** the survey merges with the layout stage; skipped parts; the
-  confirm step.
+- **v2 add-on** (packages 50 to 57): the survey with parts and instruments,
+  skipped parts, the confirm step.
 - **v4:** reading presets.
