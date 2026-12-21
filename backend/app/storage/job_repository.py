@@ -17,6 +17,7 @@ from app.domain.jobs import (
     JobId,
     JobNotFoundError,
     JobState,
+    JobStateConflictError,
     require_sha256_hex,
 )
 from app.domain.validation import require_at_least
@@ -115,6 +116,36 @@ class JobRepository:
         row.updated_at = self._clock()
         self._session.flush()
         return _job_from_row(row)
+
+    def move_job_from_state(
+        self, *, job_id: JobId, from_state: JobState, to_state: JobState
+    ) -> Job:
+        """Move the job from `from_state` to `to_state`, only if it is still in `from_state`.
+
+        One conditional `UPDATE`, so a request racing another state change (a page retry,
+        finishing the review) cannot act on a state that has just changed. Moving to the same
+        state only updates `updated_at`; it takes the database write lock, so the caller's
+        other writes in the transaction see the job in that state until it commits.
+
+        Raises:
+            JobNotFoundError: If there is no job with `job_id`.
+            JobStateConflictError: If the job is not in `from_state`.
+        """
+        if to_state is JobState.FAILED:
+            message = "use mark_job_failed, which also stores the reason"
+            raise ValueError(message)
+        move_statement = (
+            update(JobRow)
+            .where(JobRow.id == job_id, JobRow.state == from_state)
+            .values(state=to_state, updated_at=self._clock())
+            .returning(JobRow)
+        )
+        moved_row = self._session.scalars(move_statement).one_or_none()
+        if moved_row is None:
+            current_row = self._load_row(job_id)
+            message = f"This is not possible while the job is {current_row.state}."
+            raise JobStateConflictError(message=message)
+        return _job_from_row(moved_row)
 
     def mark_job_failed(self, *, job_id: JobId, failure_reason: JobFailureReason) -> Job:
         """Move the job to `failed` and keep why, so the user sees what went wrong.

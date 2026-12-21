@@ -104,3 +104,30 @@ def smallest_score() -> Score:
     )
     part = Part(element_id=element_id_from_text("P1"), name="Melody", measures=(measure,))
     return Score(parts=(part,))
+
+
+def score_with_a_tie_into_a_rest() -> Score:
+    """One 2/4 measure: a quarter C4 tied into a quarter rest, so the tie check offers a fix."""
+    sure_provenance = _provenance(page_number=1, confidence=0.9)
+    tied_note = Note(
+        element_id=element_id_from_text("P1-pg1-m1-v1-e1"),
+        pitch=Pitch(step=Step.C, alteration=0, octave=4),
+        duration=Duration(note_value=NoteValue.QUARTER),
+        tied_to_next=True,
+        provenance=sure_provenance,
+    )
+    rest = Rest(
+        element_id=element_id_from_text("P1-pg1-m1-v1-e2"),
+        duration=Duration(note_value=NoteValue.QUARTER),
+        provenance=sure_provenance,
+    )
+    measure = Measure(
+        element_id=element_id_from_text("P1-pg1-m1"),
+        index=0,
+        printed_time_signature=TimeSignature(beats=2, beat_unit=4),
+        printed_clefs=(StaffClef(staff_number=1, clef=Clef.TREBLE),),
+        voices=(Voice(voice_number=1, events=(tied_note, rest)),),
+        provenance=sure_provenance,
+    )
+    part = Part(element_id=element_id_from_text("P1"), name="Melody", measures=(measure,))
+    return Score(parts=(part,))

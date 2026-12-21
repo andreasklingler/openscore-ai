@@ -1,0 +1,326 @@
+"""Conversions between the domain `Score` and the `StoredScore` that is saved as JSON.
+
+The domain constructors check every invariant again when a stored score is turned back into a
+`Score`, because data from the database is boundary data. The reading and key signature
+conversions are public, because stored score edits contain readings and key signatures too.
+"""
+
+from typing import assert_never
+
+from app.domain.score.duration import Duration
+from app.domain.score.element_id import element_id_from_text
+from app.domain.score.events import Event, Note, Rest
+from app.domain.score.measure import Measure, Voice
+from app.domain.score.pitch import Pitch
+from app.domain.score.provenance import (
+    AlternativeReading,
+    BoundingBox,
+    EventReading,
+    NoteReading,
+    Provenance,
+    RestReading,
+)
+from app.domain.score.score import Part, Score
+from app.domain.score.signatures import KeySignature, StaffClef, TimeSignature
+from app.storage.stored_score import (
+    CURRENT_SCORE_FORMAT_VERSION,
+    StoredAlternativeReading,
+    StoredBoundingBox,
+    StoredDuration,
+    StoredKeySignature,
+    StoredMeasure,
+    StoredNote,
+    StoredNoteReading,
+    StoredPart,
+    StoredPitch,
+    StoredProvenance,
+    StoredRest,
+    StoredRestReading,
+    StoredScore,
+    StoredStaffClef,
+    StoredTimeSignature,
+    StoredVoice,
+)
+
+# From the domain score to the stored score
+
+
+def stored_score_from_score(score: Score) -> StoredScore:
+    """Convert a domain `Score` to the model that is stored as JSON.
+
+    Args:
+        score: The score to store.
+
+    Returns:
+        The same score as a `StoredScore` in the current format.
+    """
+    stored_parts = tuple(_stored_part_from_part(part) for part in score.parts)
+    return StoredScore(
+        format_version=CURRENT_SCORE_FORMAT_VERSION,
+        title=score.title,
+        composer=score.composer,
+        parts=stored_parts,
+    )
+
+
+def _stored_part_from_part(part: Part) -> StoredPart:
+    stored_measures = tuple(_stored_measure_from_measure(measure) for measure in part.measures)
+    return StoredPart(element_id=part.element_id, name=part.name, measures=stored_measures)
+
+
+def _stored_measure_from_measure(measure: Measure) -> StoredMeasure:
+    stored_time_signature = None
+    if measure.printed_time_signature is not None:
+        stored_time_signature = StoredTimeSignature(
+            beats=measure.printed_time_signature.beats,
+            beat_unit=measure.printed_time_signature.beat_unit,
+        )
+    stored_key_signature = stored_key_signature_from_key_signature(measure.printed_key_signature)
+    stored_clefs = tuple(
+        StoredStaffClef(staff_number=staff_clef.staff_number, clef=staff_clef.clef)
+        for staff_clef in measure.printed_clefs
+    )
+    stored_voices = tuple(_stored_voice_from_voice(voice) for voice in measure.voices)
+    return StoredMeasure(
+        element_id=measure.element_id,
+        index=measure.index,
+        printed_number=measure.printed_number,
+        printed_time_signature=stored_time_signature,
+        printed_key_signature=stored_key_signature,
+        printed_clefs=stored_clefs,
+        voices=stored_voices,
+        provenance=_stored_provenance_from_provenance(measure.provenance),
+    )
+
+
+def _stored_voice_from_voice(voice: Voice) -> StoredVoice:
+    stored_events = tuple(_stored_event_from_event(event) for event in voice.events)
+    return StoredVoice(
+        voice_number=voice.voice_number, staff_number=voice.staff_number, events=stored_events
+    )
+
+
+def _stored_event_from_event(event: Event) -> StoredNote | StoredRest:
+    match event:
+        case Note():
+            return StoredNote(
+                element_id=event.element_id,
+                pitch=_stored_pitch_from_pitch(event.pitch),
+                duration=_stored_duration_from_duration(event.duration),
+                tied_to_next=event.tied_to_next,
+                provenance=_stored_provenance_from_provenance(event.provenance),
+            )
+        case Rest():
+            return StoredRest(
+                element_id=event.element_id,
+                duration=_stored_duration_from_duration(event.duration),
+                is_full_measure=event.is_full_measure,
+                provenance=_stored_provenance_from_provenance(event.provenance),
+            )
+        case _:
+            assert_never(event)
+
+
+def _stored_pitch_from_pitch(pitch: Pitch) -> StoredPitch:
+    return StoredPitch(step=pitch.step, alteration=pitch.alteration, octave=pitch.octave)
+
+
+def _stored_duration_from_duration(duration: Duration) -> StoredDuration:
+    return StoredDuration(note_value=duration.note_value, dots=duration.dots)
+
+
+def _stored_provenance_from_provenance(provenance: Provenance) -> StoredProvenance:
+    bounding_box = provenance.bounding_box
+    stored_bounding_box = StoredBoundingBox(
+        x0=bounding_box.x0, y0=bounding_box.y0, x1=bounding_box.x1, y1=bounding_box.y1
+    )
+    stored_alternatives = tuple(
+        StoredAlternativeReading(
+            reading=stored_event_reading_from_event_reading(alternative.reading),
+            confidence=alternative.confidence,
+        )
+        for alternative in provenance.alternative_readings
+    )
+    return StoredProvenance(
+        page_number=provenance.page_number,
+        bounding_box=stored_bounding_box,
+        confidence=provenance.confidence,
+        alternative_readings=stored_alternatives,
+    )
+
+
+def stored_event_reading_from_event_reading(
+    reading: EventReading,
+) -> StoredNoteReading | StoredRestReading:
+    """Convert a note or rest reading to its stored model."""
+    match reading:
+        case NoteReading():
+            return StoredNoteReading(
+                pitch=_stored_pitch_from_pitch(reading.pitch),
+                duration=_stored_duration_from_duration(reading.duration),
+                tied_to_next=reading.tied_to_next,
+            )
+        case RestReading():
+            return StoredRestReading(
+                duration=_stored_duration_from_duration(reading.duration),
+                is_full_measure=reading.is_full_measure,
+            )
+        case _:
+            assert_never(reading)
+
+
+# From the stored score back to the domain score
+
+
+def score_from_stored_score(stored_score: StoredScore) -> Score:
+    """Convert a stored score back to a domain `Score`.
+
+    Args:
+        stored_score: The validated stored score.
+
+    Returns:
+        The domain score, with every invariant checked by its constructors.
+
+    Raises:
+        app.domain.validation.InvalidDomainValueError: If the stored data breaks an invariant
+            of the score model, e.g. a malformed element id or duplicate ids.
+    """
+    parts = tuple(_part_from_stored_part(stored_part) for stored_part in stored_score.parts)
+    return Score(title=stored_score.title, composer=stored_score.composer, parts=parts)
+
+
+def _part_from_stored_part(stored_part: StoredPart) -> Part:
+    measures = tuple(
+        _measure_from_stored_measure(stored_measure) for stored_measure in stored_part.measures
+    )
+    return Part(
+        element_id=element_id_from_text(stored_part.element_id),
+        name=stored_part.name,
+        measures=measures,
+    )
+
+
+def _measure_from_stored_measure(stored_measure: StoredMeasure) -> Measure:
+    time_signature = None
+    if stored_measure.printed_time_signature is not None:
+        time_signature = TimeSignature(
+            beats=stored_measure.printed_time_signature.beats,
+            beat_unit=stored_measure.printed_time_signature.beat_unit,
+        )
+    key_signature = key_signature_from_stored_key_signature(stored_measure.printed_key_signature)
+    clefs = tuple(
+        StaffClef(staff_number=stored_clef.staff_number, clef=stored_clef.clef)
+        for stored_clef in stored_measure.printed_clefs
+    )
+    voices = tuple(_voice_from_stored_voice(stored_voice) for stored_voice in stored_measure.voices)
+    return Measure(
+        element_id=element_id_from_text(stored_measure.element_id),
+        index=stored_measure.index,
+        printed_number=stored_measure.printed_number,
+        printed_time_signature=time_signature,
+        printed_key_signature=key_signature,
+        printed_clefs=clefs,
+        voices=voices,
+        provenance=_provenance_from_stored_provenance(stored_measure.provenance),
+    )
+
+
+def _voice_from_stored_voice(stored_voice: StoredVoice) -> Voice:
+    events = tuple(_event_from_stored_event(stored_event) for stored_event in stored_voice.events)
+    return Voice(
+        voice_number=stored_voice.voice_number,
+        staff_number=stored_voice.staff_number,
+        events=events,
+    )
+
+
+def _event_from_stored_event(stored_event: StoredNote | StoredRest) -> Event:
+    match stored_event:
+        case StoredNote():
+            return Note(
+                element_id=element_id_from_text(stored_event.element_id),
+                pitch=_pitch_from_stored_pitch(stored_event.pitch),
+                duration=_duration_from_stored_duration(stored_event.duration),
+                tied_to_next=stored_event.tied_to_next,
+                provenance=_provenance_from_stored_provenance(stored_event.provenance),
+            )
+        case StoredRest():
+            return Rest(
+                element_id=element_id_from_text(stored_event.element_id),
+                duration=_duration_from_stored_duration(stored_event.duration),
+                is_full_measure=stored_event.is_full_measure,
+                provenance=_provenance_from_stored_provenance(stored_event.provenance),
+            )
+        case _:
+            assert_never(stored_event)
+
+
+def _pitch_from_stored_pitch(stored_pitch: StoredPitch) -> Pitch:
+    return Pitch(
+        step=stored_pitch.step, alteration=stored_pitch.alteration, octave=stored_pitch.octave
+    )
+
+
+def _duration_from_stored_duration(stored_duration: StoredDuration) -> Duration:
+    return Duration(note_value=stored_duration.note_value, dots=stored_duration.dots)
+
+
+def _provenance_from_stored_provenance(stored_provenance: StoredProvenance) -> Provenance:
+    stored_box = stored_provenance.bounding_box
+    bounding_box = BoundingBox(
+        x0=stored_box.x0, y0=stored_box.y0, x1=stored_box.x1, y1=stored_box.y1
+    )
+    alternatives = tuple(
+        AlternativeReading(
+            reading=event_reading_from_stored_event_reading(stored_alternative.reading),
+            confidence=stored_alternative.confidence,
+        )
+        for stored_alternative in stored_provenance.alternative_readings
+    )
+    return Provenance(
+        page_number=stored_provenance.page_number,
+        bounding_box=bounding_box,
+        confidence=stored_provenance.confidence,
+        alternative_readings=alternatives,
+    )
+
+
+def event_reading_from_stored_event_reading(
+    stored_reading: StoredNoteReading | StoredRestReading,
+) -> EventReading:
+    """Convert a stored note or rest reading back to a domain reading."""
+    match stored_reading:
+        case StoredNoteReading():
+            return NoteReading(
+                pitch=_pitch_from_stored_pitch(stored_reading.pitch),
+                duration=_duration_from_stored_duration(stored_reading.duration),
+                tied_to_next=stored_reading.tied_to_next,
+            )
+        case StoredRestReading():
+            return RestReading(
+                duration=_duration_from_stored_duration(stored_reading.duration),
+                is_full_measure=stored_reading.is_full_measure,
+            )
+        case _:
+            assert_never(stored_reading)
+
+
+# Key signatures, in both directions
+
+
+def stored_key_signature_from_key_signature(
+    key_signature: KeySignature | None,
+) -> StoredKeySignature | None:
+    """Convert a printed key signature, or its absence, to its stored model."""
+    if key_signature is None:
+        return None
+    return StoredKeySignature(fifths=key_signature.fifths)
+
+
+def key_signature_from_stored_key_signature(
+    stored_key_signature: StoredKeySignature | None,
+) -> KeySignature | None:
+    """Convert a stored printed key signature, or its absence, back to a domain one."""
+    if stored_key_signature is None:
+        return None
+    return KeySignature(fifths=stored_key_signature.fifths)

@@ -31,6 +31,9 @@ class ErrorCode(StrEnum):
     SHEET_BUDGET_EXCEEDED = "sheet_budget_exceeded"
     SCORE_VERSION_CONFLICT = "score_version_conflict"
     JOB_STATE_CONFLICT = "job_state_conflict"
+    ISSUE_NOT_OPEN = "issue_not_open"
+    NO_SUGGESTED_FIX = "no_suggested_fix"
+    USE_PAGE_RETRY = "use_page_retry"
 
 
 class OpenScoreError(Exception):

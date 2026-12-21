@@ -1,4 +1,4 @@
-"""Review routes: the review state of a job, its page images and its score as MusicXML."""
+"""Review routes: review state, decisions, finishing, page images and the score as MusicXML."""
 
 from enum import StrEnum
 from http import HTTPStatus
@@ -6,9 +6,12 @@ from typing import Annotated, assert_never
 from uuid import UUID
 
 from fastapi import APIRouter, Path, Query, Response
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
+from app.api.jobs import JobResponse, job_response_from_job_with_pages
 from app.domain.jobs import JobId, JobState
+from app.domain.review.decisions import DecisionKind, ReviewDecision
+from app.domain.review.issue_id import IssueId
 from app.domain.review.issues import (
     IssueLevel,
     RetryPage,
@@ -20,9 +23,18 @@ from app.domain.score.element_provenance import provenance_of_element
 from app.domain.score.provenance import FIRST_PAGE_NUMBER, BoundingBox
 from app.domain.score.score import Score
 from app.domain.score_versions import FIRST_SCORE_VERSION, ScoreVersion
-from app.services.review_service import ReviewService, ReviewState, ScoreVersionKey
+from app.services.review_service import (
+    IssueDecision,
+    ReviewService,
+    ReviewState,
+    ScoreVersionKey,
+)
 
 REVIEW_PATH = "/api/v1/jobs/{job_id}/review"
+DECISIONS_PATH = "/api/v1/jobs/{job_id}/decisions"
+FINISH_REVIEW_PATH = "/api/v1/jobs/{job_id}/review/finish"
+# Issue ids are short (check name, element id, finding key); the limit only bounds input size.
+ISSUE_ID_MAX_LENGTH = 500
 PAGE_IMAGE_PATH = "/api/v1/jobs/{job_id}/pages/{page_number}/image"
 SCORE_MUSICXML_PATH = "/api/v1/jobs/{job_id}/score.musicxml"
 PNG_MEDIA_TYPE = "image/png"
@@ -81,6 +93,35 @@ class ReviewStateResponse(BaseModel):
     open_issues: list[ReviewIssueResponse]
     decided_count: int
     failed_page_numbers: list[int]
+
+
+class ReviewDecisionRequest(BaseModel):
+    """The user's decision on one open issue.
+
+    Only the issue id is sent, never a fix: accepting applies the server's own issue.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    issue_id: str = Field(min_length=1, max_length=ISSUE_ID_MAX_LENGTH)
+    kind: DecisionKind
+    score_version: int = Field(
+        ge=FIRST_SCORE_VERSION, description="The score version the user was looking at."
+    )
+
+
+def issue_decision_from_request(
+    *, job_id: JobId, decision_request: ReviewDecisionRequest
+) -> IssueDecision:
+    """Turn a decision request for a job into the service's input."""
+    decision = ReviewDecision(
+        issue_id=IssueId(decision_request.issue_id), kind=decision_request.kind
+    )
+    return IssueDecision(
+        job_id=job_id,
+        decision=decision,
+        seen_score_version=ScoreVersion(decision_request.score_version),
+    )
 
 
 def box_response_from_bounding_box(bounding_box: BoundingBox) -> BoxResponse:
@@ -167,9 +208,10 @@ def _box_of_target(*, issue: ReviewIssue, score: Score) -> BoxResponse | None:
 def create_review_router(review_service: ReviewService) -> APIRouter:
     """Build the review routes around `review_service`.
 
-    The file routes are plain functions, so FastAPI runs them in its thread pool: they read the
-    database and files, which block. The review state route is async, because review layers
-    are async; the service moves its database work to a thread itself.
+    The file routes and finishing are plain functions, so FastAPI runs them in its thread pool:
+    they read the database and files, which block. The review state and decision routes are
+    async, because review layers are async; the service moves its database work to a thread
+    itself.
     """
     router = APIRouter(tags=["review"])
 
@@ -181,6 +223,29 @@ def create_review_router(review_service: ReviewService) -> APIRouter:
         """
         review_state = await review_service.get_review_state(JobId(job_id))
         return review_state_response_from_review_state(review_state)
+
+    async def decide_issue(
+        job_id: UUID, decision_request: ReviewDecisionRequest
+    ) -> ReviewStateResponse:
+        """Accept or keep one open issue on the version the user saw; return the new state.
+
+        Answers 409 `job_state_conflict` unless the job is `ready_for_review`, 409
+        `score_version_conflict` for an old version, 409 `issue_not_open`, 422
+        `no_suggested_fix` and 422 `use_page_retry`.
+        """
+        issue_decision = issue_decision_from_request(
+            job_id=JobId(job_id), decision_request=decision_request
+        )
+        review_state = await review_service.decide_issue(issue_decision)
+        return review_state_response_from_review_state(review_state)
+
+    def finish_review(job_id: UUID) -> JobResponse:
+        """Mark the job reviewed, open issues left as transcribed; it can't be reopened.
+
+        Answers 409 `job_state_conflict` unless the job is `ready_for_review`.
+        """
+        job_with_pages = review_service.finish_review(JobId(job_id))
+        return job_response_from_job_with_pages(job_with_pages)
 
     def get_page_image(
         job_id: UUID, page_number: Annotated[int, Path(ge=FIRST_PAGE_NUMBER)]
@@ -205,6 +270,18 @@ def create_review_router(review_service: ReviewService) -> APIRouter:
         endpoint=get_review_state,
         methods=["GET"],
         response_model=ReviewStateResponse,
+    )
+    router.add_api_route(
+        path=DECISIONS_PATH,
+        endpoint=decide_issue,
+        methods=["POST"],
+        response_model=ReviewStateResponse,
+    )
+    router.add_api_route(
+        path=FINISH_REVIEW_PATH,
+        endpoint=finish_review,
+        methods=["POST"],
+        response_model=JobResponse,
     )
     router.add_api_route(
         path=PAGE_IMAGE_PATH,

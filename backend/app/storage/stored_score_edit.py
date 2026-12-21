@@ -1,0 +1,178 @@
+"""Accepted score edits as they are stored with a review decision, and the conversions.
+
+A page retry replays the accepted edits in their original order, so they are stored exactly:
+as the JSON of `StoredAcceptedEdits`, read back through Pydantic like any data from the
+database. The edits contain stored readings and key signatures, so the JSON carries the score
+format version and follows the same rules as `StoredScore` when the format changes.
+"""
+
+from typing import Annotated, Literal, assert_never
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from app.domain.review.edits import (
+    RemoveTie,
+    ReplaceEvent,
+    ScoreEdit,
+    SetPrintedClef,
+    SetPrintedKeySignature,
+)
+from app.domain.score.element_id import element_id_from_text
+from app.domain.score.signatures import Clef
+from app.storage.stored_score import (
+    CURRENT_SCORE_FORMAT_VERSION,
+    StoredEventReading,
+    StoredKeySignature,
+    StoredModel,
+    UnsupportedScoreFormatError,
+)
+from app.storage.stored_score_conversion import (
+    event_reading_from_stored_event_reading,
+    key_signature_from_stored_key_signature,
+    stored_event_reading_from_event_reading,
+    stored_key_signature_from_key_signature,
+)
+
+
+class StoredReplaceEvent(StoredModel):
+    """A stored `ReplaceEvent`."""
+
+    kind: Literal["replace_event"] = "replace_event"
+    element_id: str
+    replacement: StoredEventReading
+
+
+class StoredRemoveTie(StoredModel):
+    """A stored `RemoveTie`."""
+
+    kind: Literal["remove_tie"] = "remove_tie"
+    element_id: str
+
+
+class StoredSetPrintedKeySignature(StoredModel):
+    """A stored `SetPrintedKeySignature`."""
+
+    kind: Literal["set_printed_key_signature"] = "set_printed_key_signature"
+    element_id: str
+    key_signature: StoredKeySignature | None
+
+
+class StoredSetPrintedClef(StoredModel):
+    """A stored `SetPrintedClef`."""
+
+    kind: Literal["set_printed_clef"] = "set_printed_clef"
+    element_id: str
+    staff_number: int
+    clef: Clef | None
+
+
+type StoredScoreEditMember = (
+    StoredReplaceEvent | StoredRemoveTie | StoredSetPrintedKeySignature | StoredSetPrintedClef
+)
+"""A stored `ScoreEdit`. New edit kinds join this union, with their own `kind`."""
+
+type StoredScoreEdit = Annotated[StoredScoreEditMember, Field(discriminator="kind")]
+"""A stored `ScoreEdit`, read by its `kind`."""
+
+
+class StoredAcceptedEdits(StoredModel):
+    """The edits of one accepted decision, in the order they were applied.
+
+    Attributes:
+        format_version: The score format the edits are written in.
+        edits: The edits, at least one.
+    """
+
+    format_version: Literal[1]  # change together with CURRENT_SCORE_FORMAT_VERSION
+    edits: tuple[StoredScoreEdit, ...] = Field(min_length=1)
+
+
+class _StoredEditsFormat(BaseModel):
+    """Only the format version of stored edits JSON, read before the rest of it."""
+
+    model_config = ConfigDict(frozen=True, strict=True, extra="ignore")
+
+    format_version: int
+
+
+def stored_accepted_edits_from_json(json_text: str) -> StoredAcceptedEdits:
+    """Read stored edits JSON, checking its format version first.
+
+    Raises:
+        UnsupportedScoreFormatError: If the JSON has another format version.
+        pydantic.ValidationError: If the JSON does not match `StoredAcceptedEdits`.
+    """
+    stored_format = _StoredEditsFormat.model_validate_json(json_text)
+    if stored_format.format_version != CURRENT_SCORE_FORMAT_VERSION:
+        message = (
+            f"stored edits format {stored_format.format_version} is not supported, "
+            f"expected {CURRENT_SCORE_FORMAT_VERSION}"
+        )
+        raise UnsupportedScoreFormatError(message)
+    return StoredAcceptedEdits.model_validate_json(json_text)
+
+
+def stored_accepted_edits_from_edits(edits: tuple[ScoreEdit, ...]) -> StoredAcceptedEdits:
+    """Convert the applied edits of an accepted decision to the model stored as JSON."""
+    stored_edits = tuple(stored_score_edit_from_score_edit(edit) for edit in edits)
+    return StoredAcceptedEdits(format_version=CURRENT_SCORE_FORMAT_VERSION, edits=stored_edits)
+
+
+def edits_from_stored_accepted_edits(
+    stored_accepted_edits: StoredAcceptedEdits,
+) -> tuple[ScoreEdit, ...]:
+    """Convert stored accepted edits back to domain edits, in their original order.
+
+    Raises:
+        app.domain.validation.InvalidDomainValueError: If a stored edit breaks an invariant,
+            e.g. a malformed element id.
+    """
+    return tuple(
+        score_edit_from_stored_score_edit(stored_edit)
+        for stored_edit in stored_accepted_edits.edits
+    )
+
+
+def stored_score_edit_from_score_edit(
+    edit: ScoreEdit,
+) -> StoredScoreEditMember:
+    """Convert one domain edit to its stored model."""
+    match edit:
+        case ReplaceEvent():
+            stored_replacement = stored_event_reading_from_event_reading(edit.replacement)
+            return StoredReplaceEvent(element_id=edit.element_id, replacement=stored_replacement)
+        case RemoveTie():
+            return StoredRemoveTie(element_id=edit.element_id)
+        case SetPrintedKeySignature():
+            stored_key_signature = stored_key_signature_from_key_signature(edit.key_signature)
+            return StoredSetPrintedKeySignature(
+                element_id=edit.element_id, key_signature=stored_key_signature
+            )
+        case SetPrintedClef():
+            return StoredSetPrintedClef(
+                element_id=edit.element_id, staff_number=edit.staff_number, clef=edit.clef
+            )
+        case _:
+            assert_never(edit)
+
+
+def score_edit_from_stored_score_edit(
+    stored_edit: StoredScoreEditMember,
+) -> ScoreEdit:
+    """Convert one stored edit back to a domain edit, checking its invariants."""
+    element_id = element_id_from_text(stored_edit.element_id)
+    match stored_edit:
+        case StoredReplaceEvent():
+            replacement = event_reading_from_stored_event_reading(stored_edit.replacement)
+            return ReplaceEvent(element_id=element_id, replacement=replacement)
+        case StoredRemoveTie():
+            return RemoveTie(element_id=element_id)
+        case StoredSetPrintedKeySignature():
+            key_signature = key_signature_from_stored_key_signature(stored_edit.key_signature)
+            return SetPrintedKeySignature(element_id=element_id, key_signature=key_signature)
+        case StoredSetPrintedClef():
+            return SetPrintedClef(
+                element_id=element_id, staff_number=stored_edit.staff_number, clef=stored_edit.clef
+            )
+        case _:
+            assert_never(stored_edit)

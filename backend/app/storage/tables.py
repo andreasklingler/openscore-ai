@@ -15,6 +15,7 @@ from sqlalchemy import (
     String,
     Text,
     TypeDecorator,
+    UniqueConstraint,
     Uuid,
     text,
 )
@@ -27,6 +28,7 @@ from app.domain.jobs import (
     PageFailureReason,
     PageStatus,
 )
+from app.domain.review.decisions import DecisionKind
 
 SHA256_HEX_LENGTH = 64
 PROVIDER_NAME_MAX_LENGTH = 50
@@ -160,3 +162,26 @@ class StoredTranscriptionRow(TableBase):
     called_at: Mapped[datetime] = mapped_column(UtcDateTime)
     input_tokens: Mapped[int]
     output_tokens: Mapped[int]
+
+
+class ReviewDecisionRow(TableBase):
+    """A row of `review_decisions`, see `app.domain.review.recorded_decisions.RecordedDecision`.
+
+    `decision_number` counts a job's decisions from 1 in the order they were made, which is
+    the order a page retry replays accepted edits in. Job and number are the primary key, and
+    job and issue id are unique, so two decisions racing for the same number or the same issue
+    cannot both be saved. `accepted_edits_json` is the JSON of
+    `app.storage.stored_score_edit.StoredAcceptedEdits`; it and `produced_score_version` are
+    set exactly for an accept.
+    """
+
+    __tablename__ = "review_decisions"
+    __table_args__ = (UniqueConstraint("job_id", "issue_id"),)
+
+    job_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("jobs.id"), primary_key=True)
+    decision_number: Mapped[int] = mapped_column(primary_key=True)
+    issue_id: Mapped[str] = mapped_column(Text)
+    kind: Mapped[DecisionKind] = mapped_column(_stored_as_value(DecisionKind))
+    seen_score_version: Mapped[int]
+    produced_score_version: Mapped[int | None]
+    accepted_edits_json: Mapped[str | None] = mapped_column(Text)
