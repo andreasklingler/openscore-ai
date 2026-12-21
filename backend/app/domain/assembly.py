@@ -52,13 +52,37 @@ def assemble_score_from_pages(
 ) -> Score:
     """Join the transcribed pages of one sheet into a one-part `Score`.
 
+    How pages are joined is described at `assemble_part_from_pages`.
+
+    Args:
+        pages: Every page of the sheet, transcribed or failed, in any order.
+        part_identity: The id and name of the part the measures belong to.
+
+    Returns:
+        A score with one part and no title or composer.
+
+    Raises:
+        InvalidDomainValueError: As `assemble_part_from_pages`.
+        NoMeasuresToAssembleError: If the transcribed pages hold no measure at all.
+    """
+    part = assemble_part_from_pages(pages=pages, part_identity=part_identity)
+    return Score(parts=(part,))
+
+
+def assemble_part_from_pages(
+    *,
+    pages: Sequence[TranscribedPage | FailedPage],
+    part_identity: PartIdentity,
+) -> Part:
+    """Join the measures that one part has on each page into a `Part`.
+
     Steps:
         1. Reject pages that share a page number.
         2. Keep the transcribed pages, ordered by page number. Failed pages are skipped; the
            caller reports them as page issues.
         3. Drop ties that lead into a failed page (see below).
         4. Give every measure its running index across the kept pages.
-        5. Build the part and the score.
+        5. Build the part.
 
     Signatures are copied only where printed. `tied_to_next` is copied as read, except when
     the page directly after is a failed page: then the last event of each voice line on the
@@ -70,11 +94,11 @@ def assemble_score_from_pages(
     event ids from the same part id.
 
     Args:
-        pages: Every page of the sheet, transcribed or failed, in any order.
+        pages: Every page of the sheet, in any order: the part's measures on it, or failed.
         part_identity: The id and name of the part the measures belong to.
 
     Returns:
-        A score with one part and no title or composer.
+        The part with its measures in reading order.
 
     Raises:
         InvalidDomainValueError: If two pages have the same page number, the part id is
@@ -91,8 +115,7 @@ def assemble_score_from_pages(
         message = "no transcribed page holds a measure"
         raise NoMeasuresToAssembleError(message)
     measures = _measures_with_running_index(page_measures)
-    part = Part(element_id=part_identity.element_id, name=part_identity.name, measures=measures)
-    return Score(parts=(part,))
+    return Part(element_id=part_identity.element_id, name=part_identity.name, measures=measures)
 
 
 def _require_unique_page_numbers(pages: Sequence[TranscribedPage | FailedPage]) -> None:

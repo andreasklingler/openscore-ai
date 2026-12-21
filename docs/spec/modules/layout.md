@@ -156,7 +156,8 @@ flowchart LR
   the page conversion already uses in element ids (`part_id_for_staff`).
 - **How many parts.** As many as the largest system has staves, so no staff
   that was read is dropped. A system with fewer staves leaves the last parts
-  without a staff there; assembly (WP36) fills them.
+  without a staff there; [assembly](transcription.md#assembly-with-several-parts)
+  fills them with padded measures.
 - **Names.** The labels printed at the first system of the lowest page that
   has one, as printed (`Soprano`, `S.`); a part without a label there is
   `Part k`. Labels of later systems are not used.

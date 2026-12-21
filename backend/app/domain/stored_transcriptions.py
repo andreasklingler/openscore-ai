@@ -68,6 +68,8 @@ class TranscriptionRecord:
         called_at: When the answer arrived, with a time zone.
         input_tokens: Input tokens of the successful attempt.
         output_tokens: Output tokens of the successful attempt.
+        call_duration_seconds: How long the successful attempt took, from sending the request
+            to the answer; None for answers stored before durations were recorded.
     """
 
     cache_key: TranscriptionCacheKey
@@ -75,14 +77,22 @@ class TranscriptionRecord:
     called_at: datetime
     input_tokens: int
     output_tokens: int
+    # Defaults to None only so the field is an additive change (answers stored before migration
+    # 0009 have no duration); every conversion passes it on explicitly.
+    call_duration_seconds: float | None = None
 
     def __post_init__(self) -> None:
-        """Reject a time without a time zone and negative token counts."""
+        """Reject a time without a time zone, negative token counts and a negative duration."""
         if self.called_at.tzinfo is None:
             message = "called_at must carry a time zone"
             raise InvalidDomainValueError(message)
         require_at_least(field_name="input_tokens", value=self.input_tokens, minimum=0)
         require_at_least(field_name="output_tokens", value=self.output_tokens, minimum=0)
+        if self.call_duration_seconds is not None and self.call_duration_seconds < 0:
+            message = (
+                f"call_duration_seconds must not be negative, got {self.call_duration_seconds}"
+            )
+            raise InvalidDomainValueError(message)
 
 
 class TranscriptionAlreadyStoredError(Exception):

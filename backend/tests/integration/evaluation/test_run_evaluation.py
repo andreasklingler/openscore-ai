@@ -5,17 +5,20 @@ from pathlib import Path
 import pytest
 from PIL import ImageDraw
 
-from app.core.config import AppSettings
+from app.core.config import AppSettings, ModelPrice
 from app.domain.jobs import JobFailureReason
 from app.evaluation.evaluation_report import EvaluationReport
 from app.evaluation.run_evaluation import (
+    OVERRIDDEN_SETTINGS,
     EvaluationDependencies,
     EvaluationRunResult,
     main,
     require_evaluation_directory,
     run_evaluation,
+    settings_with_overrides,
+    setup_overrides_from_arguments,
 )
-from app.llm.client import LlmClient
+from app.llm.client import LlmClient, ReasoningEffort
 from app.llm.errors import LlmRefusalError
 from app.storage.database import create_database_engine, create_session_factory
 from tests.overlapping_llm_client import OverlappingLlmClient
@@ -283,3 +286,131 @@ def test_the_command_prints_the_table_and_where_the_report_is(
     assert "Report written to" in printed
     [report_path] = (evaluation_directory / "results").iterdir()
     assert json.loads(report_path.read_text())["totals"]["event_error_rate"] is None
+
+
+@pytest.mark.anyio
+async def test_a_second_run_reports_the_time_and_tokens_of_the_stored_answers(
+    app_settings: AppSettings, evaluation_directory: Path
+) -> None:
+    first_run = await evaluate(
+        app_settings=app_settings,
+        client=ScriptedLlmClient(),
+        evaluation_directory=evaluation_directory,
+    )
+
+    second_run = await evaluate(
+        app_settings=app_settings,
+        client=ScriptedLlmClient(),
+        evaluation_directory=evaluation_directory,
+    )
+
+    first_reading = first_run.report.compared_sheets[0].reading
+    second_reading = second_run.report.compared_sheets[0].reading
+    assert first_reading.read_page_count == 1
+    assert first_reading.tokens_per_page == SCRIPTED_TOKENS_PER_CALL
+    assert first_reading.timed_page_count == 1
+    assert second_reading == first_reading
+    assert second_run.report.totals.tokens_used == 0
+
+
+@pytest.mark.anyio
+async def test_the_report_names_effort_temperature_and_price_of_the_setup(
+    app_settings: AppSettings, evaluation_directory: Path
+) -> None:
+    price = ModelPrice(input_usd_per_million_tokens=2, output_usd_per_million_tokens=10)
+    settings = app_settings.model_copy(
+        update={
+            "transcription_reasoning_effort": "low",
+            "transcription_temperature": 0.0,
+            "llm_model_prices": {app_settings.transcription_model: price},
+        }
+    )
+
+    run_result = await evaluate(
+        app_settings=settings,
+        client=ScriptedLlmClient(),
+        evaluation_directory=evaluation_directory,
+    )
+
+    run_info = run_result.report.run
+    assert run_info.reasoning_effort is ReasoningEffort.LOW
+    assert run_info.temperature == 0.0
+    assert run_info.model_price == price
+    assert run_result.report.totals.reading.cost_per_page_usd is not None
+    assert (
+        run_result.report_path.name == "2026-12-21T18-04-05-gpt-6.2-sol-low-transcription-v2.json"
+    )
+
+
+def test_command_line_overrides_replace_only_the_setup_they_name(
+    app_settings: AppSettings,
+) -> None:
+    overrides = setup_overrides_from_arguments(
+        ["--model", "gpt-6.3-astra", "--reasoning-effort", "minimal", "--temperature", "0"]
+    )
+
+    settings = settings_with_overrides(settings=app_settings, overrides=overrides)
+
+    assert settings.transcription_model == "gpt-6.3-astra"
+    assert settings.transcription_reasoning_effort == "minimal"
+    assert settings.transcription_temperature == 0.0
+    assert settings.sheet_token_limit == app_settings.sheet_token_limit
+
+
+def test_without_command_line_overrides_the_settings_stay(app_settings: AppSettings) -> None:
+    overrides = setup_overrides_from_arguments([])
+
+    assert settings_with_overrides(settings=app_settings, overrides=overrides) == app_settings
+
+
+@pytest.mark.parametrize(
+    "arguments",
+    [
+        ["--temperature", "3"],
+        ["--temperature", "warm"],
+        ["--model", ""],
+        ["--reasoning-effort", "extreme"],
+    ],
+)
+def test_an_invalid_command_line_setup_stops_the_command(arguments: list[str]) -> None:
+    with pytest.raises(SystemExit):
+        setup_overrides_from_arguments(arguments)
+
+
+def test_the_command_takes_the_setup_from_the_command_line(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    evaluation_directory = tmp_path / "evaluation"
+    evaluation_directory.mkdir()
+    monkeypatch.setenv("OPENSCORE_EVALUATION_DIRECTORY", str(evaluation_directory))
+    monkeypatch.setenv("OPENSCORE_DATABASE_URL", f"sqlite:///{(tmp_path / 'app.db').as_posix()}")
+    monkeypatch.setenv("OPENSCORE_OPENAI_API_KEY", "")
+
+    main(["--model", "gpt-6.3-astra", "--reasoning-effort", "high"])
+
+    assert "Model gpt-6.3-astra" in capsys.readouterr().out
+    [report_path] = (evaluation_directory / "results").iterdir()
+    assert "gpt-6.3-astra-high" in report_path.name
+
+
+def test_unset_on_the_command_line_leaves_effort_and_temperature_out_of_the_call(
+    app_settings: AppSettings,
+) -> None:
+    settings = app_settings.model_copy(
+        update={"transcription_reasoning_effort": "high", "transcription_temperature": 0.0}
+    )
+    overrides = setup_overrides_from_arguments(
+        ["--reasoning-effort", "unset", "--temperature", "unset"]
+    )
+
+    overridden_settings = settings_with_overrides(settings=settings, overrides=overrides)
+
+    assert overridden_settings.transcription_reasoning_effort is None
+    assert overridden_settings.transcription_temperature is None
+
+
+def test_every_overridden_setting_is_a_setting() -> None:
+    assert set(OVERRIDDEN_SETTINGS) <= set(AppSettings.model_fields)

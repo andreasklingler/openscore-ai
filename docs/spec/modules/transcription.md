@@ -16,7 +16,7 @@ flowchart TD
     stage[Transcription stage<br/>llm/transcription/]
     client[LLM client interface<br/>llm/client.py]
     openai[OpenAI provider<br/>llm/providers/]
-    assembly[Page assembly<br/>domain/assembly.py]
+    assembly[Page assembly<br/>domain/assembly.py,<br/>multi_part_assembly.py]
 
     caller[Worker or<br/>evaluation runner]
 
@@ -72,6 +72,7 @@ classDiagram
         timestamp
         input_tokens
         output_tokens
+        call_duration_seconds
     }
 ```
 
@@ -130,8 +131,10 @@ classDiagram
   when the limit is reached can overshoot it: up to one call per page read at
   once. The limit stops runaway costs, it is no exact cap.
 - `StoredTranscription`: output, schema version, `LlmCallProvenance` (in
-  `llm/call_provenance.py`, shared by all stages). Its tokens are those of the
-  successful attempt; failed attempts count in the budget.
+  `llm/call_provenance.py`, shared by all stages). Its tokens and
+  `call_duration_seconds` (from sending the request to the answer, measured by
+  the stage) are those of the successful attempt; failed attempts count in the
+  budget. The duration is `None` only for answers stored before it was recorded.
 - Settings (`OPENSCORE_` prefix): `TRANSCRIPTION_MODEL` (default
   `gpt-6.2-sol`), `TRANSCRIPTION_TEMPERATURE` (empty, which means
   not sent, because `gpt-6.2-sol` rejects it; 0 for models that accept it:
@@ -146,6 +149,8 @@ classDiagram
   `TRANSCRIPTION_PARALLEL_PAGES` (3, see
   [reading pages in parallel](#reading-pages-in-parallel)),
   `PAGE_RETRY_TOKEN_LIMIT` (120000, see [retrying a page](review.md#retrying-a-page)).
+  `LLM_MODEL_PRICES` (empty) only prices the evaluation report, see
+  [reading time and cost](evaluation.md#reading-time-and-cost).
 
 ## Reading pages in parallel
 
@@ -354,7 +359,7 @@ service reads it back with `PageTranscriptionOutput.model_validate_json`, so
 `storage/` never imports `llm/`.
 
 - `TranscriptionCacheKey` and `TranscriptionRecord` (key, output JSON text, call
-  time, tokens) live in `domain/stored_transcriptions.py`, with plain strings
+  time, tokens, call duration) live in `domain/stored_transcriptions.py`, with plain strings
   for provider and prompt version, because both `storage` and `llm` use them.
 - `StoredTranscriptionRepository` (`find_transcription`, `save_transcription`)
   keys rows by the canonical JSON text of the key, so a temperature left out of
@@ -366,6 +371,8 @@ service reads it back with `PageTranscriptionOutput.model_validate_json`, so
   again, while a layout that only moved its boxes, which are not sent, keeps
   its answer. `multi_staff_cache_key` sets it, for reading and for page retry
   alike once WP37 switches to it; the v1 key never has one.
+- The call duration (column `call_duration_seconds`, migration 0009) is not
+  part of the key; it is NULL for answers stored before it.
 - `llm/transcription/stored_results.py` builds the key from the settings and
   converts between `StoredTranscription` and `TranscriptionRecord`.
 
@@ -439,10 +446,57 @@ flowchart TD
   - sets `Provenance.system_number` on every measure and event.
   `require_multi_staff_output_converts` is the version 3 counterpart of
   `require_ai_output_converts`.
+- `assemble_score_from_multi_staff_pages(pages, part_assignment)`
+  (`domain/multi_part_assembly.py`, pure, v2, not live yet) builds the `Score`
+  with one `Part` per part of the
+  [part assignment](layout.md#part-assignment). See
+  [several parts](#assembly-with-several-parts).
 - The service turns every `FailedPage` into a page-level `ReviewIssue` that
   points at the page number. Retrying the page re-runs assembly and replays
   the accepted fixes (see [review](review.md#retrying-a-page)); indexes after
   it may shift, ids don't.
+
+### Assembly with several parts
+
+```mermaid
+flowchart TD
+    pages[/MultiStaffPages and FailedPages/]
+    assignment[/PartAssignment/]
+    take[Take each part's measures<br/>out of every page]
+    fill[Fill systems without<br/>a staff for the part]
+    join[assemble_part_from_pages<br/>once per part]
+    metadata[score_metadata_from_page_output]
+    score[/Score/]
+
+    pages --> take
+    assignment --> take
+    take --> fill --> join --> score
+    pages --> metadata --> score
+```
+
+- **One part at a time.** One part's measures on a page are a
+  `TranscribedPage`, so `assemble_part_from_pages` (`domain/assembly.py`) joins
+  them by the v1 rules above: page order, failed pages skipped, ties into a
+  failed page dropped, signatures only where printed. v1 assembly uses the
+  same function for its single part.
+- **Same indexes.** Every part gets one measure per column of the read pages,
+  so an index is the same moment in all parts.
+- **A system without a staff for a part** fills that part with the same empty
+  measures as page conversion's padding (`padded_page_measure` in
+  `domain/measure_columns.py`): `origin = padded`, confidence 0, id from the
+  column (`P4-pg3-m5`), box around the column on the staves that are there.
+  Read measures keep the ids of page conversion (staff k is `Pk`), so this
+  only works while such a system is assigned by position. Mapping by label
+  (v3) must first settle the ids, or a filled measure can get the id of a
+  read one.
+- **The assignment is an argument**, not computed here, so a page retry can
+  keep the first read's assignment. A staff without an assigned part raises
+  `InvalidDomainValueError`, so read music is never dropped silently. So do two
+  staves of one system in the same part.
+- **Metadata.** `score_metadata_from_page_output` takes title, composer and
+  date each from the lowest read page that prints that field, so they can come
+  from different pages.
+- `NoMeasuresToAssembleError` is raised as in v1 when no page holds a measure.
 
 ## Errors
 
