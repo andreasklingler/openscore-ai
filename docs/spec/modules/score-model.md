@@ -117,9 +117,12 @@ Pydantic model `StoredScore`, with the named conversions
 `stored_score_from_score` and `score_from_stored_score`. Agreed with the spec
 keeper for WP06 (2026-12-20):
 
-- **Where it lives.** `StoredScore`, its nested models and both conversions
-  are in `app/storage/stored_score.py` (storage imports domain, never the
-  other way). WP20's `StoredScoreEdit` goes in its own module beside it (`app/storage/stored_score_edit.py`).
+- **Where it lives.** `StoredScore` and its nested models are in
+  `app/storage/stored_score.py`, both conversions in
+  `app/storage/stored_score_conversion.py` (storage imports domain, never the
+  other way). `StoredScoreEdit` and the accepted edits of a decision
+  (`StoredAcceptedEdits`, which carries the score format version) are in
+  `app/storage/stored_score_edit.py`.
 - **Version types.** `ScoreVersion` (NewType of int), `FIRST_SCORE_VERSION`,
   `SavedScoreVersion` (job id, version, score, created time),
   `ScoreVersionNotFoundError` (404 `not_found`) and

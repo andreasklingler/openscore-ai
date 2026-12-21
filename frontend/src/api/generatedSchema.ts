@@ -72,6 +72,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs/{job_id}/decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decide Issue
+         * @description Accept or keep one open issue on the version the user saw; return the new state.
+         *
+         *     Answers 409 `job_state_conflict` unless the job is `ready_for_review`, 409
+         *     `score_version_conflict` for an old version, 409 `issue_not_open`, 422
+         *     `no_suggested_fix` and 422 `use_page_retry`.
+         */
+        post: operations["decide_issue_api_v1_jobs__job_id__decisions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs/{job_id}/pages/{page_number}/image": {
         parameters: {
             query?: never;
@@ -109,6 +133,28 @@ export interface paths {
         get: operations["get_review_state_api_v1_jobs__job_id__review_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/{job_id}/review/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finish Review
+         * @description Mark the job reviewed, open issues left as transcribed; it can't be reopened.
+         *
+         *     Answers 409 `job_state_conflict` unless the job is `ready_for_review`.
+         */
+        post: operations["finish_review_api_v1_jobs__job_id__review_finish_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -163,6 +209,12 @@ export interface components {
             /** Y1 */
             y1: number;
         };
+        /**
+         * DecisionKind
+         * @description What the user decided about an issue.
+         * @enum {string}
+         */
+        DecisionKind: "accept" | "keep";
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -249,6 +301,22 @@ export interface components {
          * @enum {string}
          */
         PageStatus: "pending" | "reading" | "ok" | "failed" | "retry_queued";
+        /**
+         * ReviewDecisionRequest
+         * @description The user's decision on one open issue.
+         *
+         *     Only the issue id is sent, never a fix: accepting applies the server's own issue.
+         */
+        ReviewDecisionRequest: {
+            /** Issue Id */
+            issue_id: string;
+            kind: components["schemas"]["DecisionKind"];
+            /**
+             * Score Version
+             * @description The score version the user was looking at.
+             */
+            score_version: number;
+        };
         /**
          * ReviewIssueResponse
          * @description One open issue, with what the review screen needs to show it.
@@ -423,6 +491,41 @@ export interface operations {
             };
         };
     };
+    decide_issue_api_v1_jobs__job_id__decisions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewDecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewStateResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_page_image_api_v1_jobs__job_id__pages__page_number__image_get: {
         parameters: {
             query?: never;
@@ -473,6 +576,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReviewStateResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    finish_review_api_v1_jobs__job_id__review_finish_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobResponse"];
                 };
             };
             /** @description Validation Error */

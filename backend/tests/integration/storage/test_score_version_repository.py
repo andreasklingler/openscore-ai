@@ -192,3 +192,20 @@ def test_stored_json_in_an_unknown_format_is_not_read(
 
     with pytest.raises(UnsupportedScoreFormatError):
         repository.get_current_version(job_id)
+
+
+def test_current_version_number_of_a_job_without_versions_is_none(
+    repository: ScoreVersionRepository, job_id: JobId
+) -> None:
+    assert repository.get_current_version_number(job_id) is None
+
+
+def test_current_version_number_is_the_latest_saved_version(
+    repository: ScoreVersionRepository, job_id: JobId
+) -> None:
+    repository.save_first_version(job_id=job_id, score=smallest_score())
+    repository.save_next_version(
+        job_id=job_id, score=smallest_score(), based_on_version=FIRST_SCORE_VERSION
+    )
+
+    assert repository.get_current_version_number(job_id) == ScoreVersion(2)

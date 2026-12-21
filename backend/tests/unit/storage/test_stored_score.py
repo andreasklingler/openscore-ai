@@ -7,10 +7,9 @@ from app.domain.validation import InvalidDomainValueError
 from app.storage.stored_score import (
     CURRENT_SCORE_FORMAT_VERSION,
     UnsupportedScoreFormatError,
-    score_from_stored_score,
     stored_score_from_json,
-    stored_score_from_score,
 )
+from app.storage.stored_score_conversion import score_from_stored_score, stored_score_from_score
 from tests.sample_scores import score_with_every_field, smallest_score
 
 # The stored format of `smallest_score()`. If this test fails, the stored format changed: add

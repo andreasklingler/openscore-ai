@@ -21,12 +21,8 @@ from app.domain.score_versions import (
     next_score_version,
 )
 from app.storage.job_repository import Clock, utc_now
-from app.storage.stored_score import (
-    CURRENT_SCORE_FORMAT_VERSION,
-    score_from_stored_score,
-    stored_score_from_json,
-    stored_score_from_score,
-)
+from app.storage.stored_score import CURRENT_SCORE_FORMAT_VERSION, stored_score_from_json
+from app.storage.stored_score_conversion import score_from_stored_score, stored_score_from_score
 from app.storage.tables import JobRow, ScoreVersionRow
 
 
@@ -50,7 +46,7 @@ class ScoreVersionRepository:
             ScoreVersionConflictError: If the job already has a version.
         """
         self._require_job_exists(job_id)
-        current_version = self._current_version_number(job_id)
+        current_version = self.get_current_version_number(job_id)
         if current_version is not None:
             message = f"Job {job_id} already has score version {current_version}."
             raise ScoreVersionConflictError(message=message)
@@ -72,7 +68,7 @@ class ScoreVersionRepository:
                 or another save of the next version won the race.
         """
         self._require_job_exists(job_id)
-        current_version = self._current_version_number(job_id)
+        current_version = self.get_current_version_number(job_id)
         if current_version != based_on_version:
             message = (
                 f"Score version {based_on_version} of job {job_id} is not the current one "
@@ -119,16 +115,11 @@ class ScoreVersionRepository:
             raise ScoreVersionNotFoundError(message=message)
         return _saved_version_from_row(row)
 
-    def _require_job_exists(self, job_id: JobId) -> None:
-        """Raise `JobNotFoundError` unless the job exists.
+    def get_current_version_number(self, job_id: JobId) -> ScoreVersion | None:
+        """Return the job's highest version number, or `None` if it has no version yet.
 
-        Checked before inserting, so a failed insert can only mean a lost race.
+        Reads only the number, not the score JSON.
         """
-        if self._session.get(JobRow, job_id) is None:
-            raise JobNotFoundError(message=f"No job with id {job_id}.")
-
-    def _current_version_number(self, job_id: JobId) -> ScoreVersion | None:
-        """The job's highest version number, or `None` if it has no version yet."""
         query = (
             select(ScoreVersionRow.version)
             .where(ScoreVersionRow.job_id == job_id)
@@ -139,6 +130,14 @@ class ScoreVersionRepository:
         if highest_version is None:
             return None
         return ScoreVersion(highest_version)
+
+    def _require_job_exists(self, job_id: JobId) -> None:
+        """Raise `JobNotFoundError` unless the job exists.
+
+        Checked before inserting, so a failed insert can only mean a lost race.
+        """
+        if self._session.get(JobRow, job_id) is None:
+            raise JobNotFoundError(message=f"No job with id {job_id}.")
 
     def _insert_version(
         self, *, job_id: JobId, version: ScoreVersion, score: Score

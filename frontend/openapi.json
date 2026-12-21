@@ -45,6 +45,15 @@
         "title": "BoxResponse",
         "type": "object"
       },
+      "DecisionKind": {
+        "description": "What the user decided about an issue.",
+        "enum": [
+          "accept",
+          "keep"
+        ],
+        "title": "DecisionKind",
+        "type": "string"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -233,6 +242,34 @@
         ],
         "title": "PageStatus",
         "type": "string"
+      },
+      "ReviewDecisionRequest": {
+        "additionalProperties": false,
+        "description": "The user's decision on one open issue.\n\nOnly the issue id is sent, never a fix: accepting applies the server's own issue.",
+        "properties": {
+          "issue_id": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Issue Id",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/DecisionKind"
+          },
+          "score_version": {
+            "description": "The score version the user was looking at.",
+            "minimum": 1.0,
+            "title": "Score Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "issue_id",
+          "kind",
+          "score_version"
+        ],
+        "title": "ReviewDecisionRequest",
+        "type": "object"
       },
       "ReviewIssueResponse": {
         "description": "One open issue, with what the review screen needs to show it.\n\nThe fix's edits are never sent: accepting a fix applies the server's own issue.",
@@ -557,6 +594,60 @@
         ]
       }
     },
+    "/api/v1/jobs/{job_id}/decisions": {
+      "post": {
+        "description": "Accept or keep one open issue on the version the user saw; return the new state.\n\nAnswers 409 `job_state_conflict` unless the job is `ready_for_review`, 409\n`score_version_conflict` for an old version, 409 `issue_not_open`, 422\n`no_suggested_fix` and 422 `use_page_retry`.",
+        "operationId": "decide_issue_api_v1_jobs__job_id__decisions_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewDecisionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewStateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Decide Issue",
+        "tags": [
+          "review"
+        ]
+      }
+    },
     "/api/v1/jobs/{job_id}/pages/{page_number}/image": {
       "get": {
         "description": "Return one page image of the job as PNG, in any state after `preparing`.",
@@ -646,6 +737,50 @@
           }
         },
         "summary": "Get Review State",
+        "tags": [
+          "review"
+        ]
+      }
+    },
+    "/api/v1/jobs/{job_id}/review/finish": {
+      "post": {
+        "description": "Mark the job reviewed, open issues left as transcribed; it can't be reopened.\n\nAnswers 409 `job_state_conflict` unless the job is `ready_for_review`.",
+        "operationId": "finish_review_api_v1_jobs__job_id__review_finish_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Finish Review",
         "tags": [
           "review"
         ]
