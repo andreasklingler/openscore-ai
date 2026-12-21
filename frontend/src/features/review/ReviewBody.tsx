@@ -1,4 +1,5 @@
 import type { JobResponse, ReviewStateResponse } from '../../api/apiClient.ts'
+import { Notice } from '../../components/Notice.tsx'
 import { FinishedReview } from './FinishedReview.tsx'
 import { ReviewWorkspace } from './ReviewWorkspace.tsx'
 
@@ -24,13 +25,21 @@ export function ReviewBody({ job, reviewState, loadError }: ReviewBodyProps) {
   if (job !== undefined && reviewState !== undefined) {
     return (
       <>
-        {loadError !== null && <p role="alert">{describeLoadError(loadError)}</p>}
+        {loadError !== null && (
+          <Notice tone="error" role="alert">
+            {describeLoadError(loadError)}
+          </Notice>
+        )}
         <ReviewWorkspace job={job} reviewState={reviewState} />
       </>
     )
   }
   if (loadError !== null) {
-    return <p role="alert">{describeLoadError(loadError)}</p>
+    return (
+      <Notice tone="error" role="alert">
+        {describeLoadError(loadError)}
+      </Notice>
+    )
   }
   return <p>Loading the review…</p>
 }

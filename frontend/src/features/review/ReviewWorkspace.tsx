@@ -1,14 +1,18 @@
 import { useId } from 'react'
 
 import type { DecisionKind, JobResponse, ReviewStateResponse } from '../../api/apiClient.ts'
+import { Notice } from '../../components/Notice.tsx'
+import { CurrentIssue } from './CurrentIssue.tsx'
 import { FinishReview } from './FinishReview.tsx'
 import { IssueActions } from './IssueActions.tsx'
 import { availableIssueActions } from './availableIssueActions.ts'
 import { pageHighlightOfIssue, scoreHighlightIdOfIssue } from './issueHighlights.ts'
 import { IssuePanel } from './IssuePanel.tsx'
+import { PageButtons } from './PageButtons.tsx'
 import { PageImageView } from './PageImageView.tsx'
 import { describePagesBeingReadAgain, pageNumbersBeingReadAgain } from './pagesBeingReadAgain.ts'
 import { RenderedScorePane } from './RenderedScorePane.tsx'
+import { ReviewPane } from './ReviewPane.tsx'
 import type { ReviewShortcut } from './reviewShortcuts.ts'
 import styles from './ReviewWorkspace.module.css'
 import { useIssueSelection } from './useIssueSelection.ts'
@@ -20,10 +24,11 @@ type ReviewWorkspaceProps = {
   reviewState: ReviewStateResponse
 }
 
-/** The loaded review: page image beside the drawn score, issue panel with its buttons below. */
+/**
+ * The loaded review: notices, then the sidebar with the open issues and the finish block, and the
+ * main area with the page image beside the drawn score and the current issue below them.
+ */
 export function ReviewWorkspace({ job, reviewState }: ReviewWorkspaceProps) {
-  const pageImageHeadingId = useId()
-  const renderedScoreHeadingId = useId()
   const issuesHeadingId = useId()
   const openIssues = reviewState.open_issues
   const selection = useIssueSelection(openIssues)
@@ -87,39 +92,61 @@ export function ReviewWorkspace({ job, reviewState }: ReviewWorkspaceProps) {
   return (
     <>
       {retriedPageNumbers.length > 0 && (
-        <p role="status" className={styles.notice}>
+        <Notice tone="info" role="status">
           {describePagesBeingReadAgain(retriedPageNumbers)}
-        </p>
+        </Notice>
       )}
-      <div className={styles.views}>
-        <section aria-labelledby={pageImageHeadingId}>
-          <h2 id={pageImageHeadingId}>Uploaded sheet</h2>
-          <PageImageView
-            jobId={job.id}
-            pageNumber={selection.shownPageNumber}
-            pageCount={job.page_count ?? job.pages.length}
-            highlight={pageHighlight}
-            onShowPage={selection.showPage}
+      {reviewActions.actionError !== null && (
+        <Notice tone="error" role="alert">
+          {reviewActions.actionError}
+        </Notice>
+      )}
+      <div className={styles.layout}>
+        <section className={styles.sidebar} aria-labelledby={issuesHeadingId}>
+          <h2 id={issuesHeadingId} className={styles.sidebarHeading}>
+            Issues
+          </h2>
+          <IssuePanel
+            openIssues={openIssues}
+            selectedIssue={selectedIssue}
+            onSelectIssue={selection.selectIssue}
           />
+          <div className={styles.finish}>
+            <FinishReview
+              failedPageNumbers={reviewState.failed_page_numbers}
+              isDisabled={!isReadyForDecisions}
+              onFinish={() => reviewActions.finishReview()}
+            />
+          </div>
         </section>
-        <section aria-labelledby={renderedScoreHeadingId}>
-          <h2 id={renderedScoreHeadingId}>Transcribed score</h2>
-          <RenderedScorePane
-            jobId={job.id}
-            scoreVersion={reviewState.score_version}
-            highlightedElementId={highlightedElementId}
-          />
-        </section>
-      </div>
-      <section aria-labelledby={issuesHeadingId}>
-        <h2 id={issuesHeadingId}>Issues</h2>
-        {reviewActions.actionError !== null && <p role="alert">{reviewActions.actionError}</p>}
-        <IssuePanel
-          openIssues={openIssues}
-          selectedIssue={selectedIssue}
-          onSelectIssue={selection.selectIssue}
-          issueActions={
-            selectedIssue !== null && (
+        <div className={styles.mainArea}>
+          <div className={styles.panes}>
+            <ReviewPane
+              title="Uploaded sheet"
+              headerControls={
+                <PageButtons
+                  pageNumber={selection.shownPageNumber}
+                  pageCount={job.page_count ?? job.pages.length}
+                  onShowPage={selection.showPage}
+                />
+              }
+            >
+              <PageImageView
+                jobId={job.id}
+                pageNumber={selection.shownPageNumber}
+                highlight={pageHighlight}
+              />
+            </ReviewPane>
+            <ReviewPane title="Transcribed score">
+              <RenderedScorePane
+                jobId={job.id}
+                scoreVersion={reviewState.score_version}
+                highlightedElementId={highlightedElementId}
+              />
+            </ReviewPane>
+          </div>
+          {selectedIssue !== null && (
+            <CurrentIssue issue={selectedIssue}>
               <IssueActions
                 issue={selectedIssue}
                 isDisabled={!isReadyForDecisions}
@@ -127,15 +154,10 @@ export function ReviewWorkspace({ job, reviewState }: ReviewWorkspaceProps) {
                 onKeep={() => decideSelectedIssue('keep')}
                 onRetryPage={retryPage}
               />
-            )
-          }
-        />
-        <FinishReview
-          failedPageNumbers={reviewState.failed_page_numbers}
-          isDisabled={!isReadyForDecisions}
-          onFinish={() => reviewActions.finishReview()}
-        />
-      </section>
+            </CurrentIssue>
+          )}
+        </div>
+      </div>
     </>
   )
 }

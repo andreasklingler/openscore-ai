@@ -1,4 +1,5 @@
 import type { ReviewIssueResponse } from '../../api/apiClient.ts'
+import { Button } from '../../components/Button.tsx'
 import { availableIssueActions } from './availableIssueActions.ts'
 import styles from './IssueActions.module.css'
 
@@ -22,21 +23,37 @@ export function IssueActions({
   return (
     <div className={styles.actions}>
       {canAccept && (
-        <button type="button" disabled={isDisabled} aria-keyshortcuts="A" onClick={onAccept}>
-          Accept <kbd aria-hidden="true">A</kbd>
-        </button>
+        <Button
+          variant="primary"
+          isMainAction
+          shortcutKey="A"
+          disabled={isDisabled}
+          onClick={onAccept}
+        >
+          Accept
+        </Button>
       )}
       {canKeep && (
-        <button type="button" disabled={isDisabled} aria-keyshortcuts="K" onClick={onKeep}>
-          Keep <kbd aria-hidden="true">K</kbd>
-        </button>
+        <Button
+          variant="secondary"
+          isMainAction
+          shortcutKey="K"
+          disabled={isDisabled}
+          onClick={onKeep}
+        >
+          Keep
+        </Button>
       )}
       {pageNumberToRetry !== null && (
-        <button type="button" disabled={isDisabled} onClick={() => onRetryPage(pageNumberToRetry)}>
+        <Button
+          variant="primary"
+          isMainAction
+          disabled={isDisabled}
+          onClick={() => onRetryPage(pageNumberToRetry)}
+        >
           Retry page
-        </button>
+        </Button>
       )}
-      <p className={styles.keyHint}>N and P go to the next and previous issue.</p>
     </div>
   )
 }

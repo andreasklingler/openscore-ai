@@ -1,3 +1,6 @@
+import { AppHeader } from '../../components/AppHeader.tsx'
+import { decidedIssueCounts } from './decidedIssues.ts'
+import { DecidedProgress } from './DecidedProgress.tsx'
 import { ReviewBody } from './ReviewBody.tsx'
 import styles from './ReviewPage.module.css'
 import { useReviewedJob, useReviewState } from './useReviewData.ts'
@@ -24,14 +27,23 @@ export function ReviewPage({ jobId }: ReviewPageProps) {
   // not shown, because a finished job shows its downloads instead.
   const reviewStateQuery = useReviewState({ jobId, isEnabled: !isReviewFinished })
   const loadError = jobQuery.error ?? reviewStateQuery.error
+  // Only a loaded, unfinished review has a count; a stale one stays hidden after a load error.
+  const reviewState = reviewStateQuery.data
+  const showsDecidedProgress = reviewState !== undefined && loadError === null && !isReviewFinished
 
   return (
-    <div className={styles.page}>
-      <header className={styles.header}>
+    <div className={styles.screen}>
+      <AppHeader isWordmarkLink>
         <a href="/">Back to uploads</a>
-        <h1>{reviewHeading(jobQuery.data?.upload_file_name)}</h1>
-      </header>
-      <ReviewBody job={jobQuery.data} reviewState={reviewStateQuery.data} loadError={loadError} />
+        {/* Always there, so the back link stays left: the bar puts its last item on the right. */}
+        <div>
+          {showsDecidedProgress && <DecidedProgress counts={decidedIssueCounts(reviewState)} />}
+        </div>
+      </AppHeader>
+      <main className={styles.page}>
+        <h1 className={styles.heading}>{reviewHeading(jobQuery.data?.upload_file_name)}</h1>
+        <ReviewBody job={jobQuery.data} reviewState={reviewState} loadError={loadError} />
+      </main>
     </div>
   )
 }

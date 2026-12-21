@@ -1,5 +1,7 @@
 import { useState } from 'react'
 
+import { Button } from '../../components/Button.tsx'
+
 import { describeMissingPages } from './finishWarning.ts'
 import styles from './FinishReview.module.css'
 
@@ -29,20 +31,22 @@ export function FinishReview({ failedPageNumbers, isDisabled, onFinish }: Finish
     return (
       <div role="group" aria-label="Confirm finishing" className={styles.confirmation}>
         <p className={styles.warning}>{describeMissingPages(failedPageNumbers)}</p>
-        <button type="button" disabled={isDisabled} onClick={onFinish}>
-          Finish anyway
-        </button>
-        <button type="button" onClick={() => setIsConfirming(false)}>
-          Cancel
-        </button>
+        <div className={styles.buttons}>
+          <Button variant="primary" disabled={isDisabled} onClick={onFinish}>
+            Finish anyway
+          </Button>
+          <Button variant="secondary" onClick={() => setIsConfirming(false)}>
+            Cancel
+          </Button>
+        </div>
       </div>
     )
   }
   return (
     <div className={styles.finish}>
-      <button type="button" disabled={isDisabled} onClick={startFinishing}>
+      <Button variant="secondary" disabled={isDisabled} onClick={startFinishing}>
         Finish review
-      </button>
+      </Button>
       <p className={styles.note}>Open issues stay as transcribed. A finished review is final.</p>
     </div>
   )
