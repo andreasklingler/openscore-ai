@@ -227,7 +227,10 @@ flowchart TD
   down after a page retry adds issues. The count shows only while the review
   state is loaded (not while loading, on a load error or once reviewed).
 - **Title row**, full width above sidebar and main area, first in document
-  order: `h1` "Review <file name>" (today's text, `3xl`), then notices: "Page 3
+  order: `h1` "Review <file name>" (today's text, `3xl`); below it, in muted
+  text, the score's title, composer and date as read from the sheet, joined
+  with " · " and left out when none is known (plain text: AI output); then
+  notices: "Page 3
   is being read again" as an `info` `Notice` with `role="status"`, action
   errors as an `error` `Notice` with `role="alert"`.
 - **Sidebar** (300 to 340px, `--color-side`), after the title row: today's

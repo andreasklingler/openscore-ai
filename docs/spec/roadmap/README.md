@@ -69,8 +69,15 @@ flowchart TD
 6. [v7: instruments](v7-instruments.md): transposing instruments, instrument
    pairs on one staff, piano or organ on two staves.
 
+Add-ons, not tied to one version:
+
+- [Sheet survey, metadata and reading speed](sheet-survey.md): a cheap first
+  look at the sheet, reading presets, title and composer, and the levers for
+  time and cost per page
+
 Cross-cutting pages:
 
+- [v2 work packages](v2-work-packages.md): the implementation plan for v2
 - [Target pipeline and checkpoints](pipeline.md): where the sanity checks sit
   between the stages, and what happens when one fails
 - [Assumptions to test](assumptions.md): what each version relies on, how we

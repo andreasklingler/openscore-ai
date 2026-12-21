@@ -397,8 +397,14 @@ export interface components {
         /**
          * ReviewStateResponse
          * @description The review of a job: its current score version and the open issues, in review order.
+         *
+         *     `title`, `composer` and `date_text` are the current score version's, `None` where not known.
          */
         ReviewStateResponse: {
+            /** Composer */
+            composer: string | null;
+            /** Date Text */
+            date_text: string | null;
             /** Decided Count */
             decided_count: number;
             /** Failed Page Numbers */
@@ -408,6 +414,8 @@ export interface components {
             open_issues: components["schemas"]["ReviewIssueResponse"][];
             /** Score Version */
             score_version: number;
+            /** Title */
+            title: string | null;
         };
         /**
          * SuggestedActionKind

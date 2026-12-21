@@ -21,6 +21,9 @@ export function sampleReviewState(
 ): ReviewStateResponse {
   return {
     score_version: 1,
+    title: null,
+    composer: null,
+    date_text: null,
     job_state: 'ready_for_review',
     open_issues: [sampleIssue()],
     decided_count: 0,
