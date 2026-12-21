@@ -1,22 +1,14 @@
-"""What the output schemas of all AI stages share: the base model and common fields.
+"""What the output schemas of all AI stages share: the base model and how blank text is read.
 
 The output schemas of every stage are sent to OpenAI's strict structured output, so they follow
 its rules: every object forbids extra properties, every field is required (optional values are
 nullable instead of having a default), and unions are plain `anyOf` with a kind field.
 
-Field descriptions end up in the JSON schemas the models read. A change to anything here
-therefore changes every schema that uses it, and each of those needs a new version.
+A change to the base model changes the JSON schema of every stage, and each of those needs a new
+version.
 """
 
-from typing import Annotated
-
-from pydantic import BaseModel, ConfigDict, Field
-
-Confidence = Annotated[float, Field(ge=0, le=1, description="How sure you are, 0 to 1.")]
-
-PrintedText = Annotated[
-    str | None, Field(description="The text as printed on this page, or null if not printed.")
-]
+from pydantic import BaseModel, ConfigDict
 
 
 class OutputModel(BaseModel):

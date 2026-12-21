@@ -21,7 +21,7 @@ from app.domain.sheet_survey import (
 )
 from app.domain.validation import require_counted_from_one
 from app.llm.client import JsonSchema
-from app.llm.output_model import OutputModel, PrintedText
+from app.llm.output_model import OutputModel
 
 SURVEY_SCHEMA_VERSION = 1
 """Version of this schema. Attached when storing, part of the stored-result key, never asked
@@ -29,6 +29,10 @@ from the AI. Any change to the models below, or to the enums they use, needs a n
 
 SURVEY_SCHEMA_NAME = "sheet_survey"
 """The name the provider shows for the schema."""
+
+WrittenText = Annotated[
+    str | None, Field(description="The text as written on this page, or null if not written.")
+]
 
 
 class VoicePerformerOutput(OutputModel):
@@ -69,8 +73,8 @@ class SurveyStaffOutput(OutputModel):
     printed_label: Annotated[
         str | None,
         Field(
-            description="The name printed at the start of this staff, like Sopran Alt or Orgel, "
-            "or null if none is printed."
+            description="The name written at the start of this staff, like Sopran Alt or Orgel, "
+            "or null if none is written."
         ),
     ]
     performers: Annotated[
@@ -92,7 +96,10 @@ class SurveyStaffOutput(OutputModel):
     is_pedal: Annotated[bool, Field(description="True for the pedal staff of an organ.")]
     clef: Annotated[
         Clef | None,
-        Field(description="The clef at the start of this staff, or null if none of these."),
+        Field(
+            description="The clef at the start of this staff, or null if it is missing, unclear "
+            "or none of these."
+        ),
     ]
     confidence: Annotated[
         float,
@@ -115,9 +122,9 @@ class SheetSurveyOutput(OutputModel):
     Each staff of the first system is listed once, numbered from 1 at the top.
     """
 
-    title: PrintedText
-    composer: PrintedText
-    date_text: PrintedText
+    title: WrittenText
+    composer: WrittenText
+    date_text: WrittenText
     staves: tuple[SurveyStaffOutput, ...]
     features: SurveyFeaturesOutput
 

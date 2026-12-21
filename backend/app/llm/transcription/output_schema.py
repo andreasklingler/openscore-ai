@@ -17,7 +17,7 @@ from pydantic import Field, model_validator
 from app.domain.score.duration import ALLOWED_DOTS, NoteValue
 from app.domain.score.signatures import ALLOWED_FIFTHS, MINIMUM_BEATS, Clef
 from app.llm.client import JsonSchema
-from app.llm.output_model import Confidence, OutputModel
+from app.llm.output_model import OutputModel
 
 PAGE_TRANSCRIPTION_SCHEMA_VERSION = 2
 """Version of this schema. Attached when storing, part of the stored-result key, never asked
@@ -37,6 +37,7 @@ also sent in the JSON schema, and JSON schema regexes don't know Python's `(?P<n
 type BeatUnit = Literal[1, 2, 4, 8, 16, 32, 64]
 """The lower number of a time signature; the same values as `ALLOWED_BEAT_UNITS`."""
 
+Confidence = Annotated[float, Field(ge=0, le=1, description="How sure you are, 0 to 1.")]
 PageCoordinate = Annotated[float, Field(ge=0, le=1)]
 
 MINIMUM_MULTI_MEASURE_REST_COUNT = 2

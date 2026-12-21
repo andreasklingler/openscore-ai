@@ -30,8 +30,8 @@ flowchart LR
 | Survey types (dataclasses) | `domain/sheet_survey.py` |
 | `Instrument` | `domain/score/instrument.py` |
 
-`OutputModel`, `Confidence` and `PrintedText`, which the schemas of all stages
-share, are in `llm/output_model.py`.
+`OutputModel`, the base model of the schemas of all stages, is in
+`llm/output_model.py`.
 
 ## Survey types
 
@@ -85,7 +85,7 @@ The fields per staff are explained in
 - **Organ pedal.** A pedal staff outside the brace, right below a brace group,
   joins that group. Our code does this, so the AI only reports what is drawn. A
   pedal staff with no brace group above it can't join anything and is invalid.
-- **Invalid output.** Split brace groups, a pedal staff without an organ, and
+- **Invalid output.** Split brace groups, a pedal staff that can't join a group, and
   skipped or repeated staff numbers fail the schema's validation, so the stage
   (WP51) treats them like any invalid output: retried, never stored.
 - **Metadata** uses `PageMetadata`, like a page that was read. Blank text counts

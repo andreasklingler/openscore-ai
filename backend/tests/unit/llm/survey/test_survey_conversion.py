@@ -70,6 +70,22 @@ def test_pedal_staff_below_the_brace_joins_the_organ() -> None:
     assert [staff.brace_group for staff in survey.staves] == [1, 1, 1]
 
 
+def test_pedal_staff_inside_the_brace_keeps_its_group() -> None:
+    pedal_staff = sample_organ_pedal_staff(staff_number=3)
+    pedal_staff["brace_group"] = 1
+    staves = [
+        sample_organ_staff(staff_number=1, brace_group=1),
+        sample_organ_staff(staff_number=2, brace_group=1),
+        pedal_staff,
+    ]
+    output = validated_survey(sample_survey_output(staves=staves))
+
+    survey = sheet_survey_from_output(output=output)
+
+    assert [staff.brace_group for staff in survey.staves] == [1, 1, 1]
+    assert survey.staves[2].is_pedal
+
+
 def test_other_voice_and_unclear_clef_are_none() -> None:
     staff = sample_survey_staff(
         staff_number=1, performers=[sample_voice_performer(voice_type=None)]
