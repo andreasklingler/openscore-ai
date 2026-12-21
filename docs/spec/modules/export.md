@@ -26,7 +26,9 @@ flowchart TD
 - Everything that needs no music21 is decided in typed modules next to it, in
   `exporters/`: the signatures in force with defaults filled in, and which
   of them change and are written at each measure (`signatures_for_export.py`), tie starts and stops (`tie_marks.py`), the notes
-  as they sound for MIDI (`sounding_notes.py`), the written-id check
+  as they sound for MIDI (`sounding_notes.py`) and the tracks they go to
+  (`midi_tracks.py`), the title, composer and date printed above the music
+  (`title_credits.py`), the written-id check
   (`element_id_check.py`) and `MidiSettings` (`midi_settings.py`).
 - Files are made on demand and not stored; making them is fast.
 - v1 writes one staff per part. A voice with `staff_number` above 1 makes both
@@ -43,15 +45,20 @@ flowchart TD
 | sounding `Pitch` | pitch with accidentals shown as music21 decides from the key |
 | `tied_to_next` | tie start on this note, tie stop on the next (`continue` on a note in the middle of a chain). Only a tie into a note of the same pitch is written; a tie into a rest, another pitch or nothing is left out and reported by rule checks |
 | full-measure rest | a whole-bar rest (`measure="yes"`) |
-| `Part.name` | part name |
+| `Part` | one MusicXML part, in score order |
+| `Part.name` | part name; also the name of its MIDI track |
 | `Score.title`, `composer` | work title and creator; always set (empty if unknown), otherwise music21 adds "Music21 Fragment" |
+| `Score.date_text` | `miscellaneous-field` named `date-text` in `identification`, exactly as on the sheet (MusicXML has no date element, and music21's own date field rewrites "1891" to "1891/--/--"); left out if unknown |
+| `title`, `composer`, `date_text` as printed text | one `credit` each on page 1, only if known: title centred on top, composer on the right, date below the composer. All three, because some programs print only the credits once a file has any. Positions assume an A4 page |
 
 MIDI settings (`MidiSettings`, from config `OPENSCORE_MIDI_TEMPO` and
 `OPENSCORE_MIDI_PROGRAM`): tempo 100 quarter notes per minute (v1 has no tempo
 marks) and a piano sound (General MIDI program 0). Ties become one long note.
-Each voice line is one track. A measure starts where the earlier measures end
-by their time signature in force (4/4 before the first one), so parts line up
-by measure index even where a measure was read with too few notes.
+Each voice line is one track, named after its part (`Alto`), or
+`Alto, voice 2` where the part has several voice lines. A measure starts where
+the earlier measures end by their time signature in force (4/4 before the
+first one), so parts with the same time signatures line up by measure index
+even where a measure was read with too few notes.
 
 ## API
 
@@ -73,8 +80,15 @@ by measure index even where a measure was read with too few notes.
   durations, ties and signatures.
 - Every element id appears exactly once in the written MusicXML; the id check
   rejects a file with a missing or repeated id.
+- Several parts: each part keeps its own notes and ids, and MIDI tracks carry
+  the part names.
+- Title, composer and date are in the credits, and the date is written
+  unchanged.
 - MIDI: read back the note list and compare pitches and lengths.
 
 ## Open
 
 - Tempo and sound as user settings, once tempo marks are read.
+- MIDI measure starts follow each part's own time signatures. Where a time
+  signature was read in one part but not in another, the parts drift apart
+  until the reviewer fixes it.

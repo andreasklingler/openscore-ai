@@ -379,3 +379,69 @@ def test_midi_has_one_track_per_voice_line_of_every_part() -> None:
 
     first_pitch_per_track = [notes[0].pitch_name for notes in read_back.notes_per_track]
     assert first_pitch_per_track == ["G4", "E4", "C4"]
+
+
+def soprano_and_alto_score() -> Score:
+    """Two parts with one measure each: a G4 for the soprano, a C4 for the alto."""
+    soprano_measure = measure_of(
+        index=0, events=(note_of(element_id="P1-pg1-m1-v1-e1", pitch=G4, duration=WHOLE),)
+    )
+    alto_measure = replace(
+        measure_of(
+            index=0, events=(note_of(element_id="P2-pg1-m1-v1-e1", pitch=C4, duration=WHOLE),)
+        ),
+        element_id=element_id_from_text("P2-pg1-m1"),
+    )
+    soprano = score_of((soprano_measure,)).parts[0]
+    alto = Part(element_id=element_id_from_text("P2"), name="Alto", measures=(alto_measure,))
+    return Score(parts=(soprano, alto))
+
+
+def test_every_part_keeps_its_own_notes_and_ids() -> None:
+    musicxml = musicxml_from_score(soprano_and_alto_score())
+
+    read_back_parts = read_back_musicxml(musicxml).parts
+    first_pitch_per_part = [
+        part.measures[0].events_by_voice["1"][0].pitch_name for part in read_back_parts
+    ]
+    assert first_pitch_per_part == ["G4", "C4"]
+    root = ElementTree.fromstring(musicxml)  # noqa: S314 - our own exporter's output
+    note_ids_per_part = [
+        [note.get("id") for note in part.iter("note")] for part in root.findall("part")
+    ]
+    assert note_ids_per_part == [["P1-pg1-m1-v1-e1"], ["P2-pg1-m1-v1-e1"]]
+
+
+def test_midi_tracks_are_named_after_their_parts() -> None:
+    midi = midi_from_score(score=soprano_and_alto_score(), settings=PIANO_AT_100)
+
+    read_back = read_back_midi(midi)
+
+    assert read_back.track_names == ("Soprano", "Alto")
+
+
+def test_title_composer_and_date_are_written_as_credits() -> None:
+    score = replace(
+        melody_score(), title="Evening Song", composer="Anonymous", date_text="Ostern 1891"
+    )
+
+    read_back = read_back_musicxml(musicxml_from_score(score))
+
+    assert read_back.credit_texts == ("Evening Song", "Anonymous", "Ostern 1891")
+
+
+@pytest.mark.parametrize("date_text", ["1891", "~1891", "Ostern 1891"])
+def test_date_is_written_into_the_identification_as_on_the_sheet(date_text: str) -> None:
+    musicxml = musicxml_from_score(replace(melody_score(), date_text=date_text))
+
+    root = ElementTree.fromstring(musicxml)  # noqa: S314 - our own exporter's output
+    date_field = root.find("identification/miscellaneous/miscellaneous-field[@name='date-text']")
+    assert date_field is not None
+    assert date_field.text == date_text
+
+
+def test_score_without_title_composer_and_date_has_no_credits() -> None:
+    musicxml = musicxml_from_score(melody_score())
+
+    assert b"<credit" not in musicxml
+    assert b"<miscellaneous" not in musicxml

@@ -27,7 +27,9 @@ from music21 import meter as music21_meter
 from music21 import note as music21_note
 from music21 import pitch as music21_pitch
 from music21 import stream as music21_stream
+from music21 import style as music21_style
 from music21 import tempo as music21_tempo
+from music21 import text as music21_text
 from music21 import tie as music21_tie
 from music21.midi.translate import music21ObjectToMidiFile
 from music21.musicxml.m21ToXml import GeneralObjectExporter
@@ -43,20 +45,25 @@ from app.domain.score.views.effective_signatures import effective_signatures
 from app.exporters.element_id_check import require_element_ids_written_once
 from app.exporters.export_errors import UnsupportedScoreForExportError
 from app.exporters.midi_settings import MidiSettings
+from app.exporters.midi_tracks import MidiTrack, midi_tracks_of_part
 from app.exporters.signatures_for_export import (
     EXPORTED_STAFF_NUMBER,
     SignaturesForExport,
     signature_changes,
     signatures_for_export,
 )
-from app.exporters.sounding_notes import SoundingNote, SoundingVoiceLine, sounding_voice_lines
+from app.exporters.sounding_notes import SoundingNote
 from app.exporters.tie_marks import TieMark, tie_marks_of_part
+from app.exporters.title_credits import TitleCredit, title_credits_of_score
 
 QUARTER_NOTES_PER_WHOLE_NOTE = 4
 """Our lengths count whole notes; music21 counts quarter notes."""
 
 UNKNOWN_TEXT = ""
 """Written for an unknown title or composer, so music21 does not invent "Music21 Fragment"."""
+
+DATE_TEXT_FIELD_NAME = "date-text"
+"""The `miscellaneous-field` that holds the date. MusicXML has no element for a piece's date."""
 
 _MUSIC21_TYPE_BY_NOTE_VALUE: dict[NoteValue, str] = {
     NoteValue.WHOLE: "whole",
@@ -105,6 +112,8 @@ def musicxml_from_score(score: Score) -> bytes:
     """
     _require_one_staff_per_part(score)
     music21_score = _music21_score_with_metadata(score)
+    for title_credit in title_credits_of_score(score):
+        music21_score.insert(0, _music21_text_box(title_credit))
     for part in score.parts:
         music21_score.insert(0, _notation_part(part))
     musicxml: bytes = GeneralObjectExporter(music21_score).parse()
@@ -130,8 +139,8 @@ def midi_from_score(*, score: Score, settings: MidiSettings) -> bytes:
     tempo_mark = music21_tempo.MetronomeMark(number=settings.tempo_in_quarter_notes_per_minute)
     music21_score.insert(0, tempo_mark)
     for part in score.parts:
-        for voice_line in sounding_voice_lines(part):
-            playback_part = _playback_part(voice_line=voice_line, settings=settings)
+        for midi_track in midi_tracks_of_part(part):
+            playback_part = _playback_part(midi_track=midi_track, settings=settings)
             music21_score.insert(0, playback_part)
     midi_file = music21ObjectToMidiFile(music21_score)
     midi_bytes: bytes = midi_file.writestr()
@@ -154,12 +163,30 @@ def _music21_score_with_metadata(score: Score) -> music21_stream.Score:
     score_metadata = music21_metadata.Metadata()
     score_metadata.title = UNKNOWN_TEXT if score.title is None else score.title
     score_metadata.composer = UNKNOWN_TEXT if score.composer is None else score.composer
+    if score.date_text is not None:
+        # Not `dateCreated`: music21 parses it and rewrites dates, e.g. "1891" as "1891/--/--".
+        score_metadata.addCustom(DATE_TEXT_FIELD_NAME, score.date_text)
     music21_score = music21_stream.Score()
     music21_score.metadata = score_metadata
     return music21_score
 
 
 # Writing notation, for MusicXML.
+
+
+def _music21_text_box(title_credit: TitleCredit) -> music21_text.TextBox:
+    """music21 writes a text box of a score as a MusicXML `credit` on the first page."""
+    placement = title_credit.placement
+    text_style = music21_style.TextStyle()
+    text_style.absoluteX = placement.x_in_tenths
+    text_style.absoluteY = placement.y_in_tenths
+    text_style.alignHorizontal = placement.alignment.value
+    text_style.alignVertical = "top"
+    text_style.justify = placement.alignment.value
+    text_style.fontSize = placement.font_size
+    text_box = music21_text.TextBox(content=title_credit.text)
+    text_box.style = text_style
+    return text_box
 
 
 def _notation_part(part: Part) -> music21_stream.Part:
@@ -290,12 +317,14 @@ def _quarter_length(length_in_whole_notes: Fraction) -> Fraction:
 # Writing playback, for MIDI.
 
 
-def _playback_part(*, voice_line: SoundingVoiceLine, settings: MidiSettings) -> music21_stream.Part:
-    music21_part = music21_stream.Part()
+def _playback_part(*, midi_track: MidiTrack, settings: MidiSettings) -> music21_stream.Part:
     music21_instrument_object = music21_instrument.Instrument()
     music21_instrument_object.midiProgram = settings.general_midi_program
+    # music21 names the MIDI track after its instrument's part name.
+    music21_instrument_object.partName = midi_track.name
+    music21_part = music21_stream.Part()
     music21_part.insert(0, music21_instrument_object)
-    for sounding_note in voice_line.notes:
+    for sounding_note in midi_track.notes:
         music21_part.insert(_quarter_length(sounding_note.start), _playback_note(sounding_note))
     return music21_part
 
