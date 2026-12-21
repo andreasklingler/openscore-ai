@@ -47,10 +47,49 @@ class JobTokenBudget:
     def record_usage(self, *, usage: LlmTokenUsage) -> None:
         """Count the attempt's tokens and add them to the job in a committed transaction."""
         self._budget_in_memory.record_usage(usage=usage)
-        tokens = usage.input_tokens + usage.output_tokens
-        with self._session_factory() as session:
-            JobRepository(session=session).add_tokens_used(job_id=self._job_id, tokens=tokens)
-            session.commit()
+        _add_tokens_to_job(session_factory=self._session_factory, job_id=self._job_id, usage=usage)
+
+
+class PageRetryTokenBudget:
+    """A `SheetBudget` of one page retry that still adds every attempt's tokens to the job.
+
+    A retry starts from 0 with its own limit, `page_retry_token_limit`, so a page that failed
+    because the sheet budget ran out can be read again. The job's `tokens_used` keeps counting
+    everything the job spent.
+    """
+
+    def __init__(
+        self, *, job_id: JobId, session_factory: sessionmaker[Session], token_limit: int
+    ) -> None:
+        """Create the budget of one retry of a page of `job_id`.
+
+        Args:
+            job_id: The job whose `tokens_used` the attempts are added to.
+            session_factory: Opens the sessions that store the token count.
+            token_limit: Tokens this retry may use, failed attempts included.
+        """
+        self._job_id = job_id
+        self._session_factory = session_factory
+        self._budget_in_memory = InMemorySheetBudget(token_limit=token_limit, tokens_already_used=0)
+
+    def has_tokens_left(self) -> bool:
+        """Whether this retry used fewer tokens than its limit."""
+        return self._budget_in_memory.has_tokens_left()
+
+    def record_usage(self, *, usage: LlmTokenUsage) -> None:
+        """Count the attempt's tokens and add them to the job in a committed transaction."""
+        self._budget_in_memory.record_usage(usage=usage)
+        _add_tokens_to_job(session_factory=self._session_factory, job_id=self._job_id, usage=usage)
+
+
+def _add_tokens_to_job(
+    *, session_factory: sessionmaker[Session], job_id: JobId, usage: LlmTokenUsage
+) -> None:
+    """Add the input and output tokens of one attempt to the job, in a committed transaction."""
+    tokens = usage.input_tokens + usage.output_tokens
+    with session_factory() as session:
+        JobRepository(session=session).add_tokens_used(job_id=job_id, tokens=tokens)
+        session.commit()
 
 
 class JobPageProgress:

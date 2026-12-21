@@ -28,6 +28,7 @@ from app.services.sheet_transcription import (
     SheetReadability,
     SheetTranscriptionRequest,
     SheetTranscriptionService,
+    StoredTranscriptionMissingError,
 )
 from app.storage.database import create_database_engine, create_session_factory
 from app.storage.stored_transcription_repository import StoredTranscriptionRepository
@@ -364,3 +365,49 @@ async def test_a_stored_result_that_no_longer_matches_the_schema_fails_only_its_
 
     assert result.pages[0] == FailedPage(page_number=1, reason=PageFailureReason.INVALID_OUTPUT)
     assert isinstance(result.pages[1], TranscribedPage)
+
+
+async def test_stored_results_of_pages_read_before_convert_without_a_call(
+    session_factory: sessionmaker[Session],
+) -> None:
+    pages = (sheet_page(page_number=1), sheet_page(page_number=2))
+    first_service = SheetTranscriptionService(
+        client=ScriptedLlmClient(), session_factory=session_factory
+    )
+    first_run = await first_service.transcribe_sheet_pages(request=sheet_request(pages=pages))
+    second_client = ScriptedLlmClient()
+    second_service = SheetTranscriptionService(
+        client=second_client, session_factory=session_factory
+    )
+
+    stored_pages = second_service.transcribed_pages_from_stored_results(
+        pages=pages, settings=SETTINGS
+    )
+
+    assert stored_pages == first_run.pages
+    assert second_client.requests == []
+
+
+async def test_a_page_without_a_stored_result_is_never_read_with_the_ai(
+    session_factory: sessionmaker[Session],
+) -> None:
+    client = ScriptedLlmClient()
+    service = SheetTranscriptionService(client=client, session_factory=session_factory)
+
+    with pytest.raises(StoredTranscriptionMissingError, match="page 1"):
+        service.transcribed_pages_from_stored_results(
+            pages=(sheet_page(page_number=1),), settings=SETTINGS
+        )
+    assert client.requests == []
+
+
+async def test_a_stored_result_read_with_another_model_is_not_used(
+    session_factory: sessionmaker[Session],
+) -> None:
+    pages = (sheet_page(page_number=1),)
+    service = SheetTranscriptionService(client=ScriptedLlmClient(), session_factory=session_factory)
+    await service.transcribe_sheet_pages(request=sheet_request(pages=pages))
+    other_model_settings = replace(SETTINGS, model="gpt-other")
+
+    with pytest.raises(StoredTranscriptionMissingError):
+        service.transcribed_pages_from_stored_results(pages=pages, settings=other_model_settings)

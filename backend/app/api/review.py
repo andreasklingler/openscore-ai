@@ -1,4 +1,4 @@
-"""Review routes: review state, decisions, finishing, page images and the score as MusicXML."""
+"""Review routes: review state, decisions, page retry, finishing, page images and MusicXML."""
 
 from enum import StrEnum
 from http import HTTPStatus
@@ -33,6 +33,7 @@ from app.services.review_service import (
 REVIEW_PATH = "/api/v1/jobs/{job_id}/review"
 DECISIONS_PATH = "/api/v1/jobs/{job_id}/decisions"
 FINISH_REVIEW_PATH = "/api/v1/jobs/{job_id}/review/finish"
+PAGE_RETRY_PATH = "/api/v1/jobs/{job_id}/pages/{page_number}/retry"
 # Issue ids are short (check name, element id, finding key); the limit only bounds input size.
 ISSUE_ID_MAX_LENGTH = 500
 PAGE_IMAGE_PATH = "/api/v1/jobs/{job_id}/pages/{page_number}/image"
@@ -239,6 +240,19 @@ def create_review_router(review_service: ReviewService) -> APIRouter:
         review_state = await review_service.decide_issue(issue_decision)
         return review_state_response_from_review_state(review_state)
 
+    def retry_page(
+        job_id: UUID, page_number: Annotated[int, Path(ge=FIRST_PAGE_NUMBER)]
+    ) -> JobResponse:
+        """Queue a failed page to be read again; the job is `retrying_page` until it is done.
+
+        Answers 409 `job_state_conflict` unless the job is `ready_for_review`, 404 `not_found`
+        for an unknown page and 409 `page_not_failed` unless the page is `failed`.
+        """
+        job_with_pages = review_service.queue_page_retry(
+            job_id=JobId(job_id), page_number=page_number
+        )
+        return job_response_from_job_with_pages(job_with_pages)
+
     def finish_review(job_id: UUID) -> JobResponse:
         """Mark the job reviewed, open issues left as transcribed; it can't be reopened.
 
@@ -276,6 +290,13 @@ def create_review_router(review_service: ReviewService) -> APIRouter:
         endpoint=decide_issue,
         methods=["POST"],
         response_model=ReviewStateResponse,
+    )
+    router.add_api_route(
+        path=PAGE_RETRY_PATH,
+        endpoint=retry_page,
+        methods=["POST"],
+        response_model=JobResponse,
+        status_code=HTTPStatus.ACCEPTED,
     )
     router.add_api_route(
         path=FINISH_REVIEW_PATH,

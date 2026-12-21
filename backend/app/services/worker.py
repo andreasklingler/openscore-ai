@@ -1,9 +1,11 @@
-"""The job worker: claims uploaded jobs from the database and runs the pipeline on them.
+"""The job worker: claims work from the database and runs the pipeline on it.
 
 One worker process runs next to the API (docs/adr/0002-job-queue-in-the-database.md). It
-polls the database, claims one job at a time, prepares its pages, reads them with the AI one at
-a time, assembles the score and saves it as version 1 (see the worker in
-docs/spec/modules/jobs-and-storage.md).
+polls the database and runs one piece of work at a time: a queued page retry first, because
+the user waits for it on the review screen, otherwise the oldest uploaded job. For a job it
+prepares the pages, reads them with the AI one at a time, assembles the score and saves it as
+version 1 (see the worker in docs/spec/modules/jobs-and-storage.md). Page retries run in
+`app.services.page_retry`.
 """
 
 import asyncio
@@ -23,13 +25,14 @@ from app.llm.client import LlmClient
 from app.llm.transcription.settings import transcription_settings_from_app_settings
 from app.services.job_transcription_progress import JobPageProgress, JobTokenBudget
 from app.services.page_preparation import page_images_from_pdf
+from app.services.page_retry import PageRetryDependencies, PageRetryRunner
 from app.services.sheet_transcription import (
     SHEET_PART_IDENTITY,
-    SheetPage,
     SheetReadability,
     SheetTranscriptionRequest,
     SheetTranscriptionResult,
     SheetTranscriptionService,
+    load_sheet_page,
 )
 from app.storage.file_store import FileStore
 from app.storage.job_repository import JobRepository
@@ -76,6 +79,15 @@ class JobWorker:
         self._event_loop_runner = dependencies.event_loop_runner
         self._sheet_transcription = SheetTranscriptionService(
             client=dependencies.llm_client, session_factory=dependencies.session_factory
+        )
+        self._page_retry_runner = PageRetryRunner(
+            dependencies=PageRetryDependencies(
+                session_factory=dependencies.session_factory,
+                file_store=dependencies.file_store,
+                settings=dependencies.settings,
+                sheet_transcription=self._sheet_transcription,
+                event_loop_runner=dependencies.event_loop_runner,
+            )
         )
 
     def recover_interrupted_jobs(self) -> None:
@@ -138,12 +150,35 @@ class JobWorker:
             )
 
     def run_until_stopped(self, *, stop_event: threading.Event) -> None:
-        """Run jobs until `stop_event` is set, waiting the poll interval whenever idle."""
+        """Run work until `stop_event` is set, waiting the poll interval whenever idle."""
         poll_interval_seconds = self._settings.worker_poll_interval_seconds
         while not stop_event.is_set():
-            has_run_a_job = self.run_next_job()
-            if not has_run_a_job:
+            has_run_work = self.run_next_work()
+            if not has_run_work:
                 stop_event.wait(timeout=poll_interval_seconds)
+
+    def run_next_work(self) -> bool:
+        """Run the oldest queued page retry, or else the oldest uploaded job.
+
+        Page retries go first: the user waits for them on the review screen, and one retry
+        reads a single page. Return whether there was anything to run.
+        """
+        has_run_a_page_retry = self.run_next_page_retry()
+        if has_run_a_page_retry:
+            return True
+        return self.run_next_job()
+
+    def run_next_page_retry(self) -> bool:
+        """Claim the oldest queued page retry and run it. Return whether there was one to run.
+
+        A retry never fails its job: whatever goes wrong fails only the page, and the job
+        returns to `ready_for_review` with its score and decisions.
+        """
+        claimed_page = self._claim_oldest_queued_page_retry()
+        if claimed_page is None:
+            return False
+        self._page_retry_runner.run_claimed_retry(claimed_page)
+        return True
 
     def run_next_job(self) -> bool:
         """Claim the oldest uploaded job and run it. Return whether there was a job to run.
@@ -172,6 +207,13 @@ class JobWorker:
             logger.error("Job %s failed with unexpected %s", job.id, type(error).__name__)
             self._mark_job_failed(job_id=job.id, failure_reason=JobFailureReason.INTERNAL_ERROR)
         return True
+
+    def _claim_oldest_queued_page_retry(self) -> JobPage | None:
+        """Claim the oldest queued page retry in its own committed transaction."""
+        with self._session_factory() as session:
+            claimed_page = PageRepository(session=session).claim_oldest_queued_page_retry()
+            session.commit()
+        return claimed_page
 
     def _claim_oldest_uploaded_job(self) -> Job | None:
         """Claim the oldest uploaded job in its own committed transaction."""
@@ -212,7 +254,7 @@ class JobWorker:
         pages = self._load_pages(job_id)
         request = SheetTranscriptionRequest(
             job_id=job.id,
-            pages=tuple(self._sheet_page_of(page) for page in pages),
+            pages=tuple(load_sheet_page(page=page, file_store=self._file_store) for page in pages),
             settings=transcription_settings_from_app_settings(settings=self._settings),
             budget=JobTokenBudget(
                 job=job,
@@ -235,12 +277,6 @@ class JobWorker:
         """Load the job's prepared pages in page order."""
         with self._session_factory() as session:
             return PageRepository(session=session).list_pages(job_id)
-
-    def _sheet_page_of(self, page: JobPage) -> SheetPage:
-        """Load the prepared image of `page` from the file store."""
-        image_hash = ContentHash(sha256_hex=page.image_sha256)
-        png_bytes = self._file_store.load_page_image(image_hash=image_hash)
-        return SheetPage(page_number=page.page_number, png_bytes=png_bytes)
 
     def _finish_transcription(self, *, job_id: JobId, result: SheetTranscriptionResult) -> None:
         """Save the assembled score and move on to review, or fail an unreadable sheet."""

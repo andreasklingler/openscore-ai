@@ -83,6 +83,7 @@ class PageFailureReason(StrEnum):
     REQUEST_REJECTED = "request_rejected"
     OUTPUT_TRUNCATED = "output_truncated"
     WORKER_CRASHED = "worker_crashed"
+    INTERNAL_ERROR = "internal_error"
 
 
 class JobFailureReason(StrEnum):
@@ -215,4 +216,11 @@ class JobStateConflictError(OpenScoreError):
     """The job's state does not allow the request, e.g. reviewing a job still being read."""
 
     error_code = ErrorCode.JOB_STATE_CONFLICT
+    http_status = HTTPStatus.CONFLICT
+
+
+class PageNotFailedError(OpenScoreError):
+    """Only a failed page can be read again; this one was read or is already queued."""
+
+    error_code = ErrorCode.PAGE_NOT_FAILED
     http_status = HTTPStatus.CONFLICT

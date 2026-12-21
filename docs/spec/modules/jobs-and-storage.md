@@ -58,7 +58,8 @@ the image hashes, which would make stored AI results miss and cost new calls.
 
 - `PageStatus`: pending, reading, ok, failed, retry_queued.
 - `PageFailureReason`: refused, invalid_output, budget_exceeded,
-  provider_unavailable, request_rejected, output_truncated, worker_crashed.
+  provider_unavailable, request_rejected, output_truncated, worker_crashed,
+  internal_error (an unexpected error during a page retry).
 - `JobFailureReason`: pdf_unreadable, all_pages_failed, no_music_found,
   internal_error.
 - Repositories return the domain dataclasses `Job` and `JobPage` (in
@@ -90,6 +91,7 @@ flowchart TD
 
 - **Claiming** is one conditional `UPDATE`: a job from `uploaded` to
   `preparing`, or a page from `retry_queued` to `reading`. Nothing runs twice.
+  A queued page retry is claimed before an uploaded job.
 - **Page progress:** pages start `pending`, become `reading` while their call
   runs, then `ok` or `failed`.
 - **Idempotent steps:** pages are upserted on (job, page number); saving
@@ -111,7 +113,8 @@ flowchart TD
     The log gets the job id, page number and count only.
 - **Unexpected errors** (not an `OpenScoreError`): the job goes to `failed`
   with reason `internal_error`; the log gets the job id and error type only.
-  So a broken job never loops on restart.
+  So a broken job never loops on restart. During a page retry only the page
+  fails, with `internal_error`; see [retrying a page](review.md#retrying-a-page).
 - If every page fails, the job goes to `failed` with reason
   `all_pages_failed`. If the pages that were read hold no measures at all
   (blank or non-music pages), it fails with `no_music_found`; the

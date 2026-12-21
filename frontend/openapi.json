@@ -197,7 +197,8 @@
           "provider_unavailable",
           "request_rejected",
           "output_truncated",
-          "worker_crashed"
+          "worker_crashed",
+          "internal_error"
         ],
         "title": "PageFailureReason",
         "type": "string"
@@ -693,6 +694,60 @@
           }
         },
         "summary": "Get Page Image",
+        "tags": [
+          "review"
+        ]
+      }
+    },
+    "/api/v1/jobs/{job_id}/pages/{page_number}/retry": {
+      "post": {
+        "description": "Queue a failed page to be read again; the job is `retrying_page` until it is done.\n\nAnswers 409 `job_state_conflict` unless the job is `ready_for_review`, 404 `not_found`\nfor an unknown page and 409 `page_not_failed` unless the page is `failed`.",
+        "operationId": "retry_page_api_v1_jobs__job_id__pages__page_number__retry_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "page_number",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "title": "Page Number",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Retry Page",
         "tags": [
           "review"
         ]

@@ -130,7 +130,8 @@ classDiagram
   `float | None` and the provider leaves out `None`),
   `TRANSCRIPTION_MAX_OUTPUT_TOKENS` (32000, reasoning tokens included),
   `TRANSCRIPTION_TIMEOUT_SECONDS` (300), `TRANSCRIPTION_MAX_ATTEMPTS` (3),
-  `TRANSCRIPTION_RETRY_BASE_DELAY_SECONDS` (2), `SHEET_TOKEN_LIMIT` (800000).
+  `TRANSCRIPTION_RETRY_BASE_DELAY_SECONDS` (2), `SHEET_TOKEN_LIMIT` (800000),
+  `PAGE_RETRY_TOKEN_LIMIT` (120000, see [retrying a page](review.md#retrying-a-page)).
 
 ## Output schema
 
