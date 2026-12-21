@@ -64,7 +64,7 @@ earlier.
 ```mermaid
 flowchart TD
     upload[/Uploaded PDF/]
-    survey[Sheet survey<br/>first pages, small model]
+    survey[Sheet survey<br/>first music page, small model]
     confirm[User confirms<br/>parts and preset]
     read[Reading with the<br/>preset's prompt and schema]
     score[/Score with metadata/]
@@ -85,15 +85,17 @@ flowchart TD
   `_TIMEOUT_SECONDS`, a stored result under its own cache key (image hash,
   provider, model, temperature, prompt and schema version, reasoning effort), recorded
   provenance, and its tokens count toward the job's `SheetBudget`.
-- **Confirm.** The upload page shows the survey: metadata (editable) and the
-  part list (rename, mark as "skip"). **The job need not wait:** at upload the
-  user ticks whether to check the parts first. Without the tick, reading
+- **Confirm.** A confirm screen, opened from the job once the survey has
+  run, shows metadata (editable) and the part list (rename, change voice or
+  instrument, mark as "skip"). **The job need not wait:** at upload the user
+  ticks whether to check the parts first. Without the tick, reading
   starts at once with the suggestion. With it, the job waits in a new
   `JobState.awaiting_choice` until the user confirms; a waiting job holds no
   worker and needs no recovery.
 - **Reading scope.** The reading call gets the parts to read (and, from v4,
   a preset). Both are part of the stored-result cache key (a new
-  `reading_scope` field: preset name and sorted part ids), so a page read
+  `reading_scope` field: preset name and the sorted staff positions to read;
+  part ids are assigned only after reading), so a page read
   with another scope is never answered from the wrong stored result. A later
   change of the choice re-reads the pages whose scope changed.
 - **Skipped parts** are not read at all: on a full score with 8 staves,
@@ -132,6 +134,9 @@ sings it (Andreas, 2026-12-21):
   check uses `Part.voice_type` when it is set; it falls back to the part name
   only when neither field is set, so a "Bass clarinet" never gets choir
   ranges.
+- **Who wins.** The user's confirmed choice wins over the survey, and the
+  survey wins over labels read per page; `score_parts_from_choice` and
+  `score_metadata_from_survey` apply this at assembly.
 - **Survey vs layout.** The survey describes the staves of the first system
   on the first page where staves are found. When its part count equals the
   layout's staves per system, the survey's names, voices and instruments win
@@ -206,10 +211,10 @@ field.
 ## Where it fits
 
 Work packages: [survey packages](v2-work-packages.md#add-on-sheet-survey)
-(50 to 59), after the v2 pipeline switch.
+(50 to 60), after the v2 pipeline switch.
 
 - **v2** ([work packages](v2-work-packages.md)): metadata from the normal
   reading, parallel page reading, timing in the benchmark.
-- **v2 add-on** (packages 50 to 59): the survey with parts and instruments,
+- **v2 add-on** (packages 50 to 60): the survey with parts and instruments,
   skipped parts, the confirm step.
 - **v4:** reading presets.
