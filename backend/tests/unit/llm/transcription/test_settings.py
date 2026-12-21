@@ -1,9 +1,13 @@
+from typing import get_args
+
 import pytest
 
-from app.core.config import AppSettings
+from app.core.config import AppSettings, ReasoningEffortName
 from app.domain.validation import InvalidDomainValueError
+from app.llm.client import ReasoningEffort
 from app.llm.transcription.settings import (
     TranscriptionSettings,
+    reasoning_effort_from_setting,
     transcription_settings_from_app_settings,
 )
 
@@ -40,3 +44,30 @@ def test_transcription_settings_reject_zero_attempts() -> None:
             max_attempts=0,
             retry_base_delay_seconds=0,
         )
+
+
+def test_reasoning_effort_is_taken_from_app_settings() -> None:
+    app_settings = AppSettings(transcription_reasoning_effort="low")
+
+    settings = transcription_settings_from_app_settings(settings=app_settings)
+
+    assert settings.reasoning_effort is ReasoningEffort.LOW
+
+
+def test_reasoning_effort_left_unset_stays_unset() -> None:
+    app_settings = AppSettings(transcription_reasoning_effort=None)
+
+    settings = transcription_settings_from_app_settings(settings=app_settings)
+
+    assert settings.reasoning_effort is None
+
+
+def test_every_configurable_effort_name_is_a_client_effort() -> None:
+    configurable_names = set(get_args(ReasoningEffortName.__value__))
+
+    assert configurable_names == {effort.value for effort in ReasoningEffort}
+
+
+@pytest.mark.parametrize("reasoning_effort", list(ReasoningEffort))
+def test_every_effort_name_turns_into_its_client_effort(reasoning_effort: ReasoningEffort) -> None:
+    assert reasoning_effort_from_setting(setting=reasoning_effort.value) is reasoning_effort

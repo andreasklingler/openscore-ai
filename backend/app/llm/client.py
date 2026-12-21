@@ -25,6 +25,19 @@ class LlmProvider(StrEnum):
     OPENAI = "openai"
 
 
+class ReasoningEffort(StrEnum):
+    """How long a reasoning model may think before it answers. Less is faster and cheaper.
+
+    The values are the ones the OpenAI Responses API takes; other providers map them.
+    """
+
+    NONE = "none"
+    MINIMAL = "minimal"
+    LOW = "low"
+    MEDIUM = "medium"
+    HIGH = "high"
+
+
 class ImageMediaType(StrEnum):
     """Image formats that can be sent to a provider."""
 
@@ -84,6 +97,8 @@ class LlmRequest:
     output_json_schema: JsonSchema = field(repr=False)
     max_output_tokens: int
     timeout_seconds: float
+    # None leaves the effort out of the call, so the model's default applies.
+    reasoning_effort: ReasoningEffort | None = None
 
     def __post_init__(self) -> None:
         """Reject requests every provider would refuse, before they are sent."""

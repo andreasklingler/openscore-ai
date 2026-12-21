@@ -18,6 +18,7 @@ from app.llm.client import (
     LlmResponse,
     LlmTokenUsage,
     PromptVersion,
+    ReasoningEffort,
 )
 from app.llm.errors import (
     LlmNotConfiguredError,
@@ -172,6 +173,25 @@ async def test_complete_leaves_out_a_temperature_of_none() -> None:
     await client.complete(request=request_without_temperature)
 
     assert "temperature" not in sent_json(server=server)
+
+
+async def test_complete_leaves_out_a_reasoning_effort_of_none() -> None:
+    server = fake_server_answering(status="completed", output=TEXT_OUTPUT, incomplete_reason=None)
+
+    await complete_with_fake_server(server=server)
+
+    assert "reasoning" not in sent_json(server=server)
+
+
+@pytest.mark.parametrize("reasoning_effort", list(ReasoningEffort))
+async def test_complete_sends_the_reasoning_effort(reasoning_effort: ReasoningEffort) -> None:
+    server = fake_server_answering(status="completed", output=TEXT_OUTPUT, incomplete_reason=None)
+    client = openai_client_for_handler(handler=server.handle)
+    request_with_effort = replace(example_request(), reasoning_effort=reasoning_effort)
+
+    await client.complete(request=request_with_effort)
+
+    assert sent_json(server=server)["reasoning"] == {"effort": reasoning_effort.value}
 
 
 async def test_complete_sends_image_as_base64_data_url() -> None:

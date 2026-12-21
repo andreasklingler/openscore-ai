@@ -56,9 +56,11 @@ def cache_key_text(cache_key: TranscriptionCacheKey) -> str:
     """Write the key as canonical JSON text: the same key always gives the same text.
 
     Keys are sorted and the temperature is written as a float, so `0` and `0.0` give one text.
+    The reasoning effort is written only when one was sent, so the keys stored before it existed
+    keep their text and are still found.
     """
     temperature = None if cache_key.temperature is None else float(cache_key.temperature)
-    key_parts = {
+    key_parts: dict[str, str | float | int | None] = {
         "image_sha256": cache_key.image_hash.sha256_hex,
         "provider": cache_key.provider,
         "model": cache_key.model,
@@ -66,6 +68,8 @@ def cache_key_text(cache_key: TranscriptionCacheKey) -> str:
         "prompt_version": cache_key.prompt_version,
         "schema_version": cache_key.schema_version,
     }
+    if cache_key.reasoning_effort is not None:
+        key_parts["reasoning_effort"] = cache_key.reasoning_effort
     return json.dumps(key_parts, sort_keys=True, separators=(",", ":"))
 
 
@@ -80,6 +84,7 @@ def _row_from_record(record: TranscriptionRecord) -> StoredTranscriptionRow:
         temperature=cache_key.temperature,
         prompt_version=cache_key.prompt_version,
         schema_version=cache_key.schema_version,
+        reasoning_effort=cache_key.reasoning_effort,
         output_json=record.output_json,
         called_at=record.called_at,
         input_tokens=record.input_tokens,
@@ -96,6 +101,7 @@ def _record_from_row(row: StoredTranscriptionRow) -> TranscriptionRecord:
         temperature=row.temperature,
         prompt_version=row.prompt_version,
         schema_version=row.schema_version,
+        reasoning_effort=row.reasoning_effort,
     )
     return TranscriptionRecord(
         cache_key=cache_key,

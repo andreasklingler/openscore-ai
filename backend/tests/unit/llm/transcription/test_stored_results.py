@@ -5,7 +5,7 @@ import pytest
 from app.domain.content_hash import ContentHash
 from app.domain.stored_transcriptions import TranscriptionCacheKey
 from app.llm.call_provenance import LlmCallProvenance
-from app.llm.client import LlmProvider
+from app.llm.client import LlmProvider, ReasoningEffort
 from app.llm.errors import InvalidLlmOutputError
 from app.llm.transcription.output_schema import PAGE_TRANSCRIPTION_SCHEMA_VERSION
 from app.llm.transcription.page_conversion import UnconvertibleAiOutputError
@@ -83,6 +83,28 @@ def test_cache_key_keeps_a_temperature_left_out_of_the_call() -> None:
     )
 
     assert cache_key.temperature is None
+
+
+def test_cache_key_names_the_reasoning_effort_sent() -> None:
+    settings = replace(
+        transcription_settings(temperature=None), reasoning_effort=ReasoningEffort.LOW
+    )
+
+    cache_key = transcription_cache_key(
+        image_hash=IMAGE_HASH, settings=settings, provider=LlmProvider.OPENAI
+    )
+
+    assert cache_key.reasoning_effort == "low"
+
+
+def test_cache_key_leaves_out_a_reasoning_effort_not_sent() -> None:
+    cache_key = transcription_cache_key(
+        image_hash=IMAGE_HASH,
+        settings=transcription_settings(temperature=None),
+        provider=LlmProvider.OPENAI,
+    )
+
+    assert cache_key.reasoning_effort is None
 
 
 def test_result_survives_the_trip_through_a_record() -> None:

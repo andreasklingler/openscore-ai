@@ -5,6 +5,7 @@ This is the only place that reads the environment (see docs/conventions.md, sect
 
 from enum import StrEnum
 from pathlib import Path
+from typing import Literal
 
 from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -42,6 +43,9 @@ DEFAULT_TRANSCRIPTION_MODEL = "gpt-6.2-sol"
 # that accepts it, set 0 so extraction is repeatable (docs/conventions.md, LLM calls).
 DEFAULT_TRANSCRIPTION_TEMPERATURE: float | None = None
 HIGHEST_TEMPERATURE = 2.0
+# The reasoning efforts the reader may be given. `app.llm.client.ReasoningEffort` holds the same
+# names; core cannot import llm, so the setting spells them out here.
+type ReasoningEffortName = Literal["none", "minimal", "low", "medium", "high"]
 # A dense page is a few hundred events at about 60 tokens each, plus the reasoning tokens a
 # reasoning model counts as output.
 DEFAULT_TRANSCRIPTION_MAX_OUTPUT_TOKENS = 32_000
@@ -115,6 +119,9 @@ class AppSettings(BaseSettings):
     transcription_temperature: float | None = Field(
         default=DEFAULT_TRANSCRIPTION_TEMPERATURE, ge=0, le=HIGHEST_TEMPERATURE
     )
+    # How long a reasoning model thinks before answering: less is faster and cheaper, but may
+    # read less carefully. Empty (None) leaves it out of the call, so the model's default applies.
+    transcription_reasoning_effort: ReasoningEffortName | None = None
     transcription_max_output_tokens: int = Field(
         default=DEFAULT_TRANSCRIPTION_MAX_OUTPUT_TOKENS, gt=0
     )
@@ -150,10 +157,10 @@ class AppSettings(BaseSettings):
         default=DEFAULT_REVIEW_NOTE_HEAD_WRONG_POSITION_DISTANCE, gt=0
     )
 
-    @field_validator("transcription_temperature", mode="before")
+    @field_validator("transcription_temperature", "transcription_reasoning_effort", mode="before")
     @classmethod
-    def _read_empty_temperature_as_none(cls, value: object) -> object:
-        """Read an empty `OPENSCORE_TRANSCRIPTION_TEMPERATURE` as "don't send a temperature"."""
+    def _read_empty_value_as_none(cls, value: object) -> object:
+        """Read an empty temperature or reasoning effort as "leave it out of the call"."""
         if value == "":
             return None
         return value

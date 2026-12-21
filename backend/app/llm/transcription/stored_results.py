@@ -8,7 +8,7 @@ result into a record and saves it. See "What is stored" in docs/spec/modules/tra
 from app.domain.content_hash import ContentHash
 from app.domain.stored_transcriptions import TranscriptionCacheKey, TranscriptionRecord
 from app.llm.call_provenance import LlmCallProvenance
-from app.llm.client import LlmProvider, PromptVersion
+from app.llm.client import LlmProvider, PromptVersion, ReasoningEffort
 from app.llm.transcription.output_schema import PAGE_TRANSCRIPTION_SCHEMA_VERSION
 from app.llm.transcription.settings import TranscriptionSettings
 from app.llm.transcription.stage import (
@@ -33,7 +33,7 @@ def transcription_cache_key(
 
     Args:
         image_hash: The content hash of the page image.
-        settings: The model and temperature the stage will send.
+        settings: The model, temperature and reasoning effort the stage will send.
         provider: The provider of the client the stage will call.
     """
     return TranscriptionCacheKey(
@@ -43,7 +43,15 @@ def transcription_cache_key(
         temperature=settings.temperature,
         prompt_version=TRANSCRIPTION_PROMPT_VERSION,
         schema_version=PAGE_TRANSCRIPTION_SCHEMA_VERSION,
+        reasoning_effort=reasoning_effort_name(reasoning_effort=settings.reasoning_effort),
     )
+
+
+def reasoning_effort_name(*, reasoning_effort: ReasoningEffort | None) -> str | None:
+    """Name the effort as the key stores it, or None when no effort is sent."""
+    if reasoning_effort is None:
+        return None
+    return reasoning_effort.value
 
 
 def transcription_record_from_result(

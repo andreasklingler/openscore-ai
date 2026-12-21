@@ -44,6 +44,7 @@ classDiagram
     class LlmRequest {
         model
         temperature
+        reasoning_effort
         prompt_version
         instructions
         page_image
@@ -134,6 +135,10 @@ classDiagram
   `gpt-6.2-sol`), `TRANSCRIPTION_TEMPERATURE` (empty, which means
   not sent, because `gpt-6.2-sol` rejects it; 0 for models that accept it:
   `LlmRequest.temperature` is `float | None` and the provider leaves out `None`),
+  `TRANSCRIPTION_REASONING_EFFORT` (empty, which means not sent and the model's
+  default applies; `none`, `minimal`, `low`, `medium` or `high` trade reading
+  care for time and cost: `LlmRequest.reasoning_effort` is a `ReasoningEffort`
+  or `None`, sent to OpenAI as `reasoning.effort`),
   `TRANSCRIPTION_MAX_OUTPUT_TOKENS` (32000, reasoning tokens included),
   `TRANSCRIPTION_TIMEOUT_SECONDS` (300), `TRANSCRIPTION_MAX_ATTEMPTS` (3),
   `TRANSCRIPTION_RETRY_BASE_DELAY_SECONDS` (2), `SHEET_TOKEN_LIMIT` (800000),
@@ -226,7 +231,8 @@ results). It tells the model to:
 
 `StoredTranscription`: the validated `PageTranscriptionOutput`, its schema
 version and the `LlmCallProvenance`, under a `TranscriptionCacheKey` (image
-hash, provider, model, temperature, prompt version, schema version). We store
+hash, provider, model, temperature, prompt version, schema version, reasoning
+effort). We store
 the AI output, not our converted page, so a bug fix in the conversion never
 needs a new paid call. Storage keeps the output as JSON text; the transcription
 service reads it back with `PageTranscriptionOutput.model_validate_json`, so
@@ -237,7 +243,9 @@ service reads it back with `PageTranscriptionOutput.model_validate_json`, so
   for provider and prompt version, because both `storage` and `llm` use them.
 - `StoredTranscriptionRepository` (`find_transcription`, `save_transcription`)
   keys rows by the canonical JSON text of the key, so a temperature left out of
-  the call (NULL) still matches exactly one row.
+  the call (NULL) still matches exactly one row. The reasoning effort is in the
+  key text only when one was sent, so answers stored before the setting existed
+  keep their key and are still found.
 - `llm/transcription/stored_results.py` builds the key from the settings and
   converts between `StoredTranscription` and `TranscriptionRecord`.
 
