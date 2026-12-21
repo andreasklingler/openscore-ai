@@ -156,6 +156,13 @@ describe('ReviewPage', () => {
     expect(drawnNote).toHaveAttribute('data-highlighted', 'true')
   })
 
+  it('gives the drawn score the halo filter that the highlight style refers to', async () => {
+    renderReviewPage({ reviewState: sampleReviewState({ open_issues: [NOTE_ISSUE] }) })
+
+    const drawing = await screen.findByTestId('rendered-score')
+    expect(drawing.querySelector('filter#score-highlight-halo')).not.toBeNull()
+  })
+
   it('shows the page and the measure of an issue the user selects', async () => {
     const user = userEvent.setup()
     renderReviewPage({

@@ -1,4 +1,5 @@
 .drawing {
+  position: relative;
   max-height: 70vh;
   overflow: auto;
   border: 1px solid var(--color-line);
@@ -14,6 +15,24 @@
 
 .drawing [data-highlighted],
 .drawing [data-highlighted] * {
-  fill: var(--color-accent);
-  stroke: var(--color-accent);
+  fill: var(--color-highlight);
+  stroke: var(--color-highlight);
+}
+
+/* The halo filter is defined in RenderedScoreView.tsx. */
+.drawing [data-highlighted] {
+  filter: url('#score-highlight-halo');
+}
+
+/* Holds only the filter definition: it takes no room, but is not hidden with `display: none`,
+   which would switch the filter off in some browsers. */
+.filterDefinitions {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+.haloColor {
+  flood-color: var(--color-highlight-glow);
 }

@@ -29,6 +29,30 @@ function removeHighlights(drawing: HTMLElement): void {
 }
 
 /**
+ * An SVG filter that puts a soft coloured halo behind the highlighted element, so a small note
+ * head is found at a glance. The CSS of the drawing refers to it by id: CSS filter functions
+ * such as `drop-shadow()` do not apply to the shapes inside an SVG in every browser.
+ *
+ * Its sizes are in the drawing's own units, which are about a tenth of a screen pixel.
+ */
+function HighlightHaloFilter() {
+  return (
+    <svg className={styles.filterDefinitions} aria-hidden="true" focusable="false">
+      <filter id="score-highlight-halo" x="-50%" y="-50%" width="200%" height="200%">
+        <feMorphology in="SourceAlpha" operator="dilate" radius="70" result="widened" />
+        <feGaussianBlur in="widened" stdDeviation="40" result="blurred" />
+        <feFlood className={styles.haloColor} result="color" />
+        <feComposite in="color" in2="blurred" operator="in" result="halo" />
+        <feMerge>
+          <feMergeNode in="halo" />
+          <feMergeNode in="SourceGraphic" />
+        </feMerge>
+      </filter>
+    </svg>
+  )
+}
+
+/**
  * The score drawn by Verovio, one SVG per drawn page, with the issue's note, rest or measure
  * highlighted and scrolled into view.
  *
@@ -54,6 +78,7 @@ export function RenderedScoreView({ svgPages, highlightedElementId }: RenderedSc
 
   return (
     <div ref={drawingRef} className={styles.drawing} data-testid="rendered-score">
+      <HighlightHaloFilter />
       {svgPages.map((svgPage, drawnPageIndex) => (
         // The drawn pages of one score version never change order, so the index is a stable key.
         <div
