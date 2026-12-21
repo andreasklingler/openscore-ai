@@ -38,6 +38,10 @@ from app.llm.transcription.output_schema import (
     PageTranscriptionOutput,
     page_transcription_json_schema,
 )
+from app.llm.transcription.page_conversion import (
+    UnconvertibleAiOutputError,
+    require_ai_output_converts,
+)
 from app.llm.transcription.settings import TranscriptionSettings
 from app.llm.transcription.sheet_budget import SheetBudget
 
@@ -172,13 +176,17 @@ def retry_delay_seconds(*, retry_number: int, base_delay_seconds: float) -> floa
 
 
 def page_output_from_text(*, output_text: str) -> PageTranscriptionOutput:
-    """Validate the raw JSON output against the page schema.
+    """Validate the raw JSON output against the page schema and the score model.
+
+    An output the score model rejects counts as invalid output too, so the stage retries it
+    and never stores it.
 
     Raises:
-        InvalidLlmOutputError: The text is not JSON or does not match the schema.
+        InvalidLlmOutputError: The text is not JSON, does not match the schema, or does not
+            convert into a page of the score model.
     """
     try:
-        return PageTranscriptionOutput.model_validate_json(output_text)
+        output = PageTranscriptionOutput.model_validate_json(output_text)
     except ValidationError as error:
         _log_validation_problems(error=error)
         # `from None`: the chained ValidationError would print the invalid values, which are
@@ -186,6 +194,12 @@ def page_output_from_text(*, output_text: str) -> PageTranscriptionOutput:
         raise InvalidLlmOutputError(
             message=f"The AI output did not match the page schema ({error.error_count()} errors)."
         ) from None
+    try:
+        require_ai_output_converts(output)
+    except UnconvertibleAiOutputError as error:
+        logger.warning("AI output does not convert: %s", error)
+        raise InvalidLlmOutputError(message="The AI output does not fit the score model.") from None
+    return output
 
 
 def _require_tokens_left(*, page_request: PageTranscriptionRequest) -> None:

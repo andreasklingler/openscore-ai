@@ -112,6 +112,10 @@ classDiagram
   happen on `TransientLlmError` and invalid output, with exponential backoff
   (the base delay, doubled before each further retry), bounded by config.
   Refusals, rejected requests and truncated output are raised at once.
+- Valid output means it matches the schema **and** converts into a page of
+  the score model (`require_ai_output_converts`, checked before the result is
+  returned or stored). Output the score model rejects is invalid output:
+  retried, never stored, so one bad answer can't block its page.
 - Raises `InvalidLlmOutputError` or `SheetBudgetExceededError` when it gives
   up, or the last `TransientLlmError`. Invalid output is logged by location
   and error type only; the error doesn't chain the `ValidationError`, whose

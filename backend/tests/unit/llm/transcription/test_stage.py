@@ -29,6 +29,7 @@ from app.llm.transcription.output_schema import (
     PAGE_TRANSCRIPTION_SCHEMA_VERSION,
     page_transcription_json_schema,
 )
+from app.llm.transcription.page_conversion import UnconvertibleAiOutputError
 from app.llm.transcription.settings import TranscriptionSettings
 from app.llm.transcription.sheet_budget import InMemorySheetBudget
 from app.llm.transcription.stage import (
@@ -339,3 +340,45 @@ def test_retry_delay_doubles_with_each_retry(
     delay_seconds = retry_delay_seconds(retry_number=retry_number, base_delay_seconds=2.0)
 
     assert delay_seconds == expected_delay_seconds
+
+
+class ScoreModelRejectsFirstOutput:
+    """Stands in for the conversion check: the score model rejects only the first output."""
+
+    def __init__(self) -> None:
+        self.check_count = 0
+
+    def __call__(self, output: object) -> None:
+        del output  # what is checked does not matter here
+        self.check_count += 1
+        if self.check_count == 1:
+            message = "the score model rejects the output (InvalidDomainValueError)"
+            raise UnconvertibleAiOutputError(message)
+
+
+async def test_output_the_score_model_rejects_is_retried_as_invalid_output(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        "app.llm.transcription.stage.require_ai_output_converts", ScoreModelRejectsFirstOutput()
+    )
+    client = ScriptedLlmClient(outcomes=[valid_response(), valid_response()])
+    request = page_request(budget=roomy_budget(), settings=stage_settings())
+
+    stored = await run_transcription_stage(request=request, client=client)
+
+    assert len(client.requests) == 2
+    assert len(stored.output.measures) == 1
+
+
+async def test_output_the_score_model_rejects_on_the_last_attempt_is_invalid_output(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        "app.llm.transcription.stage.require_ai_output_converts", ScoreModelRejectsFirstOutput()
+    )
+    client = ScriptedLlmClient(outcomes=[valid_response()])
+    request = page_request(budget=roomy_budget(), settings=stage_settings(max_attempts=1))
+
+    with pytest.raises(InvalidLlmOutputError, match="score model"):
+        await run_transcription_stage(request=request, client=client)
