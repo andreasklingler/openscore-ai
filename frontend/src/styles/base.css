@@ -13,14 +13,15 @@
   /* Light only until dark mode gets its own token values. */
   color-scheme: light;
   background-color: var(--color-ground);
+}
+
+/* The root font size stays the browser's, so rem follows the user's setting. */
+body {
   color: var(--color-text);
   font-family: var(--font-body);
   font-size: var(--text-md);
   font-weight: var(--font-weight-regular);
   line-height: var(--line-height-text);
-}
-
-body {
   display: flex;
   justify-content: center;
   margin: 0;

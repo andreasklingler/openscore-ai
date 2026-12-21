@@ -4,7 +4,8 @@
  *
  * Only declaration values are scanned, so a selector such as `.white-space`
  * never counts. `transparent`, `currentColor`, `inherit` and `color-mix()` of
- * tokens are allowed.
+ * tokens are allowed. Only innermost `{}` blocks are read, so declarations
+ * before a nested rule (CSS nesting) are not scanned; the app does not use nesting.
  */
 
 const CSS_NAMED_COLORS: ReadonlySet<string> = new Set([
