@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from fractions import Fraction
 from typing import assert_never
 
-from app.domain.score.events import Event, Note, Rest
+from app.domain.score.events import Chord, Event, Note, Rest, notes_and_rests_of_event
 from app.domain.score.measure import Voice
 from app.domain.score.score import Part
 from app.domain.score.score_position import MEASURE_START, ScorePosition
@@ -22,7 +22,7 @@ class TimedEvent:
     """An event with its place and length in time.
 
     Attributes:
-        event: The note or rest itself.
+        event: The note, rest or chord itself.
         position: Where the event starts.
         length: How long the event lasts, as a fraction of a whole note. A full-measure rest
             lasts the measure's length; with no time signature in force it falls back to its
@@ -93,7 +93,8 @@ class TimedVoiceLine:
         for position_in_line, voice_in_measure in enumerate(self.measures):
             if timed_event in voice_in_measure.events:
                 return position_in_line
-        message = f"event {timed_event.event.element_id} is not in voice line {self.voice_number}"
+        first_element = notes_and_rests_of_event(timed_event.event)[0]
+        message = f"event {first_element.element_id} is not in voice line {self.voice_number}"
         raise ValueError(message)
 
     def _first_event_of_next_measure(self, position_in_line: int) -> TimedEvent | None:
@@ -151,7 +152,7 @@ def _timed_voice_in_measure(
 
 def _event_length(*, event: Event, time_signature: TimeSignature | None) -> Fraction:
     match event:
-        case Note():
+        case Note() | Chord():
             return event.duration.length()
         case Rest():
             return _rest_length(rest=event, time_signature=time_signature)

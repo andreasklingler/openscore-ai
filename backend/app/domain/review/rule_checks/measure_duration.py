@@ -19,7 +19,13 @@ from app.domain.review.rule_checks.descriptions import (
     describe_reading,
     describe_time_signature,
 )
-from app.domain.score.events import Note, Rest
+from app.domain.score.events import (
+    Chord,
+    Note,
+    Rest,
+    alternatives_that_can_replace,
+    notes_and_rests_of_event,
+)
 from app.domain.score.measure import Measure
 from app.domain.score.provenance import EventReading, NoteReading, RestReading
 from app.domain.score.score_position import MEASURE_START, ScorePosition
@@ -128,7 +134,7 @@ def _fit_of_timed_event(timed_event: TimedEvent) -> _EventFit:
     """The timed length already counts a full-measure rest as the whole measure."""
     event = timed_event.event
     match event:
-        case Note():
+        case Note() | Chord():
             return _EventFit(length=timed_event.length, is_full_measure_rest=False)
         case Rest():
             return _EventFit(length=timed_event.length, is_full_measure_rest=event.is_full_measure)
@@ -149,26 +155,28 @@ def _fit_of_reading(*, reading: EventReading, measure_length: Fraction) -> _Even
 
 
 def _replacements_that_fit(voice_to_check: _VoiceToCheck) -> list[ReplaceEvent]:
-    """Try every alternative reading of every event in place of that event."""
+    """Try every alternative reading of every note and rest in place of its event."""
     measure_length = voice_to_check.time_signature.measure_length()
     events = voice_to_check.voice_in_measure.events
     current_fits = [_fit_of_timed_event(timed_event) for timed_event in events]
     replacements: list[ReplaceEvent] = []
     for event_position, timed_event in enumerate(events):
-        for alternative in timed_event.event.provenance.alternative_readings:
-            alternative_fit = _fit_of_reading(
-                reading=alternative.reading, measure_length=measure_length
-            )
-            fits_with_alternative = list(current_fits)
-            fits_with_alternative[event_position] = alternative_fit
-            mismatch_with_alternative = _mismatch_of_event_fits(
-                event_fits=fits_with_alternative, measure_length=measure_length
-            )
-            if mismatch_with_alternative is None:
-                replacement = ReplaceEvent(
-                    element_id=timed_event.event.element_id, replacement=alternative.reading
+        for element in notes_and_rests_of_event(timed_event.event):
+            alternatives = alternatives_that_can_replace(element=element, event=timed_event.event)
+            for alternative in alternatives:
+                alternative_fit = _fit_of_reading(
+                    reading=alternative.reading, measure_length=measure_length
                 )
-                replacements.append(replacement)
+                fits_with_alternative = list(current_fits)
+                fits_with_alternative[event_position] = alternative_fit
+                mismatch_with_alternative = _mismatch_of_event_fits(
+                    event_fits=fits_with_alternative, measure_length=measure_length
+                )
+                if mismatch_with_alternative is None:
+                    replacement = ReplaceEvent(
+                        element_id=element.element_id, replacement=alternative.reading
+                    )
+                    replacements.append(replacement)
     return replacements
 
 

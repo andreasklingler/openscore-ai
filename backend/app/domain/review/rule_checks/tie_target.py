@@ -12,7 +12,7 @@ from app.domain.review.issue_id import issue_id_for_element
 from app.domain.review.issues import IssueLevel, ReviewIssue, SuggestedFix
 from app.domain.review.rule_checks.check_context import CheckContext, PartViews
 from app.domain.review.rule_checks.descriptions import describe_pitch
-from app.domain.score.events import Note, Rest
+from app.domain.score.events import Chord, Note, Rest, notes_and_rests_of_event
 from app.domain.score.views.timed_events import TimedEvent, TimedVoiceLine
 
 TIE_TARGET_CHECK_NAME = "tie_target"
@@ -92,7 +92,8 @@ def _is_next_to_failed_page(
 
 def _page_number_where_tie_lands(*, part_views: PartViews, tied_note: _TiedNote) -> int | None:
     if tied_note.next_timed_event is not None:
-        return tied_note.next_timed_event.event.provenance.page_number
+        next_elements = notes_and_rests_of_event(tied_note.next_timed_event.event)
+        return next_elements[0].provenance.page_number
     next_measure_index = tied_note.timed_note.position.measure_index + 1
     measures = part_views.part.measures
     if next_measure_index >= len(measures):
@@ -115,6 +116,13 @@ def _tie_problem(tied_note: _TiedNote) -> str | None:
             return (
                 f"This {describe_pitch(tied_note.note.pitch)} is tied to a "
                 f"{describe_pitch(next_event.pitch)}. A tie only joins notes of the same pitch."
+            )
+        case Chord():
+            if any(note.pitch == tied_note.note.pitch for note in next_event.notes):
+                return None
+            return (
+                f"This {describe_pitch(tied_note.note.pitch)} is tied to a chord without that "
+                "pitch. A tie only joins notes of the same pitch."
             )
         case _:
             assert_never(next_event)

@@ -2,7 +2,7 @@ import pytest
 
 from app.domain.pages import PageStaff
 from app.domain.score.duration import Duration, NoteValue
-from app.domain.score.events import Note, Rest
+from app.domain.score.events import Chord, Note, Rest
 from app.domain.score.pitch import Pitch, Step
 from app.domain.score.provenance import (
     AlternativeReading,
@@ -65,7 +65,8 @@ def test_event_ids_count_events_in_voice_one() -> None:
 
     staff = converted_staff(output=output, page_number=3)
 
-    event_ids = [event.element_id for event in staff.measures[1].voices[0].events]
+    events = staff.measures[1].voices[0].events
+    event_ids = [event.element_id for event in events if not isinstance(event, Chord)]
     assert event_ids == ["P1-pg3-m2-v1-e1", "P1-pg3-m2-v1-e2"]
 
 
@@ -135,7 +136,9 @@ def test_alternatives_become_alternative_readings() -> None:
 
     staff = converted_staff(output=output, page_number=1)
 
-    readings = staff.measures[0].voices[0].events[0].provenance.alternative_readings
+    event = staff.measures[0].voices[0].events[0]
+    assert not isinstance(event, Chord)
+    readings = event.provenance.alternative_readings
     assert readings == (
         AlternativeReading(
             reading=NoteReading(

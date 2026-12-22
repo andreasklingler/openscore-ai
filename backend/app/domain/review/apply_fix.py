@@ -18,7 +18,7 @@ from app.domain.review.edits import (
 )
 from app.domain.review.issues import SuggestedFix
 from app.domain.score.element_id import ElementId
-from app.domain.score.events import Event, Note, Rest
+from app.domain.score.events import Chord, Event, Note, Rest, notes_and_rests_of_event
 from app.domain.score.measure import Measure, Voice
 from app.domain.score.provenance import EventReading, NoteReading, Provenance, RestReading
 from app.domain.score.score import Part, Score
@@ -70,13 +70,13 @@ def apply_score_edit(*, score: Score, edit: ScoreEdit) -> Score:
     """
     match edit:
         case ReplaceEvent():
-            old_event = _find_event(score=score, element_id=edit.element_id)
-            new_event = _event_from_reading(old_event=old_event, reading=edit.replacement)
-            return _score_with_event_replaced(score=score, new_event=new_event)
+            old_element = _find_note_or_rest(score=score, element_id=edit.element_id)
+            new_element = _element_from_reading(old_element=old_element, reading=edit.replacement)
+            return _score_with_element_replaced(score=score, new_element=new_element)
         case RemoveTie():
-            old_event = _find_event(score=score, element_id=edit.element_id)
-            new_event = _event_without_tie(old_event)
-            return _score_with_event_replaced(score=score, new_event=new_event)
+            old_element = _find_note_or_rest(score=score, element_id=edit.element_id)
+            new_element = _element_without_tie(old_element)
+            return _score_with_element_replaced(score=score, new_element=new_element)
         case SetPrintedKeySignature():
             old_measure = _find_measure(score=score, element_id=edit.element_id)
             new_measure = replace(old_measure, printed_key_signature=edit.key_signature)
@@ -92,10 +92,11 @@ def apply_score_edit(*, score: Score, edit: ScoreEdit) -> Score:
 # Step 1: find the target.
 
 
-def _find_event(*, score: Score, element_id: ElementId) -> Event:
+def _find_note_or_rest(*, score: Score, element_id: ElementId) -> Note | Rest:
     for event in _all_events(score):
-        if event.element_id == element_id:
-            return event
+        for element in notes_and_rests_of_event(event):
+            if element.element_id == element_id:
+                return element
     message = f"no note or rest with id {element_id!r} in the score"
     raise StaleEditError(message)
 
@@ -122,13 +123,13 @@ def _all_events(score: Score) -> Iterator[Event]:
 # Step 2: build the changed element.
 
 
-def _event_from_reading(*, old_event: Event, reading: EventReading) -> Event:
-    """The new event keeps the old id, page and box; the user confirmed it, so confidence is 1."""
-    confirmed_provenance = _confirmed_provenance(old_event.provenance)
+def _element_from_reading(*, old_element: Note | Rest, reading: EventReading) -> Note | Rest:
+    """Keep the old id, page and box; the user confirmed it, so confidence is 1."""
+    confirmed_provenance = _confirmed_provenance(old_element.provenance)
     match reading:
         case NoteReading():
             return Note(
-                element_id=old_event.element_id,
+                element_id=old_element.element_id,
                 pitch=reading.pitch,
                 duration=reading.duration,
                 tied_to_next=reading.tied_to_next,
@@ -136,7 +137,7 @@ def _event_from_reading(*, old_event: Event, reading: EventReading) -> Event:
             )
         case RestReading():
             return Rest(
-                element_id=old_event.element_id,
+                element_id=old_element.element_id,
                 duration=reading.duration,
                 is_full_measure=reading.is_full_measure,
                 provenance=confirmed_provenance,
@@ -153,15 +154,15 @@ def _confirmed_provenance(old_provenance: Provenance) -> Provenance:
     return replace(old_provenance, confidence=CONFIRMED_CONFIDENCE, alternative_readings=())
 
 
-def _event_without_tie(event: Event) -> Event:
-    match event:
+def _element_without_tie(element: Note | Rest) -> Note:
+    match element:
         case Note():
-            return replace(event, tied_to_next=False)
+            return replace(element, tied_to_next=False)
         case Rest():
-            message = f"cannot remove a tie from rest {event.element_id!r}"
+            message = f"cannot remove a tie from rest {element.element_id!r}"
             raise StaleEditError(message)
         case _:
-            assert_never(event)
+            assert_never(element)
 
 
 def _measure_with_printed_clef_set(*, measure: Measure, edit: SetPrintedClef) -> Measure:
@@ -184,33 +185,68 @@ def _measure_with_printed_clef_set(*, measure: Measure, edit: SetPrintedClef) ->
 # Step 3: rebuild the score with the changed element. Ids are unique, so at most one matches.
 
 
-def _score_with_event_replaced(*, score: Score, new_event: Event) -> Score:
+def _score_with_element_replaced(*, score: Score, new_element: Note | Rest) -> Score:
     new_parts = tuple(
-        _part_with_event_replaced(part=part, new_event=new_event) for part in score.parts
+        _part_with_element_replaced(part=part, new_element=new_element) for part in score.parts
     )
     return replace(score, parts=new_parts)
 
 
-def _part_with_event_replaced(*, part: Part, new_event: Event) -> Part:
+def _part_with_element_replaced(*, part: Part, new_element: Note | Rest) -> Part:
     new_measures = tuple(
-        _measure_with_event_replaced(measure=measure, new_event=new_event)
+        _measure_with_element_replaced(measure=measure, new_element=new_element)
         for measure in part.measures
     )
     return replace(part, measures=new_measures)
 
 
-def _measure_with_event_replaced(*, measure: Measure, new_event: Event) -> Measure:
+def _measure_with_element_replaced(*, measure: Measure, new_element: Note | Rest) -> Measure:
     new_voices = tuple(
-        _voice_with_event_replaced(voice=voice, new_event=new_event) for voice in measure.voices
+        _voice_with_element_replaced(voice=voice, new_element=new_element)
+        for voice in measure.voices
     )
     return replace(measure, voices=new_voices)
 
 
-def _voice_with_event_replaced(*, voice: Voice, new_event: Event) -> Voice:
+def _voice_with_element_replaced(*, voice: Voice, new_element: Note | Rest) -> Voice:
     new_events = tuple(
-        new_event if event.element_id == new_event.element_id else event for event in voice.events
+        _event_with_element_replaced(event=event, new_element=new_element) for event in voice.events
     )
     return replace(voice, events=new_events)
+
+
+def _event_with_element_replaced(*, event: Event, new_element: Note | Rest) -> Event:
+    element_ids = [element.element_id for element in notes_and_rests_of_event(event)]
+    if new_element.element_id not in element_ids:
+        return event
+    match event:
+        case Note() | Rest():
+            return new_element
+        case Chord():
+            return _chord_with_element_replaced(chord=event, new_element=new_element)
+        case _:
+            assert_never(event)
+
+
+def _chord_with_element_replaced(*, chord: Chord, new_element: Note | Rest) -> Chord:
+    """A chord has one duration, so the new note gives its duration to the other notes.
+
+    A rest is rejected: replacing the whole chord would delete notes the fix does not name.
+    """
+    match new_element:
+        case Rest():
+            message = f"a rest cannot replace {new_element.element_id!r}, one note of a chord"
+            raise StaleEditError(message)
+        case Note():
+            notes = tuple(
+                new_element
+                if note.element_id == new_element.element_id
+                else replace(note, duration=new_element.duration)
+                for note in chord.notes
+            )
+            return Chord(notes=notes)
+        case _:
+            assert_never(new_element)
 
 
 def _score_with_measure_replaced(*, score: Score, new_measure: Measure) -> Score:

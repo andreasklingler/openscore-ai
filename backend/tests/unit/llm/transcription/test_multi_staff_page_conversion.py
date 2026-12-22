@@ -2,6 +2,7 @@ import pytest
 from pydantic import JsonValue
 
 from app.domain.measure_columns import PADDED_MEASURE_CONFIDENCE
+from app.domain.score.events import Chord
 from app.domain.score.provenance import BoundingBox, ProvenanceOrigin
 from app.llm.transcription.multi_staff_page_conversion import (
     multi_staff_page_from_ai_output,
@@ -85,6 +86,7 @@ def test_event_ids_follow_the_measure_column() -> None:
     page = multi_staff_page_from_ai_output(output=output, page_number=3)
 
     event = page.systems[1].staves[1].measures[0].voices[0].events[0]
+    assert not isinstance(event, Chord)
     assert event.element_id == "P2-pg3-m2-v1-e1"
 
 
@@ -165,7 +167,9 @@ def test_measures_and_events_know_their_system() -> None:
     measure = page.systems[1].staves[0].measures[0]
     assert measure.provenance.system_number == 2
     assert measure.provenance.origin == ProvenanceOrigin.READ
-    assert measure.voices[0].events[0].provenance.system_number == 2
+    event = measure.voices[0].events[0]
+    assert not isinstance(event, Chord)
+    assert event.provenance.system_number == 2
 
 
 def test_multi_measure_rest_fills_columns_before_padding() -> None:

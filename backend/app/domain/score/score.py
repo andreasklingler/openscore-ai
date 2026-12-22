@@ -5,10 +5,9 @@ the same measure indexes.
 """
 
 from dataclasses import dataclass
-from typing import assert_never
 
 from app.domain.score.element_id import ElementId, require_valid_element_id
-from app.domain.score.events import Event, Note, Rest
+from app.domain.score.events import notes_and_rests_of_event
 from app.domain.score.instrument import Instrument
 from app.domain.score.measure import FIRST_MEASURE_INDEX, Measure
 from app.domain.score.voice_type import VoiceLineType, VoiceType
@@ -97,7 +96,7 @@ class Score:
 
 
 def element_ids_in_parts(parts: tuple[Part, ...]) -> list[ElementId]:
-    """Return the ids of all parts, measures and events, in score order.
+    """Return the ids of all parts, measures, notes and rests, in score order.
 
     Args:
         parts: The parts to collect ids from.
@@ -118,15 +117,5 @@ def _element_ids_in_measure_events(measure: Measure) -> list[ElementId]:
     element_ids: list[ElementId] = []
     for voice in measure.voices:
         for event in voice.events:
-            element_ids.extend(_element_ids_in_event(event))
+            element_ids.extend(element.element_id for element in notes_and_rests_of_event(event))
     return element_ids
-
-
-def _element_ids_in_event(event: Event) -> list[ElementId]:
-    match event:
-        case Note():
-            return [event.element_id]
-        case Rest():
-            return [event.element_id]
-        case _:
-            assert_never(event)

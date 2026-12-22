@@ -12,7 +12,7 @@ from app.domain.review.edits import (
 from app.domain.review.issues import SuggestedFix
 from app.domain.score.duration import Duration, NoteValue
 from app.domain.score.element_id import ElementId, element_id_from_text
-from app.domain.score.events import Note, Rest
+from app.domain.score.events import Chord, Note, Rest
 from app.domain.score.measure import Measure, Voice
 from app.domain.score.pitch import Pitch, Step
 from app.domain.score.provenance import (
@@ -88,7 +88,8 @@ def first_measure(score: Score) -> Measure:
 
 
 def events_of_first_measure(score: Score) -> tuple[Note | Rest, ...]:
-    return first_measure(score).voices[0].events
+    events = first_measure(score).voices[0].events
+    return tuple(event for event in events if not isinstance(event, Chord))
 
 
 def test_replace_event_with_note_reading_keeps_id_page_and_box() -> None:
