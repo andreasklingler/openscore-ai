@@ -11,7 +11,10 @@ from app.llm.stage_call import StageAnswer
 from app.llm.survey.output_schema import SURVEY_SCHEMA_VERSION, SheetSurveyOutput
 from app.llm.survey.settings import SurveySettings
 from app.llm.survey.stage import SURVEY_PROMPT_VERSION, survey_output_from_text
-from app.llm.transcription.stored_results import reasoning_effort_name
+from app.llm.transcription.stored_results import (
+    StoredResultMismatchError,
+    reasoning_effort_name,
+)
 
 
 def survey_cache_key(
@@ -43,7 +46,11 @@ def survey_record_from_answer(
     Args:
         cache_key: The key of the request that was answered.
         answer: The stage's answer to exactly that request.
+
+    Raises:
+        StoredResultMismatchError: If another provider, model or prompt version answered.
     """
+    _require_answer_matches_key(cache_key=cache_key, answer=answer)
     provenance = answer.provenance
     return SurveyRecord(
         cache_key=cache_key,
@@ -76,3 +83,18 @@ def survey_answer_from_record(*, record: SurveyRecord) -> StageAnswer[SheetSurve
         call_duration_seconds=record.call_duration_seconds,
     )
     return StageAnswer(output=survey_output_from_text(record.output_json), provenance=provenance)
+
+
+def _require_answer_matches_key(
+    *, cache_key: SurveyCacheKey, answer: StageAnswer[SheetSurveyOutput]
+) -> None:
+    """Raise `StoredResultMismatchError` if the answer was not asked for with this key.
+
+    The temperature and reasoning effort are not in the provenance, so they cannot be compared.
+    """
+    provenance = answer.provenance
+    answered_by = (provenance.provider.value, provenance.model, provenance.prompt_version)
+    asked_for = (cache_key.provider, cache_key.model, cache_key.prompt_version)
+    if answered_by != asked_for:
+        message = f"The survey answer by {answered_by} does not match the key for {asked_for}."
+        raise StoredResultMismatchError(message)

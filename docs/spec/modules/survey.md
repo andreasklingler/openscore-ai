@@ -49,7 +49,8 @@ flowchart TD
   stored answer costs nothing.
 - **Retries** follow the rules of the
   [transcription stage](transcription.md#transcription-stage): timeouts,
-  provider errors and invalid output are tried again with doubling waits;
+  connection and server errors, rate limits and invalid output are tried again
+  with doubling waits;
   refusals, rejected requests and truncated output are raised at once. The
   service passes the errors on; what a failed survey means for the job is the
   caller's decision (WP53).
@@ -80,11 +81,14 @@ effort. The row holds the validated AI output as JSON text, the call time, the
 tokens and the duration of the successful attempt.
 
 - The AI output is stored, not the `SheetSurvey`, so a fix in the conversion
-  needs no new paid call. It is validated again when read.
+  needs no new paid call. It is validated again when read; one that no longer
+  fits the schema fails that page until the schema version, prompt version or
+  settings change.
 - The primary key is the canonical JSON text of the key (`survey_key_text`),
   as for [transcriptions](transcription.md#what-is-stored).
 - Invalid output is never stored. If two runs survey the same page at once, the
-  first answer stored is kept.
+  first answer stored is kept, and both runs return it. So the key in the
+  result always leads to the survey in the result.
 
 ## From the AI output to the survey
 
@@ -171,4 +175,6 @@ The fields per staff are explained in
 
 - The [transcription stage](transcription.md#transcription-stage) has its own
   copy of the retry loop. It moves onto `llm/stage_call.py` in a refactor PR of
-  its own once the pipeline switch (WP37) is merged.
+  its own once the pipeline switch (WP37) is merged. The same PR moves what both
+  stages share out of `llm/transcription/`: `SheetBudget`, the reasoning effort
+  helpers and `StoredResultMismatchError`.

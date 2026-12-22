@@ -125,11 +125,12 @@ class OvertakenLlmClient:
         return survey_response()
 
 
-async def test_answer_another_run_stored_first_is_kept(
+async def test_answer_another_run_stored_first_is_kept_and_returned(
     session_factory: sessionmaker[Session],
 ) -> None:
     other_service = SheetSurveyService(
-        client=ScriptedLlmClient(outcomes=[survey_response()]), session_factory=session_factory
+        client=ScriptedLlmClient(outcomes=[survey_response(voice_type="alto")]),
+        session_factory=session_factory,
     )
     overtaken_client = OvertakenLlmClient(other_service=other_service)
     service = SheetSurveyService(client=overtaken_client, session_factory=session_factory)
@@ -138,5 +139,7 @@ async def test_answer_another_run_stored_first_is_kept(
     later_result = await service.survey_page(request=survey_request(budget=roomy_budget()))
 
     assert len(overtaken_client.requests) == 1
+    assert overtaken_result.survey.staves[0].performers[0].voice_type is VoiceType.ALTO
     assert overtaken_result.from_stored_answer is False
+    assert later_result.survey == overtaken_result.survey
     assert later_result.from_stored_answer is True

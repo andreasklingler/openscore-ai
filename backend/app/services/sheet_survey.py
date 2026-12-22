@@ -36,8 +36,8 @@ class PageSurveyResult:
         survey: What is on the page.
         cache_key: The key the answer is stored under, so a job can refer to it.
         provenance: The call that made the answer, with its tokens and duration, whether this
-            run made it or an earlier one.
-        from_stored_answer: Whether the answer came from the store instead of a new call.
+            run made it or another one.
+        from_stored_answer: Whether a stored answer was found, so that no call was made.
     """
 
     survey: SheetSurvey
@@ -76,8 +76,8 @@ class SheetSurveyService:
         )
         stored_answer = self._find_stored_answer(cache_key)
         if stored_answer is None:
-            answer = await run_survey_stage(request=request, client=self._client)
-            self._store_answer(cache_key=cache_key, answer=answer)
+            new_answer = await run_survey_stage(request=request, client=self._client)
+            answer = self._store_answer(cache_key=cache_key, new_answer=new_answer)
         else:
             answer = stored_answer
         from_stored_answer = stored_answer is not None
@@ -105,19 +105,24 @@ class SheetSurveyService:
         return survey_answer_from_record(record=record)
 
     def _store_answer(
-        self, *, cache_key: SurveyCacheKey, answer: StageAnswer[SheetSurveyOutput]
-    ) -> None:
-        """Store a new answer in its own committed transaction.
+        self, *, cache_key: SurveyCacheKey, new_answer: StageAnswer[SheetSurveyOutput]
+    ) -> StageAnswer[SheetSurveyOutput]:
+        """Store a new answer in its own committed transaction and return the one now stored.
 
-        If another run stored an answer under the same key first, that one is kept: both answer
-        the same request.
+        If another run stored an answer under the same key first, that one is kept and returned,
+        so the survey a caller works with is always the one its key leads to.
         """
-        record = survey_record_from_answer(cache_key=cache_key, answer=answer)
+        new_record = survey_record_from_answer(cache_key=cache_key, answer=new_answer)
         with self._session_factory() as session:
+            repository = StoredSurveyRepository(session=session)
             try:
-                StoredSurveyRepository(session=session).save_survey(record)
+                repository.save_survey(new_record)
             except SurveyAlreadyStoredError:
                 session.rollback()
-                logger.info("Another run stored this survey first; it is kept")
-                return
+                first_record = repository.find_survey(cache_key)
+                if first_record is None:
+                    raise
+                logger.info("Another run stored this survey first; it is used")
+                return survey_answer_from_record(record=first_record)
             session.commit()
+        return new_answer

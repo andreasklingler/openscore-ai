@@ -16,16 +16,17 @@ from tests.unit.llm.survey.sample_outputs import (
 )
 
 SURVEYED_AT = datetime(2026, 12, 21, 21, 30, tzinfo=UTC)
-SAMPLE_SURVEY_JSON = json.dumps(
-    sample_survey_output(
-        staves=[
-            sample_survey_staff(
-                staff_number=1, performers=[sample_voice_performer(voice_type="soprano")]
-            )
-        ]
+
+
+def sample_survey_json(*, voice_type: str) -> str:
+    """A valid answer: one staff, sung by one voice."""
+    staff = sample_survey_staff(
+        staff_number=1, performers=[sample_voice_performer(voice_type=voice_type)]
     )
-)
-"""A valid answer: one staff, sung by the soprano."""
+    return json.dumps(sample_survey_output(staves=[staff]))
+
+
+SAMPLE_SURVEY_JSON = sample_survey_json(voice_type="soprano")
 
 
 def sample_survey_settings(*, max_attempts: int = 3) -> SurveySettings:
@@ -62,5 +63,5 @@ def sample_survey_record() -> SurveyRecord:
     )
 
 
-def survey_response() -> LlmResponse:
-    return LlmResponse(output_text=SAMPLE_SURVEY_JSON, usage=SCRIPTED_USAGE)
+def survey_response(*, voice_type: str = "soprano") -> LlmResponse:
+    return LlmResponse(output_text=sample_survey_json(voice_type=voice_type), usage=SCRIPTED_USAGE)
