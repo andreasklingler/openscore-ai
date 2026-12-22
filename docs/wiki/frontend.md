@@ -56,7 +56,7 @@ flowchart TD
 | Loading and polling during a retry | [`useReviewState`](../../frontend/src/features/review/useReviewData.ts), [`useRenderedScore`](../../frontend/src/features/review/useReviewData.ts) |
 | Layout and wiring | [`ReviewWorkspace`](../../frontend/src/features/review/ReviewWorkspace.tsx) |
 | Selected issue | [`useIssueSelection`](../../frontend/src/features/review/useIssueSelection.ts) |
-| What to highlight | [`pageHighlightOfIssue`](../../frontend/src/features/review/issueHighlights.ts), [`scoreHighlightIdOfIssue`](../../frontend/src/features/review/issueHighlights.ts) |
+| What to highlight | [`pageHighlightOfIssue`](../../frontend/src/features/review/issueHighlights.ts), [`scoreHighlightIdsOfIssue`](../../frontend/src/features/review/issueHighlights.ts) |
 | Drawing the score in the browser | [`renderMusicXmlAsSvgPages`](../../frontend/src/features/review/verovioScoreRenderer.ts) |
 | Accept, keep, retry, finish | [`useReviewActions`](../../frontend/src/features/review/useReviewActions.ts), [api/review.ts](../../frontend/src/api/review.ts) |
 | Keyboard shortcuts | [reviewShortcuts.ts](../../frontend/src/features/review/reviewShortcuts.ts) |
