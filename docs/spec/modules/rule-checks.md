@@ -190,6 +190,28 @@ does:
 
 An empty voice gets no fix.
 
+## Pre-correction
+
+Added with WP81, at Andreas's request (2026-12-22). It is the one exception to
+"the app never changes a note on its own": a bar that does not add up is never
+valid, so showing it as read helps nobody.
+
+- `pre_correct_bars(score)` (`domain/review/pre_correction.py`) runs after
+  assembly, on the first reading and on every page retry. It applies the best
+  [duration fix](#duration-fixes) to each voice that has one and cannot be
+  right as read. Changed notes keep their confidence: nobody confirmed them.
+- The voice keeps what was read in `Voice.events_as_read`, stored as an
+  optional field. An accepted change to one of its notes is made there too.
+- `check_measure_duration` flags every such voice with the same issue id as a
+  mismatch, `is_pre_corrected`, and says what was changed and what was read.
+  Its fixes are the other ranked ways and "Restore what was read"
+  (`RestoreReadEvents`, followed by the other way's edits).
+- Keep confirms the correction. Because the id is the same, a decided bar gets
+  no further duration issue, also after restoring what was read.
+- On a page retry, a voice with a decided duration issue is taken over from
+  the last score version (`keep_decided_bars`), and those decisions are not
+  replayed, so a changed ranking cannot alter it.
+
 ## Decisions and re-checks
 
 ```mermaid

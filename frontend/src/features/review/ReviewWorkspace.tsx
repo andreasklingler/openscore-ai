@@ -79,7 +79,8 @@ export function ReviewWorkspace({ job, reviewState }: ReviewWorkspaceProps) {
       return
     }
     const { canAccept, canKeep } = availableIssueActions(selectedIssue)
-    if (shortcut === 'accept' && canAccept) {
+    // A corrected bar has nothing left to accept: keeping it is the confirmation.
+    if (shortcut === 'accept' && canAccept && selectedIssue.is_pre_corrected !== true) {
       decideSelectedIssue('accept')
     }
     if (shortcut === 'keep' && canKeep) {

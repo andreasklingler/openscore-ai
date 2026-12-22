@@ -14,6 +14,7 @@ from app.domain.review.edits import (
     RemoveEvent,
     RemoveTie,
     ReplaceEvent,
+    RestoreReadEvents,
     ScoreEdit,
     SetPrintedClef,
     SetPrintedKeySignature,
@@ -94,6 +95,10 @@ def apply_score_edit(*, score: Score, edit: ScoreEdit) -> Score:
         case RemoveEvent():
             _find_note_or_rest(score=score, element_id=edit.element_id)
             return _score_without_event(score=score, element_id=edit.element_id)
+        case RestoreReadEvents():
+            old_measure = _find_measure(score=score, element_id=edit.element_id)
+            new_measure = _measure_with_read_events(measure=old_measure, edit=edit)
+            return _score_with_measure_replaced(score=score, new_measure=new_measure)
         case _:
             assert_never(edit)
 
@@ -217,6 +222,21 @@ def _measure_with_rest_appended(*, score: Score, measure: Measure, edit: AppendR
     return replace(measure, voices=new_voices)
 
 
+def _measure_with_read_events(*, measure: Measure, edit: RestoreReadEvents) -> Measure:
+    new_voices: list[Voice] = []
+    restored_count = 0
+    for voice in measure.voices:
+        if voice.voice_number == edit.voice_number and voice.events_as_read is not None:
+            new_voices.append(replace(voice, events=voice.events_as_read, events_as_read=None))
+            restored_count += 1
+        else:
+            new_voices.append(voice)
+    if restored_count == 0:
+        message = f"voice {edit.voice_number} of {measure.element_id!r} was not corrected"
+        raise StaleEditError(message)
+    return replace(measure, voices=tuple(new_voices))
+
+
 def _score_without_event(*, score: Score, element_id: ElementId) -> Score:
     new_parts = tuple(
         replace(
@@ -277,7 +297,14 @@ def _voice_with_element_replaced(*, voice: Voice, new_element: Note | Rest) -> V
     new_events = tuple(
         _event_with_element_replaced(event=event, new_element=new_element) for event in voice.events
     )
-    return replace(voice, events=new_events)
+    new_events_as_read = None
+    if voice.events_as_read is not None:
+        # The change holds also after the automatic correction of the bar is undone.
+        new_events_as_read = tuple(
+            _event_with_element_replaced(event=event, new_element=new_element)
+            for event in voice.events_as_read
+        )
+    return replace(voice, events=new_events, events_as_read=new_events_as_read)
 
 
 def _event_with_element_replaced(*, event: Event, new_element: Note | Rest) -> Event:

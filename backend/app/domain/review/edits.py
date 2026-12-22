@@ -131,7 +131,33 @@ class RemoveEvent:
         require_valid_element_id(self.element_id)
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class RestoreReadEvents:
+    """Undo the automatic correction of one voice: put back the notes and rests as read.
+
+    Attributes:
+        element_id: The measure.
+        voice_number: The voice of the measure, counted from 1.
+    """
+
+    element_id: ElementId
+    voice_number: int
+
+    def __post_init__(self) -> None:
+        """Check the element id format and the voice number."""
+        require_valid_element_id(self.element_id)
+        require_at_least(
+            field_name="voice_number", value=self.voice_number, minimum=FIRST_VOICE_NUMBER
+        )
+
+
 type ScoreEdit = (
-    ReplaceEvent | RemoveTie | SetPrintedKeySignature | SetPrintedClef | AppendRest | RemoveEvent
+    ReplaceEvent
+    | RemoveTie
+    | SetPrintedKeySignature
+    | SetPrintedClef
+    | AppendRest
+    | RemoveEvent
+    | RestoreReadEvents
 )
 """One change to a score. New fix kinds join this union."""

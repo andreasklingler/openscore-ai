@@ -41,6 +41,7 @@ classDiagram
         voice_number
         staff_number = 1
         events
+        events_as_read?
     }
     Score *-- Part
     Part *-- Measure

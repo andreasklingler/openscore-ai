@@ -231,6 +231,9 @@ flowchart TD
   (Andreas, 2026-12-20). Old score versions are still kept.
 - "Finish review" is allowed with open issues left. They stay as transcribed,
   the same as "keep".
+- A [pre-corrected bar](rule-checks.md#pre-correction) is exported as
+  corrected, also where the user never looked at it. The review marks it
+  "Corrected automatically": it offers Keep and the other readings, not Accept.
 - If a page is still failed, the screen warns that it will be missing from
   the export, and asks to confirm.
 - After finishing, decisions and retries answer 409; the job is exported from

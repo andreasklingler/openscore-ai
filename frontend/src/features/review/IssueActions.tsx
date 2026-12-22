@@ -14,6 +14,21 @@ type IssueActionsProps = {
 }
 
 /**
+ * The fixes with their own "Instead" button. Where the score already holds a correction, that
+ * is every offered fix, the suggested one too; else only the ones besides it.
+ */
+function fixesOfferedInstead(issue: ReviewIssueResponse) {
+  const otherFixes = (issue.other_fix_descriptions ?? []).map((description, position) => ({
+    description,
+    fixIndex: position + 1,
+  }))
+  if (issue.is_pre_corrected !== true || issue.fix_description === null) {
+    return otherFixes
+  }
+  return [{ description: issue.fix_description, fixIndex: 0 }, ...otherFixes]
+}
+
+/**
  * The buttons for the current issue: Accept, one per other offered fix, and Keep; or Retry page
  * for a page issue.
  */
@@ -26,9 +41,11 @@ export function IssueActions({
   onRetryPage,
 }: IssueActionsProps) {
   const { canAccept, canKeep, pageNumberToRetry } = availableIssueActions(issue)
+  const isPreCorrected = issue.is_pre_corrected === true
+  const otherFixes = fixesOfferedInstead(issue)
   return (
     <div className={styles.actions}>
-      {canAccept && (
+      {canAccept && !isPreCorrected && (
         <Button
           variant="primary"
           isMainAction
@@ -40,13 +57,13 @@ export function IssueActions({
         </Button>
       )}
       {canAccept &&
-        issue.other_fix_descriptions?.map((description, position) => (
+        otherFixes.map(({ description, fixIndex }) => (
           <Button
-            key={`${issue.issue_id}-${position}`}
+            key={`${issue.issue_id}-${fixIndex}`}
             variant="secondary"
             isMainAction
             disabled={isDisabled}
-            onClick={() => onAcceptOtherFix(position + 1)}
+            onClick={() => (fixIndex === 0 ? onAccept() : onAcceptOtherFix(fixIndex))}
           >
             Instead: {description}
           </Button>

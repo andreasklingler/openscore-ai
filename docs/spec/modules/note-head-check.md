@@ -6,7 +6,9 @@ The AI sometimes reads a note one line or space too high or too low, and
 handwritten heads often sit half on a line. This review layer measures every
 note head on the page image with plain image analysis (no AI, no cost) and
 flags notes whose head sits elsewhere than their pitch says. It never changes a
-note: the user decides, as for every other issue. Asked for by Andreas after
+note: the user decides, as for every other issue. (The one automatic change in
+the app is the [pre-correction](rule-checks.md#pre-correction) of bars that do
+not add up.) Asked for by Andreas after
 the first test sheets (2026-12-21).
 
 ## Parts

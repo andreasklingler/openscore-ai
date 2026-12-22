@@ -30,6 +30,12 @@ from app.domain.jobs import JobId, JobPage, JobState, PageFailureReason, PageSta
 from app.domain.pages import FailedPage
 from app.domain.part_assignment import PartAssignment
 from app.domain.part_assignment_extension import extended_part_assignment
+from app.domain.review.pre_correction import (
+    is_duration_issue_id,
+    keep_decided_bars,
+    pre_correct_bars,
+)
+from app.domain.review.recorded_decisions import decided_issue_ids
 from app.domain.review.replay import replay_accepted_decisions
 from app.domain.score.score import Score
 from app.domain.validation import InvalidDomainValueError
@@ -184,6 +190,7 @@ class PageRetryRunner:
             part_assignment=part_assignment,
         )
         score = score_with_known_metadata(score=score, knowledge=knowledge)
+        score = pre_correct_bars(score).score
         return _RetriedSheet(score=score, part_assignment=part_assignment)
 
     def _load_other_pages(self, *, page: PageKey, settings: TranscriptionSettings) -> _OtherPages:
@@ -268,11 +275,24 @@ class PageRetryRunner:
         with self._session_factory() as session:
             decision_repository = ReviewDecisionRepository(session=session)
             decisions = decision_repository.list_decisions(job_id)
-            replay = replay_accepted_decisions(score=retried_sheet.score, decisions=decisions)
-            for stale_decision in replay.stale_decisions:
-                decision_repository.delete_decision(job_id=job_id, issue_id=stale_decision.issue_id)
             score_version_repository = ScoreVersionRepository(session=session)
             current_version = score_version_repository.get_current_version(job_id)
+            # A decided bar is taken over as it is; its fix is therefore not replayed.
+            score = keep_decided_bars(
+                score=retried_sheet.score,
+                previous_score=current_version.score,
+                decided_issue_ids=decided_issue_ids(decisions),
+            )
+            replay = replay_accepted_decisions(
+                score=score,
+                decisions=tuple(
+                    decision
+                    for decision in decisions
+                    if not is_duration_issue_id(decision.issue_id)
+                ),
+            )
+            for stale_decision in replay.stale_decisions:
+                decision_repository.delete_decision(job_id=job_id, issue_id=stale_decision.issue_id)
             saved_version = score_version_repository.save_next_version(
                 job_id=job_id, score=replay.score, based_on_version=current_version.version
             )

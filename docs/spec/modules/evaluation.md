@@ -170,6 +170,7 @@ The runner pools the counts for the totals.
 | `measure_count_difference` | transcribed minus answer-key measures | sum of absolute differences |
 | `part_mapping` | systems with every part on the right staff, of all systems ([part mapping](#part-mapping)) | sums |
 | `flagged_issue_count` | issues raised by the rule checks | sum |
+| `corrected_bar_count` | voices of bars [pre-corrected](rule-checks.md#pre-correction) before the comparison, as in the app | sum |
 | `note_head_flags` (planned) | per threshold pair of the [note head check](note-head-check.md#tuning-and-open-points): flagged notes whose pitch differs from the answer key (hits), flagged notes that match (false flags), unflagged notes that differ (misses), over aligned note pairs | sums |
 
 In the pitch accuracy a chord counts like a note: an aligned pair of a chord

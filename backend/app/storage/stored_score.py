@@ -172,6 +172,7 @@ class StoredVoice(StoredModel):
     voice_number: int
     staff_number: int
     events: tuple[StoredEvent, ...]
+    events_as_read: tuple[StoredEvent, ...] | None = Field(default=None, exclude_if=_is_none)
 
 
 class StoredTimeSignature(StoredModel):

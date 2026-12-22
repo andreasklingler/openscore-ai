@@ -377,3 +377,37 @@ def test_without_a_queued_retry_the_next_work_is_the_uploaded_job(harness: Retry
 
 def test_without_any_work_nothing_runs(harness: RetryHarness) -> None:
     assert not harness.worker(llm_client=ScriptedLlmClient()).run_next_work()
+
+
+def test_a_bar_with_a_decided_duration_issue_is_taken_over_from_the_last_version(
+    harness: RetryHarness,
+) -> None:
+    job = harness.job_in_review_with_a_failed_second_page()
+    current_version = harness.current_score_version(job)
+    part = current_version.score.parts[0]
+    emptied_voice = replace(part.measures[0].voices[0], events=())
+    decided_measure = replace(part.measures[0], voices=(emptied_voice,))
+    decided_part = replace(part, measures=(decided_measure, *part.measures[1:]))
+    decided_score = replace(current_version.score, parts=(decided_part,))
+    issue_id = IssueId(f"measure_duration:{FIRST_PAGE_MEASURE_ID}:1")
+    with harness.dependencies.session_factory() as session:
+        ScoreVersionRepository(session=session).save_next_version(
+            job_id=job.id, score=decided_score, based_on_version=current_version.version
+        )
+        keep = RecordedDecision(
+            job_id=job.id,
+            issue_id=issue_id,
+            kind=DecisionKind.KEEP,
+            seen_score_version=current_version.version,
+            produced_score_version=None,
+            accepted_edits=(),
+        )
+        ReviewDecisionRepository(session=session).save_decision(keep)
+        session.commit()
+    harness.queue_retry_of_the_failed_page(job)
+
+    harness.worker(llm_client=ScriptedLlmClient()).run_next_work()
+
+    retried_score = harness.current_score_version(job).score
+    assert retried_score.parts[0].measures[0].voices == (emptied_voice,)
+    assert harness.decided_issue_ids(job) == [issue_id]
