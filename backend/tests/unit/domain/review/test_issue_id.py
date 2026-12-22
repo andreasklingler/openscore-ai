@@ -81,6 +81,11 @@ def test_an_issue_id_is_taken_apart_again() -> None:
         "P1-pg1-m2",
         "1",
     )
+
+
+def test_an_issue_belongs_to_the_check_named_in_full() -> None:
+    issue_id = IssueId("measure_duration:P1-pg1-m2:1")
+
     assert is_issue_of_check(issue_id=issue_id, check_name="measure_duration")
     assert not is_issue_of_check(issue_id=issue_id, check_name="measure")
 

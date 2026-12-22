@@ -135,21 +135,46 @@ def _unconfirmed_note(*, note: Note, read: Note | Rest | None) -> Note:
     return replace(note, provenance=provenance)
 
 
-def _edit_changes_voice(*, edit: ScoreEdit, voice: DurationIssueTarget) -> bool:
+def _edit_changes_voice(*, edit: ScoreEdit, decided_voice: DurationIssueTarget) -> bool:
     """Whether the edit changes this voice; signs printed in the measure are not in it."""
     match edit:
         case AppendRest() | RestoreReadEvents():
-            return (edit.element_id, edit.voice_number) == (voice.measure_id, voice.voice_number)
+            return (edit.element_id, edit.voice_number) == (
+                decided_voice.measure_id,
+                decided_voice.voice_number,
+            )
         case ReplaceEvent() | RemoveTie() | RemoveEvent():
             return is_event_of_voice(
                 element_id=edit.element_id,
-                measure_id=voice.measure_id,
-                voice_number=voice.voice_number,
+                measure_id=decided_voice.measure_id,
+                voice_number=decided_voice.voice_number,
             )
         case SetPrintedKeySignature() | SetPrintedClef():
             return False
         case _:
             assert_never(edit)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _SplitDecisions:
+    """The decided duration voices apart from all other decisions, each in the order made."""
+
+    duration_targets: tuple[DurationIssueTarget, ...]
+    other_decisions: tuple[RecordedDecision, ...]
+
+
+def _split_decisions(decisions: tuple[RecordedDecision, ...]) -> _SplitDecisions:
+    duration_targets: list[DurationIssueTarget] = []
+    other_decisions: list[RecordedDecision] = []
+    for decision in decisions:
+        target = duration_issue_target(decision.issue_id)
+        if target is None:
+            other_decisions.append(decision)
+        else:
+            duration_targets.append(target)
+    return _SplitDecisions(
+        duration_targets=tuple(duration_targets), other_decisions=tuple(other_decisions)
+    )
 
 
 def replay_keeping_decided_bars(
@@ -166,18 +191,11 @@ def replay_keeping_decided_bars(
         previous_score: The version the user last saw.
         decisions: The job's decisions in the order they were made.
     """
-    duration_targets: list[DurationIssueTarget] = []
-    other_decisions: list[RecordedDecision] = []
-    for decision in decisions:
-        target = duration_issue_target(decision.issue_id)
-        if target is None:
-            other_decisions.append(decision)
-        else:
-            duration_targets.append(target)
-    replay = replay_accepted_decisions(score=score, decisions=tuple(other_decisions))
+    split = _split_decisions(decisions)
+    replay = replay_accepted_decisions(score=score, decisions=split.other_decisions)
     kept_score = replay.score
     decided_voices: list[DurationIssueTarget] = []
-    for target in duration_targets:
+    for target in split.duration_targets:
         previous_measure = _find_measure(score=previous_score, measure_id=target.measure_id)
         if previous_measure is None:
             continue
@@ -190,17 +208,17 @@ def replay_keeping_decided_bars(
     stale_decisions = tuple(
         decision
         for decision in replay.stale_decisions
-        if not _edits_one_of(decision=decision, voices=decided_voices)
+        if not _edits_one_of(decision=decision, decided_voices=decided_voices)
     )
     return DecisionReplay(score=kept_score, stale_decisions=stale_decisions)
 
 
-def _edits_one_of(*, decision: RecordedDecision, voices: list[DurationIssueTarget]) -> bool:
+def _edits_one_of(*, decision: RecordedDecision, decided_voices: list[DurationIssueTarget]) -> bool:
     """Whether the decision changes the notes and rests of one of the voices."""
     return any(
-        _edit_changes_voice(edit=edit, voice=voice)
+        _edit_changes_voice(edit=edit, decided_voice=decided_voice)
         for edit in decision.accepted_edits
-        for voice in voices
+        for decided_voice in decided_voices
     )
 
 
