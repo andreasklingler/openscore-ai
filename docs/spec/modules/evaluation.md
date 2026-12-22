@@ -53,15 +53,16 @@ flowchart TD
     lines_t[compared_score_from_score]
     systems[compared_systems_from_score]
     lines_a[compared_score_from_answer_key]
+    singers[compared_scores_per_singer]
     compare[compare_scores]
     mapping[compare_part_mapping]
     report[/Report: numbers per sheet,<br/>per part and in total/]
 
-    sheet --> read_sheet --> lines_t --> compare
+    sheet --> read_sheet --> lines_t --> singers
     read_sheet --> systems --> mapping
-    lines_t --> mapping
-    answer --> lines_a --> compare
-    lines_a --> mapping
+    singers --> compare
+    singers --> mapping
+    answer --> lines_a --> singers
     compare --> report
     mapping --> report
 ```
@@ -119,7 +120,7 @@ confidence or element ids, and the `Score` must not get fake ones.
 | `ComparedEvent` | kind (note, rest or chord), pitch (notes only), length as a `Fraction`, chord pitches (the set of a chord's pitches; chords only) |
 | `ComparedVoiceInMeasure` | measure index (from 0, the same in every part), events in order |
 | `ComparedVoiceLine` | voice number, its voice in each measure that has one (measure indexes increasing); `events()` joins them, `events_in_measures(indexes)` picks some |
-| `ComparedPart` | name, voice lines (each voice number once); `events_in_measures(indexes)` gives the events voice line after voice line |
+| `ComparedPart` | name, staff count, whether it is half of a split staff, voice lines (each voice number once); `events_in_measures(indexes)` gives the events voice line after voice line |
 | `ComparedScore` | measure count (shared by all parts), parts in score order |
 
 Measures are kept on the voice lines so the [part mapping](#part-mapping) can
@@ -144,13 +145,17 @@ look at the events of one system.
 
 Two singers on one staff can be written as one part with two voices (MuseScore,
 or our joint part) or as two parts (our default split). So before comparing,
-`compared_score_per_singer` (`domain/comparison/singer_lines.py`) turns every
+`compared_scores_per_singer` (`domain/comparison/singer_lines.py`) turns every
 shared part, on both sides, into one part per singer, the upper one first,
 named `<part>, voice 1` and `<part>, voice 2`.
 
-- A part is shared when it is on one staff and most of its measures with notes
-  hold two voices (the rule by which reading splits a staff). A part with a
-  short divisi, and a keyboard part on several staves, stay one part.
+- Only a part with two voices on one staff can be shared. It is when its name
+  names two singers or most of its measures with notes hold two voices (the
+  rules by which reading splits a staff).
+- The decision is made once for both sides, so parts stay paired: a staff is
+  also shared when the part at its place on the other side is, or when the
+  other side split it into two parts. A short divisi alone, and a keyboard
+  part on several staves, stay one part.
 - In a measure where only one of the two voices is written, both singers get
   it.
 - Marks of the staff (dynamics, words, rehearsal marks, clef changes) go to
@@ -212,6 +217,8 @@ Dynamics, slurs and the other marks are counted apart from the events
 (`domain/comparison/mark_comparison.py`), so a missing dot does not change the event error
 rate. Parts are paired as for the events.
 
+- A `ComparedMark` of a note also keeps its voice number, which is not
+  compared.
 - A `ComparedMark` has a category (dynamic, words, rehearsal, clef,
   articulation, slur, crescendo, diminuendo), its place (measure index and
   offset from the start of the measure), a value (which dynamic, clef or
@@ -278,6 +285,7 @@ goes on.
 | Part | Where |
 |---|---|
 | Comparison types, `compared_score_from_score`, `compare_scores` | `domain/comparison/score_comparison.py` (pure) |
+| One part per singer on shared staves | `domain/comparison/singer_lines.py` (pure) |
 | Edit distance and alignment of any two sequences (`align_sequences`, `edit_distance_of_sequences`) | `domain/comparison/sequence_alignment.py` (pure) |
 | Systems of the transcription, part mapping check | `domain/comparison/part_mapping_comparison.py` (pure) |
 | Answer key reader | `evaluation/answer_key.py`, the one other module allowed to import music21 (same file-level suppression; WP18 updates the notes in `backend/pyproject.toml` and `app/exporters/__init__.py`) |

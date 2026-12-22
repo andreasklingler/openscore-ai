@@ -152,12 +152,14 @@ class ComparedPart:
         marks: Dynamics, slurs and the other marks of the part.
         staff_count: The staves the part is written on. A part on one staff may be shared by two
             singers, see `app.domain.comparison.singer_lines`.
+        is_split_half: Whether the part is one of the two that a shared staff was split into.
     """
 
     name: str
     voice_lines: tuple[ComparedVoiceLine, ...]
     marks: tuple[ComparedMark, ...] = ()
     staff_count: int = 1
+    is_split_half: bool = False
 
     def __post_init__(self) -> None:
         """Check that voice numbers are unique."""
@@ -340,6 +342,7 @@ def _compared_part_from_part(part: Part) -> ComparedPart:
         voice_lines=voice_lines,
         marks=compared_marks_of_part(part),
         staff_count=len(staff_numbers),
+        is_split_half=part.shares_staff_with is not None,
     )
 
 

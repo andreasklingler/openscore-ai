@@ -10,7 +10,10 @@ from app.domain.comparison.score_comparison import (
     ComparedVoiceLine,
     compare_scores,
 )
-from app.domain.comparison.singer_lines import compared_score_per_singer
+from app.domain.comparison.singer_lines import (
+    compared_score_per_singer,
+    compared_scores_per_singer,
+)
 from app.domain.score.pitch import Pitch, Step
 from app.domain.score.score_position import ScorePosition
 
@@ -103,3 +106,59 @@ def test_a_keyboard_part_on_two_staves_stays_one_part() -> None:
     part = ComparedPart(name="Organ", voice_lines=(right, left), staff_count=2)
 
     assert compared_score_per_singer(_score(part)).parts == (part,)
+
+
+def _mostly_unison_part(*, name: str) -> ComparedPart:
+    """Two voices in one of three measures: not shared by its voices alone."""
+    upper = _line(voice_number=1, steps_by_measure={0: Step.E, 1: Step.F, 2: Step.G})
+    lower = _line(voice_number=2, steps_by_measure={0: Step.C})
+    return ComparedPart(name=name, voice_lines=(upper, lower))
+
+
+def _single_voice_part(*, name: str, is_split_half: bool = False) -> ComparedPart:
+    line = _line(voice_number=1, steps_by_measure={0: Step.E, 1: Step.F, 2: Step.G})
+    return ComparedPart(name=name, voice_lines=(line,), is_split_half=is_split_half)
+
+
+def test_a_part_named_after_two_singers_is_shared() -> None:
+    per_singer = compared_score_per_singer(_score(_mostly_unison_part(name="S A")))
+
+    assert len(per_singer.parts) == 2
+
+
+def test_a_staff_split_on_one_side_is_split_on_the_other() -> None:
+    split = _score(
+        _single_voice_part(name="Soprano", is_split_half=True),
+        _single_voice_part(name="Alto", is_split_half=True),
+        _single_voice_part(name="Tenor"),
+    )
+    answer_key = _score(_mostly_unison_part(name="Women"), _single_voice_part(name="Tenor"))
+
+    pair = compared_scores_per_singer(transcribed=split, answer_key=answer_key)
+
+    assert [part.name for part in pair.answer_key.parts] == [
+        "Women, voice 1",
+        "Women, voice 2",
+        "Tenor",
+    ]
+    assert len(pair.transcribed.parts) == 3
+
+
+def test_two_joint_staves_are_decided_together() -> None:
+    mostly_shared = _score(_shared_part())
+    mostly_unison = _score(_mostly_unison_part(name="Women"))
+
+    pair = compared_scores_per_singer(transcribed=mostly_unison, answer_key=mostly_shared)
+
+    assert len(pair.transcribed.parts) == len(pair.answer_key.parts) == 2
+
+
+def test_a_shared_staff_is_paired_with_two_separate_parts_of_the_other_side() -> None:
+    shared = _score(_shared_part())
+    separate = _score(_single_voice_part(name="Soprano"), _single_voice_part(name="Alto"))
+
+    ours_shared = compared_scores_per_singer(transcribed=shared, answer_key=separate)
+    theirs_shared = compared_scores_per_singer(transcribed=separate, answer_key=shared)
+
+    assert len(ours_shared.transcribed.parts) == len(ours_shared.answer_key.parts) == 2
+    assert len(theirs_shared.transcribed.parts) == len(theirs_shared.answer_key.parts) == 2

@@ -6,8 +6,8 @@ Part of the answer-key reader (`answer_key.py`); no music21 object leaves the tw
 # As in answer_key.py: music21's streams and attributes are partly untyped.
 # pyright: reportUnknownMemberType=false, reportUnknownVariableType=false, reportUnknownArgumentType=false
 
-from collections.abc import Iterator
-from dataclasses import replace
+from collections.abc import Iterator, Sequence
+from dataclasses import dataclass, replace
 from fractions import Fraction
 
 from music21 import articulations as music21_articulations
@@ -29,17 +29,22 @@ from app.domain.score.score_position import ScorePosition
 from app.domain.score.signatures import Clef
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class AnswerKeyStaff:
+    """One staff of a part: the music21 stream and its measures."""
+
+    music21_part: music21_stream.Part
+    measures: list[music21_stream.Measure]
+
+
 def compared_marks_of_answer_key_part(
-    *,
-    music21_part: music21_stream.Part,
-    measures: list[music21_stream.Measure],
-    voice_numbers_by_element: dict[int, int],
+    *, staves: Sequence[AnswerKeyStaff], voice_numbers_by_element: dict[int, int]
 ) -> tuple[ComparedMark, ...]:
-    """Collect the marks of one staff of a part with their places.
+    """Collect the marks of one part with their places.
 
     Args:
-        music21_part: The part, which holds the slurs and hairpins.
-        measures: The part's measures in order.
+        staves: The part's staves from the top. music21 keeps the slurs and hairpins of all of
+            them with the first.
         voice_numbers_by_element: The voice number of each note, chord and rest, by `id()`.
 
     Returns:
@@ -47,28 +52,32 @@ def compared_marks_of_answer_key_part(
     """
     marks: list[ComparedMark] = []
     positions_by_note: dict[int, ScorePosition] = {}
-    for measure_index, measure in enumerate(measures):
-        # The end of the notes, which is before the bar line in a pickup bar too.
-        notes_end = Fraction(measure.highestTime) / QUARTER_NOTES_PER_WHOLE_NOTE
-        for element in measure.recurse():
-            position = _position_of(element=element, measure=measure, measure_index=measure_index)
-            if isinstance(element, music21_note.GeneralNote):
-                positions_by_note[id(element)] = position
-            # A clef written just before the bar line is the next measure's clef, not a mark.
-            if isinstance(element, music21_clef.Clef) and position.offset >= notes_end:
-                continue
-            voice_number = voice_numbers_by_element.get(id(element))
-            marks.extend(
-                replace(mark, voice_number=voice_number)
-                for mark in _marks_of_element(element=element, position=position)
+    for staff in staves:
+        for measure_index, measure in enumerate(staff.measures):
+            # The end of the notes, which is before the bar line in a pickup bar too.
+            notes_end = Fraction(measure.highestTime) / QUARTER_NOTES_PER_WHOLE_NOTE
+            for element in measure.recurse():
+                position = _position_of(
+                    element=element, measure=measure, measure_index=measure_index
+                )
+                if isinstance(element, music21_note.GeneralNote):
+                    positions_by_note[id(element)] = position
+                # A clef written just before the bar line is the next measure's clef.
+                if isinstance(element, music21_clef.Clef) and position.offset >= notes_end:
+                    continue
+                voice_number = voice_numbers_by_element.get(id(element))
+                marks.extend(
+                    replace(mark, voice_number=voice_number)
+                    for mark in _marks_of_element(element=element, position=position)
+                )
+    for staff in staves:
+        marks.extend(
+            _spanner_marks(
+                music21_part=staff.music21_part,
+                positions_by_note=positions_by_note,
+                voice_numbers_by_element=voice_numbers_by_element,
             )
-    marks.extend(
-        _spanner_marks(
-            music21_part=music21_part,
-            positions_by_note=positions_by_note,
-            voice_numbers_by_element=voice_numbers_by_element,
         )
-    )
     return tuple(marks)
 
 

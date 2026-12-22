@@ -34,15 +34,15 @@ from app.domain.comparison.score_comparison import (
     ComparedVoiceInMeasure,
     ComparedVoiceLine,
 )
+from app.domain.parts.voice_assignment import VOICES_READ_PER_STAFF
 from app.domain.score.duration import QUARTER_NOTES_PER_WHOLE_NOTE
 from app.domain.score.measure import FIRST_VOICE_NUMBER
 from app.domain.score.pitch import Pitch, Step
 from app.domain.validation import InvalidDomainValueError
-from app.evaluation.answer_key_marks import compared_marks_of_answer_key_part
-
-VOICES_PER_STAFF = 2
-"""A staff holds at most two voices; the voices of a part's second staff are numbered 3 and 4,
-as in the transcribed score."""
+from app.evaluation.answer_key_marks import (
+    AnswerKeyStaff,
+    compared_marks_of_answer_key_part,
+)
 
 _PART_STAFF_ID_SEPARATOR = "-Staff"
 """music21 names the staves of one multi-staff part `<part id>-Staff1`, `-Staff2`, ..."""
@@ -52,7 +52,7 @@ UNNAMED_PART_NAME = ""
 
 
 class InvalidAnswerKeyError(Exception):
-    """The answer key cannot be read or holds more than v1 compares.
+    """The answer key cannot be read or holds more than the evaluation compares.
 
     Only the command-line evaluation reads answer keys, so this error never reaches the API
     and is not an `OpenScoreError`. The runner adds the sheet name to the message.
@@ -62,7 +62,7 @@ class InvalidAnswerKeyError(Exception):
         """Create the error.
 
         Args:
-            message: What is wrong, e.g. which measure holds a chord.
+            message: What is wrong, e.g. which measure has too many voices.
         """
         super().__init__(message)
         self.message = message
@@ -94,18 +94,10 @@ def compared_score_from_answer_key(musicxml_bytes: bytes) -> ComparedScore:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class _AnswerKeyStaff:
-    """One staff of a part: the music21 stream and its measures."""
-
-    music21_part: music21_stream.Part
-    measures: list[music21_stream.Measure]
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
 class _AnswerKeyPart:
     """One part of the file, with its staves from the top."""
 
-    staves: tuple[_AnswerKeyStaff, ...]
+    staves: tuple[AnswerKeyStaff, ...]
 
 
 def _parse_musicxml(musicxml_bytes: bytes) -> music21_stream.Score:
@@ -126,7 +118,7 @@ def _answer_key_parts(parsed_score: music21_stream.Score) -> list[_AnswerKeyPart
     answer_key_parts: list[_AnswerKeyPart] = []
     for _, staves_of_part in groupby(music21_parts, key=_part_key):
         staves = tuple(
-            _AnswerKeyStaff(
+            AnswerKeyStaff(
                 music21_part=music21_part,
                 measures=list(music21_part.getElementsByClass(music21_stream.Measure)),
             )
@@ -161,28 +153,14 @@ def _common_measure_count(answer_key_parts: list[_AnswerKeyPart]) -> int:
 
 
 def _compared_part(answer_key_part: _AnswerKeyPart) -> ComparedPart:
-    events_by_voice: dict[int, dict[int, tuple[ComparedEvent, ...]]] = {}
-    voice_numbers_by_element: dict[int, int] = {}
-    for staff_index, staff in enumerate(answer_key_part.staves):
-        for measure_index, measure in enumerate(staff.measures):
-            for voice_number, voice in _voices_of_measure(measure=measure, staff_index=staff_index):
-                elements = _written_elements(voice)
-                voice_numbers_by_element.update({id(element): voice_number for element in elements})
-                events_by_voice.setdefault(voice_number, {})[measure_index] = tuple(
-                    _compared_event(element=element, measure=measure) for element in elements
-                )
+    voices = _read_voices(answer_key_part)
     voice_lines = tuple(
         _compared_voice_line(voice_number=voice_number, events_by_measure=events_by_measure)
-        for voice_number, events_by_measure in sorted(events_by_voice.items())
+        for voice_number, events_by_measure in sorted(voices.events_by_voice.items())
     )
-    marks = tuple(
-        mark
-        for staff in answer_key_part.staves
-        for mark in compared_marks_of_answer_key_part(
-            music21_part=staff.music21_part,
-            measures=staff.measures,
-            voice_numbers_by_element=voice_numbers_by_element,
-        )
+    marks = compared_marks_of_answer_key_part(
+        staves=answer_key_part.staves,
+        voice_numbers_by_element=voices.voice_numbers_by_element,
     )
     return ComparedPart(
         name=_part_name(answer_key_part.staves[0].music21_part),
@@ -190,6 +168,34 @@ def _compared_part(answer_key_part: _AnswerKeyPart) -> ComparedPart:
         marks=marks,
         staff_count=len(answer_key_part.staves),
     )
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _ReadVoices:
+    """The voices of one part.
+
+    Attributes:
+        events_by_voice: Per voice number, the events of each measure that has the voice.
+        voice_numbers_by_element: The voice number of each note, chord and rest, by `id()`.
+    """
+
+    events_by_voice: dict[int, dict[int, tuple[ComparedEvent, ...]]]
+    voice_numbers_by_element: dict[int, int]
+
+
+def _read_voices(answer_key_part: _AnswerKeyPart) -> _ReadVoices:
+    voices = _ReadVoices(events_by_voice={}, voice_numbers_by_element={})
+    for staff_index, staff in enumerate(answer_key_part.staves):
+        for measure_index, measure in enumerate(staff.measures):
+            for voice_number, voice in _voices_of_measure(measure=measure, staff_index=staff_index):
+                elements = _written_elements(voice)
+                voices.voice_numbers_by_element.update(
+                    {id(element): voice_number for element in elements}
+                )
+                voices.events_by_voice.setdefault(voice_number, {})[measure_index] = tuple(
+                    _compared_event(element=element, measure=measure) for element in elements
+                )
+    return voices
 
 
 def _voices_of_measure(
@@ -205,13 +211,13 @@ def _voices_of_measure(
     )
     if not voices:
         voices = [measure]
-    if len(voices) > VOICES_PER_STAFF:
+    if len(voices) > VOICES_READ_PER_STAFF:
         message = (
             f"measure {measure.number} has {len(voices)} voices on one staff, "
-            f"expected at most {VOICES_PER_STAFF}"
+            f"expected at most {VOICES_READ_PER_STAFF}"
         )
         raise InvalidAnswerKeyError(message=message)
-    first_voice_number = staff_index * VOICES_PER_STAFF + FIRST_VOICE_NUMBER
+    first_voice_number = staff_index * VOICES_READ_PER_STAFF + FIRST_VOICE_NUMBER
     return [(first_voice_number + ordinal, voice) for ordinal, voice in enumerate(voices)]
 
 
