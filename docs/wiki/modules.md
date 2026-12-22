@@ -145,6 +145,7 @@ Rule checks: deterministic checks that find doubtful places in a score.
 | Module | What it does |
 |---|---|
 | [check_context.py](../../backend/app/domain/review/rule_checks/check_context.py) | What every rule check reads: the score, the settings, the failed pages and the views per part. |
+| [crossing_voices.py](../../backend/app/domain/review/rule_checks/crossing_voices.py) | Check: two voices of one staff that cross for longer than a beat are suspicious. |
 | [descriptions.py](../../backend/app/domain/review/rule_checks/descriptions.py) | Short English descriptions of pitches, durations, readings and signs, for issue messages. |
 | [duration_fixes.py](../../backend/app/domain/review/rule_checks/duration_fixes.py) | Ways to make a voice fill its measure, ranked from the most to the least likely. |
 | [extreme_pitch.py](../../backend/app/domain/review/rule_checks/extreme_pitch.py) | Check: notes far above or below the staff, or outside their voice's range, are probably misread. |
@@ -158,7 +159,6 @@ Rule checks: deterministic checks that find doubtful places in a score.
 | [settings.py](../../backend/app/domain/review/rule_checks/settings.py) | Thresholds of the rule checks. |
 | [spanner_ends.py](../../backend/app/domain/review/rule_checks/spanner_ends.py) | Check: a slur or hairpin must have both ends, and start before it ends. |
 | [tie_target.py](../../backend/app/domain/review/rule_checks/tie_target.py) | Check: a tie must lead to a note of the same pitch. |
-| [crossing_voices.py](../../backend/app/domain/review/rule_checks/crossing_voices.py) | Check: two voices of one staff that cross for longer than a beat are suspicious. |
 | [voice_clef.py](../../backend/app/domain/review/rule_checks/voice_clef.py) | Check: the clef must fit who sings the part; a bass clef in a soprano part is suspicious. |
 | [voice_fit.py](../../backend/app/domain/review/rule_checks/voice_fit.py) | What a voice adds up to in its measure, and why it does not fill it. |
 

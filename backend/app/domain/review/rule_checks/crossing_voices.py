@@ -16,6 +16,7 @@ from app.domain.score.events import Note, notes_and_rests_of_event
 from app.domain.score.measure import Measure
 from app.domain.score.pitch import semitones_above_c0
 from app.domain.score.score_position import MEASURE_START, ScorePosition
+from app.domain.score.signatures import TimeSignature
 from app.domain.score.views.timed_events import TimedEvent, TimedVoiceInMeasure
 
 CROSSING_VOICES_CHECK_NAME = "crossing_voices"
@@ -23,6 +24,11 @@ CROSSING_VOICES_FINDING_KEY = "crossing"
 
 UPPER_VOICE_NUMBER = 1
 LOWER_VOICE_NUMBER = 2
+# Each part of a split shared staff holds its one line as its first voice.
+SPLIT_PART_VOICE_NUMBER = 1
+# 6/8, 9/8 and 12/8 are felt in dotted quarters, three eighths each.
+COMPOUND_BEAT_UNIT = 8
+COMPOUND_BEAT_GROUP = 3
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -83,10 +89,10 @@ def _split_staff_pairs(context: CheckContext) -> Iterator[_VoicePairInMeasure]:
         yield from _pairs_of_measures(
             part_views=upper_views,
             upper_voices=_voices_by_measure(
-                part_views=upper_views, voice_number=UPPER_VOICE_NUMBER
+                part_views=upper_views, voice_number=SPLIT_PART_VOICE_NUMBER
             ),
             lower_voices=_voices_by_measure(
-                part_views=views_by_part_id[partner_id], voice_number=UPPER_VOICE_NUMBER
+                part_views=views_by_part_id[partner_id], voice_number=SPLIT_PART_VOICE_NUMBER
             ),
         )
 
@@ -117,8 +123,19 @@ def _pairs_of_measures(
                 measure=measure,
                 upper=upper,
                 lower=lower,
-                beat_length=Fraction(1, time_signature.beat_unit),
+                beat_length=_felt_beat_length(time_signature),
             )
+
+
+def _felt_beat_length(time_signature: TimeSignature) -> Fraction:
+    """One beat as it is counted: a dotted quarter in compound time such as 6/8."""
+    is_compound = (
+        time_signature.beat_unit == COMPOUND_BEAT_UNIT
+        and time_signature.beats > COMPOUND_BEAT_GROUP
+        and time_signature.beats % COMPOUND_BEAT_GROUP == 0
+    )
+    notes_per_beat = COMPOUND_BEAT_GROUP if is_compound else 1
+    return Fraction(notes_per_beat, time_signature.beat_unit)
 
 
 def _crosses_too_long(pair: _VoicePairInMeasure) -> bool:
