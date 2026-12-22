@@ -1,5 +1,6 @@
 """The review routes: review state, page images and the score as MusicXML."""
 
+from dataclasses import replace
 from http import HTTPStatus
 
 import pytest
@@ -10,7 +11,12 @@ from app.core.config import AppSettings
 from app.domain.errors import ErrorCode
 from app.domain.jobs.job import JobState
 from app.domain.review.pre_correction import pre_correct_bars
+from app.domain.score.measure import Measure
+from app.domain.score.provenance import BoundingBox
+from app.domain.score.score import Score
+from app.domain.sheet.layout import BarLinePosition, PageLayout, StaffLayout, SystemLayout
 from app.main import create_app
+from app.storage.page_repository import PageKey, PageRepository
 from tests.integration.api.stored_jobs import (
     FIRST_PAGE_PNG,
     SECOND_PAGE_PNG,
@@ -18,9 +24,45 @@ from tests.integration.api.stored_jobs import (
     read_error_code,
 )
 from tests.sample_scores import score_with_a_short_middle_measure, smallest_score
+from tests.unit.domain.review.rule_checks.score_builders import full_measure, score_of
 
 JOBS_URL = "/api/v1/jobs"
 UNKNOWN_JOB_ID = "00000000-0000-4000-8000-000000000099"
+
+
+def score_with_two_bars_in_one_system() -> Score:
+    measures: list[Measure] = []
+    for index in range(2):
+        template = full_measure(index)
+        provenance = replace(
+            template.provenance,
+            system_number=1,
+            bounding_box=BoundingBox(x0=0.3 * index, y0=0.1, x1=0.3 * index + 0.2, y1=0.2),
+        )
+        measures.append(replace(template, provenance=provenance))
+    return score_of(*measures)
+
+
+def layout_of_three_bars() -> PageLayout:
+    staves = tuple(
+        StaffLayout(
+            staff_number=number,
+            box=BoundingBox(x0=0.0, y0=0.1 * number, x1=1.0, y1=0.1 * number + 0.05),
+            bar_lines=tuple(
+                BarLinePosition(
+                    box=BoundingBox(
+                        x0=place - 0.01, y0=0.1 * number, x1=place, y1=0.1 * number + 0.05
+                    ),
+                    is_joined_to_staff_below=False,
+                )
+                for place in (0.3, 0.6, 1.0)
+            ),
+            ends_with_bar_line=True,
+        )
+        for number in (1, 2)
+    )
+    system = SystemLayout(system_number=1, staves=staves)
+    return PageLayout(systems=(system,), bar_lines_were_searched=True)
 
 
 @pytest.fixture
@@ -226,3 +268,20 @@ def test_review_state_lists_corrected_notes_until_the_user_decides(
 
     assert review_state["corrected_element_ids"] != []
     assert state_after_keep["corrected_element_ids"] == []
+
+
+def test_review_state_checks_the_score_against_the_stored_page_layout(
+    client: TestClient, stored_jobs: StoredJobs
+) -> None:
+    score = score_with_two_bars_in_one_system()
+    job = stored_jobs.create_job_ready_for_review(score=score)
+    with stored_jobs.session_factory() as session:
+        PageRepository(session=session).save_page_layout(
+            page=PageKey(job_id=job.id, page_number=1), page_layout=layout_of_three_bars()
+        )
+        session.commit()
+
+    review_state = client.get(f"{JOBS_URL}/{job.id}/review").json()
+
+    check_names = [issue["check_name"] for issue in review_state["open_issues"]]
+    assert "measure_count" in check_names

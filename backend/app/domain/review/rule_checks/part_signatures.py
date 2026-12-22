@@ -41,6 +41,23 @@ class _Disagreement:
     message: str
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _Start[SignatureT: (TimeSignature, KeySignature)]:
+    """A measure from which one part's signature differs from the usual one.
+
+    Attributes:
+        measure_index: The measure.
+        part_index: The differing part, among the parts compared.
+        signature: What that part has in force.
+        usual_signature: What most parts have in force.
+    """
+
+    measure_index: int
+    part_index: int
+    signature: SignatureT
+    usual_signature: SignatureT
+
+
 def check_part_signatures(context: CheckContext) -> tuple[ReviewIssue, ...]:
     """Find measures where the parts start to disagree about the time or key signature.
 
@@ -68,16 +85,18 @@ def _time_disagreements(parts: Sequence[PartViews]) -> list[_Disagreement]:
         for views in parts
     ]
     disagreements: list[_Disagreement] = []
-    for measure_index, part_index, signature, usual in _starts(signatures_per_part):
-        part_time, usual_time = describe_time_signature(signature), describe_time_signature(usual)
+    for start in _starts(signatures_per_part):
+        part_views = parts[start.part_index]
+        part_time = describe_time_signature(start.signature)
+        usual_time = describe_time_signature(start.usual_signature)
         message = (
-            f"{parts[part_index].part.name} is in {part_time} time here, "
+            f"{part_views.part.name} is in {part_time} time here, "
             f"but other parts are in {usual_time}."
         )
         disagreements.append(
             _Disagreement(
-                part_views=parts[part_index],
-                measure_index=measure_index,
+                part_views=part_views,
+                measure_index=start.measure_index,
                 finding_key=TIME_FINDING_KEY,
                 message=message,
             )
@@ -90,16 +109,17 @@ def _key_disagreements(parts: Sequence[PartViews]) -> list[_Disagreement]:
         [signatures.key_signature for signatures in views.signatures_per_measure] for views in parts
     ]
     disagreements: list[_Disagreement] = []
-    for measure_index, part_index, signature, usual in _starts(signatures_per_part):
+    for start in _starts(signatures_per_part):
+        part_views = parts[start.part_index]
         message = (
-            f"{parts[part_index].part.name} has a key signature of "
-            f"{describe_key_signature(signature)} here, but other parts have "
-            f"{describe_key_signature(usual)}."
+            f"{part_views.part.name} has a key signature of "
+            f"{describe_key_signature(start.signature)} here, but other parts have "
+            f"{describe_key_signature(start.usual_signature)}."
         )
         disagreements.append(
             _Disagreement(
-                part_views=parts[part_index],
-                measure_index=measure_index,
+                part_views=part_views,
+                measure_index=start.measure_index,
                 finding_key=KEY_FINDING_KEY,
                 message=message,
             )
@@ -109,22 +129,33 @@ def _key_disagreements(parts: Sequence[PartViews]) -> list[_Disagreement]:
 
 def _starts[SignatureT: (TimeSignature, KeySignature)](
     signatures_per_part: Sequence[Sequence[SignatureT | None]],
-) -> list[tuple[int, int, SignatureT, SignatureT]]:
-    """Where the parts start to differ: measure, differing part, its and the usual signature."""
-    starts: list[tuple[int, int, SignatureT, SignatureT]] = []
-    was_differing = False
+) -> list[_Start[SignatureT]]:
+    """Where the parts start to differ, or start to differ in another way than before."""
+    starts: list[_Start[SignatureT]] = []
+    differing_before: set[tuple[int, SignatureT]] = set()
     for measure_index, signatures in enumerate(zip(*signatures_per_part, strict=True)):
         present = [signature for signature in signatures if signature is not None]
-        is_differing = len(set(present)) > 1
-        if is_differing and not was_differing:
-            usual = Counter(present).most_common(1)[0][0]
-            part_index, signature = next(
-                (index, signature)
-                for index, signature in reversed(list(enumerate(signatures)))
-                if signature is not None and signature != usual
+        if len(set(present)) <= 1:
+            differing_before = set()
+            continue
+        usual_signature = Counter(present).most_common(1)[0][0]
+        differing = {
+            (part_index, signature)
+            for part_index, signature in enumerate(signatures)
+            if signature is not None and signature != usual_signature
+        }
+        newly_differing = differing - differing_before
+        if newly_differing:
+            part_index, signature = max(newly_differing, key=lambda entry: entry[0])
+            starts.append(
+                _Start(
+                    measure_index=measure_index,
+                    part_index=part_index,
+                    signature=signature,
+                    usual_signature=usual_signature,
+                )
             )
-            starts.append((measure_index, part_index, signature, usual))
-        was_differing = is_differing
+        differing_before = differing
     return starts
 
 

@@ -1,7 +1,7 @@
 """What every rule check reads: the score, the settings, the failed pages and the views per part.
 
-The views are built once per check run and shared by all checks. Score-level checks (e.g. parts
-that disagree) can be added later without changing the context.
+The views are built once per check run and shared by all checks. Score-level checks, such
+as parts that disagree, read all the parts from it.
 """
 
 from collections.abc import Mapping

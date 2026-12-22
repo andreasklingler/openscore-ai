@@ -13,7 +13,7 @@ each feature is.
 flowchart TD
     s1[Step 1: dynamics, slurs and other marks<br/>11 PRs]
     s2[Step 2: piano, organ and similar<br/>5 PRs]
-    s3[Step 3: better and cheaper reading<br/>15 PRs]
+    s3[Step 3: better and cheaper reading<br/>14 PRs]
     s4[Step 4: part sheets as a double check<br/>9 PRs]
     s5[Step 5: phone photos<br/>5 PRs]
     s6[Step 6: orchestra and transposition<br/>8 PRs]
@@ -21,7 +21,7 @@ flowchart TD
     s1 --> s2 --> s3 --> s4 --> s5 --> s6
 ```
 
-53 PRs in total. The count for later steps is an estimate: each step starts
+52 PRs in total. The count for later steps is an estimate: each step starts
 with a trial on a real page, which can add, merge or drop packages. Andreas
 moved the marks before piano and organ (2026-12-22).
 
@@ -99,10 +99,10 @@ choir page). Andreas's long-term target is under 5 US cents per page
 | 89 | **Fewer false alarms** from the note head check, tuned with the flag score | 85 |
 | 38 | **System issues** (as in v2): not built. The mismatch issue exists as `guessed_part`, and the checks of package 48 point at measures, so no system level or region box is needed yet | none |
 | 48 | **Cross-part checks** (as in v2, for the parts as v3 assigns them): built as bar count against the layout, and time and key agreement across parts. Not built: flags for disagreeing bar lines between staves (those systems are not checked) and clef or key changes at system starts inside a page (the page break check covers pages only) | none |
-| 39 | **Alignment check** (as in v2) | 38 |
+| 39 | **Alignment check** (as in v2) | none |
 | 77 | **Crossing voices check** (as in v3) | none |
-| 41 | **Review API with parts** (as in v2) | 38, 74 |
-| 49 | **Review screen with parts** (as in v2): filter by part, region highlight | 41 |
+| 41 | **Review API with parts** (as in v2) | 74 |
+| 49 | **Review screen with parts** (as in v2): filter by part | 41 |
 | 90 | **Shorter AI answer** (**run**): a compact output schema, the main cost | 85 |
 | 91 | **Cheap read first, then zoom** (**run**): only doubtful systems are read again, closer up or with a stronger setting | 85, 90 |
 | 92 | **Cheaper default model and effort** (**run**), chosen from benchmark runs | 90, 91 |
