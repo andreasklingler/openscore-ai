@@ -172,7 +172,7 @@ describe('JobList review links', () => {
 })
 
 describe('JobList download links', () => {
-  it('offers a reviewed job as MusicXML and MIDI downloads', async () => {
+  it('offers a reviewed job as MusicXML, MIDI and PDF downloads', async () => {
     const job = sampleJob({ state: 'reviewed' })
     stubFetchWithResponses([{ status: 200, body: { jobs: [job] } }])
 
@@ -185,6 +185,9 @@ describe('JobList download links', () => {
     const midiLink = within(downloads).getByRole('link', { name: 'Download MIDI' })
     expect(midiLink).toHaveAttribute('href', `/api/v1/jobs/${job.id}/export/midi`)
     expect(midiLink).toHaveAttribute('download')
+    const pdfLink = within(downloads).getByRole('link', { name: 'Download PDF' })
+    expect(pdfLink).toHaveAttribute('href', `/api/v1/jobs/${job.id}/export/pdf`)
+    expect(pdfLink).toHaveAttribute('download')
   })
 
   it.each(['transcribing', 'ready_for_review', 'retrying_page', 'failed'] as const)(

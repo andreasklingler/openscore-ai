@@ -2,7 +2,7 @@
 
 [Back to export stage](../stages/6-export.md) · [Back to overview](../README.md)
 
-How a `Score` becomes a MusicXML or MIDI file. The same MusicXML feeds the
+How a `Score` becomes a MusicXML, MIDI or PDF file. The same MusicXML feeds the
 [review screen](review.md).
 
 ## Parts and where they live
@@ -13,7 +13,10 @@ flowchart TD
     service[Export service<br/>services/]
     export[music21 export<br/>exporters/music21_export.py]
 
+    pdf[PDF export<br/>exporters/pdf_export.py]
+
     route --> service --> export
+    service --> pdf
 ```
 
 - `music21_export.py` is the only app module that imports music21 (the
@@ -82,11 +85,26 @@ Each of the first 15 tracks has its own MIDI channel (1 to 16 without 10,
 percussion), so the end of a note in one part does not cut off the same pitch
 in another. From the 16th track on the channels repeat, and this can happen.
 
+## PDF
+
+`pdf_from_musicxml(musicxml) -> bytes` in `pdf_export.py`, the only app module
+that imports Verovio and Typst. The export service hands it the output of
+`musicxml_from_score`.
+
+- Verovio, the engraver the review screen uses, draws each page as SVG on A4.
+  A system taller than the page (very many parts) is drawn smaller, not cut off.
+- Typst puts the drawings into one vector PDF with its own embedded serif font,
+  which covers umlauts and central European letters. No system library or font
+  is needed, on Linux or Windows.
+- The PDF shows what the score holds: title, composer, date, part names, notes
+  and rests. There are no lyrics or dynamics yet, because the score has none.
+- The two packages add about 100 MB to the backend image.
+
 ## API
 
 `GET /api/v1/jobs/{job_id}/export/{export_format}`
 
-- `export_format`: StrEnum `musicxml` or `midi`.
+- `export_format`: StrEnum `musicxml`, `midi` or `pdf`.
 - Needs job state `reviewed`, else 409 `job_state_conflict`.
 - Uses the job's last score version. File name from the upload's name, made
   safe (letters, digits, `-`, `_` only), e.g. `choir-piece.musicxml`.
@@ -110,6 +128,8 @@ in another. From the 16th track on the channels repeat, and this can happen.
 - Title, composer and date are in the credits, and the date is written
   unchanged.
 - MIDI: read back the note list and compare pitches and lengths.
+- PDF: several A4 pages with nothing drawn up to the page edge, the texts
+  readable, and a system of 30 parts with two voices each on one page.
 
 ## Open
 

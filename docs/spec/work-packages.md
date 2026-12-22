@@ -68,6 +68,12 @@ Sheets and answer keys for the evaluation can be collected any time.
 
 v2 packages (26 and 31 to 49) are in [v2 work packages](roadmap/v2-work-packages.md).
 
+Added later:
+
+| # | Package | Implements | Needs |
+|---|---|---|---|
+| 82 | **PDF export**: `pdf_export.py` with `pdf_from_musicxml` (Verovio, Typst), `pdf` on the export route, third download button | [export module](modules/export.md#pdf) | 24, 72 |
+
 ## How a package is done
 
 1. Read the spec pages it implements. If something is unclear or wrong, ask

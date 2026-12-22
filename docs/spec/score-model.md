@@ -115,4 +115,4 @@ Named conversions, each tested:
 - `assemble_score_with_parts_by_position`: pages to one `Score`
 - `review_decision_from_request`: API input to domain decision
 - `apply_suggested_fix`: `Score` plus fix to a new `Score`
-- `musicxml_from_score`, `midi_from_score`: export
+- `musicxml_from_score`, `midi_from_score`, `pdf_from_musicxml`: export
