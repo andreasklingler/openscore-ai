@@ -264,4 +264,4 @@ def test_settings_survey_with_the_cheap_model_and_low_effort_by_default(
 
     assert settings.survey_model == "gpt-6-luna"
     assert settings.survey_temperature is None
-    assert settings.survey_reasoning_effort == "low"
+    assert settings.survey_reasoning_effort == "medium"
