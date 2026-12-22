@@ -6,7 +6,6 @@ measures out of the read pages, one `TranscribedPage` per part and page, and joi
 """
 
 from dataclasses import dataclass, field
-from enum import StrEnum
 
 from app.domain.jobs.job import PageFailureReason
 from app.domain.score.directions import Direction
@@ -14,22 +13,13 @@ from app.domain.score.element_id import ElementId
 from app.domain.score.measure import MeasureContentsToCheck, Voice, check_measure_contents
 from app.domain.score.provenance import FIRST_PAGE_NUMBER, FIRST_SYSTEM_NUMBER, Provenance
 from app.domain.score.signatures import FIRST_STAFF_NUMBER, KeySignature, StaffClef, TimeSignature
+from app.domain.score.spanners import SpannerEndKind
 from app.domain.validation import (
     InvalidDomainValueError,
     require_at_least,
     require_counted_from_one,
     require_not_empty,
 )
-
-
-class SpannerEndKind(StrEnum):
-    """One end of a slur or hairpin as written at an event, before the ends are paired."""
-
-    SLUR_START = "slur_start"
-    SLUR_END = "slur_end"
-    CRESCENDO_START = "crescendo_start"
-    DIMINUENDO_START = "diminuendo_start"
-    HAIRPIN_END = "hairpin_end"
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

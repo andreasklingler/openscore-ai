@@ -10,7 +10,7 @@ from app.domain.score.element_id import ElementId, require_valid_element_id
 from app.domain.score.events import notes_and_rests_of_event
 from app.domain.score.instrument import Instrument
 from app.domain.score.measure import FIRST_MEASURE_INDEX, Measure
-from app.domain.score.spanners import Spanner
+from app.domain.score.spanners import Spanner, UnpairedSpannerEnd
 from app.domain.score.voice_type import VoiceLineType, VoiceType
 from app.domain.validation import InvalidDomainValueError, require_not_empty, require_unique
 
@@ -35,6 +35,8 @@ class Part:
         spanners: The slurs and hairpins of the part. Both ends are notes or rests of this part,
             among the events or the events as read, so undoing a bar correction brings the
             spanner back. Readers skip a spanner whose ends are not both among the events.
+        unpaired_spanner_ends: Starts and ends of slurs and hairpins read without a partner,
+            on notes or rests of this part. Only the review reads them.
     """
 
     element_id: ElementId
@@ -45,6 +47,7 @@ class Part:
     shares_staff_with: ElementId | None = None
     measures: tuple[Measure, ...]
     spanners: tuple[Spanner, ...] = ()
+    unpaired_spanner_ends: tuple[UnpairedSpannerEnd, ...] = ()
 
     def __post_init__(self) -> None:
         """Check the element id, voices or instrument, measure indexes and spanner ends."""
@@ -65,6 +68,7 @@ class Part:
             message = f"measure indexes must run 0, 1, 2, ... in order, got {actual_indexes}"
             raise InvalidDomainValueError(message)
         self._require_spanners_within_part()
+        self._require_unpaired_ends_within_part()
 
     def _require_spanners_within_part(self) -> None:
         if not self.spanners:
@@ -74,6 +78,16 @@ class Part:
         for spanner in self.spanners:
             if not _has_both_ends(spanner=spanner, element_ids=known_ids):
                 message = f"both ends of a spanner must be in part {self.element_id}, got {spanner}"
+                raise InvalidDomainValueError(message)
+
+    def _require_unpaired_ends_within_part(self) -> None:
+        if not self.unpaired_spanner_ends:
+            return
+        require_unique(field_name="unpaired spanner ends", values=self.unpaired_spanner_ends)
+        known_ids = _spanner_end_candidates(self.measures)
+        for unpaired_end in self.unpaired_spanner_ends:
+            if unpaired_end.element_id not in known_ids:
+                message = f"an unpaired end must be in part {self.element_id}, got {unpaired_end}"
                 raise InvalidDomainValueError(message)
 
     def _require_voice_line_types_alone(self) -> None:
@@ -98,7 +112,12 @@ def part_with_measures(*, part: Part, measures: tuple[Measure, ...]) -> Part:
         for spanner in part.spanners
         if _has_both_ends(spanner=spanner, element_ids=remaining_ids)
     )
-    return replace(part, measures=measures, spanners=spanners)
+    unpaired_ends = tuple(
+        unpaired_end
+        for unpaired_end in part.unpaired_spanner_ends
+        if unpaired_end.element_id in remaining_ids
+    )
+    return replace(part, measures=measures, spanners=spanners, unpaired_spanner_ends=unpaired_ends)
 
 
 def _spanner_end_candidates(measures: tuple[Measure, ...]) -> frozenset[ElementId]:

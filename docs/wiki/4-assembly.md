@@ -60,7 +60,7 @@ composer or date leaves the page's own.
 - [`assemble_part_from_pages`](../../backend/app/domain/assembly/part_assembly.py) joins the pages in order and
   numbers the measures. A tie into a failed page is dropped.
 - Slurs and hairpins: the written ends go with their voice line and are paired there
-  ([`spanners_from_pages`](../../backend/app/domain/assembly/spanner_pairing.py)), and directions move to
+  ([`pair_spanner_ends`](../../backend/app/domain/assembly/spanner_pairing.py)), and directions move to
   their staff in the part. Only a reading with marks has them
   ([`multi_staff_page_from_marked_output`](../../backend/app/llm/transcription/marked_page_conversion.py)),
   which the app does not use yet.

@@ -152,9 +152,11 @@ Rule checks: deterministic checks that find doubtful places in a score.
 | [low_confidence.py](../../backend/app/domain/review/rule_checks/low_confidence.py) | Check: notes, rests and measures the AI was unsure about. |
 | [measure_duration.py](../../backend/app/domain/review/rule_checks/measure_duration.py) | Check: the notes and rests of each voice must fill the measure exactly. |
 | [missing_start_signatures.py](../../backend/app/domain/review/rule_checks/missing_start_signatures.py) | Check: the first measure of each part must print a time signature and a clef. |
+| [rehearsal_order.py](../../backend/app/domain/review/rule_checks/rehearsal_order.py) | Check: rehearsal marks count upwards, such as A, B, C or 1, 2, 3. |
 | [page_break_signatures.py](../../backend/app/domain/review/rule_checks/page_break_signatures.py) | Check: a page must not start in a different key or clef than the previous page ended in. |
 | [rule_check_layer.py](../../backend/app/domain/review/rule_checks/rule_check_layer.py) | The review layer that runs every rule check on a score. |
 | [settings.py](../../backend/app/domain/review/rule_checks/settings.py) | Thresholds of the rule checks. |
+| [spanner_ends.py](../../backend/app/domain/review/rule_checks/spanner_ends.py) | Check: a slur or hairpin must have both ends, and start before it ends. |
 | [tie_target.py](../../backend/app/domain/review/rule_checks/tie_target.py) | Check: a tie must lead to a note of the same pitch. |
 | [voice_clef.py](../../backend/app/domain/review/rule_checks/voice_clef.py) | Check: the clef must fit who sings the part; a bass clef in a soprano part is suspicious. |
 | [voice_fit.py](../../backend/app/domain/review/rule_checks/voice_fit.py) | What a voice adds up to in its measure, and why it does not fill it. |

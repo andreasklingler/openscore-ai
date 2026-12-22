@@ -36,6 +36,8 @@ protocol, so a later AI review can be added the same way. The order comes from
 | [`check_page_break_signatures`](../../backend/app/domain/review/rule_checks/page_break_signatures.py) | key or clef changing at a page break |
 | [`check_extreme_pitch`](../../backend/app/domain/review/rule_checks/extreme_pitch.py) | notes far off the staff or outside the voice range |
 | [`check_voice_clef`](../../backend/app/domain/review/rule_checks/voice_clef.py) | a clef that does not suit the voice |
+| [`check_spanner_ends`](../../backend/app/domain/review/rule_checks/spanner_ends.py) | slurs and hairpins that miss an end or run backwards |
+| [`check_rehearsal_order`](../../backend/app/domain/review/rule_checks/rehearsal_order.py) | rehearsal marks out of order |
 
 Checks read derived views of the score:
 [`effective_signatures`](../../backend/app/domain/score/views/effective_signatures.py) and

@@ -30,7 +30,7 @@ from app.domain.score.instrument import Instrument
 from app.domain.score.pitch import Step
 from app.domain.score.provenance import ProvenanceOrigin
 from app.domain.score.signatures import Clef
-from app.domain.score.spanners import SpannerKind
+from app.domain.score.spanners import SpannerEndKind, SpannerKind
 from app.domain.score.voice_type import VoiceType
 
 CURRENT_SCORE_FORMAT_VERSION: Final = 2
@@ -274,11 +274,19 @@ class StoredVoiceLineType(StoredModel):
     voice_type: VoiceType
 
 
+class StoredUnpairedSpannerEnd(StoredModel):
+    """A stored `UnpairedSpannerEnd`."""
+
+    element_id: str
+    kind: SpannerEndKind
+
+
 class StoredPart(StoredModel):
     """A stored `Part`.
 
     `voice_type` and `instrument` came with v2, `voice_line_types` and `shares_staff_with` with
-    v3, `spanners` with v4 (format version kept): left out while `None` or empty.
+    v3, `spanners` and `unpaired_spanner_ends` with v4 (format version kept): left out while
+    `None` or empty.
     """
 
     element_id: str
@@ -289,6 +297,9 @@ class StoredPart(StoredModel):
     shares_staff_with: str | None = Field(default=None, exclude_if=_is_none)
     measures: tuple[StoredMeasure, ...]
     spanners: tuple[StoredSpanner, ...] = Field(default=(), exclude_if=_is_empty)
+    unpaired_spanner_ends: tuple[StoredUnpairedSpannerEnd, ...] = Field(
+        default=(), exclude_if=_is_empty
+    )
 
 
 class StoredScore(StoredModel):

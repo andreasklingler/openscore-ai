@@ -1,9 +1,13 @@
 from dataclasses import replace
+from fractions import Fraction
+
+import pytest
 
 from app.domain.review.issues import IssueLevel
 from app.domain.review.rule_checks.check_context import build_check_context
 from app.domain.review.rule_checks.extreme_pitch import check_extreme_pitch
 from app.domain.review.rule_checks.settings import RuleCheckSettings
+from app.domain.score.directions import ClefChange, DirectionPlace
 from app.domain.score.element_id import ElementId
 from app.domain.score.instrument import Instrument
 from app.domain.score.measure import Measure
@@ -243,3 +247,26 @@ def test_instrument_part_gets_no_voice_range_even_when_its_name_starts_like_a_vo
     issues = check_extreme_pitch(context)
 
     assert issues == ()
+
+
+@pytest.mark.parametrize(
+    ("changed_staff", "flagged_ids"),
+    [
+        (1, ["P1-pg1-m1-v1-e1", "P1-pg1-m1-v1-e2"]),
+        (2, ["P1-pg1-m1-v1-e1", "P1-pg1-m1-v1-e2", "P1-pg1-m1-v1-e3", "P1-pg1-m1-v1-e4"]),
+    ],
+)
+def test_a_clef_change_counts_from_its_place_on_its_own_staff(
+    changed_staff: int, flagged_ids: list[str]
+) -> None:
+    low_notes = tuple(
+        replace(quarter_note(f"P1-pg1-m1-v1-e{number}"), pitch=G_2) for number in range(1, 5)
+    )
+    change = ClefChange(
+        place=DirectionPlace(offset=Fraction(1, 2), staff_number=changed_staff), clef=Clef.BASS
+    )
+    measure = replace(measure_with_events(index=0, events=low_notes), directions=(change,))
+
+    issues = check_extreme_pitch(context_of(score_of(measure)))
+
+    assert [issue.target_id for issue in issues] == flagged_ids

@@ -16,7 +16,9 @@ from app.domain.review.rule_checks.missing_start_signatures import (
     check_missing_start_signatures,
 )
 from app.domain.review.rule_checks.page_break_signatures import check_page_break_signatures
+from app.domain.review.rule_checks.rehearsal_order import check_rehearsal_order
 from app.domain.review.rule_checks.settings import RuleCheckSettings
+from app.domain.review.rule_checks.spanner_ends import check_spanner_ends
 from app.domain.review.rule_checks.tie_target import check_tie_target
 from app.domain.review.rule_checks.voice_clef import check_voice_clef
 from app.domain.score.score import Score
@@ -34,6 +36,8 @@ ALL_RULE_CHECKS: tuple[RuleCheck, ...] = (
     check_page_break_signatures,
     check_extreme_pitch,
     check_voice_clef,
+    check_spanner_ends,
+    check_rehearsal_order,
 )
 """Every rule check, in the order they run. The review service sorts the issues afterwards."""
 

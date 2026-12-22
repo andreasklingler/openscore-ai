@@ -14,7 +14,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from typing import assert_never
 
-from app.domain.assembly.spanner_pairing import spanners_from_pages
+from app.domain.assembly.spanner_pairing import pair_spanner_ends
 from app.domain.score.element_id import ElementId
 from app.domain.score.events import Chord, Event, Note, Rest
 from app.domain.score.instrument import Instrument
@@ -104,6 +104,7 @@ def assemble_part_from_pages(
         message = "no transcribed page holds a measure"
         raise NoMeasuresToAssembleError(message)
     measures = _measures_with_running_index(page_measures)
+    paired_ends = pair_spanner_ends(pages_without_ties_into_gaps)
     return Part(
         element_id=part_identity.element_id,
         name=part_identity.name,
@@ -112,7 +113,8 @@ def assemble_part_from_pages(
         voice_line_types=part_identity.voice_line_types,
         shares_staff_with=part_identity.shares_staff_with,
         measures=measures,
-        spanners=spanners_from_pages(pages_without_ties_into_gaps),
+        spanners=paired_ends.spanners,
+        unpaired_spanner_ends=paired_ends.unpaired_ends,
     )
 
 

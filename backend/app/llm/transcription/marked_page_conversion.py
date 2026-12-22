@@ -22,13 +22,8 @@ from app.domain.score.directions import (
 )
 from app.domain.score.events import Chord, Event, Note, Rest
 from app.domain.score.measure import FIRST_VOICE_NUMBER, Voice
-from app.domain.sheet.pages import (
-    MultiStaffPage,
-    PageMeasure,
-    PageStaff,
-    SpannerEnd,
-    SpannerEndKind,
-)
+from app.domain.score.spanners import SpannerEndKind
+from app.domain.sheet.pages import MultiStaffPage, PageMeasure, PageStaff, SpannerEnd
 from app.llm.output_model import printed_text_or_none
 from app.llm.transcription.marked_output_schema import (
     FIRST_EVENT_NUMBER,
