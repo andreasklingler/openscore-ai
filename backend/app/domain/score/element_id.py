@@ -50,3 +50,20 @@ def require_valid_element_id(element_id: ElementId) -> None:
             f"digits and '-', got {element_id!r}"
         )
         raise InvalidDomainValueError(message)
+
+
+def element_id_in_part(*, element_id: ElementId, part_id: ElementId) -> ElementId:
+    """The same place in another part: the measure `P1-pg3-m5` becomes `P2-pg3-m5`."""
+    _, place = element_id.split("-", maxsplit=1)
+    return element_id_from_text(f"{part_id}-{place}")
+
+
+def event_id_on_voice_line(
+    *, event_id: ElementId, part_id: ElementId, voice_number: int
+) -> ElementId:
+    """The same event on a part's voice line: `P1-pg3-m5-v1-e4` on voice 2 of `P2`.
+
+    Works for a note of a chord too, which ends in its number, e.g. `-e4-n2`.
+    """
+    _, page, measure, _, event_place = event_id.split("-", maxsplit=4)
+    return element_id_from_text(f"{part_id}-{page}-{measure}-v{voice_number}-{event_place}")

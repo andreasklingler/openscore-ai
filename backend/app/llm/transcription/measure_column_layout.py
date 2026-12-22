@@ -86,7 +86,7 @@ def read_staff_from_output[MeasureT: PrintedMeasureOutput](
 ) -> ReadStaff[MeasureT]:
     """Take a staff's number, label and measures, with every multi-measure rest expanded.
 
-    Its measure ids name part `Pk` for staff k; conversion with a part assignment replaces it.
+    Its measure ids name part `Pk` for staff k; assembly replaces it with the assigned part.
     """
     expanded_measure_outputs: list[MeasureT] = []
     for measure_output in measure_outputs:
@@ -189,8 +189,6 @@ def _read_page_measures[MeasureT: PrintedMeasureOutput](
             ),
             page_number=system_on_page.page_number,
             system_number=system_on_page.system_number,
-            staff_number=read_staff.staff_number,
-            column_number=measure_column.column_number,
         )
         measure = layout.convert_measure(
             measure_output=measure_output, measure_on_page=measure_on_page

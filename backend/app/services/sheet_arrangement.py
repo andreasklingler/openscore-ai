@@ -1,7 +1,7 @@
 """Turn the AI outputs of a sheet's pages into pages of staves with their parts assigned.
 
-A page's ids name the parts, and which part a staff belongs to depends on the whole sheet, so
-pages are converted only after all of them are read. See "Assembly of voices into parts" in
+Which part a staff belongs to depends on the whole sheet, so parts are assigned only after all
+pages are read. See "Assembly of voices into parts" in
 docs/spec/modules/transcription.md. Pure, without I/O.
 """
 
@@ -129,21 +129,17 @@ def score_with_known_metadata(*, score: Score, knowledge: SheetKnowledge) -> Sco
 
 
 def converted_pages(
-    *, pages: Sequence[ReadSheetPage | FailedPage], part_assignment: PartAssignment
+    pages: Sequence[ReadSheetPage | FailedPage],
 ) -> tuple[MultiStaffPage | FailedPage, ...]:
-    """Convert each read page with the sheet's assignment; failed pages stay as they are."""
-    return tuple(_converted_page(page=page, part_assignment=part_assignment) for page in pages)
+    """Convert each read page; failed pages stay as they are."""
+    return tuple(_converted_page(page) for page in pages)
 
 
-def _converted_page(
-    *, page: ReadSheetPage | FailedPage, part_assignment: PartAssignment
-) -> MultiStaffPage | FailedPage:
+def _converted_page(page: ReadSheetPage | FailedPage) -> MultiStaffPage | FailedPage:
     match page:
         case ReadSheetPage():
             return multi_staff_page_from_voiced_output(
-                output=page.output,
-                page_number=page.page_number,
-                part_assignment=part_assignment,
+                output=page.output, page_number=page.page_number
             )
         case FailedPage():
             return page

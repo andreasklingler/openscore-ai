@@ -21,7 +21,11 @@ from app.domain.pages import (
     TranscribedPage,
 )
 from app.domain.part_assignment import AssignedVoice, PartAssignment, StaffPosition
-from app.domain.score.element_id import ElementId, element_id_from_text
+from app.domain.score.element_id import (
+    ElementId,
+    element_id_in_part,
+    event_id_on_voice_line,
+)
 from app.domain.score.events import Chord, Event, Note, Rest
 from app.domain.score.measure import Voice
 from app.domain.score.provenance import Provenance, ProvenanceOrigin, bounding_box_around
@@ -72,22 +76,21 @@ def assemble_score_from_voiced_pages(
     """Join the read pages of one sheet into a `Score` with the assigned parts.
 
     Args:
-        pages: Every page of the sheet, read or failed, in any order. Read pages come from the
-            conversion with the same assignment.
+        pages: Every page of the sheet, read or failed, in any order. In read pages every staff
+            stands for itself; the ids of parts and voice lines are given here.
         part_assignment: The parts and the voices of every staff that is not skipped.
 
     Returns:
         The score, with the title, composer and date printed on the pages.
 
     Raises:
-        InvalidDomainValueError: If a staff is neither assigned nor skipped, two pages have the
-            same page number, or an element id occurs twice.
+        InvalidDomainValueError: If a staff is neither assigned nor skipped, a voice with
+            events is assigned to no part, two pages have the same page number, or an element id
+            occurs twice.
         NoMeasuresToAssembleError: If there is no part or no measure.
     """
     read_pages = [page for page in pages if isinstance(page, MultiStaffPage)]
-    _require_every_staff_is_assigned_or_skipped(
-        read_pages=read_pages, part_assignment=part_assignment
-    )
+    _require_every_voice_has_a_part(read_pages=read_pages, part_assignment=part_assignment)
     if not part_assignment.parts:
         message = "the sheet has no part"
         raise NoMeasuresToAssembleError(message)
@@ -107,11 +110,14 @@ def assemble_score_from_voiced_pages(
     )
 
 
-def _require_every_staff_is_assigned_or_skipped(
+def _require_every_voice_has_a_part(
     *, read_pages: Sequence[MultiStaffPage], part_assignment: PartAssignment
 ) -> None:
-    known_positions = {assignment.position for assignment in part_assignment.staff_assignments}
-    known_positions.update(part_assignment.skipped_positions)
+    """Check that no read notes would be lost: every staff and sung voice is accounted for."""
+    assigned_voice_numbers = {
+        assignment.position: {voice.read_voice_number for voice in assignment.voices}
+        for assignment in part_assignment.staff_assignments
+    }
     for page in read_pages:
         for system in page.systems:
             for staff in system.staves:
@@ -120,8 +126,19 @@ def _require_every_staff_is_assigned_or_skipped(
                     system_number=system.system_number,
                     staff_number=staff.staff_number,
                 )
-                if position not in known_positions:
+                if position in part_assignment.skipped_positions:
+                    continue
+                if position not in assigned_voice_numbers:
                     message = f"no part is assigned to {position}"
+                    raise InvalidDomainValueError(message)
+                sung_voice_numbers = {
+                    voice.voice_number
+                    for measure in staff.measures
+                    for voice in measure.voices
+                    if voice.events
+                }
+                for voice_number in sorted(sung_voice_numbers - assigned_voice_numbers[position]):
+                    message = f"voice {voice_number} of {position} is assigned to no part"
                     raise InvalidDomainValueError(message)
 
 
@@ -226,7 +243,9 @@ def _left_out_measure(*, column: Sequence[PageMeasure], part: _PartInAssignment)
         system_number=first_provenance.system_number,
         origin=ProvenanceOrigin.IMPLIED_BY_LAYOUT,
     )
-    measure_id = _id_in_part(element_id=column[0].element_id, part_id=part.identity.element_id)
+    measure_id = element_id_in_part(
+        element_id=column[0].element_id, part_id=part.identity.element_id
+    )
     resting_measure = RestingMeasure(
         element_id=measure_id,
         provenance=provenance,
@@ -276,7 +295,7 @@ def _merged_measure(
             )
         )
     return PageMeasure(
-        element_id=_id_in_part(element_id=measures[0].element_id, part_id=part_id),
+        element_id=element_id_in_part(element_id=measures[0].element_id, part_id=part_id),
         printed_number=next(
             (measure.printed_number for measure in measures if measure.printed_number), None
         ),
@@ -308,28 +327,34 @@ def _part_voices(*, staff: _PartStaff, measure: PageMeasure, part_id: ElementId)
         voice = Voice(
             voice_number=assigned_voice.voice_number_in_part,
             staff_number=assigned_voice.staff_number_in_part,
-            events=tuple(_event_in_part(event=event, part_id=part_id) for event in source.events),
+            events=tuple(
+                _event_on_voice_line(event=event, part_id=part_id, assigned_voice=assigned_voice)
+                for event in source.events
+            ),
         )
         part_voices.append(voice)
     return part_voices
 
 
-def _id_in_part(*, element_id: ElementId, part_id: ElementId) -> ElementId:
-    """The same place in another part: `P1-pg3-m5` becomes `P2-pg3-m5`."""
-    _, place = element_id.split("-", maxsplit=1)
-    return element_id_from_text(f"{part_id}-{place}")
-
-
-def _event_in_part(*, event: Event, part_id: ElementId) -> Event:
-    """Give an event, or each note of a chord, the ids of a part; a copy gets its own ids."""
+def _event_on_voice_line(
+    *, event: Event, part_id: ElementId, assigned_voice: AssignedVoice
+) -> Event:
+    """Give an event, or each note of a chord, the ids of the voice line it is written on."""
+    voice_number = assigned_voice.voice_number_in_part
     match event:
         case Note() | Rest():
-            return replace(
-                event, element_id=_id_in_part(element_id=event.element_id, part_id=part_id)
+            event_id = event_id_on_voice_line(
+                event_id=event.element_id, part_id=part_id, voice_number=voice_number
             )
+            return replace(event, element_id=event_id)
         case Chord():
             notes = tuple(
-                replace(note, element_id=_id_in_part(element_id=note.element_id, part_id=part_id))
+                replace(
+                    note,
+                    element_id=event_id_on_voice_line(
+                        event_id=note.element_id, part_id=part_id, voice_number=voice_number
+                    ),
+                )
                 for note in event.notes
             )
             return Chord(notes=notes)

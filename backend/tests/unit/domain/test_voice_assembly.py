@@ -31,11 +31,11 @@ from tests.unit.domain.sample_elements import sample_note, sample_provenance
 
 
 def _measure(*, measure_id: str, voice_numbers: tuple[int, ...]) -> PageMeasure:
-    """A measure with one note per voice, the ids as conversion gives them for part P1 or P2."""
+    """A measure of staff 1 with one note per voice, the ids as conversion gives them."""
     voices = tuple(
         Voice(
             voice_number=number,
-            events=(sample_note(f"P{number}-{measure_id}-v1-e1"),),
+            events=(sample_note(f"P1-{measure_id}-v{number}-e1"),),
         )
         for number in voice_numbers
     )
@@ -450,3 +450,14 @@ def test_box_of_a_left_out_measure_spans_the_column() -> None:
     assert score.parts[2].measures[1].provenance.bounding_box == BoundingBox(
         x0=0.1, y0=0.1, x1=0.5, y1=0.4
     )
+
+
+def test_a_voice_with_events_but_no_part_is_rejected() -> None:
+    page = _page((_measure(measure_id="pg1-m1", voice_numbers=(1, 2)),))
+    first_voice_only = PartAssignment(
+        parts=_identities("P1"),
+        staff_assignments=(_staff(system=1, staff=1, voices=_split_voices()[:1]),),
+    )
+
+    with pytest.raises(InvalidDomainValueError, match="voice 2"):
+        _assemble(page=page, assignment=first_voice_only)
