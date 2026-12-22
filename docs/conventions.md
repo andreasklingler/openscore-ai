@@ -72,7 +72,7 @@ openscore-ai/
         └── lib/         framework-free helpers
 ```
 
-Dependency direction (backend): `api -> services -> domain`; `services -> llm, exporters, storage, imaging`; `llm, exporters, storage, imaging -> domain`; `imaging` imports nothing from `llm`, `storage` or `api`; `evaluation -> services, llm, storage, domain`, and nothing imports `evaluation`. `domain` imports nothing from the other layers. (layered, lightweight; not full hexagonal)
+Dependency direction (backend): `api -> services -> domain`; `services -> llm, exporters, storage, imaging`; `llm, exporters, storage, imaging -> domain`; `imaging` imports nothing from `llm`, `storage` or `api`; `evaluation -> services, llm, storage, domain`, and nothing imports `evaluation`. `domain` and `core` (settings) import nothing from the other layers. `backend/tests/unit/test_folder_imports.py` lists the exact imports of every folder and entry point and fails on a difference. (layered, lightweight; not full hexagonal)
 
 Architecture decisions that are hard to reverse get a short ADR in `docs/adr/`.
 
