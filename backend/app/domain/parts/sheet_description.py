@@ -30,14 +30,31 @@ from app.domain.sheet.sheet_survey import SheetSurvey, SurveyPerformer, SurveySt
 
 # One player plays everything on their staff, also where the survey lists the instrument twice.
 SINGLE_PLAYER_INSTRUMENTS = frozenset(
-    {Instrument.PIANO, Instrument.HARPSICHORD, Instrument.ORGAN, Instrument.HARP, Instrument.GUITAR}
+    {
+        Instrument.PIANO,
+        Instrument.HARPSICHORD,
+        Instrument.ORGAN,
+        Instrument.HARMONIUM,
+        Instrument.CELESTA,
+        Instrument.ACCORDION,
+        Instrument.HARP,
+        Instrument.GUITAR,
+    }
 )
 
 
 # One player reads several staves of these, so braced staves of one of them are one part.
 # Other braced pairs, such as Violin I and II, are separate players.
 GRAND_STAFF_INSTRUMENTS = frozenset(
-    {Instrument.PIANO, Instrument.HARPSICHORD, Instrument.ORGAN, Instrument.HARP}
+    {
+        Instrument.PIANO,
+        Instrument.HARPSICHORD,
+        Instrument.ORGAN,
+        Instrument.HARMONIUM,
+        Instrument.CELESTA,
+        Instrument.ACCORDION,
+        Instrument.HARP,
+    }
 )
 
 

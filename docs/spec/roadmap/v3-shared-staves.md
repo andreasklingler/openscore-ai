@@ -52,7 +52,8 @@ The [score model](../modules/score-model.md) already has most of this.
   - or the user's choice in the confirm step, which survey package 61
     pre-fills: one part when the survey's `printed_label` (through the same
     table) and performers name one instrument that a single player reads on
-    several staves (piano, organ, harpsichord, harp), else separate parts.
+    several staves (piano, organ, harpsichord, harp,
+  harmonium, celesta, accordion), else separate parts.
 
   Otherwise its staves stay separate parts, and shared staves among them
   are split as usual.
