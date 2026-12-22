@@ -427,6 +427,7 @@ def test_the_first_reading_and_a_retry_both_pre_correct(
 
     monkeypatch.setattr("app.services.sheet_arrangement.pre_correct_bars", recording_pre_correction)
     job = harness.job_in_review_with_a_failed_second_page()
+    assert len(corrected_scores) == 1
     harness.queue_retry_of_the_failed_page(job)
 
     harness.worker(llm_client=ScriptedLlmClient()).run_next_work()

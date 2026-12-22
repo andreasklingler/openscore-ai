@@ -174,7 +174,8 @@ class SheetTranscriptionRequest:
 
     Attributes:
         job_id: Tags the log lines; the evaluation runner passes a fresh id per sheet run.
-        pages: Every page of the sheet, at least one, each page number once.
+        pages: The pages to read, at least one, each page number once. `transcribe_whole_sheet`
+            needs every page of the sheet; `transcribe_sheet_pages` takes any of them.
         settings: Model, parameters and limits of reading one page.
         budget: The sheet's token budget, asked before and updated after every AI attempt.
         progress: Hears when each page starts and finishes.
@@ -242,7 +243,8 @@ class SheetTranscriptionResult:
         tokens_used: Tokens of the AI attempts this run made, failed attempts included. Stored
             results cost nothing.
         page_costs: The cost of each page that has an AI answer, stored or new, in page order.
-            Failed attempts are not in it; they count in `tokens_used` only.
+            Failed attempts are not in it; they count in `tokens_used` only. A sheet that was
+            read a second time has both costs of each page, first reading first.
     """
 
     pages: tuple[ReadSheetPage | FailedPage, ...]

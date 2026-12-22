@@ -624,6 +624,7 @@ async def test_a_skipping_choice_that_does_not_fit_is_dropped_and_the_page_read_
     assert "do not read" in first_call.instructions
     assert "do not read" not in second_call.instructions
     assert result.tokens_used == 2 * SCRIPTED_TOKENS_PER_CALL
+    assert len(result.page_costs) == 2
     assert (
         part_assignment_for_pages(result.pages, knowledge=knowledge).survey_notice
         is SurveyNotice.CHOICE_STAFF_COUNT_DIFFERS
