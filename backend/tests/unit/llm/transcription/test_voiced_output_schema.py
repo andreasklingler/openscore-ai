@@ -2,7 +2,11 @@ import pytest
 from pydantic import JsonValue, ValidationError
 
 from app.llm.transcription.voiced_output_schema import voiced_page_json_schema
-from tests.unit.llm.transcription.sample_outputs import sample_note_output, sample_rest_output
+from tests.unit.llm.transcription.sample_outputs import (
+    JsonObject,
+    sample_note_output,
+    sample_rest_output,
+)
 from tests.unit.llm.transcription.sample_voiced_outputs import (
     sample_chord_note_output,
     sample_chord_output,
@@ -72,7 +76,7 @@ def test_json_schema_follows_openai_strict_mode() -> None:
 
 def test_rest_alternative_of_a_chord_note_is_rejected() -> None:
     chord_note = sample_chord_note_output(pitch="C4")
-    rest_alternative = {
+    rest_alternative: JsonObject = {
         "kind": "rest",
         "note_value": "half",
         "dots": 0,
@@ -80,7 +84,9 @@ def test_rest_alternative_of_a_chord_note_is_rejected() -> None:
         "confidence": 0.2,
     }
     chord = sample_chord_output(pitches=["E4", "G4"])
-    notes: list[JsonValue] = [chord_note | {"alternatives": [rest_alternative]}, chord_note]
+    note_with_rest_alternative = sample_chord_note_output(pitch="C4")
+    note_with_rest_alternative["alternatives"] = [rest_alternative]
+    notes: list[JsonValue] = [note_with_rest_alternative, chord_note]
     chord["notes"] = notes
     voice = sample_voice_output(voice_number=1, events=[chord])
     measure = sample_voiced_measure_output(voices=[voice])

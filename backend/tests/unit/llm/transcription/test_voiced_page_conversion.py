@@ -83,7 +83,7 @@ def test_voices_listed_lower_first_are_put_in_voice_order() -> None:
 
 
 def test_chord_note_keeps_its_tie_and_alternatives() -> None:
-    alternative = {
+    alternative: JsonObject = {
         "kind": "note",
         "pitch": "D4",
         "note_value": "half",
@@ -92,7 +92,8 @@ def test_chord_note_keeps_its_tie_and_alternatives() -> None:
         "confidence": 0.3,
     }
     tied_note = sample_chord_note_output(pitch="C4")
-    tied_note |= {"tied_to_next": True, "alternatives": [alternative]}
+    tied_note["tied_to_next"] = True
+    tied_note["alternatives"] = [alternative]
     chord = sample_chord_output(pitches=["C4", "E4"])
     notes: list[JsonValue] = [sample_chord_note_output(pitch="E4"), tied_note]
     chord["notes"] = notes
