@@ -9,6 +9,7 @@ export function sampleIssue(overrides: Partial<ReviewIssueResponse> = {}): Revie
     page_number: 1,
     measure_index: 0,
     part_label: null,
+    part_name: null,
     message: 'F#4 is not in C major.',
     box: { x0: 0.25, y0: 0.1, x1: 0.3, y1: 0.2 },
     suggested_action: 'fix',

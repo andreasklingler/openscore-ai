@@ -114,6 +114,11 @@ and the frontend types are generated from the OpenAPI schema
   (`domain/review/issue_place.py`); none for page and score issues and in a
   score of one part with one voice. The issue list shows it before page and
   measure.
+- `part_name` (WP41, WP49) is the name of the part the issue is about,
+  `null` for a page or score issue and in a score of one part. Where the open
+  issues name two or more parts, the issue list offers "Part" to show one:
+  its issues and those about no part; next and previous stay within them, and
+  all issues show again once the part has none left.
 - Issues are not stored. `GET /review` re-runs the rule checks and the
   [note head check](note-head-check.md) on the current version; the rule checks
   are pure and fast, and the note head check reads analyzed page images from an

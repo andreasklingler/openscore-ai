@@ -516,6 +516,8 @@ export interface components {
             page_number: number | null;
             /** Part Label */
             part_label: string | null;
+            /** Part Name */
+            part_name: string | null;
             suggested_action: components["schemas"]["SuggestedActionKind"] | null;
             /** Target Id */
             target_id: string | null;

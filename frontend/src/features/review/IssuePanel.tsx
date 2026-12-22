@@ -6,20 +6,41 @@ import { describeIssueLocation } from './issueDescriptions.ts'
 import styles from './IssuePanel.module.css'
 
 type IssuePanelProps = {
+  /** The issues the list shows, which the part filter may have narrowed. */
   openIssues: readonly ReviewIssueResponse[]
+  openIssueCount: number
+  partNames: readonly string[]
+  chosenPartName: string | null
+  onChoosePart: (partName: string | null) => void
   selectedIssue: ReviewIssueResponse | null
   onSelectIssue: (issueId: string) => void
 }
 
-function describeOpenIssueCount(openIssueCount: number): string {
-  if (openIssueCount === 1) {
-    return '1 open issue'
+const ALL_PARTS_VALUE = ''
+
+type IssueCounts = {
+  shownCount: number
+  openIssueCount: number
+}
+
+function describeOpenIssueCount({ shownCount, openIssueCount }: IssueCounts): string {
+  const noun = openIssueCount === 1 ? 'open issue' : 'open issues'
+  if (shownCount === openIssueCount) {
+    return `${openIssueCount} ${noun}`
   }
-  return `${openIssueCount} open issues`
+  return `${shownCount} of ${openIssueCount} ${noun}`
 }
 
 /** The list of all open issues in the sidebar; selecting one shows it in both views. */
-export function IssuePanel({ openIssues, selectedIssue, onSelectIssue }: IssuePanelProps) {
+export function IssuePanel({
+  openIssues,
+  openIssueCount,
+  partNames,
+  chosenPartName,
+  onChoosePart,
+  selectedIssue,
+  onSelectIssue,
+}: IssuePanelProps) {
   const issueListHeadingId = useId()
   if (selectedIssue === null) {
     return (
@@ -29,8 +50,26 @@ export function IssuePanel({ openIssues, selectedIssue, onSelectIssue }: IssuePa
   return (
     <section className={styles.panel} aria-labelledby={issueListHeadingId}>
       <h3 id={issueListHeadingId} className={styles.count}>
-        {describeOpenIssueCount(openIssues.length)}
+        {describeOpenIssueCount({ shownCount: openIssues.length, openIssueCount })}
       </h3>
+      {partNames.length > 1 && (
+        <label className={styles.partFilter}>
+          Part
+          <select
+            value={chosenPartName ?? ALL_PARTS_VALUE}
+            onChange={(event) =>
+              onChoosePart(event.target.value === ALL_PARTS_VALUE ? null : event.target.value)
+            }
+          >
+            <option value={ALL_PARTS_VALUE}>All parts</option>
+            {partNames.map((partName) => (
+              <option key={partName} value={partName}>
+                {partName}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <ol className={styles.issueList} aria-label="Open issues">
         {openIssues.map((issue) => {
           const isSelected = issue.issue_id === selectedIssue.issue_id
