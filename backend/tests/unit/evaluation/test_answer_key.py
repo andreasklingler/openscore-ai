@@ -140,7 +140,7 @@ def test_answer_key_reader_rejects_parts_with_different_measure_counts() -> None
         compared_score_from_answer_key(longer_second_part.encode())
 
 
-def test_answer_key_reader_rejects_a_part_with_two_staves() -> None:
+def test_answer_key_reader_reads_a_part_on_two_staves_as_one_part() -> None:
     two_staff_attributes = """
     <attributes><divisions>2</divisions><staves>2</staves>
       <clef number="1"><sign>G</sign><line>2</line></clef>
@@ -148,32 +148,60 @@ def test_answer_key_reader_rejects_a_part_with_two_staves() -> None:
     """
     lower_staff_rest = "<note><rest/><duration>2</duration><voice>5</voice><staff>2</staff></note>"
     backup = "<backup><duration>2</duration></backup>"
-    contents = two_staff_attributes + QUARTER_G4 + backup + lower_staff_rest
+    upper_staff_note = QUARTER_G4.replace("</note>", "<staff>1</staff></note>")
+    contents = two_staff_attributes + upper_staff_note + backup + lower_staff_rest
     measures = _measure(number=1, contents=contents)
 
-    with pytest.raises(InvalidAnswerKeyError, match="part 1 is written on more than one staff"):
-        compared_score_from_answer_key(_musicxml(measures=measures))
+    compared_score = compared_score_from_answer_key(_musicxml(measures=measures))
+
+    (part,) = compared_score.parts
+    assert part.staff_count == 2
+    assert [line.voice_number for line in part.voice_lines] == [1, 3]
+    assert [event.kind for event in part.voice_lines[1].events()] == [ComparedEventKind.REST]
 
 
-def test_answer_key_reader_rejects_a_measure_with_two_voices() -> None:
+def test_answer_key_reader_reads_two_voices_of_one_staff() -> None:
     second_voice_rest = "<note><rest/><duration>2</duration><voice>2</voice></note>"
     backup = "<backup><duration>2</duration></backup>"
     contents = THREE_FOUR_ATTRIBUTES + QUARTER_G4 + backup + second_voice_rest
     measures = _measure(number=1, contents=contents)
 
-    with pytest.raises(InvalidAnswerKeyError, match="measure 1 has 2 voices"):
+    compared_score = compared_score_from_answer_key(_musicxml(measures=measures))
+
+    (part,) = compared_score.parts
+    assert [line.voice_number for line in part.voice_lines] == [1, 2]
+    assert [event.kind for event in part.voice_lines[0].events()] == [ComparedEventKind.NOTE]
+    assert [event.kind for event in part.voice_lines[1].events()] == [ComparedEventKind.REST]
+
+
+def test_answer_key_reader_rejects_three_voices_on_one_staff() -> None:
+    backup = "<backup><duration>2</duration></backup>"
+    other_voices = "".join(
+        f"{backup}<note><rest/><duration>2</duration><voice>{voice}</voice></note>"
+        for voice in (2, 3)
+    )
+    contents = THREE_FOUR_ATTRIBUTES + QUARTER_G4 + other_voices
+    measures = _measure(number=1, contents=contents)
+
+    with pytest.raises(InvalidAnswerKeyError, match="measure 1 has 3 voices on one staff"):
         compared_score_from_answer_key(_musicxml(measures=measures))
 
 
-def test_answer_key_reader_rejects_a_chord() -> None:
+def test_answer_key_reader_reads_a_chord_as_its_pitches() -> None:
     chord_member_b4 = """
     <note><chord/><pitch><step>B</step><octave>4</octave></pitch><duration>2</duration>
       <voice>1</voice><type>quarter</type></note>
     """
     measures = _measure(number=1, contents=THREE_FOUR_ATTRIBUTES + QUARTER_G4 + chord_member_b4)
 
-    with pytest.raises(InvalidAnswerKeyError, match="unsupported element Chord"):
-        compared_score_from_answer_key(_musicxml(measures=measures))
+    compared_score = compared_score_from_answer_key(_musicxml(measures=measures))
+
+    (event,) = compared_score.parts[0].voice_lines[0].events()
+    assert event.kind == ComparedEventKind.CHORD
+    assert event.chord_pitches == {
+        Pitch(step=Step.G, alteration=0, octave=4),
+        Pitch(step=Step.B, alteration=0, octave=4),
+    }
 
 
 def test_answer_key_reader_rejects_a_grace_note() -> None:
