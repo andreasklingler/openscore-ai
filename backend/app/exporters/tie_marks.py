@@ -9,7 +9,7 @@ from collections.abc import Mapping
 from enum import StrEnum
 
 from app.domain.score.element_id import ElementId
-from app.domain.score.events import Note
+from app.domain.score.events import Note, notes_of_event
 from app.domain.score.score import Part
 from app.domain.score.views.timed_events import TimedEvent, TimedVoiceLine, timed_events
 
@@ -40,16 +40,23 @@ def tie_marks_of_part(part: Part) -> Mapping[ElementId, TieMark]:
     for voice_line in timed_events(part):
         # Events come in time order, so a note's stop is recorded before its own start.
         for timed_event in _events_in_time_order(voice_line):
-            event = timed_event.event
-            tied_to_note = _note_the_tie_leads_to(voice_line=voice_line, timed_event=timed_event)
-            if not isinstance(event, Note) or tied_to_note is None:
+            next_timed_event = voice_line.next_event_after(timed_event)
+            if next_timed_event is None:
                 continue
-            tied_from_note = event
-            already_stops_tie = tie_marks.get(tied_from_note.element_id) == TieMark.STOP
-            tie_marks[tied_from_note.element_id] = (
-                TieMark.CONTINUE if already_stops_tie else TieMark.START
-            )
-            tie_marks[tied_to_note.element_id] = TieMark.STOP
+            # A chord may hold one pitch twice, and each of its notes takes one tie at most.
+            free_targets = list(notes_of_event(next_timed_event.event))
+            for tied_from_note in notes_of_event(timed_event.event):
+                tied_to_note = _note_the_tie_leads_to(
+                    tied_from_note=tied_from_note, free_targets=free_targets
+                )
+                if tied_to_note is None:
+                    continue
+                free_targets.remove(tied_to_note)
+                already_stops_tie = tie_marks.get(tied_from_note.element_id) == TieMark.STOP
+                tie_marks[tied_from_note.element_id] = (
+                    TieMark.CONTINUE if already_stops_tie else TieMark.START
+                )
+                tie_marks[tied_to_note.element_id] = TieMark.STOP
     return tie_marks
 
 
@@ -61,14 +68,11 @@ def _events_in_time_order(voice_line: TimedVoiceLine) -> list[TimedEvent]:
     ]
 
 
-def _note_the_tie_leads_to(*, voice_line: TimedVoiceLine, timed_event: TimedEvent) -> Note | None:
-    """The next event if `timed_event` is a note tied to it and it is a note of the same pitch."""
-    event = timed_event.event
-    if not isinstance(event, Note) or not event.tied_to_next:
+def _note_the_tie_leads_to(*, tied_from_note: Note, free_targets: list[Note]) -> Note | None:
+    """The first free note of the same pitch, if `tied_from_note` is tied to the next event."""
+    if not tied_from_note.tied_to_next:
         return None
-    next_timed_event = voice_line.next_event_after(timed_event)
-    if next_timed_event is None or not isinstance(next_timed_event.event, Note):
-        return None
-    if next_timed_event.event.pitch != event.pitch:
-        return None
-    return next_timed_event.event
+    for target in free_targets:
+        if target.pitch == tied_from_note.pitch:
+            return target
+    return None

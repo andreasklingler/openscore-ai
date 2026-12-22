@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from fractions import Fraction
 
 from app.domain.score.element_id import ElementId
-from app.domain.score.events import Note
+from app.domain.score.events import notes_of_event
 from app.domain.score.pitch import Pitch
 from app.domain.score.score import Part
 from app.domain.score.views.effective_signatures import effective_signatures
@@ -22,6 +22,9 @@ SCORE_START = Fraction(0)
 
 _MARKS_OF_TIED_INTO_NOTES = frozenset({TieMark.STOP, TieMark.CONTINUE})
 """Marks of notes that a tie leads into: they lengthen the note before instead of sounding anew."""
+
+_MARKS_OF_TIED_FROM_NOTES = frozenset({TieMark.START, TieMark.CONTINUE})
+"""Marks of notes with a tie to the next event."""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -101,19 +104,28 @@ def _sounding_voice_line(
     *, voice_line: TimedVoiceLine, part_timing: _PartTiming
 ) -> SoundingVoiceLine:
     notes: list[SoundingNote] = []
+    # Where in `notes` the notes are that the event before ties into the current one. Tracked
+    # here, not read off the times: after an overfull measure a note ends too late.
+    open_ties: list[int] = []
     for voice_in_measure in voice_line.measures:
         for timed_event in voice_in_measure.events:
-            if not isinstance(timed_event.event, Note):
-                continue
             start = _start_time(timed_event=timed_event, part_timing=part_timing)
-            tie_mark = part_timing.tie_marks.get(timed_event.event.element_id)
-            if tie_mark in _MARKS_OF_TIED_INTO_NOTES:
-                _extend_last_note(notes=notes, end=start + timed_event.length)
-            else:
-                sounding_note = SoundingNote(
-                    pitch=timed_event.event.pitch, start=start, length=timed_event.length
-                )
-                notes.append(sounding_note)
+            ties_into_event, open_ties = open_ties, []
+            for note in notes_of_event(timed_event.event):
+                tie_mark = part_timing.tie_marks.get(note.element_id)
+                if tie_mark in _MARKS_OF_TIED_INTO_NOTES:
+                    index = _take_tie_source(
+                        notes=notes, ties_into_event=ties_into_event, pitch=note.pitch
+                    )
+                    _extend_note(notes=notes, index=index, end=start + timed_event.length)
+                else:
+                    index = len(notes)
+                    sounding_note = SoundingNote(
+                        pitch=note.pitch, start=start, length=timed_event.length
+                    )
+                    notes.append(sounding_note)
+                if tie_mark in _MARKS_OF_TIED_FROM_NOTES:
+                    open_ties.append(index)
     return SoundingVoiceLine(voice_number=voice_line.voice_number, notes=tuple(notes))
 
 
@@ -122,13 +134,20 @@ def _start_time(*, timed_event: TimedEvent, part_timing: _PartTiming) -> Fractio
     return part_timing.measure_start_times[position.measure_index] + position.offset
 
 
-def _extend_last_note(*, notes: list[SoundingNote], end: Fraction) -> None:
-    """Let the last note sound until `end`, because a tie leads from it into the current note.
+def _take_tie_source(*, notes: list[SoundingNote], ties_into_event: list[int], pitch: Pitch) -> int:
+    """Remove and return the index of an open tie of this pitch.
 
     `tie_marks_of_part` marks a note as tied into only if the event right before it in the same
-    voice line is the note the tie comes from, so that note is always the last one in `notes`.
+    voice line has its own note of the same pitch with a tie, so there is one.
     """
-    last_note = notes[-1]
-    notes[-1] = SoundingNote(
-        pitch=last_note.pitch, start=last_note.start, length=end - last_note.start
+    index = next(index for index in ties_into_event if notes[index].pitch == pitch)
+    ties_into_event.remove(index)
+    return index
+
+
+def _extend_note(*, notes: list[SoundingNote], index: int, end: Fraction) -> None:
+    """Let a note sound until `end`, because a tie leads from it into the current note."""
+    tied_note = notes[index]
+    notes[index] = SoundingNote(
+        pitch=tied_note.pitch, start=tied_note.start, length=end - tied_note.start
     )

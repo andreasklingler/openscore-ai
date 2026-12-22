@@ -12,7 +12,7 @@ from app.domain.review.issue_id import issue_id_for_element
 from app.domain.review.issues import IssueLevel, ReviewIssue, SuggestedFix
 from app.domain.review.rule_checks.check_context import CheckContext, PartViews
 from app.domain.review.rule_checks.descriptions import describe_pitch
-from app.domain.score.events import Chord, Note, Rest, notes_and_rests_of_event
+from app.domain.score.events import Chord, Note, Rest, notes_and_rests_of_event, notes_of_event
 from app.domain.score.views.timed_events import TimedEvent, TimedVoiceLine
 
 TIE_TARGET_CHECK_NAME = "tie_target"
@@ -68,14 +68,15 @@ def _tied_notes_of_line(voice_line: TimedVoiceLine) -> list[_TiedNote]:
     tied_notes: list[_TiedNote] = []
     for voice_in_measure in voice_line.measures:
         for timed_event in voice_in_measure.events:
-            event = timed_event.event
-            if isinstance(event, Note) and event.tied_to_next:
-                tied_note = _TiedNote(
+            tied_notes.extend(
+                _TiedNote(
                     timed_note=timed_event,
-                    note=event,
+                    note=note,
                     next_timed_event=voice_line.next_event_after(timed_event),
                 )
-                tied_notes.append(tied_note)
+                for note in notes_of_event(timed_event.event)
+                if note.tied_to_next
+            )
     return tied_notes
 
 

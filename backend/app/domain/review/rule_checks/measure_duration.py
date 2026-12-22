@@ -19,6 +19,7 @@ from app.domain.review.rule_checks.descriptions import (
     describe_reading,
     describe_time_signature,
 )
+from app.domain.score.duration import Duration
 from app.domain.score.events import (
     Chord,
     Note,
@@ -59,6 +60,19 @@ class _VoiceToCheck:
     voice_number: int
     voice_in_measure: TimedVoiceInMeasure
     time_signature: TimeSignature
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _ChordDurationChange:
+    """A new duration for one chord of a voice.
+
+    Attributes:
+        chord_start: Where in time the chord starts, which tells the chords of a voice apart.
+        duration: The new duration.
+    """
+
+    chord_start: ScorePosition
+    duration: Duration
 
 
 def check_measure_duration(context: CheckContext) -> tuple[ReviewIssue, ...]:
@@ -160,6 +174,7 @@ def _replacements_that_fit(voice_to_check: _VoiceToCheck) -> list[ReplaceEvent]:
     events = voice_to_check.voice_in_measure.events
     current_fits = [_fit_of_timed_event(timed_event) for timed_event in events]
     replacements: list[ReplaceEvent] = []
+    chord_changes_seen: set[_ChordDurationChange] = set()
     for event_position, timed_event in enumerate(events):
         for element in notes_and_rests_of_event(timed_event.event):
             alternatives = alternatives_that_can_replace(element=element, event=timed_event.event)
@@ -172,12 +187,36 @@ def _replacements_that_fit(voice_to_check: _VoiceToCheck) -> list[ReplaceEvent]:
                 mismatch_with_alternative = _mismatch_of_event_fits(
                     event_fits=fits_with_alternative, measure_length=measure_length
                 )
-                if mismatch_with_alternative is None:
-                    replacement = ReplaceEvent(
-                        element_id=element.element_id, replacement=alternative.reading
-                    )
-                    replacements.append(replacement)
+                if mismatch_with_alternative is not None:
+                    continue
+                reading = alternative.reading
+                change = _chord_duration_change(
+                    timed_event=timed_event, element=element, reading=reading
+                )
+                if change is not None and change in chord_changes_seen:
+                    continue
+                if change is not None:
+                    chord_changes_seen.add(change)
+                replacements.append(
+                    ReplaceEvent(element_id=element.element_id, replacement=reading)
+                )
     return replacements
+
+
+def _chord_duration_change(
+    *, timed_event: TimedEvent, element: Note | Rest, reading: EventReading
+) -> _ChordDurationChange | None:
+    """The chord's new duration, if the reading changes nothing but that; else `None`.
+
+    A fix on any note of a chord gives all its notes the new duration, so equal changes are one.
+    """
+    if not isinstance(timed_event.event, Chord):
+        return None
+    if not isinstance(element, Note) or not isinstance(reading, NoteReading):
+        return None
+    if (reading.pitch, reading.tied_to_next) != (element.pitch, element.tied_to_next):
+        return None
+    return _ChordDurationChange(chord_start=timed_event.position, duration=reading.duration)
 
 
 def _fix_if_exactly_one_reading_fits(voice_to_check: _VoiceToCheck) -> SuggestedFix | None:

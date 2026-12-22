@@ -107,6 +107,9 @@ chord would delete notes the user was never asked about. The best reading that
 is not a rest is offered instead, if there is one. Only a fix that targets the
 whole chord may replace it with a rest; no such fix exists yet.
 
+Readings of several notes of one chord that only give it the same new duration
+count as one reading for `check_measure_duration`.
+
 Skips, to avoid false findings:
 
 - Checks that need a time signature or clef skip measures where none is in

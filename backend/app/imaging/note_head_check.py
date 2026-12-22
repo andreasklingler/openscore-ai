@@ -16,6 +16,7 @@ be measured (see `measured_staff_position`) are skipped rather than guessed.
 """
 
 import math
+from collections import Counter
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 
@@ -25,7 +26,7 @@ from app.domain.review.edits import ReplaceEvent
 from app.domain.review.issue_id import issue_id_for_element
 from app.domain.review.issues import IssueLevel, ReviewIssue, SuggestedFix
 from app.domain.review.rule_checks.descriptions import describe_pitch, describe_reading
-from app.domain.score.events import Note
+from app.domain.score.events import Chord, Event, Note, notes_of_event
 from app.domain.score.pitch import Pitch
 from app.domain.score.provenance import BoundingBox, NoteReading
 from app.domain.score.score import Part, Score
@@ -230,14 +231,26 @@ def _notes_to_measure(part: Part) -> Iterator[_NoteToMeasure]:
             if clef is None:
                 continue
             for timed_event in voice_in_measure.events:
-                event = timed_event.event
-                if isinstance(event, Note):
+                for note in _notes_with_their_own_box(timed_event.event):
                     yield _NoteToMeasure(
                         timed_note=timed_event,
-                        note=event,
+                        note=note,
                         clef=clef,
                         key_signature=signatures.key_signature,
                     )
+
+
+def _notes_with_their_own_box(event: Event) -> tuple[Note, ...]:
+    """The notes of an event whose box can show one head.
+
+    A chord note that shares its box with another note of the chord is left out: the box holds
+    two heads, so the measurement could not tell which one is this note's.
+    """
+    notes = notes_of_event(event)
+    if not isinstance(event, Chord):
+        return notes
+    box_counts = Counter(note.provenance.bounding_box for note in notes)
+    return tuple(note for note in notes if box_counts[note.provenance.bounding_box] == 1)
 
 
 def _note_head_issue(

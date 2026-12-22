@@ -7,7 +7,7 @@ from app.domain.review.edits import ReplaceEvent
 from app.domain.review.issue_order import open_issues_in_review_order
 from app.domain.review.issues import ReviewIssue, SuggestedFix
 from app.domain.score.element_id import element_id_from_text
-from app.domain.score.events import Note
+from app.domain.score.events import Chord, Note
 from app.domain.score.pitch import Pitch, Step
 from app.domain.score.provenance import BoundingBox, NoteReading, Provenance
 from app.domain.score.score import Score
@@ -279,3 +279,32 @@ def test_default_settings_flag_a_head_on_another_position(measured_position: flo
     )
 
     assert finding == NoteHeadFinding(is_unclear=False, suggested_position=1)
+
+
+def chord_issues(*, share_one_box: bool) -> tuple[ReviewIssue, ...]:
+    """Both notes of a chord are read as B4; the only head on the page is a D5's."""
+    page, box = page_with_one_note(position=6.0)
+    head_box = relative_box(box=box, page=page)
+    other_box = head_box if share_one_box else BoundingBox(x0=0.01, y0=0.01, x1=0.02, y1=0.02)
+    notes = tuple(
+        Note(
+            element_id=element_id_from_text(f"{NOTE_ID}-n{number}"),
+            pitch=Pitch(step=Step.B, alteration=0, octave=4),
+            duration=QUARTER,
+            provenance=Provenance(page_number=1, bounding_box=bounding_box, confidence=0.9),
+        )
+        for number, bounding_box in enumerate((head_box, other_box), start=1)
+    )
+    score = score_of(measure_with_events(index=0, events=(Chord(notes=notes),)))
+    layer = NoteHeadPositionLayer(settings=SETTINGS, pages={1: page})
+    return layer.issues_of_score(score)
+
+
+def test_chord_note_with_its_own_box_is_measured() -> None:
+    issues = chord_issues(share_one_box=False)
+
+    assert [issue.target_id for issue in issues] == [f"{NOTE_ID}-n1"]
+
+
+def test_chord_notes_that_share_a_box_are_skipped() -> None:
+    assert chord_issues(share_one_box=True) == ()
