@@ -39,7 +39,7 @@ async def test_request_carries_prompt_schema_image_and_settings() -> None:
     assert sent_request.reasoning_effort is ReasoningEffort.LOW
     assert sent_request.max_output_tokens == 4000
     assert sent_request.timeout_seconds == 60
-    assert sent_request.prompt_version == "survey/v1"
+    assert sent_request.prompt_version == "survey/v2"
     assert sent_request.instructions == load_prompt_instructions(
         prompt_version=SURVEY_PROMPT_VERSION
     )

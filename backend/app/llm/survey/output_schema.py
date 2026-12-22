@@ -16,6 +16,7 @@ from app.domain.score.voice_type import VoiceType
 from app.domain.sheet_survey import (
     ALLOWED_PERFORMERS_PER_STAFF,
     FIRST_BRACE_GROUP_NUMBER,
+    LyricsLanguage,
     PerformerKind,
     require_adjacent_brace_groups,
 )
@@ -23,7 +24,7 @@ from app.domain.validation import require_counted_from_one
 from app.llm.client import JsonSchema
 from app.llm.output_model import OutputModel
 
-SURVEY_SCHEMA_VERSION = 1
+SURVEY_SCHEMA_VERSION = 2
 """Version of this schema. Attached when storing, part of the stored-result key, never asked
 from the AI. Any change to the models below, or to the enums they use, needs a new version."""
 
@@ -114,6 +115,13 @@ class SurveyFeaturesOutput(OutputModel):
     has_dynamics: bool
     has_two_voices_on_a_staff: bool
     has_chords: bool
+    lyrics_language: Annotated[
+        LyricsLanguage | None,
+        Field(
+            description="The language most of the words are in, or null when there are no words "
+            "or the language can't be told."
+        ),
+    ]
 
 
 class SheetSurveyOutput(OutputModel):

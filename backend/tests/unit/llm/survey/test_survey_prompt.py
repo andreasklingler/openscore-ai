@@ -8,7 +8,7 @@ from app.llm.survey.output_schema import (
     SurveyStaffOutput,
 )
 
-SURVEY_PROMPT_VERSION = PromptVersion("survey/v1")
+SURVEY_PROMPT_VERSION = PromptVersion("survey/v2")
 
 
 @pytest.mark.parametrize(

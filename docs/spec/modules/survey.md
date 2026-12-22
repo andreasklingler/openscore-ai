@@ -94,7 +94,7 @@ tokens and the duration of the successful attempt.
 
 ```mermaid
 flowchart LR
-    prompt[/Prompt survey/v1/]
+    prompt[/Prompt survey/v2/]
     output[/SheetSurveyOutput/]
     convert[sheet_survey_from_output]
     survey[/SheetSurvey/]
@@ -104,8 +104,8 @@ flowchart LR
 
 | Part | Where |
 |---|---|
-| Prompt | `llm/prompts/survey/v1.md` |
-| Output schema (Pydantic), `SURVEY_SCHEMA_VERSION = 1` | `llm/survey/output_schema.py` |
+| Prompt | `llm/prompts/survey/v2.md` |
+| Output schema (Pydantic), `SURVEY_SCHEMA_VERSION = 2` | `llm/survey/output_schema.py` |
 | Conversion | `llm/survey/survey_conversion.py` |
 | Survey types (dataclasses) | `domain/sheet_survey.py` |
 | `Instrument` | `domain/score/instrument.py` |
@@ -141,6 +141,7 @@ classDiagram
         has_dynamics
         has_two_voices_on_a_staff
         has_chords
+        lyrics_language?
     }
     SheetSurvey *-- SurveyStaff
     SheetSurvey *-- SurveyFeatures
@@ -168,6 +169,11 @@ The fields per staff are explained in
 - **Invalid output.** Split brace groups, a pedal staff that can't join a group, and
   skipped or repeated staff numbers fail the schema's validation, so the stage
   treats them like any invalid output: retried, never stored.
+- **Lyrics language.** `lyrics_language` (`german`, `latin`, `english`, `italian`,
+  `french`, `other`) is the language most of the words are in, or none without
+  lyrics or when it can't be told. A language named for a page without lyrics is
+  dropped. The confirm step will let the user correct it; reading lyrics
+  ([v4](../roadmap/v4-text-and-expression.md)) will use it.
 - **Metadata** uses `PageMetadata`, like a page that was read. Blank text counts
   as not printed.
 
