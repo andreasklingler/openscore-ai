@@ -59,8 +59,6 @@ class ExportService:
         Raises:
             JobNotFoundError: If there is no job with `job_id`.
             JobStateConflictError: If the job is not `reviewed`.
-            UnsupportedScoreForExportError: If the score uses something the exporters can't
-                write yet.
         """
         reviewed_score = self._load_reviewed_score(job_id)
         content = self._file_content(score=reviewed_score.score, export_format=export_format)

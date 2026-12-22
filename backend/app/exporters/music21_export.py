@@ -23,6 +23,7 @@ from music21 import clef as music21_clef
 from music21 import duration as music21_duration
 from music21 import instrument as music21_instrument
 from music21 import key as music21_key
+from music21 import layout as music21_layout
 from music21 import metadata as music21_metadata
 from music21 import meter as music21_meter
 from music21 import note as music21_note
@@ -43,15 +44,14 @@ from app.domain.score.instrument import Instrument
 from app.domain.score.measure import Measure
 from app.domain.score.pitch import Pitch
 from app.domain.score.score import Part, Score
-from app.domain.score.signatures import Clef
+from app.domain.score.signatures import FIRST_STAFF_NUMBER, Clef
 from app.domain.score.views.effective_signatures import effective_signatures
 from app.exporters.element_id_check import require_element_ids_written_once
-from app.exporters.export_errors import UnsupportedScoreForExportError
 from app.exporters.instrument_sounds import INSTRUMENT_SOUNDS, InstrumentSound
 from app.exporters.midi_settings import MidiSettings
 from app.exporters.midi_tracks import MidiTrack, channel_of_track, midi_tracks_of_part
+from app.exporters.part_staves import staff_numbers_of_part, voices_on_staff
 from app.exporters.signatures_for_export import (
-    EXPORTED_STAFF_NUMBER,
     SignaturesForExport,
     signature_changes,
     signatures_for_export,
@@ -81,11 +81,25 @@ _MUSIC21_TYPE_BY_NOTE_VALUE: dict[NoteValue, str] = {
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class _StaffToWrite:
+    """One staff of a part.
+
+    Attributes:
+        part: The part the staff belongs to.
+        staff_number: The staff within the part, counted from 1.
+    """
+
+    part: Part
+    staff_number: int
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class _MeasureToWrite:
-    """One measure with what writing it needs from the rest of its part.
+    """One measure of a staff with what writing it needs from the rest of its part.
 
     Attributes:
         measure: The measure itself.
+        staff_number: The staff being written; only its voices are written.
         signatures: The signatures in force at the measure, defaults filled in.
         signatures_before: The signatures in force at the measure before, or None at the first
             measure of the part.
@@ -93,6 +107,7 @@ class _MeasureToWrite:
     """
 
     measure: Measure
+    staff_number: int
     signatures: SignaturesForExport
     signatures_before: SignaturesForExport | None
     tie_marks: Mapping[ElementId, TieMark]
@@ -103,24 +118,23 @@ def musicxml_from_score(score: Score) -> bytes:
 
     Measures, notes and rests carry their element id as the MusicXML `id` attribute, so the
     review screen can highlight them after Verovio has drawn the file. A part with a known
-    instrument names it, with its General MIDI sound.
+    instrument names it, with its General MIDI sound. A part over several staves is one
+    MusicXML part with a brace and a clef per staff.
 
     Args:
-        score: The score to write. Every part has one staff.
+        score: The score to write.
 
     Returns:
         The MusicXML file, UTF-8 encoded.
 
     Raises:
-        UnsupportedScoreForExportError: If a voice is on a staff other than the first.
         ElementIdsNotWrittenError: If an element id did not make it into the file exactly once.
     """
-    _require_one_staff_per_part(score)
     music21_score = _music21_score_with_metadata(score)
     for title_credit in title_credits_of_score(score):
         music21_score.insert(0, _music21_text_box(title_credit))
     for part in score.parts:
-        music21_score.insert(0, _notation_part(part))
+        _insert_notation_part(music21_score=music21_score, part=part)
     musicxml: bytes = GeneralObjectExporter(music21_score).parse()
     require_element_ids_written_once(score=score, musicxml=musicxml)
     return musicxml
@@ -140,11 +154,7 @@ def midi_from_score(*, score: Score, settings: MidiSettings) -> bytes:
 
     Returns:
         The standard MIDI file.
-
-    Raises:
-        UnsupportedScoreForExportError: If a voice is on a staff other than the first.
     """
-    _require_one_staff_per_part(score)
     music21_score = _music21_score_with_metadata(score)
     tempo_mark = music21_tempo.MetronomeMark(number=settings.tempo_in_quarter_notes_per_minute)
     music21_score.insert(0, tempo_mark)
@@ -156,18 +166,6 @@ def midi_from_score(*, score: Score, settings: MidiSettings) -> bytes:
     _give_each_track_its_channel(midi_file)
     midi_bytes: bytes = midi_file.writestr()
     return midi_bytes
-
-
-def _require_one_staff_per_part(score: Score) -> None:
-    for part in score.parts:
-        for measure in part.measures:
-            staff_numbers = {voice.staff_number for voice in measure.voices}
-            if staff_numbers != {EXPORTED_STAFF_NUMBER}:
-                message = (
-                    f"measure {measure.element_id} has voices on staves {sorted(staff_numbers)}; "
-                    "v1 exports one staff per part"
-                )
-                raise UnsupportedScoreForExportError(message=message)
 
 
 def _music21_score_with_metadata(score: Score) -> music21_stream.Score:
@@ -200,27 +198,57 @@ def _music21_text_box(title_credit: TitleCredit) -> music21_text.TextBox:
     return text_box
 
 
-def _notation_part(part: Part) -> music21_stream.Part:
-    music21_part = music21_stream.Part()
-    music21_part.id = part.element_id
-    music21_part.partName = part.name
+def _insert_notation_part(*, music21_score: music21_stream.Score, part: Part) -> None:
+    """Add a part to the score: one stream, or one per staff joined by a brace.
+
+    music21 writes joined staves as a single MusicXML part and numbers its voices itself,
+    unique within each measure.
+    """
+    staff_numbers = staff_numbers_of_part(part)
+    if len(staff_numbers) == 1:
+        only_staff = _StaffToWrite(part=part, staff_number=staff_numbers[0])
+        music21_part = music21_stream.Part()
+        music21_part.id = part.element_id
+        _fill_notation_staff(music21_staff=music21_part, staff_to_write=only_staff)
+        music21_score.insert(0, music21_part)
+        return
+    music21_staves: list[music21_stream.PartStaff] = []
+    for staff_number in staff_numbers:
+        music21_staff = music21_stream.PartStaff()
+        music21_staff.id = f"{part.element_id}-staff{staff_number}"
+        staff_to_write = _StaffToWrite(part=part, staff_number=staff_number)
+        _fill_notation_staff(music21_staff=music21_staff, staff_to_write=staff_to_write)
+        music21_score.insert(0, music21_staff)
+        music21_staves.append(music21_staff)
+    brace = music21_layout.StaffGroup(music21_staves, symbol="brace", barTogether=True)
+    music21_score.insert(0, brace)
+
+
+def _fill_notation_staff(
+    *, music21_staff: music21_stream.Part, staff_to_write: _StaffToWrite
+) -> None:
+    part = staff_to_write.part
+    staff_number = staff_to_write.staff_number
+    music21_staff.partName = part.name
     instrument_sound = _instrument_sound(part.instrument)
-    if instrument_sound is not None:
-        music21_part.insert(0, _notation_instrument(part=part, instrument_sound=instrument_sound))
+    # A part names its instrument once, on its top staff.
+    if instrument_sound is not None and staff_number == FIRST_STAFF_NUMBER:
+        instrument_object = _notation_instrument(part=part, instrument_sound=instrument_sound)
+        music21_staff.insert(0, instrument_object)
     tie_marks = tie_marks_of_part(part)
     signatures_per_measure = effective_signatures(part)
     signatures_before: SignaturesForExport | None = None
     for measure, signatures_in_force in zip(part.measures, signatures_per_measure, strict=True):
-        signatures = signatures_for_export(signatures_in_force)
+        signatures = signatures_for_export(signatures_in_force, staff_number=staff_number)
         measure_to_write = _MeasureToWrite(
             measure=measure,
+            staff_number=staff_number,
             signatures=signatures,
             signatures_before=signatures_before,
             tie_marks=tie_marks,
         )
-        music21_part.append(_notation_measure(measure_to_write))
+        music21_staff.append(_notation_measure(measure_to_write))
         signatures_before = signatures
-    return music21_part
 
 
 def _notation_instrument(
@@ -244,10 +272,13 @@ def _instrument_sound(instrument: Instrument | None) -> InstrumentSound | None:
 def _notation_measure(measure_to_write: _MeasureToWrite) -> music21_stream.Measure:
     measure = measure_to_write.measure
     music21_measure = music21_stream.Measure(number=measure.index + 1)
-    music21_measure.id = measure.element_id
+    # One measure element per part is written for all staves; it takes the id of the top one.
+    if measure_to_write.staff_number == FIRST_STAFF_NUMBER:
+        music21_measure.id = measure.element_id
     for signature_object in _signature_objects_to_write(measure_to_write):
         music21_measure.append(signature_object)
-    for voice in measure.voices:
+    voices = voices_on_staff(measure=measure, staff_number=measure_to_write.staff_number)
+    for voice in voices:
         music21_voice = music21_stream.Voice()
         music21_voice.id = str(voice.voice_number)
         for event in voice.events:

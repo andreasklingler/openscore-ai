@@ -32,17 +32,26 @@ flowchart TD
   (`instrument_sounds.py`), the written-id check
   (`element_id_check.py`) and `MidiSettings` (`midi_settings.py`).
 - Files are made on demand and not stored; making them is fast.
-- v1 writes one staff per part. A voice with `staff_number` above 1 makes both
-  functions raise `UnsupportedScoreForExportError` (an `OpenScoreError`: 422
-  `unsupported_score_for_export`); several staves per part come with vocal and
-  piano scores.
+- A part has as many staves as the highest `staff_number` of its voices and
+  printed clefs (`part_staves.py`). A choir line has one; a piano or organ part
+  has two or three. Several staves are written as music21 `PartStaff`s under a
+  brace, which become one MusicXML part with `<staves>` and a clef per staff.
+  The measure's `id` is written once, from the top staff. A staff with nothing
+  read in a measure gets a hidden rest without an id.
+- Two voices on one staff (a joint S/A part, or two voices of a keyboard staff)
+  are two MusicXML voices. Stem directions are not written: the renderer points
+  the first voice's stems up and the second's down.
+- MusicXML voice numbers are only labels: where a part has several staves,
+  music21 renumbers them, unique within each measure, so one voice line may
+  get another number from measure to measure. Notes, staves, ids and ties are
+  unaffected, and MIDI tracks keep our voice numbers.
 
 ## Mapping rules
 
 | Our model | In the file |
 |---|---|
 | `element_id` | MusicXML `id` attribute on notes, rests and measures ([confirmed by a spike](review.md#element-ids-in-the-drawing)). `Score` already rejects duplicate ids; the exporter checks its written file: every measure, note and rest id appears exactly once, because music21 silently drops ids and neither music21 nor Verovio notices duplicates |
-| printed signatures | the first measure always gets the signatures in force, or defaults if none: treble clef, 4/4, C major. Later measures get a signature only where the one in force changes; a clef or key printed again at the start of a system is not written again |
+| printed signatures | the first measure always gets the signatures in force, or defaults if none: treble clef (bass clef on a part's lower staves), 4/4, C major. Later measures get a signature only where the one in force changes; a clef or key printed again at the start of a system is not written again |
 | sounding `Pitch` | pitch with accidentals shown as music21 decides from the key |
 | `tied_to_next` | tie start on this note, tie stop on the next (`continue` on a note in the middle of a chain). Only a tie into a note of the same pitch is written; a tie into a rest, another pitch or nothing is left out and reported by rule checks |
 | full-measure rest | a whole-bar rest (`measure="yes"`) |
@@ -93,6 +102,9 @@ in another. From the 16th track on the channels repeat, and this can happen.
   durations, ties and signatures.
 - Every element id appears exactly once in the written MusicXML; the id check
   rejects a file with a missing or repeated id.
+- Staves and voices: a part over two or three staves is one MusicXML part with
+  each note on its staff and a clef per staff; two voices on a staff keep their
+  notes and ties.
 - Several parts: each part keeps its own notes and ids, and MIDI tracks carry
   the part names and their own channels.
 - Title, composer and date are in the credits, and the date is written

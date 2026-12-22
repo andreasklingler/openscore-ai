@@ -107,8 +107,7 @@ export interface paths {
          * Export Job
          * @description Download the job's last score version as MusicXML or MIDI.
          *
-         *     Answers 409 `job_state_conflict` unless the job is `reviewed`, and 422
-         *     `unsupported_score_for_export` for a score the exporters can't write yet.
+         *     Answers 409 `job_state_conflict` unless the job is `reviewed`.
          */
         get: operations["export_job_api_v1_jobs__job_id__export__export_format__get"];
         put?: never;
