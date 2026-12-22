@@ -54,6 +54,7 @@ def sample_survey_output(*, staves: Sequence[JsonValue]) -> JsonObject:
             "has_dynamics": False,
             "has_two_voices_on_a_staff": True,
             "has_chords": False,
+            "lyrics_language": None,
         },
     }
 
