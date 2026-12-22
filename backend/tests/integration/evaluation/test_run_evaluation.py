@@ -13,6 +13,7 @@ from app.evaluation.run_evaluation import (
     EvaluationDependencies,
     EvaluationRunResult,
     main,
+    read_count_from_arguments,
     require_evaluation_directory,
     run_evaluation,
     settings_with_overrides,
@@ -456,3 +457,50 @@ def test_unset_on_the_command_line_leaves_effort_and_temperature_out_of_the_call
 
 def test_every_overridden_setting_is_a_setting() -> None:
     assert set(OVERRIDDEN_SETTINGS) <= set(AppSettings.model_fields)
+
+
+@pytest.mark.anyio
+async def test_the_report_says_how_the_flags_fit_the_wrong_notes(
+    app_settings: AppSettings, evaluation_directory: Path
+) -> None:
+    run_result = await evaluate(
+        app_settings=app_settings,
+        client=ScriptedLlmClient(),
+        evaluation_directory=evaluation_directory,
+    )
+
+    # The one note is right, and the issues of its bar flag it, so that flag is false.
+    all_checks = run_result.report.compared_sheets[0].flag_score.all_checks
+    assert all_checks.wrong_event_count == 0
+    assert all_checks.flagged_event_count == 1
+    assert all_checks.false_flag_rate == 1.0
+    assert "2 of 2 flags false (1.000)" in report_table_text(run_result.report)
+
+
+def test_several_reads_are_stored_apart_and_summed_up(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    evaluation_directory = tmp_path / "evaluation"
+    evaluation_directory.mkdir()
+    monkeypatch.setenv("OPENSCORE_EVALUATION_DIRECTORY", str(evaluation_directory))
+    monkeypatch.setenv("OPENSCORE_DATABASE_URL", f"sqlite:///{(tmp_path / 'app.db').as_posix()}")
+    monkeypatch.setenv("OPENSCORE_OPENAI_API_KEY", "")
+
+    main(["--reads", "2"])
+
+    printed = capsys.readouterr().out
+    assert "Over 2 reads (mean, lowest to highest):" in printed
+    assert "pitch: n/a" in printed
+    assert (evaluation_directory / "results" / "reads" / "read-2.db").is_file()
+    report_names = sorted(path.name for path in (evaluation_directory / "results").glob("*.json"))
+    assert len(report_names) == 2
+    assert any(name.endswith("-read2.json") for name in report_names)
+
+
+@pytest.mark.parametrize("read_count", ["0", "11", "twice"])
+def test_an_invalid_number_of_reads_stops_the_command(read_count: str) -> None:
+    with pytest.raises(SystemExit):
+        read_count_from_arguments(["--reads", read_count])

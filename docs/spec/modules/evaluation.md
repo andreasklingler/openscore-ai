@@ -100,9 +100,11 @@ flowchart TD
   normal settings (migrations applied), so a second run with the same model
   and prompt costs nothing. A new prompt version or model means new calls, on
   purpose.
-- Rule checks run with the same `RuleCheckSettings` as the app, from config.
-  The note head check is not a rule check and is not counted here; its
-  numbers come with `note_head_flags`.
+- Rule checks run with the same `RuleCheckSettings` as the app, from config,
+  and with the stored page layouts. The note head check runs on the page images
+  as in the review, unless the app has it switched off
+  (`services/page_note_head_check.py`). Their issues feed the
+  [flag score](#flag-score).
 - Pages are prepared with the worker's `page_images_from_pdf`, `find_page_layout`
   and settings, so page image hashes and layout hints, and with them stored AI
   results, match the app's. A page
@@ -197,7 +199,7 @@ The runner pools the counts for the totals.
 | `part_mapping` | systems with every part on the right staff, of all systems ([part mapping](#part-mapping)) | sums |
 | `flagged_issue_count` | issues raised by the rule checks | sum |
 | `corrected_bar_count` | voices of bars [pre-corrected](rule-checks.md#pre-correction) before the comparison, as in the app | sum |
-| `note_head_flags` (planned) | per threshold pair of the [note head check](note-head-check.md#tuning-and-open-points): flagged notes whose pitch differs from the answer key (hits), flagged notes that match (false flags), unflagged notes that differ (misses), over aligned note pairs | sums |
+| `flag_score` | the [flag score](#flag-score), for all checks and for the note head check alone | pooled counts |
 
 In the pitch accuracy a chord counts like a note: an aligned pair of a chord
 with a note or chord is a note pair, and its pitches are equal only if both
@@ -211,6 +213,37 @@ failed sheets have no parts. With SATB answer keys, part 1 is the soprano on
 every sheet, so the per-part totals give the accuracy per voice, as the
 [v2 exit criteria](../roadmap/v2-several-parts.md#evaluation-and-exit-criteria)
 ask.
+
+## Flag score
+
+How well the review flags fit the wrong notes, counted over the events that
+were read (notes, rests and chords), after the singer split.
+
+- An event is **wrong** unless an answer-key event is aligned with it that has
+  the same kind, pitch and length. A missed answer-key event cannot be flagged
+  and is not counted here (it counts in the event error rate).
+- An event is **flagged** when an element issue points at it (for a chord, at
+  one of its notes) or a measure issue points at its measure in its part.
+  Page, part and score issues point at no note and flag none. The note head
+  check and the rule checks count; page notices such as a guessed part do not.
+- Numbers: read, wrong, flagged, and wrong-and-flagged events; the share of
+  wrong events that are flagged, and the share of flags that are false (on a
+  right event). "n/a" without wrong or flagged events.
+- Once for the whole review and once for the note head check alone, which is
+  what its thresholds are tuned with. A second threshold pair is a second run
+  with other settings; stored AI results make it free.
+
+## Several reads
+
+A model does not answer the same way twice. `--reads N` (1 to 10) reads the set
+N times. Read 1 uses the app database; read `n` uses
+`results/reads/read-<n>.db` in the evaluation folder, so each read pays its AI
+calls once and a repeated run costs nothing. Each read prints its tables and
+writes its own report (`-read<n>` in the name from the second on); after the
+last, mean, lowest and highest of event errors, pitch and length accuracy, the
+share of wrong events flagged and the share of false flags are printed
+(`evaluation/repeated_reads.py`). A changed prompt, model or setting is read
+anew in every database.
 
 ## Marks
 
@@ -295,6 +328,7 @@ goes on.
 | Report models (Pydantic, the JSON file), totals, file name, table | `evaluation/evaluation_report.py` |
 | Reading time, tokens and cost per page | `evaluation/reading_cost.py` |
 | Runner, command line and its setup overrides | `evaluation/run_evaluation.py` |
+| Databases of further reads, and the summary over reads | `evaluation/repeated_reads.py` |
 
 `evaluation/` is a top-level layer next to `services/`: it may use `services`,
 `llm`, `storage` and `domain`, and nothing imports it.
