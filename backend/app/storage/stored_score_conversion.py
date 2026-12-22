@@ -32,7 +32,7 @@ from app.domain.score.provenance import (
 )
 from app.domain.score.score import Part, Score
 from app.domain.score.signatures import KeySignature, StaffClef, TimeSignature
-from app.domain.score.spanners import Spanner
+from app.domain.score.spanners import Spanner, UnpairedSpannerEnd
 from app.domain.score.voice_type import VoiceLineType
 from app.storage.stored_score import (
     CURRENT_SCORE_FORMAT_VERSION,
@@ -58,6 +58,7 @@ from app.storage.stored_score import (
     StoredSpanner,
     StoredStaffClef,
     StoredTimeSignature,
+    StoredUnpairedSpannerEnd,
     StoredVoice,
     StoredVoiceLineType,
     StoredWordsMark,
@@ -99,6 +100,10 @@ def _stored_part_from_part(part: Part) -> StoredPart:
         )
         for spanner in part.spanners
     )
+    stored_unpaired_ends = tuple(
+        StoredUnpairedSpannerEnd(element_id=unpaired_end.element_id, kind=unpaired_end.kind)
+        for unpaired_end in part.unpaired_spanner_ends
+    )
     return StoredPart(
         element_id=part.element_id,
         name=part.name,
@@ -108,6 +113,7 @@ def _stored_part_from_part(part: Part) -> StoredPart:
         shares_staff_with=part.shares_staff_with,
         measures=stored_measures,
         spanners=stored_spanners,
+        unpaired_spanner_ends=stored_unpaired_ends,
     )
 
 
@@ -303,6 +309,12 @@ def _part_from_stored_part(stored_part: StoredPart) -> Part:
         )
         for stored_spanner in stored_part.spanners
     )
+    unpaired_ends = tuple(
+        UnpairedSpannerEnd(
+            element_id=element_id_from_text(stored_end.element_id), kind=stored_end.kind
+        )
+        for stored_end in stored_part.unpaired_spanner_ends
+    )
     return Part(
         element_id=element_id_from_text(stored_part.element_id),
         name=stored_part.name,
@@ -314,6 +326,7 @@ def _part_from_stored_part(stored_part: StoredPart) -> Part:
         else element_id_from_text(stored_part.shares_staff_with),
         measures=measures,
         spanners=spanners,
+        unpaired_spanner_ends=unpaired_ends,
     )
 
 

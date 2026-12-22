@@ -121,7 +121,7 @@ Rule checks: deterministic checks that find doubtful places in a score.
 | [page_break_signatures.py](../../backend/app/domain/review/rule_checks/page_break_signatures.py) | Check: a page must not start in a different key or clef than the previous page ended in. |
 | [rule_check_layer.py](../../backend/app/domain/review/rule_checks/rule_check_layer.py) | The review layer that runs every rule check on a score. |
 | [settings.py](../../backend/app/domain/review/rule_checks/settings.py) | Thresholds of the rule checks. |
-| [spanner_ends.py](../../backend/app/domain/review/rule_checks/spanner_ends.py) | Check: a slur or hairpin must still have both ends, and start before it ends. |
+| [spanner_ends.py](../../backend/app/domain/review/rule_checks/spanner_ends.py) | Check: a slur or hairpin must have both ends, and start before it ends. |
 | [tie_target.py](../../backend/app/domain/review/rule_checks/tie_target.py) | Check: a tie must lead to a note of the same pitch. |
 | [voice_clef.py](../../backend/app/domain/review/rule_checks/voice_clef.py) | Check: the clef must fit who sings the part; a bass clef in a soprano part is suspicious. |
 | [voice_fit.py](../../backend/app/domain/review/rule_checks/voice_fit.py) | What a voice adds up to in its measure, and why it does not fill it. |

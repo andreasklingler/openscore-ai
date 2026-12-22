@@ -41,6 +41,12 @@ class _PlacedMark:
     text: str
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _MarkOutOfOrder:
+    mark: _PlacedMark
+    previous_text: str
+
+
 def check_rehearsal_order(context: CheckContext) -> tuple[ReviewIssue, ...]:
     """Find rehearsal marks that do not come after the mark before them.
 
@@ -54,42 +60,42 @@ def check_rehearsal_order(context: CheckContext) -> tuple[ReviewIssue, ...]:
         One measure issue per mark out of order.
     """
     issues: list[ReviewIssue] = []
-    reported_places: set[tuple[ScorePosition, str]] = set()
+    reported_marks: set[tuple[int, str]] = set()
     for part in context.score.parts:
-        for mark, previous_text in _marks_out_of_order(part):
-            place = (mark.position, mark.text)
-            if place in reported_places:
+        for out_of_order in _marks_out_of_order(part):
+            key = (out_of_order.mark.position.measure_index, out_of_order.mark.text)
+            if key in reported_marks:
                 continue
-            reported_places.add(place)
-            issues.append(_out_of_order_issue(mark=mark, previous_text=previous_text))
+            reported_marks.add(key)
+            issues.append(_out_of_order_issue(out_of_order))
     return tuple(issues)
 
 
 def _placed_marks(part: Part) -> Iterator[_PlacedMark]:
-    """The rehearsal marks of a part in time order, once even when on several staves."""
-    seen_places: set[tuple[ScorePosition, str]] = set()
+    """The rehearsal marks of a part in time order, once per measure even on several staves."""
+    seen_marks: set[tuple[int, str]] = set()
     for measure_index, measure in enumerate(part.measures):
         for direction in sorted(measure.directions, key=lambda item: item.place.offset):
             if not isinstance(direction, RehearsalMark):
                 continue
             position = ScorePosition(measure_index=measure_index, offset=direction.place.offset)
             text = direction.text.strip().upper()
-            if (position, text) not in seen_places:
-                seen_places.add((position, text))
+            if (measure_index, text) not in seen_marks:
+                seen_marks.add((measure_index, text))
                 yield _PlacedMark(measure=measure, position=position, text=text)
 
 
 def _style_of(text: str) -> _MarkStyle | None:
-    """Letters or numbers; `None` for other text, which has no order."""
+    """Letters (A, B, AA) or numbers; `None` for other text, which has no order."""
     if text.isdecimal():
         return _MarkStyle.NUMBERS
-    if text.isalpha():
+    if text.isalpha() and len(set(text)) == 1:
         return _MarkStyle.LETTERS
     return None
 
 
-def _marks_out_of_order(part: Part) -> Iterator[tuple[_PlacedMark, str]]:
-    """Each mark that does not follow the one before it of its style, with that one's text."""
+def _marks_out_of_order(part: Part) -> Iterator[_MarkOutOfOrder]:
+    """Each mark that does not follow the one before it of its style."""
     previous_texts: dict[_MarkStyle, str] = {}
     for mark in _placed_marks(part):
         style = _style_of(mark.text)
@@ -97,7 +103,7 @@ def _marks_out_of_order(part: Part) -> Iterator[tuple[_PlacedMark, str]]:
             continue
         previous_text = previous_texts.get(style)
         if previous_text is not None and _rank_of(mark.text) <= _rank_of(previous_text):
-            yield mark, previous_text
+            yield _MarkOutOfOrder(mark=mark, previous_text=previous_text)
         previous_texts[style] = mark.text
 
 
@@ -106,11 +112,12 @@ def _rank_of(text: str) -> _Rank:
     return _Rank(length=len(significant_text), text=significant_text)
 
 
-def _out_of_order_issue(*, mark: _PlacedMark, previous_text: str) -> ReviewIssue:
+def _out_of_order_issue(out_of_order: _MarkOutOfOrder) -> ReviewIssue:
+    mark = out_of_order.mark
     issue_id = issue_id_for_element(
         check_name=REHEARSAL_ORDER_CHECK_NAME,
         target_id=mark.measure.element_id,
-        finding_key=f"rehearsal-{mark.position.offset.numerator}-{mark.position.offset.denominator}",
+        finding_key=f"rehearsal-{mark.text}",
     )
     return ReviewIssue(
         issue_id=issue_id,
@@ -119,6 +126,9 @@ def _out_of_order_issue(*, mark: _PlacedMark, previous_text: str) -> ReviewIssue
         target_id=mark.measure.element_id,
         page_number=mark.measure.provenance.page_number,
         position=mark.position,
-        message=f"Rehearsal mark {mark.text} comes after {previous_text}, which is out of order.",
+        message=(
+            f"Rehearsal mark {mark.text} comes after {out_of_order.previous_text}, "
+            "which is out of order."
+        ),
         suggested_action=None,
     )

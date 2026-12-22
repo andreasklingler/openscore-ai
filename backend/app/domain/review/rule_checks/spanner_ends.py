@@ -1,11 +1,12 @@
-"""Check: a slur or hairpin must still have both ends, and start before it ends.
+"""Check: a slur or hairpin must have both ends, and start before it ends.
 
-The export leaves out a spanner that lost an end, so without this check it would vanish
-unnoticed.
+The export leaves out a slur or hairpin without both ends, so without this check it would
+vanish unnoticed.
 """
 
 from collections.abc import Iterator
 from dataclasses import dataclass
+from typing import assert_never
 
 from app.domain.review.issue_id import issue_id_for_element
 from app.domain.review.issues import IssueLevel, ReviewIssue
@@ -13,30 +14,51 @@ from app.domain.review.rule_checks.check_context import CheckContext, PartViews
 from app.domain.score.element_id import ElementId
 from app.domain.score.events import notes_and_rests_of_event
 from app.domain.score.score_position import ScorePosition
-from app.domain.score.spanners import Spanner
+from app.domain.score.spanners import Spanner, SpannerEndKind, UnpairedSpannerEnd
 
 SPANNER_ENDS_CHECK_NAME = "spanner_ends"
+_START_KINDS = frozenset(
+    {
+        SpannerEndKind.SLUR_START,
+        SpannerEndKind.CRESCENDO_START,
+        SpannerEndKind.DIMINUENDO_START,
+    }
+)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _ElementPlace:
+    """Where a note or rest is: on which page and at which time."""
+
+    element_id: ElementId
+    page_number: int
+    position: ScorePosition
 
 
 def check_spanner_ends(context: CheckContext) -> tuple[ReviewIssue, ...]:
-    """Find slurs and hairpins that lost an end or run backwards.
+    """Find slurs and hairpins that miss an end or run backwards.
 
-    A spanner that lost both ends is not reported, because there is no note to show it at. No
-    fix is suggested.
+    An end read without its partner is not reported when the partner may be on a page that
+    could not be read. A spanner that lost both ends is not reported, because there is no note
+    to show it at. No fix is suggested.
 
     Args:
         context: The score, settings and views to check.
 
     Returns:
-        One element issue per broken spanner, on an end that is still there.
+        One element issue per broken spanner or unpaired end, on a note that is there.
     """
-    return tuple(
-        issue for part_views in context.part_views for issue in _issues_of_part(part_views)
-    )
+    issues: list[ReviewIssue] = []
+    for part_views in context.part_views:
+        places = _places_by_element_id(part_views)
+        issues.extend(_broken_spanner_issues(part_views=part_views, places=places))
+        issues.extend(_unpaired_end_issues(context=context, part_views=part_views, places=places))
+    return tuple(issues)
 
 
-def _issues_of_part(part_views: PartViews) -> Iterator[ReviewIssue]:
-    places = _places_by_element_id(part_views)
+def _broken_spanner_issues(
+    *, part_views: PartViews, places: dict[ElementId, _ElementPlace]
+) -> Iterator[ReviewIssue]:
     for spanner in part_views.part.spanners:
         start = places.get(spanner.start_element_id)
         end = places.get(spanner.end_element_id)
@@ -56,13 +78,34 @@ def _issues_of_part(part_views: PartViews) -> Iterator[ReviewIssue]:
         yield _spanner_issue(spanner=spanner, place=remaining_end, message=message)
 
 
-@dataclass(frozen=True, slots=True, kw_only=True)
-class _ElementPlace:
-    """Where a note or rest is: on which page and at which time."""
+def _unpaired_end_issues(
+    *, context: CheckContext, part_views: PartViews, places: dict[ElementId, _ElementPlace]
+) -> Iterator[ReviewIssue]:
+    for unpaired_end in part_views.part.unpaired_spanner_ends:
+        place = places.get(unpaired_end.element_id)
+        if place is None:
+            continue
+        partner_page_step = 1 if unpaired_end.kind in _START_KINDS else -1
+        if place.page_number + partner_page_step in context.failed_page_numbers:
+            continue
+        yield _unpaired_end_issue(unpaired_end=unpaired_end, place=place)
 
-    element_id: ElementId
-    page_number: int
-    position: ScorePosition
+
+def _unpaired_end_issue(*, unpaired_end: UnpairedSpannerEnd, place: _ElementPlace) -> ReviewIssue:
+    match unpaired_end.kind:
+        case SpannerEndKind.SLUR_START:
+            message = "A slur starts here, but no end was read."
+        case SpannerEndKind.SLUR_END:
+            message = "A slur ends here, but no start was read."
+        case SpannerEndKind.CRESCENDO_START:
+            message = "A crescendo starts here, but no end was read."
+        case SpannerEndKind.DIMINUENDO_START:
+            message = "A diminuendo starts here, but no end was read."
+        case SpannerEndKind.HAIRPIN_END:
+            message = "A hairpin ends here, but no start was read."
+        case _:
+            assert_never(unpaired_end.kind)
+    return _element_issue(finding_key=unpaired_end.kind.value, place=place, message=message)
 
 
 def _places_by_element_id(part_views: PartViews) -> dict[ElementId, _ElementPlace]:
@@ -82,6 +125,10 @@ def _places_by_element_id(part_views: PartViews) -> dict[ElementId, _ElementPlac
 def _spanner_issue(*, spanner: Spanner, place: _ElementPlace, message: str) -> ReviewIssue:
     # Both ends and the kind tell apart several spanners on one note.
     finding_key = f"{spanner.kind.value}-{spanner.start_element_id}-{spanner.end_element_id}"
+    return _element_issue(finding_key=finding_key, place=place, message=message)
+
+
+def _element_issue(*, finding_key: str, place: _ElementPlace, message: str) -> ReviewIssue:
     issue_id = issue_id_for_element(
         check_name=SPANNER_ENDS_CHECK_NAME,
         target_id=place.element_id,

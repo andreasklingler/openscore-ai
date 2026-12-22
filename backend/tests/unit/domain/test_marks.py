@@ -26,7 +26,7 @@ from app.domain.score.pitch import Pitch, Step
 from app.domain.score.provenance import NoteReading, RestReading
 from app.domain.score.score import Part, Score, part_with_measures
 from app.domain.score.signatures import Clef, StaffClef
-from app.domain.score.spanners import Spanner, SpannerKind
+from app.domain.score.spanners import Spanner, SpannerEndKind, SpannerKind, UnpairedSpannerEnd
 from app.domain.score.views.effective_signatures import effective_signatures
 from app.domain.validation import InvalidDomainValueError
 from app.storage.stored_score import CURRENT_SCORE_FORMAT_VERSION, stored_score_from_json
@@ -218,3 +218,38 @@ def test_a_mark_listed_twice_on_a_note_is_rejected() -> None:
 
     with pytest.raises(InvalidDomainValueError, match="articulations"):
         replace(note, articulations=(Articulation.ACCENT, Articulation.ACCENT))
+
+
+def _score_with_an_unpaired_end() -> Score:
+    score = score_with_a_short_middle_measure()
+    part = score.parts[0]
+    unpaired_end = UnpairedSpannerEnd(
+        element_id=_slur().start_element_id, kind=SpannerEndKind.SLUR_START
+    )
+    return replace(score, parts=(replace(part, unpaired_spanner_ends=(unpaired_end,)),))
+
+
+def test_an_unpaired_end_survives_being_stored_and_read_back() -> None:
+    score = _score_with_an_unpaired_end()
+
+    json_text = stored_score_from_score(score).model_dump_json()
+
+    assert score_from_stored_score(stored_score_from_json(json_text)) == score
+
+
+def test_removing_a_note_drops_its_unpaired_end() -> None:
+    score = _score_with_an_unpaired_end()
+
+    edited = apply_score_edit(score=score, edit=RemoveEvent(element_id=_slur().start_element_id))
+
+    assert edited.parts[0].unpaired_spanner_ends == ()
+
+
+def test_an_unpaired_end_on_a_missing_element_is_rejected() -> None:
+    part = score_with_a_short_middle_measure().parts[0]
+    missing_end = UnpairedSpannerEnd(
+        element_id=element_id_from_text("P1-pg9-m1-v1-e1"), kind=SpannerEndKind.SLUR_END
+    )
+
+    with pytest.raises(InvalidDomainValueError, match="unpaired end"):
+        replace(part, unpaired_spanner_ends=(missing_end,))

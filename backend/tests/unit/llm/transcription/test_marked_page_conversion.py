@@ -261,3 +261,20 @@ def test_marks_of_a_multi_measure_rest_stand_on_its_first_measure() -> None:
     part = _parts(pages=[[measure]])[0]
 
     assert [len(measure.directions) for measure in part.measures] == [1, 0, 0]
+
+
+def test_ends_without_a_partner_are_kept_for_the_review() -> None:
+    first_measure = _marked_measure(
+        notes=4, marks=[(1, "slur_end"), (2, "hairpin_end"), (3, "crescendo_start")]
+    )
+    second_measure = _marked_measure(marks=[(1, "diminuendo_start"), (2, "slur_start")])
+
+    (part,) = _parts(pages=[[first_measure, second_measure]])
+
+    assert [(end.element_id, end.kind.value) for end in part.unpaired_spanner_ends] == [
+        ("P1-pg1-m1-v1-e1", "slur_end"),
+        ("P1-pg1-m1-v1-e2", "hairpin_end"),
+        ("P1-pg1-m1-v1-e3", "crescendo_start"),
+        ("P1-pg1-m2-v1-e2", "slur_start"),
+        ("P1-pg1-m2-v1-e1", "diminuendo_start"),
+    ]

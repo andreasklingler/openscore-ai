@@ -18,6 +18,35 @@ class SpannerKind(StrEnum):
     DIMINUENDO = "diminuendo"
 
 
+class SpannerEndKind(StrEnum):
+    """One end of a slur or hairpin as written at an event, before the ends are paired."""
+
+    SLUR_START = "slur_start"
+    SLUR_END = "slur_end"
+    CRESCENDO_START = "crescendo_start"
+    DIMINUENDO_START = "diminuendo_start"
+    HAIRPIN_END = "hairpin_end"
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class UnpairedSpannerEnd:
+    """A start or end of a slur or hairpin that was read without its partner.
+
+    It is kept so the review can point at it; nothing else reads it.
+
+    Attributes:
+        element_id: The note or rest where the end was read.
+        kind: Which end it is.
+    """
+
+    element_id: ElementId
+    kind: SpannerEndKind
+
+    def __post_init__(self) -> None:
+        """Check the id format."""
+        require_valid_element_id(self.element_id)
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Spanner:
     """A slur or hairpin.
