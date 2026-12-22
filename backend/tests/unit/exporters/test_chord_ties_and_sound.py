@@ -97,7 +97,7 @@ def test_tie_chain_runs_from_a_note_through_a_chord_to_a_note() -> None:
     assert ElementId("P1-pg1-m1-v1-e2-n2") not in tie_marks_of_part(part)
 
 
-def test_tie_out_of_an_overfull_measure_still_sounds_on() -> None:
+def test_tie_out_of_an_overfull_measure_exports_as_one_note() -> None:
     rests = tuple(quarter_rest(f"P1-pg1-m1-v1-e{number}") for number in range(1, 6))
     tied = note(element_id="P1-pg1-m1-v1-e6", pitch=E4, tied_to_next=True)
     overfull_measure = measure_with_events(index=0, events=(*rests, tied))
