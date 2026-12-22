@@ -3,7 +3,7 @@
 The part assignment says which part and voice line each voice of a staff belongs to. Assembly
 takes each part's voices out of the pages, one measure per column, and joins the pages with
 `assemble_part_from_pages`. A measure with one voice on a split shared staff is sung by both
-parts; a part that a system leaves out rests there. See assembly with several parts in
+parts; a part that a system leaves out rests there. See assembly of voices into parts in
 docs/spec/modules/transcription.md. Pure domain code without I/O.
 """
 
