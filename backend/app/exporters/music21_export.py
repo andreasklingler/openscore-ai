@@ -38,6 +38,7 @@ from music21.musicxml.m21ToXml import GeneralObjectExporter
 from app.domain.score.duration import Duration, NoteValue
 from app.domain.score.element_id import ElementId
 from app.domain.score.events import Event, Note, Rest
+from app.domain.score.instrument import Instrument
 from app.domain.score.measure import Measure
 from app.domain.score.pitch import Pitch
 from app.domain.score.score import Part, Score
@@ -45,6 +46,7 @@ from app.domain.score.signatures import Clef
 from app.domain.score.views.effective_signatures import effective_signatures
 from app.exporters.element_id_check import require_element_ids_written_once
 from app.exporters.export_errors import UnsupportedScoreForExportError
+from app.exporters.instrument_sounds import INSTRUMENT_SOUNDS, InstrumentSound
 from app.exporters.midi_settings import MidiSettings
 from app.exporters.midi_tracks import MidiTrack, channel_of_track, midi_tracks_of_part
 from app.exporters.signatures_for_export import (
@@ -99,7 +101,8 @@ def musicxml_from_score(score: Score) -> bytes:
     """Write a score as a MusicXML file that keeps our element ids.
 
     Measures, notes and rests carry their element id as the MusicXML `id` attribute, so the
-    review screen can highlight them after Verovio has drawn the file.
+    review screen can highlight them after Verovio has drawn the file. A part with a known
+    instrument names it, with its General MIDI sound.
 
     Args:
         score: The score to write. Every part has one staff.
@@ -124,6 +127,9 @@ def musicxml_from_score(score: Score) -> bytes:
 
 def midi_from_score(*, score: Score, settings: MidiSettings) -> bytes:
     """Write a score as a MIDI file: every voice line as one track, ties joined into one note.
+
+    A track of a part with an instrument plays with that instrument's sound, every other track
+    with the configured one.
 
     Each track plays on its own MIDI channel, as far as there are enough channels.
 
@@ -197,6 +203,9 @@ def _notation_part(part: Part) -> music21_stream.Part:
     music21_part = music21_stream.Part()
     music21_part.id = part.element_id
     music21_part.partName = part.name
+    instrument_sound = _instrument_sound(part.instrument)
+    if instrument_sound is not None:
+        music21_part.insert(0, _notation_instrument(part=part, instrument_sound=instrument_sound))
     tie_marks = tie_marks_of_part(part)
     signatures_per_measure = effective_signatures(part)
     signatures_before: SignaturesForExport | None = None
@@ -211,6 +220,24 @@ def _notation_part(part: Part) -> music21_stream.Part:
         music21_part.append(_notation_measure(measure_to_write))
         signatures_before = signatures
     return music21_part
+
+
+def _notation_instrument(
+    *, part: Part, instrument_sound: InstrumentSound
+) -> music21_instrument.Instrument:
+    """music21 writes this as the part's `score-instrument` and `midi-instrument`."""
+    music21_instrument_object = music21_instrument.Instrument()
+    music21_instrument_object.instrumentName = instrument_sound.instrument_name
+    music21_instrument_object.midiProgram = instrument_sound.general_midi_program
+    # Without it, music21 replaces the part's name with an empty one.
+    music21_instrument_object.partName = part.name
+    return music21_instrument_object
+
+
+def _instrument_sound(instrument: Instrument | None) -> InstrumentSound | None:
+    if instrument is None:
+        return None
+    return INSTRUMENT_SOUNDS.get(instrument)
 
 
 def _notation_measure(measure_to_write: _MeasureToWrite) -> music21_stream.Measure:
@@ -330,7 +357,11 @@ def _give_each_track_its_channel(midi_file: MidiFile) -> None:
 
 def _playback_part(*, midi_track: MidiTrack, settings: MidiSettings) -> music21_stream.Part:
     music21_instrument_object = music21_instrument.Instrument()
-    music21_instrument_object.midiProgram = settings.general_midi_program
+    instrument_sound = _instrument_sound(midi_track.instrument)
+    if instrument_sound is None or instrument_sound.general_midi_program is None:
+        music21_instrument_object.midiProgram = settings.general_midi_program
+    else:
+        music21_instrument_object.midiProgram = instrument_sound.general_midi_program
     # music21 names the MIDI track after its instrument's part name.
     music21_instrument_object.partName = midi_track.name
     music21_part = music21_stream.Part()
