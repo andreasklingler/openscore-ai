@@ -55,7 +55,7 @@ DATE_PLACEMENT = CreditPlacement(
 )
 """The usual page head: title centred on top, composer on the right, the date below them."""
 
-# At the engraved text size, a line this long fits an A4 page even in wide letters.
+# At the engraved text size, a line this long of ordinary text, capitals too, fits an A4 page.
 PRINTED_LINE_MAX_LENGTH = 70
 PRINTED_LINE_HEIGHT_IN_TENTHS = 30
 # An empty line that still takes up its height: the engraver drops a credit without any text.
