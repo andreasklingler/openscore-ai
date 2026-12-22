@@ -8,7 +8,11 @@ from app.domain.part_assignment import (
     StaffPosition,
 )
 from app.domain.score.element_id import element_id_from_text
-from tests.unit.llm.transcription.sample_outputs import JsonObject
+from tests.unit.llm.transcription.sample_outputs import (
+    JsonObject,
+    sample_multi_staff_page_output,
+    sample_staff_output,
+)
 from tests.unit.llm.transcription.sample_voiced_outputs import (
     sample_voice_output,
     sample_voiced_measure_output,
@@ -86,4 +90,35 @@ def split_staff_assignment() -> PartAssignment:
             PartIdentity(element_id=alto_id, name="Alt"),
         ),
         staff_assignments=(StaffAssignment(position=position, voices=voices),),
+    )
+
+
+def sample_two_staff_page_output(*, upper: JsonObject, lower: JsonObject) -> JsonObject:
+    """A page with one system of two staves, each holding one measure."""
+    staves = [
+        sample_staff_output(system_number=1, staff_number=1, measures=[upper]),
+        sample_staff_output(system_number=1, staff_number=2, measures=[lower]),
+    ]
+    return sample_multi_staff_page_output(staves=staves)
+
+
+def keyboard_assignment() -> PartAssignment:
+    """One part on the two staves of page 1; the lower staff is voice 2 of the part."""
+    part_id = element_id_from_text("P1")
+    return PartAssignment(
+        parts=(PartIdentity(element_id=part_id, name="Klavier"),),
+        staff_assignments=tuple(
+            StaffAssignment(
+                position=StaffPosition(page_number=1, system_number=1, staff_number=number),
+                voices=(
+                    AssignedVoice(
+                        part_id=part_id,
+                        read_voice_number=1,
+                        voice_number_in_part=number,
+                        staff_number_in_part=number,
+                    ),
+                ),
+            )
+            for number in (1, 2)
+        ),
     )

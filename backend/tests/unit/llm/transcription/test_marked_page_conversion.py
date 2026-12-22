@@ -15,9 +15,11 @@ from app.domain.voice_assembly import assemble_score_from_voiced_pages
 from app.llm.transcription.marked_output_schema import MarkedPageOutput
 from app.llm.transcription.marked_page_conversion import multi_staff_page_from_marked_output
 from tests.unit.llm.transcription.sample_marked_outputs import (
+    keyboard_assignment,
     sample_marked_measure_output,
     sample_marked_staff_page_output,
     sample_marked_voice_output,
+    sample_two_staff_page_output,
     split_staff_assignment,
     whole_staff_assignment,
 )
@@ -26,6 +28,7 @@ from tests.unit.llm.transcription.sample_outputs import (
     sample_note_output,
     sample_rest_output,
 )
+from tests.unit.llm.transcription.sample_voiced_outputs import sample_chord_output
 
 
 def _marked_measure(
@@ -157,11 +160,70 @@ def test_both_parts_of_a_split_staff_get_the_marks_of_a_unison_measure() -> None
 
     soprano, alto = _parts(pages=[[measure]], assignment=split_staff_assignment())
 
-    for part, part_id in ((soprano, "P1"), (alto, "P2")):
-        assert _spanner_ends(part) == [
-            (SpannerKind.SLUR, f"{part_id}-pg1-m1-v1-e1", f"{part_id}-pg1-m1-v1-e2")
-        ]
-        assert len(part.measures[0].directions) == 1
+    assert _spanner_ends(soprano) == [(SpannerKind.SLUR, "P1-pg1-m1-v1-e1", "P1-pg1-m1-v1-e2")]
+    assert _spanner_ends(alto) == [(SpannerKind.SLUR, "P2-pg1-m1-v1-e1", "P2-pg1-m1-v1-e2")]
+    assert len(soprano.measures[0].directions) == 1
+    assert len(alto.measures[0].directions) == 1
+
+
+def test_marks_of_the_lower_keyboard_staff_go_to_staff_two_of_the_part() -> None:
+    upper = _marked_measure()
+    lower = _marked_measure(
+        marks=[(1, "slur_start"), (2, "slur_end")],
+        directions=[{"kind": "dynamic", "event_number": 1, "dynamic": "p"}],
+    )
+    output = MarkedPageOutput.model_validate(sample_two_staff_page_output(upper=upper, lower=lower))
+    page = multi_staff_page_from_marked_output(output=output, page_number=1)
+
+    score = assemble_score_from_voiced_pages(pages=[page], part_assignment=keyboard_assignment())
+
+    part = score.parts[0]
+    assert [direction.place.staff_number for direction in part.measures[0].directions] == [2]
+    assert _spanner_ends(part) == [(SpannerKind.SLUR, "P1-pg1-m1-v2-e1", "P1-pg1-m1-v2-e2")]
+
+
+def test_every_note_of_a_chord_gets_its_mark() -> None:
+    voice = sample_marked_voice_output(
+        events=[sample_chord_output(pitches=["C4", "E4"])],
+        marks=[{"event_number": 1, "mark": "accent"}],
+    )
+    measure = sample_marked_measure_output(voice=voice, directions=[])
+
+    part = _parts(pages=[[measure]])[0]
+
+    notes = notes_of_event(part.measures[0].voices[0].events[0])
+    assert [note.articulations for note in notes] == [(Articulation.ACCENT,)] * 2
+
+
+def test_a_slur_end_on_a_rest_is_dropped_and_a_hairpin_end_is_kept() -> None:
+    events = [sample_note_output(), sample_rest_output()]
+    voice = sample_marked_voice_output(
+        events=events,
+        marks=[
+            {"event_number": 1, "mark": "slur_start"},
+            {"event_number": 1, "mark": "crescendo_start"},
+            {"event_number": 2, "mark": "slur_end"},
+            {"event_number": 2, "mark": "hairpin_end"},
+        ],
+    )
+    measure = sample_marked_measure_output(voice=voice, directions=[])
+
+    part = _parts(pages=[[measure]])[0]
+
+    assert _spanner_ends(part) == [(SpannerKind.CRESCENDO, "P1-pg1-m1-v1-e1", "P1-pg1-m1-v1-e2")]
+
+
+def test_no_slur_reaches_across_a_rest() -> None:
+    rest_voice = sample_marked_voice_output(events=[sample_rest_output()], marks=[])
+    measures = [
+        _marked_measure(marks=[(2, "slur_start")]),
+        sample_marked_measure_output(voice=rest_voice, directions=[]),
+        _marked_measure(marks=[(1, "slur_end")]),
+    ]
+
+    part = _parts(pages=[measures])[0]
+
+    assert part.spanners == ()
 
 
 def test_directions_stand_at_the_start_of_their_event() -> None:

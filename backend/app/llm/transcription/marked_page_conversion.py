@@ -41,6 +41,9 @@ from app.llm.transcription.staff_output_schema import staff_outputs_by_system
 from app.llm.transcription.voiced_output_schema import VoicedPageOutput
 from app.llm.transcription.voiced_page_conversion import multi_staff_page_from_voiced_output
 
+_SLUR_ENDS = frozenset({SpannerEndKind.SLUR_START, SpannerEndKind.SLUR_END})
+"""A slur joins notes, so these are dropped on a rest; a hairpin may start or end on one."""
+
 _MARKS_ONLY_IN_SCHEMA_5 = {
     "staves": {
         "__all__": {"measures": {"__all__": {"directions": True, "voices": {"__all__": {"marks"}}}}}
@@ -152,6 +155,8 @@ def _voice_with_marks(*, voice: Voice, voice_output: MarkedVoiceOutput | None) -
             if isinstance(meaning, Articulation):
                 articulations.append(meaning)
             else:
+                if meaning in _SLUR_ENDS and isinstance(event, Rest):
+                    continue
                 spanner_end = SpannerEnd(
                     voice_number=voice.voice_number, event_index=event_index, kind=meaning
                 )

@@ -59,6 +59,7 @@ Pure domain models and business rules. Imports nothing from the other layers.
 | [part_assignment_extension.py](../../backend/app/domain/part_assignment_extension.py) | Extend the part assignment of a sheet by the staves of a page that was read again. |
 | [part_labels.py](../../backend/app/domain/part_labels.py) | Read the part name printed at a staff's start: which singers it names. |
 | [part_mapping_comparison.py](../../backend/app/domain/part_mapping_comparison.py) | Check, system by system, that the AI gave each staff to the right part. |
+| [part_staff_voices.py](../../backend/app/domain/part_staff_voices.py) | What a part takes from one read staff: voices, slur and hairpin ends, directions. |
 | [reading_choice.py](../../backend/app/domain/reading_choice.py) | What the user confirmed about a sheet before it is read: its staves, metadata and lyrics. |
 | [reading_choice_application.py](../../backend/app/domain/reading_choice_application.py) | Apply the user's confirmed reading choice to the parts and the metadata of a sheet. |
 | [score_comparison.py](../../backend/app/domain/score_comparison.py) | Compare a transcribed score with its answer key, for the evaluation of the AI reader. |

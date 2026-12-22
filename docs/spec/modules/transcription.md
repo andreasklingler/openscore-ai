@@ -315,13 +315,15 @@ holds the directions and the written ends of slurs and hairpins
 (`domain/spanner_pairing.py`):
 
 - Ends pair within a voice line, across bar lines, systems and pages. An end
-  without its partner is dropped, and nothing reaches across a page that was
-  not read.
+  without its partner is dropped. No slur reaches across a rest, so one missed
+  end cannot stretch it through the piece, and nothing reaches across a page
+  that was not read.
 - A direction stands at the start of its event of voice 1, or at the measure
   start in a measure without events. The marks of a multi-measure rest stand
   on its first measure.
 - Dropped, so that one misplaced mark never loses a page: an event number past
-  the last event, marks on rests, blank words and rehearsal texts, and a clef
+  the last event, articulations and slur ends on rests (hairpins may start or
+  end on one), blank words and rehearsal texts, and a clef
   change at the measure start.
 
 ## Prompt
