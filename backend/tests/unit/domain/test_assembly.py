@@ -11,8 +11,10 @@ from app.domain.jobs import PageFailureReason
 from app.domain.pages import FailedPage, PageMeasure, TranscribedPage
 from app.domain.score.element_id import element_id_from_text
 from app.domain.score.events import Chord, Event, Note
+from app.domain.score.instrument import Instrument
 from app.domain.score.measure import Measure, Voice
 from app.domain.score.signatures import Clef, KeySignature, StaffClef, TimeSignature
+from app.domain.score.voice_type import VoiceLineType, VoiceType
 from app.domain.validation import InvalidDomainValueError
 from tests.unit.domain.sample_elements import (
     MIDDLE_C,
@@ -365,3 +367,16 @@ def test_drops_the_ties_of_all_chord_notes_before_a_failed_page() -> None:
         replace(upper_note, tied_to_next=False),
     )
     assert measures[0].voices[0].events == (Chord(notes=untied_notes),)
+
+
+def test_copies_the_instrument_and_voice_line_types_of_the_part_identity() -> None:
+    pages: list[TranscribedPage | FailedPage] = [transcribed_page(page_number=1, measure_count=1)]
+    line_type = VoiceLineType(voice_number=1, voice_type=VoiceType.SOPRANO)
+    singers = replace(PART_IDENTITY, voice_line_types=(line_type,))
+    pianist = replace(PART_IDENTITY, instrument=Instrument.PIANO)
+
+    singers_part = assemble_part_from_pages(pages=pages, part_identity=singers)
+    piano_part = assemble_part_from_pages(pages=pages, part_identity=pianist)
+
+    assert singers_part.voice_line_types == (line_type,)
+    assert piano_part.instrument is Instrument.PIANO

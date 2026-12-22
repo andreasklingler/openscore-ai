@@ -93,7 +93,8 @@ class StaffAssignment:
 
     Attributes:
         position: The staff on the sheet.
-        voices: The parts written on the staff: one in v2, two on a shared staff from v3 on.
+        voices: The voices written on the staff. v2 has one; v3 has one per voice number read
+            on the staff, which can name the same part twice.
     """
 
     position: StaffPosition

@@ -219,7 +219,7 @@ flowchart LR
   `Part k`. Labels of later systems are not used.
 - **`StaffAssignment`**: `position` (page, system and staff number) and
   `voices`, the parts on the staff: part id and staff number within the part.
-  One entry in v2, two on a shared staff in v3.
+  One entry in v2; in v3 one per voice number read on the staff.
 - **Unexpected staff counts.** The expected count is the one most systems of
   the sheet have, the larger one on a tie. Every page with a system that
   differs gets one `StaffCountMismatch`: page number, expected count and the
@@ -272,7 +272,8 @@ lines into a `PartAssignment`. Not live until the switch (72).
 
 - **Keyboard groups** first: the groups the user chose, then braced lines
   where the labels name one instrument (`domain/score/instrument_names.py`).
-  A brace alone leaves the staves apart. Staff n of the group is staff n of
+  A brace alone leaves the staves apart, and a staff the user chose anything
+  for is never grouped on the brace. Staff n of the group is staff n of
   the part and holds its voices 2n-1 and 2n.
 - **Shared staff.** A staff is shared when the user says so, when its label
   names two singers, or when more than half of its measures with notes hold

@@ -10,11 +10,14 @@ from dataclasses import dataclass
 from typing import assert_never
 
 from app.domain.assembly import PartIdentity
+from app.domain.layout import BraceGroup
 from app.domain.part_assignment import AssignedVoice, PartAssignment, StaffAssignment, StaffPosition
 from app.domain.part_labels import LabelSinger
 from app.domain.score.element_id import ElementId, element_id_from_text
 from app.domain.score.instrument import Instrument
 from app.domain.score.instrument_names import instrument_from_label
+from app.domain.score.measure import FIRST_VOICE_NUMBER
+from app.domain.score.signatures import FIRST_STAFF_NUMBER
 from app.domain.score.voice_type import VoiceLineType
 from app.domain.staff_layout_choice import StaffChoice, StaffLayoutChoice, StaffSharing
 from app.domain.staff_mapping import ScoreLine, StaffMapping
@@ -41,20 +44,37 @@ class _KeyboardGroup:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class _VoiceOnStaff:
+    """A voice read on a staff, given to a part."""
+
+    position: StaffPosition
+    voice: AssignedVoice
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _BraceKey:
+    """One brace of one system."""
+
+    page_number: int
+    system_number: int
+    brace_group: BraceGroup
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class _PartPlan:
     """A part to build and the voices its staves give it.
 
     Attributes:
         number: The part's place in score order, counted from 1.
         name: The part name.
-        voices_by_position: Per staff of the part, the voices read on it that go to the part.
+        voices: The voices read on the part's staves that go to the part.
         instrument: The instrument, if a label names one.
         voice_line_types: The singers of a joint part.
     """
 
     number: int
     name: str
-    voices_by_position: tuple[tuple[StaffPosition, AssignedVoice], ...]
+    voices: tuple[_VoiceOnStaff, ...]
     instrument: Instrument | None = None
     voice_line_types: tuple[VoiceLineType, ...] = ()
 
@@ -65,7 +85,7 @@ class _VoiceRoute:
 
     read_voice_number: int
     voice_number_in_part: int
-    staff_number_in_part: int = 1
+    staff_number_in_part: int = FIRST_STAFF_NUMBER
 
 
 def part_assignment_from_mapping(
@@ -100,7 +120,7 @@ def part_assignment_from_mapping(
     return _assignment_from_plans(
         plans=plans,
         skipped_positions=frozenset(skipped_positions),
-        guessed_positions=mapping.guessed_positions,
+        guessed_positions=mapping.guessed_positions - skipped_positions,
     )
 
 
@@ -152,16 +172,15 @@ def _keyboard_groups(lines: Sequence[_LineWithChoice]) -> list[_KeyboardGroup]:
 
 def _braced_line_indexes(lines: Sequence[_LineWithChoice]) -> list[tuple[int, ...]]:
     """The lines each brace joins, widest first."""
-    line_indexes_by_brace: dict[tuple[int, int, int, int], list[int]] = {}
+    line_indexes_by_brace: dict[_BraceKey, list[int]] = {}
     for line_index, line in enumerate(lines):
         for staff in line.line.staves:
             if staff.brace_group is None:
                 continue
-            brace_key = (
-                staff.position.page_number,
-                staff.position.system_number,
-                staff.brace_group.first_staff_number,
-                staff.brace_group.last_staff_number,
+            brace_key = _BraceKey(
+                page_number=staff.position.page_number,
+                system_number=staff.position.system_number,
+                brace_group=staff.brace_group,
             )
             line_indexes_by_brace.setdefault(brace_key, []).append(line_index)
     braced = {tuple(indexes) for indexes in line_indexes_by_brace.values() if len(indexes) > 1}
@@ -187,7 +206,7 @@ def _printed_label(line: ScoreLine) -> str | None:
 def _keyboard_plan(
     *, lines: Sequence[_LineWithChoice], group: _KeyboardGroup, number: int
 ) -> _PartPlan:
-    voices: list[tuple[StaffPosition, AssignedVoice]] = []
+    voices: list[_VoiceOnStaff] = []
     for staff_offset, line_index in enumerate(group.line_indexes):
         routes = tuple(
             _VoiceRoute(
@@ -195,7 +214,7 @@ def _keyboard_plan(
                 voice_number_in_part=staff_offset * VOICES_READ_PER_STAFF + read_voice,
                 staff_number_in_part=staff_offset + 1,
             )
-            for read_voice in range(1, VOICES_READ_PER_STAFF + 1)
+            for read_voice in range(FIRST_VOICE_NUMBER, VOICES_READ_PER_STAFF + 1)
         )
         voices.extend(
             _voices_of_line(line=lines[line_index].line, part_number=number, routes=routes)
@@ -205,7 +224,7 @@ def _keyboard_plan(
     return _PartPlan(
         number=number,
         name=labels[0] if labels else _fallback_name(number),
-        voices_by_position=tuple(voices),
+        voices=tuple(voices),
         instrument=group.instrument,
     )
 
@@ -247,26 +266,32 @@ def _fallback_name(number: int) -> str:
     return f"Part {number}"
 
 
-def _plain_plan(*, line: ScoreLine, number: int) -> _PartPlan:
-    routes = tuple(
-        _VoiceRoute(read_voice_number=voice, voice_number_in_part=voice)
-        for voice in range(1, VOICES_READ_PER_STAFF + 1)
-    )
+def _instrument_of_line(line: ScoreLine) -> Instrument | None:
     label = _printed_label(line)
-    instrument = None if label is None else instrument_from_label(label)
+    return None if label is None else instrument_from_label(label)
+
+
+def _routes_keeping_voice_numbers() -> tuple[_VoiceRoute, ...]:
+    """Each voice read on the staff stays that voice of the part."""
+    return tuple(
+        _VoiceRoute(read_voice_number=voice, voice_number_in_part=voice)
+        for voice in range(FIRST_VOICE_NUMBER, VOICES_READ_PER_STAFF + 1)
+    )
+
+
+def _plain_plan(*, line: ScoreLine, number: int) -> _PartPlan:
+    routes = _routes_keeping_voice_numbers()
+    label = _printed_label(line)
     return _PartPlan(
         number=number,
         name=label or _fallback_name(number),
-        voices_by_position=_voices_of_line(line=line, part_number=number, routes=routes),
-        instrument=instrument,
+        voices=_voices_of_line(line=line, part_number=number, routes=routes),
+        instrument=_instrument_of_line(line),
     )
 
 
 def _joint_plan(*, line: ScoreLine, number: int) -> _PartPlan:
-    routes = tuple(
-        _VoiceRoute(read_voice_number=voice, voice_number_in_part=voice)
-        for voice in range(1, VOICES_READ_PER_STAFF + 1)
-    )
+    routes = _routes_keeping_voice_numbers()
     singers = _singers_of(line)
     name = _printed_label(line) or _fallback_name(number)
     voice_line_types: tuple[VoiceLineType, ...] = ()
@@ -279,7 +304,8 @@ def _joint_plan(*, line: ScoreLine, number: int) -> _PartPlan:
     return _PartPlan(
         number=number,
         name=name,
-        voices_by_position=_voices_of_line(line=line, part_number=number, routes=routes),
+        voices=_voices_of_line(line=line, part_number=number, routes=routes),
+        instrument=None if voice_line_types else _instrument_of_line(line),
         voice_line_types=voice_line_types,
     )
 
@@ -297,11 +323,14 @@ def _split_plans(*, line: ScoreLine, number: int) -> list[_PartPlan]:
             name = f"{label} {voice_offset + 1}"
         else:
             name = _fallback_name(part_number)
-        route = _VoiceRoute(read_voice_number=voice_offset + 1, voice_number_in_part=1)
+        route = _VoiceRoute(
+            read_voice_number=voice_offset + 1, voice_number_in_part=FIRST_VOICE_NUMBER
+        )
         plan = _PartPlan(
             number=part_number,
             name=name,
-            voices_by_position=_voices_of_line(line=line, part_number=part_number, routes=(route,)),
+            voices=_voices_of_line(line=line, part_number=part_number, routes=(route,)),
+            instrument=_instrument_of_line(line),
         )
         plans.append(plan)
     return plans
@@ -313,12 +342,12 @@ def _part_id(number: int) -> ElementId:
 
 def _voices_of_line(
     *, line: ScoreLine, part_number: int, routes: Sequence[_VoiceRoute]
-) -> tuple[tuple[StaffPosition, AssignedVoice], ...]:
+) -> tuple[_VoiceOnStaff, ...]:
     """Route the voices of every staff on a line into a part."""
     return tuple(
-        (
-            staff.position,
-            AssignedVoice(
+        _VoiceOnStaff(
+            position=staff.position,
+            voice=AssignedVoice(
                 part_id=_part_id(part_number),
                 staff_number_in_part=route.staff_number_in_part,
                 read_voice_number=route.read_voice_number,
@@ -338,8 +367,8 @@ def _assignment_from_plans(
 ) -> PartAssignment:
     voices_by_position: dict[StaffPosition, list[AssignedVoice]] = {}
     for plan in plans:
-        for position, voice in plan.voices_by_position:
-            voices_by_position.setdefault(position, []).append(voice)
+        for voice_on_staff in plan.voices:
+            voices_by_position.setdefault(voice_on_staff.position, []).append(voice_on_staff.voice)
     return PartAssignment(
         parts=tuple(
             PartIdentity(
@@ -351,14 +380,13 @@ def _assignment_from_plans(
             for plan in plans
         ),
         staff_assignments=tuple(
-            StaffAssignment(position=position, voices=tuple(voices))
-            for position, voices in sorted(voices_by_position.items(), key=_reading_order_of_item)
+            StaffAssignment(position=position, voices=tuple(voices_by_position[position]))
+            for position in sorted(voices_by_position, key=_reading_order)
         ),
         skipped_positions=skipped_positions,
         guessed_positions=guessed_positions,
     )
 
 
-def _reading_order_of_item(item: tuple[StaffPosition, list[AssignedVoice]]) -> tuple[int, int, int]:
-    position = item[0]
+def _reading_order(position: StaffPosition) -> tuple[int, int, int]:
     return position.page_number, position.system_number, position.staff_number

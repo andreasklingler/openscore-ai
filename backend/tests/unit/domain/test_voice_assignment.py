@@ -1,13 +1,17 @@
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+
+import pytest
 
 from app.domain.layout import BraceGroup
-from app.domain.part_assignment import PartAssignment, StaffPosition
+from app.domain.part_assignment import AssignedVoice, PartAssignment, StaffPosition
+from app.domain.score.element_id import ElementId
 from app.domain.score.instrument import Instrument
 from app.domain.score.voice_type import VoiceLineType, VoiceType
 from app.domain.staff_layout_choice import StaffChoice, StaffLayoutChoice, StaffSharing
 from app.domain.staff_mapping import staff_mapping_from_readings
 from app.domain.staff_readings import StaffReading
+from app.domain.validation import InvalidDomainValueError
 from app.domain.voice_assignment import part_assignment_from_mapping
 
 
@@ -137,3 +141,77 @@ def test_chosen_keyboard_group_needs_no_label_and_skipped_staves_get_no_part() -
     assert assignment.skipped_positions == {
         StaffPosition(page_number=1, system_number=1, staff_number=1)
     }
+
+
+def _two_system_assignment(
+    *, later: Sequence[_Staff], first: Sequence[_Staff], choice: StaffLayoutChoice
+) -> PartAssignment:
+    later_readings = [
+        replace(reading, position=replace(reading.position, system_number=2))
+        for reading in _system(later)
+    ]
+    mapping = staff_mapping_from_readings([*_system(first), *later_readings])
+    return part_assignment_from_mapping(mapping=mapping, choice=choice)
+
+
+def test_first_system_choice_also_holds_for_a_later_system_that_leaves_a_line_out() -> None:
+    choice = StaffLayoutChoice(staves=(StaffChoice(staff_number=2, is_skipped=True),))
+
+    assignment = _two_system_assignment(
+        first=[_Staff(label="Sopran"), _Staff(label="Tenor")],
+        later=[_Staff(label="Tenor")],
+        choice=choice,
+    )
+
+    assert _names(assignment) == ["Sopran"]
+    assert {position.system_number for position in assignment.skipped_positions} == {1, 2}
+    assert assignment.guessed_positions == frozenset()
+
+
+def test_explicit_split_choice_splits_a_staff_of_one_voice() -> None:
+    choice = StaffLayoutChoice(staves=(StaffChoice(staff_number=1, sharing=StaffSharing.SPLIT),))
+
+    assignment = _assignment([_Staff(label="Sopran")], choice=choice)
+
+    assert _names(assignment) == ["Sopran 1", "Sopran 2"]
+
+
+def test_chosen_staff_is_not_grouped_on_the_brace_alone() -> None:
+    choice = StaffLayoutChoice(staves=(StaffChoice(staff_number=1),))
+    braced = _Staff(label="Klavier", braced=(1, 2))
+
+    assignment = _assignment([braced, braced], choice=choice)
+
+    assert len(assignment.parts) == 2
+
+
+@pytest.mark.parametrize("sharing", [None, StaffSharing.SPLIT, StaffSharing.JOINT])
+def test_instrument_of_a_shared_staff_is_kept(sharing: StaffSharing | None) -> None:
+    choice = StaffLayoutChoice(staves=(StaffChoice(staff_number=1, sharing=sharing),))
+
+    assignment = _assignment([_Staff(label="Fl.", two_voices=4)], choice=choice)
+
+    assert {part.instrument for part in assignment.parts} == {Instrument.FLUTE}
+
+
+@pytest.mark.parametrize(("staff_number", "keyboard_group"), [(0, None), (1, 0)])
+def test_choice_numbers_start_at_one(staff_number: int, keyboard_group: int | None) -> None:
+    with pytest.raises(InvalidDomainValueError):
+        StaffChoice(staff_number=staff_number, keyboard_group=keyboard_group)
+
+
+def test_a_staff_cannot_be_chosen_twice() -> None:
+    with pytest.raises(InvalidDomainValueError):
+        StaffLayoutChoice(staves=(StaffChoice(staff_number=1), StaffChoice(staff_number=1)))
+
+
+@pytest.mark.parametrize(("read_voice_number", "voice_number_in_part"), [(0, 1), (1, 0)])
+def test_assigned_voice_numbers_start_at_one(
+    read_voice_number: int, voice_number_in_part: int
+) -> None:
+    with pytest.raises(InvalidDomainValueError):
+        AssignedVoice(
+            part_id=ElementId("P1"),
+            read_voice_number=read_voice_number,
+            voice_number_in_part=voice_number_in_part,
+        )
