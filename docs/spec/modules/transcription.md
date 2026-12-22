@@ -309,7 +309,8 @@ accuracy, so v5 is no longer used.
   early pages can leave too little for the notes of later ones.
 - A failed marks call stores nothing and keeps the notes; the page is not
   failed. The next reading asks again. The user is not yet told that marks are
-  missing on a page (only the log says so).
+  missing on a page (only the log says so). That review issue has to be built
+  before marks are ever on by default.
 
 ### Output schema version 5: marks
 
