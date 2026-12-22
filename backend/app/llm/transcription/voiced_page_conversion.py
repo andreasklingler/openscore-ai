@@ -1,6 +1,6 @@
 """Turn the validated AI output with voices and chords (schema 4) into a `MultiStaffPage`.
 
-Not live yet: WP72 switches the app over. Element ids name the part and voice line the part
+Element ids name the part and voice line the part
 assignment gives each voice, so a split staff's two voices have ids of two parts. The page
 still holds staves and the voice numbers as read; assembly builds the parts from them. Pure,
 without I/O. See conversion and assembly in docs/spec/modules/transcription.md.
@@ -10,14 +10,21 @@ from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from typing import assert_never
 
+from app.domain.assembly import PartIdentity
 from app.domain.measure_columns import MeasureColumn, measure_id_in_column
 from app.domain.pages import MultiStaffPage, PageMeasure
-from app.domain.part_assignment import AssignedVoice, PartAssignment, StaffPosition
+from app.domain.part_assignment import (
+    AssignedVoice,
+    PartAssignment,
+    StaffAssignment,
+    StaffPosition,
+)
 from app.domain.score.duration import Duration
 from app.domain.score.element_id import ElementId, element_id_from_text
 from app.domain.score.events import Chord, Event, Note
 from app.domain.score.measure import FIRST_VOICE_NUMBER, Voice
 from app.domain.score.pitch import semitones_above_c0
+from app.domain.score.provenance import FIRST_PAGE_NUMBER
 from app.domain.score.signatures import FIRST_STAFF_NUMBER
 from app.domain.validation import InvalidDomainValueError
 from app.llm.transcription.measure_column_layout import (
@@ -33,6 +40,7 @@ from app.llm.transcription.page_conversion import (
     FIRST_NUMBER_ON_PAGE,
     MeasureContents,
     MeasureOnPage,
+    UnconvertibleAiOutputError,
     event_from_output,
     event_provenance_from_output,
     page_measure_with_voices,
@@ -46,6 +54,8 @@ from app.llm.transcription.voiced_output_schema import (
     VoicedStaffOutput,
     VoiceOutput,
 )
+
+SECOND_VOICE_NUMBER = 2
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -142,6 +152,29 @@ class _AssignedMeasureConverter:
         )
 
 
+def require_voiced_output_converts(output: VoicedPageOutput) -> None:
+    """Check that the output converts into a `MultiStaffPage`, without keeping the page.
+
+    The page schema mirrors the score model's rules, so this should always pass. It is checked
+    anyway before an AI answer is used or stored: an answer the model rejects must count as
+    invalid output (retried, never stored), or one bad answer would block its page for good.
+    The sheet's part assignment is not known yet, so each staff stands for its own part.
+
+    Raises:
+        UnconvertibleAiOutputError: If the score model rejects the output. The message names
+            only the error type, never the values, which are sheet contents.
+    """
+    try:
+        multi_staff_page_from_voiced_output(
+            output=output,
+            page_number=FIRST_PAGE_NUMBER,
+            part_assignment=_part_per_staff_assignment(output),
+        )
+    except InvalidDomainValueError as error:
+        message = f"the score model rejects the output ({type(error).__name__})"
+        raise UnconvertibleAiOutputError(message) from None
+
+
 def multi_staff_page_from_voiced_output(
     *, output: VoicedPageOutput, page_number: int, part_assignment: PartAssignment
 ) -> MultiStaffPage:
@@ -181,6 +214,43 @@ def multi_staff_page_from_voiced_output(
             convert_measure=_AssignedMeasureConverter(staff_voices=staff_voices),
         ),
     )
+
+
+def _part_per_staff_assignment(output: VoicedPageOutput) -> PartAssignment:
+    """Give staff k of every system the part `Pk`, with both of its voices."""
+    positions = [
+        StaffPosition(
+            page_number=FIRST_PAGE_NUMBER,
+            system_number=staff.system_number,
+            staff_number=staff.staff_number,
+        )
+        for staff in output.staves
+    ]
+    part_numbers = sorted({position.staff_number for position in positions})
+    return PartAssignment(
+        parts=tuple(
+            PartIdentity(element_id=_staff_part_id(number), name=f"Part {number}")
+            for number in part_numbers
+        ),
+        staff_assignments=tuple(
+            StaffAssignment(
+                position=position,
+                voices=tuple(
+                    AssignedVoice(
+                        part_id=_staff_part_id(position.staff_number),
+                        read_voice_number=voice_number,
+                        voice_number_in_part=voice_number,
+                    )
+                    for voice_number in (FIRST_VOICE_NUMBER, SECOND_VOICE_NUMBER)
+                ),
+            )
+            for position in positions
+        ),
+    )
+
+
+def _staff_part_id(staff_number: int) -> ElementId:
+    return element_id_from_text(f"P{staff_number}")
 
 
 def _staff_voices_from_assignment(part_assignment: PartAssignment) -> _AssignedStaffVoices:

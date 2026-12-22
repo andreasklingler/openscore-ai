@@ -22,6 +22,7 @@ from app.domain.jobs import (
     page_numbers_missing_from_score,
     require_job_state_in,
 )
+from app.domain.part_assignment import StaffPosition
 from app.domain.review.apply_fix import StaleEditError, apply_suggested_fix
 from app.domain.review.deciding import (
     open_issue_with_id,
@@ -31,7 +32,7 @@ from app.domain.review.deciding import (
 from app.domain.review.decisions import DecisionKind, ReviewDecision
 from app.domain.review.issue_order import open_issues_in_review_order
 from app.domain.review.issues import ReviewIssue
-from app.domain.review.page_issues import transcription_failed_issues
+from app.domain.review.page_issues import guessed_part_issues, transcription_failed_issues
 from app.domain.review.recorded_decisions import RecordedDecision, decided_issue_ids
 from app.domain.review.rule_checks.rule_check_layer import RuleCheckLayer
 from app.domain.review.rule_checks.settings import RuleCheckSettings
@@ -118,6 +119,8 @@ class _StoredReviewInput:
     decisions: tuple[RecordedDecision, ...]
     page_image_hashes: Mapping[int, ContentHash]
     """The image of each page that is in the score."""
+    guessed_positions: frozenset[StaffPosition]
+    """The staves whose part is only a guess."""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -349,7 +352,10 @@ class ReviewService:
         note_head_issues = await self._note_head_issues(
             score=score, page_image_hashes=stored_input.page_image_hashes
         )
-        page_issues = transcription_failed_issues(stored_input.missing_page_numbers)
+        page_issues = (
+            *transcription_failed_issues(stored_input.missing_page_numbers),
+            *guessed_part_issues(stored_input.guessed_positions),
+        )
         return open_issues_in_review_order(
             issues=(*page_issues, *rule_check_issues, *note_head_issues),
             decided_issue_ids=decided_issue_ids(stored_input.decisions),
@@ -394,6 +400,10 @@ class ReviewService:
             current_version = ScoreVersionRepository(session=session).get_current_version(job_id)
             pages = PageRepository(session=session).list_pages(job_id)
             decisions = ReviewDecisionRepository(session=session).list_decisions(job_id)
+            part_assignment = JobRepository(session=session).get_part_assignment(job_id)
+        guessed_positions: frozenset[StaffPosition] = (
+            frozenset() if part_assignment is None else part_assignment.guessed_positions
+        )
         missing_page_numbers = page_numbers_missing_from_score(pages)
         page_image_hashes = {
             page.page_number: ContentHash(sha256_hex=page.image_sha256)
@@ -406,6 +416,7 @@ class ReviewService:
             missing_page_numbers=missing_page_numbers,
             decisions=decisions,
             page_image_hashes=page_image_hashes,
+            guessed_positions=guessed_positions,
         )
 
     def _save_decision(self, decision_to_save: _DecisionToSave) -> None:

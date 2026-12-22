@@ -14,6 +14,7 @@ from app.domain.pages import FailedPage, MultiStaffPage
 from app.llm.client import LlmProvider, LlmRequest, LlmResponse
 from app.llm.transcription.settings import TranscriptionSettings
 from app.llm.transcription.sheet_budget import InMemorySheetBudget
+from app.services.sheet_arrangement import ReadSheetPage
 from app.services.sheet_transcription import (
     SheetPage,
     SheetTranscriptionRequest,
@@ -57,7 +58,7 @@ class RecordingProgress:
     def page_started(self, *, page_number: int) -> None:
         self.events.append(f"started {page_number}")
 
-    def page_finished(self, *, page: MultiStaffPage | FailedPage) -> None:
+    def page_finished(self, *, page: ReadSheetPage | FailedPage) -> None:
         self.events.append(f"finished {page.page_number}")
 
 

@@ -6,9 +6,9 @@ The user queues the retry from the review screen; the worker claims it (page `re
 1. Load the other pages that were read from their stored AI results. They never cost a new
    call and come out exactly as they were read, so decisions on them stay valid.
 2. Read the retried page with the AI, with its own token budget.
-3. If it was read: assign the staves of all read pages to parts, assemble the pages, replay the
-   accepted fixes in their original order and save the result as the next score version. If
-   not: the page fails again with the new reason.
+3. If it was read: add its staves to the first reading's part assignment, assemble the pages,
+   replay the accepted fixes in their original order and save the result as the next score
+   version. If not: the page fails again with the new reason.
 
 Crash safety: the page stays `reading` until one final transaction stores the outcome (page
 status, score version, stale decisions, job back to `ready_for_review`). A crash before that
@@ -27,16 +27,19 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.core.config import AppSettings
 from app.domain.content_hash import ContentHash
 from app.domain.jobs import JobId, JobPage, JobState, PageFailureReason, PageStatus
-from app.domain.multi_part_assembly import assemble_score_with_parts_by_position
-from app.domain.pages import FailedPage, MultiStaffPage
+from app.domain.pages import FailedPage
+from app.domain.part_assignment import PartAssignment
+from app.domain.part_assignment_extension import extended_part_assignment
 from app.domain.review.replay import replay_accepted_decisions
 from app.domain.score.score import Score
 from app.domain.validation import InvalidDomainValueError
+from app.domain.voice_assembly import assemble_score_from_voiced_pages
 from app.llm.transcription.settings import (
     TranscriptionSettings,
     transcription_settings_from_app_settings,
 )
 from app.services.job_transcription_progress import PageRetryTokenBudget
+from app.services.sheet_arrangement import ReadSheetPage, converted_pages, staff_readings_of_pages
 from app.services.sheet_transcription import (
     IgnorePageProgress,
     SheetTranscriptionRequest,
@@ -81,8 +84,16 @@ class _OtherPages:
         failed_pages: The pages that failed and are not part of this retry.
     """
 
-    read_pages: tuple[MultiStaffPage, ...]
+    read_pages: tuple[ReadSheetPage, ...]
     failed_pages: tuple[FailedPage, ...]
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _RetriedSheet:
+    """The sheet assembled again after a retry, with the assignment it was built with."""
+
+    score: Score
+    part_assignment: PartAssignment
 
 
 class PageRetryRunner:
@@ -129,11 +140,11 @@ class PageRetryRunner:
             claimed_page=claimed_page, settings=transcription_settings
         )
         match retried_page:
-            case MultiStaffPage():
-                score = assemble_score_with_parts_by_position(
-                    (*other_pages.read_pages, *other_pages.failed_pages, retried_page)
+            case ReadSheetPage():
+                all_pages = (*other_pages.read_pages, *other_pages.failed_pages, retried_page)
+                self._save_retried_score(
+                    page=page, retried_sheet=self._retried_sheet(page=page, pages=all_pages)
                 )
-                self._save_retried_score(page=page, assembled_score=score)
             case FailedPage():
                 logger.info(
                     "Job %s page %d failed again: %s",
@@ -144,6 +155,28 @@ class PageRetryRunner:
                 self._fail_retry(page=page, failure_reason=retried_page.reason)
             case _:
                 assert_never(retried_page)
+
+    def _retried_sheet(
+        self, *, page: PageKey, pages: tuple[ReadSheetPage | FailedPage, ...]
+    ) -> _RetriedSheet:
+        """Assemble all pages, keeping the parts the first reading gave their staves.
+
+        Raises:
+            InvalidDomainValueError: If the job has no stored part assignment.
+        """
+        with self._session_factory() as session:
+            first_assignment = JobRepository(session=session).get_part_assignment(page.job_id)
+        if first_assignment is None:
+            message = f"job {page.job_id} has no stored part assignment"
+            raise InvalidDomainValueError(message)
+        part_assignment = extended_part_assignment(
+            first_assignment=first_assignment, readings=staff_readings_of_pages(pages)
+        )
+        score = assemble_score_from_voiced_pages(
+            pages=converted_pages(pages=pages, part_assignment=part_assignment),
+            part_assignment=part_assignment,
+        )
+        return _RetriedSheet(score=score, part_assignment=part_assignment)
 
     def _load_other_pages(self, *, page: PageKey, settings: TranscriptionSettings) -> _OtherPages:
         """Load every other page: read ones from their stored results, failed ones as failed.
@@ -178,7 +211,7 @@ class PageRetryRunner:
 
     def _read_retried_page(
         self, *, claimed_page: JobPage, settings: TranscriptionSettings
-    ) -> MultiStaffPage | FailedPage:
+    ) -> ReadSheetPage | FailedPage:
         """Read the page with the AI, or from a stored result, within the retry's budget.
 
         The page is read with the layout stored when it was prepared; it is not analyzed again.
@@ -212,9 +245,9 @@ class PageRetryRunner:
             claimed_page.page_number,
             result.tokens_used,
         )
-        return result.pages[0]
+        return result.read_pages[0]
 
-    def _save_retried_score(self, *, page: PageKey, assembled_score: Score) -> None:
+    def _save_retried_score(self, *, page: PageKey, retried_sheet: _RetriedSheet) -> None:
         """Replay the accepted fixes and save the next version, all in one transaction.
 
         The same transaction marks the page `ok`, deletes the decisions that no longer fit and
@@ -225,7 +258,7 @@ class PageRetryRunner:
         with self._session_factory() as session:
             decision_repository = ReviewDecisionRepository(session=session)
             decisions = decision_repository.list_decisions(job_id)
-            replay = replay_accepted_decisions(score=assembled_score, decisions=decisions)
+            replay = replay_accepted_decisions(score=retried_sheet.score, decisions=decisions)
             for stale_decision in replay.stale_decisions:
                 decision_repository.delete_decision(job_id=job_id, issue_id=stale_decision.issue_id)
             score_version_repository = ScoreVersionRepository(session=session)
@@ -234,6 +267,9 @@ class PageRetryRunner:
                 job_id=job_id, score=replay.score, based_on_version=current_version.version
             )
             PageRepository(session=session).set_page_status(page=page, status=PageStatus.OK)
+            JobRepository(session=session).save_part_assignment(
+                job_id=job_id, part_assignment=retried_sheet.part_assignment
+            )
             _return_job_to_review(session=session, job_id=job_id)
             session.commit()
         logger.info(

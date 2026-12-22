@@ -42,11 +42,11 @@ from tests.unit.imaging.synthetic_pages import (
     draw_staff,
 )
 from tests.unit.llm.transcription.sample_outputs import (
-    sample_measure_output,
     sample_multi_staff_page_output,
     sample_note_output,
     sample_staff_output,
 )
+from tests.unit.llm.transcription.sample_voiced_outputs import sample_one_voice_measure_output
 
 KEY_ISSUE_ID = IssueId("key:page1")
 PRINT_D_MAJOR = SetPrintedKeySignature(
@@ -72,7 +72,7 @@ def response_with_staves(*part_labels: str | None) -> LlmResponse:
     """One system with one staff of one note per label."""
     staves: list[JsonValue] = []
     for staff_number, part_label in enumerate(part_labels, start=1):
-        measure = sample_measure_output(events=[sample_note_output()])
+        measure = sample_one_voice_measure_output(events=[sample_note_output()])
         staff = sample_staff_output(system_number=1, staff_number=staff_number, measures=[measure])
         staff["part_label"] = part_label
         staves.append(staff)
@@ -276,7 +276,7 @@ def test_a_retried_page_with_one_more_staff_adds_a_part_and_keeps_accepted_fixes
     score = harness.current_score(job)
     assert part_names(score) == ["Part 1", "Part 2", "Part 3"]
     assert [measure.provenance.origin for measure in score.parts[2].measures] == [
-        ProvenanceOrigin.PADDED,
+        ProvenanceOrigin.IMPLIED_BY_LAYOUT,
         ProvenanceOrigin.READ,
     ]
     assert score.parts[0].measures[0].printed_key_signature == KeySignature(fifths=2)

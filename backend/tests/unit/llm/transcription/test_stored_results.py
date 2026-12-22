@@ -7,10 +7,9 @@ from app.domain.stored_transcriptions import TranscriptionCacheKey
 from app.llm.call_provenance import LlmCallProvenance
 from app.llm.client import LlmProvider, ReasoningEffort
 from app.llm.errors import InvalidLlmOutputError
-from app.llm.transcription.multi_staff_output_schema import MULTI_STAFF_SCHEMA_VERSION
 from app.llm.transcription.page_conversion import UnconvertibleAiOutputError
 from app.llm.transcription.settings import TranscriptionSettings
-from app.llm.transcription.stage import MULTI_STAFF_PROMPT_VERSION, StoredTranscription
+from app.llm.transcription.stage import StoredTranscription
 from app.llm.transcription.stored_results import (
     PageImageWithLayout,
     StoredResultMismatchError,
@@ -18,6 +17,8 @@ from app.llm.transcription.stored_results import (
     transcription_record_from_result,
     transcription_result_from_record,
 )
+from app.llm.transcription.voiced_output_schema import VOICED_SCHEMA_VERSION
+from app.llm.transcription.voiced_request import VOICED_PROMPT_VERSION
 from tests.sample_transcriptions import (
     CALLED_AT,
     SAMPLE_INPUT_TOKENS,
@@ -25,7 +26,10 @@ from tests.sample_transcriptions import (
     sample_cache_key,
     sample_record,
 )
-from tests.unit.llm.transcription.sample_outputs import sample_one_note_page, validated
+from tests.unit.llm.transcription.sample_voiced_outputs import (
+    sample_one_note_voiced_page,
+    validated_voiced,
+)
 
 PAGE_WITHOUT_LAYOUT = PageImageWithLayout(
     image_hash=ContentHash(sha256_hex="c" * 64), page_layout=None
@@ -36,8 +40,8 @@ def current_cache_key(*, temperature: float | None = 0.0) -> TranscriptionCacheK
     """The sample key with the current prompt and schema versions, which records must carry."""
     return replace(
         sample_cache_key(temperature=temperature),
-        prompt_version=MULTI_STAFF_PROMPT_VERSION,
-        schema_version=MULTI_STAFF_SCHEMA_VERSION,
+        prompt_version=VOICED_PROMPT_VERSION,
+        schema_version=VOICED_SCHEMA_VERSION,
     )
 
 
@@ -56,14 +60,14 @@ def stage_result() -> StoredTranscription:
     provenance = LlmCallProvenance(
         provider=LlmProvider.OPENAI,
         model="gpt-test",
-        prompt_version=MULTI_STAFF_PROMPT_VERSION,
+        prompt_version=VOICED_PROMPT_VERSION,
         timestamp=CALLED_AT,
         input_tokens=SAMPLE_INPUT_TOKENS,
         output_tokens=SAMPLE_OUTPUT_TOKENS,
     )
     return StoredTranscription(
-        output=validated(sample_one_note_page()),
-        schema_version=MULTI_STAFF_SCHEMA_VERSION,
+        output=validated_voiced(sample_one_note_voiced_page()),
+        schema_version=VOICED_SCHEMA_VERSION,
         provenance=provenance,
     )
 
@@ -148,7 +152,7 @@ def test_result_is_not_stored_under_a_key_it_was_not_asked_with(
 
 
 def test_record_of_another_schema_version_is_not_read() -> None:
-    old_key = replace(current_cache_key(), schema_version=MULTI_STAFF_SCHEMA_VERSION + 1)
+    old_key = replace(current_cache_key(), schema_version=VOICED_SCHEMA_VERSION + 1)
     record = sample_record(cache_key=old_key)
 
     with pytest.raises(StoredResultMismatchError, match="schema version"):
@@ -172,7 +176,7 @@ def test_stored_output_the_score_model_rejects_is_rejected(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(
-        "app.llm.transcription.stage.require_multi_staff_output_converts", reject_every_output
+        "app.llm.transcription.stage.require_voiced_output_converts", reject_every_output
     )
     record = sample_record(cache_key=current_cache_key())
 

@@ -332,12 +332,12 @@ def test_a_crash_after_the_page_was_read_is_recovered_and_finished_for_free(
     job = harness.job_in_review_with_a_failed_second_page()
     harness.queue_retry_of_the_failed_page(job)
 
-    def crash_while_assembling(*_: object) -> None:
+    def crash_while_assembling(**_: object) -> None:
         raise SimulatedCrash
 
     with monkeypatch.context() as patch:
         patch.setattr(
-            "app.services.page_retry.assemble_score_with_parts_by_position", crash_while_assembling
+            "app.services.page_retry.assemble_score_from_voiced_pages", crash_while_assembling
         )
         with pytest.raises(SimulatedCrash):
             harness.worker(llm_client=ScriptedLlmClient()).run_next_work()

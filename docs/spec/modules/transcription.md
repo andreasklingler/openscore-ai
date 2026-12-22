@@ -28,7 +28,7 @@ flowchart TD
 
 | Part | Job | Knows about |
 |---|---|---|
-| Transcription service | per page: look up a stored result or run the stage, store new results, convert; say whether the sheet is readable. The caller (worker, evaluation runner) assembles | stage, storage |
+| Transcription service | per page: look up a stored result or run the stage, store new results; assign the staves to parts and convert; say whether the sheet is readable. The caller (worker, evaluation runner) assembles | stage, storage |
 | Transcription stage | build the request from the versioned prompt; own the retry loop, checking the sheet budget before every attempt; validate the output | client, output schema |
 | LLM client interface | one attempt of one call for any provider, with a timeout; reports usage | nothing music-specific |
 | OpenAI provider | the only place that imports the OpenAI SDK | client interface |
@@ -277,7 +277,8 @@ The measures, notes and rests (`llm/transcription/output_schema.py`):
 
 ### Output schema version 4: voices and chords
 
-Built beside version 3 and not used by the app until the v3 switch (WP72).
+The app reads with this version since the v3 switch (WP72). Stored answers and the
+stored-result key (`multi_staff_cache_key`) use it.
 `VoicedPageOutput` (`llm/transcription/voiced_output_schema.py`,
 `VOICED_SCHEMA_VERSION = 4`) has the page and staff fields of version 3. A
 measure holds `voices` instead of `events`:
@@ -391,8 +392,8 @@ model must fill exactly these:
 
 ### Prompt v4: two voices per staff
 
-`llm/prompts/transcription/v4.md` goes with schema version 4 and is not used by
-the app until the v3 switch (WP72). `voiced_llm_request_for_page`
+`llm/prompts/transcription/v4.md` goes with schema version 4 and is the prompt the
+app sends. `voiced_llm_request_for_page`
 (`llm/transcription/voiced_request.py`) builds the call. On top of v3 it asks:
 
 - for both voices of a staff, told apart by stem direction (up: voice 1, down:
@@ -410,8 +411,8 @@ the app until the v3 switch (WP72). `voiced_llm_request_for_page`
 
 Its layout hint also names braced staves:
 `- System 1: 3 staves, staves 2 to 3 joined by a brace`
-(`voiced_layout_hint_from_page_layout`). When WP72 wires v4 in, its
-stored-result key must hash this hint (`voiced_layout_hint_hash`).
+(`voiced_layout_hint_from_page_layout`). The stored-result key hashes this hint
+(`voiced_layout_hint_hash`).
 
 ## What is stored
 
@@ -503,7 +504,9 @@ flowchart TD
 
 `multi_staff_page_from_voiced_output`
 (`llm/transcription/voiced_page_conversion.py`) takes the sheet's
-[part assignment](layout.md#parts-from-the-lines-v3). Not live until WP72.
+[part assignment](layout.md#parts-from-the-lines-v3). Pages are converted only once
+all of them are read, because the assignment needs the whole sheet
+(`services/sheet_arrangement.py`).
 
 - A voice's event ids name the part and voice line the assignment gives it, so
   a split staff's voice 1 is `P1-pg3-m5-v1-e1` and its voice 2
@@ -570,8 +573,8 @@ flowchart TD
 ### Assembly of voices into parts (v3)
 
 `assemble_score_from_voiced_pages` (`domain/voice_assembly.py`, pure) takes
-the pages of the conversion above and the same assignment. Not live until
-WP72.
+the pages of the conversion above and the same assignment. The worker, the page
+retry and the evaluation runner use it.
 
 - Each part gets one measure per column of a system, holding the voices the
   assignment gives it, under its own voice and staff numbers. A keyboard

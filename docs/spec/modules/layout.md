@@ -242,7 +242,8 @@ flowchart LR
 
 ### Mapping per system (v3)
 
-Not live until the [v3](../roadmap/v3-shared-staves.md) switch (package 72).
+Used since the [v3](../roadmap/v3-shared-staves.md) switch (package 72). The part
+assignment by position above is the v2 path, which is no longer used.
 `staff_mapping_from_readings` (`domain/staff_mapping.py`, pure) maps each
 system's staves to the **lines** of the score, one line per staff the sheet
 has, in score order. It takes one `StaffReading` per staff of the sheet.
@@ -262,13 +263,13 @@ has, in score order. It takes one `StaffReading` per staff of the sheet.
   it (soprano, alto, tenor, bass).
 - A staff is a **guess** when another line, or a new one, would fit just as
   well, or when it opens a new line although its singers already have one.
-  `StaffMapping.guessed_positions` lists these staves, for the page issue built
-  at the switch. v2's `StaffCountMismatch` is not used here.
+  `StaffMapping.guessed_positions` lists these staves, and each page with such a
+  staff gets a `guessed_part` page issue.
 
 ### Parts from the lines (v3)
 
 `part_assignment_from_mapping` (`domain/voice_assignment.py`, pure) turns the
-lines into a `PartAssignment`. Not live until the switch (72).
+lines into a `PartAssignment`. It is stored with the job.
 
 - **Keyboard groups** first: the groups the user chose, then braced lines
   where the labels name one instrument (`domain/score/instrument_names.py`).
@@ -287,6 +288,13 @@ lines into a `PartAssignment`. Not live until the switch (72).
   `skipped_positions` and get no part; guessed staves in `guessed_positions`.
 - Each `AssignedVoice` holds the voice number read on the staff, the part,
   the part's staff and the voice number in the part.
+
+**After a page retry** (`extended_part_assignment`,
+`domain/part_assignment_extension.py`) every staff read before keeps its parts, as
+stored at the first reading, so ids stay. A staff of the retried page takes the
+parts of an earlier staff on the same line; a staff on a new line gets new parts,
+numbered after the existing ones. A part still named `Part k` takes a printed name
+the retried page brings.
 
 ## Stored layout
 

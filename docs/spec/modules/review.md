@@ -49,7 +49,8 @@ flowchart TD
     measure.
 - The suggestion is shown in words ("Change to F#4, quarter").
 - Element and measure issues offer **Accept** (only if there is a suggested
-  fix) and **Keep**. Page issues offer only **Retry page**.
+  fix) and **Keep**. Page issues offer only **Retry page**, or
+  nothing.
 - After each decision the next open issue is selected.
 - Keyboard: `A` accept, `K` keep, `N` / `P` next and previous issue. The page
   image has alt text ("Page 3 of the uploaded sheet").
@@ -91,6 +92,8 @@ and the frontend types are generated from the OpenAPI schema
   during a retry) counts as missing from the score. Missing pages are the
   failed page numbers: they go to the rule checks as `failed_page_numbers`
   and each gets one `transcription_failed` page issue.
+- A page with staves whose part is only a guess gets one `guessed_part` page
+  issue without an action: it asks the user to check the parts.
 - `ReviewIssueResponse` adds what the screen needs to the domain issue. Built by
   `review_issue_response_from_issue(issue, score)`, a named, tested
   conversion. Fields: `issue_id`, `check_name`, `level`, `target_id`,
@@ -178,9 +181,9 @@ flowchart TD
   that never calls the AI. Other failed pages are not read again; assembly
   gets them as failed pages. Only the retried page is read with the AI, with
   the page layout stored when it was prepared.
-- **Parts** are assigned again over all read pages. Staves read before keep
-  their part and ids, so decisions stay valid; part names can change and a part
-  can be added ([part assignment](layout.md#part-assignment)).
+- **Parts:** staves read before keep the parts stored at the first reading, so
+  ids and decisions stay valid; the retried page's staves are added
+  ([part assignment](layout.md#part-assignment)).
 - **Budget:** each retry run has its own budget, `page_retry_token_limit`
   (default 120000, about three attempts at the output limit). The sheet
   budget is not checked, but every attempt is still added to the job's tokens

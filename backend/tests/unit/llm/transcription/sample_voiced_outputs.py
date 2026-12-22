@@ -64,3 +64,13 @@ def sample_voiced_page_output(*, measures: Sequence[JsonValue]) -> JsonObject:
 
 def validated_voiced(page_output: JsonObject) -> VoicedPageOutput:
     return VoicedPageOutput.model_validate(page_output)
+
+
+def sample_one_voice_measure_output(*, events: Sequence[JsonValue]) -> JsonObject:
+    voice = sample_voice_output(voice_number=1, events=events)
+    return sample_voiced_measure_output(voices=[voice])
+
+
+def sample_one_note_voiced_page() -> JsonObject:
+    measure = sample_one_voice_measure_output(events=[sample_note_output()])
+    return sample_voiced_page_output(measures=[measure])

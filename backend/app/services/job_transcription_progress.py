@@ -10,9 +10,10 @@ from typing import assert_never
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.domain.jobs import Job, JobId, PageStatus
-from app.domain.pages import FailedPage, MultiStaffPage
+from app.domain.pages import FailedPage
 from app.llm.client import LlmTokenUsage
 from app.llm.transcription.sheet_budget import InMemorySheetBudget
+from app.services.sheet_arrangement import ReadSheetPage
 from app.storage.job_repository import JobRepository
 from app.storage.page_repository import PageKey, PageRepository
 
@@ -109,13 +110,13 @@ class JobPageProgress:
             )
             session.commit()
 
-    def page_finished(self, *, page: MultiStaffPage | FailedPage) -> None:
+    def page_finished(self, *, page: ReadSheetPage | FailedPage) -> None:
         """Mark the page `ok` if it was read, or `failed` with the reason if not."""
         page_key = PageKey(job_id=self._job_id, page_number=page.page_number)
         with self._session_factory() as session:
             page_repository = PageRepository(session=session)
             match page:
-                case MultiStaffPage():
+                case ReadSheetPage():
                     page_repository.set_page_status(page=page_key, status=PageStatus.OK)
                 case FailedPage():
                     page_repository.mark_page_failed(page=page_key, failure_reason=page.reason)

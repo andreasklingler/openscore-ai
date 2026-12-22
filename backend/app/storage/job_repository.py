@@ -20,7 +20,12 @@ from app.domain.jobs import (
     JobStateConflictError,
     require_sha256_hex,
 )
+from app.domain.part_assignment import PartAssignment
 from app.domain.validation import require_at_least
+from app.storage.stored_part_assignment import (
+    part_assignment_from_stored_json,
+    stored_json_from_part_assignment,
+)
 from app.storage.tables import JobRow
 
 type Clock = Callable[[], datetime]
@@ -187,6 +192,19 @@ class JobRepository:
         self._session.execute(statement)
         self._session.refresh(row)
         return _job_from_row(row)
+
+    def save_part_assignment(self, *, job_id: JobId, part_assignment: PartAssignment) -> None:
+        """Store which part every staff of the job's sheet belongs to, replacing an earlier one."""
+        row = self._load_row(job_id)
+        row.part_assignment_json = stored_json_from_part_assignment(part_assignment)
+        self._session.flush()
+
+    def get_part_assignment(self, job_id: JobId) -> PartAssignment | None:
+        """The stored part assignment of a job, or None if none was stored."""
+        stored_json = self._load_row(job_id).part_assignment_json
+        if stored_json is None:
+            return None
+        return part_assignment_from_stored_json(stored_json)
 
     def claim_oldest_uploaded_job(self) -> Job | None:
         """Move the oldest `uploaded` job to `preparing` and return it; `None` if there is none.

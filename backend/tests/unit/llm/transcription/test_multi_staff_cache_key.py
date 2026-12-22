@@ -2,7 +2,7 @@ from app.domain.content_hash import ContentHash
 from app.domain.layout import PageLayout
 from app.domain.stored_transcriptions import TranscriptionCacheKey
 from app.llm.client import LlmProvider, ReasoningEffort
-from app.llm.transcription.page_layout_hint import layout_hint_hash
+from app.llm.transcription.page_layout_hint import voiced_layout_hint_hash
 from app.llm.transcription.settings import TranscriptionSettings
 from app.llm.transcription.stored_results import PageImageWithLayout, multi_staff_cache_key
 from tests.unit.llm.transcription.sample_layouts import page_layout_with_staff_counts
@@ -35,10 +35,10 @@ def test_key_holds_image_settings_prompt_schema_and_layout_hint() -> None:
         provider="openai",
         model="gpt-test",
         temperature=None,
-        prompt_version="transcription/v3",
-        schema_version=3,
+        prompt_version="transcription/v4",
+        schema_version=4,
         reasoning_effort="low",
-        layout_hint_hash=layout_hint_hash(page_layout=page_layout),
+        layout_hint_hash=voiced_layout_hint_hash(page_layout=page_layout),
     )
 
 

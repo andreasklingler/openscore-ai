@@ -6,7 +6,10 @@ from dataclasses import dataclass, field
 
 from app.llm.client import LlmProvider, LlmRequest, LlmResponse, LlmTokenUsage
 from app.llm.errors import LlmCallError
-from tests.unit.llm.transcription.sample_outputs import sample_one_note_page, sample_page_output
+from tests.unit.llm.transcription.sample_voiced_outputs import (
+    sample_one_note_voiced_page,
+    sample_voiced_page_output,
+)
 
 SCRIPTED_USAGE = LlmTokenUsage(input_tokens=100, output_tokens=50)
 SCRIPTED_TOKENS_PER_CALL = SCRIPTED_USAGE.input_tokens + SCRIPTED_USAGE.output_tokens
@@ -16,13 +19,13 @@ type ScriptedOutcome = LlmResponse | LlmCallError
 
 def one_note_page_response() -> LlmResponse:
     """A valid answer: one measure with one note."""
-    return LlmResponse(output_text=json.dumps(sample_one_note_page()), usage=SCRIPTED_USAGE)
+    return LlmResponse(output_text=json.dumps(sample_one_note_voiced_page()), usage=SCRIPTED_USAGE)
 
 
 def empty_page_response() -> LlmResponse:
     """A valid answer for a page without music: no measures."""
     return LlmResponse(
-        output_text=json.dumps(sample_page_output(measures=[])), usage=SCRIPTED_USAGE
+        output_text=json.dumps(sample_voiced_page_output(measures=[])), usage=SCRIPTED_USAGE
     )
 
 

@@ -5,16 +5,21 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import AppSettings
 from app.domain.jobs import Job, JobPage, PageFailureReason, PageStatus
-from app.domain.pages import FailedPage, MultiStaffPage
+from app.domain.pages import FailedPage
 from app.llm.client import LlmTokenUsage
 from app.services.job_transcription_progress import (
     JobPageProgress,
     JobTokenBudget,
     PageRetryTokenBudget,
 )
+from app.services.sheet_arrangement import ReadSheetPage
 from app.storage.database import create_database_engine, create_session_factory
 from app.storage.job_repository import JobRepository, NewJob
 from app.storage.page_repository import PageKey, PageRepository, PreparedPage
+from tests.unit.llm.transcription.sample_voiced_outputs import (
+    sample_voiced_page_output,
+    validated_voiced,
+)
 
 IMAGE_SHA256 = "1" * 64
 USAGE = LlmTokenUsage(input_tokens=30, output_tokens=20)
@@ -91,7 +96,13 @@ def test_a_read_page_is_ok(session_factory: sessionmaker[Session], job: Job) -> 
     progress = JobPageProgress(job_id=job.id, session_factory=session_factory)
     progress.page_started(page_number=1)
 
-    progress.page_finished(page=MultiStaffPage(page_number=1, systems=()))
+    progress.page_finished(
+        page=ReadSheetPage(
+            page_number=1,
+            output=validated_voiced(sample_voiced_page_output(measures=[])),
+            page_layout=None,
+        )
+    )
 
     assert first_page(session_factory=session_factory, job=job).status is PageStatus.OK
 
