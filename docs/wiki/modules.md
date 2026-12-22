@@ -242,6 +242,7 @@ The transcription stage: one page image in, validated AI output for that page ou
 | [page_conversion.py](../../backend/app/llm/transcription/page_conversion.py) | Turn the AI's measures, notes and rests into those of the score model. |
 | [page_layout_hint.py](../../backend/app/llm/transcription/page_layout_hint.py) | The layout hint: what the prompt tells the AI about the systems and staves on the page. |
 | [page_request.py](../../backend/app/llm/transcription/page_request.py) | What the transcription stage needs to read one page, shared with the request builder. |
+| [reading_choice_hint.py](../../backend/app/llm/transcription/reading_choice_hint.py) | The reading choice in the prompt: who is on which staff, and which staves not to read. |
 | [settings.py](../../backend/app/llm/transcription/settings.py) | The settings the transcription stage reads, taken from `AppSettings`. |
 | [sheet_budget.py](../../backend/app/llm/transcription/sheet_budget.py) | The token budget of one sheet, which stops runaway costs. |
 | [staff_output_schema.py](../../backend/app/llm/transcription/staff_output_schema.py) | The parts of the page schema about staves: where each stands and what is printed with it. |

@@ -29,7 +29,7 @@ The evaluation runner and page retry use the same service.
 
 [`multi_staff_cache_key`](../../backend/app/llm/transcription/stored_results.py) builds the key
 from: image hash, provider, model, temperature, reasoning effort, prompt version, schema version
-and a hash of the layout hint. Change any of them and the page is paid for again.
+and a hash of the text added to the prompt (layout hint and confirmed choice). Change any of them and the page is paid for again.
 The AI's own output is stored, not the converted page, so a fix in the conversion costs nothing.
 
 ## The call
@@ -50,6 +50,7 @@ flowchart TD
 | Request: prompt, layout hint, image, schema | [`voiced_llm_request_for_page`](../../backend/app/llm/transcription/voiced_request.py) |
 | Prompt | [transcription/v4](../../backend/app/llm/prompts/transcription/v4.md), loaded by [`load_prompt_instructions`](../../backend/app/llm/prompt_files.py) |
 | Layout hint text | [`voiced_layout_hint_from_page_layout`](../../backend/app/llm/transcription/page_layout_hint.py) |
+| Your confirmed staves, if you checked the sheet first | [`reading_choice_hint`](../../backend/app/llm/transcription/reading_choice_hint.py) with [choice-v1](../../backend/app/llm/prompts/transcription/choice-v1.md) |
 | Required answer shape | [`VoicedPageOutput`](../../backend/app/llm/transcription/voiced_output_schema.py) |
 | Validation | [`page_output_from_text`](../../backend/app/llm/transcription/stage.py): the schema, then whether it converts into the score model |
 | Provider interface | [`LlmClient`](../../backend/app/llm/client.py), [`LlmRequest`](../../backend/app/llm/client.py) |
