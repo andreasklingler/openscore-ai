@@ -64,6 +64,10 @@ class JobState(StrEnum):
 
 # The states a job is in only while a worker runs it; a crash can leave a job in them.
 RUNNING_JOB_STATES = frozenset({JobState.PREPARING, JobState.SURVEYING, JobState.TRANSCRIBING})
+# A job can be deleted only while no worker runs it or is about to read one of its pages.
+DELETABLE_JOB_STATES = frozenset(
+    {JobState.UPLOADED, JobState.READY_FOR_REVIEW, JobState.REVIEWED, JobState.FAILED}
+)
 
 
 class PageStatus(StrEnum):

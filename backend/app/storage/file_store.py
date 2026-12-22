@@ -7,7 +7,8 @@ Files live below the data directory, named by the SHA-256 of their bytes:
 
 The same file is stored once, and its hash doubles as a cache key for stored AI results
 (see docs/adr/0003-content-addressed-file-store.md). Files are never changed after they are
-written, so saving the same bytes again does nothing.
+written, so saving the same bytes again does nothing. A file is removed only when the last job
+that used it is deleted.
 """
 
 import os
@@ -87,6 +88,15 @@ class FileStore:
             StoredFileMissingError: No page image with this hash is stored.
         """
         return self._load(kind=StoredFileKind.PAGE_IMAGE, content_hash=image_hash)
+
+    def delete_pdf(self, *, pdf_hash: ContentHash) -> None:
+        """Remove the stored PDF with the given hash, if it is there."""
+        self._path_of(kind=StoredFileKind.PDF, content_hash=pdf_hash).unlink(missing_ok=True)
+
+    def delete_page_image(self, *, image_hash: ContentHash) -> None:
+        """Remove the stored page image with the given hash, if it is there."""
+        image_path = self._path_of(kind=StoredFileKind.PAGE_IMAGE, content_hash=image_hash)
+        image_path.unlink(missing_ok=True)
 
     def _path_of(self, *, kind: StoredFileKind, content_hash: ContentHash) -> Path:
         """Return where a file of this kind and hash is (or would be) stored."""

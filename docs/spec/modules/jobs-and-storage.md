@@ -179,6 +179,7 @@ flowchart TD
 | `POST /api/v1/jobs` | upload a PDF (multipart) | `JobResponse` |
 | `GET /api/v1/jobs` | list jobs, newest first | `JobListResponse` |
 | `GET /api/v1/jobs/{job_id}` | state, failure reason and status per page | `JobResponse` |
+| `DELETE /api/v1/jobs/{job_id}` | delete a job | 204, no body |
 
 - Upload limits from config: 50 MB, 50 pages (first guesses). No page may be
   larger than 24 inches on a side (A2 is 23.4; also from config), so one
@@ -188,6 +189,19 @@ flowchart TD
 - Uploading the same PDF again creates a new job, but every page comes from the
   stored AI results, so it costs nothing.
 
+## Deleting a job
+
+The start page deletes an upload after the user confirms it.
+
+- Only a job the worker is not busy with: `uploaded`, `ready_for_review`,
+  `reviewed` or `failed`. Any other state answers 409 `job_state_conflict`.
+- The job, its pages, score versions, review decisions and AI usage are
+  deleted in one transaction. Its PDF and page images are removed too, unless
+  another job uses the same file.
+- Stored AI results (`stored_transcriptions`, `stored_surveys`) are kept: they
+  belong to a page image, not to a job, so uploading the same sheet again costs
+  nothing.
+
 ## Open
 
-- Deleting jobs and how long to keep files (no limit for now).
+- How long to keep files (no limit for now).

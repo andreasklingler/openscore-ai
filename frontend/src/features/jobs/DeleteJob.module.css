@@ -1,0 +1,26 @@
+.actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.confirmation {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--color-warn);
+  border-radius: var(--radius);
+  background-color: var(--color-warn-soft);
+}
+
+.warning {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--color-warn);
+  font-weight: var(--font-weight-strong);
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
