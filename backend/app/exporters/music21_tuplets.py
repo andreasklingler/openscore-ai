@@ -11,7 +11,7 @@ from app.domain.score.duration import NoteValue, TupletRatio
 from app.domain.score.events import Event
 from app.domain.score.views.tuplet_groups import TupletGroup, tuplet_groups
 
-_MUSIC21_TYPE_OF_UNIT: dict[NoteValue, str] = {
+MUSIC21_TYPE_BY_NOTE_VALUE: dict[NoteValue, str] = {
     NoteValue.WHOLE: "whole",
     NoteValue.HALF: "half",
     NoteValue.QUARTER: "quarter",
@@ -35,7 +35,7 @@ def mark_tuplet_groups(
     """
     for group in tuplet_groups(events):
         for event_index in range(group.first_event_index, group.last_event_index + 1):
-            music21_tuplet = _music21_tuplet(events[event_index].duration.tuplet, group=group)
+            music21_tuplet = _music21_tuplet(ratio=events[event_index].duration.tuplet, group=group)
             music21_tuplet.type = _bracket_type(group=group, event_index=event_index)
             written = notation_events[event_index].duration
             tuplet_duration = music21_duration.Duration(type=written.type, dots=written.dots)
@@ -43,11 +43,11 @@ def mark_tuplet_groups(
             notation_events[event_index].duration = tuplet_duration
 
 
-def _music21_tuplet(ratio: TupletRatio | None, *, group: TupletGroup) -> music21_duration.Tuplet:
+def _music21_tuplet(*, ratio: TupletRatio | None, group: TupletGroup) -> music21_duration.Tuplet:
     if ratio is None:
         message = "a tuplet group holds only events with a ratio"
         raise ValueError(message)
-    unit_type = _MUSIC21_TYPE_OF_UNIT[group.unit]
+    unit_type = MUSIC21_TYPE_BY_NOTE_VALUE[group.unit]
     return music21_duration.Tuplet(
         numberNotesActual=ratio.actual_notes,
         numberNotesNormal=ratio.normal_notes,
