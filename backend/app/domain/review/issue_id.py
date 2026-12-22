@@ -9,6 +9,7 @@ names with its own prefix (e.g. `ai_harmony_`) to stay apart from the rule check
 """
 
 import re
+from dataclasses import dataclass
 from typing import NewType
 
 from app.domain.score.element_id import ElementId, require_valid_element_id
@@ -21,11 +22,41 @@ IssueId = NewType("IssueId", str)
 ISSUE_ID_SEPARATOR = ":"
 """Separates the three parts of an issue id. Element ids never contain it."""
 
+ISSUE_ID_PART_COUNT = 3
+
 WHOLE_SCORE_SUBJECT = "whole score"
 """The subject of a score issue. The space keeps it apart from every element id."""
 
 # A check name is lower snake case, e.g. `measure_duration`.
 _CHECK_NAME_PATTERN = re.compile(r"[a-z][a-z0-9_]*")
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class IssueIdParts:
+    """The three parts an issue id is built from."""
+
+    check_name: str
+    subject: str
+    finding_key: str
+
+
+def parts_of_issue_id(issue_id: IssueId) -> IssueIdParts:
+    """Take an issue id apart again.
+
+    Raises:
+        InvalidDomainValueError: If the id does not have three parts.
+    """
+    parts = issue_id.split(ISSUE_ID_SEPARATOR)
+    if len(parts) != ISSUE_ID_PART_COUNT:
+        message = f"an issue id has {ISSUE_ID_PART_COUNT} parts, got {issue_id!r}"
+        raise InvalidDomainValueError(message)
+    check_name, subject, finding_key = parts
+    return IssueIdParts(check_name=check_name, subject=subject, finding_key=finding_key)
+
+
+def is_issue_of_check(*, issue_id: IssueId, check_name: str) -> bool:
+    """Whether the check raised the issue."""
+    return issue_id.startswith(f"{check_name}{ISSUE_ID_SEPARATOR}")
 
 
 def issue_id_for_element(*, check_name: str, target_id: ElementId, finding_key: str) -> IssueId:

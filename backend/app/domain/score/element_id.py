@@ -79,3 +79,8 @@ def event_id_on_voice_line(
     return element_id_from_text(
         f"{part_id}-{match['measure_place']}-v{voice_number}-{match['event_place']}"
     )
+
+
+def is_event_of_voice(*, element_id: ElementId, measure_id: ElementId, voice_number: int) -> bool:
+    """Whether the id is of a note or rest in that voice of the measure."""
+    return element_id.startswith(f"{measure_id}-v{voice_number}-")
