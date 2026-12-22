@@ -162,3 +162,16 @@ def test_a_shared_staff_is_paired_with_two_separate_parts_of_the_other_side() ->
 
     assert len(ours_shared.transcribed.parts) == len(ours_shared.answer_key.parts) == 2
     assert len(theirs_shared.transcribed.parts) == len(theirs_shared.answer_key.parts) == 2
+
+
+def test_a_short_divisi_of_one_singer_does_not_split_their_part() -> None:
+    split = _score(
+        _single_voice_part(name="Soprano", is_split_half=True),
+        _single_voice_part(name="Alto", is_split_half=True),
+    )
+    for name in ("Soprano", "Part 1"):
+        answer_key = _score(_mostly_unison_part(name=name), _single_voice_part(name="Alto"))
+
+        pair = compared_scores_per_singer(transcribed=split, answer_key=answer_key)
+
+        assert [part.name for part in pair.answer_key.parts] == [name, "Alto"]

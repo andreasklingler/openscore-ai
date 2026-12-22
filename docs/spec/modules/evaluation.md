@@ -154,7 +154,8 @@ named `<part>, voice 1` and `<part>, voice 2`.
   rules by which reading splits a staff).
 - The decision is made once for both sides, so parts stay paired: a staff is
   also shared when the part at its place on the other side is, or when the
-  other side split it into two parts. A short divisi alone, and a keyboard
+  reading split it into two parts (then only if the other side has fewer parts
+  left and does not name a single singer). A short divisi alone, and a keyboard
   part on several staves, stay one part.
 - In a measure where only one of the two voices is written, both singers get
   it.

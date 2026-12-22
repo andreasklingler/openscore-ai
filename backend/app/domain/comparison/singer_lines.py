@@ -44,7 +44,7 @@ def compared_scores_per_singer(
     Whether a staff is shared is decided once for both sides, so their parts stay paired: the
     scores are walked in score order, and a part with two voices on one staff is shared when
     its name or its voices say so (see `_is_shared_by_two_singers`), when the part at its
-    place on the other side says so, or when the other side split that staff into two parts.
+    place on the other side says so, or when reading split that staff into two parts.
     In a measure where only one of the two voices is written, both singers sing it.
 
     Args:
@@ -98,7 +98,9 @@ def _take_next_staff(*, transcribed: _SideWalk, answer_key: _SideWalk) -> None:
     is_ours_two_voiced = _has_two_voices_on_one_staff(ours)
     is_theirs_two_voiced = _has_two_voices_on_one_staff(theirs)
     is_shared = _is_shared_by_two_singers(ours) or _is_shared_by_two_singers(theirs)
-    if ours.is_split_half and is_theirs_two_voiced:
+    if ours.is_split_half and _stands_for_both_halves(
+        transcribed=transcribed, answer_key=answer_key
+    ):
         transcribed.take_parts(count=SINGERS_ON_A_SHARED_STAFF)
         answer_key.take_part(is_shared=True)
     elif is_shared and is_ours_two_voiced and not is_theirs_two_voiced:
@@ -138,6 +140,20 @@ def _parts_of_singers(part: ComparedPart) -> tuple[ComparedPart, ...]:
     upper = _SingerVoices(voice_number=upper_number, own=upper_voices, other=lower_voices)
     lower = _SingerVoices(voice_number=lower_number, own=lower_voices, other=upper_voices)
     return (_singer_part(part=part, singer=upper), _singer_part(part=part, singer=lower))
+
+
+def _stands_for_both_halves(*, transcribed: _SideWalk, answer_key: _SideWalk) -> bool:
+    """Whether the next answer-key part holds both singers of the staff we split.
+
+    A part of one singer with a short divisi also has two voices. It is named after that singer,
+    or the answer key has as many parts left as we do, one for each of ours.
+    """
+    theirs = answer_key.remaining[0]
+    return (
+        _has_two_voices_on_one_staff(theirs)
+        and len(singers_in_label(theirs.name)) != 1
+        and len(answer_key.remaining) < len(transcribed.remaining)
+    )
 
 
 def _has_two_voices_on_one_staff(part: ComparedPart) -> bool:
