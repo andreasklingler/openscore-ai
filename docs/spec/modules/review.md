@@ -237,7 +237,9 @@ flowchart TD
   Until the user decides on it, the notes and rests of the corrected voice are
   orange in the drawn score (the selected issue stays magenta) and in the PDF.
   The review state lists them in `corrected_element_ids`; measure ids are of no
-  use here, because Verovio draws one measure across all parts.
+  use here, because Verovio draws one measure across all parts. For the same
+  reason a measure issue in a score with several parts lists the notes and rests
+  to highlight in `highlight_element_ids`.
 - If a page is still failed, the screen warns that it will be missing from
   the export, and asks to confirm.
 - After finishing, decisions and retries answer 409; the job is exported from
