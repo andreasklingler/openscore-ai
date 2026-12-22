@@ -2,7 +2,7 @@ import type { ReviewIssueResponse } from '../../api/apiClient.ts'
 
 /** The parts that the open issues are about, each once, in the order of the issues. */
 export function partNamesOfIssues(openIssues: readonly ReviewIssueResponse[]): string[] {
-  const partNames = openIssues.map((issue) => issue.part_name ?? null)
+  const partNames = openIssues.map((issue) => issue.part_name)
   return [...new Set(partNames.filter((partName) => partName !== null))]
 }
 

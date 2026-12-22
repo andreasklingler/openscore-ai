@@ -33,6 +33,10 @@ export function ReviewWorkspace({ job, reviewState }: ReviewWorkspaceProps) {
   const issuesHeadingId = useId()
   const [chosenPartName, setChosenPartName] = useState<string | null>(null)
   const partNames = partNamesOfIssues(reviewState.open_issues)
+  // A part whose last issue is gone is forgotten, so a later one does not narrow the list again.
+  if (chosenPartName !== null && !partNames.includes(chosenPartName)) {
+    setChosenPartName(null)
+  }
   const openIssues = issuesOfPart({
     openIssues: reviewState.open_issues,
     partName: chosenPartName,
@@ -75,6 +79,14 @@ export function ReviewWorkspace({ job, reviewState }: ReviewWorkspaceProps) {
           }),
       },
     )
+  }
+
+  /** Choosing a part selects an issue again, so that both views show what the list selects. */
+  function choosePart(partName: string | null): void {
+    const issuesShown = issuesOfPart({ openIssues: reviewState.open_issues, partName })
+    const issueStillShown = issuesShown.find((issue) => issue.issue_id === selectedIssue?.issue_id)
+    setChosenPartName(partName)
+    selection.selectIssue((issueStillShown ?? issuesShown[0])?.issue_id ?? null)
   }
 
   function retryPage(pageNumber: number): void {
@@ -125,8 +137,8 @@ export function ReviewWorkspace({ job, reviewState }: ReviewWorkspaceProps) {
             openIssues={openIssues}
             openIssueCount={reviewState.open_issues.length}
             partNames={partNames}
-            chosenPartName={partNames.includes(chosenPartName ?? '') ? chosenPartName : null}
-            onChoosePart={setChosenPartName}
+            chosenPartName={chosenPartName}
+            onChoosePart={choosePart}
             selectedIssue={selectedIssue}
             onSelectIssue={selection.selectIssue}
           />
