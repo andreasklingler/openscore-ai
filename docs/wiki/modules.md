@@ -134,6 +134,7 @@ Review: issues found in a score, the fixes they suggest and the user's decisions
 | [edits.py](../../backend/app/domain/review/edits.py) | Score edits: the single changes a suggested fix is made of. |
 | [issue_id.py](../../backend/app/domain/review/issue_id.py) | Stable ids for review issues. |
 | [issue_order.py](../../backend/app/domain/review/issue_order.py) | The open issues of a review, in the order the review screen shows them. |
+| [issue_place.py](../../backend/app/domain/review/issue_place.py) | Name the part and voice an issue is about, for the issue list. |
 | [issues.py](../../backend/app/domain/review/issues.py) | Review issues: doubtful places in a score, each with what the user can do about it. |
 | [page_issues.py](../../backend/app/domain/review/page_issues.py) | Issues about a whole page, added by the review service after every check run. |
 | [pre_correction.py](../../backend/app/domain/review/pre_correction.py) | Correct the bars that cannot be right before the user reviews the score. |
