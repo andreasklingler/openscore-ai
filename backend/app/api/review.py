@@ -82,6 +82,8 @@ class ReviewIssueResponse(BaseModel):
     box: BoxResponse | None
     suggested_action: SuggestedActionKind | None
     fix_description: str | None
+    other_fix_descriptions: list[str] | None = None
+    """Further fixes to choose from, numbered from 1 in `ReviewDecisionRequest.fix_index`."""
 
 
 class ReviewStateResponse(BaseModel):
@@ -115,6 +117,11 @@ class ReviewDecisionRequest(BaseModel):
     score_version: int = Field(
         ge=FIRST_SCORE_VERSION, description="The score version the user was looking at."
     )
+    fix_index: int | None = Field(
+        default=None,
+        ge=0,
+        description="Left out to accept `fix_description`; else one of the other fixes, from 1.",
+    )
 
 
 def issue_decision_from_request(
@@ -122,7 +129,9 @@ def issue_decision_from_request(
 ) -> IssueDecision:
     """Turn a decision request for a job into the service's input."""
     decision = ReviewDecision(
-        issue_id=IssueId(decision_request.issue_id), kind=decision_request.kind
+        issue_id=IssueId(decision_request.issue_id),
+        kind=decision_request.kind,
+        fix_index=decision_request.fix_index or 0,
     )
     return IssueDecision(
         job_id=job_id,
@@ -164,6 +173,7 @@ def review_issue_response_from_issue(*, issue: ReviewIssue, score: Score) -> Rev
         box=box,
         suggested_action=suggested_action,
         fix_description=fix_description,
+        other_fix_descriptions=[fix.description for fix in issue.other_fixes],
     )
 
 

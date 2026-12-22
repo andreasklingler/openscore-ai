@@ -56,13 +56,13 @@ def require_not_a_page_issue(issue: ReviewIssue) -> None:
         raise UsePageRetryError(message="A page that could not be read is retried, not decided.")
 
 
-def suggested_fix_to_accept(issue: ReviewIssue) -> SuggestedFix:
-    """Return the issue's suggested fix, which accepting it applies.
+def suggested_fix_to_accept(issue: ReviewIssue, *, fix_index: int = 0) -> SuggestedFix:
+    """Return the offered fix the user chose, which accepting it applies.
 
     Raises:
-        NoSuggestedFixError: If the issue suggests no fix.
+        NoSuggestedFixError: If the issue offers no fix with that index.
     """
-    suggested_action = issue.suggested_action
-    if not isinstance(suggested_action, SuggestedFix):
-        raise NoSuggestedFixError(message="This issue has no suggested fix to accept.")
-    return suggested_action
+    offered_fixes = issue.offered_fixes()
+    if not 0 <= fix_index < len(offered_fixes):
+        raise NoSuggestedFixError(message="This issue has no such fix to accept.")
+    return offered_fixes[fix_index]

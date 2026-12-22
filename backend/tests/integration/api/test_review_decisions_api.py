@@ -10,11 +10,16 @@ from app.api.review import ReviewStateResponse
 from app.core.config import AppSettings
 from app.domain.errors import ErrorCode
 from app.domain.jobs import Job, JobState
+from app.domain.score.duration import NoteValue
 from app.domain.score.events import Note
 from app.main import create_app
 from app.storage.score_version_repository import ScoreVersionRepository
 from tests.integration.api.stored_jobs import StoredJobs, read_error_code
-from tests.sample_scores import score_with_a_tie_into_a_rest, smallest_score
+from tests.sample_scores import (
+    score_with_a_short_middle_measure,
+    score_with_a_tie_into_a_rest,
+    smallest_score,
+)
 
 JOBS_URL = "/api/v1/jobs"
 UNKNOWN_JOB_ID = "00000000-0000-4000-8000-000000000099"
@@ -244,3 +249,39 @@ def test_finishing_the_review_of_an_unknown_job_answers_not_found(client: TestCl
     response = client.post(f"{JOBS_URL}/{UNKNOWN_JOB_ID}/review/finish")
 
     assert response.status_code == HTTPStatus.NOT_FOUND
+
+
+def test_accepting_another_offered_fix_applies_that_one(
+    client: TestClient, stored_jobs: StoredJobs
+) -> None:
+    job = stored_jobs.create_job_ready_for_review(score=score_with_a_short_middle_measure())
+    review_url = f"{JOBS_URL}/{job.id}/review"
+    review_state = ReviewStateResponse.model_validate_json(client.get(review_url).content)
+    (issue,) = [
+        issue for issue in review_state.open_issues if issue.check_name == "measure_duration"
+    ]
+    decision = {"issue_id": issue.issue_id, "kind": "accept", "score_version": 1, "fix_index": 1}
+
+    response = client.post(f"{JOBS_URL}/{job.id}/decisions", json=decision)
+
+    assert response.status_code == HTTPStatus.OK
+    assert issue.fix_description == "Make the C4 quarter at position 1 a half"
+    assert issue.other_fix_descriptions is not None
+    assert issue.other_fix_descriptions[0] == "Make the C4 quarter at position 2 a half"
+    with stored_jobs.session_factory() as session:
+        saved_version = ScoreVersionRepository(session=session).get_current_version(job.id)
+    second_note = saved_version.score.parts[0].measures[1].voices[0].events[1]
+    assert isinstance(second_note, Note)
+    assert second_note.duration.note_value == NoteValue.HALF
+
+
+def test_accepting_a_fix_the_issue_does_not_offer_is_refused(
+    client: TestClient, stored_jobs: StoredJobs
+) -> None:
+    job = stored_jobs.create_job_ready_for_review(score=score_with_a_tie_into_a_rest())
+    decision = {"issue_id": TIE_ISSUE_ID, "kind": "accept", "score_version": 1, "fix_index": 1}
+
+    response = client.post(f"{JOBS_URL}/{job.id}/decisions", json=decision)
+
+    assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+    assert read_error_code(response.content) == ErrorCode.NO_SUGGESTED_FIX
