@@ -189,7 +189,10 @@ class _Extension:
     def _new_part(self, *, fresh_part_id: ElementId, number: int) -> PartIdentity:
         fresh_part = self._fresh_part(fresh_part_id)
         taken_names = {part.name for part in self._parts}
-        name = f"Part {number}" if fresh_part.name in taken_names else fresh_part.name
+        is_free_label = (
+            not _is_fallback_name(fresh_part.name) and fresh_part.name not in taken_names
+        )
+        name = fresh_part.name if is_free_label else f"Part {number}"
         return replace(fresh_part, element_id=element_id_from_text(f"P{number}"), name=name)
 
 
