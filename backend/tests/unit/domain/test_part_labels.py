@@ -35,3 +35,20 @@ def test_printed_names_of_a_combined_label_are_its_words() -> None:
 @pytest.mark.parametrize("label", ["Klavier", "Bariton", "Bass clarinet", "2", ""])
 def test_other_text_names_no_singer(label: str) -> None:
     assert singers_in_label(label) == ()
+
+
+@pytest.mark.parametrize(
+    ("label", "voice_type"),
+    [
+        ("BASS", VoiceType.BASS),
+        ("BAS", VoiceType.BASS),
+        ("Bas.", VoiceType.BASS),
+        ("ALT", VoiceType.ALTO),
+        ("Sop.", VoiceType.SOPRANO),
+        ("Sopr.", VoiceType.SOPRANO),
+    ],
+)
+def test_voice_word_is_not_split_into_voice_letters(label: str, voice_type: VoiceType) -> None:
+    (singer,) = singers_in_label(label)
+
+    assert singer.voice_type is voice_type

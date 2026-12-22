@@ -253,13 +253,15 @@ has, in score order. It takes one `StaffReading` per staff of the sheet.
   label names the same singers, the clef matches the line's last printed
   clef, the brace matches, and the previous system also showed the line.
 - Labels are compared by the singers they name (`domain/part_labels.py`):
-  `S.` and `Sopran` are the same, `S. A.`, `S/A` and `SA` name two. Staves
+  `S.` and `Sopran` are the same, `S. A.`, `S/A` and `SA` name two. A number
+  that is not printed fits any (`S.` fits `Sopran 1`). Staves
   whose labels name different singers never share a line. Other text can
   only confirm a line, never rule it out, since the AI may misread it.
 - A staff that fits no line becomes a new line between its neighbours.
-- A staff that another line would fit just as well is a **guess**. Only such
-  pages get a `StaffCountMismatch`; a short system that labels or clefs place
-  is not reported.
+- A staff is a **guess** when another line, or a new one, would fit just as
+  well, or when it opens a new line although its singers already have one.
+  `StaffMapping.guessed_positions` lists these staves, for the page issue built
+  at the switch. v2's `StaffCountMismatch` is not used here.
 
 ## Stored layout
 

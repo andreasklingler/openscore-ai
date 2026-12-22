@@ -8,6 +8,7 @@ the same singer. See part assignment in docs/spec/modules/layout.md. Pure domain
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
+from enum import StrEnum
 from types import MappingProxyType
 
 from app.domain.score.voice_type import VoiceType, voice_type_from_part_name
@@ -33,6 +34,80 @@ class LabelSinger:
     printed_name: str
     voice_type: VoiceType
     number: int | None = None
+
+
+class LabelMatch(StrEnum):
+    """How two labels compare."""
+
+    SAME = "same"
+    SHARED_SINGER = "shared_singer"
+    UNDECIDED = "undecided"
+    """One of them names no singer and the texts differ; the AI may have misread it."""
+    DIFFERENT_SINGERS = "different_singers"
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ComparableLabel:
+    """A printed label made comparable.
+
+    Attributes:
+        singers: The singers it names; empty for any other text.
+        text: The label in lower case without dots and spaces.
+    """
+
+    singers: tuple[LabelSinger, ...]
+    text: str
+
+    def shares_a_singer_with(self, other: "ComparableLabel") -> bool:
+        """Whether one of its singers can be one of the other label's."""
+        return any(
+            _can_be_the_same_singer(singer=singer, other_singer=other_singer)
+            for singer in self.singers
+            for other_singer in other.singers
+        )
+
+
+def comparable_label(label: str) -> ComparableLabel:
+    """Make a printed label comparable.
+
+    Args:
+        label: The label as printed.
+    """
+    text = "".join(label.lower().replace(".", " ").split())
+    return ComparableLabel(singers=singers_in_label(label), text=text)
+
+
+def label_match(*, label: ComparableLabel, other_label: ComparableLabel) -> LabelMatch:
+    """Compare two labels by the singers they name. A number that is not printed fits any.
+
+    Args:
+        label: One label.
+        other_label: The label to compare it with.
+    """
+    if label.text == other_label.text:
+        return LabelMatch.SAME
+    if not label.singers or not other_label.singers:
+        return LabelMatch.UNDECIDED
+    matched_count = sum(
+        any(
+            _can_be_the_same_singer(singer=singer, other_singer=other_singer)
+            for other_singer in other_label.singers
+        )
+        for singer in label.singers
+    )
+    if matched_count == len(label.singers) == len(other_label.singers):
+        return LabelMatch.SAME
+    if matched_count:
+        return LabelMatch.SHARED_SINGER
+    return LabelMatch.DIFFERENT_SINGERS
+
+
+def _can_be_the_same_singer(*, singer: LabelSinger, other_singer: LabelSinger) -> bool:
+    if singer.voice_type is not other_singer.voice_type:
+        return False
+    if singer.number is None or other_singer.number is None:
+        return True
+    return singer.number == other_singer.number
 
 
 def singers_in_label(label: str) -> tuple[LabelSinger, ...]:
@@ -64,7 +139,9 @@ def _words_of_label(label: str) -> list[str]:
     words: list[str] = []
     for word in _WORD_PATTERN.findall(label):
         bare_word = word.removesuffix(".")
-        if _VOICE_LETTERS_PATTERN.fullmatch(bare_word):
+        # `BASS` is made of voice letters too, but is a voice word of its own.
+        is_voice_word = voice_type_from_part_name(word) is not None
+        if not is_voice_word and _VOICE_LETTERS_PATTERN.fullmatch(bare_word):
             words.extend(bare_word)
         else:
             words.append(word)

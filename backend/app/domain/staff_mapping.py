@@ -11,10 +11,9 @@ from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from itertools import groupby
 
-from app.domain.part_assignment import StaffCountMismatch, StaffPosition
-from app.domain.part_labels import singers_in_label
+from app.domain.part_assignment import StaffPosition
+from app.domain.part_labels import ComparableLabel, LabelMatch, comparable_label, label_match
 from app.domain.score.signatures import Clef
-from app.domain.score.voice_type import VoiceType
 from app.domain.staff_readings import StaffReading
 from app.domain.validation import require_not_empty, require_unique
 
@@ -48,13 +47,12 @@ class StaffMapping:
 
     Attributes:
         lines: The lines in score order.
-        guessed_positions: The staves that could belong to another line just as well.
-        staff_count_mismatches: One per page with a guessed staff, in page order.
+        guessed_positions: The staves whose line is a guess: another line, or a line of
+            their own, would fit just as well.
     """
 
     lines: tuple[ScoreLine, ...]
     guessed_positions: frozenset[StaffPosition] = frozenset()
-    staff_count_mismatches: tuple[StaffCountMismatch, ...] = ()
 
     def __post_init__(self) -> None:
         """Check that every staff is on one line only."""
@@ -63,35 +61,46 @@ class StaffMapping:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class _Label:
-    """A printed label made comparable.
-
-    Attributes:
-        singers: The voice and number of each singer named; empty for any other text.
-        text: The label in lower case without dots and spaces.
-    """
-
-    singers: frozenset[tuple[VoiceType, int | None]]
-    text: str
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
 class _Line:
     """A score line while the systems are mapped.
 
     Attributes:
         key: Names the line while others are inserted before it.
-        staves: The staves mapped to it so far.
-        label: The first label printed on one of them.
-        clef: The clef printed last on one of them.
-        is_braced: Whether one of them is in a brace group.
+        staves: The staves mapped to it so far, in any order.
     """
 
     key: int
-    staves: tuple[StaffReading, ...] = ()
-    label: _Label | None = None
-    clef: Clef | None = None
-    is_braced: bool = False
+    staves: tuple[StaffReading, ...]
+
+    @property
+    def label(self) -> ComparableLabel | None:
+        """The label of the first labelled staff in reading order."""
+        for staff in sorted(self.staves, key=_reading_order):
+            label = _label_of(staff)
+            if label is not None:
+                return label
+        return None
+
+    @property
+    def is_braced(self) -> bool:
+        """Whether one of the staves is in a brace group."""
+        return any(staff.brace_group is not None for staff in self.staves)
+
+    def clef_near(self, staff: StaffReading) -> Clef | None:
+        """The clef printed last before a staff, or else the first one printed after it."""
+        clef_staves = sorted(
+            (line_staff for line_staff in self.staves if line_staff.clef is not None),
+            key=_reading_order,
+        )
+        if not clef_staves:
+            return None
+        earlier_staves = [
+            line_staff
+            for line_staff in clef_staves
+            if _reading_order(line_staff) < _reading_order(staff)
+        ]
+        nearest_staff = earlier_staves[-1] if earlier_staves else clef_staves[0]
+        return nearest_staff.clef
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -109,7 +118,7 @@ class _Placement:
 
     Attributes:
         line_indexes: Per staff the index of its line, or None for a new line.
-        guessed_staff_indexes: The staves that another line would fit just as well.
+        guessed_staff_indexes: The staves whose place is a guess.
     """
 
     line_indexes: tuple[int | None, ...]
@@ -156,9 +165,6 @@ def staff_mapping_from_readings(readings: Sequence[StaffReading]) -> StaffMappin
             ScoreLine(staves=tuple(sorted(line.staves, key=_reading_order))) for line in lines
         ),
         guessed_positions=frozenset(guessed_positions),
-        staff_count_mismatches=_staff_count_mismatches(
-            systems=systems, line_count=len(lines), guessed_positions=guessed_positions
-        ),
     )
 
 
@@ -177,29 +183,13 @@ def _systems_of(readings: Sequence[StaffReading]) -> list[tuple[StaffReading, ..
 
 
 def _lines_from_reference(staves: tuple[StaffReading, ...]) -> tuple[_Line, ...]:
-    return tuple(
-        _line_with_staff(line=_Line(key=key), staff=staff) for key, staff in enumerate(staves)
-    )
+    return tuple(_Line(key=key, staves=(staff,)) for key, staff in enumerate(staves))
 
 
-def _line_with_staff(*, line: _Line, staff: StaffReading) -> _Line:
-    return replace(
-        line,
-        staves=(*line.staves, staff),
-        label=line.label or _label_of(staff),
-        clef=staff.clef or line.clef,
-        is_braced=line.is_braced or staff.brace_group is not None,
-    )
-
-
-def _label_of(staff: StaffReading) -> _Label | None:
+def _label_of(staff: StaffReading) -> ComparableLabel | None:
     if staff.part_label is None:
         return None
-    singers = frozenset(
-        (singer.voice_type, singer.number) for singer in singers_in_label(staff.part_label)
-    )
-    text = "".join(staff.part_label.lower().replace(".", " ").split())
-    return _Label(singers=singers, text=text)
+    return comparable_label(staff.part_label)
 
 
 def _keys_of_lines_showing(
@@ -219,8 +209,9 @@ def _match_score(*, system: _SystemToPlace, staff_index: int, line_index: int) -
     if label_score is None:
         return None
     score = _PLACED_SCORE + label_score
-    if staff.clef is not None and line.clef is not None:
-        score += _CLEF_SCORE if staff.clef is line.clef else -_CLEF_SCORE
+    line_clef = line.clef_near(staff)
+    if staff.clef is not None and line_clef is not None:
+        score += _CLEF_SCORE if staff.clef is line_clef else -_CLEF_SCORE
     if (staff.brace_group is not None) == line.is_braced:
         score += _BRACE_SCORE
     if line.key in system.previous_line_keys:
@@ -228,19 +219,21 @@ def _match_score(*, system: _SystemToPlace, staff_index: int, line_index: int) -
     return score
 
 
-def _label_score(*, staff_label: _Label | None, line_label: _Label | None) -> int | None:
-    """Rate two labels. Only recognised singers can rule a line out: the AI may misread text."""
+def _label_score(
+    *, staff_label: ComparableLabel | None, line_label: ComparableLabel | None
+) -> int | None:
+    """Rate two labels; None when they name different singers."""
     if staff_label is None or line_label is None:
         return 0
-    if staff_label.text == line_label.text:
-        return _SAME_LABEL_SCORE
-    if not staff_label.singers or not line_label.singers:
-        return 0
-    if staff_label.singers == line_label.singers:
-        return _SAME_LABEL_SCORE
-    if staff_label.singers & line_label.singers:
-        return _SHARED_SINGER_SCORE
-    return None
+    match label_match(label=staff_label, other_label=line_label):
+        case LabelMatch.SAME:
+            return _SAME_LABEL_SCORE
+        case LabelMatch.SHARED_SINGER:
+            return _SHARED_SINGER_SCORE
+        case LabelMatch.UNDECIDED:
+            return 0
+        case LabelMatch.DIFFERENT_SINGERS:
+            return None
 
 
 def _best_scores_of_prefixes(system: _SystemToPlace) -> list[list[int]]:
@@ -278,30 +271,48 @@ def _place_system(system: _SystemToPlace) -> _Placement:
     prefix_scores = _best_scores_of_prefixes(system)
     suffix_scores = _best_scores_of_suffixes(system)
     best_score = suffix_scores[0][0]
-    fitting_lines: list[list[int]] = []
-    for staff_index in range(len(system.staves)):
-        line_indexes: list[int] = []
-        for line_index in range(len(system.lines)):
+    guessed_staff_indexes: set[int] = set()
+    line_indexes = _topmost_alignment(system=system, suffix_scores=suffix_scores)
+    for staff_index, line_index in enumerate(line_indexes):
+        fitting_line_count = 0
+        for candidate_index in range(len(system.lines)):
             match_score = _match_score(
-                system=system, staff_index=staff_index, line_index=line_index
+                system=system, staff_index=staff_index, line_index=candidate_index
             )
             if match_score is None:
                 continue
             score_through_match = (
-                prefix_scores[staff_index][line_index]
+                prefix_scores[staff_index][candidate_index]
                 + match_score
-                + suffix_scores[staff_index + 1][line_index + 1]
+                + suffix_scores[staff_index + 1][candidate_index + 1]
             )
-            if score_through_match == best_score:
-                line_indexes.append(line_index)
-        fitting_lines.append(line_indexes)
+            fitting_line_count += score_through_match == best_score
+        can_be_left_out = any(
+            prefix_score + suffix_score == best_score
+            for prefix_score, suffix_score in zip(
+                prefix_scores[staff_index], suffix_scores[staff_index + 1], strict=True
+            )
+        )
+        place_count = fitting_line_count + can_be_left_out
+        opens_a_second_line = line_index is None and _has_line_for_singers_of(
+            system=system, staff=system.staves[staff_index]
+        )
+        if place_count > 1 or opens_a_second_line:
+            guessed_staff_indexes.add(staff_index)
     return _Placement(
-        line_indexes=_topmost_alignment(system=system, suffix_scores=suffix_scores),
-        guessed_staff_indexes=frozenset(
-            staff_index
-            for staff_index, line_indexes in enumerate(fitting_lines)
-            if len(line_indexes) > 1
-        ),
+        line_indexes=line_indexes, guessed_staff_indexes=frozenset(guessed_staff_indexes)
+    )
+
+
+def _has_line_for_singers_of(*, system: _SystemToPlace, staff: StaffReading) -> bool:
+    """Whether some line already has a singer the staff's label names."""
+    staff_label = _label_of(staff)
+    if staff_label is None:
+        return False
+    return any(
+        staff_label.shares_a_singer_with(line_label)
+        for line in system.lines
+        if (line_label := line.label) is not None
     )
 
 
@@ -330,43 +341,24 @@ def _topmost_alignment(
 
 
 def _lines_with_system(*, system: _SystemToPlace, placement: _Placement) -> tuple[_Line, ...]:
-    """Add the placed staves to their lines and insert new lines after the staff above."""
+    """Add the placed staves to their lines and give every other staff a new line.
+
+    A new line goes below the line of the staff above it; above all placed staves it goes
+    directly before the line of the first of them.
+    """
     lines = list(system.lines)
     next_key = max(line.key for line in lines) + 1
-    insert_index = 0
+    insert_index = next((index for index in placement.line_indexes if index is not None), 0)
     inserted_count = 0
     for staff, line_index in zip(system.staves, placement.line_indexes, strict=True):
         if line_index is None:
-            new_line = _line_with_staff(line=_Line(key=next_key), staff=staff)
-            lines.insert(insert_index, new_line)
+            lines.insert(insert_index, _Line(key=next_key, staves=(staff,)))
             next_key += 1
             inserted_count += 1
             insert_index += 1
         else:
             shifted_index = line_index + inserted_count
-            lines[shifted_index] = _line_with_staff(line=lines[shifted_index], staff=staff)
+            line = lines[shifted_index]
+            lines[shifted_index] = replace(line, staves=(*line.staves, staff))
             insert_index = shifted_index + 1
     return tuple(lines)
-
-
-def _staff_count_mismatches(
-    *,
-    systems: Sequence[tuple[StaffReading, ...]],
-    line_count: int,
-    guessed_positions: set[StaffPosition],
-) -> tuple[StaffCountMismatch, ...]:
-    """Report every page with a staff whose line is a guess."""
-    guessed_pages = sorted({position.page_number for position in guessed_positions})
-    mismatches: list[StaffCountMismatch] = []
-    for page_number in guessed_pages:
-        staff_counts = tuple(
-            len(staves) for staves in systems if staves[0].position.page_number == page_number
-        )
-        if any(staff_count != line_count for staff_count in staff_counts):
-            mismatch = StaffCountMismatch(
-                page_number=page_number,
-                expected_staff_count=line_count,
-                staff_counts=staff_counts,
-            )
-            mismatches.append(mismatch)
-    return tuple(mismatches)
