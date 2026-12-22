@@ -253,7 +253,7 @@ def test_settings_read_an_empty_evaluation_directory_as_not_set(
     assert AppSettings().evaluation_directory is None
 
 
-def test_settings_survey_with_the_cheap_model_and_low_effort_by_default(
+def test_settings_survey_with_the_cheap_model_and_medium_effort_by_default(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.delenv("OPENSCORE_SURVEY_MODEL", raising=False)

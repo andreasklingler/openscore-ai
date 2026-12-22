@@ -61,7 +61,7 @@ DEFAULT_TRANSCRIPTION_PARALLEL_PAGES = 3
 DEFAULT_SURVEY_MODEL = "gpt-6-luna"
 # Not sent by default, as for the reader: reasoning models reject the parameter.
 DEFAULT_SURVEY_TEMPERATURE: float | None = None
-# The survey is a quick first look; it needs no long reasoning.
+# Medium: at low effort, braced choir staves were often read as a piano.
 DEFAULT_SURVEY_REASONING_EFFORT: ReasoningEffortName | None = "medium"
 # About 100 tokens per staff, so even a full score fits, plus reasoning tokens.
 DEFAULT_SURVEY_MAX_OUTPUT_TOKENS = 8_000
