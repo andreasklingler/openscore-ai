@@ -21,6 +21,7 @@ from app.domain.score.instrument import Instrument
 from app.domain.score.measure import FIRST_MEASURE_INDEX, Measure, Voice
 from app.domain.score.score import Part
 from app.domain.score.voice_type import VoiceLineType, VoiceType
+from app.domain.spanner_pairing import spanners_from_pages
 from app.domain.validation import InvalidDomainValueError, require_unique
 
 
@@ -69,7 +70,8 @@ def assemble_part_from_pages(
            caller reports them as page issues.
         3. Drop ties that lead into a failed page (see below).
         4. Give every measure its running index across the kept pages.
-        5. Build the part.
+        5. Pair the ends of slurs and hairpins, also across pages (`spanner_pairing`).
+        6. Build the part.
 
     Signatures are copied only where printed. `tied_to_next` is copied as read, except when
     the page directly after is a failed page: then the last event of each voice line on the
@@ -110,6 +112,7 @@ def assemble_part_from_pages(
         voice_line_types=part_identity.voice_line_types,
         shares_staff_with=part_identity.shares_staff_with,
         measures=measures,
+        spanners=spanners_from_pages(pages_without_ties_into_gaps),
     )
 
 
@@ -231,5 +234,6 @@ def _measure_from_page_measure(*, page_measure: PageMeasure, index: int) -> Meas
         printed_key_signature=page_measure.printed_key_signature,
         printed_clefs=page_measure.printed_clefs,
         voices=page_measure.voices,
+        directions=page_measure.directions,
         provenance=page_measure.provenance,
     )
