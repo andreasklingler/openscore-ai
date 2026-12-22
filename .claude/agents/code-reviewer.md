@@ -15,14 +15,16 @@ diff needs for context. Read `CLAUDE.md` and `docs/conventions.md` first; they a
 
 ## Review depth
 
-Read the diff first, then pick the depth by the rule in `docs/conventions.md`, section 7.
+After the standards, read the diff, then pick the depth by the rule in `docs/conventions.md`, section 7.
 Start your report by naming it.
 
 - **Single round:** check the diff against every point below. Open other files only where the diff
-  cannot be judged without them. Do not run the check commands; CI runs them.
+  cannot be judged without them, and
+  always read the spec pages the PR names (point 7). Do not run the check commands; CI runs them.
 - **Full review:** also read the surrounding code and callers the change affects, and run the checks.
 - **Second round or later** (full review, or a disputed finding): look only at the fixes and the
-  open findings, not at the whole diff again.
+  open findings, not at the whole diff again. Exception: if fixes made a small PR no longer small,
+  do a full review of the whole diff.
 
 ## What to check
 
