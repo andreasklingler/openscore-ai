@@ -27,7 +27,7 @@ from app.domain.layout import PageLayout
 from app.domain.pages import FailedPage, MultiStaffPage
 from app.domain.part_assignment import PartAssignment
 from app.domain.reading_choice import ReadingChoice
-from app.domain.reading_choice_application import choice_for_reading
+from app.domain.reading_choice_application import choice_for_reading, choice_to_send
 from app.domain.score.provenance import FIRST_PAGE_NUMBER
 from app.domain.stored_transcriptions import TranscriptionAlreadyStoredError, TranscriptionCacheKey
 from app.domain.validation import InvalidDomainValueError, require_at_least, require_unique
@@ -346,8 +346,9 @@ class SheetTranscriptionService:
             3. A page that could not be read becomes a `FailedPage` with the reason.
             4. Tell the progress listener that the page finished.
 
-        Then the staves of all read pages are assigned to parts and the pages converted. A
-        choice that skips staves but does not fit what was read is dropped, and the pages are
+        The confirmed choice is sent with the pages only if it skips a staff. Then the staves
+        of all read pages are assigned to parts and the pages converted. A choice that was sent
+        but does not fit what was read is dropped, and the pages are
         read again without it, so no staff of the score is left without its notes.
 
         Once the budget is used up, every later page that has no stored result fails with
@@ -362,17 +363,17 @@ class SheetTranscriptionService:
         still being read are cancelled and the error is raised.
         """
         counting_budget = _CountingSheetBudget(budget=request.budget)
+        sent_choice = choice_to_send(choice=request.knowledge.choice)
         page_readings = await self._read_all_pages(
-            request=replace(request, budget=counting_budget),
-            reading_choice=request.knowledge.choice,
+            request=replace(request, budget=counting_budget), reading_choice=sent_choice
         )
         read_pages = tuple(page_reading.page for page_reading in page_readings)
         part_assignment = part_assignment_for_pages(read_pages, knowledge=request.knowledge)
         choice_to_read_with = choice_for_reading(
-            choice=request.knowledge.choice, part_assignment=part_assignment
+            choice=sent_choice, part_assignment=part_assignment
         )
         earlier_readings: tuple[_PageReading, ...] = ()
-        if request.rereads_unfitting_choice and choice_to_read_with != request.knowledge.choice:
+        if request.rereads_unfitting_choice and choice_to_read_with != sent_choice:
             earlier_readings = page_readings
             page_readings = await self._read_all_pages(
                 request=replace(request, budget=counting_budget),

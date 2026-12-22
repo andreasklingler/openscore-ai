@@ -514,13 +514,25 @@ def soprano_choice() -> ReadingChoice:
     )
 
 
-async def test_a_confirmed_choice_is_sent_and_reads_the_page_again(
+def skipping_soprano_choice() -> ReadingChoice:
+    sung = ReadingStaffChoice(staff_number=1, performers=(PerformerChoice(name="Soprano"),))
+    skipped = ReadingStaffChoice(
+        staff_number=2, performers=(PerformerChoice(name="Piano"),), is_skipped=True
+    )
+    return ReadingChoice(staves=(sung, skipped), metadata=PageMetadata())
+
+
+async def test_a_choice_that_skips_a_staff_is_sent_and_reads_the_page_again(
     session_factory: sessionmaker[Session],
 ) -> None:
     client = ScriptedLlmClient()
     service = SheetTranscriptionService(client=client, session_factory=session_factory)
     request = sheet_request(pages=(sheet_page(page_number=1),))
-    confirmed_request = replace(request, knowledge=SheetKnowledge(choice=soprano_choice()))
+    confirmed_request = replace(
+        request,
+        knowledge=SheetKnowledge(choice=skipping_soprano_choice()),
+        rereads_unfitting_choice=False,
+    )
 
     await service.transcribe_sheet_pages(request=request)
     await service.transcribe_sheet_pages(request=confirmed_request)
@@ -530,8 +542,23 @@ async def test_a_confirmed_choice_is_sent_and_reads_the_page_again(
     assert '- Staff 1: "Soprano"' in second_call.instructions
 
 
+async def test_a_choice_that_skips_nothing_is_not_sent(
+    session_factory: sessionmaker[Session],
+) -> None:
+    client = ScriptedLlmClient()
+    service = SheetTranscriptionService(client=client, session_factory=session_factory)
+    request = sheet_request(pages=(sheet_page(page_number=1),))
+    knowledge = SheetKnowledge(choice=soprano_choice())
+
+    await service.transcribe_sheet_pages(request=replace(request, knowledge=knowledge))
+
+    (call,) = client.requests
+    assert "Soprano" not in call.instructions
+
+
 @pytest.mark.parametrize(
-    "knowledge_at_first_reading", [SheetKnowledge(), SheetKnowledge(choice=soprano_choice())]
+    "knowledge_at_first_reading",
+    [SheetKnowledge(), SheetKnowledge(choice=skipping_soprano_choice())],
 )
 async def test_a_page_read_before_is_found_whether_or_not_the_choice_was_sent(
     session_factory: sessionmaker[Session], knowledge_at_first_reading: SheetKnowledge
@@ -539,11 +566,15 @@ async def test_a_page_read_before_is_found_whether_or_not_the_choice_was_sent(
     client = ScriptedLlmClient()
     service = SheetTranscriptionService(client=client, session_factory=session_factory)
     page = sheet_page(page_number=1)
-    request = replace(sheet_request(pages=(page,)), knowledge=knowledge_at_first_reading)
+    request = replace(
+        sheet_request(pages=(page,)),
+        knowledge=knowledge_at_first_reading,
+        rereads_unfitting_choice=False,
+    )
     await service.transcribe_sheet_pages(request=request)
 
     read_pages = service.transcribed_pages_from_stored_results(
-        pages=(stored_image_of(page),), settings=SETTINGS, reading_choice=soprano_choice()
+        pages=(stored_image_of(page),), settings=SETTINGS, reading_choice=skipping_soprano_choice()
     )
 
     assert [read_page.page_number for read_page in read_pages] == [1]

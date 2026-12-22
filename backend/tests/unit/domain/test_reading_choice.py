@@ -138,3 +138,5 @@ def test_a_skipping_choice_that_did_not_fit_is_not_read_with() -> None:
     assert choice_for_reading(choice=choice, part_assignment=fitting) is choice
     assert choice_for_reading(choice=choice, part_assignment=unfitting) is None
     assert choice_for_reading(choice=None, part_assignment=fitting) is None
+    names_only = ReadingChoice(staves=choice.staves[:1], metadata=PageMetadata())
+    assert choice_for_reading(choice=names_only, part_assignment=fitting) is None

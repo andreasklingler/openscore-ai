@@ -50,7 +50,7 @@ flowchart TD
 | Request: prompt, layout hint, image, schema | [`voiced_llm_request_for_page`](../../backend/app/llm/transcription/voiced_request.py) |
 | Prompt | [transcription/v4](../../backend/app/llm/prompts/transcription/v4.md), loaded by [`load_prompt_instructions`](../../backend/app/llm/prompt_files.py) |
 | Layout hint text | [`voiced_layout_hint_from_page_layout`](../../backend/app/llm/transcription/page_layout_hint.py) |
-| Your confirmed staves, if you checked the sheet first | [`reading_choice_hint`](../../backend/app/llm/transcription/reading_choice_hint.py) with [choice-v1](../../backend/app/llm/prompts/transcription/choice-v1.md) |
+| Your confirmed staves, if you skipped one | [`reading_choice_hint`](../../backend/app/llm/transcription/reading_choice_hint.py) with [choice-v1](../../backend/app/llm/prompts/transcription/choice-v1.md) |
 | Required answer shape | [`VoicedPageOutput`](../../backend/app/llm/transcription/voiced_output_schema.py) |
 | Validation | [`page_output_from_text`](../../backend/app/llm/transcription/stage.py): the schema, then whether it converts into the score model |
 | Provider interface | [`LlmClient`](../../backend/app/llm/client.py), [`LlmRequest`](../../backend/app/llm/client.py) |

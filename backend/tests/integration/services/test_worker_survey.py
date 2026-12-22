@@ -42,6 +42,12 @@ from tests.unit.llm.survey.sample_outputs import (
     sample_voice_performer,
 )
 from tests.unit.llm.transcription.sample_layouts import page_layout_with_staff_counts
+from tests.unit.llm.transcription.sample_outputs import (
+    sample_multi_staff_page_output,
+    sample_note_output,
+    sample_staff_output,
+)
+from tests.unit.llm.transcription.sample_voiced_outputs import sample_one_voice_measure_output
 
 
 @pytest.fixture
@@ -342,12 +348,25 @@ def test_a_recovered_job_with_a_confirmed_choice_does_not_wait_again(
     assert load_job(dependencies=worker_dependencies, job=job).state is JobState.READY_FOR_REVIEW
 
 
-def test_a_page_retry_of_a_confirmed_job_sends_the_choice_and_reuses_the_other_page(
+def two_staff_page_response() -> LlmResponse:
+    """A valid answer: one system of two staves with one note each."""
+    measure = sample_one_voice_measure_output(events=[sample_note_output()])
+    staves = [
+        sample_staff_output(system_number=1, staff_number=number, measures=[measure])
+        for number in (1, 2)
+    ]
+    page_output = sample_multi_staff_page_output(staves=staves)
+    return LlmResponse(output_text=json.dumps(page_output), usage=SCRIPTED_USAGE)
+
+
+def test_a_page_retry_of_a_job_with_a_skipped_staff_sends_the_choice_again(
     worker_dependencies: WorkerDependencies,
 ) -> None:
     refusal = LlmRefusalError(message="refused", usage=SCRIPTED_USAGE)
     llm_client = ScriptedLlmClient(
-        outcomes=[one_note_page_response(), refusal], survey_outcome=survey_response()
+        outcomes=[two_staff_page_response(), refusal],
+        then=two_staff_page_response(),
+        survey_outcome=survey_response(),
     )
     worker = JobWorker(dependencies=replace(worker_dependencies, llm_client=llm_client))
     two_pages_pdf = pdf_from_pages(pages=[page_with_ink_box(), blank_page()])
@@ -355,6 +374,9 @@ def test_a_page_retry_of_a_confirmed_job_sends_the_choice_and_reuses_the_other_p
     choice = ReadingChoice(
         staves=(
             ReadingStaffChoice(staff_number=1, performers=(PerformerChoice(name="Vorsänger"),)),
+            ReadingStaffChoice(
+                staff_number=2, performers=(PerformerChoice(name="Orgel"),), is_skipped=True
+            ),
         ),
         metadata=PageMetadata(),
     )

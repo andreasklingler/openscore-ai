@@ -364,15 +364,20 @@ The layout hint also names braced staves:
 
 ### The confirmed choice in the prompt
 
-When you checked the sheet first, the reading also gets your staves, after the
-layout hint: who is on each staff of the first system and which staves not to
+When you checked the sheet first and skipped a staff, the reading also gets your
+staves, after the layout hint: who is on each staff of the first system and which staves not to
 read. A skipped staff is still listed in the answer with its measures, clefs and
 signatures, but without voices, so staff numbers and part mapping stay as they
-are and only the notes are saved. A choice that skips staves and turns out not
+are and only the notes are saved. A choice that was sent and turns out not
 to fit what was read is dropped: the pages are read again without it, because
 its skipped staves are parts of the score then. The rules are in `llm/prompts/transcription/choice-v1.md`, the staff
 lines in `llm/transcription/reading_choice_hint.py`. Title, composer and lyrics
 language are not sent; title and composer are applied to the score.
+
+Without a skipped staff nothing is added: the part names are applied to the
+score without the AI, and in one test read on a shared-staff page (2026-12-22)
+sending them gave worse Tenor and Bass notes. That was a single read, so it may
+have been chance.
 
 The stored-result key's layout hint hash covers this text too, so a changed
 choice reads the page again, and a reading without a choice keeps its old key.

@@ -54,7 +54,7 @@ title, composer, date and the lyrics language.
 - Its staves are used only when it lists as many as the sheet's first system
   has; else the parts stay as read and `survey_not_used` says so.
 - A skipped staff is left out of the score. The reading prompt says not to read
-  it ([transcription module](transcription.md#the-confirmed-choice-in-the-prompt)).
+  its notes ([transcription module](transcription.md#the-confirmed-choice-in-the-prompt)).
 - The lyrics language is stored only (used from v4).
 - The confirm screen (`/jobs/<job id>/check`) creates it. It shows the surveyed page beside
   the pre-filled answers; per staff the user names the performers, picks voice
