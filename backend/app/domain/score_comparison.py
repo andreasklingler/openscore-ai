@@ -13,6 +13,13 @@ from enum import StrEnum
 from fractions import Fraction
 from typing import assert_never
 
+from app.domain.mark_comparison import (
+    ComparedMark,
+    MarkCounts,
+    compared_marks_of_part,
+    count_marks,
+    sum_mark_counts,
+)
 from app.domain.score.events import Chord, Note, Rest
 from app.domain.score.measure import FIRST_MEASURE_INDEX, FIRST_VOICE_NUMBER
 from app.domain.score.pitch import Pitch
@@ -142,10 +149,12 @@ class ComparedPart:
     Attributes:
         name: The part name, shown in the report next to the part number.
         voice_lines: The voice lines, each voice number at most once.
+        marks: Dynamics, slurs and the other marks of the part.
     """
 
     name: str
     voice_lines: tuple[ComparedVoiceLine, ...]
+    marks: tuple[ComparedMark, ...] = ()
 
     def __post_init__(self) -> None:
         """Check that voice numbers are unique."""
@@ -258,12 +267,14 @@ class PartComparison:
             parts.
         answer_key_part_name: The name of the answer-key part; `None` if the AI read more parts.
         event_counts: The counts over the voice lines of this part position.
+        mark_counts: The counts of the marks, one per kind of mark that either side holds.
     """
 
     part_number: int
     transcribed_part_name: str | None
     answer_key_part_name: str | None
     event_counts: EventCounts
+    mark_counts: tuple[MarkCounts, ...] = ()
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -282,6 +293,14 @@ class ScoreComparison:
         """The counts summed over all parts."""
         return sum_event_counts(
             part_comparison.event_counts for part_comparison in self.part_comparisons
+        )
+
+    def mark_counts(self) -> tuple[MarkCounts, ...]:
+        """The mark counts summed over all parts, one per kind."""
+        return sum_mark_counts(
+            mark_counts
+            for part_comparison in self.part_comparisons
+            for mark_counts in part_comparison.mark_counts
         )
 
 
@@ -312,7 +331,7 @@ def _compared_part_from_part(part: Part) -> ComparedPart:
     voice_lines = tuple(
         _compared_voice_line_from_timed_line(timed_line) for timed_line in timed_events(part)
     )
-    return ComparedPart(name=part.name, voice_lines=voice_lines)
+    return ComparedPart(name=part.name, voice_lines=voice_lines, marks=compared_marks_of_part(part))
 
 
 def _compared_voice_line_from_timed_line(timed_line: TimedVoiceLine) -> ComparedVoiceLine:
@@ -408,7 +427,16 @@ def _compare_parts(
         transcribed_part_name=None if transcribed is None else transcribed.name,
         answer_key_part_name=None if answer_key is None else answer_key.name,
         event_counts=event_counts,
+        mark_counts=count_marks(
+            transcribed=_marks_or_none(transcribed), answer_key=_marks_or_none(answer_key)
+        ),
     )
+
+
+def _marks_or_none(part: ComparedPart | None) -> tuple[ComparedMark, ...]:
+    if part is None:
+        return ()
+    return part.marks
 
 
 def _voice_lines_or_none(part: ComparedPart | None) -> tuple[ComparedVoiceLine, ...]:

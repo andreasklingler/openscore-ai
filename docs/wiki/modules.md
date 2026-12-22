@@ -66,6 +66,7 @@ Pure domain models and business rules. Imports nothing from the other layers.
 | [part_staff_voices.py](../../backend/app/domain/part_staff_voices.py) | What a part takes from one read staff: voices, slur and hairpin ends, directions. |
 | [reading_choice.py](../../backend/app/domain/reading_choice.py) | What the user confirmed about a sheet before it is read: its staves, metadata and lyrics. |
 | [reading_choice_application.py](../../backend/app/domain/reading_choice_application.py) | Decide whether the user's confirmed reading choice is sent to the AI with a page. |
+| [mark_comparison.py](../../backend/app/domain/mark_comparison.py) | Count the dynamics, slurs and other marks the AI found, against an answer key. |
 | [score_comparison.py](../../backend/app/domain/score_comparison.py) | Compare a transcribed score with its answer key, for the evaluation of the AI reader. |
 | [score_metadata.py](../../backend/app/domain/score_metadata.py) | The title, composer and date of a sheet, taken from the pages that print them. |
 | [score_versions.py](../../backend/app/domain/score_versions.py) | Versions of a job's score: every accepted fix and every page retry saves a new one. |
@@ -166,6 +167,7 @@ Evaluation: measure how well the AI reads sheets whose correct transcription is 
 | Module | What it does |
 |---|---|
 | [answer_key.py](../../backend/app/evaluation/answer_key.py) | Read an answer key, the correct transcription of a sheet made by hand in MuseScore. |
+| [answer_key_marks.py](../../backend/app/evaluation/answer_key_marks.py) | Read the marks of an answer-key part. |
 | [evaluation_report.py](../../backend/app/evaluation/evaluation_report.py) | The evaluation report: numbers per sheet and in total, as a JSON file and a printed table. |
 | [evaluation_set.py](../../backend/app/evaluation/evaluation_set.py) | The evaluation set on disk: one folder per sheet, plus the folder the reports go to. |
 | [reading_cost.py](../../backend/app/evaluation/reading_cost.py) | Reading time and cost per page, from the AI answers a sheet was read with. |

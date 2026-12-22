@@ -186,6 +186,30 @@ every sheet, so the per-part totals give the accuracy per voice, as the
 [v2 exit criteria](../roadmap/v2-several-parts.md#evaluation-and-exit-criteria)
 ask.
 
+## Marks
+
+Dynamics, slurs and the other marks are counted apart from the events
+(`domain/mark_comparison.py`), so a missing dot does not change the event error
+rate. Parts are paired as for the events.
+
+- A `ComparedMark` has a category (dynamic, words, rehearsal, clef,
+  articulation, slur, crescendo, diminuendo), its place (measure index and
+  offset from the start of the measure), a value (which dynamic, clef or
+  articulation, or the text; words ignore case and extra spaces) and, for slurs
+  and hairpins, the place where they end. The staff is not compared.
+- A mark is found when the answer key holds the same mark at the same place.
+  Per category the report gives found, answer-key and extra counts, per sheet
+  and in total, and the table prints one line per category.
+- Answer keys are read by `evaluation/answer_key_marks.py`. Notation our types
+  do not know (such as staccatissimo) is ignored. The
+  words "Coda" and "Segno", written exactly so, look like the signs to music21
+  and are ignored too.
+- A clef written just before a bar line is the next measure's clef, not a
+  mark.
+- Because places are counted in measures, one missed or added measure shifts
+  every mark after it. Check `measure_count_difference` first.
+- Failed sheets are left out of the mark counts.
+
 ## Part mapping
 
 Whether the AI gave every staff to the right part, checked per system, in

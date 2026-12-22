@@ -26,12 +26,10 @@ from app.domain.score.directions import (
     RehearsalMark,
     WordsMark,
 )
+from app.domain.score.duration import QUARTER_NOTES_PER_WHOLE_NOTE
 from app.domain.score.element_id import ElementId
 from app.domain.score.signatures import Clef
 from app.domain.score.spanners import Spanner, SpannerKind
-
-QUARTER_NOTES_PER_WHOLE_NOTE = 4
-"""Our offsets count whole notes; music21 counts quarter notes."""
 
 type _Music21Element = music21_note.Note | music21_note.Rest | music21_chord.Chord
 

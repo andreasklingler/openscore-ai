@@ -9,6 +9,9 @@ from app.domain.validation import require_int_in_range
 ALLOWED_DOTS = range(3)
 """No dot, one dot or two dots."""
 
+QUARTER_NOTES_PER_WHOLE_NOTE = 4
+"""Our lengths count whole notes; MusicXML tools such as music21 count quarter notes."""
+
 
 class NoteValue(StrEnum):
     """The written note value, without dots."""

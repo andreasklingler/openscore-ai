@@ -7,6 +7,7 @@ from xml.etree import ElementTree
 
 from music21.midi import MidiFile
 
+from app.domain.mark_comparison import MarkCategory, count_marks
 from app.domain.score.articulation import Articulation
 from app.domain.score.directions import (
     ClefChange,
@@ -22,6 +23,8 @@ from app.domain.score.pitch import Pitch, Step
 from app.domain.score.score import Score
 from app.domain.score.signatures import Clef
 from app.domain.score.spanners import Spanner, SpannerKind
+from app.domain.score_comparison import compared_score_from_score
+from app.evaluation.answer_key import compared_score_from_answer_key
 from app.exporters.midi_settings import MidiSettings
 from app.exporters.music21_export import (
     midi_from_score,
@@ -256,3 +259,18 @@ def test_a_marked_score_is_engraved_as_a_pdf() -> None:
     musicxml = musicxml_for_engraving_from_score(_score_with_every_mark())
 
     assert pdf_from_musicxml(musicxml).startswith(b"%PDF")
+
+
+def test_answer_key_reader_reads_every_mark_the_exporter_writes() -> None:
+    score = _score_with_every_mark()
+    answer_key = compared_score_from_answer_key(musicxml_from_score(score))
+    transcribed = compared_score_from_score(score)
+
+    counts = count_marks(
+        transcribed=transcribed.parts[0].marks, answer_key=answer_key.parts[0].marks
+    )
+
+    assert {count.category for count in counts} == set(MarkCategory)
+    assert all(
+        count.matched_count == count.answer_key_count == count.transcribed_count for count in counts
+    )
