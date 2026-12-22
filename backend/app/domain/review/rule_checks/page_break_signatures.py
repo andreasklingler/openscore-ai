@@ -16,7 +16,10 @@ from app.domain.review.rule_checks.descriptions import describe_clef, describe_k
 from app.domain.score.measure import Measure
 from app.domain.score.score_position import MEASURE_START, ScorePosition
 from app.domain.score.signatures import FIRST_STAFF_NUMBER, StaffClef
-from app.domain.score.views.effective_signatures import EffectiveSignatures
+from app.domain.score.views.effective_signatures import (
+    EffectiveSignatures,
+    signatures_after_measure,
+)
 
 PAGE_BREAK_SIGNATURES_CHECK_NAME = "page_break_signatures"
 KEY_FINDING_KEY = "key"
@@ -91,7 +94,10 @@ def _page_breaks(part_views: PartViews) -> list[_PageBreak]:
             continue
         page_break = _PageBreak(
             first_measure=measure,
-            signatures_before=part_views.signatures_per_measure[previous_measure.index],
+            signatures_before=signatures_after_measure(
+                signatures=part_views.signatures_per_measure[previous_measure.index],
+                measure=previous_measure,
+            ),
             previous_page_number=previous_page_number,
         )
         page_breaks.append(page_break)

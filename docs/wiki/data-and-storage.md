@@ -26,6 +26,12 @@ Also on the score: [`Pitch`](../../backend/app/domain/score/pitch.py),
 [`Provenance`](../../backend/app/domain/score/provenance.py): page, box, confidence, alternative
 readings and origin. Score objects are immutable; a change makes a new one.
 
+The score can also hold marks: [`Articulation`](../../backend/app/domain/score/articulation.py)s
+on a note, [`Direction`](../../backend/app/domain/score/directions.py)s in a measure (dynamics,
+words, rehearsal marks, clef changes) and a part's
+[`Spanner`](../../backend/app/domain/score/spanners.py)s (slurs, hairpins). The AI reading does
+not fill them yet, and the export leaves them out.
+
 ## Database tables
 
 [tables.py](../../backend/app/storage/tables.py), changed only by

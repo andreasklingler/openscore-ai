@@ -6,8 +6,17 @@ conversions are public, because stored score edits contain readings and key sign
 bounding box conversions are public, because stored page layouts contain boxes.
 """
 
+from fractions import Fraction
 from typing import assert_never
 
+from app.domain.score.directions import (
+    ClefChange,
+    Direction,
+    DirectionPlace,
+    DynamicMark,
+    RehearsalMark,
+    WordsMark,
+)
 from app.domain.score.duration import Duration
 from app.domain.score.element_id import element_id_from_text
 from app.domain.score.events import Chord, Event, Note, Rest
@@ -23,13 +32,18 @@ from app.domain.score.provenance import (
 )
 from app.domain.score.score import Part, Score
 from app.domain.score.signatures import KeySignature, StaffClef, TimeSignature
+from app.domain.score.spanners import Spanner
 from app.domain.score.voice_type import VoiceLineType
 from app.storage.stored_score import (
     CURRENT_SCORE_FORMAT_VERSION,
     StoredAlternativeReading,
     StoredBoundingBox,
     StoredChord,
+    StoredClefChange,
+    StoredDirection,
+    StoredDirectionPlace,
     StoredDuration,
+    StoredDynamicMark,
     StoredKeySignature,
     StoredMeasure,
     StoredNote,
@@ -37,13 +51,16 @@ from app.storage.stored_score import (
     StoredPart,
     StoredPitch,
     StoredProvenance,
+    StoredRehearsalMark,
     StoredRest,
     StoredRestReading,
     StoredScore,
+    StoredSpanner,
     StoredStaffClef,
     StoredTimeSignature,
     StoredVoice,
     StoredVoiceLineType,
+    StoredWordsMark,
 )
 
 # From the domain score to the stored score
@@ -74,6 +91,14 @@ def _stored_part_from_part(part: Part) -> StoredPart:
         StoredVoiceLineType(voice_number=line_type.voice_number, voice_type=line_type.voice_type)
         for line_type in part.voice_line_types
     )
+    stored_spanners = tuple(
+        StoredSpanner(
+            kind=spanner.kind,
+            start_element_id=spanner.start_element_id,
+            end_element_id=spanner.end_element_id,
+        )
+        for spanner in part.spanners
+    )
     return StoredPart(
         element_id=part.element_id,
         name=part.name,
@@ -82,6 +107,7 @@ def _stored_part_from_part(part: Part) -> StoredPart:
         voice_line_types=stored_voice_line_types,
         shares_staff_with=part.shares_staff_with,
         measures=stored_measures,
+        spanners=stored_spanners,
     )
 
 
@@ -98,6 +124,9 @@ def _stored_measure_from_measure(measure: Measure) -> StoredMeasure:
         for staff_clef in measure.printed_clefs
     )
     stored_voices = tuple(_stored_voice_from_voice(voice) for voice in measure.voices)
+    stored_directions = tuple(
+        _stored_direction_from_direction(direction) for direction in measure.directions
+    )
     return StoredMeasure(
         element_id=measure.element_id,
         index=measure.index,
@@ -106,8 +135,28 @@ def _stored_measure_from_measure(measure: Measure) -> StoredMeasure:
         printed_key_signature=stored_key_signature,
         printed_clefs=stored_clefs,
         voices=stored_voices,
+        directions=stored_directions,
         provenance=_stored_provenance_from_provenance(measure.provenance),
     )
+
+
+def _stored_direction_from_direction(direction: Direction) -> StoredDirection:
+    stored_place = StoredDirectionPlace(
+        offset_numerator=direction.place.offset.numerator,
+        offset_denominator=direction.place.offset.denominator,
+        staff_number=direction.place.staff_number,
+    )
+    match direction:
+        case DynamicMark():
+            return StoredDynamicMark(place=stored_place, dynamic=direction.dynamic)
+        case WordsMark():
+            return StoredWordsMark(place=stored_place, text=direction.text)
+        case RehearsalMark():
+            return StoredRehearsalMark(place=stored_place, text=direction.text)
+        case ClefChange():
+            return StoredClefChange(place=stored_place, clef=direction.clef)
+        case _:
+            assert_never(direction)
 
 
 def _stored_voice_from_voice(voice: Voice) -> StoredVoice:
@@ -148,6 +197,7 @@ def _stored_note_from_note(note: Note) -> StoredNote:
         pitch=_stored_pitch_from_pitch(note.pitch),
         duration=stored_duration_from_duration(note.duration),
         tied_to_next=note.tied_to_next,
+        articulations=note.articulations,
         provenance=_stored_provenance_from_provenance(note.provenance),
     )
 
@@ -245,6 +295,14 @@ def _part_from_stored_part(stored_part: StoredPart) -> Part:
         VoiceLineType(voice_number=line_type.voice_number, voice_type=line_type.voice_type)
         for line_type in stored_part.voice_line_types
     )
+    spanners = tuple(
+        Spanner(
+            kind=stored_spanner.kind,
+            start_element_id=element_id_from_text(stored_spanner.start_element_id),
+            end_element_id=element_id_from_text(stored_spanner.end_element_id),
+        )
+        for stored_spanner in stored_part.spanners
+    )
     return Part(
         element_id=element_id_from_text(stored_part.element_id),
         name=stored_part.name,
@@ -255,6 +313,7 @@ def _part_from_stored_part(stored_part: StoredPart) -> Part:
         if stored_part.shares_staff_with is None
         else element_id_from_text(stored_part.shares_staff_with),
         measures=measures,
+        spanners=spanners,
     )
 
 
@@ -271,6 +330,10 @@ def _measure_from_stored_measure(stored_measure: StoredMeasure) -> Measure:
         for stored_clef in stored_measure.printed_clefs
     )
     voices = tuple(_voice_from_stored_voice(stored_voice) for stored_voice in stored_measure.voices)
+    directions = tuple(
+        _direction_from_stored_direction(stored_direction)
+        for stored_direction in stored_measure.directions
+    )
     return Measure(
         element_id=element_id_from_text(stored_measure.element_id),
         index=stored_measure.index,
@@ -279,8 +342,30 @@ def _measure_from_stored_measure(stored_measure: StoredMeasure) -> Measure:
         printed_key_signature=key_signature,
         printed_clefs=clefs,
         voices=voices,
+        directions=directions,
         provenance=_provenance_from_stored_provenance(stored_measure.provenance),
     )
+
+
+def _direction_from_stored_direction(stored_direction: StoredDirection) -> Direction:
+    place = DirectionPlace(
+        offset=Fraction(
+            numerator=stored_direction.place.offset_numerator,
+            denominator=stored_direction.place.offset_denominator,
+        ),
+        staff_number=stored_direction.place.staff_number,
+    )
+    match stored_direction:
+        case StoredDynamicMark():
+            return DynamicMark(place=place, dynamic=stored_direction.dynamic)
+        case StoredWordsMark():
+            return WordsMark(place=place, text=stored_direction.text)
+        case StoredRehearsalMark():
+            return RehearsalMark(place=place, text=stored_direction.text)
+        case StoredClefChange():
+            return ClefChange(place=place, clef=stored_direction.clef)
+        case _:
+            assert_never(stored_direction)
 
 
 def _voice_from_stored_voice(stored_voice: StoredVoice) -> Voice:
@@ -321,6 +406,7 @@ def _note_from_stored_note(stored_note: StoredNote) -> Note:
         pitch=_pitch_from_stored_pitch(stored_note.pitch),
         duration=duration_from_stored_duration(stored_note.duration),
         tied_to_next=stored_note.tied_to_next,
+        articulations=stored_note.articulations,
         provenance=_provenance_from_stored_provenance(stored_note.provenance),
     )
 
