@@ -2,15 +2,19 @@
 
 One worker process runs next to the API (docs/adr/0002-job-queue-in-the-database.md). It
 polls the database and runs one piece of work at a time: a queued page retry first, because
-the user waits for it on the review screen, otherwise the oldest uploaded job. For a job it
-prepares the pages, surveys the sheet, reads the pages with the AI, several at once, assembles
-the score and saves it as version 1 (see the worker in docs/spec/modules/jobs-and-storage.md).
+the user waits for it on the review screen, then a job whose parts the user just confirmed,
+otherwise the oldest uploaded job. For a job it prepares the pages, surveys the sheet, reads
+the pages with the AI, several at once, assembles the score and saves it as version 1 (see the
+worker in docs/spec/modules/jobs-and-storage.md). A job the user wants to check first pauses
+after the survey.
 Page retries run in `app.services.page_retry`.
 """
 
 import asyncio
 import logging
 import threading
+from collections.abc import Generator
+from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from typing import assert_never
 
@@ -20,17 +24,16 @@ from app.core.config import AppSettings
 from app.domain.content_hash import ContentHash
 from app.domain.jobs import Job, JobFailureReason, JobId, JobPage, JobState
 from app.domain.part_assignment import SurveyNotice
-from app.domain.sheet_survey import SheetSurvey
-from app.domain.survey_application import score_with_survey_metadata
 from app.domain.uploads import PdfUnreadableError
 from app.domain.voice_assembly import assemble_score_from_voiced_pages
 from app.llm.client import LlmClient
 from app.llm.transcription.settings import transcription_settings_from_app_settings
-from app.services.job_survey import load_job_survey
+from app.services.job_survey import load_sheet_knowledge
 from app.services.job_transcription_progress import JobPageProgress, JobTokenBudget, ModelTokenLimit
 from app.services.page_layout_finding import find_page_layout
 from app.services.page_preparation import page_images_from_pdf
 from app.services.page_retry import PageRetryDependencies, PageRetryRunner
+from app.services.sheet_arrangement import SheetKnowledge, score_with_known_metadata
 from app.services.sheet_survey import SheetSurveyService
 from app.services.sheet_survey_step import SheetSurveyStep, SheetSurveyStepDependencies
 from app.services.sheet_transcription import (
@@ -177,15 +180,13 @@ class JobWorker:
                 stop_event.wait(timeout=poll_interval_seconds)
 
     def run_next_work(self) -> bool:
-        """Run the oldest queued page retry, or else the oldest uploaded job.
+        """Run the oldest queued page retry, confirmed job or uploaded job, in this order.
 
         Page retries go first: the user waits for them on the review screen, and one retry
-        reads a single page. Return whether there was anything to run.
+        reads a single page. Confirmed jobs go before new ones, because the user just asked
+        for them. Return whether there was anything to run.
         """
-        has_run_a_page_retry = self.run_next_page_retry()
-        if has_run_a_page_retry:
-            return True
-        return self.run_next_job()
+        return self.run_next_page_retry() or self.run_next_confirmed_job() or self.run_next_job()
 
     def run_next_page_retry(self) -> bool:
         """Claim the oldest queued page retry and run it. Return whether there was one to run.
@@ -202,8 +203,8 @@ class JobWorker:
     def run_next_job(self) -> bool:
         """Claim the oldest uploaded job and run it. Return whether there was a job to run.
 
-        Steps: prepare the pages, survey the sheet, read the pages, then either save the score
-        as version 1 or fail the job when no page could be read or the pages hold no music.
+        Steps: prepare the pages, survey the sheet, then either wait for the user to confirm
+        the parts, or read the pages (see `_transcribe_pages`).
 
         A job never stays half done: an unreadable PDF fails it with `pdf_unreadable`, and any
         other error fails it with `internal_error`, so a broken job does not run again on every
@@ -213,20 +214,40 @@ class JobWorker:
         if job is None:
             return False
         logger.info("Job %s claimed", job.id)
-        try:
+        with self._failing_the_job_on_error(job.id):
             self._prepare_pages(job)
-            self._survey_sheet(job.id)
+            next_state = self._survey_sheet(job.id)
+            if next_state is JobState.TRANSCRIBING:
+                self._transcribe_pages(job.id)
+        return True
+
+    def run_next_confirmed_job(self) -> bool:
+        """Claim the oldest waiting job whose parts are confirmed and read it.
+
+        Return whether there was one. Its pages are prepared and surveyed already.
+        """
+        job = self._claim_oldest_confirmed_job()
+        if job is None:
+            return False
+        logger.info("Job %s claimed after its parts were confirmed", job.id)
+        with self._failing_the_job_on_error(job.id):
             self._transcribe_pages(job.id)
+        return True
+
+    @contextmanager
+    def _failing_the_job_on_error(self, job_id: JobId) -> Generator[None]:
+        """Fail the job instead of leaving it half done when a step raises."""
+        try:
+            yield
         except PdfUnreadableError:
-            logger.info("Job %s failed: the PDF cannot be read", job.id)
-            self._mark_job_failed(job_id=job.id, failure_reason=JobFailureReason.PDF_UNREADABLE)
+            logger.info("Job %s failed: the PDF cannot be read", job_id)
+            self._mark_job_failed(job_id=job_id, failure_reason=JobFailureReason.PDF_UNREADABLE)
         # Any other error is a bug or a broken volume. Catching everything keeps the worker
         # alive for the next job, and the job records the failure instead of looping. Only the
         # error type is logged: messages and tracebacks may contain sheet contents.
         except Exception as error:  # noqa: BLE001 - see the comment above
-            logger.error("Job %s failed with unexpected %s", job.id, type(error).__name__)
-            self._mark_job_failed(job_id=job.id, failure_reason=JobFailureReason.INTERNAL_ERROR)
-        return True
+            logger.error("Job %s failed with unexpected %s", job_id, type(error).__name__)
+            self._mark_job_failed(job_id=job_id, failure_reason=JobFailureReason.INTERNAL_ERROR)
 
     def _claim_oldest_queued_page_retry(self) -> JobPage | None:
         """Claim the oldest queued page retry in its own committed transaction."""
@@ -239,6 +260,13 @@ class JobWorker:
         """Claim the oldest uploaded job in its own committed transaction."""
         with self._session_factory() as session:
             job = JobRepository(session=session).claim_oldest_uploaded_job()
+            session.commit()
+        return job
+
+    def _claim_oldest_confirmed_job(self) -> Job | None:
+        """Claim the oldest confirmed job in its own committed transaction."""
+        with self._session_factory() as session:
+            job = JobRepository(session=session).claim_oldest_confirmed_job()
             session.commit()
         return job
 
@@ -269,11 +297,12 @@ class JobWorker:
             session.commit()
         logger.info("Job %s prepared %d pages", job.id, len(page_images))
 
-    def _survey_sheet(self, job_id: JobId) -> None:
-        """Take a first look at the sheet, then move the job to `transcribing`.
+    def _survey_sheet(self, job_id: JobId) -> JobState:
+        """Take a first look at the sheet and return the state the job moves to.
 
-        A survey that fails or finds nothing never stops the job: the sheet is then read
-        without one.
+        That is `awaiting_choice` for a job the user wants to check first, else
+        `transcribing`. A survey that fails or finds no staves never stops the job: there is
+        nothing to confirm, so the sheet is read without it.
         """
         job = self._load_job(job_id)
         survey_key = self._sheet_survey_step.survey_sheet_and_return_key(
@@ -283,8 +312,22 @@ class JobWorker:
             job_repository = JobRepository(session=session)
             if survey_key is not None:
                 job_repository.save_survey_key(job_id=job_id, survey_key=survey_key)
-            job_repository.set_job_state(job_id=job_id, state=JobState.TRANSCRIBING)
+            next_state = self._state_after_survey(session=session, job_id=job_id)
+            job_repository.set_job_state(job_id=job_id, state=next_state)
             session.commit()
+        return next_state
+
+    def _state_after_survey(self, *, session: Session, job_id: JobId) -> JobState:
+        """Wait for the user only if they asked to and there are staves to confirm.
+
+        A job run again after a crash keeps the choice already confirmed and does not wait.
+        """
+        if not JobRepository(session=session).get_check_parts_first(job_id):
+            return JobState.TRANSCRIBING
+        knowledge = load_sheet_knowledge(session=session, job_id=job_id)
+        if knowledge.choice is None and knowledge.survey and knowledge.survey.staves:
+            return JobState.AWAITING_CHOICE
+        return JobState.TRANSCRIBING
 
     def _transcribe_pages(self, job_id: JobId) -> None:
         """Read the job's pages, several at once, then finish the job with the result.
@@ -293,7 +336,7 @@ class JobWorker:
         user sees progress and the budget holds across crashes.
         """
         job = self._load_job(job_id)
-        survey = self._load_survey(job_id)
+        knowledge = self._load_knowledge(job_id)
         request = SheetTranscriptionRequest(
             job_id=job.id,
             pages=self._load_sheet_pages(job_id),
@@ -308,22 +351,22 @@ class JobWorker:
             ),
             progress=JobPageProgress(job_id=job.id, session_factory=self._session_factory),
             parallel_pages=self._settings.transcription_parallel_pages,
-            survey=survey,
+            knowledge=knowledge,
         )
         reading = self._sheet_transcription.transcribe_sheet_pages(request=request)
         result = self._event_loop_runner.run(reading)
         logger.info("Job %s read its pages using %d new tokens", job.id, result.tokens_used)
-        self._finish_transcription(job_id=job.id, result=result, survey=survey)
+        self._finish_transcription(job_id=job.id, result=result, knowledge=knowledge)
 
     def _load_job(self, job_id: JobId) -> Job:
         """Load the job, with the tokens it used so far."""
         with self._session_factory() as session:
             return JobRepository(session=session).get_job(job_id)
 
-    def _load_survey(self, job_id: JobId) -> SheetSurvey | None:
-        """Load the survey of the job's sheet, or None if it has none."""
+    def _load_knowledge(self, job_id: JobId) -> SheetKnowledge:
+        """Load the job's survey and confirmed choice."""
         with self._session_factory() as session:
-            return load_job_survey(session=session, job_id=job_id)
+            return load_sheet_knowledge(session=session, job_id=job_id)
 
     def _load_sheet_pages(self, job_id: JobId) -> tuple[SheetPage, ...]:
         """Load the job's prepared pages with their images and layouts, in page order."""
@@ -339,12 +382,12 @@ class JobWorker:
             )
 
     def _finish_transcription(
-        self, *, job_id: JobId, result: SheetTranscriptionResult, survey: SheetSurvey | None
+        self, *, job_id: JobId, result: SheetTranscriptionResult, knowledge: SheetKnowledge
     ) -> None:
         """Save the assembled score and move on to review, or fail an unreadable sheet."""
         match result.readability:
             case SheetReadability.READABLE:
-                self._save_first_score_version(job_id=job_id, result=result, survey=survey)
+                self._save_first_score_version(job_id=job_id, result=result, knowledge=knowledge)
             case SheetReadability.ALL_PAGES_FAILED:
                 self._fail_unreadable_sheet(
                     job_id=job_id, failure_reason=JobFailureReason.ALL_PAGES_FAILED
@@ -362,7 +405,7 @@ class JobWorker:
         self._mark_job_failed(job_id=job_id, failure_reason=failure_reason)
 
     def _save_first_score_version(
-        self, *, job_id: JobId, result: SheetTranscriptionResult, survey: SheetSurvey | None
+        self, *, job_id: JobId, result: SheetTranscriptionResult, knowledge: SheetKnowledge
     ) -> None:
         """Assemble the pages and save version 1 together with `ready_for_review`.
 
@@ -373,10 +416,10 @@ class JobWorker:
         score = assemble_score_from_voiced_pages(
             pages=result.pages, part_assignment=part_assignment
         )
-        if survey is None:
+        if knowledge.survey is None and knowledge.choice is None:
             part_assignment = replace(part_assignment, survey_notice=SurveyNotice.NO_SURVEY)
         else:
-            score = score_with_survey_metadata(score=score, survey=survey)
+            score = score_with_known_metadata(score=score, knowledge=knowledge)
         with self._session_factory() as session:
             ScoreVersionRepository(session=session).save_first_version(job_id=job_id, score=score)
             job_repository = JobRepository(session=session)

@@ -17,6 +17,7 @@ from sqlalchemy import (
     TypeDecorator,
     UniqueConstraint,
     Uuid,
+    false,
     text,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
@@ -114,6 +115,19 @@ class JobRow(TableBase):
     updated_at: Mapped[datetime] = mapped_column(UtcDateTime)
     part_assignment_json: Mapped[str | None] = mapped_column(Text, deferred=True)
     survey_key: Mapped[str | None] = mapped_column(Text, deferred=True)
+    check_parts_first: Mapped[bool] = mapped_column(server_default=false(), deferred=True)
+
+
+class ReadingChoiceRow(TableBase):
+    """A row of `reading_choices`, see `app.domain.reading_choice.ReadingChoice`.
+
+    `stored_choice_json` is the JSON of `app.storage.stored_reading_choice.StoredReadingChoice`.
+    """
+
+    __tablename__ = "reading_choices"
+
+    job_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("jobs.id"), primary_key=True)
+    stored_choice_json: Mapped[str] = mapped_column(Text)
 
 
 class PageRow(TableBase):

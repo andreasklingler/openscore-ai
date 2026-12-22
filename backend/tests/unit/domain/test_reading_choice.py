@@ -1,0 +1,87 @@
+"""The confirmed reading choice: its rules, how it names parts and how it is stored."""
+
+import pytest
+
+from app.domain.pages import PageMetadata
+from app.domain.reading_choice import PerformerChoice, ReadingChoice, ReadingStaffChoice
+from app.domain.reading_choice_application import (
+    layout_choice_from_reading_choice,
+    part_assignment_with_reading_choice,
+)
+from app.domain.score.instrument import Instrument
+from app.domain.score.voice_type import VoiceLineType, VoiceType
+from app.domain.sheet_survey import LyricsLanguage
+from app.domain.staff_layout_choice import StaffSharing
+from app.domain.validation import InvalidDomainValueError
+from app.storage.stored_reading_choice import (
+    reading_choice_from_stored_json,
+    stored_json_from_reading_choice,
+)
+from tests.unit.domain.test_survey_application import assignment_of, names
+
+SOPRANO = PerformerChoice(name="Sopran", voice_type=VoiceType.SOPRANO)
+ALTO = PerformerChoice(name="Alt", voice_type=VoiceType.ALTO)
+
+
+def choice_of(*staves: ReadingStaffChoice) -> ReadingChoice:
+    return ReadingChoice(staves=staves, metadata=PageMetadata())
+
+
+def test_two_performers_are_split_unless_joined_and_skips_are_kept() -> None:
+    choice = choice_of(
+        ReadingStaffChoice(staff_number=1, performers=(SOPRANO, ALTO)),
+        ReadingStaffChoice(staff_number=2, performers=(SOPRANO, ALTO), sharing=StaffSharing.JOINT),
+        ReadingStaffChoice(staff_number=3, performers=(ALTO,), is_skipped=True),
+    )
+
+    layout_choice = layout_choice_from_reading_choice(choice=choice)
+
+    assert [(staff.sharing, staff.is_skipped) for staff in layout_choice.staves] == [
+        (StaffSharing.SPLIT, False),
+        (StaffSharing.JOINT, False),
+        (StaffSharing.JOINT, True),
+    ]
+
+
+def test_split_parts_take_the_confirmed_names_and_voices() -> None:
+    choice = choice_of(ReadingStaffChoice(staff_number=1, performers=(SOPRANO, ALTO)))
+
+    named = part_assignment_with_reading_choice(
+        part_assignment=assignment_of((1, 2)), choice=choice
+    )
+
+    assert names(named) == ["Sopran", "Alt"]
+    assert [part.voice_type for part in named.parts] == [VoiceType.SOPRANO, VoiceType.ALTO]
+
+
+def test_a_joint_part_names_both_and_keeps_who_sings_which_voice() -> None:
+    choice = choice_of(ReadingStaffChoice(staff_number=1, performers=(SOPRANO, ALTO)))
+
+    named = part_assignment_with_reading_choice(part_assignment=assignment_of((1,)), choice=choice)
+
+    assert names(named) == ["Sopran/Alt"]
+    assert named.parts[0].voice_line_types == (
+        VoiceLineType(voice_number=1, voice_type=VoiceType.SOPRANO),
+        VoiceLineType(voice_number=2, voice_type=VoiceType.ALTO),
+    )
+
+
+def test_a_performer_cannot_be_both_voice_and_instrument() -> None:
+    with pytest.raises(InvalidDomainValueError):
+        PerformerChoice(name="x", voice_type=VoiceType.ALTO, instrument=Instrument.PIANO)
+
+
+def test_a_stored_choice_reads_back_the_same() -> None:
+    choice = ReadingChoice(
+        staves=(
+            ReadingStaffChoice(
+                staff_number=1, performers=(SOPRANO, ALTO), sharing=StaffSharing.JOINT
+            ),
+        ),
+        metadata=PageMetadata(title="Abendlied"),
+        lyrics_language=LyricsLanguage.GERMAN,
+    )
+
+    stored_json = stored_json_from_reading_choice(choice)
+
+    assert reading_choice_from_stored_json(stored_json) == choice

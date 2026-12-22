@@ -47,12 +47,14 @@ class JobState(StrEnum):
 
     `uploaded -> preparing -> surveying -> transcribing -> ready_for_review -> reviewed`, with
     `ready_for_review <-> retrying_page` for page retries. `preparing`, `surveying` and
-    `transcribing` can end in `failed`.
+    `transcribing` can end in `failed`. A job the user wants to check first waits in
+    `awaiting_choice` between `surveying` and `transcribing`.
     """
 
     UPLOADED = "uploaded"
     PREPARING = "preparing"
     SURVEYING = "surveying"
+    AWAITING_CHOICE = "awaiting_choice"
     TRANSCRIBING = "transcribing"
     READY_FOR_REVIEW = "ready_for_review"
     RETRYING_PAGE = "retrying_page"

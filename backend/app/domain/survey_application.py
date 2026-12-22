@@ -11,19 +11,17 @@ from collections.abc import Sequence
 from dataclasses import replace
 
 from app.domain.assembly import PartIdentity
-from app.domain.part_assignment import (
-    PartAssignment,
-    StaffAssignment,
-    StaffPosition,
-    SurveyNotice,
+from app.domain.first_system import (
+    PERFORMERS_ON_A_SHARED_STAFF,
+    first_system_positions,
+    performers_by_part,
 )
-from app.domain.score.element_id import ElementId
+from app.domain.part_assignment import PartAssignment, SurveyNotice
 from app.domain.score.instrument import Instrument
 from app.domain.score.score import Score
 from app.domain.sheet_survey import SheetSurvey, SurveyPerformer, SurveyStaff
 from app.domain.staff_layout_choice import StaffChoice, StaffLayoutChoice, StaffSharing
 
-PERFORMERS_ON_A_SHARED_STAFF = 2
 # One player plays everything on their staff, also where the survey lists the instrument twice.
 SINGLE_PLAYER_INSTRUMENTS = frozenset(
     {Instrument.PIANO, Instrument.HARPSICHORD, Instrument.ORGAN, Instrument.HARP, Instrument.GUITAR}
@@ -61,7 +59,7 @@ def _is_one_player(performers: Sequence[SurveyPerformer]) -> bool:
 
 def survey_fits_assignment(*, survey: SheetSurvey, part_assignment: PartAssignment) -> bool:
     """Whether the survey names as many staves as the first system of the sheet has."""
-    return len(survey.staves) == len(_first_system_positions(part_assignment))
+    return len(survey.staves) == len(first_system_positions(part_assignment))
 
 
 def part_assignment_with_survey(
@@ -75,9 +73,14 @@ def part_assignment_with_survey(
     """
     if not survey_fits_assignment(survey=survey, part_assignment=part_assignment):
         return replace(part_assignment, survey_notice=SurveyNotice.STAFF_COUNT_DIFFERS)
-    performers_by_part = _performers_by_part(part_assignment=part_assignment, survey=survey)
+    surveyed_performers = performers_by_part(
+        part_assignment=part_assignment,
+        performers_by_staff_number={
+            staff.staff_number: staff.performers for staff in survey.staves
+        },
+    )
     parts = tuple(
-        _part_as_surveyed(part=part, performers=performers_by_part.get(part.element_id, ()))
+        _part_as_surveyed(part=part, performers=surveyed_performers.get(part.element_id, ()))
         for part in part_assignment.parts
     )
     return replace(part_assignment, parts=_numbered_where_names_repeat(parts))
@@ -92,61 +95,6 @@ def score_with_survey_metadata(*, score: Score, survey: SheetSurvey) -> Score:
         composer=metadata.composer or score.composer,
         date_text=metadata.date_text or score.date_text,
     )
-
-
-def _first_system_positions(part_assignment: PartAssignment) -> list[StaffPosition]:
-    """The staves of the first system, read or skipped, from the top."""
-    positions = [assignment.position for assignment in part_assignment.staff_assignments]
-    positions.extend(part_assignment.skipped_positions)
-    if not positions:
-        return []
-    first_system = min((p.page_number, p.system_number) for p in positions)
-    return sorted(
-        (p for p in positions if (p.page_number, p.system_number) == first_system),
-        key=lambda p: p.staff_number,
-    )
-
-
-def _performers_by_part(
-    *, part_assignment: PartAssignment, survey: SheetSurvey
-) -> dict[ElementId, tuple[SurveyPerformer, ...]]:
-    """Who the survey found for each part on the first system.
-
-    A part read from one voice of a shared staff takes that voice's performer. A part that holds
-    a whole staff takes all its performers.
-    """
-    first_system = set(_first_system_positions(part_assignment))
-    staves_by_number = {staff.staff_number: staff for staff in survey.staves}
-    performers_by_part: dict[ElementId, tuple[SurveyPerformer, ...]] = {}
-    for assignment in part_assignment.staff_assignments:
-        if assignment.position not in first_system:
-            continue
-        staff = staves_by_number[assignment.position.staff_number]
-        for part_id in {voice.part_id for voice in assignment.voices}:
-            performers_by_part.setdefault(
-                part_id,
-                _performers_of_part(part_id=part_id, assignment=assignment, staff=staff),
-            )
-    return performers_by_part
-
-
-def _performers_of_part(
-    *, part_id: ElementId, assignment: StaffAssignment, staff: SurveyStaff
-) -> tuple[SurveyPerformer, ...]:
-    """The performers of one part on one staff.
-
-    None for a split staff the survey names only one performer for: that would give both
-    parts the same name and voice.
-    """
-    is_shared_with_another_part = len({voice.part_id for voice in assignment.voices}) > 1
-    if not is_shared_with_another_part:
-        return staff.performers
-    if len(staff.performers) < PERFORMERS_ON_A_SHARED_STAFF:
-        return ()
-    read_voice_number = next(
-        voice.read_voice_number for voice in assignment.voices if voice.part_id == part_id
-    )
-    return (staff.performers[read_voice_number - 1],)
 
 
 def _part_as_surveyed(*, part: PartIdentity, performers: Sequence[SurveyPerformer]) -> PartIdentity:

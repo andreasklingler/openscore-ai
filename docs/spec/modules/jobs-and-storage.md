@@ -106,17 +106,26 @@ flowchart TD
     poll[Every 2 seconds:<br/>claim work]
     prepare[preparing:<br/>render pages, find layouts]
     survey[surveying:<br/>first look at one page]
+    wait[awaiting_choice:<br/>user confirms the parts]
     read[transcribing:<br/>read up to 3 pages at once]
     assemble[Assemble, save version 1,<br/>set ready_for_review]
     retry[Page retry:<br/>read page, re-assemble,<br/>replay accepted edits]
 
     poll -- "job uploaded" --> prepare --> survey --> read --> assemble
+    survey -- "check parts first" --> wait
+    wait -- "choice stored" --> read
     poll -- "page retry_queued" --> retry
 ```
 
 - **Claiming** is one conditional `UPDATE`: a job from `uploaded` to
   `preparing`, or a page from `retry_queued` to `reading`. Nothing runs twice.
-  A queued page retry is claimed before an uploaded job.
+  A queued page retry is claimed first, then a confirmed job, then an uploaded
+  job.
+- **Check parts first:** a job created with `jobs.check_parts_first` waits in
+  `awaiting_choice` after the survey, when the survey found staves. A failed or
+  empty survey never makes it wait. A waiting job holds no worker and is not
+  recovered. Once its choice is stored in `reading_choices`, the worker moves
+  it to `transcribing`.
 - **Page progress:** pages start `pending`, become `reading` while their call
   runs, then `ok` or `failed`. Several pages can be `reading` at once.
 - **Idempotent steps:** pages are upserted on (job, page number); saving

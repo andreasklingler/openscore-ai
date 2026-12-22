@@ -41,6 +41,22 @@ When all pages are read, `domain/survey_application.py` applies the survey:
   score issue `survey_not_used` says so. It can be kept.
 - Braces do not make a keyboard part here; that stays with the labels (WP61).
 
+## Reading choice
+
+What the user confirms about a sheet is a `ReadingChoice`
+(`domain/reading_choice.py`), stored per job in `reading_choices`: per staff of
+the first system one or two performers (name, voice or instrument), whether a
+shared staff is split (the default) or joined, and whether it is skipped; plus
+title, composer, date and the lyrics language.
+
+- It **wins over the survey** and the page labels. Title, composer and date are
+  taken exactly as confirmed, so a removed title stays empty.
+- Its staves are used only when it lists as many as the sheet's first system
+  has; else the parts stay as read and `survey_not_used` says so.
+- A skipped staff is left out of the score. It is still read until WP58.
+- The lyrics language is stored only (used from v4).
+- The confirm route and screen (WP56, WP57) create it.
+
 ## Surveying a page
 
 ```mermaid
