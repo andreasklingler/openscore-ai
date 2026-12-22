@@ -4,12 +4,14 @@ The views are built once per check run and shared by all checks. Score-level che
 that disagree) can be added later without changing the context.
 """
 
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 
 from app.domain.review.rule_checks.settings import RuleCheckSettings
 from app.domain.score.score import Part, Score
 from app.domain.score.views.effective_signatures import EffectiveSignatures, effective_signatures
 from app.domain.score.views.timed_events import TimedVoiceLine, timed_events
+from app.domain.sheet.layout import PageLayout
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -38,12 +40,15 @@ class CheckContext:
         failed_page_numbers: Pages that could not be read. Ties and page breaks next to one of
             them are not checked, because what the missing page held is unknown.
         part_views: One `PartViews` per part, in score order.
+        page_layouts: What image analysis found on each page, by page number; empty where
+            the checks run without it.
     """
 
     score: Score
     settings: RuleCheckSettings
     failed_page_numbers: frozenset[int]
     part_views: tuple[PartViews, ...]
+    page_layouts: Mapping[int, PageLayout] = field(default_factory=dict[int, PageLayout])
 
     def has_failed_page_between(
         self, *, earlier_page_number: int, later_page_number: int | None

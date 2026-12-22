@@ -151,8 +151,10 @@ Rule checks: deterministic checks that find doubtful places in a score.
 | [extreme_pitch.py](../../backend/app/domain/review/rule_checks/extreme_pitch.py) | Check: notes far above or below the staff, or outside their voice's range, are probably misread. |
 | [fix_exemptions.py](../../backend/app/domain/review/rule_checks/fix_exemptions.py) | Which voices that do not fill their measure may well be right as they are. |
 | [low_confidence.py](../../backend/app/domain/review/rule_checks/low_confidence.py) | Check: notes, rests and measures the AI was unsure about. |
+| [measure_count.py](../../backend/app/domain/review/rule_checks/measure_count.py) | Check: a part must have as many bars in a system as the page image shows bar lines for. |
 | [measure_duration.py](../../backend/app/domain/review/rule_checks/measure_duration.py) | Check: the notes and rests of each voice must fill the measure exactly. |
 | [missing_start_signatures.py](../../backend/app/domain/review/rule_checks/missing_start_signatures.py) | Check: the first measure of each part must print a time signature and a clef. |
+| [part_signatures.py](../../backend/app/domain/review/rule_checks/part_signatures.py) | Check: all parts must be in the same time signature, and all sung parts in the same key. |
 | [rehearsal_order.py](../../backend/app/domain/review/rule_checks/rehearsal_order.py) | Check: rehearsal marks count upwards, such as A, B, C or 1, 2, 3. |
 | [page_break_signatures.py](../../backend/app/domain/review/rule_checks/page_break_signatures.py) | Check: a page must not start in a different key or clef than the previous page ended in. |
 | [rule_check_layer.py](../../backend/app/domain/review/rule_checks/rule_check_layer.py) | The review layer that runs every rule check on a score. |

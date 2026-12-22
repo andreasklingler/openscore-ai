@@ -97,8 +97,8 @@ choir page). Andreas's long-term target is under 5 US cents per page
 | 87 | **Two voices with different rhythms** (**run**), for example a quarter against two eighths on a shared note head | 73 |
 | 88 | **Notes on ledger lines** (**run**): a short trial picks between reporting the staff position and reading a zoomed crop | 73 |
 | 89 | **Fewer false alarms** from the note head check, tuned with the flag score | 85 |
-| 38 | **System issues** (as in v2, updated for shared staves: no padded measures) | none |
-| 48 | **Cross-part checks** (as in v2, for the parts as v3 assigns them) | 38 |
+| 38 | **System issues** (as in v2): not built. The mismatch issue exists as `guessed_part`, and the checks of package 48 point at measures, so no system level or region box is needed yet | none |
+| 48 | **Cross-part checks** (as in v2, for the parts as v3 assigns them): built as bar count against the layout, and time and key agreement across parts. Not built: flags for disagreeing bar lines between staves (those systems are not checked) and clef or key changes at system starts inside a page (the page break check covers pages only) | none |
 | 39 | **Alignment check** (as in v2) | 38 |
 | 77 | **Crossing voices check** (as in v3) | none |
 | 41 | **Review API with parts** (as in v2) | 38, 74 |
