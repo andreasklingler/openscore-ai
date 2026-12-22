@@ -48,22 +48,26 @@ class PageMarksReader:
     def stored_marks(
         self, *, page: NotesOfPage, settings: TranscriptionSettings
     ) -> PageMarks | None:
-        """Return the marks stored for exactly these notes, or None. Never calls the AI.
-
-        Raises:
-            InvalidLlmOutputError: If the stored answer no longer matches the schema.
-        """
-        return self._find(self._cache_key(page=page, settings=settings))
+        """Return the usable marks stored for exactly these notes, or None. Never calls the AI."""
+        try:
+            return self._find(self._cache_key(page=page, settings=settings))
+        except InvalidLlmOutputError:
+            logger.warning("Stored marks no longer match the schema and are not used")
+            return None
 
     async def read_marks(
         self, *, page: NotesOfPage, request: PageTranscriptionRequest
     ) -> ReadMarks | None:
-        """Return the marks of the page, or None if they could not be read."""
+        """Return the marks of the page, or None if they could not be read.
+
+        A stored answer that no longer matches the schema counts as not stored, so the marks are
+        read again.
+        """
         cache_key = self._cache_key(page=page, settings=request.settings)
+        stored = self.stored_marks(page=page, settings=request.settings)
+        if stored is not None:
+            return ReadMarks(marks=stored, from_stored_result=True)
         try:
-            stored = self._find(cache_key)
-            if stored is not None:
-                return ReadMarks(marks=stored, from_stored_result=True)
             marks = await run_marks_stage(request=request, notes=page.notes, client=self._client)
         except (LlmCallError, InvalidLlmOutputError, SheetBudgetExceededError) as error:
             logger.warning(

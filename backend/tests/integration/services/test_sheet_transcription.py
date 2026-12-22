@@ -30,7 +30,7 @@ from app.llm.transcription.stored_results import (
     multi_staff_cache_key,
     transcription_record_from_result,
 )
-from app.llm.transcription.voiced_output_schema import VOICED_SCHEMA_VERSION
+from app.llm.transcription.voiced_output_schema import VOICED_SCHEMA_VERSION, VoicedPageOutput
 from app.llm.transcription.voiced_request import VOICED_PROMPT_VERSION, voiced_instructions
 from app.services.sheet_arrangement import (
     ReadSheetPage,
@@ -745,7 +745,8 @@ async def test_a_failed_marks_call_keeps_the_notes_and_is_asked_again(
     first_run = await service.transcribe_sheet_pages(request=request)
     second_run = await service.transcribe_sheet_pages(request=request)
 
-    assert converted_pages(first_run.pages)[0] is not None
-    assert isinstance(first_run.pages[0], ReadSheetPage)
+    [first_page] = first_run.pages
+    assert isinstance(first_page, ReadSheetPage)
+    assert isinstance(first_page.output, VoicedPageOutput)
     assert_first_note_has_the_marks(second_run.pages)
     assert len(client.requests) == 3

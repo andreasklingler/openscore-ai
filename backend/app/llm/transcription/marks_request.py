@@ -76,9 +76,14 @@ def _measure_text(measure: VoicedMeasureOutput) -> str:
 def _event_text(event: VoicedEventOutput) -> str:
     match event:
         case NoteOutput():
-            return f"{event.pitch} {event.note_value}"
+            return f"{event.pitch} {_length_text(event)}"
         case RestOutput():
-            return f"rest {event.note_value}"
+            return f"rest {_length_text(event)}"
         case ChordOutput():
             pitches = " ".join(note.pitch for note in event.notes)
-            return f"chord {pitches} {event.note_value}"
+            return f"chord {pitches} {_length_text(event)}"
+
+
+def _length_text(event: VoicedEventOutput) -> str:
+    """The note value with its dots, so the model does not take a lengthening dot for staccato."""
+    return f"{'dotted ' * event.dots}{event.note_value}"

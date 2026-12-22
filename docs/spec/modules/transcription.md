@@ -305,6 +305,8 @@ accuracy, so v5 is no longer used.
   gets old marks.
 - Both calls count toward the sheet's token budget and the job's usage and
   cost.
+- Both calls draw on the same token budget, so on a long sheet the marks of
+  early pages can leave too little for the notes of later ones.
 - A failed marks call stores nothing and keeps the notes; the page is not
   failed. The next reading asks again. The user is not yet told that marks are
   missing on a page (only the log says so).
@@ -453,16 +455,19 @@ A page retry also finds results stored before the choice was sent.
 
 ## What is stored
 
-`StoredTranscription`: the validated `PageReading` (a `VoicedPageOutput`, or a
-`MarkedPageOutput` when marks are read), its schema
+`StoredTranscription`: the validated `VoicedPageOutput`, its schema
 version and the `LlmCallProvenance`, under a `TranscriptionCacheKey` (image
 hash, provider, model, temperature, prompt version, schema version, reasoning
 effort, layout hint hash). We store
 the AI output, not our converted page, so a bug fix in the conversion never
 needs a new paid call. Storage keeps the output as JSON text; the transcription
-service reads it back with the model its schema version names, so
+service reads it back with `VoicedPageOutput.model_validate_json`, so
 `storage/` never imports `llm/`.
 
+- A marks answer (`MarksPageOutput`) is stored in the same table under its own
+  key: prompt version `marks/v1`, the marks schema version, and in
+  `layout_hint_hash` a hash of the note list, which is what that call adds to
+  its prompt.
 - `TranscriptionCacheKey` and `TranscriptionRecord` (key, output JSON text, call
   time, tokens, call duration) live in `domain/jobs/stored_transcriptions.py`, with plain strings
   for provider and prompt version, because both `storage` and `llm` use them.

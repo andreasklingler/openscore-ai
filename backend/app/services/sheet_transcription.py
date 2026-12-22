@@ -558,17 +558,17 @@ class SheetTranscriptionService:
         self, *, page_to_read: _PageToRead, notes_reading: _NotesReading
     ) -> _PageReading:
         """Add the marks to a page's notes; a page whose marks call fails keeps its notes."""
-        read_marks = await self._marks_reader.read_marks(
+        marks_reading = await self._marks_reader.read_marks(
             page=NotesOfPage(image_hash=page_to_read.image_hash, notes=notes_reading.notes),
             request=_page_request(page_to_read),
         )
         page, cost = notes_reading.page, notes_reading.cost
-        if read_marks is None:
+        if marks_reading is None:
             return _PageReading(page=page, cost=cost)
-        output = _with_marks(notes=notes_reading.notes, marks=read_marks.marks)
+        output = _with_marks(notes=notes_reading.notes, marks=marks_reading.marks)
         return _PageReading(
             page=replace(page, output=output),
-            cost=_cost_with_marks(cost=cost, read_marks=read_marks),
+            cost=_cost_with_marks(cost=cost, marks_reading=marks_reading),
         )
 
     async def _run_stage(self, page_to_read: _PageToRead) -> StoredTranscription:
@@ -697,9 +697,9 @@ def _with_marks(*, notes: VoicedPageOutput, marks: PageMarks | None) -> PageRead
     return marked_output_of_notes_and_marks(notes=notes, marks=marks.output)
 
 
-def _cost_with_marks(*, cost: PageReadingCost, read_marks: ReadMarks) -> PageReadingCost:
+def _cost_with_marks(*, cost: PageReadingCost, marks_reading: ReadMarks) -> PageReadingCost:
     """Add the tokens and duration of the marks call to the cost of the notes call."""
-    provenance = read_marks.marks.provenance
+    provenance = marks_reading.marks.provenance
     duration = None
     if cost.call_duration_seconds is not None and provenance.call_duration_seconds is not None:
         duration = cost.call_duration_seconds + provenance.call_duration_seconds
@@ -708,5 +708,5 @@ def _cost_with_marks(*, cost: PageReadingCost, read_marks: ReadMarks) -> PageRea
         input_tokens=cost.input_tokens + provenance.input_tokens,
         output_tokens=cost.output_tokens + provenance.output_tokens,
         call_duration_seconds=duration,
-        from_stored_result=cost.from_stored_result and read_marks.from_stored_result,
+        from_stored_result=cost.from_stored_result and marks_reading.from_stored_result,
     )
