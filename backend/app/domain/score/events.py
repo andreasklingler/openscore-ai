@@ -135,3 +135,16 @@ def alternatives_that_can_replace(
         for alternative in alternatives
         if not isinstance(alternative.reading, RestReading)
     )
+
+
+def notes_of_event(event: Event) -> tuple[Note, ...]:
+    """Return the notes that sound in an event.
+
+    Args:
+        event: A note, rest or chord.
+
+    Returns:
+        The note itself, the notes of a chord, or nothing for a rest.
+    """
+    elements = notes_and_rests_of_event(event)
+    return tuple(element for element in elements if isinstance(element, Note))

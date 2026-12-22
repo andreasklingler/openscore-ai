@@ -19,6 +19,7 @@ from app.domain.review.rule_checks.descriptions import (
     describe_reading,
     describe_time_signature,
 )
+from app.domain.score.duration import Duration
 from app.domain.score.events import (
     Chord,
     Note,
@@ -177,7 +178,46 @@ def _replacements_that_fit(voice_to_check: _VoiceToCheck) -> list[ReplaceEvent]:
                         element_id=element.element_id, replacement=alternative.reading
                     )
                     replacements.append(replacement)
-    return replacements
+    return _without_repeats_within_chords(replacements=replacements, events=events)
+
+
+def _without_repeats_within_chords(
+    *, replacements: list[ReplaceEvent], events: tuple[TimedEvent, ...]
+) -> list[ReplaceEvent]:
+    """Keep one of the replacements that change only the duration of one chord the same way.
+
+    A fix on any note of a chord gives all its notes the new duration, so when several notes of
+    a chord offer the same new duration, their replacements do the same.
+    """
+    changes_seen: set[tuple[int, Duration]] = set()
+    kept_replacements: list[ReplaceEvent] = []
+    for replacement in replacements:
+        change = _duration_only_chord_change(replacement=replacement, events=events)
+        if change is None:
+            kept_replacements.append(replacement)
+        elif change not in changes_seen:
+            changes_seen.add(change)
+            kept_replacements.append(replacement)
+    return kept_replacements
+
+
+def _duration_only_chord_change(
+    *, replacement: ReplaceEvent, events: tuple[TimedEvent, ...]
+) -> tuple[int, Duration] | None:
+    """The chord's place and new duration, if the replacement changes nothing but that."""
+    reading = replacement.replacement
+    if not isinstance(reading, NoteReading):
+        return None
+    for event_position, timed_event in enumerate(events):
+        event = timed_event.event
+        if not isinstance(event, Chord):
+            continue
+        for note in event.notes:
+            is_target = note.element_id == replacement.element_id
+            keeps_note = (reading.pitch, reading.tied_to_next) == (note.pitch, note.tied_to_next)
+            if is_target and keeps_note:
+                return event_position, reading.duration
+    return None
 
 
 def _fix_if_exactly_one_reading_fits(voice_to_check: _VoiceToCheck) -> SuggestedFix | None:

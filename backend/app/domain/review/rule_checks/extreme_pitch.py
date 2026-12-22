@@ -12,7 +12,7 @@ from app.domain.review.issue_id import issue_id_for_element
 from app.domain.review.issues import IssueLevel, ReviewIssue
 from app.domain.review.rule_checks.check_context import CheckContext, PartViews
 from app.domain.review.rule_checks.descriptions import describe_pitch
-from app.domain.score.events import Note
+from app.domain.score.events import Note, notes_of_event
 from app.domain.score.part_voice_types import voice_type_of_voice_line
 from app.domain.score.score import Part
 from app.domain.score.signatures import Clef
@@ -114,15 +114,15 @@ def _notes_of_part(part_views: PartViews) -> list[_NoteOnStaff]:
             signatures = part_views.signatures_per_measure[voice_in_measure.measure_index]
             clef = signatures.clef_on_staff(voice_in_measure.staff_number)
             for timed_event in voice_in_measure.events:
-                event = timed_event.event
-                if isinstance(event, Note):
-                    note_on_staff = _NoteOnStaff(
+                notes_on_staff.extend(
+                    _NoteOnStaff(
                         timed_note=timed_event,
-                        note=event,
+                        note=note,
                         clef=clef,
                         voice_number=voice_line.voice_number,
                     )
-                    notes_on_staff.append(note_on_staff)
+                    for note in notes_of_event(timed_event.event)
+                )
     return notes_on_staff
 
 

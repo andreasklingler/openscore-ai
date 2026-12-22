@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from fractions import Fraction
 
 from app.domain.score.element_id import ElementId
-from app.domain.score.events import Note
+from app.domain.score.events import notes_of_event
 from app.domain.score.pitch import Pitch
 from app.domain.score.score import Part
 from app.domain.score.views.effective_signatures import effective_signatures
@@ -103,17 +103,16 @@ def _sounding_voice_line(
     notes: list[SoundingNote] = []
     for voice_in_measure in voice_line.measures:
         for timed_event in voice_in_measure.events:
-            if not isinstance(timed_event.event, Note):
-                continue
             start = _start_time(timed_event=timed_event, part_timing=part_timing)
-            tie_mark = part_timing.tie_marks.get(timed_event.event.element_id)
-            if tie_mark in _MARKS_OF_TIED_INTO_NOTES:
-                _extend_last_note(notes=notes, end=start + timed_event.length)
-            else:
-                sounding_note = SoundingNote(
-                    pitch=timed_event.event.pitch, start=start, length=timed_event.length
-                )
-                notes.append(sounding_note)
+            for note in notes_of_event(timed_event.event):
+                tie_mark = part_timing.tie_marks.get(note.element_id)
+                if tie_mark in _MARKS_OF_TIED_INTO_NOTES:
+                    _extend_tied_note(notes=notes, pitch=note.pitch, end=start + timed_event.length)
+                else:
+                    sounding_note = SoundingNote(
+                        pitch=note.pitch, start=start, length=timed_event.length
+                    )
+                    notes.append(sounding_note)
     return SoundingVoiceLine(voice_number=voice_line.voice_number, notes=tuple(notes))
 
 
@@ -122,13 +121,16 @@ def _start_time(*, timed_event: TimedEvent, part_timing: _PartTiming) -> Fractio
     return part_timing.measure_start_times[position.measure_index] + position.offset
 
 
-def _extend_last_note(*, notes: list[SoundingNote], end: Fraction) -> None:
-    """Let the last note sound until `end`, because a tie leads from it into the current note.
+def _extend_tied_note(*, notes: list[SoundingNote], pitch: Pitch, end: Fraction) -> None:
+    """Let the note a tie comes from sound until `end`.
 
     `tie_marks_of_part` marks a note as tied into only if the event right before it in the same
-    voice line is the note the tie comes from, so that note is always the last one in `notes`.
+    voice line has a note of the same pitch with a tie, so that is the last note of that pitch.
     """
-    last_note = notes[-1]
-    notes[-1] = SoundingNote(
-        pitch=last_note.pitch, start=last_note.start, length=end - last_note.start
+    position = next(
+        position for position in reversed(range(len(notes))) if notes[position].pitch == pitch
+    )
+    tied_note = notes[position]
+    notes[position] = SoundingNote(
+        pitch=tied_note.pitch, start=tied_note.start, length=end - tied_note.start
     )
