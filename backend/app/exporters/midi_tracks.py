@@ -5,6 +5,7 @@ A track per voice line lets a singer mute or solo one voice, also where a part h
 
 from dataclasses import dataclass
 
+from app.domain.score.instrument import Instrument
 from app.domain.score.score import Part
 from app.exporters.sounding_notes import SoundingNote, sounding_voice_lines
 
@@ -22,10 +23,12 @@ class MidiTrack:
     Attributes:
         name: The track name shown by MIDI players.
         notes: The notes in time order.
+        instrument: The instrument of the track's part, or None for a voice or an unknown part.
     """
 
     name: str
     notes: tuple[SoundingNote, ...]
+    instrument: Instrument | None = None
 
 
 def midi_tracks_of_part(part: Part) -> tuple[MidiTrack, ...]:
@@ -40,9 +43,16 @@ def midi_tracks_of_part(part: Part) -> tuple[MidiTrack, ...]:
     """
     voice_lines = sounding_voice_lines(part)
     if len(voice_lines) == 1:
-        return (MidiTrack(name=part.name, notes=voice_lines[0].notes),)
+        only_track = MidiTrack(
+            name=part.name, notes=voice_lines[0].notes, instrument=part.instrument
+        )
+        return (only_track,)
     return tuple(
-        MidiTrack(name=f"{part.name}, voice {voice_line.voice_number}", notes=voice_line.notes)
+        MidiTrack(
+            name=f"{part.name}, voice {voice_line.voice_number}",
+            notes=voice_line.notes,
+            instrument=part.instrument,
+        )
         for voice_line in voice_lines
     )
 

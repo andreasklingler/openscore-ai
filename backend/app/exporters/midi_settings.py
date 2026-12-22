@@ -15,7 +15,8 @@ class MidiSettings:
 
     Attributes:
         tempo_in_quarter_notes_per_minute: The tempo of the whole file.
-        general_midi_program: The General MIDI sound of every part, 0 to 127 (0 is a piano).
+        general_midi_program: The General MIDI sound of every part without an instrument of its
+            own, 0 to 127 (0 is a piano).
     """
 
     tempo_in_quarter_notes_per_minute: int

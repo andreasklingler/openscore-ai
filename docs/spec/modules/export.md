@@ -28,7 +28,8 @@ flowchart TD
   of them change and are written at each measure (`signatures_for_export.py`), tie starts and stops (`tie_marks.py`), the notes
   as they sound for MIDI (`sounding_notes.py`) and the tracks they go to
   (`midi_tracks.py`), the title, composer and date printed above the music
-  (`title_credits.py`), the written-id check
+  (`title_credits.py`), each instrument's name and sound
+  (`instrument_sounds.py`), the written-id check
   (`element_id_check.py`) and `MidiSettings` (`midi_settings.py`).
 - Files are made on demand and not stored; making them is fast.
 - v1 writes one staff per part. A voice with `staff_number` above 1 makes both
@@ -47,6 +48,7 @@ flowchart TD
 | full-measure rest | a whole-bar rest (`measure="yes"`) |
 | `Part` | one MusicXML part, in score order |
 | `Part.name` | part name; also the name of its MIDI track |
+| `Part.instrument` | `score-instrument` with the instrument's English name and `midi-instrument` with its General MIDI program (none for percussion, which has no program); nothing for voices, unknown parts and `other` |
 | `Score.title`, `composer` | work title and creator; always set (empty if unknown), otherwise music21 adds "Music21 Fragment" |
 | `Score.date_text` | `miscellaneous-field` named `date-text` in `identification`, exactly as on the sheet (MusicXML has no date element, and music21's own date field rewrites "1891" to "1891/--/--"); left out if unknown |
 | `title`, `composer`, `date_text` as printed text | one `credit` each on page 1, only if known: title centred on top, composer on the right, date below the composer. All three, because some programs print only the credits once a file has any. Positions assume an A4 page |
@@ -54,6 +56,10 @@ flowchart TD
 MIDI settings (`MidiSettings`, from config `OPENSCORE_MIDI_TEMPO` and
 `OPENSCORE_MIDI_PROGRAM`): tempo 100 quarter notes per minute (v1 has no tempo
 marks) and a piano sound (General MIDI program 0). Ties become one long note.
+A part with an `instrument` plays with that instrument's General MIDI program
+instead (`instrument_sounds.py`: a clarinet part as a clarinet); voices and
+parts of unknown kind keep the configured sound, as do percussion and `other`,
+for which General MIDI has no program.
 Each voice line is one track, named after its part (`Alto`), or
 `Alto, voice 2` where the part has several voice lines. A measure starts where
 the earlier measures end by their time signature in force (4/4 before the
