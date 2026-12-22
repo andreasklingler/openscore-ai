@@ -300,10 +300,7 @@ def _place_system(system: _SystemToPlace) -> _Placement:
         opens_a_second_line = line_index is None and _has_line_for_singers_of(
             system=system, staff=system.staves[staff_index]
         )
-        has_no_place_to_go_by = all(index is None for index in line_indexes) and (
-            _voice_rank(_label_of(system.staves[staff_index])) is None
-        )
-        if place_count > 1 or opens_a_second_line or has_no_place_to_go_by:
+        if place_count > 1 or opens_a_second_line:
             guessed_staff_indexes.add(staff_index)
     return _Placement(
         line_indexes=line_indexes, guessed_staff_indexes=frozenset(guessed_staff_indexes)
@@ -357,7 +354,8 @@ def _voice_rank(label: ComparableLabel | None) -> int | None:
 def _index_by_voice_order(*, lines: tuple[_Line, ...], staff: StaffReading) -> int:
     """Where a new line goes when its system shows none of the lines.
 
-    Before the first line of a lower voice, or at the bottom when the labels don't tell.
+    Before the first line of a lower voice, or else at the bottom. Such a staff always names
+    singers: only two labels naming different singers rule every line out.
     """
     staff_rank = _voice_rank(_label_of(staff))
     if staff_rank is None:

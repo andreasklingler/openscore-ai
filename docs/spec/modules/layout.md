@@ -259,8 +259,7 @@ has, in score order. It takes one `StaffReading` per staff of the sheet.
   only confirm a line, never rule it out, since the AI may misread it.
 - A staff that fits no line becomes a new line between its neighbours. In a
   system that shows none of the lines so far, the voices in the labels place
-  it (soprano, alto, tenor, bass); without them it goes to the bottom and is
-  a guess.
+  it (soprano, alto, tenor, bass).
 - A staff is a **guess** when another line, or a new one, would fit just as
   well, or when it opens a new line although its singers already have one.
   `StaffMapping.guessed_positions` lists these staves, for the page issue built
