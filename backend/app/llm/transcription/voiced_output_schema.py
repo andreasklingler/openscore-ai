@@ -34,13 +34,6 @@ from app.llm.transcription.staff_output_schema import (
     require_every_staff_position_once,
 )
 
-VOICED_SCHEMA_VERSION = 4
-"""Version of this schema. Attached when storing, part of the stored-result key, never asked
-from the AI. Any change to these models, or to those they build on, needs a new version."""
-
-VOICED_SCHEMA_NAME = "voiced_page_transcription"
-"""The name the provider shows for the schema."""
-
 
 class StemDirection(StrEnum):
     """Which way the stems of a voice point."""

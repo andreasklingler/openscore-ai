@@ -232,7 +232,7 @@ The measures, notes and rests (`llm/transcription/output_schema.py`):
 The app read with this version from the v3 switch (WP72) until marks were switched
 on (WP99). [Version 5](#output-schema-version-5-marks) builds on it.
 `VoicedPageOutput` (`llm/transcription/voiced_output_schema.py`,
-`VOICED_SCHEMA_VERSION = 4`) has the page and staff fields above. A
+schema version 4) has the page and staff fields above. A
 measure holds `voices`, each with its events:
 
 ```mermaid

@@ -4,6 +4,10 @@ from pydantic import JsonValue
 from app.domain.assembly.measure_columns import PADDED_MEASURE_CONFIDENCE
 from app.domain.score.events import Chord
 from app.domain.score.provenance import BoundingBox, ProvenanceOrigin
+from app.domain.sheet.pages import MultiStaffPage
+from app.domain.validation import InvalidDomainValueError
+from app.llm.transcription import marked_page_conversion
+from app.llm.transcription.marked_output_schema import MarkedPageOutput
 from app.llm.transcription.marked_page_conversion import require_marked_output_converts
 from app.llm.transcription.output_schema import BoundingBoxOutput
 from app.llm.transcription.page_conversion import UnconvertibleAiOutputError
@@ -228,7 +232,7 @@ def test_an_output_that_matches_the_schema_converts() -> None:
     require_marked_output_converts(validated_marked(page_output))
 
 
-def test_an_output_the_score_model_rejects_fails_the_check_without_its_values() -> None:
+def test_an_output_that_no_longer_validates_fails_the_check_without_its_values() -> None:
     output = validated_marked(two_systems_of_two_staves(measure_counts=(1, 1, 1, 1)))
     # Built without validation: a measure box whose left edge is right of its right edge.
     inverted_box = BoundingBoxOutput.model_construct(x0=0.75, y0=0.1, x1=0.25, y1=0.3)
@@ -241,4 +245,21 @@ def test_an_output_the_score_model_rejects_fails_the_check_without_its_values() 
         require_marked_output_converts(broken_output)
 
     assert "0.75" not in str(raised.value)
+    assert raised.value.__cause__ is None
+
+
+def test_an_output_the_score_model_rejects_fails_the_check_without_its_values(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    output = validated_marked(two_systems_of_two_staves(measure_counts=(1, 1, 1, 1)))
+
+    def reject(*, output: MarkedPageOutput, page_number: int) -> MultiStaffPage:
+        raise InvalidDomainValueError(f"sheet words on page {page_number} of {len(output.staves)}")
+
+    monkeypatch.setattr(marked_page_conversion, "multi_staff_page_from_marked_output", reject)
+
+    with pytest.raises(UnconvertibleAiOutputError) as raised:
+        require_marked_output_converts(output)
+
+    assert "sheet words" not in str(raised.value)
     assert raised.value.__cause__ is None
