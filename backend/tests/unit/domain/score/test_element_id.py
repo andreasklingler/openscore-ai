@@ -44,3 +44,12 @@ def test_an_event_moves_to_a_voice_line(event_id: str, expected_id: str) -> None
     )
 
     assert moved_id == expected_id
+
+
+def test_a_measure_id_is_not_moved_to_a_voice_line() -> None:
+    with pytest.raises(InvalidDomainValueError, match="not the id of a note or rest"):
+        event_id_on_voice_line(
+            event_id=element_id_from_text("P1-pg3-m5"),
+            part_id=element_id_from_text("P2"),
+            voice_number=1,
+        )

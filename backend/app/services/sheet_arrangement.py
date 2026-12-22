@@ -1,4 +1,4 @@
-"""Turn the AI outputs of a sheet's pages into pages of staves with their parts assigned.
+"""Turn the AI outputs of a sheet's pages into pages of staves and assign parts.
 
 Which part a staff belongs to depends on the whole sheet, so parts are assigned only after all
 pages are read. See "Assembly of voices into parts" in

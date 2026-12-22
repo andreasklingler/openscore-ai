@@ -17,6 +17,7 @@ from app.domain.pages import (
     FailedPage,
     MultiStaffPage,
     PageMeasure,
+    PageStaff,
     PageSystem,
     TranscribedPage,
 )
@@ -131,15 +132,16 @@ def _require_every_voice_has_a_part(
                 if position not in assigned_voice_numbers:
                     message = f"no part is assigned to {position}"
                     raise InvalidDomainValueError(message)
-                sung_voice_numbers = {
-                    voice.voice_number
-                    for measure in staff.measures
-                    for voice in measure.voices
-                    if voice.events
-                }
-                for voice_number in sorted(sung_voice_numbers - assigned_voice_numbers[position]):
-                    message = f"voice {voice_number} of {position} is assigned to no part"
+                unassigned = _sung_voice_numbers(staff) - assigned_voice_numbers[position]
+                if unassigned:
+                    message = f"voice {min(unassigned)} of {position} is assigned to no part"
                     raise InvalidDomainValueError(message)
+
+
+def _sung_voice_numbers(staff: PageStaff) -> set[int]:
+    return {
+        voice.voice_number for measure in staff.measures for voice in measure.voices if voice.events
+    }
 
 
 def _part_in_assignment(

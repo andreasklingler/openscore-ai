@@ -447,7 +447,7 @@ flowchart TD
     here, not in assembly, because element ids and boxes come from the page.
     The export writes N whole-bar rests, not one multi-measure rest sign;
   - assigns element ids from the page, not from the running index:
-    `P1-pg3-m2-v1-e4` is part 1, page 3, second measure on that page,
+    `P1-pg3-m2-v1-e4` is staff 1 (after assembly, part 1), page 3, second measure on that page,
     voice 1, fourth event. Retrying one page never changes ids on others;
   - numbers measures on the page by **column**: the n-th measure of every
     staff in a system has the same number, and the next system goes on from

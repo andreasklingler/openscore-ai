@@ -14,6 +14,10 @@ ElementId = NewType("ElementId", str)
 # A valid XML id that music21 keeps: an ASCII letter first, then ASCII letters, digits and `-`.
 _ELEMENT_ID_PATTERN = re.compile(r"[A-Za-z][A-Za-z0-9-]*")
 
+_EVENT_ID_PATTERN = re.compile(
+    r"[A-Za-z0-9]+-(?P<measure_place>pg\d+-m\d+)-v\d+-(?P<event_place>e\d+(-n\d+)?)"
+)
+
 
 def element_id_from_text(text: str) -> ElementId:
     """Check the element id format and return `text` as an `ElementId`.
@@ -64,6 +68,14 @@ def event_id_on_voice_line(
     """The same event on a part's voice line: `P1-pg3-m5-v1-e4` on voice 2 of `P2`.
 
     Works for a note of a chord too, which ends in its number, e.g. `-e4-n2`.
+
+    Raises:
+        InvalidDomainValueError: If `event_id` is not the id of a note or rest.
     """
-    _, page, measure, _, event_place = event_id.split("-", maxsplit=4)
-    return element_id_from_text(f"{part_id}-{page}-{measure}-v{voice_number}-{event_place}")
+    match = _EVENT_ID_PATTERN.fullmatch(event_id)
+    if match is None:
+        message = f"not the id of a note or rest: {event_id!r}"
+        raise InvalidDomainValueError(message)
+    return element_id_from_text(
+        f"{part_id}-{match['measure_place']}-v{voice_number}-{match['event_place']}"
+    )

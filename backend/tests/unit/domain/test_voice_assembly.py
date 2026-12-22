@@ -203,7 +203,7 @@ def test_the_staves_of_a_keyboard_part_become_voices_and_clefs_of_one_part() -> 
 
     (measure,) = piano.measures
     assert [(v.voice_number, v.staff_number) for v in measure.voices] == [(1, 1), (3, 2)]
-    assert [v.events[0] for v in measure.voices][1] == replace(
+    assert measure.voices[1].events[0] == replace(
         lower_note, element_id=ElementId("P1-pg1-m1-v3-e1")
     )
     assert [(c.staff_number, c.clef) for c in measure.printed_clefs] == [
@@ -425,15 +425,13 @@ def _boxed(*, measure: PageMeasure, box: BoundingBox) -> PageMeasure:
 
 
 def test_box_of_a_left_out_measure_spans_the_column() -> None:
-    full_system = tuple(
-        _measure(measure_id=f"pg1-m1-s{staff}", voice_numbers=(1,)) for staff in (1, 2, 3)
-    )
+    full_system = tuple(_measure(measure_id="pg1-m1", voice_numbers=(1,)) for _ in (1, 2, 3))
     upper = _boxed(
-        measure=_measure(measure_id="pg1-m2-s1", voice_numbers=(1,)),
+        measure=_measure(measure_id="pg1-m2", voice_numbers=(1,)),
         box=BoundingBox(x0=0.1, y0=0.1, x1=0.4, y1=0.2),
     )
     lower = _boxed(
-        measure=_measure(measure_id="pg1-m2-s2", voice_numbers=(1,)),
+        measure=_measure(measure_id="pg1-m2", voice_numbers=(1,)),
         box=BoundingBox(x0=0.2, y0=0.3, x1=0.5, y1=0.4),
     )
     staves_by_system = ((1, (1, 2, 3)), (2, (1, 2)))

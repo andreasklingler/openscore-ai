@@ -8,10 +8,11 @@ This step is pure code, without AI. It turns the pages' answers into one
 ```mermaid
 flowchart TD
     outputs[AI output per page] --> readings[One summary per staff]
+    outputs --> pages[Pages with staff ids]
     readings --> mapping[Staves to score lines]
     mapping --> assignment[Lines to parts and voices]
-    assignment --> pages[Pages with part ids]
-    pages --> score[Score]
+    assignment --> score[Score with part ids]
+    pages --> score
     score --> corrected[Fix bars that do not add up]
 ```
 

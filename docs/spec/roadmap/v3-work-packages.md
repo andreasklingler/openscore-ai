@@ -22,7 +22,9 @@ wrote it.
   were read and how many of them hold two voices, brace group from the stored
   `PageLayout`). Page conversion then
   takes the assignment as input and gives every element the id of its
-  assigned part.
+  assigned part. (Changed later: conversion numbers ids by staff, and only
+  assembly gives them their part, see
+  [assembly of voices into parts](../modules/transcription.md#assembly-of-voices-into-parts-v3).)
 - **Part ids by score order.** `Pk` is the k-th part in score order: parts in
   the vertical order of their staves, taken from the system that shows the
   most parts and merged with parts first seen elsewhere in the place their
