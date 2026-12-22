@@ -59,6 +59,11 @@ composer or date leaves the page's own.
 - A part that a system leaves out gets a full-measure rest there, marked as implied by the layout.
 - [`assemble_part_from_pages`](../../backend/app/domain/assembly.py) joins the pages in order and
   numbers the measures. A tie into a failed page is dropped.
+- Slurs and hairpins: the written ends go with their voice line and are paired there
+  ([`spanners_from_pages`](../../backend/app/domain/spanner_pairing.py)), and directions move to
+  their staff in the part. Only a reading with marks has them
+  ([`multi_staff_page_from_marked_output`](../../backend/app/llm/transcription/marked_page_conversion.py)),
+  which the app does not use yet.
 - Title, composer and date come from the pages. A confirmed choice then replaces all three, empty
   ones included. Without a choice, the survey replaces only the ones it read
   ([`score_from_read_pages`](../../backend/app/services/sheet_arrangement.py)).

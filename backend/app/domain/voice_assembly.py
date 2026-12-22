@@ -19,15 +19,21 @@ from app.domain.pages import (
     PageMeasure,
     PageStaff,
     PageSystem,
+    SpannerEnd,
     TranscribedPage,
 )
 from app.domain.part_assignment import AssignedVoice, PartAssignment, StaffPosition
+from app.domain.part_staff_voices import (
+    PartStaff,
+    direction_on_staff,
+    part_spanner_ends_of_staff,
+    part_voices_of_staff,
+)
+from app.domain.score.directions import Direction
 from app.domain.score.element_id import (
     ElementId,
     element_id_in_part,
-    event_id_on_voice_line,
 )
-from app.domain.score.events import Chord, Event, Note, Rest
 from app.domain.score.measure import Voice
 from app.domain.score.provenance import Provenance, ProvenanceOrigin, bounding_box_around
 from app.domain.score.score import Part, Score
@@ -37,21 +43,6 @@ from app.domain.validation import InvalidDomainValueError
 
 IMPLIED_REST_CONFIDENCE = 1.0
 """A left-out part rests for sure, so review has nothing to ask about it."""
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class _PartStaff:
-    """A staff of a system that a part is written on.
-
-    Attributes:
-        measures: The staff's measures, one per column of the system.
-        voices: The staff's voices that belong to the part.
-        is_split: Whether the staff's other voice belongs to another part.
-    """
-
-    measures: tuple[PageMeasure, ...]
-    voices: tuple[AssignedVoice, ...]
-    is_split: bool
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -206,7 +197,7 @@ def _part_measures_in_system(
     *, system: PageSystem, page_number: int, part: _PartInAssignment
 ) -> list[PageMeasure]:
     """Build the part's measure for every column of a system."""
-    part_staves: list[_PartStaff] = []
+    part_staves: list[PartStaff] = []
     for staff in system.staves:
         position = StaffPosition(
             page_number=page_number,
@@ -215,7 +206,7 @@ def _part_measures_in_system(
         )
         voices = part.voices_by_position.get(position)
         if voices is not None:
-            part_staff = _PartStaff(
+            part_staff = PartStaff(
                 measures=staff.measures,
                 voices=voices,
                 is_split=position in part.split_positions,
@@ -274,18 +265,25 @@ def _first_key_signature(measures: Sequence[PageMeasure]) -> KeySignature | None
 
 
 def _merged_measure(
-    *, part_staves: Sequence[_PartStaff], column_index: int, part: _PartInAssignment
+    *, part_staves: Sequence[PartStaff], column_index: int, part: _PartInAssignment
 ) -> PageMeasure:
     """Put the part's voices and clefs of its staves into one measure."""
     measures = [staff.measures[column_index] for staff in part_staves]
     part_id = part.identity.element_id
     voices: list[Voice] = []
     printed_clefs: list[StaffClef] = []
+    directions: list[Direction] = []
+    spanner_ends: list[SpannerEnd] = []
     for staff, measure in zip(part_staves, measures, strict=True):
-        voices.extend(_part_voices(staff=staff, measure=measure, part_id=part_id))
+        voices.extend(part_voices_of_staff(staff=staff, measure=measure, part_id=part_id))
+        spanner_ends.extend(part_spanner_ends_of_staff(staff=staff, measure=measure))
         staff_number = staff.voices[0].staff_number_in_part
         printed_clefs.extend(
             replace(clef, staff_number=staff_number) for clef in measure.printed_clefs
+        )
+        directions.extend(
+            direction_on_staff(direction=direction, staff_number=staff_number)
+            for direction in measure.directions
         )
     if not voices:
         first_voice = part_staves[0].voices[0]
@@ -305,63 +303,10 @@ def _merged_measure(
         printed_key_signature=_first_key_signature(measures),
         printed_clefs=tuple(printed_clefs),
         voices=tuple(voices),
+        directions=tuple(directions),
+        spanner_ends=tuple(spanner_ends),
         provenance=_merged_provenance([measure.provenance for measure in measures]),
     )
-
-
-def _part_voices(*, staff: _PartStaff, measure: PageMeasure, part_id: ElementId) -> list[Voice]:
-    """Take the part's voices of one staff's measure, under the part's voice and staff numbers.
-
-    On a split staff, the only voice with events is sung by both parts.
-    """
-    sung_voices = [voice for voice in measure.voices if voice.events]
-    voices_by_read_number = {voice.voice_number: voice for voice in measure.voices}
-    part_voices: list[Voice] = []
-    for assigned_voice in staff.voices:
-        is_unison = staff.is_split and len(sung_voices) == 1
-        source = (
-            sung_voices[0]
-            if is_unison
-            else voices_by_read_number.get(assigned_voice.read_voice_number)
-        )
-        if source is None:
-            continue
-        voice = Voice(
-            voice_number=assigned_voice.voice_number_in_part,
-            staff_number=assigned_voice.staff_number_in_part,
-            events=tuple(
-                _event_on_voice_line(event=event, part_id=part_id, assigned_voice=assigned_voice)
-                for event in source.events
-            ),
-        )
-        part_voices.append(voice)
-    return part_voices
-
-
-def _event_on_voice_line(
-    *, event: Event, part_id: ElementId, assigned_voice: AssignedVoice
-) -> Event:
-    """Give an event, or each note of a chord, the ids of the voice line it is written on."""
-    voice_number = assigned_voice.voice_number_in_part
-    match event:
-        case Note() | Rest():
-            event_id = event_id_on_voice_line(
-                event_id=event.element_id, part_id=part_id, voice_number=voice_number
-            )
-            return replace(event, element_id=event_id)
-        case Chord():
-            notes = tuple(
-                replace(
-                    note,
-                    element_id=event_id_on_voice_line(
-                        event_id=note.element_id, part_id=part_id, voice_number=voice_number
-                    ),
-                )
-                for note in event.notes
-            )
-            return Chord(notes=notes)
-        case _:
-            assert_never(event)
 
 
 def _merged_provenance(provenances: Sequence[Provenance]) -> Provenance:
