@@ -1,7 +1,7 @@
 """Read an answer key, the correct transcription of a sheet made by hand in MuseScore.
 
-Besides `app/exporters/music21_export.py`, the one module that imports music21. Only our own
-comparison types leave it, so no music21 object spreads.
+With `answer_key_marks.py` and the music21 exporter modules in `app/exporters/`, it imports
+music21. Only our own comparison types leave it, so no music21 object spreads.
 Answer keys hold one or more parts, each on one staff with one voice of notes and rests (v2:
 one singer per staff); anything else is rejected with an `InvalidAnswerKeyError` naming the
 problem.
@@ -23,6 +23,7 @@ from music21 import stream as music21_stream
 from music21.base import Music21Object
 from music21.exceptions21 import Music21Exception
 
+from app.domain.score.duration import QUARTER_NOTES_PER_WHOLE_NOTE
 from app.domain.score.measure import FIRST_VOICE_NUMBER
 from app.domain.score.pitch import Pitch, Step
 from app.domain.score_comparison import (
@@ -35,9 +36,7 @@ from app.domain.score_comparison import (
     ComparedVoiceLine,
 )
 from app.domain.validation import InvalidDomainValueError
-
-QUARTER_NOTES_PER_WHOLE_NOTE = 4
-"""Our lengths count whole notes; music21 counts quarter notes."""
+from app.evaluation.answer_key_marks import compared_marks_of_answer_key_part
 
 ANSWER_KEY_VOICE_NUMBER = FIRST_VOICE_NUMBER
 """Each answer-key part has one voice, paired with the first voice of the transcribed part."""
@@ -140,7 +139,8 @@ def _compared_part(
         for measure_index, measure in enumerate(measures)
     )
     voice_line = ComparedVoiceLine(voice_number=ANSWER_KEY_VOICE_NUMBER, measures=compared_measures)
-    return ComparedPart(name=_part_name(music21_part), voice_lines=(voice_line,))
+    marks = compared_marks_of_answer_key_part(music21_part=music21_part, measures=measures)
+    return ComparedPart(name=_part_name(music21_part), voice_lines=(voice_line,), marks=marks)
 
 
 def _part_name(music21_part: music21_stream.Part) -> str:

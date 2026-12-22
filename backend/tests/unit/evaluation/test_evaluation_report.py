@@ -5,10 +5,12 @@ import pytest
 
 from app.core.config import ModelPrice
 from app.domain.jobs import JobFailureReason
+from app.domain.mark_comparison import MarkCategory, MarkCounts
 from app.domain.part_mapping_comparison import ComparedSystem, PartMappingComparison
 from app.domain.score_comparison import EventCounts, PartComparison, ScoreComparison
 from app.evaluation.evaluation_report import (
     EvaluationRunInfo,
+    MarkReport,
     evaluation_report_from_outcomes,
     report_file_name,
     report_table_text,
@@ -343,3 +345,43 @@ def test_the_table_shows_unknown_time_and_cost_as_not_available() -> None:
     last_line = report_table_text(report).splitlines()[-1]
 
     assert last_line.split() == ["TOTAL", "0", "n/a", "n/a", "n/a"]
+
+
+def sheet_with_slurs(*, sheet_name: str, counts: tuple[int, int, int]) -> ComparedSheet:
+    """A sheet with that many matched, transcribed and answer-key slurs."""
+    matched_count, transcribed_count, answer_key_count = counts
+    slurs = MarkCounts(
+        category=MarkCategory.SLUR,
+        matched_count=matched_count,
+        transcribed_count=transcribed_count,
+        answer_key_count=answer_key_count,
+    )
+    (part_comparison,) = WALTZ.comparison.part_comparisons
+    comparison = replace(
+        WALTZ.comparison, part_comparisons=(replace(part_comparison, mark_counts=(slurs,)),)
+    )
+    return compared_sheet(sheet_name=sheet_name, comparison=comparison)
+
+
+def test_the_report_counts_marks_per_sheet_and_pools_them_over_compared_sheets() -> None:
+    failed = FailedSheet(
+        sheet_name="torn",
+        failure_reason=JobFailureReason.ALL_PAGES_FAILED,
+        answer_key_event_count=5,
+        tokens_used=0,
+    )
+    outcomes = [
+        sheet_with_slurs(sheet_name="a", counts=(2, 3, 4)),
+        sheet_with_slurs(sheet_name="b", counts=(1, 1, 2)),
+        failed,
+    ]
+
+    report = evaluation_report_from_outcomes(run=RUN, outcomes=outcomes)
+
+    assert report.compared_sheets[0].marks == (
+        MarkReport(category=MarkCategory.SLUR, found_count=2, answer_key_count=4, extra_count=1),
+    )
+    assert report.totals.marks == (
+        MarkReport(category=MarkCategory.SLUR, found_count=3, answer_key_count=6, extra_count=1),
+    )
+    assert "Marks, slur: found 3 of 6, 1 extra" in report_table_text(report).splitlines()

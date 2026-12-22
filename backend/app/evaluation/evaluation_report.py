@@ -19,6 +19,7 @@ from pydantic import BaseModel, ConfigDict
 
 from app.core.config import ModelPrice
 from app.domain.jobs import JobFailureReason
+from app.domain.mark_comparison import MarkCategory, MarkCounts, sum_mark_counts
 from app.domain.part_mapping_comparison import ComparedSystem, PartMappingComparison
 from app.domain.score_comparison import EventCounts, PartComparison, sum_event_counts
 from app.evaluation.reading_cost import ReadingCostSummary, reading_cost_summary
@@ -72,6 +73,22 @@ class EvaluationRunInfo(_ReportModel):
     reasoning_effort: ReasoningEffort | None = None
     temperature: float | None = None
     model_price: ModelPrice | None = None
+
+
+class MarkReport(_ReportModel):
+    """How many marks of one kind were found.
+
+    Attributes:
+        category: The kind of mark, e.g. dynamics or slurs.
+        found_count: Marks of the answer key that the AI read at the right place.
+        answer_key_count: Marks of this kind in the answer key.
+        extra_count: Marks the AI read that the answer key does not hold there.
+    """
+
+    category: MarkCategory
+    found_count: int
+    answer_key_count: int
+    extra_count: int
 
 
 class PartReport(_ReportModel):
@@ -136,6 +153,7 @@ class ComparedSheetReport(_ReportModel):
     reading: ReadingCostSummary
     parts: tuple[PartReport, ...]
     part_mapping: PartMappingReport
+    marks: tuple[MarkReport, ...] = ()
 
 
 class PartTotals(_ReportModel):
@@ -182,6 +200,7 @@ class EvaluationTotals(_ReportModel):
         system_count: Systems of all compared sheets.
         correctly_mapped_system_count: Systems where every part is mapped to the right staff.
         parts: The numbers per part number, over the compared sheets.
+        marks: The mark counts per kind, over the compared sheets; failed sheets are left out.
     """
 
     event_error_rate: float | None
@@ -195,6 +214,7 @@ class EvaluationTotals(_ReportModel):
     system_count: int
     correctly_mapped_system_count: int
     parts: tuple[PartTotals, ...]
+    marks: tuple[MarkReport, ...] = ()
 
 
 class EvaluationReport(_ReportModel):
@@ -279,6 +299,13 @@ def evaluation_totals(
             part_mapping.correctly_mapped_system_count() for part_mapping in part_mappings
         ),
         parts=_part_totals(compared_sheets),
+        marks=_mark_reports(
+            sum_mark_counts(
+                mark_counts
+                for sheet in compared_sheets
+                for mark_counts in sheet.comparison.mark_counts()
+            )
+        ),
     )
 
 
@@ -327,7 +354,8 @@ def report_table_text(report: EvaluationReport) -> str:
     The first table holds the reading quality, the second the reading time and cost per page;
     each ends with a line for the totals. In the first, sheets with several parts get a line
     per part below their own line, and so do the totals; a line below the totals tells on how
-    many systems every part was mapped to the right staff.
+    many systems every part was mapped to the right staff, then one line per kind of mark how
+    many were found.
     """
     header = _table_row(
         ("sheet", "result", "event errors", "pitch", "length", "measures", "flags", "tokens")
@@ -341,6 +369,7 @@ def report_table_text(report: EvaluationReport) -> str:
     lines.append(_totals_row(report.totals))
     lines.extend(_part_rows_of_totals(report.totals))
     lines.append(_part_mapping_line(report.totals))
+    lines.extend(_mark_lines(report.totals.marks))
     if report.totals.corrected_bar_count > 0:
         lines.append(f"Bars corrected automatically: {report.totals.corrected_bar_count}")
     lines.append("")
@@ -430,6 +459,19 @@ def _compared_sheet_report(
             _part_report(part_comparison) for part_comparison in comparison.part_comparisons
         ),
         part_mapping=_part_mapping_report(sheet.part_mapping),
+        marks=_mark_reports(comparison.mark_counts()),
+    )
+
+
+def _mark_reports(mark_counts: Sequence[MarkCounts]) -> tuple[MarkReport, ...]:
+    return tuple(
+        MarkReport(
+            category=counts.category,
+            found_count=counts.matched_count,
+            answer_key_count=counts.answer_key_count,
+            extra_count=counts.transcribed_count - counts.matched_count,
+        )
+        for counts in mark_counts
     )
 
 
@@ -567,6 +609,15 @@ def _part_mapping_line(totals: EvaluationTotals) -> str:
         f"Part mapping right on {totals.correctly_mapped_system_count} "
         f"of {totals.system_count} systems"
     )
+
+
+def _mark_lines(marks: tuple[MarkReport, ...]) -> list[str]:
+    """One line per kind of mark, only when some sheet has marks."""
+    return [
+        f"Marks, {mark.category.value}: found {mark.found_count} of {mark.answer_key_count}, "
+        f"{mark.extra_count} extra"
+        for mark in marks
+    ]
 
 
 def _table_row(cells: Sequence[str]) -> str:
