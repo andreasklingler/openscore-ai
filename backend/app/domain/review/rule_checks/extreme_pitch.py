@@ -1,8 +1,9 @@
 """Check: notes far above or below the staff, or outside their voice's range, are probably misread.
 
 Handwritten music rarely needs many ledger lines, while a misread octave or clef easily puts a
-note far off the staff. In a choir part named after its voice type (`Soprano`, `Alt`, `T.`), a
-note outside that voice's usual range is just as suspicious, even on the staff.
+note far off the staff. In a choir part, a note outside its voice's usual range is just as
+suspicious, even on the staff. The voice is the part's voice type, or else the one its name stands
+for (`Soprano`, `Alt`, `T.`).
 """
 
 from dataclasses import dataclass
@@ -12,6 +13,7 @@ from app.domain.review.issues import IssueLevel, ReviewIssue
 from app.domain.review.rule_checks.check_context import CheckContext, PartViews
 from app.domain.review.rule_checks.descriptions import describe_pitch
 from app.domain.score.events import Note
+from app.domain.score.score import Part
 from app.domain.score.signatures import Clef
 from app.domain.score.staff_position import (
     TOP_LINE_POSITION,
@@ -50,7 +52,7 @@ class _UsualVoiceRange:
     """A part's voice type with its usual range.
 
     Attributes:
-        voice_type: The voice type recognised from the part name.
+        voice_type: The voice type that sings the part.
         voice_range: The usual sounding range of that voice type.
     """
 
@@ -63,10 +65,10 @@ def check_extreme_pitch(context: CheckContext) -> tuple[ReviewIssue, ...]:
 
     A note is too far off the staff when it needs more than `max_ledger_lines` ledger lines;
     this is only checked where a clef is in force (`check_missing_start_signatures` reports a
-    missing clef). The voice range is checked for every note of a part whose name names a voice
-    type; parts with other names get only the ledger-line check. A note with both findings gets
-    one issue naming both; the message asks to check the clef only where one is in force. No fix
-    is offered: the right pitch is unknown.
+    missing clef). The voice range is checked for every note of a part with a voice type, set on
+    the part or recognised from its name; other parts get only the ledger-line check. A note with
+    both findings gets one issue naming both; the message asks to check the clef only where one is
+    in force. No fix is offered: the right pitch is unknown.
 
     Args:
         context: The score, settings and views to check.
@@ -94,11 +96,24 @@ def check_extreme_pitch(context: CheckContext) -> tuple[ReviewIssue, ...]:
 
 
 def _usual_voice_range_of(part_views: PartViews) -> _UsualVoiceRange | None:
-    voice_type = voice_type_from_part_name(part_views.part.name)
+    voice_type = _voice_type_of(part_views.part)
     if voice_type is None:
         return None
     voice_range = USUAL_VOICE_RANGES[voice_type]
     return _UsualVoiceRange(voice_type=voice_type, voice_range=voice_range)
+
+
+def _voice_type_of(part: Part) -> VoiceType | None:
+    """Return the part's voice type; only a part without voice type and instrument uses its name.
+
+    So an instrument part never gets a choir range, even if its name starts like a voice, such as
+    `Bass clarinet`.
+    """
+    if part.voice_type is not None:
+        return part.voice_type
+    if part.instrument is not None:
+        return None
+    return voice_type_from_part_name(part.name)
 
 
 def _notes_of_part(part_views: PartViews) -> list[_NoteOnStaff]:
