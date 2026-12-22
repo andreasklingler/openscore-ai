@@ -86,8 +86,8 @@ class SurveyStaff:
         printed_label: The name printed at the staff's start, e.g. `Sopran Alt`, if any.
         performers: Who sings or plays the staff: one, or two on a shared staff with the upper
             voice first.
-        brace_group: The number of the keyboard part the staff belongs to; the staves of one
-            piano or organ share it. `None` for a staff that belongs to no such group.
+        brace_group: The number of the curly brace joining this staff with others: a keyboard
+            part, or voice staves in handwritten choir scores. `None` for a staff without one.
         is_pedal: Whether this is the pedal staff of an organ; it is in the organ's brace group.
         clef: The clef at the start of the staff; `None` when it is missing, unclear or none
             of the clefs we know.

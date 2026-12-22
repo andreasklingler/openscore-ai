@@ -137,7 +137,7 @@ class SheetSurveyOutput(OutputModel):
 
     @model_validator(mode="after")
     def _check_staff_numbers_and_brace_groups(self) -> Self:
-        """Reject skipped or repeated staves, and brace groups that make no keyboard part."""
+        """Reject skipped or repeated staves, and brace groups whose staves are not neighbours."""
         staves_from_top = staff_outputs_from_top(output=self)
         staff_numbers = [staff.staff_number for staff in staves_from_top]
         require_counted_from_one(field_name="staff numbers", numbers=staff_numbers)
