@@ -15,7 +15,7 @@ calls [`ExportService.export_job`](../../backend/app/services/export_service.py)
 
 | Format | Code |
 |---|---|
-| MusicXML | [`musicxml_from_score`](../../backend/app/exporters/music21_export.py), the only module that uses music21. It keeps our element ids ([`require_element_ids_written_once`](../../backend/app/exporters/element_id_check.py)). |
+| MusicXML | [`musicxml_from_score`](../../backend/app/exporters/music21_export.py), the only exporter that uses music21 (the evaluation also uses it to read answer keys). It keeps our element ids ([`require_element_ids_written_once`](../../backend/app/exporters/element_id_check.py)). |
 | MIDI | [`midi_from_score`](../../backend/app/exporters/music21_export.py): one track per voice line ([midi_tracks.py](../../backend/app/exporters/midi_tracks.py)), ties joined ([sounding_notes.py](../../backend/app/exporters/sounding_notes.py)) |
 | PDF | [`musicxml_for_engraving_from_score`](../../backend/app/exporters/music21_export.py), then [`pdf_from_musicxml`](../../backend/app/exporters/pdf_export.py): Verovio draws SVG pages, Typst makes the PDF |
 

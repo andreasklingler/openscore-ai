@@ -39,9 +39,10 @@ Across all steps:
 
 ## Who calls the AI
 
-Only two steps cost money: the sheet survey (one call per sheet) and reading (one call per
-page). Both store their answer, so the same request is never paid for twice. Everything else is
-plain code, including the image analysis and all review checks.
+Only two steps cost money: the sheet survey (one request per sheet) and reading (one request per
+page). A request can take several attempts, and each attempt is paid. A successful answer is
+stored and not paid for again. Everything else is plain code, including the image analysis and
+all review checks.
 
 ## Keeping this wiki right
 

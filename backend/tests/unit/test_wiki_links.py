@@ -37,10 +37,31 @@ def relative_wiki_links() -> list[WikiLink]:
 
 
 def is_defined_in(*, symbol_name: str, source: str) -> bool:
-    """Whether Python or TypeScript source defines a function, class, constant or type."""
-    last_name = symbol_name.split(".")[-1]
-    definition = rf"\b(def|class|function|const|type)\s+{re.escape(last_name)}\b"
-    return re.search(definition, source) is not None
+    """Whether Python or TypeScript source defines every part of a name such as `Class.method`.
+
+    The parts are looked for in the file as a whole, not nested in each other.
+    """
+    return all(
+        re.search(
+            pattern=rf"\b(def|class|function|const|type)\s+{re.escape(name_part)}\b",
+            string=source,
+        )
+        is not None
+        for name_part in symbol_name.split(".")
+    )
+
+
+def missing_linked_symbols() -> list[str]:
+    """Every linked symbol that the linked code file does not define."""
+    missing_symbols: list[str] = []
+    for link in relative_wiki_links():
+        symbol_match = SYMBOL_TEXT.fullmatch(link.text)
+        if symbol_match is None or link.target_path.suffix not in CODE_SUFFIXES:
+            continue
+        source = link.target_path.read_text(encoding="utf-8")
+        if not is_defined_in(symbol_name=symbol_match["name"], source=source):
+            missing_symbols.append(f"{link.page_name}: {link.text} in {link.target_path.name}")
+    return missing_symbols
 
 
 def test_every_wiki_link_points_at_an_existing_file() -> None:
@@ -54,16 +75,7 @@ def test_every_wiki_link_points_at_an_existing_file() -> None:
 
 
 def test_every_linked_symbol_is_defined_in_the_linked_file() -> None:
-    missing_symbols: list[str] = []
-    for link in relative_wiki_links():
-        symbol_match = SYMBOL_TEXT.fullmatch(link.text)
-        if symbol_match is None or link.target_path.suffix not in CODE_SUFFIXES:
-            continue
-        source = link.target_path.read_text(encoding="utf-8")
-        if not is_defined_in(symbol_name=symbol_match["name"], source=source):
-            missing_symbols.append(f"{link.page_name}: {link.text} in {link.target_path.name}")
-
-    assert missing_symbols == []
+    assert missing_linked_symbols() == []
 
 
 def test_the_module_index_lists_every_backend_module() -> None:

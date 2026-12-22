@@ -30,8 +30,8 @@ variables with the prefix `OPENSCORE_`, or `.env`).
 ```mermaid
 flowchart LR
     post[POST /api/v1/jobs] --> check[Check size and page count]
-    check --> store[Save PDF by its hash]
-    store --> row[Job row: uploaded]
+    check --> row[Create job row: uploaded]
+    row --> store[Save PDF by its hash, commit]
 ```
 
 - In: the PDF bytes, the file name and the "check parts first" flag
@@ -82,4 +82,4 @@ contain sheet contents.
 
 **Crashes.** At start, [`JobWorker.recover_interrupted_jobs`](../../backend/app/services/worker.py)
 puts half-done jobs back to `uploaded` and half-done retries back into the queue. After two
-recoveries the job or page fails instead. Stored AI answers make the re-run free.
+recoveries the job or page fails instead. What the AI answered before the crash is stored and not paid again.

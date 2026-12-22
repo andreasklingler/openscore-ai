@@ -53,16 +53,16 @@ Pure domain models and business rules. Imports nothing from the other layers.
 | [jobs.py](../../backend/app/domain/jobs.py) | Jobs and their pages: the states they go through and what is stored about them. |
 | [layout.py](../../backend/app/domain/layout.py) | The layout of a page: its systems, their staves and braces, and the bar lines of each staff. |
 | [measure_columns.py](../../backend/app/domain/measure_columns.py) | Measure columns of a page with several staves, and the empty measures that fill their gaps. |
-| [multi_part_assembly.py](../../backend/app/domain/multi_part_assembly.py) | Multi-part assembly: join pages of several staves into one `Score` with several parts. |
 | [page_images.py](../../backend/app/domain/page_images.py) | Page images: one prepared image per PDF page, the input of transcription and review. |
 | [pages.py](../../backend/app/domain/pages.py) | One page after transcription: the level between the AI output and the assembled `Score`. |
-| [part_assignment.py](../../backend/app/domain/part_assignment.py) | Part assignment: decide which part each staff of the read pages belongs to. |
+| [part_assignment.py](../../backend/app/domain/part_assignment.py) | Part assignment: which part or parts each staff of the sheet belongs to. |
 | [part_assignment_extension.py](../../backend/app/domain/part_assignment_extension.py) | Extend the part assignment of a sheet by the staves of a page that was read again. |
 | [part_labels.py](../../backend/app/domain/part_labels.py) | Read the part name printed at a staff's start: which singers it names. |
 | [part_mapping_comparison.py](../../backend/app/domain/part_mapping_comparison.py) | Check, system by system, that the AI gave each staff to the right part. |
 | [reading_choice.py](../../backend/app/domain/reading_choice.py) | What the user confirmed about a sheet before it is read: its staves, metadata and lyrics. |
 | [reading_choice_application.py](../../backend/app/domain/reading_choice_application.py) | Apply the user's confirmed reading choice to the parts and the metadata of a sheet. |
 | [score_comparison.py](../../backend/app/domain/score_comparison.py) | Compare a transcribed score with its answer key, for the evaluation of the AI reader. |
+| [score_metadata.py](../../backend/app/domain/score_metadata.py) | The title, composer and date of a sheet, taken from the pages that print them. |
 | [score_versions.py](../../backend/app/domain/score_versions.py) | Versions of a job's score: every accepted fix and every page retry saves a new one. |
 | [sequence_alignment.py](../../backend/app/domain/sequence_alignment.py) | Align two sequences with an edit distance, for comparing a transcription with its answer key. |
 | [sheet_survey.py](../../backend/app/domain/sheet_survey.py) | The sheet survey: what is on a sheet, found with a first look before the music is read. |
@@ -238,14 +238,13 @@ The transcription stage: one page image in, validated AI output for that page ou
 | Module | What it does |
 |---|---|
 | [measure_column_layout.py](../../backend/app/llm/transcription/measure_column_layout.py) | Lay out the staves of one page in measure columns: the part every output schema shares. |
-| [multi_staff_output_schema.py](../../backend/app/llm/transcription/multi_staff_output_schema.py) | What the AI returns for one page of several staves per system: output schema version 3. |
-| [multi_staff_page_conversion.py](../../backend/app/llm/transcription/multi_staff_page_conversion.py) | Turn the validated AI output for one page of several staves into a `MultiStaffPage`. |
 | [output_schema.py](../../backend/app/llm/transcription/output_schema.py) | What the AI returns for one measure: its signatures, clef, notes and rests. |
 | [page_conversion.py](../../backend/app/llm/transcription/page_conversion.py) | Turn the AI's measures, notes and rests into those of the score model. |
 | [page_layout_hint.py](../../backend/app/llm/transcription/page_layout_hint.py) | The layout hint: what the prompt tells the AI about the systems and staves on the page. |
 | [page_request.py](../../backend/app/llm/transcription/page_request.py) | What the transcription stage needs to read one page, shared with the request builder. |
 | [settings.py](../../backend/app/llm/transcription/settings.py) | The settings the transcription stage reads, taken from `AppSettings`. |
 | [sheet_budget.py](../../backend/app/llm/transcription/sheet_budget.py) | The token budget of one sheet, which stops runaway costs. |
+| [staff_output_schema.py](../../backend/app/llm/transcription/staff_output_schema.py) | The parts of the page schema about staves: where each stands and what is printed with it. |
 | [stage.py](../../backend/app/llm/transcription/stage.py) | The transcription stage: read one page image with the AI, with retries and a token budget. |
 | [stored_results.py](../../backend/app/llm/transcription/stored_results.py) | Conversions between the stage's `StoredTranscription` and the stored `TranscriptionRecord`. |
 | [voiced_output_schema.py](../../backend/app/llm/transcription/voiced_output_schema.py) | What the AI returns for one page with up to two voices per staff and chords: schema version 4. |

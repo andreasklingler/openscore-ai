@@ -13,7 +13,7 @@ flowchart TD
 
 Every `GET /api/v1/jobs/{id}/review` calls
 [`ReviewService.get_review_state`](../../backend/app/services/review_service.py), which runs the
-checks again. The database holds only score versions and decisions.
+checks again. Of the review itself, only score versions and decisions are stored.
 
 | Source of issues | Code |
 |---|---|
@@ -63,7 +63,7 @@ flowchart TD
    `Score`. Decision and new version are saved in one transaction.
 
 **Finish** ([`ReviewService.finish_review`](../../backend/app/services/review_service.py))
-moves the job to `reviewed`. Open issues stay as read. There is no way back.
+moves the job to `reviewed`. Open issues leave the score as it is, so automatic bar corrections stay applied. There is no way back.
 
 ## Page retry
 
@@ -71,7 +71,8 @@ moves the job to `reviewed`. Open issues stay as read. There is no way back.
 flowchart TD
     queue[API queues the failed page] --> read[Worker reads that page]
     read --> assemble[Assemble the whole sheet again]
-    assemble --> replay[Replay accepted fixes]
+    assemble --> known[Apply metadata, fix bars]
+    known --> replay[Replay accepted fixes]
     replay --> save[Save next version]
 ```
 

@@ -51,7 +51,8 @@ files no other job uses. Stored AI answers stay.
 
 ## Errors
 
-Errors shown to users derive from [`OpenScoreError`](../../backend/app/domain/errors.py);
-[error_responses.py](../../backend/app/api/error_responses.py) turns them into one JSON shape.
+The app's own errors derive from [`OpenScoreError`](../../backend/app/domain/errors.py);
+[error_responses.py](../../backend/app/api/error_responses.py) turns them, invalid requests and framework
+errors such as unknown routes into one JSON shape.
 [`UnexpectedErrorMiddleware`](../../backend/app/api/unexpected_error_middleware.py) answers
 everything else without leaking its text.

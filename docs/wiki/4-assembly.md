@@ -39,12 +39,15 @@ guess is remembered and becomes a review issue.
 ## Lines to parts (step 3)
 
 A shared staff (for example S/A) becomes two parts, or one joint part if the user chose that.
-Braced staves become one instrument part when the label names the instrument. Who splits, skips
-and names: the confirmed choice if it fits the number of staves
-([reading_choice_application.py](../../backend/app/domain/reading_choice_application.py)),
-otherwise the survey if it fits
-([survey_application.py](../../backend/app/domain/survey_application.py)), otherwise labels and
-braces alone.
+Braced staves become one instrument part when the label names the instrument.
+
+Who splits, skips and names parts:
+
+- With a confirmed choice: the choice, if it names as many staves as the first system has.
+  Otherwise labels and braces decide, and the survey is not consulted
+  ([reading_choice_application.py](../../backend/app/domain/reading_choice_application.py)).
+- Without one: the survey if it fits, otherwise labels and braces
+  ([survey_application.py](../../backend/app/domain/survey_application.py)).
 
 ## Pages to score (step 5)
 
@@ -53,8 +56,9 @@ braces alone.
 - A part that a system leaves out gets a full-measure rest there, marked as implied by the layout.
 - [`assemble_part_from_pages`](../../backend/app/domain/assembly.py) joins the pages in order and
   numbers the measures. A tie into a failed page is dropped.
-- Title, composer and date come from the pages, then are overwritten by the confirmed choice or
-  the survey ([`score_with_known_metadata`](../../backend/app/services/sheet_arrangement.py)).
+- Title, composer and date come from the pages. A confirmed choice then replaces all three, empty
+  ones included. Without a choice, the survey replaces only the ones it read
+  ([`score_with_known_metadata`](../../backend/app/services/sheet_arrangement.py)).
 
 ## Bars that do not add up (step 6)
 
