@@ -16,10 +16,12 @@ flowchart TD
     score --> corrected[Fix bars that do not add up]
 ```
 
-The first four steps are called from the end of
-[`transcribe_sheet_pages`](../../backend/app/services/sheet_transcription.py); the last two from
-`_save_first_score_version` in [worker.py](../../backend/app/services/worker.py). The glue is in
-[sheet_arrangement.py](../../backend/app/services/sheet_arrangement.py).
+The glue is in [sheet_arrangement.py](../../backend/app/services/sheet_arrangement.py). Steps 1
+to 3 are [`part_assignment_for_pages`](../../backend/app/services/sheet_arrangement.py); steps 4 to
+6 are [`score_from_read_pages`](../../backend/app/services/sheet_arrangement.py). The worker
+(`_save_first_score_version` in [worker.py](../../backend/app/services/worker.py)), the page retry
+and the evaluation all build scores this way. A page retry only differs in step 3: it keeps the
+first reading's assignment and adds the new staves.
 
 | # | In → out | Code |
 |---|---|---|
@@ -59,7 +61,7 @@ Who splits, skips and names parts:
   numbers the measures. A tie into a failed page is dropped.
 - Title, composer and date come from the pages. A confirmed choice then replaces all three, empty
   ones included. Without a choice, the survey replaces only the ones it read
-  ([`score_with_known_metadata`](../../backend/app/services/sheet_arrangement.py)).
+  ([`score_from_read_pages`](../../backend/app/services/sheet_arrangement.py)).
 
 ## Bars that do not add up (step 6)
 

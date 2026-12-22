@@ -4,7 +4,7 @@ Steps per sheet (docs/spec/modules/evaluation.md#flow):
 
 1. Read the answer key. A missing or rejected key skips the sheet, before any AI call.
 2. Prepare the pages from `sheet.pdf`, as the worker does.
-3. Read the pages with `transcribe_sheet_pages`, reusing stored AI results.
+3. Read the pages with `transcribe_whole_sheet`, reusing stored AI results.
 4. Assemble the score, compare it with the answer key part by part, check the part mapping
    of each system and count the rule check issues.
 
@@ -24,7 +24,6 @@ from app.domain.part_mapping_comparison import (
     compare_part_mapping,
     compared_systems_from_score,
 )
-from app.domain.review.pre_correction import pre_correct_bars
 from app.domain.review.rule_checks.rule_check_layer import RuleCheckLayer
 from app.domain.score.score import Score
 from app.domain.score_comparison import (
@@ -34,7 +33,6 @@ from app.domain.score_comparison import (
     compared_score_from_score,
 )
 from app.domain.uploads import PdfUnreadableError
-from app.domain.voice_assembly import assemble_score_from_voiced_pages
 from app.evaluation.answer_key import InvalidAnswerKeyError, compared_score_from_answer_key
 from app.evaluation.evaluation_set import EvaluationSheet
 from app.llm.sheet_budget import InMemorySheetBudget
@@ -42,6 +40,12 @@ from app.llm.transcription.settings import transcription_settings_from_app_setti
 from app.services.page_layout_finding import find_page_layout
 from app.services.page_preparation import page_images_from_pdf
 from app.services.review_service import rule_check_settings_from_app_settings
+from app.services.sheet_arrangement import (
+    SheetKnowledge,
+    converted_pages,
+    part_assignment_for_pages,
+    score_from_read_pages,
+)
 from app.services.sheet_transcription import (
     PageReadingCost,
     SheetPage,
@@ -49,6 +53,7 @@ from app.services.sheet_transcription import (
     SheetTranscriptionRequest,
     SheetTranscriptionResult,
     SheetTranscriptionService,
+    sheet_readability_of_pages,
 )
 
 logger = logging.getLogger(__name__)
@@ -182,7 +187,7 @@ class SheetEvaluator:
             ),
             parallel_pages=self._settings.transcription_parallel_pages,
         )
-        return await self._sheet_transcription.transcribe_sheet_pages(request=request)
+        return await self._sheet_transcription.transcribe_whole_sheet(request=request)
 
     async def _outcome_of_transcription(
         self,
@@ -192,7 +197,8 @@ class SheetEvaluator:
         answer_key: ComparedScore,
     ) -> SheetOutcome:
         """Compare a readable sheet, or fail it with the reason the worker would give."""
-        match result.readability:
+        readability = sheet_readability_of_pages(converted_pages(result.pages))
+        match readability:
             case SheetReadability.READABLE:
                 return await self._compared_sheet(sheet=sheet, result=result, answer_key=answer_key)
             case SheetReadability.ALL_PAGES_FAILED:
@@ -200,7 +206,7 @@ class SheetEvaluator:
             case SheetReadability.NO_MUSIC_FOUND:
                 failure_reason = JobFailureReason.NO_MUSIC_FOUND
             case _:
-                assert_never(result.readability)
+                assert_never(readability)
         logger.info("Sheet %s failed: %s", sheet.name, failure_reason)
         return FailedSheet(
             sheet_name=sheet.name,
@@ -218,11 +224,12 @@ class SheetEvaluator:
         answer_key: ComparedScore,
     ) -> ComparedSheet:
         """Assemble the pages, compare the score, check the part mapping and count issues."""
-        assembled_score = assemble_score_from_voiced_pages(
-            pages=result.pages, part_assignment=result.part_assignment
-        )
         # As in the app, so the comparison shows what the user gets.
-        pre_correction = pre_correct_bars(assembled_score)
+        pre_correction = score_from_read_pages(
+            result.pages,
+            part_assignment=part_assignment_for_pages(result.pages),
+            knowledge=SheetKnowledge(),
+        )
         score = pre_correction.score
         transcribed = compared_score_from_score(score)
         comparison = compare_scores(transcribed=transcribed, answer_key=answer_key)
@@ -231,7 +238,9 @@ class SheetEvaluator:
             answer_key=answer_key,
             systems=compared_systems_from_score(score),
         )
-        flagged_issue_count = await self._count_rule_check_issues(score=score, pages=result.pages)
+        flagged_issue_count = await self._count_rule_check_issues(
+            score=score, pages=converted_pages(result.pages)
+        )
         return ComparedSheet(
             sheet_name=sheet.name,
             comparison=comparison,

@@ -154,8 +154,7 @@ flowchart TD
 - If every page fails, the job goes to `failed` with reason
   `all_pages_failed`. If the pages that were read hold no measures at all
   (blank or non-music pages), it fails with `no_music_found`; the
-  transcription service checks this before assembly, which requires at least
-  one measure.
+  worker checks this before assembly, which requires at least one measure.
 - **Pages of a failed job keep their last state.** A job that fails mid-read
   can leave pages `pending` or `reading`. They are not changed: `failed` is
   final (no retry, no review). `JobResponse` still lists every page status,

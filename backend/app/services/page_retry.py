@@ -32,10 +32,9 @@ from app.domain.part_assignment import PartAssignment
 from app.domain.part_assignment_extension import extended_part_assignment
 from app.domain.reading_choice import ReadingChoice
 from app.domain.reading_choice_application import choice_for_reading
-from app.domain.review.pre_correction import pre_correct_bars, replay_keeping_decided_bars
+from app.domain.review.pre_correction import replay_keeping_decided_bars
 from app.domain.score.score import Score
 from app.domain.validation import InvalidDomainValueError
-from app.domain.voice_assembly import assemble_score_from_voiced_pages
 from app.llm.transcription.settings import (
     TranscriptionSettings,
     transcription_settings_from_app_settings,
@@ -44,9 +43,7 @@ from app.services.job_survey import load_sheet_knowledge
 from app.services.job_transcription_progress import ModelTokenLimit, PageRetryTokenBudget
 from app.services.sheet_arrangement import (
     ReadSheetPage,
-    SheetKnowledge,
-    converted_pages,
-    score_with_known_metadata,
+    score_from_read_pages,
     staff_readings_of_pages,
 )
 from app.services.sheet_transcription import (
@@ -196,12 +193,9 @@ class PageRetryRunner:
         part_assignment = extended_part_assignment(
             first_assignment=first_assignment, readings=staff_readings_of_pages(pages)
         )
-        score = assemble_score_from_voiced_pages(
-            pages=converted_pages(pages),
-            part_assignment=part_assignment,
-        )
-        score = score_with_known_metadata(score=score, knowledge=knowledge)
-        score = pre_correct_bars(score).score
+        score = score_from_read_pages(
+            pages, part_assignment=part_assignment, knowledge=knowledge
+        ).score
         return _RetriedSheet(score=score, part_assignment=part_assignment)
 
     def _load_other_pages(
@@ -274,8 +268,7 @@ class PageRetryRunner:
             settings=settings,
             budget=budget,
             progress=IgnorePageProgress(),
-            knowledge=SheetKnowledge(choice=reading_choice),
-            rereads_unfitting_choice=False,
+            reading_choice=reading_choice,
         )
         reading = self._sheet_transcription.transcribe_sheet_pages(request=request)
         result = self._event_loop_runner.run(reading)
@@ -285,7 +278,7 @@ class PageRetryRunner:
             claimed_page.page_number,
             result.tokens_used,
         )
-        return result.read_pages[0]
+        return result.pages[0]
 
     def _save_retried_score(self, *, page: PageKey, retried_sheet: _RetriedSheet) -> None:
         """Replay the accepted fixes and save the next version, all in one transaction.

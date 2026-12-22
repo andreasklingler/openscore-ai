@@ -14,8 +14,11 @@ flowchart TD
 ## Entry point
 
 The worker builds a [`SheetTranscriptionRequest`](../../backend/app/services/sheet_transcription.py)
-and calls [`SheetTranscriptionService.transcribe_sheet_pages`](../../backend/app/services/sheet_transcription.py).
-The evaluation runner and page retry use the same service.
+and calls [`SheetTranscriptionService.transcribe_whole_sheet`](../../backend/app/services/sheet_transcription.py),
+as the evaluation runner does. It reads every page, and reads them again if the confirmed choice
+turns out not to fit. A page retry reads its one page with
+[`transcribe_sheet_pages`](../../backend/app/services/sheet_transcription.py). The service only
+reads; [step 4](4-assembly.md) turns the read pages into the score.
 
 - Up to 3 pages are read at once ([`PageReadingTurns`](../../backend/app/services/parallel_page_reading.py)).
   Two identical page images are never read at the same time, so the second one uses the stored answer.

@@ -29,7 +29,7 @@ flowchart TD
 
 | Part | Job | Knows about |
 |---|---|---|
-| Transcription service | per page: look up a stored result or run the stage, store new results; assign the staves to parts and convert; say whether the sheet is readable. The caller (worker, evaluation runner) assembles | stage, storage |
+| Transcription service | per page: look up a stored result or run the stage, store new results. It only reads; the caller (worker, page retry, evaluation runner) builds the score with `score_from_read_pages` | stage, storage |
 | Transcription stage | build the request from the versioned prompt; validate the output | client, stage call, output schema |
 | LLM client interface | one attempt of one call for any provider, with a timeout; reports usage | nothing music-specific |
 | OpenAI provider | the only place that imports the OpenAI SDK | client interface |
@@ -485,8 +485,8 @@ flowchart TD
     staff's height from the stored layout comes with the check for padded
     measures (WP48). Until then, the low-confidence check flags them;
   - sets `Provenance.system_number` on every measure and event.
-- The worker, the page retry and the evaluation runner assemble with
-  `assemble_score_from_voiced_pages`, see
+- The worker, the page retry and the evaluation runner build the score with
+  `score_from_read_pages` (`services/sheet_arrangement.py`), see
   [assembly of voices into parts](#assembly-of-voices-into-parts-v3).
 - The service turns every `FailedPage` into a page-level `ReviewIssue` that
   points at the page number. Retrying the page re-runs assembly and replays
@@ -540,7 +540,7 @@ the pages of the conversion above and the sheet's
 [part assignment](layout.md#parts-from-the-lines-v3). Pages are converted once
 all of them are read, because a staff's clef and label can come from another
 page (`services/sheet_arrangement.py`). The worker, the page
-retry and the evaluation runner use it.
+retry and the evaluation runner reach it through `score_from_read_pages`.
 
 - This is the only place that gives ids their part. A voice's event ids name
   the part and voice line the assignment gives it, so a split staff's voice 1
