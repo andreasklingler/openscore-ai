@@ -4,7 +4,11 @@ from app.domain.pages import PageMeasure
 from app.domain.score.events import Chord, Note, notes_and_rests_of_event
 from app.domain.score.pitch import Step
 from app.llm.transcription.voiced_page_conversion import multi_staff_page_from_voiced_output
-from tests.unit.llm.transcription.sample_outputs import JsonObject, sample_rest_output
+from tests.unit.llm.transcription.sample_outputs import (
+    JsonObject,
+    sample_note_output,
+    sample_rest_output,
+)
 from tests.unit.llm.transcription.sample_voiced_outputs import (
     sample_chord_note_output,
     sample_chord_output,
@@ -106,3 +110,19 @@ def test_chord_note_keeps_its_tie_and_alternatives() -> None:
     assert isinstance(lowest_note, Note)
     assert lowest_note.tied_to_next
     assert len(lowest_note.provenance.alternative_readings) == 1
+
+
+def test_note_with_two_stems_is_a_note_of_its_own_in_each_voice() -> None:
+    shared_note = sample_note_output()
+    voices = [
+        sample_voice_output(voice_number=1, events=[shared_note]),
+        sample_voice_output(voice_number=2, events=[shared_note]),
+    ]
+
+    (measure,) = converted_measures(measures=[sample_voiced_measure_output(voices=voices)])
+
+    upper_event, lower_event = (voice.events[0] for voice in measure.voices)
+    assert isinstance(upper_event, Note)
+    assert isinstance(lower_event, Note)
+    assert upper_event.pitch == lower_event.pitch
+    assert upper_event.element_id != lower_event.element_id
