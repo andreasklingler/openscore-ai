@@ -126,7 +126,7 @@ organ on a grand staff).
 |---|---|---|
 | `printed_label` | "Sopran Alt", "S. A.", "Orgel", none | as written, if anything |
 | `performers` | one or two entries, each with `performer_kind` (`voice`, `instrument`, `unknown`), `voice_type` (`soprano`, the existing `VoiceType`) or `instrument` (new StrEnum `Instrument`: common choir and orchestra instruments, piano, organ, `other`) | two entries for a shared staff such as S/A, upper voice first; no `voice_type` for a voice that is none of the four, such as a baritone |
-| `brace_group` | the same number on both piano staves | staves of one keyboard part |
+| `brace_group` | the same number on staves joined by a curly brace | a piano or organ, or in handwritten choir scores voice staves; one part only with evidence (see below) |
 | `is_pedal` | true for an organ pedal staff | a bass-clef staff labelled "Ped." or sitting right below an organ brace group; it joins that group |
 | `clef` | `treble` | what the AI sees at the first system; none when missing, unclear or another clef (percussion) |
 | `confidence` | 0 to 1 | low when guessed without a label |
@@ -138,19 +138,26 @@ organ on a grand staff).
   staff's performers, change voice or instrument, skip a staff, and for a
   shared staff choose **split** (two parts, e.g. Soprano and Alto; the
   default) or **joint** (one part "S/A" with two voices). A brace group
-  becomes one part (piano, organ) unless the user splits it. Split, joint
+  is offered as one keyboard part (piano, organ) when a staff label names an
+  instrument or the survey's performers for the group are all instruments,
+  else as separate staves; the user can change either way. Split, joint
   and keyboard groups need the v3 reading of shared staves and grand
   staves; before v3 the confirm step offers names and skipping only.
-- **Brace, not bracket.** Only a curly brace (keyboard) makes a brace group;
+- **Brace, not bracket.** Only a curly brace makes a brace group (a keyboard,
+  or voice staves in handwritten choir scores);
   a square bracket joining choir staves does not. An organ pedal staff
   outside the brace joins the group when the survey labels it as pedal.
 - **Before v3** (packages 50 to 60): a staff with two performers becomes one
   part named after both ("Soprano/Alto"), with `voice_type` unset; each
-  staff of a brace group stays its own part with `instrument` set (for
-  example "Piano 1", "Piano 2"). The survey is used when its **staff count**
+  staff of a brace group stays its own part and takes `voice_type` or
+  `instrument` from its performers like any other staff (for example
+  "Piano 1", "Piano 2"). The survey is used when its **staff count**
   equals the layout's staves per system.
 - **After v3** (package 61): without a confirmed choice, the defaults apply
-  through the same path: shared staves split, brace groups as one part.
+  through the same path: shared staves split, a brace group as one part
+  only when a staff label names an instrument. With the confirm step, it
+  is also pre-filled as one part when the survey's performers for the group
+  are all instruments.
 - The `Score` takes it as two new optional fields, `Part.voice_type` and
   `Part.instrument` (additive, at most one of them set). The voice range
   check uses `Part.voice_type` when it is set (for a joint part from v3, the
