@@ -12,7 +12,7 @@ from typing import assert_never
 
 from app.domain.assembly import PartIdentity
 from app.domain.measure_columns import MeasureColumn, measure_id_in_column
-from app.domain.pages import MultiStaffPage, PageMeasure
+from app.domain.pages import MultiStaffPage, PageMeasure, PageMetadata
 from app.domain.part_assignment import (
     AssignedVoice,
     PartAssignment,
@@ -27,14 +27,13 @@ from app.domain.score.pitch import semitones_above_c0
 from app.domain.score.provenance import FIRST_PAGE_NUMBER
 from app.domain.score.signatures import FIRST_STAFF_NUMBER
 from app.domain.validation import InvalidDomainValueError
+from app.llm.output_model import printed_text_or_none
 from app.llm.transcription.measure_column_layout import (
     ReadPage,
     ReadStaff,
     page_systems_from_read_page,
     read_staff_from_output,
 )
-from app.llm.transcription.multi_staff_output_schema import staff_outputs_by_system
-from app.llm.transcription.multi_staff_page_conversion import page_metadata_from_output
 from app.llm.transcription.output_schema import NoteOutput, RestOutput
 from app.llm.transcription.page_conversion import (
     FIRST_NUMBER_ON_PAGE,
@@ -46,6 +45,7 @@ from app.llm.transcription.page_conversion import (
     page_measure_with_voices,
     pitch_from_text,
 )
+from app.llm.transcription.staff_output_schema import PageMetadataOutput, staff_outputs_by_system
 from app.llm.transcription.voiced_output_schema import (
     ChordOutput,
     VoicedEventOutput,
@@ -208,7 +208,7 @@ def multi_staff_page_from_voiced_output(
     )
     return MultiStaffPage(
         page_number=page_number,
-        metadata=page_metadata_from_output(output=output),
+        metadata=_page_metadata_from_output(output=output),
         systems=page_systems_from_read_page(
             read_page=read_page,
             convert_measure=_AssignedMeasureConverter(staff_voices=staff_voices),
@@ -322,3 +322,12 @@ def _chord_from_output(
         )
     )
     return Chord(notes=notes)
+
+
+def _page_metadata_from_output(*, output: PageMetadataOutput) -> PageMetadata:
+    """Take the title, composer and date printed on the page."""
+    return PageMetadata(
+        title=printed_text_or_none(output.title),
+        composer=printed_text_or_none(output.composer),
+        date_text=printed_text_or_none(output.date_text),
+    )

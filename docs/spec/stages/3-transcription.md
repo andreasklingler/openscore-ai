@@ -69,7 +69,8 @@ flowchart TD
 
 ## Assemble pages
 
-- Staff k of every system belongs to part k
+- Each staff is mapped to its part or parts by labels, clefs, braces and the
+  previous system, or by your confirmed choice
   ([part assignment](../modules/layout.md#part-assignment)).
 - Measure numbers continue across pages.
 - Ties carry over page breaks.

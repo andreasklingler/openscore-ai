@@ -16,7 +16,7 @@ flowchart TD
     stage[Transcription stage<br/>llm/transcription/]
     client[LLM client interface<br/>llm/client.py]
     openai[OpenAI provider<br/>llm/providers/]
-    assembly[Page assembly<br/>domain/multi_part_assembly.py,<br/>assembly.py]
+    assembly[Page assembly<br/>domain/voice_assembly.py,<br/>assembly.py]
 
     caller[Worker or<br/>evaluation runner]
 
@@ -184,59 +184,11 @@ flowchart LR
 ## Output schema
 
 What the AI returns for one page: compact JSON, validated by Pydantic
-(`MultiStaffPageOutput` in `llm/transcription/multi_staff_output_schema.py`).
-The measures are grouped by staff. The schema version
-(`MULTI_STAFF_SCHEMA_VERSION`, now 3) is a constant in our code, attached when
-storing, never asked from the AI. Versions 1 and 2 held one melody line per page.
-
-```mermaid
-classDiagram
-    class MultiStaffPageOutput {
-        title?
-        composer?
-        date_text?
-        staves
-    }
-    class StaffOutput {
-        system_number
-        staff_number
-        part_label?
-        measures
-    }
-    class MeasureOutput {
-        printed_number?
-        time_signature?
-        key_signature?
-        clef?
-        multi_measure_rest_count?
-        box
-        confidence
-        events
-    }
-    class NoteOutput {
-        kind = note
-        pitch
-        note_value
-        dots
-        tied_to_next
-        box
-        confidence
-        alternatives
-    }
-    class RestOutput {
-        kind = rest
-        note_value
-        dots
-        is_full_measure
-        box
-        confidence
-        alternatives
-    }
-    MultiStaffPageOutput *-- StaffOutput
-    StaffOutput *-- MeasureOutput
-    MeasureOutput *-- NoteOutput
-    MeasureOutput *-- RestOutput
-```
+(`VoicedPageOutput`, [schema version 4](#output-schema-version-4-voices-and-chords)).
+The measures are grouped by staff. The schema version is a constant in our code,
+attached when storing, never asked from the AI. Versions 1 to 3 held one voice
+per staff. The staff and page fields are in
+`llm/transcription/staff_output_schema.py`:
 
 | Page and staff field | Type and rule |
 |---|---|
@@ -266,10 +218,8 @@ The measures, notes and rests (`llm/transcription/output_schema.py`):
 - Every staff position (system, staff) is listed once, and systems and the
   staves of each system are numbered 1, 2, ... without gaps; the order in the
   list doesn't matter. Anything else is invalid output.
-- Staff counts may differ between systems; part assignment reports that
-  ([layout module](layout.md#part-assignment)).
-- Each staff has one voice. Several voices on a staff and chords are
-  [schema version 4](#output-schema-version-4-voices-and-chords).
+- Staff counts may differ between systems; the
+  [mapping per system](layout.md#mapping-per-system-v3) handles that.
 - The schema stays compatible with OpenAI's strict mode: no extra properties,
   every field required (optional values are nullable), unions as plain
   `anyOf` with `kind` (no discriminated `oneOf`), and regexes without Python
@@ -280,8 +230,8 @@ The measures, notes and rests (`llm/transcription/output_schema.py`):
 The app reads with this version since the v3 switch (WP72). Stored answers and the
 stored-result key (`multi_staff_cache_key`) use it.
 `VoicedPageOutput` (`llm/transcription/voiced_output_schema.py`,
-`VOICED_SCHEMA_VERSION = 4`) has the page and staff fields of version 3. A
-measure holds `voices` instead of `events`:
+`VOICED_SCHEMA_VERSION = 4`) has the page and staff fields above. A
+measure holds `voices`, each with its events:
 
 ```mermaid
 classDiagram
@@ -322,10 +272,9 @@ classDiagram
 
 - A multi-measure rest holds one voice with one full-measure rest.
 - `multi_staff_page_from_voiced_output` (`voiced_page_conversion.py`) converts
-  like version 3, with events in their voice (`P1-pg3-m2-v2-e1`) and chord
-  notes numbered from the lowest up (`P1-pg3-m2-v1-e1-n1`). A measure without
-  voices gets an empty voice 1. Both versions share the measure columns and
-  padding (`measure_column_layout.py`).
+  events in their voice (`P1-pg3-m2-v2-e1`) and chord notes numbered from the
+  lowest up (`P1-pg3-m2-v1-e1-n1`). A measure without voices gets an empty
+  voice 1. Measure columns and padding are in `measure_column_layout.py`.
 - `staff_readings_from_output` (`voiced_staff_readings.py`) gives one
   `StaffReading` (`domain/staff_readings.py`) per staff of a page: position,
   printed part label, first clef printed on the staff, `measure_count` (rests and
@@ -337,7 +286,7 @@ classDiagram
 
 ## Prompt
 
-`llm/prompts/transcription/v3.md` (v1 and v2 are kept for the provenance of
+`llm/prompts/transcription/v4.md` (v1 to v3 are kept for the provenance of
 stored results). It tells the model to:
 
 - read only what is on the page, staff by staff, measure by measure;
@@ -360,9 +309,9 @@ stored results). It tells the model to:
 ```mermaid
 flowchart LR
     layout[/PageLayout<br/>or none/]
-    hint[layout_hint_from_page_layout]
-    prompt[/Prompt file v3/]
-    request[multi_staff_llm_request_for_page]
+    hint[voiced_layout_hint_from_page_layout]
+    prompt[/Prompt file v4/]
+    request[voiced_llm_request_for_page]
     key[multi_staff_cache_key]
 
     layout --> hint
@@ -390,11 +339,10 @@ model must fill exactly these:
 - Without a layout, or with one that has no system, there is no hint and the
   model finds the systems and staves itself.
 
-### Prompt v4: two voices per staff
+### Two voices per staff
 
-`llm/prompts/transcription/v4.md` goes with schema version 4 and is the prompt the
-app sends. `voiced_llm_request_for_page`
-(`llm/transcription/voiced_request.py`) builds the call. On top of v3 it asks:
+`voiced_llm_request_for_page` (`llm/transcription/voiced_request.py`) builds the
+call with schema version 4. The prompt also asks:
 
 - for both voices of a staff, told apart by stem direction (up: voice 1, down:
   voice 2), each filling its measure;
@@ -409,20 +357,20 @@ app sends. `voiced_llm_request_for_page`
 - to read the staves of a piano or organ side by side, returning each by
   itself.
 
-Its layout hint also names braced staves:
+The layout hint also names braced staves:
 `- System 1: 3 staves, staves 2 to 3 joined by a brace`
 (`voiced_layout_hint_from_page_layout`). The stored-result key hashes this hint
 (`voiced_layout_hint_hash`).
 
 ## What is stored
 
-`StoredTranscription`: the validated `MultiStaffPageOutput`, its schema
+`StoredTranscription`: the validated `VoicedPageOutput`, its schema
 version and the `LlmCallProvenance`, under a `TranscriptionCacheKey` (image
 hash, provider, model, temperature, prompt version, schema version, reasoning
 effort, layout hint hash). We store
 the AI output, not our converted page, so a bug fix in the conversion never
 needs a new paid call. Storage keeps the output as JSON text; the transcription
-service reads it back with `MultiStaffPageOutput.model_validate_json`, so
+service reads it back with `VoicedPageOutput.model_validate_json`, so
 `storage/` never imports `llm/`.
 
 - `TranscriptionCacheKey` and `TranscriptionRecord` (key, output JSON text, call
@@ -448,13 +396,15 @@ service reads it back with `MultiStaffPageOutput.model_validate_json`, so
 ```mermaid
 flowchart TD
     stored[/StoredTranscription/]
-    convert[multi_staff_page_from_ai_output]
+    convert[multi_staff_page_from_voiced_output]
     result[/MultiStaffPage or FailedPage/]
-    assign[Assign staves to parts]
-    assemble[Assemble one part<br/>after the other]
+    assign[/PartAssignment/]
+    assemble[assemble_score_from_voiced_pages]
     score[/Score/]
 
-    stored --> convert --> result --> assign --> assemble --> score
+    stored --> convert --> result --> assemble --> score
+    assign --> convert
+    assign --> assemble
 ```
 
 - `MultiStaffPage` (`domain/pages.py`): `systems` from the top, each a
@@ -462,19 +412,14 @@ flowchart TD
   plus `PageMetadata` (title, composer, date text; blank text counts as not
   printed). A measure is a `PageMeasure` (a `Measure` without its index).
   `FailedPage`: `page_number` and the reason.
-- `multi_staff_page_from_ai_output(output, page_number)`
-  (`llm/transcription/multi_staff_page_conversion.py`) lives in
-  `llm/transcription/`, because it knows both the AI schema and the score
-  model. It:
-  - puts all events of a staff into `Voice(voice_number=1, staff_number=1)` of
-    its part, and maps the printed clef to `StaffClef(staff_number=1, ...)`;
+- The conversion lives in `llm/transcription/`, because it knows both the AI
+  schema and the score model. It:
+  - maps a printed clef to `StaffClef(staff_number=1, ...)`;
   - turns a multi-measure rest of N measures into N measures, each with one
     full-measure rest, before counting; the first keeps the printed number,
     signatures and clef, all keep the rest's box and confidence. It happens
     here, not in assembly, because element ids and boxes come from the page.
     The export writes N whole-bar rests, not one multi-measure rest sign;
-  - gives staff k of every system the part id `Pk` (v2: part k is the k-th
-    staff of every system);
   - assigns element ids from the page, not from the running index:
     `P1-pg3-m2-v1-e4` is part 1, page 3, second measure on that page,
     voice 1, fourth event. Retrying one page never changes ids on others;
@@ -492,8 +437,7 @@ flowchart TD
   - sets `Provenance.system_number` on every measure and event.
 - The worker, the page retry and the evaluation runner assemble with
   `assemble_score_from_voiced_pages`, see
-  [assembly of voices into parts](#assembly-of-voices-into-parts-v3). The v2 path
-  (`multi_staff_page_from_ai_output`, assembly by position) is no longer used.
+  [assembly of voices into parts](#assembly-of-voices-into-parts-v3).
 - The service turns every `FailedPage` into a page-level `ReviewIssue` that
   points at the page number. Retrying the page re-runs assembly and replays
   the accepted fixes (see [review](review.md#retrying-a-page)); indexes after
@@ -517,57 +461,32 @@ all of them are read, because the assignment needs the whole sheet
   staff numbers have no gaps. They never reach a score.
 - A staff, or a voice with events, without a part is rejected.
 
-### Assembly with several parts
+### Joining one part
 
-```mermaid
-flowchart TD
-    pages[/MultiStaffPages and FailedPages/]
-    assignment[/PartAssignment/]
-    take[Take each part's measures<br/>out of every page]
-    fill[Fill systems without<br/>a staff for the part]
-    join[assemble_part_from_pages<br/>once per part]
-    metadata[score_metadata_from_page_output]
-    score[/Score/]
+`assemble_part_from_pages` (`domain/assembly.py`) joins one part's measures on
+every page into a `Part`. It:
 
-    pages --> take
-    assignment --> take
-    take --> fill --> join --> score
-    pages --> metadata --> score
-```
+- rejects two pages with the same page number;
+- orders pages by page number and skips `FailedPage`s;
+- gives measures a running `index` across the remaining pages;
+- keeps ties that run over a page break (`tied_to_next` is copied as read);
+- when the page directly after a page is a `FailedPage`, sets `tied_to_next`
+  to false on the last event of each voice line on that page, because the
+  tie's target is unknown. A page retry assembles again from the stored pages,
+  so the tie comes back once the gap is filled;
+- copies signatures only where printed. Conflicts stay for
+  [rule checks](../stages/4-rule-checks.md).
 
-- **One part at a time.** One part's measures on a page are a
-  `TranscribedPage`. `assemble_part_from_pages` (`domain/assembly.py`) joins
-  them into a `Part`. It:
-  - rejects two pages with the same page number;
-  - orders pages by page number and skips `FailedPage`s;
-  - gives measures a running `index` across the remaining pages;
-  - keeps ties that run over a page break (`tied_to_next` is copied as read);
-  - when the page directly after a page is a `FailedPage`, sets `tied_to_next`
-    to false on the last event of each voice line on that page, because the
-    tie's target is unknown. A page retry assembles again from the stored
-    pages, so the tie comes back once the gap is filled;
-  - copies signatures only where printed. Conflicts stay for
-    [rule checks](../stages/4-rule-checks.md).
-- **Same indexes.** Every part gets one measure per column of the read pages,
-  so an index is the same moment in all parts.
-- **A system without a staff for a part** fills that part with the same empty
-  measures as page conversion's padding (`padded_page_measure` in
-  `domain/measure_columns.py`): `origin = padded`, confidence 0, id from the
-  column (`P4-pg3-m5`), box around the column on the staves that are there.
-  Read measures keep the ids of page conversion (staff k is `Pk`), so this
-  only works while such a system is assigned by position. Mapping by label
-  (v3) must first settle the ids, or a filled measure can get the id of a
-  read one.
-- **The assignment is an argument** of `assemble_score_from_multi_staff_pages`,
-  so assembly does not depend on how staves are mapped (by labels in v3). A
-  staff without an assigned part raises `InvalidDomainValueError`, so read music
-  is never dropped silently. So do two staves of one system in the same part.
-- **Metadata.** `score_metadata_from_page_output` takes title, composer and
-  date each from the lowest read page that prints that field, so they can come
-  from different pages.
-- `NoMeasuresToAssembleError` is raised when no page holds a measure. The worker
-  checks for all pages failed and no music found first, so this only marks a
-  caller bug.
+Every part gets one measure per column of the read pages, so an index is the
+same moment in all parts.
+
+**Metadata.** `score_metadata_from_page_output` (`domain/score_metadata.py`)
+takes title, composer and date each from the lowest read page that prints that
+field, so they can come from different pages.
+
+`NoMeasuresToAssembleError` is raised when no page holds a measure. The worker
+checks for all pages failed and no music found first, so this only marks a
+caller bug.
 
 ### Assembly of voices into parts (v3)
 
@@ -590,7 +509,7 @@ retry and the evaluation runner use it.
 - Staves merged into one measure count as read if any of them was read, with
   the lowest confidence, so a padded staff shows only by its confidence 0.
 - The two parts of a split staff name each other in `shares_staff_with`.
-- Parts are then joined page by page as in v2, so ties follow each voice line.
+- Parts are then joined page by page, so ties follow each voice line.
 
 ## Errors
 

@@ -16,7 +16,6 @@ from app.llm.errors import (
     SheetBudgetExceededError,
     TransientLlmError,
 )
-from app.llm.transcription.multi_staff_page_conversion import multi_staff_page_from_ai_output
 from app.llm.transcription.settings import TranscriptionSettings
 from app.llm.transcription.sheet_budget import InMemorySheetBudget
 from app.services.sheet_transcription import (
@@ -29,7 +28,11 @@ from app.services.sheet_transcription import (
     page_failure_reason_for_error,
     sheet_readability_of_pages,
 )
-from tests.unit.llm.transcription.sample_outputs import sample_one_note_page, validated
+from tests.unit.llm.transcription.sample_outputs import (
+    page_from_output,
+    sample_one_note_page,
+    validated,
+)
 
 JOB_ID = JobId(UUID("12345678-1234-5678-1234-567812345678"))
 SETTINGS = TranscriptionSettings(
@@ -43,7 +46,7 @@ SETTINGS = TranscriptionSettings(
 
 
 def page_with_music(*, page_number: int) -> MultiStaffPage:
-    return multi_staff_page_from_ai_output(
+    return page_from_output(
         output=validated(sample_one_note_page()),
         page_number=page_number,
     )

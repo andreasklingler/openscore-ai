@@ -76,7 +76,7 @@ The [score model](../modules/score-model.md) already has most of this.
   not the staff's place in the system: in v2, read measures get `Pk` from
   staff *k* while measures filled by assembly get the assigned part's id, so
   label mapping alone would give a filled measure the id of a read one
-  ([assembly with several parts](../modules/transcription.md#assembly-with-several-parts)).
+  ([assembly of voices into parts](../modules/transcription.md#assembly-of-voices-into-parts-v3)).
   v3 decides where ids get their part before mapping by label (see Open).
 - **Grand staves.** The layout detects curly braces (see the
   [layout module](../modules/layout.md#how-braces-are-found)) and marks brace groups; the

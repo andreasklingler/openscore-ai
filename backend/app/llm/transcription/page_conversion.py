@@ -1,7 +1,7 @@
 """Turn the AI's measures, notes and rests into those of the score model.
 
-`multi_staff_page_conversion.py` and `voiced_page_conversion.py` build whole pages from these
-conversions. They live in `llm/transcription/`, because they know both the AI schema and the
+`voiced_page_conversion.py` builds whole pages from these conversions.
+They live in `llm/transcription/`, because they know both the AI schema and the
 score model (see conversion and assembly in docs/spec/modules/transcription.md). Pure, without
 I/O.
 
@@ -17,9 +17,9 @@ from typing import assert_never
 
 from app.domain.pages import PageMeasure
 from app.domain.score.duration import Duration
-from app.domain.score.element_id import ElementId, element_id_from_text
+from app.domain.score.element_id import ElementId
 from app.domain.score.events import Event, Note, Rest
-from app.domain.score.measure import FIRST_VOICE_NUMBER, Voice
+from app.domain.score.measure import Voice
 from app.domain.score.pitch import Pitch, Step
 from app.domain.score.provenance import (
     AlternativeReading,
@@ -39,7 +39,6 @@ from app.llm.transcription.output_schema import (
     AlternativeOutput,
     BoundingBoxOutput,
     EventOutput,
-    MeasureOutput,
     NoteAlternativeOutput,
     NoteOutput,
     PrintedMeasureOutput,
@@ -116,16 +115,6 @@ def measures_standing_for[MeasureT: PrintedMeasureOutput](
     return (first_measure, *following_measures)
 
 
-def page_measure_from_output(
-    *, measure_output: MeasureOutput, measure_on_page: MeasureOnPage
-) -> PageMeasure:
-    """Convert one measure, with its signatures, clef and events."""
-    events = events_from_output(measure_output=measure_output, measure_on_page=measure_on_page)
-    voice = Voice(voice_number=FIRST_VOICE_NUMBER, staff_number=FIRST_STAFF_NUMBER, events=events)
-    contents = MeasureContents(voices=(voice,), measure_on_page=measure_on_page)
-    return page_measure_with_voices(measure_output=measure_output, contents=contents)
-
-
 def page_measure_with_voices(
     *, measure_output: PrintedMeasureOutput, contents: MeasureContents
 ) -> PageMeasure:
@@ -146,25 +135,6 @@ def page_measure_with_voices(
         voices=contents.voices,
         provenance=provenance,
     )
-
-
-def events_from_output(
-    *, measure_output: MeasureOutput, measure_on_page: MeasureOnPage
-) -> tuple[Event, ...]:
-    """Convert the events of one measure, giving each its id in voice 1."""
-    events: list[Event] = []
-    for event_number, event_output in enumerate(measure_output.events, start=FIRST_NUMBER_ON_PAGE):
-        event_id = element_id_from_text(
-            f"{measure_on_page.element_id}-v{FIRST_VOICE_NUMBER}-e{event_number}"
-        )
-        provenance = event_provenance_from_output(
-            event_output=event_output, measure_on_page=measure_on_page
-        )
-        event = event_from_output(
-            event_output=event_output, event_id=event_id, provenance=provenance
-        )
-        events.append(event)
-    return tuple(events)
 
 
 def event_from_output(
