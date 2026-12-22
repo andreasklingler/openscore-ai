@@ -66,7 +66,7 @@ the image hashes, which would make stored AI results miss and cost new calls.
 - `JobFailureReason`: pdf_unreadable, all_pages_failed, no_music_found,
   internal_error.
 - Repositories return the domain dataclasses `Job` and `JobPage` (in
-  `domain/jobs.py`, with `JobId`, a `NewType` of `UUID`). A job has a failure
+  `domain/jobs/job.py`, with `JobId`, a `NewType` of `UUID`). A job has a failure
   reason exactly when it is `failed`, and so does a page.
 - **Tokens used** per job are added after every AI attempt, failed ones too, so
   the sheet budget holds across crashes and retries.

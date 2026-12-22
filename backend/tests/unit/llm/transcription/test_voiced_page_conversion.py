@@ -1,8 +1,8 @@
 from pydantic import JsonValue
 
-from app.domain.pages import PageMeasure
 from app.domain.score.events import Chord, Note, notes_and_rests_of_event
 from app.domain.score.pitch import Step
+from app.domain.sheet.pages import PageMeasure
 from app.llm.transcription.voiced_output_schema import VoicedPageOutput
 from app.llm.transcription.voiced_page_conversion import multi_staff_page_from_voiced_output
 from tests.unit.llm.transcription.sample_outputs import (

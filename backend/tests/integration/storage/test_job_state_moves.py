@@ -4,7 +4,7 @@ from uuid import UUID
 import pytest
 from sqlalchemy.orm import Session
 
-from app.domain.jobs import JobId, JobNotFoundError, JobState, JobStateConflictError
+from app.domain.jobs.job import JobId, JobNotFoundError, JobState, JobStateConflictError
 from app.storage.job_repository import JobRepository, NewJob
 
 NEW_JOB = NewJob(upload_file_name="etude.pdf", pdf_sha256="a" * 64)

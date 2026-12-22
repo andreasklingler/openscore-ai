@@ -11,18 +11,18 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.api.jobs import JobResponse, job_response_from_job_with_pages
 from app.core.config import ModelPrice
 from app.domain.errors import ErrorCode, OpenScoreError
-from app.domain.jobs import JobId
-from app.domain.pages import PageMetadata
-from app.domain.reading_choice import PerformerChoice, ReadingChoice, ReadingStaffChoice
+from app.domain.jobs.job import JobId
+from app.domain.parts.staff_layout_choice import StaffSharing
 from app.domain.score.instrument import Instrument
 from app.domain.score.voice_type import VoiceType
-from app.domain.sheet_survey import (
+from app.domain.sheet.pages import PageMetadata
+from app.domain.sheet.reading_choice import PerformerChoice, ReadingChoice, ReadingStaffChoice
+from app.domain.sheet.sheet_survey import (
     ALLOWED_PERFORMERS_PER_STAFF,
     LyricsLanguage,
     PerformerKind,
     SurveyStaff,
 )
-from app.domain.staff_layout_choice import StaffSharing
 from app.domain.validation import InvalidDomainValueError
 from app.services.job_service import JobService
 from app.services.reading_choice_service import ReadingChoiceService, SurveyedSheet

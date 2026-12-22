@@ -6,7 +6,8 @@ from app.api.review import (
     review_issue_response_from_issue,
     review_state_response_from_review_state,
 )
-from app.domain.jobs import JobState
+from app.domain.jobs.job import JobState
+from app.domain.jobs.score_versions import ScoreVersion
 from app.domain.review.edits import ReplaceEvent
 from app.domain.review.issue_id import issue_id_for_element, issue_id_for_score
 from app.domain.review.issues import IssueLevel, ReviewIssue, SuggestedFix
@@ -14,7 +15,6 @@ from app.domain.review.page_issues import transcription_failed_issue
 from app.domain.score.element_id import element_id_from_text
 from app.domain.score.provenance import RestReading
 from app.domain.score.score_position import ScorePosition
-from app.domain.score_versions import ScoreVersion
 from app.services.review_service import ReviewState
 from tests.sample_scores import WHOLE, score_with_every_field, score_with_v2_fields
 

@@ -27,7 +27,7 @@ evaluation run.
   found the same way, without AI ([A2](assumptions.md)). Pixel work lives in
   `app/imaging/`, the typed `PageLayout`, `SystemLayout`, `StaffLayout` and
   `BarLinePosition` (boxes relative to the page, like `BoundingBox`) in
-  `app/domain/layout.py`. The layout of each page is **stored with the
+  `app/domain/sheet/layout.py`. The layout of each page is **stored with the
   page**, so checks can read it on every review run.
 - **Every system shows every part, one staff each.** Part *k* is the *k*-th
   staff of every system. Names come from the first system's labels
@@ -85,9 +85,9 @@ flowchart TD
 | # | Package | Implements | Needs |
 |---|---|---|---|
 | 26 | **Evaluation runner** (the v1 package, not built yet): command-line run over the evaluation set, rule checks, report | [evaluation module](../modules/evaluation.md) | none (14, 17, 18 merged) |
-| 31 | **Systems on a page**: `app/domain/layout.py` types; `page_layout_from_staves` groups the staves of `find_staves` into systems (a bar line joining staves, else a gap larger than the usual gap between staves); tests on synthetic pages; creates the module page `docs/spec/modules/layout.md`, which 32, 35 and 47 extend | [new model levels](pipeline.md#new-model-levels), [A2](assumptions.md) | none |
+| 31 | **Systems on a page**: `app/domain/sheet/layout.py` types; `page_layout_from_staves` groups the staves of `find_staves` into systems (a bar line joining staves, else a gap larger than the usual gap between staves); tests on synthetic pages; creates the module page `docs/spec/modules/layout.md`, which 32, 35 and 47 extend | [new model levels](pipeline.md#new-model-levels), [A2](assumptions.md) | none |
 | 32 | **Bar lines**: bar line positions per staff (vertical strokes the height of a staff, joined across a system where drawn so); `BarLinePosition`; measure count per staff | layout module page (from 31) | 31 |
-| 33 | **Multi-staff output**: output schema version 3 (`staves`: system number, staff number in the system, printed part label, measures; nullable `title`, `composer`, `date_text`); new page type `MultiStaffPage` in `domain/pages.py`; `multi_staff_page_from_ai_output` with padding and column numbering; `require_ai_output_converts` for v3; built beside the v1 path, not live | [transcription module](../modules/transcription.md#output-schema) | 43 |
+| 33 | **Multi-staff output**: output schema version 3 (`staves`: system number, staff number in the system, printed part label, measures; nullable `title`, `composer`, `date_text`); new page type `MultiStaffPage` in `domain/sheet/pages.py`; `multi_staff_page_from_ai_output` with padding and column numbering; `require_ai_output_converts` for v3; built beside the v1 path, not live | [transcription module](../modules/transcription.md#output-schema) | 43 |
 | 34 | **Prompt with layout**: prompt `transcription/v3`; `PageTranscriptionRequest` gains an optional `PageLayout`; the prompt states systems and staves per system, not measure counts; `layout_hint_hash` in `TranscriptionCacheKey` with migration (also in the page retry's key); not live | [transcription module](../modules/transcription.md#what-is-stored) | 31, 33 |
 | 35 | **Part assignment**: `StaffAssignment`, `staff_assignments_from_pages` (staff position to part, names from first-system labels, fallback names), page issue data when staff counts differ between systems | layout module page (from 31), [pipeline checks](pipeline.md#checks-per-checkpoint) | 33 |
 | 36 | **Multi-part assembly** (domain only): `assemble_score_from_multi_staff_pages` builds one `Part` per assigned part with the same measure indexes, ties into failed pages dropped per part, metadata via `score_metadata_from_page_output` | [conversion and assembly](../modules/transcription.md#conversion-and-assembly) | 35 |

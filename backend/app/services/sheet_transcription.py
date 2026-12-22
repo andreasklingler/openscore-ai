@@ -20,17 +20,20 @@ from typing import Protocol, assert_never
 
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.domain.content_hash import ContentHash, content_hash_of_bytes
-from app.domain.jobs import JobId, JobPage, PageFailureReason
-from app.domain.layout import PageLayout
-from app.domain.pages import FailedPage, MultiStaffPage
-from app.domain.reading_choice import ReadingChoice
-from app.domain.reading_choice_application import (
+from app.domain.jobs.content_hash import ContentHash, content_hash_of_bytes
+from app.domain.jobs.job import JobId, JobPage, PageFailureReason
+from app.domain.jobs.stored_transcriptions import (
+    TranscriptionAlreadyStoredError,
+    TranscriptionCacheKey,
+)
+from app.domain.score.provenance import FIRST_PAGE_NUMBER
+from app.domain.sheet.layout import PageLayout
+from app.domain.sheet.pages import FailedPage, MultiStaffPage
+from app.domain.sheet.reading_choice import ReadingChoice
+from app.domain.sheet.reading_choice_application import (
     choice_for_page,
     choice_to_send,
 )
-from app.domain.score.provenance import FIRST_PAGE_NUMBER
-from app.domain.stored_transcriptions import TranscriptionAlreadyStoredError, TranscriptionCacheKey
 from app.domain.validation import InvalidDomainValueError, require_at_least, require_unique
 from app.llm.client import LlmClient, LlmTokenUsage
 from app.llm.errors import (

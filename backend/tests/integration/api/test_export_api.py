@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 
 from app.core.config import AppSettings
 from app.domain.errors import ErrorCode
-from app.domain.jobs import Job, JobState
+from app.domain.jobs.job import Job, JobState
 from app.domain.score.score import Score
 from app.main import create_app
 from tests.integration.api.stored_jobs import StoredJobs, read_error_code

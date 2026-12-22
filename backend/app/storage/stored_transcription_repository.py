@@ -10,8 +10,8 @@ import json
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.domain.content_hash import ContentHash
-from app.domain.stored_transcriptions import (
+from app.domain.jobs.content_hash import ContentHash
+from app.domain.jobs.stored_transcriptions import (
     TranscriptionAlreadyStoredError,
     TranscriptionCacheKey,
     TranscriptionRecord,

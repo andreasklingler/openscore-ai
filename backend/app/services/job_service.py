@@ -9,10 +9,10 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import BYTES_PER_MEGABYTE, AppSettings
-from app.domain.ai_usage import ModelTokenUsage
-from app.domain.content_hash import ContentHash, content_hash_of_bytes
-from app.domain.jobs import UPLOAD_FILE_NAME_MAX_LENGTH, Job, JobId, JobPage
-from app.domain.uploads import InvalidUploadError
+from app.domain.jobs.ai_usage import ModelTokenUsage
+from app.domain.jobs.content_hash import ContentHash, content_hash_of_bytes
+from app.domain.jobs.job import UPLOAD_FILE_NAME_MAX_LENGTH, Job, JobId, JobPage
+from app.domain.jobs.uploads import InvalidUploadError
 from app.services.page_preparation import count_pdf_pages
 from app.storage.ai_usage_repository import AiUsageRepository
 from app.storage.file_store import FileStore

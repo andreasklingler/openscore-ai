@@ -8,8 +8,8 @@ import pytest
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import AppSettings
-from app.domain.content_hash import ContentHash
-from app.domain.jobs import Job, JobFailureReason, JobState, PageStatus
+from app.domain.jobs.content_hash import ContentHash
+from app.domain.jobs.job import Job, JobFailureReason, JobState, PageStatus
 from app.services.worker import JobWorker, WorkerDependencies
 from app.storage.database import create_database_engine, create_session_factory
 from app.storage.file_store import FileStore

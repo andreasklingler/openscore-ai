@@ -7,7 +7,7 @@ loading the prompt file.
 
 import json
 
-from app.domain.reading_choice import ReadingChoice, ReadingStaffChoice
+from app.domain.sheet.reading_choice import ReadingChoice, ReadingStaffChoice
 from app.llm.client import PromptVersion
 from app.llm.prompt_files import load_prompt_instructions
 

@@ -10,8 +10,8 @@ from fastapi import APIRouter, File, Form, UploadFile
 from pydantic import BaseModel, ConfigDict
 
 from app.core.config import AppSettings, ModelPrice
-from app.domain.ai_usage import JobAiUsage
-from app.domain.jobs import (
+from app.domain.jobs.ai_usage import JobAiUsage
+from app.domain.jobs.job import (
     JobFailureReason,
     JobId,
     JobPage,

@@ -7,7 +7,7 @@ used page is dropped when the cache is full. Safe to use from several worker thr
 import threading
 from collections import OrderedDict
 
-from app.domain.content_hash import ContentHash
+from app.domain.jobs.content_hash import ContentHash
 from app.imaging.page_analysis import (
     AnalyzedPage,
     PackedAnalyzedPage,

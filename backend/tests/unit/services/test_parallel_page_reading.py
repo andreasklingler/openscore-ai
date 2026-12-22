@@ -2,7 +2,7 @@ import asyncio
 
 import pytest
 
-from app.domain.content_hash import content_hash_of_bytes
+from app.domain.jobs.content_hash import content_hash_of_bytes
 from app.services.parallel_page_reading import PageReadingTurns, results_of_parallel_readings
 
 pytestmark = pytest.mark.anyio

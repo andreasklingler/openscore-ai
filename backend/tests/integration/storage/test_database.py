@@ -8,7 +8,7 @@ from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError, StatementError
 from sqlalchemy.orm import Session
 
-from app.domain.jobs import JobState, PageStatus
+from app.domain.jobs.job import JobState, PageStatus
 from app.storage.database import create_database_engine
 from app.storage.tables import JobRow, PageRow, TableBase
 

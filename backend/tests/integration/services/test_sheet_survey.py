@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import AppSettings
-from app.domain.jobs import JobId
+from app.domain.jobs.job import JobId
 from app.domain.score.voice_type import VoiceType
 from app.llm.client import LlmProvider, LlmRequest, LlmResponse
 from app.llm.errors import LlmRefusalError

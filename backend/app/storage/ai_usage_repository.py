@@ -3,8 +3,8 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.domain.ai_usage import ModelTokenUsage
-from app.domain.jobs import JobId
+from app.domain.jobs.ai_usage import ModelTokenUsage
+from app.domain.jobs.job import JobId
 from app.storage.tables import JobAiUsageRow
 
 

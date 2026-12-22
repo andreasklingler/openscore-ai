@@ -6,10 +6,10 @@ from http import HTTPStatus
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.domain.errors import ErrorCode, OpenScoreError
-from app.domain.jobs import JobId, JobState
-from app.domain.reading_choice import ReadingChoice
+from app.domain.jobs.job import JobId, JobState
 from app.domain.score.provenance import FIRST_PAGE_NUMBER
-from app.domain.sheet_survey import SheetSurvey
+from app.domain.sheet.reading_choice import ReadingChoice
+from app.domain.sheet.sheet_survey import SheetSurvey
 from app.services.job_survey import load_job_survey
 from app.storage.job_repository import JobRepository
 from app.storage.page_repository import PageRepository, page_key_of

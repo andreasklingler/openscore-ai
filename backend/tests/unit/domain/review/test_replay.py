@@ -1,6 +1,7 @@
 from uuid import UUID
 
-from app.domain.jobs import JobId
+from app.domain.jobs.job import JobId
+from app.domain.jobs.score_versions import ScoreVersion, next_score_version
 from app.domain.review.apply_fix import apply_score_edit
 from app.domain.review.decisions import DecisionKind
 from app.domain.review.edits import RemoveTie, ScoreEdit, SetPrintedKeySignature
@@ -9,7 +10,6 @@ from app.domain.review.recorded_decisions import RecordedDecision
 from app.domain.review.replay import replay_accepted_decisions
 from app.domain.score.element_id import ElementId
 from app.domain.score.signatures import KeySignature
-from app.domain.score_versions import ScoreVersion, next_score_version
 from tests.sample_scores import score_with_a_tie_into_a_rest
 
 JOB_ID = JobId(UUID("00000000-0000-4000-8000-000000000001"))

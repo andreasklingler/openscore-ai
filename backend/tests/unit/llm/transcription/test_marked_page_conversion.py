@@ -2,16 +2,16 @@
 
 from fractions import Fraction
 
-from app.domain.jobs import PageFailureReason
-from app.domain.pages import FailedPage, MultiStaffPage
-from app.domain.part_assignment import PartAssignment
+from app.domain.assembly.voice_assembly import assemble_score_from_voiced_pages
+from app.domain.jobs.job import PageFailureReason
+from app.domain.parts.part_assignment import PartAssignment
 from app.domain.score.articulation import Articulation
 from app.domain.score.directions import ClefChange, DynamicMark, WordsMark
 from app.domain.score.events import notes_of_event
 from app.domain.score.score import Part
 from app.domain.score.signatures import Clef
 from app.domain.score.spanners import SpannerKind
-from app.domain.voice_assembly import assemble_score_from_voiced_pages
+from app.domain.sheet.pages import FailedPage, MultiStaffPage
 from app.llm.transcription.marked_output_schema import MarkedPageOutput
 from app.llm.transcription.marked_page_conversion import multi_staff_page_from_marked_output
 from tests.unit.llm.transcription.sample_marked_outputs import (

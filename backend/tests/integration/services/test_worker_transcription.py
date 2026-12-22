@@ -8,8 +8,15 @@ import pytest
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import AppSettings
-from app.domain.jobs import Job, JobFailureReason, JobPage, JobState, PageFailureReason, PageStatus
-from app.domain.score_versions import FIRST_SCORE_VERSION, SavedScoreVersion
+from app.domain.jobs.job import (
+    Job,
+    JobFailureReason,
+    JobPage,
+    JobState,
+    PageFailureReason,
+    PageStatus,
+)
+from app.domain.jobs.score_versions import FIRST_SCORE_VERSION, SavedScoreVersion
 from app.llm.client import LlmClient
 from app.llm.errors import LlmRefusalError
 from app.llm.providers.unconfigured_client import UnconfiguredLlmClient

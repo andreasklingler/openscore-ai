@@ -9,8 +9,8 @@ import pytest
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import AppSettings
-from app.domain.jobs import JobId, PageFailureReason
-from app.domain.pages import FailedPage
+from app.domain.jobs.job import JobId, PageFailureReason
+from app.domain.sheet.pages import FailedPage
 from app.llm.client import LlmProvider, LlmRequest, LlmResponse
 from app.llm.sheet_budget import InMemorySheetBudget
 from app.llm.transcription.settings import TranscriptionSettings

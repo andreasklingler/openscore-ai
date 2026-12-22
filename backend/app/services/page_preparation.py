@@ -13,9 +13,9 @@ import pypdfium2
 from PIL import Image
 
 from app.core.config import AppSettings
-from app.domain.page_images import PageImage
+from app.domain.jobs.uploads import PdfPageTooLargeError, PdfUnreadableError
 from app.domain.score.provenance import FIRST_PAGE_NUMBER
-from app.domain.uploads import PdfPageTooLargeError, PdfUnreadableError
+from app.domain.sheet.page_images import PageImage
 
 POINTS_PER_INCH = 72
 # Gray values below this count as ink; lighter pixels (paper, scanner noise) as margin.

@@ -18,7 +18,7 @@ flowchart TD
 [`page_images_from_pdf`](../../backend/app/services/page_preparation.py) renders each page at
 200 dpi in grayscale and cuts off the white margins
 ([`crop_white_margins`](../../backend/app/services/page_preparation.py)). Out: one
-[`PageImage`](../../backend/app/domain/page_images.py) per page.
+[`PageImage`](../../backend/app/domain/sheet/page_images.py) per page.
 
 ## Layout (no AI)
 
@@ -32,7 +32,7 @@ flowchart TD
 | Curly braces | [`find_brace_groups`](../../backend/app/imaging/braces.py) |
 | Bar lines per staff | [`find_staff_bar_lines`](../../backend/app/imaging/bar_lines.py) |
 
-Out: a [`PageLayout`](../../backend/app/domain/layout.py). It is only a help: if the analysis
+Out: a [`PageLayout`](../../backend/app/domain/sheet/layout.py). It is only a help: if the analysis
 fails, the page is read without it.
 
 The worker's `_prepare_pages` in [worker.py](../../backend/app/services/worker.py) saves the
@@ -50,7 +50,7 @@ staves ([`page_to_survey`](../../backend/app/services/sheet_survey_step.py)) and
    [`SheetSurveyOutput`](../../backend/app/llm/survey/output_schema.py).
 3. Store the answer.
 
-Out: a [`SheetSurvey`](../../backend/app/domain/sheet_survey.py): title, composer, date, the
+Out: a [`SheetSurvey`](../../backend/app/domain/sheet/sheet_survey.py): title, composer, date, the
 staves of the first system with who sings or plays them, and which notation appears. The job
 keeps only the key of the stored answer. A failed survey never fails the job.
 
@@ -63,7 +63,7 @@ If the upload asked to check the parts and the survey found staves, the job wait
   `POST /api/v1/jobs/{id}/reading-choice` sends the answers
   ([`create_reading_choice_router`](../../backend/app/api/reading_choice.py)).
 - [`ReadingChoiceService.confirm`](../../backend/app/services/reading_choice_service.py) stores
-  a [`ReadingChoice`](../../backend/app/domain/reading_choice.py). The worker then picks the job up.
+  a [`ReadingChoice`](../../backend/app/domain/sheet/reading_choice.py). The worker then picks the job up.
 
 The survey and the choice together are
 [`SheetKnowledge`](../../backend/app/services/sheet_arrangement.py). They are used *after*

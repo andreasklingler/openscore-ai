@@ -2,7 +2,7 @@ from dataclasses import dataclass
 
 import pytest
 
-from app.domain.layout import BraceGroup
+from app.domain.sheet.layout import BraceGroup
 from app.imaging.braces import find_brace_groups
 from app.imaging.page_layout import staff_extent
 from app.imaging.page_pixels import GrayPixels

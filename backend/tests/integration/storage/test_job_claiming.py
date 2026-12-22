@@ -2,7 +2,7 @@ from datetime import UTC, datetime, timedelta
 
 from sqlalchemy.orm import Session
 
-from app.domain.jobs import JobState
+from app.domain.jobs.job import JobState
 from app.storage.job_repository import JobRepository, NewJob
 
 START_TIME = datetime(2026, 12, 20, 17, 0, tzinfo=UTC)

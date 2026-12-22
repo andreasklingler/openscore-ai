@@ -2,7 +2,7 @@ from uuid import UUID
 
 import pytest
 
-from app.domain.jobs import JobId
+from app.domain.jobs.job import JobId
 from app.domain.validation import InvalidDomainValueError
 from app.llm.client import ImageMediaType, LlmResponse, ReasoningEffort
 from app.llm.errors import InvalidLlmOutputError

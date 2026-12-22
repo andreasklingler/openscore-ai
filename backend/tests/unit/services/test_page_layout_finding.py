@@ -2,7 +2,7 @@ import logging
 
 import pytest
 
-from app.domain.page_images import PageImage
+from app.domain.sheet.page_images import PageImage
 from app.services.page_layout_finding import find_page_layout
 from tests.unit.imaging.synthetic_pages import DrawnStaff, blank_page, draw_staff, png_of
 

@@ -25,7 +25,7 @@ After the pages are prepared, the job is `surveying`
 
 ## Applied to the score
 
-When all pages are read, `domain/sheet_description.py` applies the survey:
+When all pages are read, `domain/parts/sheet_description.py` applies the survey:
 
 - **Metadata:** title, composer and date from the survey win over those read
   with the pages. A page retry applies them again.
@@ -44,7 +44,7 @@ When all pages are read, `domain/sheet_description.py` applies the survey:
 ## Reading choice
 
 What the user confirms about a sheet is a `ReadingChoice`
-(`domain/reading_choice.py`), stored per job in `reading_choices`: per staff of
+(`domain/sheet/reading_choice.py`), stored per job in `reading_choices`: per staff of
 the first system one or two performers (name, voice or instrument), whether a
 shared staff is split (the default) or joined, and whether it is skipped; plus
 title, composer, date and the lyrics language.
@@ -88,7 +88,7 @@ flowchart TD
 | Stage | `llm/survey/stage.py` |
 | Retry loop, neutral about the stage | `llm/stage_call.py` |
 | Settings | `llm/survey/settings.py` |
-| Key and record, conversions | `domain/stored_surveys.py`, `llm/survey/stored_results.py` |
+| Key and record, conversions | `domain/jobs/stored_surveys.py`, `llm/survey/stored_results.py` |
 | Repository | `storage/stored_survey_repository.py` |
 
 - **Input:** `PageSurveyRequest` (job id and page number for the logs, page
@@ -160,7 +160,7 @@ flowchart LR
 | Prompt | `llm/prompts/survey/v3.md` |
 | Output schema (Pydantic), `SURVEY_SCHEMA_VERSION = 3` | `llm/survey/output_schema.py` |
 | Conversion | `llm/survey/survey_conversion.py` |
-| Survey types (dataclasses) | `domain/sheet_survey.py` |
+| Survey types (dataclasses) | `domain/sheet/sheet_survey.py` |
 | `Instrument` | `domain/score/instrument.py` |
 
 `OutputModel`, the base model of the schemas of all stages, is in

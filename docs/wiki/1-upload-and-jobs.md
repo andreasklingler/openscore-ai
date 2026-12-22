@@ -39,12 +39,12 @@ flowchart LR
 - [`JobService.create_job_from_upload`](../../backend/app/services/job_service.py) checks the
   limits (50 MB and 50 pages by default) and uses [`count_pdf_pages`](../../backend/app/services/page_preparation.py),
   which also rejects files that are not PDFs and pages that are too large to render.
-- Out: a [`Job`](../../backend/app/domain/jobs.py) in state `uploaded`, and the PDF in the
+- Out: a [`Job`](../../backend/app/domain/jobs/job.py) in state `uploaded`, and the PDF in the
   [`FileStore`](../../backend/app/storage/file_store.py), named by its SHA-256.
 
 ## Job states
 
-The states are [`JobState`](../../backend/app/domain/jobs.py).
+The states are [`JobState`](../../backend/app/domain/jobs/job.py).
 
 ```mermaid
 stateDiagram-v2
@@ -61,8 +61,8 @@ stateDiagram-v2
 ```
 
 `preparing`, `surveying` and `transcribing` can also end in `failed`, with a
-[`JobFailureReason`](../../backend/app/domain/jobs.py). A single unreadable page does not fail
-the job; it gets a [`PageStatus`](../../backend/app/domain/jobs.py) of `failed`.
+[`JobFailureReason`](../../backend/app/domain/jobs/job.py). A single unreadable page does not fail
+the job; it gets a [`PageStatus`](../../backend/app/domain/jobs/job.py) of `failed`.
 
 ## How the worker picks work
 

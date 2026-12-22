@@ -7,7 +7,7 @@ storing answers is the sheet survey service's job.
 
 from dataclasses import dataclass, field
 
-from app.domain.jobs import JobId
+from app.domain.jobs.job import JobId
 from app.domain.score.provenance import FIRST_PAGE_NUMBER
 from app.domain.validation import require_at_least
 from app.llm.client import ImageMediaType, LlmClient, LlmImage, LlmRequest, PromptVersion

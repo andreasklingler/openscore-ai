@@ -1,7 +1,7 @@
 import pytest
 from sqlalchemy.orm import Session
 
-from app.domain.jobs import JobId, JobPageNotFoundError, PageFailureReason, PageStatus
+from app.domain.jobs.job import JobId, JobPageNotFoundError, PageFailureReason, PageStatus
 from app.domain.validation import InvalidDomainValueError
 from app.storage.job_repository import JobRepository, NewJob
 from app.storage.page_repository import PageKey, PageRepository, PreparedPage

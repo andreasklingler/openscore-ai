@@ -13,7 +13,7 @@ from pydantic import Field, model_validator
 from app.domain.score.instrument import Instrument
 from app.domain.score.signatures import FIRST_STAFF_NUMBER, Clef
 from app.domain.score.voice_type import VoiceType
-from app.domain.sheet_survey import (
+from app.domain.sheet.sheet_survey import (
     ALLOWED_PERFORMERS_PER_STAFF,
     FIRST_BRACE_GROUP_NUMBER,
     LyricsLanguage,

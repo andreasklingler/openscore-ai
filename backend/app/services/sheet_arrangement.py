@@ -12,14 +12,9 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import assert_never
 
-from app.domain.layout import PageLayout
-from app.domain.pages import FailedPage, MultiStaffPage
-from app.domain.part_assignment import PartAssignment
-from app.domain.reading_choice import ReadingChoice
-from app.domain.reading_choice_application import choice_for_reading
-from app.domain.review.pre_correction import PreCorrection, pre_correct_bars
-from app.domain.score.score import Score
-from app.domain.sheet_description import (
+from app.domain.assembly.voice_assembly import assemble_score_from_voiced_pages
+from app.domain.parts.part_assignment import PartAssignment
+from app.domain.parts.sheet_description import (
     SheetDescription,
     description_fits_assignment,
     description_from_reading_choice,
@@ -27,11 +22,16 @@ from app.domain.sheet_description import (
     part_assignment_with_description,
     score_with_description_metadata,
 )
-from app.domain.sheet_survey import SheetSurvey
-from app.domain.staff_mapping import staff_mapping_from_readings
-from app.domain.staff_readings import StaffReading
-from app.domain.voice_assembly import assemble_score_from_voiced_pages
-from app.domain.voice_assignment import part_assignment_from_mapping
+from app.domain.parts.staff_mapping import staff_mapping_from_readings
+from app.domain.parts.staff_readings import StaffReading
+from app.domain.parts.voice_assignment import part_assignment_from_mapping
+from app.domain.review.pre_correction import PreCorrection, pre_correct_bars
+from app.domain.score.score import Score
+from app.domain.sheet.layout import PageLayout
+from app.domain.sheet.pages import FailedPage, MultiStaffPage
+from app.domain.sheet.reading_choice import ReadingChoice
+from app.domain.sheet.reading_choice_application import choice_for_reading
+from app.domain.sheet.sheet_survey import SheetSurvey
 from app.llm.transcription.voiced_output_schema import VoicedPageOutput
 from app.llm.transcription.voiced_page_conversion import multi_staff_page_from_voiced_output
 from app.llm.transcription.voiced_staff_readings import staff_readings_from_output
@@ -94,7 +94,7 @@ def part_assignment_for_pages(
     """Decide the parts of a sheet from the staves of all its read pages.
 
     A confirmed choice, or else the survey, splits, joins or skips staves and names the parts,
-    if it fits the sheet. See `app.domain.sheet_description`.
+    if it fits the sheet. See `app.domain.parts.sheet_description`.
     """
     mapping = staff_mapping_from_readings(staff_readings_of_pages(pages))
     part_assignment = part_assignment_from_mapping(mapping=mapping)

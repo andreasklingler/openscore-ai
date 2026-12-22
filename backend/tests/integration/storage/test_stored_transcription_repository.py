@@ -3,8 +3,8 @@ from dataclasses import replace
 import pytest
 from sqlalchemy.orm import Session
 
-from app.domain.content_hash import ContentHash
-from app.domain.stored_transcriptions import TranscriptionAlreadyStoredError
+from app.domain.jobs.content_hash import ContentHash
+from app.domain.jobs.stored_transcriptions import TranscriptionAlreadyStoredError
 from app.storage.database import create_database_engine, create_session_factory
 from app.storage.stored_transcription_repository import (
     StoredTranscriptionRepository,

@@ -11,8 +11,7 @@ from pydantic import JsonValue
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import AppSettings
-from app.domain.jobs import Job, JobState, PageStatus
-from app.domain.layout import PageLayout
+from app.domain.jobs.job import Job, JobState, PageStatus
 from app.domain.review.apply_fix import apply_score_edit
 from app.domain.review.decisions import DecisionKind
 from app.domain.review.edits import SetPrintedKeySignature
@@ -24,6 +23,7 @@ from app.domain.score.element_id import ElementId
 from app.domain.score.provenance import ProvenanceOrigin
 from app.domain.score.score import Score
 from app.domain.score.signatures import KeySignature
+from app.domain.sheet.layout import PageLayout
 from app.imaging.page_analysis import AnalyzedPage
 from app.llm.client import LlmResponse
 from app.llm.errors import LlmRefusalError

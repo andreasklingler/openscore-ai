@@ -5,7 +5,7 @@ import pytest
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import AppSettings
-from app.domain.jobs import (
+from app.domain.jobs.job import (
     MAXIMUM_JOB_RECOVERIES,
     MAXIMUM_PAGE_RETRY_RECOVERIES,
     Job,

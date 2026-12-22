@@ -4,8 +4,8 @@ from uuid import UUID
 
 import pytest
 
-from app.domain.jobs import JobId, PageFailureReason
-from app.domain.pages import FailedPage, MultiStaffPage
+from app.domain.jobs.job import JobId, PageFailureReason
+from app.domain.sheet.pages import FailedPage, MultiStaffPage
 from app.domain.validation import InvalidDomainValueError
 from app.llm.client import NO_TOKENS_USED
 from app.llm.errors import (

@@ -17,7 +17,7 @@ flowchart TD
     stagecall[Stage call: retries and budget<br/>llm/stage_call.py]
     client[LLM client interface<br/>llm/client.py]
     openai[OpenAI provider<br/>llm/providers/]
-    assembly[Page assembly<br/>domain/voice_assembly.py,<br/>assembly.py]
+    assembly[Page assembly<br/>domain/assembly/voice_assembly.py,<br/>assembly.py]
 
     caller[Worker or<br/>evaluation runner]
 
@@ -278,7 +278,7 @@ classDiagram
   lowest up (`P1-pg3-m2-v1-e1-n1`). A measure without voices gets an empty
   voice 1. Measure columns and padding are in `measure_column_layout.py`.
 - `staff_readings_from_output` (`voiced_staff_readings.py`) gives one
-  `StaffReading` (`domain/staff_readings.py`) per staff of a page: position,
+  `StaffReading` (`domain/parts/staff_readings.py`) per staff of a page: position,
   printed part label, first clef printed on the staff, `measure_count` (rests and
   empty measures count, a multi-measure rest in full),
   `two_voice_measure_count` (measures in which both voices hold events) and
@@ -312,7 +312,7 @@ the notes as for version 4 and then puts the marks on them. A `PageMeasure`
 holds the directions and the written ends of slurs and hairpins
 (`SpannerEnd`); assembly moves both to the part and voice line of their staff
 (both parts of a split staff get them) and pairs the ends into `Part.spanners`
-(`domain/spanner_pairing.py`):
+(`domain/assembly/spanner_pairing.py`):
 
 - Ends pair within a voice line, across bar lines, systems and pages. An end
   without its partner is dropped. No slur reaches across a rest, so one missed
@@ -440,7 +440,7 @@ service reads it back with `VoicedPageOutput.model_validate_json`, so
 `storage/` never imports `llm/`.
 
 - `TranscriptionCacheKey` and `TranscriptionRecord` (key, output JSON text, call
-  time, tokens, call duration) live in `domain/stored_transcriptions.py`, with plain strings
+  time, tokens, call duration) live in `domain/jobs/stored_transcriptions.py`, with plain strings
   for provider and prompt version, because both `storage` and `llm` use them.
 - `StoredTranscriptionRepository` (`find_transcription`, `save_transcription`)
   keys rows by the canonical JSON text of the key, so a temperature left out of
@@ -473,7 +473,7 @@ flowchart TD
     assign --> assemble
 ```
 
-- `MultiStaffPage` (`domain/pages.py`): `systems` from the top, each a
+- `MultiStaffPage` (`domain/sheet/pages.py`): `systems` from the top, each a
   `PageSystem` of `PageStaff`s (staff number, printed part label, measures),
   plus `PageMetadata` (title, composer, date text; blank text counts as not
   printed). A measure is a `PageMeasure` (a `Measure` without its index).
@@ -524,7 +524,7 @@ without knowing the parts.
 
 ### Joining one part
 
-`assemble_part_from_pages` (`domain/assembly.py`) joins one part's measures on
+`assemble_part_from_pages` (`domain/assembly/part_assembly.py`) joins one part's measures on
 every page into a `Part`. It:
 
 - rejects two pages with the same page number;
@@ -541,7 +541,7 @@ every page into a `Part`. It:
 Every part gets one measure per column of the read pages, so an index is the
 same moment in all parts.
 
-**Metadata.** `score_metadata_from_page_output` (`domain/score_metadata.py`)
+**Metadata.** `score_metadata_from_page_output` (`domain/assembly/score_metadata.py`)
 takes title, composer and date each from the lowest read page that prints that
 field, so they can come from different pages.
 
@@ -551,7 +551,7 @@ caller bug.
 
 ### Assembly of voices into parts (v3)
 
-`assemble_score_from_voiced_pages` (`domain/voice_assembly.py`, pure) takes
+`assemble_score_from_voiced_pages` (`domain/assembly/voice_assembly.py`, pure) takes
 the pages of the conversion above and the sheet's
 [part assignment](layout.md#parts-from-the-lines-v3). Pages are converted once
 all of them are read, because a staff's clef and label can come from another
