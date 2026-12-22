@@ -5,6 +5,8 @@ from typing import get_args
 import pytest
 from pydantic import ValidationError
 
+from app.domain.score.element_id import ElementId
+from app.domain.score.measure import Voice
 from app.domain.score.provenance import ProvenanceOrigin
 from app.domain.validation import InvalidDomainValueError
 from app.storage.stored_score import (
@@ -270,3 +272,20 @@ def test_malformed_element_id_is_rejected_on_conversion() -> None:
 
     with pytest.raises(InvalidDomainValueError):
         score_from_stored_score(broken_score)
+
+
+def test_shared_staff_link_survives_a_round_trip_through_json() -> None:
+    (part,) = smallest_score().parts
+    measures = tuple(
+        replace(measure, element_id=ElementId("P2-m1"), voices=(Voice(voice_number=1, events=()),))
+        for measure in part.measures[:1]
+    )
+    partner = replace(
+        part, element_id=ElementId("P2"), shares_staff_with=part.element_id, measures=measures
+    )
+    linked_part = replace(part, measures=part.measures[:1], shares_staff_with=partner.element_id)
+    score = replace(smallest_score(), parts=(linked_part, partner))
+
+    stored_score = stored_score_from_json(stored_score_from_score(score).model_dump_json())
+
+    assert score_from_stored_score(stored_score) == score

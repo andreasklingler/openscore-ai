@@ -217,8 +217,8 @@ class StoredVoiceLineType(StoredModel):
 class StoredPart(StoredModel):
     """A stored `Part`.
 
-    `voice_type` and `instrument` came with v2 and `voice_line_types` with v3 (format version 1
-    kept): left out while `None` or empty.
+    `voice_type` and `instrument` came with v2, `voice_line_types` and `shares_staff_with` with
+    v3 (format version kept): left out while `None` or empty.
     """
 
     element_id: str
@@ -226,6 +226,7 @@ class StoredPart(StoredModel):
     voice_type: VoiceType | None = Field(default=None, exclude_if=_is_none)
     instrument: Instrument | None = Field(default=None, exclude_if=_is_none)
     voice_line_types: tuple[StoredVoiceLineType, ...] = Field(default=(), exclude_if=_is_empty)
+    shares_staff_with: str | None = Field(default=None, exclude_if=_is_none)
     measures: tuple[StoredMeasure, ...]
 
 

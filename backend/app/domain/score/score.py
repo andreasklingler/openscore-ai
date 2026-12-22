@@ -28,6 +28,8 @@ class Part:
         voice_line_types: Who sings each voice line of a part shared by several voices, such as
             S/A, at most one per voice number. Empty for every other part; a part that has them
             has no `voice_type` and no `instrument`.
+        shares_staff_with: The other part written on the same staff, for the two parts a
+            shared staff was split into; `None` otherwise.
         measures: The measures in order, at least one, with indexes 0, 1, 2, ...
     """
 
@@ -36,6 +38,7 @@ class Part:
     voice_type: VoiceType | None = None
     instrument: Instrument | None = None
     voice_line_types: tuple[VoiceLineType, ...] = ()
+    shares_staff_with: ElementId | None = None
     measures: tuple[Measure, ...]
 
     def __post_init__(self) -> None:
@@ -93,6 +96,15 @@ class Score:
             raise InvalidDomainValueError(message)
         all_element_ids = element_ids_in_parts(self.parts)
         require_unique(field_name="element ids", values=all_element_ids)
+        self._require_shared_staves_with_other_parts()
+
+    def _require_shared_staves_with_other_parts(self) -> None:
+        part_ids = {part.element_id for part in self.parts}
+        for part in self.parts:
+            shared_with = part.shares_staff_with
+            if shared_with is not None and shared_with not in part_ids - {part.element_id}:
+                message = f"part {part.element_id} shares a staff with no other part: {shared_with}"
+                raise InvalidDomainValueError(message)
 
 
 def element_ids_in_parts(parts: tuple[Part, ...]) -> list[ElementId]:

@@ -567,6 +567,23 @@ flowchart TD
   checks for all pages failed and no music found first, so this only marks a
   caller bug.
 
+### Assembly of voices into parts (v3)
+
+`assemble_score_from_voiced_pages` (`domain/voice_assembly.py`, pure) takes
+the pages of the conversion above and the same assignment. Not live until
+WP72.
+
+- Each part gets one measure per column of a system, holding the voices the
+  assignment gives it, under its own voice and staff numbers. A keyboard
+  part's staves merge into one measure with a clef per staff.
+- **Unison.** On a split staff, a measure where only one voice has events goes
+  to both parts; the copy gets the other part's ids.
+- **Left out.** A part without a staff in a system gets a full-measure rest per
+  staff, origin `implied_by_layout`, confidence 1, boxed around the column (the
+  page does not hold the layout's staff places).
+- The two parts of a split staff name each other in `shares_staff_with`.
+- Parts are then joined page by page as in v2, so ties follow each voice line.
+
 ## Errors
 
 | Error | Raised by | What happens |
