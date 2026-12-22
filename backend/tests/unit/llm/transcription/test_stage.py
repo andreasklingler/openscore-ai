@@ -26,27 +26,24 @@ from app.llm.errors import (
     TransientLlmError,
 )
 from app.llm.sheet_budget import InMemorySheetBudget
-from app.llm.transcription.marked_output_schema import (
-    MARKED_SCHEMA_NAME,
-    MARKED_SCHEMA_VERSION,
-    marked_page_json_schema,
-)
 from app.llm.transcription.page_conversion import UnconvertibleAiOutputError
 from app.llm.transcription.settings import TranscriptionSettings
 from app.llm.transcription.stage import (
     PageTranscriptionRequest,
     run_transcription_stage,
 )
-from tests.unit.llm.transcription.sample_voiced_outputs import (
-    as_marked_output,
-    sample_one_note_voiced_page,
+from app.llm.transcription.voiced_output_schema import (
+    VOICED_SCHEMA_NAME,
+    VOICED_SCHEMA_VERSION,
+    voiced_page_json_schema,
 )
+from tests.unit.llm.transcription.sample_voiced_outputs import sample_one_note_voiced_page
 
 pytestmark = pytest.mark.anyio
 
 JOB_ID = JobId(UUID("12345678-1234-5678-1234-567812345678"))
 PAGE_IMAGE_PNG = b"page image png"
-VALID_OUTPUT_TEXT = json.dumps(as_marked_output(sample_one_note_voiced_page()))
+VALID_OUTPUT_TEXT = json.dumps(sample_one_note_voiced_page())
 SHEET_CONTENT_PITCH = "Gb7"
 INVALID_OUTPUT_TEXT = json.dumps({"staves": [{"pitch": SHEET_CONTENT_PITCH}]})
 USAGE = LlmTokenUsage(input_tokens=100, output_tokens=50)
@@ -120,7 +117,7 @@ async def test_valid_output_is_returned_with_schema_version() -> None:
     stored = await run_transcription_stage(request=request, client=client)
 
     assert len(stored.output.staves[0].measures) == 1
-    assert stored.schema_version == MARKED_SCHEMA_VERSION
+    assert stored.schema_version == VOICED_SCHEMA_VERSION
 
 
 async def test_provenance_records_provider_model_prompt_and_tokens() -> None:
@@ -132,7 +129,7 @@ async def test_provenance_records_provider_model_prompt_and_tokens() -> None:
     provenance = stored.provenance
     assert provenance.provider is LlmProvider.OPENAI
     assert provenance.model == "gpt-test"
-    assert provenance.prompt_version == PromptVersion("transcription/v5")
+    assert provenance.prompt_version == PromptVersion("transcription/v4")
     assert provenance.input_tokens == 100
     assert provenance.output_tokens == 50
     assert provenance.timestamp.tzinfo is UTC
@@ -151,8 +148,8 @@ async def test_request_carries_prompt_schema_image_and_settings() -> None:
     assert sent_request.timeout_seconds == 60
     assert sent_request.page_image.media_type is ImageMediaType.PNG
     assert sent_request.page_image.data == PAGE_IMAGE_PNG
-    assert sent_request.output_schema_name == MARKED_SCHEMA_NAME
-    assert sent_request.output_json_schema == marked_page_json_schema()
+    assert sent_request.output_schema_name == VOICED_SCHEMA_NAME
+    assert sent_request.output_json_schema == voiced_page_json_schema()
     assert "handwritten sheet music" in sent_request.instructions
 
 
@@ -367,7 +364,7 @@ async def test_output_the_score_model_rejects_is_retried_as_invalid_output(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(
-        "app.llm.transcription.stage.require_marked_output_converts",
+        "app.llm.transcription.stage.require_voiced_output_converts",
         ScoreModelRejectsFirstOutput(),
     )
     client = ScriptedLlmClient(outcomes=[valid_response(), valid_response()])
@@ -383,7 +380,7 @@ async def test_output_the_score_model_rejects_on_the_last_attempt_is_invalid_out
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(
-        "app.llm.transcription.stage.require_marked_output_converts",
+        "app.llm.transcription.stage.require_voiced_output_converts",
         ScoreModelRejectsFirstOutput(),
     )
     client = ScriptedLlmClient(outcomes=[valid_response()])

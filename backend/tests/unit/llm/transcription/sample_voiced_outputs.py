@@ -1,11 +1,9 @@
 """Small, valid AI outputs with voices and chords (schema 4) for tests."""
 
-import copy
 from collections.abc import Sequence
 
 from pydantic import JsonValue
 
-from app.llm.transcription.marked_output_schema import MarkedPageOutput
 from app.llm.transcription.voiced_output_schema import VoicedPageOutput
 from tests.unit.llm.transcription.sample_outputs import (
     JsonObject,
@@ -76,26 +74,3 @@ def sample_one_voice_measure_output(*, events: Sequence[JsonValue]) -> JsonObjec
 def sample_one_note_voiced_page() -> JsonObject:
     measure = sample_one_voice_measure_output(events=[sample_note_output()])
     return sample_voiced_page_output(measures=[measure])
-
-
-def as_marked_output(page_output: JsonObject) -> JsonObject:
-    """The same page in the shape the app reads (schema 5), with no marks."""
-    marked_output = copy.deepcopy(page_output)
-    for staff in _objects(marked_output["staves"]):
-        for measure in _objects(staff["measures"]):
-            measure["directions"] = []
-            for voice in _objects(measure["voices"]):
-                voice["marks"] = []
-    return marked_output
-
-
-def _objects(value: JsonValue) -> list[JsonObject]:
-    assert isinstance(value, list)
-    objects = [item for item in value if isinstance(item, dict)]
-    assert len(objects) == len(value)
-    return objects
-
-
-def validated_marked(page_output: JsonObject) -> MarkedPageOutput:
-    """Validate a page of schema 4 as the schema 5 page it stands for."""
-    return MarkedPageOutput.model_validate(as_marked_output(page_output))

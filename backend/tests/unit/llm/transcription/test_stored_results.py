@@ -7,7 +7,7 @@ from app.domain.jobs.stored_transcriptions import TranscriptionCacheKey
 from app.llm.call_provenance import LlmCallProvenance
 from app.llm.client import LlmProvider, ReasoningEffort
 from app.llm.errors import InvalidLlmOutputError, StoredResultMismatchError
-from app.llm.transcription.marked_output_schema import MARKED_PROMPT_VERSION, MARKED_SCHEMA_VERSION
+from app.llm.transcription.marked_output_schema import MARKED_SCHEMA_VERSION
 from app.llm.transcription.page_conversion import UnconvertibleAiOutputError
 from app.llm.transcription.settings import TranscriptionSettings
 from app.llm.transcription.stage import StoredTranscription
@@ -17,6 +17,8 @@ from app.llm.transcription.stored_results import (
     transcription_record_from_result,
     transcription_result_from_record,
 )
+from app.llm.transcription.voiced_output_schema import VOICED_SCHEMA_VERSION
+from app.llm.transcription.voiced_request import VOICED_PROMPT_VERSION
 from tests.sample_transcriptions import (
     CALLED_AT,
     SAMPLE_INPUT_TOKENS,
@@ -26,7 +28,7 @@ from tests.sample_transcriptions import (
 )
 from tests.unit.llm.transcription.sample_voiced_outputs import (
     sample_one_note_voiced_page,
-    validated_marked,
+    validated_voiced,
 )
 
 PAGE_WITHOUT_LAYOUT = PageImageWithLayout(
@@ -38,8 +40,8 @@ def current_cache_key(*, temperature: float | None = 0.0) -> TranscriptionCacheK
     """The sample key with the current prompt and schema versions, which records must carry."""
     return replace(
         sample_cache_key(temperature=temperature),
-        prompt_version=MARKED_PROMPT_VERSION,
-        schema_version=MARKED_SCHEMA_VERSION,
+        prompt_version=VOICED_PROMPT_VERSION,
+        schema_version=VOICED_SCHEMA_VERSION,
     )
 
 
@@ -58,14 +60,14 @@ def stage_result() -> StoredTranscription:
     provenance = LlmCallProvenance(
         provider=LlmProvider.OPENAI,
         model="gpt-test",
-        prompt_version=MARKED_PROMPT_VERSION,
+        prompt_version=VOICED_PROMPT_VERSION,
         timestamp=CALLED_AT,
         input_tokens=SAMPLE_INPUT_TOKENS,
         output_tokens=SAMPLE_OUTPUT_TOKENS,
     )
     return StoredTranscription(
-        output=validated_marked(sample_one_note_voiced_page()),
-        schema_version=MARKED_SCHEMA_VERSION,
+        output=validated_voiced(sample_one_note_voiced_page()),
+        schema_version=VOICED_SCHEMA_VERSION,
         provenance=provenance,
     )
 
@@ -174,7 +176,7 @@ def test_stored_output_the_score_model_rejects_is_rejected(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(
-        "app.llm.transcription.stage.require_marked_output_converts", reject_every_output
+        "app.llm.transcription.stage.require_voiced_output_converts", reject_every_output
     )
     record = sample_record(cache_key=current_cache_key())
 

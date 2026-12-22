@@ -21,7 +21,7 @@ from app.storage.job_repository import JobRepository, NewJob
 from app.storage.page_repository import PageKey, PageRepository, PreparedPage
 from tests.unit.llm.transcription.sample_voiced_outputs import (
     sample_voiced_page_output,
-    validated_marked,
+    validated_voiced,
 )
 
 IMAGE_SHA256 = "1" * 64
@@ -106,7 +106,7 @@ def test_a_read_page_is_ok(session_factory: sessionmaker[Session], job: Job) -> 
     progress.page_finished(
         page=ReadSheetPage(
             page_number=1,
-            output=validated_marked(sample_voiced_page_output(measures=[])),
+            output=validated_voiced(sample_voiced_page_output(measures=[])),
             page_layout=None,
         )
     )

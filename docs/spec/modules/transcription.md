@@ -111,7 +111,7 @@ classDiagram
 - Input: `PageTranscriptionRequest` (job id and page number for the logs, page
   PNG, page layout or none, `TranscriptionSettings`, `SheetBudget`).
 - `run_transcription_stage(request, client) -> StoredTranscription`, in
-  `llm/transcription/stage.py`. The prompt is `transcription/v5`.
+  `llm/transcription/stage.py`. The prompt is `transcription/v4`.
 - The retry loop is `run_stage_call` in `llm/stage_call.py`, shared with the
   sheet survey. Before each attempt it asks the `SheetBudget`; after each
   attempt, successful or not, it records the tokens used. Retries happen on
@@ -119,7 +119,7 @@ classDiagram
   delay, doubled before each further retry), bounded by config. Refusals,
   rejected requests and truncated output are raised at once.
 - Valid output means it matches the schema **and** converts into a page of
-  the score model (`require_marked_output_converts`, checked before the result
+  the score model (`require_voiced_output_converts`, checked before the result
   is returned or stored). Output the score model rejects is invalid output:
   retried, never stored, so one bad answer can't block its page.
 - Raises `InvalidLlmOutputError` or `SheetBudgetExceededError` when it gives
@@ -186,7 +186,7 @@ flowchart LR
 ## Output schema
 
 What the AI returns for one page: compact JSON, validated by Pydantic
-(`MarkedPageOutput`, [schema version 5](#output-schema-version-5-marks)).
+(`VoicedPageOutput`, [schema version 4](#output-schema-version-4-voices-and-chords)).
 The measures are grouped by staff. The schema version is a constant in our code,
 attached when storing, never asked from the AI. Versions 1 to 3 held one voice
 per staff. The staff and page fields are in
@@ -229,10 +229,10 @@ The measures, notes and rests (`llm/transcription/output_schema.py`):
 
 ### Output schema version 4: voices and chords
 
-The app read with this version from the v3 switch (WP72) until marks were switched
-on (WP99). [Version 5](#output-schema-version-5-marks) builds on it.
+The app reads with this version since the v3 switch (WP72). Stored answers and the
+stored-result key (`multi_staff_cache_key`) use it.
 `VoicedPageOutput` (`llm/transcription/voiced_output_schema.py`,
-schema version 4) has the page and staff fields above. A
+`VOICED_SCHEMA_VERSION = 4`) has the page and staff fields above. A
 measure holds `voices`, each with its events:
 
 ```mermaid
@@ -289,10 +289,11 @@ classDiagram
 ### Output schema version 5: marks
 
 `MarkedPageOutput` (`llm/transcription/marked_output_schema.py`) is version 4
-plus the marks, asked with prompt `transcription/v5`. The app reads with it since
-package 99: stored answers and the stored-result key (`multi_staff_cache_key`) use
-it. Pages stored with version 4 are read again when the sheet is uploaded again;
-retrying a page of an older job fails, as for earlier schema changes.
+plus the marks, asked with prompt `transcription/v5`. The app reads with it
+only with `OPENSCORE_TRANSCRIPTION_READ_MARKS=true` (WP99). It is off by
+default, because asking for the marks in the same call made the pitches less
+accurate. `llm/transcription/reading_format.py` holds what differs between the
+two formats; stored answers of both stay usable.
 
 | Field | Type and rule |
 |---|---|
@@ -330,7 +331,7 @@ holds the directions and the written ends of slurs and hairpins
 
 ## Prompt
 
-`llm/prompts/transcription/v5.md` (v1 to v4 are kept for the provenance of
+`llm/prompts/transcription/v4.md` (v1 to v3 are kept for the provenance of
 stored results). It tells the model to:
 
 - read only what is on the page, staff by staff, measure by measure;
@@ -354,8 +355,8 @@ stored results). It tells the model to:
 flowchart LR
     layout[/PageLayout<br/>or none/]
     hint[voiced_layout_hint_from_page_layout]
-    prompt[/Prompt file v5/]
-    request[marked_llm_request_for_page]
+    prompt[/Prompt file v4/]
+    request[voiced_llm_request_for_page]
     key[multi_staff_cache_key]
 
     layout --> hint
@@ -385,8 +386,8 @@ model must fill exactly these:
 
 ### Two voices per staff
 
-`marked_llm_request_for_page` (`llm/transcription/marked_request.py`) builds the
-call with schema version 5. The prompt also asks:
+`voiced_llm_request_for_page` (`llm/transcription/voiced_request.py`) builds the
+call with schema version 4. The prompt also asks:
 
 - for both voices of a staff, told apart by stem direction (up: voice 1, down:
   voice 2), each filling its measure;
@@ -432,13 +433,13 @@ A page retry also finds results stored before the choice was sent.
 
 ## What is stored
 
-`StoredTranscription`: the validated `MarkedPageOutput`, its schema
+`StoredTranscription`: the validated `VoicedPageOutput`, its schema
 version and the `LlmCallProvenance`, under a `TranscriptionCacheKey` (image
 hash, provider, model, temperature, prompt version, schema version, reasoning
 effort, layout hint hash). We store
 the AI output, not our converted page, so a bug fix in the conversion never
 needs a new paid call. Storage keeps the output as JSON text; the transcription
-service reads it back with `MarkedPageOutput.model_validate_json`, so
+service reads it back with `VoicedPageOutput.model_validate_json`, so
 `storage/` never imports `llm/`.
 
 - `TranscriptionCacheKey` and `TranscriptionRecord` (key, output JSON text, call
@@ -464,7 +465,7 @@ service reads it back with `MarkedPageOutput.model_validate_json`, so
 ```mermaid
 flowchart TD
     stored[/StoredTranscription/]
-    convert[multi_staff_page_from_marked_output]
+    convert[multi_staff_page_from_voiced_output]
     result[/MultiStaffPage or FailedPage/]
     assign[/PartAssignment/]
     assemble[assemble_score_from_voiced_pages]
@@ -513,10 +514,9 @@ flowchart TD
 
 ### Conversion of read pages (v3)
 
-`multi_staff_page_from_marked_output`
-(`llm/transcription/marked_page_conversion.py`) converts one page on its own,
-without knowing the parts: notes and rests with
-`multi_staff_page_from_voiced_output`, then the marks on them.
+`multi_staff_page_from_voiced_output`
+(`llm/transcription/voiced_page_conversion.py`) converts one page on its own,
+without knowing the parts.
 
 - The k-th staff of a system gets the ids of part `Pk`, with its voice numbers
   as read: voice 2 of the second staff is `P2-pg3-m5-v2-e1`. So does a skipped

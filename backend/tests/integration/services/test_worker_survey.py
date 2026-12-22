@@ -50,10 +50,7 @@ from tests.unit.llm.transcription.sample_outputs import (
     sample_note_output,
     sample_staff_output,
 )
-from tests.unit.llm.transcription.sample_voiced_outputs import (
-    as_marked_output,
-    sample_one_voice_measure_output,
-)
+from tests.unit.llm.transcription.sample_voiced_outputs import sample_one_voice_measure_output
 
 
 @pytest.fixture
@@ -376,7 +373,7 @@ def two_staff_page_response() -> LlmResponse:
         for number in (1, 2)
     ]
     page_output = sample_multi_staff_page_output(staves=staves)
-    return LlmResponse(output_text=json.dumps(as_marked_output(page_output)), usage=SCRIPTED_USAGE)
+    return LlmResponse(output_text=json.dumps(page_output), usage=SCRIPTED_USAGE)
 
 
 def test_a_page_retry_of_a_job_with_a_skipped_staff_sends_the_choice_again(

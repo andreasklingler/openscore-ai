@@ -191,7 +191,7 @@ keeper for WP06 (2026-12-20):
 ### Marks (v4)
 
 Added by package 93 ([remaining work packages](../roadmap/README.md)). All are
-optional and empty by default.
+optional and empty by default; nothing reads or exports them yet.
 
 | Field | Type | Meaning |
 |---|---|---|
@@ -202,8 +202,9 @@ optional and empty by default.
 
 - A clef change counts for `effective_signatures` from the next measure on;
   `signatures_after_measure` gives the clef where a measure ends.
-- The extreme pitch check and the note head check follow clef changes inside a
-  measure; the voice clef check judges the clef at the start of each measure. A
+- The extreme pitch check follows clef changes inside a measure; the voice clef
+  check judges the clef at the start of each measure. The note head check still
+  judges a whole measure by its starting clef (to be closed in package 99). A
   `Rest` has no fermata yet.
 - Replacing a note with another reading keeps its articulations.
 - Removing a note or rest drops the spanners and unpaired ends on it

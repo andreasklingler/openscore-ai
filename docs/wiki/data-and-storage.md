@@ -15,7 +15,7 @@ flowchart TD
 
 | Level | Types | Conversion |
 |---|---|---|
-| AI answer | [`MarkedPageOutput`](../../backend/app/llm/transcription/marked_output_schema.py) | [marked_page_conversion.py](../../backend/app/llm/transcription/marked_page_conversion.py) |
+| AI answer | [`VoicedPageOutput`](../../backend/app/llm/transcription/voiced_output_schema.py) | [voiced_page_conversion.py](../../backend/app/llm/transcription/voiced_page_conversion.py) |
 | Page | [`MultiStaffPage`](../../backend/app/domain/sheet/pages.py), [`PageSystem`](../../backend/app/domain/sheet/pages.py), [`PageStaff`](../../backend/app/domain/sheet/pages.py), [`PageMeasure`](../../backend/app/domain/sheet/pages.py) | [voice_assembly.py](../../backend/app/domain/assembly/voice_assembly.py) |
 | Score | [`Score`](../../backend/app/domain/score/score.py) → [`Part`](../../backend/app/domain/score/score.py) → [`Measure`](../../backend/app/domain/score/measure.py) → [`Voice`](../../backend/app/domain/score/measure.py) → [`Note`](../../backend/app/domain/score/events.py), [`Rest`](../../backend/app/domain/score/events.py), [`Chord`](../../backend/app/domain/score/events.py) | [stored_score_conversion.py](../../backend/app/storage/stored_score_conversion.py) |
 | Stored | [`StoredScore`](../../backend/app/storage/stored_score.py) | |
@@ -30,7 +30,7 @@ The score can also hold marks: [`Articulation`](../../backend/app/domain/score/a
 on a note, [`Direction`](../../backend/app/domain/score/directions.py)s in a measure (dynamics,
 words, rehearsal marks, clef changes) and a part's
 [`Spanner`](../../backend/app/domain/score/spanners.py)s (slurs, hairpins). The AI reading fills
-them (schema 5). The export writes them, and dynamics and hairpins set the MIDI loudness.
+them only with `OPENSCORE_TRANSCRIPTION_READ_MARKS=true`. The export writes them, and dynamics and hairpins set the MIDI loudness.
 
 ## Database tables
 

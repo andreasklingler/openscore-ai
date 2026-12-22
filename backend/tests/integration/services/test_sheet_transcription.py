@@ -24,8 +24,6 @@ from app.llm.call_provenance import LlmCallProvenance
 from app.llm.client import LlmProvider, LlmRequest, LlmResponse
 from app.llm.errors import LlmRefusalError, TransientLlmError
 from app.llm.sheet_budget import InMemorySheetBudget
-from app.llm.transcription.marked_output_schema import MARKED_PROMPT_VERSION, MARKED_SCHEMA_VERSION
-from app.llm.transcription.marked_request import marked_instructions
 from app.llm.transcription.settings import TranscriptionSettings
 from app.llm.transcription.stage import StoredTranscription
 from app.llm.transcription.stored_results import (
@@ -33,6 +31,8 @@ from app.llm.transcription.stored_results import (
     multi_staff_cache_key,
     transcription_record_from_result,
 )
+from app.llm.transcription.voiced_output_schema import VOICED_SCHEMA_VERSION
+from app.llm.transcription.voiced_request import VOICED_PROMPT_VERSION, voiced_instructions
 from app.services.sheet_arrangement import (
     ReadSheetPage,
     SheetKnowledge,
@@ -70,7 +70,7 @@ from tests.unit.llm.transcription.sample_marked_outputs import (
 from tests.unit.llm.transcription.sample_outputs import sample_note_output
 from tests.unit.llm.transcription.sample_voiced_outputs import (
     sample_voiced_page_output,
-    validated_marked,
+    validated_voiced,
 )
 
 pytestmark = pytest.mark.anyio
@@ -361,12 +361,12 @@ class ClientThatAnotherRunBeats:
 
 def earlier_result() -> StoredTranscription:
     return StoredTranscription(
-        output=validated_marked(sample_voiced_page_output(measures=[])),
-        schema_version=MARKED_SCHEMA_VERSION,
+        output=validated_voiced(sample_voiced_page_output(measures=[])),
+        schema_version=VOICED_SCHEMA_VERSION,
         provenance=LlmCallProvenance(
             provider=LlmProvider.OPENAI,
             model=SETTINGS.model,
-            prompt_version=MARKED_PROMPT_VERSION,
+            prompt_version=VOICED_PROMPT_VERSION,
             timestamp=datetime(2026, 12, 20, tzinfo=UTC),
             input_tokens=1,
             output_tokens=1,
@@ -580,8 +580,8 @@ async def test_a_choice_that_skips_nothing_is_not_sent(
     await service.transcribe_sheet_pages(request=replace(request, reading_choice=knowledge.choice))
 
     (call,) = client.requests
-    assert call.instructions == marked_instructions(page_layout=page_layout_with_staff_counts(2))
-    assert call.prompt_version == MARKED_PROMPT_VERSION
+    assert call.instructions == voiced_instructions(page_layout=page_layout_with_staff_counts(2))
+    assert call.prompt_version == VOICED_PROMPT_VERSION
 
 
 @pytest.mark.parametrize(
@@ -673,6 +673,9 @@ async def test_a_page_with_a_system_that_leaves_staves_out_is_read_in_full(
     assert "do not read" not in call.instructions
 
 
+SETTINGS_WITH_MARKS = replace(SETTINGS, read_marks=True)
+
+
 async def test_marks_the_ai_reads_reach_the_score(
     session_factory: sessionmaker[Session],
 ) -> None:
@@ -690,7 +693,8 @@ async def test_marks_the_ai_reads_reach_the_score(
     answer = LlmResponse(output_text=json.dumps(page_output), usage=SCRIPTED_USAGE)
     client = ScriptedLlmClient(then=answer)
     service = SheetTranscriptionService(client=client, session_factory=session_factory)
-    request = sheet_request(pages=(sheet_page(page_number=1),))
+    pages = (sheet_page(page_number=1),)
+    request = replace(sheet_request(pages=pages), settings=SETTINGS_WITH_MARKS)
 
     result = await service.transcribe_sheet_pages(request=request)
     score = score_from_read_pages(
@@ -704,3 +708,23 @@ async def test_marks_the_ai_reads_reach_the_score(
     assert [spanner.kind for spanner in part.spanners] == [SpannerKind.SLUR]
     assert first_note.articulations == (Articulation.STACCATO,)
     assert [type(direction) for direction in part.measures[0].directions] == [DynamicMark]
+
+
+async def test_a_reading_with_marks_is_stored_and_found_again(
+    session_factory: sessionmaker[Session],
+) -> None:
+    answer = LlmResponse(
+        output_text=json.dumps(sample_marked_staff_page_output(measures=[])), usage=SCRIPTED_USAGE
+    )
+    service = SheetTranscriptionService(
+        client=ScriptedLlmClient(then=answer), session_factory=session_factory
+    )
+    page = sheet_page(page_number=1)
+    request = replace(sheet_request(pages=(page,)), settings=SETTINGS_WITH_MARKS)
+
+    first_run = await service.transcribe_sheet_pages(request=request)
+    stored_pages = service.transcribed_pages_from_stored_results(
+        pages=(stored_image_of(page),), settings=SETTINGS_WITH_MARKS
+    )
+
+    assert stored_pages == first_run.pages
