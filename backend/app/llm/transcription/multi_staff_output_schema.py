@@ -41,8 +41,8 @@ PrintedText = Annotated[
 ]
 
 
-class StaffOutput(OutputModel):
-    """One staff of one system, with its measures left to right."""
+class StaffHeaderOutput(OutputModel):
+    """Where a staff stands and what is printed at its start; the base of the staff models."""
 
     system_number: SystemNumber
     staff_number: StaffNumberInSystem
@@ -53,38 +53,57 @@ class StaffOutput(OutputModel):
             "or null if none is printed."
         ),
     ]
+
+
+class StaffOutput(StaffHeaderOutput):
+    """One staff of one system, with its measures left to right."""
+
     measures: tuple[MeasureOutput, ...]
 
 
-class MultiStaffPageOutput(OutputModel):
+class PageMetadataOutput(OutputModel):
+    """The title, composer and date printed on a page; the base of the page models."""
+
+    title: PrintedText
+    composer: PrintedText
+    date_text: PrintedText
+
+
+class MultiStaffPageOutput(PageMetadataOutput):
     """Every staff of every system on the page, with the title, composer and date if printed.
 
     Each staff of each system is listed once. Systems are numbered from 1 at the top, staves
     from 1 at the top of their system.
     """
 
-    title: PrintedText
-    composer: PrintedText
-    date_text: PrintedText
     staves: tuple[StaffOutput, ...]
 
     @model_validator(mode="after")
     def _check_every_staff_position_once_without_gaps(self) -> Self:
         """Reject a staff listed twice, and systems or staves skipped in the numbering."""
-        systems = staff_outputs_by_system(staves=self.staves)
-        system_numbers = [system_staves[0].system_number for system_staves in systems]
-        require_counted_from_one(field_name="system numbers", numbers=system_numbers)
-        for system_number, system_staves in zip(system_numbers, systems, strict=True):
-            staff_numbers = [staff.staff_number for staff in system_staves]
-            require_counted_from_one(
-                field_name=f"staff numbers of system {system_number}", numbers=staff_numbers
-            )
+        require_every_staff_position_once(staves=self.staves)
         return self
 
 
-def staff_outputs_by_system(
-    *, staves: Sequence[StaffOutput]
-) -> tuple[tuple[StaffOutput, ...], ...]:
+def require_every_staff_position_once(*, staves: Sequence[StaffHeaderOutput]) -> None:
+    """Require systems and the staves of each to be numbered 1, 2, ... without gaps or repeats.
+
+    Raises:
+        InvalidDomainValueError: If the numbering has a gap or a staff is listed twice.
+    """
+    systems = staff_outputs_by_system(staves=staves)
+    system_numbers = [system_staves[0].system_number for system_staves in systems]
+    require_counted_from_one(field_name="system numbers", numbers=system_numbers)
+    for system_number, system_staves in zip(system_numbers, systems, strict=True):
+        staff_numbers = [staff.staff_number for staff in system_staves]
+        require_counted_from_one(
+            field_name=f"staff numbers of system {system_number}", numbers=staff_numbers
+        )
+
+
+def staff_outputs_by_system[StaffT: StaffHeaderOutput](
+    *, staves: Sequence[StaffT]
+) -> tuple[tuple[StaffT, ...], ...]:
     """Group the staves by system: systems from the top, staves from the top in each.
 
     Args:

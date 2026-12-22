@@ -1,8 +1,9 @@
 """Turn the AI's measures, notes and rests into those of the score model.
 
-`multi_staff_page_conversion.py` builds whole pages from these conversions. They live in
-`llm/transcription/`, because they know both the AI schema and the score model (see conversion
-and assembly in docs/spec/modules/transcription.md). Pure, without I/O.
+`multi_staff_page_conversion.py` and `voiced_page_conversion.py` build whole pages from these
+conversions. They live in `llm/transcription/`, because they know both the AI schema and the
+score model (see conversion and assembly in docs/spec/modules/transcription.md). Pure, without
+I/O.
 
 Element ids come from the page, not from the running measure index, so retrying one page never
 changes the ids on other pages: `P1-pg3-m2-v1-e4` is part 1, page 3, second measure on that
@@ -41,9 +42,11 @@ from app.llm.transcription.output_schema import (
     MeasureOutput,
     NoteAlternativeOutput,
     NoteOutput,
+    PrintedMeasureOutput,
     RestAlternativeOutput,
     RestOutput,
 )
+from app.llm.transcription.voiced_output_schema import ChordNoteOutput
 
 FIRST_NUMBER_ON_PAGE = 1
 """Measures on a page and events in a measure are counted from 1 in element ids."""
@@ -67,11 +70,21 @@ class MeasureOnPage:
     system_number: int
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class MeasureContents:
+    """The converted voices of a measure and where the measure is."""
+
+    voices: tuple[Voice, ...]
+    measure_on_page: MeasureOnPage
+
+
 class UnconvertibleAiOutputError(ValueError):
     """The AI output matches the page schema, but the score model rejects what it says."""
 
 
-def measures_standing_for(*, measure_output: MeasureOutput) -> tuple[MeasureOutput, ...]:
+def measures_standing_for[MeasureT: PrintedMeasureOutput](
+    *, measure_output: MeasureT
+) -> tuple[MeasureT, ...]:
     """Turn a multi-measure rest into the measures it stands for; keep any other measure.
 
     The first measure keeps the printed number, signatures and clef, because they are printed
@@ -86,25 +99,14 @@ def measures_standing_for(*, measure_output: MeasureOutput) -> tuple[MeasureOutp
     rest_count = measure_output.multi_measure_rest_count
     if rest_count is None:
         return (measure_output,)
-    first_measure = MeasureOutput(
-        printed_number=measure_output.printed_number,
-        time_signature=measure_output.time_signature,
-        key_signature=measure_output.key_signature,
-        clef=measure_output.clef,
-        multi_measure_rest_count=None,
-        box=measure_output.box,
-        confidence=measure_output.confidence,
-        events=measure_output.events,
-    )
-    following_measure = MeasureOutput(
-        printed_number=None,
-        time_signature=None,
-        key_signature=None,
-        clef=None,
-        multi_measure_rest_count=None,
-        box=measure_output.box,
-        confidence=measure_output.confidence,
-        events=measure_output.events,
+    first_measure = measure_output.model_copy(update={"multi_measure_rest_count": None})
+    following_measure = first_measure.model_copy(
+        update={
+            "printed_number": None,
+            "time_signature": None,
+            "key_signature": None,
+            "clef": None,
+        }
     )
     following_measures = (following_measure,) * (rest_count - 1)
     return (first_measure, *following_measures)
@@ -116,6 +118,15 @@ def page_measure_from_output(
     """Convert one measure, with its signatures, clef and events."""
     events = events_from_output(measure_output=measure_output, measure_on_page=measure_on_page)
     voice = Voice(voice_number=FIRST_VOICE_NUMBER, staff_number=FIRST_STAFF_NUMBER, events=events)
+    contents = MeasureContents(voices=(voice,), measure_on_page=measure_on_page)
+    return page_measure_with_voices(measure_output=measure_output, contents=contents)
+
+
+def page_measure_with_voices(
+    *, measure_output: PrintedMeasureOutput, contents: MeasureContents
+) -> PageMeasure:
+    """Build a measure from its converted voices and what is printed at it."""
+    measure_on_page = contents.measure_on_page
     provenance = Provenance(
         page_number=measure_on_page.page_number,
         bounding_box=bounding_box_from_output(box=measure_output.box),
@@ -128,7 +139,7 @@ def page_measure_from_output(
         printed_time_signature=time_signature_from_output(measure_output=measure_output),
         printed_key_signature=key_signature_from_output(measure_output=measure_output),
         printed_clefs=printed_clefs_from_output(measure_output=measure_output),
-        voices=(voice,),
+        voices=contents.voices,
         provenance=provenance,
     )
 
@@ -177,7 +188,7 @@ def event_from_output(
 
 
 def event_provenance_from_output(
-    *, event_output: EventOutput, measure_on_page: MeasureOnPage
+    *, event_output: EventOutput | ChordNoteOutput, measure_on_page: MeasureOnPage
 ) -> Provenance:
     """Build an event's provenance: its box, confidence, alternative readings and place."""
     alternative_readings = tuple(
@@ -241,7 +252,7 @@ def bounding_box_from_output(*, box: BoundingBoxOutput) -> BoundingBox:
     return BoundingBox(x0=box.x0, y0=box.y0, x1=box.x1, y1=box.y1)
 
 
-def time_signature_from_output(*, measure_output: MeasureOutput) -> TimeSignature | None:
+def time_signature_from_output(*, measure_output: PrintedMeasureOutput) -> TimeSignature | None:
     """Convert the time signature printed in the measure, if any."""
     if measure_output.time_signature is None:
         return None
@@ -251,14 +262,14 @@ def time_signature_from_output(*, measure_output: MeasureOutput) -> TimeSignatur
     )
 
 
-def key_signature_from_output(*, measure_output: MeasureOutput) -> KeySignature | None:
+def key_signature_from_output(*, measure_output: PrintedMeasureOutput) -> KeySignature | None:
     """Convert the key signature printed in the measure, if any."""
     if measure_output.key_signature is None:
         return None
     return KeySignature(fifths=measure_output.key_signature.fifths)
 
 
-def printed_clefs_from_output(*, measure_output: MeasureOutput) -> tuple[StaffClef, ...]:
+def printed_clefs_from_output(*, measure_output: PrintedMeasureOutput) -> tuple[StaffClef, ...]:
     """Put the clef printed in the measure, if any, on staff 1."""
     if measure_output.clef is None:
         return ()

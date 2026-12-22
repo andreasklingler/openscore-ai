@@ -1,0 +1,141 @@
+"""What the AI returns for one page with up to two voices per staff and chords: schema version 4.
+
+It builds on `multi_staff_output_schema.py`: the same staves, but each measure holds its voices,
+and a voice's events can be chords. Not live yet: the app still reads with schema version 3
+until WP72 switches over. See the output schema in docs/spec/modules/transcription.md. It
+follows the OpenAI strict-mode rules named there.
+
+Class docstrings and field descriptions end up in the JSON schema the model reads.
+"""
+
+from enum import StrEnum
+from typing import Annotated, Literal, Self
+
+from pydantic import Field, model_validator
+
+from app.domain.score.duration import NoteValue
+from app.domain.score.events import MINIMUM_NOTES_IN_A_CHORD
+from app.domain.validation import require_counted_from_one
+from app.llm.client import JsonSchema
+from app.llm.output_model import OutputModel
+from app.llm.transcription.multi_staff_output_schema import (
+    PageMetadataOutput,
+    StaffHeaderOutput,
+    require_every_staff_position_once,
+)
+from app.llm.transcription.output_schema import (
+    BoundingBoxOutput,
+    Confidence,
+    DotCount,
+    NoteAlternativeOutput,
+    NoteOutput,
+    PitchText,
+    PrintedMeasureOutput,
+    RestOutput,
+)
+
+VOICED_SCHEMA_VERSION = 4
+"""Version of this schema, with the same rules as `MULTI_STAFF_SCHEMA_VERSION`."""
+
+VOICED_SCHEMA_NAME = "voiced_page_transcription"
+"""The name the provider shows for the schema."""
+
+
+class StemDirection(StrEnum):
+    """Which way the stems of a voice point."""
+
+    UP = "up"
+    DOWN = "down"
+
+
+class ChordNoteOutput(OutputModel):
+    """One note head of a chord. The chord gives its note value and dots."""
+
+    pitch: PitchText
+    tied_to_next: bool
+    box: BoundingBoxOutput
+    confidence: Confidence
+    alternatives: tuple[NoteAlternativeOutput, ...]
+
+
+class ChordOutput(OutputModel):
+    """Several note heads on one stem, which start and end together."""
+
+    kind: Literal["chord"]
+    note_value: NoteValue
+    dots: DotCount
+    notes: Annotated[tuple[ChordNoteOutput, ...], Field(min_length=MINIMUM_NOTES_IN_A_CHORD)]
+
+
+type VoicedEventOutput = NoteOutput | RestOutput | ChordOutput
+
+
+class VoiceOutput(OutputModel):
+    """One voice of a staff within one measure."""
+
+    voice_number: Annotated[
+        Literal[1, 2],
+        Field(description="1 for the only voice or the one with stems up, 2 for stems down."),
+    ]
+    stem_direction: Annotated[
+        StemDirection | None,
+        Field(description="Where this voice's stems point, or null if mixed or without stems."),
+    ]
+    events: tuple[VoicedEventOutput, ...]
+
+
+class VoicedMeasureOutput(PrintedMeasureOutput):
+    """One measure. Signatures and clef only where printed in this measure, otherwise null.
+
+    A multi-measure rest (a thick bar with a number like 3) is one measure here, with one voice
+    holding one full-measure rest, and `multi_measure_rest_count` set to its number.
+    """
+
+    voices: tuple[VoiceOutput, ...]
+
+    @model_validator(mode="after")
+    def _check_voices_are_numbered_from_one(self) -> Self:
+        """Reject a voice listed twice, or a second voice without a first; any order is fine."""
+        voice_numbers = sorted(voice.voice_number for voice in self.voices)
+        require_counted_from_one(field_name="voice numbers", numbers=voice_numbers)
+        return self
+
+    @model_validator(mode="after")
+    def _check_multi_measure_rest_holds_one_full_measure_rest(self) -> Self:
+        """Reject a multi-measure rest with other events, which would be copied N times."""
+        if self.multi_measure_rest_count is None:
+            return self
+        match [voice.events for voice in self.voices]:
+            case [(RestOutput(is_full_measure=True),)]:
+                return self
+            case _:
+                message = "a multi-measure rest must hold exactly one full-measure rest"
+                raise ValueError(message)
+
+
+class VoicedStaffOutput(StaffHeaderOutput):
+    """One staff of one system, with its measures left to right."""
+
+    measures: tuple[VoicedMeasureOutput, ...]
+
+
+class VoicedPageOutput(PageMetadataOutput):
+    """Every staff of every system on the page, with the title, composer and date if printed.
+
+    Each staff of each system is listed once. Systems are numbered from 1 at the top, staves
+    from 1 at the top of their system.
+    """
+
+    staves: tuple[VoicedStaffOutput, ...]
+
+    @model_validator(mode="after")
+    def _check_every_staff_position_once_without_gaps(self) -> Self:
+        """Reject a staff listed twice, and systems or staves skipped in the numbering."""
+        require_every_staff_position_once(staves=self.staves)
+        return self
+
+
+def voiced_page_json_schema() -> JsonSchema:
+    """Return the JSON schema of `VoicedPageOutput`, as sent to the provider."""
+    # Pydantic types the schema as `dict[str, Any]`, but it only emits JSON values.
+    return VoicedPageOutput.model_json_schema()
