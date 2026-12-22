@@ -340,3 +340,37 @@ def test_a_recovered_job_with_a_confirmed_choice_does_not_wait_again(
     JobWorker(dependencies=replace(worker_dependencies, llm_client=llm_client)).run_next_work()
 
     assert load_job(dependencies=worker_dependencies, job=job).state is JobState.READY_FOR_REVIEW
+
+
+def test_a_page_retry_of_a_confirmed_job_sends_the_choice_and_reuses_the_other_page(
+    worker_dependencies: WorkerDependencies,
+) -> None:
+    refusal = LlmRefusalError(message="refused", usage=SCRIPTED_USAGE)
+    llm_client = ScriptedLlmClient(
+        outcomes=[one_note_page_response(), refusal], survey_outcome=survey_response()
+    )
+    worker = JobWorker(dependencies=replace(worker_dependencies, llm_client=llm_client))
+    two_pages_pdf = pdf_from_pages(pages=[page_with_ink_box(), blank_page()])
+    job = upload_job(dependencies=worker_dependencies, pdf_bytes=two_pages_pdf)
+    choice = ReadingChoice(
+        staves=(
+            ReadingStaffChoice(staff_number=1, performers=(PerformerChoice(name="Vorsänger"),)),
+        ),
+        metadata=PageMetadata(),
+    )
+    with worker_dependencies.session_factory() as session:
+        ReadingChoiceRepository(session=session).save_choice(job_id=job.id, choice=choice)
+        session.commit()
+    worker.run_next_job()
+    with worker_dependencies.session_factory() as session:
+        pages = PageRepository(session=session).list_pages(job.id)
+    (failed_page,) = [page for page in pages if page.status is PageStatus.FAILED]
+    queue_retry_of_page(dependencies=worker_dependencies, page=page_key_of(failed_page))
+
+    worker.run_next_page_retry()
+
+    assert len(llm_client.requests) == 3
+    assert all('"Vorsänger"' in request.instructions for request in llm_client.requests)
+    with worker_dependencies.session_factory() as session:
+        saved_version = ScoreVersionRepository(session=session).get_current_version(job.id)
+    assert saved_version.version == 2

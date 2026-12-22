@@ -4,9 +4,10 @@ See "Prompt" in docs/spec/modules/transcription.md.
 """
 
 from app.domain.layout import PageLayout
+from app.domain.reading_choice import ReadingChoice
 from app.llm.client import ImageMediaType, LlmImage, LlmRequest, PromptVersion
 from app.llm.prompt_files import load_prompt_instructions
-from app.llm.transcription.page_layout_hint import voiced_layout_hint_from_page_layout
+from app.llm.transcription.page_layout_hint import page_hint
 from app.llm.transcription.page_request import PageTranscriptionRequest
 from app.llm.transcription.voiced_output_schema import (
     VOICED_SCHEMA_NAME,
@@ -25,7 +26,9 @@ def voiced_llm_request_for_page(*, page_request: PageTranscriptionRequest) -> Ll
         temperature=settings.temperature,
         reasoning_effort=settings.reasoning_effort,
         prompt_version=VOICED_PROMPT_VERSION,
-        instructions=voiced_instructions(page_layout=page_request.page_layout),
+        instructions=voiced_instructions(
+            page_layout=page_request.page_layout, reading_choice=page_request.reading_choice
+        ),
         page_image=LlmImage(media_type=ImageMediaType.PNG, data=page_request.page_image_png),
         output_schema_name=VOICED_SCHEMA_NAME,
         output_json_schema=voiced_page_json_schema(),
@@ -34,10 +37,12 @@ def voiced_llm_request_for_page(*, page_request: PageTranscriptionRequest) -> Ll
     )
 
 
-def voiced_instructions(*, page_layout: PageLayout | None) -> str:
-    """Return prompt v4, followed by the layout hint when there is a usable layout."""
+def voiced_instructions(
+    *, page_layout: PageLayout | None, reading_choice: ReadingChoice | None = None
+) -> str:
+    """Return prompt v4, followed by the layout hint and the user's choice where there are any."""
     prompt = load_prompt_instructions(prompt_version=VOICED_PROMPT_VERSION)
-    layout_hint = voiced_layout_hint_from_page_layout(page_layout=page_layout)
-    if layout_hint is None:
+    hint = page_hint(page_layout=page_layout, reading_choice=reading_choice)
+    if hint is None:
         return prompt
-    return f"{prompt}\n{layout_hint}\n"
+    return f"{prompt}\n{hint}\n"

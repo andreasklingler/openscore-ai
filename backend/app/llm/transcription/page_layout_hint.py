@@ -8,6 +8,8 @@ found stays a meaningful check. See "Prompt" in docs/spec/modules/transcription.
 
 from app.domain.content_hash import ContentHash, content_hash_of_bytes
 from app.domain.layout import PageLayout, SystemLayout
+from app.domain.reading_choice import ReadingChoice
+from app.llm.transcription.reading_choice_hint import reading_choice_hint
 
 LAYOUT_HINT_HEADING = "## Layout of this page"
 """The heading the prompt refers to by name; a test keeps the two in step."""
@@ -25,16 +27,35 @@ def voiced_layout_hint_from_page_layout(*, page_layout: PageLayout | None) -> st
     return "\n".join([LAYOUT_HINT_HEADING, "", *system_lines])
 
 
-def voiced_layout_hint_hash(*, page_layout: PageLayout | None) -> ContentHash | None:
-    """Hash the hint of prompt `transcription/v4` for the stored-result key; braces count.
+def page_hint(
+    *, page_layout: PageLayout | None, reading_choice: ReadingChoice | None
+) -> str | None:
+    """Join what is added to the prompt for one page: its layout and the user's choice.
 
-    The hash covers the text that is sent, not the whole layout: two layouts that differ only in
-    their boxes ask the AI the same question, so they share the stored answer.
+    Returns:
+        The text, or None when there is neither a usable layout nor a choice.
     """
+    hints: list[str] = []
     layout_hint = voiced_layout_hint_from_page_layout(page_layout=page_layout)
-    if layout_hint is None:
+    if layout_hint is not None:
+        hints.append(layout_hint)
+    if reading_choice is not None:
+        hints.append(reading_choice_hint(reading_choice=reading_choice))
+    return "\n\n".join(hints) or None
+
+
+def voiced_layout_hint_hash(
+    *, page_layout: PageLayout | None, reading_choice: ReadingChoice | None = None
+) -> ContentHash | None:
+    """Hash the added text for the stored-result key; braces and the user's choice count.
+
+    The hash covers the text that is sent, not the whole layout or choice: two that differ only
+    in what is not sent ask the AI the same question, so they share the stored answer.
+    """
+    hint = page_hint(page_layout=page_layout, reading_choice=reading_choice)
+    if hint is None:
         return None
-    return content_hash_of_bytes(layout_hint.encode("utf-8"))
+    return content_hash_of_bytes(hint.encode("utf-8"))
 
 
 def _system_line(system: SystemLayout) -> str:

@@ -9,6 +9,7 @@ from dataclasses import dataclass
 
 from app.domain.content_hash import ContentHash
 from app.domain.layout import PageLayout
+from app.domain.reading_choice import ReadingChoice
 from app.domain.stored_transcriptions import TranscriptionCacheKey, TranscriptionRecord
 from app.llm.call_provenance import LlmCallProvenance
 from app.llm.client import LlmProvider, PromptVersion, ReasoningEffort
@@ -34,10 +35,12 @@ class PageImageWithLayout:
     Attributes:
         image_hash: The content hash of the page image.
         page_layout: The layout the prompt states, or None when the page is read without one.
+        reading_choice: The confirmed choice the prompt states, or None.
     """
 
     image_hash: ContentHash
     page_layout: PageLayout | None
+    reading_choice: ReadingChoice | None = None
 
 
 def multi_staff_cache_key(
@@ -60,7 +63,9 @@ def multi_staff_cache_key(
         prompt_version=VOICED_PROMPT_VERSION,
         schema_version=VOICED_SCHEMA_VERSION,
         reasoning_effort=reasoning_effort_name(reasoning_effort=settings.reasoning_effort),
-        layout_hint_hash=voiced_layout_hint_hash(page_layout=page.page_layout),
+        layout_hint_hash=voiced_layout_hint_hash(
+            page_layout=page.page_layout, reading_choice=page.reading_choice
+        ),
     )
 
 

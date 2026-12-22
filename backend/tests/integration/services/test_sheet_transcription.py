@@ -12,7 +12,8 @@ from app.core.config import AppSettings
 from app.domain.content_hash import content_hash_of_bytes
 from app.domain.jobs import JobId, PageFailureReason
 from app.domain.layout import PageLayout
-from app.domain.pages import FailedPage, MultiStaffPage, PageMeasure
+from app.domain.pages import FailedPage, MultiStaffPage, PageMeasure, PageMetadata
+from app.domain.reading_choice import PerformerChoice, ReadingChoice, ReadingStaffChoice
 from app.llm.call_provenance import LlmCallProvenance
 from app.llm.client import LlmProvider, LlmRequest, LlmResponse
 from app.llm.errors import LlmRefusalError, TransientLlmError
@@ -26,7 +27,7 @@ from app.llm.transcription.stored_results import (
 )
 from app.llm.transcription.voiced_output_schema import VOICED_SCHEMA_VERSION
 from app.llm.transcription.voiced_request import VOICED_PROMPT_VERSION
-from app.services.sheet_arrangement import ReadSheetPage
+from app.services.sheet_arrangement import ReadSheetPage, SheetKnowledge
 from app.services.sheet_transcription import (
     SheetPage,
     SheetReadability,
@@ -502,3 +503,47 @@ async def test_a_stored_result_read_with_another_layout_is_not_used(
         service.transcribed_pages_from_stored_results(
             pages=(stored_image_of(page_with_other_layout),), settings=SETTINGS
         )
+
+
+def soprano_choice() -> ReadingChoice:
+    performers = (PerformerChoice(name="Soprano"),)
+    return ReadingChoice(
+        staves=(ReadingStaffChoice(staff_number=1, performers=performers),),
+        metadata=PageMetadata(),
+    )
+
+
+async def test_a_confirmed_choice_is_sent_and_reads_the_page_again(
+    session_factory: sessionmaker[Session],
+) -> None:
+    client = ScriptedLlmClient()
+    service = SheetTranscriptionService(client=client, session_factory=session_factory)
+    request = sheet_request(pages=(sheet_page(page_number=1),))
+    confirmed_request = replace(request, knowledge=SheetKnowledge(choice=soprano_choice()))
+
+    await service.transcribe_sheet_pages(request=request)
+    await service.transcribe_sheet_pages(request=confirmed_request)
+
+    first_call, second_call = client.requests
+    assert '- Staff 1: "Soprano"' not in first_call.instructions
+    assert '- Staff 1: "Soprano"' in second_call.instructions
+
+
+@pytest.mark.parametrize(
+    "knowledge_at_first_reading", [SheetKnowledge(), SheetKnowledge(choice=soprano_choice())]
+)
+async def test_a_page_read_before_is_found_whether_or_not_the_choice_was_sent(
+    session_factory: sessionmaker[Session], knowledge_at_first_reading: SheetKnowledge
+) -> None:
+    client = ScriptedLlmClient()
+    service = SheetTranscriptionService(client=client, session_factory=session_factory)
+    page = sheet_page(page_number=1)
+    request = replace(sheet_request(pages=(page,)), knowledge=knowledge_at_first_reading)
+    await service.transcribe_sheet_pages(request=request)
+
+    read_pages = service.transcribed_pages_from_stored_results(
+        pages=(stored_image_of(page),), settings=SETTINGS, reading_choice=soprano_choice()
+    )
+
+    assert [read_page.page_number for read_page in read_pages] == [1]
+    assert len(client.requests) == 1

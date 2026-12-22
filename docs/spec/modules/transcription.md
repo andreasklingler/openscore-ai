@@ -362,6 +362,20 @@ The layout hint also names braced staves:
 (`voiced_layout_hint_from_page_layout`). The stored-result key hashes this hint
 (`voiced_layout_hint_hash`).
 
+### The confirmed choice in the prompt
+
+When you checked the sheet first, the reading also gets your staves, after the
+layout hint: who is on each staff of the first system and which staves not to
+read. A skipped staff is still listed in the answer, with an empty list of
+measures, so staff numbers and part mapping stay as they are and only the notes
+are saved. The rules are in `llm/prompts/transcription/choice-v1.md`, the staff
+lines in `llm/transcription/reading_choice_hint.py`. Title, composer and lyrics
+language are not sent; title and composer are applied to the score.
+
+The stored-result key's layout hint hash covers this text too, so a changed
+choice reads the page again, and a reading without a choice keeps its old key.
+A page retry also finds results stored before the choice was sent.
+
 ## What is stored
 
 `StoredTranscription`: the validated `VoicedPageOutput`, its schema
