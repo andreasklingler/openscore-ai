@@ -25,6 +25,7 @@ class TranscriptionSettings:
         max_attempts: Attempts per page, the first one included.
         retry_base_delay_seconds: The wait before the first retry; it doubles before each
             further retry.
+        read_marks: Whether to also read dynamics, slurs and other marks.
     """
 
     model: str
@@ -34,6 +35,7 @@ class TranscriptionSettings:
     timeout_seconds: float
     max_attempts: int
     retry_base_delay_seconds: float
+    read_marks: bool = False
 
     def __post_init__(self) -> None:
         """Require at least one attempt, so the stage always calls the model once."""
@@ -54,4 +56,5 @@ def transcription_settings_from_app_settings(*, settings: AppSettings) -> Transc
         timeout_seconds=settings.transcription_timeout_seconds,
         max_attempts=settings.transcription_max_attempts,
         retry_base_delay_seconds=settings.transcription_retry_base_delay_seconds,
+        read_marks=settings.transcription_read_marks,
     )
