@@ -30,6 +30,9 @@ from app.domain.score.element_id import ElementId
 from app.domain.score.signatures import Clef
 from app.domain.score.spanners import Spanner, SpannerKind
 
+QUARTER_NOTES_PER_WHOLE_NOTE = 4
+"""Our offsets count whole notes; music21 counts quarter notes."""
+
 type _Music21Element = music21_note.Note | music21_note.Rest | music21_chord.Chord
 
 
@@ -50,7 +53,16 @@ def music21_clef_of(clef: Clef) -> music21_clef.Clef:
             assert_never(clef)
 
 
-def notation_direction(
+def insert_directions(
+    *, music21_measure: music21_stream.Measure, directions: Sequence[Direction]
+) -> None:
+    """Put directions into a measure at their offsets."""
+    for direction in directions:
+        offset = direction.place.offset * QUARTER_NOTES_PER_WHOLE_NOTE
+        music21_measure.insert(offset, _notation_direction(direction))
+
+
+def _notation_direction(
     direction: Direction,
 ) -> (
     music21_dynamics.Dynamic
@@ -58,7 +70,7 @@ def notation_direction(
     | music21_expressions.RehearsalMark
     | music21_clef.Clef
 ):
-    """Return the object that is put into a measure at the direction's offset."""
+    """The object that stands for a direction."""
     match direction:
         case DynamicMark():
             return music21_dynamics.Dynamic(direction.dynamic.value)

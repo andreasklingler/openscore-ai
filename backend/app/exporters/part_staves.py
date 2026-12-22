@@ -4,6 +4,7 @@ A choir line has one staff, where two singers may share it as two voices. A pian
 has two or three.
 """
 
+from app.domain.score.directions import Direction
 from app.domain.score.measure import Measure, Voice
 from app.domain.score.score import Part
 from app.domain.score.signatures import FIRST_STAFF_NUMBER
@@ -38,3 +39,26 @@ def voices_on_staff(*, measure: Measure, staff_number: int) -> tuple[Voice, ...]
         The voices in the measure's order. Empty if nothing was read on the staff.
     """
     return tuple(voice for voice in measure.voices if voice.staff_number == staff_number)
+
+
+def directions_on_staff(
+    *,
+    directions: tuple[Direction, ...],
+    staff_number: int,
+    part_staff_numbers: tuple[int, ...],
+) -> tuple[Direction, ...]:
+    """Return the directions written on one staff.
+
+    A direction of a staff the part does not have goes to the top staff, so it is not lost.
+    """
+    top_staff_number = part_staff_numbers[0]
+    return tuple(
+        direction
+        for direction in directions
+        if staff_number
+        == (
+            direction.place.staff_number
+            if direction.place.staff_number in part_staff_numbers
+            else top_staff_number
+        )
+    )

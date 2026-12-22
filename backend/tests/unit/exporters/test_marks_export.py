@@ -17,12 +17,18 @@ from app.domain.score.directions import (
     WordsMark,
 )
 from app.domain.score.element_id import element_id_from_text
-from app.domain.score.events import Note
+from app.domain.score.events import Chord, Note
+from app.domain.score.pitch import Pitch, Step
 from app.domain.score.score import Score
 from app.domain.score.signatures import Clef
 from app.domain.score.spanners import Spanner, SpannerKind
 from app.exporters.midi_settings import MidiSettings
-from app.exporters.music21_export import midi_from_score, musicxml_from_score
+from app.exporters.music21_export import (
+    midi_from_score,
+    musicxml_for_engraving_from_score,
+    musicxml_from_score,
+)
+from app.exporters.pdf_export import pdf_from_musicxml
 from app.exporters.sounding_notes import sounding_voice_lines
 from tests.sample_scores import score_with_a_short_middle_measure
 
@@ -179,3 +185,74 @@ def test_midi_notes_carry_the_velocities() -> None:
         event.velocity for track in midi_file.tracks for event in track.events if event.isNoteOn()
     }
     assert velocities == {35}
+
+
+def test_a_dynamic_written_inside_a_hairpin_ends_it() -> None:
+    hairpin = _spanner(kind=SpannerKind.CRESCENDO, start="P1-pg1-m1-v1-e1", end="P1-pg1-m3-v1-e1")
+    score = _score(spanners=(hairpin,), dynamics=((0, Dynamic.P), (1, Dynamic.FF)))
+
+    assert _velocities(score)[4:] == [115] * 7
+
+
+def test_a_hairpin_does_not_lead_to_a_far_dynamic() -> None:
+    hairpin = _spanner(kind=SpannerKind.CRESCENDO, start="P1-pg1-m1-v1-e1", end="P1-pg1-m1-v1-e1")
+    score = _score(spanners=(hairpin,), dynamics=((0, Dynamic.P), (2, Dynamic.FFF)))
+
+    assert _velocities(score)[1:7] == [70] * 6
+
+
+def test_a_slur_to_a_note_removed_by_a_bar_correction_is_left_out() -> None:
+    score = _score(
+        spanners=(_spanner(kind=SpannerKind.SLUR, start="P1-pg1-m1-v1-e1", end="P1-pg1-m1-v1-e2"),)
+    )
+    part = score.parts[0]
+    voice = part.measures[0].voices[0]
+    corrected_voice = replace(
+        voice, events=(voice.events[0], *voice.events[2:]), events_as_read=voice.events
+    )
+    corrected_measure = replace(part.measures[0], voices=(corrected_voice,))
+    corrected_part = replace(part, measures=(corrected_measure, *part.measures[1:]))
+
+    musicxml = musicxml_from_score(replace(score, parts=(corrected_part,)))
+
+    assert b"<slur" not in musicxml
+
+
+def test_a_direction_of_a_staff_the_part_lacks_is_written_on_the_top_staff() -> None:
+    score = _score()
+    part = score.parts[0]
+    mark = DynamicMark(place=DirectionPlace(staff_number=2), dynamic=Dynamic.F)
+    measure = replace(part.measures[0], directions=(mark,))
+    marked_part = replace(part, measures=(measure, *part.measures[1:]))
+
+    musicxml = musicxml_from_score(replace(score, parts=(marked_part,)))
+
+    assert b"<f />" in musicxml
+
+
+def test_a_chord_gets_the_marks_of_its_notes_once() -> None:
+    score = _score()
+    part = score.parts[0]
+    voice = part.measures[0].voices[0]
+    low_note = voice.events[0]
+    assert isinstance(low_note, Note)
+    marked_low_note = replace(low_note, articulations=(Articulation.ACCENT,))
+    marked_high_note = replace(
+        marked_low_note,
+        element_id=element_id_from_text("P1-pg1-m1-v1-e1-n2"),
+        pitch=Pitch(step=Step.E, alteration=0, octave=4),
+    )
+    chord = Chord(notes=(marked_low_note, marked_high_note))
+    chord_voice = replace(voice, events=(chord, *voice.events[1:]))
+    measure = replace(part.measures[0], voices=(chord_voice,))
+    marked_part = replace(part, measures=(measure, *part.measures[1:]))
+
+    musicxml = musicxml_from_score(replace(score, parts=(marked_part,)))
+
+    assert musicxml.count(b"<accent") == 1
+
+
+def test_a_marked_score_is_engraved_as_a_pdf() -> None:
+    musicxml = musicxml_for_engraving_from_score(_score_with_every_mark())
+
+    assert pdf_from_musicxml(musicxml).startswith(b"%PDF")

@@ -16,7 +16,7 @@ the typed modules next to this one; this module only translates.
 # pyright: reportUnknownMemberType=false
 
 from collections.abc import Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from fractions import Fraction
 from typing import assert_never
 
@@ -58,10 +58,14 @@ from app.exporters.midi_tracks import MidiTrack, channel_of_track, midi_tracks_o
 from app.exporters.music21_marks import (
     add_articulations,
     add_spanners,
+    insert_directions,
     music21_clef_of,
-    notation_direction,
 )
-from app.exporters.part_staves import staff_numbers_of_part, voices_on_staff
+from app.exporters.part_staves import (
+    directions_on_staff,
+    staff_numbers_of_part,
+    voices_on_staff,
+)
 from app.exporters.signatures_for_export import (
     SignaturesForExport,
     signature_changes,
@@ -102,6 +106,7 @@ class _MeasureToWrite:
     Attributes:
         measure: The measure itself.
         staff_number: The staff being written; only its voices are written.
+        part_staff_numbers: All staves of the part.
         signatures: The signatures in force at the measure, defaults filled in.
         signatures_before: The signatures in force at the measure before, or None at the first
             measure of the part.
@@ -110,6 +115,7 @@ class _MeasureToWrite:
 
     measure: Measure
     staff_number: int
+    part_staff_numbers: tuple[int, ...]
     signatures: SignaturesForExport
     signatures_before: SignaturesForExport | None
     tie_marks: Mapping[ElementId, TieMark]
@@ -267,6 +273,7 @@ def _fill_notation_staff(
         measure_to_write = _MeasureToWrite(
             measure=measure,
             staff_number=staff_number,
+            part_staff_numbers=staff_numbers_of_part(part),
             signatures=signatures,
             signatures_before=signatures_before,
             tie_marks=tie_marks,
@@ -305,10 +312,12 @@ def _notation_measure(measure_to_write: _MeasureToWrite) -> music21_stream.Measu
         music21_measure.id = measure.element_id
     for signature_object in _signature_objects_to_write(measure_to_write):
         music21_measure.append(signature_object)
-    for direction in measure.directions:
-        if direction.place.staff_number == measure_to_write.staff_number:
-            offset = _quarter_length(direction.place.offset)
-            music21_measure.insert(offset, notation_direction(direction))
+    staff_directions = directions_on_staff(
+        directions=measure.directions,
+        staff_number=measure_to_write.staff_number,
+        part_staff_numbers=measure_to_write.part_staff_numbers,
+    )
+    insert_directions(music21_measure=music21_measure, directions=staff_directions)
     voices = voices_on_staff(measure=measure, staff_number=measure_to_write.staff_number)
     for voice in voices:
         music21_voice = music21_stream.Voice()
@@ -355,6 +364,12 @@ def _notation_event(
 
 
 def _notation_note(*, note: Note, tie_marks: Mapping[ElementId, TieMark]) -> music21_note.Note:
+    music21_note_object = _note_without_marks(note=note, tie_marks=tie_marks)
+    add_articulations(music21_element=music21_note_object, articulations=note.articulations)
+    return music21_note_object
+
+
+def _note_without_marks(*, note: Note, tie_marks: Mapping[ElementId, TieMark]) -> music21_note.Note:
     music21_note_object = music21_note.Note()
     music21_note_object.id = note.element_id
     music21_note_object.pitch = _music21_pitch(note.pitch)
@@ -362,7 +377,6 @@ def _notation_note(*, note: Note, tie_marks: Mapping[ElementId, TieMark]) -> mus
     tie_mark = tie_marks.get(note.element_id)
     if tie_mark is not None:
         music21_note_object.tie = music21_tie.Tie(tie_mark.value)
-    add_articulations(music21_element=music21_note_object, articulations=note.articulations)
     return music21_note_object
 
 
@@ -371,8 +385,7 @@ def _notation_chord(*, chord: Chord, tie_marks: Mapping[ElementId, TieMark]) -> 
 
     The marks of all notes go on the chord, each once, as they are written on its stem.
     """
-    notes_without_marks = [replace(note, articulations=()) for note in chord.notes]
-    music21_notes = [_notation_note(note=note, tie_marks=tie_marks) for note in notes_without_marks]
+    music21_notes = [_note_without_marks(note=note, tie_marks=tie_marks) for note in chord.notes]
     music21_chord_object = music21_chord.Chord(music21_notes)
     music21_chord_object.duration = _music21_duration(chord.duration)
     chord_articulations = tuple(

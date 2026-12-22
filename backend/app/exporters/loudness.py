@@ -13,6 +13,9 @@ from app.domain.score.element_id import ElementId
 from app.domain.score.score import Part
 from app.domain.score.spanners import SpannerKind
 
+_TARGET_REACH = Fraction(1)
+"""How long after its end a hairpin looks for the dynamic it leads to, in whole notes."""
+
 UNMARKED_VELOCITY = 90
 """Played where no dynamic is written yet; music21's own default, and the level of `mf`."""
 
@@ -45,13 +48,15 @@ class TimeSpan:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class _LevelChange:
+class LevelChange:
+    """From this time on, notes play at this velocity."""
+
     time: Fraction
     velocity: int
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class _Ramp:
+class Ramp:
     """A hairpin as a gradual change from one level to another."""
 
     span: TimeSpan
@@ -59,6 +64,7 @@ class _Ramp:
     end_velocity: int
 
     def velocity_at(self, time: Fraction) -> int:
+        """The velocity part of the way through the hairpin."""
         share = (time - self.span.start) / (self.span.end - self.span.start)
         return round(self.start_velocity + share * (self.end_velocity - self.start_velocity))
 
@@ -67,8 +73,8 @@ class _Ramp:
 class Loudness:
     """The velocities of one part over time."""
 
-    level_changes: tuple[_LevelChange, ...]
-    ramps: tuple[_Ramp, ...]
+    level_changes: tuple[LevelChange, ...]
+    ramps: tuple[Ramp, ...]
     sudden_velocities: Mapping[Fraction, int]
 
     def velocity_at(self, time: Fraction) -> int:
@@ -113,30 +119,22 @@ def loudness_of_part(*, part: Part, part_times: PartTimes) -> Loudness:
         The velocities over time.
     """
     dynamics = _timed_dynamics(part=part, part_times=part_times)
-    level_changes = [
-        _LevelChange(time=timed.time, velocity=_LASTING_VELOCITY_BY_DYNAMIC[timed.dynamic])
-        for timed in dynamics
-        if timed.dynamic in _LASTING_VELOCITY_BY_DYNAMIC
-    ]
-    # `fp` is loud on its note and soft from then on.
-    level_changes += [
-        _LevelChange(time=timed.time, velocity=_LASTING_VELOCITY_BY_DYNAMIC[Dynamic.P])
-        for timed in dynamics
-        if timed.dynamic is Dynamic.FP
-    ]
-    ramps: list[_Ramp] = []
+    written_changes = _written_changes(dynamics)
+    ramps: list[Ramp] = []
+    hairpin_end_changes: list[LevelChange] = []
     for hairpin in _timed_hairpins(part=part, part_times=part_times):
-        ramp = _ramp_of_hairpin(hairpin=hairpin, level_changes=level_changes)
+        # A written dynamic comes last, so it wins over a hairpin ending at the same time.
+        known_changes = [*hairpin_end_changes, *written_changes]
+        ramp = _ramp_of_hairpin(hairpin=hairpin, level_changes=known_changes)
         ramps.append(ramp)
-        # A dynamic written where the hairpin ends comes first and so stays in force.
-        level_changes.insert(0, _LevelChange(time=ramp.span.end, velocity=ramp.end_velocity))
+        hairpin_end_changes.append(LevelChange(time=ramp.span.end, velocity=ramp.end_velocity))
     sudden_velocities = {
         timed.time: _SUDDEN_VELOCITY_BY_DYNAMIC[timed.dynamic]
         for timed in dynamics
         if timed.dynamic in _SUDDEN_VELOCITY_BY_DYNAMIC
     }
     return Loudness(
-        level_changes=tuple(level_changes),
+        level_changes=(*hairpin_end_changes, *written_changes),
         ramps=tuple(ramps),
         sudden_velocities=sudden_velocities,
     )
@@ -151,6 +149,22 @@ def _timed_dynamics(*, part: Part, part_times: PartTimes) -> list[_TimedDynamic]
         for direction in measure.directions
         if isinstance(direction, DynamicMark)
     ]
+
+
+def _written_changes(dynamics: list[_TimedDynamic]) -> list[LevelChange]:
+    """The levels that the written dynamics set from their place on."""
+    changes = [
+        LevelChange(time=timed.time, velocity=_LASTING_VELOCITY_BY_DYNAMIC[timed.dynamic])
+        for timed in dynamics
+        if timed.dynamic in _LASTING_VELOCITY_BY_DYNAMIC
+    ]
+    # `fp` is loud on its note and soft from then on.
+    changes += [
+        LevelChange(time=timed.time, velocity=_LASTING_VELOCITY_BY_DYNAMIC[Dynamic.P])
+        for timed in dynamics
+        if timed.dynamic is Dynamic.FP
+    ]
+    return changes
 
 
 def _timed_hairpins(*, part: Part, part_times: PartTimes) -> list[_TimedHairpin]:
@@ -172,20 +186,27 @@ def _timed_hairpins(*, part: Part, part_times: PartTimes) -> list[_TimedHairpin]
     return sorted(hairpins, key=lambda hairpin: hairpin.span.start)
 
 
-def _ramp_of_hairpin(*, hairpin: _TimedHairpin, level_changes: list[_LevelChange]) -> _Ramp:
-    start_velocity = _level_at(level_changes=level_changes, time=hairpin.span.start)
+def _ramp_of_hairpin(*, hairpin: _TimedHairpin, level_changes: list[LevelChange]) -> Ramp:
+    """Turn a hairpin into a ramp. A dynamic written inside it ends it early and is its target."""
+    start, end = hairpin.span.start, hairpin.span.end
+    start_velocity = _level_at(level_changes=level_changes, time=start)
     is_louder = hairpin.kind is SpannerKind.CRESCENDO
-    later_changes = sorted(
-        (change for change in level_changes if change.time >= hairpin.span.end),
+    inside = [change for change in level_changes if start < change.time < end]
+    if inside:
+        end = min(change.time for change in inside)
+    nearby = sorted(
+        (change for change in level_changes if end <= change.time <= end + _TARGET_REACH),
         key=lambda change: change.time,
     )
-    if later_changes and _leads_to(
-        start=start_velocity, target=later_changes[0].velocity, is_louder=is_louder
-    ):
-        end_velocity = later_changes[0].velocity
+    if nearby and _leads_to(start=start_velocity, target=nearby[0].velocity, is_louder=is_louder):
+        end_velocity = nearby[0].velocity
     else:
         end_velocity = _one_step_from(velocity=start_velocity, is_louder=is_louder)
-    return _Ramp(span=hairpin.span, start_velocity=start_velocity, end_velocity=end_velocity)
+    return Ramp(
+        span=TimeSpan(start=start, end=end),
+        start_velocity=start_velocity,
+        end_velocity=end_velocity,
+    )
 
 
 def _leads_to(*, start: int, target: int, is_louder: bool) -> bool:
@@ -199,7 +220,7 @@ def _one_step_from(*, velocity: int, is_louder: bool) -> int:
     return softer_steps[-1] if softer_steps else _VELOCITY_STEPS[0]
 
 
-def _level_at(*, level_changes: Sequence[_LevelChange], time: Fraction) -> int:
+def _level_at(*, level_changes: Sequence[LevelChange], time: Fraction) -> int:
     """The velocity of the latest change at or before a time; the last listed wins a tie."""
     earlier_changes = [change for change in level_changes if change.time <= time]
     if not earlier_changes:

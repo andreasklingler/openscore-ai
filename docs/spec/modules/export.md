@@ -19,13 +19,14 @@ flowchart TD
     service --> pdf
 ```
 
-- `music21_export.py` is the only app module that imports music21 (the
+- The music21 adapter, `music21_export.py` with `music21_marks.py` for the
+  marks, is the only app code that imports music21 (the
   [evaluation](evaluation.md)'s answer-key reader is the one other). Its public
   functions take our types and return bytes, so no music21 object leaves it:
   - `musicxml_from_score(score) -> bytes`
   - `midi_from_score(score, settings) -> bytes`
-- Its one suppression is a file-level pyright comment that names the rules
-  (`reportMissingTypeStubs`, `reportUnknownMemberType`, ...) and says why.
+- Its suppressions are pyright comments that name the rules
+  (`reportMissingTypeStubs`, `reportUnknownMemberType`, ...) and say why.
 - Everything that needs no music21 is decided in typed modules next to it, in
   `exporters/`: the signatures in force with defaults filled in, and which
   of them change and are written at each measure (`signatures_for_export.py`), tie starts and stops (`tie_marks.py`), the notes
@@ -78,7 +79,7 @@ a part without them plays at 90, the level of `mf`, as before.
 | ppp, pp, p, mp, mf, f, ff, fff | 20, 35, 50, 70, 90, 105, 115, 125, holding until the next one |
 | sf, sfz | 115, on the notes starting there only |
 | fp | 105 there, then 50 |
-| crescendo, diminuendo | rises or falls to the next dynamic in that direction, else one step, and stays there |
+| crescendo, diminuendo | rises or falls to a dynamic in that direction written within a whole note after its end, else one step, and stays there. A dynamic written inside it ends it there |
 
 Articulations don't change the sound.
 
@@ -116,7 +117,7 @@ title, because Verovio would let long texts overlap or leave the page.
   which covers umlauts and central European letters. No system library or font
   is needed, on Linux or Windows.
 - The PDF shows what the score holds: title, composer, date, part names, notes
-  and rests. There are no lyrics or dynamics yet, because the score has none.
+  and rests, and the marks. There are no lyrics, because the score has none.
   Letters the font lacks (e.g. Chinese or Japanese) print as empty boxes.
 - The two packages add about 100 MB to the backend image.
 
@@ -134,7 +135,7 @@ title, because Verovio would let long texts overlap or leave the page.
 
 - Synthetic scores only (no real sheets in the repo).
 - Files are read back with music21 by a test helper; like the adapter it has
-  a documented pyright suppression. The rule that only `music21_export.py`
+  a documented pyright suppression. The rule that only the adapter
   imports music21 is about app code.
 - Round trip: `musicxml_from_score`, read back with music21, compare pitches,
   durations, ties and signatures.

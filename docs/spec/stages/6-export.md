@@ -31,8 +31,8 @@ flowchart LR
 ## Library
 
 - **music21** writes MusicXML and MIDI (decided by Andreas, 2026-12-20).
-- music21 doesn't pass pyright strict, so it lives in **one adapter module**
-  with one documented suppression. Our score model never imports it; only the
+- music21 doesn't pass pyright strict, so it lives in **one adapter** (the
+  export module and its module for marks) with documented suppressions. Our score model never imports it; only the
   converters do.
 - **Verovio** (LGPL, unmodified) engraves the PDF's pages and **Typst**
   (Apache) puts them into one PDF ([details](../modules/export.md#pdf)).
