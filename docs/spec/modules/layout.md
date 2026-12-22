@@ -264,7 +264,7 @@ has, in score order. It takes one `StaffReading` per staff of the sheet.
 - A staff is a **guess** when another line, or a new one, would fit just as
   well, or when it opens a new line although its singers already have one.
   `StaffMapping.guessed_positions` lists these staves, and each page with such a
-  staff gets a `guessed_part` page issue.
+  staff gets a `guessed_part` issue.
 
 ### Parts from the lines (v3)
 
@@ -292,7 +292,8 @@ lines into a `PartAssignment`. It is stored with the job.
 **After a page retry** (`extended_part_assignment`,
 `domain/part_assignment_extension.py`) every staff read before keeps its parts, as
 stored at the first reading, so ids stay. A staff of the retried page takes the
-parts of an earlier staff on the same line; a staff on a new line gets new parts,
+parts of an earlier staff on the same line, unless its system already uses them;
+otherwise it gets new parts,
 numbered after the existing ones. A part still named `Part k` takes a printed name
 the retried page brings.
 

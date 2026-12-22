@@ -7,6 +7,7 @@ without I/O.
 """
 
 import re
+from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import replace
 
@@ -61,19 +62,22 @@ class _Extension:
         self._guessed_positions = set(first_assignment.guessed_positions)
         self._parts = list(first_assignment.parts)
         self._new_part_ids: dict[ElementId, ElementId] = {}
+        self._fresh_ids_by_part: defaultdict[ElementId, set[ElementId]] = defaultdict(set)
 
     def add_line(self, line: ScoreLine) -> None:
-        """Give every staff of the line without a part the parts of an earlier one."""
+        """Give every staff of the line without a part the parts of an earlier one.
+
+        No two staves of a system may hold the same voice of a part. The fresh lines need not
+        match the first reading's, so an earlier staff whose parts are already used in the
+        system is passed over, and a staff with no free one gets new parts.
+        """
         positions = [staff.position for staff in line.staves]
-        self._take_printed_names(positions)
-        new_positions = [position for position in positions if not self._is_known(position)]
-        if not new_positions:
-            return
-        earlier_voices = next(
-            (self._voices_by_position[p] for p in positions if p in self._voices_by_position), None
-        )
+        self._note_names(positions)
         is_skipped_line = any(p in self._skipped_positions for p in positions)
-        for position in new_positions:
+        for position in positions:
+            if self._is_known(position):
+                continue
+            earlier_voices = self._free_voices(position=position, line_positions=positions)
             if earlier_voices is not None:
                 self._voices_by_position[position] = earlier_voices
             elif is_skipped_line:
@@ -83,37 +87,62 @@ class _Extension:
             if position in self._fresh_assignment.guessed_positions:
                 self._guessed_positions.add(position)
 
-    def _take_printed_names(self, positions: Sequence[StaffPosition]) -> None:
-        """Give a part still named `Part k` the name its line now has a label for.
+    def _free_voices(
+        self, *, position: StaffPosition, line_positions: Sequence[StaffPosition]
+    ) -> tuple[AssignedVoice, ...] | None:
+        """The voices of the first earlier staff on the line that are free in the system."""
+        used = {
+            (voice.part_id, voice.voice_number_in_part)
+            for other_position, voices in self._voices_by_position.items()
+            if _system_of(other_position) == _system_of(position)
+            for voice in voices
+        }
+        for other_position in line_positions:
+            voices = self._voices_by_position.get(other_position)
+            if voices is None:
+                continue
+            if not any((v.part_id, v.voice_number_in_part) in used for v in voices):
+                return voices
+            # Another staff of this system has the part, so this one's place is in doubt.
+            self._guessed_positions.add(position)
+        return None
 
-        Only names change, never ids, so a retried first page can bring the printed names.
-        """
+    def _note_names(self, positions: Sequence[StaffPosition]) -> None:
+        """Remember which fresh part each earlier part's staves on this line stand for."""
         earlier_voices = [
-            (position, voice)
+            voice
             for position in positions
             for voice in self._first_voices_by_position.get(position, ())
         ]
         for position in positions:
             for fresh_voice in self._fresh_voices(position):
-                for _, voice in earlier_voices:
+                for voice in earlier_voices:
                     if voice.read_voice_number == fresh_voice.read_voice_number:
-                        self._rename(part_id=voice.part_id, fresh_part_id=fresh_voice.part_id)
+                        self._fresh_ids_by_part[voice.part_id].add(fresh_voice.part_id)
 
-    def _rename(self, *, part_id: ElementId, fresh_part_id: ElementId) -> None:
-        fresh_name = self._fresh_part(fresh_part_id).name
-        if _is_fallback_name(fresh_name):
-            return
-        self._parts = [
-            replace(part, name=fresh_name)
-            if part.element_id == part_id and _is_fallback_name(part.name)
-            else part
-            for part in self._parts
-        ]
+    def _parts_with_printed_names(self) -> tuple[PartIdentity, ...]:
+        """Give a part still named `Part k` the printed name a retried page brings for it.
+
+        Only names change, never ids. A name is taken over only when one fresh part stands for
+        exactly this part and no other part has the name, so two parts never share one.
+        """
+        parts = list(self._parts)
+        for index, part in enumerate(parts):
+            fresh_ids = self._fresh_ids_by_part.get(part.element_id, set())
+            if not _is_fallback_name(part.name) or len(fresh_ids) != 1:
+                continue
+            [fresh_id] = fresh_ids
+            stands_for = [ids for ids in self._fresh_ids_by_part.values() if fresh_id in ids]
+            fresh_name = self._fresh_part(fresh_id).name
+            is_taken = any(other.name == fresh_name for other in parts)
+            if len(stands_for) == 1 and not is_taken and not _is_fallback_name(fresh_name):
+                parts[index] = replace(part, name=fresh_name)
+        return tuple(parts)
 
     def assignment(self) -> PartAssignment:
         """The first assignment with everything added so far."""
         return PartAssignment(
-            parts=tuple(self._parts),
+            parts=self._parts_with_printed_names(),
             staff_assignments=tuple(
                 StaffAssignment(position=position, voices=self._voices_by_position[position])
                 for position in sorted(self._voices_by_position, key=_reading_order)
@@ -167,6 +196,10 @@ class _Extension:
 def _is_fallback_name(name: str) -> bool:
     """Whether a name is the `Part k` given when no label was read."""
     return FALLBACK_NAME_PATTERN.fullmatch(name) is not None
+
+
+def _system_of(position: StaffPosition) -> tuple[int, int]:
+    return position.page_number, position.system_number
 
 
 def _reading_order(position: StaffPosition) -> tuple[int, int, int]:

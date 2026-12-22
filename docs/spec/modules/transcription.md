@@ -110,14 +110,14 @@ classDiagram
 - Input: `PageTranscriptionRequest` (job id and page number for the logs, page
   PNG, page layout or none, `TranscriptionSettings`, `SheetBudget`).
 - `run_transcription_stage(request, client) -> StoredTranscription`, in
-  `llm/transcription/stage.py`. The prompt is `transcription/v3`.
+  `llm/transcription/stage.py`. The prompt is `transcription/v4`.
 - The retry loop lives here. Before each attempt it asks the `SheetBudget`;
   after each attempt, successful or not, it records the tokens used. Retries
   happen on `TransientLlmError` and invalid output, with exponential backoff
   (the base delay, doubled before each further retry), bounded by config.
   Refusals, rejected requests and truncated output are raised at once.
 - Valid output means it matches the schema **and** converts into a page of
-  the score model (`require_multi_staff_output_converts`, checked before the result
+  the score model (`require_voiced_output_converts`, checked before the result
   is returned or stored). Output the score model rejects is invalid output:
   retried, never stored, so one bad answer can't block its page.
 - Raises `InvalidLlmOutputError` or `SheetBudgetExceededError` when it gives
@@ -490,11 +490,10 @@ flowchart TD
     staff's height from the stored layout comes with the check for padded
     measures (WP48). Until then, the low-confidence check flags them;
   - sets `Provenance.system_number` on every measure and event.
-- `assemble_score_with_parts_by_position(pages)`
-  (`domain/multi_part_assembly.py`, pure) works out the
-  [part assignment](layout.md#part-assignment) from all read pages and
-  assembles them. The worker, the page retry and the evaluation runner all use
-  it. See [several parts](#assembly-with-several-parts).
+- The worker, the page retry and the evaluation runner assemble with
+  `assemble_score_from_voiced_pages`, see
+  [assembly of voices into parts](#assembly-of-voices-into-parts-v3). The v2 path
+  (`multi_staff_page_from_ai_output`, assembly by position) is no longer used.
 - The service turns every `FailedPage` into a page-level `ReviewIssue` that
   points at the page number. Retrying the page re-runs assembly and replays
   the accepted fixes (see [review](review.md#retrying-a-page)); indexes after

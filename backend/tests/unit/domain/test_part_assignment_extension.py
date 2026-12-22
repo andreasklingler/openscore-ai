@@ -1,7 +1,10 @@
 from dataclasses import replace
 
+import pytest
+
 from app.domain.part_assignment import PartAssignment, StaffPosition
 from app.domain.part_assignment_extension import extended_part_assignment
+from app.domain.score.signatures import Clef
 from app.domain.staff_mapping import staff_mapping_from_readings
 from app.domain.staff_readings import StaffReading
 from app.domain.voice_assignment import part_assignment_from_mapping
@@ -81,3 +84,57 @@ def test_a_part_without_a_label_takes_the_name_printed_on_a_retried_page() -> No
     )
 
     assert [(part.element_id, part.name) for part in extended.parts] == [("P1", "Soprano")]
+
+
+def voices_in_system(assignment: PartAssignment, *, page: int) -> list[tuple[str, int]]:
+    return [
+        (voice.part_id, voice.voice_number_in_part)
+        for staff in assignment.staff_assignments
+        if staff.position.page_number == page
+        for voice in staff.voices
+    ]
+
+
+@pytest.mark.parametrize(
+    ("second_page_clefs", "third_page_clefs", "retried_labels"),
+    [
+        ((Clef.TREBLE, Clef.TREBLE), (Clef.BASS, Clef.BASS), ("S", "A", "T", "B")),
+        ((Clef.TREBLE,), (Clef.BASS,), (None, None)),
+    ],
+)
+def test_two_staves_of_a_system_never_share_a_voice_of_a_part(
+    second_page_clefs: tuple[Clef, ...],
+    third_page_clefs: tuple[Clef, ...],
+    retried_labels: tuple[str | None, ...],
+) -> None:
+    earlier = tuple(
+        replace(reading(page=page, staff=staff), clef=clef)
+        for page, clefs in ((2, second_page_clefs), (3, third_page_clefs))
+        for staff, clef in enumerate(clefs, start=1)
+    )
+    retried_clefs = (*second_page_clefs, *third_page_clefs)
+    retried = tuple(
+        replace(reading(page=1, staff=staff, label=label), clef=clef)
+        for staff, (label, clef) in enumerate(
+            zip(retried_labels, retried_clefs, strict=True), start=1
+        )
+    )
+
+    extended = extended_part_assignment(
+        first_assignment=assignment_of(*earlier), readings=(*earlier, *retried)
+    )
+
+    voices = voices_in_system(extended, page=1)
+    assert len(voices) == len(set(voices))
+
+
+def test_a_retried_page_never_gives_two_parts_the_same_name() -> None:
+    earlier = (shared_reading(page=2, staff=1),)
+    retried = (reading(page=1, staff=1, label="Soprano"),)
+
+    extended = extended_part_assignment(
+        first_assignment=assignment_of(*earlier), readings=(*earlier, *retried)
+    )
+
+    names = [part.name for part in extended.parts]
+    assert len(names) == len(set(names))

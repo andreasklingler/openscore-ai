@@ -1,15 +1,15 @@
-"""Page issues: about a whole page, not about an element of the score.
+"""Issues about a whole page, added by the review service after every check run.
 
-A page that is missing because it could not be read gets one that offers a retry. A page with
-staves whose part is only a guess gets one that asks the user to check the parts. The review
-service adds them after every check run. They store no decision.
+A page that is missing because it could not be read gets a page issue that offers a retry and
+stores no decision. A page with staves whose part is only a guess gets an issue that asks the
+user to check the parts; it is a score issue, so the user can keep it.
 """
 
 from collections.abc import Iterable
 from itertools import groupby
 
 from app.domain.part_assignment import StaffPosition
-from app.domain.review.issue_id import issue_id_for_page
+from app.domain.review.issue_id import issue_id_for_page, issue_id_for_score
 from app.domain.review.issues import IssueLevel, RetryPage, ReviewIssue
 
 TRANSCRIPTION_FAILED_CHECK_NAME = "transcription_failed"
@@ -73,15 +73,11 @@ def _guessed_part_issue(*, page_number: int, positions: tuple[StaffPosition, ...
     """Name the doubtful staves of one page."""
     staff_texts = [f"system {p.system_number} staff {p.staff_number}" for p in positions]
     message = f"Check the parts on page {page_number}: a guess for {', '.join(staff_texts)}."
-    issue_id = issue_id_for_page(
-        check_name=GUESSED_PART_CHECK_NAME,
-        page_number=page_number,
-        finding_key=str(page_number),
-    )
+    issue_id = issue_id_for_score(check_name=GUESSED_PART_CHECK_NAME, finding_key=str(page_number))
     return ReviewIssue(
         issue_id=issue_id,
         check_name=GUESSED_PART_CHECK_NAME,
-        level=IssueLevel.PAGE,
+        level=IssueLevel.SCORE,
         page_number=page_number,
         message=message,
     )
