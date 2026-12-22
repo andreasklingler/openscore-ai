@@ -276,7 +276,7 @@ need them anyway.
 | Several staves per part | `staff_number` on `Voice`, `printed_clefs` per staff | none, already in v1 |
 | Transposing instruments | optional transposition on `Part` | new optional field |
 | Harmony analysis | an AI review layer reading vertical slices | none |
-| Tuplets | needs a design decision: a `Tuplet` event grouping notes keeps the bracket for export and allows nesting | new union member |
+| Tuplets | `Duration.tuplet`, a `TupletRatio` (3 in the time of 2 for a triplet); the export draws the brackets. No nested tuplets | new optional field |
 
 What every such change costs:
 

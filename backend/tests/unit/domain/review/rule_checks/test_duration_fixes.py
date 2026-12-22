@@ -4,7 +4,7 @@ from app.domain.review.apply_fix import apply_suggested_fix
 from app.domain.review.edits import AppendRest, RemoveEvent, RemoveTie, ReplaceEvent
 from app.domain.review.issues import ReviewIssue
 from app.domain.review.rule_checks.measure_duration import check_measure_duration
-from app.domain.score.duration import Duration, NoteValue
+from app.domain.score.duration import Duration, NoteValue, TupletRatio
 from app.domain.score.element_id import ElementId
 from app.domain.score.events import Event, Note
 from app.domain.score.measure import Measure, Voice
@@ -270,3 +270,14 @@ def test_removing_either_of_two_equal_rests_is_offered_once() -> None:
     ]
 
     assert len(removals) == 1
+
+
+def test_no_fix_takes_a_note_out_of_its_tuplet() -> None:
+    triplet = TupletRatio(actual_notes=3, normal_notes=2)
+    triplet_quarter = Duration(note_value=NoteValue.QUARTER, tuplet=triplet)
+    notes = tuple(replace(note, duration=triplet_quarter) for note in _notes(3))
+    score = _middle_measure_score(notes)
+
+    edits = [edit for fix in _only_issue(score).offered_fixes() for edit in fix.edits]
+
+    assert not any(isinstance(edit, ReplaceEvent) for edit in edits)

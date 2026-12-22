@@ -449,7 +449,14 @@ def _music21_pitch(pitch: Pitch) -> music21_pitch.Pitch:
 
 def _music21_duration(duration: Duration) -> music21_duration.Duration:
     music21_type = _MUSIC21_TYPE_BY_NOTE_VALUE[duration.note_value]
-    return music21_duration.Duration(type=music21_type, dots=duration.dots)
+    music21_duration_object = music21_duration.Duration(type=music21_type, dots=duration.dots)
+    if duration.tuplet is not None:
+        music21_tuplet = music21_duration.Tuplet(
+            numberNotesActual=duration.tuplet.actual_notes,
+            numberNotesNormal=duration.tuplet.normal_notes,
+        )
+        music21_duration_object.appendTuplet(music21_tuplet)
+    return music21_duration_object
 
 
 def _quarter_length(length_in_whole_notes: Fraction) -> Fraction:
