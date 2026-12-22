@@ -28,14 +28,21 @@ from app.llm.transcription.stored_results import (
 )
 from app.llm.transcription.voiced_output_schema import VOICED_SCHEMA_VERSION
 from app.llm.transcription.voiced_request import VOICED_PROMPT_VERSION, voiced_instructions
-from app.services.sheet_arrangement import ReadSheetPage, SheetKnowledge
+from app.services.sheet_arrangement import (
+    ReadSheetPage,
+    SheetKnowledge,
+    converted_pages,
+    part_assignment_for_pages,
+)
 from app.services.sheet_transcription import (
     SheetPage,
     SheetReadability,
     SheetTranscriptionRequest,
+    SheetTranscriptionResult,
     SheetTranscriptionService,
     StoredPageImage,
     StoredTranscriptionMissingError,
+    sheet_readability_of_pages,
 )
 from app.storage.database import create_database_engine, create_session_factory
 from app.storage.stored_transcription_repository import StoredTranscriptionRepository
@@ -88,6 +95,10 @@ def sheet_page(
     return SheetPage(page_number=page_number, png_bytes=image.encode(), page_layout=page_layout)
 
 
+def readability_of(result: SheetTranscriptionResult) -> SheetReadability:
+    return sheet_readability_of_pages(converted_pages(result.pages))
+
+
 def sheet_request(
     *, pages: tuple[SheetPage, ...], budget: InMemorySheetBudget | None = None
 ) -> SheetTranscriptionRequest:
@@ -132,10 +143,10 @@ async def test_every_page_is_read_converted_and_counted(
     result = await service.transcribe_sheet_pages(request=request)
 
     assert [page.page_number for page in result.pages] == [1, 2]
-    first_page = result.pages[0]
+    first_page = converted_pages(result.pages)[0]
     assert isinstance(first_page, MultiStaffPage)
     assert str(first_measure_of(first_page).element_id) == "P1-pg1-m1"
-    assert result.readability is SheetReadability.READABLE
+    assert readability_of(result) is SheetReadability.READABLE
     assert result.tokens_used == 2 * SCRIPTED_TOKENS_PER_CALL
     assert len(client.requests) == 2
 
@@ -157,7 +168,7 @@ async def test_new_results_are_stored_and_reused_without_a_call(
 
     assert second_client.requests == []
     assert result.tokens_used == 0
-    assert all(isinstance(page, MultiStaffPage) for page in result.pages)
+    assert all(isinstance(page, ReadSheetPage) for page in result.pages)
     assert stored_transcription_count(session_factory) == 2
 
 
@@ -174,7 +185,7 @@ async def test_a_page_with_the_same_image_as_an_earlier_page_is_read_once(
     result = await service.transcribe_sheet_pages(request=sheet_request(pages=pages))
 
     assert len(client.requests) == 1
-    second_page = result.pages[1]
+    second_page = converted_pages(result.pages)[1]
     assert isinstance(second_page, MultiStaffPage)
     assert str(first_measure_of(second_page).element_id) == "P1-pg2-m1"
 
@@ -189,8 +200,8 @@ async def test_a_failed_page_fails_alone_and_is_not_stored(
     result = await service.transcribe_sheet_pages(request=request)
 
     assert result.pages[0] == FailedPage(page_number=1, reason=PageFailureReason.REFUSED)
-    assert isinstance(result.pages[1], MultiStaffPage)
-    assert result.readability is SheetReadability.READABLE
+    assert isinstance(result.pages[1], ReadSheetPage)
+    assert readability_of(result) is SheetReadability.READABLE
     assert result.tokens_used == 2 * SCRIPTED_TOKENS_PER_CALL
     assert stored_transcription_count(session_factory) == 1
 
@@ -227,9 +238,9 @@ async def test_after_the_budget_is_used_up_only_stored_results_are_read(
     )
 
     assert len(client.requests) == 1
-    assert isinstance(result.pages[0], MultiStaffPage)
+    assert isinstance(result.pages[0], ReadSheetPage)
     assert result.pages[1] == FailedPage(page_number=2, reason=PageFailureReason.BUDGET_EXCEEDED)
-    assert isinstance(result.pages[2], MultiStaffPage)
+    assert isinstance(result.pages[2], ReadSheetPage)
 
 
 async def test_tokens_of_failed_attempts_count_in_the_given_budget(
@@ -259,7 +270,7 @@ async def test_a_sheet_whose_pages_all_fail_is_not_readable(
 
     result = await service.transcribe_sheet_pages(request=request)
 
-    assert result.readability is SheetReadability.ALL_PAGES_FAILED
+    assert readability_of(result) is SheetReadability.ALL_PAGES_FAILED
 
 
 async def test_a_sheet_whose_pages_hold_no_measures_has_no_music(
@@ -271,7 +282,7 @@ async def test_a_sheet_whose_pages_hold_no_measures_has_no_music(
 
     result = await service.transcribe_sheet_pages(request=request)
 
-    assert result.readability is SheetReadability.NO_MUSIC_FOUND
+    assert readability_of(result) is SheetReadability.NO_MUSIC_FOUND
 
 
 @dataclass(kw_only=True)
@@ -363,8 +374,8 @@ async def test_a_result_another_run_stored_first_is_kept(
     second_run = await service.transcribe_sheet_pages(request=sheet_request(pages=pages))
 
     # The first run reads its own answer; the stored one, from the other run, wins afterwards.
-    assert first_run.readability is SheetReadability.READABLE
-    assert second_run.readability is SheetReadability.NO_MUSIC_FOUND
+    assert readability_of(first_run) is SheetReadability.READABLE
+    assert readability_of(second_run) is SheetReadability.NO_MUSIC_FOUND
     assert stored_transcription_count(session_factory) == 1
 
 
@@ -393,7 +404,7 @@ async def test_a_stored_result_that_no_longer_matches_the_schema_fails_only_its_
     result = await service.transcribe_sheet_pages(request=sheet_request(pages=pages))
 
     assert result.pages[0] == FailedPage(page_number=1, reason=PageFailureReason.INVALID_OUTPUT)
-    assert isinstance(result.pages[1], MultiStaffPage)
+    assert isinstance(result.pages[1], ReadSheetPage)
 
 
 async def test_stored_results_of_pages_read_before_convert_without_a_call(
@@ -413,7 +424,7 @@ async def test_stored_results_of_pages_read_before_convert_without_a_call(
         pages=tuple(stored_image_of(page) for page in pages), settings=SETTINGS
     )
 
-    assert stored_pages == first_run.read_pages
+    assert stored_pages == first_run.pages
     assert second_client.requests == []
 
 
@@ -489,7 +500,7 @@ async def test_the_layout_of_a_page_is_sent_and_finds_its_stored_result_again(
 
     [request] = client.requests
     assert "- System 2: 4 staves" in request.instructions
-    assert stored_pages == first_run.read_pages
+    assert stored_pages == first_run.pages
 
 
 async def test_a_stored_result_read_with_another_layout_is_not_used(
@@ -534,8 +545,7 @@ async def test_a_choice_that_skips_a_staff_is_sent_and_reads_the_page_again(
     request = sheet_request(pages=(two_staff_sheet_page(),))
     confirmed_request = replace(
         request,
-        knowledge=SheetKnowledge(choice=skipping_soprano_choice()),
-        rereads_unfitting_choice=False,
+        reading_choice=skipping_soprano_choice(),
     )
 
     await service.transcribe_sheet_pages(request=request)
@@ -554,7 +564,7 @@ async def test_a_choice_that_skips_nothing_is_not_sent(
     request = sheet_request(pages=(two_staff_sheet_page(),))
     knowledge = SheetKnowledge(choice=soprano_choice())
 
-    await service.transcribe_sheet_pages(request=replace(request, knowledge=knowledge))
+    await service.transcribe_sheet_pages(request=replace(request, reading_choice=knowledge.choice))
 
     (call,) = client.requests
     assert call.instructions == voiced_instructions(page_layout=page_layout_with_staff_counts(2))
@@ -573,8 +583,7 @@ async def test_a_page_read_before_is_found_whether_or_not_the_choice_was_sent(
     page = two_staff_sheet_page()
     request = replace(
         sheet_request(pages=(page,)),
-        knowledge=knowledge_at_first_reading,
-        rereads_unfitting_choice=False,
+        reading_choice=knowledge_at_first_reading.choice,
     )
     await service.transcribe_sheet_pages(request=request)
 
@@ -607,13 +616,19 @@ async def test_a_skipping_choice_that_does_not_fit_is_dropped_and_the_page_read_
     request = sheet_request(pages=(two_staff_sheet_page(),))
     knowledge = SheetKnowledge(choice=choice_skipping_a_staff(staff_count=2))
 
-    result = await service.transcribe_sheet_pages(request=replace(request, knowledge=knowledge))
+    result = await service.transcribe_whole_sheet(
+        request=replace(request, reading_choice=knowledge.choice)
+    )
 
     first_call, second_call = client.requests
     assert "do not read" in first_call.instructions
     assert "do not read" not in second_call.instructions
     assert result.tokens_used == 2 * SCRIPTED_TOKENS_PER_CALL
-    assert result.part_assignment.survey_notice is SurveyNotice.CHOICE_STAFF_COUNT_DIFFERS
+    assert len(result.page_costs) == 2
+    assert (
+        part_assignment_for_pages(result.pages, knowledge=knowledge).survey_notice
+        is SurveyNotice.CHOICE_STAFF_COUNT_DIFFERS
+    )
 
 
 async def test_a_single_page_of_a_sheet_is_not_read_twice(
@@ -624,9 +639,7 @@ async def test_a_single_page_of_a_sheet_is_not_read_twice(
     request = sheet_request(pages=(two_staff_sheet_page(),))
     knowledge = SheetKnowledge(choice=choice_skipping_a_staff(staff_count=2))
 
-    await service.transcribe_sheet_pages(
-        request=replace(request, knowledge=knowledge, rereads_unfitting_choice=False)
-    )
+    await service.transcribe_sheet_pages(request=replace(request, reading_choice=knowledge.choice))
 
     assert len(client.requests) == 1
 
@@ -639,8 +652,8 @@ async def test_a_page_with_a_system_that_leaves_staves_out_is_read_in_full(
     page = sheet_page(page_number=1, page_layout=page_layout_with_staff_counts(2, 1))
     knowledge = SheetKnowledge(choice=skipping_soprano_choice())
 
-    await service.transcribe_sheet_pages(
-        request=replace(sheet_request(pages=(page,)), knowledge=knowledge)
+    await service.transcribe_whole_sheet(
+        request=replace(sheet_request(pages=(page,)), reading_choice=knowledge.choice)
     )
 
     (call,) = client.requests

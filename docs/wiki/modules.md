@@ -276,7 +276,7 @@ Use cases: orchestrate domain logic, storage and other adapters.
 | [parallel_page_reading.py](../../backend/app/services/parallel_page_reading.py) | Reading several pages of one sheet at once: who may read when, and what ends the reading. |
 | [reading_choice_service.py](../../backend/app/services/reading_choice_service.py) | The confirm step's use cases: show what the sheet survey found and store the user's answer. |
 | [review_service.py](../../backend/app/services/review_service.py) | Review use cases of the API: review state, decisions, page retry, finishing, files. |
-| [sheet_arrangement.py](../../backend/app/services/sheet_arrangement.py) | Turn the AI outputs of a sheet's pages into pages of staves with their parts assigned. |
+| [sheet_arrangement.py](../../backend/app/services/sheet_arrangement.py) | Turn the AI outputs of a sheet's pages into its score. |
 | [sheet_survey.py](../../backend/app/services/sheet_survey.py) | The sheet survey service: survey one page, reusing the stored answer when there is one. |
 | [sheet_survey_step.py](../../backend/app/services/sheet_survey_step.py) | The worker's survey step: a first look at a sheet before its pages are read. |
 | [sheet_transcription.py](../../backend/app/services/sheet_transcription.py) | The transcription service: read every page of one sheet, reusing stored AI results. |
