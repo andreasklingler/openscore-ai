@@ -1,5 +1,7 @@
 """One instrument on several staves: what the survey pre-fills and what the user confirms."""
 
+from dataclasses import replace
+
 import pytest
 
 from app.domain.parts.part_assignment import StaffPosition
@@ -45,6 +47,29 @@ def _survey(*staves: tuple[SurveyPerformer, int | None]) -> SheetSurvey:
         for number, (performer, brace) in enumerate(staves, start=1)
     )
     return SheetSurvey(metadata=PageMetadata(), staves=survey_staves, features=features)
+
+
+@pytest.mark.parametrize(
+    ("instrument", "label", "joined_staff_numbers"),
+    [
+        (Instrument.FLUTE, None, frozenset[int]()),
+        (Instrument.VIOLIN, None, frozenset[int]()),
+        (None, "Klavier", frozenset({2})),
+    ],
+    ids=["two flutes", "two violins", "named by the label only"],
+)
+def test_only_instruments_read_on_several_staves_are_pre_joined(
+    instrument: Instrument | None, label: str | None, joined_staff_numbers: frozenset[int]
+) -> None:
+    performer = SurveyPerformer(
+        performer_kind=PerformerKind.INSTRUMENT if instrument else PerformerKind.UNKNOWN,
+        instrument=instrument,
+    )
+    survey = _survey((performer, 1), (performer, 1))
+    labelled = replace(survey.staves[0], printed_label=label)
+    survey = replace(survey, staves=(labelled, survey.staves[1]))
+
+    assert staff_numbers_joined_to_staff_above(survey=survey) == joined_staff_numbers
 
 
 def _staff_choice(*, staff_number: int, is_joined: bool | None) -> ReadingStaffChoice:

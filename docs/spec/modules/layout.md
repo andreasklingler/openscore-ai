@@ -224,7 +224,8 @@ has, in score order. It takes one `StaffReading` per staff of the sheet.
 `part_assignment_from_mapping` (`domain/parts/voice_assignment.py`, pure) turns the
 lines into a `PartAssignment`. It is stored with the job.
 
-- **Keyboard groups** first: the groups the user chose, then braced lines
+- **Keyboard groups** first: the groups the user or the survey chose (staves the
+  user left apart are never grouped), then braced lines
   where the labels name one instrument (`domain/score/instrument_names.py`).
   A brace alone leaves the staves apart, and a staff the user chose anything
   for is never grouped on the brace. Staff n of the group is staff n of

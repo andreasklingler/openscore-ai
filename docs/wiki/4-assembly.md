@@ -44,7 +44,6 @@ guess is remembered and becomes a review issue.
 A shared staff (for example S/A) becomes two parts, or one joint part if the user chose that.
 Staves of one instrument (piano, organ) become one part: those the user joined on the confirm
 screen, or else braced staves the survey or a printed label shows to be one instrument.
-Braced staves become one instrument part when the label names the instrument.
 
 Who splits, skips and names parts: the confirmed choice, or else the survey. Both become a
 `SheetDescription` ([sheet_description.py](../../backend/app/domain/parts/sheet_description.py)) and are

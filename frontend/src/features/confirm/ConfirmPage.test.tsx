@@ -39,11 +39,11 @@ const SURVEY: SurveyResponse = {
   ],
 }
 
-function renderConfirmPage() {
+function renderConfirmPage(survey: unknown = SURVEY) {
   const waitingJob = sampleJob({ id: 'job-1', state: 'awaiting_choice' })
   const { fakeFetch } = stubFetchByPath({
     [JOB_PATH]: { status: 200, body: waitingJob },
-    [`${JOB_PATH}/survey`]: { status: 200, body: SURVEY },
+    [`${JOB_PATH}/survey`]: { status: 200, body: survey },
     [`${JOB_PATH}/reading-choice`]: { status: 200, body: waitingJob },
   })
   renderWithQueryClient(<ConfirmPage jobId="job-1" />)
@@ -177,6 +177,27 @@ describe('confirm path', () => {
         staves: [{ is_joined_to_staff_above: false }, { is_joined_to_staff_above: true }],
       })
     })
+  })
+
+  it('numbers the default names anew when staves are joined', async () => {
+    const piano = { voice_type: null, instrument: 'piano' }
+    const hand = {
+      printed_label: null,
+      performers: [piano, piano],
+      is_joined_to_staff_above: false,
+    }
+    const staves = [
+      { ...hand, staff_number: 1 },
+      { ...hand, staff_number: 2 },
+    ]
+    renderConfirmPage({ ...SURVEY, staves })
+    const user = userEvent.setup()
+
+    await user.click(
+      await screen.findByLabelText('Same instrument as the staff above (piano, organ)'),
+    )
+
+    expect(screen.queryByDisplayValue('Piano 1')).not.toBeInTheDocument()
   })
 
   it('does not join a staff to one with two parts', async () => {

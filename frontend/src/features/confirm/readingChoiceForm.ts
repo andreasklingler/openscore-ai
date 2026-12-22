@@ -35,6 +35,18 @@ export type ChoiceForm = {
 
 type SurveyPerformer = SurveyStaffResponse['performers'][number]
 
+/** One player reads several staves of these, and is listed once also where the survey says twice. */
+const GRAND_STAFF_INSTRUMENTS = new Set<string>(['piano', 'harpsichord', 'organ', 'harp'])
+
+function withoutRepeatedPlayer(performers: SurveyPerformer[]): SurveyPerformer[] {
+  const [upper, lower] = performers
+  const isOnePlayer =
+    upper?.instrument != null &&
+    upper.instrument === lower?.instrument &&
+    GRAND_STAFF_INSTRUMENTS.has(upper.instrument)
+  return isOnePlayer ? [upper] : performers
+}
+
 function performerKindOfSurvey(performer: SurveyPerformer): PerformerKind {
   if (performer.voice_type !== null) {
     return { kind: 'voice', voiceType: performer.voice_type }
@@ -78,7 +90,7 @@ export function performerWithKind({ performer, performerKind }: KindChange): Per
 }
 
 function staffFieldsOfSurvey(staff: SurveyStaffResponse): StaffFields {
-  const performers = staff.performers.map((performer) => {
+  const performers = withoutRepeatedPlayer(staff.performers).map((performer) => {
     const performerKind = performerKindOfSurvey(performer)
     const printedName = staff.printed_label?.slice(0, MAXIMUM_NAME_LENGTH)
     const name = defaultNameOfKind(performerKind) ?? printedName ?? `Part ${staff.staff_number}`
@@ -130,6 +142,38 @@ function textFieldOf(value: string | null): string {
   return (value ?? '').slice(0, MAXIMUM_TEXT_LENGTH)
 }
 
+/** A default name without its number, so that it can be numbered anew. */
+function withoutNumber(performer: PerformerFields): PerformerFields {
+  const defaultName = defaultNameOfKind(performer.performerKind)
+  const isDefault = defaultName !== null && hasDefaultName(performer)
+  return isDefault ? { ...performer, name: defaultName } : performer
+}
+
+type StaffChange = {
+  staves: StaffFields[]
+  changed: StaffFields
+}
+
+/** The staves with one changed. Joining or leaving out a staff numbers the default names anew. */
+export function stavesWithChange({ staves, changed }: StaffChange): StaffFields[] {
+  const changedStaves = staves.map((staff) =>
+    staff.staffNumber === changed.staffNumber ? changed : staff,
+  )
+  const isRenumbered = staves.some(
+    (staff) =>
+      staff.staffNumber === changed.staffNumber && namesNoPart(staff) !== namesNoPart(changed),
+  )
+  if (!isRenumbered) {
+    return changedStaves
+  }
+  return numberRepeatedNames(
+    changedStaves.map((staff) => ({
+      ...staff,
+      performers: staff.performers.map(withoutNumber),
+    })),
+  )
+}
+
 /** The form as the survey pre-fills it. */
 export function formFromSurvey(survey: SurveyResponse): ChoiceForm {
   return {
@@ -151,6 +195,7 @@ export function formProblem(form: ChoiceForm): string | null {
   const hasSharedJoin = form.staves.some((staff, index) => {
     const above = form.staves[index - 1]
     return (
+      !staff.isSkipped &&
       staff.isJoinedToStaffAbove &&
       above !== undefined &&
       Math.max(above.performers.length, staff.performers.length) > 1
@@ -186,7 +231,7 @@ export function requestFromForm(form: ChoiceForm): ReadingChoiceRequest {
       performers: staff.performers.map(performerRequest),
       sharing: staff.performers.length < MAXIMUM_PERFORMERS || !staff.isJoined ? null : 'joint',
       is_skipped: staff.isSkipped,
-      is_joined_to_staff_above: staff.isJoinedToStaffAbove,
+      is_joined_to_staff_above: !staff.isSkipped && staff.isJoinedToStaffAbove,
     })),
   }
 }

@@ -21,6 +21,7 @@ from app.domain.parts.first_system import (
 from app.domain.parts.part_assignment import PartAssignment, SurveyNotice
 from app.domain.parts.staff_layout_choice import StaffChoice, StaffLayoutChoice, StaffSharing
 from app.domain.score.instrument import Instrument
+from app.domain.score.instrument_names import instrument_from_label
 from app.domain.score.score import Score
 from app.domain.score.voice_type import VoiceLineType
 from app.domain.sheet.pages import PageMetadata
@@ -30,6 +31,13 @@ from app.domain.sheet.sheet_survey import SheetSurvey, SurveyPerformer, SurveySt
 # One player plays everything on their staff, also where the survey lists the instrument twice.
 SINGLE_PLAYER_INSTRUMENTS = frozenset(
     {Instrument.PIANO, Instrument.HARPSICHORD, Instrument.ORGAN, Instrument.HARP, Instrument.GUITAR}
+)
+
+
+# One player reads several staves of these, so braced staves of one of them are one part.
+# Other braced pairs, such as Violin I and II, are separate players.
+GRAND_STAFF_INSTRUMENTS = frozenset(
+    {Instrument.PIANO, Instrument.HARPSICHORD, Instrument.ORGAN, Instrument.HARP}
 )
 
 
@@ -91,16 +99,16 @@ def description_from_survey(*, survey: SheetSurvey) -> SheetDescription:
 def staff_numbers_joined_to_staff_above(*, survey: SheetSurvey) -> frozenset[int]:
     """The staves the survey shows to be one instrument with the staff above them.
 
-    Both are in one brace group, and both hold one performer who plays the same instrument,
-    such as the two hands of a piano or an organ with its pedal staff.
+    Both are in one brace group, and what their performers and printed labels name is one
+    instrument a single player reads on several staves, such as a piano or an organ with its
+    pedal staff. A staff that nothing names goes with the other one.
     """
     return frozenset(
         below.staff_number
         for above, below in pairwise(survey.staves)
         if below.brace_group is not None
         and above.brace_group == below.brace_group
-        and _instrument_of_staff(above) is not None
-        and _instrument_of_staff(above) is _instrument_of_staff(below)
+        and _is_one_grand_staff_instrument(above=above, below=below)
     )
 
 
@@ -206,20 +214,17 @@ def _group_numbers(
     return group_numbers
 
 
-def _instrument_of_staff(staff: SurveyStaff) -> Instrument | None:
-    """The one instrument played on the staff; None for voices or two different performers."""
-    instruments = {performer.instrument for performer in staff.performers}
-    if len(instruments) != 1 or not _is_one_player_or_alone(staff):
-        return None
-    (instrument,) = instruments
-    return instrument
-
-
-def _is_one_player_or_alone(staff: SurveyStaff) -> bool:
-    """Whether the staff holds one performer, or one player's instrument listed twice."""
-    return len(staff.performers) == 1 or _is_one_player(
-        [performer.instrument for performer in staff.performers]
-    )
+def _is_one_grand_staff_instrument(*, above: SurveyStaff, below: SurveyStaff) -> bool:
+    performers = (*above.performers, *below.performers)
+    if any(performer.voice_type is not None for performer in performers):
+        return False
+    named = {performer.instrument for performer in performers} | {
+        instrument_from_label(staff.printed_label)
+        for staff in (above, below)
+        if staff.printed_label is not None
+    }
+    named -= {None, Instrument.OTHER}
+    return len(named) == 1 and named <= GRAND_STAFF_INSTRUMENTS
 
 
 def _is_shared_by_two(staff: SurveyStaff) -> bool:

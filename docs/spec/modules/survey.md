@@ -39,7 +39,7 @@ When all pages are read, `domain/parts/sheet_description.py` applies the survey:
   the part as it was.
 - **Told to the user:** when the call failed or the staff counts differ, a
   score issue `survey_not_used` says so. It can be kept.
-- Braces do not make a keyboard part here; that stays with the labels (WP61).
+- Braces make one part only as described under "One instrument on several staves" below.
 
 ## Reading choice
 
@@ -53,8 +53,11 @@ and the lyrics language.
 - **One instrument on several staves** (WP61). A run of joined staves becomes
   one part (`StaffChoice.keyboard_group`), named after its top staff. Staves the
   user left apart are not grouped by their brace. The survey pre-fills two
-  staves as joined when they are in one brace group and both are played on the
-  same instrument (`staff_numbers_joined_to_staff_above`); the same rule applies
+  staves as joined when they are in one brace group and their performers and
+  printed labels name one instrument that a single player reads on several
+  staves: piano, organ, harpsichord or harp
+  (`staff_numbers_joined_to_staff_above`). Other braced pairs, such as two
+  violins, are separate players; the user can join them. The same rule applies
   where the sheet is read without a confirm step. Staves with two parts cannot
   be joined. Choices stored before WP61 say nothing
   (`is_joined_to_staff_above` is null), so brace and label decide as before.
