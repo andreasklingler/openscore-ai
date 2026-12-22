@@ -9,6 +9,7 @@ from app.api.review import ReviewStateResponse, SuggestedActionKind
 from app.core.config import AppSettings
 from app.domain.errors import ErrorCode
 from app.domain.jobs.job import JobState
+from app.domain.review.pre_correction import pre_correct_bars
 from app.main import create_app
 from tests.integration.api.stored_jobs import (
     FIRST_PAGE_PNG,
@@ -16,7 +17,7 @@ from tests.integration.api.stored_jobs import (
     StoredJobs,
     read_error_code,
 )
-from tests.sample_scores import smallest_score
+from tests.sample_scores import score_with_a_short_middle_measure, smallest_score
 
 JOBS_URL = "/api/v1/jobs"
 UNKNOWN_JOB_ID = "00000000-0000-4000-8000-000000000099"
@@ -208,3 +209,20 @@ def test_score_musicxml_of_a_job_still_being_read_answers_job_state_conflict(
 
     assert response.status_code == HTTPStatus.CONFLICT
     assert read_error_code(response.content) is ErrorCode.JOB_STATE_CONFLICT
+
+
+def test_review_state_lists_corrected_notes_until_the_user_decides(
+    client: TestClient, stored_jobs: StoredJobs
+) -> None:
+    corrected_score = pre_correct_bars(score_with_a_short_middle_measure()).score
+    job = stored_jobs.create_job_ready_for_review(score=corrected_score)
+
+    review_state = client.get(f"/api/v1/jobs/{job.id}/review").json()
+    issue = next(
+        issue for issue in review_state["open_issues"] if issue["check_name"] == "measure_duration"
+    )
+    decision = {"issue_id": issue["issue_id"], "kind": "keep", "score_version": 1}
+    state_after_keep = client.post(f"/api/v1/jobs/{job.id}/decisions", json=decision).json()
+
+    assert review_state["corrected_element_ids"] != []
+    assert state_after_keep["corrected_element_ids"] == []

@@ -104,6 +104,8 @@ class ReviewStateResponse(BaseModel):
     open_issues: list[ReviewIssueResponse]
     decided_count: int
     failed_page_numbers: list[int]
+    corrected_element_ids: list[str] | None = None
+    """Notes and rests corrected automatically and not decided on, to mark in the score."""
 
 
 class ReviewDecisionRequest(BaseModel):
@@ -197,6 +199,7 @@ def review_state_response_from_review_state(review_state: ReviewState) -> Review
         decided_count=review_state.decided_count,
         # The spec calls the pages missing from the score "failed pages" in the API.
         failed_page_numbers=sorted(review_state.missing_page_numbers),
+        corrected_element_ids=sorted(review_state.corrected_element_ids),
     )
 
 

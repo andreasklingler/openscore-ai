@@ -5,7 +5,7 @@ import styles from './RenderedScoreView.module.css'
 type RenderedScoreViewProps = {
   svgPages: readonly string[]
   highlightedElementId: string | null
-  /** Measures that were corrected automatically and are not confirmed yet. */
+  /** Notes and rests that were corrected automatically and are not confirmed yet. */
   correctedElementIds: readonly string[]
 }
 
@@ -66,7 +66,7 @@ function HighlightHaloFilter() {
 
 /**
  * The score drawn by Verovio, one SVG per drawn page, with the issue's note, rest or measure
- * highlighted and scrolled into view. Bars corrected automatically are drawn in orange.
+ * highlighted and scrolled into view. Notes and rests corrected automatically are drawn in orange.
  *
  * The SVG is set as HTML: Verovio writes it from the MusicXML of our own backend and escapes
  * text such as lyrics, so it carries no markup from the upload.

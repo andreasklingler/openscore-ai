@@ -59,13 +59,3 @@ export function scoreHighlightIdOfIssue(issue: ReviewIssueResponse): string | nu
   }
   return issue.target_id
 }
-
-/**
- * The measures to mark in the rendered score: bars corrected before the review whose issue is
- * still open. Once the user decides on one, its issue is gone and so is the mark.
- */
-export function correctedElementIdsOfIssues(issues: readonly ReviewIssueResponse[]): string[] {
-  return issues.flatMap((issue) =>
-    issue.is_pre_corrected === true && issue.target_id !== null ? [issue.target_id] : [],
-  )
-}

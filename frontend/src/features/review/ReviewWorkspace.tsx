@@ -6,11 +6,7 @@ import { CurrentIssue } from './CurrentIssue.tsx'
 import { FinishReview } from './FinishReview.tsx'
 import { IssueActions } from './IssueActions.tsx'
 import { availableIssueActions } from './availableIssueActions.ts'
-import {
-  correctedElementIdsOfIssues,
-  pageHighlightOfIssue,
-  scoreHighlightIdOfIssue,
-} from './issueHighlights.ts'
+import { pageHighlightOfIssue, scoreHighlightIdOfIssue } from './issueHighlights.ts'
 import { IssuePanel } from './IssuePanel.tsx'
 import { PageButtons } from './PageButtons.tsx'
 import { PageImageView } from './PageImageView.tsx'
@@ -35,7 +31,10 @@ type ReviewWorkspaceProps = {
 export function ReviewWorkspace({ job, reviewState }: ReviewWorkspaceProps) {
   const issuesHeadingId = useId()
   const openIssues = reviewState.open_issues
-  const correctedElementIds = useMemo(() => correctedElementIdsOfIssues(openIssues), [openIssues])
+  const correctedElementIds = useMemo(
+    () => reviewState.corrected_element_ids ?? [],
+    [reviewState.corrected_element_ids],
+  )
   const selection = useIssueSelection(openIssues)
   const reviewActions = useReviewActions(job.id)
 

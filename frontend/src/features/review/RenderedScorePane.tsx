@@ -32,7 +32,7 @@ export function RenderedScorePane({
       />
       {correctedElementIds.length > 0 && (
         <p className={styles.correctedLegend}>
-          Orange bars were corrected automatically. Keep confirms a correction.
+          Orange notes were corrected automatically. Keep confirms a correction.
         </p>
       )}
     </>

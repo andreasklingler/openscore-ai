@@ -83,9 +83,9 @@ UNKNOWN_TEXT = ""
 """Written for an unknown title or composer, so music21 does not invent "Music21 Fragment"."""
 
 DATE_TEXT_FIELD_NAME = "date-text"
+"""The `miscellaneous-field` that holds the date. MusicXML has no element for a piece's date."""
 # The orange of `--color-corrected` in the frontend (docs/spec/visual-design.md).
 MARK_COLOR = "#C2410C"
-"""The `miscellaneous-field` that holds the date. MusicXML has no element for a piece's date."""
 
 _MUSIC21_TYPE_BY_NOTE_VALUE: dict[NoteValue, str] = {
     NoteValue.WHOLE: "whole",
