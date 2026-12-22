@@ -100,8 +100,8 @@ class SystemReport(_ReportModel):
 
     Attributes:
         page_number: The page, counted from 1.
-        system_number: The system on the page, from the top; `None` for a reading without
-            system numbers, where the page counts as one system.
+        system_number: The system on the page, from the top; `None` when the
+            score has no system numbers, so the page counts as one system.
     """
 
     page_number: int
