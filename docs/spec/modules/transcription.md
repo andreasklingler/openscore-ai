@@ -305,10 +305,24 @@ on.
 - A slur or hairpin is given as its two ends, so it can cross bar lines,
   systems and pages; conversion pairs them. On one event, an end closes a
   hairpin that is open before a new start opens the next.
-- Left to conversion (package 95): drop marks on rests except where the score
-  can hold them (a rest has no fermata yet), drop blank words and rehearsal
-  texts, and place a direction at the measure start when its measure has no
-  events. A clef change's `event_number` is the first event in the new clef.
+- A clef change's `event_number` is the first event in the new clef.
+
+`multi_staff_page_from_marked_output` (`marked_page_conversion.py`) converts
+the notes as for version 4 and then puts the marks on them. A `PageMeasure`
+holds the directions and the written ends of slurs and hairpins
+(`SpannerEnd`); assembly moves both to the part and voice line of their staff
+(both parts of a split staff get them) and pairs the ends into `Part.spanners`
+(`domain/spanner_pairing.py`):
+
+- Ends pair within a voice line, across bar lines, systems and pages. An end
+  without its partner is dropped, and nothing reaches across a page that was
+  not read.
+- A direction stands at the start of its event of voice 1, or at the measure
+  start in a measure without events. The marks of a multi-measure rest stand
+  on its first measure.
+- Dropped, so that one misplaced mark never loses a page: an event number past
+  the last event, marks on rests, blank words and rehearsal texts, and a clef
+  change at the measure start.
 
 ## Prompt
 

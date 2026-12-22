@@ -1,0 +1,258 @@
+"""Turn the AI output with marks (schema 5) into a `MultiStaffPage`. Not used by the app yet.
+
+The notes and rests are converted exactly as for schema 4 (`voiced_page_conversion.py`); this
+module then puts the marks on them. A mark that fits nowhere is dropped, so that one misplaced
+mark never loses a page. Pure, without I/O. See conversion in
+docs/spec/modules/transcription.md.
+"""
+
+from dataclasses import dataclass, replace
+from fractions import Fraction
+from typing import assert_never
+
+from app.domain.pages import MultiStaffPage, PageMeasure, PageStaff, SpannerEnd, SpannerEndKind
+from app.domain.score.articulation import Articulation
+from app.domain.score.directions import (
+    MEASURE_START,
+    ClefChange,
+    Direction,
+    DirectionPlace,
+    DynamicMark,
+    RehearsalMark,
+    WordsMark,
+)
+from app.domain.score.events import Chord, Event, Note, Rest
+from app.domain.score.measure import FIRST_VOICE_NUMBER, Voice
+from app.llm.output_model import printed_text_or_none
+from app.llm.transcription.marked_output_schema import (
+    FIRST_EVENT_NUMBER,
+    ClefChangeOutput,
+    DirectionOutput,
+    DynamicOutput,
+    MarkedMeasureOutput,
+    MarkedPageOutput,
+    MarkedVoiceOutput,
+    MarkKind,
+    RehearsalMarkOutput,
+    WordsOutput,
+)
+from app.llm.transcription.page_conversion import measures_standing_for
+from app.llm.transcription.staff_output_schema import staff_outputs_by_system
+from app.llm.transcription.voiced_output_schema import VoicedPageOutput
+from app.llm.transcription.voiced_page_conversion import multi_staff_page_from_voiced_output
+
+_MARKS_ONLY_IN_SCHEMA_5 = {
+    "staves": {
+        "__all__": {"measures": {"__all__": {"directions": True, "voices": {"__all__": {"marks"}}}}}
+    }
+}
+
+
+def multi_staff_page_from_marked_output(
+    *, output: MarkedPageOutput, page_number: int
+) -> MultiStaffPage:
+    """Convert the AI output for one page, with its marks, into a `MultiStaffPage`.
+
+    Args:
+        output: The validated AI output for the page.
+        page_number: The page in the uploaded PDF, counted from 1.
+
+    Returns:
+        The page of `multi_staff_page_from_voiced_output`, with articulations on its notes,
+        directions in its measures and the ends of slurs and hairpins.
+    """
+    voiced_output = VoicedPageOutput.model_validate(
+        output.model_dump(exclude=_MARKS_ONLY_IN_SCHEMA_5)
+    )
+    page = multi_staff_page_from_voiced_output(output=voiced_output, page_number=page_number)
+    marked_systems = staff_outputs_by_system(staves=output.staves)
+    systems = tuple(
+        replace(
+            system,
+            staves=tuple(
+                _staff_with_marks(staff=staff, measure_outputs=staff_output.measures)
+                for staff, staff_output in zip(system.staves, staff_outputs, strict=True)
+            ),
+        )
+        for system, staff_outputs in zip(page.systems, marked_systems, strict=True)
+    )
+    return replace(page, systems=systems)
+
+
+def _staff_with_marks(
+    *, staff: PageStaff, measure_outputs: tuple[MarkedMeasureOutput, ...]
+) -> PageStaff:
+    """Put the marks of each read measure on its page measure; padded measures have none."""
+    expanded_outputs = [
+        expanded_output
+        for measure_output in measure_outputs
+        for expanded_output in _outputs_standing_for(measure_output)
+    ]
+    read_count = len(expanded_outputs)
+    marked_measures = tuple(
+        _measure_with_marks(measure=measure, measure_output=measure_output)
+        for measure, measure_output in zip(
+            staff.measures[:read_count], expanded_outputs, strict=True
+        )
+    )
+    return replace(staff, measures=(*marked_measures, *staff.measures[read_count:]))
+
+
+def _outputs_standing_for(measure_output: MarkedMeasureOutput) -> list[MarkedMeasureOutput]:
+    """A multi-measure rest's marks stand where the rest starts, so only its first has them."""
+    first_output, *following_outputs = measures_standing_for(measure_output=measure_output)
+    unmarked_outputs = [
+        following.model_copy(
+            update={
+                "directions": (),
+                "voices": tuple(
+                    voice.model_copy(update={"marks": ()}) for voice in following.voices
+                ),
+            }
+        )
+        for following in following_outputs
+    ]
+    return [first_output, *unmarked_outputs]
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _MarkedVoice:
+    voice: Voice
+    spanner_ends: tuple[SpannerEnd, ...]
+
+
+def _measure_with_marks(
+    *, measure: PageMeasure, measure_output: MarkedMeasureOutput
+) -> PageMeasure:
+    outputs_by_number = {voice.voice_number: voice for voice in measure_output.voices}
+    marked_voices = [
+        _voice_with_marks(voice=voice, voice_output=outputs_by_number.get(voice.voice_number))
+        for voice in measure.voices
+    ]
+    return replace(
+        measure,
+        voices=tuple(marked.voice for marked in marked_voices),
+        spanner_ends=tuple(end for marked in marked_voices for end in marked.spanner_ends),
+        directions=_directions_of_measure(directions=measure_output.directions, measure=measure),
+    )
+
+
+def _voice_with_marks(*, voice: Voice, voice_output: MarkedVoiceOutput | None) -> _MarkedVoice:
+    """Put the voice's marks on its events; a measure without voices has no output."""
+    if voice_output is None:
+        return _MarkedVoice(voice=voice, spanner_ends=())
+    events: list[Event] = []
+    spanner_ends: list[SpannerEnd] = []
+    for event_index, event in enumerate(voice.events):
+        articulations: list[Articulation] = []
+        for event_mark in voice_output.marks:
+            if event_mark.event_number != FIRST_EVENT_NUMBER + event_index:
+                continue
+            meaning = _meaning_of_mark(event_mark.mark)
+            if isinstance(meaning, Articulation):
+                articulations.append(meaning)
+            else:
+                spanner_end = SpannerEnd(
+                    voice_number=voice.voice_number, event_index=event_index, kind=meaning
+                )
+                spanner_ends.append(spanner_end)
+        events.append(_event_with_articulations(event=event, articulations=articulations))
+    return _MarkedVoice(
+        voice=replace(voice, events=tuple(events)), spanner_ends=tuple(spanner_ends)
+    )
+
+
+def _meaning_of_mark(mark: MarkKind) -> Articulation | SpannerEndKind:
+    match mark:
+        case (
+            MarkKind.ACCENT
+            | MarkKind.STACCATO
+            | MarkKind.TENUTO
+            | MarkKind.MARCATO
+            | MarkKind.FERMATA
+            | MarkKind.BREATH_MARK
+        ):
+            return Articulation(mark.value)
+        case (
+            MarkKind.SLUR_START
+            | MarkKind.SLUR_END
+            | MarkKind.CRESCENDO_START
+            | MarkKind.DIMINUENDO_START
+            | MarkKind.HAIRPIN_END
+        ):
+            return SpannerEndKind(mark.value)
+        case _:
+            assert_never(mark)
+
+
+def _event_with_articulations(*, event: Event, articulations: list[Articulation]) -> Event:
+    """Put the marks on a note, or on every note of a chord. A rest holds none."""
+    if not articulations:
+        return event
+    unique_articulations = tuple(dict.fromkeys(articulations))
+    match event:
+        case Note():
+            return replace(event, articulations=unique_articulations)
+        case Chord():
+            notes = tuple(replace(note, articulations=unique_articulations) for note in event.notes)
+            return Chord(notes=notes)
+        case Rest():
+            return event
+        case _:
+            assert_never(event)
+
+
+def _directions_of_measure(
+    *, directions: tuple[DirectionOutput, ...], measure: PageMeasure
+) -> tuple[Direction, ...]:
+    """Place each direction at the start of its event of voice 1."""
+    first_voice_events: tuple[Event, ...] = next(
+        (voice.events for voice in measure.voices if voice.voice_number == FIRST_VOICE_NUMBER), ()
+    )
+    converted: list[Direction] = []
+    for direction_output in directions:
+        offset = _offset_of_event(
+            events=first_voice_events, event_number=direction_output.event_number
+        )
+        if offset is None:
+            continue
+        direction = _direction_from_output(
+            direction_output=direction_output, place=DirectionPlace(offset=offset)
+        )
+        if direction is not None:
+            converted.append(direction)
+    return tuple(converted)
+
+
+def _offset_of_event(*, events: tuple[Event, ...], event_number: int) -> Fraction | None:
+    """When an event starts in its measure; the measure start in a measure without events.
+
+    `None` for a number past the last event, which names no place.
+    """
+    if not events:
+        return MEASURE_START
+    if event_number > len(events):
+        return None
+    events_before = events[: event_number - FIRST_EVENT_NUMBER]
+    return sum((event.duration.length() for event in events_before), start=MEASURE_START)
+
+
+def _direction_from_output(
+    *, direction_output: DirectionOutput, place: DirectionPlace
+) -> Direction | None:
+    """Convert one direction; `None` for blank words and a clef change at the measure start."""
+    match direction_output:
+        case DynamicOutput():
+            return DynamicMark(place=place, dynamic=direction_output.dynamic)
+        case WordsOutput():
+            words = printed_text_or_none(direction_output.text)
+            return None if words is None else WordsMark(place=place, text=words)
+        case RehearsalMarkOutput():
+            text = printed_text_or_none(direction_output.text)
+            return None if text is None else RehearsalMark(place=place, text=text)
+        case ClefChangeOutput():
+            if place.offset == MEASURE_START:
+                return None
+            return ClefChange(place=place, clef=direction_output.clef)
+        case _:
+            assert_never(direction_output)

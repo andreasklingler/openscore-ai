@@ -6,8 +6,10 @@ measures out of the read pages, one `TranscribedPage` per part and page, and joi
 """
 
 from dataclasses import dataclass, field
+from enum import StrEnum
 
 from app.domain.jobs import PageFailureReason
+from app.domain.score.directions import Direction
 from app.domain.score.element_id import ElementId
 from app.domain.score.measure import MeasureContentsToCheck, Voice, check_measure_contents
 from app.domain.score.provenance import FIRST_PAGE_NUMBER, FIRST_SYSTEM_NUMBER, Provenance
@@ -18,6 +20,34 @@ from app.domain.validation import (
     require_counted_from_one,
     require_not_empty,
 )
+
+
+class SpannerEndKind(StrEnum):
+    """One end of a slur or hairpin as written at an event, before the ends are paired."""
+
+    SLUR_START = "slur_start"
+    SLUR_END = "slur_end"
+    CRESCENDO_START = "crescendo_start"
+    DIMINUENDO_START = "diminuendo_start"
+    HAIRPIN_END = "hairpin_end"
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class SpannerEnd:
+    """An end of a slur or hairpin, at an event of a voice of its measure.
+
+    It names the event by its place, not its id, so it stays right when assembly gives the
+    voice another number and the event another id.
+
+    Attributes:
+        voice_number: The voice of the measure.
+        event_index: The event in that voice, counted from 0.
+        kind: Which end it is.
+    """
+
+    voice_number: int
+    event_index: int
+    kind: SpannerEndKind
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -34,6 +64,8 @@ class PageMeasure:
         printed_key_signature: The key signature printed in this measure, if any.
         printed_clefs: The clefs printed in this measure, at most one per staff.
         voices: The voices of this measure, at least one.
+        directions: Dynamics, words, rehearsal marks and clef changes placed in this measure.
+        spanner_ends: The ends of slurs and hairpins at its events; assembly pairs them.
         provenance: Where the measure was read and how sure the AI was.
     """
 
@@ -43,6 +75,8 @@ class PageMeasure:
     printed_key_signature: KeySignature | None = None
     printed_clefs: tuple[StaffClef, ...] = ()
     voices: tuple[Voice, ...]
+    directions: tuple[Direction, ...] = ()
+    spanner_ends: tuple[SpannerEnd, ...] = ()
     provenance: Provenance
 
     def __post_init__(self) -> None:

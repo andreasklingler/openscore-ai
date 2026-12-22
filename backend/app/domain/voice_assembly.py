@@ -19,9 +19,11 @@ from app.domain.pages import (
     PageMeasure,
     PageStaff,
     PageSystem,
+    SpannerEnd,
     TranscribedPage,
 )
 from app.domain.part_assignment import AssignedVoice, PartAssignment, StaffPosition
+from app.domain.score.directions import Direction
 from app.domain.score.element_id import (
     ElementId,
     element_id_in_part,
@@ -281,11 +283,18 @@ def _merged_measure(
     part_id = part.identity.element_id
     voices: list[Voice] = []
     printed_clefs: list[StaffClef] = []
+    directions: list[Direction] = []
+    spanner_ends: list[SpannerEnd] = []
     for staff, measure in zip(part_staves, measures, strict=True):
         voices.extend(_part_voices(staff=staff, measure=measure, part_id=part_id))
+        spanner_ends.extend(_part_spanner_ends(staff=staff, measure=measure))
         staff_number = staff.voices[0].staff_number_in_part
         printed_clefs.extend(
             replace(clef, staff_number=staff_number) for clef in measure.printed_clefs
+        )
+        directions.extend(
+            _direction_on_staff(direction=direction, staff_number=staff_number)
+            for direction in measure.directions
         )
     if not voices:
         first_voice = part_staves[0].voices[0]
@@ -305,37 +314,71 @@ def _merged_measure(
         printed_key_signature=_first_key_signature(measures),
         printed_clefs=tuple(printed_clefs),
         voices=tuple(voices),
+        directions=tuple(directions),
+        spanner_ends=tuple(spanner_ends),
         provenance=_merged_provenance([measure.provenance for measure in measures]),
     )
 
 
-def _part_voices(*, staff: _PartStaff, measure: PageMeasure, part_id: ElementId) -> list[Voice]:
-    """Take the part's voices of one staff's measure, under the part's voice and staff numbers.
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _VoiceSource:
+    """The read voice that one of the part's voices on a staff takes its events from."""
+
+    read_voice: Voice
+    assigned_voice: AssignedVoice
+
+
+def _voice_sources(*, staff: _PartStaff, measure: PageMeasure) -> list[_VoiceSource]:
+    """Choose the read voice of each of the part's voices on one staff's measure.
 
     On a split staff, the only voice with events is sung by both parts.
     """
     sung_voices = [voice for voice in measure.voices if voice.events]
     voices_by_read_number = {voice.voice_number: voice for voice in measure.voices}
-    part_voices: list[Voice] = []
+    sources: list[_VoiceSource] = []
     for assigned_voice in staff.voices:
         is_unison = staff.is_split and len(sung_voices) == 1
-        source = (
+        read_voice = (
             sung_voices[0]
             if is_unison
             else voices_by_read_number.get(assigned_voice.read_voice_number)
         )
-        if source is None:
-            continue
-        voice = Voice(
-            voice_number=assigned_voice.voice_number_in_part,
-            staff_number=assigned_voice.staff_number_in_part,
+        if read_voice is not None:
+            sources.append(_VoiceSource(read_voice=read_voice, assigned_voice=assigned_voice))
+    return sources
+
+
+def _part_voices(*, staff: _PartStaff, measure: PageMeasure, part_id: ElementId) -> list[Voice]:
+    """Take the part's voices of one staff's measure, under the part's voice and staff numbers."""
+    return [
+        Voice(
+            voice_number=source.assigned_voice.voice_number_in_part,
+            staff_number=source.assigned_voice.staff_number_in_part,
             events=tuple(
-                _event_on_voice_line(event=event, part_id=part_id, assigned_voice=assigned_voice)
-                for event in source.events
+                _event_on_voice_line(
+                    event=event, part_id=part_id, assigned_voice=source.assigned_voice
+                )
+                for event in source.read_voice.events
             ),
         )
-        part_voices.append(voice)
-    return part_voices
+        for source in _voice_sources(staff=staff, measure=measure)
+    ]
+
+
+def _part_spanner_ends(*, staff: _PartStaff, measure: PageMeasure) -> list[SpannerEnd]:
+    """The slur and hairpin ends of the part's voices, under the part's voice numbers."""
+    return [
+        replace(spanner_end, voice_number=source.assigned_voice.voice_number_in_part)
+        for source in _voice_sources(staff=staff, measure=measure)
+        for spanner_end in measure.spanner_ends
+        if spanner_end.voice_number == source.read_voice.voice_number
+    ]
+
+
+def _direction_on_staff(*, direction: Direction, staff_number: int) -> Direction:
+    """Move a direction of a read staff to the staff's number in the part."""
+    place = replace(direction.place, staff_number=staff_number)
+    return replace(direction, place=place)
 
 
 def _event_on_voice_line(

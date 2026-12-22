@@ -1,0 +1,201 @@
+"""Marks from the AI output into pages and the assembled score."""
+
+from fractions import Fraction
+
+from app.domain.jobs import PageFailureReason
+from app.domain.pages import FailedPage, MultiStaffPage
+from app.domain.part_assignment import PartAssignment
+from app.domain.score.articulation import Articulation
+from app.domain.score.directions import ClefChange, DynamicMark, WordsMark
+from app.domain.score.events import notes_of_event
+from app.domain.score.score import Part
+from app.domain.score.signatures import Clef
+from app.domain.score.spanners import SpannerKind
+from app.domain.voice_assembly import assemble_score_from_voiced_pages
+from app.llm.transcription.marked_output_schema import MarkedPageOutput
+from app.llm.transcription.marked_page_conversion import multi_staff_page_from_marked_output
+from tests.unit.llm.transcription.sample_marked_outputs import (
+    sample_marked_measure_output,
+    sample_marked_staff_page_output,
+    sample_marked_voice_output,
+    split_staff_assignment,
+    whole_staff_assignment,
+)
+from tests.unit.llm.transcription.sample_outputs import (
+    JsonObject,
+    sample_note_output,
+    sample_rest_output,
+)
+
+
+def _marked_measure(
+    *,
+    notes: int = 2,
+    marks: list[tuple[int, str]] | None = None,
+    directions: list[JsonObject] | None = None,
+) -> JsonObject:
+    """A measure of quarter notes in voice 1."""
+    voice = sample_marked_voice_output(
+        events=[sample_note_output() for _ in range(notes)],
+        marks=[{"event_number": number, "mark": mark} for number, mark in marks or []],
+    )
+    return sample_marked_measure_output(voice=voice, directions=directions or [])
+
+
+def _page(*, page_number: int, measures: list[JsonObject]) -> MultiStaffPage:
+    output = MarkedPageOutput.model_validate(sample_marked_staff_page_output(measures=measures))
+    return multi_staff_page_from_marked_output(output=output, page_number=page_number)
+
+
+def _parts(
+    *, pages: list[list[JsonObject]], assignment: PartAssignment | None = None
+) -> tuple[Part, ...]:
+    """Assemble a score of one staff; each entry of `pages` holds one page's measures."""
+    assignment = assignment or whole_staff_assignment(page_count=len(pages))
+    read_pages = [
+        _page(page_number=number, measures=measures)
+        for number, measures in enumerate(pages, start=1)
+    ]
+    return assemble_score_from_voiced_pages(pages=read_pages, part_assignment=assignment).parts
+
+
+def _spanner_ends(part: Part) -> list[tuple[SpannerKind, str, str]]:
+    return [
+        (spanner.kind, spanner.start_element_id, spanner.end_element_id)
+        for spanner in part.spanners
+    ]
+
+
+def test_articulations_go_on_their_notes() -> None:
+    measure = _marked_measure(marks=[(2, "staccato"), (2, "staccato"), (9, "accent")])
+
+    part = _parts(pages=[[measure]])[0]
+
+    events = part.measures[0].voices[0].events
+    assert [notes_of_event(event)[0].articulations for event in events] == [
+        (),
+        (Articulation.STACCATO,),
+    ]
+
+
+def test_a_slur_and_a_hairpin_run_on_across_measures() -> None:
+    measures = [
+        _marked_measure(marks=[(2, "slur_start"), (2, "crescendo_start")]),
+        _marked_measure(marks=[(1, "slur_end"), (2, "hairpin_end")]),
+    ]
+
+    part = _parts(pages=[measures])[0]
+
+    assert _spanner_ends(part) == [
+        (SpannerKind.SLUR, "P1-pg1-m1-v1-e2", "P1-pg1-m2-v1-e1"),
+        (SpannerKind.CRESCENDO, "P1-pg1-m1-v1-e2", "P1-pg1-m2-v1-e2"),
+    ]
+
+
+def test_a_slur_runs_on_to_the_next_page() -> None:
+    first_page = [_marked_measure(marks=[(2, "slur_start")])]
+    second_page = [_marked_measure(marks=[(1, "slur_end")])]
+
+    part = _parts(pages=[first_page, second_page])[0]
+
+    assert _spanner_ends(part) == [(SpannerKind.SLUR, "P1-pg1-m1-v1-e2", "P1-pg2-m1-v1-e1")]
+
+
+def test_nothing_reaches_across_a_page_that_was_not_read() -> None:
+    assignment = whole_staff_assignment(page_count=3)
+    pages = [
+        _page(page_number=1, measures=[_marked_measure(marks=[(2, "slur_start")])]),
+        FailedPage(page_number=2, reason=PageFailureReason.INVALID_OUTPUT),
+        _page(page_number=3, measures=[_marked_measure(marks=[(1, "slur_end")])]),
+    ]
+
+    score = assemble_score_from_voiced_pages(pages=pages, part_assignment=assignment)
+
+    assert score.parts[0].spanners == ()
+
+
+def test_ends_without_a_partner_are_dropped() -> None:
+    measure = _marked_measure(marks=[(1, "slur_end"), (1, "hairpin_end"), (2, "slur_start")])
+
+    part = _parts(pages=[[measure]])[0]
+
+    assert part.spanners == ()
+
+
+def test_a_hairpin_ends_where_the_next_one_starts() -> None:
+    measure = _marked_measure(
+        notes=3,
+        marks=[
+            (1, "crescendo_start"),
+            (2, "diminuendo_start"),
+            (2, "hairpin_end"),
+            (3, "hairpin_end"),
+        ],
+    )
+
+    part = _parts(pages=[[measure]])[0]
+
+    assert _spanner_ends(part) == [
+        (SpannerKind.CRESCENDO, "P1-pg1-m1-v1-e1", "P1-pg1-m1-v1-e2"),
+        (SpannerKind.DIMINUENDO, "P1-pg1-m1-v1-e2", "P1-pg1-m1-v1-e3"),
+    ]
+
+
+def test_a_hairpin_may_start_and_end_on_one_note() -> None:
+    measure = _marked_measure(marks=[(1, "crescendo_start"), (1, "hairpin_end")])
+
+    part = _parts(pages=[[measure]])[0]
+
+    assert _spanner_ends(part) == [(SpannerKind.CRESCENDO, "P1-pg1-m1-v1-e1", "P1-pg1-m1-v1-e1")]
+
+
+def test_both_parts_of_a_split_staff_get_the_marks_of_a_unison_measure() -> None:
+    measure = _marked_measure(
+        marks=[(1, "slur_start"), (2, "slur_end"), (1, "accent")],
+        directions=[{"kind": "dynamic", "event_number": 1, "dynamic": "f"}],
+    )
+
+    soprano, alto = _parts(pages=[[measure]], assignment=split_staff_assignment())
+
+    for part, part_id in ((soprano, "P1"), (alto, "P2")):
+        assert _spanner_ends(part) == [
+            (SpannerKind.SLUR, f"{part_id}-pg1-m1-v1-e1", f"{part_id}-pg1-m1-v1-e2")
+        ]
+        assert len(part.measures[0].directions) == 1
+
+
+def test_directions_stand_at_the_start_of_their_event() -> None:
+    measure = _marked_measure(
+        directions=[
+            {"kind": "words", "event_number": 1, "text": " Langsam "},
+            {"kind": "dynamic", "event_number": 2, "dynamic": "p"},
+            {"kind": "clef_change", "event_number": 2, "clef": "bass"},
+            {"kind": "rehearsal", "event_number": 1, "text": "  "},
+            {"kind": "dynamic", "event_number": 3, "dynamic": "ff"},
+        ]
+    )
+
+    directions = _parts(pages=[[measure]])[0].measures[0].directions
+
+    words, dynamic, clef_change = directions
+    assert isinstance(words, WordsMark)
+    assert words.text == "Langsam"
+    assert words.place.offset == 0
+    assert isinstance(dynamic, DynamicMark)
+    assert dynamic.place.offset == Fraction(1, 4)
+    assert isinstance(clef_change, ClefChange)
+    assert clef_change.clef == Clef.BASS
+
+
+def test_marks_of_a_multi_measure_rest_stand_on_its_first_measure() -> None:
+    full_measure_rest = sample_rest_output() | {"is_full_measure": True}
+    voice = sample_marked_voice_output(events=[full_measure_rest], marks=[])
+    measure = sample_marked_measure_output(
+        voice=voice,
+        directions=[{"kind": "rehearsal", "event_number": 1, "text": "E"}],
+        multi_measure_rest_count=3,
+    )
+
+    part = _parts(pages=[[measure]])[0]
+
+    assert [len(measure.directions) for measure in part.measures] == [1, 0, 0]

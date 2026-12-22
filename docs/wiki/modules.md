@@ -66,6 +66,7 @@ Pure domain models and business rules. Imports nothing from the other layers.
 | [score_versions.py](../../backend/app/domain/score_versions.py) | Versions of a job's score: every accepted fix and every page retry saves a new one. |
 | [sequence_alignment.py](../../backend/app/domain/sequence_alignment.py) | Align two sequences with an edit distance, for comparing a transcription with its answer key. |
 | [sheet_survey.py](../../backend/app/domain/sheet_survey.py) | The sheet survey: what is on a sheet, found with a first look before the music is read. |
+| [spanner_pairing.py](../../backend/app/domain/spanner_pairing.py) | Pair the written ends of slurs and hairpins into the spanners of a part. |
 | [staff_layout_choice.py](../../backend/app/domain/staff_layout_choice.py) | What the user chose for the staves of a sheet: split or joint, keyboard parts, skipped. |
 | [staff_mapping.py](../../backend/app/domain/staff_mapping.py) | Map the staves of every system to the lines of the score. |
 | [staff_readings.py](../../backend/app/domain/staff_readings.py) | What one read staff tells about the parts on it, the input of mapping staves to parts. |
@@ -242,6 +243,7 @@ The transcription stage: one page image in, validated AI output for that page ou
 
 | Module | What it does |
 |---|---|
+| [marked_page_conversion.py](../../backend/app/llm/transcription/marked_page_conversion.py) | Turn the AI output with marks into a page, not used by the app yet. |
 | [marked_output_schema.py](../../backend/app/llm/transcription/marked_output_schema.py) | What the AI returns for one page with its marks: schema version 5, not used by the app yet. |
 | [measure_column_layout.py](../../backend/app/llm/transcription/measure_column_layout.py) | Lay out the staves of one page in measure columns: the part every output schema shares. |
 | [output_schema.py](../../backend/app/llm/transcription/output_schema.py) | What the AI returns for one measure: its signatures, clef, notes and rests. |
