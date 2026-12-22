@@ -1,0 +1,317 @@
+# Module index
+
+[Back to the overview](README.md)
+
+Every backend module with the first line of its own description. Tests in
+`backend/tests/unit` follow the same folders.
+
+## [app](../../backend/app)
+
+OpenScore AI backend.
+
+| Module | What it does |
+|---|---|
+| [main.py](../../backend/app/main.py) | FastAPI application entry point. |
+| [openapi_schema_export.py](../../backend/app/openapi_schema_export.py) | Write the API's OpenAPI schema to a file: `python -m app.openapi_schema_export <path>`. |
+| [worker_main.py](../../backend/app/worker_main.py) | Entry point of the job worker process: `python -m app.worker_main` from `backend/`. |
+
+## [app/api](../../backend/app/api)
+
+HTTP layer: routers, request and response schemas, error responses.
+
+| Module | What it does |
+|---|---|
+| [error_responses.py](../../backend/app/api/error_responses.py) | The JSON error shape of the API and the exception handlers that produce it. |
+| [export.py](../../backend/app/api/export.py) | Export route: a reviewed job as a MusicXML, MIDI or PDF file to download. |
+| [jobs.py](../../backend/app/api/jobs.py) | Job routes: upload a PDF, list jobs, read one job with its page statuses, delete a job. |
+| [media_types.py](../../backend/app/api/media_types.py) | Media types of the files the API sends. |
+| [reading_choice.py](../../backend/app/api/reading_choice.py) | Confirm step routes: what the sheet survey found, and the user's answer to it. |
+| [review.py](../../backend/app/api/review.py) | Review routes: review state, decisions, page retry, finishing, page images and MusicXML. |
+| [unexpected_error_middleware.py](../../backend/app/api/unexpected_error_middleware.py) | Answers unexpected exceptions with 500 `internal_error` without leaking their text to logs. |
+
+## [app/core](../../backend/app/core)
+
+Cross-cutting building blocks: configuration and logging setup.
+
+| Module | What it does |
+|---|---|
+| [config.py](../../backend/app/core/config.py) | Application configuration, read from environment variables and an optional `.env` file. |
+| [logging_setup.py](../../backend/app/core/logging_setup.py) | Logging setup for the API and the worker. |
+
+## [app/domain](../../backend/app/domain)
+
+Pure domain models and business rules. Imports nothing from the other layers.
+
+| Module | What it does |
+|---|---|
+| [ai_usage.py](../../backend/app/domain/ai_usage.py) | What the AI calls of a job used, per model, and what that costs. |
+| [assembly.py](../../backend/app/domain/assembly.py) | Page assembly: join the measures one part has on each page into one `Part`. |
+| [content_hash.py](../../backend/app/domain/content_hash.py) | Content hashes: the SHA-256 of a file's bytes, used as its name and as a cache key. |
+| [errors.py](../../backend/app/domain/errors.py) | Error types that the domain and services raise and the API reports to the user. |
+| [export_files.py](../../backend/app/domain/export_files.py) | The file formats a reviewed job can be downloaded in, and the names of those files. |
+| [first_system.py](../../backend/app/domain/first_system.py) | Match what is known per staff of the sheet's first system to the parts read from them. |
+| [jobs.py](../../backend/app/domain/jobs.py) | Jobs and their pages: the states they go through and what is stored about them. |
+| [layout.py](../../backend/app/domain/layout.py) | The layout of a page: its systems, their staves and braces, and the bar lines of each staff. |
+| [measure_columns.py](../../backend/app/domain/measure_columns.py) | Measure columns of a page with several staves, and the empty measures that fill their gaps. |
+| [multi_part_assembly.py](../../backend/app/domain/multi_part_assembly.py) | Multi-part assembly: join pages of several staves into one `Score` with several parts. |
+| [page_images.py](../../backend/app/domain/page_images.py) | Page images: one prepared image per PDF page, the input of transcription and review. |
+| [pages.py](../../backend/app/domain/pages.py) | One page after transcription: the level between the AI output and the assembled `Score`. |
+| [part_assignment.py](../../backend/app/domain/part_assignment.py) | Part assignment: decide which part each staff of the read pages belongs to. |
+| [part_assignment_extension.py](../../backend/app/domain/part_assignment_extension.py) | Extend the part assignment of a sheet by the staves of a page that was read again. |
+| [part_labels.py](../../backend/app/domain/part_labels.py) | Read the part name printed at a staff's start: which singers it names. |
+| [part_mapping_comparison.py](../../backend/app/domain/part_mapping_comparison.py) | Check, system by system, that the AI gave each staff to the right part. |
+| [reading_choice.py](../../backend/app/domain/reading_choice.py) | What the user confirmed about a sheet before it is read: its staves, metadata and lyrics. |
+| [reading_choice_application.py](../../backend/app/domain/reading_choice_application.py) | Apply the user's confirmed reading choice to the parts and the metadata of a sheet. |
+| [score_comparison.py](../../backend/app/domain/score_comparison.py) | Compare a transcribed score with its answer key, for the evaluation of the AI reader. |
+| [score_versions.py](../../backend/app/domain/score_versions.py) | Versions of a job's score: every accepted fix and every page retry saves a new one. |
+| [sequence_alignment.py](../../backend/app/domain/sequence_alignment.py) | Align two sequences with an edit distance, for comparing a transcription with its answer key. |
+| [sheet_survey.py](../../backend/app/domain/sheet_survey.py) | The sheet survey: what is on a sheet, found with a first look before the music is read. |
+| [staff_layout_choice.py](../../backend/app/domain/staff_layout_choice.py) | What the user chose for the staves of a sheet: split or joint, keyboard parts, skipped. |
+| [staff_mapping.py](../../backend/app/domain/staff_mapping.py) | Map the staves of every system to the lines of the score. |
+| [staff_readings.py](../../backend/app/domain/staff_readings.py) | What one read staff tells about the parts on it, the input of mapping staves to parts. |
+| [stored_surveys.py](../../backend/app/domain/stored_surveys.py) | Stored sheet surveys: every paid survey answer is kept, so it is never paid for twice. |
+| [stored_transcriptions.py](../../backend/app/domain/stored_transcriptions.py) | Stored AI transcriptions: every paid page reading is kept, so it is never paid for twice. |
+| [survey_application.py](../../backend/app/domain/survey_application.py) | Apply what the sheet survey found to the parts and the metadata of a sheet. |
+| [uploads.py](../../backend/app/domain/uploads.py) | Errors for uploaded files that cannot become a job. |
+| [validation.py](../../backend/app/domain/validation.py) | Invariant checks shared by the domain dataclasses. |
+| [voice_assembly.py](../../backend/app/domain/voice_assembly.py) | Assembly of voices into parts: build the v3 score from staves that hold several voices. |
+| [voice_assignment.py](../../backend/app/domain/voice_assignment.py) | Decide which parts the score lines become, and which voice of each staff goes where. |
+
+## [app/domain/review](../../backend/app/domain/review)
+
+Review: issues found in a score, the fixes they suggest and the user's decisions.
+
+| Module | What it does |
+|---|---|
+| [apply_fix.py](../../backend/app/domain/review/apply_fix.py) | Apply a suggested fix to a score, giving a new score. |
+| [deciding.py](../../backend/app/domain/review/deciding.py) | Rules for deciding on one open issue: which issue it is, and whether the decision fits it. |
+| [decisions.py](../../backend/app/domain/review/decisions.py) | The user's decision on one review issue. |
+| [edits.py](../../backend/app/domain/review/edits.py) | Score edits: the single changes a suggested fix is made of. |
+| [issue_id.py](../../backend/app/domain/review/issue_id.py) | Stable ids for review issues. |
+| [issue_order.py](../../backend/app/domain/review/issue_order.py) | The open issues of a review, in the order the review screen shows them. |
+| [issues.py](../../backend/app/domain/review/issues.py) | Review issues: doubtful places in a score, each with what the user can do about it. |
+| [page_issues.py](../../backend/app/domain/review/page_issues.py) | Issues about a whole page, added by the review service after every check run. |
+| [pre_correction.py](../../backend/app/domain/review/pre_correction.py) | Correct the bars that cannot be right before the user reviews the score. |
+| [recorded_decisions.py](../../backend/app/domain/review/recorded_decisions.py) | Stored review decisions: what the user decided on which issue, on which score version. |
+| [replay.py](../../backend/app/domain/review/replay.py) | Replaying accepted fixes on a score assembled again after a page retry. |
+| [review_layer.py](../../backend/app/domain/review/review_layer.py) | The protocol every review layer implements: rule checks now, AI review layers later. |
+
+## [app/domain/review/rule_checks](../../backend/app/domain/review/rule_checks)
+
+Rule checks: deterministic checks that find doubtful places in a score.
+
+| Module | What it does |
+|---|---|
+| [check_context.py](../../backend/app/domain/review/rule_checks/check_context.py) | What every rule check reads: the score, the settings, the failed pages and the views per part. |
+| [descriptions.py](../../backend/app/domain/review/rule_checks/descriptions.py) | Short English descriptions of pitches, durations, readings and signs, for issue messages. |
+| [duration_fixes.py](../../backend/app/domain/review/rule_checks/duration_fixes.py) | Ways to make a voice fill its measure, ranked from the most to the least likely. |
+| [extreme_pitch.py](../../backend/app/domain/review/rule_checks/extreme_pitch.py) | Check: notes far above or below the staff, or outside their voice's range, are probably misread. |
+| [fix_exemptions.py](../../backend/app/domain/review/rule_checks/fix_exemptions.py) | Which voices that do not fill their measure may well be right as they are. |
+| [low_confidence.py](../../backend/app/domain/review/rule_checks/low_confidence.py) | Check: notes, rests and measures the AI was unsure about. |
+| [measure_duration.py](../../backend/app/domain/review/rule_checks/measure_duration.py) | Check: the notes and rests of each voice must fill the measure exactly. |
+| [missing_start_signatures.py](../../backend/app/domain/review/rule_checks/missing_start_signatures.py) | Check: the first measure of each part must print a time signature and a clef. |
+| [page_break_signatures.py](../../backend/app/domain/review/rule_checks/page_break_signatures.py) | Check: a page must not start in a different key or clef than the previous page ended in. |
+| [rule_check_layer.py](../../backend/app/domain/review/rule_checks/rule_check_layer.py) | The review layer that runs every rule check on a score. |
+| [settings.py](../../backend/app/domain/review/rule_checks/settings.py) | Thresholds of the rule checks. |
+| [tie_target.py](../../backend/app/domain/review/rule_checks/tie_target.py) | Check: a tie must lead to a note of the same pitch. |
+| [voice_clef.py](../../backend/app/domain/review/rule_checks/voice_clef.py) | Check: the clef must fit who sings the part; a bass clef in a soprano part is suspicious. |
+| [voice_fit.py](../../backend/app/domain/review/rule_checks/voice_fit.py) | What a voice adds up to in its measure, and why it does not fill it. |
+
+## [app/domain/score](../../backend/app/domain/score)
+
+The score model: our own typed model of a piece of music, from `Score` down to `Note`.
+
+| Module | What it does |
+|---|---|
+| [duration.py](../../backend/app/domain/score/duration.py) | Written note lengths, and their exact length as a fraction of a whole note. |
+| [element_id.py](../../backend/app/domain/score/element_id.py) | Stable ids for parts, measures and events. |
+| [element_provenance.py](../../backend/app/domain/score/element_provenance.py) | Find where an element of a score was read, by its element id. |
+| [events.py](../../backend/app/domain/score/events.py) | The events of a voice: notes, rests and chords. |
+| [instrument.py](../../backend/app/domain/score/instrument.py) | The instruments a staff or a part can be written for. |
+| [instrument_names.py](../../backend/app/domain/score/instrument_names.py) | Recognise an instrument from the name printed at a staff, in English or German. |
+| [measure.py](../../backend/app/domain/score/measure.py) | Measures and the voices inside them. |
+| [part_voice_types.py](../../backend/app/domain/score/part_voice_types.py) | Who sings the voice lines of a part, as far as it is known. |
+| [pitch.py](../../backend/app/domain/score/pitch.py) | Pitch as step, alteration and octave, like MusicXML, so the spelling survives. |
+| [provenance.py](../../backend/app/domain/score/provenance.py) | Where an element came from: its place on the page image and how sure the AI was. |
+| [score.py](../../backend/app/domain/score/score.py) | The whole piece: a score made of parts, each made of measures. |
+| [score_position.py](../../backend/app/domain/score/score_position.py) | A point in musical time, the same across all parts of a score. |
+| [signatures.py](../../backend/app/domain/score/signatures.py) | Time signatures, key signatures and clefs, as printed on the page. |
+| [staff_position.py](../../backend/app/domain/score/staff_position.py) | Where a pitch sits on a five-line staff, and how many ledger lines it needs. |
+| [voice_type.py](../../backend/app/domain/score/voice_type.py) | Choir voice types, recognised from a part's name, and the usual sounding range of each. |
+
+## [app/domain/score/views](../../backend/app/domain/score/views)
+
+Views derived from a score: computed on demand, never stored, so they cannot disagree.
+
+| Module | What it does |
+|---|---|
+| [effective_signatures.py](../../backend/app/domain/score/views/effective_signatures.py) | The time signature, key signature and clefs in force at each measure of a part. |
+| [timed_events.py](../../backend/app/domain/score/views/timed_events.py) | Every event of a part placed in time, grouped by voice line and measure. |
+
+## [app/evaluation](../../backend/app/evaluation)
+
+Evaluation: measure how well the AI reads sheets whose correct transcription is known.
+
+| Module | What it does |
+|---|---|
+| [answer_key.py](../../backend/app/evaluation/answer_key.py) | Read an answer key, the correct transcription of a sheet made by hand in MuseScore. |
+| [evaluation_report.py](../../backend/app/evaluation/evaluation_report.py) | The evaluation report: numbers per sheet and in total, as a JSON file and a printed table. |
+| [evaluation_set.py](../../backend/app/evaluation/evaluation_set.py) | The evaluation set on disk: one folder per sheet, plus the folder the reports go to. |
+| [reading_cost.py](../../backend/app/evaluation/reading_cost.py) | Reading time and cost per page, from the AI answers a sheet was read with. |
+| [run_evaluation.py](../../backend/app/evaluation/run_evaluation.py) | Command-line evaluation run: `python -m app.evaluation.run_evaluation` from `backend/`. |
+| [sheet_evaluation.py](../../backend/app/evaluation/sheet_evaluation.py) | Evaluate one sheet: read it with the app's own code and compare it with its answer key. |
+
+## [app/exporters](../../backend/app/exporters)
+
+Exporters: turn a `Score` into files.
+
+| Module | What it does |
+|---|---|
+| [element_id_check.py](../../backend/app/exporters/element_id_check.py) | Check that a written MusicXML file carries every element id exactly once. |
+| [instrument_sounds.py](../../backend/app/exporters/instrument_sounds.py) | What an export says about a part's instrument: its name and its General MIDI sound. |
+| [midi_settings.py](../../backend/app/exporters/midi_settings.py) | How exported MIDI files sound: their tempo and instrument. |
+| [midi_tracks.py](../../backend/app/exporters/midi_tracks.py) | The tracks of an exported MIDI file: one per voice line, named after its part. |
+| [music21_export.py](../../backend/app/exporters/music21_export.py) | Write a `Score` as MusicXML or MIDI with music21. |
+| [part_staves.py](../../backend/app/exporters/part_staves.py) | The staves of a part: how many a file needs, and which voices each one holds. |
+| [pdf_export.py](../../backend/app/exporters/pdf_export.py) | PDF export: a MusicXML score engraved on A4 pages. |
+| [signatures_for_export.py](../../backend/app/exporters/signatures_for_export.py) | The signatures an exported measure is written with, filling in defaults where none is printed. |
+| [sounding_notes.py](../../backend/app/exporters/sounding_notes.py) | The notes of a part as they sound: pitch, start and length in time, ties joined. |
+| [tie_marks.py](../../backend/app/exporters/tie_marks.py) | Where each tie starts and stops, as files write ties. |
+| [title_credits.py](../../backend/app/exporters/title_credits.py) | The texts printed above the music on the first page: title, composer and date. |
+
+## [app/imaging](../../backend/app/imaging)
+
+Measuring things on page images with plain image analysis, without AI. Pure, numpy only.
+
+| Module | What it does |
+|---|---|
+| [bar_lines.py](../../backend/app/imaging/bar_lines.py) | Find the bar lines of a staff. |
+| [braces.py](../../backend/app/imaging/braces.py) | Find the curly braces at the start of a system. |
+| [note_head_check.py](../../backend/app/imaging/note_head_check.py) | Review layer: flag notes whose head sits on another line or space than their pitch says. |
+| [note_heads.py](../../backend/app/imaging/note_heads.py) | Measure where a note head sits on its staff, inside the box the AI gave for the note. |
+| [page_analysis.py](../../backend/app/imaging/page_analysis.py) | A page image analyzed once for measuring: its ink and its staves. |
+| [page_layout.py](../../backend/app/imaging/page_layout.py) | Group the staves of a page into systems and find their braces and bar lines. |
+| [page_pixels.py](../../backend/app/imaging/page_pixels.py) | Page images as pixel arrays, and which pixels hold ink. |
+| [staff_geometry.py](../../backend/app/imaging/staff_geometry.py) | Where a staff's lines run, column by column, for measuring around them. |
+| [staff_ink.py](../../backend/app/imaging/staff_ink.py) | Ink between the lines of a staff: a note head on a stroke, or music in a stretch of staff. |
+| [staff_lines.py](../../backend/app/imaging/staff_lines.py) | Find the five-line staves on a page image. |
+| [stroke_tracing.py](../../backend/app/imaging/stroke_tracing.py) | Follow pen strokes down a window of the page, from its first to its last row. |
+
+## [app/llm](../../backend/app/llm)
+
+LLM access: the provider-agnostic client interface, providers, prompts and stages.
+
+| Module | What it does |
+|---|---|
+| [call_provenance.py](../../backend/app/llm/call_provenance.py) | Where an AI result came from: recorded with every stored result, for every stage. |
+| [client.py](../../backend/app/llm/client.py) | The provider-agnostic LLM client interface (see docs/spec/modules/transcription.md). |
+| [errors.py](../../backend/app/llm/errors.py) | Errors of LLM calls and stages (see the errors table in docs/spec/modules/transcription.md). |
+| [output_model.py](../../backend/app/llm/output_model.py) | What the output schemas of all AI stages share: the base model and how blank text is read. |
+| [prompt_files.py](../../backend/app/llm/prompt_files.py) | Versioned prompt files (docs/conventions.md, section 6). |
+| [stage_call.py](../../backend/app/llm/stage_call.py) | One AI call of a stage: attempts, retries, token budget and output validation. |
+
+## [app/llm/providers](../../backend/app/llm/providers)
+
+LLM providers: the only modules that import a vendor SDK.
+
+| Module | What it does |
+|---|---|
+| [openai_provider.py](../../backend/app/llm/providers/openai_provider.py) | The OpenAI provider: the only module that imports the OpenAI SDK. |
+| [unconfigured_client.py](../../backend/app/llm/providers/unconfigured_client.py) | The client the worker uses while no API key is configured. |
+
+## [app/llm/survey](../../backend/app/llm/survey)
+
+The sheet survey: a cheap first look at what is on the sheet, before it is read.
+
+| Module | What it does |
+|---|---|
+| [output_schema.py](../../backend/app/llm/survey/output_schema.py) | What the AI returns for the sheet survey: who is on which staff, validated by Pydantic. |
+| [settings.py](../../backend/app/llm/survey/settings.py) | The settings the survey stage reads, taken from `AppSettings`. |
+| [stage.py](../../backend/app/llm/survey/stage.py) | The survey stage: ask a small model what is on one page, before any music is read. |
+| [stored_results.py](../../backend/app/llm/survey/stored_results.py) | Conversions between the survey stage's answer and the stored `SurveyRecord`. |
+| [survey_conversion.py](../../backend/app/llm/survey/survey_conversion.py) | Turn the validated AI output of the sheet survey into a `SheetSurvey`. |
+
+## [app/llm/transcription](../../backend/app/llm/transcription)
+
+The transcription stage: one page image in, validated AI output for that page out.
+
+| Module | What it does |
+|---|---|
+| [measure_column_layout.py](../../backend/app/llm/transcription/measure_column_layout.py) | Lay out the staves of one page in measure columns: the part every output schema shares. |
+| [multi_staff_output_schema.py](../../backend/app/llm/transcription/multi_staff_output_schema.py) | What the AI returns for one page of several staves per system: output schema version 3. |
+| [multi_staff_page_conversion.py](../../backend/app/llm/transcription/multi_staff_page_conversion.py) | Turn the validated AI output for one page of several staves into a `MultiStaffPage`. |
+| [output_schema.py](../../backend/app/llm/transcription/output_schema.py) | What the AI returns for one measure: its signatures, clef, notes and rests. |
+| [page_conversion.py](../../backend/app/llm/transcription/page_conversion.py) | Turn the AI's measures, notes and rests into those of the score model. |
+| [page_layout_hint.py](../../backend/app/llm/transcription/page_layout_hint.py) | The layout hint: what the prompt tells the AI about the systems and staves on the page. |
+| [page_request.py](../../backend/app/llm/transcription/page_request.py) | What the transcription stage needs to read one page, shared with the request builder. |
+| [settings.py](../../backend/app/llm/transcription/settings.py) | The settings the transcription stage reads, taken from `AppSettings`. |
+| [sheet_budget.py](../../backend/app/llm/transcription/sheet_budget.py) | The token budget of one sheet, which stops runaway costs. |
+| [stage.py](../../backend/app/llm/transcription/stage.py) | The transcription stage: read one page image with the AI, with retries and a token budget. |
+| [stored_results.py](../../backend/app/llm/transcription/stored_results.py) | Conversions between the stage's `StoredTranscription` and the stored `TranscriptionRecord`. |
+| [voiced_output_schema.py](../../backend/app/llm/transcription/voiced_output_schema.py) | What the AI returns for one page with up to two voices per staff and chords: schema version 4. |
+| [voiced_page_conversion.py](../../backend/app/llm/transcription/voiced_page_conversion.py) | Turn the validated AI output with voices and chords (schema 4) into a `MultiStaffPage`. |
+| [voiced_request.py](../../backend/app/llm/transcription/voiced_request.py) | Build the AI call that reads a page with two voices per staff: prompt v4 and schema 4. |
+| [voiced_staff_readings.py](../../backend/app/llm/transcription/voiced_staff_readings.py) | Summarise each staff of an AI output with voices (schema 4) as a `StaffReading`. |
+
+## [app/services](../../backend/app/services)
+
+Use cases: orchestrate domain logic, storage and other adapters.
+
+| Module | What it does |
+|---|---|
+| [export_service.py](../../backend/app/services/export_service.py) | Export use case of the API: a reviewed job as a MusicXML, MIDI or PDF file to download. |
+| [job_ai_usage.py](../../backend/app/services/job_ai_usage.py) | Sum a job's token usage and price it with the prices from the settings. |
+| [job_service.py](../../backend/app/services/job_service.py) | Job use cases of the API: create a job from an uploaded PDF, read jobs, delete a job. |
+| [job_survey.py](../../backend/app/services/job_survey.py) | Load what is known about a job's sheet before its pages: its survey and reading choice. |
+| [job_transcription_progress.py](../../backend/app/services/job_transcription_progress.py) | Where the worker keeps a job's reading progress: the token count and the page statuses. |
+| [page_analysis_cache.py](../../backend/app/services/page_analysis_cache.py) | Keeps analyzed page images in memory, so a review state does not scan every page again. |
+| [page_layout_finding.py](../../backend/app/services/page_layout_finding.py) | Finds the layout of a prepared page image, so the page can be read with a layout hint. |
+| [page_preparation.py](../../backend/app/services/page_preparation.py) | Page preparation: turn an uploaded PDF into one grayscale page image per page. |
+| [page_retry.py](../../backend/app/services/page_retry.py) | Page retry in the worker: read one failed page again and save the score as a new version. |
+| [parallel_page_reading.py](../../backend/app/services/parallel_page_reading.py) | Reading several pages of one sheet at once: who may read when, and what ends the reading. |
+| [reading_choice_service.py](../../backend/app/services/reading_choice_service.py) | The confirm step's use cases: show what the sheet survey found and store the user's answer. |
+| [review_service.py](../../backend/app/services/review_service.py) | Review use cases of the API: review state, decisions, page retry, finishing, files. |
+| [sheet_arrangement.py](../../backend/app/services/sheet_arrangement.py) | Turn the AI outputs of a sheet's pages into pages of staves with their parts assigned. |
+| [sheet_survey.py](../../backend/app/services/sheet_survey.py) | The sheet survey service: survey one page, reusing the stored answer when there is one. |
+| [sheet_survey_step.py](../../backend/app/services/sheet_survey_step.py) | The worker's survey step: a first look at a sheet before its pages are read. |
+| [sheet_transcription.py](../../backend/app/services/sheet_transcription.py) | The transcription service: read every page of one sheet, reusing stored AI results. |
+| [worker.py](../../backend/app/services/worker.py) | The job worker: claims work from the database and runs the pipeline on it. |
+
+## [app/storage](../../backend/app/storage)
+
+Repositories that load and save: the database and the file store.
+
+| Module | What it does |
+|---|---|
+| [ai_usage_repository.py](../../backend/app/storage/ai_usage_repository.py) | Stores the tokens each job's AI calls used, one row per job and model. |
+| [database.py](../../backend/app/storage/database.py) | Database engine, sessions and schema migrations. |
+| [file_store.py](../../backend/app/storage/file_store.py) | Content-addressed file store for uploaded PDFs and rendered page images. |
+| [job_deletion.py](../../backend/app/storage/job_deletion.py) | Delete a job's rows and find out which of its files no other job still uses. |
+| [job_repository.py](../../backend/app/storage/job_repository.py) | Load and save jobs in the `jobs` table. |
+| [page_repository.py](../../backend/app/storage/page_repository.py) | Load and save the pages of jobs in the `pages` table. |
+| [reading_choice_repository.py](../../backend/app/storage/reading_choice_repository.py) | Save and load the confirmed reading choice of a job in the `reading_choices` table. |
+| [review_decision_repository.py](../../backend/app/storage/review_decision_repository.py) | Save and list the review decisions of a job in the `review_decisions` table. |
+| [score_version_repository.py](../../backend/app/storage/score_version_repository.py) | Load and save the versions of a job's score in the `score_versions` table. |
+| [stored_page_layout.py](../../backend/app/storage/stored_page_layout.py) | The layout of a page as it is stored in the database: Pydantic models and conversions. |
+| [stored_part_assignment.py](../../backend/app/storage/stored_part_assignment.py) | The part assignment of a sheet as it is stored with its job: Pydantic models and conversions. |
+| [stored_reading_choice.py](../../backend/app/storage/stored_reading_choice.py) | A reading choice as it is stored for its job: Pydantic models and conversions. |
+| [stored_score.py](../../backend/app/storage/stored_score.py) | The score as it is stored in the database: the Pydantic models of its JSON. |
+| [stored_score_conversion.py](../../backend/app/storage/stored_score_conversion.py) | Conversions between the domain `Score` and the `StoredScore` that is saved as JSON. |
+| [stored_score_edit.py](../../backend/app/storage/stored_score_edit.py) | Accepted score edits as they are stored with a review decision, and the conversions. |
+| [stored_survey_repository.py](../../backend/app/storage/stored_survey_repository.py) | Find and save stored sheet surveys in the `stored_surveys` table. |
+| [stored_transcription_repository.py](../../backend/app/storage/stored_transcription_repository.py) | Find and save stored AI transcriptions in the `stored_transcriptions` table. |
+| [tables.py](../../backend/app/storage/tables.py) | SQLAlchemy table models. |
+
+## Frontend
+
+See [Frontend](frontend.md).
+
+| Folder | What it holds |
+|---|---|
+| [src/api](../../frontend/src/api) | typed calls to the backend |
+| [src/components](../../frontend/src/components) | shared buttons, notices, header and progress bar |
+| [src/features/jobs](../../frontend/src/features/jobs) | upload form and job list |
+| [src/features/confirm](../../frontend/src/features/confirm) | the confirm step before reading |
+| [src/features/review](../../frontend/src/features/review) | the review screen |
+| [src/features/export](../../frontend/src/features/export) | download links |
+| [src/styles](../../frontend/src/styles) | design tokens and base styles |

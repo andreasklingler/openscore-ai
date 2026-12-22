@@ -15,6 +15,9 @@ stages, and exports the result in different machine-readable formats.
 3. **Export:** write the reviewed result to one or more machine-readable
    formats. *Which formats is still open.*
 
+How the code works today, step by step with links to the code, is in the
+[code wiki](docs/wiki/README.md).
+
 ## Repository layout
 
 ```

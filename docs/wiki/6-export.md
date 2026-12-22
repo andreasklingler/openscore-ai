@@ -1,0 +1,29 @@
+# 6. Export
+
+[Back to the overview](README.md) · Spec: [export](../spec/modules/export.md)
+
+```mermaid
+flowchart LR
+    score[Latest score version] --> xml[MusicXML]
+    score --> midi[MIDI]
+    score --> engraving[MusicXML for print] --> pdf[PDF]
+```
+
+`GET /api/v1/jobs/{id}/export/{format}` ([`create_export_router`](../../backend/app/api/export.py))
+calls [`ExportService.export_job`](../../backend/app/services/export_service.py). Only a
+`reviewed` job can be exported. Nothing is stored; each download is made again.
+
+| Format | Code |
+|---|---|
+| MusicXML | [`musicxml_from_score`](../../backend/app/exporters/music21_export.py), the only module that uses music21. It keeps our element ids ([`require_element_ids_written_once`](../../backend/app/exporters/element_id_check.py)). |
+| MIDI | [`midi_from_score`](../../backend/app/exporters/music21_export.py): one track per voice line ([midi_tracks.py](../../backend/app/exporters/midi_tracks.py)), ties joined ([sounding_notes.py](../../backend/app/exporters/sounding_notes.py)) |
+| PDF | [`musicxml_for_engraving_from_score`](../../backend/app/exporters/music21_export.py), then [`pdf_from_musicxml`](../../backend/app/exporters/pdf_export.py): Verovio draws SVG pages, Typst makes the PDF |
+
+Smaller decisions live next to them: [tie_marks.py](../../backend/app/exporters/tie_marks.py),
+[signatures_for_export.py](../../backend/app/exporters/signatures_for_export.py),
+[part_staves.py](../../backend/app/exporters/part_staves.py),
+[title_credits.py](../../backend/app/exporters/title_credits.py). File names:
+[`export_file_name`](../../backend/app/domain/export_files.py).
+
+The review screen uses the same MusicXML writer through
+`GET /api/v1/jobs/{id}/score.musicxml`, for any score version.
