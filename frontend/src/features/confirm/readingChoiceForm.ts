@@ -12,6 +12,8 @@ export const MAXIMUM_PERFORMERS = 2
 export type PerformerFields = {
   name: string
   performerKind: PerformerKind
+  /** The numbered name the form gave; a name the user typed differs from it. */
+  numberedName?: string
 }
 
 export type StaffFields = {
@@ -129,7 +131,8 @@ function numberRepeatedNames(staves: StaffFields[]): StaffFields[] {
       }
       const number = (takenCounts.get(performer.name) ?? 0) + 1
       takenCounts.set(performer.name, number)
-      return { ...performer, name: `${performer.name} ${number}` }
+      const numberedName = `${performer.name} ${number}`
+      return { ...performer, name: numberedName, numberedName }
     }),
   }))
 }
@@ -144,9 +147,10 @@ function textFieldOf(value: string | null): string {
 
 /** A default name without its number, so that it can be numbered anew. */
 function withoutNumber(performer: PerformerFields): PerformerFields {
-  const defaultName = defaultNameOfKind(performer.performerKind)
-  const isDefault = defaultName !== null && hasDefaultName(performer)
-  return isDefault ? { ...performer, name: defaultName } : performer
+  if (performer.name !== performer.numberedName) {
+    return performer
+  }
+  return { ...performer, name: performer.name.replace(/ \d+$/, '') }
 }
 
 type StaffChange = {

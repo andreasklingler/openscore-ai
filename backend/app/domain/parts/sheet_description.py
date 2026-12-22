@@ -215,6 +215,8 @@ def _group_numbers(
 
 
 def _is_one_grand_staff_instrument(*, above: SurveyStaff, below: SurveyStaff) -> bool:
+    if not (_is_one_player_or_alone(above) and _is_one_player_or_alone(below)):
+        return False
     performers = (*above.performers, *below.performers)
     if any(performer.voice_type is not None for performer in performers):
         return False
@@ -225,6 +227,13 @@ def _is_one_grand_staff_instrument(*, above: SurveyStaff, below: SurveyStaff) ->
     }
     named -= {None, Instrument.OTHER}
     return len(named) == 1 and named <= GRAND_STAFF_INSTRUMENTS
+
+
+def _is_one_player_or_alone(staff: SurveyStaff) -> bool:
+    """Whether the staff holds one performer, or one player's instrument listed twice."""
+    return len(staff.performers) == 1 or _is_one_player(
+        [performer.instrument for performer in staff.performers]
+    )
 
 
 def _is_shared_by_two(staff: SurveyStaff) -> bool:

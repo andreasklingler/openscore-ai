@@ -159,9 +159,9 @@ organ on a grand staff).
   [survey module](../modules/survey.md#applied-to-the-score).
 - **After v3** (package 61): without a confirmed choice, the defaults apply
   through the same path: shared staves split, a brace group as one part
-  only when a staff label names an instrument. With the confirm step, it
-  is also pre-filled as one part when its labels and performers name one
-  instrument read on several staves.
+  when its labels and performers name one instrument read on several staves
+  (or a label alone names one instrument). The confirm step is pre-filled by
+  the same rule.
 - The `Score` takes it as two new optional fields, `Part.voice_type` and
   `Part.instrument` (additive, at most one of them set). The voice range
   check uses `Part.voice_type` when it is set (for a joint part from v3, the

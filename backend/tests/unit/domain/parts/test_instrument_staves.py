@@ -72,6 +72,15 @@ def test_only_instruments_read_on_several_staves_are_pre_joined(
     assert staff_numbers_joined_to_staff_above(survey=survey) == joined_staff_numbers
 
 
+def test_a_staff_with_a_second_performer_is_not_pre_joined() -> None:
+    unknown = SurveyPerformer(performer_kind=PerformerKind.UNKNOWN)
+    survey = _survey((ORGAN, 1), (ORGAN, 1))
+    shared = replace(survey.staves[0], performers=(ORGAN, unknown))
+    survey = replace(survey, staves=(shared, survey.staves[1]))
+
+    assert staff_numbers_joined_to_staff_above(survey=survey) == frozenset()
+
+
 def _staff_choice(*, staff_number: int, is_joined: bool | None) -> ReadingStaffChoice:
     organ = PerformerChoice(name="Organ", instrument=Instrument.ORGAN)
     return ReadingStaffChoice(

@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -198,6 +198,19 @@ describe('confirm path', () => {
     )
 
     expect(screen.queryByDisplayValue('Piano 1')).not.toBeInTheDocument()
+  })
+
+  it('keeps a typed name when another staff is left out', async () => {
+    renderConfirmPage()
+    const user = userEvent.setup()
+
+    const name = await screen.findByLabelText('Part name')
+    await user.clear(name)
+    await user.type(name, 'Organ 2')
+    const firstStaff = within(screen.getByRole('group', { name: /Staff 1/ }))
+    await user.click(firstStaff.getByLabelText('Leave this staff out'))
+
+    expect(screen.getByLabelText('Part name')).toHaveValue('Organ 2')
   })
 
   it('does not join a staff to one with two parts', async () => {
