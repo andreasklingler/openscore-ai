@@ -9,6 +9,7 @@ from dataclasses import dataclass
 
 from app.domain.review.issues import ReviewIssue
 from app.domain.review.rule_checks.check_context import CheckContext, build_check_context
+from app.domain.review.rule_checks.crossing_voices import check_crossing_voices
 from app.domain.review.rule_checks.extreme_pitch import check_extreme_pitch
 from app.domain.review.rule_checks.low_confidence import check_low_confidence
 from app.domain.review.rule_checks.measure_duration import check_measure_duration
@@ -38,6 +39,7 @@ ALL_RULE_CHECKS: tuple[RuleCheck, ...] = (
     check_voice_clef,
     check_spanner_ends,
     check_rehearsal_order,
+    check_crossing_voices,
 )
 """Every rule check, in the order they run. The review service sorts the issues afterwards."""
 
