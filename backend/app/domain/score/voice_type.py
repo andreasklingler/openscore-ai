@@ -44,7 +44,8 @@ def voice_type_from_part_name(part_name: str) -> VoiceType | None:
     """Recognise the voice type a part name stands for, from its first word.
 
     Numbers after the voice word (`Soprano 2`, `Tenor I`) are ignored. The first word alone
-    decides, so `Bass clarinet` would count as a bass; v2 reads choir scores only.
+    decides, so `Bass clarinet` would count as a bass; callers use the name only for a part whose
+    `voice_type` and `instrument` are both unknown.
 
     Args:
         part_name: The part name, e.g. `Sopran` or `T.`.

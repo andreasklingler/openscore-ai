@@ -1,8 +1,11 @@
 """Scores that use every field of the score model, for storage and review tests."""
 
+from dataclasses import replace
+
 from app.domain.score.duration import Duration, NoteValue
 from app.domain.score.element_id import element_id_from_text
 from app.domain.score.events import Note, Rest
+from app.domain.score.instrument import Instrument
 from app.domain.score.measure import Measure, Voice
 from app.domain.score.pitch import Pitch, Step
 from app.domain.score.provenance import (
@@ -15,6 +18,7 @@ from app.domain.score.provenance import (
 )
 from app.domain.score.score import Part, Score
 from app.domain.score.signatures import Clef, KeySignature, StaffClef, TimeSignature
+from app.domain.score.voice_type import VoiceType
 
 DOTTED_HALF = Duration(note_value=NoteValue.HALF, dots=1)
 WHOLE = Duration(note_value=NoteValue.WHOLE)
@@ -129,6 +133,13 @@ def score_with_v2_fields() -> Score:
         measures=(read_measure, padded_measure),
     )
     return Score(title="Ave verum", date_text="Ostern 1891", parts=(part,))
+
+
+def score_with_voice_and_instrument() -> Score:
+    """A soprano part with its voice type and an organ part with its instrument."""
+    soprano = replace(_part(part_id="P1", name="Soprano"), voice_type=VoiceType.SOPRANO)
+    organ = replace(_part(part_id="P2", name="Orgel"), instrument=Instrument.ORGAN)
+    return Score(parts=(soprano, organ))
 
 
 def smallest_score() -> Score:
