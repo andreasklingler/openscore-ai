@@ -23,8 +23,8 @@ flowchart TD
     prepare --> layout --> read --> assemble --> sources --> review_layers --> human --> export
 ```
 
-The layout stage starts with a [sheet survey](sheet-survey.md) (metadata,
-parts, optional user confirmation). New compared with v1: the layout stage (v2), second sources (v5) and AI
+An optional [sheet survey](sheet-survey.md) (metadata, parts, optional user
+confirmation) runs after the staves are found and before reading. New compared with v1: the layout stage (v2), second sources (v5) and AI
 review layers (v6). Reading moves from whole pages to systems when the
 [assumption A1](assumptions.md) that whole pages are good
 enough fails.

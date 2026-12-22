@@ -63,6 +63,7 @@ Cross-cutting pages:
 - [Visual design](visual-design.md): the look of the frontend, tokens and shared components
 - [Evaluation](modules/evaluation.md): measuring reading accuracy on known sheets
 - [Page layout](modules/layout.md): systems and staves found on a page image (v2)
+- [Sheet survey](modules/survey.md): a first look at who sings or plays each staff (v2 add-on)
 - [Work packages](work-packages.md): the implementation plan, in order
 - [Roadmap](roadmap/README.md): versions after v1, up to full choir and orchestra scores, with the assumptions to test
 

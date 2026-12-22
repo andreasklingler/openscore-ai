@@ -26,6 +26,7 @@ from app.domain.score.provenance import (
     bounding_box_around,
 )
 from app.domain.validation import InvalidDomainValueError
+from app.llm.output_model import printed_text_or_none
 from app.llm.transcription.multi_staff_output_schema import (
     MultiStaffPageOutput,
     StaffOutput,
@@ -143,7 +144,7 @@ def _read_staff_from_output(*, staff_output: StaffOutput) -> _ReadStaff:
         measure_outputs.extend(measures_standing_for(measure_output=measure_output))
     return _ReadStaff(
         staff_number=staff_output.staff_number,
-        part_label=_printed_text_or_none(staff_output.part_label),
+        part_label=printed_text_or_none(staff_output.part_label),
         measure_outputs=tuple(measure_outputs),
     )
 
@@ -254,17 +255,7 @@ def _measure_column(*, system_on_page: _SystemOnPage, column_offset: int) -> Mea
 def _page_metadata_from_output(*, output: MultiStaffPageOutput) -> PageMetadata:
     """Take the title, composer and date printed on the page."""
     return PageMetadata(
-        title=_printed_text_or_none(output.title),
-        composer=_printed_text_or_none(output.composer),
-        date_text=_printed_text_or_none(output.date_text),
+        title=printed_text_or_none(output.title),
+        composer=printed_text_or_none(output.composer),
+        date_text=printed_text_or_none(output.date_text),
     )
-
-
-def _printed_text_or_none(text: str | None) -> str | None:
-    """Strip surrounding spaces; treat text with nothing else as not printed."""
-    if text is None:
-        return None
-    stripped_text = text.strip()
-    if stripped_text == "":
-        return None
-    return stripped_text

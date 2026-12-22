@@ -40,9 +40,9 @@ flowchart TD
 - **Layout.** Finds the systems on a page, the staves in each system with
   their boxes, and the bar line positions per system. Image analysis first
   ([A2](assumptions.md)); the AI only where that fails.
-- **Sheet survey** (add-on, [sheet survey](sheet-survey.md)): metadata and
-  the part list from page 1, optionally confirmed by the user, who can also
-  skip parts.
+- **Sheet survey** (add-on after this flow is built, [sheet survey](sheet-survey.md)):
+  metadata and the part list from the first music page, optionally
+  confirmed by the user, who can also skip parts.
 - **Read.** The prompt gets the layout: the systems and how many staves each
   has (not the measure counts, which a check compares afterwards). The AI
   fills in the music per staff and reads the part labels at the first system.
