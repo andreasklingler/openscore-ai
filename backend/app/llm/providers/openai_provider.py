@@ -2,7 +2,7 @@
 
 It sends one request to the Responses API with strict structured output and maps every outcome
 to an `LlmResponse` or an `LlmCallError` subclass. The SDK's own retries are turned off, because
-the stage owns the retry loop and the budget check before each attempt.
+`app.llm.stage_call` owns the retry loop and the budget check before each attempt.
 """
 
 import base64

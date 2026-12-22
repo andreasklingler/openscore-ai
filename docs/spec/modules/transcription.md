@@ -14,6 +14,7 @@ flowchart TD
     service[Transcription service<br/>services/]
     store[Stored results<br/>storage]
     stage[Transcription stage<br/>llm/transcription/]
+    stagecall[Stage call: retries and budget<br/>llm/stage_call.py]
     client[LLM client interface<br/>llm/client.py]
     openai[OpenAI provider<br/>llm/providers/]
     assembly[Page assembly<br/>domain/voice_assembly.py,<br/>assembly.py]
@@ -23,7 +24,7 @@ flowchart TD
     caller --> service
     caller --> assembly
     service --> store
-    service --> stage --> client --> openai
+    service --> stage --> stagecall --> client --> openai
 ```
 
 | Part | Job | Knows about |
@@ -112,10 +113,11 @@ classDiagram
 - `run_transcription_stage(request, client) -> StoredTranscription`, in
   `llm/transcription/stage.py`. The prompt is `transcription/v4`.
 - The retry loop is `run_stage_call` in `llm/stage_call.py`, shared with the
-  sheet survey. Before each attempt it asks the `SheetBudget`; after each attempt, successful or not, it records the tokens used. Retries
-  happen on `TransientLlmError` and invalid output, with exponential backoff
-  (the base delay, doubled before each further retry), bounded by config.
-  Refusals, rejected requests and truncated output are raised at once.
+  sheet survey. Before each attempt it asks the `SheetBudget`; after each
+  attempt, successful or not, it records the tokens used. Retries happen on
+  `TransientLlmError` and invalid output, with exponential backoff (the base
+  delay, doubled before each further retry), bounded by config. Refusals,
+  rejected requests and truncated output are raised at once.
 - Valid output means it matches the schema **and** converts into a page of
   the score model (`require_voiced_output_converts`, checked before the result
   is returned or stored). Output the score model rejects is invalid output:

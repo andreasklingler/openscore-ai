@@ -1,8 +1,9 @@
 """Errors of LLM calls and stages (see the errors table in docs/spec/modules/transcription.md).
 
 Every `LlmCallError` carries the tokens the failed attempt used, so they count toward the sheet
-budget. The stage errors at the end of this module are raised when a stage gives up. The
-transcription service catches all of them per page, so one failed page never ends the job.
+budget. `InvalidLlmOutputError` and `SheetBudgetExceededError` are raised when a stage gives up.
+The transcription service catches them and every `LlmCallError` per page, so one failed page
+never ends the job. `StoredResultMismatchError` is different: it marks a caller bug.
 """
 
 from http import HTTPStatus
