@@ -43,12 +43,15 @@ def tie_marks_of_part(part: Part) -> Mapping[ElementId, TieMark]:
             next_timed_event = voice_line.next_event_after(timed_event)
             if next_timed_event is None:
                 continue
+            # A chord may hold one pitch twice, and each of its notes takes one tie at most.
+            free_targets = list(notes_of_event(next_timed_event.event))
             for tied_from_note in notes_of_event(timed_event.event):
                 tied_to_note = _note_the_tie_leads_to(
-                    tied_from_note=tied_from_note, next_timed_event=next_timed_event
+                    tied_from_note=tied_from_note, free_targets=free_targets
                 )
                 if tied_to_note is None:
                     continue
+                free_targets.remove(tied_to_note)
                 already_stops_tie = tie_marks.get(tied_from_note.element_id) == TieMark.STOP
                 tie_marks[tied_from_note.element_id] = (
                     TieMark.CONTINUE if already_stops_tie else TieMark.START
@@ -65,11 +68,11 @@ def _events_in_time_order(voice_line: TimedVoiceLine) -> list[TimedEvent]:
     ]
 
 
-def _note_the_tie_leads_to(*, tied_from_note: Note, next_timed_event: TimedEvent) -> Note | None:
-    """The note of the same pitch in the next event, if `tied_from_note` is tied to the next."""
+def _note_the_tie_leads_to(*, tied_from_note: Note, free_targets: list[Note]) -> Note | None:
+    """The first free note of the same pitch, if `tied_from_note` is tied to the next event."""
     if not tied_from_note.tied_to_next:
         return None
-    for next_note in notes_of_event(next_timed_event.event):
-        if next_note.pitch == tied_from_note.pitch:
-            return next_note
+    for target in free_targets:
+        if target.pitch == tied_from_note.pitch:
+            return target
     return None

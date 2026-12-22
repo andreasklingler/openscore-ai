@@ -125,12 +125,22 @@ def _extend_tied_note(*, notes: list[SoundingNote], pitch: Pitch, end: Fraction)
     """Let the note a tie comes from sound until `end`.
 
     `tie_marks_of_part` marks a note as tied into only if the event right before it in the same
-    voice line has a note of the same pitch with a tie, so that is the last note of that pitch.
+    voice line has its own note of the same pitch with a tie.
     """
-    position = next(
-        position for position in reversed(range(len(notes))) if notes[position].pitch == pitch
+    index = _index_of_tie_source(notes=notes, pitch=pitch, end=end)
+    tie_source = notes[index]
+    notes[index] = SoundingNote(
+        pitch=tie_source.pitch, start=tie_source.start, length=end - tie_source.start
     )
-    tied_note = notes[position]
-    notes[position] = SoundingNote(
-        pitch=tied_note.pitch, start=tied_note.start, length=end - tied_note.start
+
+
+def _index_of_tie_source(*, notes: list[SoundingNote], pitch: Pitch, end: Fraction) -> int:
+    """The last note of this pitch that does not sound until `end` yet.
+
+    Notes that do are of the current event, or a chord's other tie of this pitch extended them.
+    """
+    return next(
+        index
+        for index in reversed(range(len(notes)))
+        if notes[index].pitch == pitch and notes[index].start + notes[index].length < end
     )
