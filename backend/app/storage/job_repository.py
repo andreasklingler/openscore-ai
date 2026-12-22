@@ -26,7 +26,7 @@ from app.storage.stored_part_assignment import (
     part_assignment_from_stored_json,
     stored_json_from_part_assignment,
 )
-from app.storage.tables import JobRow
+from app.storage.tables import JobRow, ReadingChoiceRow
 
 type Clock = Callable[[], datetime]
 
@@ -43,10 +43,13 @@ class NewJob:
     Attributes:
         upload_file_name: The file name the user uploaded.
         pdf_sha256: Hex SHA-256 of the stored PDF.
+        check_parts_first: Whether reading waits until the user confirmed what the sheet survey
+            found.
     """
 
     upload_file_name: str
     pdf_sha256: str
+    check_parts_first: bool = False
 
     def __post_init__(self) -> None:
         """Check the PDF hash, so no invalid job reaches the database."""
@@ -86,6 +89,7 @@ class JobRepository:
             page_count=None,
             tokens_used=0,
             recovery_count=0,
+            check_parts_first=new_job.check_parts_first,
             created_at=now,
             updated_at=now,
         )
@@ -215,6 +219,35 @@ class JobRepository:
     def get_survey_key(self, job_id: JobId) -> str | None:
         """The key of the job's stored survey, or None if the sheet has no survey."""
         return self._load_row(job_id).survey_key
+
+    def get_check_parts_first(self, job_id: JobId) -> bool:
+        """Whether the user asked to check the parts before the sheet is read."""
+        return self._load_row(job_id).check_parts_first
+
+    def claim_oldest_confirmed_job(self) -> Job | None:
+        """Move the oldest waiting job with a stored choice to `transcribing` and return it.
+
+        Returns None if no waiting job has a choice. Claiming is one conditional `UPDATE`, as
+        in `claim_oldest_uploaded_job`.
+        """
+        oldest_confirmed_job_id = (
+            select(JobRow.id)
+            .join(ReadingChoiceRow, ReadingChoiceRow.job_id == JobRow.id)
+            .where(JobRow.state == JobState.AWAITING_CHOICE)
+            .order_by(JobRow.created_at, JobRow.id)
+            .limit(1)
+            .scalar_subquery()
+        )
+        claim_statement = (
+            update(JobRow)
+            .where(JobRow.id == oldest_confirmed_job_id, JobRow.state == JobState.AWAITING_CHOICE)
+            .values(state=JobState.TRANSCRIBING, updated_at=self._clock())
+            .returning(JobRow)
+        )
+        claimed_row = self._session.scalars(claim_statement).one_or_none()
+        if claimed_row is None:
+            return None
+        return _job_from_row(claimed_row)
 
     def claim_oldest_uploaded_job(self) -> Job | None:
         """Move the oldest `uploaded` job to `preparing` and return it; `None` if there is none.

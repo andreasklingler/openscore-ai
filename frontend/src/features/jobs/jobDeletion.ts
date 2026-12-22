@@ -4,6 +4,7 @@ import type { JobResponse } from '../../api/apiClient.ts'
 export function isJobDeletable({ state }: JobResponse): boolean {
   switch (state) {
     case 'uploaded':
+    case 'awaiting_choice':
     case 'ready_for_review':
     case 'reviewed':
     case 'failed':

@@ -343,10 +343,11 @@ export interface components {
          *
          *     `uploaded -> preparing -> surveying -> transcribing -> ready_for_review -> reviewed`, with
          *     `ready_for_review <-> retrying_page` for page retries. `preparing`, `surveying` and
-         *     `transcribing` can end in `failed`.
+         *     `transcribing` can end in `failed`. A job the user wants to check first waits in
+         *     `awaiting_choice` between `surveying` and `transcribing`.
          * @enum {string}
          */
-        JobState: "uploaded" | "preparing" | "surveying" | "transcribing" | "ready_for_review" | "retrying_page" | "reviewed" | "failed";
+        JobState: "uploaded" | "preparing" | "surveying" | "awaiting_choice" | "transcribing" | "ready_for_review" | "retrying_page" | "reviewed" | "failed";
         /**
          * PageFailureReason
          * @description Why a page could not be read.

@@ -47,12 +47,14 @@ class JobState(StrEnum):
 
     `uploaded -> preparing -> surveying -> transcribing -> ready_for_review -> reviewed`, with
     `ready_for_review <-> retrying_page` for page retries. `preparing`, `surveying` and
-    `transcribing` can end in `failed`.
+    `transcribing` can end in `failed`. A job the user wants to check first waits in
+    `awaiting_choice` between `surveying` and `transcribing`.
     """
 
     UPLOADED = "uploaded"
     PREPARING = "preparing"
     SURVEYING = "surveying"
+    AWAITING_CHOICE = "awaiting_choice"
     TRANSCRIBING = "transcribing"
     READY_FOR_REVIEW = "ready_for_review"
     RETRYING_PAGE = "retrying_page"
@@ -64,7 +66,13 @@ class JobState(StrEnum):
 RUNNING_JOB_STATES = frozenset({JobState.PREPARING, JobState.SURVEYING, JobState.TRANSCRIBING})
 # A job can be deleted only while no worker runs it or is about to read one of its pages.
 DELETABLE_JOB_STATES = frozenset(
-    {JobState.UPLOADED, JobState.READY_FOR_REVIEW, JobState.REVIEWED, JobState.FAILED}
+    {
+        JobState.UPLOADED,
+        JobState.AWAITING_CHOICE,
+        JobState.READY_FOR_REVIEW,
+        JobState.REVIEWED,
+        JobState.FAILED,
+    }
 )
 
 

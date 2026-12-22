@@ -11,6 +11,8 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.core.config import AppSettings
 from app.domain.jobs import Job, JobState, PageStatus
 from app.domain.layout import PageLayout
+from app.domain.pages import PageMetadata
+from app.domain.reading_choice import PerformerChoice, ReadingChoice, ReadingStaffChoice
 from app.domain.review.rule_checks.settings import RuleCheckSettings
 from app.domain.score.voice_type import VoiceType
 from app.llm.client import LlmResponse, LlmTokenUsage
@@ -24,6 +26,7 @@ from app.storage.database import create_database_engine, create_session_factory
 from app.storage.file_store import FileStore
 from app.storage.job_repository import JobRepository, NewJob
 from app.storage.page_repository import PageKey, PageRepository, page_key_of
+from app.storage.reading_choice_repository import ReadingChoiceRepository
 from app.storage.score_version_repository import ScoreVersionRepository
 from tests.sample_pdfs import blank_page, page_with_ink_box, pdf_from_pages, pdf_with_ink_pages
 from tests.sample_surveys import survey_response
@@ -259,3 +262,81 @@ def queue_retry_of_page(*, dependencies: WorkerDependencies, page: PageKey) -> N
             job_id=page.job_id, state=JobState.RETRYING_PAGE
         )
         session.commit()
+
+
+def upload_job_to_check_first(*, dependencies: WorkerDependencies) -> Job:
+    pdf_hash = dependencies.file_store.save_pdf(pdf_bytes=pdf_with_ink_pages(page_count=1))
+    new_job = NewJob(
+        upload_file_name="etude.pdf", pdf_sha256=pdf_hash.sha256_hex, check_parts_first=True
+    )
+    with dependencies.session_factory() as session:
+        job = JobRepository(session=session).create_job(new_job)
+        session.commit()
+    return job
+
+
+def load_job(*, dependencies: WorkerDependencies, job: Job) -> Job:
+    with dependencies.session_factory() as session:
+        return JobRepository(session=session).get_job(job.id)
+
+
+def test_a_job_to_check_first_waits_and_reads_once_confirmed(
+    worker_dependencies: WorkerDependencies,
+) -> None:
+    llm_client = ScriptedLlmClient(survey_outcome=survey_response())
+    worker = JobWorker(dependencies=replace(worker_dependencies, llm_client=llm_client))
+    job = upload_job_to_check_first(dependencies=worker_dependencies)
+
+    worker.run_next_work()
+    waiting_job = load_job(dependencies=worker_dependencies, job=job)
+    has_run_while_unconfirmed = worker.run_next_work()
+    choice = ReadingChoice(
+        staves=(
+            ReadingStaffChoice(staff_number=1, performers=(PerformerChoice(name="Vorsänger"),)),
+        ),
+        metadata=PageMetadata(title="Confirmed title"),
+    )
+    with worker_dependencies.session_factory() as session:
+        ReadingChoiceRepository(session=session).save_choice(job_id=job.id, choice=choice)
+        session.commit()
+    worker.run_next_work()
+
+    assert waiting_job.state is JobState.AWAITING_CHOICE
+    assert not has_run_while_unconfirmed
+    assert load_job(dependencies=worker_dependencies, job=job).state is JobState.READY_FOR_REVIEW
+    with worker_dependencies.session_factory() as session:
+        score = ScoreVersionRepository(session=session).get_current_version(job.id).score
+    assert score.title == "Confirmed title"
+    assert [part.name for part in score.parts] == ["Vorsänger"]
+
+
+def test_a_failed_survey_does_not_make_a_job_wait(
+    worker_dependencies: WorkerDependencies,
+) -> None:
+    refusal = LlmRefusalError(message="refused", usage=SCRIPTED_USAGE)
+    llm_client = ScriptedLlmClient(survey_outcome=refusal)
+    job = upload_job_to_check_first(dependencies=worker_dependencies)
+
+    JobWorker(dependencies=replace(worker_dependencies, llm_client=llm_client)).run_next_job()
+
+    assert load_job(dependencies=worker_dependencies, job=job).state is JobState.READY_FOR_REVIEW
+
+
+def test_a_recovered_job_with_a_confirmed_choice_does_not_wait_again(
+    worker_dependencies: WorkerDependencies,
+) -> None:
+    llm_client = ScriptedLlmClient(survey_outcome=survey_response())
+    job = upload_job_to_check_first(dependencies=worker_dependencies)
+    choice = ReadingChoice(
+        staves=(
+            ReadingStaffChoice(staff_number=1, performers=(PerformerChoice(name="Vorsänger"),)),
+        ),
+        metadata=PageMetadata(),
+    )
+    with worker_dependencies.session_factory() as session:
+        ReadingChoiceRepository(session=session).save_choice(job_id=job.id, choice=choice)
+        session.commit()
+
+    JobWorker(dependencies=replace(worker_dependencies, llm_client=llm_client)).run_next_work()
+
+    assert load_job(dependencies=worker_dependencies, job=job).state is JobState.READY_FOR_REVIEW
