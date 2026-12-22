@@ -509,7 +509,8 @@ flowchart TD
   a split staff's voice 1 is `P1-pg3-m5-v1-e1` and its voice 2
   `P2-pg3-m5-v1-e1`. The measure id names the part of the first voice.
 - The page still holds staves, with voice numbers as read; assembly builds the
-  parts. Padded measures carry the staff's first part too.
+  parts. Padded measures carry the staff's first part too. Both staves of a
+  keyboard part carry its measure id on the page.
 - A skipped staff is converted with ids `skipped2-pg3-m5`, because a system's
   staff numbers have no gaps. They never reach a score.
 - A staff, or a voice with events, without a part is rejected.

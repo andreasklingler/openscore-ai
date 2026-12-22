@@ -16,7 +16,7 @@ wrote it.
 
 - **Assignment before conversion.** v3 maps staves to parts per system (by
   labels, clefs and the previous system), so element ids can no longer come
-  from the staff's place (`part_id_for_staff` goes away in 70). The mapping
+  from the staff's place (`part_id_for_staff` goes away in 72). The mapping
   works on `StaffReading`s, a summary per staff position taken from the AI
   output (`staff_readings_from_output`: printed label, clef, how many measures
   were read and how many of them hold two voices, brace group from the stored

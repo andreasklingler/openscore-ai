@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import pytest
 from pydantic import JsonValue
 
@@ -180,7 +182,7 @@ def split_staff_assignment(*, skipped_staff_count: int = 0) -> PartAssignment:
     )
 
 
-def two_staff_output(*, staff_count: int) -> VoicedPageOutput:
+def two_voice_staves_output(*, staff_count: int) -> VoicedPageOutput:
     staves = [
         sample_staff_output(
             system_number=1, staff_number=number, measures=[sample_two_voice_measure_output()]
@@ -192,7 +194,7 @@ def two_staff_output(*, staff_count: int) -> VoicedPageOutput:
 
 def test_the_voices_of_a_split_staff_get_ids_of_two_parts() -> None:
     page = multi_staff_page_from_voiced_output(
-        output=two_staff_output(staff_count=1),
+        output=two_voice_staves_output(staff_count=1),
         page_number=1,
         part_assignment=split_staff_assignment(),
     )
@@ -210,7 +212,7 @@ def test_the_voices_of_a_split_staff_get_ids_of_two_parts() -> None:
 
 def test_a_skipped_staff_stays_on_the_page_with_ids_of_no_part() -> None:
     page = multi_staff_page_from_voiced_output(
-        output=two_staff_output(staff_count=2),
+        output=two_voice_staves_output(staff_count=2),
         page_number=1,
         part_assignment=split_staff_assignment(skipped_staff_count=1),
     )
@@ -222,7 +224,82 @@ def test_a_skipped_staff_stays_on_the_page_with_ids_of_no_part() -> None:
 def test_a_staff_without_a_part_is_rejected() -> None:
     with pytest.raises(InvalidDomainValueError):
         multi_staff_page_from_voiced_output(
-            output=two_staff_output(staff_count=2),
+            output=two_voice_staves_output(staff_count=2),
             page_number=1,
             part_assignment=split_staff_assignment(),
         )
+
+
+def staff_in_part(
+    *, staff_number: int, part_id: str, voice_numbers: tuple[int, int]
+) -> StaffAssignment:
+    """A staff of system 1 whose read voices 1 and 2 go to one part."""
+    voices = tuple(
+        AssignedVoice(
+            part_id=ElementId(part_id), read_voice_number=read_number, voice_number_in_part=number
+        )
+        for read_number, number in enumerate(voice_numbers, start=1)
+    )
+    position = StaffPosition(page_number=1, system_number=1, staff_number=staff_number)
+    return StaffAssignment(position=position, voices=voices)
+
+
+def test_a_voice_with_events_but_no_part_is_rejected() -> None:
+    split = split_staff_assignment()
+    (staff,) = split.staff_assignments
+    first_voice_only = replace(staff, voices=staff.voices[:1])
+
+    with pytest.raises(InvalidDomainValueError):
+        multi_staff_page_from_voiced_output(
+            output=two_voice_staves_output(staff_count=1),
+            page_number=1,
+            part_assignment=replace(split, staff_assignments=(first_voice_only,)),
+        )
+
+
+def test_both_staves_of_a_keyboard_part_share_measure_ids_but_not_voice_lines() -> None:
+    assignment = PartAssignment(
+        parts=(PartIdentity(element_id=ElementId("P1"), name="Piano"),),
+        staff_assignments=(
+            staff_in_part(staff_number=1, part_id="P1", voice_numbers=(1, 2)),
+            staff_in_part(staff_number=2, part_id="P1", voice_numbers=(3, 4)),
+        ),
+    )
+
+    page = multi_staff_page_from_voiced_output(
+        output=two_voice_staves_output(staff_count=2), page_number=1, part_assignment=assignment
+    )
+
+    measures = [staff.measures[0] for staff in page.systems[0].staves]
+    assert [measure.element_id for measure in measures] == ["P1-pg1-m1", "P1-pg1-m1"]
+    assert measures[1].voices[1].events[0].element_id == "P1-pg1-m1-v4-e1"
+
+
+def test_a_padded_measure_names_the_part_of_its_staff() -> None:
+    staves = [
+        sample_staff_output(
+            system_number=1,
+            staff_number=1,
+            measures=[sample_two_voice_measure_output(), sample_two_voice_measure_output()],
+        ),
+        sample_staff_output(
+            system_number=1, staff_number=2, measures=[sample_two_voice_measure_output()]
+        ),
+    ]
+    assignment = PartAssignment(
+        parts=tuple(
+            PartIdentity(element_id=ElementId(part_id), name=part_id) for part_id in ("P1", "P3")
+        ),
+        staff_assignments=(
+            staff_in_part(staff_number=1, part_id="P1", voice_numbers=(1, 2)),
+            staff_in_part(staff_number=2, part_id="P3", voice_numbers=(1, 2)),
+        ),
+    )
+
+    page = multi_staff_page_from_voiced_output(
+        output=validated_voiced(sample_multi_staff_page_output(staves=staves)),
+        page_number=1,
+        part_assignment=assignment,
+    )
+
+    assert page.systems[0].staves[1].measures[1].element_id == "P3-pg1-m2"

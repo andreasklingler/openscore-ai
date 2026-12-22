@@ -125,6 +125,7 @@ class _AssignedMeasureConverter:
         for event_number, event_output in enumerate(
             voice_output.events, start=FIRST_NUMBER_ON_PAGE
         ):
+            # Looked up only for events: an empty voice without a part is fine.
             prefix = self.staff_voices.voice_id_prefix(
                 measure_on_page=measure_on_page, voice_number=voice_output.voice_number
             )
