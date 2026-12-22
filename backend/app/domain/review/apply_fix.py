@@ -228,7 +228,7 @@ def _event_with_element_replaced(*, event: Event, new_element: Note | Rest) -> E
             assert_never(event)
 
 
-def _chord_with_element_replaced(*, chord: Chord, new_element: Note | Rest) -> Event:
+def _chord_with_element_replaced(*, chord: Chord, new_element: Note | Rest) -> Chord | Rest:
     """A chord has one duration, so a fix on one of its notes changes the chord as a whole.
 
     A rest replaces the whole chord. A note gives its duration to the other notes.

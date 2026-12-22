@@ -319,7 +319,10 @@ def _notation_note(*, note: Note, tie_marks: Mapping[ElementId, TieMark]) -> mus
 
 
 def _notation_chord(*, chord: Chord, tie_marks: Mapping[ElementId, TieMark]) -> music21_chord.Chord:
-    """Each note keeps its own id and tie; music21 takes the chord's duration separately."""
+    """Each note keeps its own id; music21 takes the chord's duration separately.
+
+    Ties of chord notes have no tie marks yet (package 75).
+    """
     music21_notes = [_notation_note(note=note, tie_marks=tie_marks) for note in chord.notes]
     music21_chord_object = music21_chord.Chord(music21_notes)
     music21_chord_object.duration = _music21_duration(chord.duration)

@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import pytest
 
 from app.domain.assembly import (
@@ -342,3 +344,24 @@ def test_keeps_ties_on_a_page_after_a_failed_page() -> None:
     measures = assembled_measures(pages)
 
     assert is_tied(measures[0].voices[0].events[0])
+
+
+def test_drops_the_ties_of_all_chord_notes_before_a_failed_page() -> None:
+    lower_note = tied_note("P1-pg1-m1-v1-e1-n1")
+    upper_note = tied_note("P1-pg1-m1-v1-e1-n2")
+    chord = Chord(notes=(lower_note, upper_note))
+    measure = measure_with_voices(
+        element_id="P1-pg1-m1", voices=(Voice(voice_number=1, events=(chord,)),)
+    )
+    pages: list[TranscribedPage | FailedPage] = [
+        TranscribedPage(page_number=1, measures=(measure,)),
+        FailedPage(page_number=2, reason=PageFailureReason.INVALID_OUTPUT),
+    ]
+
+    measures = assembled_measures(pages)
+
+    untied_notes = (
+        replace(lower_note, tied_to_next=False),
+        replace(upper_note, tied_to_next=False),
+    )
+    assert measures[0].voices[0].events == (Chord(notes=untied_notes),)

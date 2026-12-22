@@ -394,7 +394,7 @@ def _compare_parts(
     )
     alignments = [align_sequences(voice_line_pair) for voice_line_pair in voice_line_pairs]
     aligned_pairs = [pair for alignment in alignments for pair in alignment.aligned_pairs]
-    aligned_note_pairs = [pair for pair in aligned_pairs if _are_both_notes(pair)]
+    aligned_note_pairs = [pair for pair in aligned_pairs if _are_both_sounding(pair)]
     event_counts = EventCounts(
         edit_distance=sum(alignment.edit_distance for alignment in alignments),
         answer_key_event_count=sum(len(pair.answer_key) for pair in voice_line_pairs),
@@ -442,7 +442,7 @@ def _voice_line_pairs(
     ]
 
 
-def _are_both_notes(aligned_pair: AlignedPair[ComparedEvent]) -> bool:
+def _are_both_sounding(aligned_pair: AlignedPair[ComparedEvent]) -> bool:
     """Whether both events sound: a chord counts as notes for the pitch accuracy."""
     return (
         aligned_pair.transcribed.kind != ComparedEventKind.REST
