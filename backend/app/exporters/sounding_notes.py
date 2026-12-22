@@ -6,15 +6,22 @@ time signatures line up by measure index even where a measure was read with too 
 """
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from fractions import Fraction
 
 from app.domain.score.element_id import ElementId
-from app.domain.score.events import notes_of_event
+from app.domain.score.events import notes_and_rests_of_event, notes_of_event
 from app.domain.score.pitch import Pitch
 from app.domain.score.score import Part
 from app.domain.score.views.effective_signatures import effective_signatures
 from app.domain.score.views.timed_events import TimedEvent, TimedVoiceLine, timed_events
+from app.exporters.loudness import (
+    UNMARKED_VELOCITY,
+    Loudness,
+    PartTimes,
+    TimeSpan,
+    loudness_of_part,
+)
 from app.exporters.signatures_for_export import signatures_for_export
 from app.exporters.tie_marks import TieMark, tie_marks_of_part
 
@@ -35,11 +42,13 @@ class SoundingNote:
         pitch: The sounding pitch. For tied notes, the pitch of the first note of the tie.
         start: When the note starts, in whole notes from the start of the score.
         length: How long it sounds, in whole notes. Tied notes add up.
+        velocity: How loud it starts, as a MIDI velocity.
     """
 
     pitch: Pitch
     start: Fraction
     length: Fraction
+    velocity: int = UNMARKED_VELOCITY
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -61,6 +70,7 @@ class _PartTiming:
 
     measure_start_times: tuple[Fraction, ...]
     tie_marks: Mapping[ElementId, TieMark]
+    loudness: Loudness
 
 
 def sounding_voice_lines(part: Part) -> tuple[SoundingVoiceLine, ...]:
@@ -72,13 +82,41 @@ def sounding_voice_lines(part: Part) -> tuple[SoundingVoiceLine, ...]:
     Returns:
         One entry per voice line, ordered by voice number. Rests leave gaps between notes.
     """
+    voice_lines = timed_events(part)
+    start_times = measure_start_times(part)
+    part_times = PartTimes(
+        measure_start_times=start_times,
+        element_spans=_element_spans(voice_lines=voice_lines, measure_start_times=start_times),
+    )
     part_timing = _PartTiming(
-        measure_start_times=measure_start_times(part), tie_marks=tie_marks_of_part(part)
+        measure_start_times=start_times,
+        tie_marks=tie_marks_of_part(part),
+        loudness=loudness_of_part(part=part, part_times=part_times),
     )
     return tuple(
         _sounding_voice_line(voice_line=voice_line, part_timing=part_timing)
-        for voice_line in timed_events(part)
+        for voice_line in voice_lines
     )
+
+
+def _element_spans(
+    *, voice_lines: tuple[TimedVoiceLine, ...], measure_start_times: tuple[Fraction, ...]
+) -> Mapping[ElementId, TimeSpan]:
+    """When every note and rest starts and ends, for the hairpins that name them."""
+    element_spans: dict[ElementId, TimeSpan] = {}
+    timed_events_of_part = (
+        timed_event
+        for voice_line in voice_lines
+        for voice_in_measure in voice_line.measures
+        for timed_event in voice_in_measure.events
+    )
+    for timed_event in timed_events_of_part:
+        position = timed_event.position
+        start = measure_start_times[position.measure_index] + position.offset
+        span = TimeSpan(start=start, end=start + timed_event.length)
+        for element in notes_and_rests_of_event(timed_event.event):
+            element_spans[element.element_id] = span
+    return element_spans
 
 
 def measure_start_times(part: Part) -> tuple[Fraction, ...]:
@@ -121,7 +159,10 @@ def _sounding_voice_line(
                 else:
                     index = len(notes)
                     sounding_note = SoundingNote(
-                        pitch=note.pitch, start=start, length=timed_event.length
+                        pitch=note.pitch,
+                        start=start,
+                        length=timed_event.length,
+                        velocity=part_timing.loudness.velocity_at(start),
                     )
                     notes.append(sounding_note)
                 if tie_mark in _MARKS_OF_TIED_FROM_NOTES:
@@ -148,6 +189,4 @@ def _take_tie_source(*, notes: list[SoundingNote], ties_into_event: list[int], p
 def _extend_note(*, notes: list[SoundingNote], index: int, end: Fraction) -> None:
     """Let a note sound until `end`, because a tie leads from it into the current note."""
     tied_note = notes[index]
-    notes[index] = SoundingNote(
-        pitch=tied_note.pitch, start=tied_note.start, length=end - tied_note.start
-    )
+    notes[index] = replace(tied_note, length=end - tied_note.start)

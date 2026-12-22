@@ -173,9 +173,11 @@ Exporters: turn a `Score` into files.
 |---|---|
 | [element_id_check.py](../../backend/app/exporters/element_id_check.py) | Check that a written MusicXML file carries every element id exactly once. |
 | [instrument_sounds.py](../../backend/app/exporters/instrument_sounds.py) | What an export says about a part's instrument: its name and its General MIDI sound. |
+| [loudness.py](../../backend/app/exporters/loudness.py) | How loud a part plays at each moment, from its dynamics and hairpins. |
 | [midi_settings.py](../../backend/app/exporters/midi_settings.py) | How exported MIDI files sound: their tempo and instrument. |
 | [midi_tracks.py](../../backend/app/exporters/midi_tracks.py) | The tracks of an exported MIDI file: one per voice line, named after its part. |
 | [music21_export.py](../../backend/app/exporters/music21_export.py) | Write a `Score` as MusicXML or MIDI with music21. |
+| [music21_marks.py](../../backend/app/exporters/music21_marks.py) | The music21 objects for directions, articulations, slurs and hairpins. |
 | [part_staves.py](../../backend/app/exporters/part_staves.py) | The staves of a part: how many a file needs, and which voices each one holds. |
 | [pdf_export.py](../../backend/app/exporters/pdf_export.py) | PDF export: a MusicXML score engraved on A4 pages. |
 | [signatures_for_export.py](../../backend/app/exporters/signatures_for_export.py) | The signatures an exported measure is written with, filling in defaults where none is printed. |
