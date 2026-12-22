@@ -35,8 +35,8 @@ def test_layer_is_named_rule_checks() -> None:
     assert layer.name == "rule_checks"
 
 
-def test_layer_runs_all_ten_checks() -> None:
-    assert len(ALL_RULE_CHECKS) == 10
+def test_layer_runs_all_twelve_checks() -> None:
+    assert len(ALL_RULE_CHECKS) == 12
 
 
 def test_clean_score_has_no_issues() -> None:
