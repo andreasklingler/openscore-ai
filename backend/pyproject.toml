@@ -10,7 +10,7 @@ dependencies = [
     "anyio>=4.4",
     "fastapi>=0.115",
     # Writes MusicXML and MIDI, and reads evaluation answer keys. Only
-    # app/exporters/music21_export.py and app/evaluation/answer_key.py import it.
+    # the music21 modules in app/exporters/ and the answer-key reader in app/evaluation/ import it.
     "music21>=10.5",
     # Image analysis of page images (app/imaging/): staff lines and note head positions.
     "numpy>=2.0",
