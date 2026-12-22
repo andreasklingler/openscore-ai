@@ -91,4 +91,9 @@ def test_a_new_pitch_besides_the_new_duration_stays_a_second_fix() -> None:
 
     issues = check_measure_duration(context_of(score))
 
-    assert issues[0].suggested_action is None
+    first_two_fixes = issues[0].offered_fixes()[:2]
+    assert [fix.edits for fix in first_two_fixes] == [
+        (ReplaceEvent(element_id=note.element_id, replacement=alternative.reading),)
+        for note in unsure_notes
+        for alternative in note.provenance.alternative_readings
+    ]

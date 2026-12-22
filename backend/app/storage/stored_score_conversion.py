@@ -124,7 +124,7 @@ def _stored_event_from_event(event: Event) -> StoredNote | StoredRest | StoredCh
         case Rest():
             return StoredRest(
                 element_id=event.element_id,
-                duration=_stored_duration_from_duration(event.duration),
+                duration=stored_duration_from_duration(event.duration),
                 is_full_measure=event.is_full_measure,
                 provenance=_stored_provenance_from_provenance(event.provenance),
             )
@@ -138,7 +138,7 @@ def _stored_note_from_note(note: Note) -> StoredNote:
     return StoredNote(
         element_id=note.element_id,
         pitch=_stored_pitch_from_pitch(note.pitch),
-        duration=_stored_duration_from_duration(note.duration),
+        duration=stored_duration_from_duration(note.duration),
         tied_to_next=note.tied_to_next,
         provenance=_stored_provenance_from_provenance(note.provenance),
     )
@@ -154,7 +154,8 @@ def _stored_pitch_from_pitch(pitch: Pitch) -> StoredPitch:
     return StoredPitch(step=pitch.step, alteration=pitch.alteration, octave=pitch.octave)
 
 
-def _stored_duration_from_duration(duration: Duration) -> StoredDuration:
+def stored_duration_from_duration(duration: Duration) -> StoredDuration:
+    """Convert a duration to its stored model."""
     return StoredDuration(note_value=duration.note_value, dots=duration.dots)
 
 
@@ -191,12 +192,12 @@ def stored_event_reading_from_event_reading(
         case NoteReading():
             return StoredNoteReading(
                 pitch=_stored_pitch_from_pitch(reading.pitch),
-                duration=_stored_duration_from_duration(reading.duration),
+                duration=stored_duration_from_duration(reading.duration),
                 tied_to_next=reading.tied_to_next,
             )
         case RestReading():
             return StoredRestReading(
-                duration=_stored_duration_from_duration(reading.duration),
+                duration=stored_duration_from_duration(reading.duration),
                 is_full_measure=reading.is_full_measure,
             )
         case _:
@@ -290,7 +291,7 @@ def _event_from_stored_event(stored_event: StoredNote | StoredRest | StoredChord
         case StoredRest():
             return Rest(
                 element_id=element_id_from_text(stored_event.element_id),
-                duration=_duration_from_stored_duration(stored_event.duration),
+                duration=duration_from_stored_duration(stored_event.duration),
                 is_full_measure=stored_event.is_full_measure,
                 provenance=_provenance_from_stored_provenance(stored_event.provenance),
             )
@@ -304,7 +305,7 @@ def _note_from_stored_note(stored_note: StoredNote) -> Note:
     return Note(
         element_id=element_id_from_text(stored_note.element_id),
         pitch=_pitch_from_stored_pitch(stored_note.pitch),
-        duration=_duration_from_stored_duration(stored_note.duration),
+        duration=duration_from_stored_duration(stored_note.duration),
         tied_to_next=stored_note.tied_to_next,
         provenance=_provenance_from_stored_provenance(stored_note.provenance),
     )
@@ -322,7 +323,8 @@ def _pitch_from_stored_pitch(stored_pitch: StoredPitch) -> Pitch:
     )
 
 
-def _duration_from_stored_duration(stored_duration: StoredDuration) -> Duration:
+def duration_from_stored_duration(stored_duration: StoredDuration) -> Duration:
+    """Convert a stored duration back, checking its invariants."""
     return Duration(note_value=stored_duration.note_value, dots=stored_duration.dots)
 
 
@@ -352,12 +354,12 @@ def event_reading_from_stored_event_reading(
         case StoredNoteReading():
             return NoteReading(
                 pitch=_pitch_from_stored_pitch(stored_reading.pitch),
-                duration=_duration_from_stored_duration(stored_reading.duration),
+                duration=duration_from_stored_duration(stored_reading.duration),
                 tied_to_next=stored_reading.tied_to_next,
             )
         case StoredRestReading():
             return RestReading(
-                duration=_duration_from_stored_duration(stored_reading.duration),
+                duration=duration_from_stored_duration(stored_reading.duration),
                 is_full_measure=stored_reading.is_full_measure,
             )
         case _:

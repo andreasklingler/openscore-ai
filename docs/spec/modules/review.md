@@ -47,7 +47,9 @@ flowchart TD
     highlight nothing;
   - in the rendered score, by element id; measure issues highlight the whole
     measure.
-- The suggestion is shown in words ("Change to F#4, quarter").
+- The suggestion is shown in words ("Change to F#4, quarter"). An issue with
+  other fixes has one "Instead: ..." button for each; `A` accepts the
+  suggested one.
 - Element and measure issues offer **Accept** (only if there is a suggested
   fix) and **Keep**. Page issues offer only **Retry page**.
 - After each decision the next open issue is selected.
@@ -103,8 +105,8 @@ and the frontend types are generated from the OpenAPI schema
   `page_number`, `measure_index` (from the position; the exact offset is only
   used for sorting and is not sent), `message`, `box` (from the target's
   provenance; none for page and score issues and for a part target),
-  `suggested_action` (`fix`, `retry_page` or none) and `fix_description`. The
-  fix's edits are never sent.
+  `suggested_action` (`fix`, `retry_page` or none), `fix_description` and
+  `other_fix_descriptions`. A fix's edits are never sent.
 - Issues are not stored. `GET /review` re-runs the rule checks and the
   [note head check](note-head-check.md) on the current version; the rule checks
   are pure and fast, and the note head check reads analyzed page images from an
@@ -115,7 +117,9 @@ and the frontend types are generated from the OpenAPI schema
 - `ScoreVersion`: NewType of int, increasing per job. Assembly makes version
   1; every accepted fix and every page retry makes the next one.
 - `ReviewDecisionRequest`: `issue_id`, `kind`, `score_version` (the version the
-  user was looking at).
+  user was looking at) and optionally `fix_index` (1 or more for one of the
+  other fixes). The decision stores the edits applied, not the index, so a
+  replay after a page retry cannot pick a different fix.
 - The service re-runs the checks on that version and looks the issue up. The
   fix always comes from the server's issue, never from the browser.
 

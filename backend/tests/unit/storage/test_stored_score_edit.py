@@ -3,6 +3,8 @@ import json
 import pytest
 
 from app.domain.review.edits import (
+    AppendRest,
+    RemoveEvent,
     RemoveTie,
     ReplaceEvent,
     ScoreEdit,
@@ -86,3 +88,20 @@ def test_edits_json_of_format_1_still_reads() -> None:
     edits = edits_from_stored_accepted_edits(stored_accepted_edits_from_json(json_text))
 
     assert edits == (RemoveTie(element_id=NOTE_ID),)
+
+
+def test_duration_fix_edits_survive_the_way_through_json() -> None:
+    edits_of_duration_fixes: tuple[ScoreEdit, ...] = (
+        AppendRest(
+            element_id=MEASURE_ID,
+            voice_number=1,
+            rest_id=ElementId("P1-pg1-m1-v1-fix1"),
+            duration=QUARTER,
+        ),
+        RemoveEvent(element_id=NOTE_ID),
+    )
+    json_text = stored_accepted_edits_from_edits(edits_of_duration_fixes).model_dump_json()
+
+    edits = edits_from_stored_accepted_edits(stored_accepted_edits_from_json(json_text))
+
+    assert edits == edits_of_duration_fixes

@@ -22,8 +22,10 @@ class ReviewDecision:
 
     Attributes:
         issue_id: The issue decided on.
-        kind: Accept the suggested fix, or keep the score as it is.
+        kind: Accept a fix, or keep the score as it is.
+        fix_index: Which of the issue's offered fixes to accept; 0 is the suggested one.
     """
 
     issue_id: IssueId
     kind: DecisionKind
+    fix_index: int = 0

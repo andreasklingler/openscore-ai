@@ -14,6 +14,8 @@ export type DecisionOnIssue = {
   issueId: string
   kind: DecisionKind
   scoreVersion: number
+  /** Which offered fix to accept; left out for the suggested one. */
+  fixIndex?: number
 }
 
 function describeActionError({ failedAction, error }: FailedAction): string {

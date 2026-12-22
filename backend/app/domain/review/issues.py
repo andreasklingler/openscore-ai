@@ -87,6 +87,8 @@ class ReviewIssue:
         message: English text for the user. Never contains AI output verbatim.
         suggested_action: What the user can do besides keeping the issue, if anything. Page
             issues can only offer `RetryPage`, and only page issues can offer it.
+        other_fixes: Further fixes to choose from instead of the suggested one, best first.
+            Only with a `SuggestedFix` as suggested action.
     """
 
     issue_id: IssueId
@@ -97,6 +99,13 @@ class ReviewIssue:
     position: ScorePosition | None = None
     message: str
     suggested_action: SuggestedAction | None = None
+    other_fixes: tuple[SuggestedFix, ...] = ()
+
+    def offered_fixes(self) -> tuple[SuggestedFix, ...]:
+        """The fixes the user can choose from, the suggested one first."""
+        if not isinstance(self.suggested_action, SuggestedFix):
+            return ()
+        return (self.suggested_action, *self.other_fixes)
 
     def __post_init__(self) -> None:
         """Check the fields, that they fit the level, and that the id matches them."""
@@ -108,6 +117,9 @@ class ReviewIssue:
             require_at_least(
                 field_name="page_number", value=self.page_number, minimum=FIRST_PAGE_NUMBER
             )
+        if self.other_fixes and not isinstance(self.suggested_action, SuggestedFix):
+            message = "other fixes need a suggested fix to be alternatives to"
+            raise InvalidDomainValueError(message)
         subject = self._subject_fitting_the_level()
         self._require_issue_id_matching(subject)
 
