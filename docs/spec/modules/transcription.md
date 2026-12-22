@@ -295,15 +295,20 @@ on.
 
 | Field | Type and rule |
 |---|---|
-| `VoiceOutput.marks` | per event of the voice, by `event_number` from 1: accent, staccato, tenuto, marcato, fermata, breath_mark, slur_start, slur_end, crescendo_start, diminuendo_start, hairpin_end |
-| `MeasureOutput.directions` | dynamic, words, rehearsal or clef_change, each at an `event_number` of voice 1 |
+| `MarkedVoiceOutput.marks` | per event of the voice, by `event_number` from 1: accent, staccato, tenuto, marcato, fermata, breath_mark, slur_start, slur_end, crescendo_start, diminuendo_start, hairpin_end |
+| `MarkedMeasureOutput.directions` | dynamic, words, rehearsal or clef_change, each at an `event_number` of voice 1 |
 
 - Marks point at events instead of extending the note models, so the answer
   grows only where the page has marks.
 - An `event_number` past the last event is accepted by the schema, so one
   misplaced mark never costs a retry; conversion drops it.
 - A slur or hairpin is given as its two ends, so it can cross bar lines,
-  systems and pages; conversion pairs them.
+  systems and pages; conversion pairs them. On one event, an end closes a
+  hairpin that is open before a new start opens the next.
+- Left to conversion (package 95): drop marks on rests except where the score
+  can hold them (a rest has no fermata yet), drop blank words and rehearsal
+  texts, and place a direction at the measure start when its measure has no
+  events. A clef change's `event_number` is the first event in the new clef.
 
 ## Prompt
 

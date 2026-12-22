@@ -230,7 +230,6 @@ The sheet survey: a cheap first look at what is on the sheet, before it is read.
 
 | Module | What it does |
 |---|---|
-| [marked_output_schema.py](../../backend/app/llm/transcription/marked_output_schema.py) | What the AI returns for one page with its marks: schema version 5, not used by the app yet. |
 | [output_schema.py](../../backend/app/llm/survey/output_schema.py) | What the AI returns for the sheet survey: who is on which staff, validated by Pydantic. |
 | [settings.py](../../backend/app/llm/survey/settings.py) | The settings the survey stage reads, taken from `AppSettings`. |
 | [stage.py](../../backend/app/llm/survey/stage.py) | The survey stage: ask a small model what is on one page, before any music is read. |
@@ -243,6 +242,7 @@ The transcription stage: one page image in, validated AI output for that page ou
 
 | Module | What it does |
 |---|---|
+| [marked_output_schema.py](../../backend/app/llm/transcription/marked_output_schema.py) | What the AI returns for one page with its marks: schema version 5, not used by the app yet. |
 | [measure_column_layout.py](../../backend/app/llm/transcription/measure_column_layout.py) | Lay out the staves of one page in measure columns: the part every output schema shares. |
 | [output_schema.py](../../backend/app/llm/transcription/output_schema.py) | What the AI returns for one measure: its signatures, clef, notes and rests. |
 | [page_conversion.py](../../backend/app/llm/transcription/page_conversion.py) | Turn the AI's measures, notes and rests into those of the score model. |

@@ -114,7 +114,13 @@ class ClefChangeOutput(OutputModel):
     """A new clef inside the measure, not at its start."""
 
     kind: Literal["clef_change"]
-    event_number: DirectionEventNumber
+    event_number: Annotated[
+        int,
+        Field(
+            ge=FIRST_EVENT_NUMBER + 1,
+            description="The first event of voice 1 that is read in the new clef.",
+        ),
+    ]
     clef: Clef
 
 

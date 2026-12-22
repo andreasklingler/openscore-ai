@@ -58,6 +58,27 @@ def test_a_mark_before_the_first_event_is_rejected() -> None:
         MarkedPageOutput.model_validate(sample_marked_page_output(voice=voice, directions=[]))
 
 
+def test_a_mark_past_the_last_event_is_accepted() -> None:
+    voice = sample_marked_voice_output(
+        events=[sample_note_output()], marks=[{"event_number": 9, "mark": "accent"}]
+    )
+    page = sample_marked_page_output(voice=voice, directions=[])
+
+    output = MarkedPageOutput.model_validate(page)
+
+    assert output.staves[0].measures[0].voices[0].marks[0].event_number == 9
+
+
+def test_a_clef_change_at_the_first_event_is_rejected() -> None:
+    voice = sample_marked_voice_output(events=[sample_note_output()], marks=[])
+    directions: list[JsonObject] = [{"kind": "clef_change", "event_number": 1, "clef": "bass"}]
+
+    with pytest.raises(ValidationError, match="event_number"):
+        MarkedPageOutput.model_validate(
+            sample_marked_page_output(voice=voice, directions=directions)
+        )
+
+
 def test_voice_two_without_voice_one_is_rejected() -> None:
     voice = sample_marked_voice_output(events=[], marks=[]) | {"voice_number": 2}
 
