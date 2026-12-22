@@ -23,7 +23,7 @@ from app.domain.uploads import PdfUnreadableError
 from app.domain.voice_assembly import assemble_score_from_voiced_pages
 from app.llm.client import LlmClient
 from app.llm.transcription.settings import transcription_settings_from_app_settings
-from app.services.job_transcription_progress import JobPageProgress, JobTokenBudget
+from app.services.job_transcription_progress import JobPageProgress, JobTokenBudget, ModelTokenLimit
 from app.services.page_layout_finding import find_page_layout
 from app.services.page_preparation import page_images_from_pdf
 from app.services.page_retry import PageRetryDependencies, PageRetryRunner
@@ -264,7 +264,10 @@ class JobWorker:
             budget=JobTokenBudget(
                 job=job,
                 session_factory=self._session_factory,
-                token_limit=self._settings.sheet_token_limit,
+                model_limit=ModelTokenLimit(
+                    model=self._settings.transcription_model,
+                    token_limit=self._settings.sheet_token_limit,
+                ),
             ),
             progress=JobPageProgress(job_id=job.id, session_factory=self._session_factory),
             parallel_pages=self._settings.transcription_parallel_pages,

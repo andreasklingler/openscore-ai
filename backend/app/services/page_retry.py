@@ -38,7 +38,7 @@ from app.llm.transcription.settings import (
     TranscriptionSettings,
     transcription_settings_from_app_settings,
 )
-from app.services.job_transcription_progress import PageRetryTokenBudget
+from app.services.job_transcription_progress import ModelTokenLimit, PageRetryTokenBudget
 from app.services.sheet_arrangement import ReadSheetPage, converted_pages, staff_readings_of_pages
 from app.services.sheet_transcription import (
     IgnorePageProgress,
@@ -228,7 +228,9 @@ class PageRetryRunner:
         budget = PageRetryTokenBudget(
             job_id=claimed_page.job_id,
             session_factory=self._session_factory,
-            token_limit=self._settings.page_retry_token_limit,
+            model_limit=ModelTokenLimit(
+                model=settings.model, token_limit=self._settings.page_retry_token_limit
+            ),
         )
         request = SheetTranscriptionRequest(
             job_id=claimed_page.job_id,

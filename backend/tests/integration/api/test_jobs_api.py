@@ -6,12 +6,16 @@ from httpx2 import Response
 
 from app.api.error_responses import ErrorResponse
 from app.api.jobs import JobListResponse, JobResponse
-from app.core.config import AppSettings
+from app.core.config import AppSettings, ModelPrice
+from app.domain.ai_usage import ModelTokenUsage
 from app.domain.content_hash import content_hash_of_bytes
 from app.domain.errors import ErrorCode
-from app.domain.jobs import JobState
+from app.domain.jobs import JobId, JobState
 from app.main import create_app
+from app.storage.ai_usage_repository import AiUsageRepository
+from app.storage.database import create_database_engine, create_session_factory
 from app.storage.file_store import FileStore
+from app.storage.job_repository import JobRepository
 from tests.sample_pdfs import pdf_with_an_oversized_page, pdf_with_ink_pages
 
 JOBS_URL = "/api/v1/jobs"
@@ -32,6 +36,16 @@ def upload_sample_pdf(*, client: TestClient, file_name: str) -> JobResponse:
     pdf_bytes = pdf_with_ink_pages(page_count=1)
     response = post_upload(client=client, file_name=file_name, content=pdf_bytes)
     return JobResponse.model_validate_json(response.content)
+
+
+def record_ai_usage(*, app_settings: AppSettings, job_id: JobId, usage: ModelTokenUsage) -> None:
+    engine = create_database_engine(app_settings.database_url)
+    with create_session_factory(engine)() as session:
+        tokens = usage.input_tokens + usage.output_tokens
+        JobRepository(session=session).add_tokens_used(job_id=job_id, tokens=tokens)
+        AiUsageRepository(session=session).add_usage(job_id=job_id, usage=usage)
+        session.commit()
+    engine.dispose()
 
 
 def test_upload_creates_an_uploaded_job_without_pages(client: TestClient) -> None:
@@ -145,3 +159,22 @@ def test_rejected_upload_creates_no_job(client: TestClient) -> None:
     response = client.get(JOBS_URL)
 
     assert JobListResponse.model_validate_json(response.content).jobs == []
+
+
+def test_a_job_shows_what_its_ai_calls_used_and_cost(app_settings: AppSettings) -> None:
+    price = ModelPrice(input_usd_per_million_tokens=2, output_usd_per_million_tokens=10)
+    priced_settings = app_settings.model_copy(update={"llm_model_prices": {"reader": price}})
+    client = TestClient(create_app(settings=priced_settings))
+    uploaded_job = upload_sample_pdf(client=client, file_name="etude.pdf")
+    record_ai_usage(
+        app_settings=priced_settings,
+        job_id=JobId(uploaded_job.id),
+        usage=ModelTokenUsage(model="reader", input_tokens=8_000, output_tokens=21_000),
+    )
+
+    response = client.get(f"{JOBS_URL}/{uploaded_job.id}")
+
+    job = JobResponse.model_validate_json(response.content)
+    assert job.ai_usage is not None
+    assert (job.ai_usage.input_tokens, job.ai_usage.output_tokens) == (8_000, 21_000)
+    assert job.ai_usage.cost_usd == pytest.approx(0.226)

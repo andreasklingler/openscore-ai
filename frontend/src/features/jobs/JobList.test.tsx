@@ -21,6 +21,21 @@ describe('JobList', () => {
     expect(within(jobList).getByText('1 of 2 pages done')).toBeInTheDocument()
   })
 
+  it('shows what the AI reading cost', async () => {
+    const job = sampleJob({
+      ai_usage: { input_tokens: 8006, output_tokens: 20973, cost_usd: 0.2257 },
+    })
+    stubFetchWithResponses([{ status: 200, body: { jobs: [job] } }])
+
+    renderWithQueryClient(<JobList />)
+
+    expect(
+      await screen.findByText(
+        'AI reading cost: about $0.23 · 8,006 input and 20,973 output tokens',
+      ),
+    ).toBeInTheDocument()
+  })
+
   it('shows the status of every page', async () => {
     const job = sampleJob({
       pages: [
