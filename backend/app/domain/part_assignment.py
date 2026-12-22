@@ -1,7 +1,7 @@
 """Part assignment: which part or parts each staff of the sheet belongs to.
 
 The sheet survey, the user's choice or the staves read decide it (see `voice_assignment`,
-`survey_application` and `reading_choice_application`). See part assignment in
+`app.domain.sheet_description`). See part assignment in
 docs/spec/modules/layout.md. Pure domain code without I/O.
 """
 

@@ -9,14 +9,17 @@ from app.domain.part_assignment import PartAssignment, SurveyNotice
 from app.domain.reading_choice import PerformerChoice, ReadingChoice, ReadingStaffChoice
 from app.domain.reading_choice_application import (
     choice_for_reading,
-    layout_choice_from_reading_choice,
-    part_assignment_with_reading_choice,
-    score_with_reading_choice_metadata,
 )
 from app.domain.score.instrument import Instrument
+from app.domain.score.score import Score
 from app.domain.score.voice_type import VoiceLineType, VoiceType
+from app.domain.sheet_description import (
+    description_from_reading_choice,
+    part_assignment_with_description,
+    score_with_description_metadata,
+)
 from app.domain.sheet_survey import LyricsLanguage
-from app.domain.staff_layout_choice import StaffSharing
+from app.domain.staff_layout_choice import StaffLayoutChoice, StaffSharing
 from app.domain.validation import InvalidDomainValueError
 from app.storage.stored_reading_choice import (
     reading_choice_from_stored_json,
@@ -27,6 +30,25 @@ from tests.unit.domain.test_survey_application import assignment_of, names
 
 SOPRANO = PerformerChoice(name="Sopran", voice_type=VoiceType.SOPRANO)
 ALTO = PerformerChoice(name="Alt", voice_type=VoiceType.ALTO)
+
+
+def layout_choice_from_reading_choice(*, choice: ReadingChoice) -> StaffLayoutChoice:
+    return description_from_reading_choice(choice=choice).layout_choice
+
+
+def part_assignment_with_reading_choice(
+    *, part_assignment: PartAssignment, choice: ReadingChoice
+) -> PartAssignment:
+    return part_assignment_with_description(
+        part_assignment=part_assignment,
+        description=description_from_reading_choice(choice=choice),
+    )
+
+
+def score_with_reading_choice_metadata(*, score: Score, choice: ReadingChoice) -> Score:
+    return score_with_description_metadata(
+        score=score, description=description_from_reading_choice(choice=choice)
+    )
 
 
 def choice_of(*staves: ReadingStaffChoice) -> ReadingChoice:

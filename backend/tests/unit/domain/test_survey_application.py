@@ -14,6 +14,10 @@ from app.domain.part_assignment import (
 from app.domain.score.element_id import ElementId
 from app.domain.score.instrument import Instrument
 from app.domain.score.voice_type import VoiceType
+from app.domain.sheet_description import (
+    description_from_survey,
+    part_assignment_with_description,
+)
 from app.domain.sheet_survey import (
     PerformerKind,
     SheetSurvey,
@@ -21,8 +25,7 @@ from app.domain.sheet_survey import (
     SurveyPerformer,
     SurveyStaff,
 )
-from app.domain.staff_layout_choice import StaffSharing
-from app.domain.survey_application import layout_choice_from_survey, part_assignment_with_survey
+from app.domain.staff_layout_choice import StaffLayoutChoice, StaffSharing
 from app.storage.stored_part_assignment import (
     part_assignment_from_stored_json,
     stored_json_from_part_assignment,
@@ -39,6 +42,18 @@ SOPRANO = voice(VoiceType.SOPRANO)
 ALTO = voice(VoiceType.ALTO)
 TENOR = voice(VoiceType.TENOR)
 BASS = voice(VoiceType.BASS)
+
+
+def layout_choice_from_survey(*, survey: SheetSurvey) -> StaffLayoutChoice:
+    return description_from_survey(survey=survey).layout_choice
+
+
+def part_assignment_with_survey(
+    *, part_assignment: PartAssignment, survey: SheetSurvey
+) -> PartAssignment:
+    return part_assignment_with_description(
+        part_assignment=part_assignment, description=description_from_survey(survey=survey)
+    )
 
 
 def survey_of(*performers_per_staff: tuple[SurveyPerformer, ...]) -> SheetSurvey:
@@ -186,3 +201,15 @@ def test_two_horns_on_a_staff_split_it() -> None:
     choice = layout_choice_from_survey(survey=survey_of((HORN, HORN)))
 
     assert [(c.staff_number, c.sharing) for c in choice.staves] == [(1, StaffSharing.SPLIT)]
+
+
+def test_a_survey_becomes_an_unconfirmed_description_with_unnamed_performers_as_none() -> None:
+    unknown = SurveyPerformer(performer_kind=PerformerKind.UNKNOWN)
+
+    description = description_from_survey(survey=survey_of((SOPRANO, unknown)))
+
+    assert description.is_confirmed is False
+    (soprano, unnamed) = description.performers_by_staff_number[1]
+    assert soprano is not None
+    assert soprano.name == "Soprano"
+    assert unnamed is None
