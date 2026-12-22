@@ -17,6 +17,16 @@ from app.llm.transcription.voiced_output_schema import (
 VOICED_PROMPT_VERSION = PromptVersion("transcription/v4")
 """The prompt for two voices per staff and chords; it goes with output schema version 4."""
 
+VOICED_PROMPT_VERSION_WITH_CHOICE = PromptVersion("transcription/v4+choice-v1")
+"""Recorded for a reading that was also sent the user's confirmed staves."""
+
+
+def voiced_prompt_version(*, reading_choice: ReadingChoice | None) -> PromptVersion:
+    """Name the prompt files a reading is asked with."""
+    if reading_choice is None:
+        return VOICED_PROMPT_VERSION
+    return VOICED_PROMPT_VERSION_WITH_CHOICE
+
 
 def voiced_llm_request_for_page(*, page_request: PageTranscriptionRequest) -> LlmRequest:
     """Build the request from the prompt, the page's layout if known, the schema and settings."""
@@ -25,7 +35,7 @@ def voiced_llm_request_for_page(*, page_request: PageTranscriptionRequest) -> Ll
         model=settings.model,
         temperature=settings.temperature,
         reasoning_effort=settings.reasoning_effort,
-        prompt_version=VOICED_PROMPT_VERSION,
+        prompt_version=voiced_prompt_version(reading_choice=page_request.reading_choice),
         instructions=voiced_instructions(
             page_layout=page_request.page_layout, reading_choice=page_request.reading_choice
         ),

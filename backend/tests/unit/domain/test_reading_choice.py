@@ -5,9 +5,10 @@ from dataclasses import replace
 import pytest
 
 from app.domain.pages import PageMetadata
-from app.domain.part_assignment import SurveyNotice
+from app.domain.part_assignment import PartAssignment, SurveyNotice
 from app.domain.reading_choice import PerformerChoice, ReadingChoice, ReadingStaffChoice
 from app.domain.reading_choice_application import (
+    choice_for_reading,
     layout_choice_from_reading_choice,
     part_assignment_with_reading_choice,
     score_with_reading_choice_metadata,
@@ -120,3 +121,20 @@ def test_an_emptied_title_stays_empty() -> None:
     confirmed = score_with_reading_choice_metadata(score=score, choice=choice)
 
     assert confirmed.title is None
+
+
+def test_a_skipping_choice_that_did_not_fit_is_not_read_with() -> None:
+    performers = (PerformerChoice(name="Soprano"),)
+    choice = ReadingChoice(
+        staves=(
+            ReadingStaffChoice(staff_number=1, performers=performers),
+            ReadingStaffChoice(staff_number=2, performers=performers, is_skipped=True),
+        ),
+        metadata=PageMetadata(),
+    )
+    fitting = PartAssignment(parts=(), staff_assignments=())
+    unfitting = replace(fitting, survey_notice=SurveyNotice.CHOICE_STAFF_COUNT_DIFFERS)
+
+    assert choice_for_reading(choice=choice, part_assignment=fitting) is choice
+    assert choice_for_reading(choice=choice, part_assignment=unfitting) is None
+    assert choice_for_reading(choice=None, part_assignment=fitting) is None

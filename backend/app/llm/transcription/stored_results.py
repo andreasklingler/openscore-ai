@@ -17,7 +17,7 @@ from app.llm.transcription.page_layout_hint import voiced_layout_hint_hash
 from app.llm.transcription.settings import TranscriptionSettings
 from app.llm.transcription.stage import StoredTranscription, page_output_from_text
 from app.llm.transcription.voiced_output_schema import VOICED_SCHEMA_VERSION
-from app.llm.transcription.voiced_request import VOICED_PROMPT_VERSION
+from app.llm.transcription.voiced_request import voiced_prompt_version
 
 
 class StoredResultMismatchError(ValueError):
@@ -60,7 +60,7 @@ def multi_staff_cache_key(
         provider=provider.value,
         model=settings.model,
         temperature=settings.temperature,
-        prompt_version=VOICED_PROMPT_VERSION,
+        prompt_version=voiced_prompt_version(reading_choice=page.reading_choice),
         schema_version=VOICED_SCHEMA_VERSION,
         reasoning_effort=reasoning_effort_name(reasoning_effort=settings.reasoning_effort),
         layout_hint_hash=voiced_layout_hint_hash(

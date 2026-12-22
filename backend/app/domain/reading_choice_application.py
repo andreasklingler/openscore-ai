@@ -49,6 +49,22 @@ def reading_choice_fits_assignment(
     return len(choice.staves) == len(first_system_positions(part_assignment))
 
 
+def choice_for_reading(
+    *, choice: ReadingChoice | None, part_assignment: PartAssignment
+) -> ReadingChoice | None:
+    """Return the choice the pages of a sheet with this assignment are to be read with.
+
+    A choice that skips staves but did not fit the sheet is not used: its skipped staves are
+    parts of the score then, so their notes must be read.
+    """
+    if choice is None:
+        return None
+    did_not_fit = part_assignment.survey_notice is SurveyNotice.CHOICE_STAFF_COUNT_DIFFERS
+    if did_not_fit and any(staff.is_skipped for staff in choice.staves):
+        return None
+    return choice
+
+
 def part_assignment_with_reading_choice(
     *, part_assignment: PartAssignment, choice: ReadingChoice
 ) -> PartAssignment:

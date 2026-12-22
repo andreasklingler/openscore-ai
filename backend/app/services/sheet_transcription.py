@@ -27,6 +27,7 @@ from app.domain.layout import PageLayout
 from app.domain.pages import FailedPage, MultiStaffPage
 from app.domain.part_assignment import PartAssignment
 from app.domain.reading_choice import ReadingChoice
+from app.domain.reading_choice_application import choice_for_reading
 from app.domain.score.provenance import FIRST_PAGE_NUMBER
 from app.domain.stored_transcriptions import TranscriptionAlreadyStoredError, TranscriptionCacheKey
 from app.domain.validation import InvalidDomainValueError, require_at_least, require_unique
@@ -184,6 +185,8 @@ class SheetTranscriptionRequest:
         parallel_pages: How many pages may be read at once, at least 1.
         knowledge: The sheet's survey and confirmed choice; they split, skip and name the
             parts.
+        rereads_unfitting_choice: Whether the pages are read again without the choice when it
+            turns out not to fit them. Off when only some pages of the sheet are read.
     """
 
     job_id: JobId
@@ -193,6 +196,7 @@ class SheetTranscriptionRequest:
     progress: PageProgressListener = field(default_factory=IgnorePageProgress)
     parallel_pages: int = ONE_PAGE_AT_A_TIME
     knowledge: SheetKnowledge = field(default_factory=SheetKnowledge)
+    rereads_unfitting_choice: bool = True
 
     def __post_init__(self) -> None:
         """Require at least one page, unique page numbers and at least one page at once."""
@@ -342,7 +346,9 @@ class SheetTranscriptionService:
             3. A page that could not be read becomes a `FailedPage` with the reason.
             4. Tell the progress listener that the page finished.
 
-        Then the staves of all read pages are assigned to parts and the pages converted.
+        Then the staves of all read pages are assigned to parts and the pages converted. A
+        choice that skips staves but does not fit what was read is dropped, and the pages are
+        read again without it, so no staff of the score is left without its notes.
 
         Once the budget is used up, every later page that has no stored result fails with
         `budget_exceeded` without a call, while stored results are still used for free. The
@@ -356,6 +362,43 @@ class SheetTranscriptionService:
         still being read are cancelled and the error is raised.
         """
         counting_budget = _CountingSheetBudget(budget=request.budget)
+        page_readings = await self._read_all_pages(
+            request=replace(request, budget=counting_budget),
+            reading_choice=request.knowledge.choice,
+        )
+        read_pages = tuple(page_reading.page for page_reading in page_readings)
+        part_assignment = part_assignment_for_pages(read_pages, knowledge=request.knowledge)
+        choice_to_read_with = choice_for_reading(
+            choice=request.knowledge.choice, part_assignment=part_assignment
+        )
+        earlier_readings: tuple[_PageReading, ...] = ()
+        if request.rereads_unfitting_choice and choice_to_read_with != request.knowledge.choice:
+            earlier_readings = page_readings
+            page_readings = await self._read_all_pages(
+                request=replace(request, budget=counting_budget),
+                reading_choice=choice_to_read_with,
+            )
+            read_pages = tuple(page_reading.page for page_reading in page_readings)
+            part_assignment = part_assignment_for_pages(read_pages, knowledge=request.knowledge)
+        pages = converted_pages(pages=read_pages, part_assignment=part_assignment)
+        page_costs = [
+            page_reading.cost
+            for page_reading in (*earlier_readings, *page_readings)
+            if page_reading.cost is not None
+        ]
+        return SheetTranscriptionResult(
+            pages=pages,
+            read_pages=read_pages,
+            part_assignment=part_assignment,
+            tokens_used=counting_budget.tokens_recorded,
+            readability=sheet_readability_of_pages(pages),
+            page_costs=tuple(page_costs),
+        )
+
+    async def _read_all_pages(
+        self, *, request: SheetTranscriptionRequest, reading_choice: ReadingChoice | None
+    ) -> tuple[_PageReading, ...]:
+        """Read every page of the request with the given choice, several at once."""
         sheet_reading = _SheetReading(
             turns=PageReadingTurns(parallel_pages=request.parallel_pages),
             progress=request.progress,
@@ -366,30 +409,16 @@ class SheetTranscriptionService:
                 image_hash=content_hash_of_bytes(sheet_page.png_bytes),
                 job_id=request.job_id,
                 settings=request.settings,
-                budget=counting_budget,
-                reading_choice=request.knowledge.choice,
+                budget=request.budget,
+                reading_choice=reading_choice,
             )
             for sheet_page in request.pages
         ]
-        page_readings = await results_of_parallel_readings(
+        return await results_of_parallel_readings(
             [
                 self._read_page_in_turn(page_to_read=page_to_read, sheet_reading=sheet_reading)
                 for page_to_read in pages_to_read
             ]
-        )
-        read_pages = tuple(page_reading.page for page_reading in page_readings)
-        part_assignment = part_assignment_for_pages(read_pages, knowledge=request.knowledge)
-        pages = converted_pages(pages=read_pages, part_assignment=part_assignment)
-        page_costs = [
-            page_reading.cost for page_reading in page_readings if page_reading.cost is not None
-        ]
-        return SheetTranscriptionResult(
-            pages=pages,
-            read_pages=read_pages,
-            part_assignment=part_assignment,
-            tokens_used=counting_budget.tokens_recorded,
-            readability=sheet_readability_of_pages(pages),
-            page_costs=tuple(page_costs),
         )
 
     def transcribed_pages_from_stored_results(

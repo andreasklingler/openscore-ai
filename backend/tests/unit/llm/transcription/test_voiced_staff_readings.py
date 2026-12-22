@@ -12,6 +12,7 @@ from tests.unit.llm.transcription.sample_voiced_outputs import (
     sample_two_voice_measure_output,
     sample_voice_output,
     sample_voiced_measure_output,
+    sample_voiced_page_output,
     validated_voiced,
 )
 
@@ -81,3 +82,14 @@ def test_a_measure_of_rests_holds_no_notes() -> None:
     (reading,) = staff_readings_from_output(output=output, page_number=1, page_layout=None)
 
     assert (reading.measure_count, reading.measures_with_notes_count) == (1, 0)
+
+
+def test_a_staff_read_without_its_notes_keeps_its_clef() -> None:
+    measure = sample_voiced_measure_output(voices=[])
+    measure["clef"] = "bass"
+    output = validated_voiced(sample_voiced_page_output(measures=[measure]))
+
+    (reading,) = staff_readings_from_output(output=output, page_number=1, page_layout=None)
+
+    assert reading.clef is Clef.BASS
+    assert reading.measure_count == 1
