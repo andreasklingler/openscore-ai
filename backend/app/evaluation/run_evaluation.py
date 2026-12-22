@@ -53,10 +53,9 @@ from app.evaluation.sheet_evaluation import SheetEvaluator, SheetOutcome, Skippe
 from app.llm.client import LlmClient, ReasoningEffort
 from app.llm.providers.unconfigured_client import create_llm_client_or_stand_in
 from app.llm.reasoning_effort import reasoning_effort_from_setting
-from app.llm.transcription.reading_format import (
-    prompt_version_of_new_reading,
-    schema_version_of_new_reading,
-)
+from app.llm.transcription.marks_request import prompt_version_with_marks
+from app.llm.transcription.voiced_output_schema import VOICED_SCHEMA_VERSION
+from app.llm.transcription.voiced_request import VOICED_PROMPT_VERSION
 from app.services.sheet_transcription import SheetTranscriptionService
 from app.storage.database import (
     create_database_engine,
@@ -176,10 +175,12 @@ async def run_evaluation(
         started_at=started_at,
         provider=dependencies.llm_client.provider,
         model=settings.transcription_model,
-        prompt_version=prompt_version_of_new_reading(
-            reading_choice=None, read_marks=settings.transcription_read_marks
+        prompt_version=(
+            prompt_version_with_marks(reading_choice=None)
+            if settings.transcription_read_marks
+            else VOICED_PROMPT_VERSION
         ),
-        schema_version=schema_version_of_new_reading(read_marks=settings.transcription_read_marks),
+        schema_version=VOICED_SCHEMA_VERSION,
         reasoning_effort=reasoning_effort_from_setting(
             setting=settings.transcription_reasoning_effort
         ),

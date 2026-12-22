@@ -16,7 +16,6 @@ from app.domain.parts.part_assignment import SurveyNotice
 from app.domain.score.articulation import Articulation
 from app.domain.score.directions import DynamicMark
 from app.domain.score.events import notes_of_event
-from app.domain.score.spanners import SpannerKind
 from app.domain.sheet.layout import PageLayout
 from app.domain.sheet.pages import FailedPage, MultiStaffPage, PageMeasure, PageMetadata
 from app.domain.sheet.reading_choice import PerformerChoice, ReadingChoice, ReadingStaffChoice
@@ -31,7 +30,7 @@ from app.llm.transcription.stored_results import (
     multi_staff_cache_key,
     transcription_record_from_result,
 )
-from app.llm.transcription.voiced_output_schema import VOICED_SCHEMA_VERSION
+from app.llm.transcription.voiced_output_schema import VOICED_SCHEMA_VERSION, VoicedPageOutput
 from app.llm.transcription.voiced_request import VOICED_PROMPT_VERSION, voiced_instructions
 from app.services.sheet_arrangement import (
     ReadSheetPage,
@@ -62,12 +61,6 @@ from tests.scripted_llm_client import (
 )
 from tests.unit.llm.survey.sample_outputs import JsonObject
 from tests.unit.llm.transcription.sample_layouts import page_layout_with_staff_counts
-from tests.unit.llm.transcription.sample_marked_outputs import (
-    sample_marked_measure_output,
-    sample_marked_staff_page_output,
-    sample_marked_voice_output,
-)
-from tests.unit.llm.transcription.sample_outputs import sample_note_output
 from tests.unit.llm.transcription.sample_voiced_outputs import (
     sample_voiced_page_output,
     validated_voiced,
@@ -676,55 +669,84 @@ async def test_a_page_with_a_system_that_leaves_staves_out_is_read_in_full(
 SETTINGS_WITH_MARKS = replace(SETTINGS, read_marks=True)
 
 
-async def test_marks_the_ai_reads_reach_the_score(
-    session_factory: sessionmaker[Session],
-) -> None:
-    voice = sample_marked_voice_output(
-        events=[sample_note_output(), sample_note_output()],
-        marks=[
-            {"event_number": 1, "mark": "slur_start"},
-            {"event_number": 2, "mark": "slur_end"},
-            {"event_number": 1, "mark": "staccato"},
-        ],
-    )
-    dynamic: JsonObject = {"kind": "dynamic", "event_number": 1, "dynamic": "mf"}
-    measure = sample_marked_measure_output(voice=voice, directions=[dynamic])
-    page_output = sample_marked_staff_page_output(measures=[measure])
-    answer = LlmResponse(output_text=json.dumps(page_output), usage=SCRIPTED_USAGE)
-    client = ScriptedLlmClient(then=answer)
-    service = SheetTranscriptionService(client=client, session_factory=session_factory)
-    pages = (sheet_page(page_number=1),)
-    request = replace(sheet_request(pages=pages), settings=SETTINGS_WITH_MARKS)
+def marks_response() -> LlmResponse:
+    measure: JsonObject = {
+        "system_number": 1,
+        "staff_number": 1,
+        "measure_number": 1,
+        "voices": [{"voice_number": 1, "marks": [{"event_number": 1, "mark": "staccato"}]}],
+        "directions": [{"kind": "dynamic", "event_number": 1, "dynamic": "mf"}],
+    }
+    return LlmResponse(output_text=json.dumps({"measures": [measure]}), usage=SCRIPTED_USAGE)
 
-    result = await service.transcribe_sheet_pages(request=request)
+
+def assert_first_note_has_the_marks(pages: tuple[ReadSheetPage | FailedPage, ...]) -> None:
     score = score_from_read_pages(
-        result.pages,
-        part_assignment=part_assignment_for_pages(result.pages),
+        pages,
+        part_assignment=part_assignment_for_pages(pages),
         knowledge=SheetKnowledge(),
     ).score
-
     [part] = score.parts
     (first_note,) = notes_of_event(part.measures[0].voices[0].events[0])
-    assert [spanner.kind for spanner in part.spanners] == [SpannerKind.SLUR]
     assert first_note.articulations == (Articulation.STACCATO,)
     assert [type(direction) for direction in part.measures[0].directions] == [DynamicMark]
 
 
-async def test_a_reading_with_marks_is_stored_and_found_again(
+async def test_marks_read_in_a_second_call_reach_the_score(
     session_factory: sessionmaker[Session],
 ) -> None:
-    answer = LlmResponse(
-        output_text=json.dumps(sample_marked_staff_page_output(measures=[])), usage=SCRIPTED_USAGE
-    )
-    service = SheetTranscriptionService(
-        client=ScriptedLlmClient(then=answer), session_factory=session_factory
-    )
+    client = ScriptedLlmClient(outcomes=[one_note_page_response(), marks_response()])
+    service = SheetTranscriptionService(client=client, session_factory=session_factory)
     page = sheet_page(page_number=1)
     request = replace(sheet_request(pages=(page,)), settings=SETTINGS_WITH_MARKS)
 
-    first_run = await service.transcribe_sheet_pages(request=request)
+    result = await service.transcribe_sheet_pages(request=request)
     stored_pages = service.transcribed_pages_from_stored_results(
         pages=(stored_image_of(page),), settings=SETTINGS_WITH_MARKS
     )
 
-    assert stored_pages == first_run.pages
+    assert_first_note_has_the_marks(result.pages)
+    assert stored_pages == result.pages
+    assert result.tokens_used == 2 * SCRIPTED_TOKENS_PER_CALL
+    assert result.page_costs[0].input_tokens == 2 * SCRIPTED_USAGE.input_tokens
+
+
+async def test_stored_notes_are_reused_when_only_the_marks_are_new(
+    session_factory: sessionmaker[Session],
+) -> None:
+    page = sheet_page(page_number=1)
+    notes_only = SheetTranscriptionService(
+        client=ScriptedLlmClient(), session_factory=session_factory
+    )
+    await notes_only.transcribe_sheet_pages(request=sheet_request(pages=(page,)))
+    client = ScriptedLlmClient(then=marks_response())
+    service = SheetTranscriptionService(client=client, session_factory=session_factory)
+    request = replace(sheet_request(pages=(page,)), settings=SETTINGS_WITH_MARKS)
+
+    result = await service.transcribe_sheet_pages(request=request)
+
+    assert len(client.requests) == 1
+    assert not result.page_costs[0].from_stored_result
+    assert_first_note_has_the_marks(result.pages)
+
+
+async def test_a_failed_marks_call_keeps_the_notes_and_is_asked_again(
+    session_factory: sessionmaker[Session],
+) -> None:
+    client = ScriptedLlmClient(
+        outcomes=[one_note_page_response(), LlmRefusalError(message="no", usage=SCRIPTED_USAGE)],
+        then=marks_response(),
+    )
+    service = SheetTranscriptionService(client=client, session_factory=session_factory)
+    request = replace(
+        sheet_request(pages=(sheet_page(page_number=1),)), settings=SETTINGS_WITH_MARKS
+    )
+
+    first_run = await service.transcribe_sheet_pages(request=request)
+    second_run = await service.transcribe_sheet_pages(request=request)
+
+    [first_page] = first_run.pages
+    assert isinstance(first_page, ReadSheetPage)
+    assert isinstance(first_page.output, VoicedPageOutput)
+    assert_first_note_has_the_marks(second_run.pages)
+    assert len(client.requests) == 3

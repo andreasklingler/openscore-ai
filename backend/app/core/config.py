@@ -173,8 +173,8 @@ class AppSettings(BaseSettings):
     transcription_retry_base_delay_seconds: float = Field(
         default=DEFAULT_TRANSCRIPTION_RETRY_BASE_DELAY_SECONDS, ge=0
     )
-    # Also read dynamics, slurs, hairpins and other marks. Off by default, because asking for
-    # them in the same call made the pitches less accurate.
+    # Also read dynamics, slurs, hairpins and other marks, in a second call per page. Off by
+    # default, because it costs extra tokens and time.
     transcription_read_marks: bool = False
     # Pages of one sheet read at once. The sheet token limit can be exceeded by this many calls.
     transcription_parallel_pages: int = Field(default=DEFAULT_TRANSCRIPTION_PARALLEL_PAGES, ge=1)
