@@ -8,7 +8,7 @@ are counted apart from the events, so a missing dot does not change the event er
 
 from collections import Counter
 from collections.abc import Iterable, Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import assert_never
 
@@ -51,12 +51,15 @@ class ComparedMark:
         value: Which dynamic, clef or articulation it is, or its text; empty for a slur or
             hairpin.
         end_position: Where a slur or hairpin ends; `None` for every other mark.
+        voice_number: The voice of the note an articulation, slur or hairpin belongs to;
+            `None` for a mark of the whole measure. Not compared.
     """
 
     category: MarkCategory
     position: ScorePosition
     value: str = ""
     end_position: ScorePosition | None = None
+    voice_number: int | None = field(default=None, compare=False)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -141,7 +144,7 @@ def compared_marks_of_part(part: Part) -> tuple[ComparedMark, ...]:
     A slur or hairpin whose end is not among the part's events is left out, as in the export.
     """
     timed_part_events = [
-        timed_event
+        _VoicedEvent(voice_number=voice_line.voice_number, timed_event=timed_event)
         for voice_line in timed_events(part)
         for voice_in_measure in voice_line.measures
         for timed_event in voice_in_measure.events
@@ -151,6 +154,14 @@ def compared_marks_of_part(part: Part) -> tuple[ComparedMark, ...]:
         *_articulation_marks(timed_part_events),
         *_spanner_marks(part=part, timed_part_events=timed_part_events),
     )
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _VoicedEvent:
+    """A timed event and the voice line it is on."""
+
+    voice_number: int
+    timed_event: TimedEvent
 
 
 def _direction_marks(part: Part) -> Iterator[ComparedMark]:
@@ -175,14 +186,16 @@ def _direction_mark(*, direction: Direction, position: ScorePosition) -> Compare
     return ComparedMark(category=category, position=position, value=value)
 
 
-def _articulation_marks(timed_part_events: list[TimedEvent]) -> Iterator[ComparedMark]:
+def _articulation_marks(timed_part_events: list[_VoicedEvent]) -> Iterator[ComparedMark]:
     """One mark per articulation of a note or chord."""
-    for timed_event in timed_part_events:
+    for voiced_event in timed_part_events:
+        timed_event = voiced_event.timed_event
         for articulation in sorted(_articulations_of(timed_event.event)):
             yield ComparedMark(
                 category=MarkCategory.ARTICULATION,
                 position=timed_event.position,
                 value=articulation.value,
+                voice_number=voiced_event.voice_number,
             )
 
 
@@ -198,15 +211,19 @@ def _articulations_of(event: Event) -> set[Articulation]:
             assert_never(event)
 
 
-def _spanner_marks(*, part: Part, timed_part_events: list[TimedEvent]) -> Iterator[ComparedMark]:
-    positions_by_element_id = _positions_by_element_id(timed_part_events)
+def _spanner_marks(*, part: Part, timed_part_events: list[_VoicedEvent]) -> Iterator[ComparedMark]:
+    events_by_element_id = _events_by_element_id(timed_part_events)
     for spanner in part.spanners:
-        start = positions_by_element_id.get(spanner.start_element_id)
-        end = positions_by_element_id.get(spanner.end_element_id)
+        start = events_by_element_id.get(spanner.start_element_id)
+        end = events_by_element_id.get(spanner.end_element_id)
         if start is None or end is None:
             continue
-        category = _spanner_category(spanner.kind)
-        yield ComparedMark(category=category, position=start, end_position=end)
+        yield ComparedMark(
+            category=_spanner_category(spanner.kind),
+            position=start.timed_event.position,
+            end_position=end.timed_event.position,
+            voice_number=start.voice_number,
+        )
 
 
 def _spanner_category(kind: SpannerKind) -> MarkCategory:
@@ -221,14 +238,12 @@ def _spanner_category(kind: SpannerKind) -> MarkCategory:
             assert_never(kind)
 
 
-def _positions_by_element_id(
-    timed_part_events: list[TimedEvent],
-) -> dict[ElementId, ScorePosition]:
-    """The start of every note and rest; the notes of a chord start together."""
-    positions_by_element_id: dict[ElementId, ScorePosition] = {}
-    for timed_event in timed_part_events:
-        event = timed_event.event
+def _events_by_element_id(timed_part_events: list[_VoicedEvent]) -> dict[ElementId, _VoicedEvent]:
+    """The event of every note and rest; the notes of a chord share theirs."""
+    events_by_element_id: dict[ElementId, _VoicedEvent] = {}
+    for voiced_event in timed_part_events:
+        event = voiced_event.timed_event.event
         notes_or_rest = event.notes if isinstance(event, Chord) else (event,)
         for note_or_rest in notes_or_rest:
-            positions_by_element_id[note_or_rest.element_id] = timed_event.position
-    return positions_by_element_id
+            events_by_element_id[note_or_rest.element_id] = voiced_event
+    return events_by_element_id

@@ -21,10 +21,11 @@ evaluation/
 └── results/               written by the evaluation run
 ```
 
-- One or more parts per answer key (v2, WP44), each on its own staff with one
-  voice, in score order (for choir sheets: one part per singer, SATB from the
-  top). All parts must have the same number of measures. The reader rejects
-  other files with a clear error naming the sheet.
+- One or more parts per answer key, in score order, written as on the sheet:
+  a part per singer, two singers on one staff as one part with two voices, or
+  a keyboard part on two or three staves. Up to two voices per staff; chords
+  are allowed. All parts must have the same number of measures. The reader
+  rejects other files with a clear error naming the sheet.
 - Start small: 3 to 10 sheets, a few pages each, mixing clean and messy ones.
 - Every folder except `results/` and hidden ones (`.git`) is a sheet, run in
   name order. A folder
@@ -129,12 +130,31 @@ look at the events of one system.
   full-measure rest gets the measure's real length.
 - `compared_score_from_answer_key(musicxml_bytes)` in `evaluation/answer_key.py`:
   reads the MuseScore file with music21; `<rest measure="yes">` gets the
-  measure's length; a part without a name gets an empty name. Anything beyond
-  parts on one staff each with one voice of notes and rests (no part, a part
-  on two staves, parts with different measure counts, a second voice, chords,
-  grace notes, microtones) or an unreadable file raises `InvalidAnswerKeyError`
-  naming the problem; the runner adds the sheet name.
+  measure's length; a part without a name gets an empty name. The staves of
+  one part are one `ComparedPart`; the voices of its second staff are numbered
+  3 and 4, as in the transcribed score (only the order of the file's voice
+  numbers counts). Hidden rests are left out, since our export writes them for
+  a staff with nothing to read. Anything else (no part, parts with different
+  measure counts, a third voice on a staff, grace notes, microtones) or an
+  unreadable file raises `InvalidAnswerKeyError` naming the problem; the runner
+  adds the sheet name.
 - Ties are ignored in v1: tied notes stay separate events, as written.
+
+## Shared staves
+
+Two singers on one staff can be written as one part with two voices (MuseScore,
+or our joint part) or as two parts (our default split). So before comparing,
+`compared_score_per_singer` (`domain/comparison/singer_lines.py`) turns every
+shared part, on both sides, into one part per singer, the upper one first,
+named `<part>, voice 1` and `<part>, voice 2`.
+
+- A part is shared when it is on one staff and most of its measures with notes
+  hold two voices (the rule by which reading splits a staff). A part with a
+  short divisi, and a keyboard part on several staves, stay one part.
+- In a measure where only one of the two voices is written, both singers get
+  it.
+- Marks of the staff (dynamics, words, rehearsal marks, clef changes) go to
+  both singers, articulations, slurs and hairpins to the singer of their voice.
 
 ## How voice lines are compared
 

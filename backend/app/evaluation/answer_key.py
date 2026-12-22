@@ -2,8 +2,8 @@
 
 With `answer_key_marks.py` and the music21 exporter modules in `app/exporters/`, it imports
 music21. Only our own comparison types leave it, so no music21 object spreads.
-Answer keys hold one or more parts, each on one staff with one voice of notes and rests (v2:
-one singer per staff); anything else is rejected with an `InvalidAnswerKeyError` naming the
+Answer keys hold one or more parts of notes, chords and rests, each on one or more staves with
+up to two voices per staff; anything else is rejected with an `InvalidAnswerKeyError` naming the
 problem.
 """
 
@@ -14,9 +14,12 @@ problem.
 # here, and only our own typed comparison objects leave the module.
 # pyright: reportUnknownMemberType=false, reportUnknownVariableType=false, reportUnknownArgumentType=false
 
+from dataclasses import dataclass
 from fractions import Fraction
+from itertools import groupby
 from xml.etree.ElementTree import ParseError
 
+from music21 import chord as music21_chord
 from music21 import converter as music21_converter
 from music21 import note as music21_note
 from music21 import stream as music21_stream
@@ -24,7 +27,6 @@ from music21.base import Music21Object
 from music21.exceptions21 import Music21Exception
 
 from app.domain.comparison.score_comparison import (
-    FIRST_PART_NUMBER,
     ComparedEvent,
     ComparedEventKind,
     ComparedPart,
@@ -38,8 +40,12 @@ from app.domain.score.pitch import Pitch, Step
 from app.domain.validation import InvalidDomainValueError
 from app.evaluation.answer_key_marks import compared_marks_of_answer_key_part
 
-ANSWER_KEY_VOICE_NUMBER = FIRST_VOICE_NUMBER
-"""Each answer-key part has one voice, paired with the first voice of the transcribed part."""
+VOICES_PER_STAFF = 2
+"""A staff holds at most two voices; the voices of a part's second staff are numbered 3 and 4,
+as in the transcribed score."""
+
+_PART_STAFF_ID_SEPARATOR = "-Staff"
+"""music21 names the staves of one multi-staff part `<part id>-Staff1`, `-Staff2`, ..."""
 
 UNNAMED_PART_NAME = ""
 """The name of an answer-key part without a part name."""
@@ -72,27 +78,34 @@ def compared_score_from_answer_key(musicxml_bytes: bytes) -> ComparedScore:
         musicxml_bytes: The content of `answer.musicxml`.
 
     Returns:
-        The measure count and the parts in score order, each with its one voice line.
+        The measure count and the parts in score order, each with its voice lines.
 
     Raises:
-        InvalidAnswerKeyError: If the file is not readable MusicXML, has no parts, has a part
-            on more than one staff, parts with different measure counts, more than one voice
-            in a measure, chords, grace notes, unpitched notes, microtones, or values our
-            types cannot hold (an alteration beyond a double sharp or flat, an octave outside
-            0 to 9, a note without length).
+        InvalidAnswerKeyError: If the file is not readable MusicXML, has no parts, has staves
+            with different measure counts, more than two voices on a staff, grace notes,
+            unpitched notes, microtones, or values our types cannot hold (an alteration
+            beyond a double sharp or flat, an octave outside 0 to 9, a note without length).
     """
     parsed_score = _parse_musicxml(musicxml_bytes)
-    music21_parts = _parts_on_one_staff_each(parsed_score)
-    measures_by_part = [
-        list(music21_part.getElementsByClass(music21_stream.Measure))
-        for music21_part in music21_parts
-    ]
-    measure_count = _common_measure_count(measures_by_part)
-    compared_parts = tuple(
-        _compared_part(music21_part=music21_part, measures=measures)
-        for music21_part, measures in zip(music21_parts, measures_by_part, strict=True)
-    )
+    answer_key_parts = _answer_key_parts(parsed_score)
+    measure_count = _common_measure_count(answer_key_parts)
+    compared_parts = tuple(_compared_part(answer_key_part) for answer_key_part in answer_key_parts)
     return ComparedScore(measure_count=measure_count, parts=compared_parts)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _AnswerKeyStaff:
+    """One staff of a part: the music21 stream and its measures."""
+
+    music21_part: music21_stream.Part
+    measures: list[music21_stream.Measure]
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _AnswerKeyPart:
+    """One part of the file, with its staves from the top."""
+
+    staves: tuple[_AnswerKeyStaff, ...]
 
 
 def _parse_musicxml(musicxml_bytes: bytes) -> music21_stream.Score:
@@ -105,42 +118,126 @@ def _parse_musicxml(musicxml_bytes: bytes) -> music21_stream.Score:
     return parsed
 
 
-def _parts_on_one_staff_each(parsed_score: music21_stream.Score) -> list[music21_stream.Part]:
+def _answer_key_parts(parsed_score: music21_stream.Score) -> list[_AnswerKeyPart]:
     """The parts of the score. music21 reads each staff of a multi-staff part as a `PartStaff`."""
     music21_parts = list(parsed_score.parts)
     if not music21_parts:
         raise InvalidAnswerKeyError(message="the file holds no part")
-    for part_index, music21_part in enumerate(music21_parts):
-        if isinstance(music21_part, music21_stream.PartStaff):
-            message = (
-                f"part {part_index + FIRST_PART_NUMBER} is written on more than one staff, "
-                "expected one staff per part"
+    answer_key_parts: list[_AnswerKeyPart] = []
+    for _, staves_of_part in groupby(music21_parts, key=_part_key):
+        staves = tuple(
+            _AnswerKeyStaff(
+                music21_part=music21_part,
+                measures=list(music21_part.getElementsByClass(music21_stream.Measure)),
             )
-            raise InvalidAnswerKeyError(message=message)
-    return music21_parts
+            for music21_part in staves_of_part
+        )
+        answer_key_parts.append(_AnswerKeyPart(staves=staves))
+    return answer_key_parts
 
 
-def _common_measure_count(measures_by_part: list[list[music21_stream.Measure]]) -> int:
+def _part_key(music21_part: music21_stream.Part) -> str:
+    """What the staves of one part have in common; every other part is its own.
+
+    music21 may name a part after its `<part-name>`, so two parts can share an id.
+    """
+    if not isinstance(music21_part, music21_stream.PartStaff):
+        return str(id(music21_part))
+    part_id = str(music21_part.id)
+    return part_id.rpartition(_PART_STAFF_ID_SEPARATOR)[0]
+
+
+def _common_measure_count(answer_key_parts: list[_AnswerKeyPart]) -> int:
     """The measure count all parts share; parts are compared measure by measure."""
-    measure_counts = [len(measures) for measures in measures_by_part]
+    measure_counts = [
+        len(staff.measures)
+        for answer_key_part in answer_key_parts
+        for staff in answer_key_part.staves
+    ]
     if len(set(measure_counts)) != 1:
         message = f"the parts have different measure counts: {measure_counts}"
         raise InvalidAnswerKeyError(message=message)
     return measure_counts[0]
 
 
-def _compared_part(
-    *, music21_part: music21_stream.Part, measures: list[music21_stream.Measure]
-) -> ComparedPart:
-    compared_measures = tuple(
-        ComparedVoiceInMeasure(
-            measure_index=measure_index, events=tuple(_compared_events_of_measure(measure))
-        )
-        for measure_index, measure in enumerate(measures)
+def _compared_part(answer_key_part: _AnswerKeyPart) -> ComparedPart:
+    events_by_voice: dict[int, dict[int, tuple[ComparedEvent, ...]]] = {}
+    voice_numbers_by_element: dict[int, int] = {}
+    for staff_index, staff in enumerate(answer_key_part.staves):
+        for measure_index, measure in enumerate(staff.measures):
+            for voice_number, voice in _voices_of_measure(measure=measure, staff_index=staff_index):
+                elements = _written_elements(voice)
+                voice_numbers_by_element.update({id(element): voice_number for element in elements})
+                events_by_voice.setdefault(voice_number, {})[measure_index] = tuple(
+                    _compared_event(element=element, measure=measure) for element in elements
+                )
+    voice_lines = tuple(
+        _compared_voice_line(voice_number=voice_number, events_by_measure=events_by_measure)
+        for voice_number, events_by_measure in sorted(events_by_voice.items())
     )
-    voice_line = ComparedVoiceLine(voice_number=ANSWER_KEY_VOICE_NUMBER, measures=compared_measures)
-    marks = compared_marks_of_answer_key_part(music21_part=music21_part, measures=measures)
-    return ComparedPart(name=_part_name(music21_part), voice_lines=(voice_line,), marks=marks)
+    marks = tuple(
+        mark
+        for staff in answer_key_part.staves
+        for mark in compared_marks_of_answer_key_part(
+            music21_part=staff.music21_part,
+            measures=staff.measures,
+            voice_numbers_by_element=voice_numbers_by_element,
+        )
+    )
+    return ComparedPart(
+        name=_part_name(answer_key_part.staves[0].music21_part),
+        voice_lines=voice_lines,
+        marks=marks,
+        staff_count=len(answer_key_part.staves),
+    )
+
+
+def _voices_of_measure(
+    *, measure: music21_stream.Measure, staff_index: int
+) -> list[tuple[int, music21_stream.Stream[Music21Object]]]:
+    """The voices of one staff's measure with their voice numbers in the part.
+
+    A measure with one voice has no voice streams in music21. The numbers in the file differ
+    between programs (MuseScore numbers the second staff from 5), so only their order counts.
+    """
+    voices: list[music21_stream.Stream[Music21Object]] = sorted(
+        measure.voices, key=lambda voice: str(voice.id)
+    )
+    if not voices:
+        voices = [measure]
+    if len(voices) > VOICES_PER_STAFF:
+        message = (
+            f"measure {measure.number} has {len(voices)} voices on one staff, "
+            f"expected at most {VOICES_PER_STAFF}"
+        )
+        raise InvalidAnswerKeyError(message=message)
+    first_voice_number = staff_index * VOICES_PER_STAFF + FIRST_VOICE_NUMBER
+    return [(first_voice_number + ordinal, voice) for ordinal, voice in enumerate(voices)]
+
+
+def _written_elements(
+    voice: music21_stream.Stream[Music21Object],
+) -> list[music21_note.GeneralNote]:
+    """The notes, chords and rests of a voice, without hidden rests.
+
+    A hidden rest only fills the time of a staff with nothing to read, as our own export writes
+    for a staff without a voice.
+    """
+    return [
+        element
+        for element in voice.recurse().notesAndRests
+        if not (isinstance(element, music21_note.Rest) and element.style.hideObjectOnPrint)
+    ]
+
+
+def _compared_voice_line(
+    *, voice_number: int, events_by_measure: dict[int, tuple[ComparedEvent, ...]]
+) -> ComparedVoiceLine:
+    measures = tuple(
+        ComparedVoiceInMeasure(measure_index=measure_index, events=events)
+        for measure_index, events in sorted(events_by_measure.items())
+    )
+    return ComparedVoiceLine(voice_number=voice_number, measures=measures)
 
 
 def _part_name(music21_part: music21_stream.Part) -> str:
@@ -148,17 +245,6 @@ def _part_name(music21_part: music21_stream.Part) -> str:
     if part_name is None:
         return UNNAMED_PART_NAME
     return str(part_name)
-
-
-def _compared_events_of_measure(measure: music21_stream.Measure) -> list[ComparedEvent]:
-    voice_count = len(measure.voices)
-    if voice_count > 1:
-        message = f"measure {measure.number} has {voice_count} voices, expected one"
-        raise InvalidAnswerKeyError(message=message)
-    return [
-        _compared_event(element=element, measure=measure)
-        for element in measure.recurse().notesAndRests
-    ]
 
 
 def _compared_event(
@@ -188,6 +274,16 @@ def _compared_event_of_element(
             pitch=_pitch_of_note(note=element, measure=measure),
             length=_length_in_whole_notes(element),
         )
+    # An exact type check: chord symbols are a subclass of `Chord` and are not notes.
+    if type(element) is music21_chord.Chord:
+        return ComparedEvent(
+            kind=ComparedEventKind.CHORD,
+            pitch=None,
+            length=_length_in_whole_notes(element),
+            chord_pitches=frozenset(
+                _pitch_of_note(note=note, measure=measure) for note in element.notes
+            ),
+        )
     if isinstance(element, music21_note.Rest):
         return ComparedEvent(
             kind=ComparedEventKind.REST,
@@ -197,7 +293,7 @@ def _compared_event_of_element(
     element_type = type(element).__name__
     message = (
         f"measure {measure.number} holds the unsupported element {element_type}, "
-        "expected notes and rests"
+        "expected notes, chords and rests"
     )
     raise InvalidAnswerKeyError(message=message)
 
