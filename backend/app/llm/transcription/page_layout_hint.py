@@ -38,6 +38,14 @@ def voiced_layout_hint_from_page_layout(*, page_layout: PageLayout | None) -> st
     return "\n".join([LAYOUT_HINT_HEADING, "", *system_lines])
 
 
+def voiced_layout_hint_hash(*, page_layout: PageLayout | None) -> ContentHash | None:
+    """Hash the hint of prompt `transcription/v4` for the stored-result key; braces count."""
+    layout_hint = voiced_layout_hint_from_page_layout(page_layout=page_layout)
+    if layout_hint is None:
+        return None
+    return content_hash_of_bytes(layout_hint.encode("utf-8"))
+
+
 def layout_hint_hash(*, page_layout: PageLayout | None) -> ContentHash | None:
     """Hash the hint for the stored-result key, or return None when no hint is sent.
 

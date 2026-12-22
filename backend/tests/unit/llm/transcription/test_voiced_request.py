@@ -5,7 +5,10 @@ from app.domain.layout import BraceGroup, PageLayout, StaffLayout, SystemLayout
 from app.domain.score.provenance import BoundingBox
 from app.llm.client import PromptVersion
 from app.llm.prompt_files import load_prompt_instructions
-from app.llm.transcription.page_layout_hint import LAYOUT_HINT_HEADING
+from app.llm.transcription.page_layout_hint import (
+    LAYOUT_HINT_HEADING,
+    voiced_layout_hint_hash,
+)
 from app.llm.transcription.settings import TranscriptionSettings
 from app.llm.transcription.sheet_budget import InMemorySheetBudget
 from app.llm.transcription.stage import PageTranscriptionRequest
@@ -79,3 +82,24 @@ def test_prompt_explains_stems_shared_notes_and_the_hint() -> None:
     assert "the upper voice has its stems up, the lower voice has its stems down" in PROMPT_WORDS
     assert "One note head with two stems, one up and one down" in PROMPT_WORDS
     assert "two note heads on one stem" in PROMPT_WORDS
+
+
+def test_without_systems_no_hint_is_sent_or_hashed() -> None:
+    empty_layout = PageLayout(systems=())
+
+    llm_request = voiced_llm_request_for_page(page_request=page_request(page_layout=empty_layout))
+
+    assert llm_request.instructions == PROMPT
+    assert voiced_layout_hint_hash(page_layout=empty_layout) is None
+
+
+def test_hint_hash_changes_with_the_braces() -> None:
+    staves = tuple(braced_staff(number) for number in (1, 2))
+    brace_group = BraceGroup(first_staff_number=1, last_staff_number=2)
+    braced = SystemLayout(system_number=1, staves=staves, brace_groups=(brace_group,))
+    unbraced = SystemLayout(system_number=1, staves=staves)
+
+    braced_hash = voiced_layout_hint_hash(page_layout=PageLayout(systems=(braced,)))
+    unbraced_hash = voiced_layout_hint_hash(page_layout=PageLayout(systems=(unbraced,)))
+
+    assert braced_hash != unbraced_hash

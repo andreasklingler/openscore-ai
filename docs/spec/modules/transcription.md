@@ -399,14 +399,19 @@ the app until the v3 switch (WP72). `voiced_llm_request_for_page`
   voice 2), each filling its measure;
 - to write a note that both voices share (one head with two stems, or a shared
   note in a measure otherwise written in two voices) into both voices;
+- to decide from labels, sung text and the writing whether singers or a
+  keyboard play a staff (a brace alone says nothing);
 - on a staff for two singers, to read two heads on one stem as one note for
-  each voice, not as a chord. A staff is for two singers when it is written in
-  two voices and no piano or organ is named for it;
-- for chords where one voice has several heads on one stem.
+  each voice where nothing else stands at that moment, also when all its stems
+  are shared;
+- for chords where one voice has several heads on one stem;
+- to read the staves of a piano or organ side by side, returning each by
+  itself.
 
 Its layout hint also names braced staves:
 `- System 1: 3 staves, staves 2 to 3 joined by a brace`
-(`voiced_layout_hint_from_page_layout`).
+(`voiced_layout_hint_from_page_layout`). The stored-result key of v4 hashes
+this hint (`voiced_layout_hint_hash`).
 
 ## What is stored
 
