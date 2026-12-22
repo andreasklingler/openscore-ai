@@ -50,7 +50,8 @@ The [score model](../modules/score-model.md) already has most of this.
     German and English names and abbreviations, for example `Klavier`,
     `Pno.`, `Orgel`), read on the page;
   - or the user's choice in the confirm step, which survey package 61
-    pre-fills: one part when such a label exists or the survey's
+    pre-fills: one part when the survey's `printed_label` names an
+    instrument (through the same table) or the survey's
     performers for the group are all `instrument`, else separate parts.
 
   Otherwise its staves stay separate parts, and shared staves among them
