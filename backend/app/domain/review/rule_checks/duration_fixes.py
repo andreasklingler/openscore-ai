@@ -157,6 +157,17 @@ def _current_content(voice: VoiceToFix) -> list[_EventContent]:
     return [_content_of(timed_event) for timed_event in voice.events]
 
 
+def _content_with_last_tie_removed(contents: Sequence[_EventContent]) -> list[_EventContent]:
+    """The contents after `_ties_to_remove_at_end` has been applied to them."""
+    if len(contents) == 0:
+        return []
+    untied_readings = tuple(
+        replace(reading, tied_to_next=False) if isinstance(reading, NoteReading) else reading
+        for reading in contents[-1]
+    )
+    return [*contents[:-1], untied_readings]
+
+
 def _content_of(timed_event: TimedEvent) -> _EventContent:
     return tuple(_reading_of(element) for element in notes_and_rests_of_event(timed_event.event))
 
@@ -356,7 +367,10 @@ def _append_rest_candidates(voice: VoiceToFix) -> list[_Candidate]:
     return [
         _Candidate(
             fix=SuggestedFix(description=f"Add {rest_words} at the end", edits=tuple(edits)),
-            resulting_events=(*_current_content(voice), *added_events),
+            resulting_events=(
+                *_content_with_last_tie_removed(_current_content(voice)),
+                *added_events,
+            ),
             resulting_lengths=_lengths(new_fits),
             changed_confidence=_CONFIDENCE_WHEN_NOTHING_IS_CHANGED,
             change_size=missing_length,
@@ -416,7 +430,10 @@ def _remove_one_rest_candidates(voice: VoiceToFix) -> list[_Candidate]:
             RemoveEvent(element_id=event.element_id),
         )
         content = _current_content(voice)
-        del content[event_position]
+        content = [
+            *_content_with_last_tie_removed(content[:event_position]),
+            *content[event_position + 1 :],
+        ]
         candidates.append(
             _Candidate(
                 fix=SuggestedFix(description=description, edits=edits),
@@ -460,7 +477,9 @@ def _cut_end_candidates(voice: VoiceToFix) -> list[_Candidate]:
                     description=description,
                     edits=(*removals, *_ties_to_remove_at_end(kept_events)),
                 ),
-                resulting_events=tuple(_current_content(shorter_voice)),
+                resulting_events=tuple(
+                    _content_with_last_tie_removed(_current_content(shorter_voice))
+                ),
                 resulting_lengths=_lengths(_current_fits(shorter_voice)),
                 changed_confidence=_CONFIDENCE_WHEN_NOTHING_IS_CHANGED,
                 change_size=changed_length,

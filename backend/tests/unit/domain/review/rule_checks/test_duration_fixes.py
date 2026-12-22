@@ -228,9 +228,7 @@ def test_no_cut_is_offered_where_rests_cannot_fill_the_gap() -> None:
     short_dotted = Duration(note_value=NoteValue.SIXTY_FOURTH, dots=1)
     score = _middle_measure_score((replace(first, duration=short_dotted), *others))
 
-    for fix in _only_issue(score).offered_fixes():
-        fixed_score = apply_suggested_fix(score=score, fix=fix)
-        assert check_measure_duration(context_of(fixed_score)) == ()
+    assert _only_issue(score).offered_fixes() == ()
 
 
 def test_alternative_readings_that_read_the_same_name_their_position() -> None:
@@ -259,3 +257,16 @@ def test_an_eighth_takes_the_article_an() -> None:
     descriptions = [fix.description for fix in _only_issue(score).offered_fixes()]
 
     assert "Make the C4 quarter at position 2 an eighth" in descriptions
+
+
+def test_removing_either_of_two_equal_rests_is_offered_once() -> None:
+    rests = (quarter_rest("P1-pg1-m2-v1-e8"), quarter_rest("P1-pg1-m2-v1-e9"))
+    score = _middle_measure_score((*_notes(3), *rests))
+
+    removals = [
+        fix
+        for fix in _only_issue(score).offered_fixes()
+        if any(isinstance(edit, RemoveEvent) for edit in fix.edits)
+    ]
+
+    assert len(removals) == 1
