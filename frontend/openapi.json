@@ -677,6 +677,8 @@
             "items": {
               "$ref": "#/components/schemas/PerformerChoiceRequest"
             },
+            "maxItems": 2,
+            "minItems": 1,
             "title": "Performers",
             "type": "array"
           },

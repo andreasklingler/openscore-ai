@@ -73,6 +73,12 @@ def test_a_job_that_is_not_waiting_takes_no_choice(
         {**STAFF_CHOICE, "is_skipped": True},
         {**STAFF_CHOICE, "performers": []},
         {**STAFF_CHOICE, "performers": [{"name": "  "}]},
+        {**STAFF_CHOICE, "performers": [{"name": "Sop\u000bran"}]},
+        {**STAFF_CHOICE, "performers": [{"name": "Alt\uffff"}]},
+        {
+            **STAFF_CHOICE,
+            "performers": [{"name": "x", "voice_type": "alto", "instrument": "piano"}],
+        },
     ],
 )
 def test_answers_that_do_not_fit_together_are_refused(

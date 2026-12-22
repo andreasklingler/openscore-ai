@@ -1,5 +1,6 @@
 """Confirm step routes: what the sheet survey found, and the user's answer to it."""
 
+import re
 from http import HTTPStatus
 from typing import Annotated
 from uuid import UUID
@@ -15,7 +16,13 @@ from app.domain.pages import PageMetadata
 from app.domain.reading_choice import PerformerChoice, ReadingChoice, ReadingStaffChoice
 from app.domain.score.instrument import Instrument
 from app.domain.score.voice_type import VoiceType
-from app.domain.sheet_survey import LyricsLanguage, PerformerKind, SheetSurvey, SurveyStaff
+from app.domain.sheet_survey import (
+    ALLOWED_PERFORMERS_PER_STAFF,
+    LyricsLanguage,
+    PerformerKind,
+    SheetSurvey,
+    SurveyStaff,
+)
 from app.domain.staff_layout_choice import StaffSharing
 from app.domain.validation import InvalidDomainValueError
 from app.services.job_service import JobService
@@ -25,8 +32,12 @@ SURVEY_PATH = "/api/v1/jobs/{job_id}/survey"
 READING_CHOICE_PATH = "/api/v1/jobs/{job_id}/reading-choice"
 # Limits on what a user may type; a sheet has far fewer staves and shorter names.
 MAXIMUM_STAVES = 60
+MAXIMUM_PERFORMERS_PER_STAFF = max(ALLOWED_PERFORMERS_PER_STAFF)
 MAXIMUM_NAME_LENGTH = 100
 MAXIMUM_METADATA_LENGTH = 300
+# Characters XML 1.0 forbids; the texts end up in the exported MusicXML.
+CHARACTERS_FORBIDDEN_IN_XML = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]")
+FORBIDDEN_CHARACTER_MESSAGE = "A name or text holds a character that cannot be used."
 
 
 class SurveyPerformerResponse(BaseModel):
@@ -79,7 +90,10 @@ class StaffChoiceRequest(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     staff_number: int
-    performers: list[PerformerChoiceRequest]
+    performers: Annotated[
+        list[PerformerChoiceRequest],
+        Field(min_length=1, max_length=MAXIMUM_PERFORMERS_PER_STAFF),
+    ]
     sharing: StaffSharing | None = None
     is_skipped: bool = False
 
@@ -113,9 +127,9 @@ def reading_choice_from_request(request: ReadingChoiceRequest) -> ReadingChoice:
         return ReadingChoice(
             staves=tuple(_staff_choice(staff) for staff in request.staves),
             metadata=PageMetadata(
-                title=_text_or_none(request.title),
-                composer=_text_or_none(request.composer),
-                date_text=_text_or_none(request.date_text),
+                title=_clean_text(request.title),
+                composer=_clean_text(request.composer),
+                date_text=_clean_text(request.date_text),
             ),
             lyrics_language=request.lyrics_language,
         )
@@ -129,7 +143,7 @@ def _staff_choice(staff: StaffChoiceRequest) -> ReadingStaffChoice:
         staff_number=staff.staff_number,
         performers=tuple(
             PerformerChoice(
-                name=performer.name.strip(),
+                name=_clean_text(performer.name) or "",
                 voice_type=performer.voice_type,
                 instrument=performer.instrument,
             )
@@ -140,8 +154,15 @@ def _staff_choice(staff: StaffChoiceRequest) -> ReadingStaffChoice:
     )
 
 
-def _text_or_none(text: str | None) -> str | None:
+def _clean_text(text: str | None) -> str | None:
+    """Trim the text; None for a blank one.
+
+    Raises:
+        InvalidReadingChoiceError: If the trimmed text holds a character XML forbids.
+    """
     stripped = None if text is None else text.strip()
+    if stripped and CHARACTERS_FORBIDDEN_IN_XML.search(stripped):
+        raise InvalidReadingChoiceError(message=FORBIDDEN_CHARACTER_MESSAGE)
     return stripped or None
 
 
