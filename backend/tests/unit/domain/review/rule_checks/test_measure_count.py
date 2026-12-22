@@ -135,7 +135,7 @@ def test_a_page_with_more_systems_than_were_read_is_skipped() -> None:
 
 
 def test_a_page_whose_bar_lines_were_not_searched_is_skipped() -> None:
-    score = score_of(bar(index=0, left=0.0))
+    score = score_of(bar(index=0, left=0.0), bar(index=1, left=0.2))
     unsearched = PageLayout(
         systems=(SystemLayout(system_number=1, staves=(staff_at(1, ()), staff_at(2, ()))),)
     )

@@ -69,14 +69,15 @@ def test_an_instrument_part_may_be_written_in_another_key() -> None:
 
 
 def test_a_second_part_that_starts_to_differ_later_is_reported_too() -> None:
-    bass = part_of(part_id="P3")
-    later_bar = replace(bass.measures[1], printed_time_signature=THREE_FOUR)
+    bass = part_of(part_id="P4")
+    later_bar = replace(bass.measures[1], printed_key_signature=KeySignature(fifths=2))
     bass = replace(bass, measures=(bass.measures[0], later_bar))
-    score = Score(parts=(part_of(part_id="P1", key=1), part_of(part_id="P2"), bass))
+    soprano = part_of(part_id="P1", key=1)
+    score = Score(parts=(soprano, part_of(part_id="P2"), part_of(part_id="P3"), bass))
 
     issues = check_part_signatures(context_of(score))
 
     assert [issue.target_id for issue in issues] == [
+        soprano.measures[0].element_id,
         later_bar.element_id,
-        score.parts[0].measures[0].element_id,
     ]

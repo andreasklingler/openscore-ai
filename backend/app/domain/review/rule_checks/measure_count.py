@@ -23,7 +23,8 @@ MEASURE_COUNT_FINDING_KEY = "bars"
 # With one staff nothing confirms that the bar lines were found right.
 MINIMUM_STAVES_TO_AGREE = 2
 # A first or last stretch narrower than this share of the typical bar may hold no bar: the
-# signs before a start repeat, or courtesy signs at the end of a system.
+# signs before a start repeat, or courtesy signs at the end of a system. Not tried on real pages
+# yet: a long key signature may be wider than this.
 NARROW_BAR_SHARE = 0.35
 
 

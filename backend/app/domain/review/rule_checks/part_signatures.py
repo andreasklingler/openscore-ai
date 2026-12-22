@@ -62,7 +62,8 @@ def check_part_signatures(context: CheckContext) -> tuple[ReviewIssue, ...]:
     """Find measures where the parts start to disagree about the time or key signature.
 
     A part without a signature in force yet is not compared. A disagreement that goes on over
-    several measures is reported once, where it starts. No fix is offered: which part is right
+    several measures is reported once, where it starts, and again only where a part starts to
+    differ in another way. No fix is offered: which part is right
     is not known.
 
     Args:
