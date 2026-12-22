@@ -17,7 +17,7 @@ calls [`ExportService.export_job`](../../backend/app/services/export_service.py)
 |---|---|
 | MusicXML | [`musicxml_from_score`](../../backend/app/exporters/music21_export.py), the only exporter that uses music21, with [music21_marks.py](../../backend/app/exporters/music21_marks.py) for the marks (the evaluation also uses it to read answer keys). It keeps our element ids ([`require_element_ids_written_once`](../../backend/app/exporters/element_id_check.py)). |
 | MIDI | [`midi_from_score`](../../backend/app/exporters/music21_export.py): one track per voice line ([midi_tracks.py](../../backend/app/exporters/midi_tracks.py)), ties joined ([sounding_notes.py](../../backend/app/exporters/sounding_notes.py)) |
-| PDF | [`musicxml_for_engraving_from_score`](../../backend/app/exporters/music21_export.py), then [`pdf_from_musicxml`](../../backend/app/exporters/pdf_export.py): Verovio draws SVG pages, Typst makes the PDF |
+| PDF | [`musicxml_for_engraving_from_score`](../../backend/app/exporters/music21_export.py), then [`pdf_from_musicxml`](../../backend/app/exporters/pdf_export.py): Verovio draws SVG pages, Typst makes the PDF. Automatically corrected notes nobody decided on are orange ([`unconfirmed_corrected_element_ids`](../../backend/app/domain/review/pre_correction.py)) |
 
 Smaller decisions live next to them: [tie_marks.py](../../backend/app/exporters/tie_marks.py),
 [signatures_for_export.py](../../backend/app/exporters/signatures_for_export.py),

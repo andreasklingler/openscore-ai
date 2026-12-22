@@ -538,6 +538,20 @@
             ],
             "title": "Fix Description"
           },
+          "highlight_element_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Highlight Element Ids"
+          },
           "is_pre_corrected": {
             "anyOf": [
               {
@@ -646,6 +660,20 @@
               }
             ],
             "title": "Composer"
+          },
+          "corrected_element_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Corrected Element Ids"
           },
           "date_text": {
             "anyOf": [

@@ -8,7 +8,11 @@ from app.domain.review.decisions import DecisionKind
 from app.domain.review.edits import AppendRest, ReplaceEvent, ScoreEdit
 from app.domain.review.issue_id import IssueId
 from app.domain.review.issues import ReviewIssue
-from app.domain.review.pre_correction import pre_correct_bars, replay_keeping_decided_bars
+from app.domain.review.pre_correction import (
+    pre_correct_bars,
+    replay_keeping_decided_bars,
+    unconfirmed_corrected_element_ids,
+)
 from app.domain.review.recorded_decisions import RecordedDecision
 from app.domain.review.rule_checks.measure_duration import check_measure_duration
 from app.domain.score.duration import Duration, NoteValue
@@ -236,3 +240,28 @@ def test_a_pitch_fix_leaves_the_read_tie_for_restoring() -> None:
     read_third = events_as_read[2]
     assert isinstance(read_third, Note)
     assert (read_third.pitch, read_third.tied_to_next) == (D_4, True)
+
+
+def test_the_notes_of_a_corrected_bar_nobody_decided_on_are_to_be_marked() -> None:
+    corrected_score = pre_correct_bars(score_with_a_short_middle_measure()).score
+
+    element_ids = unconfirmed_corrected_element_ids(score=corrected_score, decisions=())
+
+    assert element_ids == {note.element_id for note in _second_bar_notes(corrected_score)}
+
+
+def test_a_decided_bar_is_no_longer_marked() -> None:
+    corrected_score = pre_correct_bars(score_with_a_short_middle_measure()).score
+    issue = _corrected_issue(corrected_score)
+    keep = RecordedDecision(
+        job_id=JobId(uuid4()),
+        issue_id=issue.issue_id,
+        kind=DecisionKind.KEEP,
+        seen_score_version=ScoreVersion(1),
+        produced_score_version=None,
+        accepted_edits=(),
+    )
+
+    element_ids = unconfirmed_corrected_element_ids(score=corrected_score, decisions=(keep,))
+
+    assert element_ids == frozenset()

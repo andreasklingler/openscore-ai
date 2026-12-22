@@ -43,9 +43,11 @@ from app.domain.review.page_issues import (
     survey_issues,
     transcription_failed_issues,
 )
+from app.domain.review.pre_correction import unconfirmed_corrected_element_ids
 from app.domain.review.recorded_decisions import RecordedDecision, decided_issue_ids
 from app.domain.review.rule_checks.rule_check_layer import RuleCheckLayer
 from app.domain.review.rule_checks.settings import RuleCheckSettings
+from app.domain.score.element_id import ElementId
 from app.domain.score.score import Score
 from app.exporters.music21_export import musicxml_from_score
 from app.imaging.note_head_check import NoteHeadCheckSettings, NoteHeadPositionLayer
@@ -89,6 +91,8 @@ class ReviewState:
         decided_count: How many issues the user has decided on.
         missing_page_numbers: Pages missing from the score, because they failed or are being
             read again.
+        corrected_element_ids: Notes and rests corrected automatically and not decided on,
+            which the screen marks.
     """
 
     job_state: JobState
@@ -97,6 +101,7 @@ class ReviewState:
     open_issues: tuple[ReviewIssue, ...]
     decided_count: int
     missing_page_numbers: frozenset[int]
+    corrected_element_ids: frozenset[ElementId] = frozenset()
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -233,6 +238,9 @@ class ReviewService:
             open_issues=open_issues,
             decided_count=len(stored_input.decisions),
             missing_page_numbers=stored_input.missing_page_numbers,
+            corrected_element_ids=unconfirmed_corrected_element_ids(
+                score=stored_input.current_version.score, decisions=stored_input.decisions
+            ),
         )
 
     async def decide_issue(self, issue_decision: IssueDecision) -> ReviewState:

@@ -24,6 +24,7 @@ from app.domain.review.issues import (
     SuggestedFix,
 )
 from app.domain.score.element_provenance import provenance_of_element
+from app.domain.score.events import notes_and_rests_of_event
 from app.domain.score.provenance import FIRST_PAGE_NUMBER, BoundingBox
 from app.domain.score.score import Score
 from app.services.review_service import (
@@ -86,6 +87,9 @@ class ReviewIssueResponse(BaseModel):
     """Further fixes to choose from, numbered from 1 in `ReviewDecisionRequest.fix_index`."""
     is_pre_corrected: bool | None = None
     """The score already holds a correction; keeping the issue keeps it."""
+    highlight_element_ids: list[str] | None = None
+    """What to highlight in the drawn score instead of the target: the notes and rests of a
+    measure issue where the score has several parts, because a drawn measure spans all parts."""
 
 
 class ReviewStateResponse(BaseModel):
@@ -104,6 +108,8 @@ class ReviewStateResponse(BaseModel):
     open_issues: list[ReviewIssueResponse]
     decided_count: int
     failed_page_numbers: list[int]
+    corrected_element_ids: list[str] | None = None
+    """Notes and rests corrected automatically and not decided on, to mark in the score."""
 
 
 class ReviewDecisionRequest(BaseModel):
@@ -177,6 +183,7 @@ def review_issue_response_from_issue(*, issue: ReviewIssue, score: Score) -> Rev
         fix_description=fix_description,
         other_fix_descriptions=[fix.description for fix in issue.other_fixes],
         is_pre_corrected=issue.is_pre_corrected,
+        highlight_element_ids=_highlight_element_ids(issue=issue, score=score),
     )
 
 
@@ -197,6 +204,7 @@ def review_state_response_from_review_state(review_state: ReviewState) -> Review
         decided_count=review_state.decided_count,
         # The spec calls the pages missing from the score "failed pages" in the API.
         failed_page_numbers=sorted(review_state.missing_page_numbers),
+        corrected_element_ids=sorted(review_state.corrected_element_ids),
     )
 
 
@@ -218,6 +226,20 @@ def _fix_description(suggested_action: SuggestedAction | None) -> str | None:
     if isinstance(suggested_action, SuggestedFix):
         return suggested_action.description
     return None
+
+
+def _highlight_element_ids(*, issue: ReviewIssue, score: Score) -> list[str] | None:
+    if issue.level is not IssueLevel.MEASURE or len(score.parts) == 1:
+        return None
+    return [
+        element.element_id
+        for part in score.parts
+        for measure in part.measures
+        if measure.element_id == issue.target_id
+        for voice in measure.voices
+        for event in voice.events
+        for element in notes_and_rests_of_event(event)
+    ]
 
 
 def _box_of_target(*, issue: ReviewIssue, score: Score) -> BoxResponse | None:

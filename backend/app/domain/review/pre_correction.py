@@ -135,6 +135,31 @@ def _unconfirmed_note(*, note: Note, read: Note | Rest | None) -> Note:
     return replace(note, provenance=provenance)
 
 
+def unconfirmed_corrected_element_ids(
+    *, score: Score, decisions: tuple[RecordedDecision, ...]
+) -> frozenset[ElementId]:
+    """The notes and rests of corrected voices the user has not decided on.
+
+    Exports mark them, so a bar nobody confirmed can be told from one that was read this way.
+
+    Args:
+        score: A score version with its pre-corrections.
+        decisions: The job's decisions.
+    """
+    decided_voices = frozenset(_split_decisions(decisions).duration_targets)
+    return frozenset(
+        element.element_id
+        for part in score.parts
+        for measure in part.measures
+        for voice in measure.voices
+        if voice.events_as_read is not None
+        and DurationIssueTarget(measure_id=measure.element_id, voice_number=voice.voice_number)
+        not in decided_voices
+        for event in voice.events
+        for element in notes_and_rests_of_event(event)
+    )
+
+
 def _edit_changes_voice(*, edit: ScoreEdit, decided_voice: DurationIssueTarget) -> bool:
     """Whether the edit changes this voice; signs printed in the measure are not in it."""
     match edit:
