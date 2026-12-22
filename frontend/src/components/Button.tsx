@@ -1,9 +1,9 @@
-import type { ComponentPropsWithoutRef } from 'react'
+import type { ComponentPropsWithRef } from 'react'
 import { buttonClassName } from './buttonClassName.ts'
 import type { ButtonVariant } from './buttonVariant.ts'
 import { Kbd } from './Kbd.tsx'
 
-type ButtonProps = Omit<ComponentPropsWithoutRef<'button'>, 'className'> & {
+type ButtonProps = Omit<ComponentPropsWithRef<'button'>, 'className'> & {
   variant: ButtonVariant
   /** True for the main actions of a screen, which are taller (44px instead of 40px). */
   isMainAction?: boolean

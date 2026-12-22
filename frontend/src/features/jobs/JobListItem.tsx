@@ -1,4 +1,6 @@
 import type { JobResponse } from '../../api/apiClient.ts'
+import { DeleteJob } from './DeleteJob.tsx'
+import { isJobDeletable } from './jobDeletion.ts'
 import { describeAiCost } from './jobAiCostText.ts'
 import { describeUploadDetails } from './jobCardText.ts'
 import { JOB_FAILURE_REASON_LABELS } from './jobLabels.ts'
@@ -13,6 +15,7 @@ type JobListItemProps = {
 /**
  * One uploaded PDF as a card: its name, upload details and state; then either why it failed, or
  * its progress, its pages and the next action (a link to the review screen, or the downloads).
+ * A job the worker is not busy with can be deleted.
  */
 export function JobListItem({ job }: JobListItemProps) {
   const aiCostText = describeAiCost(job)
@@ -31,6 +34,7 @@ export function JobListItem({ job }: JobListItemProps) {
         <p className={styles.failure}>{JOB_FAILURE_REASON_LABELS[job.failure_reason]}</p>
       )}
       {aiCostText !== null && <span className={styles.details}>{aiCostText}</span>}
+      {isJobDeletable(job) && <DeleteJob job={job} />}
     </li>
   )
 }
