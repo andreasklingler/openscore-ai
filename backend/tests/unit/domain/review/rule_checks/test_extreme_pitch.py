@@ -5,10 +5,12 @@ from app.domain.review.rule_checks.check_context import build_check_context
 from app.domain.review.rule_checks.extreme_pitch import check_extreme_pitch
 from app.domain.review.rule_checks.settings import RuleCheckSettings
 from app.domain.score.element_id import ElementId
+from app.domain.score.instrument import Instrument
 from app.domain.score.measure import Measure
 from app.domain.score.pitch import Pitch, Step
 from app.domain.score.score import Score
 from app.domain.score.signatures import Clef, StaffClef
+from app.domain.score.voice_type import VoiceType
 from tests.unit.domain.review.rule_checks.score_builders import (
     context_of,
     full_measure,
@@ -208,3 +210,36 @@ def test_tenor_note_the_octave_down_clef_accepts_can_still_be_below_the_tenor_ra
     assert issues[0].message == (
         "This F2 is below the usual tenor range (A2 to C5). Please check its pitch and the clef."
     )
+
+
+def test_voice_type_of_the_part_is_used_when_the_name_names_none() -> None:
+    score = _score_in_part_named(part_name="Melody", pitch=E_3, clef=Clef.TREBLE)
+    soprano_part = replace(score.parts[0], voice_type=VoiceType.SOPRANO)
+    context = context_of(replace(score, parts=(soprano_part,)))
+
+    issues = check_extreme_pitch(context)
+
+    assert len(issues) == 1
+    assert issues[0].message == (
+        "This E3 is below the usual soprano range (G3 to C6). Please check its pitch and the clef."
+    )
+
+
+def test_voice_type_of_the_part_wins_over_its_name() -> None:
+    score = _score_in_part_named(part_name="Soprano", pitch=E_3, clef=Clef.TREBLE)
+    alto_part = replace(score.parts[0], voice_type=VoiceType.ALTO)
+    context = context_of(replace(score, parts=(alto_part,)))
+
+    issues = check_extreme_pitch(context)
+
+    assert issues == ()
+
+
+def test_instrument_part_gets_no_voice_range_even_when_its_name_starts_like_a_voice() -> None:
+    score = _score_in_part_named(part_name="Bass clarinet", pitch=G_4, clef=Clef.TREBLE)
+    clarinet_part = replace(score.parts[0], instrument=Instrument.BASS_CLARINET)
+    context = context_of(replace(score, parts=(clarinet_part,)))
+
+    issues = check_extreme_pitch(context)
+
+    assert issues == ()

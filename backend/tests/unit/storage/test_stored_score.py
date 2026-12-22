@@ -10,7 +10,12 @@ from app.storage.stored_score import (
     stored_score_from_json,
 )
 from app.storage.stored_score_conversion import score_from_stored_score, stored_score_from_score
-from tests.sample_scores import score_with_every_field, score_with_v2_fields, smallest_score
+from tests.sample_scores import (
+    score_with_every_field,
+    score_with_v2_fields,
+    score_with_voice_and_instrument,
+    smallest_score,
+)
 
 # The stored format of `smallest_score()`. If this test fails, the stored format changed: add
 # the new field with a default, or raise CURRENT_SCORE_FORMAT_VERSION and write an upgrade.
@@ -129,6 +134,36 @@ def test_v2_fields_are_stored_when_set() -> None:
     assert "origin" not in first_measure["provenance"]
     assert padded_measure["provenance"]["system_number"] == 2
     assert padded_measure["provenance"]["origin"] == "padded"
+
+
+def test_voice_type_and_instrument_survive_a_round_trip_through_json() -> None:
+    score = score_with_voice_and_instrument()
+    json_text = stored_score_from_score(score).model_dump_json()
+
+    stored_score = stored_score_from_json(json_text)
+
+    assert score_from_stored_score(stored_score) == score
+
+
+def test_voice_type_and_instrument_are_stored_only_when_set() -> None:
+    json_text = stored_score_from_score(score_with_voice_and_instrument()).model_dump_json()
+
+    stored_json = json.loads(json_text)
+    soprano, organ = stored_json["parts"]
+    assert stored_json["format_version"] == 1
+    assert soprano["voice_type"] == "soprano"
+    assert "instrument" not in soprano
+    assert organ["instrument"] == "organ"
+    assert "voice_type" not in organ
+
+
+def test_unknown_instrument_is_rejected() -> None:
+    json_text = stored_score_from_score(score_with_voice_and_instrument()).model_dump_json()
+    stored_json = json.loads(json_text)
+    stored_json["parts"][1]["instrument"] = "kazoo"
+
+    with pytest.raises(ValidationError, match="instrument"):
+        stored_score_from_json(json.dumps(stored_json))
 
 
 def test_unknown_origin_is_rejected() -> None:
