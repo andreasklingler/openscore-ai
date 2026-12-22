@@ -5,7 +5,7 @@ import { useRenderedScore } from './useReviewData.ts'
 type RenderedScorePaneProps = {
   jobId: string
   scoreVersion: number
-  highlightedElementId: string | null
+  highlightedElementIds: readonly string[]
   correctedElementIds: readonly string[]
 }
 
@@ -13,7 +13,7 @@ type RenderedScorePaneProps = {
 export function RenderedScorePane({
   jobId,
   scoreVersion,
-  highlightedElementId,
+  highlightedElementIds,
   correctedElementIds,
 }: RenderedScorePaneProps) {
   const renderedScoreQuery = useRenderedScore({ jobId, scoreVersion })
@@ -27,7 +27,7 @@ export function RenderedScorePane({
     <>
       <RenderedScoreView
         svgPages={renderedScoreQuery.data}
-        highlightedElementId={highlightedElementId}
+        highlightedElementIds={highlightedElementIds}
         correctedElementIds={correctedElementIds}
       />
       {correctedElementIds.length > 0 && (

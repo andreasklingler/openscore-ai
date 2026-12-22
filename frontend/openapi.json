@@ -538,6 +538,20 @@
             ],
             "title": "Fix Description"
           },
+          "highlight_element_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Highlight Element Ids"
+          },
           "is_pre_corrected": {
             "anyOf": [
               {

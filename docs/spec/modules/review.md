@@ -46,7 +46,9 @@ flowchart TD
     so any image size works). Page issues outline the whole page; score issues
     highlight nothing;
   - in the rendered score, by element id; measure issues highlight the whole
-    measure.
+    measure. In a score with several parts, only the notes and rests of the
+    part's bar are highlighted (listed in `highlight_element_ids`), because
+    Verovio draws one measure across all parts.
 - The suggestion is shown in words ("Change to F#4, quarter"). An issue with
   other fixes has one "Instead: ..." button for each; `A` accepts the
   suggested one.

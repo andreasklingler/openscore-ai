@@ -1,3 +1,4 @@
+from dataclasses import replace
 from fractions import Fraction
 
 from app.api.review import (
@@ -13,10 +14,14 @@ from app.domain.review.issue_id import issue_id_for_element, issue_id_for_score
 from app.domain.review.issues import IssueLevel, ReviewIssue, SuggestedFix
 from app.domain.review.page_issues import transcription_failed_issue
 from app.domain.score.element_id import element_id_from_text
+from app.domain.score.events import Note
+from app.domain.score.measure import Measure
 from app.domain.score.provenance import RestReading
+from app.domain.score.score import Score
 from app.domain.score.score_position import ScorePosition
 from app.services.review_service import ReviewState
 from tests.sample_scores import WHOLE, score_with_every_field, score_with_v2_fields
+from tests.unit.domain.review.rule_checks.score_builders import full_measure, score_of
 
 UNSURE_NOTE_ID = element_id_from_text("P1-pg1-m1-v1-e1")
 CHANGE_TO_WHOLE_REST = SuggestedFix(
@@ -128,3 +133,55 @@ def test_review_state_response_carries_the_score_metadata() -> None:
     assert response.title == "Ave verum"
     assert response.composer is None
     assert response.date_text == "Ostern 1891"
+
+
+def score_of_two_parts() -> Score:
+    """One bar of quarter notes in each of two parts, the second part called P2."""
+    one_part = score_of(full_measure(0))
+    second_bar = score_of(full_measure(0), full_measure(1)).parts[0].measures[1]
+    second_part = replace(
+        one_part.parts[0],
+        element_id=element_id_from_text("P2"),
+        measures=(replace(second_bar, index=0),),
+    )
+    return replace(one_part, parts=(*one_part.parts, second_part))
+
+
+def measure_issue_of(measure: Measure) -> ReviewIssue:
+    issue_id = issue_id_for_element(
+        check_name="measure_duration", target_id=measure.element_id, finding_key="1"
+    )
+    return ReviewIssue(
+        issue_id=issue_id,
+        check_name="measure_duration",
+        level=IssueLevel.MEASURE,
+        target_id=measure.element_id,
+        page_number=1,
+        position=ScorePosition(measure_index=0, offset=Fraction(0)),
+        message="The bar is too short.",
+    )
+
+
+def note_ids_of(measure: Measure) -> list[str]:
+    return [event.element_id for event in measure.voices[0].events if isinstance(event, Note)]
+
+
+def test_measure_issue_in_a_score_with_one_part_lists_nothing_to_highlight() -> None:
+    score = score_of(full_measure(0))
+
+    response = review_issue_response_from_issue(
+        issue=measure_issue_of(score.parts[0].measures[0]), score=score
+    )
+
+    assert response.highlight_element_ids is None
+
+
+def test_measure_issue_of_a_later_part_lists_that_bars_notes() -> None:
+    score = score_of_two_parts()
+    second_part_bar = score.parts[1].measures[0]
+
+    response = review_issue_response_from_issue(
+        issue=measure_issue_of(second_part_bar), score=score
+    )
+
+    assert response.highlight_element_ids == note_ids_of(second_part_bar)
