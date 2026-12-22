@@ -30,7 +30,9 @@ class ModelTokenLimit:
 
 
 class JobTokenBudget:
-    """A `SheetBudget` that adds every attempt's tokens to the job's `tokens_used` at once.
+    """A `SheetBudget` that adds every attempt's tokens to the job at once.
+
+    They count in the job's `tokens_used` and, under the budget's model, in `job_ai_usage`.
 
     It starts from the tokens the job used before, for example before a crash, so a re-run
     never gets a fresh budget.
@@ -117,7 +119,7 @@ class PageRetryTokenBudget:
 def _add_tokens_to_job(
     *, session_factory: sessionmaker[Session], job_id: JobId, usage: ModelTokenUsage
 ) -> None:
-    """Add the input and output tokens of one attempt to the job, in a committed transaction."""
+    """Add one attempt to the job's total and its model's usage, in one committed transaction."""
     tokens = usage.input_tokens + usage.output_tokens
     with session_factory() as session:
         JobRepository(session=session).add_tokens_used(job_id=job_id, tokens=tokens)

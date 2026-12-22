@@ -86,7 +86,9 @@ The start page shows what reading each sheet cost.
 - Every AI attempt, failed ones too, adds its input and output tokens to
   `job_ai_usage` for the model it called, in the same transaction as the job's
   tokens used. Stored results add nothing. Every AI call of a job, the survey
-  included, records through a sheet budget, so it is counted the same way.
+  included, records through a sheet budget, so it is counted the same way. A
+  budget records under one model, so a call to another model (the survey) needs
+  its own budget with that model; all of them count toward the job's tokens used.
 - `JobResponse.ai_usage` is `{input_tokens, output_tokens, cost_usd}`. The cost
   is computed when the job is read, from `OPENSCORE_LLM_MODEL_PRICES`, so it is
   an estimate at today's prices.
@@ -94,6 +96,8 @@ The start page shows what reading each sheet cost.
   never shown. The page then shows the tokens and "no price set".
 - `ai_usage` is null when the job used tokens that were not recorded per model
   (jobs read before this); the page then shows no cost line.
+- A read sheet that needed no call shows "no new cost", a job without a call
+  yet shows nothing, and a cost below a cent shows as "less than $0.01".
 
 ## Worker
 
