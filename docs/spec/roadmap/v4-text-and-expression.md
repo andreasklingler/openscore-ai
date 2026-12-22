@@ -2,6 +2,9 @@
 
 [Back to roadmap](README.md) · Previous: [v3 shared choir staves](v3-shared-staves.md) · Next: [v5 part sheets](v5-part-sheets.md)
 
+**Lyrics are postponed** (Andreas, 2026-12-22); see the
+[remaining work packages](remaining-work-packages.md#step-1-dynamics-slurs-and-other-marks).
+
 ## Goal
 
 Read everything on the page that is not a note head: lyrics, dynamics,
