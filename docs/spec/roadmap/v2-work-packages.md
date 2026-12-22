@@ -105,6 +105,12 @@ flowchart TD
 | 48 | **Cross-part checks**: padded measures (the low-confidence, measure-duration and missing-start-signatures checks skip them and the tie check skips ties into them, so one gap is one issue; their box takes the staff's height from the stored layout, with a fallback where the systems or staves read differ from the layout's); measures per staff vs the layout's `measure_count`, only where `bar_lines_were_searched`; staves of a system have the same number of bar lines; key and time signatures agree across parts; clef and key at a system start match the part's previous ones | [pipeline checks](pipeline.md#checks-per-checkpoint) | 38 |
 | 49 | **Review screen with parts**: issue list shows the part name and filters by part; rendered score shows all parts; highlight in the right staff; region highlight for system issues; tests with a two-part sample | [v2 review screen](v2-several-parts.md#review-screen) | 41, 42 |
 
+## Add-on: reading cost
+
+| # | Package | Implements | Needs |
+|---|---|---|---|
+| 78 | **Reading cost in the app**: tokens per job and model (`job_ai_usage`, migration), `JobResponse.ai_usage` with the cost from the configured prices, one line per job on the start page | [reading cost](../modules/jobs-and-storage.md#reading-cost) | 46 |
+
 ## When v2 is done
 
 All packages merged, then an evaluation run on 3 to 5 open-score choir

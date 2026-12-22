@@ -49,6 +49,7 @@ from app.imaging.page_analysis import AnalyzedPage
 from app.imaging.page_pixels import UnreadablePageImageError
 from app.services.job_service import JobWithPages
 from app.services.page_analysis_cache import PageAnalysisCache
+from app.storage.ai_usage_repository import AiUsageRepository
 from app.storage.file_store import FileStore, StoredFileMissingError
 from app.storage.job_repository import JobRepository
 from app.storage.page_repository import PageKey, PageRepository
@@ -278,8 +279,9 @@ class ReviewService:
                 job_id=job_id, from_state=JobState.READY_FOR_REVIEW, to_state=JobState.REVIEWED
             )
             pages = PageRepository(session=session).list_pages(job_id)
+            model_usages = AiUsageRepository(session=session).list_usage(job_id)
             session.commit()
-        return JobWithPages(job=job, pages=tuple(pages))
+        return JobWithPages(job=job, pages=tuple(pages), model_usages=model_usages)
 
     def queue_page_retry(self, *, job_id: JobId, page_number: int) -> JobWithPages:
         """Queue a failed page to be read again; the job is `retrying_page` until it is done.
@@ -305,8 +307,9 @@ class ReviewService:
             page_repository = PageRepository(session=session)
             page_repository.queue_page_retry(page)
             pages = page_repository.list_pages(job_id)
+            model_usages = AiUsageRepository(session=session).list_usage(job_id)
             session.commit()
-        return JobWithPages(job=job, pages=tuple(pages))
+        return JobWithPages(job=job, pages=tuple(pages), model_usages=model_usages)
 
     def load_page_image(self, *, job_id: JobId, page_number: int) -> bytes:
         """Return the PNG of one page of a job, in any state after `preparing`.

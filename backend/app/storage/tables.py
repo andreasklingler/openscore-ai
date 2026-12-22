@@ -133,6 +133,17 @@ class PageRow(TableBase):
     page_layout_json: Mapped[str | None] = mapped_column(Text, deferred=True)
 
 
+class JobAiUsageRow(TableBase):
+    """A row of `job_ai_usage`, see `app.domain.ai_usage.ModelTokenUsage`: one job and model."""
+
+    __tablename__ = "job_ai_usage"
+
+    job_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("jobs.id"), primary_key=True)
+    model: Mapped[str] = mapped_column(String(MODEL_NAME_MAX_LENGTH), primary_key=True)
+    input_tokens: Mapped[int]
+    output_tokens: Mapped[int]
+
+
 class ScoreVersionRow(TableBase):
     """A row of `score_versions`, see `app.domain.score_versions.SavedScoreVersion`.
 

@@ -1,5 +1,6 @@
 """Job routes: upload a PDF, list jobs, read one job with the status of its pages."""
 
+from collections.abc import Mapping
 from datetime import datetime
 from http import HTTPStatus
 from typing import Annotated
@@ -8,6 +9,8 @@ from uuid import UUID
 from fastapi import APIRouter, File, UploadFile
 from pydantic import BaseModel, ConfigDict
 
+from app.core.config import AppSettings, ModelPrice
+from app.domain.ai_usage import JobAiUsage
 from app.domain.jobs import (
     JobFailureReason,
     JobId,
@@ -16,6 +19,7 @@ from app.domain.jobs import (
     PageFailureReason,
     PageStatus,
 )
+from app.services.job_ai_usage import job_ai_usage
 from app.services.job_service import JobService, JobWithPages, PdfUpload
 
 JOBS_PATH = "/api/v1/jobs"
@@ -34,6 +38,16 @@ class PageResponse(BaseModel):
     failure_reason: PageFailureReason | None
 
 
+class AiUsageResponse(BaseModel):
+    """What the job's AI calls used so far. `cost_usd` is null when a model has no price."""
+
+    model_config = ConfigDict(frozen=True)
+
+    input_tokens: int
+    output_tokens: int
+    cost_usd: float | None
+
+
 class JobResponse(BaseModel):
     """A job: its state, why it failed (if it did) and the status of each page."""
 
@@ -47,6 +61,7 @@ class JobResponse(BaseModel):
     created_at: datetime
     updated_at: datetime
     pages: list[PageResponse]
+    ai_usage: AiUsageResponse | None
 
 
 class JobListResponse(BaseModel):
@@ -66,8 +81,21 @@ def page_response_from_job_page(job_page: JobPage) -> PageResponse:
     )
 
 
-def job_response_from_job_with_pages(job_with_pages: JobWithPages) -> JobResponse:
-    """Describe a job and its pages for the API."""
+def ai_usage_response(usage: JobAiUsage | None) -> AiUsageResponse | None:
+    """Describe a job's AI usage for the API; None when it was not recorded."""
+    if usage is None:
+        return None
+    return AiUsageResponse(
+        input_tokens=usage.input_tokens,
+        output_tokens=usage.output_tokens,
+        cost_usd=usage.cost_usd,
+    )
+
+
+def job_response_from_job_with_pages(
+    *, job_with_pages: JobWithPages, model_prices: Mapping[str, ModelPrice]
+) -> JobResponse:
+    """Describe a job, its pages and its AI usage for the API."""
     job = job_with_pages.job
     page_responses = [page_response_from_job_page(page) for page in job_with_pages.pages]
     return JobResponse(
@@ -79,10 +107,13 @@ def job_response_from_job_with_pages(job_with_pages: JobWithPages) -> JobRespons
         created_at=job.created_at,
         updated_at=job.updated_at,
         pages=page_responses,
+        ai_usage=ai_usage_response(
+            job_ai_usage(job_with_pages=job_with_pages, model_prices=model_prices)
+        ),
     )
 
 
-def create_jobs_router(*, job_service: JobService, max_upload_bytes: int) -> APIRouter:
+def create_jobs_router(*, job_service: JobService, settings: AppSettings) -> APIRouter:
     """Build the job routes around `job_service`.
 
     The routes are plain functions, so FastAPI runs them in its thread pool: the job service
@@ -90,9 +121,12 @@ def create_jobs_router(*, job_service: JobService, max_upload_bytes: int) -> API
 
     Args:
         job_service: Does the work behind every route.
-        max_upload_bytes: The upload limit; the route reads at most one byte more.
+        settings: The upload limit, past which the route reads at most one byte more, and the
+            model prices for the AI cost.
     """
     router = APIRouter(tags=["jobs"])
+    max_upload_bytes = settings.max_upload_bytes
+    model_prices = settings.llm_model_prices
 
     def upload_job(file: Annotated[UploadFile, File()]) -> JobResponse:
         """Upload a PDF and create a job for it. The worker starts on it within seconds.
@@ -104,18 +138,25 @@ def create_jobs_router(*, job_service: JobService, max_upload_bytes: int) -> API
         content = file.file.read(max_upload_bytes + BYTES_READ_PAST_THE_LIMIT)
         upload = PdfUpload(file_name=file.filename, content=content)
         job_with_pages = job_service.create_job_from_upload(upload)
-        return job_response_from_job_with_pages(job_with_pages)
+        return job_response_from_job_with_pages(
+            job_with_pages=job_with_pages, model_prices=model_prices
+        )
 
     def list_jobs() -> JobListResponse:
         """List every job with the status of its pages, newest first."""
         jobs_with_pages = job_service.list_jobs_with_pages_newest_first()
-        job_responses = [job_response_from_job_with_pages(job) for job in jobs_with_pages]
+        job_responses = [
+            job_response_from_job_with_pages(job_with_pages=job, model_prices=model_prices)
+            for job in jobs_with_pages
+        ]
         return JobListResponse(jobs=job_responses)
 
     def get_job(job_id: UUID) -> JobResponse:
         """Read one job: its state, failure reason and the status of each page."""
         job_with_pages = job_service.get_job_with_pages(JobId(job_id))
-        return job_response_from_job_with_pages(job_with_pages)
+        return job_response_from_job_with_pages(
+            job_with_pages=job_with_pages, model_prices=model_prices
+        )
 
     router.add_api_route(
         path=JOBS_PATH,

@@ -4,15 +4,18 @@ import pytest
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import AppSettings
+from app.domain.ai_usage import ModelTokenUsage
 from app.domain.jobs import Job, JobPage, PageFailureReason, PageStatus
 from app.domain.pages import FailedPage
 from app.llm.client import LlmTokenUsage
 from app.services.job_transcription_progress import (
     JobPageProgress,
     JobTokenBudget,
+    ModelTokenLimit,
     PageRetryTokenBudget,
 )
 from app.services.sheet_arrangement import ReadSheetPage
+from app.storage.ai_usage_repository import AiUsageRepository
 from app.storage.database import create_database_engine, create_session_factory
 from app.storage.job_repository import JobRepository, NewJob
 from app.storage.page_repository import PageKey, PageRepository, PreparedPage
@@ -45,6 +48,10 @@ def job(session_factory: sessionmaker[Session]) -> Job:
     return created_job
 
 
+def limit_of(token_limit: int) -> ModelTokenLimit:
+    return ModelTokenLimit(model="test-model", token_limit=token_limit)
+
+
 def reload_tokens_used(*, session_factory: sessionmaker[Session], job: Job) -> int:
     with session_factory() as session:
         return JobRepository(session=session).get_job(job.id).tokens_used
@@ -58,7 +65,7 @@ def first_page(*, session_factory: sessionmaker[Session], job: Job) -> JobPage:
 def test_the_budget_adds_each_attempt_to_the_job_at_once(
     session_factory: sessionmaker[Session], job: Job
 ) -> None:
-    budget = JobTokenBudget(job=job, session_factory=session_factory, token_limit=1000)
+    budget = JobTokenBudget(job=job, session_factory=session_factory, model_limit=limit_of(1000))
 
     budget.record_usage(usage=USAGE)
     budget.record_usage(usage=USAGE)
@@ -75,7 +82,7 @@ def test_the_budget_runs_out_at_the_limit_counting_earlier_tokens(
         )
         session.commit()
     budget = JobTokenBudget(
-        job=job_with_earlier_tokens, session_factory=session_factory, token_limit=100
+        job=job_with_earlier_tokens, session_factory=session_factory, model_limit=limit_of(100)
     )
     assert budget.has_tokens_left()
 
@@ -127,7 +134,9 @@ def test_a_page_retry_has_its_own_limit_even_after_the_sheet_budget_ran_out(
         JobRepository(session=session).add_tokens_used(job_id=job.id, tokens=5000)
         session.commit()
 
-    budget = PageRetryTokenBudget(job_id=job.id, session_factory=session_factory, token_limit=60)
+    budget = PageRetryTokenBudget(
+        job_id=job.id, session_factory=session_factory, model_limit=limit_of(60)
+    )
 
     assert budget.has_tokens_left()
     budget.record_usage(usage=USAGE)
@@ -139,8 +148,34 @@ def test_a_page_retry_has_its_own_limit_even_after_the_sheet_budget_ran_out(
 def test_a_page_retry_adds_each_attempt_to_the_job(
     session_factory: sessionmaker[Session], job: Job
 ) -> None:
-    budget = PageRetryTokenBudget(job_id=job.id, session_factory=session_factory, token_limit=1000)
+    budget = PageRetryTokenBudget(
+        job_id=job.id, session_factory=session_factory, model_limit=limit_of(1000)
+    )
 
     budget.record_usage(usage=USAGE)
 
     assert reload_tokens_used(session_factory=session_factory, job=job) == 50
+
+
+def test_the_budgets_keep_the_input_and_output_tokens_of_each_model(
+    session_factory: sessionmaker[Session], job: Job
+) -> None:
+    job_budget = JobTokenBudget(
+        job=job, session_factory=session_factory, model_limit=limit_of(1000)
+    )
+    retry_budget = PageRetryTokenBudget(
+        job_id=job.id,
+        session_factory=session_factory,
+        model_limit=ModelTokenLimit(model="other-model", token_limit=1000),
+    )
+
+    job_budget.record_usage(usage=USAGE)
+    job_budget.record_usage(usage=USAGE)
+    retry_budget.record_usage(usage=USAGE)
+
+    with session_factory() as session:
+        model_usages = AiUsageRepository(session=session).list_usage(job.id)
+    assert model_usages == (
+        ModelTokenUsage(model="other-model", input_tokens=30, output_tokens=20),
+        ModelTokenUsage(model="test-model", input_tokens=60, output_tokens=40),
+    )

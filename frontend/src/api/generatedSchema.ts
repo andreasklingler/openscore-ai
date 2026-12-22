@@ -232,6 +232,18 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AiUsageResponse
+         * @description What the job's AI calls used so far. `cost_usd` is null when a model has no price.
+         */
+        AiUsageResponse: {
+            /** Cost Usd */
+            cost_usd: number | null;
+            /** Input Tokens */
+            input_tokens: number;
+            /** Output Tokens */
+            output_tokens: number;
+        };
         /** Body_upload_job_api_v1_jobs_post */
         Body_upload_job_api_v1_jobs_post: {
             /**
@@ -296,6 +308,7 @@ export interface components {
          * @description A job: its state, why it failed (if it did) and the status of each page.
          */
         JobResponse: {
+            ai_usage: components["schemas"]["AiUsageResponse"] | null;
             /**
              * Created At
              * Format: date-time
