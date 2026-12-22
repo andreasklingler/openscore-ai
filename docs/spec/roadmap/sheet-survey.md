@@ -137,7 +137,9 @@ organ on a grand staff).
   staff's performers, change voice or instrument, skip a staff, and for a
   shared staff choose **split** (two parts, e.g. Soprano and Alto; the
   default) or **joint** (one part "S/A" with two voices). A brace group
-  becomes one part (piano, organ) unless the user splits it. Split, joint
+  is offered as one keyboard part (piano, organ) when its label or the
+  survey says it is an instrument, else as separate staves; the user can
+  change either way. Split, joint
   and keyboard groups need the v3 reading of shared staves and grand
   staves; before v3 the confirm step offers names and skipping only.
 - **Brace, not bracket.** Only a curly brace (keyboard) makes a brace group;
@@ -149,7 +151,8 @@ organ on a grand staff).
   example "Piano 1", "Piano 2"). The survey is used when its **staff count**
   equals the layout's staves per system.
 - **After v3** (package 61): without a confirmed choice, the defaults apply
-  through the same path: shared staves split, brace groups as one part.
+  through the same path: shared staves split, brace groups as one part
+  only with keyboard evidence (label or survey instrument).
 - The `Score` takes it as two new optional fields, `Part.voice_type` and
   `Part.instrument` (additive, at most one of them set). The voice range
   check uses `Part.voice_type` when it is set (for a joint part from v3, the

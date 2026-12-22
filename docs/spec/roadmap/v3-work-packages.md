@@ -36,8 +36,11 @@ wrote it.
 - **Split, joint and the user's choice.** A staff whose measures mostly hold
   two voices is shared. The assignment takes an optional
   `StaffLayoutChoice` (per first-system staff: split or joint, keyboard
-  group or not, skip). Without one, shared staves are split and brace groups
-  become one keyboard part. Survey package 61 fills it from the confirmed
+  group or not, skip). Without one, shared staves are split, and a brace
+  group becomes one keyboard part only with evidence (a keyboard label or the
+  survey's instrument kind, see
+  [v3 model changes](v3-shared-staves.md#model-changes)); otherwise its
+  staves stay separate parts. Survey package 61 fills it from the confirmed
   `ReadingChoice`. A combined label ("S. A.", "Sopran Alt") is split into two
   part names; a joint part is named after both ("S/A").
 - **Skipped parts in v3.** Staves of a skipped part are still read (the
@@ -97,7 +100,7 @@ flowchart TD
 | 73 | **Evaluation with voices**: answer keys with two voices per staff, chords and keyboard parts on several staves; lines compared per part and voice number, whether our score split or joined | [evaluation module](../modules/evaluation.md), [v3 evaluation](v3-shared-staves.md#evaluation-and-exit-criteria) | 63 |
 | 74 | **Review names the voice**: issue messages and the issue list name part and voice ("Alto, bar 12"; "S/A voice 2" for a joint part); highlights unchanged | [review module](../modules/review.md) | 72 |
 | 75 | **Chords wherever notes are handled**: the sites that pick notes with `isinstance` also handle a chord's notes: `exporters/tie_marks.py`, `exporters/sounding_notes.py`, `imaging/note_head_check.py`, rule checks (`extreme_pitch`, `tie_target`, low confidence), and `domain/review/apply_fix.py` finding a note inside a chord by id | [rule checks](../modules/rule-checks.md), [export module](../modules/export.md) | 63 |
-| 76 | **Part ids, names and voices**: `AssignedVoice` with read voice number and voice number in part; `StaffLayoutChoice`; shared staves split by default or as chosen; brace groups as one keyboard part; part ids by score order; part names from labels | [layout module](../modules/layout.md#part-assignment) | 69 |
+| 76 | **Part ids, names and voices**: `AssignedVoice` with read voice number and voice number in part; `StaffLayoutChoice`; shared staves split by default or as chosen; brace groups as one keyboard part only with keyboard evidence (label or survey instrument), else separate parts; part ids by score order; part names from labels | [layout module](../modules/layout.md#part-assignment) | 69 |
 | 77 | **Crossing voices check**: two voices of one staff (a joint part's voices 1 and 2, or a split pair linked by `Part.shares_staff_with`) that cross for longer than a beat | [v3 new checks](v3-shared-staves.md#new-checks) | 71 |
 
 Survey package 61 (split or joint and keyboard groups on the confirm screen)

@@ -41,8 +41,11 @@ The [score model](../modules/score-model.md) already has most of this.
   voice number and `VoiceType`), and the range check works per voice line.
 - **Piano and organ.** One `Part` over several staves:
   `Voice.staff_number` and per-staff clefs exist since v1. The layout marks
-  staves joined by a brace as one group; the survey says the group is one
-  keyboard part.
+  staves joined by a brace as one group. A brace alone is not enough:
+  Andreas's handwritten choir scores also brace voice staves (a two-staff
+  closed score S/A + T/B). A brace group becomes one keyboard part only with
+  evidence: a keyboard label (`Klavier`, `Piano`, `Pno.`, `Orgel`, `Organ`, `Org.`), the survey marking the group's staves as an instrument rather than voices, or the user's choice. Otherwise its staves stay separate parts, and
+  shared staves among them are split as usual.
 - **Chords.** `Chord` as a new event type holding `Note`s, each with its own
   id, provenance and tie (already planned).
 - **Parts left out of a system.** v2 assembly already fills the missing
