@@ -218,8 +218,8 @@ The measures, notes and rests (`llm/transcription/output_schema.py`):
 - Every staff position (system, staff) is listed once, and systems and the
   staves of each system are numbered 1, 2, ... without gaps; the order in the
   list doesn't matter. Anything else is invalid output.
-- Staff counts may differ between systems; part assignment reports that
-  ([layout module](layout.md#part-assignment)).
+- Staff counts may differ between systems; the
+  [mapping per system](layout.md#mapping-per-system-v3) handles that.
 - The schema stays compatible with OpenAI's strict mode: no extra properties,
   every field required (optional values are nullable), unions as plain
   `anyOf` with `kind` (no discriminated `oneOf`), and regexes without Python

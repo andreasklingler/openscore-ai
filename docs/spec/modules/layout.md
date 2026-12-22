@@ -194,7 +194,32 @@ per staff (its `position` and the `voices`, each naming a part), the skipped
 and guessed staves, and why the sheet survey does not name the parts, if it
 does not. How it is decided is described below.
 
-## Parts from the lines (v3)
+### Mapping per system (v3)
+
+Used since the [v3](../roadmap/v3-shared-staves.md) switch (package 72).
+`staff_mapping_from_readings` (`domain/staff_mapping.py`, pure) maps each
+system's staves to the **lines** of the score, one line per staff the sheet
+has, in score order. It takes one `StaffReading` per staff of the sheet.
+
+- The first system with the most staves sets the lines.
+- Every other system is aligned with the lines in order, so a line it leaves
+  out is skipped. A staff goes where, in this order of weight, the printed
+  label names the same singers, the clef matches the line's last printed
+  clef, the brace matches, and the previous system also showed the line.
+- Labels are compared by the singers they name (`domain/part_labels.py`):
+  `S.` and `Sopran` are the same, `S. A.`, `S/A` and `SA` name two. A number
+  that is not printed fits any (`S.` fits `Sopran 1`). Staves
+  whose labels name different singers never share a line. Other text can
+  only confirm a line, never rule it out, since the AI may misread it.
+- A staff that fits no line becomes a new line between its neighbours. In a
+  system that shows none of the lines so far, the voices in the labels place
+  it (soprano, alto, tenor, bass).
+- A staff is a **guess** when another line, or a new one, would fit just as
+  well, or when it opens a new line although its singers already have one.
+  `StaffMapping.guessed_positions` lists these staves, and each page with such a
+  staff gets a `guessed_part` issue.
+
+### Parts from the lines (v3)
 
 `part_assignment_from_mapping` (`domain/voice_assignment.py`, pure) turns the
 lines into a `PartAssignment`. It is stored with the job.
@@ -256,17 +281,6 @@ flowchart LR
 
 ## Open points
 
-- A system that leaves out a resting part (soprano, tenor and bass without
-  the alto) is mapped by position, so the tenor lands in the alto part. The
-  page is reported, but not corrected. Settled in
-  [v3](../roadmap/v3-shared-staves.md), which maps parts per system by labels
-  (`S.`, `Ten.`), clefs and the previous system. The evaluation run shows how
-  often this matters before then.
-- If the first system itself leaves out a part, its labels name the wrong
-  parts on the whole sheet (`Soprano`, `Tenor`, `Bass`, `Part 4`), while only
-  that system is reported. Also settled in
-  [v3](../roadmap/v3-shared-staves.md), including whether names come from the
-  first system with the expected staff count instead.
 - Choir staves with no stroke between them and no clearly wider gap between
   systems read as one system per staff, so the page would be read as a single
   part. How often choir pages look like this is measured in the evaluation

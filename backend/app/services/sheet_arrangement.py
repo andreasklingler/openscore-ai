@@ -1,7 +1,7 @@
 """Turn the AI outputs of a sheet's pages into pages of staves with their parts assigned.
 
 A page's ids name the parts, and which part a staff belongs to depends on the whole sheet, so
-pages are converted only after all of them are read. See "Assembly with several parts" in
+pages are converted only after all of them are read. See "Assembly of voices into parts" in
 docs/spec/modules/transcription.md. Pure, without I/O.
 """
 
