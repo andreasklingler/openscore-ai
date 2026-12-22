@@ -1,0 +1,214 @@
+"""Confirm step routes: what the sheet survey found, and the user's answer to it."""
+
+from http import HTTPStatus
+from typing import Annotated
+from uuid import UUID
+
+from fastapi import APIRouter
+from pydantic import BaseModel, ConfigDict, Field
+
+from app.api.jobs import JobResponse, job_response_from_job_with_pages
+from app.core.config import ModelPrice
+from app.domain.errors import ErrorCode, OpenScoreError
+from app.domain.jobs import JobId
+from app.domain.pages import PageMetadata
+from app.domain.reading_choice import PerformerChoice, ReadingChoice, ReadingStaffChoice
+from app.domain.score.instrument import Instrument
+from app.domain.score.voice_type import VoiceType
+from app.domain.sheet_survey import LyricsLanguage, PerformerKind, SheetSurvey, SurveyStaff
+from app.domain.staff_layout_choice import StaffSharing
+from app.domain.validation import InvalidDomainValueError
+from app.services.job_service import JobService
+from app.services.reading_choice_service import ReadingChoiceService
+
+SURVEY_PATH = "/api/v1/jobs/{job_id}/survey"
+READING_CHOICE_PATH = "/api/v1/jobs/{job_id}/reading-choice"
+# Limits on what a user may type; a sheet has far fewer staves and shorter names.
+MAXIMUM_STAVES = 60
+MAXIMUM_NAME_LENGTH = 100
+MAXIMUM_METADATA_LENGTH = 300
+
+
+class SurveyPerformerResponse(BaseModel):
+    """Who the survey found on a staff."""
+
+    model_config = ConfigDict(frozen=True)
+
+    performer_kind: PerformerKind
+    voice_type: VoiceType | None
+    instrument: Instrument | None
+
+
+class SurveyStaffResponse(BaseModel):
+    """One staff of the sheet's first system, as the survey saw it."""
+
+    model_config = ConfigDict(frozen=True)
+
+    staff_number: int
+    printed_label: str | None
+    performers: list[SurveyPerformerResponse]
+    confidence: float
+
+
+class SurveyResponse(BaseModel):
+    """What the first look at the sheet found, to pre-fill the confirm step."""
+
+    model_config = ConfigDict(frozen=True)
+
+    title: str | None
+    composer: str | None
+    date_text: str | None
+    has_lyrics: bool
+    lyrics_language: LyricsLanguage | None
+    staves: list[SurveyStaffResponse]
+
+
+class PerformerChoiceRequest(BaseModel):
+    """Who sings or plays a staff: a part name with its voice or instrument."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    name: Annotated[str, Field(min_length=1, max_length=MAXIMUM_NAME_LENGTH)]
+    voice_type: VoiceType | None = None
+    instrument: Instrument | None = None
+
+
+class StaffChoiceRequest(BaseModel):
+    """The user's answer for one staff."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    staff_number: int
+    performers: list[PerformerChoiceRequest]
+    sharing: StaffSharing | None = None
+    is_skipped: bool = False
+
+
+class ReadingChoiceRequest(BaseModel):
+    """The user's answers: every staff from the top, the metadata and the lyrics language."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    staves: Annotated[list[StaffChoiceRequest], Field(min_length=1, max_length=MAXIMUM_STAVES)]
+    title: Annotated[str | None, Field(max_length=MAXIMUM_METADATA_LENGTH)] = None
+    composer: Annotated[str | None, Field(max_length=MAXIMUM_METADATA_LENGTH)] = None
+    date_text: Annotated[str | None, Field(max_length=MAXIMUM_METADATA_LENGTH)] = None
+    lyrics_language: LyricsLanguage | None = None
+
+
+class InvalidReadingChoiceError(OpenScoreError):
+    """The answers do not fit together, e.g. every staff is skipped."""
+
+    error_code = ErrorCode.INVALID_REQUEST
+    http_status = HTTPStatus.UNPROCESSABLE_ENTITY
+
+
+def reading_choice_from_request(request: ReadingChoiceRequest) -> ReadingChoice:
+    """Turn the request into the domain choice; blank metadata counts as none.
+
+    Raises:
+        InvalidReadingChoiceError: If the answers break a rule of `ReadingChoice`.
+    """
+    try:
+        return ReadingChoice(
+            staves=tuple(_staff_choice(staff) for staff in request.staves),
+            metadata=PageMetadata(
+                title=_text_or_none(request.title),
+                composer=_text_or_none(request.composer),
+                date_text=_text_or_none(request.date_text),
+            ),
+            lyrics_language=request.lyrics_language,
+        )
+    except InvalidDomainValueError as error:
+        # The domain messages name fields and numbers only, never sheet contents.
+        raise InvalidReadingChoiceError(message=str(error)) from error
+
+
+def _staff_choice(staff: StaffChoiceRequest) -> ReadingStaffChoice:
+    return ReadingStaffChoice(
+        staff_number=staff.staff_number,
+        performers=tuple(
+            PerformerChoice(
+                name=performer.name.strip(),
+                voice_type=performer.voice_type,
+                instrument=performer.instrument,
+            )
+            for performer in staff.performers
+        ),
+        sharing=staff.sharing,
+        is_skipped=staff.is_skipped,
+    )
+
+
+def _text_or_none(text: str | None) -> str | None:
+    stripped = None if text is None else text.strip()
+    return stripped or None
+
+
+def survey_response_from_survey(survey: SheetSurvey) -> SurveyResponse:
+    """Describe the survey for the confirm screen."""
+    return SurveyResponse(
+        title=survey.metadata.title,
+        composer=survey.metadata.composer,
+        date_text=survey.metadata.date_text,
+        has_lyrics=survey.features.has_lyrics,
+        lyrics_language=survey.features.lyrics_language,
+        staves=[_staff_response(staff) for staff in survey.staves],
+    )
+
+
+def _staff_response(staff: SurveyStaff) -> SurveyStaffResponse:
+    return SurveyStaffResponse(
+        staff_number=staff.staff_number,
+        printed_label=staff.printed_label,
+        performers=[
+            SurveyPerformerResponse(
+                performer_kind=performer.performer_kind,
+                voice_type=performer.voice_type,
+                instrument=performer.instrument,
+            )
+            for performer in staff.performers
+        ],
+        confidence=staff.confidence,
+    )
+
+
+def create_reading_choice_router(
+    *,
+    reading_choice_service: ReadingChoiceService,
+    job_service: JobService,
+    model_prices: dict[str, ModelPrice],
+) -> APIRouter:
+    """Build the confirm step routes.
+
+    Args:
+        reading_choice_service: Reads the survey and stores the choice.
+        job_service: Reads the job to answer a stored choice with.
+        model_prices: For the AI cost in the job answer.
+    """
+    router = APIRouter(tags=["reading choice"])
+
+    def get_survey(job_id: UUID) -> SurveyResponse:
+        """What the first look at the sheet found."""
+        survey = reading_choice_service.get_survey(JobId(job_id))
+        return survey_response_from_survey(survey)
+
+    def confirm_reading_choice(job_id: UUID, request: ReadingChoiceRequest) -> JobResponse:
+        """Store the user's answers; a waiting job is then read with them."""
+        choice = reading_choice_from_request(request)
+        reading_choice_service.confirm(job_id=JobId(job_id), choice=choice)
+        job_with_pages = job_service.get_job_with_pages(JobId(job_id))
+        return job_response_from_job_with_pages(
+            job_with_pages=job_with_pages, model_prices=model_prices
+        )
+
+    router.add_api_route(
+        path=SURVEY_PATH, endpoint=get_survey, methods=["GET"], response_model=SurveyResponse
+    )
+    router.add_api_route(
+        path=READING_CHOICE_PATH,
+        endpoint=confirm_reading_choice,
+        methods=["POST"],
+        response_model=JobResponse,
+    )
+    return router

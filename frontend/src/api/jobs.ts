@@ -10,17 +10,20 @@ export async function fetchJobs(): Promise<JobResponse[]> {
   return data.jobs
 }
 
-function formDataWithPdf({ file }: { file: Blob }): FormData {
+type UploadForm = { file: Blob; check_parts_first: boolean }
+
+function formDataWithUpload({ file, check_parts_first }: UploadForm): FormData {
   const formData = new FormData()
   formData.append('file', file)
+  formData.append('check_parts_first', String(check_parts_first))
   return formData
 }
 
 /** Upload a PDF and return the job the backend created for it. */
 export async function uploadPdf(pdfFile: File): Promise<JobResponse> {
   const { data, error } = await apiClient.POST('/api/v1/jobs', {
-    body: { file: pdfFile },
-    bodySerializer: formDataWithPdf,
+    body: { file: pdfFile, check_parts_first: false },
+    bodySerializer: formDataWithUpload,
   })
   if (error !== undefined) {
     throw apiRequestErrorFromResponseBody(error)

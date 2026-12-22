@@ -44,6 +44,9 @@ export interface paths {
          *     Reading stops one byte past the limit, which bounds memory. Starlette has already
          *     spooled the whole upload to a temporary file by then, so the server or proxy in front
          *     must limit the request body size to bound disk use.
+         *
+         *     With `check_parts_first`, reading waits until the user confirms what the first look
+         *     at the sheet found.
          */
         post: operations["upload_job_api_v1_jobs_post"];
         delete?: never;
@@ -165,6 +168,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs/{job_id}/reading-choice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm Reading Choice
+         * @description Store the user's answers; a waiting job is then read with them.
+         */
+        post: operations["confirm_reading_choice_api_v1_jobs__job_id__reading_choice_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs/{job_id}/review": {
         parameters: {
             query?: never;
@@ -232,6 +255,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs/{job_id}/survey": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Survey
+         * @description What the first look at the sheet found.
+         */
+        get: operations["get_survey_api_v1_jobs__job_id__survey_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -250,6 +293,11 @@ export interface components {
         };
         /** Body_upload_job_api_v1_jobs_post */
         Body_upload_job_api_v1_jobs_post: {
+            /**
+             * Check Parts First
+             * @default false
+             */
+            check_parts_first: boolean;
             /**
              * File
              * Format: binary
@@ -287,6 +335,15 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /**
+         * Instrument
+         * @description Common choir accompaniment and orchestra instruments, in the order of a full score.
+         *
+         *     A size or tuning that shares its family's name on the sheet (alto recorder, clarinet in A)
+         *     is not an instrument of its own; the printed label keeps the exact name.
+         * @enum {string}
+         */
+        Instrument: "piccolo" | "flute" | "recorder" | "oboe" | "english_horn" | "clarinet" | "bass_clarinet" | "bassoon" | "contrabassoon" | "saxophone" | "horn" | "trumpet" | "flugelhorn" | "trombone" | "euphonium" | "tuba" | "timpani" | "percussion" | "harp" | "guitar" | "piano" | "harpsichord" | "organ" | "violin" | "viola" | "cello" | "double_bass" | "other";
         /**
          * IssueLevel
          * @description What an issue is about: a page, one element (note, rest), a measure, a part or the score.
@@ -349,6 +406,12 @@ export interface components {
          */
         JobState: "uploaded" | "preparing" | "surveying" | "awaiting_choice" | "transcribing" | "ready_for_review" | "retrying_page" | "reviewed" | "failed";
         /**
+         * LyricsLanguage
+         * @description The language of the words written to the notes.
+         * @enum {string}
+         */
+        LyricsLanguage: "german" | "latin" | "english" | "italian" | "french" | "other";
+        /**
          * PageFailureReason
          * @description Why a page could not be read.
          * @enum {string}
@@ -370,6 +433,37 @@ export interface components {
          * @enum {string}
          */
         PageStatus: "pending" | "reading" | "ok" | "failed" | "retry_queued";
+        /**
+         * PerformerChoiceRequest
+         * @description Who sings or plays a staff: a part name with its voice or instrument.
+         */
+        PerformerChoiceRequest: {
+            instrument?: components["schemas"]["Instrument"] | null;
+            /** Name */
+            name: string;
+            voice_type?: components["schemas"]["VoiceType"] | null;
+        };
+        /**
+         * PerformerKind
+         * @description Whether a staff is sung or played.
+         * @enum {string}
+         */
+        PerformerKind: "voice" | "instrument" | "unknown";
+        /**
+         * ReadingChoiceRequest
+         * @description The user's answers: every staff from the top, the metadata and the lyrics language.
+         */
+        ReadingChoiceRequest: {
+            /** Composer */
+            composer?: string | null;
+            /** Date Text */
+            date_text?: string | null;
+            lyrics_language?: components["schemas"]["LyricsLanguage"] | null;
+            /** Staves */
+            staves: components["schemas"]["StaffChoiceRequest"][];
+            /** Title */
+            title?: string | null;
+        };
         /**
          * ReviewDecisionRequest
          * @description The user's decision on one open issue.
@@ -435,11 +529,73 @@ export interface components {
             title: string | null;
         };
         /**
+         * StaffChoiceRequest
+         * @description The user's answer for one staff.
+         */
+        StaffChoiceRequest: {
+            /**
+             * Is Skipped
+             * @default false
+             */
+            is_skipped: boolean;
+            /** Performers */
+            performers: components["schemas"]["PerformerChoiceRequest"][];
+            sharing?: components["schemas"]["StaffSharing"] | null;
+            /** Staff Number */
+            staff_number: number;
+        };
+        /**
+         * StaffSharing
+         * @description What the two singers of a shared staff become.
+         * @enum {string}
+         */
+        StaffSharing: "split" | "joint";
+        /**
          * SuggestedActionKind
          * @description What the user can do about an issue besides keeping it.
          * @enum {string}
          */
         SuggestedActionKind: "fix" | "retry_page";
+        /**
+         * SurveyPerformerResponse
+         * @description Who the survey found on a staff.
+         */
+        SurveyPerformerResponse: {
+            instrument: components["schemas"]["Instrument"] | null;
+            performer_kind: components["schemas"]["PerformerKind"];
+            voice_type: components["schemas"]["VoiceType"] | null;
+        };
+        /**
+         * SurveyResponse
+         * @description What the first look at the sheet found, to pre-fill the confirm step.
+         */
+        SurveyResponse: {
+            /** Composer */
+            composer: string | null;
+            /** Date Text */
+            date_text: string | null;
+            /** Has Lyrics */
+            has_lyrics: boolean;
+            lyrics_language: components["schemas"]["LyricsLanguage"] | null;
+            /** Staves */
+            staves: components["schemas"]["SurveyStaffResponse"][];
+            /** Title */
+            title: string | null;
+        };
+        /**
+         * SurveyStaffResponse
+         * @description One staff of the sheet's first system, as the survey saw it.
+         */
+        SurveyStaffResponse: {
+            /** Confidence */
+            confidence: number;
+            /** Performers */
+            performers: components["schemas"]["SurveyPerformerResponse"][];
+            /** Printed Label */
+            printed_label: string | null;
+            /** Staff Number */
+            staff_number: number;
+        };
         /** ValidationError */
         ValidationError: {
             /** Context */
@@ -453,6 +609,12 @@ export interface components {
             /** Error Type */
             type: string;
         };
+        /**
+         * VoiceType
+         * @description The four choir voice types.
+         * @enum {string}
+         */
+        VoiceType: "soprano" | "alto" | "tenor" | "bass";
     };
     responses: never;
     parameters: never;
@@ -729,6 +891,41 @@ export interface operations {
             };
         };
     };
+    confirm_reading_choice_api_v1_jobs__job_id__reading_choice_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReadingChoiceRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_review_state_api_v1_jobs__job_id__review_get: {
         parameters: {
             query?: never;
@@ -811,6 +1008,37 @@ export interface operations {
                 };
                 content: {
                     "application/vnd.recordare.musicxml+xml": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_survey_api_v1_jobs__job_id__survey_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurveyResponse"];
                 };
             };
             /** @description Validation Error */
