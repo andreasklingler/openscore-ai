@@ -1,0 +1,123 @@
+"""The sheet survey service: survey one page, reusing the stored answer when there is one.
+
+Job-independent, so the worker and the evaluation can share it. The caller chooses the page and
+decides what a survey that failed means for the sheet. See docs/spec/modules/survey.md.
+"""
+
+import logging
+from dataclasses import dataclass
+
+from sqlalchemy.orm import Session, sessionmaker
+
+from app.domain.content_hash import content_hash_of_bytes
+from app.domain.sheet_survey import SheetSurvey
+from app.domain.stored_surveys import SurveyAlreadyStoredError, SurveyCacheKey
+from app.llm.call_provenance import LlmCallProvenance
+from app.llm.client import LlmClient
+from app.llm.stage_call import StageAnswer
+from app.llm.survey.output_schema import SheetSurveyOutput
+from app.llm.survey.stage import PageSurveyRequest, run_survey_stage
+from app.llm.survey.stored_results import (
+    survey_answer_from_record,
+    survey_cache_key,
+    survey_record_from_answer,
+)
+from app.llm.survey.survey_conversion import sheet_survey_from_output
+from app.storage.stored_survey_repository import StoredSurveyRepository
+
+logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class PageSurveyResult:
+    """What surveying one page gave.
+
+    Attributes:
+        survey: What is on the page.
+        cache_key: The key the answer is stored under, so a job can refer to it.
+        provenance: The call that made the answer, with its tokens and duration, whether this
+            run made it or an earlier one.
+        from_stored_answer: Whether the answer came from the store instead of a new call.
+    """
+
+    survey: SheetSurvey
+    cache_key: SurveyCacheKey
+    provenance: LlmCallProvenance
+    from_stored_answer: bool
+
+
+class SheetSurveyService:
+    """Surveys pages with the AI and keeps the answers."""
+
+    def __init__(self, *, client: LlmClient, session_factory: sessionmaker[Session]) -> None:
+        """Survey with `client`; find and store answers through sessions from `session_factory`.
+
+        Each new answer is committed in its own transaction right after the call, so a paid
+        answer is kept whatever happens next.
+        """
+        self._client = client
+        self._session_factory = session_factory
+
+    async def survey_page(self, *, request: PageSurveyRequest) -> PageSurveyResult:
+        """Use the stored answer for this exact request, or ask the AI and store its answer.
+
+        A stored answer is free: it neither asks nor changes the budget.
+
+        Raises:
+            SheetBudgetExceededError: The budget had no tokens left before an attempt.
+            InvalidLlmOutputError: The last attempt's output, or the stored one, did not match
+                the schema.
+            LlmCallError: The call failed, after the retries when it was worth retrying.
+        """
+        cache_key = survey_cache_key(
+            image_hash=content_hash_of_bytes(request.page_image_png),
+            settings=request.settings,
+            provider=self._client.provider,
+        )
+        stored_answer = self._find_stored_answer(cache_key)
+        if stored_answer is None:
+            answer = await run_survey_stage(request=request, client=self._client)
+            self._store_answer(cache_key=cache_key, answer=answer)
+        else:
+            answer = stored_answer
+        from_stored_answer = stored_answer is not None
+        logger.info(
+            "Page surveyed job_id=%s page_number=%d from_stored_answer=%s",
+            request.job_id,
+            request.page_number,
+            from_stored_answer,
+        )
+        return PageSurveyResult(
+            survey=sheet_survey_from_output(output=answer.output),
+            cache_key=cache_key,
+            provenance=answer.provenance,
+            from_stored_answer=from_stored_answer,
+        )
+
+    def _find_stored_answer(
+        self, cache_key: SurveyCacheKey
+    ) -> StageAnswer[SheetSurveyOutput] | None:
+        """Return the stored answer for exactly this request, or None if there is none."""
+        with self._session_factory() as session:
+            record = StoredSurveyRepository(session=session).find_survey(cache_key)
+        if record is None:
+            return None
+        return survey_answer_from_record(record=record)
+
+    def _store_answer(
+        self, *, cache_key: SurveyCacheKey, answer: StageAnswer[SheetSurveyOutput]
+    ) -> None:
+        """Store a new answer in its own committed transaction.
+
+        If another run stored an answer under the same key first, that one is kept: both answer
+        the same request.
+        """
+        record = survey_record_from_answer(cache_key=cache_key, answer=answer)
+        with self._session_factory() as session:
+            try:
+                StoredSurveyRepository(session=session).save_survey(record)
+            except SurveyAlreadyStoredError:
+                session.rollback()
+                logger.info("Another run stored this survey first; it is kept")
+                return
+            session.commit()

@@ -251,3 +251,17 @@ def test_settings_read_an_empty_evaluation_directory_as_not_set(
     monkeypatch.setenv("OPENSCORE_EVALUATION_DIRECTORY", "")
 
     assert AppSettings().evaluation_directory is None
+
+
+def test_settings_survey_with_the_cheap_model_and_low_effort_by_default(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("OPENSCORE_SURVEY_MODEL", raising=False)
+    monkeypatch.delenv("OPENSCORE_SURVEY_TEMPERATURE", raising=False)
+    monkeypatch.delenv("OPENSCORE_SURVEY_REASONING_EFFORT", raising=False)
+
+    settings = AppSettings()
+
+    assert settings.survey_model == "gpt-6-luna"
+    assert settings.survey_temperature is None
+    assert settings.survey_reasoning_effort == "low"
