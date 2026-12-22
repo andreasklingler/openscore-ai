@@ -49,6 +49,10 @@ classDiagram
 
 `Event` is a union type: in v1 `Note | Rest`.
 
+`Chord` (v3) holds two or more `Note`s that start together and share one
+duration. Each note keeps its own id, pitch, tie and provenance; the chord has
+no id. It joins the `Event` union with package 63.
+
 ```mermaid
 classDiagram
     class Note {
@@ -107,7 +111,7 @@ Added for [v2](../roadmap/v2-several-parts.md) (WP43) and the
 | `Part.instrument` | `Instrument \| None` | what plays the part (list in `domain/score/instrument.py`, with `other`); `None` when unknown |
 | `Part.voice_line_types` | `VoiceLineType`s (voice number, `VoiceType`), empty by default | who sings each voice line of a joint part such as S/A (v3, WP65); such a part has no `voice_type` and no `instrument` |
 | `Provenance.system_number` | `int \| None`, from 1 | the system on the page, counted from the top; `None` in scores read before sheets were read by staff (before WP37) |
-| `Provenance.origin` | `ProvenanceOrigin`: `read` (default), `padded` | `padded` marks the empty measures that page conversion adds where a staff has fewer measures than the others in its system, and assembly where a system has no staff for a part |
+| `Provenance.origin` | `ProvenanceOrigin`: `read` (default), `padded`, `implied_by_layout` (v3) | `implied_by_layout` marks the full-measure rests of a part that a system leaves out (filled from package 70 on). `padded` marks the empty measures that page conversion adds where a staff has fewer measures than the others in its system, and assembly where a system has no staff for a part |
 
 A part has a voice type or an instrument, never both; the constructor rejects
 both. Nothing fills the two fields yet: the survey does from WP60 on.
@@ -163,11 +167,14 @@ keeper for WP06 (2026-12-20):
 - **Transactions.** The repository flushes but never commits. The caller
   passes the session and commits once, so WP17 saves version 1 together with
   `ready_for_review`, and WP20 saves a version together with its decision.
-- **Format version.** `CURRENT_SCORE_FORMAT_VERSION` (1) is in the JSON
+- **Format version.** `CURRENT_SCORE_FORMAT_VERSION` (2) is in the JSON
   (`format_version`) and in the `score_format_version` column.
   `stored_score_from_json` reads the JSON's version first and raises
-  `UnsupportedScoreFormatError` (a plain `ValueError`) for any other; named
-  upgrade functions plug in there.
+  `UnsupportedScoreFormatError` (a plain `ValueError`) for a version outside
+  `READABLE_SCORE_FORMAT_VERSIONS` (1 and 2). Format 2 added chords and
+  `implied_by_layout`, so format 1 JSON is valid format 2 JSON and needs no
+  upgrade; a format that does needs a named upgrade function there. Stored
+  score edits carry the same version and follow the same rule.
 - **Format rule (WP43).** A new field with a default that the JSON leaves
   out while it holds that default (Pydantic `exclude_if`) keeps
   `format_version`: v1 JSON reads back unchanged and scores that don't use

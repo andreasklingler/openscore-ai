@@ -11,8 +11,12 @@ Rules for changing the format:
 - A new optional field with a default (lyrics, directions) keeps the format version: old JSON
   still reads. The field is left out of the JSON while it holds its default (`exclude_if`), so
   scores that do not use it are stored exactly as before.
-- Any other change raises `CURRENT_SCORE_FORMAT_VERSION` and adds a named upgrade function
-  from the old format, called by `stored_score_from_json`.
+- Any other change raises `CURRENT_SCORE_FORMAT_VERSION`. An old format that is also valid in
+  the new one stays in `READABLE_SCORE_FORMAT_VERSIONS`; any other old format needs a named
+  upgrade function, called by `stored_score_from_json`.
+
+Format 2 added chords and the provenance origin `implied_by_layout`, so format 1 JSON is valid
+format 2 JSON and reads without an upgrade.
 """
 
 from typing import Annotated, Final, Literal
@@ -26,8 +30,14 @@ from app.domain.score.provenance import ProvenanceOrigin
 from app.domain.score.signatures import Clef
 from app.domain.score.voice_type import VoiceType
 
-CURRENT_SCORE_FORMAT_VERSION: Final = 1
-"""The format that `stored_score_from_score` writes and `stored_score_from_json` reads."""
+CURRENT_SCORE_FORMAT_VERSION: Final = 2
+"""The format that `stored_score_from_score` writes."""
+
+READABLE_SCORE_FORMAT_VERSIONS: Final = (1, CURRENT_SCORE_FORMAT_VERSION)
+"""The formats that `stored_score_from_json` reads."""
+
+type ReadableScoreFormatVersion = Literal[1, 2]
+"""`READABLE_SCORE_FORMAT_VERSIONS` as a type: change both together."""
 
 
 class UnsupportedScoreFormatError(ValueError):
@@ -146,6 +156,13 @@ class StoredRest(StoredModel):
     provenance: StoredProvenance
 
 
+class StoredChord(StoredModel):
+    """A stored `Chord`. Not in `StoredEvent` until `Chord` joins the `Event` union."""
+
+    kind: Literal["chord"] = "chord"
+    notes: tuple[StoredNote, ...]
+
+
 type StoredEvent = Annotated[StoredNote | StoredRest, Field(discriminator="kind")]
 
 
@@ -216,8 +233,8 @@ class StoredScore(StoredModel):
     """A whole `Score` as stored in the `score_versions` table.
 
     Attributes:
-        format_version: The stored format, always `CURRENT_SCORE_FORMAT_VERSION` here; older
-            formats are upgraded before they become a `StoredScore`.
+        format_version: The stored format, one of `READABLE_SCORE_FORMAT_VERSIONS`; new JSON
+            has `CURRENT_SCORE_FORMAT_VERSION`.
         title: The title, if known.
         composer: The composer, if known.
         date_text: The date as written, if known; came with v2, left out of the JSON while
@@ -225,7 +242,7 @@ class StoredScore(StoredModel):
         parts: The parts in order.
     """
 
-    format_version: Literal[1]  # change together with CURRENT_SCORE_FORMAT_VERSION
+    format_version: ReadableScoreFormatVersion
     title: str | None
     composer: str | None
     date_text: str | None = Field(default=None, exclude_if=_is_none)
@@ -254,10 +271,10 @@ def stored_score_from_json(json_text: str) -> StoredScore:
         pydantic.ValidationError: If the JSON does not match `StoredScore`.
     """
     stored_format = _StoredScoreFormat.model_validate_json(json_text)
-    if stored_format.format_version != CURRENT_SCORE_FORMAT_VERSION:
+    if stored_format.format_version not in READABLE_SCORE_FORMAT_VERSIONS:
         message = (
             f"stored score format {stored_format.format_version} is not supported, "
-            f"expected {CURRENT_SCORE_FORMAT_VERSION}"
+            f"expected one of {READABLE_SCORE_FORMAT_VERSIONS}"
         )
         raise UnsupportedScoreFormatError(message)
     return StoredScore.model_validate_json(json_text)

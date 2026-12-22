@@ -10,6 +10,9 @@ from app.domain.score.duration import Duration
 from app.domain.score.element_id import ElementId, require_valid_element_id
 from app.domain.score.pitch import Pitch
 from app.domain.score.provenance import Provenance
+from app.domain.validation import require_at_least, require_one_value, require_unique
+
+MINIMUM_NOTES_IN_A_CHORD = 2
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -56,6 +59,37 @@ class Rest:
     def __post_init__(self) -> None:
         """Check the element id format."""
         require_valid_element_id(self.element_id)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Chord:
+    """Several notes that start together on one stem and last equally long.
+
+    A chord has no element id of its own, because MusicXML only carries ids on notes and
+    measures: issues and fixes point at its notes. It is not part of `Event` yet.
+
+    Attributes:
+        notes: At least two notes, each with its own id, pitch, tie and provenance.
+    """
+
+    notes: tuple[Note, ...]
+
+    def __post_init__(self) -> None:
+        """Check the number of notes, their ids and that they share one duration."""
+        require_at_least(
+            field_name="number of notes in a chord",
+            value=len(self.notes),
+            minimum=MINIMUM_NOTES_IN_A_CHORD,
+        )
+        note_ids = [note.element_id for note in self.notes]
+        require_unique(field_name="element ids of chord notes", values=note_ids)
+        note_durations = [note.duration for note in self.notes]
+        require_one_value(field_name="durations of chord notes", values=note_durations)
+
+    @property
+    def duration(self) -> Duration:
+        """The written duration all notes of the chord share."""
+        return self.notes[0].duration
 
 
 type Event = Note | Rest

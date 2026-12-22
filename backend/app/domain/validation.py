@@ -64,6 +64,18 @@ def require_unique[T: Hashable](*, field_name: str, values: Sequence[T]) -> None
         raise InvalidDomainValueError(message)
 
 
+def require_one_value[T: Hashable](*, field_name: str, values: Sequence[T]) -> None:
+    """Raise `InvalidDomainValueError` if the values are not all the same.
+
+    Args:
+        field_name: Name of the checked field, used in the error message.
+        values: The values that must be equal.
+    """
+    if len(set(values)) > 1:
+        message = f"{field_name} must all be the same, got {list(values)}"
+        raise InvalidDomainValueError(message)
+
+
 def require_not_empty[T](*, field_name: str, values: Sequence[T]) -> None:
     """Raise `InvalidDomainValueError` if `values` is empty.
 

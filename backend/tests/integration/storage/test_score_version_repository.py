@@ -183,8 +183,8 @@ def test_stored_json_in_an_unknown_format_is_not_read(
     future_row = ScoreVersionRow(
         job_id=job_id,
         version=1,
-        score_format_version=2,
-        stored_score_json='{"format_version": 2}',
+        score_format_version=3,
+        stored_score_json='{"format_version": 3}',
         created_at=SAVED_AT,
     )
     session.add(future_row)

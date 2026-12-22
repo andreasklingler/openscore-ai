@@ -27,10 +27,12 @@ class ProvenanceOrigin(StrEnum):
         PADDED: Added to keep the measure columns aligned; nothing was read for it. Page
             conversion adds it where a staff has fewer measures than the others of its system,
             assembly where a system has no staff for a part.
+        IMPLIED_BY_LAYOUT: A rest for a part that a system leaves out; nothing was read for it.
     """
 
     READ = "read"
     PADDED = "padded"
+    IMPLIED_BY_LAYOUT = "implied_by_layout"
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

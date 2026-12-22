@@ -10,7 +10,7 @@ from typing import assert_never
 
 from app.domain.score.duration import Duration
 from app.domain.score.element_id import element_id_from_text
-from app.domain.score.events import Event, Note, Rest
+from app.domain.score.events import Chord, Event, Note, Rest
 from app.domain.score.measure import Measure, Voice
 from app.domain.score.pitch import Pitch
 from app.domain.score.provenance import (
@@ -28,6 +28,7 @@ from app.storage.stored_score import (
     CURRENT_SCORE_FORMAT_VERSION,
     StoredAlternativeReading,
     StoredBoundingBox,
+    StoredChord,
     StoredDuration,
     StoredKeySignature,
     StoredMeasure,
@@ -118,13 +119,7 @@ def _stored_voice_from_voice(voice: Voice) -> StoredVoice:
 def _stored_event_from_event(event: Event) -> StoredNote | StoredRest:
     match event:
         case Note():
-            return StoredNote(
-                element_id=event.element_id,
-                pitch=_stored_pitch_from_pitch(event.pitch),
-                duration=_stored_duration_from_duration(event.duration),
-                tied_to_next=event.tied_to_next,
-                provenance=_stored_provenance_from_provenance(event.provenance),
-            )
+            return _stored_note_from_note(event)
         case Rest():
             return StoredRest(
                 element_id=event.element_id,
@@ -134,6 +129,22 @@ def _stored_event_from_event(event: Event) -> StoredNote | StoredRest:
             )
         case _:
             assert_never(event)
+
+
+def _stored_note_from_note(note: Note) -> StoredNote:
+    return StoredNote(
+        element_id=note.element_id,
+        pitch=_stored_pitch_from_pitch(note.pitch),
+        duration=_stored_duration_from_duration(note.duration),
+        tied_to_next=note.tied_to_next,
+        provenance=_stored_provenance_from_provenance(note.provenance),
+    )
+
+
+def stored_chord_from_chord(chord: Chord) -> StoredChord:
+    """Convert a chord and its notes to their stored model."""
+    stored_notes = tuple(_stored_note_from_note(note) for note in chord.notes)
+    return StoredChord(notes=stored_notes)
 
 
 def _stored_pitch_from_pitch(pitch: Pitch) -> StoredPitch:
@@ -269,13 +280,7 @@ def _voice_from_stored_voice(stored_voice: StoredVoice) -> Voice:
 def _event_from_stored_event(stored_event: StoredNote | StoredRest) -> Event:
     match stored_event:
         case StoredNote():
-            return Note(
-                element_id=element_id_from_text(stored_event.element_id),
-                pitch=_pitch_from_stored_pitch(stored_event.pitch),
-                duration=_duration_from_stored_duration(stored_event.duration),
-                tied_to_next=stored_event.tied_to_next,
-                provenance=_provenance_from_stored_provenance(stored_event.provenance),
-            )
+            return _note_from_stored_note(stored_event)
         case StoredRest():
             return Rest(
                 element_id=element_id_from_text(stored_event.element_id),
@@ -285,6 +290,22 @@ def _event_from_stored_event(stored_event: StoredNote | StoredRest) -> Event:
             )
         case _:
             assert_never(stored_event)
+
+
+def _note_from_stored_note(stored_note: StoredNote) -> Note:
+    return Note(
+        element_id=element_id_from_text(stored_note.element_id),
+        pitch=_pitch_from_stored_pitch(stored_note.pitch),
+        duration=_duration_from_stored_duration(stored_note.duration),
+        tied_to_next=stored_note.tied_to_next,
+        provenance=_provenance_from_stored_provenance(stored_note.provenance),
+    )
+
+
+def chord_from_stored_chord(stored_chord: StoredChord) -> Chord:
+    """Convert a stored chord back to a domain chord, which checks its invariants."""
+    notes = tuple(_note_from_stored_note(stored_note) for stored_note in stored_chord.notes)
+    return Chord(notes=notes)
 
 
 def _pitch_from_stored_pitch(stored_pitch: StoredPitch) -> Pitch:

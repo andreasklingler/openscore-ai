@@ -21,6 +21,8 @@ from app.domain.score.element_id import element_id_from_text
 from app.domain.score.signatures import Clef
 from app.storage.stored_score import (
     CURRENT_SCORE_FORMAT_VERSION,
+    READABLE_SCORE_FORMAT_VERSIONS,
+    ReadableScoreFormatVersion,
     StoredEventReading,
     StoredKeySignature,
     StoredModel,
@@ -83,7 +85,7 @@ class StoredAcceptedEdits(StoredModel):
         edits: The edits, at least one.
     """
 
-    format_version: Literal[1]  # change together with CURRENT_SCORE_FORMAT_VERSION
+    format_version: ReadableScoreFormatVersion
     edits: tuple[StoredScoreEdit, ...] = Field(min_length=1)
 
 
@@ -103,10 +105,10 @@ def stored_accepted_edits_from_json(json_text: str) -> StoredAcceptedEdits:
         pydantic.ValidationError: If the JSON does not match `StoredAcceptedEdits`.
     """
     stored_format = _StoredEditsFormat.model_validate_json(json_text)
-    if stored_format.format_version != CURRENT_SCORE_FORMAT_VERSION:
+    if stored_format.format_version not in READABLE_SCORE_FORMAT_VERSIONS:
         message = (
             f"stored edits format {stored_format.format_version} is not supported, "
-            f"expected {CURRENT_SCORE_FORMAT_VERSION}"
+            f"expected one of {READABLE_SCORE_FORMAT_VERSIONS}"
         )
         raise UnsupportedScoreFormatError(message)
     return StoredAcceptedEdits.model_validate_json(json_text)
