@@ -152,7 +152,10 @@ class PageRow(TableBase):
 
 
 class JobAiUsageRow(TableBase):
-    """A row of `job_ai_usage`, see `app.domain.jobs.ai_usage.ModelTokenUsage`."""
+    """A row of `job_ai_usage`, see `app.domain.jobs.ai_usage.ModelTokenUsage`.
+
+    One row holds one job and model.
+    """
 
     __tablename__ = "job_ai_usage"
 

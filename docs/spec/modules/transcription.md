@@ -17,7 +17,7 @@ flowchart TD
     stagecall[Stage call: retries and budget<br/>llm/stage_call.py]
     client[LLM client interface<br/>llm/client.py]
     openai[OpenAI provider<br/>llm/providers/]
-    assembly[Page assembly<br/>domain/assembly/voice_assembly.py,<br/>assembly.py]
+    assembly[Page assembly<br/>domain/assembly/voice_assembly.py,<br/>part_assembly.py]
 
     caller[Worker or<br/>evaluation runner]
 
