@@ -101,7 +101,7 @@ classDiagram
 | Uploaded file | `UploadedDocument` | Pydantic (boundary) |
 | Job | `Job` with `JobState` and `PageStatus` (StrEnums) | dataclass |
 | Page image | `PageImage` | dataclass |
-| AI output for one page | `VoicedPageOutput` | Pydantic (validates AI output) |
+| AI output for one page | `MarkedPageOutput` | Pydantic (validates AI output) |
 | Stored AI result | `StoredTranscription` (output plus provenance) | dataclass |
 | Layout of a page | `PageLayout` | dataclass |
 | One page, internal | `MultiStaffPage` | dataclass |
@@ -111,7 +111,7 @@ classDiagram
 
 Named conversions, each tested:
 
-- `multi_staff_page_from_voiced_output`: AI output to internal page model
+- `multi_staff_page_from_marked_output`: AI output to internal page model
 - `assemble_score_from_voiced_pages`: pages to one `Score`
 - `review_decision_from_request`: API input to domain decision
 - `apply_suggested_fix`: `Score` plus fix to a new `Score`

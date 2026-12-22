@@ -37,7 +37,7 @@ from tests.scripted_llm_client import (
 )
 
 STARTED_AT = datetime(2026, 12, 21, 18, 4, 5, tzinfo=UTC)
-REPORT_FILE_NAME = "2026-12-21T18-04-05-gpt-6.2-sol-transcription-v4.json"
+REPORT_FILE_NAME = "2026-12-21T18-04-05-gpt-6.2-sol-transcription-v5.json"
 
 # The note of `sample_one_note_page`, the scripted client's default answer: one quarter F#4.
 ONE_NOTE_ANSWER_KEY = b"""<?xml version="1.0" encoding="UTF-8"?>
@@ -380,7 +380,7 @@ async def test_the_report_names_effort_temperature_and_price_of_the_setup(
     assert run_info.model_price == price
     assert run_result.report.totals.reading.cost_per_page_usd is not None
     assert (
-        run_result.report_path.name == "2026-12-21T18-04-05-gpt-6.2-sol-low-transcription-v4.json"
+        run_result.report_path.name == "2026-12-21T18-04-05-gpt-6.2-sol-low-transcription-v5.json"
     )
 
 

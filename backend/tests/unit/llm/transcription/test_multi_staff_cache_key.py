@@ -35,8 +35,8 @@ def test_key_holds_image_settings_prompt_schema_and_layout_hint() -> None:
         provider="openai",
         model="gpt-test",
         temperature=None,
-        prompt_version="transcription/v4",
-        schema_version=4,
+        prompt_version="transcription/v5",
+        schema_version=5,
         reasoning_effort="low",
         layout_hint_hash=voiced_layout_hint_hash(page_layout=page_layout),
     )

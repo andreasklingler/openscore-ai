@@ -7,15 +7,12 @@ part's voice type, or else the one its name stands for (`Soprano`, `Alt`, `T.`).
 """
 
 from dataclasses import dataclass
-from fractions import Fraction
 
 from app.domain.review.issue_id import issue_id_for_element
 from app.domain.review.issues import IssueLevel, ReviewIssue
 from app.domain.review.rule_checks.check_context import CheckContext, PartViews
 from app.domain.review.rule_checks.descriptions import describe_pitch
-from app.domain.score.directions import ClefChange
 from app.domain.score.events import Note, notes_of_event
-from app.domain.score.measure import Measure
 from app.domain.score.part_voice_types import voice_type_of_voice_line
 from app.domain.score.score import Part
 from app.domain.score.signatures import Clef
@@ -24,6 +21,7 @@ from app.domain.score.staff_position import (
     ledger_lines_outside_staff,
     staff_position,
 )
+from app.domain.score.views.clef_in_force import measure_clefs
 from app.domain.score.views.timed_events import TimedEvent
 from app.domain.score.voice_type import (
     USUAL_VOICE_RANGES,
@@ -117,15 +115,13 @@ def _notes_of_part(part_views: PartViews) -> list[_NoteOnStaff]:
             signatures = part_views.signatures_per_measure[voice_in_measure.measure_index]
             starting_clef = signatures.clef_on_staff(voice_in_measure.staff_number)
             measure = part_views.part.measures[voice_in_measure.measure_index]
-            clef_changes = _clef_changes_on_staff(
-                measure=measure, staff_number=voice_in_measure.staff_number
+            clefs = measure_clefs(
+                measure=measure,
+                staff_number=voice_in_measure.staff_number,
+                starting_clef=starting_clef,
             )
             for timed_event in voice_in_measure.events:
-                clef = _clef_at(
-                    offset=timed_event.position.offset,
-                    starting_clef=starting_clef,
-                    clef_changes=clef_changes,
-                )
+                clef = clefs.clef_at(timed_event.position.offset)
                 notes_on_staff.extend(
                     _NoteOnStaff(
                         timed_note=timed_event,
@@ -136,27 +132,6 @@ def _notes_of_part(part_views: PartViews) -> list[_NoteOnStaff]:
                     for note in notes_of_event(timed_event.event)
                 )
     return notes_on_staff
-
-
-def _clef_changes_on_staff(*, measure: Measure, staff_number: int) -> list[ClefChange]:
-    """The clef changes inside a measure on one staff, in time order."""
-    clef_changes = [
-        direction
-        for direction in measure.directions
-        if isinstance(direction, ClefChange) and direction.place.staff_number == staff_number
-    ]
-    return sorted(clef_changes, key=lambda change: change.place.offset)
-
-
-def _clef_at(
-    *, offset: Fraction, starting_clef: Clef | None, clef_changes: list[ClefChange]
-) -> Clef | None:
-    """The clef in force at a time within a measure."""
-    clef = starting_clef
-    for clef_change in clef_changes:
-        if clef_change.place.offset <= offset:
-            clef = clef_change.clef
-    return clef
 
 
 def _ledger_line_findings(*, note_on_staff: _NoteOnStaff, max_ledger_lines: int) -> tuple[str, ...]:

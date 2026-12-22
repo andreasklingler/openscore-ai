@@ -9,6 +9,7 @@ from app.llm.errors import LlmCallError
 from app.llm.survey.output_schema import SURVEY_SCHEMA_NAME
 from tests.unit.llm.survey.sample_outputs import sample_survey_output
 from tests.unit.llm.transcription.sample_voiced_outputs import (
+    as_marked_output,
     sample_one_note_voiced_page,
     sample_voiced_page_output,
 )
@@ -21,14 +22,16 @@ type ScriptedOutcome = LlmResponse | LlmCallError
 
 def one_note_page_response() -> LlmResponse:
     """A valid answer: one measure with one note."""
-    return LlmResponse(output_text=json.dumps(sample_one_note_voiced_page()), usage=SCRIPTED_USAGE)
+    return LlmResponse(
+        output_text=json.dumps(as_marked_output(sample_one_note_voiced_page())),
+        usage=SCRIPTED_USAGE,
+    )
 
 
 def empty_page_response() -> LlmResponse:
     """A valid answer for a page without music: no measures."""
-    return LlmResponse(
-        output_text=json.dumps(sample_voiced_page_output(measures=[])), usage=SCRIPTED_USAGE
-    )
+    page_output = as_marked_output(sample_voiced_page_output(measures=[]))
+    return LlmResponse(output_text=json.dumps(page_output), usage=SCRIPTED_USAGE)
 
 
 def empty_survey_response() -> LlmResponse:

@@ -19,11 +19,11 @@ from app.llm.stage_call import (
     run_stage_call,
     validated_output_from_text,
 )
+from app.llm.transcription.marked_output_schema import MARKED_SCHEMA_VERSION, MarkedPageOutput
+from app.llm.transcription.marked_page_conversion import require_marked_output_converts
+from app.llm.transcription.marked_request import marked_llm_request_for_page
 from app.llm.transcription.page_conversion import UnconvertibleAiOutputError
 from app.llm.transcription.page_request import PageTranscriptionRequest
-from app.llm.transcription.voiced_output_schema import VOICED_SCHEMA_VERSION, VoicedPageOutput
-from app.llm.transcription.voiced_page_conversion import require_voiced_output_converts
-from app.llm.transcription.voiced_request import voiced_llm_request_for_page
 
 logger = logging.getLogger(__name__)
 
@@ -43,7 +43,7 @@ class StoredTranscription:
         provenance: The call that produced the output.
     """
 
-    output: VoicedPageOutput
+    output: MarkedPageOutput
     schema_version: int
     provenance: LlmCallProvenance
 
@@ -60,7 +60,7 @@ async def run_transcription_stage(
         LlmCallError: Any other failed call, for example a refusal, raised at once.
     """
     stage_call = StageCall(
-        llm_request=voiced_llm_request_for_page(page_request=request),
+        llm_request=marked_llm_request_for_page(page_request=request),
         read_output=page_output_from_text,
         retry_limits=RetryLimits(
             max_attempts=request.settings.max_attempts,
@@ -76,12 +76,12 @@ async def run_transcription_stage(
     answer = await run_stage_call(stage_call=stage_call, client=client)
     return StoredTranscription(
         output=answer.output,
-        schema_version=VOICED_SCHEMA_VERSION,
+        schema_version=MARKED_SCHEMA_VERSION,
         provenance=answer.provenance,
     )
 
 
-def page_output_from_text(output_text: str) -> VoicedPageOutput:
+def page_output_from_text(output_text: str) -> MarkedPageOutput:
     """Validate the raw JSON output against the page schema and the score model.
 
     An output the score model rejects counts as invalid output too, so the stage retries it
@@ -91,9 +91,9 @@ def page_output_from_text(output_text: str) -> VoicedPageOutput:
         InvalidLlmOutputError: The text is not JSON, does not match the schema, or does not
             convert into a page of the score model.
     """
-    output = validated_output_from_text(output_text=output_text, output_model=VoicedPageOutput)
+    output = validated_output_from_text(output_text=output_text, output_model=MarkedPageOutput)
     try:
-        require_voiced_output_converts(output)
+        require_marked_output_converts(output)
     except UnconvertibleAiOutputError as error:
         logger.warning("AI output does not convert: %s", error)
         raise InvalidLlmOutputError(message="The AI output does not fit the score model.") from None

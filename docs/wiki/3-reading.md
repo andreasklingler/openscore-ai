@@ -50,11 +50,11 @@ flowchart TD
 | Part | Code |
 |---|---|
 | Retry loop | [`run_stage_call`](../../backend/app/llm/stage_call.py), shared with the sheet survey; called by [`run_transcription_stage`](../../backend/app/llm/transcription/stage.py) |
-| Request: prompt, layout hint, image, schema | [`voiced_llm_request_for_page`](../../backend/app/llm/transcription/voiced_request.py) |
-| Prompt | [transcription/v4](../../backend/app/llm/prompts/transcription/v4.md), loaded by [`load_prompt_instructions`](../../backend/app/llm/prompt_files.py) |
+| Request: prompt, layout hint, image, schema | [`marked_llm_request_for_page`](../../backend/app/llm/transcription/marked_request.py) |
+| Prompt | [transcription/v5](../../backend/app/llm/prompts/transcription/v5.md), loaded by [`load_prompt_instructions`](../../backend/app/llm/prompt_files.py) |
 | Layout hint text | [`voiced_layout_hint_from_page_layout`](../../backend/app/llm/transcription/page_layout_hint.py) |
 | Your confirmed staves, if you skipped one | [`reading_choice_hint`](../../backend/app/llm/transcription/reading_choice_hint.py) with [choice-v1](../../backend/app/llm/prompts/transcription/choice-v1.md) |
-| Required answer shape | [`VoicedPageOutput`](../../backend/app/llm/transcription/voiced_output_schema.py) |
+| Required answer shape | [`MarkedPageOutput`](../../backend/app/llm/transcription/marked_output_schema.py) |
 | Validation | [`page_output_from_text`](../../backend/app/llm/transcription/stage.py): the schema, then whether it converts into the score model |
 | Provider interface | [`LlmClient`](../../backend/app/llm/client.py), [`LlmRequest`](../../backend/app/llm/client.py) |
 | OpenAI | [`OpenAiLlmClient`](../../backend/app/llm/providers/openai_provider.py), the only module that imports the SDK |

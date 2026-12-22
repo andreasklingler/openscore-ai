@@ -193,6 +193,7 @@ Views derived from a score: computed on demand, never stored, so they cannot dis
 | Module | What it does |
 |---|---|
 | [effective_signatures.py](../../backend/app/domain/score/views/effective_signatures.py) | The time signature, key signature and clefs in force at each measure of a part. |
+| [clef_in_force.py](../../backend/app/domain/score/views/clef_in_force.py) | The clef at a time within a measure, after the clef changes inside it. |
 | [timed_events.py](../../backend/app/domain/score/views/timed_events.py) | Every event of a part placed in time, grouped by voice line and measure. |
 
 ## [app/evaluation](../../backend/app/evaluation)
@@ -291,6 +292,7 @@ The transcription stage: one page image in, validated AI output for that page ou
 |---|---|
 | [marked_page_conversion.py](../../backend/app/llm/transcription/marked_page_conversion.py) | Turn the AI output with marks into a page, not used by the app yet. |
 | [marked_output_schema.py](../../backend/app/llm/transcription/marked_output_schema.py) | What the AI returns for one page with its marks: schema version 5, not used by the app yet. |
+| [marked_request.py](../../backend/app/llm/transcription/marked_request.py) | Build the AI call that reads a page with its marks: prompt v5 and schema 5. |
 | [measure_column_layout.py](../../backend/app/llm/transcription/measure_column_layout.py) | Lay out the staves of one page in measure columns: the part every output schema shares. |
 | [output_schema.py](../../backend/app/llm/transcription/output_schema.py) | What the AI returns for one measure: its signatures, clef, notes and rests. |
 | [page_conversion.py](../../backend/app/llm/transcription/page_conversion.py) | Turn the AI's measures, notes and rests into those of the score model. |

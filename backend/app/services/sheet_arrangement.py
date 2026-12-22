@@ -32,8 +32,11 @@ from app.domain.sheet.pages import FailedPage, MultiStaffPage
 from app.domain.sheet.reading_choice import ReadingChoice
 from app.domain.sheet.reading_choice_application import choice_for_reading
 from app.domain.sheet.sheet_survey import SheetSurvey
-from app.llm.transcription.voiced_output_schema import VoicedPageOutput
-from app.llm.transcription.voiced_page_conversion import multi_staff_page_from_voiced_output
+from app.llm.transcription.marked_output_schema import MarkedPageOutput
+from app.llm.transcription.marked_page_conversion import (
+    multi_staff_page_from_marked_output,
+    voiced_output_of,
+)
 from app.llm.transcription.voiced_staff_readings import staff_readings_from_output
 
 
@@ -49,7 +52,7 @@ class ReadSheetPage:
     """
 
     page_number: int
-    output: VoicedPageOutput = field(repr=False)
+    output: MarkedPageOutput = field(repr=False)
     page_layout: PageLayout | None
 
 
@@ -62,7 +65,9 @@ def staff_readings_of_pages(
         for page in pages
         if isinstance(page, ReadSheetPage)
         for reading in staff_readings_from_output(
-            output=page.output, page_number=page.page_number, page_layout=page.page_layout
+            output=voiced_output_of(page.output),
+            page_number=page.page_number,
+            page_layout=page.page_layout,
         )
     )
 
@@ -155,7 +160,7 @@ def converted_pages(
 def _converted_page(page: ReadSheetPage | FailedPage) -> MultiStaffPage | FailedPage:
     match page:
         case ReadSheetPage():
-            return multi_staff_page_from_voiced_output(
+            return multi_staff_page_from_marked_output(
                 output=page.output, page_number=page.page_number
             )
         case FailedPage():
