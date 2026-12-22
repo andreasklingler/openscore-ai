@@ -389,6 +389,25 @@ model must fill exactly these:
 - Without a layout, or with one that has no system, there is no hint and the
   model finds the systems and staves itself.
 
+### Prompt v4: two voices per staff
+
+`llm/prompts/transcription/v4.md` goes with schema version 4 and is not used by
+the app until the v3 switch (WP72). `voiced_llm_request_for_page`
+(`llm/transcription/voiced_request.py`) builds the call. On top of v3 it asks:
+
+- for both voices of a staff, told apart by stem direction (up: voice 1, down:
+  voice 2), each filling its measure;
+- to write a note that both voices share (one head with two stems, or a shared
+  note in a measure otherwise written in two voices) into both voices;
+- on a staff for two singers, to read two heads on one stem as one note for
+  each voice, not as a chord. A staff is for two singers when it is written in
+  two voices and no piano or organ is named for it;
+- for chords where one voice has several heads on one stem.
+
+Its layout hint also names braced staves:
+`- System 1: 3 staves, staves 2 to 3 joined by a brace`
+(`voiced_layout_hint_from_page_layout`).
+
 ## What is stored
 
 `StoredTranscription`: the validated `MultiStaffPageOutput`, its schema
