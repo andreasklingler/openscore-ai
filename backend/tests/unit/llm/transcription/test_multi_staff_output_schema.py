@@ -10,7 +10,7 @@ from tests.unit.llm.transcription.sample_outputs import (
     sample_multi_staff_page_output,
     sample_note_output,
     sample_staff_output,
-    validated_multi_staff,
+    validated,
 )
 from tests.unit.llm.transcription.strict_mode import strict_mode_problems
 
@@ -24,13 +24,13 @@ def test_two_systems_of_two_staves_are_accepted() -> None:
         sample_staff_output(system_number=2, staff_number=2, measures=[measure]),
     ]
 
-    output = validated_multi_staff(sample_multi_staff_page_output(staves=staves))
+    output = validated(sample_multi_staff_page_output(staves=staves))
 
     assert len(output.staves) == 4
 
 
 def test_page_without_staves_is_accepted() -> None:
-    output = validated_multi_staff(sample_multi_staff_page_output(staves=[]))
+    output = validated(sample_multi_staff_page_output(staves=[]))
 
     assert output.staves == ()
 
@@ -42,7 +42,7 @@ def test_staves_in_any_order_are_accepted() -> None:
         sample_staff_output(system_number=1, staff_number=1, measures=[]),
     ]
 
-    output = validated_multi_staff(sample_multi_staff_page_output(staves=staves))
+    output = validated(sample_multi_staff_page_output(staves=staves))
 
     assert len(output.staves) == 3
 
@@ -55,7 +55,7 @@ def test_metadata_and_part_label_are_read() -> None:
     page["composer"] = "J. Haydn"
     page["date_text"] = "1782"
 
-    output = validated_multi_staff(page)
+    output = validated(page)
 
     assert (output.title, output.composer, output.date_text) == ("Kyrie", "J. Haydn", "1782")
     assert output.staves[0].part_label == "Sopran"
@@ -68,7 +68,7 @@ def test_staff_listed_twice_is_rejected() -> None:
     ]
 
     with pytest.raises(ValidationError, match="staff numbers of system 1"):
-        validated_multi_staff(sample_multi_staff_page_output(staves=staves))
+        validated(sample_multi_staff_page_output(staves=staves))
 
 
 def test_skipped_system_is_rejected() -> None:
@@ -78,7 +78,7 @@ def test_skipped_system_is_rejected() -> None:
     ]
 
     with pytest.raises(ValidationError, match="system numbers"):
-        validated_multi_staff(sample_multi_staff_page_output(staves=staves))
+        validated(sample_multi_staff_page_output(staves=staves))
 
 
 def test_skipped_staff_in_a_system_is_rejected() -> None:
@@ -88,7 +88,7 @@ def test_skipped_staff_in_a_system_is_rejected() -> None:
     ]
 
     with pytest.raises(ValidationError, match="staff numbers of system 1"):
-        validated_multi_staff(sample_multi_staff_page_output(staves=staves))
+        validated(sample_multi_staff_page_output(staves=staves))
 
 
 @pytest.mark.parametrize("field_name", ["system_number", "staff_number"])
@@ -97,7 +97,7 @@ def test_numbers_below_one_are_rejected(field_name: str) -> None:
     staff[field_name] = 0
 
     with pytest.raises(ValidationError, match=field_name):
-        validated_multi_staff(sample_multi_staff_page_output(staves=[staff]))
+        validated(sample_multi_staff_page_output(staves=[staff]))
 
 
 def test_missing_metadata_field_is_rejected() -> None:

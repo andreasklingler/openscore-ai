@@ -1,7 +1,9 @@
-"""What the AI returns for one page: compact JSON, validated by Pydantic.
+"""What the AI returns for one measure: its signatures, clef, notes and rests.
 
-See the output schema in docs/spec/modules/transcription.md. The JSON schema sent to the
-provider is generated from these models, so it must stay compatible with OpenAI's strict
+`multi_staff_output_schema.py` groups the measures by staff into the answer for a page, and
+holds the schema version: any change to the models here needs a new one. See the output schema
+in docs/spec/modules/transcription.md. The JSON schema sent to the provider is generated from
+these models, so it must stay compatible with OpenAI's strict
 structured output: every object forbids extra properties, every field is required (optional
 values are nullable instead of having a default), and unions are plain `anyOf` with a `kind`
 field, not a discriminated `oneOf`.
@@ -16,17 +18,7 @@ from pydantic import Field, model_validator
 
 from app.domain.score.duration import ALLOWED_DOTS, NoteValue
 from app.domain.score.signatures import ALLOWED_FIFTHS, MINIMUM_BEATS, Clef
-from app.llm.client import JsonSchema
 from app.llm.output_model import OutputModel
-
-PAGE_TRANSCRIPTION_SCHEMA_VERSION = 2
-"""Version of this schema. Attached when storing, part of the stored-result key, never asked
-from the AI. Any change to the models below needs a new version. Schema version 3
-(`multi_staff_output_schema.py`) reuses `MeasureOutput` and what it holds, so a change to those
-needs a new version of both."""
-
-PAGE_TRANSCRIPTION_SCHEMA_NAME = "page_transcription"
-"""The name the provider shows for the schema."""
 
 PITCH_TEXT_PATTERN = re.compile(r"^([A-G])(##|#|bb|b)?([0-9])$")
 """A sounding pitch like `F#4` or `Bb3`: letter, optional accidental, octave 0 to 9.
@@ -176,15 +168,3 @@ class MeasureOutput(OutputModel):
             case _:
                 message = "a multi-measure rest must hold exactly one full-measure rest"
                 raise ValueError(message)
-
-
-class PageTranscriptionOutput(OutputModel):
-    """All measures on the page in reading order: top system first, left to right."""
-
-    measures: tuple[MeasureOutput, ...]
-
-
-def page_transcription_json_schema() -> JsonSchema:
-    """Return the JSON schema of `PageTranscriptionOutput`, as sent to the provider."""
-    # Pydantic types the schema as `dict[str, Any]`, but it only emits JSON values.
-    return PageTranscriptionOutput.model_json_schema()

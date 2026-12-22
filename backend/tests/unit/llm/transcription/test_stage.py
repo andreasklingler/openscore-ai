@@ -25,10 +25,10 @@ from app.llm.errors import (
     SheetBudgetExceededError,
     TransientLlmError,
 )
-from app.llm.transcription.output_schema import (
-    PAGE_TRANSCRIPTION_SCHEMA_NAME,
-    PAGE_TRANSCRIPTION_SCHEMA_VERSION,
-    page_transcription_json_schema,
+from app.llm.transcription.multi_staff_output_schema import (
+    MULTI_STAFF_SCHEMA_NAME,
+    MULTI_STAFF_SCHEMA_VERSION,
+    multi_staff_page_json_schema,
 )
 from app.llm.transcription.page_conversion import UnconvertibleAiOutputError
 from app.llm.transcription.settings import TranscriptionSettings
@@ -46,7 +46,7 @@ JOB_ID = JobId(UUID("12345678-1234-5678-1234-567812345678"))
 PAGE_IMAGE_PNG = b"page image png"
 VALID_OUTPUT_TEXT = json.dumps(sample_one_note_page())
 SHEET_CONTENT_PITCH = "Gb7"
-INVALID_OUTPUT_TEXT = json.dumps({"measures": [{"pitch": SHEET_CONTENT_PITCH}]})
+INVALID_OUTPUT_TEXT = json.dumps({"staves": [{"pitch": SHEET_CONTENT_PITCH}]})
 USAGE = LlmTokenUsage(input_tokens=100, output_tokens=50)
 
 type ScriptedOutcome = LlmResponse | LlmCallError
@@ -103,6 +103,7 @@ def page_request(
         page_image_png=PAGE_IMAGE_PNG,
         settings=settings,
         budget=budget,
+        page_layout=None,
     )
 
 
@@ -116,8 +117,8 @@ async def test_valid_output_is_returned_with_schema_version() -> None:
 
     stored = await run_transcription_stage(request=request, client=client)
 
-    assert len(stored.output.measures) == 1
-    assert stored.schema_version == PAGE_TRANSCRIPTION_SCHEMA_VERSION
+    assert len(stored.output.staves[0].measures) == 1
+    assert stored.schema_version == MULTI_STAFF_SCHEMA_VERSION
 
 
 async def test_provenance_records_provider_model_prompt_and_tokens() -> None:
@@ -129,7 +130,7 @@ async def test_provenance_records_provider_model_prompt_and_tokens() -> None:
     provenance = stored.provenance
     assert provenance.provider is LlmProvider.OPENAI
     assert provenance.model == "gpt-test"
-    assert provenance.prompt_version == PromptVersion("transcription/v2")
+    assert provenance.prompt_version == PromptVersion("transcription/v3")
     assert provenance.input_tokens == 100
     assert provenance.output_tokens == 50
     assert provenance.timestamp.tzinfo is UTC
@@ -148,8 +149,8 @@ async def test_request_carries_prompt_schema_image_and_settings() -> None:
     assert sent_request.timeout_seconds == 60
     assert sent_request.page_image.media_type is ImageMediaType.PNG
     assert sent_request.page_image.data == PAGE_IMAGE_PNG
-    assert sent_request.output_schema_name == PAGE_TRANSCRIPTION_SCHEMA_NAME
-    assert sent_request.output_json_schema == page_transcription_json_schema()
+    assert sent_request.output_schema_name == MULTI_STAFF_SCHEMA_NAME
+    assert sent_request.output_json_schema == multi_staff_page_json_schema()
     assert "handwritten sheet music" in sent_request.instructions
 
 
@@ -170,7 +171,7 @@ async def test_transient_error_is_retried() -> None:
     stored = await run_transcription_stage(request=request, client=client)
 
     assert len(client.requests) == 2
-    assert len(stored.output.measures) == 1
+    assert len(stored.output.staves[0].measures) == 1
 
 
 async def test_invalid_output_is_retried() -> None:
@@ -180,7 +181,7 @@ async def test_invalid_output_is_retried() -> None:
     stored = await run_transcription_stage(request=request, client=client)
 
     assert len(client.requests) == 2
-    assert len(stored.output.measures) == 1
+    assert len(stored.output.staves[0].measures) == 1
 
 
 async def test_transient_error_on_the_last_attempt_is_raised() -> None:
@@ -341,6 +342,7 @@ def test_page_request_rejects_page_number_zero() -> None:
             page_image_png=PAGE_IMAGE_PNG,
             settings=stage_settings(),
             budget=roomy_budget(),
+            page_layout=None,
         )
 
 
@@ -371,7 +373,8 @@ async def test_output_the_score_model_rejects_is_retried_as_invalid_output(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(
-        "app.llm.transcription.stage.require_ai_output_converts", ScoreModelRejectsFirstOutput()
+        "app.llm.transcription.stage.require_multi_staff_output_converts",
+        ScoreModelRejectsFirstOutput(),
     )
     client = ScriptedLlmClient(outcomes=[valid_response(), valid_response()])
     request = page_request(budget=roomy_budget(), settings=stage_settings())
@@ -379,14 +382,15 @@ async def test_output_the_score_model_rejects_is_retried_as_invalid_output(
     stored = await run_transcription_stage(request=request, client=client)
 
     assert len(client.requests) == 2
-    assert len(stored.output.measures) == 1
+    assert len(stored.output.staves[0].measures) == 1
 
 
 async def test_output_the_score_model_rejects_on_the_last_attempt_is_invalid_output(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(
-        "app.llm.transcription.stage.require_ai_output_converts", ScoreModelRejectsFirstOutput()
+        "app.llm.transcription.stage.require_multi_staff_output_converts",
+        ScoreModelRejectsFirstOutput(),
     )
     client = ScriptedLlmClient(outcomes=[valid_response()])
     request = page_request(budget=roomy_budget(), settings=stage_settings(max_attempts=1))

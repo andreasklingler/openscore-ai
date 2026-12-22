@@ -82,7 +82,7 @@ the image hashes, which would make stored AI results miss and cost new calls.
 ```mermaid
 flowchart TD
     poll[Every 2 seconds:<br/>claim work]
-    prepare[preparing:<br/>render pages]
+    prepare[preparing:<br/>render pages, find layouts]
     read[transcribing:<br/>read up to 3 pages at once]
     assemble[Assemble, save version 1,<br/>set ready_for_review]
     retry[Page retry:<br/>read page, re-assemble,<br/>replay accepted edits]
@@ -133,6 +133,8 @@ flowchart TD
 
 - `page_images_from_pdf(pdf_bytes, settings)` renders each page with
   pypdfium2, turns it to grayscale and crops white margins.
+- `find_page_layout(page_image)` finds the systems, staves and bar lines on each
+  image; the worker stores them with the page ([layout module](layout.md)).
 - No straightening in v1: input is real scans. We add it only if the
   evaluation set shows it helps.
 

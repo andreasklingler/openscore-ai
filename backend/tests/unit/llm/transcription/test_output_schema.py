@@ -6,12 +6,14 @@ from pydantic import JsonValue, ValidationError
 
 from app.domain.score.duration import NoteValue
 from app.domain.score.signatures import ALLOWED_BEAT_UNITS, Clef
+from app.llm.transcription.multi_staff_output_schema import (
+    MultiStaffPageOutput,
+    multi_staff_page_json_schema,
+)
 from app.llm.transcription.output_schema import (
     BeatUnit,
     NoteOutput,
-    PageTranscriptionOutput,
     RestOutput,
-    page_transcription_json_schema,
 )
 from tests.unit.llm.transcription.sample_outputs import (
     JsonObject,
@@ -40,7 +42,7 @@ def page_with_measure_field(*, field_name: str, value: JsonValue) -> dict[str, J
 def test_valid_page_output_is_accepted() -> None:
     output = validated(sample_one_note_page())
 
-    event = output.measures[0].events[0]
+    event = output.staves[0].measures[0].events[0]
     assert isinstance(event, NoteOutput)
     assert event.pitch == "F#4"
     assert event.note_value is NoteValue.QUARTER
@@ -49,13 +51,13 @@ def test_valid_page_output_is_accepted() -> None:
 def test_page_without_measures_is_accepted() -> None:
     output = validated(sample_page_output(measures=[]))
 
-    assert output.measures == ()
+    assert output.staves[0].measures == ()
 
 
 def test_kind_rest_is_read_as_rest() -> None:
     output = validated(page_with_event(sample_rest_output()))
 
-    assert isinstance(output.measures[0].events[0], RestOutput)
+    assert isinstance(output.staves[0].measures[0].events[0], RestOutput)
 
 
 def test_rest_with_a_pitch_is_rejected() -> None:
@@ -81,7 +83,7 @@ def test_pitch_texts_with_accidentals_and_octaves_are_accepted(pitch: str) -> No
 
     output = validated(page_with_event(note))
 
-    assert isinstance(output.measures[0].events[0], NoteOutput)
+    assert isinstance(output.staves[0].measures[0].events[0], NoteOutput)
 
 
 @pytest.mark.parametrize("pitch", ["H4", "F#", "F#10", "f#4", "F###4", "F x4", " F4"])
@@ -149,7 +151,7 @@ def test_note_alternative_of_a_rest_is_accepted() -> None:
 
     output = validated(page_with_event(rest))
 
-    assert len(output.measures[0].events[0].alternatives) == 1
+    assert len(output.staves[0].measures[0].events[0].alternatives) == 1
 
 
 def test_alternative_with_a_box_is_rejected() -> None:
@@ -178,8 +180,8 @@ def test_printed_signatures_and_clef_are_accepted() -> None:
 
     output = validated(sample_page_output(measures=[measure]))
 
-    assert output.measures[0].printed_number == "12a"
-    assert output.measures[0].clef is Clef.BASS
+    assert output.staves[0].measures[0].printed_number == "12a"
+    assert output.staves[0].measures[0].clef is Clef.BASS
 
 
 def test_beat_unit_that_names_no_note_value_is_rejected() -> None:
@@ -220,7 +222,7 @@ def full_measure_rest_output() -> JsonObject:
 def test_multi_measure_rest_count_is_read() -> None:
     page_output = multi_measure_rest_page(rest_count=3, events=[full_measure_rest_output()])
 
-    assert validated(page_output).measures[0].multi_measure_rest_count == 3
+    assert validated(page_output).staves[0].measures[0].multi_measure_rest_count == 3
 
 
 @pytest.mark.parametrize("rest_count", [0, 1, 100])
@@ -254,19 +256,13 @@ def test_multi_measure_rest_without_exactly_one_full_measure_rest_is_rejected(
 def test_output_is_read_from_json_text() -> None:
     json_text = json.dumps(sample_one_note_page())
 
-    output = PageTranscriptionOutput.model_validate_json(json_text)
+    output = MultiStaffPageOutput.model_validate_json(json_text)
 
-    assert len(output.measures) == 1
+    assert len(output.staves[0].measures) == 1
 
 
 def test_beat_units_match_the_domain_beat_units() -> None:
     assert set(get_args(BeatUnit.__value__)) == ALLOWED_BEAT_UNITS
-
-
-def test_json_schema_meets_openai_strict_mode_rules() -> None:
-    schema = page_transcription_json_schema()
-
-    assert strict_mode_problems(schema=dict(schema)) == []
 
 
 def test_strict_mode_check_finds_python_named_groups_in_patterns() -> None:
@@ -276,6 +272,6 @@ def test_strict_mode_check_finds_python_named_groups_in_patterns() -> None:
 
 
 def test_json_schema_root_is_an_object() -> None:
-    schema = page_transcription_json_schema()
+    schema = multi_staff_page_json_schema()
 
     assert schema["type"] == "object"

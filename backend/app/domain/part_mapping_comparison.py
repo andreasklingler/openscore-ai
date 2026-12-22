@@ -29,7 +29,7 @@ class ComparedSystem:
     Attributes:
         page_number: The page, counted from 1.
         system_number: The system on the page, counted from 1 from the top; `None` when the
-            reading gave no system numbers (the v1 reading), so the whole page is one system.
+            score has no system numbers, so the whole page is one system.
         measure_indexes: The measures of the system, increasing, at least one.
     """
 

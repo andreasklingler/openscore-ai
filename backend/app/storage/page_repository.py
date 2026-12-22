@@ -48,6 +48,11 @@ class PageKey:
         )
 
 
+def page_key_of(job_page: JobPage) -> PageKey:
+    """Name the row a loaded page came from."""
+    return PageKey(job_id=job_page.job_id, page_number=job_page.page_number)
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class PreparedPage:
     """A page whose image was rendered and stored, ready to be read.

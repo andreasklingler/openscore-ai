@@ -14,7 +14,6 @@ from app.llm.transcription.sheet_budget import InMemorySheetBudget
 from app.llm.transcription.stage import (
     MULTI_STAFF_PROMPT_VERSION,
     PageTranscriptionRequest,
-    llm_request_for_page,
     multi_staff_llm_request_for_page,
 )
 from tests.unit.llm.transcription.sample_layouts import page_layout_with_staff_counts
@@ -78,12 +77,3 @@ def test_prompt_names_the_heading_of_the_hint() -> None:
     heading_text = LAYOUT_HINT_HEADING.removeprefix("## ")
 
     assert f'"{heading_text}"' in PROMPT
-
-
-def test_live_single_staff_request_ignores_the_layout() -> None:
-    request_without_layout = page_request(page_layout=None)
-    request_with_layout = page_request(page_layout=page_layout_with_staff_counts(4))
-
-    assert llm_request_for_page(page_request=request_with_layout) == llm_request_for_page(
-        page_request=request_without_layout
-    )

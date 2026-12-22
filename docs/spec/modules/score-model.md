@@ -106,7 +106,7 @@ Added for [v2](../roadmap/v2-several-parts.md) (WP43) and the
 | `Part.voice_type` | `VoiceType \| None`: soprano, alto, tenor, bass | who sings the part; `None` when unknown, for two voices sharing one part and for a voice that is none of the four (baritone) |
 | `Part.instrument` | `Instrument \| None` | what plays the part (list in `domain/score/instrument.py`, with `other`); `None` when unknown |
 | `Part.voice_line_types` | `VoiceLineType`s (voice number, `VoiceType`), empty by default | who sings each voice line of a joint part such as S/A (v3, WP65); such a part has no `voice_type` and no `instrument` |
-| `Provenance.system_number` | `int \| None`, from 1 | the system on the page, counted from the top; `None` when the page was read without a layout |
+| `Provenance.system_number` | `int \| None`, from 1 | the system on the page, counted from the top; `None` in scores read before sheets were read by staff (before WP37) |
 | `Provenance.origin` | `ProvenanceOrigin`: `read` (default), `padded` | `padded` marks the empty measures that page conversion adds where a staff has fewer measures than the others in its system, and assembly where a system has no staff for a part |
 
 A part has a voice type or an instrument, never both; the constructor rejects

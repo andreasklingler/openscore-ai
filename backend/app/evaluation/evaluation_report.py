@@ -55,7 +55,7 @@ class EvaluationRunInfo(_ReportModel):
         started_at: When the run started; part of the report's file name.
         provider: The AI provider, e.g. `openai`.
         model: The model that read the pages.
-        prompt_version: The transcription prompt, e.g. `transcription/v2`.
+        prompt_version: The transcription prompt, e.g. `transcription/v3`.
         schema_version: The version of the AI output schema.
         reasoning_effort: The reasoning effort sent, or None when it was left out of the call
             (the model's default applies).
@@ -100,8 +100,8 @@ class SystemReport(_ReportModel):
 
     Attributes:
         page_number: The page, counted from 1.
-        system_number: The system on the page, from the top; `None` for a reading without
-            system numbers, where the page counts as one system.
+        system_number: The system on the page, from the top; `None` when the
+            score has no system numbers, so the page counts as one system.
     """
 
     page_number: int

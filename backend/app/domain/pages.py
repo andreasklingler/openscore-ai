@@ -1,8 +1,8 @@
 """One page after transcription: the level between the AI output and the assembled `Score`.
 
-The transcription stage turns each page into a `TranscribedPage` or a `FailedPage`; assembly
-joins the transcribed pages into one `Score`. `MultiStaffPage` is the v2 page with several
-staves per system, built beside the v1 path until the pipeline switches to parts.
+Reading turns each page into a `MultiStaffPage` or a `FailedPage`. Assembly takes each part's
+measures out of the read pages, one `TranscribedPage` per part and page, and joins them into one
+`Score`.
 """
 
 from dataclasses import dataclass, field
@@ -55,7 +55,7 @@ class PageMeasure:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class TranscribedPage:
-    """A page that was read.
+    """The measures one part has on a page that was read.
 
     Attributes:
         page_number: The page in the uploaded PDF, counted from 1.

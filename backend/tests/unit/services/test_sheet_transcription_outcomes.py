@@ -5,7 +5,7 @@ from uuid import UUID
 import pytest
 
 from app.domain.jobs import JobId, PageFailureReason
-from app.domain.pages import FailedPage, TranscribedPage
+from app.domain.pages import FailedPage, MultiStaffPage
 from app.domain.validation import InvalidDomainValueError
 from app.llm.client import NO_TOKENS_USED
 from app.llm.errors import (
@@ -16,12 +16,11 @@ from app.llm.errors import (
     SheetBudgetExceededError,
     TransientLlmError,
 )
-from app.llm.transcription.page_conversion import transcribed_page_from_ai_output
+from app.llm.transcription.multi_staff_page_conversion import multi_staff_page_from_ai_output
 from app.llm.transcription.settings import TranscriptionSettings
 from app.llm.transcription.sheet_budget import InMemorySheetBudget
 from app.services.sheet_transcription import (
     PAGE_READING_ERRORS,
-    SHEET_PART_IDENTITY,
     IgnorePageProgress,
     PageReadingError,
     SheetPage,
@@ -43,11 +42,10 @@ SETTINGS = TranscriptionSettings(
 )
 
 
-def page_with_music(*, page_number: int) -> TranscribedPage:
-    return transcribed_page_from_ai_output(
+def page_with_music(*, page_number: int) -> MultiStaffPage:
+    return multi_staff_page_from_ai_output(
         output=validated(sample_one_note_page()),
         page_number=page_number,
-        part_id=SHEET_PART_IDENTITY.element_id,
     )
 
 
@@ -94,7 +92,7 @@ def test_a_sheet_without_read_pages_has_all_pages_failed() -> None:
 
 
 def test_a_sheet_whose_read_pages_hold_no_measures_has_no_music() -> None:
-    pages = [failed_page(page_number=1), TranscribedPage(page_number=2, measures=())]
+    pages = [failed_page(page_number=1), MultiStaffPage(page_number=2, systems=())]
 
     assert sheet_readability_of_pages(pages) is SheetReadability.NO_MUSIC_FOUND
 
@@ -114,21 +112,21 @@ def test_a_sheet_request_needs_a_page() -> None:
 
 
 def test_a_sheet_request_rejects_a_page_number_twice() -> None:
-    page = SheetPage(page_number=1, png_bytes=b"png")
+    page = SheetPage(page_number=1, png_bytes=b"png", page_layout=None)
 
     with pytest.raises(InvalidDomainValueError, match="page numbers must be unique"):
         sheet_request(pages=(page, page))
 
 
 def test_a_sheet_request_reads_at_least_one_page_at_once() -> None:
-    request = sheet_request(pages=(SheetPage(page_number=1, png_bytes=b"png"),))
+    request = sheet_request(pages=(SheetPage(page_number=1, png_bytes=b"png", page_layout=None),))
 
     with pytest.raises(InvalidDomainValueError, match="parallel_pages must be at least 1"):
         replace(request, parallel_pages=0)
 
 
 def test_a_sheet_request_ignores_progress_unless_told_otherwise() -> None:
-    request = sheet_request(pages=(SheetPage(page_number=1, png_bytes=b"png"),))
+    request = sheet_request(pages=(SheetPage(page_number=1, png_bytes=b"png", page_layout=None),))
 
     assert isinstance(request.progress, IgnorePageProgress)
     request.progress.page_started(page_number=1)
@@ -137,8 +135,8 @@ def test_a_sheet_request_ignores_progress_unless_told_otherwise() -> None:
 
 def test_a_sheet_page_is_counted_from_1_and_keeps_its_image_out_of_repr() -> None:
     with pytest.raises(InvalidDomainValueError):
-        SheetPage(page_number=0, png_bytes=b"png")
-    assert "secret" not in repr(SheetPage(page_number=1, png_bytes=b"secret"))
+        SheetPage(page_number=0, png_bytes=b"png", page_layout=None)
+    assert "secret" not in repr(SheetPage(page_number=1, png_bytes=b"secret", page_layout=None))
 
 
 def test_the_caught_page_reading_errors_are_the_classes_of_the_type_alias() -> None:

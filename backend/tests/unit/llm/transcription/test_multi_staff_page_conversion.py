@@ -16,7 +16,7 @@ from tests.unit.llm.transcription.sample_outputs import (
     sample_note_output,
     sample_rest_output,
     sample_staff_output,
-    validated_multi_staff,
+    validated,
 )
 
 
@@ -46,7 +46,7 @@ def test_systems_and_staves_come_from_the_output_in_order() -> None:
     assert isinstance(staves, list)
     page_output["staves"] = list(reversed(staves))
 
-    page = multi_staff_page_from_ai_output(output=validated_multi_staff(page_output), page_number=3)
+    page = multi_staff_page_from_ai_output(output=validated(page_output), page_number=3)
 
     assert page.page_number == 3
     assert [system.system_number for system in page.systems] == [1, 2]
@@ -54,7 +54,7 @@ def test_systems_and_staves_come_from_the_output_in_order() -> None:
 
 
 def test_page_without_staves_has_no_systems() -> None:
-    output = validated_multi_staff(sample_multi_staff_page_output(staves=[]))
+    output = validated(sample_multi_staff_page_output(staves=[]))
 
     page = multi_staff_page_from_ai_output(output=output, page_number=1)
 
@@ -62,7 +62,7 @@ def test_page_without_staves_has_no_systems() -> None:
 
 
 def test_measure_ids_count_columns_across_systems_with_the_staff_as_part() -> None:
-    output = validated_multi_staff(two_systems_of_two_staves(measure_counts=(2, 2, 1, 1)))
+    output = validated(two_systems_of_two_staves(measure_counts=(2, 2, 1, 1)))
 
     page = multi_staff_page_from_ai_output(output=output, page_number=3)
 
@@ -80,7 +80,7 @@ def test_measure_ids_count_columns_across_systems_with_the_staff_as_part() -> No
 
 
 def test_event_ids_follow_the_measure_column() -> None:
-    output = validated_multi_staff(two_systems_of_two_staves(measure_counts=(1, 1, 1, 1)))
+    output = validated(two_systems_of_two_staves(measure_counts=(1, 1, 1, 1)))
 
     page = multi_staff_page_from_ai_output(output=output, page_number=3)
 
@@ -89,7 +89,7 @@ def test_event_ids_follow_the_measure_column() -> None:
 
 
 def test_shorter_staff_is_padded_at_its_end_in_its_system() -> None:
-    output = validated_multi_staff(two_systems_of_two_staves(measure_counts=(3, 1, 1, 1)))
+    output = validated(two_systems_of_two_staves(measure_counts=(3, 1, 1, 1)))
 
     page = multi_staff_page_from_ai_output(output=output, page_number=2)
 
@@ -126,7 +126,7 @@ def test_padded_measure_is_empty_in_its_column_at_the_staff_height() -> None:
             measures=[measure_in_box(BoundingBox(x0=0.1, y0=0.3, x1=0.4, y1=0.4))],
         ),
     ]
-    output = validated_multi_staff(sample_multi_staff_page_output(staves=staves))
+    output = validated(sample_multi_staff_page_output(staves=staves))
 
     page = multi_staff_page_from_ai_output(output=output, page_number=2)
 
@@ -148,7 +148,7 @@ def test_staff_without_measures_is_padded_with_the_column_box() -> None:
         ),
         sample_staff_output(system_number=1, staff_number=2, measures=[]),
     ]
-    output = validated_multi_staff(sample_multi_staff_page_output(staves=staves))
+    output = validated(sample_multi_staff_page_output(staves=staves))
 
     page = multi_staff_page_from_ai_output(output=output, page_number=1)
 
@@ -158,7 +158,7 @@ def test_staff_without_measures_is_padded_with_the_column_box() -> None:
 
 
 def test_measures_and_events_know_their_system() -> None:
-    output = validated_multi_staff(two_systems_of_two_staves(measure_counts=(1, 1, 1, 1)))
+    output = validated(two_systems_of_two_staves(measure_counts=(1, 1, 1, 1)))
 
     page = multi_staff_page_from_ai_output(output=output, page_number=1)
 
@@ -177,7 +177,7 @@ def test_multi_measure_rest_fills_columns_before_padding() -> None:
         sample_staff_output(system_number=1, staff_number=1, measures=[rest_measure]),
         sample_staff_output(system_number=1, staff_number=2, measures=measures_of_one_note(2)),
     ]
-    output = validated_multi_staff(sample_multi_staff_page_output(staves=staves))
+    output = validated(sample_multi_staff_page_output(staves=staves))
 
     page = multi_staff_page_from_ai_output(output=output, page_number=1)
 
@@ -195,7 +195,7 @@ def test_multi_measure_rest_fills_columns_before_padding() -> None:
 
 
 def test_system_of_staves_without_measures_has_no_columns() -> None:
-    output = validated_multi_staff(two_systems_of_two_staves(measure_counts=(0, 0, 1, 1)))
+    output = validated(two_systems_of_two_staves(measure_counts=(0, 0, 1, 1)))
 
     page = multi_staff_page_from_ai_output(output=output, page_number=1)
 
@@ -211,7 +211,7 @@ def test_printed_texts_are_stripped_and_blank_ones_are_not_printed() -> None:
     page_output["composer"] = "   "
     page_output["date_text"] = "1782"
 
-    page = multi_staff_page_from_ai_output(output=validated_multi_staff(page_output), page_number=1)
+    page = multi_staff_page_from_ai_output(output=validated(page_output), page_number=1)
 
     assert page.metadata.title == "Kyrie"
     assert page.metadata.composer is None
@@ -222,11 +222,11 @@ def test_printed_texts_are_stripped_and_blank_ones_are_not_printed() -> None:
 def test_an_output_that_matches_the_schema_converts() -> None:
     page_output = two_systems_of_two_staves(measure_counts=(2, 1, 1, 1))
 
-    require_multi_staff_output_converts(validated_multi_staff(page_output))
+    require_multi_staff_output_converts(validated(page_output))
 
 
 def test_an_output_the_score_model_rejects_fails_the_check_without_its_values() -> None:
-    output = validated_multi_staff(two_systems_of_two_staves(measure_counts=(1, 1, 1, 1)))
+    output = validated(two_systems_of_two_staves(measure_counts=(1, 1, 1, 1)))
     # Built without validation: a measure box whose left edge is right of its right edge.
     inverted_box = BoundingBoxOutput.model_construct(x0=0.75, y0=0.1, x1=0.25, y1=0.3)
     first_staff = output.staves[0]

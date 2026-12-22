@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import AppSettings
 from app.domain.jobs import Job, JobPage, PageFailureReason, PageStatus
-from app.domain.pages import FailedPage, TranscribedPage
+from app.domain.pages import FailedPage, MultiStaffPage
 from app.llm.client import LlmTokenUsage
 from app.services.job_transcription_progress import (
     JobPageProgress,
@@ -91,7 +91,7 @@ def test_a_read_page_is_ok(session_factory: sessionmaker[Session], job: Job) -> 
     progress = JobPageProgress(job_id=job.id, session_factory=session_factory)
     progress.page_started(page_number=1)
 
-    progress.page_finished(page=TranscribedPage(page_number=1, measures=()))
+    progress.page_finished(page=MultiStaffPage(page_number=1, systems=()))
 
     assert first_page(session_factory=session_factory, job=job).status is PageStatus.OK
 

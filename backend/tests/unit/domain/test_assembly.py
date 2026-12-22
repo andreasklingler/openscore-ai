@@ -3,7 +3,7 @@ import pytest
 from app.domain.assembly import (
     NoMeasuresToAssembleError,
     PartIdentity,
-    assemble_score_from_pages,
+    assemble_part_from_pages,
 )
 from app.domain.jobs import PageFailureReason
 from app.domain.pages import FailedPage, PageMeasure, TranscribedPage
@@ -40,24 +40,20 @@ def transcribed_page(*, page_number: int, measure_count: int) -> TranscribedPage
 
 
 def assembled_measures(pages: list[TranscribedPage | FailedPage]) -> tuple[Measure, ...]:
-    score = assemble_score_from_pages(pages=pages, part_identity=PART_IDENTITY)
-    return score.parts[0].measures
+    return assemble_part_from_pages(pages=pages, part_identity=PART_IDENTITY).measures
 
 
 def ids_and_indexes(measures: tuple[Measure, ...]) -> list[tuple[str, int]]:
     return [(measure.element_id, measure.index) for measure in measures]
 
 
-def test_builds_one_part_from_the_part_identity_without_title_or_composer() -> None:
+def test_builds_the_part_from_the_part_identity() -> None:
     pages: list[TranscribedPage | FailedPage] = [transcribed_page(page_number=1, measure_count=1)]
 
-    score = assemble_score_from_pages(pages=pages, part_identity=PART_IDENTITY)
+    part = assemble_part_from_pages(pages=pages, part_identity=PART_IDENTITY)
 
-    assert len(score.parts) == 1
-    assert score.parts[0].element_id == "P1"
-    assert score.parts[0].name == "Part 1"
-    assert score.title is None
-    assert score.composer is None
+    assert part.element_id == "P1"
+    assert part.name == "Part 1"
 
 
 def test_gives_measures_a_running_index_across_pages() -> None:
@@ -191,7 +187,7 @@ def test_rejects_two_pages_with_the_same_page_number() -> None:
     ]
 
     with pytest.raises(InvalidDomainValueError, match="page numbers"):
-        assemble_score_from_pages(pages=pages, part_identity=PART_IDENTITY)
+        assemble_part_from_pages(pages=pages, part_identity=PART_IDENTITY)
 
 
 def test_raises_when_every_page_failed() -> None:
@@ -200,19 +196,19 @@ def test_raises_when_every_page_failed() -> None:
     ]
 
     with pytest.raises(NoMeasuresToAssembleError):
-        assemble_score_from_pages(pages=pages, part_identity=PART_IDENTITY)
+        assemble_part_from_pages(pages=pages, part_identity=PART_IDENTITY)
 
 
 def test_raises_when_the_transcribed_pages_hold_no_measure() -> None:
     pages: list[TranscribedPage | FailedPage] = [transcribed_page(page_number=1, measure_count=0)]
 
     with pytest.raises(NoMeasuresToAssembleError):
-        assemble_score_from_pages(pages=pages, part_identity=PART_IDENTITY)
+        assemble_part_from_pages(pages=pages, part_identity=PART_IDENTITY)
 
 
 def test_raises_when_there_are_no_pages() -> None:
     with pytest.raises(NoMeasuresToAssembleError):
-        assemble_score_from_pages(pages=[], part_identity=PART_IDENTITY)
+        assemble_part_from_pages(pages=[], part_identity=PART_IDENTITY)
 
 
 def test_no_measures_error_is_an_invalid_domain_value_error() -> None:

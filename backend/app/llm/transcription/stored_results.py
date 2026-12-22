@@ -1,6 +1,6 @@
 """Conversions between the stage's `StoredTranscription` and the stored `TranscriptionRecord`.
 
-The transcription service builds the cache key with `transcription_cache_key`, looks it up, and
+The transcription service builds the cache key with `multi_staff_cache_key`, looks it up, and
 on a hit turns the record back into a `StoredTranscription`. After a new call it turns the
 result into a record and saves it. See "What is stored" in docs/spec/modules/transcription.md.
 """
@@ -13,12 +13,10 @@ from app.domain.stored_transcriptions import TranscriptionCacheKey, Transcriptio
 from app.llm.call_provenance import LlmCallProvenance
 from app.llm.client import LlmProvider, PromptVersion, ReasoningEffort
 from app.llm.transcription.multi_staff_output_schema import MULTI_STAFF_SCHEMA_VERSION
-from app.llm.transcription.output_schema import PAGE_TRANSCRIPTION_SCHEMA_VERSION
 from app.llm.transcription.page_layout_hint import layout_hint_hash
 from app.llm.transcription.settings import TranscriptionSettings
 from app.llm.transcription.stage import (
     MULTI_STAFF_PROMPT_VERSION,
-    TRANSCRIPTION_PROMPT_VERSION,
     StoredTranscription,
     page_output_from_text,
 )
@@ -45,34 +43,12 @@ class PageImageWithLayout:
     page_layout: PageLayout | None
 
 
-def transcription_cache_key(
-    *, image_hash: ContentHash, settings: TranscriptionSettings, provider: LlmProvider
-) -> TranscriptionCacheKey:
-    """Build the key of reading this page image now, with the current prompt and schema.
-
-    Args:
-        image_hash: The content hash of the page image.
-        settings: The model, temperature and reasoning effort the stage will send.
-        provider: The provider of the client the stage will call.
-    """
-    return TranscriptionCacheKey(
-        image_hash=image_hash,
-        provider=provider.value,
-        model=settings.model,
-        temperature=settings.temperature,
-        prompt_version=TRANSCRIPTION_PROMPT_VERSION,
-        schema_version=PAGE_TRANSCRIPTION_SCHEMA_VERSION,
-        reasoning_effort=reasoning_effort_name(reasoning_effort=settings.reasoning_effort),
-    )
-
-
 def multi_staff_cache_key(
     *, page: PageImageWithLayout, settings: TranscriptionSettings, provider: LlmProvider
 ) -> TranscriptionCacheKey:
     """Build the key of reading this page with the multi-staff prompt, schema and layout hint.
 
-    Built beside `transcription_cache_key`, which stays live until the pipeline switches to
-    parts. Reading a page and retrying one must both use this key from then on.
+    Reading a page and finding its stored result again for a page retry both use this key.
 
     Args:
         page: The page image and the layout stated in the prompt.
@@ -132,10 +108,10 @@ def transcription_result_from_record(*, record: TranscriptionRecord) -> StoredTr
             not convert into a page of the score model.
     """
     cache_key = record.cache_key
-    if cache_key.schema_version != PAGE_TRANSCRIPTION_SCHEMA_VERSION:
+    if cache_key.schema_version != MULTI_STAFF_SCHEMA_VERSION:
         message = (
             f"The record follows schema version {cache_key.schema_version}, "
-            f"not the current {PAGE_TRANSCRIPTION_SCHEMA_VERSION}."
+            f"not the current {MULTI_STAFF_SCHEMA_VERSION}."
         )
         raise StoredResultMismatchError(message)
     output = page_output_from_text(output_text=record.output_json)

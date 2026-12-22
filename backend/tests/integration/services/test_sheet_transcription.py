@@ -11,16 +11,18 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.core.config import AppSettings
 from app.domain.content_hash import content_hash_of_bytes
 from app.domain.jobs import JobId, PageFailureReason
-from app.domain.pages import FailedPage, TranscribedPage
+from app.domain.layout import PageLayout
+from app.domain.pages import FailedPage, MultiStaffPage, PageMeasure
 from app.llm.call_provenance import LlmCallProvenance
 from app.llm.client import LlmProvider, LlmRequest, LlmResponse
 from app.llm.errors import LlmRefusalError, TransientLlmError
-from app.llm.transcription.output_schema import PAGE_TRANSCRIPTION_SCHEMA_VERSION
+from app.llm.transcription.multi_staff_output_schema import MULTI_STAFF_SCHEMA_VERSION
 from app.llm.transcription.settings import TranscriptionSettings
 from app.llm.transcription.sheet_budget import InMemorySheetBudget
-from app.llm.transcription.stage import TRANSCRIPTION_PROMPT_VERSION, StoredTranscription
+from app.llm.transcription.stage import MULTI_STAFF_PROMPT_VERSION, StoredTranscription
 from app.llm.transcription.stored_results import (
-    transcription_cache_key,
+    PageImageWithLayout,
+    multi_staff_cache_key,
     transcription_record_from_result,
 )
 from app.services.sheet_transcription import (
@@ -41,6 +43,7 @@ from tests.scripted_llm_client import (
     empty_page_response,
     one_note_page_response,
 )
+from tests.unit.llm.transcription.sample_layouts import page_layout_with_staff_counts
 from tests.unit.llm.transcription.sample_outputs import sample_page_output, validated
 
 pytestmark = pytest.mark.anyio
@@ -70,10 +73,12 @@ def session_factory(app_settings: AppSettings) -> Iterator[sessionmaker[Session]
     engine.dispose()
 
 
-def sheet_page(*, page_number: int, image_text: str | None = None) -> SheetPage:
+def sheet_page(
+    *, page_number: int, image_text: str | None = None, page_layout: PageLayout | None = None
+) -> SheetPage:
     # Different bytes give a different image hash, so each page has its own cache key.
     image = image_text if image_text is not None else f"page {page_number}"
-    return SheetPage(page_number=page_number, png_bytes=image.encode())
+    return SheetPage(page_number=page_number, png_bytes=image.encode(), page_layout=page_layout)
 
 
 def sheet_request(
@@ -93,9 +98,15 @@ def refusal() -> LlmRefusalError:
     return LlmRefusalError(message=f"refused to read {SHEET_CONTENT}", usage=SCRIPTED_USAGE)
 
 
+def first_measure_of(page: MultiStaffPage) -> PageMeasure:
+    return page.systems[0].staves[0].measures[0]
+
+
 def stored_image_of(page: SheetPage) -> StoredPageImage:
     return StoredPageImage(
-        page_number=page.page_number, image_hash=content_hash_of_bytes(page.png_bytes)
+        page_number=page.page_number,
+        image_hash=content_hash_of_bytes(page.png_bytes),
+        page_layout=page.page_layout,
     )
 
 
@@ -115,8 +126,8 @@ async def test_every_page_is_read_converted_and_counted(
 
     assert [page.page_number for page in result.pages] == [1, 2]
     first_page = result.pages[0]
-    assert isinstance(first_page, TranscribedPage)
-    assert str(first_page.measures[0].element_id) == "P1-pg1-m1"
+    assert isinstance(first_page, MultiStaffPage)
+    assert str(first_measure_of(first_page).element_id) == "P1-pg1-m1"
     assert result.readability is SheetReadability.READABLE
     assert result.tokens_used == 2 * SCRIPTED_TOKENS_PER_CALL
     assert len(client.requests) == 2
@@ -139,7 +150,7 @@ async def test_new_results_are_stored_and_reused_without_a_call(
 
     assert second_client.requests == []
     assert result.tokens_used == 0
-    assert all(isinstance(page, TranscribedPage) for page in result.pages)
+    assert all(isinstance(page, MultiStaffPage) for page in result.pages)
     assert stored_transcription_count(session_factory) == 2
 
 
@@ -157,8 +168,8 @@ async def test_a_page_with_the_same_image_as_an_earlier_page_is_read_once(
 
     assert len(client.requests) == 1
     second_page = result.pages[1]
-    assert isinstance(second_page, TranscribedPage)
-    assert str(second_page.measures[0].element_id) == "P1-pg2-m1"
+    assert isinstance(second_page, MultiStaffPage)
+    assert str(first_measure_of(second_page).element_id) == "P1-pg2-m1"
 
 
 async def test_a_failed_page_fails_alone_and_is_not_stored(
@@ -171,7 +182,7 @@ async def test_a_failed_page_fails_alone_and_is_not_stored(
     result = await service.transcribe_sheet_pages(request=request)
 
     assert result.pages[0] == FailedPage(page_number=1, reason=PageFailureReason.REFUSED)
-    assert isinstance(result.pages[1], TranscribedPage)
+    assert isinstance(result.pages[1], MultiStaffPage)
     assert result.readability is SheetReadability.READABLE
     assert result.tokens_used == 2 * SCRIPTED_TOKENS_PER_CALL
     assert stored_transcription_count(session_factory) == 1
@@ -209,9 +220,9 @@ async def test_after_the_budget_is_used_up_only_stored_results_are_read(
     )
 
     assert len(client.requests) == 1
-    assert isinstance(result.pages[0], TranscribedPage)
+    assert isinstance(result.pages[0], MultiStaffPage)
     assert result.pages[1] == FailedPage(page_number=2, reason=PageFailureReason.BUDGET_EXCEEDED)
-    assert isinstance(result.pages[2], TranscribedPage)
+    assert isinstance(result.pages[2], MultiStaffPage)
 
 
 async def test_tokens_of_failed_attempts_count_in_the_given_budget(
@@ -263,7 +274,7 @@ class RecordingProgress:
     def page_started(self, *, page_number: int) -> None:
         self.events.append(f"started {page_number}")
 
-    def page_finished(self, *, page: TranscribedPage | FailedPage) -> None:
+    def page_finished(self, *, page: MultiStaffPage | FailedPage) -> None:
         self.events.append(f"finished {page.page_number} {type(page).__name__}")
 
 
@@ -287,7 +298,7 @@ async def test_the_progress_listener_hears_each_page_start_and_finish_in_order(
         "started 1",
         "finished 1 FailedPage",
         "started 2",
-        "finished 2 TranscribedPage",
+        "finished 2 MultiStaffPage",
     ]
 
 
@@ -303,8 +314,10 @@ class ClientThatAnotherRunBeats:
         return LlmProvider.OPENAI
 
     async def complete(self, *, request: LlmRequest) -> LlmResponse:
-        cache_key = transcription_cache_key(
-            image_hash=content_hash_of_bytes(request.page_image.data),
+        cache_key = multi_staff_cache_key(
+            page=PageImageWithLayout(
+                image_hash=content_hash_of_bytes(request.page_image.data), page_layout=None
+            ),
             settings=SETTINGS,
             provider=self.provider,
         )
@@ -318,11 +331,11 @@ class ClientThatAnotherRunBeats:
 def earlier_result() -> StoredTranscription:
     return StoredTranscription(
         output=validated(sample_page_output(measures=[])),
-        schema_version=PAGE_TRANSCRIPTION_SCHEMA_VERSION,
+        schema_version=MULTI_STAFF_SCHEMA_VERSION,
         provenance=LlmCallProvenance(
             provider=LlmProvider.OPENAI,
             model=SETTINGS.model,
-            prompt_version=TRANSCRIPTION_PROMPT_VERSION,
+            prompt_version=MULTI_STAFF_PROMPT_VERSION,
             timestamp=datetime(2026, 12, 20, tzinfo=UTC),
             input_tokens=1,
             output_tokens=1,
@@ -352,14 +365,16 @@ async def test_a_stored_result_that_no_longer_matches_the_schema_fails_only_its_
     session_factory: sessionmaker[Session],
 ) -> None:
     broken_page = sheet_page(page_number=1)
-    cache_key = transcription_cache_key(
-        image_hash=content_hash_of_bytes(broken_page.png_bytes),
+    cache_key = multi_staff_cache_key(
+        page=PageImageWithLayout(
+            image_hash=content_hash_of_bytes(broken_page.png_bytes), page_layout=None
+        ),
         settings=SETTINGS,
         provider=LlmProvider.OPENAI,
     )
     broken_record = replace(
         transcription_record_from_result(cache_key=cache_key, result=earlier_result()),
-        output_json='{"measures": "not a list"}',
+        output_json='{"staves": "not a list"}',
     )
     with session_factory() as session:
         StoredTranscriptionRepository(session=session).save_transcription(broken_record)
@@ -371,7 +386,7 @@ async def test_a_stored_result_that_no_longer_matches_the_schema_fails_only_its_
     result = await service.transcribe_sheet_pages(request=sheet_request(pages=pages))
 
     assert result.pages[0] == FailedPage(page_number=1, reason=PageFailureReason.INVALID_OUTPUT)
-    assert isinstance(result.pages[1], TranscribedPage)
+    assert isinstance(result.pages[1], MultiStaffPage)
 
 
 async def test_stored_results_of_pages_read_before_convert_without_a_call(
@@ -451,3 +466,34 @@ async def test_each_read_page_reports_the_cost_of_its_answer_new_or_stored(
         (2, True),
     ]
     assert second_result.page_costs[1] == replace(new_page_cost, from_stored_result=True)
+
+
+async def test_the_layout_of_a_page_is_sent_and_finds_its_stored_result_again(
+    session_factory: sessionmaker[Session],
+) -> None:
+    page = sheet_page(page_number=1, page_layout=page_layout_with_staff_counts(4, 4))
+    client = ScriptedLlmClient()
+    service = SheetTranscriptionService(client=client, session_factory=session_factory)
+
+    first_run = await service.transcribe_sheet_pages(request=sheet_request(pages=(page,)))
+    stored_pages = service.transcribed_pages_from_stored_results(
+        pages=(stored_image_of(page),), settings=SETTINGS
+    )
+
+    [request] = client.requests
+    assert "- System 2: 4 staves" in request.instructions
+    assert stored_pages == first_run.pages
+
+
+async def test_a_stored_result_read_with_another_layout_is_not_used(
+    session_factory: sessionmaker[Session],
+) -> None:
+    page = sheet_page(page_number=1, page_layout=page_layout_with_staff_counts(4, 4))
+    service = SheetTranscriptionService(client=ScriptedLlmClient(), session_factory=session_factory)
+    await service.transcribe_sheet_pages(request=sheet_request(pages=(page,)))
+    page_with_other_layout = replace(page, page_layout=page_layout_with_staff_counts(4, 3))
+
+    with pytest.raises(StoredTranscriptionMissingError):
+        service.transcribed_pages_from_stored_results(
+            pages=(stored_image_of(page_with_other_layout),), settings=SETTINGS
+        )
