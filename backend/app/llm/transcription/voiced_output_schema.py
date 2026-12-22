@@ -7,6 +7,7 @@ docs/spec/modules/transcription.md. It follows the OpenAI strict-mode rules name
 Class docstrings and field descriptions end up in the JSON schema the model reads.
 """
 
+from collections.abc import Sequence
 from enum import StrEnum
 from typing import Annotated, Literal, Self
 
@@ -96,21 +97,39 @@ class VoicedMeasureOutput(PrintedMeasureOutput):
     @model_validator(mode="after")
     def _check_voices_are_numbered_from_one(self) -> Self:
         """Reject a voice listed twice, or a second voice without a first; any order is fine."""
-        voice_numbers = sorted(voice.voice_number for voice in self.voices)
-        require_counted_from_one(field_name="voice numbers", numbers=voice_numbers)
+        require_voices_numbered_from_one(self.voices)
         return self
 
     @model_validator(mode="after")
     def _check_multi_measure_rest_holds_one_full_measure_rest(self) -> Self:
         """Reject a multi-measure rest with other events, which would be copied N times."""
-        if self.multi_measure_rest_count is None:
-            return self
-        match [voice.events for voice in self.voices]:
-            case [(RestOutput(is_full_measure=True),)]:
-                return self
-            case _:
-                message = "a multi-measure rest must hold exactly one full-measure rest"
-                raise ValueError(message)
+        if self.multi_measure_rest_count is not None:
+            require_one_full_measure_rest(self.voices)
+        return self
+
+
+def require_voices_numbered_from_one(voices: Sequence[VoiceOutput]) -> None:
+    """Require the voice numbers of a measure to be 1, or 1 and 2, in any order.
+
+    Raises:
+        InvalidDomainValueError: If a voice is listed twice or voice 1 is missing.
+    """
+    voice_numbers = sorted(voice.voice_number for voice in voices)
+    require_counted_from_one(field_name="voice numbers", numbers=voice_numbers)
+
+
+def require_one_full_measure_rest(voices: Sequence[VoiceOutput]) -> None:
+    """Require the voices of a multi-measure rest to be one voice with one full-measure rest.
+
+    Raises:
+        ValueError: If the measure holds anything else.
+    """
+    match [voice.events for voice in voices]:
+        case [(RestOutput(is_full_measure=True),)]:
+            return
+        case _:
+            message = "a multi-measure rest must hold exactly one full-measure rest"
+            raise ValueError(message)
 
 
 class VoicedStaffOutput(StaffHeaderOutput):

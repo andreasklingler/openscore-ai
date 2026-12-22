@@ -286,6 +286,25 @@ classDiagram
   [mapping per system](../roadmap/v3-work-packages.md#design-decisions-for-v3)
   uses them.
 
+### Output schema version 5: marks (not live)
+
+`MarkedPageOutput` (`llm/transcription/marked_output_schema.py`) is version 4
+plus the marks, asked with prompt `transcription/v5`. The app does not read
+with it yet: package 95 converts it into the score and package 99 switches it
+on.
+
+| Field | Type and rule |
+|---|---|
+| `VoiceOutput.marks` | per event of the voice, by `event_number` from 1: accent, staccato, tenuto, marcato, fermata, breath_mark, slur_start, slur_end, crescendo_start, diminuendo_start, hairpin_end |
+| `MeasureOutput.directions` | dynamic, words, rehearsal or clef_change, each at an `event_number` of voice 1 |
+
+- Marks point at events instead of extending the note models, so the answer
+  grows only where the page has marks.
+- An `event_number` past the last event is accepted by the schema, so one
+  misplaced mark never costs a retry; conversion drops it.
+- A slur or hairpin is given as its two ends, so it can cross bar lines,
+  systems and pages; conversion pairs them.
+
 ## Prompt
 
 `llm/prompts/transcription/v4.md` (v1 to v3 are kept for the provenance of

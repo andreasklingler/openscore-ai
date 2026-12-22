@@ -230,6 +230,7 @@ The sheet survey: a cheap first look at what is on the sheet, before it is read.
 
 | Module | What it does |
 |---|---|
+| [marked_output_schema.py](../../backend/app/llm/transcription/marked_output_schema.py) | What the AI returns for one page with its marks: schema version 5, not used by the app yet. |
 | [output_schema.py](../../backend/app/llm/survey/output_schema.py) | What the AI returns for the sheet survey: who is on which staff, validated by Pydantic. |
 | [settings.py](../../backend/app/llm/survey/settings.py) | The settings the survey stage reads, taken from `AppSettings`. |
 | [stage.py](../../backend/app/llm/survey/stage.py) | The survey stage: ask a small model what is on one page, before any music is read. |
