@@ -146,12 +146,12 @@ class JobService:
             job = JobRepository(session=session).get_job(job_id)
             pages = PageRepository(session=session).list_pages(job_id)
             model_usages = AiUsageRepository(session=session).list_usage(job_id)
-            choice = ReadingChoiceRepository(session=session).find_choice(job_id)
+            has_reading_choice = ReadingChoiceRepository(session=session).has_choice(job_id)
         return JobWithPages(
             job=job,
             pages=tuple(pages),
             model_usages=model_usages,
-            has_reading_choice=choice is not None,
+            has_reading_choice=has_reading_choice,
         )
 
     def list_jobs_with_pages_newest_first(self) -> list[JobWithPages]:
@@ -166,7 +166,7 @@ class JobService:
                     job=job,
                     pages=tuple(pages),
                     model_usages=AiUsageRepository(session=session).list_usage(job.id),
-                    has_reading_choice=choice_repository.find_choice(job.id) is not None,
+                    has_reading_choice=choice_repository.has_choice(job.id),
                 )
                 jobs_with_pages.append(job_with_pages)
         return jobs_with_pages

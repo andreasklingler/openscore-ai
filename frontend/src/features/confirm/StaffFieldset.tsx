@@ -1,77 +1,18 @@
 import { Button } from '../../components/Button.tsx'
 import styles from './ConfirmPage.module.css'
-import {
-  INSTRUMENT_OPTIONS,
-  NO_KIND_OPTION,
-  performerKindOfValue,
-  performerKindValue,
-  VOICE_OPTIONS,
-} from './performerKinds.ts'
-import {
-  defaultNameOfKind,
-  MAXIMUM_PERFORMERS,
-  type PerformerFields,
-  type StaffFields,
-} from './readingChoiceForm.ts'
+import { PerformerRow } from './PerformerRow.tsx'
+import { MAXIMUM_PERFORMERS, type PerformerFields, type StaffFields } from './readingChoiceForm.ts'
 
 type StaffFieldsetProps = {
   staff: StaffFields
   onChange: (staff: StaffFields) => void
 }
 
-type PerformerRowProps = {
-  label: string
-  performer: PerformerFields
-  onChange: (performer: PerformerFields) => void
-}
-
-function PerformerRow({ label, performer, onChange }: PerformerRowProps) {
-  function changeKind(value: string) {
-    const performerKind = performerKindOfValue(value)
-    const name = defaultNameOfKind(performerKind) ?? performer.name
-    onChange({ name, performerKind })
+function rowLabel({ isShared, index }: { isShared: boolean; index: number }): string {
+  if (!isShared) {
+    return 'Part'
   }
-
-  return (
-    <div className={styles.performer}>
-      <label className={styles.field}>
-        {label} name
-        <input
-          type="text"
-          value={performer.name}
-          maxLength={100}
-          onChange={(event) => {
-            onChange({ ...performer, name: event.target.value })
-          }}
-        />
-      </label>
-      <label className={styles.field}>
-        {label} voice or instrument
-        <select
-          value={performerKindValue(performer.performerKind)}
-          onChange={(event) => {
-            changeKind(event.target.value)
-          }}
-        >
-          <option value={NO_KIND_OPTION.value}>{NO_KIND_OPTION.label}</option>
-          <optgroup label="Voices">
-            {VOICE_OPTIONS.map((entry) => (
-              <option key={entry.value} value={entry.value}>
-                {entry.label}
-              </option>
-            ))}
-          </optgroup>
-          <optgroup label="Instruments">
-            {INSTRUMENT_OPTIONS.map((entry) => (
-              <option key={entry.value} value={entry.value}>
-                {entry.label}
-              </option>
-            ))}
-          </optgroup>
-        </select>
-      </label>
-    </div>
-  )
+  return index === 0 ? 'Upper' : 'Lower'
 }
 
 /** One staff of the sheet's first system: who is on it, and whether it is read. */
@@ -117,7 +58,7 @@ export function StaffFieldset({ staff, onChange }: StaffFieldsetProps) {
             <PerformerRow
               // The rows are the upper and the lower voice; their place is their identity.
               key={index}
-              label={isShared ? (index === 0 ? 'Upper' : 'Lower') : 'Part'}
+              label={rowLabel({ isShared, index })}
               performer={performer}
               onChange={(changed) => {
                 changePerformer(index, changed)

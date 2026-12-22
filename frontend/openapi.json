@@ -829,6 +829,10 @@
               }
             ]
           },
+          "page_number": {
+            "title": "Page Number",
+            "type": "integer"
+          },
           "staves": {
             "items": {
               "$ref": "#/components/schemas/SurveyStaffResponse"
@@ -849,6 +853,7 @@
           }
         },
         "required": [
+          "page_number",
           "title",
           "composer",
           "date_text",

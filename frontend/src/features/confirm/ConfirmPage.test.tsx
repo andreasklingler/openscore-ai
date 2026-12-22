@@ -12,6 +12,7 @@ import { ConfirmPage } from './ConfirmPage.tsx'
 const JOB_PATH = '/api/v1/jobs/job-1'
 
 const SURVEY: SurveyResponse = {
+  page_number: 2,
   title: 'Abendlied',
   composer: null,
   date_text: null,
@@ -48,7 +49,9 @@ function renderConfirmPage() {
 }
 
 async function sentChoice(fakeFetch: ReturnType<typeof renderConfirmPage>): Promise<unknown> {
-  const post = fakeFetch.mock.calls.map(([request]) => request).find((r) => r.method === 'POST')
+  const post = fakeFetch.mock.calls
+    .map(([request]) => request)
+    .find((request) => request.method === 'POST')
   return post?.json()
 }
 
@@ -105,6 +108,39 @@ describe('ConfirmPage', () => {
 
     expect(screen.getAllByLabelText('Part name')).toHaveLength(2)
     expect(screen.getByLabelText('Language of the lyrics')).toHaveValue('latin')
+  })
+
+  it('shows the surveyed page', async () => {
+    renderConfirmPage()
+
+    expect(await screen.findByAltText('Page 2 of the uploaded sheet')).toBeInTheDocument()
+  })
+
+  it('keeps a typed name and numbers two parts chosen alike', async () => {
+    vi.spyOn(window.location, 'assign').mockImplementation(() => undefined)
+    const fakeFetch = renderConfirmPage()
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: 'Remove lower voice' }))
+    const [firstName, secondName] = screen.getAllByLabelText('Part name')
+    const [firstKind, secondKind] = screen.getAllByLabelText('Part voice or instrument')
+    if (!firstName || !secondName || !firstKind || !secondKind) {
+      throw new Error('Two staves were expected')
+    }
+    await user.selectOptions(firstKind, 'instrument:horn')
+    await user.selectOptions(secondKind, 'instrument:horn')
+    await user.click(screen.getByRole('button', { name: 'Start reading' }))
+
+    await waitFor(async () => {
+      expect(await sentChoice(fakeFetch)).toMatchObject({
+        staves: [{ performers: [{ name: 'Horn 1' }] }, { performers: [{ name: 'Horn 2' }] }],
+      })
+    })
+    await user.clear(firstName)
+    await user.type(firstName, 'Horn in F')
+    await user.selectOptions(firstKind, 'instrument:trumpet')
+    expect(firstName).toHaveValue('Horn in F')
+    expect(secondName).toHaveValue('Horn')
   })
 
   it('says when the sheet is not waiting', async () => {

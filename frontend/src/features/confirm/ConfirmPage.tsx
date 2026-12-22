@@ -10,7 +10,7 @@ type ConfirmPageProps = {
 }
 
 /**
- * The confirm step of one job: its first page beside what the first look at the sheet found,
+ * The confirm step of one job: the surveyed page beside what the first look at the sheet found,
  * for the user to correct before the sheet is read.
  */
 export function ConfirmPage({ jobId }: ConfirmPageProps) {
@@ -31,6 +31,9 @@ export function ConfirmPage({ jobId }: ConfirmPageProps) {
             {loadError.message}
           </Notice>
         )}
+        {loadError === null && (job === undefined || surveyQuery.data === undefined) && (
+          <p>Loading…</p>
+        )}
         {job !== undefined && !isWaiting && (
           <Notice tone="info">This sheet is not waiting to be checked.</Notice>
         )}
@@ -38,8 +41,8 @@ export function ConfirmPage({ jobId }: ConfirmPageProps) {
           <div className={styles.columns}>
             <img
               className={styles.image}
-              src={pageImageUrl({ jobId, pageNumber: 1 })}
-              alt="Page 1 of the uploaded sheet"
+              src={pageImageUrl({ jobId, pageNumber: surveyQuery.data.page_number })}
+              alt={`Page ${surveyQuery.data.page_number} of the uploaded sheet`}
             />
             <ChoiceFormView jobId={jobId} survey={surveyQuery.data} />
           </div>

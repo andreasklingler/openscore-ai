@@ -54,11 +54,32 @@ export function defaultNameOfKind(performerKind: PerformerKind): string | null {
   return null
 }
 
+type KindChange = {
+  performer: PerformerFields
+  performerKind: PerformerKind
+}
+
+/** Whether the user has not typed a name of their own: it is blank or still the default. */
+function hasDefaultName({ name, performerKind }: PerformerFields): boolean {
+  if (name.trim() === '' || /^Part \d+$/.test(name)) {
+    return true
+  }
+  const defaultName = defaultNameOfKind(performerKind)
+  return defaultName !== null && name.replace(/ \d+$/, '') === defaultName
+}
+
+/** The performer as another kind; a default name follows the kind, a typed one stays. */
+export function performerWithKind({ performer, performerKind }: KindChange): PerformerFields {
+  const defaultName = defaultNameOfKind(performerKind)
+  const takesDefault = defaultName !== null && hasDefaultName(performer)
+  return { name: takesDefault ? defaultName : performer.name, performerKind }
+}
+
 function staffFieldsOfSurvey(staff: SurveyStaffResponse): StaffFields {
   const performers = staff.performers.map((performer) => {
     const performerKind = performerKindOfSurvey(performer)
-    const name =
-      defaultNameOfKind(performerKind) ?? staff.printed_label ?? `Part ${staff.staff_number}`
+    const printedName = staff.printed_label?.slice(0, MAXIMUM_NAME_LENGTH)
+    const name = defaultNameOfKind(performerKind) ?? printedName ?? `Part ${staff.staff_number}`
     return { name, performerKind }
   })
   return {
@@ -72,11 +93,16 @@ function staffFieldsOfSurvey(staff: SurveyStaffResponse): StaffFields {
 
 /** Tell parts of one name apart, as the score does: `Soprano 1`, `Soprano 2`. */
 function numberRepeatedNames(staves: StaffFields[]): StaffFields[] {
-  const names = staves.flatMap((staff) => staff.performers.map((performer) => performer.name))
+  const names = staves
+    .filter((staff) => !staff.isSkipped)
+    .flatMap((staff) => staff.performers.map((performer) => performer.name))
   const takenCounts = new Map<string, number>()
   return staves.map((staff) => ({
     ...staff,
     performers: staff.performers.map((performer) => {
+      if (staff.isSkipped) {
+        return performer
+      }
       const isRepeated = names.indexOf(performer.name) !== names.lastIndexOf(performer.name)
       if (!isRepeated) {
         return performer
@@ -88,12 +114,20 @@ function numberRepeatedNames(staves: StaffFields[]): StaffFields[] {
   }))
 }
 
+// The limits of the confirm request.
+export const MAXIMUM_NAME_LENGTH = 100
+export const MAXIMUM_TEXT_LENGTH = 300
+
+function textFieldOf(value: string | null): string {
+  return (value ?? '').slice(0, MAXIMUM_TEXT_LENGTH)
+}
+
 /** The form as the survey pre-fills it. */
 export function formFromSurvey(survey: SurveyResponse): ChoiceForm {
   return {
-    title: survey.title ?? '',
-    composer: survey.composer ?? '',
-    dateText: survey.date_text ?? '',
+    title: textFieldOf(survey.title),
+    composer: textFieldOf(survey.composer),
+    dateText: textFieldOf(survey.date_text),
     hasLyrics: survey.has_lyrics,
     lyricsLanguage: survey.lyrics_language,
     staves: numberRepeatedNames(survey.staves.map(staffFieldsOfSurvey)),
@@ -127,7 +161,8 @@ export function requestFromForm(form: ChoiceForm): ReadingChoiceRequest {
     composer: form.composer,
     date_text: form.dateText,
     lyrics_language: form.lyricsLanguage,
-    staves: form.staves.map((staff) => ({
+    // Two parts chosen alike, such as two horns, are numbered.
+    staves: numberRepeatedNames(form.staves).map((staff) => ({
       staff_number: staff.staffNumber,
       performers: staff.performers.map(performerRequest),
       sharing: staff.performers.length < MAXIMUM_PERFORMERS || !staff.isJoined ? null : 'joint',
