@@ -2,8 +2,7 @@
 #
 # pypdfium2 ships without complete type hints, so pyright strict sees its render API as
 # unknown. This stub declares only what app/services/page_preparation.py and the PDF export
-# tests call, with the
-# types the pypdfium2 documentation gives. The page preparation and PDF export tests exercise every
+# tests call, with the types the pypdfium2 documentation gives. Those tests exercise every
 # declaration against the real library. Upgrade it together with the pinned version.
 
 from PIL.Image import Image
@@ -15,7 +14,6 @@ class PdfBitmap:
 
 class PdfTextPage:
     def get_text_range(self) -> str: ...
-    def close(self) -> None: ...
 
 class PdfPage:
     def get_textpage(self) -> PdfTextPage: ...

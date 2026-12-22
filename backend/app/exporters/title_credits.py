@@ -3,9 +3,15 @@
 MusicXML keeps them twice: as data (`work`, `identification`) and as `credit`, the text a
 notation program prints on the page. Some programs print only the credits once a file has any,
 so all three texts get one, not just the date.
+
+The PDF's engraver, Verovio, prints each credit as one line, never wraps it, and puts the title
+and the composer side by side, where long ones run into each other or off the page. For the PDF
+the texts are therefore wrapped here, one credit per line, with the composer and date below the
+title.
 """
 
-from dataclasses import dataclass
+import textwrap
+from dataclasses import dataclass, replace
 from enum import StrEnum
 
 from app.domain.score.score import Score
@@ -49,6 +55,12 @@ DATE_PLACEMENT = CreditPlacement(
 )
 """The usual page head: title centred on top, composer on the right, the date below them."""
 
+# At the engraved text size, a line this long fits an A4 page even in wide letters.
+PRINTED_LINE_MAX_LENGTH = 70
+PRINTED_LINE_HEIGHT_IN_TENTHS = 30
+# An empty line that still takes up its height: the engraver drops a credit without any text.
+BLANK_PRINTED_LINE = "\u00a0"
+
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class TitleCredit:
@@ -84,3 +96,40 @@ def _credit_if_known(*, text: str | None, placement: CreditPlacement) -> TitleCr
     if not text:
         return None
     return TitleCredit(text=text, placement=placement)
+
+
+def printed_title_credits_of_score(score: Score) -> tuple[TitleCredit, ...]:
+    """Return the credits for an engraved page: one per line, none running into another.
+
+    Args:
+        score: The score to read.
+
+    Returns:
+        The title's lines, then the lines of composer and date. The latter start below the
+        title, because blank lines on the right hold them down.
+    """
+    title_lines = _printed_lines(text=score.title, placement=TITLE_PLACEMENT)
+    composer_lines = (
+        *_printed_lines(text=score.composer, placement=COMPOSER_PLACEMENT),
+        *_printed_lines(text=score.date_text, placement=DATE_PLACEMENT),
+    )
+    blank_line = TitleCredit(text=BLANK_PRINTED_LINE, placement=COMPOSER_PLACEMENT)
+    blank_lines = (blank_line,) * len(title_lines) if composer_lines else ()
+    right_column = (*blank_lines, *composer_lines)
+    return (*_moved_down_line_by_line(title_lines), *_moved_down_line_by_line(right_column))
+
+
+def _printed_lines(*, text: str | None, placement: CreditPlacement) -> tuple[TitleCredit, ...]:
+    """Wrap a text into lines that fit the page, each a credit; none if the text is unknown."""
+    lines = textwrap.wrap(text or "", width=PRINTED_LINE_MAX_LENGTH)
+    return tuple(TitleCredit(text=line, placement=placement) for line in lines)
+
+
+def _moved_down_line_by_line(lines: tuple[TitleCredit, ...]) -> tuple[TitleCredit, ...]:
+    """Place a column's lines under each other, starting at the title's height."""
+    moved_lines: list[TitleCredit] = []
+    for line_index, line in enumerate(lines):
+        y_in_tenths = TITLE_PLACEMENT.y_in_tenths - line_index * PRINTED_LINE_HEIGHT_IN_TENTHS
+        placement = replace(line.placement, y_in_tenths=y_in_tenths)
+        moved_lines.append(replace(line, placement=placement))
+    return tuple(moved_lines)

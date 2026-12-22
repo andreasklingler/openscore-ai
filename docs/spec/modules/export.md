@@ -89,7 +89,9 @@ in another. From the 16th track on the channels repeat, and this can happen.
 
 `pdf_from_musicxml(musicxml) -> bytes` in `pdf_export.py`, the only app module
 that imports Verovio and Typst. The export service hands it the output of
-`musicxml_from_score`.
+`musicxml_for_engraving_from_score`: the MusicXML download's content, with
+title, composer and date wrapped into lines and composer and date below the
+title, because Verovio would let long texts overlap or leave the page.
 
 - Verovio, the engraver the review screen uses, draws each page as SVG on A4.
   A system taller than the page (very many parts) is drawn smaller, not cut off.
@@ -98,6 +100,7 @@ that imports Verovio and Typst. The export service hands it the output of
   is needed, on Linux or Windows.
 - The PDF shows what the score holds: title, composer, date, part names, notes
   and rests. There are no lyrics or dynamics yet, because the score has none.
+  Letters the font lacks (e.g. Chinese or Japanese) print as empty boxes.
 - The two packages add about 100 MB to the backend image.
 
 ## API

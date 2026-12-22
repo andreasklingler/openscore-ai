@@ -10,7 +10,7 @@ from PIL import ImageOps
 from app.domain.score.element_id import element_id_from_text
 from app.domain.score.measure import Measure, Voice
 from app.domain.score.score import Part, Score
-from app.exporters.music21_export import musicxml_from_score
+from app.exporters.music21_export import musicxml_for_engraving_from_score
 from app.exporters.pdf_export import PdfEngravingError, pdf_from_musicxml
 from tests.unit.exporters.score_builders import C4, E4, measure_of, note_of
 
@@ -71,7 +71,9 @@ def score_of_parts(*, part_count: int, measure_count: int) -> Score:
         part_of(part_number=number, measure_count=measure_count)
         for number in range(1, part_count + 1)
     )
-    return Score(title="Über den Wölkchen, Łódź", composer="J. Müller", parts=parts)
+    return Score(
+        title="Über den Wölkchen, Łódź", composer="J. Müller", date_text="1891", parts=parts
+    )
 
 
 def assert_nothing_reaches_the_page_edge(page: ReadPage) -> None:
@@ -87,7 +89,7 @@ def assert_nothing_reaches_the_page_edge(page: ReadPage) -> None:
 def test_long_score_fills_several_a4_pages_without_clipping() -> None:
     score = score_of_parts(part_count=4, measure_count=60)
 
-    pages = list(read_pages(pdf_from_musicxml(musicxml_from_score(score))))
+    pages = list(read_pages(pdf_from_musicxml(musicxml_for_engraving_from_score(score))))
 
     assert len(pages) > 1
     for page in pages:
@@ -98,10 +100,11 @@ def test_long_score_fills_several_a4_pages_without_clipping() -> None:
 def test_first_page_shows_title_composer_and_part_names() -> None:
     score = score_of_parts(part_count=2, measure_count=2)
 
-    first_page = next(read_pages(pdf_from_musicxml(musicxml_from_score(score))))
+    first_page = next(read_pages(pdf_from_musicxml(musicxml_for_engraving_from_score(score))))
 
     assert "Über den Wölkchen, Łódź" in first_page.text
     assert "J. Müller" in first_page.text
+    assert "1891" in first_page.text
     assert "Line 1" in first_page.text
     assert "Line 2" in first_page.text
 
@@ -110,11 +113,22 @@ def test_first_page_shows_title_composer_and_part_names() -> None:
 def test_system_of_any_height_stays_on_the_page(part_count: int) -> None:
     score = score_of_parts(part_count=part_count, measure_count=2)
 
-    pages = list(read_pages(pdf_from_musicxml(musicxml_from_score(score))))
+    pages = list(read_pages(pdf_from_musicxml(musicxml_for_engraving_from_score(score))))
 
     assert len(pages) == 1
     assert f"Line {part_count}" in pages[0].text
     assert_nothing_reaches_the_page_edge(pages[0])
+
+
+def test_long_title_and_composer_are_wrapped_onto_the_page() -> None:
+    title = "Es ist ein Ros entsprungen, " * 6
+    composer = "Michael Praetorius (1571-1621) und viele weitere Bearbeiter " * 2
+    score = replace(score_of_parts(part_count=1, measure_count=2), title=title, composer=composer)
+
+    page = next(read_pages(pdf_from_musicxml(musicxml_for_engraving_from_score(score))))
+
+    assert page.text.count("Praetorius") == 2
+    assert_nothing_reaches_the_page_edge(page)
 
 
 def test_unreadable_musicxml_is_an_error() -> None:

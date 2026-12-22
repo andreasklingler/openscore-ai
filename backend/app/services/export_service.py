@@ -12,7 +12,11 @@ from app.domain.export_files import ExportFormat, export_file_name
 from app.domain.jobs import JobId, JobState, require_job_state_in
 from app.domain.score.score import Score
 from app.exporters.midi_settings import MidiSettings
-from app.exporters.music21_export import midi_from_score, musicxml_from_score
+from app.exporters.music21_export import (
+    midi_from_score,
+    musicxml_for_engraving_from_score,
+    musicxml_from_score,
+)
 from app.exporters.pdf_export import pdf_from_musicxml
 from app.storage.job_repository import JobRepository
 from app.storage.score_version_repository import ScoreVersionRepository
@@ -84,6 +88,6 @@ class ExportService:
             case ExportFormat.MIDI:
                 return midi_from_score(score=score, settings=self._midi_settings)
             case ExportFormat.PDF:
-                return pdf_from_musicxml(musicxml_from_score(score))
+                return pdf_from_musicxml(musicxml_for_engraving_from_score(score))
             case _:
                 assert_never(export_format)
