@@ -67,7 +67,13 @@ def stored_score_from_score(score: Score) -> StoredScore:
 
 def _stored_part_from_part(part: Part) -> StoredPart:
     stored_measures = tuple(_stored_measure_from_measure(measure) for measure in part.measures)
-    return StoredPart(element_id=part.element_id, name=part.name, measures=stored_measures)
+    return StoredPart(
+        element_id=part.element_id,
+        name=part.name,
+        voice_type=part.voice_type,
+        instrument=part.instrument,
+        measures=stored_measures,
+    )
 
 
 def _stored_measure_from_measure(measure: Measure) -> StoredMeasure:
@@ -208,6 +214,8 @@ def _part_from_stored_part(stored_part: StoredPart) -> Part:
     return Part(
         element_id=element_id_from_text(stored_part.element_id),
         name=stored_part.name,
+        voice_type=stored_part.voice_type,
+        instrument=stored_part.instrument,
         measures=measures,
     )
 

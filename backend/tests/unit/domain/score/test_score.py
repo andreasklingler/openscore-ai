@@ -1,8 +1,10 @@
 import pytest
 
 from app.domain.score.element_id import ElementId
+from app.domain.score.instrument import Instrument
 from app.domain.score.measure import Measure, Voice
 from app.domain.score.score import Part, Score, element_ids_in_parts
+from app.domain.score.voice_type import VoiceType
 from app.domain.validation import InvalidDomainValueError
 from tests.unit.domain.sample_elements import (
     sample_measure,
@@ -40,6 +42,27 @@ def test_part_rejects_indexes_not_starting_at_zero() -> None:
 
     with pytest.raises(InvalidDomainValueError, match="measure indexes"):
         Part(element_id=ElementId("P1"), name="Melody", measures=(measure,))
+
+
+def test_part_has_no_voice_type_or_instrument_by_default() -> None:
+    measure = sample_measure(element_id="P1-pg1-m1", index=0)
+
+    part = Part(element_id=ElementId("P1"), name="Melody", measures=(measure,))
+
+    assert (part.voice_type, part.instrument) == (None, None)
+
+
+def test_part_rejects_a_voice_type_together_with_an_instrument() -> None:
+    measure = sample_measure(element_id="P1-pg1-m1", index=0)
+
+    with pytest.raises(InvalidDomainValueError, match="both a voice type and an instrument"):
+        Part(
+            element_id=ElementId("P1"),
+            name="Bass",
+            voice_type=VoiceType.BASS,
+            instrument=Instrument.DOUBLE_BASS,
+            measures=(measure,),
+        )
 
 
 def test_score_has_no_title_or_composer_by_default() -> None:
