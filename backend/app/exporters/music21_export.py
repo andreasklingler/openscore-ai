@@ -58,7 +58,11 @@ from app.exporters.signatures_for_export import (
 )
 from app.exporters.sounding_notes import SoundingNote
 from app.exporters.tie_marks import TieMark, tie_marks_of_part
-from app.exporters.title_credits import TitleCredit, title_credits_of_score
+from app.exporters.title_credits import (
+    TitleCredit,
+    printed_title_credits_of_score,
+    title_credits_of_score,
+)
 
 QUARTER_NOTES_PER_WHOLE_NOTE = 4
 """Our lengths count whole notes; music21 counts quarter notes."""
@@ -117,8 +121,32 @@ def musicxml_from_score(score: Score) -> bytes:
     Raises:
         ElementIdsNotWrittenError: If an element id did not make it into the file exactly once.
     """
+    return _musicxml_with_title_credits(score=score, title_credits=title_credits_of_score(score))
+
+
+def musicxml_for_engraving_from_score(score: Score) -> bytes:
+    """Write the MusicXML the PDF is engraved from.
+
+    It is the file of `musicxml_from_score` with the title, composer and date wrapped into
+    lines, see `app/exporters/title_credits.py`.
+
+    Args:
+        score: The score to write.
+
+    Returns:
+        The MusicXML file, UTF-8 encoded.
+
+    Raises:
+        ElementIdsNotWrittenError: If an element id did not make it into the file exactly once.
+    """
+    title_credits = printed_title_credits_of_score(score)
+    return _musicxml_with_title_credits(score=score, title_credits=title_credits)
+
+
+def _musicxml_with_title_credits(*, score: Score, title_credits: tuple[TitleCredit, ...]) -> bytes:
+    """Write the score as MusicXML with these texts printed above the music."""
     music21_score = _music21_score_with_metadata(score)
-    for title_credit in title_credits_of_score(score):
+    for title_credit in title_credits:
         music21_score.insert(0, _music21_text_box(title_credit))
     for part in score.parts:
         _insert_notation_part(music21_score=music21_score, part=part)

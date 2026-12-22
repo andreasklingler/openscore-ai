@@ -6,9 +6,10 @@ import styles from './ExportLinks.module.css'
 const EXPORT_LINK_LABELS: Readonly<Record<ExportFormat, string>> = {
   musicxml: 'Download MusicXML',
   midi: 'Download MIDI',
+  pdf: 'Download PDF',
 }
 
-const EXPORT_FORMATS_IN_LINK_ORDER: readonly ExportFormat[] = ['musicxml', 'midi']
+const EXPORT_FORMATS_IN_LINK_ORDER: readonly ExportFormat[] = ['musicxml', 'midi', 'pdf']
 
 type ExportLinksProps = {
   jobId: string

@@ -89,7 +89,8 @@
         "description": "A file format a reviewed job can be downloaded in.",
         "enum": [
           "musicxml",
-          "midi"
+          "midi",
+          "pdf"
         ],
         "title": "ExportFormat",
         "type": "string"
@@ -802,7 +803,7 @@
     },
     "/api/v1/jobs/{job_id}/export/{export_format}": {
       "get": {
-        "description": "Download the job's last score version as MusicXML or MIDI.\n\nAnswers 409 `job_state_conflict` unless the job is `reviewed`.",
+        "description": "Download the job's last score version as MusicXML, MIDI or PDF.\n\nAnswers 409 `job_state_conflict` unless the job is `reviewed`.",
         "operationId": "export_job_api_v1_jobs__job_id__export__export_format__get",
         "parameters": [
           {
@@ -827,6 +828,7 @@
         "responses": {
           "200": {
             "content": {
+              "application/pdf": {},
               "application/vnd.recordare.musicxml+xml": {},
               "audio/midi": {}
             },

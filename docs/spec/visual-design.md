@@ -126,7 +126,7 @@ its own CSS module and tests.
 |---|---|
 | `AppHeader` | top bar: wordmark "OpenScore AI" (plain text on the start page, a link to `/` elsewhere), then a slot for the screen's own content |
 | `Button` | a `<button>`; `variant`: `primary` (accent fill) or `secondary` (outlined with `--color-control-line`); optional `shortcutKey` |
-| `ButtonLink` | an `<a>` that looks like `Button` and keeps the link role; same `variant` (Review, Download MusicXML, Download MIDI) |
+| `ButtonLink` | an `<a>` that looks like `Button` and keeps the link role; same `variant` (Review, Download MusicXML, Download MIDI, Download PDF) |
 | `Kbd` | a key hint in the mono font |
 | `ProgressBar` | thin bar; decorative (`aria-hidden`), a text next to it carries the meaning |
 | `Notice` | full-width message; `tone`: `error` (bad colours), `warning` (warn colours) or `info` (accent-soft); `role`: `alert`, `status` or none, chosen by the caller |
@@ -198,7 +198,8 @@ flowchart TD
      beside it once the page count is known;
   4. the page chips;
   5. the action: **Review** (`ButtonLink`, primary) when reviewable, **Download
-     MusicXML** and **Download MIDI** (`ButtonLink`, secondary) when
+     MusicXML**, **Download MIDI** and **Download PDF** (`ButtonLink`,
+     secondary) when
      reviewed. A failed job shows its failure reason in bad colour instead of
      items 3 to 5, as in [upload](stages/1-upload.md). Showing the progress
      text only while in progress and hiding a failed job's chips are small

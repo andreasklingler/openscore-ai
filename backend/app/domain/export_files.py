@@ -26,11 +26,15 @@ class ExportFormat(StrEnum):
     MIDI = "midi"
     """A standard MIDI file, for playback."""
 
+    PDF = "pdf"
+    """The engraved score on A4 pages, for printing and reading."""
+
 
 FILE_EXTENSIONS: Mapping[ExportFormat, str] = MappingProxyType(
     {
         ExportFormat.MUSICXML: ".musicxml",
         ExportFormat.MIDI: ".mid",
+        ExportFormat.PDF: ".pdf",
     }
 )
 
