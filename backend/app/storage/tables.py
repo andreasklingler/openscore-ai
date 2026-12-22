@@ -175,6 +175,31 @@ class StoredTranscriptionRow(TableBase):
     call_duration_seconds: Mapped[float | None] = mapped_column(Float)
 
 
+class StoredSurveyRow(TableBase):
+    """A row of `stored_surveys`, see `app.domain.stored_surveys.SurveyRecord`.
+
+    `survey_key` is the canonical text of all key columns and the primary key, for the same
+    reasons as in `StoredTranscriptionRow`. `output_json` is the AI output as JSON text; only
+    the survey stage parses it.
+    """
+
+    __tablename__ = "stored_surveys"
+
+    survey_key: Mapped[str] = mapped_column(Text, primary_key=True)
+    image_sha256: Mapped[str] = mapped_column(String(SHA256_HEX_LENGTH))
+    provider: Mapped[str] = mapped_column(String(PROVIDER_NAME_MAX_LENGTH))
+    model: Mapped[str] = mapped_column(String(MODEL_NAME_MAX_LENGTH))
+    temperature: Mapped[float | None] = mapped_column(Float)
+    prompt_version: Mapped[str] = mapped_column(String(PROMPT_VERSION_MAX_LENGTH))
+    schema_version: Mapped[int]
+    reasoning_effort: Mapped[str | None] = mapped_column(String(REASONING_EFFORT_MAX_LENGTH))
+    output_json: Mapped[str] = mapped_column(Text)
+    called_at: Mapped[datetime] = mapped_column(UtcDateTime)
+    input_tokens: Mapped[int]
+    output_tokens: Mapped[int]
+    call_duration_seconds: Mapped[float | None] = mapped_column(Float)
+
+
 class ReviewDecisionRow(TableBase):
     """A row of `review_decisions`, see `app.domain.review.recorded_decisions.RecordedDecision`.
 

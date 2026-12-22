@@ -82,7 +82,8 @@ flowchart TD
 - **The survey call follows the LLM rules** like transcription: its own
   versioned prompt (`llm/prompts/survey/v1.md`), settings
   `OPENSCORE_SURVEY_MODEL`, `_REASONING_EFFORT`, `_MAX_OUTPUT_TOKENS`,
-  `_TIMEOUT_SECONDS`, a stored result under its own cache key (image hash,
+  `_TIMEOUT_SECONDS` and a few more (see the
+  [survey module](../modules/survey.md#settings)), a stored result under its own cache key (image hash,
   provider, model, temperature, prompt and schema version, reasoning effort), recorded
   provenance, and its tokens count toward the job's `SheetBudget`.
 - **Confirm.** A confirm screen, opened from the job once the survey has
