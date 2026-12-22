@@ -31,7 +31,8 @@ When all pages are read, `domain/parts/sheet_description.py` applies the survey:
   with the pages. A page retry applies them again.
 - **Parts:** used only when the survey lists as many staves as the sheet's
   first system has. A staff with two performers is split into two parts, except
-  where both are one piano, harpsichord, organ, harp or guitar; that staff stays
+  where both are one piano, harpsichord, organ, harp, harmonium, celesta,
+  accordion or guitar; that staff stays
   one part named after the instrument. A split staff for which the survey names
   only one performer keeps its part names. A part
   takes its name and its voice or instrument from the performer on its staff of
@@ -55,7 +56,7 @@ and the lyrics language.
   user left apart are not grouped by their brace. The survey pre-fills two
   staves as joined when they are in one brace group and their performers and
   printed labels name one instrument that a single player reads on several
-  staves: piano, organ, harpsichord or harp
+  staves: piano, organ, harpsichord, harp, harmonium, celesta or accordion
   (`staff_numbers_joined_to_staff_above`). Other braced pairs, such as two
   violins, are separate players; the user can join them. The same rule applies
   where the sheet is read without a confirm step. Staves with two parts cannot
@@ -171,7 +172,7 @@ flowchart LR
 | Part | Where |
 |---|---|
 | Prompt | `llm/prompts/survey/v3.md` |
-| Output schema (Pydantic), `SURVEY_SCHEMA_VERSION = 3` | `llm/survey/output_schema.py` |
+| Output schema (Pydantic), `SURVEY_SCHEMA_VERSION = 4` | `llm/survey/output_schema.py` |
 | Conversion | `llm/survey/survey_conversion.py` |
 | Survey types (dataclasses) | `domain/sheet/sheet_survey.py` |
 | `Instrument` | `domain/score/instrument.py` |
