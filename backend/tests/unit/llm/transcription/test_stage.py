@@ -25,12 +25,11 @@ from app.llm.errors import (
     SheetBudgetExceededError,
     TransientLlmError,
 )
+from app.llm.sheet_budget import InMemorySheetBudget
 from app.llm.transcription.page_conversion import UnconvertibleAiOutputError
 from app.llm.transcription.settings import TranscriptionSettings
-from app.llm.transcription.sheet_budget import InMemorySheetBudget
 from app.llm.transcription.stage import (
     PageTranscriptionRequest,
-    retry_delay_seconds,
     run_transcription_stage,
 )
 from app.llm.transcription.voiced_output_schema import (
@@ -280,15 +279,16 @@ async def test_attempts_are_logged_with_job_and_page(caplog: pytest.LogCaptureFi
     client = ScriptedLlmClient(outcomes=[transient_error(), valid_response()])
     request = page_request(budget=roomy_budget(), settings=stage_settings())
 
-    with caplog.at_level(logging.INFO, logger="app.llm.transcription.stage"):
+    with caplog.at_level(logging.INFO, logger="app.llm.stage_call"):
         await run_transcription_stage(request=request, client=client)
 
     assert (
-        f"Transcription attempt finished job_id={JOB_ID} page_number=2 attempt=1 "
+        f"Stage attempt finished stage=transcription job_id={JOB_ID} page_number=2 attempt=1 "
         "outcome=TransientLlmError"
     ) in caplog.messages
     assert (
-        f"Transcription attempt finished job_id={JOB_ID} page_number=2 attempt=2 outcome=success"
+        f"Stage attempt finished stage=transcription job_id={JOB_ID} page_number=2 attempt=2 "
+        "outcome=success"
     ) in caplog.messages
 
 
@@ -318,7 +318,7 @@ async def test_stage_waits_with_doubling_delays_between_attempts(
     async def record_wait(delay_seconds: float) -> None:
         waited_seconds.append(delay_seconds)
 
-    monkeypatch.setattr("app.llm.transcription.stage.sleep", record_wait)
+    monkeypatch.setattr("app.llm.stage_call.sleep", record_wait)
     client = ScriptedLlmClient(outcomes=[transient_error(), transient_error(), valid_response()])
     settings = replace(stage_settings(), retry_base_delay_seconds=2)
     request = page_request(budget=roomy_budget(), settings=settings)
@@ -344,15 +344,6 @@ def test_page_request_rejects_page_number_zero() -> None:
             budget=roomy_budget(),
             page_layout=None,
         )
-
-
-@pytest.mark.parametrize(("retry_number", "expected_delay_seconds"), [(1, 2.0), (2, 4.0), (3, 8.0)])
-def test_retry_delay_doubles_with_each_retry(
-    retry_number: int, expected_delay_seconds: float
-) -> None:
-    delay_seconds = retry_delay_seconds(retry_number=retry_number, base_delay_seconds=2.0)
-
-    assert delay_seconds == expected_delay_seconds
 
 
 class ScoreModelRejectsFirstOutput:
@@ -404,7 +395,7 @@ async def test_provenance_records_how_long_the_successful_call_took(
 ) -> None:
     # The clock is read once before and once after the call.
     clock_readings = iter([100.0, 112.5])
-    monkeypatch.setattr("app.llm.transcription.stage.perf_counter", lambda: next(clock_readings))
+    monkeypatch.setattr("app.llm.stage_call.perf_counter", lambda: next(clock_readings))
     client = ScriptedLlmClient(outcomes=[valid_response()])
     request = page_request(budget=roomy_budget(), settings=stage_settings())
 

@@ -7,9 +7,9 @@ from app.domain.validation import InvalidDomainValueError
 from app.llm.client import ImageMediaType, LlmResponse, ReasoningEffort
 from app.llm.errors import InvalidLlmOutputError
 from app.llm.prompt_files import load_prompt_instructions
+from app.llm.sheet_budget import InMemorySheetBudget
 from app.llm.survey.output_schema import SURVEY_SCHEMA_NAME, sheet_survey_json_schema
 from app.llm.survey.stage import SURVEY_PROMPT_VERSION, PageSurveyRequest, run_survey_stage
-from app.llm.transcription.sheet_budget import InMemorySheetBudget
 from tests.sample_surveys import sample_survey_settings, survey_response
 from tests.scripted_llm_client import SCRIPTED_USAGE, ScriptedLlmClient
 

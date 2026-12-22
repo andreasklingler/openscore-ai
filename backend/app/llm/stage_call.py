@@ -2,8 +2,6 @@
 
 A stage builds the request and says how to read the answer; `run_stage_call` does the rest. See
 the retry rules in docs/spec/modules/survey.md. Nothing here knows about music.
-
-The sheet survey uses this module. The transcription stage still has its own copy of the loop.
 """
 
 import logging
@@ -25,7 +23,7 @@ from app.llm.errors import (
     SheetBudgetExceededError,
     TransientLlmError,
 )
-from app.llm.transcription.sheet_budget import SheetBudget
+from app.llm.sheet_budget import SheetBudget
 
 logger = logging.getLogger(__name__)
 
@@ -181,7 +179,8 @@ def _require_tokens_left[OutputT](*, stage_call: StageCall[OutputT]) -> None:
 async def _run_attempt[OutputT](
     *, stage_call: StageCall[OutputT], attempt_number: int, client: LlmClient
 ) -> StageAnswer[OutputT]:
-    """Call the model once, validate the answer and log how the attempt ended."""
+    """Call the model once, validate the answer and log the start and end of the attempt."""
+    _log_attempt_start(stage_call=stage_call, attempt_number=attempt_number)
     try:
         answer = await _call_model_once(stage_call=stage_call, client=client)
     except (LlmCallError, InvalidLlmOutputError) as error:
@@ -220,6 +219,19 @@ async def _call_model_once[OutputT](
         call_duration_seconds=call_duration_seconds,
     )
     return StageAnswer(output=output, provenance=provenance)
+
+
+def _log_attempt_start[OutputT](*, stage_call: StageCall[OutputT], attempt_number: int) -> None:
+    """Log that an attempt starts, so a call that hangs can be seen."""
+    log_context = stage_call.log_context
+    logger.info(
+        "Stage attempt started stage=%s job_id=%s page_number=%d attempt=%d max_attempts=%d",
+        log_context.stage_name,
+        log_context.job_id,
+        log_context.page_number,
+        attempt_number,
+        stage_call.retry_limits.max_attempts,
+    )
 
 
 def _log_failed_attempt(

@@ -229,11 +229,3 @@ The fields per staff are explained in
   ([v4](../roadmap/v4-text-and-expression.md)) will use it.
 - **Metadata** uses `PageMetadata`, like a page that was read. Blank text counts
   as not printed.
-
-## Open
-
-- The [transcription stage](transcription.md#transcription-stage) has its own
-  copy of the retry loop. It moves onto `llm/stage_call.py` in a refactor PR of
-  its own once the pipeline switch (WP37) is merged. The same PR moves what both
-  stages share out of `llm/transcription/`: `SheetBudget`, the reasoning effort
-  helpers and `StoredResultMismatchError`.

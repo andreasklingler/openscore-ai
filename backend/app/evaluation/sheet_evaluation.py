@@ -37,8 +37,8 @@ from app.domain.uploads import PdfUnreadableError
 from app.domain.voice_assembly import assemble_score_from_voiced_pages
 from app.evaluation.answer_key import InvalidAnswerKeyError, compared_score_from_answer_key
 from app.evaluation.evaluation_set import EvaluationSheet
+from app.llm.sheet_budget import InMemorySheetBudget
 from app.llm.transcription.settings import transcription_settings_from_app_settings
-from app.llm.transcription.sheet_budget import InMemorySheetBudget
 from app.services.page_layout_finding import find_page_layout
 from app.services.page_preparation import page_images_from_pdf
 from app.services.review_service import rule_check_settings_from_app_settings

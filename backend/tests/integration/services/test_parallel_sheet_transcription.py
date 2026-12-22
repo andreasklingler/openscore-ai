@@ -12,8 +12,8 @@ from app.core.config import AppSettings
 from app.domain.jobs import JobId, PageFailureReason
 from app.domain.pages import FailedPage, MultiStaffPage
 from app.llm.client import LlmProvider, LlmRequest, LlmResponse
+from app.llm.sheet_budget import InMemorySheetBudget
 from app.llm.transcription.settings import TranscriptionSettings
-from app.llm.transcription.sheet_budget import InMemorySheetBudget
 from app.services.sheet_arrangement import ReadSheetPage
 from app.services.sheet_transcription import (
     SheetPage,

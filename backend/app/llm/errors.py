@@ -1,8 +1,9 @@
 """Errors of LLM calls and stages (see the errors table in docs/spec/modules/transcription.md).
 
 Every `LlmCallError` carries the tokens the failed attempt used, so they count toward the sheet
-budget. The stage errors at the end of this module are raised when a stage gives up. The
-transcription service catches all of them per page, so one failed page never ends the job.
+budget. `InvalidLlmOutputError` and `SheetBudgetExceededError` are raised when a stage gives up.
+The transcription service catches them and every `LlmCallError` per page, so one failed page
+never ends the job. `StoredResultMismatchError` is different: it marks a caller bug.
 """
 
 from http import HTTPStatus
@@ -64,3 +65,11 @@ class SheetBudgetExceededError(OpenScoreError):
 
     error_code: ClassVar[ErrorCode] = ErrorCode.SHEET_BUDGET_EXCEEDED
     http_status: ClassVar[HTTPStatus] = HTTPStatus.SERVICE_UNAVAILABLE
+
+
+class StoredResultMismatchError(ValueError):
+    """A result and a cache key disagree, or a record follows another schema version.
+
+    Both mean a caller bug: a result is stored under the key it was asked with, and records
+    are only looked up with the current schema version.
+    """

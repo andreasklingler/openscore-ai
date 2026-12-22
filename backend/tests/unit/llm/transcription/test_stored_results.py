@@ -6,13 +6,12 @@ from app.domain.content_hash import ContentHash
 from app.domain.stored_transcriptions import TranscriptionCacheKey
 from app.llm.call_provenance import LlmCallProvenance
 from app.llm.client import LlmProvider, ReasoningEffort
-from app.llm.errors import InvalidLlmOutputError
+from app.llm.errors import InvalidLlmOutputError, StoredResultMismatchError
 from app.llm.transcription.page_conversion import UnconvertibleAiOutputError
 from app.llm.transcription.settings import TranscriptionSettings
 from app.llm.transcription.stage import StoredTranscription
 from app.llm.transcription.stored_results import (
     PageImageWithLayout,
-    StoredResultMismatchError,
     multi_staff_cache_key,
     transcription_record_from_result,
     transcription_result_from_record,

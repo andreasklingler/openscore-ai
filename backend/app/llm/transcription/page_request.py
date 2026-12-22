@@ -7,8 +7,8 @@ from app.domain.layout import PageLayout
 from app.domain.reading_choice import ReadingChoice
 from app.domain.score.provenance import FIRST_PAGE_NUMBER
 from app.domain.validation import require_at_least
+from app.llm.sheet_budget import SheetBudget
 from app.llm.transcription.settings import TranscriptionSettings
-from app.llm.transcription.sheet_budget import SheetBudget
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

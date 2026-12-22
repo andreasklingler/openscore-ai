@@ -12,20 +12,14 @@ from app.domain.layout import PageLayout
 from app.domain.reading_choice import ReadingChoice
 from app.domain.stored_transcriptions import TranscriptionCacheKey, TranscriptionRecord
 from app.llm.call_provenance import LlmCallProvenance
-from app.llm.client import LlmProvider, PromptVersion, ReasoningEffort
+from app.llm.client import LlmProvider, PromptVersion
+from app.llm.errors import StoredResultMismatchError
+from app.llm.reasoning_effort import reasoning_effort_name
 from app.llm.transcription.page_layout_hint import voiced_layout_hint_hash
 from app.llm.transcription.settings import TranscriptionSettings
 from app.llm.transcription.stage import StoredTranscription, page_output_from_text
 from app.llm.transcription.voiced_output_schema import VOICED_SCHEMA_VERSION
 from app.llm.transcription.voiced_request import voiced_prompt_version
-
-
-class StoredResultMismatchError(ValueError):
-    """A result and a cache key disagree, or a record follows another schema version.
-
-    Both mean a caller bug: a result is stored under the key it was asked with, and records
-    are only looked up with the current schema version.
-    """
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -67,13 +61,6 @@ def multi_staff_cache_key(
             page_layout=page.page_layout, reading_choice=page.reading_choice
         ),
     )
-
-
-def reasoning_effort_name(*, reasoning_effort: ReasoningEffort | None) -> str | None:
-    """Name the effort as the key stores it, or None when no effort is sent."""
-    if reasoning_effort is None:
-        return None
-    return reasoning_effort.value
 
 
 def transcription_record_from_result(

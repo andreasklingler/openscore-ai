@@ -24,6 +24,7 @@ from app.llm.errors import (
     SheetBudgetExceededError,
     TransientLlmError,
 )
+from app.llm.sheet_budget import InMemorySheetBudget
 from app.llm.stage_call import (
     RetryLimits,
     StageCall,
@@ -31,7 +32,6 @@ from app.llm.stage_call import (
     run_stage_call,
     validated_output_from_text,
 )
-from app.llm.transcription.sheet_budget import InMemorySheetBudget
 from tests.scripted_llm_client import (
     SCRIPTED_TOKENS_PER_CALL,
     SCRIPTED_USAGE,
@@ -213,6 +213,9 @@ async def test_attempts_are_logged_with_stage_job_page_and_outcome(
     assert f"{attempt}1 outcome=TransientLlmError" in caplog.messages
     assert f"{attempt}2 outcome=invalid_output" in caplog.messages
     assert f"{attempt}3 outcome=success" in caplog.messages
+    assert (
+        f"Stage attempt started stage=count job_id={JOB_ID} page_number=2 attempt=1 max_attempts=3"
+    ) in caplog.messages
 
 
 def test_invalid_values_never_reach_the_log_or_the_error(

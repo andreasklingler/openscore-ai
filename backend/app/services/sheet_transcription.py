@@ -44,8 +44,8 @@ from app.llm.errors import (
     SheetBudgetExceededError,
     TransientLlmError,
 )
+from app.llm.sheet_budget import SheetBudget
 from app.llm.transcription.settings import TranscriptionSettings
-from app.llm.transcription.sheet_budget import SheetBudget
 from app.llm.transcription.stage import (
     PageTranscriptionRequest,
     StoredTranscription,

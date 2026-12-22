@@ -2,7 +2,7 @@ import pytest
 
 from app.domain.validation import InvalidDomainValueError
 from app.llm.client import LlmTokenUsage
-from app.llm.transcription.sheet_budget import InMemorySheetBudget
+from app.llm.sheet_budget import InMemorySheetBudget
 
 
 def test_budget_with_tokens_below_the_limit_has_tokens_left() -> None:

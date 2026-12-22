@@ -45,7 +45,7 @@ from app.evaluation.evaluation_set import RESULTS_FOLDER_NAME, find_evaluation_s
 from app.evaluation.sheet_evaluation import SheetEvaluator, SheetOutcome, SkippedSheet
 from app.llm.client import LlmClient, ReasoningEffort
 from app.llm.providers.unconfigured_client import create_llm_client_or_stand_in
-from app.llm.transcription.settings import reasoning_effort_from_setting
+from app.llm.reasoning_effort import reasoning_effort_from_setting
 from app.llm.transcription.voiced_output_schema import VOICED_SCHEMA_VERSION
 from app.llm.transcription.voiced_request import VOICED_PROMPT_VERSION
 from app.services.sheet_transcription import SheetTranscriptionService
