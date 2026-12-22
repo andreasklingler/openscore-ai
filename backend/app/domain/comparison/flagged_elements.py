@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from app.domain.comparison.flags import FlagSource
 from app.domain.review.issues import IssueLevel, ReviewIssue
 from app.domain.score.element_id import ElementId
-from app.domain.score.events import Chord, Event, Note, Rest
+from app.domain.score.events import notes_and_rests_of_event
 from app.domain.score.score import Score
 
 type FlaggedElements = Mapping[ElementId, frozenset[FlagSource]]
@@ -61,20 +61,11 @@ def _element_ids_of_issue(
 def _element_ids_of_measures(score: Score) -> dict[ElementId, tuple[ElementId, ...]]:
     return {
         measure.element_id: tuple(
-            element_id
+            note_or_rest.element_id
             for voice in measure.voices
             for event in voice.events
-            for element_id in element_ids_of_event(event)
+            for note_or_rest in notes_and_rests_of_event(event)
         )
         for part in score.parts
         for measure in part.measures
     }
-
-
-def element_ids_of_event(event: Event) -> tuple[ElementId, ...]:
-    """The ids of a note or rest, or of the notes of a chord."""
-    match event:
-        case Note() | Rest():
-            return (event.element_id,)
-        case Chord():
-            return tuple(note.element_id for note in event.notes)

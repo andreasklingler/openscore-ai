@@ -13,7 +13,7 @@ from enum import StrEnum
 from fractions import Fraction
 from typing import assert_never
 
-from app.domain.comparison.flagged_elements import FlaggedElements, element_ids_of_event
+from app.domain.comparison.flagged_elements import FlaggedElements
 from app.domain.comparison.flags import (
     NO_FLAG_SCORE,
     FlagCounts,
@@ -29,7 +29,7 @@ from app.domain.comparison.mark_comparison import (
     sum_mark_counts,
 )
 from app.domain.comparison.sequence_alignment import AlignedPair, SequencePair, align_sequences
-from app.domain.score.events import Chord, Note, Rest
+from app.domain.score.events import Chord, Note, Rest, notes_and_rests_of_event
 from app.domain.score.measure import FIRST_MEASURE_INDEX, FIRST_VOICE_NUMBER
 from app.domain.score.pitch import Pitch
 from app.domain.score.score import Part, Score
@@ -398,8 +398,8 @@ def _compared_event_from_timed_event(
     event = timed_event.event
     flagged_by = frozenset(
         source
-        for element_id in element_ids_of_event(event)
-        for source in flagged.get(element_id, frozenset())
+        for note_or_rest in notes_and_rests_of_event(event)
+        for source in flagged.get(note_or_rest.element_id, frozenset())
     )
     match event:
         case Note():
@@ -488,13 +488,17 @@ def _compare_parts(
     right_events = tuple(
         pair.transcribed for pair in aligned_pairs if pair.transcribed == pair.answer_key
     )
+    # The note head check only judges pitch, so a wrong length is not its miss or its hit.
+    right_pitch_events = tuple(
+        pair.transcribed for pair in aligned_pairs if _have_equal_heads(pair)
+    )
     flag_score = FlagScore(
         all_checks=_flag_counts(
             read_events=read_events, right_events=right_events, sources=frozenset(FlagSource)
         ),
         note_head_check=_flag_counts(
             read_events=read_events,
-            right_events=right_events,
+            right_events=right_pitch_events,
             sources=frozenset({FlagSource.NOTE_HEAD_CHECK}),
         ),
     )
@@ -524,6 +528,13 @@ def _flag_counts(
         wrong_event_count=len(read_events) - len(right_events),
         flagged_event_count=flagged_count,
         flagged_wrong_event_count=flagged_count - flagged_right_count,
+    )
+
+
+def _have_equal_heads(aligned_pair: AlignedPair[ComparedEvent]) -> bool:
+    """Whether both are of one kind and, if they sound, have the same pitch."""
+    return aligned_pair.transcribed.kind == aligned_pair.answer_key.kind and _have_equal_pitches(
+        aligned_pair
     )
 
 

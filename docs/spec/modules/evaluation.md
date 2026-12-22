@@ -229,8 +229,11 @@ were read (notes, rests and chords), after the singer split.
 - Numbers: read, wrong, flagged, and wrong-and-flagged events; the share of
   wrong events that are flagged, and the share of flags that are false (on a
   right event). "n/a" without wrong or flagged events.
+- Where only one voice of a shared staff is written, both singers have its
+  events, so a wrong or flagged note there counts twice.
 - Once for the whole review and once for the note head check alone, which is
-  what its thresholds are tuned with. A second threshold pair is a second run
+  what its thresholds are tuned with. That check judges pitch only, so for it
+  an event is wrong when kind or pitch differ, whatever the length. A second threshold pair is a second run
   with other settings; stored AI results make it free.
 
 ## Several reads
@@ -242,8 +245,9 @@ calls once and a repeated run costs nothing. Each read prints its tables and
 writes its own report (`-read<n>` in the name from the second on); after the
 last, mean, lowest and highest of event errors, pitch and length accuracy, the
 share of wrong events flagged and the share of false flags are printed
-(`evaluation/repeated_reads.py`). A changed prompt, model or setting is read
-anew in every database.
+(`evaluation/repeated_reads.py`). What is in the stored result's key (page
+image, model and setup, prompt, schema, layout hint) is read anew in every
+database when it changes; check thresholds are not part of it.
 
 ## Marks
 

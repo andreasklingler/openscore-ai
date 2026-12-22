@@ -460,3 +460,23 @@ def test_compared_score_from_score_keeps_who_flags_an_event() -> None:
 
     (event,) = compared_score.parts[0].voice_lines[0].events()
     assert event.flagged_by == frozenset({FlagSource.RULE_CHECK})
+
+
+def test_a_wrong_length_is_no_miss_of_the_note_head_check() -> None:
+    transcribed = _one_line_score(QUARTER_D4)
+    answer_key = _one_line_score(HALF_D4)
+
+    flag_score = compare_scores(transcribed=transcribed, answer_key=answer_key).flag_score()
+
+    assert flag_score.all_checks.wrong_event_count == 1
+    assert flag_score.note_head_check.wrong_event_count == 0
+
+
+def test_an_extra_event_counts_as_wrong_in_the_flag_score() -> None:
+    transcribed = _one_line_score(QUARTER_C4, QUARTER_E4)
+    answer_key = _one_line_score(QUARTER_C4)
+
+    flag_score = compare_scores(transcribed=transcribed, answer_key=answer_key).flag_score()
+
+    assert flag_score.all_checks.read_event_count == 2
+    assert flag_score.all_checks.wrong_event_count == 1

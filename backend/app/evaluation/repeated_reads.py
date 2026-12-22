@@ -65,8 +65,11 @@ def reads_summary_text(totals_per_read: Sequence[EvaluationTotals]) -> str:
         if not known_rates:
             lines.append(f"  {compared_rate.label}: n/a")
             continue
+        partial_text = ""
+        if len(known_rates) < len(rates):
+            partial_text = f", from {len(known_rates)} reads only"
         lines.append(
             f"  {compared_rate.label}: {statistics.fmean(known_rates):.3f} "
-            f"({min(known_rates):.3f} to {max(known_rates):.3f})"
+            f"({min(known_rates):.3f} to {max(known_rates):.3f}){partial_text}"
         )
     return "\n".join(lines) + "\n"

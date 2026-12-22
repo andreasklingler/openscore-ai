@@ -489,14 +489,36 @@ def test_several_reads_are_stored_apart_and_summed_up(
     monkeypatch.setenv("OPENSCORE_DATABASE_URL", f"sqlite:///{(tmp_path / 'app.db').as_posix()}")
     monkeypatch.setenv("OPENSCORE_OPENAI_API_KEY", "")
 
+    add_sheet(
+        evaluation_directory=evaluation_directory,
+        name="a-readable",
+        files={
+            "sheet.pdf": pdf_with_ink_pages(page_count=1),
+            "answer.musicxml": ONE_NOTE_ANSWER_KEY,
+        },
+    )
+    client = ScriptedLlmClient()
+
+    def scripted_client(*, settings: AppSettings) -> LlmClient:
+        return client
+
+    monkeypatch.setattr(
+        "app.evaluation.run_evaluation.create_llm_client_or_stand_in", scripted_client
+    )
+
     main(["--reads", "2"])
+    calls_of_first_run = len(client.requests)
+    main(["--reads", "2"])
+
+    assert calls_of_first_run == 2
+    assert len(client.requests) == calls_of_first_run
 
     printed = capsys.readouterr().out
     assert "Over 2 reads (mean, lowest to highest):" in printed
-    assert "pitch: n/a" in printed
+    assert "  pitch: 1.000 (1.000 to 1.000)" in printed
     assert (evaluation_directory / "results" / "reads" / "read-2.db").is_file()
     report_names = sorted(path.name for path in (evaluation_directory / "results").glob("*.json"))
-    assert len(report_names) == 2
+    assert len(report_names) >= 2
     assert any(name.endswith("-read2.json") for name in report_names)
 
 
