@@ -1,8 +1,13 @@
 from dataclasses import replace
 
 from app.domain.review.edits import ReplaceEvent
+from app.domain.review.issue_id import IssueId
 from app.domain.review.issues import IssueLevel, SuggestedFix
-from app.domain.review.rule_checks.measure_duration import check_measure_duration
+from app.domain.review.rule_checks.measure_duration import (
+    DurationIssueTarget,
+    check_measure_duration,
+    duration_issue_target,
+)
 from app.domain.score.duration import Duration, NoteValue
 from app.domain.score.element_id import ElementId
 from app.domain.score.events import Event, Note, Rest
@@ -164,3 +169,13 @@ def test_each_voice_is_checked_on_its_own() -> None:
     issues = check_measure_duration(context)
 
     assert [issue.issue_id for issue in issues] == ["measure_duration:P1-pg1-m1:2"]
+
+
+def test_a_duration_issue_names_its_bar_and_voice() -> None:
+    target = duration_issue_target(IssueId("measure_duration:P1-pg1-m2:2"))
+
+    assert target == DurationIssueTarget(measure_id=ElementId("P1-pg1-m2"), voice_number=2)
+
+
+def test_another_checks_issue_is_about_no_duration() -> None:
+    assert duration_issue_target(IssueId("tie_target:gone")) is None
