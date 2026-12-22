@@ -207,7 +207,7 @@ class AppSettings(BaseSettings):
     review_low_confidence_threshold: float = Field(
         default=DEFAULT_REVIEW_LOW_CONFIDENCE_THRESHOLD, ge=0, le=1
     )
-    # A note needing more ledger lines than this, above or below the staff, is reported.
+    # Notes needing more ledger lines than this are reported; instruments may use twice as many.
     review_max_ledger_lines: int = Field(default=DEFAULT_REVIEW_MAX_LEDGER_LINES, ge=0)
     # Measure each note head on the page image and flag notes whose head sits elsewhere.
     review_note_head_check_enabled: bool = DEFAULT_REVIEW_NOTE_HEAD_CHECK_ENABLED

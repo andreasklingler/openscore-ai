@@ -514,6 +514,8 @@ export interface components {
             other_fix_descriptions?: string[] | null;
             /** Page Number */
             page_number: number | null;
+            /** Part Label */
+            part_label: string | null;
             suggested_action: components["schemas"]["SuggestedActionKind"] | null;
             /** Target Id */
             target_id: string | null;
