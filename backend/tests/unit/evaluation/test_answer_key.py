@@ -10,8 +10,13 @@ from app.domain.comparison.score_comparison import (
     ComparedVoiceInMeasure,
     ComparedVoiceLine,
 )
+from app.domain.score.instrument import Instrument
 from app.domain.score.pitch import Pitch, Step
-from app.evaluation.answer_key import InvalidAnswerKeyError, compared_score_from_answer_key
+from app.evaluation.answer_key import (
+    InvalidAnswerKeyError,
+    compared_score_from_answer_key,
+    survey_expectation_from_answer_key,
+)
 
 THREE_FOUR_ATTRIBUTES = """
 <attributes>
@@ -286,3 +291,24 @@ def test_answer_key_reader_rejects_a_file_without_parts() -> None:
 
     with pytest.raises(InvalidAnswerKeyError, match="holds no part"):
         compared_score_from_answer_key(empty_score)
+
+
+def test_the_survey_expectation_names_instruments_and_singers() -> None:
+    musicxml = b"""<?xml version="1.0" encoding="UTF-8"?>
+<score-partwise version="4.0">
+  <work><work-title>Ave verum</work-title></work>
+  <identification><creator type="composer">Mozart</creator></identification>
+  <part-list>
+    <score-part id="P1"><part-name>S. A.</part-name></score-part>
+    <score-part id="P2"><part-name>Orgel</part-name></score-part>
+  </part-list>
+  <part id="P1"><measure number="1"/></part>
+  <part id="P2"><measure number="1"/></part>
+</score-partwise>
+"""
+
+    expectation = survey_expectation_from_answer_key(musicxml)
+
+    assert expectation.title == "Ave verum"
+    assert expectation.composer == "Mozart"
+    assert expectation.performers == (None, None, Instrument.ORGAN)

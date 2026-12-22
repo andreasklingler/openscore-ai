@@ -121,7 +121,8 @@ def survey_expectation_from_answer_key(musicxml_bytes: bytes) -> SurveyExpectati
 
 def _performers_of_part(music21_part: music21_stream.Part) -> tuple[Performer, ...]:
     part_name = _part_name(music21_part)
-    instrument_name = music21_part.getInstrument(returnDefault=True).instrumentName
+    score_instrument = music21_part.getInstrument(returnDefault=True)
+    instrument_name = None if score_instrument is None else score_instrument.instrumentName
     instrument = instrument_from_label(part_name) or instrument_from_label(instrument_name or "")
     if instrument is not None:
         return (instrument,)

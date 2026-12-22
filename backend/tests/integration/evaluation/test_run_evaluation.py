@@ -526,3 +526,35 @@ def test_several_reads_are_stored_apart_and_summed_up(
 def test_an_invalid_number_of_reads_stops_the_command(read_count: str) -> None:
     with pytest.raises(SystemExit):
         read_count_from_arguments(["--reads", read_count])
+
+
+@pytest.mark.anyio
+async def test_each_compared_sheet_is_surveyed_and_the_report_says_how_well(
+    app_settings: AppSettings, evaluation_directory: Path
+) -> None:
+    client = ScriptedLlmClient()
+
+    run_result = await evaluate(
+        app_settings=app_settings, client=client, evaluation_directory=evaluation_directory
+    )
+
+    # The scripted survey finds no staves, so the one performer of each key is missed.
+    totals = run_result.report.totals.survey
+    assert totals.surveyed_sheet_count == len(run_result.report.compared_sheets)
+    assert totals.found_performer_count == 0
+    assert totals.performer_count == totals.surveyed_sheet_count
+    assert "0 of 2 performers found" in report_table_text(run_result.report)
+
+
+@pytest.mark.anyio
+async def test_a_failed_survey_leaves_the_sheet_compared(
+    app_settings: AppSettings, evaluation_directory: Path
+) -> None:
+    client = ScriptedLlmClient(survey_outcome=refusal())
+
+    run_result = await evaluate(
+        app_settings=app_settings, client=client, evaluation_directory=evaluation_directory
+    )
+
+    assert run_result.report.compared_sheets[0].survey is None
+    assert run_result.report.totals.survey.surveyed_sheet_count == 0
