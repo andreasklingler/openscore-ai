@@ -272,7 +272,9 @@ def test_both_staves_of_a_keyboard_part_share_measure_ids_but_not_voice_lines() 
 
     measures = [staff.measures[0] for staff in page.systems[0].staves]
     assert [measure.element_id for measure in measures] == ["P1-pg1-m1", "P1-pg1-m1"]
-    assert measures[1].voices[1].events[0].element_id == "P1-pg1-m1-v4-e1"
+    lower_event = measures[1].voices[1].events[0]
+    assert isinstance(lower_event, Note)
+    assert lower_event.element_id == "P1-pg1-m1-v4-e1"
 
 
 def test_a_padded_measure_names_the_part_of_its_staff() -> None:
