@@ -75,7 +75,7 @@ flowchart TD
 - **Sheet survey.** Two parts. Image analysis (the staff detection of v2's
   [layout stage](v2-several-parts.md#flow)) runs on every page and finds which
   pages hold music and how many staves each system has; it is free. One cheap
-  AI call on the first music page, with a small, fast model and low reasoning
+  AI call on the first music page, with a small, fast model and medium reasoning
   effort, returns a `SheetSurveyOutput` (Pydantic): metadata, the staff list
   with its performers (see [parts and instruments](#parts-and-instruments)), which features
   it sees (lyrics, dynamics, two voices per staff, chords) and the language of the lyrics
