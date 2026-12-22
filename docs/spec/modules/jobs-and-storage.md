@@ -193,10 +193,10 @@ flowchart TD
 
 The start page deletes an upload after the user confirms it.
 
-- Only a job the worker is not busy with: `uploaded`, `ready_for_review`,
-  `reviewed` or `failed`. Any other state answers 409 `job_state_conflict`.
-- The job, its pages, score versions, review decisions and AI usage are
-  deleted in one transaction. Its PDF and page images are removed too, unless
+- Only a job the worker is not busy with: `uploaded`, `awaiting_choice`,
+  `ready_for_review`, `reviewed` or `failed`. Any other state answers 409 `job_state_conflict`.
+- The job, its pages, score versions, review decisions, reading choice and AI
+  usage are deleted in one transaction. Its PDF and page images are removed too, unless
   another job uses the same file.
 - Stored AI results (`stored_transcriptions`, `stored_surveys`) are kept: they
   belong to a page image, not to a job, so uploading the same sheet again costs
