@@ -52,6 +52,7 @@ classDiagram
         position?
         message
         suggested_action?
+        other_fixes
     }
     class SuggestedFix {
         description
@@ -75,7 +76,7 @@ classDiagram
 | `ScoreEdit` | union of `ReplaceEvent`, `RemoveTie`, `SetPrintedKeySignature`, `SetPrintedClef` (with `staff_number`), `AppendRest` (measure, voice, new rest id, duration), `RemoveEvent`; each names its target `element_id`; a `SetPrinted*` value may be `None` to remove the printed sign |
 | `SuggestedFix.edits` | one or more `ScoreEdit`s, applied together |
 | `other_fixes` | further `SuggestedFix`es to choose from instead of the suggested one, best first |
-| `ReviewDecision` | `issue_id` and `DecisionKind` (StrEnum: accept, keep) |
+| `ReviewDecision` | `issue_id`, `DecisionKind` (StrEnum: accept, keep) and `fix_index` (which offered fix, 0 is the suggested one) |
 
 - `apply_suggested_fix(score, fix) -> Score` applies the edits to a new
   `Score`. If a target id no longer exists it raises `StaleEditError`.
@@ -174,7 +175,7 @@ candidates for a voice that does not fill its measure:
 A tie that would then lead somewhere else is removed by the same fix. Ranking:
 a rhythm another voice of the same measure already has, then the AI's
 alternative, then the element the AI was least sure about, then the smallest
-change. The first three are offered.
+change. Fixes with the same result count once. The first three are offered.
 
 A voice may be right as it is in these cases. Then nothing is worked out, and
 only the one alternative reading that makes it fit is offered, if exactly one

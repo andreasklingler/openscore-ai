@@ -42,7 +42,7 @@ export function IssueActions({
       {canAccept &&
         issue.other_fix_descriptions?.map((description, position) => (
           <Button
-            key={description}
+            key={`${issue.issue_id}-${position}`}
             variant="secondary"
             isMainAction
             disabled={isDisabled}

@@ -8,7 +8,12 @@ from app.domain.score.duration import Duration, NoteValue
 from app.domain.score.element_id import ElementId
 from app.domain.score.events import Event, Note
 from app.domain.score.measure import Measure, Voice
-from app.domain.score.provenance import ProvenanceOrigin, RestReading
+from app.domain.score.provenance import (
+    AlternativeReading,
+    NoteReading,
+    ProvenanceOrigin,
+    RestReading,
+)
 from app.domain.score.score import Part, Score
 from tests.unit.domain.review.rule_checks.score_builders import (
     context_of,
@@ -200,3 +205,57 @@ def test_a_rest_is_not_offered_as_a_longer_full_measure_rest() -> None:
     ]
 
     assert all(not replacement.is_full_measure for replacement in replacements)
+
+
+def test_removing_a_rest_also_removes_the_tie_into_it() -> None:
+    first, second, third, fourth = _notes(4)
+    rest = quarter_rest("P1-pg1-m2-v1-e9")
+    tied = replace(third, tied_to_next=True)
+    score = _middle_measure_score((first, second, tied, rest, fourth))
+
+    (removal,) = [
+        fix
+        for fix in _only_issue(score).offered_fixes()
+        if RemoveEvent(element_id=rest.element_id) in fix.edits
+    ]
+
+    assert RemoveTie(element_id=tied.element_id) in removal.edits
+    _assert_every_fix_fills_the_measure(score)
+
+
+def test_no_cut_is_offered_where_rests_cannot_fill_the_gap() -> None:
+    first, *others = _notes(6)
+    short_dotted = Duration(note_value=NoteValue.SIXTY_FOURTH, dots=1)
+    score = _middle_measure_score((replace(first, duration=short_dotted), *others))
+
+    for fix in _only_issue(score).offered_fixes():
+        fixed_score = apply_suggested_fix(score=score, fix=fix)
+        assert check_measure_duration(context_of(fixed_score)) == ()
+
+
+def test_alternative_readings_that_read_the_same_name_their_position() -> None:
+    first, second, third = _notes(3)
+    half_reading = NoteReading(pitch=first.pitch, duration=HALF)
+    alternative = AlternativeReading(reading=half_reading, confidence=0.3)
+    unsure_notes = [
+        replace(note, provenance=replace(note.provenance, alternative_readings=(alternative,)))
+        for note in (first, second)
+    ]
+    score = _middle_measure_score((*unsure_notes, third))
+
+    descriptions = [fix.description for fix in _only_issue(score).offered_fixes()]
+
+    assert descriptions[:2] == [
+        "Change to C4 half at position 1",
+        "Change to C4 half at position 2",
+    ]
+
+
+def test_an_eighth_takes_the_article_an() -> None:
+    first, second, third, fourth = _notes(4)
+    dotted = replace(first, duration=Duration(note_value=NoteValue.QUARTER, dots=1))
+    score = _middle_measure_score((dotted, second, third, fourth))
+
+    descriptions = [fix.description for fix in _only_issue(score).offered_fixes()]
+
+    assert "Make the C4 quarter at position 2 an eighth" in descriptions
