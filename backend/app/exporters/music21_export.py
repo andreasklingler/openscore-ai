@@ -61,6 +61,7 @@ from app.exporters.music21_marks import (
     insert_directions,
     music21_clef_of,
 )
+from app.exporters.music21_tuplets import mark_tuplet_groups
 from app.exporters.part_staves import (
     directions_on_staff,
     staff_numbers_of_part,
@@ -353,8 +354,13 @@ def _notation_measure(measure_to_write: _MeasureToWrite) -> music21_stream.Measu
     for voice in voices:
         music21_voice = music21_stream.Voice()
         music21_voice.id = str(voice.voice_number)
-        for event in voice.events:
-            music21_voice.append(_notation_event(event=event, measure_to_write=measure_to_write))
+        notation_events = [
+            _notation_event(event=event, measure_to_write=measure_to_write)
+            for event in voice.events
+        ]
+        mark_tuplet_groups(notation_events=notation_events, events=voice.events)
+        for notation_event in notation_events:
+            music21_voice.append(notation_event)
         music21_measure.insert(0, music21_voice)
     return music21_measure
 
@@ -449,14 +455,8 @@ def _music21_pitch(pitch: Pitch) -> music21_pitch.Pitch:
 
 def _music21_duration(duration: Duration) -> music21_duration.Duration:
     music21_type = _MUSIC21_TYPE_BY_NOTE_VALUE[duration.note_value]
-    music21_duration_object = music21_duration.Duration(type=music21_type, dots=duration.dots)
-    if duration.tuplet is not None:
-        music21_tuplet = music21_duration.Tuplet(
-            numberNotesActual=duration.tuplet.actual_notes,
-            numberNotesNormal=duration.tuplet.normal_notes,
-        )
-        music21_duration_object.appendTuplet(music21_tuplet)
-    return music21_duration_object
+    # A tuplet ratio is added for the whole voice, once its groups are known.
+    return music21_duration.Duration(type=music21_type, dots=duration.dots)
 
 
 def _quarter_length(length_in_whole_notes: Fraction) -> Fraction:

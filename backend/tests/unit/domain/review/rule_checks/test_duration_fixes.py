@@ -273,11 +273,14 @@ def test_removing_either_of_two_equal_rests_is_offered_once() -> None:
 
 
 def test_no_fix_takes_a_note_out_of_its_tuplet() -> None:
+    # A plain quarter in place of the triplet eighth would fill the measure exactly.
     triplet = TupletRatio(actual_notes=3, normal_notes=2)
-    triplet_quarter = Duration(note_value=NoteValue.QUARTER, tuplet=triplet)
-    notes = tuple(replace(note, duration=triplet_quarter) for note in _notes(3))
-    score = _middle_measure_score(notes)
+    triplet_eighth = Duration(note_value=NoteValue.EIGHTH, tuplet=triplet)
+    first, second, third, fourth = _notes(4)
+    in_tuplet = replace(fourth, duration=triplet_eighth)
+    score = _middle_measure_score((first, second, third, in_tuplet))
 
     edits = [edit for fix in _only_issue(score).offered_fixes() for edit in fix.edits]
 
-    assert not any(isinstance(edit, ReplaceEvent) for edit in edits)
+    changed_ids = [edit.element_id for edit in edits if isinstance(edit, ReplaceEvent)]
+    assert in_tuplet.element_id not in changed_ids

@@ -98,7 +98,7 @@ class Chord:
 
 
 type Event = Note | Rest | Chord
-"""One event in a voice. New event types (grace notes, tuplets) join this union."""
+"""One event in a voice. New event types (grace notes) join this union."""
 
 
 def notes_and_rests_of_event(event: Event) -> tuple[Note | Rest, ...]:

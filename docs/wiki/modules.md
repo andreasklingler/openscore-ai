@@ -199,6 +199,7 @@ Views derived from a score: computed on demand, never stored, so they cannot dis
 | [clef_in_force.py](../../backend/app/domain/score/views/clef_in_force.py) | The clef in force at any offset of a measure, following clef changes. |
 | [effective_signatures.py](../../backend/app/domain/score/views/effective_signatures.py) | The time signature, key signature and clefs in force at each measure of a part. |
 | [timed_events.py](../../backend/app/domain/score/views/timed_events.py) | Every event of a part placed in time, grouped by voice line and measure. |
+| [tuplet_groups.py](../../backend/app/domain/score/views/tuplet_groups.py) | Which notes of a voice belong to one tuplet. |
 
 ## [app/evaluation](../../backend/app/evaluation)
 
@@ -226,6 +227,7 @@ Exporters: turn a `Score` into files.
 | [midi_settings.py](../../backend/app/exporters/midi_settings.py) | How exported MIDI files sound: their tempo and instrument. |
 | [midi_tracks.py](../../backend/app/exporters/midi_tracks.py) | The tracks of an exported MIDI file: one per voice line, named after its part. |
 | [music21_export.py](../../backend/app/exporters/music21_export.py) | Write a `Score` as MusicXML or MIDI with music21. |
+| [music21_tuplets.py](../../backend/app/exporters/music21_tuplets.py) | Where each tuplet bracket starts and stops in the export. |
 | [music21_marks.py](../../backend/app/exporters/music21_marks.py) | The music21 objects for directions, articulations, slurs and hairpins. |
 | [part_staves.py](../../backend/app/exporters/part_staves.py) | The staves of a part: how many a file needs, and which voices each one holds. |
 | [pdf_export.py](../../backend/app/exporters/pdf_export.py) | PDF export: a MusicXML score engraved on A4 pages. |
