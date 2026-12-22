@@ -101,7 +101,7 @@ def stored_accepted_edits_from_json(json_text: str) -> StoredAcceptedEdits:
     """Read stored edits JSON, checking its format version first.
 
     Raises:
-        UnsupportedScoreFormatError: If the JSON has another format version.
+        UnsupportedScoreFormatError: If the format is not in `READABLE_SCORE_FORMAT_VERSIONS`.
         pydantic.ValidationError: If the JSON does not match `StoredAcceptedEdits`.
     """
     stored_format = _StoredEditsFormat.model_validate_json(json_text)

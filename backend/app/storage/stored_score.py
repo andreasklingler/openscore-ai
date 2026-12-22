@@ -267,7 +267,7 @@ def stored_score_from_json(json_text: str) -> StoredScore:
         The validated stored score.
 
     Raises:
-        UnsupportedScoreFormatError: If the JSON has another format version.
+        UnsupportedScoreFormatError: If the format is not in `READABLE_SCORE_FORMAT_VERSIONS`.
         pydantic.ValidationError: If the JSON does not match `StoredScore`.
     """
     stored_format = _StoredScoreFormat.model_validate_json(json_text)

@@ -1,4 +1,6 @@
 import json
+from dataclasses import replace
+from typing import get_args
 
 import pytest
 from pydantic import ValidationError
@@ -7,6 +9,8 @@ from app.domain.score.provenance import ProvenanceOrigin
 from app.domain.validation import InvalidDomainValueError
 from app.storage.stored_score import (
     CURRENT_SCORE_FORMAT_VERSION,
+    READABLE_SCORE_FORMAT_VERSIONS,
+    ReadableScoreFormatVersion,
     StoredChord,
     UnsupportedScoreFormatError,
     stored_score_from_json,
@@ -199,14 +203,24 @@ def test_format_1_json_still_reads_as_the_score() -> None:
 
 
 def test_implied_by_layout_origin_survives_a_round_trip_through_json() -> None:
-    stored_json = json.loads(stored_score_from_score(score_with_v2_fields()).model_dump_json())
-    padded_measure = stored_json["parts"][0]["measures"][1]
-    padded_measure["provenance"]["origin"] = "implied_by_layout"
+    score = score_with_v2_fields()
+    part = score.parts[0]
+    read_measure, padded_measure = part.measures
+    implied_provenance = replace(
+        padded_measure.provenance, origin=ProvenanceOrigin.IMPLIED_BY_LAYOUT
+    )
+    implied_measure = replace(padded_measure, provenance=implied_provenance)
+    implied_part = replace(part, measures=(read_measure, implied_measure))
+    implied_score = replace(score, parts=(implied_part,))
+    json_text = stored_score_from_score(implied_score).model_dump_json()
 
-    score = score_from_stored_score(stored_score_from_json(json.dumps(stored_json)))
+    stored_score = stored_score_from_json(json_text)
 
-    implied_measure = score.parts[0].measures[1]
-    assert implied_measure.provenance.origin is ProvenanceOrigin.IMPLIED_BY_LAYOUT
+    assert score_from_stored_score(stored_score) == implied_score
+
+
+def test_readable_format_type_lists_the_readable_versions() -> None:
+    assert get_args(ReadableScoreFormatVersion.__value__) == READABLE_SCORE_FORMAT_VERSIONS
 
 
 def test_chord_survives_a_round_trip_through_json() -> None:
