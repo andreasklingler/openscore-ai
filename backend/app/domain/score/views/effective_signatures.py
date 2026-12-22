@@ -1,11 +1,14 @@
 """The time signature, key signature and clefs in force at each measure of a part.
 
 A measure stores only the signs printed in it. What is in force is carried forward from the
-last printed sign, so it is derived here instead of being stored twice.
+last printed sign, so it is derived here instead of being stored twice. A clef change inside a
+measure counts from the next measure on: the entry of its own measure holds the clef at its start.
 """
 
 from dataclasses import dataclass
 
+from app.domain.score.directions import ClefChange
+from app.domain.score.measure import Measure
 from app.domain.score.score import Part
 from app.domain.score.signatures import Clef, KeySignature, StaffClef, TimeSignature
 
@@ -18,8 +21,8 @@ class EffectiveSignatures:
         measure_index: The measure these signs apply to.
         time_signature: The time signature in force, `None` while none has been printed.
         key_signature: The key signature in force, `None` while none has been printed.
-        clefs: The clef in force on each staff that has had one printed, ordered by staff
-            number. A staff without a printed clef yet is missing.
+        clefs: The clef in force at the start of the measure on each staff that has had one
+            printed, ordered by staff number. A staff without a printed clef yet is missing.
     """
 
     measure_index: int
@@ -68,7 +71,22 @@ def effective_signatures(part: Part) -> tuple[EffectiveSignatures, ...]:
             clefs=clefs,
         )
         signatures_per_measure.append(signatures_in_force)
+        clefs = _clefs_after_printed_clefs(
+            clefs_before=clefs, printed_clefs=_clefs_changed_within(measure)
+        )
     return tuple(signatures_per_measure)
+
+
+def _clefs_changed_within(measure: Measure) -> tuple[StaffClef, ...]:
+    """The clefs changed to inside a measure, in time order, so the last one wins."""
+    clef_changes = [
+        direction for direction in measure.directions if isinstance(direction, ClefChange)
+    ]
+    clef_changes.sort(key=lambda clef_change: clef_change.place.offset)
+    return tuple(
+        StaffClef(staff_number=clef_change.place.staff_number, clef=clef_change.clef)
+        for clef_change in clef_changes
+    )
 
 
 def _clefs_after_printed_clefs(

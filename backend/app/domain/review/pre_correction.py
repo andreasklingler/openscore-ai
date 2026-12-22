@@ -34,7 +34,7 @@ from app.domain.score.element_id import ElementId
 from app.domain.score.events import Chord, Event, Note, Rest, notes_and_rests_of_event
 from app.domain.score.measure import Measure, Voice
 from app.domain.score.provenance import AlternativeReading, NoteReading, Provenance
-from app.domain.score.score import Score
+from app.domain.score.score import Part, Score, part_with_measures
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -227,21 +227,24 @@ def _voice_of(*, score: Score, correction: VoiceCorrection) -> Voice:
 def _score_with_voice(*, score: Score, measure_id: ElementId, voice: Voice) -> Score:
     """A new score with the voice of the same number in that measure replaced."""
     new_parts = tuple(
-        replace(
-            part,
-            measures=tuple(
-                replace(
-                    measure,
-                    voices=tuple(
-                        voice if old_voice.voice_number == voice.voice_number else old_voice
-                        for old_voice in measure.voices
-                    ),
-                )
-                if measure.element_id == measure_id
-                else measure
-                for measure in part.measures
-            ),
-        )
-        for part in score.parts
+        _part_with_voice(part=part, measure_id=measure_id, voice=voice) for part in score.parts
     )
     return replace(score, parts=new_parts)
+
+
+def _part_with_voice(*, part: Part, measure_id: ElementId, voice: Voice) -> Part:
+    new_measures = tuple(
+        _measure_with_voice(measure=measure, voice=voice)
+        if measure.element_id == measure_id
+        else measure
+        for measure in part.measures
+    )
+    return part_with_measures(part=part, measures=new_measures)
+
+
+def _measure_with_voice(*, measure: Measure, voice: Voice) -> Measure:
+    new_voices = tuple(
+        voice if old_voice.voice_number == voice.voice_number else old_voice
+        for old_voice in measure.voices
+    )
+    return replace(measure, voices=new_voices)

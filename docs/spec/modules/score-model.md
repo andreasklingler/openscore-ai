@@ -187,6 +187,22 @@ keeper for WP06 (2026-12-20):
   `shares_staff_with` (left out
   while empty) were added this way.
 
+### Marks (v4)
+
+Added by package 93 ([remaining work packages](../roadmap/README.md)). All are
+optional and empty by default; nothing reads or exports them yet.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `Note.articulations` | tuple of `Articulation`: accent, staccato, tenuto, marcato, fermata, breath_mark | each at most once |
+| `Measure.directions` | tuple of `DynamicMark`, `WordsMark`, `RehearsalMark`, `ClefChange` | each has a `DirectionPlace`: offset from the measure start (fraction of a whole note) and staff number. A `ClefChange` is after the start; at the start it is a printed clef |
+| `Part.spanners` | tuple of `Spanner(kind, start_element_id, end_element_id)`, kind: slur, crescendo, diminuendo | both ends are notes or rests of the part; a slur joins two different ones |
+
+- A clef change counts for `effective_signatures` from the next measure on.
+- Replacing a note with another reading keeps its articulations.
+- Removing a note or rest (a fix, or undoing a bar correction) drops the
+  spanners that end on it; `part_with_measures` does this.
+
 ## Derived views
 
 Some questions are about the music in time, not about how it is stored. They
@@ -244,10 +260,9 @@ need them anyway.
 
 | Feature | Where it goes | Kind of change |
 |---|---|---|
-| Lyrics, articulations | optional fields on `Note`, default empty | new optional field |
+| Lyrics | optional field on `Note`, default empty | new optional field |
 | Chords in one voice | `Chord` holding `Note`s, each with its own id, provenance and tie | new union member |
 | Grace notes | `GraceNote` | new union member |
-| Dynamics, tempo, clef change mid-measure | `directions` on `Measure`, each placed by offset | new optional field |
 | Repeats, endings | optional barline fields on `Measure`; a view expands them for MIDI | new optional field |
 | Several staves per part | `staff_number` on `Voice`, `printed_clefs` per staff | none, already in v1 |
 | Transposing instruments | optional transposition on `Part` | new optional field |
