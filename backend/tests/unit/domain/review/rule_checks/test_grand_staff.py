@@ -93,3 +93,13 @@ def test_an_instrument_note_absurdly_far_off_the_staff_is_still_reported() -> No
     issues = check_extreme_pitch(_context(measure=measure))
 
     assert [issue.target_id for issue in issues] == ["P1-pg1-m1-v1-e1"]
+
+
+def test_a_single_staff_instrument_note_far_off_the_staff_is_not_reported() -> None:
+    high_note = replace(quarter_note("P1-pg1-m1-v1-e1"), pitch=D_7)
+    measure = measure_with_events(
+        index=0, events=(high_note, *four_quarter_notes("P1-pg1-m1-v1")[1:])
+    )
+    context = _context(measure=measure, instrument=Instrument.FLUTE)
+
+    assert check_extreme_pitch(context) == ()

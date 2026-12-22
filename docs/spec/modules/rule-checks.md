@@ -116,7 +116,8 @@ count as one reading for `check_measure_duration`.
 
 Skips, to avoid false findings:
 
-- Instrument parts (WP83) may use twice the ledger lines and get no voice
+- Parts with `Part.instrument` or on several staves (WP83) may use twice the
+  ledger lines, a fixed factor; parts with an instrument also get no voice
   range or voice clef check. Duration and tie checks work per voice line, so on
   a grand staff each staff's voices are checked on their own.
 

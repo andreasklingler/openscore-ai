@@ -21,7 +21,7 @@ class RuleCheckSettings:
         low_confidence_threshold: A note, rest or measure whose confidence is below this,
             0 to 1, is reported as hard to read.
         max_ledger_lines: A note that needs more ledger lines than this, above or below the
-            staff, is reported as an unlikely pitch.
+            staff, is reported as an unlikely pitch. Instrument parts may use twice as many.
     """
 
     low_confidence_threshold: float = DEFAULT_LOW_CONFIDENCE_THRESHOLD
