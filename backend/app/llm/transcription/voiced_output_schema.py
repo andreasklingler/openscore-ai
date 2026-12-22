@@ -95,8 +95,8 @@ class VoicedMeasureOutput(PrintedMeasureOutput):
 
     @model_validator(mode="after")
     def _check_voices_are_numbered_from_one(self) -> Self:
-        """Reject a voice listed twice, or a second voice without a first."""
-        voice_numbers = [voice.voice_number for voice in self.voices]
+        """Reject a voice listed twice, or a second voice without a first; any order is fine."""
+        voice_numbers = sorted(voice.voice_number for voice in self.voices)
         require_counted_from_one(field_name="voice numbers", numbers=voice_numbers)
         return self
 

@@ -314,7 +314,7 @@ classDiagram
 
 | Field | Type and rule |
 |---|---|
-| `voice_number` | 1 for the only voice of a measure or the one with stems up, 2 for stems down; numbered without gaps |
+| `voice_number` | 1 for the only voice of a measure or the one with stems up, 2 for stems down; numbered without gaps, list order free |
 | `stem_direction` | `up`, `down` or null (mixed, or no stems); only in the AI output, not in the score |
 | `ChordOutput.notes` | at least two; they share the chord's note value and dots |
 | `ChordNoteOutput.alternatives` | notes only, never a rest (see [rule checks](rule-checks.md)) |
@@ -327,7 +327,8 @@ classDiagram
   padding (`measure_column_layout.py`).
 - `staff_readings_from_output` (`voiced_staff_readings.py`) gives one
   `StaffReading` (`domain/staff_readings.py`) per staff of a page: position,
-  printed part label, first clef printed on the staff, `measure_count`,
+  printed part label, first clef printed on the staff, `measure_count` (rests and
+  empty measures count, a multi-measure rest in full),
   `two_voice_measure_count` (measures in which both voices hold events) and
   the staff's brace group from the page layout. The
   [mapping per system](../roadmap/v3-work-packages.md#design-decisions-for-v3)

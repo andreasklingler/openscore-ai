@@ -1,9 +1,12 @@
+from pydantic import JsonValue
+
 from app.domain.pages import PageMeasure
-from app.domain.score.events import Chord, Note
+from app.domain.score.events import Chord, Note, notes_and_rests_of_event
 from app.domain.score.pitch import Step
 from app.llm.transcription.voiced_page_conversion import multi_staff_page_from_voiced_output
 from tests.unit.llm.transcription.sample_outputs import JsonObject, sample_rest_output
 from tests.unit.llm.transcription.sample_voiced_outputs import (
+    sample_chord_note_output,
     sample_chord_output,
     sample_two_voice_measure_output,
     sample_voice_output,
@@ -24,10 +27,10 @@ def test_each_voice_gives_its_events_ids_of_that_voice() -> None:
 
     assert [voice.voice_number for voice in measure.voices] == [1, 2]
     event_ids = [
-        event.element_id
+        element.element_id
         for voice in measure.voices
         for event in voice.events
-        if isinstance(event, Note)
+        for element in notes_and_rests_of_event(event)
     ]
     assert event_ids == ["P1-pg3-m1-v1-e1", "P1-pg3-m1-v2-e1"]
 
@@ -69,3 +72,36 @@ def test_multi_measure_rest_becomes_one_measure_per_counted_measure() -> None:
         ("P1-pg3-m1", "5"),
         ("P1-pg3-m2", None),
     ]
+
+
+def test_voices_listed_lower_first_are_put_in_voice_order() -> None:
+    voices = [sample_voice_output(voice_number=number, events=[]) for number in (2, 1)]
+
+    (measure,) = converted_measures(measures=[sample_voiced_measure_output(voices=voices)])
+
+    assert [voice.voice_number for voice in measure.voices] == [1, 2]
+
+
+def test_chord_note_keeps_its_tie_and_alternatives() -> None:
+    alternative = {
+        "kind": "note",
+        "pitch": "D4",
+        "note_value": "half",
+        "dots": 0,
+        "tied_to_next": False,
+        "confidence": 0.3,
+    }
+    tied_note = sample_chord_note_output(pitch="C4")
+    tied_note |= {"tied_to_next": True, "alternatives": [alternative]}
+    chord = sample_chord_output(pitches=["C4", "E4"])
+    notes: list[JsonValue] = [sample_chord_note_output(pitch="E4"), tied_note]
+    chord["notes"] = notes
+    voice = sample_voice_output(voice_number=1, events=[chord])
+
+    (measure,) = converted_measures(measures=[sample_voiced_measure_output(voices=[voice])])
+
+    (event,) = measure.voices[0].events
+    lowest_note = notes_and_rests_of_event(event)[0]
+    assert isinstance(lowest_note, Note)
+    assert lowest_note.tied_to_next
+    assert len(lowest_note.provenance.alternative_readings) == 1

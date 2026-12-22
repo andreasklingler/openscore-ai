@@ -79,7 +79,7 @@ def _page_measure_from_voiced_output(
     """Convert one measure; a measure without any voice gets an empty voice 1."""
     voices = tuple(
         _voice_from_output(voice_output=voice_output, measure_on_page=measure_on_page)
-        for voice_output in measure_output.voices
+        for voice_output in sorted(measure_output.voices, key=lambda voice: voice.voice_number)
     )
     if not voices:
         voices = (

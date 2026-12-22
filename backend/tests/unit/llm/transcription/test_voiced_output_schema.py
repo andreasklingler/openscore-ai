@@ -1,9 +1,10 @@
 import pytest
-from pydantic import ValidationError
+from pydantic import JsonValue, ValidationError
 
 from app.llm.transcription.voiced_output_schema import voiced_page_json_schema
 from tests.unit.llm.transcription.sample_outputs import sample_note_output, sample_rest_output
 from tests.unit.llm.transcription.sample_voiced_outputs import (
+    sample_chord_note_output,
     sample_chord_output,
     sample_two_voice_measure_output,
     sample_voice_output,
@@ -36,7 +37,7 @@ def test_chord_of_one_note_is_rejected() -> None:
         validated_voiced(sample_voiced_page_output(measures=[measure]))
 
 
-@pytest.mark.parametrize("voice_numbers", [[2], [1, 1], [2, 1]])
+@pytest.mark.parametrize("voice_numbers", [[2], [1, 1]])
 def test_voices_not_numbered_from_one_are_rejected(voice_numbers: list[int]) -> None:
     voices = [sample_voice_output(voice_number=number, events=[]) for number in voice_numbers]
     measure = sample_voiced_measure_output(voices=voices)
@@ -67,3 +68,22 @@ def test_multi_measure_rest_in_one_voice_is_accepted() -> None:
 
 def test_json_schema_follows_openai_strict_mode() -> None:
     assert strict_mode_problems(schema=dict(voiced_page_json_schema())) == []
+
+
+def test_rest_alternative_of_a_chord_note_is_rejected() -> None:
+    chord_note = sample_chord_note_output(pitch="C4")
+    rest_alternative = {
+        "kind": "rest",
+        "note_value": "half",
+        "dots": 0,
+        "is_full_measure": False,
+        "confidence": 0.2,
+    }
+    chord = sample_chord_output(pitches=["E4", "G4"])
+    notes: list[JsonValue] = [chord_note | {"alternatives": [rest_alternative]}, chord_note]
+    chord["notes"] = notes
+    voice = sample_voice_output(voice_number=1, events=[chord])
+    measure = sample_voiced_measure_output(voices=[voice])
+
+    with pytest.raises(ValidationError, match="Input should be 'note'"):
+        validated_voiced(sample_voiced_page_output(measures=[measure]))

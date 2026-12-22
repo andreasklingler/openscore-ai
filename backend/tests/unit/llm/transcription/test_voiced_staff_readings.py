@@ -58,3 +58,14 @@ def test_without_a_layout_clef_or_label_those_stay_empty() -> None:
 
     assert (reading.part_label, reading.clef, reading.brace_group) == (None, None, None)
     assert reading.measure_count == 0
+
+
+def test_staff_in_a_system_the_layout_lacks_has_no_brace() -> None:
+    staves = [
+        sample_staff_output(system_number=system, staff_number=1, measures=[]) for system in (1, 2)
+    ]
+    output = validated_voiced(sample_multi_staff_page_output(staves=staves))
+
+    readings = staff_readings_from_output(output=output, page_number=1, page_layout=braced_layout())
+
+    assert [reading.brace_group is None for reading in readings] == [False, True]

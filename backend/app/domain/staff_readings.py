@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from app.domain.layout import BraceGroup
 from app.domain.part_assignment import StaffPosition
 from app.domain.score.signatures import Clef
-from app.domain.validation import require_int_in_range
+from app.domain.validation import require_at_least, require_int_in_range
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -33,7 +33,8 @@ class StaffReading:
     brace_group: BraceGroup | None = None
 
     def __post_init__(self) -> None:
-        """Check that no more measures hold two voices than were read."""
+        """Check the counts: no more measures hold two voices than were read."""
+        require_at_least(field_name="measure_count", value=self.measure_count, minimum=0)
         require_int_in_range(
             field_name="two_voice_measure_count",
             value=self.two_voice_measure_count,
