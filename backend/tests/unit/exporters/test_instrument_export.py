@@ -1,18 +1,19 @@
 """A part's instrument in the exported MusicXML and MIDI files."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from xml.etree import ElementTree
 
 import pytest
 
 from app.domain.score.element_id import element_id_from_text
 from app.domain.score.instrument import Instrument
+from app.domain.score.measure import Voice
 from app.domain.score.score import Part, Score
 from app.domain.score.voice_type import VoiceType
 from app.exporters.instrument_sounds import INSTRUMENT_SOUNDS
 from app.exporters.midi_settings import MidiSettings
 from app.exporters.music21_export import midi_from_score, musicxml_from_score
-from tests.unit.domain.sample_elements import sample_measure
+from tests.unit.domain.sample_elements import sample_measure, sample_note
 from tests.unit.exporters.music21_reader import read_back_midi, read_back_musicxml
 
 CHOIR_PROGRAM = 52
@@ -75,6 +76,20 @@ def test_midi_plays_an_instrument_part_with_its_sound_and_a_voice_with_the_confi
     # music21 writes each program change twice; keep their order, track by track.
     assert tuple(dict.fromkeys(read_back.midi_programs)) == (CHOIR_PROGRAM, 19)
     assert read_back.track_names == ("Soprano", "Orgel")
+
+
+def test_midi_plays_every_voice_line_of_an_instrument_part_with_its_sound() -> None:
+    _soprano, organ = score_with_instrument(Instrument.ORGAN).parts
+    measure = organ.measures[0]
+    second_voice = Voice(voice_number=2, events=(sample_note("P2-pg1-m1-v2-e1"),))
+    two_voice_measure = replace(measure, voices=(*measure.voices, second_voice))
+    two_voice_organ = replace(organ, measures=(two_voice_measure,))
+
+    midi_bytes = midi_from_score(score=Score(parts=(two_voice_organ,)), settings=SETTINGS)
+
+    read_back = read_back_midi(midi_bytes)
+    assert read_back.track_names == ("Orgel, voice 1", "Orgel, voice 2")
+    assert set(read_back.midi_programs) == {19}
 
 
 @pytest.mark.parametrize("instrument", [Instrument.PERCUSSION, Instrument.OTHER])
