@@ -580,7 +580,12 @@ WP72.
   to both parts; the copy gets the other part's ids.
 - **Left out.** A part without a staff in a system gets a full-measure rest per
   staff, origin `implied_by_layout`, confidence 1, boxed around the column (the
-  page does not hold the layout's staff places).
+  page does not hold the layout's staff places). It takes over the time and
+  key signature printed in that column.
+- A part that shows only some of its staves in a system (an organ without its
+  pedal staff) gets voices only for those shown.
+- Staves merged into one measure count as read if any of them was read, with
+  the lowest confidence, so a padded staff shows only by its confidence 0.
 - The two parts of a split staff name each other in `shares_staff_with`.
 - Parts are then joined page by page as in v2, so ties follow each voice line.
 

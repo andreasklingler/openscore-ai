@@ -12,7 +12,7 @@ from dataclasses import dataclass, replace
 from typing import assert_never
 
 from app.domain.assembly import NoMeasuresToAssembleError, PartIdentity, assemble_part_from_pages
-from app.domain.measure_columns import resting_page_measure
+from app.domain.measure_columns import RestingMeasure, resting_page_measure
 from app.domain.multi_part_assembly import score_metadata_from_page_output
 from app.domain.pages import (
     FailedPage,
@@ -27,7 +27,7 @@ from app.domain.score.events import Chord, Event, Note, Rest
 from app.domain.score.measure import Voice
 from app.domain.score.provenance import Provenance, ProvenanceOrigin, bounding_box_around
 from app.domain.score.score import Part, Score
-from app.domain.score.signatures import StaffClef
+from app.domain.score.signatures import KeySignature, StaffClef, TimeSignature
 from app.domain.validation import InvalidDomainValueError
 
 IMPLIED_REST_CONFIDENCE = 1.0
@@ -134,11 +134,15 @@ def _part_in_assignment(
     partner_ids: list[ElementId] = []
     rest_voices_by_staff: dict[int, int] = {}
     for assignment in part_assignment.staff_assignments:
-        own_voices = tuple(v for v in assignment.voices if v.part_id == identity.element_id)
+        own_voices = tuple(
+            voice for voice in assignment.voices if voice.part_id == identity.element_id
+        )
         if not own_voices:
             continue
         voices_by_position[assignment.position] = own_voices
-        other_ids = [v.part_id for v in assignment.voices if v.part_id != identity.element_id]
+        other_ids = [
+            voice.part_id for voice in assignment.voices if voice.part_id != identity.element_id
+        ]
         if other_ids:
             split_positions.add(assignment.position)
             partner_ids.extend(other_ids)
@@ -210,7 +214,10 @@ def _part_measures_in_system(
 
 
 def _left_out_measure(*, column: Sequence[PageMeasure], part: _PartInAssignment) -> PageMeasure:
-    """A rest where the system shows no staff of the part, boxed around the whole column."""
+    """A rest where the system shows no staff of the part, boxed around the whole column.
+
+    It takes over the signatures printed in the column, which hold for the resting part too.
+    """
     first_provenance = column[0].provenance
     provenance = Provenance(
         page_number=first_provenance.page_number,
@@ -220,10 +227,28 @@ def _left_out_measure(*, column: Sequence[PageMeasure], part: _PartInAssignment)
         origin=ProvenanceOrigin.IMPLIED_BY_LAYOUT,
     )
     measure_id = _id_in_part(element_id=column[0].element_id, part_id=part.identity.element_id)
-    return resting_page_measure(
-        measure_id=measure_id,
+    resting_measure = RestingMeasure(
+        element_id=measure_id,
         provenance=provenance,
-        voices_by_staff=part.rest_voices_by_staff,
+        printed_time_signature=_first_time_signature(column),
+        printed_key_signature=_first_key_signature(column),
+    )
+    return resting_page_measure(
+        resting_measure=resting_measure, voices_by_staff=part.rest_voices_by_staff
+    )
+
+
+def _first_time_signature(measures: Sequence[PageMeasure]) -> TimeSignature | None:
+    return next(
+        (measure.printed_time_signature for measure in measures if measure.printed_time_signature),
+        None,
+    )
+
+
+def _first_key_signature(measures: Sequence[PageMeasure]) -> KeySignature | None:
+    return next(
+        (measure.printed_key_signature for measure in measures if measure.printed_key_signature),
+        None,
     )
 
 
@@ -252,13 +277,11 @@ def _merged_measure(
         )
     return PageMeasure(
         element_id=_id_in_part(element_id=measures[0].element_id, part_id=part_id),
-        printed_number=next((m.printed_number for m in measures if m.printed_number), None),
-        printed_time_signature=next(
-            (m.printed_time_signature for m in measures if m.printed_time_signature), None
+        printed_number=next(
+            (measure.printed_number for measure in measures if measure.printed_number), None
         ),
-        printed_key_signature=next(
-            (m.printed_key_signature for m in measures if m.printed_key_signature), None
-        ),
+        printed_time_signature=_first_time_signature(measures),
+        printed_key_signature=_first_key_signature(measures),
         printed_clefs=tuple(printed_clefs),
         voices=tuple(voices),
         provenance=_merged_provenance([measure.provenance for measure in measures]),
@@ -322,7 +345,7 @@ def _merged_provenance(provenances: Sequence[Provenance]) -> Provenance:
     origin = ProvenanceOrigin.READ if ProvenanceOrigin.READ in origins else provenances[0].origin
     return replace(
         provenances[0],
-        bounding_box=bounding_box_around([p.bounding_box for p in provenances]),
-        confidence=min(p.confidence for p in provenances),
+        bounding_box=bounding_box_around([provenance.bounding_box for provenance in provenances]),
+        confidence=min(provenance.confidence for provenance in provenances),
         origin=origin,
     )

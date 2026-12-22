@@ -99,11 +99,15 @@ class Score:
         self._require_shared_staves_with_other_parts()
 
     def _require_shared_staves_with_other_parts(self) -> None:
-        part_ids = {part.element_id for part in self.parts}
+        parts_by_id = {part.element_id: part for part in self.parts}
         for part in self.parts:
-            shared_with = part.shares_staff_with
-            if shared_with is not None and shared_with not in part_ids - {part.element_id}:
-                message = f"part {part.element_id} shares a staff with no other part: {shared_with}"
+            if part.shares_staff_with is None:
+                continue
+            partner = parts_by_id.get(part.shares_staff_with)
+            is_linked_back = partner is not None and partner.shares_staff_with == part.element_id
+            if partner is part or not is_linked_back:
+                message = f"part {part.element_id} and the part it shares a staff with must name "
+                message += f"each other, got {part.shares_staff_with}"
                 raise InvalidDomainValueError(message)
 
 

@@ -61,8 +61,9 @@ The [score model](../modules/score-model.md) already has most of this.
 - **Parts left out of a system.** v2 assembly already fills the missing
   measures with empty `padded` measures and flags them. v3 fills them with
   full-measure rests instead, because a left-out part rests there. Their box
-  is the staff's place in that system from the layout (or the system's box if
-  the staff is not drawn), and the existing `ProvenanceOrigin` gains
+  is the measure column for now, since the read page holds no layout; package
+  72 narrows it to the staff's place from the layout where the staff is
+  drawn. The existing `ProvenanceOrigin` gains
   `implied_by_layout`, so the review can tell them from written rests and
   from `padded` measures.
 

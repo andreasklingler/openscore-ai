@@ -21,6 +21,7 @@ from app.domain.score.provenance import (
     Provenance,
     ProvenanceOrigin,
 )
+from app.domain.score.signatures import KeySignature, TimeSignature
 from app.domain.validation import require_at_least
 
 FIRST_COLUMN_NUMBER = 1
@@ -68,14 +69,30 @@ def measure_id_in_column(*, part_id: ElementId, measure_column: MeasureColumn) -
     )
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class RestingMeasure:
+    """What the measure of a left-out part is built from.
+
+    Attributes:
+        element_id: The id of the part's measure.
+        provenance: The place to show, with origin `implied_by_layout`.
+        printed_time_signature: The time signature printed in the column on another staff.
+        printed_key_signature: The key signature printed in the column on another staff.
+    """
+
+    element_id: ElementId
+    provenance: Provenance
+    printed_time_signature: TimeSignature | None = None
+    printed_key_signature: KeySignature | None = None
+
+
 def resting_page_measure(
-    *, measure_id: ElementId, provenance: Provenance, voices_by_staff: Mapping[int, int]
+    *, resting_measure: RestingMeasure, voices_by_staff: Mapping[int, int]
 ) -> PageMeasure:
     """Build the measure of a part that a system leaves out: a full-measure rest per staff.
 
     Args:
-        measure_id: The id of the part's measure.
-        provenance: The place to show, with origin `implied_by_layout`.
+        resting_measure: The measure's id, place and signatures.
         voices_by_staff: Per staff number of the part, the voice number of its rest.
     """
     voices = tuple(
@@ -84,16 +101,24 @@ def resting_page_measure(
             staff_number=staff_number,
             events=(
                 Rest(
-                    element_id=element_id_from_text(f"{measure_id}-v{voice_number}-e1"),
+                    element_id=element_id_from_text(
+                        f"{resting_measure.element_id}-v{voice_number}-e1"
+                    ),
                     duration=Duration(note_value=NoteValue.WHOLE, dots=0),
                     is_full_measure=True,
-                    provenance=provenance,
+                    provenance=resting_measure.provenance,
                 ),
             ),
         )
         for staff_number, voice_number in sorted(voices_by_staff.items())
     )
-    return PageMeasure(element_id=measure_id, voices=voices, provenance=provenance)
+    return PageMeasure(
+        element_id=resting_measure.element_id,
+        printed_time_signature=resting_measure.printed_time_signature,
+        printed_key_signature=resting_measure.printed_key_signature,
+        voices=voices,
+        provenance=resting_measure.provenance,
+    )
 
 
 def padded_page_measure(

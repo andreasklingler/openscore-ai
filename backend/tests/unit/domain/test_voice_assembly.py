@@ -16,7 +16,8 @@ from app.domain.score.events import Chord, Note, Rest, notes_and_rests_of_event
 from app.domain.score.measure import Voice
 from app.domain.score.provenance import ProvenanceOrigin
 from app.domain.score.score import Part, Score
-from app.domain.score.signatures import Clef, StaffClef
+from app.domain.score.signatures import Clef, KeySignature, StaffClef, TimeSignature
+from app.domain.score.voice_type import VoiceLineType, VoiceType
 from app.domain.validation import InvalidDomainValueError
 from app.domain.voice_assembly import assemble_score_from_voiced_pages
 from tests.unit.domain.sample_elements import sample_note, sample_provenance
@@ -93,6 +94,11 @@ def _assemble(*, page: MultiStaffPage, assignment: PartAssignment) -> Score:
     return assemble_score_from_voiced_pages(pages=[page], part_assignment=assignment)
 
 
+def _measure_in_part_two(measure: PageMeasure) -> PageMeasure:
+    voice = Voice(voice_number=1, events=(sample_note("P2-pg1-m1-v1-e1"),))
+    return replace(measure, element_id=ElementId("P2-pg1-m1"), voices=(voice,))
+
+
 def test_the_two_voices_of_a_split_staff_become_two_linked_parts() -> None:
     page = _page((_measure(measure_id="pg1-m1", voice_numbers=(1, 2)),))
 
@@ -145,7 +151,7 @@ def test_a_part_that_a_system_leaves_out_rests_there() -> None:
     )
 
     score = _assemble(
-        page=_page((first, first_in_part_two(first)), (second,)), assignment=assignment
+        page=_page((first, _measure_in_part_two(first)), (second,)), assignment=assignment
     )
 
     rest_measure = score.parts[1].measures[1]
@@ -155,11 +161,6 @@ def test_a_part_that_a_system_leaves_out_rests_there() -> None:
     assert rest.element_id == "P2-pg1-m2-v1-e1"
     assert rest_measure.provenance.origin is ProvenanceOrigin.IMPLIED_BY_LAYOUT
     assert score.parts[1].shares_staff_with is None
-
-
-def first_in_part_two(measure: PageMeasure) -> PageMeasure:
-    voice = Voice(voice_number=1, events=(sample_note("P2-pg1-m1-v1-e1"),))
-    return replace(measure, element_id=ElementId("P2-pg1-m1"), voices=(voice,))
 
 
 def test_the_staves_of_a_keyboard_part_become_voices_and_clefs_of_one_part() -> None:
@@ -246,3 +247,91 @@ def test_a_score_rejects_a_shared_staff_with_an_unknown_part() -> None:
 
     with pytest.raises(InvalidDomainValueError):
         Score(parts=(replace(soprano, shares_staff_with=ElementId("P9")), alto))
+
+
+def test_a_left_out_part_takes_over_the_signatures_of_the_column() -> None:
+    first = _measure(measure_id="pg1-m1", voice_numbers=(1,))
+    second = replace(
+        _measure(measure_id="pg1-m2", voice_numbers=(1,)),
+        printed_time_signature=TimeSignature(beats=3, beat_unit=4),
+        printed_key_signature=KeySignature(fifths=1),
+    )
+    assignment = PartAssignment(
+        parts=_identities("P1", "P2"),
+        staff_assignments=(
+            _staff(system=1, staff=1, voices=(AssignedVoice(part_id=ElementId("P1")),)),
+            _staff(system=1, staff=2, voices=(AssignedVoice(part_id=ElementId("P2")),)),
+            _staff(system=2, staff=1, voices=(AssignedVoice(part_id=ElementId("P1")),)),
+        ),
+    )
+    page = _page((first, _measure_in_part_two(first)), (second,))
+
+    rest_measure = _assemble(page=page, assignment=assignment).parts[1].measures[1]
+
+    assert rest_measure.printed_time_signature == TimeSignature(beats=3, beat_unit=4)
+    assert rest_measure.printed_key_signature == KeySignature(fifths=1)
+    assert rest_measure.provenance.confidence == 1.0
+
+
+def test_unison_written_only_in_the_lower_voice_goes_to_both_parts() -> None:
+    measure = _measure(measure_id="pg1-m1", voice_numbers=(1, 2))
+    empty_upper_voice = Voice(voice_number=1, events=())
+    measure = replace(measure, voices=(empty_upper_voice, measure.voices[1]))
+
+    soprano, alto = _assemble(page=_page((measure,)), assignment=_split_assignment()).parts
+
+    assert _event_ids(soprano) == ["P1-pg1-m1-v1-e1"]
+    assert _event_ids(alto) == ["P2-pg1-m1-v1-e1"]
+
+
+def test_a_tie_stays_on_its_voice_line_except_into_a_failed_page() -> None:
+    tied_note = replace(sample_note("P2-pg1-m1-v1-e1"), tied_to_next=True)
+    measure = _measure(measure_id="pg1-m1", voice_numbers=(1, 2))
+    measure = replace(
+        measure, voices=(measure.voices[0], Voice(voice_number=2, events=(tied_note,)))
+    )
+    page = _page((measure,))
+    failed_page = FailedPage(page_number=2, reason=PageFailureReason.REQUEST_REJECTED)
+
+    complete = _assemble(page=page, assignment=_split_assignment())
+    with_gap = assemble_score_from_voiced_pages(
+        pages=[page, failed_page], part_assignment=_split_assignment()
+    )
+
+    assert [_is_tied(part) for part in complete.parts] == [False, True]
+    assert [_is_tied(part) for part in with_gap.parts] == [False, False]
+
+
+def _is_tied(part: Part) -> bool:
+    event = part.measures[0].voices[0].events[0]
+    assert isinstance(event, Note)
+    return event.tied_to_next
+
+
+def test_a_joint_part_keeps_both_voices_and_its_singers() -> None:
+    line_type = VoiceLineType(voice_number=1, voice_type=VoiceType.SOPRANO)
+    identity = PartIdentity(element_id=ElementId("P1"), name="S/A", voice_line_types=(line_type,))
+    voices = tuple(
+        AssignedVoice(
+            part_id=ElementId("P1"), read_voice_number=number, voice_number_in_part=number
+        )
+        for number in (1, 2)
+    )
+    assignment = PartAssignment(
+        parts=(identity,), staff_assignments=(_staff(system=1, staff=1, voices=voices),)
+    )
+    page = _page((_measure(measure_id="pg1-m1", voice_numbers=(1,)),))
+
+    (part,) = _assemble(page=page, assignment=assignment).parts
+
+    assert [voice.voice_number for voice in part.measures[0].voices] == [1]
+    assert part.voice_line_types == (line_type,)
+    assert part.shares_staff_with is None
+
+
+def test_parts_of_a_shared_staff_must_name_each_other() -> None:
+    page = _page((_measure(measure_id="pg1-m1", voice_numbers=(1, 2)),))
+    (soprano, alto) = _assemble(page=page, assignment=_split_assignment()).parts
+
+    with pytest.raises(InvalidDomainValueError):
+        Score(parts=(soprano, replace(alto, shares_staff_with=None)))
