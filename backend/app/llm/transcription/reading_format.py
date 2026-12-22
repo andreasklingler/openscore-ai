@@ -2,7 +2,8 @@
 
 `TranscriptionSettings.read_marks` picks the format of a new reading. Notes only (prompt v4,
 schema 4) is the default, because asking for the marks in the same answer makes the pitches
-less accurate. Stored readings of both formats stay usable.
+less accurate. A stored reading is found again only under the
+same setting.
 """
 
 from typing import assert_never
