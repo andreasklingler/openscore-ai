@@ -1,9 +1,9 @@
 """Turn the AI's measures, notes and rests into those of the score model.
 
-`multi_staff_page_conversion.py` and `voiced_page_conversion.py` build whole pages from
-these conversions. They live in
-`llm/transcription/`, because they know both the AI schema and the score model (see conversion
-and assembly in docs/spec/modules/transcription.md). Pure, without I/O.
+`multi_staff_page_conversion.py` and `voiced_page_conversion.py` build whole pages from these
+conversions. They live in `llm/transcription/`, because they know both the AI schema and the
+score model (see conversion and assembly in docs/spec/modules/transcription.md). Pure, without
+I/O.
 
 Element ids come from the page, not from the running measure index, so retrying one page never
 changes the ids on other pages: `P1-pg3-m2-v1-e4` is part 1, page 3, second measure on that
