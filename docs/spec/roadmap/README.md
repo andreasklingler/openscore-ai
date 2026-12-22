@@ -78,6 +78,8 @@ Add-ons, not tied to one version:
 
 Cross-cutting pages:
 
+- [Remaining work packages](remaining-work-packages.md): what is still to
+  build and in which order (Andreas, 2026-12-22); lyrics are postponed
 - [v2 work packages](v2-work-packages.md): the implementation plan for v2
 - [v3 work packages](v3-work-packages.md): the implementation plan for v3
 - [Target pipeline and checkpoints](pipeline.md): where the sanity checks sit
