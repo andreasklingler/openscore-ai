@@ -141,12 +141,8 @@ class RestOutput(OutputModel):
 type EventOutput = NoteOutput | RestOutput
 
 
-class MeasureOutput(OutputModel):
-    """One measure. Signatures and clef only where printed in this measure, otherwise null.
-
-    A multi-measure rest (a thick bar with a number like 3) is one measure here, with one
-    full-measure rest and `multi_measure_rest_count` set to its number. Null for other measures.
-    """
+class PrintedMeasureOutput(OutputModel):
+    """What every measure output holds besides its music; the base of the measure models."""
 
     printed_number: str | None
     time_signature: TimeSignatureOutput | None
@@ -155,6 +151,15 @@ class MeasureOutput(OutputModel):
     multi_measure_rest_count: MultiMeasureRestCount | None
     box: BoundingBoxOutput
     confidence: Confidence
+
+
+class MeasureOutput(PrintedMeasureOutput):
+    """One measure. Signatures and clef only where printed in this measure, otherwise null.
+
+    A multi-measure rest (a thick bar with a number like 3) is one measure here, with one
+    full-measure rest and `multi_measure_rest_count` set to its number. Null for other measures.
+    """
+
     events: tuple[EventOutput, ...]
 
     @model_validator(mode="after")
