@@ -410,8 +410,8 @@ the app until the v3 switch (WP72). `voiced_llm_request_for_page`
 
 Its layout hint also names braced staves:
 `- System 1: 3 staves, staves 2 to 3 joined by a brace`
-(`voiced_layout_hint_from_page_layout`). The stored-result key of v4 hashes
-this hint (`voiced_layout_hint_hash`).
+(`voiced_layout_hint_from_page_layout`). When WP72 wires v4 in, its
+stored-result key must hash this hint (`voiced_layout_hint_hash`).
 
 ## What is stored
 
