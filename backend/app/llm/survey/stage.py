@@ -27,7 +27,7 @@ from app.llm.survey.output_schema import (
 from app.llm.survey.settings import SurveySettings
 from app.llm.transcription.sheet_budget import SheetBudget
 
-SURVEY_PROMPT_VERSION = PromptVersion("survey/v2")
+SURVEY_PROMPT_VERSION = PromptVersion("survey/v3")
 SURVEY_STAGE_NAME = "survey"
 
 

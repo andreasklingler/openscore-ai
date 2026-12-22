@@ -63,7 +63,7 @@ All with the prefix `OPENSCORE_SURVEY_`:
 |---|---|---|
 | `MODEL` | `gpt-6-luna` | OpenAI's cheapest current model with image input and structured output; whether it is good enough is assumption [A15](../roadmap/assumptions.md) |
 | `TEMPERATURE` | empty | empty means not sent, for reasoning models that reject it |
-| `REASONING_EFFORT` | `low` | empty means not sent |
+| `REASONING_EFFORT` | `medium` | empty means not sent; at `low`, the default model often read braced choir staves as a piano (one page tried, 2026-12-22) |
 | `MAX_OUTPUT_TOKENS` | 8000 | reasoning tokens included |
 | `TIMEOUT_SECONDS` | 120 | per attempt |
 | `MAX_ATTEMPTS` | 3 | the first one included |
@@ -94,7 +94,7 @@ tokens and the duration of the successful attempt.
 
 ```mermaid
 flowchart LR
-    prompt[/Prompt survey/v2/]
+    prompt[/Prompt survey/v3/]
     output[/SheetSurveyOutput/]
     convert[sheet_survey_from_output]
     survey[/SheetSurvey/]
@@ -104,7 +104,7 @@ flowchart LR
 
 | Part | Where |
 |---|---|
-| Prompt | `llm/prompts/survey/v2.md` |
+| Prompt | `llm/prompts/survey/v3.md` |
 | Output schema (Pydantic), `SURVEY_SCHEMA_VERSION = 3` | `llm/survey/output_schema.py` |
 | Conversion | `llm/survey/survey_conversion.py` |
 | Survey types (dataclasses) | `domain/sheet_survey.py` |
