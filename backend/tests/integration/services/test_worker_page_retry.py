@@ -8,7 +8,8 @@ import pytest
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import AppSettings
-from app.domain.jobs import Job, JobPage, JobState, PageFailureReason, PageStatus
+from app.domain.jobs.job import Job, JobPage, JobState, PageFailureReason, PageStatus
+from app.domain.jobs.score_versions import SavedScoreVersion, ScoreVersion, next_score_version
 from app.domain.review.apply_fix import apply_score_edit
 from app.domain.review.decisions import DecisionKind
 from app.domain.review.edits import RemoveTie, ScoreEdit, SetPrintedKeySignature
@@ -19,7 +20,6 @@ from app.domain.review.rule_checks.settings import RuleCheckSettings
 from app.domain.score.element_id import ElementId
 from app.domain.score.score import Score
 from app.domain.score.signatures import KeySignature
-from app.domain.score_versions import SavedScoreVersion, ScoreVersion, next_score_version
 from app.llm.client import LlmClient
 from app.llm.errors import LlmRefusalError, TransientLlmError
 from app.services.review_service import ReviewCheckSettings, ReviewService

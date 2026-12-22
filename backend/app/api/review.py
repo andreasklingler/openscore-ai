@@ -12,7 +12,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.api.jobs import JobResponse, job_response_from_job_with_pages
 from app.api.media_types import MUSICXML_MEDIA_TYPE, PNG_MEDIA_TYPE
 from app.core.config import ModelPrice
-from app.domain.jobs import JobId, JobState
+from app.domain.jobs.job import JobId, JobState
+from app.domain.jobs.score_versions import FIRST_SCORE_VERSION, ScoreVersion
 from app.domain.review.decisions import DecisionKind, ReviewDecision
 from app.domain.review.issue_id import IssueId
 from app.domain.review.issues import (
@@ -25,7 +26,6 @@ from app.domain.review.issues import (
 from app.domain.score.element_provenance import provenance_of_element
 from app.domain.score.provenance import FIRST_PAGE_NUMBER, BoundingBox
 from app.domain.score.score import Score
-from app.domain.score_versions import FIRST_SCORE_VERSION, ScoreVersion
 from app.services.review_service import (
     IssueDecision,
     ReviewService,

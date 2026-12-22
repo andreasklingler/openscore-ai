@@ -5,8 +5,8 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.domain.jobs import JobId, JobNotFoundError
-from app.domain.score_versions import (
+from app.domain.jobs.job import JobId, JobNotFoundError
+from app.domain.jobs.score_versions import (
     FIRST_SCORE_VERSION,
     ScoreVersion,
     ScoreVersionConflictError,

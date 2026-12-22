@@ -3,7 +3,7 @@ import json
 import pytest
 from pydantic import ValidationError
 
-from app.domain.layout import BraceGroup, PageLayout
+from app.domain.sheet.layout import BraceGroup, PageLayout
 from app.domain.validation import InvalidDomainValueError
 from app.imaging.page_layout import page_layout_from_staves
 from app.imaging.staff_lines import find_staves

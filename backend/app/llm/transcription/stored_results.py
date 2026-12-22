@@ -7,10 +7,10 @@ result into a record and saves it. See "What is stored" in docs/spec/modules/tra
 
 from dataclasses import dataclass
 
-from app.domain.content_hash import ContentHash
-from app.domain.layout import PageLayout
-from app.domain.reading_choice import ReadingChoice
-from app.domain.stored_transcriptions import TranscriptionCacheKey, TranscriptionRecord
+from app.domain.jobs.content_hash import ContentHash
+from app.domain.jobs.stored_transcriptions import TranscriptionCacheKey, TranscriptionRecord
+from app.domain.sheet.layout import PageLayout
+from app.domain.sheet.reading_choice import ReadingChoice
 from app.llm.call_provenance import LlmCallProvenance
 from app.llm.client import LlmProvider, PromptVersion
 from app.llm.errors import StoredResultMismatchError

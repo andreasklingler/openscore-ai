@@ -9,12 +9,12 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import AppSettings
-from app.domain.content_hash import content_hash_of_bytes
-from app.domain.jobs import JobId, PageFailureReason
-from app.domain.layout import PageLayout
-from app.domain.pages import FailedPage, MultiStaffPage, PageMeasure, PageMetadata
-from app.domain.part_assignment import SurveyNotice
-from app.domain.reading_choice import PerformerChoice, ReadingChoice, ReadingStaffChoice
+from app.domain.jobs.content_hash import content_hash_of_bytes
+from app.domain.jobs.job import JobId, PageFailureReason
+from app.domain.parts.part_assignment import SurveyNotice
+from app.domain.sheet.layout import PageLayout
+from app.domain.sheet.pages import FailedPage, MultiStaffPage, PageMeasure, PageMetadata
+from app.domain.sheet.reading_choice import PerformerChoice, ReadingChoice, ReadingStaffChoice
 from app.llm.call_provenance import LlmCallProvenance
 from app.llm.client import LlmProvider, LlmRequest, LlmResponse
 from app.llm.errors import LlmRefusalError, TransientLlmError

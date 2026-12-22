@@ -124,7 +124,7 @@ confidence or element ids, and the `Score` must not get fake ones.
 Measures are kept on the voice lines so the [part mapping](#part-mapping) can
 look at the events of one system.
 
-- `compared_score_from_score(score)` in `domain/score_comparison.py`: every
+- `compared_score_from_score(score)` in `domain/comparison/score_comparison.py`: every
   part with its name, in score order; uses the timed events, so a
   full-measure rest gets the measure's real length.
 - `compared_score_from_answer_key(musicxml_bytes)` in `evaluation/answer_key.py`:
@@ -139,7 +139,7 @@ look at the events of one system.
 ## How voice lines are compared
 
 `compare_scores(transcribed, answer_key) -> ScoreComparison`, pure, in
-`domain/score_comparison.py`. Both sides are `ComparedScore`s.
+`domain/comparison/score_comparison.py`. Both sides are `ComparedScore`s.
 
 | Type | Fields |
 |---|---|
@@ -155,7 +155,7 @@ The runner pools the counts for the totals.
    as insertions (only transcribed) or deletions (only in the answer key).
    Within a part pair, lines are paired by voice number; a line without a
    partner counts the same way.
-2. Each pair is aligned with an edit distance (`domain/sequence_alignment.py`) (insert, delete, substitute; all
+2. Each pair is aligned with an edit distance (`domain/comparison/sequence_alignment.py`) (insert, delete, substitute; all
    cost 1). Two events are equal when kind, pitch and length match. Among
    alignments of equal cost, prefer substitution, then deletion, then
    insertion, taking the steps while walking back from the end of both lines,
@@ -189,7 +189,7 @@ ask.
 ## Marks
 
 Dynamics, slurs and the other marks are counted apart from the events
-(`domain/mark_comparison.py`), so a missing dot does not change the event error
+(`domain/comparison/mark_comparison.py`), so a missing dot does not change the event error
 rate. Parts are paired as for the events.
 
 - A `ComparedMark` has a category (dynamic, words, rehearsal, clef,
@@ -213,7 +213,7 @@ rate. Parts are paired as for the events.
 ## Part mapping
 
 Whether the AI gave every staff to the right part, checked per system, in
-`domain/part_mapping_comparison.py` (pure). Answer keys have no systems, so
+`domain/comparison/part_mapping_comparison.py` (pure). Answer keys have no systems, so
 the systems come from the transcribed score.
 
 - `compared_systems_from_score(score)`: groups neighbouring measures of the
@@ -257,9 +257,9 @@ goes on.
 
 | Part | Where |
 |---|---|
-| Comparison types, `compared_score_from_score`, `compare_scores` | `domain/score_comparison.py` (pure) |
-| Edit distance and alignment of any two sequences (`align_sequences`, `edit_distance_of_sequences`) | `domain/sequence_alignment.py` (pure) |
-| Systems of the transcription, part mapping check | `domain/part_mapping_comparison.py` (pure) |
+| Comparison types, `compared_score_from_score`, `compare_scores` | `domain/comparison/score_comparison.py` (pure) |
+| Edit distance and alignment of any two sequences (`align_sequences`, `edit_distance_of_sequences`) | `domain/comparison/sequence_alignment.py` (pure) |
+| Systems of the transcription, part mapping check | `domain/comparison/part_mapping_comparison.py` (pure) |
 | Answer key reader | `evaluation/answer_key.py`, the one other module allowed to import music21 (same file-level suppression; WP18 updates the notes in `backend/pyproject.toml` and `app/exporters/__init__.py`) |
 | Evaluation set on disk (sheet folders, file names) | `evaluation/evaluation_set.py` |
 | One sheet: read, compare, count issues; `ComparedSheet`, `FailedSheet`, `SkippedSheet` | `evaluation/sheet_evaluation.py` |

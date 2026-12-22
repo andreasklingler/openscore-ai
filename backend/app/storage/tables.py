@@ -22,7 +22,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
-from app.domain.jobs import (
+from app.domain.jobs.job import (
     UPLOAD_FILE_NAME_MAX_LENGTH,
     JobFailureReason,
     JobState,
@@ -89,7 +89,7 @@ class TableBase(DeclarativeBase):
 
 
 class JobRow(TableBase):
-    """A row of `jobs`, see `app.domain.jobs.Job`.
+    """A row of `jobs`, see `app.domain.jobs.job.Job`.
 
     `part_assignment_json` is the JSON of
     `app.storage.stored_part_assignment.StoredPartAssignment`, NULL until the job's first score
@@ -119,7 +119,7 @@ class JobRow(TableBase):
 
 
 class ReadingChoiceRow(TableBase):
-    """A row of `reading_choices`, see `app.domain.reading_choice.ReadingChoice`.
+    """A row of `reading_choices`, see `app.domain.sheet.reading_choice.ReadingChoice`.
 
     `stored_choice_json` is the JSON of `app.storage.stored_reading_choice.StoredReadingChoice`.
     """
@@ -131,7 +131,7 @@ class ReadingChoiceRow(TableBase):
 
 
 class PageRow(TableBase):
-    """A row of `pages`, see `app.domain.jobs.JobPage`. Unique per job and page number.
+    """A row of `pages`, see `app.domain.jobs.job.JobPage`. Unique per job and page number.
 
     `page_layout_json` is the JSON of `app.storage.stored_page_layout.StoredPageLayout`, NULL
     until the page's layout is stored. It is not part of `JobPage`, so it is loaded only when
@@ -152,7 +152,10 @@ class PageRow(TableBase):
 
 
 class JobAiUsageRow(TableBase):
-    """A row of `job_ai_usage`, see `app.domain.ai_usage.ModelTokenUsage`: one job and model."""
+    """A row of `job_ai_usage`, see `app.domain.jobs.ai_usage.ModelTokenUsage`.
+
+    One row holds one job and model.
+    """
 
     __tablename__ = "job_ai_usage"
 
@@ -163,7 +166,7 @@ class JobAiUsageRow(TableBase):
 
 
 class ScoreVersionRow(TableBase):
-    """A row of `score_versions`, see `app.domain.score_versions.SavedScoreVersion`.
+    """A row of `score_versions`, see `app.domain.jobs.score_versions.SavedScoreVersion`.
 
     Job and version together are the primary key, so a second save of the same version fails
     and two saves racing for the next version cannot both win. `stored_score_json` is the JSON
@@ -182,7 +185,9 @@ class ScoreVersionRow(TableBase):
 
 
 class StoredTranscriptionRow(TableBase):
-    """A row of `stored_transcriptions`, see `app.domain.stored_transcriptions.TranscriptionRecord`.
+    """A row of `stored_transcriptions`.
+
+    The record is `app.domain.jobs.stored_transcriptions.TranscriptionRecord`.
 
     `cache_key` is the canonical text of all key columns and the primary key, so one key holds
     one answer. The key parts are also kept as columns, so rows can be read and queried. The
@@ -211,7 +216,7 @@ class StoredTranscriptionRow(TableBase):
 
 
 class StoredSurveyRow(TableBase):
-    """A row of `stored_surveys`, see `app.domain.stored_surveys.SurveyRecord`.
+    """A row of `stored_surveys`, see `app.domain.jobs.stored_surveys.SurveyRecord`.
 
     `survey_key` is the canonical text of all key columns and the primary key, for the same
     reasons as in `StoredTranscriptionRow`. `output_json` is the AI output as JSON text; only

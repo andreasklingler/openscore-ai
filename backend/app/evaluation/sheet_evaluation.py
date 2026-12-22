@@ -17,22 +17,22 @@ from dataclasses import dataclass
 from typing import assert_never
 
 from app.core.config import AppSettings
-from app.domain.jobs import JobFailureReason, JobId
-from app.domain.pages import FailedPage, MultiStaffPage
-from app.domain.part_mapping_comparison import (
+from app.domain.comparison.part_mapping_comparison import (
     PartMappingComparison,
     compare_part_mapping,
     compared_systems_from_score,
 )
-from app.domain.review.rule_checks.rule_check_layer import RuleCheckLayer
-from app.domain.score.score import Score
-from app.domain.score_comparison import (
+from app.domain.comparison.score_comparison import (
     ComparedScore,
     ScoreComparison,
     compare_scores,
     compared_score_from_score,
 )
-from app.domain.uploads import PdfUnreadableError
+from app.domain.jobs.job import JobFailureReason, JobId
+from app.domain.jobs.uploads import PdfUnreadableError
+from app.domain.review.rule_checks.rule_check_layer import RuleCheckLayer
+from app.domain.score.score import Score
+from app.domain.sheet.pages import FailedPage, MultiStaffPage
 from app.evaluation.answer_key import InvalidAnswerKeyError, compared_score_from_answer_key
 from app.evaluation.evaluation_set import EvaluationSheet
 from app.llm.sheet_budget import InMemorySheetBudget

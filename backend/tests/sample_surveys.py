@@ -3,8 +3,8 @@
 import json
 from datetime import UTC, datetime
 
-from app.domain.content_hash import ContentHash
-from app.domain.stored_surveys import SurveyCacheKey, SurveyRecord
+from app.domain.jobs.content_hash import ContentHash
+from app.domain.jobs.stored_surveys import SurveyCacheKey, SurveyRecord
 from app.llm.client import LlmResponse, ReasoningEffort
 from app.llm.stage_call import RetryLimits
 from app.llm.survey.settings import SurveySettings

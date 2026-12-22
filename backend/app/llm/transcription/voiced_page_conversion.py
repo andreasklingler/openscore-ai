@@ -1,13 +1,12 @@
 """Turn the validated AI output with voices and chords (schema 4) into a `MultiStaffPage`.
 
 The page holds staves and the voice numbers as
-read, with ids that name the staff; `app.domain.voice_assembly` builds the parts from them. Pure,
-without I/O. See conversion and assembly in docs/spec/modules/transcription.md.
+read, with ids that name the staff; `app.domain.assembly.voice_assembly` builds the parts from
+them. Pure, without I/O. See conversion and assembly in docs/spec/modules/transcription.md.
 """
 
 from typing import assert_never
 
-from app.domain.pages import MultiStaffPage, PageMeasure, PageMetadata
 from app.domain.score.duration import Duration
 from app.domain.score.element_id import ElementId, element_id_from_text
 from app.domain.score.events import Chord, Event, Note
@@ -15,6 +14,7 @@ from app.domain.score.measure import FIRST_VOICE_NUMBER, Voice
 from app.domain.score.pitch import semitones_above_c0
 from app.domain.score.provenance import FIRST_PAGE_NUMBER
 from app.domain.score.signatures import FIRST_STAFF_NUMBER
+from app.domain.sheet.pages import MultiStaffPage, PageMeasure, PageMetadata
 from app.domain.validation import InvalidDomainValueError
 from app.llm.output_model import printed_text_or_none
 from app.llm.transcription.measure_column_layout import (

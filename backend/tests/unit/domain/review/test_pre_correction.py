@@ -1,7 +1,8 @@
 from dataclasses import replace
 from uuid import uuid4
 
-from app.domain.jobs import JobId
+from app.domain.jobs.job import JobId
+from app.domain.jobs.score_versions import ScoreVersion
 from app.domain.review.apply_fix import apply_score_edit, apply_suggested_fix
 from app.domain.review.decisions import DecisionKind
 from app.domain.review.edits import AppendRest, ReplaceEvent, ScoreEdit
@@ -16,7 +17,6 @@ from app.domain.score.events import Event, Note, Rest
 from app.domain.score.pitch import Pitch, Step
 from app.domain.score.provenance import NoteReading
 from app.domain.score.score import Score
-from app.domain.score_versions import ScoreVersion
 from app.storage.stored_score import stored_score_from_json
 from app.storage.stored_score_conversion import (
     score_from_stored_score,

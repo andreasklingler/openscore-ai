@@ -8,7 +8,7 @@ from alembic.config import Config
 from sqlalchemy import Engine, text
 from sqlalchemy.orm import Session
 
-from app.domain.jobs import JobId
+from app.domain.jobs.job import JobId
 from app.storage.database import MIGRATIONS_DIRECTORY, create_database_engine
 from app.storage.page_repository import PageKey, PageRepository
 

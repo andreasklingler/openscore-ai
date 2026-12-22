@@ -1,4 +1,4 @@
-from app.domain.part_assignment import StaffPosition
+from app.domain.parts.part_assignment import StaffPosition
 from app.domain.review.issues import IssueLevel, RetryPage
 from app.domain.review.page_issues import (
     guessed_part_issues,

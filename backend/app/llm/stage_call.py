@@ -13,7 +13,7 @@ from time import perf_counter
 
 from pydantic import BaseModel, ValidationError
 
-from app.domain.jobs import JobId
+from app.domain.jobs.job import JobId
 from app.domain.validation import require_at_least
 from app.llm.call_provenance import LlmCallProvenance
 from app.llm.client import LlmClient, LlmRequest

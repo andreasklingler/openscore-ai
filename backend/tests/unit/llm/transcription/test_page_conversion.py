@@ -1,6 +1,5 @@
 import pytest
 
-from app.domain.pages import PageStaff
 from app.domain.score.duration import Duration, NoteValue
 from app.domain.score.events import Chord, Note, Rest
 from app.domain.score.pitch import Pitch, Step
@@ -11,6 +10,7 @@ from app.domain.score.provenance import (
     RestReading,
 )
 from app.domain.score.signatures import Clef, KeySignature, StaffClef, TimeSignature
+from app.domain.sheet.pages import PageStaff
 from app.llm.transcription.page_conversion import pitch_from_text
 from app.llm.transcription.voiced_output_schema import VoicedPageOutput
 from tests.unit.llm.transcription.sample_outputs import (

@@ -159,7 +159,7 @@ keeper for WP06 (2026-12-20):
   `SavedScoreVersion` (job id, version, score, created time),
   `ScoreVersionNotFoundError` (404 `not_found`) and
   `ScoreVersionConflictError` (409 `score_version_conflict`) are in
-  `app/domain/score_versions.py`.
+  `app/domain/jobs/score_versions.py`.
 - **Repository.** `ScoreVersionRepository` in
   `app/storage/score_version_repository.py`: `save_first_version`,
   `save_next_version(job_id, score, based_on_version)`,

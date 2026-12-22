@@ -3,8 +3,8 @@
 See "What is stored" in docs/spec/modules/survey.md.
 """
 
-from app.domain.content_hash import ContentHash
-from app.domain.stored_surveys import SurveyCacheKey, SurveyRecord
+from app.domain.jobs.content_hash import ContentHash
+from app.domain.jobs.stored_surveys import SurveyCacheKey, SurveyRecord
 from app.llm.call_provenance import LlmCallProvenance
 from app.llm.client import LlmProvider, PromptVersion
 from app.llm.errors import StoredResultMismatchError

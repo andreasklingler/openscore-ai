@@ -4,6 +4,12 @@ from dataclasses import replace
 
 import pytest
 
+from app.domain.comparison.score_comparison import (
+    ComparedEvent,
+    ComparedEventKind,
+    compare_scores,
+    compared_score_from_score,
+)
 from app.domain.review.apply_fix import StaleEditError, apply_score_edit
 from app.domain.review.edits import RemoveTie, ReplaceEvent
 from app.domain.review.issues import SuggestedFix
@@ -18,12 +24,6 @@ from app.domain.score.pitch import Pitch, Step
 from app.domain.score.provenance import AlternativeReading, NoteReading, RestReading
 from app.domain.score.score import Score
 from app.domain.score.views.timed_events import timed_events
-from app.domain.score_comparison import (
-    ComparedEvent,
-    ComparedEventKind,
-    compare_scores,
-    compared_score_from_score,
-)
 from app.domain.validation import InvalidDomainValueError
 from app.storage.stored_score import stored_score_from_json
 from app.storage.stored_score_conversion import score_from_stored_score, stored_score_from_score

@@ -1,6 +1,6 @@
-from app.domain.layout import BraceGroup, PageLayout, StaffLayout, SystemLayout
 from app.domain.score.provenance import BoundingBox
 from app.domain.score.signatures import Clef
+from app.domain.sheet.layout import BraceGroup, PageLayout, StaffLayout, SystemLayout
 from app.llm.transcription.voiced_staff_readings import staff_readings_from_output
 from tests.unit.llm.transcription.sample_outputs import (
     sample_multi_staff_page_output,

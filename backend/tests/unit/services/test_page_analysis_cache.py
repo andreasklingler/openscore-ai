@@ -4,7 +4,7 @@ from typing import override
 import numpy as np
 import pytest
 
-from app.domain.content_hash import ContentHash
+from app.domain.jobs.content_hash import ContentHash
 from app.imaging.page_pixels import UnreadablePageImageError
 from app.services.page_analysis_cache import PageAnalysisCache
 from app.storage.file_store import FileStore

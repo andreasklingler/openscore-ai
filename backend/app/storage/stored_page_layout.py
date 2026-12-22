@@ -1,7 +1,7 @@
 """The layout of a page as it is stored in the database: Pydantic models and conversions.
 
-Inside the app a layout is the frozen dataclasses of `app.domain.layout`. In the database it is
-the JSON of `StoredPageLayout` on the page's row, read back through Pydantic because data from
+Inside the app a layout is the frozen dataclasses of `app.domain.sheet.layout`. In the database
+it is the JSON of `StoredPageLayout` on the page's row, read back through Pydantic because data from
 the database is boundary data. The JSON carries its own `format_version`, which follows the same
 rules as the stored score's (see `app.storage.stored_score`).
 """
@@ -10,7 +10,7 @@ from typing import Final, Literal
 
 from pydantic import BaseModel, ConfigDict
 
-from app.domain.layout import (
+from app.domain.sheet.layout import (
     BarLinePosition,
     BraceGroup,
     PageLayout,

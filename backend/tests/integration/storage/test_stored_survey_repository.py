@@ -3,8 +3,8 @@ from dataclasses import replace
 import pytest
 from sqlalchemy.orm import Session
 
-from app.domain.content_hash import ContentHash
-from app.domain.stored_surveys import SurveyAlreadyStoredError, SurveyRecord
+from app.domain.jobs.content_hash import ContentHash
+from app.domain.jobs.stored_surveys import SurveyAlreadyStoredError, SurveyRecord
 from app.storage.stored_survey_repository import StoredSurveyRepository, survey_key_text
 from tests.sample_surveys import sample_survey_key, sample_survey_record
 

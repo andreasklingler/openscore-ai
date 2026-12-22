@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import AppSettings
-from app.domain.jobs import Job
+from app.domain.jobs.job import Job
 from app.llm.survey.settings import survey_settings_from_app_settings
 from app.llm.survey.stage import PageSurveyRequest
 from app.services.job_transcription_progress import JobTokenBudget, ModelTokenLimit

@@ -16,7 +16,7 @@ flowchart TD
 | Level | Types | Conversion |
 |---|---|---|
 | AI answer | [`VoicedPageOutput`](../../backend/app/llm/transcription/voiced_output_schema.py) | [voiced_page_conversion.py](../../backend/app/llm/transcription/voiced_page_conversion.py) |
-| Page | [`MultiStaffPage`](../../backend/app/domain/pages.py), [`PageSystem`](../../backend/app/domain/pages.py), [`PageStaff`](../../backend/app/domain/pages.py), [`PageMeasure`](../../backend/app/domain/pages.py) | [voice_assembly.py](../../backend/app/domain/voice_assembly.py) |
+| Page | [`MultiStaffPage`](../../backend/app/domain/sheet/pages.py), [`PageSystem`](../../backend/app/domain/sheet/pages.py), [`PageStaff`](../../backend/app/domain/sheet/pages.py), [`PageMeasure`](../../backend/app/domain/sheet/pages.py) | [voice_assembly.py](../../backend/app/domain/assembly/voice_assembly.py) |
 | Score | [`Score`](../../backend/app/domain/score/score.py) → [`Part`](../../backend/app/domain/score/score.py) → [`Measure`](../../backend/app/domain/score/measure.py) → [`Voice`](../../backend/app/domain/score/measure.py) → [`Note`](../../backend/app/domain/score/events.py), [`Rest`](../../backend/app/domain/score/events.py), [`Chord`](../../backend/app/domain/score/events.py) | [stored_score_conversion.py](../../backend/app/storage/stored_score_conversion.py) |
 | Stored | [`StoredScore`](../../backend/app/storage/stored_score.py) | |
 

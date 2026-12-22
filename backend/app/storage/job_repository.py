@@ -8,7 +8,7 @@ from uuid import uuid4
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from app.domain.jobs import (
+from app.domain.jobs.job import (
     MAXIMUM_JOB_RECOVERIES,
     MINIMUM_PAGE_COUNT,
     RUNNING_JOB_STATES,
@@ -20,7 +20,7 @@ from app.domain.jobs import (
     JobStateConflictError,
     require_sha256_hex,
 )
-from app.domain.part_assignment import PartAssignment
+from app.domain.parts.part_assignment import PartAssignment
 from app.domain.validation import require_at_least
 from app.storage.stored_part_assignment import (
     part_assignment_from_stored_json,

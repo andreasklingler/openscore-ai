@@ -1,7 +1,7 @@
 """AI output with marks (schema version 5) for tests."""
 
-from app.domain.assembly import PartIdentity
-from app.domain.part_assignment import (
+from app.domain.assembly.part_assembly import PartIdentity
+from app.domain.parts.part_assignment import (
     AssignedVoice,
     PartAssignment,
     StaffAssignment,

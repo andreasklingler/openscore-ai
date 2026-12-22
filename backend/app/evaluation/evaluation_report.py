@@ -18,10 +18,10 @@ from typing import assert_never
 from pydantic import BaseModel, ConfigDict
 
 from app.core.config import ModelPrice
-from app.domain.jobs import JobFailureReason
-from app.domain.mark_comparison import MarkCategory, MarkCounts, sum_mark_counts
-from app.domain.part_mapping_comparison import ComparedSystem, PartMappingComparison
-from app.domain.score_comparison import EventCounts, PartComparison, sum_event_counts
+from app.domain.comparison.mark_comparison import MarkCategory, MarkCounts, sum_mark_counts
+from app.domain.comparison.part_mapping_comparison import ComparedSystem, PartMappingComparison
+from app.domain.comparison.score_comparison import EventCounts, PartComparison, sum_event_counts
+from app.domain.jobs.job import JobFailureReason
 from app.evaluation.reading_cost import ReadingCostSummary, reading_cost_summary
 from app.evaluation.sheet_evaluation import ComparedSheet, FailedSheet, SheetOutcome, SkippedSheet
 from app.llm.client import LlmProvider, ReasoningEffort

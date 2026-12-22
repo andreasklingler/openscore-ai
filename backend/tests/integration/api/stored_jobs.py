@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.api.error_responses import ErrorResponse
 from app.domain.errors import ErrorCode
-from app.domain.jobs import Job, JobFailureReason, JobState, PageFailureReason, PageStatus
+from app.domain.jobs.job import Job, JobFailureReason, JobState, PageFailureReason, PageStatus
 from app.domain.score.score import Score
 from app.storage.file_store import FileStore
 from app.storage.job_repository import JobRepository, NewJob

@@ -1,7 +1,7 @@
 import pytest
 from pydantic import JsonValue
 
-from app.domain.measure_columns import PADDED_MEASURE_CONFIDENCE
+from app.domain.assembly.measure_columns import PADDED_MEASURE_CONFIDENCE
 from app.domain.score.events import Chord
 from app.domain.score.provenance import BoundingBox, ProvenanceOrigin
 from app.llm.transcription.output_schema import BoundingBoxOutput

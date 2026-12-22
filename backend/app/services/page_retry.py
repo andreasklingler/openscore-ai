@@ -25,15 +25,15 @@ from typing import assert_never
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import AppSettings
-from app.domain.content_hash import ContentHash
-from app.domain.jobs import JobId, JobPage, JobState, PageFailureReason, PageStatus
-from app.domain.pages import FailedPage
-from app.domain.part_assignment import PartAssignment
-from app.domain.part_assignment_extension import extended_part_assignment
-from app.domain.reading_choice import ReadingChoice
-from app.domain.reading_choice_application import choice_for_reading
+from app.domain.jobs.content_hash import ContentHash
+from app.domain.jobs.job import JobId, JobPage, JobState, PageFailureReason, PageStatus
+from app.domain.parts.part_assignment import PartAssignment
+from app.domain.parts.part_assignment_extension import extended_part_assignment
 from app.domain.review.pre_correction import replay_keeping_decided_bars
 from app.domain.score.score import Score
+from app.domain.sheet.pages import FailedPage
+from app.domain.sheet.reading_choice import ReadingChoice
+from app.domain.sheet.reading_choice_application import choice_for_reading
 from app.domain.validation import InvalidDomainValueError
 from app.llm.transcription.settings import (
     TranscriptionSettings,

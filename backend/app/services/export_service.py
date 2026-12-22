@@ -8,8 +8,8 @@ from typing import assert_never
 
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.domain.export_files import ExportFormat, export_file_name
-from app.domain.jobs import JobId, JobState, require_job_state_in
+from app.domain.jobs.export_files import ExportFormat, export_file_name
+from app.domain.jobs.job import JobId, JobState, require_job_state_in
 from app.domain.score.score import Score
 from app.exporters.midi_settings import MidiSettings
 from app.exporters.music21_export import (

@@ -48,41 +48,76 @@ Pure domain models and business rules. Imports nothing from the other layers.
 
 | Module | What it does |
 |---|---|
-| [ai_usage.py](../../backend/app/domain/ai_usage.py) | What the AI calls of a job used, per model, and what that costs. |
-| [assembly.py](../../backend/app/domain/assembly.py) | Page assembly: join the measures one part has on each page into one `Part`. |
-| [content_hash.py](../../backend/app/domain/content_hash.py) | Content hashes: the SHA-256 of a file's bytes, used as its name and as a cache key. |
 | [errors.py](../../backend/app/domain/errors.py) | Error types that the domain and services raise and the API reports to the user. |
-| [export_files.py](../../backend/app/domain/export_files.py) | The file formats a reviewed job can be downloaded in, and the names of those files. |
-| [first_system.py](../../backend/app/domain/first_system.py) | Match what is known per staff of the sheet's first system to the parts read from them. |
-| [jobs.py](../../backend/app/domain/jobs.py) | Jobs and their pages: the states they go through and what is stored about them. |
-| [layout.py](../../backend/app/domain/layout.py) | The layout of a page: its systems, their staves and braces, and the bar lines of each staff. |
-| [measure_columns.py](../../backend/app/domain/measure_columns.py) | Measure columns of a page with several staves, and the empty measures that fill their gaps. |
-| [page_images.py](../../backend/app/domain/page_images.py) | Page images: one prepared image per PDF page, the input of transcription and review. |
-| [pages.py](../../backend/app/domain/pages.py) | One page after transcription: the level between the AI output and the assembled `Score`. |
-| [part_assignment.py](../../backend/app/domain/part_assignment.py) | Part assignment: which part or parts each staff of the sheet belongs to. |
-| [part_assignment_extension.py](../../backend/app/domain/part_assignment_extension.py) | Extend the part assignment of a sheet by the staves of a page that was read again. |
-| [part_labels.py](../../backend/app/domain/part_labels.py) | Read the part name printed at a staff's start: which singers it names. |
-| [part_mapping_comparison.py](../../backend/app/domain/part_mapping_comparison.py) | Check, system by system, that the AI gave each staff to the right part. |
-| [part_staff_voices.py](../../backend/app/domain/part_staff_voices.py) | What a part takes from one read staff: voices, slur and hairpin ends, directions. |
-| [reading_choice.py](../../backend/app/domain/reading_choice.py) | What the user confirmed about a sheet before it is read: its staves, metadata and lyrics. |
-| [reading_choice_application.py](../../backend/app/domain/reading_choice_application.py) | Decide whether the user's confirmed reading choice is sent to the AI with a page. |
-| [mark_comparison.py](../../backend/app/domain/mark_comparison.py) | Count the dynamics, slurs and other marks the AI found, against an answer key. |
-| [score_comparison.py](../../backend/app/domain/score_comparison.py) | Compare a transcribed score with its answer key, for the evaluation of the AI reader. |
-| [score_metadata.py](../../backend/app/domain/score_metadata.py) | The title, composer and date of a sheet, taken from the pages that print them. |
-| [score_versions.py](../../backend/app/domain/score_versions.py) | Versions of a job's score: every accepted fix and every page retry saves a new one. |
-| [sequence_alignment.py](../../backend/app/domain/sequence_alignment.py) | Align two sequences with an edit distance, for comparing a transcription with its answer key. |
-| [sheet_description.py](../../backend/app/domain/sheet_description.py) | What the survey guessed or the user confirmed is on a sheet, and how that names and splits its parts. |
-| [sheet_survey.py](../../backend/app/domain/sheet_survey.py) | The sheet survey: what is on a sheet, found with a first look before the music is read. |
-| [spanner_pairing.py](../../backend/app/domain/spanner_pairing.py) | Pair the written ends of slurs and hairpins into the spanners of a part. |
-| [staff_layout_choice.py](../../backend/app/domain/staff_layout_choice.py) | What the user chose for the staves of a sheet: split or joint, keyboard parts, skipped. |
-| [staff_mapping.py](../../backend/app/domain/staff_mapping.py) | Map the staves of every system to the lines of the score. |
-| [staff_readings.py](../../backend/app/domain/staff_readings.py) | What one read staff tells about the parts on it, the input of mapping staves to parts. |
-| [stored_surveys.py](../../backend/app/domain/stored_surveys.py) | Stored sheet surveys: every paid survey answer is kept, so it is never paid for twice. |
-| [stored_transcriptions.py](../../backend/app/domain/stored_transcriptions.py) | Stored AI transcriptions: every paid page reading is kept, so it is never paid for twice. |
-| [uploads.py](../../backend/app/domain/uploads.py) | Errors for uploaded files that cannot become a job. |
 | [validation.py](../../backend/app/domain/validation.py) | Invariant checks shared by the domain dataclasses. |
-| [voice_assembly.py](../../backend/app/domain/voice_assembly.py) | Assembly of voices into parts: build the v3 score from staves that hold several voices. |
-| [voice_assignment.py](../../backend/app/domain/voice_assignment.py) | Decide which parts the score lines become, and which voice of each staff goes where. |
+
+## [app/domain/sheet](../../backend/app/domain/sheet)
+
+A sheet and its pages: images, layout, survey, reading choice and pages as read.
+
+| Module | What it does |
+|---|---|
+| [layout.py](../../backend/app/domain/sheet/layout.py) | The layout of a page: its systems, their staves and braces, and the bar lines of each staff. |
+| [page_images.py](../../backend/app/domain/sheet/page_images.py) | Page images: one prepared image per PDF page, the input of transcription and review. |
+| [pages.py](../../backend/app/domain/sheet/pages.py) | One page after transcription: the level between the AI output and the assembled `Score`. |
+| [reading_choice.py](../../backend/app/domain/sheet/reading_choice.py) | What the user confirmed about a sheet before it is read: its staves, metadata and lyrics. |
+| [reading_choice_application.py](../../backend/app/domain/sheet/reading_choice_application.py) | Decide whether the user's confirmed reading choice is sent to the AI with a page. |
+| [sheet_survey.py](../../backend/app/domain/sheet/sheet_survey.py) | The sheet survey: what is on a sheet, found with a first look before the music is read. |
+
+## [app/domain/parts](../../backend/app/domain/parts)
+
+Which staff belongs to which part: staff readings, mapping and voice assignment.
+
+| Module | What it does |
+|---|---|
+| [first_system.py](../../backend/app/domain/parts/first_system.py) | Match what is known per staff of the sheet's first system to the parts read from them. |
+| [part_assignment.py](../../backend/app/domain/parts/part_assignment.py) | Part assignment: which part or parts each staff of the sheet belongs to. |
+| [part_assignment_extension.py](../../backend/app/domain/parts/part_assignment_extension.py) | Extend the part assignment of a sheet by the staves of a page that was read again. |
+| [part_labels.py](../../backend/app/domain/parts/part_labels.py) | Read the part name printed at a staff's start: which singers it names. |
+| [sheet_description.py](../../backend/app/domain/parts/sheet_description.py) | What the survey guessed or the user confirmed is on a sheet, and how that names and splits its parts. |
+| [staff_layout_choice.py](../../backend/app/domain/parts/staff_layout_choice.py) | What the user chose for the staves of a sheet: split or joint, keyboard parts, skipped. |
+| [staff_mapping.py](../../backend/app/domain/parts/staff_mapping.py) | Map the staves of every system to the lines of the score. |
+| [staff_readings.py](../../backend/app/domain/parts/staff_readings.py) | What one read staff tells about the parts on it, the input of mapping staves to parts. |
+| [voice_assignment.py](../../backend/app/domain/parts/voice_assignment.py) | Decide which parts the score lines become, and which voice of each staff goes where. |
+
+## [app/domain/assembly](../../backend/app/domain/assembly)
+
+Building the score from the read pages.
+
+| Module | What it does |
+|---|---|
+| [measure_columns.py](../../backend/app/domain/assembly/measure_columns.py) | Measure columns of a page with several staves, and the empty measures that fill their gaps. |
+| [part_assembly.py](../../backend/app/domain/assembly/part_assembly.py) | Page assembly: join the measures one part has on each page into one `Part`. |
+| [part_staff_voices.py](../../backend/app/domain/assembly/part_staff_voices.py) | What a part takes from one read staff: voices, slur and hairpin ends, directions. |
+| [score_metadata.py](../../backend/app/domain/assembly/score_metadata.py) | The title, composer and date of a sheet, taken from the pages that print them. |
+| [spanner_pairing.py](../../backend/app/domain/assembly/spanner_pairing.py) | Pair the written ends of slurs and hairpins into the spanners of a part. |
+| [voice_assembly.py](../../backend/app/domain/assembly/voice_assembly.py) | Assembly of voices into parts: build the v3 score from staves that hold several voices. |
+
+## [app/domain/comparison](../../backend/app/domain/comparison)
+
+Comparing a transcribed score with its answer key, for the evaluation.
+
+| Module | What it does |
+|---|---|
+| [mark_comparison.py](../../backend/app/domain/comparison/mark_comparison.py) | Count the dynamics, slurs and other marks the AI found, against an answer key. |
+| [part_mapping_comparison.py](../../backend/app/domain/comparison/part_mapping_comparison.py) | Check, system by system, that the AI gave each staff to the right part. |
+| [score_comparison.py](../../backend/app/domain/comparison/score_comparison.py) | Compare a transcribed score with its answer key, for the evaluation of the AI reader. |
+| [sequence_alignment.py](../../backend/app/domain/comparison/sequence_alignment.py) | Align two sequences with an edit distance, for comparing a transcription with its answer key. |
+
+## [app/domain/jobs](../../backend/app/domain/jobs)
+
+Uploads, jobs and what is stored: score versions, paid AI answers, usage and exports.
+
+| Module | What it does |
+|---|---|
+| [ai_usage.py](../../backend/app/domain/jobs/ai_usage.py) | What the AI calls of a job used, per model, and what that costs. |
+| [content_hash.py](../../backend/app/domain/jobs/content_hash.py) | Content hashes: the SHA-256 of a file's bytes, used as its name and as a cache key. |
+| [export_files.py](../../backend/app/domain/jobs/export_files.py) | The file formats a reviewed job can be downloaded in, and the names of those files. |
+| [job.py](../../backend/app/domain/jobs/job.py) | Jobs and their pages: the states they go through and what is stored about them. |
+| [score_versions.py](../../backend/app/domain/jobs/score_versions.py) | Versions of a job's score: every accepted fix and every page retry saves a new one. |
+| [stored_surveys.py](../../backend/app/domain/jobs/stored_surveys.py) | Stored sheet surveys: every paid survey answer is kept, so it is never paid for twice. |
+| [stored_transcriptions.py](../../backend/app/domain/jobs/stored_transcriptions.py) | Stored AI transcriptions: every paid page reading is kept, so it is never paid for twice. |
+| [uploads.py](../../backend/app/domain/jobs/uploads.py) | Errors for uploaded files that cannot become a job. |
 
 ## [app/domain/review](../../backend/app/domain/review)
 

@@ -7,7 +7,7 @@ from uuid import UUID
 
 import pytest
 
-from app.domain.jobs import JobId
+from app.domain.jobs.job import JobId
 from app.llm.client import (
     ImageMediaType,
     LlmProvider,

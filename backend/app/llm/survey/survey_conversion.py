@@ -5,8 +5,8 @@ Pure, without I/O. See docs/spec/modules/survey.md.
 
 from typing import assert_never
 
-from app.domain.pages import PageMetadata
-from app.domain.sheet_survey import (
+from app.domain.sheet.pages import PageMetadata
+from app.domain.sheet.sheet_survey import (
     SheetSurvey,
     SurveyFeatures,
     SurveyPerformer,

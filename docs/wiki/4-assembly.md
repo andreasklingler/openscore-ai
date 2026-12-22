@@ -25,11 +25,11 @@ first reading's assignment and adds the new staves.
 
 | # | In → out | Code |
 |---|---|---|
-| 1 | page outputs → [`StaffReading`](../../backend/app/domain/staff_readings.py) (label, clef, brace of each staff) | [`staff_readings_of_pages`](../../backend/app/services/sheet_arrangement.py), [voiced_staff_readings.py](../../backend/app/llm/transcription/voiced_staff_readings.py) |
-| 2 | readings → [`StaffMapping`](../../backend/app/domain/staff_mapping.py) | [`staff_mapping_from_readings`](../../backend/app/domain/staff_mapping.py) |
-| 3 | mapping → [`PartAssignment`](../../backend/app/domain/part_assignment.py) | [`part_assignment_from_mapping`](../../backend/app/domain/voice_assignment.py), [`part_assignment_for_pages`](../../backend/app/services/sheet_arrangement.py) |
-| 4 | page outputs → [`MultiStaffPage`](../../backend/app/domain/pages.py), ids numbered by staff | [`converted_pages`](../../backend/app/services/sheet_arrangement.py), [voiced_page_conversion.py](../../backend/app/llm/transcription/voiced_page_conversion.py) |
-| 5 | pages + assignment → `Score`, ids now naming part and voice line | [`assemble_score_from_voiced_pages`](../../backend/app/domain/voice_assembly.py) |
+| 1 | page outputs → [`StaffReading`](../../backend/app/domain/parts/staff_readings.py) (label, clef, brace of each staff) | [`staff_readings_of_pages`](../../backend/app/services/sheet_arrangement.py), [voiced_staff_readings.py](../../backend/app/llm/transcription/voiced_staff_readings.py) |
+| 2 | readings → [`StaffMapping`](../../backend/app/domain/parts/staff_mapping.py) | [`staff_mapping_from_readings`](../../backend/app/domain/parts/staff_mapping.py) |
+| 3 | mapping → [`PartAssignment`](../../backend/app/domain/parts/part_assignment.py) | [`part_assignment_from_mapping`](../../backend/app/domain/parts/voice_assignment.py), [`part_assignment_for_pages`](../../backend/app/services/sheet_arrangement.py) |
+| 4 | page outputs → [`MultiStaffPage`](../../backend/app/domain/sheet/pages.py), ids numbered by staff | [`converted_pages`](../../backend/app/services/sheet_arrangement.py), [voiced_page_conversion.py](../../backend/app/llm/transcription/voiced_page_conversion.py) |
+| 5 | pages + assignment → `Score`, ids now naming part and voice line | [`assemble_score_from_voiced_pages`](../../backend/app/domain/assembly/voice_assembly.py) |
 | 6 | `Score` → corrected `Score` | [`pre_correct_bars`](../../backend/app/domain/review/pre_correction.py) |
 
 ## Staves to lines (step 2)
@@ -45,7 +45,7 @@ A shared staff (for example S/A) becomes two parts, or one joint part if the use
 Braced staves become one instrument part when the label names the instrument.
 
 Who splits, skips and names parts: the confirmed choice, or else the survey. Both become a
-`SheetDescription` ([sheet_description.py](../../backend/app/domain/sheet_description.py)) and are
+`SheetDescription` ([sheet_description.py](../../backend/app/domain/parts/sheet_description.py)) and are
 applied the same way, if they name as many staves as the first system has. Otherwise labels and
 braces decide, and a confirmed choice that does not fit is not replaced by the survey. A guess
 (the survey) differs from a confirmed choice in that repeated names are numbered, a piano or
@@ -57,10 +57,10 @@ composer or date leaves the page's own.
 - Each part takes its voices out of every system. On a split staff, a measure with one voice is
   sung by both parts.
 - A part that a system leaves out gets a full-measure rest there, marked as implied by the layout.
-- [`assemble_part_from_pages`](../../backend/app/domain/assembly.py) joins the pages in order and
+- [`assemble_part_from_pages`](../../backend/app/domain/assembly/part_assembly.py) joins the pages in order and
   numbers the measures. A tie into a failed page is dropped.
 - Slurs and hairpins: the written ends go with their voice line and are paired there
-  ([`pair_spanner_ends`](../../backend/app/domain/spanner_pairing.py)), and directions move to
+  ([`pair_spanner_ends`](../../backend/app/domain/assembly/spanner_pairing.py)), and directions move to
   their staff in the part. Only a reading with marks has them
   ([`multi_staff_page_from_marked_output`](../../backend/app/llm/transcription/marked_page_conversion.py)),
   which the app does not use yet.

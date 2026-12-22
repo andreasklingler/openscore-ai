@@ -3,8 +3,8 @@
 See "Prompt" in docs/spec/modules/transcription.md.
 """
 
-from app.domain.layout import PageLayout
-from app.domain.reading_choice import ReadingChoice
+from app.domain.sheet.layout import PageLayout
+from app.domain.sheet.reading_choice import ReadingChoice
 from app.llm.client import ImageMediaType, LlmImage, LlmRequest, PromptVersion
 from app.llm.prompt_files import load_prompt_instructions
 from app.llm.transcription.page_layout_hint import page_hint

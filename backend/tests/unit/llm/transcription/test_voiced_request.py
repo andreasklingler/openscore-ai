@@ -1,8 +1,8 @@
 from uuid import UUID
 
-from app.domain.jobs import JobId
-from app.domain.layout import BraceGroup, PageLayout, StaffLayout, SystemLayout
+from app.domain.jobs.job import JobId
 from app.domain.score.provenance import BoundingBox
+from app.domain.sheet.layout import BraceGroup, PageLayout, StaffLayout, SystemLayout
 from app.llm.client import PromptVersion
 from app.llm.prompt_files import load_prompt_instructions
 from app.llm.sheet_budget import InMemorySheetBudget

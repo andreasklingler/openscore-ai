@@ -7,7 +7,8 @@ from xml.etree import ElementTree
 
 from music21.midi import MidiFile
 
-from app.domain.mark_comparison import MarkCategory, count_marks
+from app.domain.comparison.mark_comparison import MarkCategory, count_marks
+from app.domain.comparison.score_comparison import compared_score_from_score
 from app.domain.score.articulation import Articulation
 from app.domain.score.directions import (
     ClefChange,
@@ -23,7 +24,6 @@ from app.domain.score.pitch import Pitch, Step
 from app.domain.score.score import Score
 from app.domain.score.signatures import Clef
 from app.domain.score.spanners import Spanner, SpannerKind
-from app.domain.score_comparison import compared_score_from_score
 from app.evaluation.answer_key import compared_score_from_answer_key
 from app.exporters.midi_settings import MidiSettings
 from app.exporters.music21_export import (

@@ -1,4 +1,4 @@
-"""Read the marks of an answer-key part, the music21 side of `app/domain/mark_comparison.py`.
+"""Read the marks of an answer-key part for `app.domain.comparison.mark_comparison`, with music21.
 
 Part of the answer-key reader (`answer_key.py`); no music21 object leaves the two.
 """
@@ -19,7 +19,7 @@ from music21 import spanner as music21_spanner
 from music21 import stream as music21_stream
 from music21.base import Music21Object
 
-from app.domain.mark_comparison import ComparedMark, MarkCategory, words_value
+from app.domain.comparison.mark_comparison import ComparedMark, MarkCategory, words_value
 from app.domain.score.articulation import Articulation
 from app.domain.score.directions import MEASURE_START, Dynamic
 from app.domain.score.duration import QUARTER_NOTES_PER_WHOLE_NOTE

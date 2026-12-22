@@ -7,10 +7,10 @@ from sqlalchemy.exc import OperationalError
 
 from app.api.jobs import JobListResponse, JobResponse
 from app.core.config import AppSettings
-from app.domain.ai_usage import ModelTokenUsage
-from app.domain.content_hash import ContentHash
 from app.domain.errors import ErrorCode
-from app.domain.jobs import DELETABLE_JOB_STATES, JobState
+from app.domain.jobs.ai_usage import ModelTokenUsage
+from app.domain.jobs.content_hash import ContentHash
+from app.domain.jobs.job import DELETABLE_JOB_STATES, JobState
 from app.main import create_app
 from app.storage.ai_usage_repository import AiUsageRepository
 from app.storage.file_store import FileStore

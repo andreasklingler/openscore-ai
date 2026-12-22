@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from sqlalchemy import delete, false, select, update
 from sqlalchemy.orm import Session
 
-from app.domain.jobs import (
+from app.domain.jobs.job import (
     DELETABLE_JOB_STATES,
     JobId,
     JobNotFoundError,

@@ -82,7 +82,7 @@ flowchart TD
   to `retrying_page`.
 - [`PageRetryRunner`](../../backend/app/services/page_retry.py) reads only that page, with its
   own budget of 120,000 tokens. The other pages come from their stored answers, so they are free.
-- [`extended_part_assignment`](../../backend/app/domain/part_assignment_extension.py) keeps the
+- [`extended_part_assignment`](../../backend/app/domain/parts/part_assignment_extension.py) keeps the
   parts of the first reading and only adds the new staves.
 - [`replay_keeping_decided_bars`](../../backend/app/domain/review/pre_correction.py) applies
   accepted fixes again ([replay.py](../../backend/app/domain/review/replay.py)). Decisions that

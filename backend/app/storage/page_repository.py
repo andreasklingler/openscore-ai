@@ -7,7 +7,7 @@ from uuid import UUID
 from sqlalchemy import ColumnElement, Select, and_, select, update
 from sqlalchemy.orm import Session
 
-from app.domain.jobs import (
+from app.domain.jobs.job import (
     MAXIMUM_PAGE_RETRY_RECOVERIES,
     JobId,
     JobPage,
@@ -18,8 +18,8 @@ from app.domain.jobs import (
     PageStatus,
     require_sha256_hex,
 )
-from app.domain.layout import PageLayout
 from app.domain.score.provenance import FIRST_PAGE_NUMBER
+from app.domain.sheet.layout import PageLayout
 from app.domain.validation import require_at_least
 from app.storage.stored_page_layout import (
     page_layout_from_stored_page_layout,

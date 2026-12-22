@@ -14,15 +14,21 @@ import anyio.to_thread
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import AppSettings
-from app.domain.content_hash import ContentHash
-from app.domain.jobs import (
+from app.domain.jobs.content_hash import ContentHash
+from app.domain.jobs.job import (
     Job,
     JobId,
     JobState,
     page_numbers_missing_from_score,
     require_job_state_in,
 )
-from app.domain.part_assignment import StaffPosition, SurveyNotice
+from app.domain.jobs.score_versions import (
+    SavedScoreVersion,
+    ScoreVersion,
+    ScoreVersionConflictError,
+    next_score_version,
+)
+from app.domain.parts.part_assignment import StaffPosition, SurveyNotice
 from app.domain.review.apply_fix import StaleEditError, apply_suggested_fix
 from app.domain.review.deciding import (
     open_issue_with_id,
@@ -41,12 +47,6 @@ from app.domain.review.recorded_decisions import RecordedDecision, decided_issue
 from app.domain.review.rule_checks.rule_check_layer import RuleCheckLayer
 from app.domain.review.rule_checks.settings import RuleCheckSettings
 from app.domain.score.score import Score
-from app.domain.score_versions import (
-    SavedScoreVersion,
-    ScoreVersion,
-    ScoreVersionConflictError,
-    next_score_version,
-)
 from app.exporters.music21_export import musicxml_from_score
 from app.imaging.note_head_check import NoteHeadCheckSettings, NoteHeadPositionLayer
 from app.imaging.page_analysis import AnalyzedPage

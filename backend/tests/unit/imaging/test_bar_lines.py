@@ -1,6 +1,6 @@
 import pytest
 
-from app.domain.layout import PageLayout, StaffLayout
+from app.domain.sheet.layout import PageLayout, StaffLayout
 from app.imaging.page_layout import page_layout_from_staves
 from app.imaging.page_pixels import GrayPixels
 from app.imaging.staff_lines import find_staves

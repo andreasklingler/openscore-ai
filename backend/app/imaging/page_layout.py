@@ -16,14 +16,14 @@ from dataclasses import dataclass
 import numpy as np
 from numpy.typing import NDArray
 
-from app.domain.layout import (
+from app.domain.score.provenance import BoundingBox
+from app.domain.sheet.layout import (
     FIRST_NUMBER,
     BarLinePosition,
     PageLayout,
     StaffLayout,
     SystemLayout,
 )
-from app.domain.score.provenance import BoundingBox
 from app.imaging.bar_lines import (
     LEAN_HALF_WIDTH_IN_SPACES,
     FoundBarLine,

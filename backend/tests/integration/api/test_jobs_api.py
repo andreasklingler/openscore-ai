@@ -7,10 +7,10 @@ from httpx2 import Response
 from app.api.error_responses import ErrorResponse
 from app.api.jobs import JobListResponse, JobResponse
 from app.core.config import AppSettings, ModelPrice
-from app.domain.ai_usage import ModelTokenUsage
-from app.domain.content_hash import content_hash_of_bytes
 from app.domain.errors import ErrorCode
-from app.domain.jobs import JobId, JobState
+from app.domain.jobs.ai_usage import ModelTokenUsage
+from app.domain.jobs.content_hash import content_hash_of_bytes
+from app.domain.jobs.job import JobId, JobState
 from app.main import create_app
 from app.storage.ai_usage_repository import AiUsageRepository
 from app.storage.database import create_database_engine, create_session_factory

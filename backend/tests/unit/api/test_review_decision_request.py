@@ -1,10 +1,10 @@
 from uuid import UUID
 
 from app.api.review import ReviewDecisionRequest, issue_decision_from_request
-from app.domain.jobs import JobId
+from app.domain.jobs.job import JobId
+from app.domain.jobs.score_versions import ScoreVersion
 from app.domain.review.decisions import DecisionKind, ReviewDecision
 from app.domain.review.issue_id import IssueId
-from app.domain.score_versions import ScoreVersion
 from app.services.review_service import IssueDecision
 
 JOB_ID = JobId(UUID("00000000-0000-4000-8000-000000000001"))

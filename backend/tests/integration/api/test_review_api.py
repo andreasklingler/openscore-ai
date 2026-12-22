@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from app.api.review import ReviewStateResponse, SuggestedActionKind
 from app.core.config import AppSettings
 from app.domain.errors import ErrorCode
-from app.domain.jobs import JobState
+from app.domain.jobs.job import JobState
 from app.main import create_app
 from tests.integration.api.stored_jobs import (
     FIRST_PAGE_PNG,
