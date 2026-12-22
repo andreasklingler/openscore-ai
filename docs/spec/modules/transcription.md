@@ -286,14 +286,34 @@ classDiagram
   [mapping per system](../roadmap/v3-work-packages.md#design-decisions-for-v3)
   uses them.
 
+### Reading marks
+
+With `OPENSCORE_TRANSCRIPTION_READ_MARKS=true` (off by default) a page is read
+in two calls. Asking for notes and marks in one call (prompt v5) lowered pitch
+accuracy, so v5 is no longer used.
+
+1. The notes, exactly as without the setting: same request, cache key and
+   result.
+2. The marks: prompt `marks/v1`, the page image and a list of the notes just
+   read. The answer (`MarksPageOutput`) names only measures with a mark or
+   direction. `marks_merge.py` puts them on the notes, giving a
+   `MarkedPageOutput` in memory. Marks naming a measure, voice or event that
+   the notes do not have are dropped.
+
+- The marks answer is stored on its own, under a key with the prompt version,
+  schema version and a hash of the note list, so a changed note reading never
+  gets old marks.
+- Both calls count toward the sheet's token budget and the job's usage and
+  cost.
+- A failed marks call stores nothing and keeps the notes; the page is not
+  failed. The next reading asks again. The user is not yet told that marks are
+  missing on a page (only the log says so).
+
 ### Output schema version 5: marks
 
 `MarkedPageOutput` (`llm/transcription/marked_output_schema.py`) is version 4
-plus the marks, asked with prompt `transcription/v5`. The app reads with it
-only with `OPENSCORE_TRANSCRIPTION_READ_MARKS=true` (WP99). It is off by
-default, because asking for the marks in the same call made the pitches less
-accurate. `llm/transcription/reading_format.py` holds what differs between the
-two formats; a stored answer is found again only under the same setting.
+plus the marks. No call asks for it as a whole; it is put together from the
+notes and the marks ([Reading marks](#reading-marks)).
 
 | Field | Type and rule |
 |---|---|

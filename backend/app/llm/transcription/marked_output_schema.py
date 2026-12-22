@@ -31,7 +31,7 @@ from app.llm.transcription.voiced_output_schema import (
 )
 
 MARKED_SCHEMA_VERSION = 5
-"""Version of this schema, part of the stored-result key."""
+"""Version of this schema, that of a page of notes with its marks."""
 
 MARKED_SCHEMA_NAME = "marked_page_transcription"
 """The name the provider shows for the schema."""
