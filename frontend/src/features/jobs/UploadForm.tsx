@@ -16,6 +16,7 @@ const PICKED_FILE_NAME_ID = 'sheet-pdf-name'
  */
 export function UploadForm() {
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
+  const [checkPartsFirst, setCheckPartsFirst] = useState(true)
   // A new key mounts a fresh, empty file input after an upload or a drop.
   const [fileInputKey, setFileInputKey] = useState(0)
   const [isFileDraggedOver, setIsFileDraggedOver] = useState(false)
@@ -73,12 +74,15 @@ export function UploadForm() {
     if (selectedFile === null) {
       return
     }
-    uploadMutation.mutate(selectedFile, {
-      onSuccess: () => {
-        setSelectedFile(null)
-        clearFileInput()
+    uploadMutation.mutate(
+      { file: selectedFile, checkPartsFirst },
+      {
+        onSuccess: () => {
+          setSelectedFile(null)
+          clearFileInput()
+        },
       },
-    })
+    )
   }
 
   const isUploadDisabled = selectedFile === null || uploadMutation.isPending
@@ -121,6 +125,16 @@ export function UploadForm() {
           </span>
         </div>
       </div>
+      <label className={styles.checkFirst}>
+        <input
+          type="checkbox"
+          checked={checkPartsFirst}
+          onChange={(event) => {
+            setCheckPartsFirst(event.target.checked)
+          }}
+        />
+        Check title and parts before reading
+      </label>
       <div className={styles.actions}>
         <Button variant="primary" type="submit" isMainAction disabled={isUploadDisabled}>
           {uploadMutation.isPending ? 'Uploading…' : 'Upload'}

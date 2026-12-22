@@ -45,7 +45,9 @@ def test_the_choice_of_a_waiting_job_is_stored(client: TestClient, stored_jobs: 
     response = client.post(f"{JOBS_URL}/{job.id}/reading-choice", json=body)
 
     assert response.status_code == HTTPStatus.OK
-    assert JobResponse.model_validate_json(response.content).state is JobState.AWAITING_CHOICE
+    confirmed_job = JobResponse.model_validate_json(response.content)
+    assert confirmed_job.state is JobState.AWAITING_CHOICE
+    assert confirmed_job.has_reading_choice
     with stored_jobs.session_factory() as session:
         choice = ReadingChoiceRepository(session=session).find_choice(job.id)
     assert choice is not None

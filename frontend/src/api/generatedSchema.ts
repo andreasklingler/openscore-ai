@@ -376,6 +376,8 @@ export interface components {
              */
             created_at: string;
             failure_reason: components["schemas"]["JobFailureReason"] | null;
+            /** Has Reading Choice */
+            has_reading_choice: boolean;
             /**
              * Id
              * Format: uuid

@@ -19,6 +19,7 @@ from app.storage.file_store import FileStore
 from app.storage.job_deletion import JobDeletionRepository, JobFiles
 from app.storage.job_repository import JobRepository, NewJob
 from app.storage.page_repository import PageRepository
+from app.storage.reading_choice_repository import ReadingChoiceRepository
 
 FALLBACK_UPLOAD_FILE_NAME = "upload.pdf"
 
@@ -52,6 +53,7 @@ class JobWithPages:
     job: Job
     pages: tuple[JobPage, ...]
     model_usages: tuple[ModelTokenUsage, ...]
+    has_reading_choice: bool = False
 
 
 class JobService:
@@ -144,19 +146,27 @@ class JobService:
             job = JobRepository(session=session).get_job(job_id)
             pages = PageRepository(session=session).list_pages(job_id)
             model_usages = AiUsageRepository(session=session).list_usage(job_id)
-        return JobWithPages(job=job, pages=tuple(pages), model_usages=model_usages)
+            choice = ReadingChoiceRepository(session=session).find_choice(job_id)
+        return JobWithPages(
+            job=job,
+            pages=tuple(pages),
+            model_usages=model_usages,
+            has_reading_choice=choice is not None,
+        )
 
     def list_jobs_with_pages_newest_first(self) -> list[JobWithPages]:
         """Return every job with its pages, the most recently created job first."""
         jobs_with_pages: list[JobWithPages] = []
         with self._session_factory() as session:
             page_repository = PageRepository(session=session)
+            choice_repository = ReadingChoiceRepository(session=session)
             for job in JobRepository(session=session).list_jobs_newest_first():
                 pages = page_repository.list_pages(job.id)
                 job_with_pages = JobWithPages(
                     job=job,
                     pages=tuple(pages),
                     model_usages=AiUsageRepository(session=session).list_usage(job.id),
+                    has_reading_choice=choice_repository.find_choice(job.id) is not None,
                 )
                 jobs_with_pages.append(job_with_pages)
         return jobs_with_pages

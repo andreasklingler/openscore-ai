@@ -13,6 +13,10 @@ const IN_PROGRESS_JOB_STATES: ReadonlySet<JobState> = new Set<JobState>([
 const FINISHED_PAGE_STATUSES: ReadonlySet<PageStatus> = new Set<PageStatus>(['ok', 'failed'])
 
 export function isJobInProgress(job: JobResponse): boolean {
+  if (job.state === 'awaiting_choice') {
+    // Confirmed already: the worker picks the job up without the user doing more.
+    return job.has_reading_choice
+  }
   return IN_PROGRESS_JOB_STATES.has(job.state)
 }
 

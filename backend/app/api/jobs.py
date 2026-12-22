@@ -62,6 +62,7 @@ class JobResponse(BaseModel):
     updated_at: datetime
     pages: list[PageResponse]
     ai_usage: AiUsageResponse | None
+    has_reading_choice: bool
 
 
 class JobListResponse(BaseModel):
@@ -107,6 +108,7 @@ def job_response_from_job_with_pages(
         created_at=job.created_at,
         updated_at=job.updated_at,
         pages=page_responses,
+        has_reading_choice=job_with_pages.has_reading_choice,
         ai_usage=ai_usage_response(
             job_ai_usage(job_with_pages=job_with_pages, model_prices=model_prices)
         ),

@@ -215,6 +215,10 @@
               }
             ]
           },
+          "has_reading_choice": {
+            "title": "Has Reading Choice",
+            "type": "boolean"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -260,7 +264,8 @@
           "created_at",
           "updated_at",
           "pages",
-          "ai_usage"
+          "ai_usage",
+          "has_reading_choice"
         ],
         "title": "JobResponse",
         "type": "object"
