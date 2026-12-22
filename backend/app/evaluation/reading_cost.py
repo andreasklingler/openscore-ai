@@ -13,8 +13,6 @@ from pydantic import BaseModel, ConfigDict
 from app.core.config import ModelPrice
 from app.services.sheet_transcription import PageReadingCost
 
-TOKENS_PER_MILLION = 1_000_000
-
 
 class ReadingCostSummary(BaseModel):
     """Reading time, tokens and cost per page over the pages that got an AI answer.
@@ -62,7 +60,7 @@ def reading_cost_summary(
     output_tokens = sum(cost.output_tokens for cost in page_costs)
     cost_per_page_usd = None
     if price is not None:
-        total_cost = cost_usd(input_tokens=input_tokens, output_tokens=output_tokens, price=price)
+        total_cost = price.cost_usd(input_tokens=input_tokens, output_tokens=output_tokens)
         cost_per_page_usd = _mean_or_none(total=total_cost, count=read_page_count)
     return ReadingCostSummary(
         read_page_count=read_page_count,
@@ -73,13 +71,6 @@ def reading_cost_summary(
         tokens_per_page=_mean_or_none(total=input_tokens + output_tokens, count=read_page_count),
         cost_per_page_usd=cost_per_page_usd,
     )
-
-
-def cost_usd(*, input_tokens: int, output_tokens: int, price: ModelPrice) -> float:
-    """What the tokens cost in US dollars at the model's price."""
-    input_cost = input_tokens * price.input_usd_per_million_tokens / TOKENS_PER_MILLION
-    output_cost = output_tokens * price.output_usd_per_million_tokens / TOKENS_PER_MILLION
-    return input_cost + output_cost
 
 
 def _mean_or_none(*, total: float, count: int) -> float | None:

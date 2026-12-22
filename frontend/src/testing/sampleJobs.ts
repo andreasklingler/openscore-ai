@@ -13,6 +13,7 @@ export function sampleJob(overrides: Partial<JobResponse> = {}): JobResponse {
     page_count: 2,
     created_at: '2026-12-20T12:00:00Z',
     updated_at: '2026-12-20T12:00:05Z',
+    ai_usage: null,
     pages: [
       samplePage({ page_number: 1, status: 'ok' }),
       samplePage({ page_number: 2, status: 'reading' }),

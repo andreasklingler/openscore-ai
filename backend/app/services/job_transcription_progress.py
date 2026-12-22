@@ -5,40 +5,55 @@ holds across crashes and page retries, and the user sees each page's status whil
 (see "Tokens used" and the worker in docs/spec/modules/jobs-and-storage.md).
 """
 
+from dataclasses import dataclass
 from typing import assert_never
 
 from sqlalchemy.orm import Session, sessionmaker
 
+from app.domain.ai_usage import ModelTokenUsage
 from app.domain.jobs import Job, JobId, PageStatus
 from app.domain.pages import FailedPage
 from app.llm.client import LlmTokenUsage
 from app.llm.transcription.sheet_budget import InMemorySheetBudget
 from app.services.sheet_arrangement import ReadSheetPage
+from app.storage.ai_usage_repository import AiUsageRepository
 from app.storage.job_repository import JobRepository
 from app.storage.page_repository import PageKey, PageRepository
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ModelTokenLimit:
+    """The model a budget's calls go to, and the tokens they may use."""
+
+    model: str
+    token_limit: int
+
+
 class JobTokenBudget:
-    """A `SheetBudget` that adds every attempt's tokens to the job's `tokens_used` at once.
+    """A `SheetBudget` that adds every attempt's tokens to the job at once.
+
+    They count in the job's `tokens_used` and, under the budget's model, in `job_ai_usage`.
 
     It starts from the tokens the job used before, for example before a crash, so a re-run
     never gets a fresh budget.
     """
 
     def __init__(
-        self, *, job: Job, session_factory: sessionmaker[Session], token_limit: int
+        self, *, job: Job, session_factory: sessionmaker[Session], model_limit: ModelTokenLimit
     ) -> None:
         """Create the budget of `job`.
 
         Args:
             job: The job whose tokens are counted, as loaded just before reading starts.
             session_factory: Opens the sessions that store the token count.
-            token_limit: Tokens the job may use in total, failed attempts included.
+            model_limit: The model called, and the tokens the job may use in total, failed
+                attempts included.
         """
         self._job_id = job.id
         self._session_factory = session_factory
+        self._model = model_limit.model
         self._budget_in_memory = InMemorySheetBudget(
-            token_limit=token_limit, tokens_already_used=job.tokens_used
+            token_limit=model_limit.token_limit, tokens_already_used=job.tokens_used
         )
 
     def has_tokens_left(self) -> bool:
@@ -48,7 +63,14 @@ class JobTokenBudget:
     def record_usage(self, *, usage: LlmTokenUsage) -> None:
         """Count the attempt's tokens and add them to the job in a committed transaction."""
         self._budget_in_memory.record_usage(usage=usage)
-        _add_tokens_to_job(session_factory=self._session_factory, job_id=self._job_id, usage=usage)
+        model_usage = ModelTokenUsage(
+            model=self._model,
+            input_tokens=usage.input_tokens,
+            output_tokens=usage.output_tokens,
+        )
+        _add_tokens_to_job(
+            session_factory=self._session_factory, job_id=self._job_id, usage=model_usage
+        )
 
 
 class PageRetryTokenBudget:
@@ -60,18 +82,22 @@ class PageRetryTokenBudget:
     """
 
     def __init__(
-        self, *, job_id: JobId, session_factory: sessionmaker[Session], token_limit: int
+        self, *, job_id: JobId, session_factory: sessionmaker[Session], model_limit: ModelTokenLimit
     ) -> None:
         """Create the budget of one retry of a page of `job_id`.
 
         Args:
             job_id: The job whose `tokens_used` the attempts are added to.
             session_factory: Opens the sessions that store the token count.
-            token_limit: Tokens this retry may use, failed attempts included.
+            model_limit: The model called, and the tokens this retry may use, failed attempts
+                included.
         """
         self._job_id = job_id
         self._session_factory = session_factory
-        self._budget_in_memory = InMemorySheetBudget(token_limit=token_limit, tokens_already_used=0)
+        self._model = model_limit.model
+        self._budget_in_memory = InMemorySheetBudget(
+            token_limit=model_limit.token_limit, tokens_already_used=0
+        )
 
     def has_tokens_left(self) -> bool:
         """Whether this retry used fewer tokens than its limit."""
@@ -80,16 +106,24 @@ class PageRetryTokenBudget:
     def record_usage(self, *, usage: LlmTokenUsage) -> None:
         """Count the attempt's tokens and add them to the job in a committed transaction."""
         self._budget_in_memory.record_usage(usage=usage)
-        _add_tokens_to_job(session_factory=self._session_factory, job_id=self._job_id, usage=usage)
+        model_usage = ModelTokenUsage(
+            model=self._model,
+            input_tokens=usage.input_tokens,
+            output_tokens=usage.output_tokens,
+        )
+        _add_tokens_to_job(
+            session_factory=self._session_factory, job_id=self._job_id, usage=model_usage
+        )
 
 
 def _add_tokens_to_job(
-    *, session_factory: sessionmaker[Session], job_id: JobId, usage: LlmTokenUsage
+    *, session_factory: sessionmaker[Session], job_id: JobId, usage: ModelTokenUsage
 ) -> None:
-    """Add the input and output tokens of one attempt to the job, in a committed transaction."""
+    """Add one attempt to the job's total and its model's usage, in one committed transaction."""
     tokens = usage.input_tokens + usage.output_tokens
     with session_factory() as session:
         JobRepository(session=session).add_tokens_used(job_id=job_id, tokens=tokens)
+        AiUsageRepository(session=session).add_usage(job_id=job_id, usage=usage)
         session.commit()
 
 
