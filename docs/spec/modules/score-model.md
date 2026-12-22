@@ -203,8 +203,9 @@ optional and empty by default; nothing reads or exports them yet.
 - A clef change counts for `effective_signatures` from the next measure on;
   `signatures_after_measure` gives the clef where a measure ends.
 - The extreme pitch check follows clef changes inside a measure; the voice clef
-  check judges the clef at the start of each measure. A `Rest` has no fermata
-  yet.
+  check judges the clef at the start of each measure. The note head check still
+  judges a whole measure by its starting clef (to be closed in package 99). A
+  `Rest` has no fermata yet.
 - Replacing a note with another reading keeps its articulations.
 - Removing a note or rest drops the spanners and unpaired ends on it
   (`part_with_measures`). A bar correction keeps them, because the events as

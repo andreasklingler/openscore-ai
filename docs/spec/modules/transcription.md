@@ -312,12 +312,13 @@ the notes as for version 4 and then puts the marks on them. A `PageMeasure`
 holds the directions and the written ends of slurs and hairpins
 (`SpannerEnd`); assembly moves both to the part and voice line of their staff
 (both parts of a split staff get them) and pairs the ends into `Part.spanners`
-(`domain/assembly/spanner_pairing.py`):
+(`domain/assembly/spanner_pairing.py`); ends without a partner go into
+`Part.unpaired_spanner_ends` for the review:
 
 - Ends pair within a voice line, across bar lines, systems and pages. An end
-  without its partner is dropped. No slur reaches across a rest, so one missed
-  end cannot stretch it through the piece, and nothing reaches across a page
-  that was not read.
+  without its partner makes no spanner. No slur reaches across a rest, so one
+  missed end cannot stretch it through the piece, and nothing reaches across a
+  page that was not read.
 - A direction stands at the start of its event of voice 1, or at the measure
   start in a measure without events. The marks of a multi-measure rest stand
   on its first measure.

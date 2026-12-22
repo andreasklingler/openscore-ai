@@ -177,3 +177,29 @@ def test_a_hairpin_on_one_long_note_is_fine() -> None:
     marked_part = replace(score.parts[0], spanners=(hairpin,))
 
     assert check_spanner_ends(_context(replace(score, parts=(marked_part,)))) == ()
+
+
+def _score_with_directions_in_second_measure(*marks: tuple[str, Fraction]) -> Score:
+    """A "D" in the first measure, then the given marks at their offsets in the second."""
+    score = _score_with_rehearsal_marks("D")
+    part = score.parts[0]
+    directions = tuple(
+        RehearsalMark(place=DirectionPlace(offset=offset), text=text) for text, offset in marks
+    )
+    second_measure = replace(part.measures[1], directions=directions)
+    measures = (part.measures[0], second_measure, *part.measures[2:])
+    return replace(score, parts=(replace(part, measures=measures),))
+
+
+def test_two_marks_at_one_place_get_different_issue_ids() -> None:
+    score = _score_with_directions_in_second_measure(("C", Fraction(0)), ("B", Fraction(0)))
+
+    issues = check_rehearsal_order(_context(score))
+
+    assert len({issue.issue_id for issue in issues}) == 2
+
+
+def test_one_mark_listed_at_two_places_of_a_measure_counts_once() -> None:
+    score = _score_with_directions_in_second_measure(("E", Fraction(0)), ("E", Fraction(1, 4)))
+
+    assert check_rehearsal_order(_context(score)) == ()
