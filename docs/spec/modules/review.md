@@ -94,6 +94,9 @@ and the frontend types are generated from the OpenAPI schema
 - A page with staves whose part is only a guess gets one `guessed_part` issue
   at score level, naming the page. It asks the user to check the parts and can
   be kept.
+- A job whose sheet survey failed, or did not fit the sheet, gets one
+  `survey_not_used` score issue without a page
+  ([survey](survey.md#applied-to-the-score)).
 - `ReviewIssueResponse` adds what the screen needs to the domain issue. Built by
   `review_issue_response_from_issue(issue, score)`, a named, tested
   conversion. Fields: `issue_id`, `check_name`, `level`, `target_id`,
