@@ -647,6 +647,20 @@
             ],
             "title": "Composer"
           },
+          "corrected_element_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Corrected Element Ids"
+          },
           "date_text": {
             "anyOf": [
               {

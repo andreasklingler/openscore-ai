@@ -255,6 +255,18 @@ def test_a_chord_gets_the_marks_of_its_notes_once() -> None:
     assert musicxml.count(b"<accent") == 1
 
 
+def test_only_the_marked_notes_are_coloured_in_the_print_file() -> None:
+    marked_element_id = element_id_from_text("P1-pg1-m1-v1-e1")
+
+    musicxml = musicxml_for_engraving_from_score(
+        _score(), marked_element_ids=frozenset({marked_element_id})
+    )
+
+    root = ElementTree.fromstring(musicxml)  # noqa: S314 - our own exporter's output
+    coloured_ids = [note.get("id") for note in root.iter("note") if note.get("color")]
+    assert coloured_ids == [marked_element_id]
+
+
 def test_a_marked_score_is_engraved_as_a_pdf() -> None:
     musicxml = musicxml_for_engraving_from_score(_score_with_every_mark())
 

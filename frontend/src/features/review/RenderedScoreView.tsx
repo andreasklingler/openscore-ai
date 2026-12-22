@@ -5,6 +5,8 @@ import styles from './RenderedScoreView.module.css'
 type RenderedScoreViewProps = {
   svgPages: readonly string[]
   highlightedElementId: string | null
+  /** Notes and rests that were corrected automatically and are not confirmed yet. */
+  correctedElementIds: readonly string[]
 }
 
 /** Find a drawn note, rest or measure by our element id, which Verovio keeps as `data-id`. */
@@ -21,10 +23,17 @@ function findDrawnElement({
 // A data attribute instead of a CSS module class: the class names of CSS modules are typed as
 // possibly missing, and the drawing's elements come from Verovio, not from React.
 const HIGHLIGHT_ATTRIBUTE = 'data-highlighted'
+const CORRECTED_ATTRIBUTE = 'data-corrected'
 
-function removeHighlights(drawing: HTMLElement): void {
-  for (const highlightedElement of drawing.querySelectorAll(`[${HIGHLIGHT_ATTRIBUTE}]`)) {
-    highlightedElement.removeAttribute(HIGHLIGHT_ATTRIBUTE)
+function removeAttributeFromAll({
+  drawing,
+  attribute,
+}: {
+  drawing: HTMLElement
+  attribute: string
+}): void {
+  for (const markedElement of drawing.querySelectorAll(`[${attribute}]`)) {
+    markedElement.removeAttribute(attribute)
   }
 }
 
@@ -57,12 +66,16 @@ function HighlightHaloFilter() {
 
 /**
  * The score drawn by Verovio, one SVG per drawn page, with the issue's note, rest or measure
- * highlighted and scrolled into view.
+ * highlighted and scrolled into view. Notes and rests corrected automatically are drawn in orange.
  *
  * The SVG is set as HTML: Verovio writes it from the MusicXML of our own backend and escapes
  * text such as lyrics, so it carries no markup from the upload.
  */
-export function RenderedScoreView({ svgPages, highlightedElementId }: RenderedScoreViewProps) {
+export function RenderedScoreView({
+  svgPages,
+  highlightedElementId,
+  correctedElementIds,
+}: RenderedScoreViewProps) {
   const drawingRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -70,7 +83,18 @@ export function RenderedScoreView({ svgPages, highlightedElementId }: RenderedSc
     if (drawing === null) {
       return
     }
-    removeHighlights(drawing)
+    removeAttributeFromAll({ drawing, attribute: CORRECTED_ATTRIBUTE })
+    for (const elementId of correctedElementIds) {
+      findDrawnElement({ drawing, elementId })?.setAttribute(CORRECTED_ATTRIBUTE, 'true')
+    }
+  }, [svgPages, correctedElementIds])
+
+  useEffect(() => {
+    const drawing = drawingRef.current
+    if (drawing === null) {
+      return
+    }
+    removeAttributeFromAll({ drawing, attribute: HIGHLIGHT_ATTRIBUTE })
     if (highlightedElementId === null) {
       return
     }

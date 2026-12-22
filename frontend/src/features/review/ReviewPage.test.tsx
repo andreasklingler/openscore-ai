@@ -169,6 +169,27 @@ describe('ReviewPage', () => {
     expect(drawnNote).toHaveAttribute('data-highlighted', 'true')
   })
 
+  it('marks an automatically corrected note in the drawn score and explains the colour', async () => {
+    renderReviewPage({
+      reviewState: sampleReviewState({
+        open_issues: [MEASURE_ISSUE],
+        corrected_element_ids: ['P1-pg1-m1-v1-e2'],
+      }),
+    })
+
+    const drawnNote = await findDrawnElement('P1-pg1-m1-v1-e2')
+    expect(drawnNote).toHaveAttribute('data-corrected', 'true')
+    expect(screen.getByText(/corrected automatically\. Keep/)).toBeInTheDocument()
+  })
+
+  it('shows no correction mark without a corrected note', async () => {
+    renderReviewPage({ reviewState: sampleReviewState({ open_issues: [MEASURE_ISSUE] }) })
+
+    const drawnNote = await findDrawnElement('P1-pg1-m1-v1-e2')
+    expect(drawnNote).not.toHaveAttribute('data-corrected')
+    expect(screen.queryByText(/corrected automatically\. Keep/)).not.toBeInTheDocument()
+  })
+
   it('gives the drawn score the halo filter that the highlight style refers to', async () => {
     renderReviewPage({ reviewState: sampleReviewState({ open_issues: [NOTE_ISSUE] }) })
 

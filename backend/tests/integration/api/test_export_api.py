@@ -9,10 +9,16 @@ from fastapi.testclient import TestClient
 from app.core.config import AppSettings
 from app.domain.errors import ErrorCode
 from app.domain.jobs.job import Job, JobState
+from app.domain.review.pre_correction import pre_correct_bars
 from app.domain.score.score import Score
 from app.main import create_app
+from app.services import export_service
 from tests.integration.api.stored_jobs import StoredJobs, read_error_code
-from tests.sample_scores import score_with_a_tie_into_a_rest, smallest_score
+from tests.sample_scores import (
+    score_with_a_short_middle_measure,
+    score_with_a_tie_into_a_rest,
+    smallest_score,
+)
 from tests.unit.exporters.music21_reader import read_back_midi
 
 JOBS_URL = "/api/v1/jobs"
@@ -77,6 +83,26 @@ def test_pdf_export_downloads_a_pdf_file(client: TestClient, stored_jobs: Stored
     assert response.headers["content-type"] == "application/pdf"
     assert response.headers["content-disposition"] == 'attachment; filename="etude.pdf"'
     assert response.content.startswith(PDF_FILE_START)
+
+
+def test_only_the_pdf_download_marks_a_corrected_bar_nobody_decided_on(
+    client: TestClient, stored_jobs: StoredJobs, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    corrected_score = pre_correct_bars(score_with_a_short_middle_measure()).score
+    job = create_reviewed_job(stored_jobs=stored_jobs, score=corrected_score)
+    engraved: list[bytes] = []
+
+    def keep_musicxml(musicxml: bytes) -> bytes:
+        engraved.append(musicxml)
+        return PDF_FILE_START
+
+    monkeypatch.setattr(export_service, "pdf_from_musicxml", keep_musicxml)
+
+    client.get(f"{JOBS_URL}/{job.id}/export/pdf")
+    musicxml_response = client.get(f"{JOBS_URL}/{job.id}/export/musicxml")
+
+    assert b'color="#C2410C"' in engraved[0]
+    assert b'color="#C2410C"' not in musicxml_response.content
 
 
 @pytest.mark.parametrize(
