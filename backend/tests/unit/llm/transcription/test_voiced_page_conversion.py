@@ -1,13 +1,26 @@
+import pytest
 from pydantic import JsonValue
 
+from app.domain.assembly import PartIdentity
 from app.domain.pages import PageMeasure
+from app.domain.part_assignment import (
+    AssignedVoice,
+    PartAssignment,
+    StaffAssignment,
+    StaffPosition,
+)
+from app.domain.score.element_id import ElementId
 from app.domain.score.events import Chord, Note, notes_and_rests_of_event
 from app.domain.score.pitch import Step
+from app.domain.validation import InvalidDomainValueError
+from app.llm.transcription.voiced_output_schema import VoicedPageOutput
 from app.llm.transcription.voiced_page_conversion import multi_staff_page_from_voiced_output
 from tests.unit.llm.transcription.sample_outputs import (
     JsonObject,
+    sample_multi_staff_page_output,
     sample_note_output,
     sample_rest_output,
+    sample_staff_output,
 )
 from tests.unit.llm.transcription.sample_voiced_outputs import (
     sample_chord_note_output,
@@ -20,9 +33,27 @@ from tests.unit.llm.transcription.sample_voiced_outputs import (
 )
 
 
+def one_part_assignment(*, page_number: int) -> PartAssignment:
+    """The single staff of the sample output as part P1, voices keeping their numbers."""
+    position = StaffPosition(page_number=page_number, system_number=1, staff_number=1)
+    voices = tuple(
+        AssignedVoice(
+            part_id=ElementId("P1"), read_voice_number=number, voice_number_in_part=number
+        )
+        for number in (1, 2)
+    )
+    return PartAssignment(
+        parts=(PartIdentity(element_id=ElementId("P1"), name="Part 1"),),
+        staff_assignments=(StaffAssignment(position=position, voices=voices),),
+    )
+
+
 def converted_measures(*, measures: list[JsonObject]) -> tuple[PageMeasure, ...]:
     output = validated_voiced(sample_voiced_page_output(measures=measures))
-    page = multi_staff_page_from_voiced_output(output=output, page_number=3)
+    part_assignment = one_part_assignment(page_number=3)
+    page = multi_staff_page_from_voiced_output(
+        output=output, page_number=3, part_assignment=part_assignment
+    )
     return page.systems[0].staves[0].measures
 
 
@@ -126,3 +157,72 @@ def test_note_with_two_stems_is_a_note_of_its_own_in_each_voice() -> None:
     assert isinstance(lower_event, Note)
     assert upper_event.pitch == lower_event.pitch
     assert upper_event.element_id != lower_event.element_id
+
+
+def split_staff_assignment(*, skipped_staff_count: int = 0) -> PartAssignment:
+    """Staff 1 split into P1 (voice 1) and P2 (voice 2); further staves are skipped."""
+    parts = tuple(
+        PartIdentity(element_id=ElementId(part_id), name=part_id) for part_id in ("P1", "P2")
+    )
+    voices = tuple(
+        AssignedVoice(part_id=part.element_id, read_voice_number=number)
+        for number, part in enumerate(parts, start=1)
+    )
+    position = StaffPosition(page_number=1, system_number=1, staff_number=1)
+    skipped_positions = frozenset(
+        StaffPosition(page_number=1, system_number=1, staff_number=number)
+        for number in range(2, 2 + skipped_staff_count)
+    )
+    return PartAssignment(
+        parts=parts,
+        staff_assignments=(StaffAssignment(position=position, voices=voices),),
+        skipped_positions=skipped_positions,
+    )
+
+
+def two_staff_output(*, staff_count: int) -> VoicedPageOutput:
+    staves = [
+        sample_staff_output(
+            system_number=1, staff_number=number, measures=[sample_two_voice_measure_output()]
+        )
+        for number in range(1, staff_count + 1)
+    ]
+    return validated_voiced(sample_multi_staff_page_output(staves=staves))
+
+
+def test_the_voices_of_a_split_staff_get_ids_of_two_parts() -> None:
+    page = multi_staff_page_from_voiced_output(
+        output=two_staff_output(staff_count=1),
+        page_number=1,
+        part_assignment=split_staff_assignment(),
+    )
+
+    (measure,) = page.systems[0].staves[0].measures
+    assert measure.element_id == "P1-pg1-m1"
+    event_ids = [
+        element.element_id
+        for voice in measure.voices
+        for event in voice.events
+        for element in notes_and_rests_of_event(event)
+    ]
+    assert event_ids == ["P1-pg1-m1-v1-e1", "P2-pg1-m1-v1-e1"]
+
+
+def test_a_skipped_staff_stays_on_the_page_with_ids_of_no_part() -> None:
+    page = multi_staff_page_from_voiced_output(
+        output=two_staff_output(staff_count=2),
+        page_number=1,
+        part_assignment=split_staff_assignment(skipped_staff_count=1),
+    )
+
+    (measure,) = page.systems[0].staves[1].measures
+    assert measure.element_id == "skipped2-pg1-m1"
+
+
+def test_a_staff_without_a_part_is_rejected() -> None:
+    with pytest.raises(InvalidDomainValueError):
+        multi_staff_page_from_voiced_output(
+            output=two_staff_output(staff_count=2),
+            page_number=1,
+            part_assignment=split_staff_assignment(),
+        )
