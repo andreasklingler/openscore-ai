@@ -39,7 +39,7 @@ from music21.midi import MidiFile
 from music21.midi.translate import music21ObjectToMidiFile
 from music21.musicxml.m21ToXml import GeneralObjectExporter
 
-from app.domain.score.duration import Duration, NoteValue
+from app.domain.score.duration import QUARTER_NOTES_PER_WHOLE_NOTE, Duration, NoteValue
 from app.domain.score.element_id import ElementId
 from app.domain.score.events import Chord, Event, Note, Rest
 from app.domain.score.instrument import Instrument
@@ -78,9 +78,6 @@ from app.exporters.title_credits import (
     printed_title_credits_of_score,
     title_credits_of_score,
 )
-
-QUARTER_NOTES_PER_WHOLE_NOTE = 4
-"""Our lengths count whole notes; music21 counts quarter notes."""
 
 UNKNOWN_TEXT = ""
 """Written for an unknown title or composer, so music21 does not invent "Music21 Fragment"."""

@@ -23,6 +23,7 @@ from music21 import stream as music21_stream
 from music21.base import Music21Object
 from music21.exceptions21 import Music21Exception
 
+from app.domain.score.duration import QUARTER_NOTES_PER_WHOLE_NOTE
 from app.domain.score.measure import FIRST_VOICE_NUMBER
 from app.domain.score.pitch import Pitch, Step
 from app.domain.score_comparison import (
@@ -36,9 +37,6 @@ from app.domain.score_comparison import (
 )
 from app.domain.validation import InvalidDomainValueError
 from app.evaluation.answer_key_marks import compared_marks_of_answer_key_part
-
-QUARTER_NOTES_PER_WHOLE_NOTE = 4
-"""Our lengths count whole notes; music21 counts quarter notes."""
 
 ANSWER_KEY_VOICE_NUMBER = FIRST_VOICE_NUMBER
 """Each answer-key part has one voice, paired with the first voice of the transcribed part."""

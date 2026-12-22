@@ -201,7 +201,9 @@ rate. Parts are paired as for the events.
   Per category the report gives found, answer-key and extra counts, per sheet
   and in total, and the table prints one line per category.
 - Answer keys are read by `evaluation/answer_key_marks.py`. Notation our types
-  do not know (such as staccatissimo) is ignored.
+  do not know (such as staccatissimo) is ignored. The
+  words "Coda" and "Segno", written exactly so, look like the signs to music21
+  and are ignored too.
 - A clef written just before a bar line is the next measure's clef, not a
   mark.
 - Because places are counted in measures, one missed or added measure shifts

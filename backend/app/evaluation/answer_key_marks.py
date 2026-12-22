@@ -22,9 +22,9 @@ from music21.base import Music21Object
 from app.domain.mark_comparison import ComparedMark, MarkCategory, words_value
 from app.domain.score.articulation import Articulation
 from app.domain.score.directions import MEASURE_START, Dynamic
+from app.domain.score.duration import QUARTER_NOTES_PER_WHOLE_NOTE
 from app.domain.score.score_position import ScorePosition
 from app.domain.score.signatures import Clef
-from app.exporters.music21_marks import QUARTER_NOTES_PER_WHOLE_NOTE
 
 
 def compared_marks_of_answer_key_part(
