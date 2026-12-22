@@ -185,7 +185,8 @@ keeper for WP06 (2026-12-20):
   field raises the format version. `date_text`, `system_number`, `origin`,
   and the part's `voice_type`, `instrument`, `voice_line_types` and
   `shares_staff_with` (left out
-  while empty) were added this way.
+  while empty) were added this way, and so were `articulations`,
+  `directions` and `spanners`.
 
 ### Marks (v4)
 
@@ -198,10 +199,16 @@ optional and empty by default; nothing reads or exports them yet.
 | `Measure.directions` | tuple of `DynamicMark`, `WordsMark`, `RehearsalMark`, `ClefChange` | each has a `DirectionPlace`: offset from the measure start (fraction of a whole note) and staff number. A `ClefChange` is after the start; at the start it is a printed clef |
 | `Part.spanners` | tuple of `Spanner(kind, start_element_id, end_element_id)`, kind: slur, crescendo, diminuendo | both ends are notes or rests of the part; a slur joins two different ones |
 
-- A clef change counts for `effective_signatures` from the next measure on.
+- A clef change counts for `effective_signatures` from the next measure on;
+  `signatures_after_measure` gives the clef where a measure ends.
+- Left to packages 95 and 97: the pitch range, voice clef and note head
+  checks judge a whole measure by the clef at its start, and nothing checks
+  that a spanner starts before it ends. A `Rest` has no fermata yet.
 - Replacing a note with another reading keeps its articulations.
-- Removing a note or rest (a fix, or undoing a bar correction) drops the
-  spanners that end on it; `part_with_measures` does this.
+- Removing a note or rest drops the spanners that end on it
+  (`part_with_measures`). A bar correction keeps them, because the events as
+  read still hold their ends; undoing it brings them back. Readers of
+  spanners skip one whose ends are not both among the events.
 
 ## Derived views
 

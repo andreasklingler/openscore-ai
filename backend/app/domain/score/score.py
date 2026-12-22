@@ -32,7 +32,9 @@ class Part:
         shares_staff_with: The other part written on the same staff, for the two parts a
             shared staff was split into; `None` otherwise.
         measures: The measures in order, at least one, with indexes 0, 1, 2, ...
-        spanners: The slurs and hairpins of the part; both ends are notes or rests of this part.
+        spanners: The slurs and hairpins of the part. Both ends are notes or rests of this part,
+            among the events or the events as read, so undoing a bar correction brings the
+            spanner back. Readers skip a spanner whose ends are not both among the events.
     """
 
     element_id: ElementId
@@ -68,11 +70,9 @@ class Part:
         if not self.spanners:
             return
         require_unique(field_name="spanners", values=self.spanners)
-        known_ids = note_and_rest_ids_in_measures(self.measures)
+        known_ids = _spanner_end_candidates(self.measures)
         for spanner in self.spanners:
-            if spanner not in spanners_with_both_ends(
-                spanners=self.spanners, element_ids=known_ids
-            ):
+            if not _has_both_ends(spanner=spanner, element_ids=known_ids):
                 message = f"both ends of a spanner must be in part {self.element_id}, got {spanner}"
                 raise InvalidDomainValueError(message)
 
@@ -86,33 +86,36 @@ class Part:
         require_unique(field_name="voice line type numbers", values=voice_numbers)
 
 
-def note_and_rest_ids_in_measures(measures: tuple[Measure, ...]) -> frozenset[ElementId]:
-    """Return the ids of all notes and rests in some measures."""
-    return frozenset(
-        element_id for measure in measures for element_id in _element_ids_in_measure_events(measure)
-    )
-
-
-def spanners_with_both_ends(
-    *, spanners: tuple[Spanner, ...], element_ids: frozenset[ElementId]
-) -> tuple[Spanner, ...]:
-    """Return the spanners whose start and end are both among the given elements."""
-    return tuple(
-        spanner
-        for spanner in spanners
-        if spanner.start_element_id in element_ids and spanner.end_element_id in element_ids
-    )
-
-
 def part_with_measures(*, part: Part, measures: tuple[Measure, ...]) -> Part:
     """Put changed measures into a part; a slur or hairpin that lost an end is dropped.
 
     Use this wherever notes or rests can disappear, because `Part` rejects a spanner that
     points at a missing element.
     """
-    remaining_ids = note_and_rest_ids_in_measures(measures)
-    spanners = spanners_with_both_ends(spanners=part.spanners, element_ids=remaining_ids)
+    remaining_ids = _spanner_end_candidates(measures)
+    spanners = tuple(
+        spanner
+        for spanner in part.spanners
+        if _has_both_ends(spanner=spanner, element_ids=remaining_ids)
+    )
     return replace(part, measures=measures, spanners=spanners)
+
+
+def _spanner_end_candidates(measures: tuple[Measure, ...]) -> frozenset[ElementId]:
+    """The ids of all notes and rests, those in events as read included."""
+    events = [
+        event
+        for measure in measures
+        for voice in measure.voices
+        for event in (*voice.events, *(voice.events_as_read or ()))
+    ]
+    return frozenset(
+        element.element_id for event in events for element in notes_and_rests_of_event(event)
+    )
+
+
+def _has_both_ends(*, spanner: Spanner, element_ids: frozenset[ElementId]) -> bool:
+    return spanner.start_element_id in element_ids and spanner.end_element_id in element_ids
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

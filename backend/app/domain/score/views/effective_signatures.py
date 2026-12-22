@@ -5,7 +5,7 @@ last printed sign, so it is derived here instead of being stored twice. A clef c
 measure counts from the next measure on: the entry of its own measure holds the clef at its start.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from app.domain.score.directions import ClefChange
 from app.domain.score.measure import Measure
@@ -71,10 +71,23 @@ def effective_signatures(part: Part) -> tuple[EffectiveSignatures, ...]:
             clefs=clefs,
         )
         signatures_per_measure.append(signatures_in_force)
-        clefs = _clefs_after_printed_clefs(
-            clefs_before=clefs, printed_clefs=_clefs_changed_within(measure)
-        )
+        clefs = signatures_after_measure(signatures=signatures_in_force, measure=measure).clefs
     return tuple(signatures_per_measure)
+
+
+def signatures_after_measure(
+    *, signatures: EffectiveSignatures, measure: Measure
+) -> EffectiveSignatures:
+    """Return the signs in force where a measure ends, after its clef changes.
+
+    Args:
+        signatures: The signs in force at the start of the measure.
+        measure: That measure.
+    """
+    clefs = _clefs_after_printed_clefs(
+        clefs_before=signatures.clefs, printed_clefs=_clefs_changed_within(measure)
+    )
+    return replace(signatures, clefs=clefs)
 
 
 def _clefs_changed_within(measure: Measure) -> tuple[StaffClef, ...]:

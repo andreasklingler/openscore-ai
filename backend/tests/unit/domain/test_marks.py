@@ -6,7 +6,10 @@ from fractions import Fraction
 import pytest
 
 from app.domain.review.apply_fix import apply_score_edit
-from app.domain.review.edits import RemoveEvent, ReplaceEvent
+from app.domain.review.edits import RemoveEvent, ReplaceEvent, RestoreReadEvents
+from app.domain.review.rule_checks.check_context import build_check_context
+from app.domain.review.rule_checks.page_break_signatures import check_page_break_signatures
+from app.domain.review.rule_checks.settings import RuleCheckSettings
 from app.domain.score.articulation import Articulation
 from app.domain.score.directions import (
     ClefChange,
@@ -21,8 +24,8 @@ from app.domain.score.element_id import element_id_from_text
 from app.domain.score.events import Note, Rest, notes_of_event
 from app.domain.score.pitch import Pitch, Step
 from app.domain.score.provenance import NoteReading, RestReading
-from app.domain.score.score import Part, Score
-from app.domain.score.signatures import Clef
+from app.domain.score.score import Part, Score, part_with_measures
+from app.domain.score.signatures import Clef, StaffClef
 from app.domain.score.spanners import Spanner, SpannerKind
 from app.domain.score.views.effective_signatures import effective_signatures
 from app.domain.validation import InvalidDomainValueError
@@ -81,8 +84,7 @@ def test_marks_survive_being_stored_and_read_back() -> None:
 def test_a_score_without_marks_is_stored_without_the_new_fields() -> None:
     json_text = stored_score_from_score(score_with_a_short_middle_measure()).model_dump_json()
 
-    for field_name in ("articulations", "directions", "spanners"):
-        assert field_name not in json_text
+    assert not any(name in json_text for name in ("articulations", "directions", "spanners"))
 
 
 def test_replacing_a_note_keeps_its_marks_and_slur() -> None:
@@ -124,6 +126,58 @@ def test_a_clef_change_counts_from_the_next_measure_on() -> None:
     assert signatures[1].clef_on_staff(1) == Clef.BASS
 
 
+def test_the_last_of_two_clef_changes_counts() -> None:
+    part = _score_with_every_mark().parts[0]
+    directions = (
+        ClefChange(place=DirectionPlace(offset=Fraction(3, 4)), clef=Clef.ALTO),
+        ClefChange(place=DirectionPlace(offset=Fraction(1, 4)), clef=Clef.BASS),
+    )
+    first_measure = replace(part.measures[0], directions=directions)
+
+    signatures = effective_signatures(replace(part, measures=(first_measure, *part.measures[1:])))
+
+    assert signatures[1].clef_on_staff(1) == Clef.ALTO
+
+
+def test_a_page_ending_in_a_changed_clef_matches_a_next_page_printing_it() -> None:
+    part = _score_with_every_mark().parts[0]
+    first_measure, second_measure, third_measure = part.measures
+    next_page = replace(second_measure.provenance, page_number=2)
+    second_measure = replace(
+        second_measure,
+        printed_clefs=(StaffClef(staff_number=1, clef=Clef.BASS),),
+        provenance=next_page,
+    )
+    third_measure = replace(third_measure, provenance=next_page)
+    changed_part = replace(part, measures=(first_measure, second_measure, third_measure))
+    context = build_check_context(
+        score=Score(parts=(changed_part,)),
+        settings=RuleCheckSettings(),
+        failed_page_numbers=frozenset(),
+    )
+
+    issues = check_page_break_signatures(context)
+
+    assert issues == ()
+
+
+def test_undoing_a_bar_correction_brings_the_slur_back() -> None:
+    part = _score_with_every_mark().parts[0]
+    first_measure = part.measures[0]
+    voice = first_measure.voices[0]
+    corrected_voice = replace(
+        voice, events=(voice.events[0], *voice.events[2:]), events_as_read=voice.events
+    )
+    corrected_measure = replace(first_measure, voices=(corrected_voice,))
+    corrected_part = part_with_measures(part=part, measures=(corrected_measure, *part.measures[1:]))
+    edit = RestoreReadEvents(element_id=first_measure.element_id, voice_number=1)
+
+    restored = apply_score_edit(score=Score(parts=(corrected_part,)), edit=edit)
+
+    assert corrected_part.spanners == (_slur(),)
+    assert restored.parts[0].spanners == (_slur(),)
+
+
 def test_a_spanner_to_a_missing_element_is_rejected() -> None:
     part: Part = score_with_a_short_middle_measure().parts[0]
     missing_end = Spanner(
@@ -136,11 +190,15 @@ def test_a_spanner_to_a_missing_element_is_rejected() -> None:
         replace(part, spanners=(missing_end,))
 
 
-def test_a_slur_on_one_note_is_rejected_but_a_hairpin_is_not() -> None:
-    Spanner(
+def test_a_hairpin_may_start_and_end_on_one_note() -> None:
+    hairpin = Spanner(
         kind=SpannerKind.DIMINUENDO, start_element_id=FIRST_NOTE_ID, end_element_id=FIRST_NOTE_ID
     )
 
+    assert hairpin.start_element_id == hairpin.end_element_id
+
+
+def test_a_slur_on_one_note_is_rejected() -> None:
     with pytest.raises(InvalidDomainValueError, match="two notes"):
         Spanner(kind=SpannerKind.SLUR, start_element_id=FIRST_NOTE_ID, end_element_id=FIRST_NOTE_ID)
 

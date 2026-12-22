@@ -18,7 +18,7 @@ rests moved to v1).
 |---|---|
 | Lyrics | `Note.lyrics`: a tuple of `Lyric(verse_number, text, syllabic, has_extender)`, `syllabic` a StrEnum (single, begin, middle, end) like MusicXML; a tuple because of verses (replaces the planned single `Note.lyric`) |
 | One lyric line for two staves or two voices | the layout says which parts a lyric line belongs to; each part gets its own copy |
-| Articulations (accent, staccato, tenuto, marcato) | `Note.articulations`, a tuple of a StrEnum |
+| Articulations (accent, staccato, tenuto, marcato, fermata, breath mark) | `Note.articulations`, a tuple of a StrEnum |
 | Dynamics (p, mf, f, sf, fp), expression words ("Marcato") and clef changes inside a measure | `Measure.directions`, each placed by offset and staff number (already planned) |
 | Hairpins and slurs | spanners: proposal `Part.spanners`, each with a kind, a start element id and an end element id, so it can cross bar lines, systems and pages |
 | Rehearsal marks | a direction kind with its text ("E") |

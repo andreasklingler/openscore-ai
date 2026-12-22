@@ -50,7 +50,7 @@ simplifications 2 and 3, which change the same code.
 
 | # | Package | Needs |
 |---|---|---|
-| 93 | **Model for marks**: `Measure.directions` (dynamics, words, rehearsal marks, clef changes), `Note.articulations`, `Part.spanners` (slurs, hairpins); stored format raised | none |
+| 93 | **Model for marks**: `Measure.directions` (dynamics, words, rehearsal marks, clef changes), `Note.articulations`, `Part.spanners` (slurs, hairpins); stored format stays 2 (new default-empty fields) | none |
 | 94 | **Output and prompt for marks**, not live | 93 |
 | 95 | **Marks into the score**: conversion and assembly, spanners across systems and pages | 94, simplifications 2 and 3 |
 | 96 | **Marks in the export**: MusicXML, PDF, and dynamics as MIDI velocities | 93 |
