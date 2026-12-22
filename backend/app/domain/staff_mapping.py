@@ -355,8 +355,9 @@ def _voice_rank(label: ComparableLabel | None) -> int | None:
 
 
 def _index_by_voice_order(*, lines: tuple[_Line, ...], staff: StaffReading) -> int:
-    """Where a new line goes when its system shows none of the lines: before the first line
-    of a lower voice, or at the bottom when the labels don't tell.
+    """Where a new line goes when its system shows none of the lines.
+
+    Before the first line of a lower voice, or at the bottom when the labels don't tell.
     """
     staff_rank = _voice_rank(_label_of(staff))
     if staff_rank is None:

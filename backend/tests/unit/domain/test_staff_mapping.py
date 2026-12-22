@@ -177,8 +177,7 @@ def test_unreadable_label_of_an_earlier_system_does_not_hide_a_voice_label() -> 
 
     mapping = staff_mapping_from_readings(readings)
 
-    assert (3, 2) not in _places_of_lines(mapping)[1]
-    assert [(3, 2)] in _places_of_lines(mapping)
+    assert _places_of_lines(mapping) == [[(1, 1), (2, 1), (3, 1)], [(3, 2)], [(2, 2)]]
 
 
 def test_text_that_names_no_singer_does_not_open_a_new_line() -> None:
