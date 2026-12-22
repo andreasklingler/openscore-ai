@@ -250,8 +250,8 @@ class SheetTranscriptionResult:
     """What reading one sheet gave.
 
     Attributes:
-        pages: One result per requested page, in the order requested, with ids naming the
-            parts of `part_assignment`.
+        pages: One result per requested page, in the order requested. Their ids name staves;
+            assembly with `part_assignment` gives them the ids of parts.
         read_pages: The same pages as read, before they were converted.
         part_assignment: The parts of these pages and the part of every staff on them.
         tokens_used: Tokens of the AI attempts this run made, failed attempts included. Stored
@@ -390,7 +390,7 @@ class SheetTranscriptionService:
             )
             read_pages = tuple(page_reading.page for page_reading in page_readings)
             part_assignment = part_assignment_for_pages(read_pages, knowledge=request.knowledge)
-        pages = converted_pages(pages=read_pages, part_assignment=part_assignment)
+        pages = converted_pages(read_pages)
         page_costs = [
             page_reading.cost
             for page_reading in (*earlier_readings, *page_readings)

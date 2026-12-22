@@ -8,10 +8,11 @@ This step is pure code, without AI. It turns the pages' answers into one
 ```mermaid
 flowchart TD
     outputs[AI output per page] --> readings[One summary per staff]
+    outputs --> pages[Pages with staff ids]
     readings --> mapping[Staves to score lines]
     mapping --> assignment[Lines to parts and voices]
-    assignment --> pages[Pages with part ids]
-    pages --> score[Score]
+    assignment --> score[Score with part ids]
+    pages --> score
     score --> corrected[Fix bars that do not add up]
 ```
 
@@ -25,8 +26,8 @@ The first four steps are called from the end of
 | 1 | page outputs → [`StaffReading`](../../backend/app/domain/staff_readings.py) (label, clef, brace of each staff) | [`staff_readings_of_pages`](../../backend/app/services/sheet_arrangement.py), [voiced_staff_readings.py](../../backend/app/llm/transcription/voiced_staff_readings.py) |
 | 2 | readings → [`StaffMapping`](../../backend/app/domain/staff_mapping.py) | [`staff_mapping_from_readings`](../../backend/app/domain/staff_mapping.py) |
 | 3 | mapping → [`PartAssignment`](../../backend/app/domain/part_assignment.py) | [`part_assignment_from_mapping`](../../backend/app/domain/voice_assignment.py), [`part_assignment_for_pages`](../../backend/app/services/sheet_arrangement.py) |
-| 4 | output + assignment → [`MultiStaffPage`](../../backend/app/domain/pages.py) with element ids | [`converted_pages`](../../backend/app/services/sheet_arrangement.py), [voiced_page_conversion.py](../../backend/app/llm/transcription/voiced_page_conversion.py) |
-| 5 | pages → `Score` | [`assemble_score_from_voiced_pages`](../../backend/app/domain/voice_assembly.py) |
+| 4 | page outputs → [`MultiStaffPage`](../../backend/app/domain/pages.py), ids numbered by staff | [`converted_pages`](../../backend/app/services/sheet_arrangement.py), [voiced_page_conversion.py](../../backend/app/llm/transcription/voiced_page_conversion.py) |
+| 5 | pages + assignment → `Score`, ids now naming part and voice line | [`assemble_score_from_voiced_pages`](../../backend/app/domain/voice_assembly.py) |
 | 6 | `Score` → corrected `Score` | [`pre_correct_bars`](../../backend/app/domain/review/pre_correction.py) |
 
 ## Staves to lines (step 2)

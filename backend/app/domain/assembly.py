@@ -39,8 +39,8 @@ class PartIdentity:
     Part assignment gives one per part.
 
     Attributes:
-        element_id: The part's id, the same one the page conversion used for element ids,
-            e.g. `P1`.
+        element_id: The part's id, the one `app.domain.voice_assembly` puts into the part's
+            element ids, e.g. `P1`.
         name: The part name shown to the user and written to exports.
         instrument: The instrument that plays the part, if known.
         voice_type: The choir voice that sings the part, if known.
@@ -77,8 +77,8 @@ def assemble_part_from_pages(
     the stored pages, so the tie comes back once the gap is filled. "Directly after" means
     the next page number; `pages` is expected to hold every page of the sheet.
 
-    The part id is taken as given: the page conversion is responsible for building measure and
-    event ids from the same part id.
+    The part id is taken as given: `app.domain.voice_assembly` is responsible for building
+    measure and event ids from the same part id.
 
     Args:
         pages: Every page of the sheet, in any order: the part's measures on it, or failed.
