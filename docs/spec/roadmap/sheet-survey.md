@@ -81,7 +81,7 @@ flowchart TD
   it sees (lyrics, dynamics, two voices per staff, chords) and the language of the lyrics
   (Andreas, 2026-12-22).
 - **The survey call follows the LLM rules** like transcription: its own
-  versioned prompt (`llm/prompts/survey/v2.md`), settings
+  versioned prompt (`llm/prompts/survey/v3.md`), settings
   `OPENSCORE_SURVEY_MODEL`, `_REASONING_EFFORT`, `_MAX_OUTPUT_TOKENS`,
   `_TIMEOUT_SECONDS` and a few more (see the
   [survey module](../modules/survey.md#settings)), a stored result under its own cache key (image hash,
