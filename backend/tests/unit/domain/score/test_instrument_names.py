@@ -1,0 +1,25 @@
+import pytest
+
+from app.domain.score.instrument import Instrument
+from app.domain.score.instrument_names import instrument_from_label
+
+
+@pytest.mark.parametrize(
+    ("label", "instrument"),
+    [
+        ("Pno.", Instrument.PIANO),
+        ("Klavier", Instrument.PIANO),
+        ("Orgel", Instrument.ORGAN),
+        ("Vl. II", Instrument.VIOLIN),
+        ("Bass Clarinet", Instrument.BASS_CLARINET),
+        ("Flöte 1", Instrument.FLUTE),
+        ("Hörner", Instrument.HORN),
+    ],
+)
+def test_instrument_is_recognised(label: str, instrument: Instrument) -> None:
+    assert instrument_from_label(label) is instrument
+
+
+@pytest.mark.parametrize("label", ["Sopran", "B.", "Bass", ""])
+def test_singer_or_empty_label_names_no_instrument(label: str) -> None:
+    assert instrument_from_label(label) is None

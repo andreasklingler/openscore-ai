@@ -21,6 +21,7 @@ def _system(
             part_label=label,
             clef=clefs[staff_number - 1] if clefs else None,
             measure_count=4,
+            measures_with_notes_count=4,
             two_voice_measure_count=0,
         )
         for staff_number, label in enumerate(labels, start=1)

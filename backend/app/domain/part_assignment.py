@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from app.domain.assembly import PartIdentity
 from app.domain.pages import MultiStaffPage, PageSystem
 from app.domain.score.element_id import ElementId, element_id_from_text
+from app.domain.score.measure import FIRST_VOICE_NUMBER
 from app.domain.score.provenance import FIRST_PAGE_NUMBER, FIRST_SYSTEM_NUMBER
 from app.domain.score.signatures import FIRST_STAFF_NUMBER
 from app.domain.validation import (
@@ -57,17 +58,32 @@ class AssignedVoice:
         part_id: The part, e.g. `P2`.
         staff_number_in_part: Which of the part's own staves this is, counted from 1. Not the
             staff's place in its system.
+        read_voice_number: The voice as read on the staff: 1 for the only voice or the one
+            with stems up, 2 for stems down.
+        voice_number_in_part: The part's voice line that voice belongs to, counted from 1.
     """
 
     part_id: ElementId
     staff_number_in_part: int = FIRST_STAFF_NUMBER
+    read_voice_number: int = FIRST_VOICE_NUMBER
+    voice_number_in_part: int = FIRST_VOICE_NUMBER
 
     def __post_init__(self) -> None:
-        """Check that the staff number is counted from 1."""
+        """Check that the staff and voice numbers are counted from 1."""
         require_at_least(
             field_name="staff_number_in_part",
             value=self.staff_number_in_part,
             minimum=FIRST_STAFF_NUMBER,
+        )
+        require_at_least(
+            field_name="read_voice_number",
+            value=self.read_voice_number,
+            minimum=FIRST_VOICE_NUMBER,
+        )
+        require_at_least(
+            field_name="voice_number_in_part",
+            value=self.voice_number_in_part,
+            minimum=FIRST_VOICE_NUMBER,
         )
 
 
@@ -77,7 +93,8 @@ class StaffAssignment:
 
     Attributes:
         position: The staff on the sheet.
-        voices: The parts written on the staff: one in v2, two on a shared staff from v3 on.
+        voices: The voices written on the staff. v2 has one; v3 has one per voice number read
+            on the staff, which can name the same part twice.
     """
 
     position: StaffPosition
@@ -136,11 +153,15 @@ class PartAssignment:
             when no page holds a system.
         staff_assignments: One per staff, in reading order: by page, system and staff.
         staff_count_mismatches: One per page with an unexpected staff count, in page order.
+        skipped_positions: Staves of parts the user skipped; they have no assignment (v3).
+        guessed_positions: Staves whose part is only a guess (v3).
     """
 
     parts: tuple[PartIdentity, ...]
     staff_assignments: tuple[StaffAssignment, ...]
     staff_count_mismatches: tuple[StaffCountMismatch, ...] = ()
+    skipped_positions: frozenset[StaffPosition] = frozenset()
+    guessed_positions: frozenset[StaffPosition] = frozenset()
 
     def __post_init__(self) -> None:
         """Check that parts and staves are listed once and staves name only known parts."""

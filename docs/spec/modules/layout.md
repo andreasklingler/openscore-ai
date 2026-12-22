@@ -219,7 +219,7 @@ flowchart LR
   `Part k`. Labels of later systems are not used.
 - **`StaffAssignment`**: `position` (page, system and staff number) and
   `voices`, the parts on the staff: part id and staff number within the part.
-  One entry in v2, two on a shared staff in v3.
+  One entry in v2; in v3 one per voice number read on the staff.
 - **Unexpected staff counts.** The expected count is the one most systems of
   the sheet have, the larger one on a tie. Every page with a system that
   differs gets one `StaffCountMismatch`: page number, expected count and the
@@ -264,6 +264,29 @@ has, in score order. It takes one `StaffReading` per staff of the sheet.
   well, or when it opens a new line although its singers already have one.
   `StaffMapping.guessed_positions` lists these staves, for the page issue built
   at the switch. v2's `StaffCountMismatch` is not used here.
+
+### Parts from the lines (v3)
+
+`part_assignment_from_mapping` (`domain/voice_assignment.py`, pure) turns the
+lines into a `PartAssignment`. Not live until the switch (72).
+
+- **Keyboard groups** first: the groups the user chose, then braced lines
+  where the labels name one instrument (`domain/score/instrument_names.py`).
+  A brace alone leaves the staves apart, and a staff the user chose anything
+  for is never grouped on the brace. Staff n of the group is staff n of
+  the part and holds its voices 2n-1 and 2n.
+- **Shared staff.** A staff is shared when the user says so, when its label
+  names two singers, or when more than half of its measures with notes hold
+  two voices. The two-singer label wins over the measure count. It is split
+  into an upper part (voice 1) and a lower part (voice 2) unless the user
+  chose a joint part, which keeps voices 1 and 2 and names both (`S/A`).
+- **Ids and names.** `Pk` is the k-th part in score order. A part is named by
+  the printed singer or label, else `Part k`.
+- `StaffLayoutChoice` (`domain/staff_layout_choice.py`) holds the user's
+  choice per staff of the first system. Skipped staves are listed in
+  `skipped_positions` and get no part; guessed staves in `guessed_positions`.
+- Each `AssignedVoice` holds the voice number read on the staff, the part,
+  the part's staff and the voice number in the part.
 
 ## Stored layout
 
