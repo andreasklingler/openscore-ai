@@ -12,7 +12,7 @@ from app.domain.review.recorded_decisions import RecordedDecision
 from app.domain.review.rule_checks.measure_duration import check_measure_duration
 from app.domain.score.duration import Duration, NoteValue
 from app.domain.score.element_id import ElementId
-from app.domain.score.events import Note, Rest
+from app.domain.score.events import Event, Note, Rest
 from app.domain.score.pitch import Pitch, Step
 from app.domain.score.provenance import NoteReading
 from app.domain.score.score import Score
@@ -171,43 +171,68 @@ def test_restoring_after_a_pitch_fix_brings_back_the_read_duration() -> None:
     assert restored_note.duration.note_value == NoteValue.QUARTER
 
 
-def test_rests_added_by_the_correction_are_not_confirmed() -> None:
-    read_score = score_with_a_short_middle_measure()
-    part = read_score.parts[0]
-    voice = part.measures[1].voices[0]
-    dotted = Duration(note_value=NoteValue.QUARTER, dots=1)
-    events = (replace(_second_bar_notes(read_score)[0], duration=dotted), *voice.events[1:])
-    measure = replace(part.measures[1], voices=(replace(voice, events=events),))
+def _with_second_bar(events: tuple[Event, ...]) -> Score:
+    """The sample score with other events in its second bar, which is neither first nor last."""
+    score = score_with_a_short_middle_measure()
+    part = score.parts[0]
+    voice = replace(part.measures[1].voices[0], events=events)
+    measure = replace(part.measures[1], voices=(voice,))
     measures = (part.measures[0], measure, part.measures[2])
-    score = replace(read_score, parts=(replace(part, measures=measures),))
+    return replace(score, parts=(replace(part, measures=measures),))
+
+
+def test_rests_added_by_the_correction_are_not_confirmed() -> None:
+    first, second, _ = _second_bar_notes(score_with_a_short_middle_measure())
+    dotted = Duration(note_value=NoteValue.QUARTER, dots=1)
+    score = _with_second_bar((replace(first, duration=dotted), replace(second, duration=dotted)))
 
     corrected_score = pre_correct_bars(score).score
 
-    added_rests = [
-        event
-        for event in corrected_score.parts[0].measures[1].voices[0].events
-        if isinstance(event, Rest)
-    ]
-    for rest in added_rests:
-        assert rest.provenance == measure.provenance
+    measure = corrected_score.parts[0].measures[1]
+    added_rests = [event for event in measure.voices[0].events if isinstance(event, Rest)]
+    assert added_rests
+    assert all(rest.provenance == measure.provenance for rest in added_rests)
 
 
 def test_a_rest_added_later_gets_an_unused_id() -> None:
-    score = score_with_a_short_middle_measure()
-    used_rest = Rest(
-        element_id=ElementId("P1-pg1-m2-v1-fix1"),
+    first = _second_bar_notes(score_with_a_short_middle_measure())[0]
+    used_id = ElementId("P1-pg1-m2-v1-fix1")
+    earlier_rest = Rest(
+        element_id=used_id,
         duration=Duration(note_value=NoteValue.EIGHTH),
-        provenance=_second_bar_notes(score)[0].provenance,
+        provenance=first.provenance,
     )
-    with_rest = apply_score_edit(
-        score=score,
-        edit=AppendRest(
-            element_id=ElementId("P1-pg1-m2"),
-            voice_number=1,
-            rest_id=used_rest.element_id,
-            duration=used_rest.duration,
-        ),
-    )
+    dotted = Duration(note_value=NoteValue.QUARTER, dots=1)
+    score = _with_second_bar((replace(first, duration=dotted), earlier_rest))
 
-    for fix in _corrected_issue(with_rest).offered_fixes():
-        apply_suggested_fix(score=with_rest, fix=fix)
+    (append_fix,) = [
+        fix
+        for fix in _corrected_issue(score).offered_fixes()
+        if any(isinstance(edit, AppendRest) for edit in fix.edits)
+    ]
+
+    new_ids = [edit.rest_id for edit in append_fix.edits if isinstance(edit, AppendRest)]
+    assert new_ids
+    assert used_id not in new_ids
+    apply_suggested_fix(score=score, fix=append_fix)
+
+
+def test_a_pitch_fix_leaves_the_read_tie_for_restoring() -> None:
+    first, second, third = _second_bar_notes(score_with_a_short_middle_measure())
+    score = _with_second_bar((first, second, third))
+    part = score.parts[0]
+    voice = replace(
+        part.measures[1].voices[0],
+        events_as_read=(first, second, replace(third, tied_to_next=True)),
+    )
+    measure = replace(part.measures[1], voices=(voice,))
+    measures = (part.measures[0], measure, part.measures[2])
+    corrected_score = replace(score, parts=(replace(part, measures=measures),))
+
+    repitched_score = apply_score_edit(score=corrected_score, edit=_pitch_change(third))
+
+    events_as_read = repitched_score.parts[0].measures[1].voices[0].events_as_read
+    assert events_as_read is not None
+    read_third = events_as_read[2]
+    assert isinstance(read_third, Note)
+    assert (read_third.pitch, read_third.tied_to_next) == (D_4, True)

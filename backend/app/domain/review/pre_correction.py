@@ -7,8 +7,19 @@ keep what they held.
 """
 
 from dataclasses import dataclass, replace
+from typing import assert_never
 
 from app.domain.review.apply_fix import apply_suggested_fix
+from app.domain.review.edits import (
+    AppendRest,
+    RemoveEvent,
+    RemoveTie,
+    ReplaceEvent,
+    RestoreReadEvents,
+    ScoreEdit,
+    SetPrintedClef,
+    SetPrintedKeySignature,
+)
 from app.domain.review.issue_id import ISSUE_ID_SEPARATOR, IssueId
 from app.domain.review.recorded_decisions import RecordedDecision
 from app.domain.review.replay import DecisionReplay, replay_accepted_decisions
@@ -124,6 +135,26 @@ def _unconfirmed_note(*, note: Note, read: Note | Rest | None) -> Note:
     return replace(note, provenance=provenance)
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _DecidedVoice:
+    """A voice of a bar the user decided on."""
+
+    measure_id: ElementId
+    voice_number: int
+
+    def is_edited_by(self, edit: ScoreEdit) -> bool:
+        """Whether the edit changes this voice; signs printed in the measure are not in it."""
+        match edit:
+            case AppendRest() | RestoreReadEvents():
+                return (edit.element_id, edit.voice_number) == (self.measure_id, self.voice_number)
+            case ReplaceEvent() | RemoveTie() | RemoveEvent():
+                return edit.element_id.startswith(f"{self.measure_id}-v{self.voice_number}-")
+            case SetPrintedKeySignature() | SetPrintedClef():
+                return False
+            case _:
+                assert_never(edit)
+
+
 def replay_keeping_decided_bars(
     *, score: Score, previous_score: Score, decisions: tuple[RecordedDecision, ...]
 ) -> DecisionReplay:
@@ -146,32 +177,28 @@ def replay_keeping_decided_bars(
     )
     replay = replay_accepted_decisions(score=score, decisions=other_decisions)
     kept_score = replay.score
-    decided_measure_ids: list[ElementId] = []
+    decided_voices: list[_DecidedVoice] = []
     for decision in duration_decisions:
         _, measure_id_text, voice_number = decision.issue_id.split(ISSUE_ID_SEPARATOR)
         measure_id = ElementId(measure_id_text)
         previous_measure = _find_measure(score=previous_score, measure_id=measure_id)
         if previous_measure is None:
             continue
-        decided_measure_ids.append(measure_id)
+        decided_voices.append(_DecidedVoice(measure_id=measure_id, voice_number=int(voice_number)))
         for voice in previous_measure.voices:
             if voice.voice_number == int(voice_number):
                 kept_score = _score_with_voice(score=kept_score, measure_id=measure_id, voice=voice)
     stale_decisions = tuple(
         decision
         for decision in replay.stale_decisions
-        if not _edits_a_bar_of(decision=decision, measure_ids=decided_measure_ids)
+        if not _edits_one_of(decision=decision, voices=decided_voices)
     )
     return DecisionReplay(score=kept_score, stale_decisions=stale_decisions)
 
 
-def _edits_a_bar_of(*, decision: RecordedDecision, measure_ids: list[ElementId]) -> bool:
-    """Whether the decision changes one of the measures or their notes and rests."""
-    return any(
-        edit.element_id == measure_id or edit.element_id.startswith(f"{measure_id}-")
-        for edit in decision.accepted_edits
-        for measure_id in measure_ids
-    )
+def _edits_one_of(*, decision: RecordedDecision, voices: list[_DecidedVoice]) -> bool:
+    """Whether the decision changes the notes and rests of one of the voices."""
+    return any(voice.is_edited_by(edit) for edit in decision.accepted_edits for voice in voices)
 
 
 def is_duration_issue_id(issue_id: IssueId) -> bool:

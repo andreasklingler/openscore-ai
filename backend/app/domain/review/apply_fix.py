@@ -320,12 +320,25 @@ def _events_as_read_with_change(*, voice: Voice, new_element: Note | Rest) -> tu
     for event in events_as_read:
         for read in notes_and_rests_of_event(event):
             if read.element_id == new_element.element_id and current is not None:
-                changed_element = new_element
-                if new_element.duration == current.duration:
-                    changed_element = replace(new_element, duration=read.duration)
+                changed_element = _only_the_change(read=read, current=current, new=new_element)
                 event = _event_with_element_replaced(event=event, new_element=changed_element)
         new_events.append(event)
     return tuple(new_events)
+
+
+def _only_the_change(*, read: Note | Rest, current: Note | Rest, new: Note | Rest) -> Note | Rest:
+    """The new element, with the duration and tie as read where the change leaves them alone."""
+    changed = new
+    if new.duration == current.duration:
+        changed = replace(changed, duration=read.duration)
+    if (
+        isinstance(changed, Note)
+        and isinstance(current, Note)
+        and isinstance(read, Note)
+        and changed.tied_to_next == current.tied_to_next
+    ):
+        changed = replace(changed, tied_to_next=read.tied_to_next)
+    return changed
 
 
 def _event_with_element_replaced(*, event: Event, new_element: Note | Rest) -> Event:
