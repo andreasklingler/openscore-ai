@@ -4,6 +4,7 @@ from app.domain.pages import PageMetadata
 from app.domain.score.instrument import Instrument
 from app.domain.score.voice_type import VoiceType
 from app.domain.sheet_survey import (
+    LyricsLanguage,
     PerformerKind,
     SheetSurvey,
     SurveyFeatures,
@@ -104,3 +105,14 @@ def test_neighbouring_brace_groups_are_accepted() -> None:
 def test_brace_group_interrupted_by_another_group_is_rejected() -> None:
     with pytest.raises(InvalidDomainValueError, match="brace group 1"):
         require_adjacent_brace_groups(brace_groups=[1, 2, 1])
+
+
+def test_features_reject_a_lyrics_language_without_lyrics() -> None:
+    with pytest.raises(InvalidDomainValueError, match="lyrics_language"):
+        SurveyFeatures(
+            has_lyrics=False,
+            has_dynamics=False,
+            has_two_voices_on_a_staff=False,
+            has_chords=False,
+            lyrics_language=LyricsLanguage.GERMAN,
+        )

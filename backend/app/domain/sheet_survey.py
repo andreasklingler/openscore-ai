@@ -35,6 +35,17 @@ class PerformerKind(StrEnum):
     UNKNOWN = "unknown"
 
 
+class LyricsLanguage(StrEnum):
+    """The language of the words written to the notes."""
+
+    GERMAN = "german"
+    LATIN = "latin"
+    ENGLISH = "english"
+    ITALIAN = "italian"
+    FRENCH = "french"
+    OTHER = "other"
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class SurveyPerformer:
     """Who sings or plays a staff, or one of the two who share it.
@@ -124,12 +135,21 @@ class SurveyFeatures:
         has_two_voices_on_a_staff: Whether any staff holds two voices with their own rhythms
             or stem directions.
         has_chords: Whether any voice holds several note heads on one stem.
+        lyrics_language: The language most of the words are in; `None` without lyrics or when
+            it can't be told.
     """
 
     has_lyrics: bool
     has_dynamics: bool
     has_two_voices_on_a_staff: bool
     has_chords: bool
+    lyrics_language: LyricsLanguage | None = None
+
+    def __post_init__(self) -> None:
+        """Check that a lyrics language comes with lyrics."""
+        if self.lyrics_language is not None and not self.has_lyrics:
+            message = f"lyrics_language {self.lyrics_language} must not be set without lyrics"
+            raise InvalidDomainValueError(message)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

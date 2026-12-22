@@ -77,8 +77,9 @@ flowchart TD
   pages hold music and how many staves each system has; it is free. One cheap
   AI call on the first music page, with a small, fast model and low reasoning
   effort, returns a `SheetSurveyOutput` (Pydantic): metadata, the staff list
-  with its performers (see [parts and instruments](#parts-and-instruments)), and which features
-  it sees (lyrics, dynamics, two voices per staff, chords).
+  with its performers (see [parts and instruments](#parts-and-instruments)), which features
+  it sees (lyrics, dynamics, two voices per staff, chords) and the language of the lyrics
+  (Andreas, 2026-12-22).
 - **The survey call follows the LLM rules** like transcription: its own
   versioned prompt (`llm/prompts/survey/v1.md`), settings
   `OPENSCORE_SURVEY_MODEL`, `_REASONING_EFFORT`, `_MAX_OUTPUT_TOKENS`,

@@ -1,8 +1,17 @@
+import pytest
+
 from app.domain.pages import PageMetadata
 from app.domain.score.instrument import Instrument
 from app.domain.score.signatures import Clef
 from app.domain.score.voice_type import VoiceType
-from app.domain.sheet_survey import PerformerKind, SurveyFeatures, SurveyPerformer, SurveyStaff
+from app.domain.sheet_survey import (
+    LyricsLanguage,
+    PerformerKind,
+    SurveyFeatures,
+    SurveyPerformer,
+    SurveyStaff,
+)
+from app.llm.survey.output_schema import SheetSurveyOutput
 from app.llm.survey.survey_conversion import sheet_survey_from_output
 from tests.unit.llm.survey.sample_outputs import (
     sample_organ_pedal_staff,
@@ -143,3 +152,23 @@ def test_features_are_converted() -> None:
     assert survey.features == SurveyFeatures(
         has_lyrics=True, has_dynamics=False, has_two_voices_on_a_staff=True, has_chords=False
     )
+
+
+@pytest.mark.parametrize(
+    ("has_lyrics", "expected_language"), [(True, LyricsLanguage.LATIN), (False, None)]
+)
+def test_lyrics_language_is_kept_only_for_a_page_with_lyrics(
+    has_lyrics: bool, expected_language: LyricsLanguage | None
+) -> None:
+    raw_output = sample_survey_output()
+    raw_output["features"] = {
+        "has_lyrics": has_lyrics,
+        "has_dynamics": False,
+        "has_two_voices_on_a_staff": False,
+        "has_chords": False,
+        "lyrics_language": "latin",
+    }
+
+    survey = sheet_survey_from_output(output=SheetSurveyOutput.model_validate(raw_output))
+
+    assert survey.features.lyrics_language == expected_language

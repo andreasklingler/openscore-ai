@@ -98,10 +98,14 @@ def _page_metadata_from_output(*, output: SheetSurveyOutput) -> PageMetadata:
 
 
 def _features_from_output(*, features_output: SurveyFeaturesOutput) -> SurveyFeatures:
-    """Copy which kinds of notation the page shows."""
+    """Copy which kinds of notation the page shows.
+
+    A language named for a page without lyrics is dropped.
+    """
     return SurveyFeatures(
         has_lyrics=features_output.has_lyrics,
         has_dynamics=features_output.has_dynamics,
         has_two_voices_on_a_staff=features_output.has_two_voices_on_a_staff,
         has_chords=features_output.has_chords,
+        lyrics_language=features_output.lyrics_language if features_output.has_lyrics else None,
     )
