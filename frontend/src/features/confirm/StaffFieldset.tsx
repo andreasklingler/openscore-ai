@@ -52,7 +52,19 @@ export function StaffFieldset({ staff, onChange }: StaffFieldsetProps) {
         />
         Leave this staff out
       </label>
-      {!staff.isSkipped && (
+      {!staff.isSkipped && staff.staffNumber > 1 && (
+        <label className={styles.check}>
+          <input
+            type="checkbox"
+            checked={staff.isJoinedToStaffAbove}
+            onChange={(event) => {
+              onChange({ ...staff, isJoinedToStaffAbove: event.target.checked })
+            }}
+          />
+          Same instrument as the staff above (piano, organ)
+        </label>
+      )}
+      {!staff.isSkipped && !staff.isJoinedToStaffAbove && (
         <>
           {staff.performers.map((performer, index) => (
             <PerformerRow

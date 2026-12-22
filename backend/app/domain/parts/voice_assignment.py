@@ -183,6 +183,7 @@ def _is_taken_by_choice(line: _LineWithChoice) -> bool:
         return False
     return (
         choice.is_skipped
+        or choice.is_kept_apart
         or choice.keyboard_group is not None
         or choice.sharing is not StaffSharing.JOINT
     )

@@ -27,12 +27,14 @@ const SURVEY: SurveyResponse = {
         { performer_kind: 'voice', voice_type: 'alto', instrument: null },
       ],
       confidence: 0.9,
+      is_joined_to_staff_above: false,
     },
     {
       staff_number: 2,
       printed_label: null,
       performers: [{ performer_kind: 'unknown', voice_type: null, instrument: null }],
       confidence: 0.2,
+      is_joined_to_staff_above: false,
     },
   ],
 }
@@ -159,5 +161,35 @@ describe('confirm path', () => {
   it('names the job and reads it back', () => {
     expect(jobIdFromConfirmPath(confirmPathOfJob('a b'))).toBe('a b')
     expect(jobIdFromConfirmPath('/jobs/a/review')).toBeNull()
+  })
+
+  it('sends two staves of one instrument as joined', async () => {
+    vi.spyOn(window.location, 'assign').mockImplementation(() => undefined)
+    const fakeFetch = renderConfirmPage()
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: 'Remove lower voice' }))
+    await user.click(screen.getByLabelText('Same instrument as the staff above (piano, organ)'))
+    await user.click(screen.getByRole('button', { name: 'Start reading' }))
+
+    await waitFor(async () => {
+      expect(await sentChoice(fakeFetch)).toMatchObject({
+        staves: [{ is_joined_to_staff_above: false }, { is_joined_to_staff_above: true }],
+      })
+    })
+  })
+
+  it('does not join a staff to one with two parts', async () => {
+    renderConfirmPage()
+    const user = userEvent.setup()
+
+    await user.click(
+      await screen.findByLabelText('Same instrument as the staff above (piano, organ)'),
+    )
+
+    expect(
+      screen.getByText('A staff with two parts cannot be one instrument with another staff.'),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Start reading' })).toBeDisabled()
   })
 })

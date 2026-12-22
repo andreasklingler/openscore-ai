@@ -20,6 +20,8 @@ export type StaffFields = {
   performers: PerformerFields[]
   isJoined: boolean
   isSkipped: boolean
+  /** One player reads it with the staff above, as one part: a piano or organ. */
+  isJoinedToStaffAbove: boolean
 }
 
 export type ChoiceForm = {
@@ -88,19 +90,25 @@ function staffFieldsOfSurvey(staff: SurveyStaffResponse): StaffFields {
     performers,
     isJoined: false,
     isSkipped: false,
+    isJoinedToStaffAbove: staff.is_joined_to_staff_above,
   }
+}
+
+/** A staff that is left out, or belongs to the part of the staff above, names no part. */
+function namesNoPart({ isSkipped, isJoinedToStaffAbove }: StaffFields): boolean {
+  return isSkipped || isJoinedToStaffAbove
 }
 
 /** Tell parts of one name apart, as the score does: `Soprano 1`, `Soprano 2`. */
 function numberRepeatedNames(staves: StaffFields[]): StaffFields[] {
   const names = staves
-    .filter((staff) => !staff.isSkipped)
+    .filter((staff) => !namesNoPart(staff))
     .flatMap((staff) => staff.performers.map((performer) => performer.name))
   const takenCounts = new Map<string, number>()
   return staves.map((staff) => ({
     ...staff,
     performers: staff.performers.map((performer) => {
-      if (staff.isSkipped) {
+      if (namesNoPart(staff)) {
         return performer
       }
       const isRepeated = names.indexOf(performer.name) !== names.lastIndexOf(performer.name)
@@ -140,6 +148,17 @@ export function formProblem(form: ChoiceForm): string | null {
   if (keptStaves.length === 0) {
     return 'Keep at least one staff.'
   }
+  const hasSharedJoin = form.staves.some((staff, index) => {
+    const above = form.staves[index - 1]
+    return (
+      staff.isJoinedToStaffAbove &&
+      above !== undefined &&
+      Math.max(above.performers.length, staff.performers.length) > 1
+    )
+  })
+  if (hasSharedJoin) {
+    return 'A staff with two parts cannot be one instrument with another staff.'
+  }
   const hasBlankName = keptStaves.some((staff) =>
     staff.performers.some((performer) => performer.name.trim() === ''),
   )
@@ -167,6 +186,7 @@ export function requestFromForm(form: ChoiceForm): ReadingChoiceRequest {
       performers: staff.performers.map(performerRequest),
       sharing: staff.performers.length < MAXIMUM_PERFORMERS || !staff.isJoined ? null : 'joint',
       is_skipped: staff.isSkipped,
+      is_joined_to_staff_above: staff.isJoinedToStaffAbove,
     })),
   }
 }

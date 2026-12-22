@@ -46,8 +46,18 @@ When all pages are read, `domain/parts/sheet_description.py` applies the survey:
 What the user confirms about a sheet is a `ReadingChoice`
 (`domain/sheet/reading_choice.py`), stored per job in `reading_choices`: per staff of
 the first system one or two performers (name, voice or instrument), whether a
-shared staff is split (the default) or joined, and whether it is skipped; plus
-title, composer, date and the lyrics language.
+shared staff is split (the default) or joined, whether it is skipped, and
+whether it is one instrument with the staff above; plus title, composer, date
+and the lyrics language.
+
+- **One instrument on several staves** (WP61). A run of joined staves becomes
+  one part (`StaffChoice.keyboard_group`), named after its top staff. Staves the
+  user left apart are not grouped by their brace. The survey pre-fills two
+  staves as joined when they are in one brace group and both are played on the
+  same instrument (`staff_numbers_joined_to_staff_above`); the same rule applies
+  where the sheet is read without a confirm step. Staves with two parts cannot
+  be joined. Choices stored before WP61 say nothing
+  (`is_joined_to_staff_above` is null), so brace and label decide as before.
 
 - It **wins over the survey** and the page labels. Title, composer and date are
   taken exactly as confirmed, so a removed title stays empty.
