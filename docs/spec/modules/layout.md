@@ -240,6 +240,27 @@ flowchart LR
     than all others, a new part `P(k+1)` appears, and every other page gets
     padded measures for it, which are flagged.
 
+### Mapping per system (v3)
+
+Not live until the [v3](../roadmap/v3-shared-staves.md) switch (package 72).
+`staff_mapping_from_readings` (`domain/staff_mapping.py`, pure) maps each
+system's staves to the **lines** of the score, one line per staff the sheet
+has, in score order. It takes one `StaffReading` per staff of the sheet.
+
+- The first system with the most staves sets the lines.
+- Every other system is aligned with the lines in order, so a line it leaves
+  out is skipped. A staff goes where, in this order of weight, the printed
+  label names the same singers, the clef matches the line's last printed
+  clef, the brace matches, and the previous system also showed the line.
+- Labels are compared by the singers they name (`domain/part_labels.py`):
+  `S.` and `Sopran` are the same, `S. A.`, `S/A` and `SA` name two. Staves
+  whose labels name different singers never share a line. Other text can
+  only confirm a line, never rule it out, since the AI may misread it.
+- A staff that fits no line becomes a new line between its neighbours.
+- A staff that another line would fit just as well is a **guess**. Only such
+  pages get a `StaffCountMismatch`; a short system that labels or clefs place
+  is not reported.
+
 ## Stored layout
 
 Each page's layout is stored with the page, so the checks can read it on every
