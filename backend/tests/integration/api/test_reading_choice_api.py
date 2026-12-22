@@ -6,11 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import JsonValue
 
-<<<<<<< HEAD
 from app.api.jobs import JobListResponse, JobResponse
-=======
-from app.api.jobs import JobResponse
->>>>>>> origin/main
 from app.api.reading_choice import SurveyResponse
 from app.core.config import AppSettings
 from app.domain.errors import ErrorCode
@@ -48,24 +44,17 @@ def waiting_job_id(stored_jobs: StoredJobs) -> str:
 def test_the_choice_of_a_waiting_job_is_stored(client: TestClient, stored_jobs: StoredJobs) -> None:
     job = stored_jobs.create_job_with_pages(state=JobState.AWAITING_CHOICE)
     body = {"staves": [STAFF_CHOICE], "title": "Abendlied", "composer": "  "}
-<<<<<<< HEAD
     unconfirmed = JobResponse.model_validate_json(client.get(f"{JOBS_URL}/{job.id}").content)
     assert not unconfirmed.has_reading_choice
-=======
->>>>>>> origin/main
 
     response = client.post(f"{JOBS_URL}/{job.id}/reading-choice", json=body)
 
     assert response.status_code == HTTPStatus.OK
-<<<<<<< HEAD
     confirmed_job = JobResponse.model_validate_json(response.content)
     assert confirmed_job.state is JobState.AWAITING_CHOICE
     assert confirmed_job.has_reading_choice
     listed = JobListResponse.model_validate_json(client.get(JOBS_URL).content)
     assert [listed_job.has_reading_choice for listed_job in listed.jobs] == [True]
-=======
-    assert JobResponse.model_validate_json(response.content).state is JobState.AWAITING_CHOICE
->>>>>>> origin/main
     with stored_jobs.session_factory() as session:
         choice = ReadingChoiceRepository(session=session).find_choice(job.id)
     assert choice is not None
@@ -149,10 +138,7 @@ def test_a_job_shows_what_its_survey_found(client: TestClient, stored_jobs: Stor
     response = client.get(f"{JOBS_URL}/{job.id}/survey")
 
     survey = SurveyResponse.model_validate_json(response.content)
-<<<<<<< HEAD
     assert survey.page_number == 1
-=======
->>>>>>> origin/main
     assert [staff.staff_number for staff in survey.staves] == [1]
     assert survey.staves[0].performers[0].voice_type is VoiceType.SOPRANO
 

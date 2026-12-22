@@ -25,11 +25,7 @@ export async function uploadPdf(
   { checkPartsFirst = false }: { checkPartsFirst?: boolean } = {},
 ): Promise<JobResponse> {
   const { data, error } = await apiClient.POST('/api/v1/jobs', {
-<<<<<<< HEAD
     body: { file: pdfFile, check_parts_first: checkPartsFirst },
-=======
-    body: { file: pdfFile, check_parts_first: false },
->>>>>>> origin/main
     bodySerializer: formDataWithUpload,
   })
   if (error !== undefined) {
