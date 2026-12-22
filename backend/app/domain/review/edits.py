@@ -7,7 +7,9 @@ pyright then points at every `match` that has to handle them.
 
 from dataclasses import dataclass
 
+from app.domain.score.duration import Duration
 from app.domain.score.element_id import ElementId, require_valid_element_id
+from app.domain.score.measure import FIRST_VOICE_NUMBER
 from app.domain.score.provenance import EventReading
 from app.domain.score.signatures import FIRST_STAFF_NUMBER, Clef, KeySignature
 from app.domain.validation import require_at_least
@@ -89,5 +91,47 @@ class SetPrintedClef:
         )
 
 
-type ScoreEdit = ReplaceEvent | RemoveTie | SetPrintedKeySignature | SetPrintedClef
+@dataclass(frozen=True, slots=True, kw_only=True)
+class AppendRest:
+    """Add a rest at the end of one voice of a measure.
+
+    Attributes:
+        element_id: The measure.
+        voice_number: The voice of the measure, counted from 1.
+        rest_id: The new rest's id, not used by any element yet.
+        duration: How long the rest is.
+    """
+
+    element_id: ElementId
+    voice_number: int
+    rest_id: ElementId
+    duration: Duration
+
+    def __post_init__(self) -> None:
+        """Check the element id formats and the voice number."""
+        require_valid_element_id(self.element_id)
+        require_valid_element_id(self.rest_id)
+        require_at_least(
+            field_name="voice_number", value=self.voice_number, minimum=FIRST_VOICE_NUMBER
+        )
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class RemoveEvent:
+    """Remove a note or rest from its voice; naming one note of a chord removes the chord.
+
+    Attributes:
+        element_id: The note or rest.
+    """
+
+    element_id: ElementId
+
+    def __post_init__(self) -> None:
+        """Check the element id format."""
+        require_valid_element_id(self.element_id)
+
+
+type ScoreEdit = (
+    ReplaceEvent | RemoveTie | SetPrintedKeySignature | SetPrintedClef | AppendRest | RemoveEvent
+)
 """One change to a score. New fix kinds join this union."""

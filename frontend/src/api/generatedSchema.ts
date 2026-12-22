@@ -372,6 +372,11 @@ export interface components {
          *     Only the issue id is sent, never a fix: accepting applies the server's own issue.
          */
         ReviewDecisionRequest: {
+            /**
+             * Fix Index
+             * @description Left out to accept `fix_description`; else one of the other fixes, from 1.
+             */
+            fix_index?: number | null;
             /** Issue Id */
             issue_id: string;
             kind: components["schemas"]["DecisionKind"];
@@ -400,6 +405,8 @@ export interface components {
             measure_index: number | null;
             /** Message */
             message: string;
+            /** Other Fix Descriptions */
+            other_fix_descriptions?: string[] | null;
             /** Page Number */
             page_number: number | null;
             suggested_action: components["schemas"]["SuggestedActionKind"] | null;

@@ -1,0 +1,383 @@
+"""Ways to make a voice fill its measure, ranked from the most to the least likely.
+
+Four kinds of change are tried: an alternative reading the AI gave, another duration for one
+note or rest, rests added at the end of a short voice, and notes and rests removed from a long
+one. Every candidate is a whole fix: applying it makes the voice fill the measure.
+
+Ranking: a rhythm that another voice of the same measure already has comes first, then the
+AI's own alternative, then the change to the element the AI was least sure about, then the
+smallest change.
+"""
+
+from collections.abc import Sequence
+from dataclasses import dataclass, replace
+from fractions import Fraction
+from typing import assert_never
+
+from app.domain.review.edits import AppendRest, RemoveEvent, RemoveTie, ReplaceEvent, ScoreEdit
+from app.domain.review.issues import SuggestedFix
+from app.domain.review.rule_checks.descriptions import describe_duration, describe_reading
+from app.domain.review.rule_checks.voice_fit import (
+    EventFit,
+    fit_of_reading,
+    fit_of_timed_event,
+    mismatch_of_event_fits,
+    total_length,
+)
+from app.domain.score.duration import Duration, NoteValue
+from app.domain.score.element_id import ElementId, element_id_from_text
+from app.domain.score.events import (
+    Chord,
+    Note,
+    Rest,
+    alternatives_that_can_replace,
+    notes_and_rests_of_event,
+    notes_of_event,
+)
+from app.domain.score.provenance import EventReading, NoteReading, RestReading
+from app.domain.score.views.timed_events import TimedEvent
+
+MAXIMUM_OFFERED_FIXES = 3
+
+_DOT_COUNTS_OFFERED = (0, 1)
+_ALL_DURATIONS = tuple(
+    Duration(note_value=note_value, dots=dots)
+    for note_value in NoteValue
+    for dots in _DOT_COUNTS_OFFERED
+)
+_REST_DURATIONS_LONGEST_FIRST = tuple(Duration(note_value=note_value) for note_value in NoteValue)
+_CONFIDENCE_WHEN_NOTHING_IS_CHANGED = 1.0
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class VoiceToFix:
+    """A voice that does not fill its measure.
+
+    Attributes:
+        measure_id: The measure.
+        voice_number: The voice line.
+        events: The voice's notes, rests and chords in time order.
+        measure_length: The length the time signature in force asks for.
+        reference_rhythms: The event lengths of the voices of the same measure, in any part,
+            that do fill it.
+    """
+
+    measure_id: ElementId
+    voice_number: int
+    events: tuple[TimedEvent, ...]
+    measure_length: Fraction
+    reference_rhythms: frozenset[tuple[Fraction, ...]]
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _Candidate:
+    """A fix with what it is ranked by."""
+
+    fix: SuggestedFix
+    resulting_lengths: tuple[Fraction, ...]
+    is_alternative_reading: bool = False
+    changed_confidence: float
+    change_size: Fraction
+
+    def rank(self, reference_rhythms: frozenset[tuple[Fraction, ...]]) -> tuple[object, ...]:
+        """Lower ranks come first."""
+        follows_another_voice = self.resulting_lengths in reference_rhythms
+        return (
+            not follows_another_voice,
+            not self.is_alternative_reading,
+            self.changed_confidence,
+            self.change_size,
+        )
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _ReadingAt:
+    """Another reading for one element of the voice."""
+
+    event_position: int
+    element: Note | Rest
+    reading: EventReading
+
+
+def fixes_from_alternative_readings(voice: VoiceToFix) -> tuple[SuggestedFix, ...]:
+    """Every alternative reading of one note or rest that makes the voice fill the measure."""
+    return tuple(candidate.fix for candidate in _alternative_reading_candidates(voice))
+
+
+def ranked_fixes(voice: VoiceToFix) -> tuple[SuggestedFix, ...]:
+    """Return the best ways to make the voice fill its measure, the most likely first.
+
+    An empty voice gets none: nothing is known about what belongs there.
+    """
+    if len(voice.events) == 0:
+        return ()
+    candidates = [
+        *_alternative_reading_candidates(voice),
+        *_duration_change_candidates(voice),
+        *_append_rest_candidates(voice),
+        *_remove_one_rest_candidates(voice),
+    ]
+    if len(candidates) == 0:
+        candidates = _cut_end_candidates(voice)
+    candidates.sort(key=lambda candidate: candidate.rank(voice.reference_rhythms))
+    fixes: list[SuggestedFix] = []
+    edits_seen: set[tuple[ScoreEdit, ...]] = set()
+    for candidate in candidates:
+        if candidate.fix.edits not in edits_seen:
+            edits_seen.add(candidate.fix.edits)
+            fixes.append(candidate.fix)
+    return tuple(fixes[:MAXIMUM_OFFERED_FIXES])
+
+
+def _current_fits(voice: VoiceToFix) -> list[EventFit]:
+    return [fit_of_timed_event(timed_event) for timed_event in voice.events]
+
+
+def _fills_measure(*, fits: Sequence[EventFit], voice: VoiceToFix) -> bool:
+    mismatch = mismatch_of_event_fits(event_fits=fits, measure_length=voice.measure_length)
+    return mismatch is None
+
+
+def _lengths(fits: Sequence[EventFit]) -> tuple[Fraction, ...]:
+    return tuple(fit.length for fit in fits)
+
+
+def _candidate_for_reading(
+    *, voice: VoiceToFix, reading_at: _ReadingAt, description: str
+) -> _Candidate | None:
+    """The candidate that reads one element differently, if the voice then fills the measure."""
+    fits = _current_fits(voice)
+    old_length = fits[reading_at.event_position].length
+    new_fit = fit_of_reading(reading=reading_at.reading, measure_length=voice.measure_length)
+    fits[reading_at.event_position] = new_fit
+    if not _fills_measure(fits=fits, voice=voice):
+        return None
+    edit = ReplaceEvent(element_id=reading_at.element.element_id, replacement=reading_at.reading)
+    return _Candidate(
+        fix=SuggestedFix(description=description, edits=(edit,)),
+        resulting_lengths=_lengths(fits),
+        changed_confidence=reading_at.element.provenance.confidence,
+        change_size=abs(new_fit.length - old_length),
+    )
+
+
+def _alternative_reading_candidates(voice: VoiceToFix) -> list[_Candidate]:
+    """Try every alternative reading of every note and rest in place of its event.
+
+    A fix on any note of a chord gives all its notes the new duration, so readings of one chord
+    that change nothing but the duration count once per duration.
+    """
+    candidates: list[_Candidate] = []
+    chord_durations_seen: set[tuple[int, Duration]] = set()
+    for event_position, timed_event in enumerate(voice.events):
+        for element in notes_and_rests_of_event(timed_event.event):
+            alternatives = alternatives_that_can_replace(element=element, event=timed_event.event)
+            for alternative in alternatives:
+                reading = alternative.reading
+                candidate = _candidate_for_reading(
+                    voice=voice,
+                    reading_at=_ReadingAt(
+                        event_position=event_position, element=element, reading=reading
+                    ),
+                    description=f"Change to {describe_reading(reading)}",
+                )
+                if candidate is None:
+                    continue
+                if _changes_only_chord_duration(
+                    event=timed_event, element=element, reading=reading
+                ):
+                    chord_duration = (event_position, reading.duration)
+                    if chord_duration in chord_durations_seen:
+                        continue
+                    chord_durations_seen.add(chord_duration)
+                candidates.append(replace(candidate, is_alternative_reading=True))
+    return candidates
+
+
+def _changes_only_chord_duration(
+    *, event: TimedEvent, element: Note | Rest, reading: EventReading
+) -> bool:
+    if not isinstance(event.event, Chord):
+        return False
+    if not isinstance(element, Note) or not isinstance(reading, NoteReading):
+        return False
+    return (reading.pitch, reading.tied_to_next) == (element.pitch, element.tied_to_next)
+
+
+def _duration_change_candidates(voice: VoiceToFix) -> list[_Candidate]:
+    """Give one note, chord or rest the duration that makes the voice fill the measure."""
+    fits = _current_fits(voice)
+    missing_length = voice.measure_length - total_length(fits)
+    candidates: list[_Candidate] = []
+    for event_position, timed_event in enumerate(voice.events):
+        needed_length = fits[event_position].length + missing_length
+        duration = _duration_of_length(needed_length)
+        if duration is None:
+            continue
+        # A chord has one duration: changing its first note changes all of them.
+        element = notes_and_rests_of_event(timed_event.event)[0]
+        reading = _with_duration(element=element, duration=duration)
+        if reading is None:
+            continue
+        candidate = _candidate_for_reading(
+            voice=voice,
+            reading_at=_ReadingAt(event_position=event_position, element=element, reading=reading),
+            description=(
+                f"Make the {_describe_element(element)} at position {event_position + 1} "
+                f"a {describe_duration(duration)}"
+            ),
+        )
+        if candidate is not None:
+            candidates.append(candidate)
+    return candidates
+
+
+def _duration_of_length(length: Fraction) -> Duration | None:
+    for duration in _ALL_DURATIONS:
+        if duration.length() == length:
+            return duration
+    return None
+
+
+def _with_duration(*, element: Note | Rest, duration: Duration) -> EventReading | None:
+    """The element as read, with another duration; `None` for a full-measure rest."""
+    match element:
+        case Note():
+            return NoteReading(
+                pitch=element.pitch, duration=duration, tied_to_next=element.tied_to_next
+            )
+        case Rest():
+            if element.is_full_measure:
+                return None
+            return RestReading(duration=duration)
+        case _:
+            assert_never(element)
+
+
+def _describe_element(element: Note | Rest) -> str:
+    reading = _with_duration(element=element, duration=element.duration)
+    if reading is None:
+        return "full-measure rest"
+    return describe_reading(reading)
+
+
+def _append_rest_candidates(voice: VoiceToFix) -> list[_Candidate]:
+    """Fill the end of a short voice with rests."""
+    fits = _current_fits(voice)
+    missing_length = voice.measure_length - total_length(fits)
+    if missing_length <= 0:
+        return []
+    rest_durations = _rest_durations_filling(missing_length)
+    edits: list[ScoreEdit] = [*_ties_to_remove_at_end(voice.events)]
+    for rest_number, duration in enumerate(rest_durations, start=1):
+        rest_id = element_id_from_text(f"{voice.measure_id}-v{voice.voice_number}-fix{rest_number}")
+        edits.append(
+            AppendRest(
+                element_id=voice.measure_id,
+                voice_number=voice.voice_number,
+                rest_id=rest_id,
+                duration=duration,
+            )
+        )
+    new_fits = [*fits, *(EventFit(length=duration.length()) for duration in rest_durations)]
+    if not _fills_measure(fits=new_fits, voice=voice):
+        return []
+    rest_words = " and ".join(_describe_new_rest(duration) for duration in rest_durations)
+    return [
+        _Candidate(
+            fix=SuggestedFix(description=f"Add {rest_words} at the end", edits=tuple(edits)),
+            resulting_lengths=_lengths(new_fits),
+            changed_confidence=_CONFIDENCE_WHEN_NOTHING_IS_CHANGED,
+            change_size=missing_length,
+        )
+    ]
+
+
+def _describe_new_rest(duration: Duration) -> str:
+    duration_words = describe_duration(duration)
+    article = "an" if duration_words.startswith("eighth") else "a"
+    return f"{article} {duration_words} rest"
+
+
+def _rest_durations_filling(length: Fraction) -> tuple[Duration, ...]:
+    """Undotted rests, longest first, as far as they fit into `length`."""
+    remaining_length = length
+    durations: list[Duration] = []
+    for duration in _REST_DURATIONS_LONGEST_FIRST:
+        while duration.length() <= remaining_length:
+            durations.append(duration)
+            remaining_length -= duration.length()
+    return tuple(durations)
+
+
+def _ties_to_remove_at_end(events: Sequence[TimedEvent]) -> tuple[RemoveTie, ...]:
+    """A tie on the last event would lead into whatever now follows it, so it goes."""
+    return tuple(
+        RemoveTie(element_id=note.element_id)
+        for note in notes_of_event(events[-1].event)
+        if note.tied_to_next
+    )
+
+
+def _remove_one_rest_candidates(voice: VoiceToFix) -> list[_Candidate]:
+    """Drop one rest, if the voice then fills the measure."""
+    candidates: list[_Candidate] = []
+    for event_position, timed_event in enumerate(voice.events):
+        event = timed_event.event
+        if not isinstance(event, Rest):
+            continue
+        fits = _current_fits(voice)
+        removed_fit = fits.pop(event_position)
+        if not _fills_measure(fits=fits, voice=voice):
+            continue
+        description = f"Remove the {_describe_element(event)} at position {event_position + 1}"
+        edit = RemoveEvent(element_id=event.element_id)
+        candidates.append(
+            _Candidate(
+                fix=SuggestedFix(description=description, edits=(edit,)),
+                resulting_lengths=_lengths(fits),
+                changed_confidence=event.provenance.confidence,
+                change_size=removed_fit.length,
+            )
+        )
+    return candidates
+
+
+def _cut_end_candidates(voice: VoiceToFix) -> list[_Candidate]:
+    """For a long voice no single change can mend: remove from the end, then fill with rests."""
+    kept_events = list(voice.events)
+    removed_events: list[TimedEvent] = []
+    while (
+        len(kept_events) > 1
+        and total_length(_current_fits(replace(voice, events=tuple(kept_events))))
+        > voice.measure_length
+    ):
+        removed_events.insert(0, kept_events.pop())
+    shorter_voice = replace(voice, events=tuple(kept_events))
+    kept_fits = _current_fits(shorter_voice)
+    if len(removed_events) == 0 or total_length(kept_fits) > voice.measure_length:
+        return []
+    removals: list[ScoreEdit] = [
+        RemoveEvent(element_id=notes_and_rests_of_event(timed_event.event)[0].element_id)
+        for timed_event in removed_events
+    ]
+    removed_length = total_length([fit_of_timed_event(event) for event in removed_events])
+    count_words = "note or rest" if len(removed_events) == 1 else "notes and rests"
+    description = f"Remove the last {len(removed_events)} {count_words}"
+    edits: list[ScoreEdit] = [*removals]
+    resulting_lengths = _lengths(kept_fits)
+    fill = _append_rest_candidates(shorter_voice)
+    if len(fill) == 0:
+        edits.extend(_ties_to_remove_at_end(kept_events))
+    else:
+        edits.extend(fill[0].fix.edits)
+        resulting_lengths = fill[0].resulting_lengths
+        description = f"{description}, then {fill[0].fix.description.lower()}"
+    return [
+        _Candidate(
+            fix=SuggestedFix(description=description, edits=tuple(edits)),
+            resulting_lengths=resulting_lengths,
+            changed_confidence=_CONFIDENCE_WHEN_NOTHING_IS_CHANGED,
+            change_size=removed_length,
+        )
+    ]

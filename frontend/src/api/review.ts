@@ -54,6 +54,8 @@ export type IssueDecision = {
   kind: DecisionKind
   /** The score version the user looked at; the backend refuses a decision on an older one. */
   scoreVersion: number
+  /** Which of the other offered fixes to accept, from 1; left out for the suggested one. */
+  fixIndex?: number
 }
 
 /** Accept or keep one open issue; returns the review after the decision. */
@@ -62,10 +64,11 @@ export async function decideIssue({
   issueId,
   kind,
   scoreVersion,
+  fixIndex,
 }: IssueDecision): Promise<ReviewStateResponse> {
   const { data, error } = await apiClient.POST('/api/v1/jobs/{job_id}/decisions', {
     params: { path: { job_id: jobId } },
-    body: { issue_id: issueId, kind, score_version: scoreVersion },
+    body: { issue_id: issueId, kind, score_version: scoreVersion, fix_index: fixIndex },
   })
   if (error !== undefined) {
     throw apiRequestErrorFromResponseBody(error)

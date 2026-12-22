@@ -7,15 +7,21 @@ type IssueActionsProps = {
   issue: ReviewIssueResponse
   isDisabled: boolean
   onAccept: () => void
+  /** Accept one of the other offered fixes, numbered from 1. */
+  onAcceptOtherFix: (fixIndex: number) => void
   onKeep: () => void
   onRetryPage: (pageNumber: number) => void
 }
 
-/** The buttons for the current issue: Accept and Keep, or Retry page for a page issue. */
+/**
+ * The buttons for the current issue: Accept, one per other offered fix, and Keep; or Retry page
+ * for a page issue.
+ */
 export function IssueActions({
   issue,
   isDisabled,
   onAccept,
+  onAcceptOtherFix,
   onKeep,
   onRetryPage,
 }: IssueActionsProps) {
@@ -33,6 +39,18 @@ export function IssueActions({
           Accept
         </Button>
       )}
+      {canAccept &&
+        issue.other_fix_descriptions?.map((description, position) => (
+          <Button
+            key={description}
+            variant="secondary"
+            isMainAction
+            disabled={isDisabled}
+            onClick={() => onAcceptOtherFix(position + 1)}
+          >
+            Instead: {description}
+          </Button>
+        ))}
       {canKeep && (
         <Button
           variant="secondary"

@@ -10,6 +10,8 @@ from dataclasses import replace
 from typing import assert_never
 
 from app.domain.review.edits import (
+    AppendRest,
+    RemoveEvent,
     RemoveTie,
     ReplaceEvent,
     ScoreEdit,
@@ -85,6 +87,13 @@ def apply_score_edit(*, score: Score, edit: ScoreEdit) -> Score:
             old_measure = _find_measure(score=score, element_id=edit.element_id)
             new_measure = _measure_with_printed_clef_set(measure=old_measure, edit=edit)
             return _score_with_measure_replaced(score=score, new_measure=new_measure)
+        case AppendRest():
+            old_measure = _find_measure(score=score, element_id=edit.element_id)
+            new_measure = _measure_with_rest_appended(score=score, measure=old_measure, edit=edit)
+            return _score_with_measure_replaced(score=score, new_measure=new_measure)
+        case RemoveEvent():
+            _find_note_or_rest(score=score, element_id=edit.element_id)
+            return _score_without_event(score=score, element_id=edit.element_id)
         case _:
             assert_never(edit)
 
@@ -180,6 +189,62 @@ def _measure_with_printed_clef_set(*, measure: Measure, edit: SetPrintedClef) ->
         key=lambda staff_clef: staff_clef.staff_number,
     )
     return replace(measure, printed_clefs=tuple(new_printed_clefs))
+
+
+def _measure_with_rest_appended(*, score: Score, measure: Measure, edit: AppendRest) -> Measure:
+    """The new rest has no place on the page of its own, so it takes the measure's."""
+    if any(
+        element.element_id == edit.rest_id
+        for event in _all_events(score)
+        for element in notes_and_rests_of_event(event)
+    ):
+        message = f"the score already has an element with id {edit.rest_id!r}"
+        raise StaleEditError(message)
+    rest = Rest(
+        element_id=edit.rest_id,
+        duration=edit.duration,
+        provenance=_confirmed_provenance(measure.provenance),
+    )
+    if edit.voice_number not in [voice.voice_number for voice in measure.voices]:
+        message = f"measure {measure.element_id!r} has no voice {edit.voice_number}"
+        raise StaleEditError(message)
+    new_voices = tuple(
+        replace(voice, events=(*voice.events, rest))
+        if voice.voice_number == edit.voice_number
+        else voice
+        for voice in measure.voices
+    )
+    return replace(measure, voices=new_voices)
+
+
+def _score_without_event(*, score: Score, element_id: ElementId) -> Score:
+    new_parts = tuple(
+        replace(
+            part,
+            measures=tuple(
+                _measure_without_event(measure=measure, element_id=element_id)
+                for measure in part.measures
+            ),
+        )
+        for part in score.parts
+    )
+    return replace(score, parts=new_parts)
+
+
+def _measure_without_event(*, measure: Measure, element_id: ElementId) -> Measure:
+    new_voices = tuple(
+        replace(
+            voice,
+            events=tuple(
+                event
+                for event in voice.events
+                if element_id
+                not in [element.element_id for element in notes_and_rests_of_event(event)]
+            ),
+        )
+        for voice in measure.voices
+    )
+    return replace(measure, voices=new_voices)
 
 
 # Step 3: rebuild the score with the changed element. Ids are unique, so at most one matches.
