@@ -58,12 +58,29 @@ flowchart TD
 | sounding `Pitch` | pitch with accidentals shown as music21 decides from the key |
 | `tied_to_next` | tie start on this note, tie stop on the next (`continue` on a note in the middle of a chain). Only a tie into a note of the same pitch is written; a tie into a rest, another pitch or nothing is left out and reported by rule checks |
 | full-measure rest | a whole-bar rest (`measure="yes"`) |
+| `Note.articulations` | `articulations` (marcato as `strong-accent`), `fermata` upright; a chord gets the marks of all its notes, each once |
+| `Measure.directions` | `dynamics`, `words` (above the staff), `rehearsal` and a clef at the offset, on their staff |
+| `Part.spanners` | `slur` and `wedge` between the written notes; a spanner with an end that is not written (removed by a bar correction) is left out |
 | `Part` | one MusicXML part, in score order |
 | `Part.name` | part name; also the name of its MIDI track |
 | `Part.instrument` | `score-instrument` with the instrument's English name and `midi-instrument` with its General MIDI program (none for percussion, which has no program); nothing for voices, unknown parts and `other` |
 | `Score.title`, `composer` | work title and creator; always set (empty if unknown), otherwise music21 adds "Music21 Fragment" |
 | `Score.date_text` | `miscellaneous-field` named `date-text` in `identification`, exactly as on the sheet (MusicXML has no date element, and music21's own date field rewrites "1891" to "1891/--/--"); left out if unknown |
 | `title`, `composer`, `date_text` as printed text | one `credit` each on page 1, only if known: title centred on top, composer on the right, date below the composer. All three, because some programs print only the credits once a file has any. Positions assume an A4 page |
+
+### Loudness in MIDI
+
+Dynamics and hairpins set the MIDI velocity of each note (`exporters/loudness.py`);
+a part without them plays at 90, the level of `mf`, as before.
+
+| Mark | Velocity |
+|---|---|
+| ppp, pp, p, mp, mf, f, ff, fff | 20, 35, 50, 70, 90, 105, 115, 125, holding until the next one |
+| sf, sfz | 115, on the notes starting there only |
+| fp | 105 there, then 50 |
+| crescendo, diminuendo | rises or falls to the next dynamic in that direction, else one step, and stays there |
+
+Articulations don't change the sound.
 
 MIDI settings (`MidiSettings`, from config `OPENSCORE_MIDI_TEMPO` and
 `OPENSCORE_MIDI_PROGRAM`): tempo 100 quarter notes per minute (v1 has no tempo
