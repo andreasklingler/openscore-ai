@@ -197,7 +197,7 @@ class PageRetryRunner:
             first_assignment=first_assignment, readings=staff_readings_of_pages(pages)
         )
         score = assemble_score_from_voiced_pages(
-            pages=converted_pages(pages=pages, part_assignment=part_assignment),
+            pages=converted_pages(pages),
             part_assignment=part_assignment,
         )
         score = score_with_known_metadata(score=score, knowledge=knowledge)

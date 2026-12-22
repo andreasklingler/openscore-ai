@@ -3,7 +3,7 @@
 Measures on a page are numbered by measure *column*: the n-th measure of every staff of a
 system has the same number, and the next system goes on from there. A staff with fewer
 measures than the others of its system is padded at its end with empty measures, so ids line
-up across parts: `P2-pg3-m5-v1-e4` is part 2, page 3, measure column 5, voice 1, fourth event.
+up across staves: `P2-pg3-m5-v1-e4` is staff 2, page 3, measure column 5, voice 1, fourth event.
 Pure, without I/O.
 """
 
@@ -45,13 +45,13 @@ class ReadStaff[MeasureT: PrintedMeasureOutput]:
     Attributes:
         staff_number: The staff in its system, counted from 1 from the top.
         part_label: The part name printed at the staff's start, as the AI read it.
-        part_id: The part the staff's measure ids name.
+        id_prefix: What the staff's measure ids start with, e.g. `P2` for the second staff.
         measure_outputs: The read measures left to right; none is a multi-measure rest.
     """
 
     staff_number: int
     part_label: str | None
-    part_id: ElementId
+    id_prefix: ElementId
     measure_outputs: tuple[MeasureT, ...]
 
 
@@ -86,7 +86,7 @@ def read_staff_from_output[MeasureT: PrintedMeasureOutput](
 ) -> ReadStaff[MeasureT]:
     """Take a staff's number, label and measures, with every multi-measure rest expanded.
 
-    Its measure ids name part `Pk` for staff k; conversion with a part assignment replaces it.
+    Its measure ids name part `Pk` for staff k; assembly replaces it with the assigned part.
     """
     expanded_measure_outputs: list[MeasureT] = []
     for measure_output in measure_outputs:
@@ -94,7 +94,7 @@ def read_staff_from_output[MeasureT: PrintedMeasureOutput](
     return ReadStaff(
         staff_number=staff_output.staff_number,
         part_label=printed_text_or_none(staff_output.part_label),
-        part_id=element_id_from_text(f"P{staff_output.staff_number}"),
+        id_prefix=element_id_from_text(f"P{staff_output.staff_number}"),
         measure_outputs=tuple(expanded_measure_outputs),
     )
 
@@ -185,12 +185,10 @@ def _read_page_measures[MeasureT: PrintedMeasureOutput](
         measure_column = _measure_column(system_on_page=system_on_page, column_offset=column_offset)
         measure_on_page = MeasureOnPage(
             element_id=measure_id_in_column(
-                part_id=read_staff.part_id, measure_column=measure_column
+                part_id=read_staff.id_prefix, measure_column=measure_column
             ),
             page_number=system_on_page.page_number,
             system_number=system_on_page.system_number,
-            staff_number=read_staff.staff_number,
-            column_number=measure_column.column_number,
         )
         measure = layout.convert_measure(
             measure_output=measure_output, measure_on_page=measure_on_page
@@ -222,7 +220,7 @@ def _padded_page_measures[MeasureT: PrintedMeasureOutput](
                 x0=column_box.x0, y0=staff_box.y0, x1=column_box.x1, y1=staff_box.y1
             )
         padded_measure = padded_page_measure(
-            part_id=read_staff.part_id,
+            part_id=read_staff.id_prefix,
             measure_column=_measure_column(
                 system_on_page=system_on_page, column_offset=column_offset
             ),

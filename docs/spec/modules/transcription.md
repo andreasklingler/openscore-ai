@@ -447,7 +447,7 @@ flowchart TD
     here, not in assembly, because element ids and boxes come from the page.
     The export writes N whole-bar rests, not one multi-measure rest sign;
   - assigns element ids from the page, not from the running index:
-    `P1-pg3-m2-v1-e4` is part 1, page 3, second measure on that page,
+    `P1-pg3-m2-v1-e4` is staff 1 (after assembly, part 1), page 3, second measure on that page,
     voice 1, fourth event. Retrying one page never changes ids on others;
   - numbers measures on the page by **column**: the n-th measure of every
     staff in a system has the same number, and the next system goes on from
@@ -469,23 +469,18 @@ flowchart TD
   the accepted fixes (see [review](review.md#retrying-a-page)); indexes after
   it may shift, ids don't.
 
-### Conversion with a part assignment (v3)
+### Conversion of read pages (v3)
 
 `multi_staff_page_from_voiced_output`
-(`llm/transcription/voiced_page_conversion.py`) takes the sheet's
-[part assignment](layout.md#parts-from-the-lines-v3). Pages are converted only once
-all of them are read, because the assignment needs the whole sheet
-(`services/sheet_arrangement.py`).
+(`llm/transcription/voiced_page_conversion.py`) converts one page on its own,
+without knowing the parts.
 
-- A voice's event ids name the part and voice line the assignment gives it, so
-  a split staff's voice 1 is `P1-pg3-m5-v1-e1` and its voice 2
-  `P2-pg3-m5-v1-e1`. The measure id names the part of the first voice.
-- The page still holds staves, with voice numbers as read; assembly builds the
-  parts. Padded measures carry the staff's first part too. Both staves of a
-  keyboard part carry its measure id on the page.
-- A skipped staff is converted with ids `skipped2-pg3-m5`, because a system's
-  staff numbers have no gaps. They never reach a score.
-- A staff, or a voice with events, without a part is rejected.
+- The k-th staff of a system gets the ids of part `Pk`, with its voice numbers
+  as read: voice 2 of the second staff is `P2-pg3-m5-v2-e1`. So does a skipped
+  staff, which never reaches a score.
+- Padded measures carry their staff's number too.
+- [Assembly](#assembly-of-voices-into-parts-v3) gives every measure and event
+  the ids of its part and voice line.
 
 ### Joining one part
 
@@ -517,9 +512,16 @@ caller bug.
 ### Assembly of voices into parts (v3)
 
 `assemble_score_from_voiced_pages` (`domain/voice_assembly.py`, pure) takes
-the pages of the conversion above and the same assignment. The worker, the page
+the pages of the conversion above and the sheet's
+[part assignment](layout.md#parts-from-the-lines-v3). Pages are converted once
+all of them are read, because a staff's clef and label can come from another
+page (`services/sheet_arrangement.py`). The worker, the page
 retry and the evaluation runner use it.
 
+- This is the only place that gives ids their part. A voice's event ids name
+  the part and voice line the assignment gives it, so a split staff's voice 1
+  is `P1-pg3-m5-v1-e1` and its voice 2 `P2-pg3-m5-v1-e1`.
+- A staff, or a voice with events, without a part is rejected.
 - Each part gets one measure per column of a system, holding the voices the
   assignment gives it, under its own voice and staff numbers. A keyboard
   part's staves merge into one measure with a clef per staff.

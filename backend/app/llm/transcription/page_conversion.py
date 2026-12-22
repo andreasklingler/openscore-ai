@@ -62,15 +62,11 @@ class MeasureOnPage:
         element_id: The measure's id, e.g. `P1-pg3-m2`.
         page_number: The page the measure is on, counted from 1.
         system_number: The system the measure is in, counted from 1 from the top.
-        staff_number: The staff in its system, counted from 1 from the top.
-        column_number: The measure's column on the page, counted from 1.
     """
 
     element_id: ElementId
     page_number: int
     system_number: int
-    staff_number: int
-    column_number: int
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
