@@ -30,6 +30,8 @@ from app.domain.jobs import JobId, JobPage, JobState, PageFailureReason, PageSta
 from app.domain.pages import FailedPage
 from app.domain.part_assignment import PartAssignment
 from app.domain.part_assignment_extension import extended_part_assignment
+from app.domain.reading_choice import ReadingChoice
+from app.domain.reading_choice_application import choice_for_reading
 from app.domain.review.pre_correction import pre_correct_bars, replay_keeping_decided_bars
 from app.domain.score.score import Score
 from app.domain.validation import InvalidDomainValueError
@@ -42,6 +44,7 @@ from app.services.job_survey import load_sheet_knowledge
 from app.services.job_transcription_progress import ModelTokenLimit, PageRetryTokenBudget
 from app.services.sheet_arrangement import (
     ReadSheetPage,
+    SheetKnowledge,
     converted_pages,
     score_with_known_metadata,
     staff_readings_of_pages,
@@ -141,9 +144,14 @@ class PageRetryRunner:
     def _retry_page(self, *, page: PageKey, claimed_page: JobPage) -> None:
         """Load the other pages, read the claimed one, then save or fail the retry."""
         transcription_settings = transcription_settings_from_app_settings(settings=self._settings)
-        other_pages = self._load_other_pages(page=page, settings=transcription_settings)
+        reading_choice = self._choice_the_pages_were_read_with(page)
+        other_pages = self._load_other_pages(
+            page=page, settings=transcription_settings, reading_choice=reading_choice
+        )
         retried_page = self._read_retried_page(
-            claimed_page=claimed_page, settings=transcription_settings
+            claimed_page=claimed_page,
+            settings=transcription_settings,
+            reading_choice=reading_choice,
         )
         match retried_page:
             case ReadSheetPage():
@@ -161,6 +169,15 @@ class PageRetryRunner:
                 self._fail_retry(page=page, failure_reason=retried_page.reason)
             case _:
                 assert_never(retried_page)
+
+    def _choice_the_pages_were_read_with(self, page: PageKey) -> ReadingChoice | None:
+        """Return the confirmed choice the other pages of the sheet were read with, if any."""
+        with self._session_factory() as session:
+            choice = load_sheet_knowledge(session=session, job_id=page.job_id).choice
+            first_assignment = JobRepository(session=session).get_part_assignment(page.job_id)
+        if first_assignment is None:
+            return choice
+        return choice_for_reading(choice=choice, part_assignment=first_assignment)
 
     def _retried_sheet(
         self, *, page: PageKey, pages: tuple[ReadSheetPage | FailedPage, ...]
@@ -187,7 +204,13 @@ class PageRetryRunner:
         score = pre_correct_bars(score).score
         return _RetriedSheet(score=score, part_assignment=part_assignment)
 
-    def _load_other_pages(self, *, page: PageKey, settings: TranscriptionSettings) -> _OtherPages:
+    def _load_other_pages(
+        self,
+        *,
+        page: PageKey,
+        settings: TranscriptionSettings,
+        reading_choice: ReadingChoice | None,
+    ) -> _OtherPages:
         """Load every other page: read ones from their stored results, failed ones as failed.
 
         Raises:
@@ -209,7 +232,7 @@ class PageRetryRunner:
                 if job_page.status is PageStatus.OK
             )
         read_pages = self._sheet_transcription.transcribed_pages_from_stored_results(
-            pages=images_of_read_pages, settings=settings
+            pages=images_of_read_pages, settings=settings, reading_choice=reading_choice
         )
         failed_pages = tuple(
             _failed_page_of(job_page)
@@ -219,7 +242,11 @@ class PageRetryRunner:
         return _OtherPages(read_pages=read_pages, failed_pages=failed_pages)
 
     def _read_retried_page(
-        self, *, claimed_page: JobPage, settings: TranscriptionSettings
+        self,
+        *,
+        claimed_page: JobPage,
+        settings: TranscriptionSettings,
+        reading_choice: ReadingChoice | None,
     ) -> ReadSheetPage | FailedPage:
         """Read the page with the AI, or from a stored result, within the retry's budget.
 
@@ -247,6 +274,8 @@ class PageRetryRunner:
             settings=settings,
             budget=budget,
             progress=IgnorePageProgress(),
+            knowledge=SheetKnowledge(choice=reading_choice),
+            rereads_unfitting_choice=False,
         )
         reading = self._sheet_transcription.transcribe_sheet_pages(request=request)
         result = self._event_loop_runner.run(reading)

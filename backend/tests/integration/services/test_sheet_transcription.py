@@ -12,7 +12,9 @@ from app.core.config import AppSettings
 from app.domain.content_hash import content_hash_of_bytes
 from app.domain.jobs import JobId, PageFailureReason
 from app.domain.layout import PageLayout
-from app.domain.pages import FailedPage, MultiStaffPage, PageMeasure
+from app.domain.pages import FailedPage, MultiStaffPage, PageMeasure, PageMetadata
+from app.domain.part_assignment import SurveyNotice
+from app.domain.reading_choice import PerformerChoice, ReadingChoice, ReadingStaffChoice
 from app.llm.call_provenance import LlmCallProvenance
 from app.llm.client import LlmProvider, LlmRequest, LlmResponse
 from app.llm.errors import LlmRefusalError, TransientLlmError
@@ -25,8 +27,8 @@ from app.llm.transcription.stored_results import (
     transcription_record_from_result,
 )
 from app.llm.transcription.voiced_output_schema import VOICED_SCHEMA_VERSION
-from app.llm.transcription.voiced_request import VOICED_PROMPT_VERSION
-from app.services.sheet_arrangement import ReadSheetPage
+from app.llm.transcription.voiced_request import VOICED_PROMPT_VERSION, voiced_instructions
+from app.services.sheet_arrangement import ReadSheetPage, SheetKnowledge
 from app.services.sheet_transcription import (
     SheetPage,
     SheetReadability,
@@ -502,3 +504,144 @@ async def test_a_stored_result_read_with_another_layout_is_not_used(
         service.transcribed_pages_from_stored_results(
             pages=(stored_image_of(page_with_other_layout),), settings=SETTINGS
         )
+
+
+def soprano_choice() -> ReadingChoice:
+    performers = (PerformerChoice(name="Soprano"),)
+    return ReadingChoice(
+        staves=(ReadingStaffChoice(staff_number=1, performers=performers),),
+        metadata=PageMetadata(),
+    )
+
+
+def skipping_soprano_choice() -> ReadingChoice:
+    sung = ReadingStaffChoice(staff_number=1, performers=(PerformerChoice(name="Soprano"),))
+    skipped = ReadingStaffChoice(
+        staff_number=2, performers=(PerformerChoice(name="Piano"),), is_skipped=True
+    )
+    return ReadingChoice(staves=(sung, skipped), metadata=PageMetadata())
+
+
+def two_staff_sheet_page() -> SheetPage:
+    return sheet_page(page_number=1, page_layout=page_layout_with_staff_counts(2))
+
+
+async def test_a_choice_that_skips_a_staff_is_sent_and_reads_the_page_again(
+    session_factory: sessionmaker[Session],
+) -> None:
+    client = ScriptedLlmClient()
+    service = SheetTranscriptionService(client=client, session_factory=session_factory)
+    request = sheet_request(pages=(two_staff_sheet_page(),))
+    confirmed_request = replace(
+        request,
+        knowledge=SheetKnowledge(choice=skipping_soprano_choice()),
+        rereads_unfitting_choice=False,
+    )
+
+    await service.transcribe_sheet_pages(request=request)
+    await service.transcribe_sheet_pages(request=confirmed_request)
+
+    first_call, second_call = client.requests
+    assert '- Staff 1: "Soprano"' not in first_call.instructions
+    assert '- Staff 1: "Soprano"' in second_call.instructions
+
+
+async def test_a_choice_that_skips_nothing_is_not_sent(
+    session_factory: sessionmaker[Session],
+) -> None:
+    client = ScriptedLlmClient()
+    service = SheetTranscriptionService(client=client, session_factory=session_factory)
+    request = sheet_request(pages=(two_staff_sheet_page(),))
+    knowledge = SheetKnowledge(choice=soprano_choice())
+
+    await service.transcribe_sheet_pages(request=replace(request, knowledge=knowledge))
+
+    (call,) = client.requests
+    assert call.instructions == voiced_instructions(page_layout=page_layout_with_staff_counts(2))
+    assert call.prompt_version == VOICED_PROMPT_VERSION
+
+
+@pytest.mark.parametrize(
+    "knowledge_at_first_reading",
+    [SheetKnowledge(), SheetKnowledge(choice=skipping_soprano_choice())],
+)
+async def test_a_page_read_before_is_found_whether_or_not_the_choice_was_sent(
+    session_factory: sessionmaker[Session], knowledge_at_first_reading: SheetKnowledge
+) -> None:
+    client = ScriptedLlmClient()
+    service = SheetTranscriptionService(client=client, session_factory=session_factory)
+    page = two_staff_sheet_page()
+    request = replace(
+        sheet_request(pages=(page,)),
+        knowledge=knowledge_at_first_reading,
+        rereads_unfitting_choice=False,
+    )
+    await service.transcribe_sheet_pages(request=request)
+
+    read_pages = service.transcribed_pages_from_stored_results(
+        pages=(stored_image_of(page),), settings=SETTINGS, reading_choice=skipping_soprano_choice()
+    )
+
+    assert [read_page.page_number for read_page in read_pages] == [1]
+    assert len(client.requests) == 1
+
+
+def choice_skipping_a_staff(*, staff_count: int) -> ReadingChoice:
+    performers = (PerformerChoice(name="Soprano"),)
+    return ReadingChoice(
+        staves=tuple(
+            ReadingStaffChoice(
+                staff_number=number, performers=performers, is_skipped=number == staff_count
+            )
+            for number in range(1, staff_count + 1)
+        ),
+        metadata=PageMetadata(),
+    )
+
+
+async def test_a_skipping_choice_that_does_not_fit_is_dropped_and_the_page_read_again(
+    session_factory: sessionmaker[Session],
+) -> None:
+    client = ScriptedLlmClient()
+    service = SheetTranscriptionService(client=client, session_factory=session_factory)
+    request = sheet_request(pages=(two_staff_sheet_page(),))
+    knowledge = SheetKnowledge(choice=choice_skipping_a_staff(staff_count=2))
+
+    result = await service.transcribe_sheet_pages(request=replace(request, knowledge=knowledge))
+
+    first_call, second_call = client.requests
+    assert "do not read" in first_call.instructions
+    assert "do not read" not in second_call.instructions
+    assert result.tokens_used == 2 * SCRIPTED_TOKENS_PER_CALL
+    assert result.part_assignment.survey_notice is SurveyNotice.CHOICE_STAFF_COUNT_DIFFERS
+
+
+async def test_a_single_page_of_a_sheet_is_not_read_twice(
+    session_factory: sessionmaker[Session],
+) -> None:
+    client = ScriptedLlmClient()
+    service = SheetTranscriptionService(client=client, session_factory=session_factory)
+    request = sheet_request(pages=(two_staff_sheet_page(),))
+    knowledge = SheetKnowledge(choice=choice_skipping_a_staff(staff_count=2))
+
+    await service.transcribe_sheet_pages(
+        request=replace(request, knowledge=knowledge, rereads_unfitting_choice=False)
+    )
+
+    assert len(client.requests) == 1
+
+
+async def test_a_page_with_a_system_that_leaves_staves_out_is_read_in_full(
+    session_factory: sessionmaker[Session],
+) -> None:
+    client = ScriptedLlmClient()
+    service = SheetTranscriptionService(client=client, session_factory=session_factory)
+    page = sheet_page(page_number=1, page_layout=page_layout_with_staff_counts(2, 1))
+    knowledge = SheetKnowledge(choice=skipping_soprano_choice())
+
+    await service.transcribe_sheet_pages(
+        request=replace(sheet_request(pages=(page,)), knowledge=knowledge)
+    )
+
+    (call,) = client.requests
+    assert "do not read" not in call.instructions

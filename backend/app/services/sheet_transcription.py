@@ -15,7 +15,7 @@ pages with `assemble_score_from_voiced_pages` after checking the sheet's readabi
 
 import logging
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from enum import StrEnum
 from typing import Protocol, assert_never
 
@@ -26,6 +26,12 @@ from app.domain.jobs import JobId, JobPage, PageFailureReason
 from app.domain.layout import PageLayout
 from app.domain.pages import FailedPage, MultiStaffPage
 from app.domain.part_assignment import PartAssignment
+from app.domain.reading_choice import ReadingChoice
+from app.domain.reading_choice_application import (
+    choice_for_page,
+    choice_for_reading,
+    choice_to_send,
+)
 from app.domain.score.provenance import FIRST_PAGE_NUMBER
 from app.domain.stored_transcriptions import TranscriptionAlreadyStoredError, TranscriptionCacheKey
 from app.domain.validation import InvalidDomainValueError, require_at_least, require_unique
@@ -183,6 +189,8 @@ class SheetTranscriptionRequest:
         parallel_pages: How many pages may be read at once, at least 1.
         knowledge: The sheet's survey and confirmed choice; they split, skip and name the
             parts.
+        rereads_unfitting_choice: Whether the pages are read again without the choice when it
+            turns out not to fit them. Off when only some pages of the sheet are read.
     """
 
     job_id: JobId
@@ -192,6 +200,7 @@ class SheetTranscriptionRequest:
     progress: PageProgressListener = field(default_factory=IgnorePageProgress)
     parallel_pages: int = ONE_PAGE_AT_A_TIME
     knowledge: SheetKnowledge = field(default_factory=SheetKnowledge)
+    rereads_unfitting_choice: bool = True
 
     def __post_init__(self) -> None:
         """Require at least one page, unique page numbers and at least one page at once."""
@@ -303,6 +312,7 @@ class _PageToRead:
     job_id: JobId
     settings: TranscriptionSettings
     budget: SheetBudget
+    reading_choice: ReadingChoice | None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -340,7 +350,11 @@ class SheetTranscriptionService:
             3. A page that could not be read becomes a `FailedPage` with the reason.
             4. Tell the progress listener that the page finished.
 
-        Then the staves of all read pages are assigned to parts and the pages converted.
+        The confirmed choice is sent only if it skips a staff, and only with pages whose
+        systems all show every staff of the choice. Then the staves
+        of all read pages are assigned to parts and the pages converted. A choice that was sent
+        but does not fit what was read is dropped, and the pages are
+        read again without it, so no staff of the score is left without its notes.
 
         Once the budget is used up, every later page that has no stored result fails with
         `budget_exceeded` without a call, while stored results are still used for free. The
@@ -354,31 +368,33 @@ class SheetTranscriptionService:
         still being read are cancelled and the error is raised.
         """
         counting_budget = _CountingSheetBudget(budget=request.budget)
-        sheet_reading = _SheetReading(
-            turns=PageReadingTurns(parallel_pages=request.parallel_pages),
-            progress=request.progress,
-        )
-        pages_to_read = [
-            _PageToRead(
-                sheet_page=sheet_page,
-                image_hash=content_hash_of_bytes(sheet_page.png_bytes),
-                job_id=request.job_id,
-                settings=request.settings,
-                budget=counting_budget,
-            )
-            for sheet_page in request.pages
-        ]
-        page_readings = await results_of_parallel_readings(
-            [
-                self._read_page_in_turn(page_to_read=page_to_read, sheet_reading=sheet_reading)
-                for page_to_read in pages_to_read
-            ]
+        sent_choice = choice_to_send(choice=request.knowledge.choice)
+        page_readings = await self._read_all_pages(
+            request=replace(request, budget=counting_budget), reading_choice=sent_choice
         )
         read_pages = tuple(page_reading.page for page_reading in page_readings)
         part_assignment = part_assignment_for_pages(read_pages, knowledge=request.knowledge)
+        choice_to_read_with = choice_for_reading(
+            choice=sent_choice, part_assignment=part_assignment
+        )
+        earlier_readings: tuple[_PageReading, ...] = ()
+        was_sent = any(
+            choice_for_page(choice=sent_choice, page_layout=page.page_layout)
+            for page in request.pages
+        )
+        if request.rereads_unfitting_choice and was_sent and choice_to_read_with != sent_choice:
+            earlier_readings = page_readings
+            page_readings = await self._read_all_pages(
+                request=replace(request, budget=counting_budget),
+                reading_choice=choice_to_read_with,
+            )
+            read_pages = tuple(page_reading.page for page_reading in page_readings)
+            part_assignment = part_assignment_for_pages(read_pages, knowledge=request.knowledge)
         pages = converted_pages(pages=read_pages, part_assignment=part_assignment)
         page_costs = [
-            page_reading.cost for page_reading in page_readings if page_reading.cost is not None
+            page_reading.cost
+            for page_reading in (*earlier_readings, *page_readings)
+            if page_reading.cost is not None
         ]
         return SheetTranscriptionResult(
             pages=pages,
@@ -389,8 +405,40 @@ class SheetTranscriptionService:
             page_costs=tuple(page_costs),
         )
 
+    async def _read_all_pages(
+        self, *, request: SheetTranscriptionRequest, reading_choice: ReadingChoice | None
+    ) -> tuple[_PageReading, ...]:
+        """Read every page of the request with the given choice, several at once."""
+        sheet_reading = _SheetReading(
+            turns=PageReadingTurns(parallel_pages=request.parallel_pages),
+            progress=request.progress,
+        )
+        pages_to_read = [
+            _PageToRead(
+                sheet_page=sheet_page,
+                image_hash=content_hash_of_bytes(sheet_page.png_bytes),
+                job_id=request.job_id,
+                settings=request.settings,
+                budget=request.budget,
+                reading_choice=choice_for_page(
+                    choice=reading_choice, page_layout=sheet_page.page_layout
+                ),
+            )
+            for sheet_page in request.pages
+        ]
+        return await results_of_parallel_readings(
+            [
+                self._read_page_in_turn(page_to_read=page_to_read, sheet_reading=sheet_reading)
+                for page_to_read in pages_to_read
+            ]
+        )
+
     def transcribed_pages_from_stored_results(
-        self, *, pages: tuple[StoredPageImage, ...], settings: TranscriptionSettings
+        self,
+        *,
+        pages: tuple[StoredPageImage, ...],
+        settings: TranscriptionSettings,
+        reading_choice: ReadingChoice | None = None,
     ) -> tuple[ReadSheetPage, ...]:
         """Load the stored AI results of pages that were read before, never calling the AI.
 
@@ -400,6 +448,7 @@ class SheetTranscriptionService:
         Args:
             pages: Pages that were read before, in the order to return them.
             settings: The model and parameters the pages were read with.
+            reading_choice: The confirmed choice the pages were read with, if any.
 
         Raises:
             StoredTranscriptionMissingError: If a page has no stored result for the request.
@@ -407,12 +456,12 @@ class SheetTranscriptionService:
         """
         read_pages: list[ReadSheetPage] = []
         for page in pages:
-            cache_key = multi_staff_cache_key(
-                page=PageImageWithLayout(image_hash=page.image_hash, page_layout=page.page_layout),
-                settings=settings,
-                provider=self._client.provider,
+            page_with_layout = PageImageWithLayout(
+                image_hash=page.image_hash,
+                page_layout=page.page_layout,
+                reading_choice=choice_for_page(choice=reading_choice, page_layout=page.page_layout),
             )
-            stored_result = self._find_stored_result(cache_key)
+            stored_result = self._find_result_read_before(page=page_with_layout, settings=settings)
             if stored_result is None:
                 message = f"page {page.page_number} has no stored AI result for the request"
                 raise StoredTranscriptionMissingError(message)
@@ -423,6 +472,25 @@ class SheetTranscriptionService:
             )
             read_pages.append(read_page)
         return tuple(read_pages)
+
+    def _find_result_read_before(
+        self, *, page: PageImageWithLayout, settings: TranscriptionSettings
+    ) -> StoredTranscription | None:
+        """Return the result of a page that was read before, or None if there is none.
+
+        Jobs read before the choice was part of the prompt have their results stored without
+        it, so those are looked up too.
+        """
+        for reading_choice in dict.fromkeys((page.reading_choice, None)):
+            cache_key = multi_staff_cache_key(
+                page=replace(page, reading_choice=reading_choice),
+                settings=settings,
+                provider=self._client.provider,
+            )
+            stored_result = self._find_stored_result(cache_key)
+            if stored_result is not None:
+                return stored_result
+        return None
 
     async def _read_page_in_turn(
         self, *, page_to_read: _PageToRead, sheet_reading: _SheetReading
@@ -440,7 +508,9 @@ class SheetTranscriptionService:
         sheet_page = page_to_read.sheet_page
         cache_key = multi_staff_cache_key(
             page=PageImageWithLayout(
-                image_hash=page_to_read.image_hash, page_layout=sheet_page.page_layout
+                image_hash=page_to_read.image_hash,
+                page_layout=sheet_page.page_layout,
+                reading_choice=page_to_read.reading_choice,
             ),
             settings=page_to_read.settings,
             provider=self._client.provider,
@@ -484,6 +554,7 @@ class SheetTranscriptionService:
             settings=page_to_read.settings,
             budget=page_to_read.budget,
             page_layout=page_to_read.sheet_page.page_layout,
+            reading_choice=page_to_read.reading_choice,
         )
         stored_result = await run_transcription_stage(request=page_request, client=self._client)
         _log_page_outcome(page_to_read=page_to_read, outcome=PageOutcome.NEW_RESULT)

@@ -6,6 +6,7 @@ from collections.abc import Iterator
 from dataclasses import replace
 
 import pytest
+from PIL import Image
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import AppSettings
@@ -36,12 +37,20 @@ from tests.scripted_llm_client import (
     ScriptedLlmClient,
     one_note_page_response,
 )
+from tests.unit.imaging.synthetic_pages import PEN, STAFF_LEFT, DrawnStaff, draw_staff
+from tests.unit.imaging.synthetic_pages import blank_page as drawn_page
 from tests.unit.llm.survey.sample_outputs import (
     sample_survey_output,
     sample_survey_staff,
     sample_voice_performer,
 )
 from tests.unit.llm.transcription.sample_layouts import page_layout_with_staff_counts
+from tests.unit.llm.transcription.sample_outputs import (
+    sample_multi_staff_page_output,
+    sample_note_output,
+    sample_staff_output,
+)
+from tests.unit.llm.transcription.sample_voiced_outputs import sample_one_voice_measure_output
 
 
 @pytest.fixture
@@ -340,3 +349,69 @@ def test_a_recovered_job_with_a_confirmed_choice_does_not_wait_again(
     JobWorker(dependencies=replace(worker_dependencies, llm_client=llm_client)).run_next_work()
 
     assert load_job(dependencies=worker_dependencies, job=job).state is JobState.READY_FOR_REVIEW
+
+
+def page_with_two_joined_staves(*, mark_x: int) -> Image.Image:
+    """A page on which image analysis finds one system of two staves.
+
+    The mark makes pages differ, so they do not share one stored answer.
+    """
+    page = drawn_page(width=1200, height=600)
+    for top_line_y in (100, 260):
+        draw_staff(page=page, staff=DrawnStaff(top_line_y=top_line_y))
+    # The opening line joins the two staves into one system.
+    page[100:342, STAFF_LEFT : STAFF_LEFT + 3] = PEN
+    page[500:520, mark_x : mark_x + 20] = PEN
+    return Image.fromarray(page)
+
+
+def two_staff_page_response() -> LlmResponse:
+    """A valid answer: one system of two staves with one note each."""
+    measure = sample_one_voice_measure_output(events=[sample_note_output()])
+    staves = [
+        sample_staff_output(system_number=1, staff_number=number, measures=[measure])
+        for number in (1, 2)
+    ]
+    page_output = sample_multi_staff_page_output(staves=staves)
+    return LlmResponse(output_text=json.dumps(page_output), usage=SCRIPTED_USAGE)
+
+
+def test_a_page_retry_of_a_job_with_a_skipped_staff_sends_the_choice_again(
+    worker_dependencies: WorkerDependencies,
+) -> None:
+    refusal = LlmRefusalError(message="refused", usage=SCRIPTED_USAGE)
+    llm_client = ScriptedLlmClient(
+        outcomes=[two_staff_page_response(), refusal],
+        then=two_staff_page_response(),
+        survey_outcome=survey_response(),
+    )
+    worker = JobWorker(dependencies=replace(worker_dependencies, llm_client=llm_client))
+    two_pages_pdf = pdf_from_pages(
+        pages=[page_with_two_joined_staves(mark_x=300), page_with_two_joined_staves(mark_x=600)]
+    )
+    job = upload_job(dependencies=worker_dependencies, pdf_bytes=two_pages_pdf)
+    choice = ReadingChoice(
+        staves=(
+            ReadingStaffChoice(staff_number=1, performers=(PerformerChoice(name="Vorsänger"),)),
+            ReadingStaffChoice(
+                staff_number=2, performers=(PerformerChoice(name="Orgel"),), is_skipped=True
+            ),
+        ),
+        metadata=PageMetadata(),
+    )
+    with worker_dependencies.session_factory() as session:
+        ReadingChoiceRepository(session=session).save_choice(job_id=job.id, choice=choice)
+        session.commit()
+    worker.run_next_job()
+    with worker_dependencies.session_factory() as session:
+        pages = PageRepository(session=session).list_pages(job.id)
+    (failed_page,) = [page for page in pages if page.status is PageStatus.FAILED]
+    queue_retry_of_page(dependencies=worker_dependencies, page=page_key_of(failed_page))
+
+    worker.run_next_page_retry()
+
+    assert len(llm_client.requests) == 3
+    assert all('"Vorsänger"' in request.instructions for request in llm_client.requests)
+    with worker_dependencies.session_factory() as session:
+        saved_version = ScoreVersionRepository(session=session).get_current_version(job.id)
+    assert saved_version.version == 2

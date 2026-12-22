@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 
 from app.domain.jobs import JobId
 from app.domain.layout import PageLayout
+from app.domain.reading_choice import ReadingChoice
 from app.domain.score.provenance import FIRST_PAGE_NUMBER
 from app.domain.validation import require_at_least
 from app.llm.transcription.settings import TranscriptionSettings
@@ -23,6 +24,8 @@ class PageTranscriptionRequest:
         budget: The sheet's token budget, asked before and updated after every attempt.
         page_layout: The systems and staves image analysis found, or None to read the page
             without a layout hint.
+        reading_choice: What the user confirmed about the staves, or None if the sheet was
+            not checked first.
     """
 
     job_id: JobId
@@ -31,6 +34,7 @@ class PageTranscriptionRequest:
     settings: TranscriptionSettings
     budget: SheetBudget
     page_layout: PageLayout | None
+    reading_choice: ReadingChoice | None = None
 
     def __post_init__(self) -> None:
         """Check that the page number is counted from 1."""
