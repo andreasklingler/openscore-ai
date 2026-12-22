@@ -472,6 +472,19 @@
         "additionalProperties": false,
         "description": "The user's decision on one open issue.\n\nOnly the issue id is sent, never a fix: accepting applies the server's own issue.",
         "properties": {
+          "fix_index": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Left out to accept `fix_description`; else one of the other fixes, from 1.",
+            "title": "Fix Index"
+          },
           "issue_id": {
             "maxLength": 500,
             "minLength": 1,
@@ -545,6 +558,20 @@
           "message": {
             "title": "Message",
             "type": "string"
+          },
+          "other_fix_descriptions": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Other Fix Descriptions"
           },
           "page_number": {
             "anyOf": [

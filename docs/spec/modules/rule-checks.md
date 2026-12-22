@@ -52,6 +52,7 @@ classDiagram
         position?
         message
         suggested_action?
+        other_fixes
     }
     class SuggestedFix {
         description
@@ -72,9 +73,10 @@ classDiagram
 | `page_number`, `position` | where to show it; `position` is a `ScorePosition` from the timed events; `None` where it doesn't apply |
 | `message` | English text for the user; never contains AI output verbatim |
 | `suggested_action` | `SuggestedFix`, `RetryPage` or `None`, matched with `assert_never` |
-| `ScoreEdit` | union of `ReplaceEvent`, `RemoveTie`, `SetPrintedKeySignature`, `SetPrintedClef` (with `staff_number`); each names its target `element_id`; a `SetPrinted*` value may be `None` to remove the printed sign |
+| `ScoreEdit` | union of `ReplaceEvent`, `RemoveTie`, `SetPrintedKeySignature`, `SetPrintedClef` (with `staff_number`), `AppendRest` (measure, voice, new rest id, duration), `RemoveEvent`; each names its target `element_id`; a `SetPrinted*` value may be `None` to remove the printed sign |
 | `SuggestedFix.edits` | one or more `ScoreEdit`s, applied together |
-| `ReviewDecision` | `issue_id` and `DecisionKind` (StrEnum: accept, keep) |
+| `other_fixes` | further `SuggestedFix`es to choose from instead of the suggested one, best first |
+| `ReviewDecision` | `issue_id`, `DecisionKind` (StrEnum: accept, keep) and `fix_index` (which offered fix, 0 is the suggested one) |
 
 - `apply_suggested_fix(score, fix) -> Score` applies the edits to a new
   `Score`. If a target id no longer exists it raises `StaleEditError`.
@@ -87,7 +89,7 @@ classDiagram
 | Check | Level | Finding key | Finds | Suggested fix |
 |---|---|---|---|---|
 | `check_low_confidence` | element or measure | `confidence` | a note, rest or measure below `low_confidence_threshold` (0.6) | best alternative reading, if any; else none |
-| `check_measure_duration` | measure | voice number | per voice line: event lengths don't match the time signature in force; an empty voice and a full-measure rest mixed with other events count as mismatches | the one alternative reading that makes it add up, if exactly one does; else none |
+| `check_measure_duration` | measure | voice number | per voice line: event lengths don't match the time signature in force; an empty voice and a full-measure rest mixed with other events count as mismatches | up to three ranked ways to make it add up (see [duration fixes](#duration-fixes)) |
 | `check_tie_target` | element | `tie` | a tie whose next event is a rest, a different pitch, or missing at the end of the voice line | remove the tie |
 | `check_missing_start_signatures` | measure | `time` or `clef` | the first measure prints no time signature or no clef | none |
 | `check_page_break_signatures` | part (target: the page's first measure) | `key`, `clef` (staff 1) or `clef-staffN` | a page's first measure prints a key or clef different from what was in force at the previous page's last measure; nothing is flagged where nothing was in force yet | remove the printed sign, so the earlier one stays in force |
@@ -158,6 +160,35 @@ Added in v2 (WP40), in `domain/score/voice_type.py`:
   check its pitch and the clef." ("Please check its pitch." where no clef is
   in force); with both findings, "This G0 needs 7 ledger
   lines below the staff and is below the usual bass range (C2 to F4). ..."
+
+## Duration fixes
+
+Added with WP80, in `rule_checks/duration_fixes.py`. No AI call is made. The
+candidates for a voice that does not fill its measure:
+
+- an alternative reading of one note or rest;
+- another duration (at most one dot) for one note, chord or rest;
+- for a short voice, rests added at its end (ids `<measure id>-v<voice>-fix<n>`);
+- for a long voice, one rest removed; if nothing else works, notes and rests
+  removed from the end, then rests added.
+
+A tie that would then lead somewhere else is removed by the same fix. Ranking:
+a rhythm another voice of the same measure already has, then the AI's
+alternative, then the element the AI was least sure about, then the smallest
+change. Fixes with the same result count once. The first three are offered.
+
+A voice may be right as it is in these cases. Then nothing is worked out, and
+only the one alternative reading that makes it fit is offered, if exactly one
+does:
+
+- a short first or last bar where all its voices stop at the same point
+  (pickup and its completion);
+- a bar where two or more voices all stop at the same point (split bar);
+- more than half of at least four voices under a time signature do not fit
+  (the time signature is probably misread);
+- a padded measure.
+
+An empty voice gets no fix.
 
 ## Decisions and re-checks
 

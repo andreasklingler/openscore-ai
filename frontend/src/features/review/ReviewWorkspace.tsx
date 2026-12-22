@@ -45,13 +45,13 @@ export function ReviewWorkspace({ job, reviewState }: ReviewWorkspaceProps) {
     reviewState.job_state === 'ready_for_review' &&
     !reviewActions.isPending
 
-  function decideSelectedIssue(kind: DecisionKind): void {
+  function decideSelectedIssue(kind: DecisionKind, fixIndex?: number): void {
     if (selectedIssue === null) {
       return
     }
     const decidedIssueId = selectedIssue.issue_id
     reviewActions.decideIssue(
-      { issueId: decidedIssueId, kind, scoreVersion: reviewState.score_version },
+      { issueId: decidedIssueId, kind, scoreVersion: reviewState.score_version, fixIndex },
       {
         onSuccess: (reviewStateAfter) =>
           selection.selectIssueAfterDecision({
@@ -151,6 +151,7 @@ export function ReviewWorkspace({ job, reviewState }: ReviewWorkspaceProps) {
                 issue={selectedIssue}
                 isDisabled={!isReadyForDecisions}
                 onAccept={() => decideSelectedIssue('accept')}
+                onAcceptOtherFix={(fixIndex) => decideSelectedIssue('accept', fixIndex)}
                 onKeep={() => decideSelectedIssue('keep')}
                 onRetryPage={retryPage}
               />

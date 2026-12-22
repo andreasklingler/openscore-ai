@@ -490,8 +490,8 @@ def _build_decision_to_save(
 def _accept_to_save(
     *, issue_decision: IssueDecision, issue: ReviewIssue, score: Score
 ) -> _DecisionToSave:
-    """Apply the issue's suggested fix and record exactly the edits that were applied."""
-    fix = suggested_fix_to_accept(issue)
+    """Apply the chosen fix and record exactly the edits that were applied."""
+    fix = suggested_fix_to_accept(issue, fix_index=issue_decision.decision.fix_index)
     try:
         fixed_score = apply_suggested_fix(score=score, fix=fix)
     except StaleEditError as error:
