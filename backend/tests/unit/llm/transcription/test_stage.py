@@ -37,6 +37,7 @@ from app.llm.transcription.voiced_output_schema import (
     VOICED_SCHEMA_VERSION,
     voiced_page_json_schema,
 )
+from tests.unit.llm.transcription.sample_marked_outputs import sample_marked_staff_page_output
 from tests.unit.llm.transcription.sample_voiced_outputs import sample_one_note_voiced_page
 
 pytestmark = pytest.mark.anyio
@@ -402,3 +403,21 @@ async def test_provenance_records_how_long_the_successful_call_took(
     stored = await run_transcription_stage(request=request, client=client)
 
     assert stored.provenance.call_duration_seconds == 12.5
+
+
+async def test_a_reading_with_marks_the_score_model_rejects_is_invalid_output(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        "app.llm.transcription.stage.require_marked_output_converts",
+        ScoreModelRejectsFirstOutput(),
+    )
+    answer = LlmResponse(
+        output_text=json.dumps(sample_marked_staff_page_output(measures=[])), usage=USAGE
+    )
+    client = ScriptedLlmClient(outcomes=[answer])
+    settings = replace(stage_settings(max_attempts=1), read_marks=True)
+    request = page_request(budget=roomy_budget(), settings=settings)
+
+    with pytest.raises(InvalidLlmOutputError, match="score model"):
+        await run_transcription_stage(request=request, client=client)

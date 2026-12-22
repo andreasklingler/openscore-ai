@@ -56,7 +56,7 @@ simplifications 2 and 3, which change the same code.
 | 96 | **Marks in the export**: MusicXML, PDF, and dynamics as MIDI velocities | 93 |
 | 97 | **Checks for marks**: spanners with both ends, rehearsal marks in order; shown in the review | 95 |
 | 98 | **Evaluation of marks** | 93 |
-| 99 | **Switch marks on** (**run**) | 95 to 98 |
+| 99 | **Switch marks on** (**run**): a setting, off by default, because pitches got worse in the test read | 95 to 98 |
 | 100 | **Tuplets in the model and export** | 99 |
 | 123 | **Reading tuplets** (**run**) | 100 |
 | 101 | **Repeats and endings in the model and export**; MIDI plays them out | 99 |

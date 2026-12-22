@@ -32,6 +32,7 @@ from app.domain.score.provenance import BoundingBox, NoteReading
 from app.domain.score.score import Part, Score
 from app.domain.score.signatures import Clef, KeySignature
 from app.domain.score.staff_position import pitch_at_staff_position, staff_position
+from app.domain.score.views.clef_in_force import measure_clefs
 from app.domain.score.views.effective_signatures import effective_signatures
 from app.domain.score.views.timed_events import TimedEvent, timed_events
 from app.imaging.note_heads import PixelBox, measured_staff_position, staff_of_box
@@ -227,10 +228,15 @@ def _notes_to_measure(part: Part) -> Iterator[_NoteToMeasure]:
     for voice_line in timed_events(part):
         for voice_in_measure in voice_line.measures:
             signatures = signatures_per_measure[voice_in_measure.measure_index]
-            clef = signatures.clef_on_staff(voice_in_measure.staff_number)
-            if clef is None:
-                continue
+            clefs = measure_clefs(
+                measure=part.measures[voice_in_measure.measure_index],
+                staff_number=voice_in_measure.staff_number,
+                starting_clef=signatures.clef_on_staff(voice_in_measure.staff_number),
+            )
             for timed_event in voice_in_measure.events:
+                clef = clefs.clef_at(timed_event.position.offset)
+                if clef is None:
+                    continue
                 for note in _notes_with_their_own_box(timed_event.event):
                     yield _NoteToMeasure(
                         timed_note=timed_event,

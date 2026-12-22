@@ -286,12 +286,14 @@ classDiagram
   [mapping per system](../roadmap/v3-work-packages.md#design-decisions-for-v3)
   uses them.
 
-### Output schema version 5: marks (not live)
+### Output schema version 5: marks
 
 `MarkedPageOutput` (`llm/transcription/marked_output_schema.py`) is version 4
-plus the marks, asked with prompt `transcription/v5`. The app does not read
-with it yet: package 95 converts it into the score and package 99 switches it
-on.
+plus the marks, asked with prompt `transcription/v5`. The app reads with it
+only with `OPENSCORE_TRANSCRIPTION_READ_MARKS=true` (WP99). It is off by
+default, because asking for the marks in the same call made the pitches less
+accurate. `llm/transcription/reading_format.py` holds what differs between the
+two formats; a stored answer is found again only under the same setting.
 
 | Field | Type and rule |
 |---|---|
@@ -431,13 +433,14 @@ A page retry also finds results stored before the choice was sent.
 
 ## What is stored
 
-`StoredTranscription`: the validated `VoicedPageOutput`, its schema
+`StoredTranscription`: the validated `PageReading` (a `VoicedPageOutput`, or a
+`MarkedPageOutput` when marks are read), its schema
 version and the `LlmCallProvenance`, under a `TranscriptionCacheKey` (image
 hash, provider, model, temperature, prompt version, schema version, reasoning
 effort, layout hint hash). We store
 the AI output, not our converted page, so a bug fix in the conversion never
 needs a new paid call. Storage keeps the output as JSON text; the transcription
-service reads it back with `VoicedPageOutput.model_validate_json`, so
+service reads it back with the model its schema version names, so
 `storage/` never imports `llm/`.
 
 - `TranscriptionCacheKey` and `TranscriptionRecord` (key, output JSON text, call
