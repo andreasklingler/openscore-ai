@@ -43,9 +43,17 @@ The [score model](../modules/score-model.md) already has most of this.
   `Voice.staff_number` and per-staff clefs exist since v1. The layout marks
   staves joined by a brace as one group. A brace alone is not enough:
   Andreas's handwritten choir scores also brace voice staves (a two-staff
-  closed score S/A + T/B). A brace group becomes one keyboard part only with
-  evidence: a keyboard label (`Klavier`, `Piano`, `Pno.`, `Orgel`, `Organ`, `Org.`), the survey marking the group's staves as an instrument rather than voices, or the user's choice. Otherwise its staves stay separate parts, and
-  shared staves among them are split as usual.
+  closed score S/A + T/B). A brace group becomes one instrument part only
+  with evidence:
+  - a printed label on any staff of the group that names an instrument
+    (the label table of v2 package 54, for example `Klavier`, `Pno.`,
+    `Orgel`), read on the page;
+  - or the user's choice in the confirm step, which survey package 61
+    pre-fills from the survey (a group whose performers are all
+    `instrument` is offered as one part; any `voice` keeps them separate).
+
+  Otherwise its staves stay separate parts, and shared staves among them
+  are split as usual.
 - **Chords.** `Chord` as a new event type holding `Note`s, each with its own
   id, provenance and tie (already planned).
 - **Parts left out of a system.** v2 assembly already fills the missing
@@ -84,12 +92,14 @@ The [score model](../modules/score-model.md) already has most of this.
 ## Evaluation and exit criteria
 
 - Answer keys: two choir pieces in closed score (SA and TB staves), one of
-  them with piano or organ. MuseScore writes a shared staff as one part with
+  them with piano or organ, and one handwritten choir score whose voice
+  staves are joined by a curly brace. MuseScore writes a shared staff as one part with
   two voices; comparison is per voice line (part and voice number), so it
   works the same whether our score splits the staff or keeps it joint.
 - Exit (proposal): `event_error_rate` per line on shared staves no more than
   3 percentage points above that of single-voice staves on the same sheets;
-  keyboard parts within 10 points of choir lines (chords are harder).
+  keyboard parts within 10 points of choir lines (chords are harder); no
+  braced voice staves merged into one instrument part.
 - Assumptions tested: A5, A13.
 
 ## Open
