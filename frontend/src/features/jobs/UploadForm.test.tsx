@@ -32,6 +32,27 @@ describe('UploadForm', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
+  it.each([
+    ['ticked by default', false, 'true'],
+    ['unticked', true, 'false'],
+  ])('asks to check the parts first when %s', async (_name, unticks, sent) => {
+    const fakeFetch = stubFetchWithResponses([{ status: 201, body: sampleJob() }])
+    const user = userEvent.setup()
+    renderWithQueryClient(<UploadForm />)
+
+    await user.upload(screen.getByLabelText('PDF of a music sheet'), SAMPLE_PDF)
+    if (unticks) {
+      await user.click(screen.getByLabelText('Check title and parts before reading'))
+    }
+    await user.click(screen.getByRole('button', { name: 'Upload' }))
+
+    await waitFor(() => {
+      expect(fakeFetch).toHaveBeenCalled()
+    })
+    const sentForm = await fakeFetch.mock.calls[0]?.[0].formData()
+    expect(sentForm?.get('check_parts_first')).toBe(sent)
+  })
+
   it('shows the message of a rejected upload', async () => {
     const rejectionBody = {
       error: { code: 'invalid_upload', message: 'The PDF has too many pages.' },

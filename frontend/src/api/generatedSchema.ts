@@ -376,6 +376,8 @@ export interface components {
              */
             created_at: string;
             failure_reason: components["schemas"]["JobFailureReason"] | null;
+            /** Has Reading Choice */
+            has_reading_choice: boolean;
             /**
              * Id
              * Format: uuid
@@ -586,6 +588,8 @@ export interface components {
             /** Has Lyrics */
             has_lyrics: boolean;
             lyrics_language: components["schemas"]["LyricsLanguage"] | null;
+            /** Page Number */
+            page_number: number;
             /** Staves */
             staves: components["schemas"]["SurveyStaffResponse"][];
             /** Title */

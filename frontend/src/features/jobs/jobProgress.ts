@@ -12,8 +12,14 @@ const IN_PROGRESS_JOB_STATES: ReadonlySet<JobState> = new Set<JobState>([
 /** Page statuses after which the worker is done with a page. */
 const FINISHED_PAGE_STATUSES: ReadonlySet<PageStatus> = new Set<PageStatus>(['ok', 'failed'])
 
+/** The state the job is shown in: a confirmed job no longer waits for the user. */
+export function shownJobState(job: JobResponse): JobState {
+  const isConfirmed = job.state === 'awaiting_choice' && job.has_reading_choice
+  return isConfirmed ? 'uploaded' : job.state
+}
+
 export function isJobInProgress(job: JobResponse): boolean {
-  return IN_PROGRESS_JOB_STATES.has(job.state)
+  return IN_PROGRESS_JOB_STATES.has(shownJobState(job))
 }
 
 export function isAnyJobInProgress(jobs: readonly JobResponse[]): boolean {

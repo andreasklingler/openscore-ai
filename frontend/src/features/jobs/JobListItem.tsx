@@ -1,6 +1,7 @@
 import type { JobResponse } from '../../api/apiClient.ts'
 import { DeleteJob } from './DeleteJob.tsx'
 import { isJobDeletable } from './jobDeletion.ts'
+import { shownJobState } from './jobProgress.ts'
 import { describeAiCost } from './jobAiCostText.ts'
 import { describeUploadDetails } from './jobCardText.ts'
 import { JOB_FAILURE_REASON_LABELS } from './jobLabels.ts'
@@ -26,7 +27,7 @@ export function JobListItem({ job }: JobListItemProps) {
           <span className={styles.fileName}>{job.upload_file_name}</span>
           <span className={styles.details}>{describeUploadDetails(job)}</span>
         </div>
-        <StatusBadge jobState={job.state} />
+        <StatusBadge jobState={shownJobState(job)} />
       </div>
       {job.failure_reason === null ? (
         <JobDetails job={job} />

@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
 import { sampleJob, samplePage } from '../../testing/sampleJobs.ts'
-import { isAnyJobInProgress, isJobInProgress, summarizePageProgress } from './jobProgress.ts'
+import {
+  isAnyJobInProgress,
+  isJobInProgress,
+  shownJobState,
+  summarizePageProgress,
+} from './jobProgress.ts'
 
 describe('isJobInProgress', () => {
   it('is true while the worker reads the pages', () => {
@@ -58,5 +63,17 @@ describe('summarizePageProgress', () => {
     const job = sampleJob({ state: 'preparing', page_count: null, pages: [] })
 
     expect(summarizePageProgress(job)).toBeNull()
+  })
+})
+
+describe('a job waiting for its parts to be checked', () => {
+  it('waits for the user until confirmed, then counts as waiting to start', () => {
+    const waiting = sampleJob({ state: 'awaiting_choice' })
+    const confirmed = sampleJob({ state: 'awaiting_choice', has_reading_choice: true })
+
+    expect(isJobInProgress(waiting)).toBe(false)
+    expect(shownJobState(waiting)).toBe('awaiting_choice')
+    expect(isJobInProgress(confirmed)).toBe(true)
+    expect(shownJobState(confirmed)).toBe('uploaded')
   })
 })

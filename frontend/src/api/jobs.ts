@@ -20,9 +20,12 @@ function formDataWithUpload({ file, check_parts_first }: UploadForm): FormData {
 }
 
 /** Upload a PDF and return the job the backend created for it. */
-export async function uploadPdf(pdfFile: File): Promise<JobResponse> {
+export async function uploadPdf(
+  pdfFile: File,
+  { checkPartsFirst = false }: { checkPartsFirst?: boolean } = {},
+): Promise<JobResponse> {
   const { data, error } = await apiClient.POST('/api/v1/jobs', {
-    body: { file: pdfFile, check_parts_first: false },
+    body: { file: pdfFile, check_parts_first: checkPartsFirst },
     bodySerializer: formDataWithUpload,
   })
   if (error !== undefined) {
