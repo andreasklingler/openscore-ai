@@ -100,6 +100,8 @@ Comparing a transcribed score with its answer key, for the evaluation.
 | Module | What it does |
 |---|---|
 | [mark_comparison.py](../../backend/app/domain/comparison/mark_comparison.py) | Count the dynamics, slurs and other marks the AI found, against an answer key. |
+| [flags.py](../../backend/app/domain/comparison/flags.py) | Count how many wrong notes the review flags and how many flags are false. |
+| [flagged_elements.py](../../backend/app/domain/comparison/flagged_elements.py) | Find the notes and rests that review issues point at. |
 | [part_mapping_comparison.py](../../backend/app/domain/comparison/part_mapping_comparison.py) | Check, system by system, that the AI gave each staff to the right part. |
 | [score_comparison.py](../../backend/app/domain/comparison/score_comparison.py) | Compare a transcribed score with its answer key, for the evaluation of the AI reader. |
 | [sequence_alignment.py](../../backend/app/domain/comparison/sequence_alignment.py) | Align two sequences with an edit distance, for comparing a transcription with its answer key. |
@@ -213,6 +215,7 @@ Evaluation: measure how well the AI reads sheets whose correct transcription is 
 | [evaluation_set.py](../../backend/app/evaluation/evaluation_set.py) | The evaluation set on disk: one folder per sheet, plus the folder the reports go to. |
 | [reading_cost.py](../../backend/app/evaluation/reading_cost.py) | Reading time and cost per page, from the AI answers a sheet was read with. |
 | [run_evaluation.py](../../backend/app/evaluation/run_evaluation.py) | Command-line evaluation run: `python -m app.evaluation.run_evaluation` from `backend/`. |
+| [repeated_reads.py](../../backend/app/evaluation/repeated_reads.py) | Store several reads of one setup apart and say how much they differ. |
 | [sheet_evaluation.py](../../backend/app/evaluation/sheet_evaluation.py) | Evaluate one sheet: read it with the app's own code and compare it with its answer key. |
 
 ## [app/exporters](../../backend/app/exporters)
@@ -296,15 +299,19 @@ The transcription stage: one page image in, validated AI output for that page ou
 | Module | What it does |
 |---|---|
 | [marked_page_conversion.py](../../backend/app/llm/transcription/marked_page_conversion.py) | Turn the AI output with marks into a page. |
-| [marked_output_schema.py](../../backend/app/llm/transcription/marked_output_schema.py) | What the AI returns for one page with its marks: schema version 5. |
+| [marked_output_schema.py](../../backend/app/llm/transcription/marked_output_schema.py) | A page of notes with its marks: schema version 5, put together from two AI answers. |
 | [measure_column_layout.py](../../backend/app/llm/transcription/measure_column_layout.py) | Lay out the staves of one page in measure columns: the part every output schema shares. |
-| [marked_request.py](../../backend/app/llm/transcription/marked_request.py) | Build the AI call that also reads the marks: prompt v5 and schema 5. |
+| [marks_merge.py](../../backend/app/llm/transcription/marks_merge.py) | Put the marks of the second call on the notes of the first. |
+| [marks_output_schema.py](../../backend/app/llm/transcription/marks_output_schema.py) | What the AI returns when it adds the marks to read notes. |
+| [marks_request.py](../../backend/app/llm/transcription/marks_request.py) | Build the marks call: prompt marks/v1 and the list of notes. |
+| [marks_stage.py](../../backend/app/llm/transcription/marks_stage.py) | The marks call of one page, with retries and the token budget. |
+| [marks_stored_results.py](../../backend/app/llm/transcription/marks_stored_results.py) | Store marks answers and find them again. |
 | [output_schema.py](../../backend/app/llm/transcription/output_schema.py) | What the AI returns for one measure: its signatures, clef, notes and rests. |
 | [page_conversion.py](../../backend/app/llm/transcription/page_conversion.py) | Turn the AI's measures, notes and rests into those of the score model. |
 | [page_layout_hint.py](../../backend/app/llm/transcription/page_layout_hint.py) | The layout hint: what the prompt tells the AI about the systems and staves on the page. |
 | [page_request.py](../../backend/app/llm/transcription/page_request.py) | What the transcription stage needs to read one page, shared with the request builder. |
 | [reading_choice_hint.py](../../backend/app/llm/transcription/reading_choice_hint.py) | The reading choice in the prompt: who is on which staff, and which staves not to read. |
-| [reading_format.py](../../backend/app/llm/transcription/reading_format.py) | The two reading formats, notes only or with marks, and what differs between them. |
+| [reading_format.py](../../backend/app/llm/transcription/reading_format.py) | The two kinds of reading, notes only or with marks, as later steps take them. |
 | [settings.py](../../backend/app/llm/transcription/settings.py) | The settings the transcription stage reads, taken from `AppSettings`. |
 | [staff_output_schema.py](../../backend/app/llm/transcription/staff_output_schema.py) | The parts of the page schema about staves: where each stands and what is printed with it. |
 | [stage.py](../../backend/app/llm/transcription/stage.py) | The transcription stage: read one page image with the AI, with retries and a token budget. |
@@ -329,6 +336,7 @@ Use cases: orchestrate domain logic, storage and other adapters.
 | [page_layout_finding.py](../../backend/app/services/page_layout_finding.py) | Finds the layout of a prepared page image, so the page can be read with a layout hint. |
 | [page_preparation.py](../../backend/app/services/page_preparation.py) | Page preparation: turn an uploaded PDF into one grayscale page image per page. |
 | [page_retry.py](../../backend/app/services/page_retry.py) | Page retry in the worker: read one failed page again and save the score as a new version. |
+| [page_marks.py](../../backend/app/services/page_marks.py) | Read and keep the marks of pages whose notes were read. |
 | [parallel_page_reading.py](../../backend/app/services/parallel_page_reading.py) | Reading several pages of one sheet at once: who may read when, and what ends the reading. |
 | [reading_choice_service.py](../../backend/app/services/reading_choice_service.py) | The confirm step's use cases: show what the sheet survey found and store the user's answer. |
 | [review_service.py](../../backend/app/services/review_service.py) | Review use cases of the API: review state, decisions, page retry, finishing, files. |
@@ -336,6 +344,7 @@ Use cases: orchestrate domain logic, storage and other adapters.
 | [sheet_survey.py](../../backend/app/services/sheet_survey.py) | The sheet survey service: survey one page, reusing the stored answer when there is one. |
 | [sheet_survey_step.py](../../backend/app/services/sheet_survey_step.py) | The worker's survey step: a first look at a sheet before its pages are read. |
 | [sheet_transcription.py](../../backend/app/services/sheet_transcription.py) | The transcription service: read every page of one sheet, reusing stored AI results. |
+| [page_note_head_check.py](../../backend/app/services/page_note_head_check.py) | Run the note head check on page images held in memory, for the evaluation. |
 | [worker.py](../../backend/app/services/worker.py) | The job worker: claims work from the database and runs the pipeline on it. |
 
 ## [app/storage](../../backend/app/storage)

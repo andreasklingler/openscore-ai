@@ -11,6 +11,7 @@ import {
   formProblem,
   requestFromForm,
   type StaffFields,
+  stavesWithChange,
 } from './readingChoiceForm.ts'
 import { StaffFieldset } from './StaffFieldset.tsx'
 import { useConfirmChoice } from './useConfirmData.ts'
@@ -35,10 +36,7 @@ export function ChoiceFormView({ jobId, survey }: ChoiceFormViewProps) {
   const problem = formProblem(form)
 
   function changeStaff(changed: StaffFields) {
-    const staves = form.staves.map((staff) =>
-      staff.staffNumber === changed.staffNumber ? changed : staff,
-    )
-    setForm({ ...form, staves })
+    setForm({ ...form, staves: stavesWithChange({ staves: form.staves, changed }) })
   }
 
   function changeLyricsLanguage(value: string) {

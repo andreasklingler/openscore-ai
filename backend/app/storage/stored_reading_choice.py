@@ -32,6 +32,8 @@ class StoredReadingStaffChoice(StoredModel):
     performers: tuple[StoredPerformerChoice, ...]
     sharing: StaffSharing | None
     is_skipped: bool
+    is_joined_to_staff_above: bool | None = None
+    """Missing in choices stored before staves could be joined."""
 
 
 class StoredReadingChoice(StoredModel):
@@ -83,6 +85,7 @@ def _stored_staff(staff: ReadingStaffChoice) -> StoredReadingStaffChoice:
         ),
         sharing=staff.sharing,
         is_skipped=staff.is_skipped,
+        is_joined_to_staff_above=staff.is_joined_to_staff_above,
     )
 
 
@@ -99,4 +102,5 @@ def _staff(stored: StoredReadingStaffChoice) -> ReadingStaffChoice:
         ),
         sharing=stored.sharing,
         is_skipped=stored.is_skipped,
+        is_joined_to_staff_above=stored.is_joined_to_staff_above,
     )

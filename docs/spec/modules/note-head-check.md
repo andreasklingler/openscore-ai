@@ -92,16 +92,12 @@ rule check settings in `ReviewCheckSettings`.
 
 - The AI's boxes are rough, so false flags are the main risk. The thresholds
   are first guesses from the first test sheets (bar 13 of test set 1 measures
-  0.05, the AI read -1). They are tuned on the evaluation set with a measure of
-  their own, not `flagged_issue_count` (which counts rule check issues per
-  sheet). Per aligned note pair of the evaluation comparison, a flagged note is
-  a **hit** when its pitch differs from the answer key and a **false flag**
-  when it matches; a note that differs and is not flagged is a **miss**. For
-  each threshold pair the runner reports hits, false flags and misses, and the
-  pair with the most hits at a false-flag share below one in five is chosen.
-  This needs the evaluation runner (`evaluation/run_evaluation.py`, not built
-  yet) to run this layer and keep per-note flags; it is added there, and
-  `evaluation.md` names the measure.
+  0.05, the AI read -1). They are tuned on the evaluation set with the
+  [flag score](evaluation.md#flag-score) of the note head check, not with
+  `flagged_issue_count` (which counts rule check issues per sheet). A flagged
+  note that is wrong is a hit, a flagged note that is right is a false flag.
+  Each threshold pair is one evaluation run, and the pair with the most hits at
+  a false-flag share below one in five is chosen.
 - Box precision on real readings is not measured yet; if boxes often miss the
   head, the layer finds nothing rather than wrong things.
 - Chord notes are measured one by one. Chord notes that share their box with

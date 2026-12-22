@@ -7,7 +7,8 @@ value `unset` leaves the effort or the temperature out of the call, as an empty 
 Reads every sheet of the evaluation set (`OPENSCORE_EVALUATION_DIRECTORY`) with the app's own
 reading code and settings, compares it with its answer key, prints a table and writes the
 report to `results/` in the evaluation folder (docs/spec/modules/evaluation.md). It uses the
-app database, so stored AI results are reused and a repeated run costs nothing.
+app database, so stored AI results are reused and a repeated run costs nothing. `--reads N`
+reads the set N times and says how much the reads differ (see `repeated_reads`).
 
 Not run in CI: it needs the real sheets and pays for new AI calls. An unexpected error in one
 sheet stops the whole run with a traceback: it is a developer command, and a run with a broken
@@ -37,19 +38,24 @@ from app.core.logging_setup import configure_logging
 from app.evaluation.evaluation_report import (
     EvaluationReport,
     EvaluationRunInfo,
+    EvaluationTotals,
     evaluation_report_from_outcomes,
     report_file_name,
     report_table_text,
 )
 from app.evaluation.evaluation_set import RESULTS_FOLDER_NAME, find_evaluation_sheets
+from app.evaluation.repeated_reads import (
+    FIRST_READ_NUMBER,
+    read_database_url,
+    reads_summary_text,
+)
 from app.evaluation.sheet_evaluation import SheetEvaluator, SheetOutcome, SkippedSheet
 from app.llm.client import LlmClient, ReasoningEffort
 from app.llm.providers.unconfigured_client import create_llm_client_or_stand_in
 from app.llm.reasoning_effort import reasoning_effort_from_setting
-from app.llm.transcription.reading_format import (
-    prompt_version_of_new_reading,
-    schema_version_of_new_reading,
-)
+from app.llm.transcription.marks_request import prompt_version_with_marks
+from app.llm.transcription.voiced_output_schema import VOICED_SCHEMA_VERSION
+from app.llm.transcription.voiced_request import VOICED_PROMPT_VERSION
 from app.services.sheet_transcription import SheetTranscriptionService
 from app.storage.database import (
     create_database_engine,
@@ -77,6 +83,16 @@ REASONING_EFFORT_SETTING = "transcription_reasoning_effort"
 TEMPERATURE_SETTING = "transcription_temperature"
 OVERRIDDEN_SETTINGS = (MODEL_SETTING, REASONING_EFFORT_SETTING, TEMPERATURE_SETTING)
 """The `AppSettings` fields the command line can replace."""
+MAXIMUM_READ_COUNT = 10
+"""Every read pays for its own AI calls, so the number is bounded."""
+
+
+class ReadCount(BaseModel):
+    """How often the set is read, from the command line."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    reads: int = Field(default=1, ge=1, le=MAXIMUM_READ_COUNT)
 
 
 class SetupOverrides(BaseModel):
@@ -105,12 +121,14 @@ class EvaluationDependencies:
     Attributes:
         settings: The app settings: transcription, rule checks, page rendering, sheet budget.
         llm_client: Reads the pages that have no stored result.
-        session_factory: Opens sessions on the app database, where AI results are stored.
+        session_factory: Opens sessions on the database where this read's AI results are stored.
+        read_number: Which read of a repeated run this is, counted from 1.
     """
 
     settings: AppSettings
     llm_client: LlmClient
     session_factory: sessionmaker[Session]
+    read_number: int = FIRST_READ_NUMBER
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -157,15 +175,18 @@ async def run_evaluation(
         started_at=started_at,
         provider=dependencies.llm_client.provider,
         model=settings.transcription_model,
-        prompt_version=prompt_version_of_new_reading(
-            reading_choice=None, read_marks=settings.transcription_read_marks
+        prompt_version=(
+            prompt_version_with_marks(reading_choice=None)
+            if settings.transcription_read_marks
+            else VOICED_PROMPT_VERSION
         ),
-        schema_version=schema_version_of_new_reading(read_marks=settings.transcription_read_marks),
+        schema_version=VOICED_SCHEMA_VERSION,
         reasoning_effort=reasoning_effort_from_setting(
             setting=settings.transcription_reasoning_effort
         ),
         temperature=settings.transcription_temperature,
         model_price=settings.llm_model_prices.get(settings.transcription_model),
+        read_number=dependencies.read_number,
     )
     report = evaluation_report_from_outcomes(run=run_info, outcomes=outcomes)
     report_path = _write_report(report=report, evaluation_directory=evaluation_directory)
@@ -193,6 +214,24 @@ def require_evaluation_directory(settings: AppSettings) -> Path:
 
 def setup_overrides_from_arguments(arguments: Sequence[str]) -> SetupOverrides:
     """Read the setup overrides from the command line; stop with a message if one is invalid."""
+    parsed_arguments = _parsed_arguments(arguments)
+    del parsed_arguments["reads"]
+    try:
+        return SetupOverrides.model_validate(parsed_arguments)
+    except ValidationError as error:
+        raise SystemExit(f"Invalid setup on the command line: {error}") from None
+
+
+def read_count_from_arguments(arguments: Sequence[str]) -> int:
+    """Read how often the set is read; stop with a message if the number is invalid."""
+    try:
+        read_count = ReadCount.model_validate({"reads": _parsed_arguments(arguments)["reads"]})
+    except ValidationError as error:
+        raise SystemExit(f"Invalid number of reads on the command line: {error}") from None
+    return read_count.reads
+
+
+def _parsed_arguments(arguments: Sequence[str]) -> dict[str, str | None]:
     parser = argparse.ArgumentParser(
         prog="python -m app.evaluation.run_evaluation",
         description="Read the evaluation set and compare it with its answer keys.",
@@ -206,11 +245,10 @@ def setup_overrides_from_arguments(arguments: Sequence[str]) -> SetupOverrides:
     parser.add_argument(
         "--temperature", help="the sampling temperature; unset leaves it out of the call"
     )
-    parsed_arguments = parser.parse_args(arguments)
-    try:
-        return SetupOverrides.model_validate(vars(parsed_arguments))
-    except ValidationError as error:
-        raise SystemExit(f"Invalid setup on the command line: {error}") from None
+    parser.add_argument(
+        "--reads", default="1", help="how often the set is read; each new read pays its AI calls"
+    )
+    return vars(parser.parse_args(arguments))
 
 
 def settings_with_overrides(*, settings: AppSettings, overrides: SetupOverrides) -> AppSettings:
@@ -239,25 +277,25 @@ def _none_if_unset[OverrideValue: str | float](
     return value
 
 
-def main(arguments: Sequence[str] = ()) -> None:
-    """Run the evaluation with the app settings, print the table and say where the report is.
-
-    Args:
-        arguments: The command-line arguments after the program name; none keeps every setting.
-    """
-    overrides = setup_overrides_from_arguments(arguments)
-    settings = settings_with_overrides(settings=load_settings(), overrides=overrides)
-    configure_logging(settings=settings)
-    evaluation_directory = require_evaluation_directory(settings)
-    upgrade_database_to_latest(settings.database_url)
-    engine = create_database_engine(settings.database_url)
+def run_one_read(
+    *, settings: AppSettings, evaluation_directory: Path, read_number: int
+) -> EvaluationRunResult:
+    """Evaluate the set once, with the database that stores this read's AI results."""
+    database_url = settings.database_url
+    if read_number > FIRST_READ_NUMBER:
+        database_url = read_database_url(
+            evaluation_directory=evaluation_directory, read_number=read_number
+        )
+    upgrade_database_to_latest(database_url)
+    engine = create_database_engine(database_url)
     dependencies = EvaluationDependencies(
         settings=settings,
         llm_client=create_llm_client_or_stand_in(settings=settings),
         session_factory=create_session_factory(engine),
+        read_number=read_number,
     )
     try:
-        run_result = asyncio.run(
+        return asyncio.run(
             run_evaluation(
                 dependencies=dependencies,
                 evaluation_directory=evaluation_directory,
@@ -266,9 +304,32 @@ def main(arguments: Sequence[str] = ()) -> None:
         )
     finally:
         engine.dispose()
-    # The table is the command's output, not a log line, so it goes to stdout on purpose.
-    sys.stdout.write(report_table_text(run_result.report))
-    sys.stdout.write(f"Report written to {run_result.report_path}\n")
+
+
+def main(arguments: Sequence[str] = ()) -> None:
+    """Run the evaluation with the app settings, print the table and say where the report is.
+
+    Args:
+        arguments: The command-line arguments after the program name; none keeps every setting.
+    """
+    overrides = setup_overrides_from_arguments(arguments)
+    read_count = read_count_from_arguments(arguments)
+    settings = settings_with_overrides(settings=load_settings(), overrides=overrides)
+    configure_logging(settings=settings)
+    evaluation_directory = require_evaluation_directory(settings)
+    totals_per_read: list[EvaluationTotals] = []
+    for read_number in range(FIRST_READ_NUMBER, read_count + 1):
+        run_result = run_one_read(
+            settings=settings,
+            evaluation_directory=evaluation_directory,
+            read_number=read_number,
+        )
+        totals_per_read.append(run_result.report.totals)
+        # The table is the command's output, not a log line, so it goes to stdout on purpose.
+        sys.stdout.write(report_table_text(run_result.report))
+        sys.stdout.write(f"Report written to {run_result.report_path}\n")
+    if read_count > 1:
+        sys.stdout.write(reads_summary_text(totals_per_read))
 
 
 if __name__ == "__main__":

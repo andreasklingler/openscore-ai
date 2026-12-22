@@ -50,9 +50,9 @@ The [score model](../modules/score-model.md) already has most of this.
     extends for printed labels, with German and English abbreviations, for example `Klavier`,
     `Pno.`, `Orgel`), read on the page;
   - or the user's choice in the confirm step, which survey package 61
-    pre-fills: one part when the survey's `printed_label` names an
-    instrument (through the same table) or the survey's
-    performers for the group are all `instrument`, else separate parts.
+    pre-fills: one part when the survey's `printed_label` (through the same
+    table) and performers name one instrument that a single player reads on
+    several staves (piano, organ, harpsichord, harp), else separate parts.
 
   Otherwise its staves stay separate parts, and shared staves among them
   are split as usual.

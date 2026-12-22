@@ -552,6 +552,8 @@ export interface components {
          * @description The user's answer for one staff.
          */
         StaffChoiceRequest: {
+            /** Is Joined To Staff Above */
+            is_joined_to_staff_above?: boolean | null;
             /**
              * Is Skipped
              * @default false
@@ -610,6 +612,8 @@ export interface components {
         SurveyStaffResponse: {
             /** Confidence */
             confidence: number;
+            /** Is Joined To Staff Above */
+            is_joined_to_staff_above: boolean;
             /** Performers */
             performers: components["schemas"]["SurveyPerformerResponse"][];
             /** Printed Label */

@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -27,21 +27,23 @@ const SURVEY: SurveyResponse = {
         { performer_kind: 'voice', voice_type: 'alto', instrument: null },
       ],
       confidence: 0.9,
+      is_joined_to_staff_above: false,
     },
     {
       staff_number: 2,
       printed_label: null,
       performers: [{ performer_kind: 'unknown', voice_type: null, instrument: null }],
       confidence: 0.2,
+      is_joined_to_staff_above: false,
     },
   ],
 }
 
-function renderConfirmPage() {
+function renderConfirmPage(survey: unknown = SURVEY) {
   const waitingJob = sampleJob({ id: 'job-1', state: 'awaiting_choice' })
   const { fakeFetch } = stubFetchByPath({
     [JOB_PATH]: { status: 200, body: waitingJob },
-    [`${JOB_PATH}/survey`]: { status: 200, body: SURVEY },
+    [`${JOB_PATH}/survey`]: { status: 200, body: survey },
     [`${JOB_PATH}/reading-choice`]: { status: 200, body: waitingJob },
   })
   renderWithQueryClient(<ConfirmPage jobId="job-1" />)
@@ -159,5 +161,69 @@ describe('confirm path', () => {
   it('names the job and reads it back', () => {
     expect(jobIdFromConfirmPath(confirmPathOfJob('a b'))).toBe('a b')
     expect(jobIdFromConfirmPath('/jobs/a/review')).toBeNull()
+  })
+
+  it('sends two staves of one instrument as joined', async () => {
+    vi.spyOn(window.location, 'assign').mockImplementation(() => undefined)
+    const fakeFetch = renderConfirmPage()
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: 'Remove lower voice' }))
+    await user.click(screen.getByLabelText('Same instrument as the staff above (piano, organ)'))
+    await user.click(screen.getByRole('button', { name: 'Start reading' }))
+
+    await waitFor(async () => {
+      expect(await sentChoice(fakeFetch)).toMatchObject({
+        staves: [{ is_joined_to_staff_above: false }, { is_joined_to_staff_above: true }],
+      })
+    })
+  })
+
+  it('numbers the default names anew when staves are joined', async () => {
+    const piano = { voice_type: null, instrument: 'piano' }
+    const hand = {
+      printed_label: null,
+      performers: [piano, piano],
+      is_joined_to_staff_above: false,
+    }
+    const staves = [
+      { ...hand, staff_number: 1 },
+      { ...hand, staff_number: 2 },
+    ]
+    renderConfirmPage({ ...SURVEY, staves })
+    const user = userEvent.setup()
+
+    await user.click(
+      await screen.findByLabelText('Same instrument as the staff above (piano, organ)'),
+    )
+
+    expect(screen.queryByDisplayValue('Piano 1')).not.toBeInTheDocument()
+  })
+
+  it('keeps a typed name when another staff is left out', async () => {
+    renderConfirmPage()
+    const user = userEvent.setup()
+
+    const name = await screen.findByLabelText('Part name')
+    await user.clear(name)
+    await user.type(name, 'Organ 2')
+    const firstStaff = within(screen.getByRole('group', { name: /Staff 1/ }))
+    await user.click(firstStaff.getByLabelText('Leave this staff out'))
+
+    expect(screen.getByLabelText('Part name')).toHaveValue('Organ 2')
+  })
+
+  it('does not join a staff to one with two parts', async () => {
+    renderConfirmPage()
+    const user = userEvent.setup()
+
+    await user.click(
+      await screen.findByLabelText('Same instrument as the staff above (piano, organ)'),
+    )
+
+    expect(
+      screen.getByText('A staff with two parts cannot be one instrument with another staff.'),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Start reading' })).toBeDisabled()
   })
 })

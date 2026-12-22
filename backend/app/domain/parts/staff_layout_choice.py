@@ -27,12 +27,15 @@ class StaffChoice:
         keyboard_group: Staves with the same number form one keyboard part; None for a staff
             that belongs to none.
         is_skipped: Whether the staff is left out of the score.
+        is_kept_apart: Whether the user said the staff is not part of an instrument with its
+            neighbours, so its brace does not group it.
     """
 
     staff_number: int
     sharing: StaffSharing | None = None
     keyboard_group: int | None = None
     is_skipped: bool = False
+    is_kept_apart: bool = False
 
     def __post_init__(self) -> None:
         """Check the numbers."""

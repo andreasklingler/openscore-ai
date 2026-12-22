@@ -12,6 +12,7 @@ from app.api.jobs import JobResponse, job_response_from_job_with_pages
 from app.core.config import ModelPrice
 from app.domain.errors import ErrorCode, OpenScoreError
 from app.domain.jobs.job import JobId
+from app.domain.parts.sheet_description import staff_numbers_joined_to_staff_above
 from app.domain.parts.staff_layout_choice import StaffSharing
 from app.domain.score.instrument import Instrument
 from app.domain.score.voice_type import VoiceType
@@ -58,6 +59,8 @@ class SurveyStaffResponse(BaseModel):
     printed_label: str | None
     performers: list[SurveyPerformerResponse]
     confidence: float
+    is_joined_to_staff_above: bool
+    """Whether it looks like one instrument with the staff above."""
 
 
 class SurveyResponse(BaseModel):
@@ -96,6 +99,7 @@ class StaffChoiceRequest(BaseModel):
     ]
     sharing: StaffSharing | None = None
     is_skipped: bool = False
+    is_joined_to_staff_above: bool | None = None
 
 
 class ReadingChoiceRequest(BaseModel):
@@ -151,6 +155,7 @@ def _staff_choice(staff: StaffChoiceRequest) -> ReadingStaffChoice:
         ),
         sharing=staff.sharing,
         is_skipped=staff.is_skipped,
+        is_joined_to_staff_above=staff.is_joined_to_staff_above,
     )
 
 
@@ -169,6 +174,7 @@ def _clean_text(text: str | None) -> str | None:
 def survey_response_from_surveyed_sheet(sheet: SurveyedSheet) -> SurveyResponse:
     """Describe the survey for the confirm screen."""
     survey = sheet.survey
+    joined_staff_numbers = staff_numbers_joined_to_staff_above(survey=survey)
     return SurveyResponse(
         page_number=sheet.page_number,
         title=survey.metadata.title,
@@ -176,11 +182,17 @@ def survey_response_from_surveyed_sheet(sheet: SurveyedSheet) -> SurveyResponse:
         date_text=survey.metadata.date_text,
         has_lyrics=survey.features.has_lyrics,
         lyrics_language=survey.features.lyrics_language,
-        staves=[_staff_response(staff) for staff in survey.staves],
+        staves=[
+            _staff_response(
+                staff=staff,
+                is_joined_to_staff_above=staff.staff_number in joined_staff_numbers,
+            )
+            for staff in survey.staves
+        ],
     )
 
 
-def _staff_response(staff: SurveyStaff) -> SurveyStaffResponse:
+def _staff_response(*, staff: SurveyStaff, is_joined_to_staff_above: bool) -> SurveyStaffResponse:
     return SurveyStaffResponse(
         staff_number=staff.staff_number,
         printed_label=staff.printed_label,
@@ -193,6 +205,7 @@ def _staff_response(staff: SurveyStaff) -> SurveyStaffResponse:
             for performer in staff.performers
         ],
         confidence=staff.confidence,
+        is_joined_to_staff_above=is_joined_to_staff_above,
     )
 
 
