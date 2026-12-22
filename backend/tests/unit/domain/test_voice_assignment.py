@@ -1,0 +1,139 @@
+from collections.abc import Sequence
+from dataclasses import dataclass
+
+from app.domain.layout import BraceGroup
+from app.domain.part_assignment import PartAssignment, StaffPosition
+from app.domain.score.instrument import Instrument
+from app.domain.score.voice_type import VoiceLineType, VoiceType
+from app.domain.staff_layout_choice import StaffChoice, StaffLayoutChoice, StaffSharing
+from app.domain.staff_mapping import staff_mapping_from_readings
+from app.domain.staff_readings import StaffReading
+from app.domain.voice_assignment import part_assignment_from_mapping
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _Staff:
+    label: str | None = None
+    two_voices: int = 0
+    with_notes: int = 4
+    braced: tuple[int, int] | None = None
+
+
+def _system(staves: Sequence[_Staff]) -> list[StaffReading]:
+    return [
+        StaffReading(
+            position=StaffPosition(page_number=1, system_number=1, staff_number=number),
+            part_label=staff.label,
+            measure_count=8,
+            measures_with_notes_count=staff.with_notes,
+            two_voice_measure_count=staff.two_voices,
+            brace_group=None
+            if staff.braced is None
+            else BraceGroup(first_staff_number=staff.braced[0], last_staff_number=staff.braced[1]),
+        )
+        for number, staff in enumerate(staves, start=1)
+    ]
+
+
+def _assignment(
+    staves: Sequence[_Staff], *, choice: StaffLayoutChoice | None = None
+) -> PartAssignment:
+    mapping = staff_mapping_from_readings(_system(staves))
+    return part_assignment_from_mapping(mapping=mapping, choice=choice)
+
+
+def _routes(assignment: PartAssignment) -> list[list[tuple[str, int, int, int]]]:
+    """Per staff: part id, read voice, voice in part, staff in part."""
+    return [
+        [
+            (v.part_id, v.read_voice_number, v.voice_number_in_part, v.staff_number_in_part)
+            for v in staff.voices
+        ]
+        for staff in assignment.staff_assignments
+    ]
+
+
+def _names(assignment: PartAssignment) -> list[str]:
+    return [part.name for part in assignment.parts]
+
+
+def test_two_shared_staves_without_labels_become_four_parts() -> None:
+    shared = _Staff(two_voices=3)
+
+    assignment = _assignment([shared, shared])
+
+    assert _names(assignment) == ["Part 1", "Part 2", "Part 3", "Part 4"]
+    assert _routes(assignment) == [
+        [("P1", 1, 1, 1), ("P2", 2, 1, 1)],
+        [("P3", 1, 1, 1), ("P4", 2, 1, 1)],
+    ]
+
+
+def test_long_rests_do_not_count_against_a_shared_staff() -> None:
+    mostly_resting = _Staff(two_voices=2, with_notes=3)
+
+    assignment = _assignment([mostly_resting])
+
+    assert len(assignment.parts) == 2
+
+
+def test_staff_with_two_voices_in_half_its_measures_is_one_part() -> None:
+    assignment = _assignment([_Staff(label="Solo", two_voices=2)])
+
+    assert _names(assignment) == ["Solo"]
+    assert _routes(assignment) == [[("P1", 1, 1, 1), ("P1", 2, 2, 1)]]
+
+
+def test_label_naming_two_singers_splits_a_staff_in_unison() -> None:
+    assignment = _assignment([_Staff(label="S. A.")])
+
+    assert _names(assignment) == ["S.", "A."]
+
+
+def test_joint_choice_gives_one_part_with_both_singers() -> None:
+    choice = StaffLayoutChoice(staves=(StaffChoice(staff_number=1, sharing=StaffSharing.JOINT),))
+
+    assignment = _assignment([_Staff(label="Sopran Alt")], choice=choice)
+
+    (part,) = assignment.parts
+    assert part.name == "Sopran/Alt"
+    assert part.voice_line_types == (
+        VoiceLineType(voice_number=1, voice_type=VoiceType.SOPRANO),
+        VoiceLineType(voice_number=2, voice_type=VoiceType.ALTO),
+    )
+
+
+def test_braced_staves_with_an_instrument_label_become_one_part() -> None:
+    piano = _Staff(label="Klavier", two_voices=4, braced=(2, 3))
+    lower = _Staff(braced=(2, 3))
+
+    assignment = _assignment([_Staff(label="Sopran"), piano, lower])
+
+    assert _names(assignment) == ["Sopran", "Klavier"]
+    assert assignment.parts[1].instrument is Instrument.PIANO
+    assert _routes(assignment)[2] == [("P2", 1, 3, 2), ("P2", 2, 4, 2)]
+
+
+def test_brace_around_voice_staves_without_an_instrument_keeps_them_apart() -> None:
+    braced = _Staff(braced=(1, 2))
+
+    assignment = _assignment([braced, braced])
+
+    assert len(assignment.parts) == 2
+
+
+def test_chosen_keyboard_group_needs_no_label_and_skipped_staves_get_no_part() -> None:
+    choice = StaffLayoutChoice(
+        staves=(
+            StaffChoice(staff_number=1, is_skipped=True),
+            StaffChoice(staff_number=2, keyboard_group=1),
+            StaffChoice(staff_number=3, keyboard_group=1),
+        )
+    )
+
+    assignment = _assignment([_Staff(), _Staff(), _Staff()], choice=choice)
+
+    assert _names(assignment) == ["Part 1"]
+    assert assignment.skipped_positions == {
+        StaffPosition(page_number=1, system_number=1, staff_number=1)
+    }

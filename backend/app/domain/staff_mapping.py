@@ -41,6 +41,11 @@ class ScoreLine:
         """Check that the line is shown somewhere."""
         require_not_empty(field_name="staves", values=self.staves)
 
+    @property
+    def label(self) -> ComparableLabel | None:
+        """The first label in reading order that names singers, or else the first label."""
+        return _label_of_staves(self.staves)
+
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class StaffMapping:
@@ -76,13 +81,7 @@ class _Line:
     @property
     def label(self) -> ComparableLabel | None:
         """The first label in reading order that names singers, or else the first label."""
-        labels = [
-            label
-            for staff in sorted(self.staves, key=_reading_order)
-            if (label := _label_of(staff)) is not None
-        ]
-        labels_with_singers = [label for label in labels if label.singers]
-        return next(iter(labels_with_singers or labels), None)
+        return _label_of_staves(self.staves)
 
     @property
     def is_braced(self) -> bool:
@@ -187,6 +186,16 @@ def _systems_of(readings: Sequence[StaffReading]) -> list[tuple[StaffReading, ..
 
 def _lines_from_reference(staves: tuple[StaffReading, ...]) -> tuple[_Line, ...]:
     return tuple(_Line(key=key, staves=(staff,)) for key, staff in enumerate(staves))
+
+
+def _label_of_staves(staves: tuple[StaffReading, ...]) -> ComparableLabel | None:
+    labels = [
+        label
+        for staff in sorted(staves, key=_reading_order)
+        if (label := _label_of(staff)) is not None
+    ]
+    labels_with_singers = [label for label in labels if label.singers]
+    return next(iter(labels_with_singers or labels), None)
 
 
 def _label_of(staff: StaffReading) -> ComparableLabel | None:

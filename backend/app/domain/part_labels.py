@@ -53,8 +53,10 @@ class ComparableLabel:
     Attributes:
         singers: The singers it names; empty for any other text.
         text: The label in lower case without dots and spaces.
+        printed: The label as printed.
     """
 
+    printed: str
     singers: tuple[LabelSinger, ...]
     text: str
 
@@ -74,7 +76,7 @@ def comparable_label(label: str) -> ComparableLabel:
         label: The label as printed.
     """
     text = "".join(label.lower().replace(".", " ").split())
-    return ComparableLabel(singers=singers_in_label(label), text=text)
+    return ComparableLabel(printed=label, singers=singers_in_label(label), text=text)
 
 
 def label_match(*, label: ComparableLabel, other_label: ComparableLabel) -> LabelMatch:

@@ -17,8 +17,10 @@ from typing import assert_never
 from app.domain.pages import FailedPage, PageMeasure, TranscribedPage
 from app.domain.score.element_id import ElementId
 from app.domain.score.events import Chord, Event, Note, Rest
+from app.domain.score.instrument import Instrument
 from app.domain.score.measure import FIRST_MEASURE_INDEX, Measure, Voice
 from app.domain.score.score import Part
+from app.domain.score.voice_type import VoiceLineType
 from app.domain.validation import InvalidDomainValueError, require_unique
 
 
@@ -40,10 +42,14 @@ class PartIdentity:
         element_id: The part's id, the same one the page conversion used for element ids,
             e.g. `P1`.
         name: The part name shown to the user and written to exports.
+        instrument: The instrument that plays the part, if known.
+        voice_line_types: Who sings each voice line of a part shared by two singers.
     """
 
     element_id: ElementId
     name: str
+    instrument: Instrument | None = None
+    voice_line_types: tuple[VoiceLineType, ...] = ()
 
 
 def assemble_part_from_pages(
@@ -92,7 +98,13 @@ def assemble_part_from_pages(
         message = "no transcribed page holds a measure"
         raise NoMeasuresToAssembleError(message)
     measures = _measures_with_running_index(page_measures)
-    return Part(element_id=part_identity.element_id, name=part_identity.name, measures=measures)
+    return Part(
+        element_id=part_identity.element_id,
+        name=part_identity.name,
+        instrument=part_identity.instrument,
+        voice_line_types=part_identity.voice_line_types,
+        measures=measures,
+    )
 
 
 def _require_unique_page_numbers(pages: Sequence[TranscribedPage | FailedPage]) -> None:

@@ -5,6 +5,7 @@ from app.llm.transcription.voiced_staff_readings import staff_readings_from_outp
 from tests.unit.llm.transcription.sample_outputs import (
     sample_multi_staff_page_output,
     sample_note_output,
+    sample_rest_output,
     sample_staff_output,
 )
 from tests.unit.llm.transcription.sample_voiced_outputs import (
@@ -69,3 +70,14 @@ def test_staff_in_a_system_the_layout_lacks_has_no_brace() -> None:
     readings = staff_readings_from_output(output=output, page_number=1, page_layout=braced_layout())
 
     assert [reading.brace_group is None for reading in readings] == [False, True]
+
+
+def test_a_measure_of_rests_holds_no_notes() -> None:
+    rest_voice = sample_voice_output(voice_number=1, events=[sample_rest_output()])
+    measures = [sample_voiced_measure_output(voices=[rest_voice])]
+    staff = sample_staff_output(system_number=1, staff_number=1, measures=measures)
+    output = validated_voiced(sample_multi_staff_page_output(staves=[staff]))
+
+    (reading,) = staff_readings_from_output(output=output, page_number=1, page_layout=None)
+
+    assert (reading.measure_count, reading.measures_with_notes_count) == (1, 0)

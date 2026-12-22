@@ -9,6 +9,7 @@ def reading(*, measure_count: int, two_voice_measure_count: int) -> StaffReading
     return StaffReading(
         position=StaffPosition(page_number=1, system_number=1, staff_number=1),
         measure_count=measure_count,
+        measures_with_notes_count=measure_count,
         two_voice_measure_count=two_voice_measure_count,
     )
 

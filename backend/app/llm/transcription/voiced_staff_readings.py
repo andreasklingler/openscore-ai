@@ -8,6 +8,7 @@ from app.domain.part_assignment import StaffPosition
 from app.domain.staff_readings import StaffReading
 from app.llm.transcription.measure_column_layout import ReadStaff, read_staff_from_output
 from app.llm.transcription.multi_staff_output_schema import staff_outputs_by_system
+from app.llm.transcription.output_schema import RestOutput
 from app.llm.transcription.voiced_output_schema import VoicedMeasureOutput, VoicedPageOutput
 
 VOICES_ON_A_SHARED_STAFF = 2
@@ -53,16 +54,27 @@ def _staff_reading(
 ) -> StaffReading:
     """Count the measures and voices of one staff and take its first printed clef."""
     printed_clefs = [measure.clef for measure in read_staff.measure_outputs if measure.clef]
-    two_voice_measures = [
-        measure for measure in read_staff.measure_outputs if _holds_two_voices(measure)
+    measures_with_notes = [
+        measure for measure in read_staff.measure_outputs if _holds_notes(measure)
     ]
+    two_voice_measures = [measure for measure in measures_with_notes if _holds_two_voices(measure)]
     return StaffReading(
         position=position,
         part_label=read_staff.part_label,
         clef=printed_clefs[0] if printed_clefs else None,
         measure_count=len(read_staff.measure_outputs),
+        measures_with_notes_count=len(measures_with_notes),
         two_voice_measure_count=len(two_voice_measures),
         brace_group=brace_group,
+    )
+
+
+def _holds_notes(measure_output: VoicedMeasureOutput) -> bool:
+    """Whether any voice of the measure holds a note or chord, not only rests."""
+    return any(
+        not isinstance(event, RestOutput)
+        for voice in measure_output.voices
+        for event in voice.events
     )
 
 
