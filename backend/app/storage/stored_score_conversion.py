@@ -112,8 +112,16 @@ def _stored_measure_from_measure(measure: Measure) -> StoredMeasure:
 
 def _stored_voice_from_voice(voice: Voice) -> StoredVoice:
     stored_events = tuple(_stored_event_from_event(event) for event in voice.events)
+    stored_events_as_read = None
+    if voice.events_as_read is not None:
+        stored_events_as_read = tuple(
+            _stored_event_from_event(event) for event in voice.events_as_read
+        )
     return StoredVoice(
-        voice_number=voice.voice_number, staff_number=voice.staff_number, events=stored_events
+        voice_number=voice.voice_number,
+        staff_number=voice.staff_number,
+        events=stored_events,
+        events_as_read=stored_events_as_read,
     )
 
 
@@ -277,10 +285,16 @@ def _measure_from_stored_measure(stored_measure: StoredMeasure) -> Measure:
 
 def _voice_from_stored_voice(stored_voice: StoredVoice) -> Voice:
     events = tuple(_event_from_stored_event(stored_event) for stored_event in stored_voice.events)
+    events_as_read = None
+    if stored_voice.events_as_read is not None:
+        events_as_read = tuple(
+            _event_from_stored_event(stored_event) for stored_event in stored_voice.events_as_read
+        )
     return Voice(
         voice_number=stored_voice.voice_number,
         staff_number=stored_voice.staff_number,
         events=events,
+        events_as_read=events_as_read,
     )
 
 

@@ -131,6 +131,7 @@ class ComparedSheetReport(_ReportModel):
     length_accuracy: float | None
     measure_count_difference: int
     flagged_issue_count: int
+    corrected_bar_count: int = 0
     tokens_used: int
     reading: ReadingCostSummary
     parts: tuple[PartReport, ...]
@@ -188,6 +189,7 @@ class EvaluationTotals(_ReportModel):
     length_accuracy: float | None
     measure_count_difference: int
     flagged_issue_count: int
+    corrected_bar_count: int = 0
     tokens_used: int
     reading: ReadingCostSummary
     system_count: int
@@ -269,6 +271,7 @@ def evaluation_totals(
         length_accuracy=compared_counts.length_accuracy(),
         measure_count_difference=total_measure_count_difference,
         flagged_issue_count=total_flagged_issues,
+        corrected_bar_count=sum(sheet.corrected_bar_count for sheet in compared_sheets),
         tokens_used=total_tokens_used,
         reading=reading_cost_summary(page_costs=page_costs, price=price),
         system_count=sum(part_mapping.system_count for part_mapping in part_mappings),
@@ -338,6 +341,8 @@ def report_table_text(report: EvaluationReport) -> str:
     lines.append(_totals_row(report.totals))
     lines.extend(_part_rows_of_totals(report.totals))
     lines.append(_part_mapping_line(report.totals))
+    if report.totals.corrected_bar_count > 0:
+        lines.append(f"Bars corrected automatically: {report.totals.corrected_bar_count}")
     lines.append("")
     lines.extend(_reading_table_lines(report))
     return "\n".join(lines) + "\n"
@@ -418,6 +423,7 @@ def _compared_sheet_report(
         length_accuracy=event_counts.length_accuracy(),
         measure_count_difference=comparison.measure_count_difference,
         flagged_issue_count=sheet.flagged_issue_count,
+        corrected_bar_count=sheet.corrected_bar_count,
         tokens_used=sheet.tokens_used,
         reading=reading_cost_summary(page_costs=sheet.page_costs, price=price),
         parts=tuple(

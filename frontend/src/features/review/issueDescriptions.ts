@@ -18,6 +18,9 @@ export function describeIssueLocation(issue: ReviewIssueResponse): string {
 
 /** What the user can do about the issue, in words. */
 export function describeSuggestedAction(issue: ReviewIssueResponse): string {
+  if (issue.is_pre_corrected === true) {
+    return 'Keep the correction, or choose another reading.'
+  }
   switch (issue.suggested_action) {
     case 'fix':
       if (issue.fix_description === null) {

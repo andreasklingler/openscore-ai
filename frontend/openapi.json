@@ -538,6 +538,17 @@
             ],
             "title": "Fix Description"
           },
+          "is_pre_corrected": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Pre Corrected"
+          },
           "issue_id": {
             "title": "Issue Id",
             "type": "string"

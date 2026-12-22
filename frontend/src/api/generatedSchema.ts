@@ -499,6 +499,8 @@ export interface components {
             check_name: string;
             /** Fix Description */
             fix_description: string | null;
+            /** Is Pre Corrected */
+            is_pre_corrected?: boolean | null;
             /** Issue Id */
             issue_id: string;
             level: components["schemas"]["IssueLevel"];

@@ -84,6 +84,8 @@ class ReviewIssueResponse(BaseModel):
     fix_description: str | None
     other_fix_descriptions: list[str] | None = None
     """Further fixes to choose from, numbered from 1 in `ReviewDecisionRequest.fix_index`."""
+    is_pre_corrected: bool | None = None
+    """The score already holds a correction; keeping the issue keeps it."""
 
 
 class ReviewStateResponse(BaseModel):
@@ -174,6 +176,7 @@ def review_issue_response_from_issue(*, issue: ReviewIssue, score: Score) -> Rev
         suggested_action=suggested_action,
         fix_description=fix_description,
         other_fix_descriptions=[fix.description for fix in issue.other_fixes],
+        is_pre_corrected=issue.is_pre_corrected,
     )
 
 

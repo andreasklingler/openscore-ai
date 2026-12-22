@@ -27,11 +27,14 @@ class Voice:
         voice_number: The voice line this voice belongs to, counted from 1.
         staff_number: The staff the voice is written on, counted from 1.
         events: The notes and rests in time order. Empty if nothing was read.
+        events_as_read: What was read, where the bar did not add up and was corrected
+            automatically; `None` for a voice nothing was corrected in.
     """
 
     voice_number: int
     staff_number: int = FIRST_STAFF_NUMBER
     events: tuple[Event, ...]
+    events_as_read: tuple[Event, ...] | None = None
 
     def __post_init__(self) -> None:
         """Check that voice and staff numbers are counted from 1."""
