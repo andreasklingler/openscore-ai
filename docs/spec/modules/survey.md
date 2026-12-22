@@ -8,7 +8,7 @@ and how it is used is on the [roadmap page](../roadmap/sheet-survey.md).
 
 Built so far: the output schema, the prompt, the survey types (WP50), the AI
 call and its stored answers (WP51), and the [worker step](#in-the-worker)
-(WP53). Nothing uses the survey's answer yet (WP60).
+(WP53), and the score uses the answer ([below](#applied-to-the-score), WP60).
 
 ## In the worker
 
@@ -21,8 +21,22 @@ After the pages are prepared, the job is `surveying`
   count toward the job's sheet budget and its cost.
 - **A survey never blocks the job.** Whatever goes wrong, only the error type
   is logged, the job has no `survey_key` and the sheet is read without a
-  survey. Telling the user
-  so comes with WP60.
+  survey.
+
+## Applied to the score
+
+When all pages are read, `domain/survey_application.py` applies the survey:
+
+- **Metadata:** title, composer and date from the survey win over those read
+  with the pages. A page retry applies them again.
+- **Parts:** used only when the survey lists as many staves as the sheet's
+  first system has. A staff with two performers is split into two parts. A part
+  takes its name and its voice or instrument from the performer on its staff of
+  the first system; parts of one name are numbered. An unknown performer leaves
+  the part as it was.
+- **Told to the user:** when the call failed or the staff counts differ, a
+  score issue `survey_not_used` says so. It can be kept.
+- Braces do not make a keyboard part here; that stays with the labels (WP61).
 
 ## Surveying a page
 

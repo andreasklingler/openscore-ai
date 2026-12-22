@@ -12,8 +12,14 @@ from typing import assert_never
 from app.domain.layout import PageLayout
 from app.domain.pages import FailedPage, MultiStaffPage
 from app.domain.part_assignment import PartAssignment
+from app.domain.sheet_survey import SheetSurvey
 from app.domain.staff_mapping import staff_mapping_from_readings
 from app.domain.staff_readings import StaffReading
+from app.domain.survey_application import (
+    layout_choice_from_survey,
+    part_assignment_with_survey,
+    survey_fits_assignment,
+)
 from app.domain.voice_assignment import part_assignment_from_mapping
 from app.llm.transcription.voiced_output_schema import VoicedPageOutput
 from app.llm.transcription.voiced_page_conversion import multi_staff_page_from_voiced_output
@@ -50,10 +56,22 @@ def staff_readings_of_pages(
     )
 
 
-def part_assignment_for_pages(pages: Sequence[ReadSheetPage | FailedPage]) -> PartAssignment:
-    """Decide the parts of a sheet from the staves of all its read pages."""
+def part_assignment_for_pages(
+    pages: Sequence[ReadSheetPage | FailedPage], *, survey: SheetSurvey | None = None
+) -> PartAssignment:
+    """Decide the parts of a sheet from the staves of all its read pages.
+
+    With a survey that fits the sheet, its staves with two performers are split into two parts
+    and the parts take their names, voices and instruments from it.
+    """
     mapping = staff_mapping_from_readings(staff_readings_of_pages(pages))
-    return part_assignment_from_mapping(mapping=mapping)
+    part_assignment = part_assignment_from_mapping(mapping=mapping)
+    if survey is None:
+        return part_assignment
+    if survey_fits_assignment(survey=survey, part_assignment=part_assignment):
+        choice = layout_choice_from_survey(survey=survey)
+        part_assignment = part_assignment_from_mapping(mapping=mapping, choice=choice)
+    return part_assignment_with_survey(part_assignment=part_assignment, survey=survey)
 
 
 def converted_pages(

@@ -8,12 +8,24 @@ user to check the parts; it is a score issue, so the user can keep it.
 from collections.abc import Iterable
 from itertools import groupby
 
-from app.domain.part_assignment import StaffPosition
+from app.domain.part_assignment import StaffPosition, SurveyNotice
 from app.domain.review.issue_id import issue_id_for_page, issue_id_for_score
 from app.domain.review.issues import IssueLevel, RetryPage, ReviewIssue
 
 TRANSCRIPTION_FAILED_CHECK_NAME = "transcription_failed"
 GUESSED_PART_CHECK_NAME = "guessed_part"
+SURVEY_NOT_USED_CHECK_NAME = "survey_not_used"
+
+SURVEY_NOTICE_MESSAGES = {
+    SurveyNotice.NO_SURVEY: (
+        "The first look at the sheet failed, so title, composer and part names come from the "
+        "reading alone. Check them."
+    ),
+    SurveyNotice.STAFF_COUNT_DIFFERS: (
+        "The first look at the sheet found another number of staves than the reading, so its "
+        "part names are not used. Check the parts."
+    ),
+}
 
 
 def transcription_failed_issue(page_number: int) -> ReviewIssue:
@@ -66,6 +78,23 @@ def guessed_part_issues(guessed_positions: Iterable[StaffPosition]) -> tuple[Rev
     return tuple(
         _guessed_part_issue(page_number=page_number, positions=tuple(positions_on_page))
         for page_number, positions_on_page in groupby(positions, key=lambda p: p.page_number)
+    )
+
+
+def survey_issues(survey_notice: SurveyNotice | None) -> tuple[ReviewIssue, ...]:
+    """Return the score issue that says why the sheet survey was not used, if it wasn't."""
+    if survey_notice is None:
+        return ()
+    issue_id = issue_id_for_score(
+        check_name=SURVEY_NOT_USED_CHECK_NAME, finding_key=survey_notice.value
+    )
+    return (
+        ReviewIssue(
+            issue_id=issue_id,
+            check_name=SURVEY_NOT_USED_CHECK_NAME,
+            level=IssueLevel.SCORE,
+            message=SURVEY_NOTICE_MESSAGES[survey_notice],
+        ),
     )
 
 

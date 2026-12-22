@@ -11,7 +11,7 @@ Page retries run in `app.services.page_retry`.
 import asyncio
 import logging
 import threading
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import assert_never
 
 from sqlalchemy.orm import Session, sessionmaker
@@ -19,10 +19,14 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.core.config import AppSettings
 from app.domain.content_hash import ContentHash
 from app.domain.jobs import Job, JobFailureReason, JobId, JobPage, JobState
+from app.domain.part_assignment import SurveyNotice
+from app.domain.sheet_survey import SheetSurvey
+from app.domain.survey_application import score_with_survey_metadata
 from app.domain.uploads import PdfUnreadableError
 from app.domain.voice_assembly import assemble_score_from_voiced_pages
 from app.llm.client import LlmClient
 from app.llm.transcription.settings import transcription_settings_from_app_settings
+from app.services.job_survey import load_job_survey
 from app.services.job_transcription_progress import JobPageProgress, JobTokenBudget, ModelTokenLimit
 from app.services.page_layout_finding import find_page_layout
 from app.services.page_preparation import page_images_from_pdf
@@ -289,6 +293,7 @@ class JobWorker:
         user sees progress and the budget holds across crashes.
         """
         job = self._load_job(job_id)
+        survey = self._load_survey(job_id)
         request = SheetTranscriptionRequest(
             job_id=job.id,
             pages=self._load_sheet_pages(job_id),
@@ -303,16 +308,22 @@ class JobWorker:
             ),
             progress=JobPageProgress(job_id=job.id, session_factory=self._session_factory),
             parallel_pages=self._settings.transcription_parallel_pages,
+            survey=survey,
         )
         reading = self._sheet_transcription.transcribe_sheet_pages(request=request)
         result = self._event_loop_runner.run(reading)
         logger.info("Job %s read its pages using %d new tokens", job.id, result.tokens_used)
-        self._finish_transcription(job_id=job.id, result=result)
+        self._finish_transcription(job_id=job.id, result=result, survey=survey)
 
     def _load_job(self, job_id: JobId) -> Job:
         """Load the job, with the tokens it used so far."""
         with self._session_factory() as session:
             return JobRepository(session=session).get_job(job_id)
+
+    def _load_survey(self, job_id: JobId) -> SheetSurvey | None:
+        """Load the survey of the job's sheet, or None if it has none."""
+        with self._session_factory() as session:
+            return load_job_survey(session=session, job_id=job_id)
 
     def _load_sheet_pages(self, job_id: JobId) -> tuple[SheetPage, ...]:
         """Load the job's prepared pages with their images and layouts, in page order."""
@@ -327,11 +338,13 @@ class JobWorker:
                 for page in page_repository.list_pages(job_id)
             )
 
-    def _finish_transcription(self, *, job_id: JobId, result: SheetTranscriptionResult) -> None:
+    def _finish_transcription(
+        self, *, job_id: JobId, result: SheetTranscriptionResult, survey: SheetSurvey | None
+    ) -> None:
         """Save the assembled score and move on to review, or fail an unreadable sheet."""
         match result.readability:
             case SheetReadability.READABLE:
-                self._save_first_score_version(job_id=job_id, result=result)
+                self._save_first_score_version(job_id=job_id, result=result, survey=survey)
             case SheetReadability.ALL_PAGES_FAILED:
                 self._fail_unreadable_sheet(
                     job_id=job_id, failure_reason=JobFailureReason.ALL_PAGES_FAILED
@@ -348,21 +361,26 @@ class JobWorker:
         logger.info("Job %s failed: %s", job_id, failure_reason)
         self._mark_job_failed(job_id=job_id, failure_reason=failure_reason)
 
-    def _save_first_score_version(self, *, job_id: JobId, result: SheetTranscriptionResult) -> None:
+    def _save_first_score_version(
+        self, *, job_id: JobId, result: SheetTranscriptionResult, survey: SheetSurvey | None
+    ) -> None:
         """Assemble the pages and save version 1 together with `ready_for_review`.
 
         The part assignment is saved too, for page retries. All happens in one transaction, so
         a crash leaves everything or nothing.
         """
+        part_assignment = result.part_assignment
         score = assemble_score_from_voiced_pages(
-            pages=result.pages, part_assignment=result.part_assignment
+            pages=result.pages, part_assignment=part_assignment
         )
+        if survey is None:
+            part_assignment = replace(part_assignment, survey_notice=SurveyNotice.NO_SURVEY)
+        else:
+            score = score_with_survey_metadata(score=score, survey=survey)
         with self._session_factory() as session:
             ScoreVersionRepository(session=session).save_first_version(job_id=job_id, score=score)
             job_repository = JobRepository(session=session)
-            job_repository.save_part_assignment(
-                job_id=job_id, part_assignment=result.part_assignment
-            )
+            job_repository.save_part_assignment(job_id=job_id, part_assignment=part_assignment)
             job_repository.set_job_state(job_id=job_id, state=JobState.READY_FOR_REVIEW)
             session.commit()
         logger.info("Job %s is ready for review", job_id)

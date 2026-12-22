@@ -1,6 +1,7 @@
 """The worker's survey step: which page it looks at, what it stores and that it never blocks."""
 
 import asyncio
+import json
 from collections.abc import Iterator
 from dataclasses import replace
 
@@ -10,7 +11,8 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.core.config import AppSettings
 from app.domain.jobs import Job, JobState
 from app.domain.layout import PageLayout
-from app.llm.client import LlmTokenUsage
+from app.domain.score.voice_type import VoiceType
+from app.llm.client import LlmResponse, LlmTokenUsage
 from app.llm.errors import LlmRefusalError
 from app.services.sheet_survey_step import page_to_survey
 from app.services.sheet_transcription import SheetPage
@@ -19,9 +21,19 @@ from app.storage.ai_usage_repository import AiUsageRepository
 from app.storage.database import create_database_engine, create_session_factory
 from app.storage.file_store import FileStore
 from app.storage.job_repository import JobRepository, NewJob
+from app.storage.score_version_repository import ScoreVersionRepository
 from tests.sample_pdfs import pdf_with_ink_pages
 from tests.sample_surveys import survey_response
-from tests.scripted_llm_client import SCRIPTED_TOKENS_PER_CALL, ScriptedLlmClient
+from tests.scripted_llm_client import (
+    SCRIPTED_TOKENS_PER_CALL,
+    SCRIPTED_USAGE,
+    ScriptedLlmClient,
+)
+from tests.unit.llm.survey.sample_outputs import (
+    sample_survey_output,
+    sample_survey_staff,
+    sample_voice_performer,
+)
 from tests.unit.llm.transcription.sample_layouts import page_layout_with_staff_counts
 
 
@@ -137,3 +149,24 @@ def test_a_job_interrupted_while_surveying_runs_again(
         recovered_job = JobRepository(session=session).get_job(job.id)
     assert recovered_job.state is JobState.UPLOADED
     assert recovered_job.recovery_count == 1
+
+
+def test_the_survey_names_the_part_and_gives_the_title(
+    worker_dependencies: WorkerDependencies,
+) -> None:
+    staff = sample_survey_staff(
+        staff_number=1, performers=[sample_voice_performer(voice_type="tenor")]
+    )
+    survey_output = sample_survey_output(staves=[staff])
+    survey_output["title"] = "Abendlied"
+    answer = LlmResponse(output_text=json.dumps(survey_output), usage=SCRIPTED_USAGE)
+
+    job = run_job(
+        dependencies=worker_dependencies, llm_client=ScriptedLlmClient(survey_outcome=answer)
+    )
+
+    with worker_dependencies.session_factory() as session:
+        score = ScoreVersionRepository(session=session).get_current_version(job.id).score
+    assert score.title == "Abendlied"
+    assert [part.name for part in score.parts] == ["Tenor"]
+    assert score.parts[0].voice_type is VoiceType.TENOR
