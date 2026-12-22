@@ -172,13 +172,14 @@ def test_two_braces_below_each_other_are_two_groups_from_top_to_bottom() -> None
     assert system.brace_groups() == [(1, 2), (3, 4)]
 
 
-def test_a_hand_drawn_brace_with_its_tip_off_center_is_found() -> None:
+@pytest.mark.parametrize("tip_height_share", [0.3, 0.35, 0.7])
+def test_a_hand_drawn_brace_with_its_tip_off_center_is_found(tip_height_share: float) -> None:
     system = _system_of(staff_count=2)
     brace = DrawnBrace(
         tip_x=TIP_X,
         first_staff=system.staves[0],
         last_staff=system.staves[1],
-        tip_height_share=0.35,
+        tip_height_share=tip_height_share,
     )
     draw_brace(page=system.page, brace=brace)
 

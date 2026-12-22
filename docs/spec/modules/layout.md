@@ -291,7 +291,9 @@ flowchart LR
   It can be missed, or the group can take in a neighbouring staff, such as an
   organ's pedal staff.
 - A shaky line (swinging by about 0.05 spaces or more) that also has a mark
-  touching it near its middle can still look like a brace.
+  touching it near its middle can still look like a brace, and so can a line
+  shaking quickly and irregularly by about 0.25 spaces without any mark.
+- A label touching the brace itself can hide it: it looks like a second tip.
 - Bar lines: a hollow note head on a stem as tall as the staff is not
   caught by the note head test (its ring is thin beside the stem), so such a
   stem counts as a bar line. An accidental or note touching a bar line, or
