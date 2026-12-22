@@ -14,18 +14,17 @@ from music21 import clef as music21_clef
 from music21 import dynamics as music21_dynamics
 from music21 import expressions as music21_expressions
 from music21 import note as music21_note
+from music21 import repeat as music21_repeat
 from music21 import spanner as music21_spanner
 from music21 import stream as music21_stream
 from music21.base import Music21Object
 
 from app.domain.mark_comparison import ComparedMark, MarkCategory, words_value
 from app.domain.score.articulation import Articulation
-from app.domain.score.directions import MEASURE_START
+from app.domain.score.directions import MEASURE_START, Dynamic
 from app.domain.score.score_position import ScorePosition
 from app.domain.score.signatures import Clef
-
-QUARTER_NOTES_PER_WHOLE_NOTE = 4
-"""Our offsets count whole notes; music21 counts quarter notes."""
+from app.exporters.music21_marks import QUARTER_NOTES_PER_WHOLE_NOTE
 
 
 def compared_marks_of_answer_key_part(
@@ -43,10 +42,15 @@ def compared_marks_of_answer_key_part(
     marks: list[ComparedMark] = []
     positions_by_note: dict[int, ScorePosition] = {}
     for measure_index, measure in enumerate(measures):
+        # The end of the notes, which is before the bar line in a pickup bar too.
+        notes_end = Fraction(measure.highestTime) / QUARTER_NOTES_PER_WHOLE_NOTE
         for element in measure.recurse():
             position = _position_of(element=element, measure=measure, measure_index=measure_index)
             if isinstance(element, music21_note.GeneralNote):
                 positions_by_note[id(element)] = position
+            # A clef written just before the bar line is the next measure's clef, not a mark.
+            if isinstance(element, music21_clef.Clef) and position.offset >= notes_end:
+                continue
             marks.extend(_marks_of_element(element=element, position=position))
     marks.extend(_spanner_marks(music21_part=music21_part, positions_by_note=positions_by_note))
     return tuple(marks)
@@ -67,15 +71,16 @@ def _marks_of_element(*, element: Music21Object, position: ScorePosition) -> Ite
                 category=MarkCategory.ARTICULATION, position=position, value=articulation.value
             )
     elif isinstance(element, music21_dynamics.Dynamic):
-        yield ComparedMark(
-            category=MarkCategory.DYNAMIC, position=position, value=str(element.value)
-        )
+        value = str(element.value)
+        if value in Dynamic:
+            yield ComparedMark(category=MarkCategory.DYNAMIC, position=position, value=value)
     elif isinstance(element, music21_expressions.TextExpression):
-        yield ComparedMark(
-            category=MarkCategory.WORDS,
-            position=position,
-            value=words_value(str(element.content)),
-        )
+        yield _words_mark(text=str(element.content), position=position)
+    elif isinstance(element, music21_repeat.RepeatExpression):
+        # music21 reads words such as "Fine" or "D.C." as repeat expressions.
+        text = str(element.getText())
+        if not _is_repeat_symbol(element=element, text=text):
+            yield _words_mark(text=text, position=position)
     elif isinstance(element, music21_expressions.RehearsalMark):
         yield ComparedMark(
             category=MarkCategory.REHEARSAL,
@@ -83,9 +88,20 @@ def _marks_of_element(*, element: Music21Object, position: ScorePosition) -> Ite
             value=str(element.content).strip(),
         )
     elif isinstance(element, music21_clef.Clef) and position.offset > MEASURE_START:
-        yield ComparedMark(
-            category=MarkCategory.CLEF, position=position, value=_clef_value(element)
-        )
+        clef = _known_clef(element)
+        if clef is not None:
+            yield ComparedMark(category=MarkCategory.CLEF, position=position, value=clef.value)
+
+
+def _words_mark(*, text: str, position: ScorePosition) -> ComparedMark:
+    return ComparedMark(category=MarkCategory.WORDS, position=position, value=words_value(text))
+
+
+def _is_repeat_symbol(*, element: music21_repeat.RepeatExpression, text: str) -> bool:
+    """Whether the expression is a segno or coda sign and not words."""
+    if isinstance(element, music21_repeat.Segno):
+        return True
+    return isinstance(element, music21_repeat.Coda) and text == "Coda"
 
 
 def _articulations_of(note: music21_note.Note) -> set[Articulation]:
@@ -112,8 +128,8 @@ def _articulation_of(mark: Music21Object) -> Articulation | None:
     return articulation_by_type.get(type(mark))
 
 
-def _clef_value(clef: music21_clef.Clef) -> str:
-    """Our clef name of a music21 clef; a clef we do not know keeps its class name."""
+def _known_clef(clef: music21_clef.Clef) -> Clef | None:
+    """Our clef of a music21 clef; `None` for a clef the score cannot hold."""
     clef_by_type: dict[type[music21_clef.Clef], Clef] = {
         music21_clef.TrebleClef: Clef.TREBLE,
         music21_clef.BassClef: Clef.BASS,
@@ -121,10 +137,7 @@ def _clef_value(clef: music21_clef.Clef) -> str:
         music21_clef.TenorClef: Clef.TENOR,
         music21_clef.Treble8vbClef: Clef.TREBLE_OCTAVE_DOWN,
     }
-    known_clef = clef_by_type.get(type(clef))
-    if known_clef is None:
-        return type(clef).__name__
-    return known_clef.value
+    return clef_by_type.get(type(clef))
 
 
 def _spanner_marks(

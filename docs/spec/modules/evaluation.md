@@ -202,6 +202,8 @@ rate. Parts are paired as for the events.
   and in total, and the table prints one line per category.
 - Answer keys are read by `evaluation/answer_key_marks.py`. Notation our types
   do not know (such as staccatissimo) is ignored.
+- A clef written just before a bar line is the next measure's clef, not a
+  mark.
 - Because places are counted in measures, one missed or added measure shifts
   every mark after it. Check `measure_count_difference` first.
 - Failed sheets are left out of the mark counts.

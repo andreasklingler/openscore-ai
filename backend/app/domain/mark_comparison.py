@@ -24,6 +24,7 @@ from app.domain.score.element_id import ElementId
 from app.domain.score.events import Chord, Event, Note, Rest
 from app.domain.score.score import Part
 from app.domain.score.score_position import ScorePosition
+from app.domain.score.spanners import SpannerKind
 from app.domain.score.views.timed_events import TimedEvent, timed_events
 
 
@@ -204,8 +205,20 @@ def _spanner_marks(*, part: Part, timed_part_events: list[TimedEvent]) -> Iterat
         end = positions_by_element_id.get(spanner.end_element_id)
         if start is None or end is None:
             continue
-        category = MarkCategory(spanner.kind.value)
+        category = _spanner_category(spanner.kind)
         yield ComparedMark(category=category, position=start, end_position=end)
+
+
+def _spanner_category(kind: SpannerKind) -> MarkCategory:
+    match kind:
+        case SpannerKind.SLUR:
+            return MarkCategory.SLUR
+        case SpannerKind.CRESCENDO:
+            return MarkCategory.CRESCENDO
+        case SpannerKind.DIMINUENDO:
+            return MarkCategory.DIMINUENDO
+        case _:
+            assert_never(kind)
 
 
 def _positions_by_element_id(
