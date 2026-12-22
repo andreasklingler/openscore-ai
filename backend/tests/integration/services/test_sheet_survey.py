@@ -55,7 +55,7 @@ def used_up_budget() -> InMemorySheetBudget:
 async def test_new_survey_is_converted_and_counts_toward_the_budget(
     session_factory: sessionmaker[Session],
 ) -> None:
-    client = ScriptedLlmClient(outcomes=[survey_response()])
+    client = ScriptedLlmClient(outcomes=[survey_response()], answers_surveys_apart=False)
     service = SheetSurveyService(client=client, session_factory=session_factory)
     budget = roomy_budget()
 
@@ -69,7 +69,7 @@ async def test_new_survey_is_converted_and_counts_toward_the_budget(
 async def test_second_survey_of_the_same_page_is_free(
     session_factory: sessionmaker[Session],
 ) -> None:
-    client = ScriptedLlmClient(outcomes=[survey_response()])
+    client = ScriptedLlmClient(outcomes=[survey_response()], answers_surveys_apart=False)
     service = SheetSurveyService(client=client, session_factory=session_factory)
     first_result = await service.survey_page(request=survey_request(budget=roomy_budget()))
 
@@ -85,7 +85,7 @@ async def test_second_survey_of_the_same_page_is_free(
 async def test_answer_is_stored_under_the_key_in_the_result(
     session_factory: sessionmaker[Session],
 ) -> None:
-    client = ScriptedLlmClient(outcomes=[survey_response()])
+    client = ScriptedLlmClient(outcomes=[survey_response()], answers_surveys_apart=False)
     service = SheetSurveyService(client=client, session_factory=session_factory)
 
     result = await service.survey_page(request=survey_request(budget=roomy_budget()))
@@ -98,7 +98,7 @@ async def test_answer_is_stored_under_the_key_in_the_result(
 
 async def test_failed_survey_is_not_stored(session_factory: sessionmaker[Session]) -> None:
     refusal = LlmRefusalError(message="Refused.", usage=SCRIPTED_USAGE)
-    client = ScriptedLlmClient(outcomes=[refusal, survey_response()])
+    client = ScriptedLlmClient(outcomes=[refusal, survey_response()], answers_surveys_apart=False)
     service = SheetSurveyService(client=client, session_factory=session_factory)
 
     with pytest.raises(LlmRefusalError):
@@ -129,7 +129,9 @@ async def test_answer_another_run_stored_first_is_kept_and_returned(
     session_factory: sessionmaker[Session],
 ) -> None:
     other_service = SheetSurveyService(
-        client=ScriptedLlmClient(outcomes=[survey_response(voice_type="alto")]),
+        client=ScriptedLlmClient(
+            outcomes=[survey_response(voice_type="alto")], answers_surveys_apart=False
+        ),
         session_factory=session_factory,
     )
     overtaken_client = OvertakenLlmClient(other_service=other_service)

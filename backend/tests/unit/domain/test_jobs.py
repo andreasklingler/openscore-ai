@@ -57,6 +57,7 @@ def test_job_state_values_are_the_stored_names_from_the_spec() -> None:
     assert state_values == [
         "uploaded",
         "preparing",
+        "surveying",
         "transcribing",
         "ready_for_review",
         "retrying_page",

@@ -50,7 +50,7 @@ the image hashes, which would make stored AI results miss and cost new calls.
 
 | Table | Holds |
 |---|---|
-| `jobs` | id, upload file name, PDF hash, `JobState`, `JobFailureReason`, page count, tokens used, recovery count, created and updated times, the sheet's [part assignment](layout.md#part-assignment) as JSON |
+| `jobs` | id, upload file name, PDF hash, `JobState`, `JobFailureReason`, page count, tokens used, recovery count, created and updated times, the sheet's [part assignment](layout.md#part-assignment) as JSON, the key of its [stored survey](survey.md#in-the-worker) |
 | `pages` | job id, page number (unique together), image hash, `PageStatus`, `PageFailureReason`, retry recovery count, [page layout](layout.md#stored-layout) as JSON (empty until stored) |
 | `job_ai_usage` | job id, model (unique together), input tokens, output tokens, see [reading cost](#reading-cost) |
 | `stored_transcriptions` | cache key (unique), AI output JSON text, schema version, provenance |
@@ -105,11 +105,12 @@ The start page shows what reading each sheet cost.
 flowchart TD
     poll[Every 2 seconds:<br/>claim work]
     prepare[preparing:<br/>render pages, find layouts]
+    survey[surveying:<br/>first look at one page]
     read[transcribing:<br/>read up to 3 pages at once]
     assemble[Assemble, save version 1,<br/>set ready_for_review]
     retry[Page retry:<br/>read page, re-assemble,<br/>replay accepted edits]
 
-    poll -- "job uploaded" --> prepare --> read --> assemble
+    poll -- "job uploaded" --> prepare --> survey --> read --> assemble
     poll -- "page retry_queued" --> retry
 ```
 
@@ -121,11 +122,12 @@ flowchart TD
 - **Idempotent steps:** pages are upserted on (job, page number); saving
   version 1 and setting `ready_for_review` happen in one transaction.
 - **Crash recovery** on worker start:
-  - `preparing` and `transcribing` go back to `uploaded`. Pages already read
-    come from stored AI results, so the re-run is free.
+  - `preparing`, `surveying` and `transcribing` go back to `uploaded`. The
+    survey and the pages already read come from stored AI results, so the
+    re-run is free.
   - A page left `reading` during a retry goes back to `retry_queued`; the job
     stays `retrying_page`.
-  - **Recovery limit.** Each recovery of a `preparing` or `transcribing` job
+  - **Recovery limit.** Each recovery of a `preparing`, `surveying` or `transcribing` job
     raises `jobs.recovery_count`; a job that would be recovered a third time
     fails with `internal_error` instead. Each recovery of a retried page raises
     that page's retry recovery count; at the third, the page goes back to

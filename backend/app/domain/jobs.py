@@ -45,13 +45,14 @@ def require_sha256_hex(*, field_name: str, value: str) -> None:
 class JobState(StrEnum):
     """Where a job is in its lifecycle.
 
-    `uploaded -> preparing -> transcribing -> ready_for_review -> reviewed`, with
-    `ready_for_review <-> retrying_page` for page retries. `preparing` and `transcribing` can end
-    in `failed`.
+    `uploaded -> preparing -> surveying -> transcribing -> ready_for_review -> reviewed`, with
+    `ready_for_review <-> retrying_page` for page retries. `preparing`, `surveying` and
+    `transcribing` can end in `failed`.
     """
 
     UPLOADED = "uploaded"
     PREPARING = "preparing"
+    SURVEYING = "surveying"
     TRANSCRIBING = "transcribing"
     READY_FOR_REVIEW = "ready_for_review"
     RETRYING_PAGE = "retrying_page"
@@ -60,7 +61,7 @@ class JobState(StrEnum):
 
 
 # The states a job is in only while a worker runs it; a crash can leave a job in them.
-RUNNING_JOB_STATES = frozenset({JobState.PREPARING, JobState.TRANSCRIBING})
+RUNNING_JOB_STATES = frozenset({JobState.PREPARING, JobState.SURVEYING, JobState.TRANSCRIBING})
 
 
 class PageStatus(StrEnum):

@@ -3,9 +3,9 @@
 One worker process runs next to the API (docs/adr/0002-job-queue-in-the-database.md). It
 polls the database and runs one piece of work at a time: a queued page retry first, because
 the user waits for it on the review screen, otherwise the oldest uploaded job. For a job it
-prepares the pages, reads them with the AI, several at once, assembles the score and saves it as
-version 1 (see the worker in docs/spec/modules/jobs-and-storage.md). Page retries run in
-`app.services.page_retry`.
+prepares the pages, surveys the sheet, reads the pages with the AI, several at once, assembles
+the score and saves it as version 1 (see the worker in docs/spec/modules/jobs-and-storage.md).
+Page retries run in `app.services.page_retry`.
 """
 
 import asyncio
@@ -27,6 +27,8 @@ from app.services.job_transcription_progress import JobPageProgress, JobTokenBud
 from app.services.page_layout_finding import find_page_layout
 from app.services.page_preparation import page_images_from_pdf
 from app.services.page_retry import PageRetryDependencies, PageRetryRunner
+from app.services.sheet_survey import SheetSurveyService
+from app.services.sheet_survey_step import SheetSurveyStep, SheetSurveyStepDependencies
 from app.services.sheet_transcription import (
     SheetPage,
     SheetReadability,
@@ -42,9 +44,10 @@ from app.storage.score_version_repository import ScoreVersionRepository
 
 logger = logging.getLogger(__name__)
 
-# The running states whose jobs crash recovery restarts. Restarting a `transcribing` job
-# prepares its pages again and reads them from the stored AI results, so the re-run is free.
-RECOVERED_JOB_STATES = frozenset({JobState.PREPARING, JobState.TRANSCRIBING})
+# The running states whose jobs crash recovery restarts. Restarting a `surveying` or
+# `transcribing` job prepares its pages again and takes the survey and the readings from the
+# stored AI results, so the re-run is free.
+RECOVERED_JOB_STATES = frozenset({JobState.PREPARING, JobState.SURVEYING, JobState.TRANSCRIBING})
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -80,6 +83,17 @@ class JobWorker:
         self._event_loop_runner = dependencies.event_loop_runner
         self._sheet_transcription = SheetTranscriptionService(
             client=dependencies.llm_client, session_factory=dependencies.session_factory
+        )
+        self._sheet_survey_step = SheetSurveyStep(
+            dependencies=SheetSurveyStepDependencies(
+                session_factory=dependencies.session_factory,
+                settings=dependencies.settings,
+                sheet_survey=SheetSurveyService(
+                    client=dependencies.llm_client,
+                    session_factory=dependencies.session_factory,
+                ),
+                event_loop_runner=dependencies.event_loop_runner,
+            )
         )
         self._page_retry_runner = PageRetryRunner(
             dependencies=PageRetryDependencies(
@@ -184,8 +198,8 @@ class JobWorker:
     def run_next_job(self) -> bool:
         """Claim the oldest uploaded job and run it. Return whether there was a job to run.
 
-        Steps: prepare the pages, read them, then either save the score as version 1 or fail
-        the job when no page could be read or the pages hold no music.
+        Steps: prepare the pages, survey the sheet, read the pages, then either save the score
+        as version 1 or fail the job when no page could be read or the pages hold no music.
 
         A job never stays half done: an unreadable PDF fails it with `pdf_unreadable`, and any
         other error fails it with `internal_error`, so a broken job does not run again on every
@@ -197,6 +211,7 @@ class JobWorker:
         logger.info("Job %s claimed", job.id)
         try:
             self._prepare_pages(job)
+            self._survey_sheet(job.id)
             self._transcribe_pages(job.id)
         except PdfUnreadableError:
             logger.info("Job %s failed: the PDF cannot be read", job.id)
@@ -224,7 +239,7 @@ class JobWorker:
         return job
 
     def _prepare_pages(self, job: Job) -> None:
-        """Render the job's pages, store images and layouts, move the job to `transcribing`.
+        """Render the job's pages, store images and layouts, move the job to `surveying`.
 
         Pages are upserted on (job, page number) in one transaction with the state change, so
         a re-run after a crash leaves exactly one row per page.
@@ -246,9 +261,26 @@ class JobWorker:
                     page_repository.save_page_layout(page=page_key, page_layout=page_layout)
             job_repository = JobRepository(session=session)
             job_repository.set_page_count(job_id=job.id, page_count=len(page_images))
-            job_repository.set_job_state(job_id=job.id, state=JobState.TRANSCRIBING)
+            job_repository.set_job_state(job_id=job.id, state=JobState.SURVEYING)
             session.commit()
         logger.info("Job %s prepared %d pages", job.id, len(page_images))
+
+    def _survey_sheet(self, job_id: JobId) -> None:
+        """Take a first look at the sheet, then move the job to `transcribing`.
+
+        A survey that fails or finds nothing never stops the job: the sheet is then read
+        without one.
+        """
+        job = self._load_job(job_id)
+        survey_key = self._sheet_survey_step.survey_key_of_sheet(
+            job=job, pages=self._load_sheet_pages(job_id)
+        )
+        with self._session_factory() as session:
+            job_repository = JobRepository(session=session)
+            if survey_key is not None:
+                job_repository.save_survey_key(job_id=job_id, survey_key=survey_key)
+            job_repository.set_job_state(job_id=job_id, state=JobState.TRANSCRIBING)
+            session.commit()
 
     def _transcribe_pages(self, job_id: JobId) -> None:
         """Read the job's pages, several at once, then finish the job with the result.

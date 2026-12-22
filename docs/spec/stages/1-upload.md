@@ -25,12 +25,14 @@ flowchart TD
 stateDiagram-v2
     [*] --> uploaded
     uploaded --> preparing
-    preparing --> transcribing
+    preparing --> surveying
+    surveying --> transcribing
     transcribing --> ready_for_review
     ready_for_review --> retrying_page
     retrying_page --> ready_for_review
     ready_for_review --> reviewed
     preparing --> failed
+    surveying --> failed
     transcribing --> failed
 ```
 

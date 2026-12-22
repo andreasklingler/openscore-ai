@@ -4,6 +4,7 @@ import type { JobResponse, JobState, PageStatus } from '../../api/apiClient.ts'
 const IN_PROGRESS_JOB_STATES: ReadonlySet<JobState> = new Set<JobState>([
   'uploaded',
   'preparing',
+  'surveying',
   'transcribing',
   'retrying_page',
 ])

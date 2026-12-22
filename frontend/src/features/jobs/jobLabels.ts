@@ -10,6 +10,7 @@ import type {
 export const JOB_STATE_LABELS: Record<JobState, string> = {
   uploaded: 'Waiting to start',
   preparing: 'Preparing pages',
+  surveying: 'Looking at the sheet',
   transcribing: 'Reading pages',
   ready_for_review: 'Ready for review',
   retrying_page: 'Retrying a page',
