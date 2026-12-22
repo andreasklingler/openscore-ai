@@ -186,6 +186,38 @@ def score_with_a_tie_into_a_rest() -> Score:
     return Score(parts=(part,))
 
 
+def score_with_a_short_middle_measure() -> Score:
+    """Three 4/4 measures of quarter notes; the second one has only three."""
+    sure_provenance = _provenance(page_number=1, confidence=0.9)
+    measures: list[Measure] = []
+    for index, note_count in enumerate((4, 3, 4)):
+        notes = tuple(
+            Note(
+                element_id=element_id_from_text(f"P1-pg1-m{index + 1}-v1-e{number}"),
+                pitch=Pitch(step=Step.C, alteration=0, octave=4),
+                duration=Duration(note_value=NoteValue.QUARTER),
+                provenance=sure_provenance,
+            )
+            for number in range(1, note_count + 1)
+        )
+        is_first_measure = index == 0
+        measure = Measure(
+            element_id=element_id_from_text(f"P1-pg1-m{index + 1}"),
+            index=index,
+            printed_time_signature=(
+                TimeSignature(beats=4, beat_unit=4) if is_first_measure else None
+            ),
+            printed_clefs=(
+                (StaffClef(staff_number=1, clef=Clef.TREBLE),) if is_first_measure else ()
+            ),
+            voices=(Voice(voice_number=1, events=notes),),
+            provenance=sure_provenance,
+        )
+        measures.append(measure)
+    part = Part(element_id=element_id_from_text("P1"), name="Melody", measures=tuple(measures))
+    return Score(parts=(part,))
+
+
 def two_note_chord() -> Chord:
     """A chord whose upper note is tied and has other readings."""
     lower_note = Note(

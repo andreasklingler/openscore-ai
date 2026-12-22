@@ -251,4 +251,11 @@ def test_measure_fix_never_offers_a_rest_for_a_chord_note() -> None:
 
     issues = check_measure_duration(context_of(score))
 
-    assert issues[0].suggested_action is None
+    replacements = [
+        edit.replacement
+        for fix in issues[0].offered_fixes()
+        for edit in fix.edits
+        if isinstance(edit, ReplaceEvent)
+    ]
+    assert len(replacements) > 0
+    assert not any(isinstance(replacement, RestReading) for replacement in replacements)

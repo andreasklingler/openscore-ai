@@ -11,6 +11,8 @@ from typing import Annotated, Literal, assert_never
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.domain.review.edits import (
+    AppendRest,
+    RemoveEvent,
     RemoveTie,
     ReplaceEvent,
     ScoreEdit,
@@ -23,14 +25,17 @@ from app.storage.stored_score import (
     CURRENT_SCORE_FORMAT_VERSION,
     READABLE_SCORE_FORMAT_VERSIONS,
     ReadableScoreFormatVersion,
+    StoredDuration,
     StoredEventReading,
     StoredKeySignature,
     StoredModel,
     UnsupportedScoreFormatError,
 )
 from app.storage.stored_score_conversion import (
+    duration_from_stored_duration,
     event_reading_from_stored_event_reading,
     key_signature_from_stored_key_signature,
+    stored_duration_from_duration,
     stored_event_reading_from_event_reading,
     stored_key_signature_from_key_signature,
 )
@@ -68,8 +73,30 @@ class StoredSetPrintedClef(StoredModel):
     clef: Clef | None
 
 
+class StoredAppendRest(StoredModel):
+    """A stored `AppendRest`."""
+
+    kind: Literal["append_rest"] = "append_rest"
+    element_id: str
+    voice_number: int
+    rest_id: str
+    duration: StoredDuration
+
+
+class StoredRemoveEvent(StoredModel):
+    """A stored `RemoveEvent`."""
+
+    kind: Literal["remove_event"] = "remove_event"
+    element_id: str
+
+
 type StoredScoreEditMember = (
-    StoredReplaceEvent | StoredRemoveTie | StoredSetPrintedKeySignature | StoredSetPrintedClef
+    StoredReplaceEvent
+    | StoredRemoveTie
+    | StoredSetPrintedKeySignature
+    | StoredSetPrintedClef
+    | StoredAppendRest
+    | StoredRemoveEvent
 )
 """A stored `ScoreEdit`. New edit kinds join this union, with their own `kind`."""
 
@@ -154,6 +181,15 @@ def stored_score_edit_from_score_edit(
             return StoredSetPrintedClef(
                 element_id=edit.element_id, staff_number=edit.staff_number, clef=edit.clef
             )
+        case AppendRest():
+            return StoredAppendRest(
+                element_id=edit.element_id,
+                voice_number=edit.voice_number,
+                rest_id=edit.rest_id,
+                duration=stored_duration_from_duration(edit.duration),
+            )
+        case RemoveEvent():
+            return StoredRemoveEvent(element_id=edit.element_id)
         case _:
             assert_never(edit)
 
@@ -176,5 +212,14 @@ def score_edit_from_stored_score_edit(
             return SetPrintedClef(
                 element_id=element_id, staff_number=stored_edit.staff_number, clef=stored_edit.clef
             )
+        case StoredAppendRest():
+            return AppendRest(
+                element_id=element_id,
+                voice_number=stored_edit.voice_number,
+                rest_id=element_id_from_text(stored_edit.rest_id),
+                duration=duration_from_stored_duration(stored_edit.duration),
+            )
+        case StoredRemoveEvent():
+            return RemoveEvent(element_id=element_id)
         case _:
             assert_never(stored_edit)
