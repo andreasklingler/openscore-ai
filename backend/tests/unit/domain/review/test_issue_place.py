@@ -99,12 +99,12 @@ def test_another_measure_issue_names_only_the_part() -> None:
 
 def test_several_parts_name_the_part_alone_when_it_has_one_voice() -> None:
     soprano = score_of(full_measure(0)).parts[0]
-    alto = replace(
-        soprano,
-        element_id=ElementId("P2"),
-        name="Alto",
-        measures=(replace(full_measure(0), element_id=ElementId("P2-pg1-m1"), voices=()),),
+    other_measure = replace(
+        full_measure(0),
+        element_id=ElementId("P2-pg1-m1"),
+        voices=(Voice(voice_number=1, events=()),),
     )
+    alto = Part(element_id=ElementId("P2"), name="Alto", measures=(other_measure,))
     score = Score(parts=(soprano, alto))
 
     label = part_and_voice_of_issue(issue=_issue(target_id="P1-pg1-m1-v1-e1"), score=score)
