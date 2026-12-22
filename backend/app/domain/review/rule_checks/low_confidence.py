@@ -5,7 +5,13 @@ from app.domain.review.issue_id import issue_id_for_element
 from app.domain.review.issues import IssueLevel, ReviewIssue, SuggestedFix
 from app.domain.review.rule_checks.check_context import CheckContext, PartViews
 from app.domain.review.rule_checks.descriptions import describe_reading
-from app.domain.score.events import Note, Rest, notes_and_rests_of_event
+from app.domain.score.events import (
+    Event,
+    Note,
+    Rest,
+    alternatives_that_can_replace,
+    notes_and_rests_of_event,
+)
 from app.domain.score.measure import Measure
 from app.domain.score.provenance import AlternativeReading
 from app.domain.score.score_position import MEASURE_START, ScorePosition
@@ -38,7 +44,7 @@ def check_low_confidence(context: CheckContext) -> tuple[ReviewIssue, ...]:
         issues.extend(_unsure_measure_issue(measure) for measure in unsure_measures)
         for timed_event in _all_timed_events(part_views):
             issues.extend(
-                _unsure_element_issue(element=element, position=timed_event.position)
+                _unsure_element_issue(element=element, timed_event=timed_event)
                 for element in notes_and_rests_of_event(timed_event.event)
                 if element.provenance.confidence < threshold
             )
@@ -71,7 +77,7 @@ def _unsure_measure_issue(measure: Measure) -> ReviewIssue:
     )
 
 
-def _unsure_element_issue(*, element: Note | Rest, position: ScorePosition) -> ReviewIssue:
+def _unsure_element_issue(*, element: Note | Rest, timed_event: TimedEvent) -> ReviewIssue:
     issue_id = issue_id_for_element(
         check_name=LOW_CONFIDENCE_CHECK_NAME,
         target_id=element.element_id,
@@ -83,15 +89,15 @@ def _unsure_element_issue(*, element: Note | Rest, position: ScorePosition) -> R
         level=IssueLevel.ELEMENT,
         target_id=element.element_id,
         page_number=element.provenance.page_number,
-        position=position,
+        position=timed_event.position,
         message="This note or rest was hard to read. Please check it.",
-        suggested_action=_fix_with_best_alternative(element),
+        suggested_action=_fix_with_best_alternative(element=element, event=timed_event.event),
     )
 
 
-def _fix_with_best_alternative(element: Note | Rest) -> SuggestedFix | None:
+def _fix_with_best_alternative(*, element: Note | Rest, event: Event) -> SuggestedFix | None:
     """Offer the alternative reading the AI found most likely; the first one wins a tie."""
-    alternative_readings = element.provenance.alternative_readings
+    alternative_readings = alternatives_that_can_replace(element=element, event=event)
     if len(alternative_readings) == 0:
         return None
     best_alternative = max(alternative_readings, key=_confidence_of_alternative)

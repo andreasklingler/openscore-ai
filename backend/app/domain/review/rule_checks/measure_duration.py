@@ -19,7 +19,13 @@ from app.domain.review.rule_checks.descriptions import (
     describe_reading,
     describe_time_signature,
 )
-from app.domain.score.events import Chord, Note, Rest, notes_and_rests_of_event
+from app.domain.score.events import (
+    Chord,
+    Note,
+    Rest,
+    alternatives_that_can_replace,
+    notes_and_rests_of_event,
+)
 from app.domain.score.measure import Measure
 from app.domain.score.provenance import EventReading, NoteReading, RestReading
 from app.domain.score.score_position import MEASURE_START, ScorePosition
@@ -156,7 +162,8 @@ def _replacements_that_fit(voice_to_check: _VoiceToCheck) -> list[ReplaceEvent]:
     replacements: list[ReplaceEvent] = []
     for event_position, timed_event in enumerate(events):
         for element in notes_and_rests_of_event(timed_event.event):
-            for alternative in element.provenance.alternative_readings:
+            alternatives = alternatives_that_can_replace(element=element, event=timed_event.event)
+            for alternative in alternatives:
                 alternative_fit = _fit_of_reading(
                     reading=alternative.reading, measure_length=measure_length
                 )

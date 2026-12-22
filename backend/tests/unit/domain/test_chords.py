@@ -13,7 +13,7 @@ from app.domain.review.rule_checks.tie_target import check_tie_target
 from app.domain.score.duration import Duration, NoteValue
 from app.domain.score.element_id import ElementId
 from app.domain.score.element_provenance import provenance_of_element
-from app.domain.score.events import Chord, Event, Note, Rest
+from app.domain.score.events import Chord, Event, Note
 from app.domain.score.pitch import Pitch, Step
 from app.domain.score.provenance import AlternativeReading, NoteReading, RestReading
 from app.domain.score.score import Score
@@ -154,14 +154,44 @@ def test_new_duration_for_one_chord_note_changes_the_whole_chord() -> None:
     assert [note.element_id for note in chord.notes] == [LOWER_ID, UPPER_ID]
 
 
-def test_rest_for_a_chord_note_replaces_the_whole_chord() -> None:
+def test_rest_for_a_chord_note_is_rejected() -> None:
     edit = ReplaceEvent(element_id=UPPER_ID, replacement=RestReading(duration=HALF))
+
+    with pytest.raises(StaleEditError, match="one note of a chord"):
+        apply_score_edit(score=score_with_first_event(plain_chord()), edit=edit)
+
+
+def test_new_pitch_for_one_chord_note_leaves_the_other_note_untouched() -> None:
+    f4 = Pitch(step=Step.F, alteration=0, octave=4)
+    quarter = Duration(note_value=NoteValue.QUARTER)
+    edit = ReplaceEvent(element_id=UPPER_ID, replacement=NoteReading(pitch=f4, duration=quarter))
 
     edited = apply_score_edit(score=score_with_first_event(plain_chord()), edit=edit)
 
-    rest = first_event(edited)
-    assert isinstance(rest, Rest)
-    assert rest.element_id == UPPER_ID
+    chord = first_event(edited)
+    assert isinstance(chord, Chord)
+    assert chord.notes[0] == quarter_note(LOWER_ID)
+    assert (chord.notes[1].element_id, chord.notes[1].pitch) == (UPPER_ID, f4)
+
+
+def test_unsure_chord_note_is_offered_no_rest_but_the_next_best_reading() -> None:
+    quarter = Duration(note_value=NoteValue.QUARTER)
+    rest_alternative = AlternativeReading(reading=RestReading(duration=quarter), confidence=0.6)
+    note_reading = NoteReading(pitch=E4, duration=quarter)
+    note_alternative = AlternativeReading(reading=note_reading, confidence=0.2)
+    provenance = replace(
+        upper_note().provenance,
+        confidence=0.1,
+        alternative_readings=(rest_alternative, note_alternative),
+    )
+    unsure_note = replace(upper_note(), provenance=provenance)
+    score = score_with_first_event(chord_of(lower=quarter_note(LOWER_ID), upper=unsure_note))
+
+    issues = check_low_confidence(context_of(score))
+
+    fix = issues[0].suggested_action
+    assert isinstance(fix, SuggestedFix)
+    assert fix.edits == (ReplaceEvent(element_id=UPPER_ID, replacement=note_reading),)
 
 
 def test_tie_is_removed_from_one_chord_note_only() -> None:

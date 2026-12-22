@@ -98,8 +98,14 @@ classDiagram
 With chords (v3): a chord counts its one duration; a tie into a chord leads to
 the chord's note of the same pitch; and each chord note is an element of its
 own, with its own issues and fixes. Because a chord has one duration, a fix
-that gives one of its notes another duration gives it to all of them, and a fix
-that turns one of its notes into a rest replaces the whole chord with that rest.
+that gives one of its notes another duration gives it to all of them. A fix
+that changes only a note's pitch leaves the other notes as they are.
+
+A rest reading of a chord note is never suggested as a fix, and
+`apply_suggested_fix` rejects a rest aimed at a chord note: replacing the whole
+chord would delete notes the user was never asked about. The best reading that
+is not a rest is offered instead, if there is one. Only a fix that targets the
+whole chord may replace it with a rest; no such fix exists yet.
 
 Skips, to avoid false findings:
 

@@ -228,14 +228,15 @@ def _event_with_element_replaced(*, event: Event, new_element: Note | Rest) -> E
             assert_never(event)
 
 
-def _chord_with_element_replaced(*, chord: Chord, new_element: Note | Rest) -> Chord | Rest:
-    """A chord has one duration, so a fix on one of its notes changes the chord as a whole.
+def _chord_with_element_replaced(*, chord: Chord, new_element: Note | Rest) -> Chord:
+    """A chord has one duration, so the new note gives its duration to the other notes.
 
-    A rest replaces the whole chord. A note gives its duration to the other notes.
+    A rest is rejected: replacing the whole chord would delete notes the fix does not name.
     """
     match new_element:
         case Rest():
-            return new_element
+            message = f"a rest cannot replace {new_element.element_id!r}, one note of a chord"
+            raise StaleEditError(message)
         case Note():
             notes = tuple(
                 new_element

@@ -10,7 +10,7 @@ from typing import assert_never
 from app.domain.score.duration import Duration
 from app.domain.score.element_id import ElementId, require_valid_element_id
 from app.domain.score.pitch import Pitch
-from app.domain.score.provenance import Provenance
+from app.domain.score.provenance import AlternativeReading, Provenance, RestReading
 from app.domain.validation import require_at_least, require_one_value, require_unique
 
 MINIMUM_NOTES_IN_A_CHORD = 2
@@ -113,3 +113,25 @@ def notes_and_rests_of_event(event: Event) -> tuple[Note | Rest, ...]:
             return event.notes
         case _:
             assert_never(event)
+
+
+def alternatives_that_can_replace(
+    *, element: Note | Rest, event: Event
+) -> tuple[AlternativeReading, ...]:
+    """Return the alternative readings of a note or rest that a fix may offer.
+
+    A rest can't replace one note of a chord: it would have to replace the whole chord and so
+    delete notes the user was never asked about.
+
+    Args:
+        element: The note or rest.
+        event: The event `element` belongs to: the element itself, or its chord.
+    """
+    alternatives = element.provenance.alternative_readings
+    if not isinstance(event, Chord):
+        return alternatives
+    return tuple(
+        alternative
+        for alternative in alternatives
+        if not isinstance(alternative.reading, RestReading)
+    )
