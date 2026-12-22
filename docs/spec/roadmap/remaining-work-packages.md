@@ -11,18 +11,24 @@ each feature is.
 
 ```mermaid
 flowchart TD
-    s1[Step 1: piano and organ<br/>5 PRs]
-    s2[Step 2: better and cheaper reading<br/>14 PRs]
-    s3[Step 3: dynamics, slurs and other marks<br/>9 PRs]
-    s4[Step 4: part sheets as a double check<br/>8 PRs]
+    s1[Step 1: dynamics, slurs and other marks<br/>11 PRs]
+    s2[Step 2: piano, organ and similar<br/>5 PRs]
+    s3[Step 3: better and cheaper reading<br/>15 PRs]
+    s4[Step 4: part sheets as a double check<br/>9 PRs]
     s5[Step 5: phone photos<br/>5 PRs]
     s6[Step 6: orchestra and transposition<br/>8 PRs]
 
     s1 --> s2 --> s3 --> s4 --> s5 --> s6
 ```
 
-49 PRs in total. The count for later steps is an estimate: each step starts
-with a trial on a real page, which can add, merge or drop packages.
+53 PRs in total. The count for later steps is an estimate: each step starts
+with a trial on a real page, which can add, merge or drop packages. Andreas
+moved the marks before piano and organ (2026-12-22).
+
+**The simplifications** named below are the six refactorings Andreas chose on
+2026-12-22 (one PR each, not counted here): 1 one retry loop, 2 part ids only
+in assembly, 3 one path from read pages to the score, 4 the survey as an
+unconfirmed choice, 5 version-history names, 6 typed id parsing.
 
 **Lyrics are postponed** (Andreas, 2026-12-22: probably too hard to read).
 No package below reads them.
@@ -33,41 +39,66 @@ No package below reads them.
   so it needs an old-vs-new [evaluation run](../modules/evaluation.md#when-to-run-it)
   before it merges. Andreas runs it, against answer keys he has corrected.
 - Each step needs its own answer keys before its **run** packages: step 1 a
-  choir page with organ, step 3 a page with dynamics and slurs, step 4 a score
+  page with dynamics and slurs, step 2 a choir page with organ, step 4 a score
   with its part sheets, step 6 a page with transposing instruments.
 
-## Step 1: piano and organ
+## Step 1: dynamics, slurs and other marks
 
-Already built: brace detection, keyboard parts from printed labels, two voices
-and chords, export of multi-staff parts, and **joint S/A** (the confirm screen
-can keep two singers in one part). What is left:
+[v4](v4-text-and-expression.md) without lyrics. Nothing here needs a piano or
+organ package. 93 can start now; 94 after it; 95 also waits for
+simplifications 2 and 3, which change the same code.
 
 | # | Package | Needs |
 |---|---|---|
-| 61 | **Keyboard parts on the confirm screen**: the survey's instrument and organ pedal answers pre-fill a keyboard group; the user can join or separate staves; the choice reaches assembly | simplifications 2 to 4 |
+| 93 | **Model for marks**: `Measure.directions` (dynamics, words, rehearsal marks, clef changes), `Note.articulations`, `Part.spanners` (slurs, hairpins); stored format raised | none |
+| 94 | **Output and prompt for marks**, not live | 93 |
+| 95 | **Marks into the score**: conversion and assembly, spanners across systems and pages | 94, simplifications 2 and 3 |
+| 96 | **Marks in the export**: MusicXML, PDF, and dynamics as MIDI velocities | 93 |
+| 97 | **Checks for marks**: spanners with both ends, rehearsal marks in order; shown in the review | 95 |
+| 98 | **Evaluation of marks** | 93 |
+| 99 | **Switch marks on** (**run**) | 95 to 98 |
+| 100 | **Tuplets in the model and export** | 99 |
+| 123 | **Reading tuplets** (**run**) | 100 |
+| 101 | **Repeats and endings in the model and export**; MIDI plays them out | 99 |
+| 124 | **Reading repeats and endings** (**run**) | 101 |
+
+## Step 2: piano, organ and other instruments on several staves
+
+This covers every instrument that one player reads from several staves: piano
+and organ, and also harp, harpsichord, harmonium, celesta or accordion
+(Andreas, 2026-12-22). Already built: brace detection, keyboard parts from
+printed labels, two voices and chords, export of multi-staff parts, and
+**joint S/A** (the confirm screen can keep two singers in one part). What is
+left:
+
+| # | Package | Needs |
+|---|---|---|
+| 61 | **Several staves, one part, on the confirm screen**: the survey's instrument, brace and organ pedal answers pre-fill a group; the user can join or separate staves for any instrument; the choice reaches assembly | simplifications 2 to 4 |
 | 73 | **Evaluation with voices** (as in [v3](v3-work-packages.md)): answer keys with two voices per staff, chords and keyboard parts | none |
-| 74 | **Review names part and voice** ("Alto, bar 12"), with the right staff highlighted in a multi-staff part | simplification 6 |
-| 83 | **Checks for keyboard parts**: no choir range or ledger-line false alarms on instruments; duration and tie checks tested on a grand staff | 73 |
-| 84 | **Keyboard reading** (**run**): fixes to the prompt from a trial read of a real organ page | 61, 73 |
+| 74 | **Review names part and voice** ("Alto, bar 12"), as in v3 | simplification 6 |
+| 83 | **Checks for multi-staff parts**: no ledger-line false alarms on instruments (they already get no voice range check); duration and tie checks tested on a grand staff | 73 |
+| 84 | **Reading multi-staff instruments** (**run**): prompt fixes from a trial read of a real organ page, including slurs and dynamics between the staves; harmonium, celesta and accordion added to the instrument list | 61, 73 |
 
-The simplifications in progress change the path from the AI's answer to the
-score. 61 and 74 start after them; 73 can start now.
+Simplifications 2 to 4 change the path from the AI's answer to the score, so
+61 starts after them, and 74 after simplification 6. 73 needs neither.
 
-## Step 2: better and cheaper reading
+## Step 3: better and cheaper reading
 
-Goal: fewer wrong notes, flags that are worth looking at, and under 5 US
-cents and clearly less time per page (today about 20 cents and 4 minutes for
-a two-system choir page). The cost is a target, not a promise.
+Goal: fewer wrong notes, flags that are worth looking at, and clearly less
+time and cost per page (today about 20 cents and 4 minutes for a two-system
+choir page). Andreas's long-term target is under 5 US cents per page
+(2026-12-22); it is a target, not a promise.
 
 | # | Package | Needs |
 |---|---|---|
+| 59 | **Survey in the evaluation** (as in [v2](v2-work-packages.md), assumption A15) | none |
 | 85 | **Flag score in the evaluation**: how many wrong notes are flagged, and how many flags are false; several reads per setup | 73 |
 | 86 | **Corrected bars are marked** in the review's rendered score and in the PDF export | none |
 | 87 | **Two voices with different rhythms** (**run**), for example a quarter against two eighths on a shared note head | 73 |
 | 88 | **Notes on ledger lines** (**run**): a short trial picks between reporting the staff position and reading a zoomed crop | 73 |
 | 89 | **Fewer false alarms** from the note head check, tuned with the flag score | 85 |
-| 38 | **System issues** (as in [v2](v2-work-packages.md)) | none |
-| 48 | **Cross-part checks** (as in v2) | 38 |
+| 38 | **System issues** (as in v2, updated for shared staves: no padded measures) | none |
+| 48 | **Cross-part checks** (as in v2, for the parts as v3 assigns them) | 38 |
 | 39 | **Alignment check** (as in v2) | 38 |
 | 77 | **Crossing voices check** (as in v3) | none |
 | 41 | **Review API with parts** (as in v2) | 38, 74 |
@@ -76,22 +107,6 @@ a two-system choir page). The cost is a target, not a promise.
 | 91 | **Cheap read first, then zoom** (**run**): only doubtful systems are read again, closer up or with a stronger setting | 85, 90 |
 | 92 | **Cheaper default model and effort** (**run**), chosen from benchmark runs | 90, 91 |
 
-## Step 3: dynamics, slurs and other marks
-
-[v4](v4-text-and-expression.md) without lyrics.
-
-| # | Package | Needs |
-|---|---|---|
-| 93 | **Model for marks**: `Measure.directions` (dynamics, words, rehearsal marks, clef changes), `Note.articulations`, `Part.spanners` (slurs, hairpins); stored format raised | none |
-| 94 | **Output and prompt for marks**, not live | 93 |
-| 95 | **Marks into the score**: conversion and assembly, spanners across systems and pages | 94 |
-| 96 | **Marks in the export**: MusicXML, PDF, and dynamics as MIDI velocities | 93 |
-| 97 | **Checks for marks**: spanners with both ends, rehearsal marks in order; shown in the review | 95 |
-| 98 | **Evaluation of marks** | 93 |
-| 99 | **Switch marks on** (**run**) | 95 to 98 |
-| 100 | **Tuplets** (**run**): model, reading and export | 99 |
-| 101 | **Repeats and endings** (**run**): model, reading, export; MIDI plays them out | 99 |
-
 ## Step 4: part sheets as a double check
 
 [v5](v5-part-sheets.md).
@@ -99,9 +114,10 @@ a two-system choir page). The cost is a target, not a promise.
 | # | Package | Needs |
 |---|---|---|
 | 102 | **Several PDFs per job**: `SourceDocument`, source in provenance and ids, migration | none |
+| 125 | **Upload part sheets**: upload API and screen for further PDFs | 102 |
 | 103 | **Read a part sheet** with the existing pipeline | 102 |
-| 104 | **Match sheet to part**: a suggestion from instrument name, key, rests and first notes; the user confirms on upload | 103 |
-| 105 | **Align and compare** part sheet and score bar by bar (`source_disagreements_from_scores`) | 103 |
+| 104 | **Match sheet to part**: a suggestion from instrument name, key, rests and first notes; the user confirms it | 103, 125 |
+| 105 | **Align and compare** part sheet and score bar by bar, anchored on rehearsal marks (`source_disagreements_from_scores`) | 95, 104 |
 | 106 | **Insert and remove edits**, so a missing or extra note can be fixed | none |
 | 107 | **Disagreements as review issues** | 104 to 106 |
 | 108 | **Review with both pages** side by side | 107 |
@@ -109,9 +125,9 @@ a two-system choir page). The cost is a target, not a promise.
 
 ## Step 5: phone photos
 
-The photo part of [v6](v6-photos-and-ai-review.md). Before 111 and 112, a free
-trial checks whether a phone scanner app is already good enough (assumption
-A10); if it is, they are dropped.
+The photo part of [v6](v6-photos-and-ai-review.md). First a free trial checks
+whether a phone scanner app is already good enough (assumption A10); if it is,
+the advice is documented and none of 110 to 114 is built.
 
 | # | Package | Needs |
 |---|---|---|
@@ -121,9 +137,6 @@ A10); if it is, they are dropped.
 | 113 | **Even out light** | 110 |
 | 114 | **Photo quality check** before any paid call | 110 |
 
-The AI review layers of v6 (harmony, voice leading) were not in the approved
-list and are not planned here.
-
 ## Step 6: orchestra and transposition
 
 [v7](v7-instruments.md).
@@ -131,10 +144,16 @@ list and are not planned here.
 | # | Package | Needs |
 |---|---|---|
 | 115 | **Transposing parts**: `Part.transposition`, `concert_pitch`, correct MIDI and MusicXML | none |
-| 116 | **Transposition from the sheet**: survey reads "in B", "in F"; shown and corrected on the confirm screen | 115 |
+| 116 | **Transposition from the sheet** (**run**): survey reads "in B", "in F"; shown and corrected on the confirm screen | 59, 115 |
 | 117 | **Many staves per system**: instrument groups, braces and brackets on large pages | none |
 | 118 | **Instrument pairs on one staff**, joint by default | 117 |
 | 119 | **Large pages** (**run**): read system by system so the answer isn't cut off | 117, 91 |
 | 120 | **Reading with instruments** (**run**): staff instruments and transposition in the prompt | 116, 117 |
 | 121 | **Instrument checks**: keys agree after transposition, notes in range | 115 |
 | 122 | **Evaluation with instruments** | 115 |
+
+## Not planned
+
+Lyrics; the AI review layers of v6; reading presets and the extra credit fields
+of the [sheet survey](sheet-survey.md); the layout-fix review and double
+reading.
