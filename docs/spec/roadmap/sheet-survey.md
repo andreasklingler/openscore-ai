@@ -140,7 +140,8 @@ organ on a grand staff).
   shared staff choose **split** (two parts, e.g. Soprano and Alto; the
   default) or **joint** (one part "S/A" with two voices). A brace group
   is offered as one part when its labels and performers name one instrument
-  read on several staves (piano, organ, harpsichord, harp),
+  read on several staves (piano, organ, harpsichord, harp,
+  harmonium, celesta, accordion),
   else as separate staves; the user can change either way. Split, joint
   and keyboard groups need the v3 reading of shared staves and grand
   staves; before v3 the confirm step offers names and skipping only.

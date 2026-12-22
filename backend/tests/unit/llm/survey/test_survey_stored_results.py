@@ -30,7 +30,7 @@ def test_cache_key_holds_image_settings_provider_prompt_and_schema() -> None:
         provider=LlmProvider.OPENAI,
     )
 
-    assert cache_key == replace(sample_survey_key(), prompt_version="survey/v3", schema_version=3)
+    assert cache_key == replace(sample_survey_key(), prompt_version="survey/v3", schema_version=4)
 
 
 def test_cache_key_names_the_temperature_sent() -> None:
