@@ -144,36 +144,45 @@ bar line ends the last measure, so the two differ by design.
 Braces are looked for in each system once it is grouped, from 3 staff spaces
 left of the staves' left ends (a brace may stand outside a choir bracket) to
 1.5 spaces right of them. Only strokes that run all the way through the looked-at
-rows count, with breaks of up to 0.15 spaces; labels and clefs end before.
+rows count, with breaks of up to 0.15 spaces, so labels and clefs beside them
+are left out.
 
 1. **Strokes in each gap.** How many strokes lie side by side in the gap
    between two staves. Beside the line that opens the system, a brace is one
    stroke more.
-2. **Which staves can share a brace.** A run of neighbouring staves whose gaps
-   all have the same number of strokes, at least one. The gap between a choir
-   and a piano has only the opening line, so it ends the group.
-3. **The tip.** Near its middle a curly brace juts out to the left. Following
-   the left edge of the leftmost stroke, smoothed so staff lines don't count,
-   some point in the middle half of its height must lie at least 0.25 spaces
-   left of the edge both above and below it, within 2.5 spaces. A bracket or an
-   opening line is straight, a leaning line is further left on one side only,
-   and a slowly bending one barely changes over 2.5 spaces.
+2. **Which staves can share a brace.** A run of 2 to 4 neighbouring staves
+   whose gaps all have the same number of strokes, at least one. The gap between
+   a choir and a piano has only the opening line, so it ends the group.
+3. **The shape.** Each of the strokes is followed from 2 spaces below the
+   group's top line to 2 spaces above its bottom line (hand-drawn braces may stop
+   short). Its left edge is smoothed, so staff lines don't count, and its lean is
+   taken out. It is a brace if it has
+   - **a tip**: in the middle half of its height, a point at least 0.25 spaces
+     left of the edge within 1 space above and below it;
+   - **no second tip**: further than 2.5 spaces from it, no point juts out more
+     than half as far; a shaky line has several;
+   - **two bent arms**: on each side the edge is furthest right within 2.5
+     spaces of the tip and bends back left beyond it, by at least 0.08 spaces on
+     each side and 0.3 on both together. A straight line or bracket with a mark
+     touching it has a tip but no bent arms.
 4. **Widest first.** The middle staves of a brace around four look like a
    braced pair, so the widest group wins and groups never overlap.
 
 | System start | Brace groups |
 |---|---|
-| opening line only, or a square bracket | none |
+| opening line only, or a square bracket, also with a mark touching it | none |
 | brace, with or without an opening line | the staves it joins |
 | choir bracket above a piano brace | the piano staves |
 | brace around an organ's manuals, pedal staff below | the manuals only |
 | brace around all three organ staves | the three staves |
 | two braces below each other | two groups |
-| braced pair inside a choir bracket | the braced pair |
+| braced pair in a choir bracket, brace left or right of the bracket | the braced pair |
 
-Tried on engraved pages (Verovio) with each of these starts, and on a
-handwritten closed score with a brace and no opening line; all were found
-right, with no false brace.
+Tried on engraved pages (Verovio) with these starts, all right except that a
+brace right of the bracket was only tried on drawn test pages, and on a
+handwritten closed score with a brace and no opening line, both systems right.
+Of six flatter braces on a leaning phone photo, tested one by one, four had the
+shape; photos come in [v6](../roadmap/v6-photos-and-ai-review.md).
 
 ## Part assignment
 
@@ -280,8 +289,11 @@ flowchart LR
   needs a stroke straight enough to count as joining, or clear gap sizes. A
   braced pair with no opening line, no joined bar line and even gaps is split
   into two systems, and its brace is not found.
-- A brace that touches the opening line through a whole gap counts as one
-  stroke there, so a brace around three staves can be missed.
+- A brace whose body runs along the opening line counts as one stroke with it.
+  It can be missed, or the group can take in a neighbouring staff, such as an
+  organ's pedal staff.
+- A shaky line (swinging by about 0.05 spaces or more) that also has a mark
+  touching it near its middle can still look like a brace.
 - Bar lines: a hollow note head on a stem as tall as the staff is not
   caught by the note head test (its ring is thin beside the stem), so such a
   stem counts as a bar line. An accidental or note touching a bar line, or

@@ -32,6 +32,29 @@ def usual_stroke_count(through_strokes: InkMask) -> int:
     return int(np.median(stroke_count_per_row))
 
 
+def left_edge_of_stroke(*, through_strokes: InkMask, stroke_index: int) -> NDArray[np.float64]:
+    """The left edge of one of the strokes side by side in `strokes_through_window`.
+
+    Args:
+        through_strokes: The strokes that run through the window.
+        stroke_index: Which stroke, counted from 0 at the left.
+
+    Returns:
+        A column for every row of the window. Rows with fewer strokes (a break, or a staff line
+        that joins two strokes) are bridged from the rows above and below them. Empty when no
+        row has that many strokes.
+    """
+    is_run_start = _is_run_start(through_strokes)
+    run_numbers = np.cumsum(is_run_start, axis=1)
+    is_stroke_start = is_run_start & (run_numbers == stroke_index + 1)
+    rows_with_stroke = np.flatnonzero(is_stroke_start.any(axis=1))
+    if rows_with_stroke.size == 0:
+        return np.zeros(0, dtype=np.float64)
+    left_columns = is_stroke_start[rows_with_stroke].argmax(axis=1)
+    all_rows = np.arange(through_strokes.shape[0], dtype=np.float64)
+    return np.interp(all_rows, rows_with_stroke.astype(np.float64), left_columns.astype(np.float64))
+
+
 def _ink_reached_from_first_row(*, window_ink: InkMask, reach: int) -> InkMask:
     """The ink connected to the window's first rows by going down only.
 

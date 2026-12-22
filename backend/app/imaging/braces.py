@@ -1,9 +1,12 @@
 """Find the curly braces at the start of a system.
 
-A brace runs down the left of the staves it joins. What tells it from every other stroke there
-(the line that opens the system, a square choir bracket) is its tip: near its middle it juts out
-to the left, away from the ink right above and right below. A straight stroke has no tip, and a
-stroke that bends slowly has none within a few staff spaces.
+A brace runs down the left of the staves it joins. Its shape tells it from every other stroke
+there (the line that opens the system, a square choir bracket). Seen from the middle outwards:
+
+- the tip: one sharp point that juts out to the left, away from the ink right above and below;
+- on each side of it the arm, which swings right first and then bends back to the left.
+
+A straight line with a mark touching it has no such arms, and a shaky line has several tips.
 
 Which staves a brace joins shows in the gaps between them: beside the opening line, the brace is
 one stroke more, so all its gaps have the same number of strokes side by side. A system without
@@ -21,7 +24,14 @@ from app.domain.layout import FIRST_NUMBER, BraceGroup
 from app.imaging.page_pixels import InkMask
 from app.imaging.staff_geometry import PlacedStaff, line_rows_at, staff_space_between
 from app.imaging.staff_lines import LINES_PER_STAFF
-from app.imaging.stroke_tracing import strokes_through_window, usual_stroke_count
+from app.imaging.stroke_tracing import (
+    left_edge_of_stroke,
+    strokes_through_window,
+    usual_stroke_count,
+)
+
+MAXIMUM_BRACED_STAVES = 4
+"""A brace joins at most this many staves; keyboard parts have two or three."""
 
 WINDOW_LEFT_IN_SPACES = 3.0
 """Strokes are looked for from this far left of the staves' left ends: a brace may stand outside
@@ -34,7 +44,7 @@ be the brace itself where it stands close to the lines, and the opening line fol
 GAP_MARGIN_IN_SPACES = 0.25
 """Strokes in a gap are counted this far clear of the staff lines above and below it."""
 
-BRACE_END_MARGIN_IN_SPACES = 1.0
+BRACE_END_MARGIN_IN_SPACES = 2.0
 """A brace may stop this far short of the outer lines of the staves it joins."""
 
 STROKE_BREAK_IN_SPACES = 0.15
@@ -44,11 +54,26 @@ EDGE_SMOOTHING_HALF_HEIGHT_IN_SPACES = 0.2
 """A stroke's left edge is the median over this many staff spaces above and below, so staff
 lines crossing the stroke don't count as part of it."""
 
-TIP_NEIGHBOURHOOD_IN_SPACES = 2.5
-"""The tip juts out from the brace's ink within this many staff spaces above and below it."""
-
 MINIMUM_TIP_DEPTH_IN_SPACES = 0.25
 """The tip juts out at least this many staff spaces."""
+
+TIP_HALF_HEIGHT_IN_SPACES = 1.0
+"""How far the tip juts out is measured against the ink up to this far above and below it. A tip
+is sharp, so it reaches its depth within this height; a slow bend does not."""
+
+SHOULDER_DISTANCE_IN_SPACES = 2.5
+"""Each arm is furthest right within this many staff spaces of the tip."""
+
+MINIMUM_ARM_BEND_IN_SPACES = 0.08
+"""Beyond that point each arm bends back to the left by at least this many staff spaces."""
+
+MINIMUM_BEND_OF_BOTH_ARMS_IN_SPACES = 0.3
+"""Together the arms bend back by at least this much. In a hand-drawn brace one arm may be nearly
+straight, but a shaky line with a mark touching it bends only a little on both sides."""
+
+SECOND_TIP_DEPTH_SHARE = 0.5
+"""A stroke with another point jutting out more than this share of the tip's depth is shaky, not
+a brace."""
 
 TIP_ZONE_START = 0.25
 """The tip lies below this share of the brace's height; hand-drawn tips are often off-center."""
@@ -58,11 +83,20 @@ TIP_ZONE_END = 0.75
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class _RowRange:
-    """A run of page rows: `first` is included, `end` is not."""
+class _LeftEnds:
+    """The rows looked at around the left ends of two staves.
 
-    first: int
-    end: int
+    Attributes:
+        upper: The upper staff.
+        lower: The lower staff.
+        first_row: The first page row looked at.
+        end_row: The page row after the last one looked at.
+    """
+
+    upper: PlacedStaff
+    lower: PlacedStaff
+    first_row: int
+    end_row: int
 
 
 def find_brace_groups(*, ink: InkMask, placed_staves: Sequence[PlacedStaff]) -> list[BraceGroup]:
@@ -97,13 +131,16 @@ def find_brace_groups(*, ink: InkMask, placed_staves: Sequence[PlacedStaff]) -> 
 
 
 def _candidate_groups_widest_first(*, staff_count: int) -> list[BraceGroup]:
-    """Every run of two or more neighbouring staves, the ones with most staves first."""
+    """Every run of 2 to `MAXIMUM_BRACED_STAVES` staves, the ones with most staves first."""
     staff_numbers = range(FIRST_NUMBER, FIRST_NUMBER + staff_count)
     candidates = [
         BraceGroup(first_staff_number=first_staff_number, last_staff_number=last_staff_number)
         for first_staff_number, last_staff_number in itertools.combinations(staff_numbers, 2)
     ]
-    return sorted(candidates, key=lambda candidate: candidate.staff_count, reverse=True)
+    small_candidates = [
+        candidate for candidate in candidates if candidate.staff_count <= MAXIMUM_BRACED_STAVES
+    ]
+    return sorted(small_candidates, key=lambda candidate: candidate.staff_count, reverse=True)
 
 
 def _overlap(*, group: BraceGroup, other_group: BraceGroup) -> bool:
@@ -120,38 +157,51 @@ def _has_same_strokes_in_every_gap(stroke_counts: Sequence[int]) -> bool:
 
 def _stroke_count_in_gap(*, ink: InkMask, upper: PlacedStaff, lower: PlacedStaff) -> int:
     """How many strokes run through the gap between two staves at their left ends."""
-    staff_space = staff_space_between(upper=upper, lower=lower)
-    margin = round(GAP_MARGIN_IN_SPACES * staff_space)
-    gap_rows = _RowRange(
-        first=_line_row_at_left_end(staff=upper, line_index=LINES_PER_STAFF - 1) + margin,
-        end=_line_row_at_left_end(staff=lower, line_index=0) - margin,
+    margin = round(GAP_MARGIN_IN_SPACES * staff_space_between(upper=upper, lower=lower))
+    gap = _LeftEnds(
+        upper=upper,
+        lower=lower,
+        first_row=_line_row_at_left_end(staff=upper, line_index=LINES_PER_STAFF - 1) + margin,
+        end_row=_line_row_at_left_end(staff=lower, line_index=0) - margin,
     )
-    if gap_rows.end <= gap_rows.first:
+    if gap.end_row <= gap.first_row:
         return 0
-    left_ink = _ink_at_left_ends(ink=ink, upper=upper, lower=lower)
-    through_strokes = strokes_through_window(
-        window_ink=left_ink[gap_rows.first : gap_rows.end],
-        maximum_break=round(STROKE_BREAK_IN_SPACES * staff_space),
-    )
-    return usual_stroke_count(through_strokes)
+    return usual_stroke_count(_strokes_through(ink=ink, left_ends=gap))
 
 
 def _has_brace(*, ink: InkMask, first_staff: PlacedStaff, last_staff: PlacedStaff) -> bool:
-    """Whether the leftmost stroke from the first to the last staff has the tip of a brace."""
+    """Whether one of the strokes from the first to the last staff has the shape of a brace."""
     staff_space = staff_space_between(upper=first_staff, lower=last_staff)
     margin = round(BRACE_END_MARGIN_IN_SPACES * staff_space)
-    first_row = _line_row_at_left_end(staff=first_staff, line_index=0) + margin
-    end_row = _line_row_at_left_end(staff=last_staff, line_index=LINES_PER_STAFF - 1) - margin
-    left_ink = _ink_at_left_ends(ink=ink, upper=first_staff, lower=last_staff)
-    through_strokes = strokes_through_window(
-        window_ink=left_ink[first_row:end_row],
+    braced_staves = _LeftEnds(
+        upper=first_staff,
+        lower=last_staff,
+        first_row=_line_row_at_left_end(staff=first_staff, line_index=0) + margin,
+        end_row=_line_row_at_left_end(staff=last_staff, line_index=LINES_PER_STAFF - 1) - margin,
+    )
+    through_strokes = _strokes_through(ink=ink, left_ends=braced_staves)
+    left_edges = [
+        left_edge_of_stroke(through_strokes=through_strokes, stroke_index=stroke_index)
+        for stroke_index in range(usual_stroke_count(through_strokes))
+    ]
+    return any(
+        _has_brace_shape(left_edge=left_edge, staff_space=staff_space) for left_edge in left_edges
+    )
+
+
+def _strokes_through(*, ink: InkMask, left_ends: _LeftEnds) -> InkMask:
+    """The strokes that run through all the rows, in the columns around the staves' left ends."""
+    upper = left_ends.upper
+    lower = left_ends.lower
+    staff_space = staff_space_between(upper=upper, lower=lower)
+    leftmost_end = min(upper.extent.left, lower.extent.left)
+    rightmost_end = max(upper.extent.left, lower.extent.left)
+    first_column = max(leftmost_end - round(WINDOW_LEFT_IN_SPACES * staff_space), 0)
+    last_column = rightmost_end + round(WINDOW_RIGHT_IN_SPACES * staff_space)
+    return strokes_through_window(
+        window_ink=ink[left_ends.first_row : left_ends.end_row, first_column : last_column + 1],
         maximum_break=round(STROKE_BREAK_IN_SPACES * staff_space),
     )
-    left_edge = _smoothed_left_edge(through_strokes=through_strokes, staff_space=staff_space)
-    if left_edge.size == 0:
-        return False
-    tip_depth = _tip_depth(left_edge=left_edge, staff_space=staff_space)
-    return tip_depth >= MINIMUM_TIP_DEPTH_IN_SPACES * staff_space
 
 
 def _line_row_at_left_end(*, staff: PlacedStaff, line_index: int) -> int:
@@ -160,43 +210,71 @@ def _line_row_at_left_end(*, staff: PlacedStaff, line_index: int) -> int:
     return int(line_rows_at(staff=staff.staff, line_index=line_index, columns=left_column)[0])
 
 
-def _ink_at_left_ends(*, ink: InkMask, upper: PlacedStaff, lower: PlacedStaff) -> InkMask:
-    """The page's columns around the left ends of two staves."""
-    staff_space = staff_space_between(upper=upper, lower=lower)
-    leftmost_end = min(upper.extent.left, lower.extent.left)
-    rightmost_end = max(upper.extent.left, lower.extent.left)
-    first_column = max(leftmost_end - round(WINDOW_LEFT_IN_SPACES * staff_space), 0)
-    last_column = rightmost_end + round(WINDOW_RIGHT_IN_SPACES * staff_space)
-    return ink[:, first_column : last_column + 1]
+def _has_brace_shape(*, left_edge: NDArray[np.float64], staff_space: float) -> bool:
+    """Whether a stroke has one sharp tip near its middle and two arms that bend back."""
+    smoothed_edge = _upright(_smoothed(left_edge=left_edge, staff_space=staff_space))
+    tip_depths = _tip_depth_per_row(left_edge=smoothed_edge, staff_space=staff_space)
+    first_tip_row = int(TIP_ZONE_START * smoothed_edge.size)
+    last_tip_row = int(TIP_ZONE_END * smoothed_edge.size)
+    tip_row = first_tip_row + int(np.argmax(tip_depths[first_tip_row : last_tip_row + 1]))
+    tip_depth = float(tip_depths[tip_row])
+    if tip_depth < MINIMUM_TIP_DEPTH_IN_SPACES * staff_space:
+        return False
+    shoulder_distance = round(SHOULDER_DISTANCE_IN_SPACES * staff_space)
+    depths_above_tip = tip_depths[: max(tip_row - shoulder_distance, 0)]
+    depths_below_tip = tip_depths[tip_row + shoulder_distance + 1 :]
+    other_depths = np.concatenate([depths_above_tip, depths_below_tip])
+    if np.any(other_depths > SECOND_TIP_DEPTH_SHARE * tip_depth):
+        return False
+    bend_above = _arm_bend(arm=smoothed_edge[: tip_row + 1][::-1], staff_space=staff_space)
+    bend_below = _arm_bend(arm=smoothed_edge[tip_row:], staff_space=staff_space)
+    both_arms_bend = min(bend_above, bend_below) >= MINIMUM_ARM_BEND_IN_SPACES * staff_space
+    bend_of_both_arms = bend_above + bend_below
+    return both_arms_bend and (
+        bend_of_both_arms >= MINIMUM_BEND_OF_BOTH_ARMS_IN_SPACES * staff_space
+    )
 
 
-def _smoothed_left_edge(*, through_strokes: InkMask, staff_space: float) -> NDArray[np.float64]:
-    """The column of the leftmost stroke in each row, smoothed; rows in a break are left out.
+def _smoothed(*, left_edge: NDArray[np.float64], staff_space: float) -> NDArray[np.float64]:
+    """The edge with each row replaced by the median of the rows around it."""
+    half_height = round(EDGE_SMOOTHING_HALF_HEIGHT_IN_SPACES * staff_space)
+    padded_edge = np.pad(left_edge, half_height, mode="edge")
+    windows = np.lib.stride_tricks.sliding_window_view(padded_edge, 2 * half_height + 1)
+    return np.median(windows, axis=1)
 
-    Empty when there is no stroke, or less of it than one smoothing window.
+
+def _upright(left_edge: NDArray[np.float64]) -> NDArray[np.float64]:
+    """The edge with the stroke's lean taken out, so both arms of a leaning brace look alike.
+
+    The lean is measured between the medians of the top and bottom third, which a mark touching
+    the stroke does not move.
     """
-    rows_with_ink = np.flatnonzero(through_strokes.any(axis=1))
-    leftmost_columns = through_strokes[rows_with_ink].argmax(axis=1)
-    smoothing_height = 2 * round(EDGE_SMOOTHING_HALF_HEIGHT_IN_SPACES * staff_space) + 1
-    if leftmost_columns.size < smoothing_height:
-        return np.zeros(0, dtype=np.float64)
-    smoothing_windows = np.lib.stride_tricks.sliding_window_view(leftmost_columns, smoothing_height)
-    return np.median(smoothing_windows, axis=1)
+    top_third, _, bottom_third = np.array_split(left_edge, 3)
+    third_distance = 2 * left_edge.size / 3
+    lean_per_row = float(np.median(bottom_third) - np.median(top_third)) / third_distance
+    rows = np.arange(left_edge.size, dtype=np.float64)
+    return left_edge - lean_per_row * rows
 
 
-def _tip_depth(*, left_edge: NDArray[np.float64], staff_space: float) -> float:
-    """How far the edge juts out to the left, in pixels, at its sharpest point near the middle.
+def _tip_depth_per_row(
+    *, left_edge: NDArray[np.float64], staff_space: float
+) -> NDArray[np.float64]:
+    """For each row, how far the edge juts out to the left there, in pixels.
 
-    Measured against the ink above and the ink below; the smaller distance counts, so a leaning
-    stroke or one that ends sideways has no depth.
+    Measured against the ink just above and just below; the smaller distance counts, so a
+    leaning stroke or one that ends sideways has no depth.
     """
-    neighbourhood = round(TIP_NEIGHBOURHOOD_IN_SPACES * staff_space)
-    first_tip_row = int(TIP_ZONE_START * left_edge.size)
-    last_tip_row = int(TIP_ZONE_END * left_edge.size)
-    depths: list[float] = []
-    for row in range(first_tip_row, last_tip_row + 1):
-        edge_above = left_edge[max(row - neighbourhood, 0) : row + 1]
-        edge_below = left_edge[row : row + neighbourhood + 1]
-        nearer_side = min(float(edge_above.max()), float(edge_below.max()))
-        depths.append(nearer_side - float(left_edge[row]))
-    return max(depths)
+    half_height = round(TIP_HALF_HEIGHT_IN_SPACES * staff_space)
+    padded_edge = np.pad(left_edge, half_height, mode="edge")
+    windows = np.lib.stride_tricks.sliding_window_view(padded_edge, half_height + 1)
+    furthest_right = windows.max(axis=1)
+    furthest_right_above = furthest_right[: left_edge.size]
+    furthest_right_below = furthest_right[half_height:]
+    return np.minimum(furthest_right_above, furthest_right_below) - left_edge
+
+
+def _arm_bend(*, arm: NDArray[np.float64], staff_space: float) -> float:
+    """How far an arm, followed from the tip to its end, bends back to the left, in pixels."""
+    shoulder_distance = round(SHOULDER_DISTANCE_IN_SPACES * staff_space)
+    shoulder_row = int(np.argmax(arm[: shoulder_distance + 1]))
+    return float(arm[shoulder_row] - arm[shoulder_row:].min())

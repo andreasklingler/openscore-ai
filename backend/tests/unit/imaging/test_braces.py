@@ -1,5 +1,7 @@
 from dataclasses import dataclass
 
+import pytest
+
 from app.domain.layout import BraceGroup
 from app.imaging.braces import find_brace_groups
 from app.imaging.page_layout import staff_extent
@@ -10,14 +12,17 @@ from tests.unit.imaging.synthetic_pages import (
     LINE_GAP,
     PEN,
     STAFF_LEFT,
+    STAFF_RIGHT,
     DrawnBarLine,
     DrawnBrace,
     DrawnStaff,
+    DrawnWave,
     blank_page,
     draw_bar_line,
     draw_brace,
     draw_leaning_bar_line,
     draw_staff,
+    draw_wavy_line,
     ink_of,
 )
 
@@ -58,6 +63,11 @@ class _DrawnSystem:
         self.page[top:bottom, BRACKET_LEFT : BRACKET_LEFT + BRACKET_THICKNESS] = PEN
         self.page[top - 4 : top, BRACKET_LEFT:STAFF_LEFT] = PEN
         self.page[bottom : bottom + 4, BRACKET_LEFT:STAFF_LEFT] = PEN
+
+    def thicken_staff_lines(self, *, line_thickness: int) -> None:
+        for staff in self.staves:
+            for line_y in range(staff.top_line_y, staff.top_line_y + 5 * LINE_GAP, LINE_GAP):
+                self.page[line_y : line_y + line_thickness, STAFF_LEFT:STAFF_RIGHT] = PEN
 
     def brace_groups(self) -> list[tuple[int, int]]:
         """Find the brace groups, as the numbers of their first and last staff."""
@@ -213,13 +223,91 @@ def test_a_leaning_opening_line_is_no_brace() -> None:
 
 def test_a_slowly_bending_opening_line_is_no_brace() -> None:
     system = _system_of(staff_count=2)
-    top = system.staves[0].top_line_y
-    height = STAFF_DISTANCE + 4 * LINE_GAP
-    bend_in_pixels = 12
-    for row_in_line in range(height):
-        distance_from_middle = abs(row_in_line / height - 0.5) * 2
-        left = STAFF_LEFT - round(bend_in_pixels * (1 - distance_from_middle**2))
-        system.page[top + row_in_line, left : left + 3] = PEN
+    opening_line = DrawnBarLine(
+        x=STAFF_LEFT, upper_staff=system.staves[0], lower_staff=system.staves[1]
+    )
+    slow_bend = DrawnWave(amplitude=12, period=2 * (STAFF_DISTANCE + 4 * LINE_GAP))
+    draw_wavy_line(page=system.page, line=opening_line, wave=slow_bend)
+
+    assert system.brace_groups() == []
+
+
+@pytest.mark.parametrize("amplitude", [2, 3, 4, 5])
+@pytest.mark.parametrize("period", [60, 100, 160])
+def test_a_shaky_opening_line_is_no_brace(*, amplitude: int, period: int) -> None:
+    system = _system_of(staff_count=2)
+    opening_line = DrawnBarLine(
+        x=STAFF_LEFT, upper_staff=system.staves[0], lower_staff=system.staves[1]
+    )
+    wave = DrawnWave(amplitude=amplitude, period=period)
+    draw_wavy_line(page=system.page, line=opening_line, wave=wave)
+
+    assert system.brace_groups() == []
+
+
+@pytest.mark.parametrize("mark_height", [5, 10, 24])
+@pytest.mark.parametrize("mark_width", [5, 12, 20])
+def test_a_mark_touching_the_opening_line_is_no_brace(*, mark_height: int, mark_width: int) -> None:
+    system = _system_of(staff_count=2)
+    system.draw_opening_line()
+    mark_top = FIRST_TOP_LINE_Y + 125
+    system.page[mark_top : mark_top + mark_height, STAFF_LEFT - mark_width : STAFF_LEFT] = PEN
+
+    assert system.brace_groups() == []
+
+
+def test_a_mark_touching_a_choir_bracket_is_no_brace() -> None:
+    system = _system_of(staff_count=4)
+    system.draw_opening_line()
+    system.draw_bracket_around(first_staff_number=1, last_staff_number=4)
+    system.page[400:410, BRACKET_LEFT - 8 : BRACKET_LEFT] = PEN
+
+    assert system.brace_groups() == []
+
+
+def test_a_brace_between_a_bracket_and_the_opening_line_is_found() -> None:
+    system = _system_of(staff_count=4)
+    system.draw_opening_line()
+    system.page[FIRST_TOP_LINE_Y : FIRST_TOP_LINE_Y + 3 * STAFF_DISTANCE + 4 * LINE_GAP, 1:5] = PEN
+    system.draw_brace_around(first_staff_number=2, last_staff_number=3)
+
+    assert system.brace_groups() == [(2, 3)]
+
+
+def test_a_brace_outside_a_choir_bracket_is_found() -> None:
+    system = _system_of(staff_count=4)
+    system.draw_opening_line()
+    system.draw_bracket_around(first_staff_number=1, last_staff_number=4)
+    brace = DrawnBrace(tip_x=0, first_staff=system.staves[1], last_staff=system.staves[2])
+    draw_brace(page=system.page, brace=brace)
+
+    assert system.brace_groups() == [(2, 3)]
+
+
+def test_a_brace_that_starts_and_ends_inside_its_staves_is_found() -> None:
+    system = _system_of(staff_count=2)
+    system.draw_opening_line()
+    distance_inside = 30
+    brace = DrawnBrace(
+        tip_x=TIP_X,
+        first_staff=DrawnStaff(top_line_y=system.staves[0].top_line_y + distance_inside),
+        last_staff=DrawnStaff(top_line_y=system.staves[1].top_line_y - distance_inside),
+    )
+    draw_brace(page=system.page, brace=brace)
+
+    assert system.brace_groups() == [(1, 2)]
+
+
+@pytest.mark.parametrize("line_thickness", [2, 4, 6])
+def test_staff_lines_sticking_out_left_of_the_opening_line_are_no_brace(
+    line_thickness: int,
+) -> None:
+    system = _system_of(staff_count=2)
+    system.thicken_staff_lines(line_thickness=line_thickness)
+    opening_line = DrawnBarLine(
+        x=STAFF_LEFT + 15, upper_staff=system.staves[0], lower_staff=system.staves[1]
+    )
+    draw_bar_line(page=system.page, bar_line=opening_line)
 
     assert system.brace_groups() == []
 
