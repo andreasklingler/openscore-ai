@@ -11,7 +11,7 @@ from enum import StrEnum
 from types import MappingProxyType
 
 from app.domain.score.pitch import Pitch, Step, semitones_above_c0
-from app.domain.validation import InvalidDomainValueError
+from app.domain.validation import InvalidDomainValueError, require_at_least
 
 
 class VoiceType(StrEnum):
@@ -58,6 +58,23 @@ def voice_type_from_part_name(part_name: str) -> VoiceType | None:
         return None
     first_word = words[0].lower().removesuffix(".")
     return _VOICE_TYPES_BY_NAME_WORD.get(first_word)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class VoiceLineType:
+    """The voice type that sings one voice line of a part shared by several voices, e.g. S/A.
+
+    Attributes:
+        voice_number: The voice line within the part, counted from 1.
+        voice_type: Who sings that voice line.
+    """
+
+    voice_number: int
+    voice_type: VoiceType
+
+    def __post_init__(self) -> None:
+        """Check that the voice number counts from 1."""
+        require_at_least(field_name="voice_number", value=self.voice_number, minimum=1)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

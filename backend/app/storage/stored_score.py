@@ -185,16 +185,30 @@ class StoredMeasure(StoredModel):
     provenance: StoredProvenance
 
 
+def _is_empty(value: tuple[object, ...]) -> bool:
+    """Whether a new list field is empty, its default, so the JSON leaves it out."""
+    return not value
+
+
+class StoredVoiceLineType(StoredModel):
+    """A stored `VoiceLineType`."""
+
+    voice_number: int
+    voice_type: VoiceType
+
+
 class StoredPart(StoredModel):
     """A stored `Part`.
 
-    `voice_type` and `instrument` came with v2 (format version 1 kept): left out while `None`.
+    `voice_type` and `instrument` came with v2 and `voice_line_types` with v3 (format version 1
+    kept): left out while `None` or empty.
     """
 
     element_id: str
     name: str
     voice_type: VoiceType | None = Field(default=None, exclude_if=_is_none)
     instrument: Instrument | None = Field(default=None, exclude_if=_is_none)
+    voice_line_types: tuple[StoredVoiceLineType, ...] = Field(default=(), exclude_if=_is_empty)
     measures: tuple[StoredMeasure, ...]
 
 
