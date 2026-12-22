@@ -28,6 +28,7 @@ from app.domain.comparison.score_comparison import (
     compare_scores,
     compared_score_from_score,
 )
+from app.domain.comparison.singer_lines import compared_score_per_singer, compared_scores_per_singer
 from app.domain.jobs.job import JobFailureReason, JobId
 from app.domain.jobs.uploads import PdfUnreadableError
 from app.domain.review.rule_checks.rule_check_layer import RuleCheckLayer
@@ -153,7 +154,7 @@ class SheetEvaluator:
             return FailedSheet(
                 sheet_name=sheet.name,
                 failure_reason=JobFailureReason.PDF_UNREADABLE,
-                answer_key_event_count=answer_key.event_count(),
+                answer_key_event_count=compared_score_per_singer(answer_key).event_count(),
                 tokens_used=NO_TOKENS,
                 page_costs=(),
             )
@@ -211,7 +212,7 @@ class SheetEvaluator:
         return FailedSheet(
             sheet_name=sheet.name,
             failure_reason=failure_reason,
-            answer_key_event_count=answer_key.event_count(),
+            answer_key_event_count=compared_score_per_singer(answer_key).event_count(),
             tokens_used=result.tokens_used,
             page_costs=result.page_costs,
         )
@@ -231,7 +232,10 @@ class SheetEvaluator:
             knowledge=SheetKnowledge(),
         )
         score = pre_correction.score
-        transcribed = compared_score_from_score(score)
+        pair = compared_scores_per_singer(
+            transcribed=compared_score_from_score(score), answer_key=answer_key
+        )
+        transcribed, answer_key = pair.transcribed, pair.answer_key
         comparison = compare_scores(transcribed=transcribed, answer_key=answer_key)
         part_mapping = compare_part_mapping(
             transcribed=transcribed,

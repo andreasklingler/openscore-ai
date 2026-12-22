@@ -103,6 +103,7 @@ Comparing a transcribed score with its answer key, for the evaluation.
 | [part_mapping_comparison.py](../../backend/app/domain/comparison/part_mapping_comparison.py) | Check, system by system, that the AI gave each staff to the right part. |
 | [score_comparison.py](../../backend/app/domain/comparison/score_comparison.py) | Compare a transcribed score with its answer key, for the evaluation of the AI reader. |
 | [sequence_alignment.py](../../backend/app/domain/comparison/sequence_alignment.py) | Align two sequences with an edit distance, for comparing a transcription with its answer key. |
+| [singer_lines.py](../../backend/app/domain/comparison/singer_lines.py) | Give each singer of a shared staff a line of their own before scores are compared. |
 
 ## [app/domain/jobs](../../backend/app/domain/jobs)
 
@@ -145,6 +146,7 @@ Rule checks: deterministic checks that find doubtful places in a score.
 | Module | What it does |
 |---|---|
 | [check_context.py](../../backend/app/domain/review/rule_checks/check_context.py) | What every rule check reads: the score, the settings, the failed pages and the views per part. |
+| [crossing_voices.py](../../backend/app/domain/review/rule_checks/crossing_voices.py) | Check: two voices of one staff that cross for longer than a beat are suspicious. |
 | [descriptions.py](../../backend/app/domain/review/rule_checks/descriptions.py) | Short English descriptions of pitches, durations, readings and signs, for issue messages. |
 | [duration_fixes.py](../../backend/app/domain/review/rule_checks/duration_fixes.py) | Ways to make a voice fill its measure, ranked from the most to the least likely. |
 | [extreme_pitch.py](../../backend/app/domain/review/rule_checks/extreme_pitch.py) | Check: notes far above or below the staff, or outside their voice's range, are probably misread. |

@@ -5,6 +5,7 @@ from dataclasses import replace
 from fractions import Fraction
 from xml.etree import ElementTree
 
+from app.domain.comparison.score_comparison import compare_scores, compared_score_from_score
 from app.domain.score.duration import Duration
 from app.domain.score.element_id import element_id_from_text
 from app.domain.score.events import Note
@@ -13,6 +14,7 @@ from app.domain.score.measure import Measure, Voice
 from app.domain.score.pitch import Pitch
 from app.domain.score.score import Part, Score
 from app.domain.score.signatures import Clef, KeySignature, StaffClef
+from app.evaluation.answer_key import compared_score_from_answer_key
 from app.exporters.midi_settings import MidiSettings
 from app.exporters.music21_export import midi_from_score, musicxml_from_score
 from tests.unit.exporters.music21_reader import (
@@ -241,3 +243,15 @@ def test_midi_of_a_part_with_two_staves_has_a_track_per_voice_line() -> None:
         ("C4", Fraction(0)),
         ("D4", Fraction(4)),
     ]
+
+
+def test_answer_key_reader_reads_an_exported_keyboard_part_back() -> None:
+    score = _piano_score()
+    answer_key = compared_score_from_answer_key(musicxml_from_score(score))
+
+    comparison = compare_scores(transcribed=compared_score_from_score(score), answer_key=answer_key)
+
+    assert [part.name for part in answer_key.parts] == ["Piano"]
+    assert answer_key.parts[0].staff_count == 2
+    assert comparison.event_counts().answer_key_event_count == 4
+    assert comparison.event_counts().edit_distance == 0

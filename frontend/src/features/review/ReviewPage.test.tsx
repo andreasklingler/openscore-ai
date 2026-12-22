@@ -190,6 +190,18 @@ describe('ReviewPage', () => {
     expect(screen.queryByText(/corrected automatically\. Keep/)).not.toBeInTheDocument()
   })
 
+  it('highlights the listed notes where the measure of another part is not drawn', async () => {
+    const otherPartIssue = sampleIssue({
+      ...MEASURE_ISSUE,
+      target_id: 'P2-pg1-m1',
+      highlight_element_ids: ['P1-pg1-m1-v1-e2'],
+    })
+    renderReviewPage({ reviewState: sampleReviewState({ open_issues: [otherPartIssue] }) })
+
+    const drawnNote = await findDrawnElement('P1-pg1-m1-v1-e2')
+    expect(drawnNote).toHaveAttribute('data-highlighted', 'true')
+  })
+
   it('gives the drawn score the halo filter that the highlight style refers to', async () => {
     renderReviewPage({ reviewState: sampleReviewState({ open_issues: [NOTE_ISSUE] }) })
 
