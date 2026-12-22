@@ -829,10 +829,13 @@
               }
             ]
           },
+<<<<<<< HEAD
           "page_number": {
             "title": "Page Number",
             "type": "integer"
           },
+=======
+>>>>>>> origin/main
           "staves": {
             "items": {
               "$ref": "#/components/schemas/SurveyStaffResponse"
@@ -853,7 +856,10 @@
           }
         },
         "required": [
+<<<<<<< HEAD
           "page_number",
+=======
+>>>>>>> origin/main
           "title",
           "composer",
           "date_text",

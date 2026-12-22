@@ -586,8 +586,11 @@ export interface components {
             /** Has Lyrics */
             has_lyrics: boolean;
             lyrics_language: components["schemas"]["LyricsLanguage"] | null;
+<<<<<<< HEAD
             /** Page Number */
             page_number: number;
+=======
+>>>>>>> origin/main
             /** Staves */
             staves: components["schemas"]["SurveyStaffResponse"][];
             /** Title */

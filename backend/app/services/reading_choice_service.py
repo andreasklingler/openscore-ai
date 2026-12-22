@@ -1,6 +1,9 @@
 """The confirm step's use cases: show what the sheet survey found and store the user's answer."""
 
+<<<<<<< HEAD
 from dataclasses import dataclass
+=======
+>>>>>>> origin/main
 from http import HTTPStatus
 
 from sqlalchemy.orm import Session, sessionmaker
@@ -8,11 +11,17 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.domain.errors import ErrorCode, OpenScoreError
 from app.domain.jobs import JobId, JobState
 from app.domain.reading_choice import ReadingChoice
+<<<<<<< HEAD
 from app.domain.score.provenance import FIRST_PAGE_NUMBER
 from app.domain.sheet_survey import SheetSurvey
 from app.services.job_survey import load_job_survey
 from app.storage.job_repository import JobRepository
 from app.storage.page_repository import PageRepository, page_key_of
+=======
+from app.domain.sheet_survey import SheetSurvey
+from app.services.job_survey import load_job_survey
+from app.storage.job_repository import JobRepository
+>>>>>>> origin/main
 from app.storage.reading_choice_repository import ReadingChoiceRepository
 
 
@@ -23,6 +32,7 @@ class SurveyNotFoundError(OpenScoreError):
     http_status = HTTPStatus.NOT_FOUND
 
 
+<<<<<<< HEAD
 @dataclass(frozen=True, slots=True, kw_only=True)
 class SurveyedSheet:
     """A job's survey and the page it looked at."""
@@ -31,6 +41,8 @@ class SurveyedSheet:
     page_number: int
 
 
+=======
+>>>>>>> origin/main
 class ReadingChoiceService:
     """Reads a job's survey and stores its confirmed reading choice."""
 
@@ -38,7 +50,11 @@ class ReadingChoiceService:
         """Work in the database of `session_factory`."""
         self._session_factory = session_factory
 
+<<<<<<< HEAD
     def get_survey(self, job_id: JobId) -> SurveyedSheet:
+=======
+    def get_survey(self, job_id: JobId) -> SheetSurvey:
+>>>>>>> origin/main
         """Return what the survey found on the job's sheet.
 
         Raises:
@@ -48,10 +64,16 @@ class ReadingChoiceService:
         with self._session_factory() as session:
             JobRepository(session=session).get_job(job_id)
             survey = load_job_survey(session=session, job_id=job_id)
+<<<<<<< HEAD
             if survey is None:
                 raise SurveyNotFoundError(message="This sheet has no first look to confirm.")
             page_number = _surveyed_page_number(session=session, job_id=job_id)
         return SurveyedSheet(survey=survey, page_number=page_number)
+=======
+        if survey is None:
+            raise SurveyNotFoundError(message="This sheet has no first look to confirm.")
+        return survey
+>>>>>>> origin/main
 
     def confirm(self, *, job_id: JobId, choice: ReadingChoice) -> None:
         """Store the choice of a waiting job; the worker then reads it.
@@ -70,6 +92,7 @@ class ReadingChoiceService:
             )
             ReadingChoiceRepository(session=session).save_choice(job_id=job_id, choice=choice)
             session.commit()
+<<<<<<< HEAD
 
 
 def _surveyed_page_number(*, session: Session, job_id: JobId) -> int:
@@ -81,3 +104,5 @@ def _surveyed_page_number(*, session: Session, job_id: JobId) -> int:
         if page_layout is not None and page_layout.systems:
             return page.page_number
     return FIRST_PAGE_NUMBER
+=======
+>>>>>>> origin/main
