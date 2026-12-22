@@ -84,10 +84,11 @@ flowchart TD
     `failed`.
   - Constructor: `SheetTranscriptionService(client, session_factory)`. Each
     new AI result is committed in its own transaction right after the call.
-  - Result: `SheetTranscriptionResult(pages, tokens_used, readability)`;
+  - Result: `SheetTranscriptionResult(pages, read_pages, part_assignment,
+    tokens_used, readability, page_costs)`;
     `readability` is `readable`, `all_pages_failed` or `no_music_found`.
     The caller assembles readable sheets with
-    `assemble_score_with_parts_by_position`.
+    `assemble_score_from_voiced_pages`.
   - Code: `app/services/sheet_transcription.py`.
 
   The worker wraps it with job state; the runner calls it directly. The runner

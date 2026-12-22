@@ -4,12 +4,13 @@ Job-independent, so the worker and the evaluation runner share the same reading 
 "Flow" in docs/spec/modules/evaluation.md and the transcription module in
 docs/spec/modules/transcription.md). Per page it looks up a stored result for the exact
 request, or runs the transcription stage and stores the new result at once, so a crash never
-loses a paid answer. Then it converts the AI output into a `MultiStaffPage`. A page that
-cannot be read becomes a `FailedPage`; one failed page never ends the sheet. Several pages can
-be read at once (`app.services.parallel_page_reading`).
+loses a paid answer. A page that cannot be read becomes a `FailedPage`; one failed page never
+ends the sheet. Several pages can be read at once (`app.services.parallel_page_reading`). When
+all pages are read, the staves of the sheet are assigned to parts and the pages converted
+(`app.services.sheet_arrangement`).
 
 The caller finds each page's layout before (`app.services.page_layout_finding`) and assembles the
-pages with `assemble_score_with_parts_by_position` after checking the sheet's readability.
+pages with `assemble_score_from_voiced_pages` after checking the sheet's readability.
 """
 
 import logging
@@ -24,6 +25,7 @@ from app.domain.content_hash import ContentHash, content_hash_of_bytes
 from app.domain.jobs import JobId, JobPage, PageFailureReason
 from app.domain.layout import PageLayout
 from app.domain.pages import FailedPage, MultiStaffPage
+from app.domain.part_assignment import PartAssignment
 from app.domain.score.provenance import FIRST_PAGE_NUMBER
 from app.domain.stored_transcriptions import TranscriptionAlreadyStoredError, TranscriptionCacheKey
 from app.domain.validation import InvalidDomainValueError, require_at_least, require_unique
@@ -36,7 +38,6 @@ from app.llm.errors import (
     SheetBudgetExceededError,
     TransientLlmError,
 )
-from app.llm.transcription.multi_staff_page_conversion import multi_staff_page_from_ai_output
 from app.llm.transcription.settings import TranscriptionSettings
 from app.llm.transcription.sheet_budget import SheetBudget
 from app.llm.transcription.stage import (
@@ -51,6 +52,7 @@ from app.llm.transcription.stored_results import (
     transcription_result_from_record,
 )
 from app.services.parallel_page_reading import PageReadingTurns, results_of_parallel_readings
+from app.services.sheet_arrangement import ReadSheetPage, converted_pages, part_assignment_for_pages
 from app.storage.file_store import FileStore
 from app.storage.stored_transcription_repository import StoredTranscriptionRepository
 
@@ -146,7 +148,7 @@ class PageProgressListener(Protocol):
         """The page is about to be read."""
         ...
 
-    def page_finished(self, *, page: MultiStaffPage | FailedPage) -> None:
+    def page_finished(self, *, page: ReadSheetPage | FailedPage) -> None:
         """The page was read, or could not be read."""
         ...
 
@@ -158,7 +160,7 @@ class IgnorePageProgress:
         """Do nothing."""
         del page_number  # required by the protocol, not needed here
 
-    def page_finished(self, *, page: MultiStaffPage | FailedPage) -> None:
+    def page_finished(self, *, page: ReadSheetPage | FailedPage) -> None:
         """Do nothing."""
         del page  # required by the protocol, not needed here
 
@@ -231,7 +233,10 @@ class SheetTranscriptionResult:
     """What reading one sheet gave.
 
     Attributes:
-        pages: One result per requested page, in the order requested.
+        pages: One result per requested page, in the order requested, with ids naming the
+            parts of `part_assignment`.
+        read_pages: The same pages as read, before they were converted.
+        part_assignment: The parts of these pages and the part of every staff on them.
         tokens_used: Tokens of the AI attempts this run made, failed attempts included. Stored
             results cost nothing.
         readability: Whether the pages can be assembled; check it before assembly.
@@ -240,6 +245,8 @@ class SheetTranscriptionResult:
     """
 
     pages: tuple[MultiStaffPage | FailedPage, ...]
+    read_pages: tuple[ReadSheetPage | FailedPage, ...]
+    part_assignment: PartAssignment
     tokens_used: int
     readability: SheetReadability
     page_costs: tuple[PageReadingCost, ...]
@@ -275,7 +282,7 @@ class _CountingSheetBudget:
 class _PageReading:
     """One page as read, with the cost of its AI answer; a page without an answer has none."""
 
-    page: MultiStaffPage | FailedPage
+    page: ReadSheetPage | FailedPage
     cost: PageReadingCost | None
 
 
@@ -322,9 +329,10 @@ class SheetTranscriptionService:
             1. Tell the progress listener that the page starts.
             2. Use the stored result for this exact request, or run the transcription stage
                and store its result.
-            3. Convert the AI output into a `MultiStaffPage`; a page that could not be read
-               becomes a `FailedPage` with the reason.
+            3. A page that could not be read becomes a `FailedPage` with the reason.
             4. Tell the progress listener that the page finished.
+
+        Then the staves of all read pages are assigned to parts and the pages converted.
 
         Once the budget is used up, every later page that has no stored result fails with
         `budget_exceeded` without a call, while stored results are still used for free. The
@@ -358,12 +366,16 @@ class SheetTranscriptionService:
                 for page_to_read in pages_to_read
             ]
         )
-        pages = tuple(page_reading.page for page_reading in page_readings)
+        read_pages = tuple(page_reading.page for page_reading in page_readings)
+        part_assignment = part_assignment_for_pages(read_pages)
+        pages = converted_pages(pages=read_pages, part_assignment=part_assignment)
         page_costs = [
             page_reading.cost for page_reading in page_readings if page_reading.cost is not None
         ]
         return SheetTranscriptionResult(
             pages=pages,
+            read_pages=read_pages,
+            part_assignment=part_assignment,
             tokens_used=counting_budget.tokens_recorded,
             readability=sheet_readability_of_pages(pages),
             page_costs=tuple(page_costs),
@@ -371,8 +383,8 @@ class SheetTranscriptionService:
 
     def transcribed_pages_from_stored_results(
         self, *, pages: tuple[StoredPageImage, ...], settings: TranscriptionSettings
-    ) -> tuple[MultiStaffPage, ...]:
-        """Convert the stored AI results of pages that were read before, never calling the AI.
+    ) -> tuple[ReadSheetPage, ...]:
+        """Load the stored AI results of pages that were read before, never calling the AI.
 
         A page retry assembles the other pages of the sheet from these, so they cost nothing
         and come out exactly as they were read.
@@ -385,7 +397,7 @@ class SheetTranscriptionService:
             StoredTranscriptionMissingError: If a page has no stored result for the request.
             InvalidLlmOutputError: If a stored result no longer matches the page schema.
         """
-        read_pages: list[MultiStaffPage] = []
+        read_pages: list[ReadSheetPage] = []
         for page in pages:
             cache_key = multi_staff_cache_key(
                 page=PageImageWithLayout(image_hash=page.image_hash, page_layout=page.page_layout),
@@ -396,9 +408,10 @@ class SheetTranscriptionService:
             if stored_result is None:
                 message = f"page {page.page_number} has no stored AI result for the request"
                 raise StoredTranscriptionMissingError(message)
-            read_page = multi_staff_page_from_ai_output(
-                output=stored_result.output,
+            read_page = ReadSheetPage(
                 page_number=page.page_number,
+                output=stored_result.output,
+                page_layout=page.page_layout,
             )
             read_pages.append(read_page)
         return tuple(read_pages)
@@ -415,7 +428,7 @@ class SheetTranscriptionService:
         return page_reading
 
     async def _read_page(self, page_to_read: _PageToRead) -> _PageReading:
-        """Read one page from the stored results or with the AI, and convert it."""
+        """Read one page from the stored results or with the AI."""
         sheet_page = page_to_read.sheet_page
         cache_key = multi_staff_cache_key(
             page=PageImageWithLayout(
@@ -442,9 +455,10 @@ class SheetTranscriptionService:
             self._store_result(cache_key=cache_key, result=stored_result)
         else:
             _log_page_outcome(page_to_read=page_to_read, outcome=PageOutcome.STORED_RESULT)
-        read_page = multi_staff_page_from_ai_output(
-            output=stored_result.output,
+        read_page = ReadSheetPage(
             page_number=sheet_page.page_number,
+            output=stored_result.output,
+            page_layout=sheet_page.page_layout,
         )
         cost = _page_reading_cost(
             page_number=sheet_page.page_number,

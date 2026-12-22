@@ -18,7 +18,6 @@ from typing import assert_never
 
 from app.core.config import AppSettings
 from app.domain.jobs import JobFailureReason, JobId
-from app.domain.multi_part_assembly import assemble_score_with_parts_by_position
 from app.domain.pages import FailedPage, MultiStaffPage
 from app.domain.part_mapping_comparison import (
     PartMappingComparison,
@@ -34,6 +33,7 @@ from app.domain.score_comparison import (
     compared_score_from_score,
 )
 from app.domain.uploads import PdfUnreadableError
+from app.domain.voice_assembly import assemble_score_from_voiced_pages
 from app.evaluation.answer_key import InvalidAnswerKeyError, compared_score_from_answer_key
 from app.evaluation.evaluation_set import EvaluationSheet
 from app.llm.transcription.settings import transcription_settings_from_app_settings
@@ -215,7 +215,9 @@ class SheetEvaluator:
         answer_key: ComparedScore,
     ) -> ComparedSheet:
         """Assemble the pages, compare the score, check the part mapping and count issues."""
-        score = assemble_score_with_parts_by_position(result.pages)
+        score = assemble_score_from_voiced_pages(
+            pages=result.pages, part_assignment=result.part_assignment
+        )
         transcribed = compared_score_from_score(score)
         comparison = compare_scores(transcribed=transcribed, answer_key=answer_key)
         part_mapping = compare_part_mapping(

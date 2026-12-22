@@ -1,13 +1,19 @@
-"""Page issues: one for every page that is missing from the score because it could not be read.
+"""Issues about a whole page, added by the review service after every check run.
 
-The review service adds them after every check run. They offer only a page retry and store no
-decision: if the page fails again, its issue simply shows up again.
+A page that is missing because it could not be read gets a page issue that offers a retry and
+stores no decision. A page with staves whose part is only a guess gets an issue that asks the
+user to check the parts; it is a score issue, so the user can keep it.
 """
 
-from app.domain.review.issue_id import issue_id_for_page
+from collections.abc import Iterable
+from itertools import groupby
+
+from app.domain.part_assignment import StaffPosition
+from app.domain.review.issue_id import issue_id_for_page, issue_id_for_score
 from app.domain.review.issues import IssueLevel, RetryPage, ReviewIssue
 
 TRANSCRIPTION_FAILED_CHECK_NAME = "transcription_failed"
+GUESSED_PART_CHECK_NAME = "guessed_part"
 
 
 def transcription_failed_issue(page_number: int) -> ReviewIssue:
@@ -46,3 +52,32 @@ def transcription_failed_issues(missing_page_numbers: frozenset[int]) -> tuple[R
     """
     pages_in_order = sorted(missing_page_numbers)
     return tuple(transcription_failed_issue(page_number) for page_number in pages_in_order)
+
+
+def guessed_part_issues(guessed_positions: Iterable[StaffPosition]) -> tuple[ReviewIssue, ...]:
+    """Return one issue per page with staves whose part is only a guess, in page order.
+
+    Args:
+        guessed_positions: The staves whose part is a guess, in any order.
+    """
+    positions = sorted(
+        guessed_positions, key=lambda p: (p.page_number, p.system_number, p.staff_number)
+    )
+    return tuple(
+        _guessed_part_issue(page_number=page_number, positions=tuple(positions_on_page))
+        for page_number, positions_on_page in groupby(positions, key=lambda p: p.page_number)
+    )
+
+
+def _guessed_part_issue(*, page_number: int, positions: tuple[StaffPosition, ...]) -> ReviewIssue:
+    """Name the doubtful staves of one page."""
+    staff_texts = [f"system {p.system_number} staff {p.staff_number}" for p in positions]
+    message = f"Check the parts on page {page_number}: a guess for {', '.join(staff_texts)}."
+    issue_id = issue_id_for_score(check_name=GUESSED_PART_CHECK_NAME, finding_key=str(page_number))
+    return ReviewIssue(
+        issue_id=issue_id,
+        check_name=GUESSED_PART_CHECK_NAME,
+        level=IssueLevel.SCORE,
+        page_number=page_number,
+        message=message,
+    )

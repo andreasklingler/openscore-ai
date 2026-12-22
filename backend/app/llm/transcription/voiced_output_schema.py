@@ -1,9 +1,8 @@
 """What the AI returns for one page with up to two voices per staff and chords: schema version 4.
 
 It builds on `multi_staff_output_schema.py`: the same staves, but each measure holds its voices,
-and a voice's events can be chords. Not live yet: the app still reads with schema version 3
-until WP72 switches over. See the output schema in docs/spec/modules/transcription.md. It
-follows the OpenAI strict-mode rules named there.
+and a voice's events can be chords. The app reads with it. See the output schema in
+docs/spec/modules/transcription.md. It follows the OpenAI strict-mode rules named there.
 
 Class docstrings and field descriptions end up in the JSON schema the model reads.
 """

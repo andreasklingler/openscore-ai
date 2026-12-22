@@ -1,14 +1,13 @@
 """Build the AI call that reads a page with two voices per staff: prompt v4 and schema 4.
 
-Not live yet: the stage still sends prompt v3 until WP72 switches over. See "Prompt" in
-docs/spec/modules/transcription.md.
+See "Prompt" in docs/spec/modules/transcription.md.
 """
 
 from app.domain.layout import PageLayout
 from app.llm.client import ImageMediaType, LlmImage, LlmRequest, PromptVersion
 from app.llm.prompt_files import load_prompt_instructions
 from app.llm.transcription.page_layout_hint import voiced_layout_hint_from_page_layout
-from app.llm.transcription.stage import PageTranscriptionRequest
+from app.llm.transcription.page_request import PageTranscriptionRequest
 from app.llm.transcription.voiced_output_schema import (
     VOICED_SCHEMA_NAME,
     voiced_page_json_schema,

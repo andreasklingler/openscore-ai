@@ -88,7 +88,12 @@ class TableBase(DeclarativeBase):
 
 
 class JobRow(TableBase):
-    """A row of `jobs`, see `app.domain.jobs.Job`."""
+    """A row of `jobs`, see `app.domain.jobs.Job`.
+
+    `part_assignment_json` is the JSON of
+    `app.storage.stored_part_assignment.StoredPartAssignment`, NULL until the job's first score
+    is saved. It is not part of `Job`, so it is loaded only when asked for.
+    """
 
     __tablename__ = "jobs"
 
@@ -104,6 +109,7 @@ class JobRow(TableBase):
     recovery_count: Mapped[int] = mapped_column(server_default=text("0"))
     created_at: Mapped[datetime] = mapped_column(UtcDateTime, index=True)
     updated_at: Mapped[datetime] = mapped_column(UtcDateTime)
+    part_assignment_json: Mapped[str | None] = mapped_column(Text, deferred=True)
 
 
 class PageRow(TableBase):

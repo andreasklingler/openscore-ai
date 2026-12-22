@@ -91,6 +91,9 @@ and the frontend types are generated from the OpenAPI schema
   during a retry) counts as missing from the score. Missing pages are the
   failed page numbers: they go to the rule checks as `failed_page_numbers`
   and each gets one `transcription_failed` page issue.
+- A page with staves whose part is only a guess gets one `guessed_part` issue
+  at score level, naming the page. It asks the user to check the parts and can
+  be kept.
 - `ReviewIssueResponse` adds what the screen needs to the domain issue. Built by
   `review_issue_response_from_issue(issue, score)`, a named, tested
   conversion. Fields: `issue_id`, `check_name`, `level`, `target_id`,
@@ -178,9 +181,12 @@ flowchart TD
   that never calls the AI. Other failed pages are not read again; assembly
   gets them as failed pages. Only the retried page is read with the AI, with
   the page layout stored when it was prepared.
-- **Parts** are assigned again over all read pages. Staves read before keep
-  their part and ids, so decisions stay valid; part names can change and a part
-  can be added ([part assignment](layout.md#part-assignment)).
+- **Parts:** staves read before keep the parts stored at the first reading, so
+  ids and decisions stay valid; the retried page's staves are added
+  ([part assignment](layout.md#part-assignment)).
+- **Jobs read before the v3 switch** (WP72) have no stored assignment, and their
+  stored results follow the old schema. A retry there fails the page with
+  `internal_error`; the user uploads the sheet again.
 - **Budget:** each retry run has its own budget, `page_retry_token_limit`
   (default 120000, about three attempts at the output limit). The sheet
   budget is not checked, but every attempt is still added to the job's tokens

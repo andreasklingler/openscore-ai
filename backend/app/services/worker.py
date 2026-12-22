@@ -19,8 +19,8 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.core.config import AppSettings
 from app.domain.content_hash import ContentHash
 from app.domain.jobs import Job, JobFailureReason, JobId, JobPage, JobState
-from app.domain.multi_part_assembly import assemble_score_with_parts_by_position
 from app.domain.uploads import PdfUnreadableError
+from app.domain.voice_assembly import assemble_score_from_voiced_pages
 from app.llm.client import LlmClient
 from app.llm.transcription.settings import transcription_settings_from_app_settings
 from app.services.job_transcription_progress import JobPageProgress, JobTokenBudget
@@ -316,14 +316,19 @@ class JobWorker:
     def _save_first_score_version(self, *, job_id: JobId, result: SheetTranscriptionResult) -> None:
         """Assemble the pages and save version 1 together with `ready_for_review`.
 
-        Both happen in one transaction, so a crash leaves either both or neither.
+        The part assignment is saved too, for page retries. All happens in one transaction, so
+        a crash leaves everything or nothing.
         """
-        score = assemble_score_with_parts_by_position(result.pages)
+        score = assemble_score_from_voiced_pages(
+            pages=result.pages, part_assignment=result.part_assignment
+        )
         with self._session_factory() as session:
             ScoreVersionRepository(session=session).save_first_version(job_id=job_id, score=score)
-            JobRepository(session=session).set_job_state(
-                job_id=job_id, state=JobState.READY_FOR_REVIEW
+            job_repository = JobRepository(session=session)
+            job_repository.save_part_assignment(
+                job_id=job_id, part_assignment=result.part_assignment
             )
+            job_repository.set_job_state(job_id=job_id, state=JobState.READY_FOR_REVIEW)
             session.commit()
         logger.info("Job %s is ready for review", job_id)
 

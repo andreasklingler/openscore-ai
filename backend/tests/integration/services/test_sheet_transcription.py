@@ -16,15 +16,17 @@ from app.domain.pages import FailedPage, MultiStaffPage, PageMeasure
 from app.llm.call_provenance import LlmCallProvenance
 from app.llm.client import LlmProvider, LlmRequest, LlmResponse
 from app.llm.errors import LlmRefusalError, TransientLlmError
-from app.llm.transcription.multi_staff_output_schema import MULTI_STAFF_SCHEMA_VERSION
 from app.llm.transcription.settings import TranscriptionSettings
 from app.llm.transcription.sheet_budget import InMemorySheetBudget
-from app.llm.transcription.stage import MULTI_STAFF_PROMPT_VERSION, StoredTranscription
+from app.llm.transcription.stage import StoredTranscription
 from app.llm.transcription.stored_results import (
     PageImageWithLayout,
     multi_staff_cache_key,
     transcription_record_from_result,
 )
+from app.llm.transcription.voiced_output_schema import VOICED_SCHEMA_VERSION
+from app.llm.transcription.voiced_request import VOICED_PROMPT_VERSION
+from app.services.sheet_arrangement import ReadSheetPage
 from app.services.sheet_transcription import (
     SheetPage,
     SheetReadability,
@@ -44,7 +46,10 @@ from tests.scripted_llm_client import (
     one_note_page_response,
 )
 from tests.unit.llm.transcription.sample_layouts import page_layout_with_staff_counts
-from tests.unit.llm.transcription.sample_outputs import sample_page_output, validated
+from tests.unit.llm.transcription.sample_voiced_outputs import (
+    sample_voiced_page_output,
+    validated_voiced,
+)
 
 pytestmark = pytest.mark.anyio
 
@@ -274,7 +279,7 @@ class RecordingProgress:
     def page_started(self, *, page_number: int) -> None:
         self.events.append(f"started {page_number}")
 
-    def page_finished(self, *, page: MultiStaffPage | FailedPage) -> None:
+    def page_finished(self, *, page: ReadSheetPage | FailedPage) -> None:
         self.events.append(f"finished {page.page_number} {type(page).__name__}")
 
 
@@ -298,7 +303,7 @@ async def test_the_progress_listener_hears_each_page_start_and_finish_in_order(
         "started 1",
         "finished 1 FailedPage",
         "started 2",
-        "finished 2 MultiStaffPage",
+        "finished 2 ReadSheetPage",
     ]
 
 
@@ -330,12 +335,12 @@ class ClientThatAnotherRunBeats:
 
 def earlier_result() -> StoredTranscription:
     return StoredTranscription(
-        output=validated(sample_page_output(measures=[])),
-        schema_version=MULTI_STAFF_SCHEMA_VERSION,
+        output=validated_voiced(sample_voiced_page_output(measures=[])),
+        schema_version=VOICED_SCHEMA_VERSION,
         provenance=LlmCallProvenance(
             provider=LlmProvider.OPENAI,
             model=SETTINGS.model,
-            prompt_version=MULTI_STAFF_PROMPT_VERSION,
+            prompt_version=VOICED_PROMPT_VERSION,
             timestamp=datetime(2026, 12, 20, tzinfo=UTC),
             input_tokens=1,
             output_tokens=1,
@@ -406,7 +411,7 @@ async def test_stored_results_of_pages_read_before_convert_without_a_call(
         pages=tuple(stored_image_of(page) for page in pages), settings=SETTINGS
     )
 
-    assert stored_pages == first_run.pages
+    assert stored_pages == first_run.read_pages
     assert second_client.requests == []
 
 
@@ -482,7 +487,7 @@ async def test_the_layout_of_a_page_is_sent_and_finds_its_stored_result_again(
 
     [request] = client.requests
     assert "- System 2: 4 staves" in request.instructions
-    assert stored_pages == first_run.pages
+    assert stored_pages == first_run.read_pages
 
 
 async def test_a_stored_result_read_with_another_layout_is_not_used(

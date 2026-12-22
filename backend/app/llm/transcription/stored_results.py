@@ -12,14 +12,11 @@ from app.domain.layout import PageLayout
 from app.domain.stored_transcriptions import TranscriptionCacheKey, TranscriptionRecord
 from app.llm.call_provenance import LlmCallProvenance
 from app.llm.client import LlmProvider, PromptVersion, ReasoningEffort
-from app.llm.transcription.multi_staff_output_schema import MULTI_STAFF_SCHEMA_VERSION
-from app.llm.transcription.page_layout_hint import layout_hint_hash
+from app.llm.transcription.page_layout_hint import voiced_layout_hint_hash
 from app.llm.transcription.settings import TranscriptionSettings
-from app.llm.transcription.stage import (
-    MULTI_STAFF_PROMPT_VERSION,
-    StoredTranscription,
-    page_output_from_text,
-)
+from app.llm.transcription.stage import StoredTranscription, page_output_from_text
+from app.llm.transcription.voiced_output_schema import VOICED_SCHEMA_VERSION
+from app.llm.transcription.voiced_request import VOICED_PROMPT_VERSION
 
 
 class StoredResultMismatchError(ValueError):
@@ -60,10 +57,10 @@ def multi_staff_cache_key(
         provider=provider.value,
         model=settings.model,
         temperature=settings.temperature,
-        prompt_version=MULTI_STAFF_PROMPT_VERSION,
-        schema_version=MULTI_STAFF_SCHEMA_VERSION,
+        prompt_version=VOICED_PROMPT_VERSION,
+        schema_version=VOICED_SCHEMA_VERSION,
         reasoning_effort=reasoning_effort_name(reasoning_effort=settings.reasoning_effort),
-        layout_hint_hash=layout_hint_hash(page_layout=page.page_layout),
+        layout_hint_hash=voiced_layout_hint_hash(page_layout=page.page_layout),
     )
 
 
@@ -108,10 +105,10 @@ def transcription_result_from_record(*, record: TranscriptionRecord) -> StoredTr
             not convert into a page of the score model.
     """
     cache_key = record.cache_key
-    if cache_key.schema_version != MULTI_STAFF_SCHEMA_VERSION:
+    if cache_key.schema_version != VOICED_SCHEMA_VERSION:
         message = (
             f"The record follows schema version {cache_key.schema_version}, "
-            f"not the current {MULTI_STAFF_SCHEMA_VERSION}."
+            f"not the current {VOICED_SCHEMA_VERSION}."
         )
         raise StoredResultMismatchError(message)
     output = page_output_from_text(output_text=record.output_json)

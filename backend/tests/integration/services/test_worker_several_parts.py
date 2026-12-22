@@ -17,7 +17,9 @@ from app.domain.review.apply_fix import apply_score_edit
 from app.domain.review.decisions import DecisionKind
 from app.domain.review.edits import SetPrintedKeySignature
 from app.domain.review.issue_id import IssueId
+from app.domain.review.issues import IssueLevel
 from app.domain.review.recorded_decisions import RecordedDecision
+from app.domain.review.rule_checks.settings import RuleCheckSettings
 from app.domain.score.element_id import ElementId
 from app.domain.score.provenance import ProvenanceOrigin
 from app.domain.score.score import Score
@@ -25,6 +27,7 @@ from app.domain.score.signatures import KeySignature
 from app.imaging.page_analysis import AnalyzedPage
 from app.llm.client import LlmResponse
 from app.llm.errors import LlmRefusalError
+from app.services.review_service import ReviewCheckSettings, ReviewService
 from app.services.worker import JobWorker, WorkerDependencies
 from app.storage.database import create_database_engine, create_session_factory
 from app.storage.file_store import FileStore
@@ -42,11 +45,11 @@ from tests.unit.imaging.synthetic_pages import (
     draw_staff,
 )
 from tests.unit.llm.transcription.sample_outputs import (
-    sample_measure_output,
     sample_multi_staff_page_output,
     sample_note_output,
     sample_staff_output,
 )
+from tests.unit.llm.transcription.sample_voiced_outputs import sample_one_voice_measure_output
 
 KEY_ISSUE_ID = IssueId("key:page1")
 PRINT_D_MAJOR = SetPrintedKeySignature(
@@ -72,7 +75,7 @@ def response_with_staves(*part_labels: str | None) -> LlmResponse:
     """One system with one staff of one note per label."""
     staves: list[JsonValue] = []
     for staff_number, part_label in enumerate(part_labels, start=1):
-        measure = sample_measure_output(events=[sample_note_output()])
+        measure = sample_one_voice_measure_output(events=[sample_note_output()])
         staff = sample_staff_output(system_number=1, staff_number=staff_number, measures=[measure])
         staff["part_label"] = part_label
         staves.append(staff)
@@ -276,8 +279,54 @@ def test_a_retried_page_with_one_more_staff_adds_a_part_and_keeps_accepted_fixes
     score = harness.current_score(job)
     assert part_names(score) == ["Part 1", "Part 2", "Part 3"]
     assert [measure.provenance.origin for measure in score.parts[2].measures] == [
-        ProvenanceOrigin.PADDED,
+        ProvenanceOrigin.IMPLIED_BY_LAYOUT,
         ProvenanceOrigin.READ,
     ]
     assert score.parts[0].measures[0].printed_key_signature == KeySignature(fifths=2)
     assert harness.decided_issue_ids(job) == [KEY_ISSUE_ID]
+
+
+def test_the_worker_keeps_the_part_of_every_staff_with_the_job(
+    harness: SeveralPartsHarness,
+) -> None:
+    job = harness.upload_duet()
+
+    harness.run_next_work(llm_client=ScriptedLlmClient(then=response_with_staves(None, None)))
+
+    with harness.dependencies.session_factory() as session:
+        part_assignment = JobRepository(session=session).get_part_assignment(job.id)
+    assert part_assignment is not None
+    assert [part.element_id for part in part_assignment.parts] == ["P1", "P2"]
+    assert len(part_assignment.staff_assignments) == 4
+
+
+@pytest.mark.anyio
+async def test_the_review_asks_to_check_parts_that_are_a_guess(
+    harness: SeveralPartsHarness,
+) -> None:
+    job = harness.upload_duet()
+    llm_client = ScriptedLlmClient(then=response_with_staves(None, None))
+    await asyncio.to_thread(harness.run_next_work, llm_client=llm_client)
+    with harness.dependencies.session_factory() as session:
+        job_repository = JobRepository(session=session)
+        part_assignment = job_repository.get_part_assignment(job.id)
+        assert part_assignment is not None
+        guessed = frozenset({part_assignment.staff_assignments[0].position})
+        job_repository.save_part_assignment(
+            job_id=job.id,
+            part_assignment=replace(part_assignment, guessed_positions=guessed),
+        )
+        session.commit()
+    review_service = ReviewService(
+        session_factory=harness.dependencies.session_factory,
+        file_store=harness.dependencies.file_store,
+        check_settings=ReviewCheckSettings(rule_checks=RuleCheckSettings(), note_head_check=None),
+    )
+
+    review_state = await review_service.get_review_state(job.id)
+
+    assert [
+        (issue.level, issue.page_number)
+        for issue in review_state.open_issues
+        if issue.check_name == "guessed_part"
+    ] == [(IssueLevel.SCORE, 1)]
