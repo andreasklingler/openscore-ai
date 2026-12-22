@@ -1,5 +1,6 @@
 """Save and load the confirmed reading choice of a job in the `reading_choices` table."""
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.domain.jobs import JobId
@@ -30,3 +31,8 @@ class ReadingChoiceRepository:
         if row is None:
             return None
         return reading_choice_from_stored_json(row.stored_choice_json)
+
+    def has_choice(self, job_id: JobId) -> bool:
+        """Whether the job has a confirmed choice, without reading it."""
+        query = select(ReadingChoiceRow.job_id).where(ReadingChoiceRow.job_id == job_id)
+        return self._session.scalars(query).one_or_none() is not None

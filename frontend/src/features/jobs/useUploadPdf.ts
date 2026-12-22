@@ -7,7 +7,8 @@ import { JOBS_QUERY_KEY } from './jobQueryKeys.ts'
 export function useUploadPdf() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: uploadPdf,
+    mutationFn: ({ file, checkPartsFirst }: { file: File; checkPartsFirst: boolean }) =>
+      uploadPdf(file, { checkPartsFirst }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: JOBS_QUERY_KEY })
     },

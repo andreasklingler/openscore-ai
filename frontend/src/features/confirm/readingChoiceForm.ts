@@ -1,0 +1,172 @@
+import type {
+  LyricsLanguage,
+  ReadingChoiceRequest,
+  SurveyResponse,
+  SurveyStaffResponse,
+} from '../../api/readingChoice.ts'
+import { INSTRUMENT_LABELS, type PerformerKind, VOICE_LABELS } from './performerKinds.ts'
+
+/** A staff holds one performer, or two that share it. */
+export const MAXIMUM_PERFORMERS = 2
+
+export type PerformerFields = {
+  name: string
+  performerKind: PerformerKind
+}
+
+export type StaffFields = {
+  staffNumber: number
+  printedLabel: string | null
+  performers: PerformerFields[]
+  isJoined: boolean
+  isSkipped: boolean
+}
+
+export type ChoiceForm = {
+  title: string
+  composer: string
+  dateText: string
+  hasLyrics: boolean
+  lyricsLanguage: LyricsLanguage | null
+  staves: StaffFields[]
+}
+
+type SurveyPerformer = SurveyStaffResponse['performers'][number]
+
+function performerKindOfSurvey(performer: SurveyPerformer): PerformerKind {
+  if (performer.voice_type !== null) {
+    return { kind: 'voice', voiceType: performer.voice_type }
+  }
+  if (performer.instrument !== null) {
+    return { kind: 'instrument', instrument: performer.instrument }
+  }
+  return { kind: 'none' }
+}
+
+/** The name a performer of this kind starts with, or null when the kind says nothing. */
+export function defaultNameOfKind(performerKind: PerformerKind): string | null {
+  if (performerKind.kind === 'voice') {
+    return VOICE_LABELS[performerKind.voiceType]
+  }
+  if (performerKind.kind === 'instrument' && performerKind.instrument !== 'other') {
+    return INSTRUMENT_LABELS[performerKind.instrument]
+  }
+  return null
+}
+
+type KindChange = {
+  performer: PerformerFields
+  performerKind: PerformerKind
+}
+
+/** Whether the user has not typed a name of their own: it is blank or still the default. */
+function hasDefaultName({ name, performerKind }: PerformerFields): boolean {
+  if (name.trim() === '' || /^Part \d+$/.test(name)) {
+    return true
+  }
+  const defaultName = defaultNameOfKind(performerKind)
+  return defaultName !== null && name.replace(/ \d+$/, '') === defaultName
+}
+
+/** The performer as another kind; a default name follows the kind, a typed one stays. */
+export function performerWithKind({ performer, performerKind }: KindChange): PerformerFields {
+  const defaultName = defaultNameOfKind(performerKind)
+  const takesDefault = defaultName !== null && hasDefaultName(performer)
+  return { name: takesDefault ? defaultName : performer.name, performerKind }
+}
+
+function staffFieldsOfSurvey(staff: SurveyStaffResponse): StaffFields {
+  const performers = staff.performers.map((performer) => {
+    const performerKind = performerKindOfSurvey(performer)
+    const printedName = staff.printed_label?.slice(0, MAXIMUM_NAME_LENGTH)
+    const name = defaultNameOfKind(performerKind) ?? printedName ?? `Part ${staff.staff_number}`
+    return { name, performerKind }
+  })
+  return {
+    staffNumber: staff.staff_number,
+    printedLabel: staff.printed_label,
+    performers,
+    isJoined: false,
+    isSkipped: false,
+  }
+}
+
+/** Tell parts of one name apart, as the score does: `Soprano 1`, `Soprano 2`. */
+function numberRepeatedNames(staves: StaffFields[]): StaffFields[] {
+  const names = staves
+    .filter((staff) => !staff.isSkipped)
+    .flatMap((staff) => staff.performers.map((performer) => performer.name))
+  const takenCounts = new Map<string, number>()
+  return staves.map((staff) => ({
+    ...staff,
+    performers: staff.performers.map((performer) => {
+      if (staff.isSkipped) {
+        return performer
+      }
+      const isRepeated = names.indexOf(performer.name) !== names.lastIndexOf(performer.name)
+      if (!isRepeated) {
+        return performer
+      }
+      const number = (takenCounts.get(performer.name) ?? 0) + 1
+      takenCounts.set(performer.name, number)
+      return { ...performer, name: `${performer.name} ${number}` }
+    }),
+  }))
+}
+
+// The limits of the confirm request.
+export const MAXIMUM_NAME_LENGTH = 100
+export const MAXIMUM_TEXT_LENGTH = 300
+
+function textFieldOf(value: string | null): string {
+  return (value ?? '').slice(0, MAXIMUM_TEXT_LENGTH)
+}
+
+/** The form as the survey pre-fills it. */
+export function formFromSurvey(survey: SurveyResponse): ChoiceForm {
+  return {
+    title: textFieldOf(survey.title),
+    composer: textFieldOf(survey.composer),
+    dateText: textFieldOf(survey.date_text),
+    hasLyrics: survey.has_lyrics,
+    lyricsLanguage: survey.lyrics_language,
+    staves: numberRepeatedNames(survey.staves.map(staffFieldsOfSurvey)),
+  }
+}
+
+/** Why the form cannot be sent yet, or null when it can. */
+export function formProblem(form: ChoiceForm): string | null {
+  const keptStaves = form.staves.filter((staff) => !staff.isSkipped)
+  if (keptStaves.length === 0) {
+    return 'Keep at least one staff.'
+  }
+  const hasBlankName = keptStaves.some((staff) =>
+    staff.performers.some((performer) => performer.name.trim() === ''),
+  )
+  return hasBlankName ? 'Every part needs a name.' : null
+}
+
+function performerRequest({ name, performerKind }: PerformerFields) {
+  return {
+    // A skipped staff is left out, so its name only has to be there.
+    name: name.trim() === '' ? 'Skipped' : name,
+    voice_type: performerKind.kind === 'voice' ? performerKind.voiceType : null,
+    instrument: performerKind.kind === 'instrument' ? performerKind.instrument : null,
+  }
+}
+
+export function requestFromForm(form: ChoiceForm): ReadingChoiceRequest {
+  return {
+    title: form.title,
+    composer: form.composer,
+    date_text: form.dateText,
+    lyrics_language: form.lyricsLanguage,
+    // Two parts chosen alike, such as two horns, are numbered.
+    staves: numberRepeatedNames(form.staves).map((staff) => ({
+      staff_number: staff.staffNumber,
+      performers: staff.performers.map(performerRequest),
+      sharing: staff.performers.length < MAXIMUM_PERFORMERS || !staff.isJoined ? null : 'joint',
+      is_skipped: staff.isSkipped,
+    })),
+  }
+}

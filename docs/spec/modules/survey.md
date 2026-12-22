@@ -55,7 +55,12 @@ title, composer, date and the lyrics language.
   has; else the parts stay as read and `survey_not_used` says so.
 - A skipped staff is left out of the score. It is still read until WP58.
 - The lyrics language is stored only (used from v4).
-- The confirm route and screen (WP56, WP57) create it.
+- The confirm screen (`/jobs/<job id>/check`) creates it. It shows the surveyed page beside
+  the pre-filled answers; per staff the user names the performers, picks voice
+  or instrument, leaves the staff out, splits it into two or keeps both in one
+  part. The upload's tick "Check title and parts before reading" is on by default.
+- `JobResponse.has_reading_choice` says that a waiting job is confirmed, so the
+  start page keeps polling it.
 
 ## Surveying a page
 

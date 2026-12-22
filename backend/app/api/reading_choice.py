@@ -20,13 +20,12 @@ from app.domain.sheet_survey import (
     ALLOWED_PERFORMERS_PER_STAFF,
     LyricsLanguage,
     PerformerKind,
-    SheetSurvey,
     SurveyStaff,
 )
 from app.domain.staff_layout_choice import StaffSharing
 from app.domain.validation import InvalidDomainValueError
 from app.services.job_service import JobService
-from app.services.reading_choice_service import ReadingChoiceService
+from app.services.reading_choice_service import ReadingChoiceService, SurveyedSheet
 
 SURVEY_PATH = "/api/v1/jobs/{job_id}/survey"
 READING_CHOICE_PATH = "/api/v1/jobs/{job_id}/reading-choice"
@@ -66,6 +65,7 @@ class SurveyResponse(BaseModel):
 
     model_config = ConfigDict(frozen=True)
 
+    page_number: int
     title: str | None
     composer: str | None
     date_text: str | None
@@ -166,9 +166,11 @@ def _clean_text(text: str | None) -> str | None:
     return stripped or None
 
 
-def survey_response_from_survey(survey: SheetSurvey) -> SurveyResponse:
+def survey_response_from_surveyed_sheet(sheet: SurveyedSheet) -> SurveyResponse:
     """Describe the survey for the confirm screen."""
+    survey = sheet.survey
     return SurveyResponse(
+        page_number=sheet.page_number,
         title=survey.metadata.title,
         composer=survey.metadata.composer,
         date_text=survey.metadata.date_text,
@@ -211,8 +213,8 @@ def create_reading_choice_router(
 
     def get_survey(job_id: UUID) -> SurveyResponse:
         """What the first look at the sheet found."""
-        survey = reading_choice_service.get_survey(JobId(job_id))
-        return survey_response_from_survey(survey)
+        sheet = reading_choice_service.get_survey(JobId(job_id))
+        return survey_response_from_surveyed_sheet(sheet)
 
     def confirm_reading_choice(job_id: UUID, request: ReadingChoiceRequest) -> JobResponse:
         """Store the user's answers; a waiting job is then read with them."""

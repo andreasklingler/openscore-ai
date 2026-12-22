@@ -1,5 +1,6 @@
 import type { JobResponse, JobState } from '../../api/apiClient.ts'
 import { ButtonLink } from '../../components/ButtonLink.tsx'
+import { confirmPathOfJob } from '../confirm/confirmPath.ts'
 import { ExportLinks } from '../export/ExportLinks.tsx'
 import { reviewPathOfJob } from '../review/reviewPath.ts'
 import { isJobInProgress } from './jobProgress.ts'
@@ -18,6 +19,13 @@ export function JobDetails({ job }: JobDetailsProps) {
     <>
       {isJobInProgress(job) && <JobProgress job={job} />}
       {job.pages.length > 0 && <PageProgress pages={job.pages} />}
+      {job.state === 'awaiting_choice' && !job.has_reading_choice && (
+        <div>
+          <ButtonLink variant="primary" href={confirmPathOfJob(job.id)}>
+            Check parts
+          </ButtonLink>
+        </div>
+      )}
       {REVIEWABLE_JOB_STATES.has(job.state) && (
         <div>
           <ButtonLink variant="primary" href={reviewPathOfJob(job.id)}>

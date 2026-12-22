@@ -6,19 +6,22 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import JsonValue
 
-from app.api.jobs import JobResponse
+from app.api.jobs import JobListResponse, JobResponse
 from app.api.reading_choice import SurveyResponse
 from app.core.config import AppSettings
 from app.domain.errors import ErrorCode
 from app.domain.jobs import JobId, JobState
+from app.domain.layout import PageLayout
 from app.domain.score.voice_type import VoiceType
 from app.main import create_app
 from app.storage.job_repository import JobRepository
+from app.storage.page_repository import PageKey, PageRepository
 from app.storage.reading_choice_repository import ReadingChoiceRepository
 from app.storage.stored_survey_repository import StoredSurveyRepository, survey_key_text
 from tests.integration.api.stored_jobs import StoredJobs, read_error_code
 from tests.sample_pdfs import pdf_with_ink_pages
 from tests.sample_surveys import sample_survey_record
+from tests.unit.llm.transcription.sample_layouts import page_layout_with_staff_counts
 
 JOBS_URL = "/api/v1/jobs"
 
@@ -41,11 +44,17 @@ def waiting_job_id(stored_jobs: StoredJobs) -> str:
 def test_the_choice_of_a_waiting_job_is_stored(client: TestClient, stored_jobs: StoredJobs) -> None:
     job = stored_jobs.create_job_with_pages(state=JobState.AWAITING_CHOICE)
     body = {"staves": [STAFF_CHOICE], "title": "Abendlied", "composer": "  "}
+    unconfirmed = JobResponse.model_validate_json(client.get(f"{JOBS_URL}/{job.id}").content)
+    assert not unconfirmed.has_reading_choice
 
     response = client.post(f"{JOBS_URL}/{job.id}/reading-choice", json=body)
 
     assert response.status_code == HTTPStatus.OK
-    assert JobResponse.model_validate_json(response.content).state is JobState.AWAITING_CHOICE
+    confirmed_job = JobResponse.model_validate_json(response.content)
+    assert confirmed_job.state is JobState.AWAITING_CHOICE
+    assert confirmed_job.has_reading_choice
+    listed = JobListResponse.model_validate_json(client.get(JOBS_URL).content)
+    assert [listed_job.has_reading_choice for listed_job in listed.jobs] == [True]
     with stored_jobs.session_factory() as session:
         choice = ReadingChoiceRepository(session=session).find_choice(job.id)
     assert choice is not None
@@ -129,5 +138,31 @@ def test_a_job_shows_what_its_survey_found(client: TestClient, stored_jobs: Stor
     response = client.get(f"{JOBS_URL}/{job.id}/survey")
 
     survey = SurveyResponse.model_validate_json(response.content)
+    assert survey.page_number == 1
     assert [staff.staff_number for staff in survey.staves] == [1]
     assert survey.staves[0].performers[0].voice_type is VoiceType.SOPRANO
+
+
+def test_the_survey_names_the_first_page_that_has_staves(
+    client: TestClient, stored_jobs: StoredJobs
+) -> None:
+    job = stored_jobs.create_job_with_pages(state=JobState.AWAITING_CHOICE)
+    record = sample_survey_record()
+    with stored_jobs.session_factory() as session:
+        page_repository = PageRepository(session=session)
+        page_repository.save_page_layout(
+            page=PageKey(job_id=job.id, page_number=1), page_layout=PageLayout(systems=())
+        )
+        page_repository.save_page_layout(
+            page=PageKey(job_id=job.id, page_number=2),
+            page_layout=page_layout_with_staff_counts(2),
+        )
+        StoredSurveyRepository(session=session).save_survey(record)
+        JobRepository(session=session).save_survey_key(
+            job_id=job.id, survey_key=survey_key_text(record.cache_key)
+        )
+        session.commit()
+
+    response = client.get(f"{JOBS_URL}/{job.id}/survey")
+
+    assert SurveyResponse.model_validate_json(response.content).page_number == 2
