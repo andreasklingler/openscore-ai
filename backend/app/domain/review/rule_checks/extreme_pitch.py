@@ -13,9 +13,10 @@ from app.domain.review.issue_id import issue_id_for_element
 from app.domain.review.issues import IssueLevel, ReviewIssue
 from app.domain.review.rule_checks.check_context import CheckContext, PartViews
 from app.domain.review.rule_checks.descriptions import describe_pitch
+from app.domain.review.rule_checks.settings import RuleCheckSettings
 from app.domain.score.directions import ClefChange
 from app.domain.score.events import Note, notes_of_event
-from app.domain.score.measure import Measure
+from app.domain.score.measure import FIRST_STAFF_NUMBER, Measure
 from app.domain.score.part_voice_types import voice_type_of_voice_line
 from app.domain.score.score import Part
 from app.domain.score.signatures import Clef
@@ -33,6 +34,10 @@ from app.domain.score.voice_type import (
 
 EXTREME_PITCH_CHECK_NAME = "extreme_pitch"
 EXTREME_PITCH_FINDING_KEY = "range"
+
+INSTRUMENT_LEDGER_LINE_FACTOR = 2
+"""Instrument parts may use this many times the ledger lines of a voice: piano and organ music
+often goes far off the staff, and only a gross misreading should be flagged."""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -68,12 +73,13 @@ class _UsualVoiceRange:
 def check_extreme_pitch(context: CheckContext) -> tuple[ReviewIssue, ...]:
     """Find notes too far off the staff, or outside the usual range of their voice line's type.
 
-    A note is too far off the staff when it needs more than `max_ledger_lines` ledger lines;
-    this is only checked where a clef is in force (`check_missing_start_signatures` reports a
-    missing clef). The voice range is checked for every note of a voice line with a voice type
-    (see `voice_type_of_voice_line`); other notes get only the ledger-line check. A note with
-    both findings gets one issue naming both; the message asks to check the clef only where one is
-    in force. No fix is offered: the right pitch is unknown.
+    A note is too far off the staff when it needs more than `max_ledger_lines` ledger lines, or
+    `INSTRUMENT_LEDGER_LINE_FACTOR` times that in an instrument part; this is only checked where
+    a clef is in force (`check_missing_start_signatures` reports a missing clef). The voice range
+    is checked for every note of a voice line with a voice type (see
+    `voice_type_of_voice_line`); other notes get only the ledger-line check. A note with both
+    findings gets one issue naming both; the message asks to check the clef only where one is in
+    force. No fix is offered: the right pitch is unknown.
 
     Args:
         context: The score, settings and views to check.
@@ -81,9 +87,9 @@ def check_extreme_pitch(context: CheckContext) -> tuple[ReviewIssue, ...]:
     Returns:
         One element issue per note out of range.
     """
-    max_ledger_lines = context.settings.max_ledger_lines
     issues: list[ReviewIssue] = []
     for part_views in context.part_views:
+        max_ledger_lines = _max_ledger_lines_of(part=part_views.part, settings=context.settings)
         for note_on_staff in _notes_of_part(part_views):
             usual_voice_range = _usual_voice_range_of(
                 part=part_views.part, voice_number=note_on_staff.voice_number
@@ -100,6 +106,21 @@ def check_extreme_pitch(context: CheckContext) -> tuple[ReviewIssue, ...]:
                 issue = _out_of_range_issue(note_on_staff=note_on_staff, findings=findings)
                 issues.append(issue)
     return tuple(issues)
+
+
+def _max_ledger_lines_of(*, part: Part, settings: RuleCheckSettings) -> int:
+    """The ledger lines a note of the part may need before it is flagged.
+
+    A part on several staves is an instrument's even where nothing names the instrument.
+    """
+    is_on_several_staves = any(
+        voice.staff_number > FIRST_STAFF_NUMBER
+        for measure in part.measures
+        for voice in measure.voices
+    )
+    if part.instrument is not None or is_on_several_staves:
+        return settings.max_ledger_lines * INSTRUMENT_LEDGER_LINE_FACTOR
+    return settings.max_ledger_lines
 
 
 def _usual_voice_range_of(*, part: Part, voice_number: int) -> _UsualVoiceRange | None:

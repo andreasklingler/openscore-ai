@@ -93,7 +93,7 @@ classDiagram
 | `check_tie_target` | element | `tie` | a tie whose next event is a rest, a different pitch, or missing at the end of the voice line | remove the tie |
 | `check_missing_start_signatures` | measure | `time` or `clef` | the first measure prints no time signature or no clef | none |
 | `check_page_break_signatures` | part (target: the page's first measure) | `key`, `clef` (staff 1) or `clef-staffN` | a page's first measure prints a key or clef different from what was in force at the previous page's last measure; nothing is flagged where nothing was in force yet | remove the printed sign, so the earlier one stays in force |
-| `check_extreme_pitch` | element | `range` | a note more than `max_ledger_lines` (5) outside the staff, via `staff_position(pitch, clef)` in `domain/score/staff_position.py` (diatonic steps above the bottom line), which handles `treble_octave_down`; or, on a voice line with a voice type (see [voice ranges](#voice-ranges)), a note outside that voice type's usual range. A note with both findings gets one issue naming both | none |
+| `check_extreme_pitch` | element | `range` | a note more than `max_ledger_lines` (5) outside the staff (twice that for an instrument part, meaning one with `Part.instrument` or several staves), via `staff_position(pitch, clef)` in `domain/score/staff_position.py` (diatonic steps above the bottom line), which handles `treble_octave_down`; or, on a voice line with a voice type (see [voice ranges](#voice-ranges)), a note outside that voice type's usual range. A note with both findings gets one issue naming both | none |
 | `check_voice_clef` (v3, WP65) | measure | `clef` | where a clef comes into force on staff 1 that suits none of the part's voice types (soprano: treble; alto: treble, alto; tenor: treble octave down, treble, tenor, bass; bass: bass); a staff shared by voices needs to suit only one (so a treble clef on a T/B staff passes, because tenors may read it); reported once, not at repeats | none |
 | `check_spanner_ends` (v4, WP97) | element (a note that is there) | kind and both end ids, or the kind of an unpaired end | a slur or hairpin whose start or end was not read (not reported where the partner may be on a failed page) or whose note was removed, or that ends before it starts; one that lost both notes is not reported | none |
 | `check_rehearsal_order` (v4, WP97) | measure | mark text | a rehearsal mark (a number, or one letter, also doubled) that does not come after the one before it in the same part; gaps are fine; reported once when several parts share it | none |
@@ -115,6 +115,10 @@ Readings of several notes of one chord that only give it the same new duration
 count as one reading for `check_measure_duration`.
 
 Skips, to avoid false findings:
+
+- Instrument parts (WP83) may use twice the ledger lines and get no voice
+  range or voice clef check. Duration and tie checks work per voice line, so on
+  a grand staff each staff's voices are checked on their own.
 
 - Checks that need a time signature or clef skip measures where none is in
   force yet; `check_missing_start_signatures` reports that once.
