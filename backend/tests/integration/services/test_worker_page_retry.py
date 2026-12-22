@@ -339,7 +339,8 @@ def test_a_crash_after_the_page_was_read_is_recovered_and_finished_for_free(
 
     with monkeypatch.context() as patch:
         patch.setattr(
-            "app.services.page_retry.assemble_score_from_voiced_pages", crash_while_assembling
+            "app.services.sheet_arrangement.assemble_score_from_voiced_pages",
+            crash_while_assembling,
         )
         with pytest.raises(SimulatedCrash):
             harness.worker(llm_client=ScriptedLlmClient()).run_next_work()
@@ -418,20 +419,16 @@ def test_a_bar_with_a_decided_duration_issue_is_taken_over_from_the_last_version
 def test_the_first_reading_and_a_retry_both_pre_correct(
     harness: RetryHarness, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    corrected_scores: list[str] = []
+    corrected_scores: list[Score] = []
 
-    def spy_on(module_name: str) -> None:
-        def recording_pre_correction(score: Score) -> PreCorrection:
-            corrected_scores.append(module_name)
-            return pre_correct_bars(score)
+    def recording_pre_correction(score: Score) -> PreCorrection:
+        corrected_scores.append(score)
+        return pre_correct_bars(score)
 
-        monkeypatch.setattr(f"{module_name}.pre_correct_bars", recording_pre_correction)
-
-    spy_on("app.services.worker")
-    spy_on("app.services.page_retry")
+    monkeypatch.setattr("app.services.sheet_arrangement.pre_correct_bars", recording_pre_correction)
     job = harness.job_in_review_with_a_failed_second_page()
     harness.queue_retry_of_the_failed_page(job)
 
     harness.worker(llm_client=ScriptedLlmClient()).run_next_work()
 
-    assert corrected_scores == ["app.services.worker", "app.services.page_retry"]
+    assert len(corrected_scores) == 2

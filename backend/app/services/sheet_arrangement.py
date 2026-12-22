@@ -1,4 +1,7 @@
-"""Turn the AI outputs of a sheet's pages into pages of staves and assign parts.
+"""Turn the AI outputs of a sheet's pages into its score.
+
+This is the one way from read pages to a score: the worker, the page retry and the evaluation
+runner all take it.
 
 Which part a staff belongs to depends on the whole sheet, so parts are assigned only after all
 pages are read. See "Assembly of voices into parts" in
@@ -14,11 +17,13 @@ from app.domain.pages import FailedPage, MultiStaffPage
 from app.domain.part_assignment import PartAssignment
 from app.domain.reading_choice import ReadingChoice
 from app.domain.reading_choice_application import (
+    choice_for_reading,
     layout_choice_from_reading_choice,
     part_assignment_with_reading_choice,
     reading_choice_fits_assignment,
     score_with_reading_choice_metadata,
 )
+from app.domain.review.pre_correction import PreCorrection, pre_correct_bars
 from app.domain.score.score import Score
 from app.domain.sheet_survey import SheetSurvey
 from app.domain.staff_mapping import StaffMapping, staff_mapping_from_readings
@@ -29,6 +34,7 @@ from app.domain.survey_application import (
     score_with_survey_metadata,
     survey_fits_assignment,
 )
+from app.domain.voice_assembly import assemble_score_from_voiced_pages
 from app.domain.voice_assignment import part_assignment_from_mapping
 from app.llm.transcription.voiced_output_schema import VoicedPageOutput
 from app.llm.transcription.voiced_page_conversion import multi_staff_page_from_voiced_output
@@ -119,7 +125,34 @@ def _assignment_with_survey(
     return part_assignment_with_survey(part_assignment=part_assignment, survey=survey)
 
 
-def score_with_known_metadata(*, score: Score, knowledge: SheetKnowledge) -> Score:
+def fitting_reading_choice(
+    pages: Sequence[ReadSheetPage | FailedPage], *, choice: ReadingChoice | None
+) -> ReadingChoice | None:
+    """Return the choice the pages can be read with, now that they show what the sheet holds."""
+    part_assignment = part_assignment_for_pages(pages, knowledge=SheetKnowledge(choice=choice))
+    return choice_for_reading(choice=choice, part_assignment=part_assignment)
+
+
+def score_from_read_pages(
+    pages: Sequence[ReadSheetPage | FailedPage],
+    *,
+    part_assignment: PartAssignment,
+    knowledge: SheetKnowledge,
+) -> PreCorrection:
+    """Assemble the score of a sheet and correct the bars that do not add up.
+
+    Args:
+        pages: Every page of the sheet, read or failed, at least one of them with a measure.
+        part_assignment: The parts of the sheet and the part of every staff on the pages.
+        knowledge: The sheet's survey and confirmed choice; they give title and composer.
+    """
+    score = assemble_score_from_voiced_pages(
+        pages=converted_pages(pages), part_assignment=part_assignment
+    )
+    return pre_correct_bars(_score_with_known_metadata(score=score, knowledge=knowledge))
+
+
+def _score_with_known_metadata(*, score: Score, knowledge: SheetKnowledge) -> Score:
     """Take title, composer and date from the confirmed choice, or else from the survey."""
     if knowledge.choice is not None:
         return score_with_reading_choice_metadata(score=score, choice=knowledge.choice)

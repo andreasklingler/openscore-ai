@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import AppSettings
 from app.domain.jobs import JobId, PageFailureReason
-from app.domain.pages import FailedPage, MultiStaffPage
+from app.domain.pages import FailedPage
 from app.llm.client import LlmProvider, LlmRequest, LlmResponse
 from app.llm.sheet_budget import InMemorySheetBudget
 from app.llm.transcription.settings import TranscriptionSettings
@@ -120,7 +120,7 @@ async def test_pages_with_the_same_image_are_paid_for_once(
     )
 
     assert len(client.requests) == 2
-    assert all(isinstance(page, MultiStaffPage) for page in result.pages)
+    assert all(isinstance(page, ReadSheetPage) for page in result.pages)
 
 
 async def test_the_budget_is_exceeded_by_no_more_than_the_calls_already_running(

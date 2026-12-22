@@ -5,12 +5,11 @@ Job-independent, so the worker and the evaluation runner share the same reading 
 docs/spec/modules/transcription.md). Per page it looks up a stored result for the exact
 request, or runs the transcription stage and stores the new result at once, so a crash never
 loses a paid answer. A page that cannot be read becomes a `FailedPage`; one failed page never
-ends the sheet. Several pages can be read at once (`app.services.parallel_page_reading`). When
-all pages are read, the staves of the sheet are assigned to parts and the pages converted
-(`app.services.sheet_arrangement`).
+ends the sheet. Several pages can be read at once (`app.services.parallel_page_reading`).
 
-The caller finds each page's layout before (`app.services.page_layout_finding`) and assembles the
-pages with `assemble_score_from_voiced_pages` after checking the sheet's readability.
+The service only reads. The caller finds each page's layout before
+(`app.services.page_layout_finding`) and turns the read pages into the score afterwards
+(`app.services.sheet_arrangement`).
 """
 
 import logging
@@ -25,11 +24,9 @@ from app.domain.content_hash import ContentHash, content_hash_of_bytes
 from app.domain.jobs import JobId, JobPage, PageFailureReason
 from app.domain.layout import PageLayout
 from app.domain.pages import FailedPage, MultiStaffPage
-from app.domain.part_assignment import PartAssignment
 from app.domain.reading_choice import ReadingChoice
 from app.domain.reading_choice_application import (
     choice_for_page,
-    choice_for_reading,
     choice_to_send,
 )
 from app.domain.score.provenance import FIRST_PAGE_NUMBER
@@ -58,12 +55,7 @@ from app.llm.transcription.stored_results import (
     transcription_result_from_record,
 )
 from app.services.parallel_page_reading import PageReadingTurns, results_of_parallel_readings
-from app.services.sheet_arrangement import (
-    ReadSheetPage,
-    SheetKnowledge,
-    converted_pages,
-    part_assignment_for_pages,
-)
+from app.services.sheet_arrangement import ReadSheetPage, fitting_reading_choice
 from app.storage.file_store import FileStore
 from app.storage.stored_transcription_repository import StoredTranscriptionRepository
 
@@ -187,10 +179,7 @@ class SheetTranscriptionRequest:
         budget: The sheet's token budget, asked before and updated after every AI attempt.
         progress: Hears when each page starts and finishes.
         parallel_pages: How many pages may be read at once, at least 1.
-        knowledge: The sheet's survey and confirmed choice; they split, skip and name the
-            parts.
-        rereads_unfitting_choice: Whether the pages are read again without the choice when it
-            turns out not to fit them. Off when only some pages of the sheet are read.
+        reading_choice: The choice the user confirmed, if the sheet was checked first.
     """
 
     job_id: JobId
@@ -199,8 +188,7 @@ class SheetTranscriptionRequest:
     budget: SheetBudget
     progress: PageProgressListener = field(default_factory=IgnorePageProgress)
     parallel_pages: int = ONE_PAGE_AT_A_TIME
-    knowledge: SheetKnowledge = field(default_factory=SheetKnowledge)
-    rereads_unfitting_choice: bool = True
+    reading_choice: ReadingChoice | None = None
 
     def __post_init__(self) -> None:
         """Require at least one page, unique page numbers and at least one page at once."""
@@ -247,25 +235,18 @@ class PageReadingCost:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class SheetTranscriptionResult:
-    """What reading one sheet gave.
+    """What reading the pages of one sheet gave.
 
     Attributes:
-        pages: One result per requested page, in the order requested. Their ids name staves;
-            assembly with `part_assignment` gives them the ids of parts.
-        read_pages: The same pages as read, before they were converted.
-        part_assignment: The parts of these pages and the part of every staff on them.
+        pages: One result per requested page, in the order requested.
         tokens_used: Tokens of the AI attempts this run made, failed attempts included. Stored
             results cost nothing.
-        readability: Whether the pages can be assembled; check it before assembly.
         page_costs: The cost of each page that has an AI answer, stored or new, in page order.
             Failed attempts are not in it; they count in `tokens_used` only.
     """
 
-    pages: tuple[MultiStaffPage | FailedPage, ...]
-    read_pages: tuple[ReadSheetPage | FailedPage, ...]
-    part_assignment: PartAssignment
+    pages: tuple[ReadSheetPage | FailedPage, ...]
     tokens_used: int
-    readability: SheetReadability
     page_costs: tuple[PageReadingCost, ...]
 
 
@@ -335,10 +316,39 @@ class SheetTranscriptionService:
         self._client = client
         self._session_factory = session_factory
 
+    async def transcribe_whole_sheet(
+        self, *, request: SheetTranscriptionRequest
+    ) -> SheetTranscriptionResult:
+        """Read all pages of a sheet, and again if the confirmed choice does not fit them.
+
+        A choice that was sent but does not fit what was read is dropped, and the pages are read
+        again without it, so no staff of the score is left without its notes. The tokens and
+        costs of both readings are reported.
+        """
+        first_reading = await self.transcribe_sheet_pages(request=request)
+        sent_choice = choice_to_send(choice=request.reading_choice)
+        was_sent = any(
+            choice_for_page(choice=sent_choice, page_layout=page.page_layout)
+            for page in request.pages
+        )
+        if not was_sent:
+            return first_reading
+        fitting_choice = fitting_reading_choice(first_reading.pages, choice=sent_choice)
+        if fitting_choice == sent_choice:
+            return first_reading
+        second_reading = await self.transcribe_sheet_pages(
+            request=replace(request, reading_choice=fitting_choice)
+        )
+        return SheetTranscriptionResult(
+            pages=second_reading.pages,
+            tokens_used=first_reading.tokens_used + second_reading.tokens_used,
+            page_costs=(*first_reading.page_costs, *second_reading.page_costs),
+        )
+
     async def transcribe_sheet_pages(
         self, *, request: SheetTranscriptionRequest
     ) -> SheetTranscriptionResult:
-        """Read the sheet's pages and say whether they can be assembled.
+        """Read each of the given pages once.
 
         Up to `request.parallel_pages` pages are read at once. They start in the order
         requested, except that a page with the same image as a page being read waits for it.
@@ -351,10 +361,7 @@ class SheetTranscriptionService:
             4. Tell the progress listener that the page finished.
 
         The confirmed choice is sent only if it skips a staff, and only with pages whose
-        systems all show every staff of the choice. Then the staves
-        of all read pages are assigned to parts and the pages converted. A choice that was sent
-        but does not fit what was read is dropped, and the pages are
-        read again without it, so no staff of the score is left without its notes.
+        systems all show every staff of the choice.
 
         Once the budget is used up, every later page that has no stored result fails with
         `budget_exceeded` without a call, while stored results are still used for free. The
@@ -368,41 +375,16 @@ class SheetTranscriptionService:
         still being read are cancelled and the error is raised.
         """
         counting_budget = _CountingSheetBudget(budget=request.budget)
-        sent_choice = choice_to_send(choice=request.knowledge.choice)
         page_readings = await self._read_all_pages(
-            request=replace(request, budget=counting_budget), reading_choice=sent_choice
+            request=replace(request, budget=counting_budget),
+            reading_choice=choice_to_send(choice=request.reading_choice),
         )
-        read_pages = tuple(page_reading.page for page_reading in page_readings)
-        part_assignment = part_assignment_for_pages(read_pages, knowledge=request.knowledge)
-        choice_to_read_with = choice_for_reading(
-            choice=sent_choice, part_assignment=part_assignment
-        )
-        earlier_readings: tuple[_PageReading, ...] = ()
-        was_sent = any(
-            choice_for_page(choice=sent_choice, page_layout=page.page_layout)
-            for page in request.pages
-        )
-        if request.rereads_unfitting_choice and was_sent and choice_to_read_with != sent_choice:
-            earlier_readings = page_readings
-            page_readings = await self._read_all_pages(
-                request=replace(request, budget=counting_budget),
-                reading_choice=choice_to_read_with,
-            )
-            read_pages = tuple(page_reading.page for page_reading in page_readings)
-            part_assignment = part_assignment_for_pages(read_pages, knowledge=request.knowledge)
-        pages = converted_pages(read_pages)
-        page_costs = [
-            page_reading.cost
-            for page_reading in (*earlier_readings, *page_readings)
-            if page_reading.cost is not None
-        ]
         return SheetTranscriptionResult(
-            pages=pages,
-            read_pages=read_pages,
-            part_assignment=part_assignment,
+            pages=tuple(page_reading.page for page_reading in page_readings),
             tokens_used=counting_budget.tokens_recorded,
-            readability=sheet_readability_of_pages(pages),
-            page_costs=tuple(page_costs),
+            page_costs=tuple(
+                page_reading.cost for page_reading in page_readings if page_reading.cost is not None
+            ),
         )
 
     async def _read_all_pages(

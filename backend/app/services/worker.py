@@ -24,9 +24,7 @@ from app.core.config import AppSettings
 from app.domain.content_hash import ContentHash
 from app.domain.jobs import Job, JobFailureReason, JobId, JobPage, JobState
 from app.domain.part_assignment import SurveyNotice
-from app.domain.review.pre_correction import pre_correct_bars
 from app.domain.uploads import PdfUnreadableError
-from app.domain.voice_assembly import assemble_score_from_voiced_pages
 from app.llm.client import LlmClient
 from app.llm.transcription.settings import transcription_settings_from_app_settings
 from app.services.job_survey import load_sheet_knowledge
@@ -34,7 +32,12 @@ from app.services.job_transcription_progress import JobPageProgress, JobTokenBud
 from app.services.page_layout_finding import find_page_layout
 from app.services.page_preparation import page_images_from_pdf
 from app.services.page_retry import PageRetryDependencies, PageRetryRunner
-from app.services.sheet_arrangement import SheetKnowledge, score_with_known_metadata
+from app.services.sheet_arrangement import (
+    SheetKnowledge,
+    converted_pages,
+    part_assignment_for_pages,
+    score_from_read_pages,
+)
 from app.services.sheet_survey import SheetSurveyService
 from app.services.sheet_survey_step import SheetSurveyStep, SheetSurveyStepDependencies
 from app.services.sheet_transcription import (
@@ -44,6 +47,7 @@ from app.services.sheet_transcription import (
     SheetTranscriptionResult,
     SheetTranscriptionService,
     load_sheet_page,
+    sheet_readability_of_pages,
 )
 from app.storage.file_store import FileStore
 from app.storage.job_repository import JobRepository
@@ -358,9 +362,9 @@ class JobWorker:
             ),
             progress=JobPageProgress(job_id=job.id, session_factory=self._session_factory),
             parallel_pages=self._settings.transcription_parallel_pages,
-            knowledge=knowledge,
+            reading_choice=knowledge.choice,
         )
-        reading = self._sheet_transcription.transcribe_sheet_pages(request=request)
+        reading = self._sheet_transcription.transcribe_whole_sheet(request=request)
         result = self._event_loop_runner.run(reading)
         logger.info("Job %s read its pages using %d new tokens", job.id, result.tokens_used)
         self._finish_transcription(job_id=job.id, result=result, knowledge=knowledge)
@@ -392,7 +396,8 @@ class JobWorker:
         self, *, job_id: JobId, result: SheetTranscriptionResult, knowledge: SheetKnowledge
     ) -> None:
         """Save the assembled score and move on to review, or fail an unreadable sheet."""
-        match result.readability:
+        readability = sheet_readability_of_pages(converted_pages(result.pages))
+        match readability:
             case SheetReadability.READABLE:
                 self._save_first_score_version(job_id=job_id, result=result, knowledge=knowledge)
             case SheetReadability.ALL_PAGES_FAILED:
@@ -404,7 +409,7 @@ class JobWorker:
                     job_id=job_id, failure_reason=JobFailureReason.NO_MUSIC_FOUND
                 )
             case _:
-                assert_never(result.readability)
+                assert_never(readability)
 
     def _fail_unreadable_sheet(self, *, job_id: JobId, failure_reason: JobFailureReason) -> None:
         """Fail a job whose pages cannot be assembled, saying why."""
@@ -419,15 +424,12 @@ class JobWorker:
         The part assignment is saved too, for page retries. All happens in one transaction, so
         a crash leaves everything or nothing.
         """
-        part_assignment = result.part_assignment
-        score = assemble_score_from_voiced_pages(
-            pages=result.pages, part_assignment=part_assignment
+        part_assignment = part_assignment_for_pages(result.pages, knowledge=knowledge)
+        pre_correction = score_from_read_pages(
+            result.pages, part_assignment=part_assignment, knowledge=knowledge
         )
         if knowledge.survey is None and knowledge.choice is None:
             part_assignment = replace(part_assignment, survey_notice=SurveyNotice.NO_SURVEY)
-        else:
-            score = score_with_known_metadata(score=score, knowledge=knowledge)
-        pre_correction = pre_correct_bars(score)
         score = pre_correction.score
         with self._session_factory() as session:
             ScoreVersionRepository(session=session).save_first_version(job_id=job_id, score=score)

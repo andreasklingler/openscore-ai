@@ -48,7 +48,7 @@ out of the call, as an empty setting does. The overrides are validated like the 
 flowchart TD
     sheet[/sheet.pdf/]
     answer[/answer.musicxml/]
-    read_sheet[Page preparation, then<br/>transcribe_sheet_pages, assembly]
+    read_sheet[Page preparation, then<br/>transcribe_whole_sheet, assembly]
     lines_t[compared_score_from_score]
     systems[compared_systems_from_score]
     lines_a[compared_score_from_answer_key]
@@ -66,13 +66,15 @@ flowchart TD
 ```
 
 - **Same reading code as the app.** WP17 provides a job-independent service
-  function, `transcribe_sheet_pages(request: SheetTranscriptionRequest)`. The
+  function, `transcribe_whole_sheet(request: SheetTranscriptionRequest)`. The
   request dataclass holds the page images, the transcription settings, the
-  job id for logs, the `SheetBudget` and a progress listener; the AI client
-  and the database sessions come from the service's constructor. It returns
-  a `MultiStaffPage` or `FailedPage` per page, the tokens used, and the sheet-level outcome (`all_pages_failed`,
-  `no_music_found` or readable), so the worker and the runner share that
-  check.
+  job id for logs, the `SheetBudget`, the confirmed reading choice and a
+  progress listener; the AI client
+  and the database sessions come from the service's constructor. It only
+  reads: it returns each page as read (or a `FailedPage`) and the tokens used.
+  The worker and the runner then share the sheet-level check
+  (`all_pages_failed`, `no_music_found` or readable) and
+  `score_from_read_pages` (`app/services/sheet_arrangement.py`).
   - Request: `job_id`, `pages` (each a `SheetPage(page_number, png_bytes,
     page_layout)`, at least one, page numbers unique), `settings`
     (`TranscriptionSettings`), `budget` (`SheetBudget`), `parallel_pages`
@@ -84,11 +86,9 @@ flowchart TD
     `failed`.
   - Constructor: `SheetTranscriptionService(client, session_factory)`. Each
     new AI result is committed in its own transaction right after the call.
-  - Result: `SheetTranscriptionResult(pages, read_pages, part_assignment,
-    tokens_used, readability, page_costs)`;
-    `readability` is `readable`, `all_pages_failed` or `no_music_found`.
-    The caller assembles readable sheets with
-    `assemble_score_from_voiced_pages`.
+  - Result: `SheetTranscriptionResult(pages, tokens_used, page_costs)`. The
+    caller converts the pages, checks `sheet_readability_of_pages` and builds
+    the score of a readable sheet with `score_from_read_pages`.
   - Code: `app/services/sheet_transcription.py`.
 
   The worker wraps it with job state; the runner calls it directly. The runner
