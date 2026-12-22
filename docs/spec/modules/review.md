@@ -109,6 +109,11 @@ and the frontend types are generated from the OpenAPI schema
   provenance; none for page and score issues and for a part target),
   `suggested_action` (`fix`, `retry_page` or none), `fix_description` and
   `other_fix_descriptions`. A fix's edits are never sent.
+- `part_label` (v3, WP74) is the part and voice the issue is about (`Alto`,
+  `S/A voice 2`, `Organ staff 2, voice 3`), from `part_and_voice_of_issue`
+  (`domain/review/issue_place.py`); none for page and score issues and in a
+  score of one part with one voice. The issue list shows it before page and
+  measure.
 - Issues are not stored. `GET /review` re-runs the rule checks and the
   [note head check](note-head-check.md) on the current version; the rule checks
   are pure and fast, and the note head check reads analyzed page images from an

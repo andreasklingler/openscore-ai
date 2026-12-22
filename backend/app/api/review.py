@@ -16,6 +16,7 @@ from app.domain.jobs.job import JobId, JobState
 from app.domain.jobs.score_versions import FIRST_SCORE_VERSION, ScoreVersion
 from app.domain.review.decisions import DecisionKind, ReviewDecision
 from app.domain.review.issue_id import IssueId
+from app.domain.review.issue_place import part_and_voice_of_issue
 from app.domain.review.issues import (
     IssueLevel,
     RetryPage,
@@ -80,6 +81,8 @@ class ReviewIssueResponse(BaseModel):
     page_number: int | None
     measure_index: int | None
     message: str
+    part_label: str | None = None
+    """The part and voice the issue is about, such as `Alto` or `S/A voice 2`."""
     box: BoxResponse | None
     suggested_action: SuggestedActionKind | None
     fix_description: str | None
@@ -178,6 +181,7 @@ def review_issue_response_from_issue(*, issue: ReviewIssue, score: Score) -> Rev
         page_number=issue.page_number,
         measure_index=measure_index,
         message=issue.message,
+        part_label=part_and_voice_of_issue(issue=issue, score=score),
         box=box,
         suggested_action=suggested_action,
         fix_description=fix_description,

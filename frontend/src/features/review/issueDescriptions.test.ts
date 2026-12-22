@@ -57,3 +57,11 @@ describe('describeSuggestedAction', () => {
     expect(describeSuggestedAction(issue)).toBe('No suggested fix.')
   })
 })
+
+describe('describeIssueLocation with a part', () => {
+  it('names the part and voice before the page and measure', () => {
+    const issue = sampleIssue({ part_label: 'S/A voice 2', page_number: 2, measure_index: 11 })
+
+    expect(describeIssueLocation(issue)).toBe('S/A voice 2 · Page 2, measure 12')
+  })
+})

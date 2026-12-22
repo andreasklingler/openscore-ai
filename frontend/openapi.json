@@ -610,6 +610,17 @@
             ],
             "title": "Page Number"
           },
+          "part_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Part Label"
+          },
           "suggested_action": {
             "anyOf": [
               {
