@@ -203,6 +203,10 @@ flowchart TD
      items 3 to 5, as in [upload](stages/1-upload.md). Showing the progress
      text only while in progress and hiding a failed job's chips are small
      behaviour changes; the WP29 PR names them.
+  6. unless the worker is busy with the job, a secondary **Delete** button on
+     the right. It opens a warning box in the card that asks to confirm with
+     **Delete for good** or **Cancel** (see
+     [deleting a job](modules/jobs-and-storage.md#deleting-a-job)).
 
 ### Review screen
 

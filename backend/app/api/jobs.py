@@ -1,4 +1,4 @@
-"""Job routes: upload a PDF, list jobs, read one job with the status of its pages."""
+"""Job routes: upload a PDF, list jobs, read one job with its page statuses, delete a job."""
 
 from collections.abc import Mapping
 from datetime import datetime
@@ -158,6 +158,16 @@ def create_jobs_router(*, job_service: JobService, settings: AppSettings) -> API
             job_with_pages=job_with_pages, model_prices=model_prices
         )
 
+    def delete_job(job_id: UUID) -> None:
+        """Delete a job with its score, review and files; stored AI results are kept."""
+        job_service.delete_job(JobId(job_id))
+
+    router.add_api_route(
+        path=JOB_PATH,
+        endpoint=delete_job,
+        methods=["DELETE"],
+        status_code=HTTPStatus.NO_CONTENT,
+    )
     router.add_api_route(
         path=JOBS_PATH,
         endpoint=upload_job,

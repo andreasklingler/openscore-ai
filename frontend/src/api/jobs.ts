@@ -38,3 +38,13 @@ export async function fetchJob(jobId: string): Promise<JobResponse> {
   }
   return data
 }
+
+/** Delete a job with its score, review and files. */
+export async function deleteJob(jobId: string): Promise<void> {
+  const { error } = await apiClient.DELETE('/api/v1/jobs/{job_id}', {
+    params: { path: { job_id: jobId } },
+  })
+  if (error !== undefined) {
+    throw apiRequestErrorFromResponseBody(error)
+  }
+}
