@@ -13,7 +13,6 @@ from typing import assert_never
 
 from app.domain.assembly import NoMeasuresToAssembleError, PartIdentity, assemble_part_from_pages
 from app.domain.measure_columns import RestingMeasure, resting_page_measure
-from app.domain.multi_part_assembly import score_metadata_from_page_output
 from app.domain.pages import (
     FailedPage,
     MultiStaffPage,
@@ -28,6 +27,7 @@ from app.domain.score.measure import Voice
 from app.domain.score.provenance import Provenance, ProvenanceOrigin, bounding_box_around
 from app.domain.score.score import Part, Score
 from app.domain.score.signatures import KeySignature, StaffClef, TimeSignature
+from app.domain.score_metadata import score_metadata_from_page_output
 from app.domain.validation import InvalidDomainValueError
 
 IMPLIED_REST_CONFIDENCE = 1.0

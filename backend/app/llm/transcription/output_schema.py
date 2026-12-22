@@ -1,7 +1,7 @@
 """What the AI returns for one measure: its signatures, clef, notes and rests.
 
-`multi_staff_output_schema.py` groups the measures by staff into the answer for a page, and
-holds the schema version: any change to the models here needs a new one. See the output schema
+`voiced_output_schema.py` builds the answer for a page from these models and holds the schema
+version: any change to the models here needs a new one. See the output schema
 in docs/spec/modules/transcription.md. The JSON schema sent to the provider is generated from
 these models, so it must stay compatible with OpenAI's strict
 structured output: every object forbids extra properties, every field is required (optional
@@ -151,25 +151,3 @@ class PrintedMeasureOutput(OutputModel):
     multi_measure_rest_count: MultiMeasureRestCount | None
     box: BoundingBoxOutput
     confidence: Confidence
-
-
-class MeasureOutput(PrintedMeasureOutput):
-    """One measure. Signatures and clef only where printed in this measure, otherwise null.
-
-    A multi-measure rest (a thick bar with a number like 3) is one measure here, with one
-    full-measure rest and `multi_measure_rest_count` set to its number. Null for other measures.
-    """
-
-    events: tuple[EventOutput, ...]
-
-    @model_validator(mode="after")
-    def _check_multi_measure_rest_holds_one_full_measure_rest(self) -> Self:
-        """Reject a multi-measure rest with other events, which would be copied N times."""
-        if self.multi_measure_rest_count is None:
-            return self
-        match self.events:
-            case (RestOutput(is_full_measure=True),):
-                return self
-            case _:
-                message = "a multi-measure rest must hold exactly one full-measure rest"
-                raise ValueError(message)

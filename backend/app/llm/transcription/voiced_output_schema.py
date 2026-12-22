@@ -1,6 +1,6 @@
 """What the AI returns for one page with up to two voices per staff and chords: schema version 4.
 
-It builds on `multi_staff_output_schema.py`: the same staves, but each measure holds its voices,
+It builds on `staff_output_schema.py`: the same staves, but each measure holds its voices,
 and a voice's events can be chords. The app reads with it. See the output schema in
 docs/spec/modules/transcription.md. It follows the OpenAI strict-mode rules named there.
 
@@ -17,11 +17,6 @@ from app.domain.score.events import MINIMUM_NOTES_IN_A_CHORD
 from app.domain.validation import require_counted_from_one
 from app.llm.client import JsonSchema
 from app.llm.output_model import OutputModel
-from app.llm.transcription.multi_staff_output_schema import (
-    PageMetadataOutput,
-    StaffHeaderOutput,
-    require_every_staff_position_once,
-)
 from app.llm.transcription.output_schema import (
     BoundingBoxOutput,
     Confidence,
@@ -32,9 +27,15 @@ from app.llm.transcription.output_schema import (
     PrintedMeasureOutput,
     RestOutput,
 )
+from app.llm.transcription.staff_output_schema import (
+    PageMetadataOutput,
+    StaffHeaderOutput,
+    require_every_staff_position_once,
+)
 
 VOICED_SCHEMA_VERSION = 4
-"""Version of this schema, with the same rules as `MULTI_STAFF_SCHEMA_VERSION`."""
+"""Version of this schema. Attached when storing, part of the stored-result key, never asked
+from the AI. Any change to these models, or to those they build on, needs a new version."""
 
 VOICED_SCHEMA_NAME = "voiced_page_transcription"
 """The name the provider shows for the schema."""

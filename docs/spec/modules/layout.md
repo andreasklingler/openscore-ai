@@ -188,85 +188,13 @@ shape; photos come in [v6](../roadmap/v6-photos-and-ai-review.md).
 
 ## Part assignment
 
-After the AI has read the pages, `staff_assignments_from_pages`
-(`domain/part_assignment.py`, pure) decides which part each staff belongs to.
-It works on the read `MultiStaffPage`s, not on the image layout, because the
-part labels come from the reading.
+A `PartAssignment` (`domain/part_assignment.py`, pure) says which part each
+staff of the sheet belongs to: the parts (id and name), one `StaffAssignment`
+per staff (its `position` and the `voices`, each naming a part), the skipped
+and guessed staves, and why the sheet survey does not name the parts, if it
+does not. How it is decided is described below.
 
-```mermaid
-flowchart LR
-    pages[/MultiStaffPages<br/>domain/pages.py/]
-    assign[staff_assignments_from_pages<br/>domain/part_assignment.py]
-    result[/PartAssignment/]
-    parts[/parts<br/>id and name/]
-    staves[/StaffAssignment<br/>one per staff/]
-    mismatches[/StaffCountMismatch<br/>one per doubtful page/]
-
-    pages --> assign --> result
-    result --> parts
-    result --> staves
-    result --> mismatches
-```
-
-- **Which part.** The k-th staff of every system belongs to part `Pk`, the id
-  the page conversion already uses in element ids (`part_id_for_staff`).
-- **How many parts.** As many as the largest system has staves, so no staff
-  that was read is dropped. A system with fewer staves leaves the last parts
-  without a staff there; [assembly](transcription.md#assembly-with-several-parts)
-  fills them with padded measures.
-- **Names.** The labels printed at the first system of the lowest page that
-  has one, as printed (`Soprano`, `S.`); a part without a label there is
-  `Part k`. Labels of later systems are not used.
-- **`StaffAssignment`**: `position` (page, system and staff number) and
-  `voices`, the parts on the staff: part id and staff number within the part.
-  One entry in v2; in v3 one per voice number read on the staff.
-- **Unexpected staff counts.** The expected count is the one most systems of
-  the sheet have, the larger one on a tie. Every page with a system that
-  differs gets one `StaffCountMismatch`: page number, expected count and the
-  count per system. In a differing system the position alone decides, so its
-  part mapping is a guess (`guessed_system_numbers`), and the page issue made
-  from this data must say so.
-
-- **After a page retry** the assignment is worked out again from all read
-  pages, the retried one included, so the result doesn't depend on the order of
-  retries:
-  - Every staff read before keeps its part, because its place in its system
-    decides. So element ids, and the decisions on them, stay valid.
-  - Names can change, only when the retried page now holds the sheet's first
-    system: `Part 1` becomes `Soprano`. If that system prints no labels but a
-    later page does, the names go back to `Part 1`, `Part 2`, as if all pages
-    had been read at once.
-  - The part count can grow. If a system of the retried page has more staves
-    than all others, a new part `P(k+1)` appears, and every other page gets
-    padded measures for it, which are flagged.
-
-### Mapping per system (v3)
-
-Used since the [v3](../roadmap/v3-shared-staves.md) switch (package 72). The part
-assignment by position above is the v2 path, which is no longer used.
-`staff_mapping_from_readings` (`domain/staff_mapping.py`, pure) maps each
-system's staves to the **lines** of the score, one line per staff the sheet
-has, in score order. It takes one `StaffReading` per staff of the sheet.
-
-- The first system with the most staves sets the lines.
-- Every other system is aligned with the lines in order, so a line it leaves
-  out is skipped. A staff goes where, in this order of weight, the printed
-  label names the same singers, the clef matches the line's last printed
-  clef, the brace matches, and the previous system also showed the line.
-- Labels are compared by the singers they name (`domain/part_labels.py`):
-  `S.` and `Sopran` are the same, `S. A.`, `S/A` and `SA` name two. A number
-  that is not printed fits any (`S.` fits `Sopran 1`). Staves
-  whose labels name different singers never share a line. Other text can
-  only confirm a line, never rule it out, since the AI may misread it.
-- A staff that fits no line becomes a new line between its neighbours. In a
-  system that shows none of the lines so far, the voices in the labels place
-  it (soprano, alto, tenor, bass).
-- A staff is a **guess** when another line, or a new one, would fit just as
-  well, or when it opens a new line although its singers already have one.
-  `StaffMapping.guessed_positions` lists these staves, and each page with such a
-  staff gets a `guessed_part` issue.
-
-### Parts from the lines (v3)
+## Parts from the lines (v3)
 
 `part_assignment_from_mapping` (`domain/voice_assignment.py`, pure) turns the
 lines into a `PartAssignment`. It is stored with the job.

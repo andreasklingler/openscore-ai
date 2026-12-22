@@ -7,8 +7,8 @@ from app.domain.layout import BraceGroup, PageLayout
 from app.domain.part_assignment import StaffPosition
 from app.domain.staff_readings import StaffReading
 from app.llm.transcription.measure_column_layout import ReadStaff, read_staff_from_output
-from app.llm.transcription.multi_staff_output_schema import staff_outputs_by_system
 from app.llm.transcription.output_schema import RestOutput
+from app.llm.transcription.staff_output_schema import staff_outputs_by_system
 from app.llm.transcription.voiced_output_schema import VoicedMeasureOutput, VoicedPageOutput
 
 VOICES_ON_A_SHARED_STAFF = 2

@@ -4,7 +4,14 @@ import pytest
 
 from app.domain.assembly import NoMeasuresToAssembleError, PartIdentity
 from app.domain.jobs import PageFailureReason
-from app.domain.pages import FailedPage, MultiStaffPage, PageMeasure, PageStaff, PageSystem
+from app.domain.pages import (
+    FailedPage,
+    MultiStaffPage,
+    PageMeasure,
+    PageMetadata,
+    PageStaff,
+    PageSystem,
+)
 from app.domain.part_assignment import (
     AssignedVoice,
     PartAssignment,
@@ -14,7 +21,7 @@ from app.domain.part_assignment import (
 from app.domain.score.element_id import ElementId
 from app.domain.score.events import Chord, Note, Rest, notes_and_rests_of_event
 from app.domain.score.measure import Voice
-from app.domain.score.provenance import ProvenanceOrigin
+from app.domain.score.provenance import BoundingBox, ProvenanceOrigin
 from app.domain.score.score import Part, Score
 from app.domain.score.signatures import Clef, KeySignature, StaffClef, TimeSignature
 from app.domain.score.voice_type import VoiceLineType, VoiceType
@@ -370,3 +377,76 @@ def test_left_out_part_takes_the_top_staffs_signature_when_staves_disagree() -> 
     rest_measure = _assemble(page=page, assignment=assignment).parts[2].measures[1]
 
     assert rest_measure.printed_time_signature == TimeSignature(beats=3, beat_unit=4)
+
+
+def test_score_carries_the_printed_metadata() -> None:
+    metadata = PageMetadata(title="Kyrie", composer="A. Composer", date_text="Ostern 1891")
+    page = replace(_page((_measure(measure_id="pg1-m1", voice_numbers=(1,)),)), metadata=metadata)
+
+    score = _assemble(page=page, assignment=_split_assignment())
+
+    assert (score.title, score.composer, score.date_text) == (
+        "Kyrie",
+        "A. Composer",
+        "Ostern 1891",
+    )
+
+
+def test_parts_share_measure_indexes_across_systems_and_pages() -> None:
+    first_page = _page(
+        (_measure(measure_id="pg1-m1", voice_numbers=(1,)),),
+        (_measure(measure_id="pg1-m2", voice_numbers=(1,)),),
+    )
+    second_page = replace(
+        _page((_measure(measure_id="pg2-m1", voice_numbers=(1,)),)), page_number=2
+    )
+    assignment = _split_assignment(system_count=2)
+    second_page_staff = StaffAssignment(
+        position=StaffPosition(page_number=2, system_number=1, staff_number=1),
+        voices=_split_voices(),
+    )
+    assignment = replace(
+        assignment, staff_assignments=(*assignment.staff_assignments, second_page_staff)
+    )
+
+    score = assemble_score_from_voiced_pages(
+        pages=[second_page, first_page], part_assignment=assignment
+    )
+
+    for part in score.parts:
+        assert [measure.index for measure in part.measures] == [0, 1, 2]
+
+
+def _boxed(*, measure: PageMeasure, box: BoundingBox) -> PageMeasure:
+    return replace(measure, provenance=replace(sample_provenance(), bounding_box=box))
+
+
+def test_box_of_a_left_out_measure_spans_the_column() -> None:
+    full_system = tuple(
+        _measure(measure_id=f"pg1-m1-s{staff}", voice_numbers=(1,)) for staff in (1, 2, 3)
+    )
+    upper = _boxed(
+        measure=_measure(measure_id="pg1-m2-s1", voice_numbers=(1,)),
+        box=BoundingBox(x0=0.1, y0=0.1, x1=0.4, y1=0.2),
+    )
+    lower = _boxed(
+        measure=_measure(measure_id="pg1-m2-s2", voice_numbers=(1,)),
+        box=BoundingBox(x0=0.2, y0=0.3, x1=0.5, y1=0.4),
+    )
+    staves_by_system = ((1, (1, 2, 3)), (2, (1, 2)))
+    assignment = PartAssignment(
+        parts=_identities("P1", "P2", "P3"),
+        staff_assignments=tuple(
+            _staff(
+                system=system, staff=staff, voices=(AssignedVoice(part_id=ElementId(f"P{staff}")),)
+            )
+            for system, staves in staves_by_system
+            for staff in staves
+        ),
+    )
+
+    score = _assemble(page=_page(full_system, (upper, lower)), assignment=assignment)
+
+    assert score.parts[2].measures[1].provenance.bounding_box == BoundingBox(
+        x0=0.1, y0=0.1, x1=0.5, y1=0.4
+    )

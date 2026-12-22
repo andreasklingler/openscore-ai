@@ -1,9 +1,9 @@
 import pytest
 from pydantic import ValidationError
 
-from app.llm.transcription.multi_staff_output_schema import (
-    MultiStaffPageOutput,
-    multi_staff_page_json_schema,
+from app.llm.transcription.voiced_output_schema import (
+    VoicedPageOutput,
+    voiced_page_json_schema,
 )
 from tests.unit.llm.transcription.sample_outputs import (
     sample_measure_output,
@@ -105,10 +105,10 @@ def test_missing_metadata_field_is_rejected() -> None:
     del page["title"]
 
     with pytest.raises(ValidationError, match="title"):
-        MultiStaffPageOutput.model_validate(page)
+        VoicedPageOutput.model_validate(page)
 
 
 def test_json_schema_meets_openai_strict_mode_rules() -> None:
-    schema = multi_staff_page_json_schema()
+    schema = voiced_page_json_schema()
 
     assert strict_mode_problems(schema=dict(schema)) == []
