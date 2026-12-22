@@ -1,0 +1,66 @@
+# Frontend
+
+[Back to the overview](README.md) · Spec: [visual design](../spec/visual-design.md)
+
+React with TanStack Query. [`App`](../../frontend/src/App.tsx) picks a page from the address;
+links load the page anew.
+
+```mermaid
+flowchart TD
+    app[App] --> start["/ : StartPage"]
+    app --> confirm["/jobs/id/check : ConfirmPage"]
+    app --> review["/jobs/id/review : ReviewPage"]
+    start --> api[src/api]
+    confirm --> api
+    review --> api
+```
+
+## API layer
+
+All requests go through [src/api](../../frontend/src/api). [`apiClient`](../../frontend/src/api/apiClient.ts)
+is typed by [generatedSchema.ts](../../frontend/src/api/generatedSchema.ts), which is generated
+from the backend's OpenAPI schema ([openapi_schema_export.py](../../backend/app/openapi_schema_export.py)).
+CI fails when the two differ.
+
+## Start page
+
+[`StartPage`](../../frontend/src/StartPage.tsx) → [`UploadPage`](../../frontend/src/features/jobs/UploadPage.tsx):
+
+- [`UploadForm`](../../frontend/src/features/jobs/UploadForm.tsx) calls [`uploadPdf`](../../frontend/src/api/jobs.ts).
+- [`JobList`](../../frontend/src/features/jobs/JobList.tsx) uses
+  [`useJobs`](../../frontend/src/features/jobs/useJobs.ts), which asks every 2 seconds while a
+  job is in progress. There is no push from the server.
+- [`JobDetails`](../../frontend/src/features/jobs/JobDetails.tsx) shows the next action.
+
+## Confirm page
+
+[`ConfirmPage`](../../frontend/src/features/confirm/ConfirmPage.tsx) loads job and survey
+([`useConfirmData`](../../frontend/src/features/confirm/useConfirmData.ts)), shows the surveyed
+page beside [`ChoiceFormView`](../../frontend/src/features/confirm/ChoiceFormView.tsx), and sends
+the answers ([`confirmReadingChoice`](../../frontend/src/api/readingChoice.ts)). The form's logic
+is in [readingChoiceForm.ts](../../frontend/src/features/confirm/readingChoiceForm.ts).
+
+## Review page
+
+```mermaid
+flowchart TD
+    page[ReviewPage] --> data[Job and review state]
+    data --> workspace[ReviewWorkspace]
+    workspace --> image[Page image with box]
+    workspace --> score[Score drawn by Verovio]
+    workspace --> actions[Accept, keep, retry, finish]
+```
+
+| Part | Code |
+|---|---|
+| Loading and polling during a retry | [`useReviewState`](../../frontend/src/features/review/useReviewData.ts), [`useRenderedScore`](../../frontend/src/features/review/useReviewData.ts) |
+| Layout and wiring | [`ReviewWorkspace`](../../frontend/src/features/review/ReviewWorkspace.tsx) |
+| Selected issue | [`useIssueSelection`](../../frontend/src/features/review/useIssueSelection.ts) |
+| What to highlight | [`pageHighlightOfIssue`](../../frontend/src/features/review/issueHighlights.ts), [`scoreHighlightIdOfIssue`](../../frontend/src/features/review/issueHighlights.ts) |
+| Drawing the score in the browser | [`renderMusicXmlAsSvgPages`](../../frontend/src/features/review/verovioScoreRenderer.ts) |
+| Accept, keep, retry, finish | [`useReviewActions`](../../frontend/src/features/review/useReviewActions.ts), [api/review.ts](../../frontend/src/api/review.ts) |
+| Keyboard shortcuts | [reviewShortcuts.ts](../../frontend/src/features/review/reviewShortcuts.ts) |
+| Download links after finishing | [`ExportLinks`](../../frontend/src/features/export/ExportLinks.tsx) |
+
+The element ids in the MusicXML survive Verovio's drawing, which is how an issue finds its note
+in the drawn score.

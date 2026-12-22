@@ -1,0 +1,88 @@
+# 5. Review, decisions and page retry
+
+[Back to the overview](README.md) · Spec: [rule checks](../spec/modules/rule-checks.md), [review](../spec/modules/review.md), [note head check](../spec/modules/note-head-check.md)
+
+## Issues are computed, not stored
+
+```mermaid
+flowchart TD
+    load[Load score version and decisions] --> checks[Run all checks]
+    checks --> hide[Hide decided issues, sort]
+    hide --> state[Review state to the browser]
+```
+
+Every `GET /api/v1/jobs/{id}/review` calls
+[`ReviewService.get_review_state`](../../backend/app/services/review_service.py), which runs the
+checks again. Of the review itself, only score versions and decisions are stored.
+
+| Source of issues | Code |
+|---|---|
+| Rule checks | [`RuleCheckLayer`](../../backend/app/domain/review/rule_checks/rule_check_layer.py) |
+| Note head position on the page image | [`NoteHeadPositionLayer`](../../backend/app/imaging/note_head_check.py) |
+| Failed pages, guessed parts, unused survey | [page_issues.py](../../backend/app/domain/review/page_issues.py) |
+
+Both layers follow the [`ReviewLayer`](../../backend/app/domain/review/review_layer.py)
+protocol, so a later AI review can be added the same way. The order comes from
+[`open_issues_in_review_order`](../../backend/app/domain/review/issue_order.py).
+
+### The rule checks
+
+| Check | Finds |
+|---|---|
+| [`check_low_confidence`](../../backend/app/domain/review/rule_checks/low_confidence.py) | what the AI was unsure about |
+| [`check_measure_duration`](../../backend/app/domain/review/rule_checks/measure_duration.py) | voices that do not fill their bar, and bars corrected before review |
+| [`check_tie_target`](../../backend/app/domain/review/rule_checks/tie_target.py) | ties that lead nowhere or to another pitch |
+| [`check_missing_start_signatures`](../../backend/app/domain/review/rule_checks/missing_start_signatures.py) | a first bar without time signature or clef |
+| [`check_page_break_signatures`](../../backend/app/domain/review/rule_checks/page_break_signatures.py) | key or clef changing at a page break |
+| [`check_extreme_pitch`](../../backend/app/domain/review/rule_checks/extreme_pitch.py) | notes far off the staff or outside the voice range |
+| [`check_voice_clef`](../../backend/app/domain/review/rule_checks/voice_clef.py) | a clef that does not suit the voice |
+
+Checks read derived views of the score:
+[`effective_signatures`](../../backend/app/domain/score/views/effective_signatures.py) and
+[`timed_events`](../../backend/app/domain/score/views/timed_events.py). An issue is a
+[`ReviewIssue`](../../backend/app/domain/review/issues.py) with a stable
+[id](../../backend/app/domain/review/issue_id.py) built from check, element and finding.
+
+## Decisions
+
+```mermaid
+flowchart TD
+    post[Accept or keep] --> again[Run checks on the seen version]
+    again --> kind{Accept?}
+    kind -- yes --> apply[Apply fix, save next version]
+    kind -- no --> keep[Save decision only]
+```
+
+[`ReviewService.decide_issue`](../../backend/app/services/review_service.py):
+
+1. The browser sends the issue id and the score version it showed. An old version is refused.
+2. The server finds the issue again by running the checks, so it applies its own fix, never
+   one sent by the browser.
+3. An accept applies the [edits](../../backend/app/domain/review/edits.py) with
+   [`apply_suggested_fix`](../../backend/app/domain/review/apply_fix.py), giving a new immutable
+   `Score`. Decision and new version are saved in one transaction.
+
+**Finish** ([`ReviewService.finish_review`](../../backend/app/services/review_service.py))
+moves the job to `reviewed`. Open issues leave the score as it is, so automatic bar corrections stay applied. There is no way back.
+
+## Page retry
+
+```mermaid
+flowchart TD
+    queue[API queues the failed page] --> read[Worker reads that page]
+    read --> assemble[Assemble the whole sheet again]
+    assemble --> known[Apply metadata, fix bars]
+    known --> replay[Replay accepted fixes]
+    replay --> save[Save next version]
+```
+
+- [`ReviewService.queue_page_retry`](../../backend/app/services/review_service.py) sets the job
+  to `retrying_page`.
+- [`PageRetryRunner`](../../backend/app/services/page_retry.py) reads only that page, with its
+  own budget of 120,000 tokens. The other pages come from their stored answers, so they are free.
+- [`extended_part_assignment`](../../backend/app/domain/part_assignment_extension.py) keeps the
+  parts of the first reading and only adds the new staves.
+- [`replay_keeping_decided_bars`](../../backend/app/domain/review/pre_correction.py) applies
+  accepted fixes again ([replay.py](../../backend/app/domain/review/replay.py)). Decisions that
+  no longer fit are deleted.
+- If anything goes wrong, only the page fails; score and decisions stay.

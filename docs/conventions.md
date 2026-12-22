@@ -180,4 +180,4 @@ Architecture decisions that are hard to reverse get a short ADR in `docs/adr/`.
 
 ## 8. Definition of done
 
-A change is done when: it meets the spec, has tests, lint + types + tests pass in CI, the affected spec diagrams in `docs/spec/` and any ADR updated if behaviour or architecture changed (spec changes agreed with the spec keeper), and the PR was reviewed.
+A change is done when: it meets the spec, has tests, lint + types + tests pass in CI, the affected spec diagrams in `docs/spec/`, the affected code wiki pages in `docs/wiki/` and any ADR updated if behaviour or architecture changed (spec changes agreed with the spec keeper), and the PR was reviewed.

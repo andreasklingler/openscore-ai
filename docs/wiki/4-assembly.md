@@ -1,0 +1,75 @@
+# 4. Assembling the score
+
+[Back to the overview](README.md) · Spec: [layout, part assignment](../spec/modules/layout.md), [score model](../spec/score-model.md)
+
+This step is pure code, without AI. It turns the pages' answers into one
+[`Score`](../../backend/app/domain/score/score.py).
+
+```mermaid
+flowchart TD
+    outputs[AI output per page] --> readings[One summary per staff]
+    readings --> mapping[Staves to score lines]
+    mapping --> assignment[Lines to parts and voices]
+    assignment --> pages[Pages with part ids]
+    pages --> score[Score]
+    score --> corrected[Fix bars that do not add up]
+```
+
+The first four steps are called from the end of
+[`transcribe_sheet_pages`](../../backend/app/services/sheet_transcription.py); the last two from
+`_save_first_score_version` in [worker.py](../../backend/app/services/worker.py). The glue is in
+[sheet_arrangement.py](../../backend/app/services/sheet_arrangement.py).
+
+| # | In → out | Code |
+|---|---|---|
+| 1 | page outputs → [`StaffReading`](../../backend/app/domain/staff_readings.py) (label, clef, brace of each staff) | [`staff_readings_of_pages`](../../backend/app/services/sheet_arrangement.py), [voiced_staff_readings.py](../../backend/app/llm/transcription/voiced_staff_readings.py) |
+| 2 | readings → [`StaffMapping`](../../backend/app/domain/staff_mapping.py) | [`staff_mapping_from_readings`](../../backend/app/domain/staff_mapping.py) |
+| 3 | mapping → [`PartAssignment`](../../backend/app/domain/part_assignment.py) | [`part_assignment_from_mapping`](../../backend/app/domain/voice_assignment.py), [`part_assignment_for_pages`](../../backend/app/services/sheet_arrangement.py) |
+| 4 | output + assignment → [`MultiStaffPage`](../../backend/app/domain/pages.py) with element ids | [`converted_pages`](../../backend/app/services/sheet_arrangement.py), [voiced_page_conversion.py](../../backend/app/llm/transcription/voiced_page_conversion.py) |
+| 5 | pages → `Score` | [`assemble_score_from_voiced_pages`](../../backend/app/domain/voice_assembly.py) |
+| 6 | `Score` → corrected `Score` | [`pre_correct_bars`](../../backend/app/domain/review/pre_correction.py) |
+
+## Staves to lines (step 2)
+
+A system can leave out a resting singer, so "third staff" does not always mean the same part.
+The first system with the most staves sets the lines. Every other system is aligned to them,
+scored by label, clef, brace and what the previous system showed. A placement that is only a
+guess is remembered and becomes a review issue.
+
+## Lines to parts (step 3)
+
+A shared staff (for example S/A) becomes two parts, or one joint part if the user chose that.
+Braced staves become one instrument part when the label names the instrument.
+
+Who splits, skips and names parts:
+
+- With a confirmed choice: the choice, if it names as many staves as the first system has.
+  Otherwise labels and braces decide, and the survey is not consulted
+  ([reading_choice_application.py](../../backend/app/domain/reading_choice_application.py)).
+- Without one: the survey if it fits, otherwise labels and braces
+  ([survey_application.py](../../backend/app/domain/survey_application.py)).
+
+## Pages to score (step 5)
+
+- Each part takes its voices out of every system. On a split staff, a measure with one voice is
+  sung by both parts.
+- A part that a system leaves out gets a full-measure rest there, marked as implied by the layout.
+- [`assemble_part_from_pages`](../../backend/app/domain/assembly.py) joins the pages in order and
+  numbers the measures. A tie into a failed page is dropped.
+- Title, composer and date come from the pages. A confirmed choice then replaces all three, empty
+  ones included. Without a choice, the survey replaces only the ones it read
+  ([`score_with_known_metadata`](../../backend/app/services/sheet_arrangement.py)).
+
+## Bars that do not add up (step 6)
+
+A voice whose notes and rests do not fill the time signature gets the best-ranked fix applied
+before review ([`corrections_to_pre_apply`](../../backend/app/domain/review/rule_checks/measure_duration.py),
+[`ranked_fixes`](../../backend/app/domain/review/rule_checks/duration_fixes.py)). What was read
+is kept, so the user can restore it. Bars that may well be right are left alone, such as a short
+first bar ([`ScoreLengths`](../../backend/app/domain/review/rule_checks/fix_exemptions.py)).
+
+## Saved
+
+One transaction stores score version 1, the part assignment (needed for page retry) and sets the
+job to `ready_for_review`. A sheet where every page failed, or with no music, fails the job
+instead ([`sheet_readability_of_pages`](../../backend/app/services/sheet_transcription.py)).
