@@ -18,7 +18,8 @@ from app.domain.score.provenance import FIRST_SYSTEM_NUMBER
 from app.domain.score.signatures import FIRST_STAFF_NUMBER
 from app.domain.validation import require_counted_from_one
 from app.llm.client import JsonSchema
-from app.llm.transcription.output_schema import MeasureOutput, OutputModel
+from app.llm.output_model import OutputModel
+from app.llm.transcription.output_schema import MeasureOutput
 
 MULTI_STAFF_SCHEMA_VERSION = 3
 """Version of this schema. Attached when storing, part of the stored-result key, never asked
