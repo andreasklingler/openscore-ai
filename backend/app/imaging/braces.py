@@ -212,26 +212,37 @@ def _line_row_at_left_end(*, staff: PlacedStaff, line_index: int) -> int:
 
 def _has_brace_shape(*, left_edge: NDArray[np.float64], staff_space: float) -> bool:
     """Whether a stroke has one sharp tip near its middle and two arms that bend back."""
-    smoothed_edge = _upright(_smoothed(left_edge=left_edge, staff_space=staff_space))
-    tip_depths = _tip_depth_per_row(left_edge=smoothed_edge, staff_space=staff_space)
-    first_tip_row = int(TIP_ZONE_START * smoothed_edge.size)
-    last_tip_row = int(TIP_ZONE_END * smoothed_edge.size)
+    upright_edge = _upright(_smoothed(left_edge=left_edge, staff_space=staff_space))
+    tip_depths = _tip_depth_per_row(left_edge=upright_edge, staff_space=staff_space)
+    first_tip_row = int(TIP_ZONE_START * upright_edge.size)
+    last_tip_row = int(TIP_ZONE_END * upright_edge.size)
     tip_row = first_tip_row + int(np.argmax(tip_depths[first_tip_row : last_tip_row + 1]))
     tip_depth = float(tip_depths[tip_row])
     if tip_depth < MINIMUM_TIP_DEPTH_IN_SPACES * staff_space:
         return False
+    if _has_second_tip(tip_depths=tip_depths, tip_row=tip_row, staff_space=staff_space):
+        return False
+    return _arms_bend_back(edge=upright_edge, tip_row=tip_row, staff_space=staff_space)
+
+
+def _has_second_tip(*, tip_depths: NDArray[np.float64], tip_row: int, staff_space: float) -> bool:
+    """Whether another point, clear of the tip, juts out nearly as far: the line is shaky."""
     shoulder_distance = round(SHOULDER_DISTANCE_IN_SPACES * staff_space)
     depths_above_tip = tip_depths[: max(tip_row - shoulder_distance, 0)]
     depths_below_tip = tip_depths[tip_row + shoulder_distance + 1 :]
     other_depths = np.concatenate([depths_above_tip, depths_below_tip])
-    if np.any(other_depths > SECOND_TIP_DEPTH_SHARE * tip_depth):
-        return False
-    bend_above = _arm_bend(arm=smoothed_edge[: tip_row + 1][::-1], staff_space=staff_space)
-    bend_below = _arm_bend(arm=smoothed_edge[tip_row:], staff_space=staff_space)
-    both_arms_bend = min(bend_above, bend_below) >= MINIMUM_ARM_BEND_IN_SPACES * staff_space
+    return bool(np.any(other_depths > SECOND_TIP_DEPTH_SHARE * tip_depths[tip_row]))
+
+
+def _arms_bend_back(*, edge: NDArray[np.float64], tip_row: int, staff_space: float) -> bool:
+    """Whether the edge swings right and then back left, both above and below the tip."""
+    bend_above = _arm_bend(arm=edge[: tip_row + 1][::-1], staff_space=staff_space)
+    bend_below = _arm_bend(arm=edge[tip_row:], staff_space=staff_space)
+    smaller_bend = min(bend_above, bend_below)
     bend_of_both_arms = bend_above + bend_below
-    return both_arms_bend and (
-        bend_of_both_arms >= MINIMUM_BEND_OF_BOTH_ARMS_IN_SPACES * staff_space
+    return (
+        smaller_bend >= MINIMUM_ARM_BEND_IN_SPACES * staff_space
+        and bend_of_both_arms >= MINIMUM_BEND_OF_BOTH_ARMS_IN_SPACES * staff_space
     )
 
 

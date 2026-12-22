@@ -52,7 +52,10 @@ def left_edge_of_stroke(*, through_strokes: InkMask, stroke_index: int) -> NDArr
         return np.zeros(0, dtype=np.float64)
     left_columns = is_stroke_start[rows_with_stroke].argmax(axis=1)
     all_rows = np.arange(through_strokes.shape[0], dtype=np.float64)
-    return np.interp(all_rows, rows_with_stroke.astype(np.float64), left_columns.astype(np.float64))
+    known_rows = np.array(rows_with_stroke, dtype=np.float64)
+    known_columns = np.array(left_columns, dtype=np.float64)
+    left_edge = np.interp(all_rows, known_rows, known_columns)
+    return left_edge.astype(np.float64)
 
 
 def _ink_reached_from_first_row(*, window_ink: InkMask, reach: int) -> InkMask:

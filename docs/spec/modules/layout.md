@@ -279,12 +279,10 @@ flowchart LR
   covers all five line heights and widens the staff's box to include it.
   Brackets joining staves count as joining strokes.
 - **A brace does not prove a keyboard part.** Two handwritten sheets draw a
-  curly brace around choir staves in closed score (S/A over T/B) and around
-  other groups of staves. The layout therefore only says which staves the brace
-  joins; turning every group into one keyboard part by default
-  ([v3 packages](../roadmap/v3-work-packages.md#design-decisions-for-v3))
-  would merge such a choir into one part. To settle before WP76: labels,
-  lyrics or the user's choice should decide.
+  curly brace around choir staves in closed score (S/A over T/B) or around
+  other groups of staves, so the layout only says which staves the brace joins.
+  What makes a brace group one part is decided in
+  [v3](../roadmap/v3-shared-staves.md#model-changes).
 - A brace alone does not keep staves in one system: grouping runs first and
   needs a stroke straight enough to count as joining, or clear gap sizes. A
   braced pair with no opening line, no joined bar line and even gaps is split
