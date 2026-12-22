@@ -175,7 +175,7 @@ def test_the_staves_of_a_keyboard_part_become_voices_and_clefs_of_one_part() -> 
         _measure(measure_id="pg1-m1", voice_numbers=(1,)),
         printed_clefs=(StaffClef(staff_number=1, clef=Clef.TREBLE),),
     )
-    lower_note: Note = sample_note("P1-pg1-m1-v3-e1")
+    lower_note: Note = sample_note("P2-pg1-m1-v1-e1")
     lower = replace(
         upper,
         printed_clefs=(StaffClef(staff_number=1, clef=Clef.BASS),),
@@ -203,6 +203,9 @@ def test_the_staves_of_a_keyboard_part_become_voices_and_clefs_of_one_part() -> 
 
     (measure,) = piano.measures
     assert [(v.voice_number, v.staff_number) for v in measure.voices] == [(1, 1), (3, 2)]
+    assert [v.events[0] for v in measure.voices][1] == replace(
+        lower_note, element_id=ElementId("P1-pg1-m1-v3-e1")
+    )
     assert [(c.staff_number, c.clef) for c in measure.printed_clefs] == [
         (1, Clef.TREBLE),
         (2, Clef.BASS),
