@@ -99,6 +99,9 @@ class LogFormat(StrEnum):
     JSON = "json"
 
 
+TOKENS_PER_MILLION = 1_000_000
+
+
 class ModelPrice(BaseModel):
     """What a model costs per million tokens, in US dollars, from the provider's price list.
 
@@ -109,6 +112,12 @@ class ModelPrice(BaseModel):
 
     input_usd_per_million_tokens: float = Field(ge=0)
     output_usd_per_million_tokens: float = Field(ge=0)
+
+    def cost_usd(self, *, input_tokens: int, output_tokens: int) -> float:
+        """What the tokens cost in US dollars at this price."""
+        input_cost = input_tokens * self.input_usd_per_million_tokens / TOKENS_PER_MILLION
+        output_cost = output_tokens * self.output_usd_per_million_tokens / TOKENS_PER_MILLION
+        return input_cost + output_cost
 
 
 class AppSettings(BaseSettings):
@@ -181,8 +190,8 @@ class AppSettings(BaseSettings):
         default=DEFAULT_SURVEY_RETRY_BASE_DELAY_SECONDS, ge=0
     )
 
-    # Prices per model name, for the cost per page in the evaluation report. Prices change, so
-    # nothing is assumed: a model without a price gets no cost ("n/a"). Set as JSON, e.g.
+    # Prices per model name, for the reading cost of a job and in the evaluation report. Prices
+    # change, so nothing is assumed: a model without a price gets no cost. Set as JSON, e.g.
     # {"gpt-6.2-sol": {"input_usd_per_million_tokens": 2, "output_usd_per_million_tokens": 10}}.
     llm_model_prices: dict[str, ModelPrice] = Field(default_factory=dict[str, ModelPrice])
     # Tokens one sheet may use in total, failed attempts included.

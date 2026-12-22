@@ -5,9 +5,11 @@ from dataclasses import dataclass
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import BYTES_PER_MEGABYTE, AppSettings
+from app.domain.ai_usage import ModelTokenUsage
 from app.domain.jobs import UPLOAD_FILE_NAME_MAX_LENGTH, Job, JobId, JobPage
 from app.domain.uploads import InvalidUploadError
 from app.services.page_preparation import count_pdf_pages
+from app.storage.ai_usage_repository import AiUsageRepository
 from app.storage.file_store import FileStore
 from app.storage.job_repository import JobRepository, NewJob
 from app.storage.page_repository import PageRepository
@@ -39,6 +41,7 @@ class JobWithPages:
 
     job: Job
     pages: tuple[JobPage, ...]
+    model_usages: tuple[ModelTokenUsage, ...]
 
 
 class JobService:
@@ -75,14 +78,15 @@ class JobService:
         with self._session_factory() as session:
             job = JobRepository(session=session).create_job(new_job)
             session.commit()
-        return JobWithPages(job=job, pages=())
+        return JobWithPages(job=job, pages=(), model_usages=())
 
     def get_job_with_pages(self, job_id: JobId) -> JobWithPages:
         """Return the job with its pages, or raise `JobNotFoundError`."""
         with self._session_factory() as session:
             job = JobRepository(session=session).get_job(job_id)
             pages = PageRepository(session=session).list_pages(job_id)
-        return JobWithPages(job=job, pages=tuple(pages))
+            model_usages = AiUsageRepository(session=session).list_usage(job_id)
+        return JobWithPages(job=job, pages=tuple(pages), model_usages=model_usages)
 
     def list_jobs_with_pages_newest_first(self) -> list[JobWithPages]:
         """Return every job with its pages, the most recently created job first."""
@@ -91,7 +95,12 @@ class JobService:
             page_repository = PageRepository(session=session)
             for job in JobRepository(session=session).list_jobs_newest_first():
                 pages = page_repository.list_pages(job.id)
-                jobs_with_pages.append(JobWithPages(job=job, pages=tuple(pages)))
+                job_with_pages = JobWithPages(
+                    job=job,
+                    pages=tuple(pages),
+                    model_usages=AiUsageRepository(session=session).list_usage(job.id),
+                )
+                jobs_with_pages.append(job_with_pages)
         return jobs_with_pages
 
     def _check_upload_size(self, upload: PdfUpload) -> None:

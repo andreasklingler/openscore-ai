@@ -1,4 +1,5 @@
 import type { JobResponse } from '../../api/apiClient.ts'
+import { describeAiCost } from './jobAiCostText.ts'
 import { describeUploadDetails } from './jobCardText.ts'
 import { JOB_FAILURE_REASON_LABELS } from './jobLabels.ts'
 import styles from './JobListItem.module.css'
@@ -14,6 +15,7 @@ type JobListItemProps = {
  * its progress, its pages and the next action (a link to the review screen, or the downloads).
  */
 export function JobListItem({ job }: JobListItemProps) {
+  const aiCostText = describeAiCost(job)
   return (
     <li className={styles.card}>
       <div className={styles.header}>
@@ -28,6 +30,7 @@ export function JobListItem({ job }: JobListItemProps) {
       ) : (
         <p className={styles.failure}>{JOB_FAILURE_REASON_LABELS[job.failure_reason]}</p>
       )}
+      {aiCostText !== null && <span className={styles.details}>{aiCostText}</span>}
     </li>
   )
 }

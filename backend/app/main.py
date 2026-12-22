@@ -41,11 +41,13 @@ def create_app(*, settings: AppSettings | None = None) -> FastAPI:
     application.add_middleware(UnexpectedErrorMiddleware)
     application.add_api_route(path="/api/health", endpoint=health, methods=["GET"])
     services = create_services(settings=settings)
-    jobs_router = create_jobs_router(
-        job_service=services.job_service, max_upload_bytes=settings.max_upload_bytes
-    )
+    jobs_router = create_jobs_router(job_service=services.job_service, settings=settings)
     application.include_router(jobs_router)
-    application.include_router(create_review_router(services.review_service))
+    application.include_router(
+        create_review_router(
+            review_service=services.review_service, model_prices=settings.llm_model_prices
+        )
+    )
     application.include_router(create_export_router(services.export_service))
     return application
 

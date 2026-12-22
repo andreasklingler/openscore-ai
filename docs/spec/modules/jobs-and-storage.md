@@ -52,6 +52,7 @@ the image hashes, which would make stored AI results miss and cost new calls.
 |---|---|
 | `jobs` | id, upload file name, PDF hash, `JobState`, `JobFailureReason`, page count, tokens used, recovery count, created and updated times, the sheet's [part assignment](layout.md#part-assignment) as JSON |
 | `pages` | job id, page number (unique together), image hash, `PageStatus`, `PageFailureReason`, retry recovery count, [page layout](layout.md#stored-layout) as JSON (empty until stored) |
+| `job_ai_usage` | job id, model (unique together), input tokens, output tokens, see [reading cost](#reading-cost) |
 | `stored_transcriptions` | cache key (unique), AI output JSON text, schema version, provenance |
 | `stored_surveys` | survey key (unique), AI output JSON text, schema version, provenance, see [sheet survey](survey.md#what-is-stored) |
 | `score_versions` | job id, version, score format version, stored score JSON, created time |
@@ -77,6 +78,22 @@ the image hashes, which would make stored AI results miss and cost new calls.
   (see [score model storage](score-model.md#storage)). The page layout JSON
   carries a **layout format version** of its own, with the same rules.
 - Sheet contents live only in files and these tables, never in logs.
+
+## Reading cost
+
+The start page shows what reading each sheet cost.
+
+- Every AI attempt, failed ones too, adds its input and output tokens to
+  `job_ai_usage` for the model it called, in the same transaction as the job's
+  tokens used. Stored results add nothing. Every AI call of a job, the survey
+  included, records through a sheet budget, so it is counted the same way.
+- `JobResponse.ai_usage` is `{input_tokens, output_tokens, cost_usd}`. The cost
+  is computed when the job is read, from `OPENSCORE_LLM_MODEL_PRICES`, so it is
+  an estimate at today's prices.
+- `cost_usd` is null when any model the job used has no price; a partial sum is
+  never shown. The page then shows the tokens and "no price set".
+- `ai_usage` is null when the job used tokens that were not recorded per model
+  (jobs read before this); the page then shows no cost line.
 
 ## Worker
 

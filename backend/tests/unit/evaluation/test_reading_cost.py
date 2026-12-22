@@ -1,7 +1,7 @@
 import pytest
 
 from app.core.config import ModelPrice
-from app.evaluation.reading_cost import cost_usd, reading_cost_summary
+from app.evaluation.reading_cost import reading_cost_summary
 from app.services.sheet_transcription import PageReadingCost
 
 PRICE = ModelPrice(input_usd_per_million_tokens=2, output_usd_per_million_tokens=10)
@@ -21,7 +21,7 @@ def page_cost(
 
 def test_tokens_cost_the_input_and_output_price_per_million() -> None:
     # 1,000 input tokens at $2 plus 3,000 output tokens at $10 per million.
-    assert cost_usd(input_tokens=1_000, output_tokens=3_000, price=PRICE) == pytest.approx(0.032)
+    assert PRICE.cost_usd(input_tokens=1_000, output_tokens=3_000) == pytest.approx(0.032)
 
 
 def test_the_summary_averages_time_tokens_and_cost_over_the_read_pages() -> None:

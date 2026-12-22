@@ -1,5 +1,6 @@
 """Review routes: review state, decisions, page retry, finishing, page images and MusicXML."""
 
+from collections.abc import Mapping
 from enum import StrEnum
 from http import HTTPStatus
 from typing import Annotated, assert_never
@@ -10,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.api.jobs import JobResponse, job_response_from_job_with_pages
 from app.api.media_types import MUSICXML_MEDIA_TYPE, PNG_MEDIA_TYPE
+from app.core.config import ModelPrice
 from app.domain.jobs import JobId, JobState
 from app.domain.review.decisions import DecisionKind, ReviewDecision
 from app.domain.review.issue_id import IssueId
@@ -214,8 +216,12 @@ def _box_of_target(*, issue: ReviewIssue, score: Score) -> BoxResponse | None:
     return box_response_from_bounding_box(provenance.bounding_box)
 
 
-def create_review_router(review_service: ReviewService) -> APIRouter:
+def create_review_router(
+    *, review_service: ReviewService, model_prices: Mapping[str, ModelPrice]
+) -> APIRouter:
     """Build the review routes around `review_service`.
+
+    `model_prices` price the AI usage in the job responses.
 
     The file routes and finishing are plain functions, so FastAPI runs them in its thread pool:
     they read the database and files, which block. The review state and decision routes are
@@ -259,7 +265,9 @@ def create_review_router(review_service: ReviewService) -> APIRouter:
         job_with_pages = review_service.queue_page_retry(
             job_id=JobId(job_id), page_number=page_number
         )
-        return job_response_from_job_with_pages(job_with_pages)
+        return job_response_from_job_with_pages(
+            job_with_pages=job_with_pages, model_prices=model_prices
+        )
 
     def finish_review(job_id: UUID) -> JobResponse:
         """Mark the job reviewed, open issues left as transcribed; it can't be reopened.
@@ -267,7 +275,9 @@ def create_review_router(review_service: ReviewService) -> APIRouter:
         Answers 409 `job_state_conflict` unless the job is `ready_for_review`.
         """
         job_with_pages = review_service.finish_review(JobId(job_id))
-        return job_response_from_job_with_pages(job_with_pages)
+        return job_response_from_job_with_pages(
+            job_with_pages=job_with_pages, model_prices=model_prices
+        )
 
     def get_page_image(
         job_id: UUID, page_number: Annotated[int, Path(ge=FIRST_PAGE_NUMBER)]
