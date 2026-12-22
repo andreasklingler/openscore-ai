@@ -46,8 +46,8 @@ The [score model](../modules/score-model.md) already has most of this.
   closed score S/A + T/B). A brace group becomes one instrument part only
   with evidence:
   - a printed label on any staff of the group that names an instrument
-    (a printed label to `Instrument` table that package 76 adds, with
-    German and English names and abbreviations, for example `Klavier`,
+    (the name to `Instrument` table of v2 package 59, which package 76
+    extends for printed labels, with German and English abbreviations, for example `Klavier`,
     `Pno.`, `Orgel`), read on the page;
   - or the user's choice in the confirm step, which survey package 61
     pre-fills: one part when the survey's `printed_label` names an
