@@ -46,8 +46,7 @@ def create_export_router(export_service: ExportService) -> APIRouter:
     def export_job(job_id: UUID, export_format: ExportFormat) -> Response:
         """Download the job's last score version as MusicXML or MIDI.
 
-        Answers 409 `job_state_conflict` unless the job is `reviewed`, and 422
-        `unsupported_score_for_export` for a score the exporters can't write yet.
+        Answers 409 `job_state_conflict` unless the job is `reviewed`.
         """
         exported_file = export_service.export_job(job_id=JobId(job_id), export_format=export_format)
         return download_response_from_exported_file(exported_file)

@@ -328,8 +328,6 @@ class ReviewService:
             JobNotFoundError: If there is no job with the key's job id.
             JobStateConflictError: If the job has no score yet, or failed.
             ScoreVersionNotFoundError: If the job has no such score version.
-            UnsupportedScoreForExportError: If the score uses something MusicXML export can't
-                write yet.
         """
         job_id = score_version_key.job_id
         with self._session_factory() as session:

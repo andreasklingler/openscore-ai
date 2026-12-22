@@ -113,15 +113,14 @@ def test_export_in_an_unknown_format_is_an_invalid_request(
 
 
 @pytest.mark.parametrize("export_format", ["musicxml", "midi"])
-def test_export_of_a_score_with_a_second_staff_is_not_supported_yet(
+def test_export_of_a_score_with_a_second_staff_is_downloaded(
     client: TestClient, stored_jobs: StoredJobs, export_format: str
 ) -> None:
     job = create_reviewed_job(stored_jobs=stored_jobs, score=score_with_a_voice_on_a_second_staff())
 
     response = client.get(f"{JOBS_URL}/{job.id}/export/{export_format}")
 
-    assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
-    assert read_error_code(response.content) is ErrorCode.UNSUPPORTED_SCORE_FOR_EXPORT
+    assert response.status_code == HTTPStatus.OK
 
 
 def test_midi_export_plays_at_the_configured_tempo_and_sound(

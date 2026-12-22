@@ -5,12 +5,10 @@ from xml.etree import ElementTree
 
 import pytest
 
-from app.domain.errors import ErrorCode
 from app.domain.score.element_id import element_id_from_text
 from app.domain.score.measure import Voice
 from app.domain.score.score import Part, Score
 from app.domain.score.signatures import Clef, KeySignature, StaffClef, TimeSignature
-from app.exporters.export_errors import UnsupportedScoreForExportError
 from app.exporters.midi_settings import MidiSettings
 from app.exporters.music21_export import midi_from_score, musicxml_from_score
 from app.exporters.title_credits import COMPOSER_PLACEMENT
@@ -284,21 +282,6 @@ def test_unknown_title_is_written_empty_instead_of_a_music21_default() -> None:
 
     assert b"Music21" not in musicxml
     assert read_back_musicxml(musicxml).composer == ""
-
-
-def test_voice_on_a_second_staff_is_not_supported_yet() -> None:
-    second_staff_voice = Voice(
-        voice_number=1, staff_number=2, events=(note_of(element_id="P1-pg1-m1-v1-e1", pitch=C4),)
-    )
-    measure = replace(measure_of(index=0, events=()), voices=(second_staff_voice,))
-
-    score = score_of((measure,))
-
-    with pytest.raises(UnsupportedScoreForExportError, match="P1-pg1-m1") as musicxml_error:
-        musicxml_from_score(score)
-    with pytest.raises(UnsupportedScoreForExportError):
-        midi_from_score(score=score, settings=PIANO_AT_100)
-    assert musicxml_error.value.error_code is ErrorCode.UNSUPPORTED_SCORE_FOR_EXPORT
 
 
 def test_several_parts_are_written_in_order() -> None:
