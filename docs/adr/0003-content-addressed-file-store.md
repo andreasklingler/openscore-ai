@@ -40,8 +40,10 @@ volume in production), named by the SHA-256 of their bytes:
   cache key for stored AI results, so a repeat upload costs no AI calls.
 - The PDF renderer must stay pinned: new image bytes mean new hashes, and every
   stored AI result would miss.
-- A file can be shared by several jobs. Deleting files needs reference counting
-  or a sweep over the database; deletion is out of scope for v1.
+- A file can be shared by several jobs. Deleting a job removes a file only if no
+  other job refers to it, checked while holding the database write lock; an
+  upload and the worker save files while holding the same lock. A crash or a
+  refused removal can leave a file that no job uses.
 - A crash during a write can leave a `*.partial` temporary file. It is never
   read and can be deleted at any time.
 - Stored files are readable by the owner only (mode 0600, from the temporary

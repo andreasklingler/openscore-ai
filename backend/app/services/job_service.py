@@ -1,13 +1,16 @@
-"""Job use cases of the API: create a job from an uploaded PDF, read jobs and their pages."""
+"""Job use cases of the API: create a job from an uploaded PDF, read jobs, delete a job."""
 
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass
+from functools import partial
 
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import BYTES_PER_MEGABYTE, AppSettings
 from app.domain.ai_usage import ModelTokenUsage
-from app.domain.content_hash import ContentHash
+from app.domain.content_hash import ContentHash, content_hash_of_bytes
 from app.domain.jobs import UPLOAD_FILE_NAME_MAX_LENGTH, Job, JobId, JobPage
 from app.domain.uploads import InvalidUploadError
 from app.services.page_preparation import count_pdf_pages
@@ -75,17 +78,17 @@ class JobService:
         """
         self._check_upload_size(upload)
         self._check_upload_page_count(upload)
-        pdf_hash = self._file_store.save_pdf(pdf_bytes=upload.content)
+        pdf_hash = content_hash_of_bytes(upload.content)
         new_job = NewJob(
             upload_file_name=display_file_name(upload.file_name),
             pdf_sha256=pdf_hash.sha256_hex,
         )
         with self._session_factory() as session:
             job = JobRepository(session=session).create_job(new_job)
+            # Creating the job took the database write lock, so deleting another job with the
+            # same PDF cannot remove the file between saving it and committing this job.
+            self._file_store.save_pdf(pdf_bytes=upload.content)
             session.commit()
-        # Deleting another job with the same PDF may have removed the file before the new job
-        # was saved. From here on the job keeps it, so saving once more is enough.
-        self._file_store.save_pdf(pdf_bytes=upload.content)
         return JobWithPages(job=job, pages=(), model_usages=())
 
     def delete_job(self, job_id: JobId) -> None:
@@ -102,25 +105,35 @@ class JobService:
             job_files = JobDeletionRepository(session=session).delete_job(job_id)
             session.commit()
         logger.info("Job %s deleted", job_id)
-        self._remove_unused_files(job_files)
+        self._remove_unused_files(job_id=job_id, job_files=job_files)
 
-    def _remove_unused_files(self, job_files: JobFiles) -> None:
+    def _remove_unused_files(self, *, job_id: JobId, job_files: JobFiles) -> None:
         """Remove the files of a deleted job that no other job uses.
 
-        The job is already gone, so a file that cannot be removed is only logged.
+        The job is already gone, so whatever goes wrong here is only logged.
         """
-        with self._session_factory() as session:
-            repository = JobDeletionRepository(session=session)
-            unused_files = repository.lock_and_find_unused_files(job_files)
-            try:
-                for pdf_hash in unused_files.pdf_hashes:
-                    self._file_store.delete_pdf(pdf_hash=ContentHash(sha256_hex=pdf_hash))
-                for image_hash in unused_files.page_image_hashes:
-                    self._file_store.delete_page_image(
-                        image_hash=ContentHash(sha256_hex=image_hash)
-                    )
-            except OSError as error:
-                logger.warning("A file of a deleted job stays: %s", type(error).__name__)
+        try:
+            with self._session_factory() as session:
+                repository = JobDeletionRepository(session=session)
+                unused_files = repository.lock_and_find_unused_files(job_files)
+                self._remove_files(job_id=job_id, unused_files=unused_files)
+        except OperationalError:
+            logger.warning("Job %s: the database was busy, its files stay", job_id)
+
+    def _remove_files(self, *, job_id: JobId, unused_files: JobFiles) -> None:
+        """Remove each file on its own, so one that cannot be removed does not keep the rest."""
+        for pdf_hash in unused_files.pdf_hashes:
+            content_hash = ContentHash(sha256_hex=pdf_hash)
+            _remove_or_log(
+                job_id=job_id,
+                remove=partial(self._file_store.delete_pdf, pdf_hash=content_hash),
+            )
+        for image_hash in unused_files.page_image_hashes:
+            content_hash = ContentHash(sha256_hex=image_hash)
+            _remove_or_log(
+                job_id=job_id,
+                remove=partial(self._file_store.delete_page_image, image_hash=content_hash),
+            )
 
     def get_job_with_pages(self, job_id: JobId) -> JobWithPages:
         """Return the job with its pages, or raise `JobNotFoundError`."""
@@ -160,6 +173,14 @@ class JobService:
         if page_count > max_upload_pages:
             message = f"The PDF has {page_count} pages; at most {max_upload_pages} are allowed."
             raise InvalidUploadError(message=message)
+
+
+def _remove_or_log(*, job_id: JobId, remove: Callable[[], None]) -> None:
+    """Run `remove`; a file the system refuses to delete (e.g. still open) is only logged."""
+    try:
+        remove()
+    except OSError as error:
+        logger.warning("Job %s: a file stays after %s", job_id, type(error).__name__)
 
 
 def display_file_name(raw_file_name: str | None) -> str:

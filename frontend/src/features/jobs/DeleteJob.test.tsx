@@ -42,6 +42,16 @@ describe('DeleteJob', () => {
     expect(fakeFetch).not.toHaveBeenCalled()
   })
 
+  it('keeps the keyboard focus on the confirmation and back on the button', async () => {
+    renderWithQueryClient(<DeleteJob job={job} />)
+
+    const user = await openConfirmation()
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus()
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+
+    expect(screen.getByRole('button', { name: 'Delete waltz.pdf' })).toHaveFocus()
+  })
+
   it('shows why the backend refused', async () => {
     const message = 'This is not possible while the job is retrying_page.'
     stubFetchWithResponses([
@@ -74,10 +84,11 @@ describe('DeleteJob', () => {
     },
   )
 
-  it.each(['uploaded', 'ready_for_review', 'reviewed'] as const)(
+  it.each(['uploaded', 'ready_for_review', 'reviewed', 'failed'] as const)(
     'is offered while the job is %s',
     (state) => {
-      renderWithQueryClient(<JobListItem job={sampleJob({ state })} />)
+      const failure_reason = state === 'failed' ? 'internal_error' : null
+      renderWithQueryClient(<JobListItem job={sampleJob({ state, failure_reason })} />)
 
       expect(screen.getByRole('button', { name: /^Delete/ })).toBeInTheDocument()
     },

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import type { JobResponse } from '../../api/apiClient.ts'
 import { Button } from '../../components/Button.tsx'
@@ -15,11 +15,26 @@ type DeleteJobProps = {
 export function DeleteJob({ job }: DeleteJobProps) {
   const [isConfirming, setIsConfirming] = useState(false)
   const deleteMutation = useDeleteJob()
+  const deleteButtonRef = useRef<HTMLButtonElement>(null)
+  const cancelButtonRef = useRef<HTMLButtonElement>(null)
+  const hasOpenedConfirmation = useRef(false)
+
+  // Opening and closing the confirmation removes the focused button, so keyboard users would
+  // lose their place: move the focus to the safe choice, and back afterwards.
+  useEffect(() => {
+    if (isConfirming) {
+      hasOpenedConfirmation.current = true
+      cancelButtonRef.current?.focus()
+    } else if (hasOpenedConfirmation.current) {
+      deleteButtonRef.current?.focus()
+    }
+  }, [isConfirming])
 
   if (!isConfirming) {
     return (
       <div className={styles.actions}>
         <Button
+          ref={deleteButtonRef}
           variant="secondary"
           aria-label={`Delete ${job.upload_file_name}`}
           onClick={() => setIsConfirming(true)}
@@ -49,7 +64,12 @@ export function DeleteJob({ job }: DeleteJobProps) {
         >
           {deleteMutation.isPending ? 'Deleting…' : 'Delete for good'}
         </Button>
-        <Button variant="secondary" disabled={deleteMutation.isPending} onClick={cancel}>
+        <Button
+          ref={cancelButtonRef}
+          variant="secondary"
+          disabled={deleteMutation.isPending}
+          onClick={cancel}
+        >
           Cancel
         </Button>
       </div>
