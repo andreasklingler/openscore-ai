@@ -7,7 +7,6 @@ from app.domain.jobs.stored_transcriptions import TranscriptionCacheKey
 from app.llm.call_provenance import LlmCallProvenance
 from app.llm.client import LlmProvider, ReasoningEffort
 from app.llm.errors import InvalidLlmOutputError, StoredResultMismatchError
-from app.llm.transcription.marked_output_schema import MARKED_SCHEMA_VERSION
 from app.llm.transcription.page_conversion import UnconvertibleAiOutputError
 from app.llm.transcription.settings import TranscriptionSettings
 from app.llm.transcription.stage import StoredTranscription
@@ -152,7 +151,7 @@ def test_result_is_not_stored_under_a_key_it_was_not_asked_with(
 
 
 def test_record_of_another_schema_version_is_not_read() -> None:
-    old_key = replace(current_cache_key(), schema_version=MARKED_SCHEMA_VERSION + 1)
+    old_key = replace(current_cache_key(), schema_version=VOICED_SCHEMA_VERSION + 1)
     record = sample_record(cache_key=old_key)
 
     with pytest.raises(StoredResultMismatchError, match="schema version"):

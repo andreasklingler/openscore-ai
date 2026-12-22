@@ -101,7 +101,7 @@ classDiagram
 | Uploaded file | `UploadedDocument` | Pydantic (boundary) |
 | Job | `Job` with `JobState` and `PageStatus` (StrEnums) | dataclass |
 | Page image | `PageImage` | dataclass |
-| AI output for one page | `VoicedPageOutput`, or `MarkedPageOutput` with marks | Pydantic (validates AI output) |
+| AI output for one page | `VoicedPageOutput`; with marks also `MarksPageOutput` | Pydantic (validates AI output) |
 | Stored AI result | `StoredTranscription` (output plus provenance) | dataclass |
 | Layout of a page | `PageLayout` | dataclass |
 | One page, internal | `MultiStaffPage` | dataclass |

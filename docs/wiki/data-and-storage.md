@@ -30,7 +30,7 @@ The score can also hold marks: [`Articulation`](../../backend/app/domain/score/a
 on a note, [`Direction`](../../backend/app/domain/score/directions.py)s in a measure (dynamics,
 words, rehearsal marks, clef changes) and a part's
 [`Spanner`](../../backend/app/domain/score/spanners.py)s (slurs, hairpins). The AI reading fills
-them only with `OPENSCORE_TRANSCRIPTION_READ_MARKS=true`. The export writes them, and dynamics and hairpins set the MIDI loudness.
+them only with `OPENSCORE_TRANSCRIPTION_READ_MARKS=true`, in a second call. The export writes them, and dynamics and hairpins set the MIDI loudness.
 
 ## Database tables
 

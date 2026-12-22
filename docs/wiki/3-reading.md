@@ -12,10 +12,11 @@ flowchart TD
 ```
 
 By default a page is read for its notes only (prompt v4, schema 4). With
-`OPENSCORE_TRANSCRIPTION_READ_MARKS=true` the same call also asks for dynamics, slurs,
-hairpins and other marks (prompt v5, schema 5);
-[reading_format.py](../../backend/app/llm/transcription/reading_format.py) holds what
-differs. It is off by default because the pitches were less accurate with it.
+`OPENSCORE_TRANSCRIPTION_READ_MARKS=true` a second call per page follows
+([page_marks.py](../../backend/app/services/page_marks.py)): it gets the page image and the list
+of notes just read, and returns only dynamics, slurs, hairpins and other marks
+([marks_stage.py](../../backend/app/llm/transcription/marks_stage.py)). The notes are read
+exactly as without it. If the marks call fails, the page keeps its notes without marks.
 
 ## Entry point
 
