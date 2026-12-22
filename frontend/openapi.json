@@ -227,11 +227,12 @@
         "type": "object"
       },
       "JobState": {
-        "description": "Where a job is in its lifecycle.\n\n`uploaded -> preparing -> surveying -> transcribing -> ready_for_review -> reviewed`, with\n`ready_for_review <-> retrying_page` for page retries. `preparing`, `surveying` and\n`transcribing` can end in `failed`.",
+        "description": "Where a job is in its lifecycle.\n\n`uploaded -> preparing -> surveying -> transcribing -> ready_for_review -> reviewed`, with\n`ready_for_review <-> retrying_page` for page retries. `preparing`, `surveying` and\n`transcribing` can end in `failed`. A job the user wants to check first waits in\n`awaiting_choice` between `surveying` and `transcribing`.",
         "enum": [
           "uploaded",
           "preparing",
           "surveying",
+          "awaiting_choice",
           "transcribing",
           "ready_for_review",
           "retrying_page",

@@ -150,6 +150,7 @@ class SurveyNotice(StrEnum):
 
     NO_SURVEY = "no_survey"
     STAFF_COUNT_DIFFERS = "staff_count_differs"
+    CHOICE_STAFF_COUNT_DIFFERS = "choice_staff_count_differs"
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

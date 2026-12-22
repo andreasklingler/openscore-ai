@@ -176,6 +176,20 @@ def test_explicit_split_choice_splits_a_staff_of_one_voice() -> None:
     assert _names(assignment) == ["Sopran 1", "Sopran 2"]
 
 
+def test_a_braced_piano_stays_one_part_when_each_staff_is_confirmed_as_one() -> None:
+    choice = StaffLayoutChoice(
+        staves=(
+            StaffChoice(staff_number=1, sharing=StaffSharing.JOINT),
+            StaffChoice(staff_number=2, sharing=StaffSharing.JOINT),
+        )
+    )
+    braced = _Staff(label="Klavier", braced=(1, 2))
+
+    assignment = _assignment([braced, braced], choice=choice)
+
+    assert len(assignment.parts) == 1
+
+
 def test_chosen_staff_is_not_grouped_on_the_brace_alone() -> None:
     choice = StaffLayoutChoice(staves=(StaffChoice(staff_number=1),))
     braced = _Staff(label="Klavier", braced=(1, 2))

@@ -27,7 +27,6 @@ from app.domain.layout import PageLayout
 from app.domain.pages import FailedPage, MultiStaffPage
 from app.domain.part_assignment import PartAssignment
 from app.domain.score.provenance import FIRST_PAGE_NUMBER
-from app.domain.sheet_survey import SheetSurvey
 from app.domain.stored_transcriptions import TranscriptionAlreadyStoredError, TranscriptionCacheKey
 from app.domain.validation import InvalidDomainValueError, require_at_least, require_unique
 from app.llm.client import LlmClient, LlmTokenUsage
@@ -53,7 +52,12 @@ from app.llm.transcription.stored_results import (
     transcription_result_from_record,
 )
 from app.services.parallel_page_reading import PageReadingTurns, results_of_parallel_readings
-from app.services.sheet_arrangement import ReadSheetPage, converted_pages, part_assignment_for_pages
+from app.services.sheet_arrangement import (
+    ReadSheetPage,
+    SheetKnowledge,
+    converted_pages,
+    part_assignment_for_pages,
+)
 from app.storage.file_store import FileStore
 from app.storage.stored_transcription_repository import StoredTranscriptionRepository
 
@@ -177,7 +181,8 @@ class SheetTranscriptionRequest:
         budget: The sheet's token budget, asked before and updated after every AI attempt.
         progress: Hears when each page starts and finishes.
         parallel_pages: How many pages may be read at once, at least 1.
-        survey: What the first look at the sheet found; it names the parts. None without one.
+        knowledge: The sheet's survey and confirmed choice; they split, skip and name the
+            parts.
     """
 
     job_id: JobId
@@ -186,7 +191,7 @@ class SheetTranscriptionRequest:
     budget: SheetBudget
     progress: PageProgressListener = field(default_factory=IgnorePageProgress)
     parallel_pages: int = ONE_PAGE_AT_A_TIME
-    survey: SheetSurvey | None = None
+    knowledge: SheetKnowledge = field(default_factory=SheetKnowledge)
 
     def __post_init__(self) -> None:
         """Require at least one page, unique page numbers and at least one page at once."""
@@ -370,7 +375,7 @@ class SheetTranscriptionService:
             ]
         )
         read_pages = tuple(page_reading.page for page_reading in page_readings)
-        part_assignment = part_assignment_for_pages(read_pages, survey=request.survey)
+        part_assignment = part_assignment_for_pages(read_pages, knowledge=request.knowledge)
         pages = converted_pages(pages=read_pages, part_assignment=part_assignment)
         page_costs = [
             page_reading.cost for page_reading in page_readings if page_reading.cost is not None

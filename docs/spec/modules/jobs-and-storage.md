@@ -50,11 +50,12 @@ the image hashes, which would make stored AI results miss and cost new calls.
 
 | Table | Holds |
 |---|---|
-| `jobs` | id, upload file name, PDF hash, `JobState`, `JobFailureReason`, page count, tokens used, recovery count, created and updated times, the sheet's [part assignment](layout.md#part-assignment) as JSON, the key of its [stored survey](survey.md#in-the-worker) |
+| `jobs` | id, upload file name, PDF hash, `JobState`, `JobFailureReason`, page count, tokens used, recovery count, created and updated times, the sheet's [part assignment](layout.md#part-assignment) as JSON, the key of its [stored survey](survey.md#in-the-worker), whether to check the parts first |
 | `pages` | job id, page number (unique together), image hash, `PageStatus`, `PageFailureReason`, retry recovery count, [page layout](layout.md#stored-layout) as JSON (empty until stored) |
 | `job_ai_usage` | job id, model (unique together), input tokens, output tokens, see [reading cost](#reading-cost) |
 | `stored_transcriptions` | cache key (unique), AI output JSON text, schema version, provenance |
 | `stored_surveys` | survey key (unique), AI output JSON text, schema version, provenance, see [sheet survey](survey.md#what-is-stored) |
+| `reading_choices` | job id (unique), the confirmed [reading choice](survey.md#reading-choice) as JSON |
 | `score_versions` | job id, version, score format version, stored score JSON, created time |
 | `review_decisions` | job id, issue id, kind, version seen by the user, version produced (if accepted), accepted edits as JSON, order |
 
@@ -106,17 +107,26 @@ flowchart TD
     poll[Every 2 seconds:<br/>claim work]
     prepare[preparing:<br/>render pages, find layouts]
     survey[surveying:<br/>first look at one page]
+    wait[awaiting_choice:<br/>user confirms the parts]
     read[transcribing:<br/>read up to 3 pages at once]
     assemble[Assemble, save version 1,<br/>set ready_for_review]
     retry[Page retry:<br/>read page, re-assemble,<br/>replay accepted edits]
 
     poll -- "job uploaded" --> prepare --> survey --> read --> assemble
+    survey -- "check parts first" --> wait
+    wait -- "choice stored" --> read
     poll -- "page retry_queued" --> retry
 ```
 
 - **Claiming** is one conditional `UPDATE`: a job from `uploaded` to
   `preparing`, or a page from `retry_queued` to `reading`. Nothing runs twice.
-  A queued page retry is claimed before an uploaded job.
+  A queued page retry is claimed first, then a confirmed job, then an uploaded
+  job.
+- **Check parts first:** a job created with `jobs.check_parts_first` waits in
+  `awaiting_choice` after the survey, when the survey found staves. A failed or
+  empty survey never makes it wait. A waiting job holds no worker and is not
+  recovered. Once its choice is stored in `reading_choices`, the worker moves
+  it to `transcribing`.
 - **Page progress:** pages start `pending`, become `reading` while their call
   runs, then `ok` or `failed`. Several pages can be `reading` at once.
 - **Idempotent steps:** pages are upserted on (job, page number); saving
@@ -183,10 +193,10 @@ flowchart TD
 
 The start page deletes an upload after the user confirms it.
 
-- Only a job the worker is not busy with: `uploaded`, `ready_for_review`,
-  `reviewed` or `failed`. Any other state answers 409 `job_state_conflict`.
-- The job, its pages, score versions, review decisions and AI usage are
-  deleted in one transaction. Its PDF and page images are removed too, unless
+- Only a job the worker is not busy with: `uploaded`, `awaiting_choice`,
+  `ready_for_review`, `reviewed` or `failed`. Any other state answers 409 `job_state_conflict`.
+- The job, its pages, score versions, review decisions, reading choice and AI
+  usage are deleted in one transaction. Its PDF and page images are removed too, unless
   another job uses the same file.
 - Stored AI results (`stored_transcriptions`, `stored_surveys`) are kept: they
   belong to a page image, not to a job, so uploading the same sheet again costs

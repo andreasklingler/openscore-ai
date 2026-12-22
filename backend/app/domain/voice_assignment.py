@@ -161,13 +161,26 @@ def _keyboard_groups(lines: Sequence[_LineWithChoice]) -> list[_KeyboardGroup]:
             groups.append(_KeyboardGroup(line_indexes=indexes, instrument=instrument))
     taken_indexes = {index for group in groups for index in group.line_indexes}
     for indexes in _braced_line_indexes(lines):
-        # A staff the user chose something for is never grouped on the brace alone.
-        is_free = not any(i in taken_indexes or lines[i].choice is not None for i in indexes)
+        # A staff the user chose something for is not grouped on the brace alone. Keeping a
+        # staff as one part is no such choice: a piano's staves are each one singer's.
+        is_free = not any(i in taken_indexes or _is_taken_by_choice(lines[i]) for i in indexes)
         instrument = _instrument_of_lines([lines[index] for index in indexes])
         if is_free and instrument is not None:
             groups.append(_KeyboardGroup(line_indexes=indexes, instrument=instrument))
             taken_indexes.update(indexes)
     return groups
+
+
+def _is_taken_by_choice(line: _LineWithChoice) -> bool:
+    """Whether the user's choice for a staff rules out grouping it by its brace."""
+    choice = line.choice
+    if choice is None:
+        return False
+    return (
+        choice.is_skipped
+        or choice.keyboard_group is not None
+        or choice.sharing is not StaffSharing.JOINT
+    )
 
 
 def _braced_line_indexes(lines: Sequence[_LineWithChoice]) -> list[tuple[int, ...]]:
