@@ -102,8 +102,10 @@ rule check settings in `ReviewCheckSettings`.
   `evaluation.md` names the measure.
 - Box precision on real readings is not measured yet; if boxes often miss the
   head, the layer finds nothing rather than wrong things.
-- Chord notes are measured one by one, except notes that share their box.
-  Thresholds are untested on chords.
+- Chord notes are measured one by one. Chord notes that share their box with
+  another note of the chord are not checked at all. Thresholds are untested on
+  chords.
+- Open: measure how often the AI gives chord notes identical boxes.
 - Not measured yet: accidentals, notes with two heads in one box.
 - Several staves per part (piano, grand staff, later versions): the staff is
   chosen by geometry, the clef by the voice's staff number. A box between two
