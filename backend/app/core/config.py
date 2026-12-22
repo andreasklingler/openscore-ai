@@ -56,7 +56,19 @@ DEFAULT_TRANSCRIPTION_RETRY_BASE_DELAY_SECONDS = 2.0
 # Three calls at once cut most of the waiting time of a sheet (docs/spec/roadmap/sheet-survey.md,
 # speed and cost) while the overshoot of the sheet token limit stays small.
 DEFAULT_TRANSCRIPTION_PARALLEL_PAGES = 3
-# About 25 pages at the limits above; roughly $5 at $10 per million output tokens.
+# OpenAI's cheapest current model that takes images and structured output. Whether it surveys well
+# enough is assumption A15 (docs/spec/roadmap/assumptions.md), checked on the evaluation set.
+DEFAULT_SURVEY_MODEL = "gpt-6-luna"
+# Not sent by default, as for the reader: reasoning models reject the parameter.
+DEFAULT_SURVEY_TEMPERATURE: float | None = None
+# The survey is a quick first look; it needs no long reasoning.
+DEFAULT_SURVEY_REASONING_EFFORT: ReasoningEffortName | None = "low"
+# About 100 tokens per staff, so even a full score fits, plus low-effort reasoning tokens.
+DEFAULT_SURVEY_MAX_OUTPUT_TOKENS = 8_000
+DEFAULT_SURVEY_TIMEOUT_SECONDS = 120.0
+DEFAULT_SURVEY_MAX_ATTEMPTS = 3
+DEFAULT_SURVEY_RETRY_BASE_DELAY_SECONDS = 2.0
+# About 25 pages at the reading limits above; roughly $5 at $10 per million output tokens.
 DEFAULT_SHEET_TOKEN_LIMIT = 800_000
 # Enough for every attempt of reading one page at the limits above (3 x 32,000 output tokens
 # plus the image and prompt), so a retry is not cut short; it keeps one retry's cost bounded.
@@ -154,6 +166,21 @@ class AppSettings(BaseSettings):
     )
     # Pages of one sheet read at once. The sheet token limit can be exceeded by this many calls.
     transcription_parallel_pages: int = Field(default=DEFAULT_TRANSCRIPTION_PARALLEL_PAGES, ge=1)
+
+    # The sheet survey: one cheap call per sheet that finds out what is on it. Its settings work
+    # like the transcription settings of the same name.
+    survey_model: str = Field(default=DEFAULT_SURVEY_MODEL, min_length=1)
+    survey_temperature: float | None = Field(
+        default=DEFAULT_SURVEY_TEMPERATURE, ge=0, le=HIGHEST_TEMPERATURE
+    )
+    survey_reasoning_effort: ReasoningEffortName | None = DEFAULT_SURVEY_REASONING_EFFORT
+    survey_max_output_tokens: int = Field(default=DEFAULT_SURVEY_MAX_OUTPUT_TOKENS, gt=0)
+    survey_timeout_seconds: float = Field(default=DEFAULT_SURVEY_TIMEOUT_SECONDS, gt=0)
+    survey_max_attempts: int = Field(default=DEFAULT_SURVEY_MAX_ATTEMPTS, ge=1)
+    survey_retry_base_delay_seconds: float = Field(
+        default=DEFAULT_SURVEY_RETRY_BASE_DELAY_SECONDS, ge=0
+    )
+
     # Prices per model name, for the cost per page in the evaluation report. Prices change, so
     # nothing is assumed: a model without a price gets no cost ("n/a"). Set as JSON, e.g.
     # {"gpt-6.2-sol": {"input_usd_per_million_tokens": 2, "output_usd_per_million_tokens": 10}}.
@@ -185,6 +212,8 @@ class AppSettings(BaseSettings):
     @field_validator(
         "transcription_temperature",
         "transcription_reasoning_effort",
+        "survey_temperature",
+        "survey_reasoning_effort",
         "evaluation_directory",
         mode="before",
     )
@@ -192,7 +221,7 @@ class AppSettings(BaseSettings):
     def _read_empty_value_as_none(cls, value: object) -> object:
         """Read an empty value as "not set".
 
-        For the temperature and the reasoning effort, that leaves them out of the call. For the
+        For the temperatures and the reasoning efforts, that leaves them out of the call. For the
         evaluation directory, an empty path would otherwise mean the working directory.
         """
         if value == "":

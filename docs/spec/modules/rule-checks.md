@@ -82,7 +82,7 @@ classDiagram
   new event keeps the old box and gets confidence 1.0 (confirmed by the user).
 - New fix kinds later are new members of the `ScoreEdit` union.
 
-## v1 checks
+## Checks
 
 | Check | Level | Finding key | Finds | Suggested fix |
 |---|---|---|---|---|
@@ -91,7 +91,8 @@ classDiagram
 | `check_tie_target` | element | `tie` | a tie whose next event is a rest, a different pitch, or missing at the end of the voice line | remove the tie |
 | `check_missing_start_signatures` | measure | `time` or `clef` | the first measure prints no time signature or no clef | none |
 | `check_page_break_signatures` | part (target: the page's first measure) | `key`, `clef` (staff 1) or `clef-staffN` | a page's first measure prints a key or clef different from what was in force at the previous page's last measure; nothing is flagged where nothing was in force yet | remove the printed sign, so the earlier one stays in force |
-| `check_extreme_pitch` | element | `range` | a note more than `max_ledger_lines` (5) outside the staff, via `staff_position(pitch, clef)` in `domain/score/staff_position.py` (diatonic steps above the bottom line), which handles `treble_octave_down`; or, in a part whose name names a voice type, a note outside that voice type's usual range (see [voice ranges](#voice-ranges)). A note with both findings gets one issue naming both | none |
+| `check_extreme_pitch` | element | `range` | a note more than `max_ledger_lines` (5) outside the staff, via `staff_position(pitch, clef)` in `domain/score/staff_position.py` (diatonic steps above the bottom line), which handles `treble_octave_down`; or, on a voice line with a voice type (see [voice ranges](#voice-ranges)), a note outside that voice type's usual range. A note with both findings gets one issue naming both | none |
+| `check_voice_clef` (v3, WP65) | measure | `clef` | where a clef comes into force on staff 1 that suits none of the part's voice types (soprano: treble; alto: treble, alto; tenor: treble octave down, treble, tenor, bass; bass: bass); a staff shared by voices needs to suit only one (so a treble clef on a T/B staff passes, because tenors may read it); reported once, not at repeats | none |
 | `transcription_failed` (from the service) | page | page number | a page that could not be read | `RetryPage` |
 
 Skips, to avoid false findings:
@@ -120,6 +121,11 @@ Added in v2 (WP40), in `domain/score/voice_type.py`:
   `b`. Numbers after it are ignored (`Soprano 2`, `Tenor I`). Any other name
   (`Melody`, `Part 1`, `Bariton`) has no voice type, and its notes get only
   the ledger-line check.
+- Which voice type a voice line has (`domain/score/part_voice_types.py`): in
+  a part with `Part.voice_line_types` (a joint S/A part, WP65) the entry for
+  its voice number, and none without an entry; else `Part.voice_type` when it
+  is set; none when `Part.instrument` is set, so a "Bass clarinet" never gets
+  a choir range; the name decides only when none of these is set.
 - `VoiceRange(lowest, highest)` with `is_below(pitch)` and `is_above(pitch)`,
   both ends included, compared by `semitones_above_c0(pitch)` in
   `domain/score/pitch.py` (sounding pitch, so `Cb4` counts as `B3`).
@@ -130,7 +136,7 @@ Added in v2 (WP40), in `domain/score/voice_type.py`:
   A read-only `Mapping`.
 - The voice range does not need a clef, so it is checked also where no clef
   is in force; the ledger-line part is skipped there.
-- Known gaps: labels like `Sop.`, `Ten.`, `S1` or `Contralto` are not
+- Known gaps of the name fallback: labels like `Sop.`, `Ten.`, `S1` or `Contralto` are not
   recognised (they fall back to the ledger-line check), and a shared staff
   labelled `Tenor Bass` (v3) would count as tenor.
 - Message, e.g. "This E3 is below the usual soprano range (G3 to C6). Please

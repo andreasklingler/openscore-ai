@@ -6,9 +6,89 @@ A cheap first look at a sheet before its notes are read: title, composer and
 date, who sings or plays each staff, and which kinds of notation are used. Why
 and how it is used is on the [roadmap page](../roadmap/sheet-survey.md).
 
-Built so far: the output schema, the prompt and the survey types (WP50). No
-call is made yet; the survey stage, its settings and its stored results follow
-in WP51.
+Built so far: the output schema, the prompt, the survey types (WP50), the AI
+call and its stored answers (WP51). Nothing calls the service yet; the worker
+does from WP53.
+
+## Surveying a page
+
+```mermaid
+flowchart TD
+    caller[Worker or evaluation<br/>chooses the page]
+    service[SheetSurveyService<br/>survey_page]
+    store[(stored_surveys)]
+    stage[run_survey_stage]
+    loop[run_stage_call<br/>retries, budget, validation]
+    client[LLM client]
+    survey[/PageSurveyResult/]
+
+    caller --> service
+    service -- "1. look up" --> store
+    service -- "2. if not stored" --> stage --> loop --> client
+    service -- "3. save new answer" --> store
+    service --> survey
+```
+
+| Part | Where |
+|---|---|
+| Service | `services/sheet_survey.py` |
+| Stage | `llm/survey/stage.py` |
+| Retry loop, neutral about the stage | `llm/stage_call.py` |
+| Settings | `llm/survey/settings.py` |
+| Key and record, conversions | `domain/stored_surveys.py`, `llm/survey/stored_results.py` |
+| Repository | `storage/stored_survey_repository.py` |
+
+- **Input:** `PageSurveyRequest` (job id and page number for the logs, page
+  PNG, `SurveySettings`, `SheetBudget`).
+- **Result:** `PageSurveyResult` with the `SheetSurvey`, the key its answer is
+  stored under, the provenance of the call (tokens and duration, for its cost)
+  and whether the answer was stored before.
+- **Budget:** the call counts toward the sheet's
+  [`SheetBudget`](transcription.md#transcription-stage): asked before every
+  attempt, and the tokens of every attempt are recorded, failed ones too. A
+  stored answer costs nothing.
+- **Retries** follow the rules of the
+  [transcription stage](transcription.md#transcription-stage): timeouts,
+  connection and server errors, rate limits and invalid output are tried again
+  with doubling waits;
+  refusals, rejected requests and truncated output are raised at once. The
+  service passes the errors on; what a failed survey means for the job is the
+  caller's decision (WP53).
+
+### Settings
+
+All with the prefix `OPENSCORE_SURVEY_`:
+
+| Setting | Default | Note |
+|---|---|---|
+| `MODEL` | `gpt-6-luna` | OpenAI's cheapest current model with image input and structured output; whether it is good enough is assumption [A15](../roadmap/assumptions.md) |
+| `TEMPERATURE` | empty | empty means not sent, for reasoning models that reject it |
+| `REASONING_EFFORT` | `low` | empty means not sent |
+| `MAX_OUTPUT_TOKENS` | 8000 | reasoning tokens included |
+| `TIMEOUT_SECONDS` | 120 | per attempt |
+| `MAX_ATTEMPTS` | 3 | the first one included |
+| `RETRY_BASE_DELAY_SECONDS` | 2 | doubles before each further retry |
+
+The price per model in `OPENSCORE_LLM_MODEL_PRICES` covers the survey model
+too. The evaluation report shows the cost of the survey once it runs there
+(WP59).
+
+### What is stored
+
+One row per `SurveyCacheKey` in `stored_surveys` (migration 0011): image hash,
+provider, model, temperature, prompt version, schema version and reasoning
+effort. The row holds the validated AI output as JSON text, the call time, the
+tokens and the duration of the successful attempt.
+
+- The AI output is stored, not the `SheetSurvey`, so a fix in the conversion
+  needs no new paid call. It is validated again when read; one that no longer
+  fits the schema fails that page until the schema version, prompt version or
+  settings change.
+- The primary key is the canonical JSON text of the key (`survey_key_text`),
+  as for [transcriptions](transcription.md#what-is-stored).
+- Invalid output is never stored. If two runs survey the same page at once, the
+  first answer stored is kept, and both runs return it. So the key in the
+  result always leads to the survey in the result.
 
 ## From the AI output to the survey
 
@@ -87,6 +167,14 @@ The fields per staff are explained in
   pedal staff with no brace group above it can't join anything and is invalid.
 - **Invalid output.** Split brace groups, a pedal staff that can't join a group, and
   skipped or repeated staff numbers fail the schema's validation, so the stage
-  (WP51) treats them like any invalid output: retried, never stored.
+  treats them like any invalid output: retried, never stored.
 - **Metadata** uses `PageMetadata`, like a page that was read. Blank text counts
   as not printed.
+
+## Open
+
+- The [transcription stage](transcription.md#transcription-stage) has its own
+  copy of the retry loop. It moves onto `llm/stage_call.py` in a refactor PR of
+  its own once the pipeline switch (WP37) is merged. The same PR moves what both
+  stages share out of `llm/transcription/`: `SheetBudget`, the reasoning effort
+  helpers and `StoredResultMismatchError`.

@@ -9,7 +9,9 @@ from typing import assert_never
 
 from app.domain.score.element_id import ElementId, require_valid_element_id
 from app.domain.score.events import Event, Note, Rest
+from app.domain.score.instrument import Instrument
 from app.domain.score.measure import FIRST_MEASURE_INDEX, Measure
+from app.domain.score.voice_type import VoiceLineType, VoiceType
 from app.domain.validation import InvalidDomainValueError, require_not_empty, require_unique
 
 
@@ -20,16 +22,33 @@ class Part:
     Attributes:
         element_id: Stable id, unique within the score, e.g. `P1`.
         name: The part name shown to the user and written to exports.
+        voice_type: The choir voice that sings the part, if known. `None` also for a part shared
+            by two voices and for a voice that is none of the four, such as a baritone.
+        instrument: The instrument that plays the part, if known. A part has a voice type or an
+            instrument, never both.
+        voice_line_types: Who sings each voice line of a part shared by several voices, such as
+            S/A, at most one per voice number. Empty for every other part; a part that has them
+            has no `voice_type` and no `instrument`.
         measures: The measures in order, at least one, with indexes 0, 1, 2, ...
     """
 
     element_id: ElementId
     name: str
+    voice_type: VoiceType | None = None
+    instrument: Instrument | None = None
+    voice_line_types: tuple[VoiceLineType, ...] = ()
     measures: tuple[Measure, ...]
 
     def __post_init__(self) -> None:
-        """Check the element id, and that measure indexes run from 0 without gaps."""
+        """Check the element id, the voices or instrument, and that measure indexes have no gaps."""
         require_valid_element_id(self.element_id)
+        self._require_voice_line_types_alone()
+        if self.voice_type is not None and self.instrument is not None:
+            message = (
+                "a part must not have both a voice type and an instrument, "
+                f"got {self.voice_type} and {self.instrument}"
+            )
+            raise InvalidDomainValueError(message)
         require_not_empty(field_name="measures", values=self.measures)
         actual_indexes = [measure.index for measure in self.measures]
         expected_indexes = list(
@@ -38,6 +57,15 @@ class Part:
         if actual_indexes != expected_indexes:
             message = f"measure indexes must run 0, 1, 2, ... in order, got {actual_indexes}"
             raise InvalidDomainValueError(message)
+
+    def _require_voice_line_types_alone(self) -> None:
+        if not self.voice_line_types:
+            return
+        if self.voice_type is not None or self.instrument is not None:
+            message = "a part with voice line types must not have a voice type or an instrument"
+            raise InvalidDomainValueError(message)
+        voice_numbers = [line_type.voice_number for line_type in self.voice_line_types]
+        require_unique(field_name="voice line type numbers", values=voice_numbers)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

@@ -1,11 +1,12 @@
-"""Group the staves of a page into systems and find the bar lines of each staff.
+"""Group the staves of a page into systems and find their braces and bar lines.
 
 Two neighbouring staves belong to one system when a stroke joins them: a bar line, or the line
 at the start of a system, drawn through the gap between them. Choir staves are often not joined,
 so the gap counts too: systems lie further apart than the staves inside a system. On a page whose
 gaps are all about the same and where no stroke joins two staves (a single melody line), each
 staff is a system of its own. Once the systems are known, each staff's bar lines are found
-(`find_staff_bar_lines`), since a bar line may run on to the neighbouring staves of its system.
+(`find_staff_bar_lines`), since a bar line may run on to the neighbouring staves of its system,
+and so are the curly braces joining staves (`find_brace_groups`).
 """
 
 import itertools
@@ -29,6 +30,7 @@ from app.imaging.bar_lines import (
     StaffInSystem,
     find_staff_bar_lines,
 )
+from app.imaging.braces import find_brace_groups
 from app.imaging.page_analysis import PageSize
 from app.imaging.page_pixels import InkMask
 from app.imaging.staff_geometry import (
@@ -76,15 +78,15 @@ class StaffGap:
 
 
 def page_layout_from_staves(*, ink: InkMask, staves: Sequence[Staff]) -> PageLayout:
-    """Group the staves of a page into systems and find the bar lines of each staff.
+    """Group the staves of a page into systems and find their braces and bar lines.
 
     Args:
         ink: The page's ink mask.
         staves: The page's staves from `find_staves`, top to bottom.
 
     Returns:
-        The page's systems, top to bottom, with the bar lines of every staff; no systems if
-        there are no staves.
+        The page's systems, top to bottom, with their brace groups and the bar lines of
+        every staff; no systems if there are no staves.
     """
     placed_staves = [
         PlacedStaff(staff=staff, extent=staff_extent(ink=ink, staff=staff)) for staff in staves
@@ -295,14 +297,17 @@ def _split_into_systems(
 def _system_layout(
     *, ink: InkMask, system_number: int, placed_staves: Sequence[PlacedStaff]
 ) -> SystemLayout:
-    """The system's staves with their boxes and bar lines, numbered from the top."""
+    """The system's staves with boxes and bar lines, numbered from the top, and its braces."""
     staff_layouts = tuple(
         _staff_layout(
             ink=ink, staff_number=staff_index + FIRST_NUMBER, staff_in_system=staff_in_system
         )
         for staff_index, staff_in_system in enumerate(_staves_with_neighbours(placed_staves))
     )
-    return SystemLayout(system_number=system_number, staves=staff_layouts)
+    brace_groups = find_brace_groups(ink=ink, placed_staves=placed_staves)
+    return SystemLayout(
+        system_number=system_number, staves=staff_layouts, brace_groups=tuple(brace_groups)
+    )
 
 
 def _staves_with_neighbours(placed_staves: Sequence[PlacedStaff]) -> list[StaffInSystem]:

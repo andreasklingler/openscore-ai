@@ -53,6 +53,7 @@ the image hashes, which would make stored AI results miss and cost new calls.
 | `jobs` | id, upload file name, PDF hash, `JobState`, `JobFailureReason`, page count, tokens used, recovery count, created and updated times |
 | `pages` | job id, page number (unique together), image hash, `PageStatus`, `PageFailureReason`, retry recovery count, [page layout](layout.md#stored-layout) as JSON (empty until stored) |
 | `stored_transcriptions` | cache key (unique), AI output JSON text, schema version, provenance |
+| `stored_surveys` | survey key (unique), AI output JSON text, schema version, provenance, see [sheet survey](survey.md#what-is-stored) |
 | `score_versions` | job id, version, score format version, stored score JSON, created time |
 | `review_decisions` | job id, issue id, kind, version seen by the user, version produced (if accepted), accepted edits as JSON, order |
 

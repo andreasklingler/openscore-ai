@@ -41,8 +41,21 @@ The [score model](../modules/score-model.md) already has most of this.
   voice number and `VoiceType`), and the range check works per voice line.
 - **Piano and organ.** One `Part` over several staves:
   `Voice.staff_number` and per-staff clefs exist since v1. The layout marks
-  staves joined by a brace as one group; the survey says the group is one
-  keyboard part.
+  staves joined by a brace as one group. A brace alone is not enough:
+  Andreas's handwritten choir scores also brace voice staves (a two-staff
+  closed score S/A + T/B). A brace group becomes one instrument part only
+  with evidence:
+  - a printed label on any staff of the group that names an instrument
+    (the name to `Instrument` table of v2 package 59, which package 76
+    extends for printed labels, with German and English abbreviations, for example `Klavier`,
+    `Pno.`, `Orgel`), read on the page;
+  - or the user's choice in the confirm step, which survey package 61
+    pre-fills: one part when the survey's `printed_label` names an
+    instrument (through the same table) or the survey's
+    performers for the group are all `instrument`, else separate parts.
+
+  Otherwise its staves stay separate parts, and shared staves among them
+  are split as usual.
 - **Chords.** `Chord` as a new event type holding `Note`s, each with its own
   id, provenance and tie (already planned).
 - **Parts left out of a system.** v2 assembly already fills the missing
@@ -64,8 +77,8 @@ The [score model](../modules/score-model.md) already has most of this.
   label mapping alone would give a filled measure the id of a read one
   ([assembly with several parts](../modules/transcription.md#assembly-with-several-parts)).
   v3 decides where ids get their part before mapping by label (see Open).
-- **Grand staves.** The layout detects curly braces (not tested yet, see
-  the [layout module](../modules/layout.md)) and marks brace groups; the
+- **Grand staves.** The layout detects curly braces (see the
+  [layout module](../modules/layout.md#how-braces-are-found)) and marks brace groups; the
   prompt asks for a keyboard part's staves together, with chords and two
   voices per staff. A choir bracket is not a brace group.
 - Reading a shared staff asks for both voices at once; if voices get mixed up
@@ -81,16 +94,22 @@ The [score model](../modules/score-model.md) already has most of this.
 ## Evaluation and exit criteria
 
 - Answer keys: two choir pieces in closed score (SA and TB staves), one of
-  them with piano or organ. MuseScore writes a shared staff as one part with
+  them with piano or organ, and one handwritten choir score whose voice
+  staves are joined by a curly brace. MuseScore writes a shared staff as one part with
   two voices; comparison is per voice line (part and voice number), so it
   works the same whether our score splits the staff or keeps it joint.
 - Exit (proposal): `event_error_rate` per line on shared staves no more than
   3 percentage points above that of single-voice staves on the same sheets;
-  keyboard parts within 10 points of choir lines (chords are harder).
+  keyboard parts within 10 points of choir lines (chords are harder); no
+  braced voice staves merged into one instrument part.
 - Assumptions tested: A5, A13.
 
 ## Open
 
+- A piano or organ brace with no instrument label and no confirm step
+  reads as separate parts. The v3 evaluation run shows how often this
+  happens; if often, the survey's instrument kind could count without the
+  confirm step.
 - Element ids, part ids, `AssignedVoice`, skipped parts and chord ids are
   settled in the [v3 work packages](v3-work-packages.md#design-decisions-for-v3).
 - Organ pedal staff: read as staff 3 of the organ part when the survey labels

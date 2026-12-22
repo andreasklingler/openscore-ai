@@ -1,8 +1,9 @@
 """Check: notes far above or below the staff, or outside their voice's range, are probably misread.
 
 Handwritten music rarely needs many ledger lines, while a misread octave or clef easily puts a
-note far off the staff. In a choir part named after its voice type (`Soprano`, `Alt`, `T.`), a
-note outside that voice's usual range is just as suspicious, even on the staff.
+note far off the staff. In a choir part, a note outside its voice's usual range is just as
+suspicious, even on the staff. The voice is the voice line's type in a shared part, else the
+part's voice type, or else the one its name stands for (`Soprano`, `Alt`, `T.`).
 """
 
 from dataclasses import dataclass
@@ -12,6 +13,8 @@ from app.domain.review.issues import IssueLevel, ReviewIssue
 from app.domain.review.rule_checks.check_context import CheckContext, PartViews
 from app.domain.review.rule_checks.descriptions import describe_pitch
 from app.domain.score.events import Note
+from app.domain.score.part_voice_types import voice_type_of_voice_line
+from app.domain.score.score import Part
 from app.domain.score.signatures import Clef
 from app.domain.score.staff_position import (
     TOP_LINE_POSITION,
@@ -23,7 +26,6 @@ from app.domain.score.voice_type import (
     USUAL_VOICE_RANGES,
     VoiceRange,
     VoiceType,
-    voice_type_from_part_name,
 )
 
 EXTREME_PITCH_CHECK_NAME = "extreme_pitch"
@@ -38,11 +40,13 @@ class _NoteOnStaff:
         timed_note: The note, placed in time.
         note: The same note, typed as `Note`.
         clef: The clef in force on the staff the note is written on, or None before any.
+        voice_number: The voice line the note belongs to.
     """
 
     timed_note: TimedEvent
     note: Note
     clef: Clef | None
+    voice_number: int
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -50,7 +54,7 @@ class _UsualVoiceRange:
     """A part's voice type with its usual range.
 
     Attributes:
-        voice_type: The voice type recognised from the part name.
+        voice_type: The voice type that sings the part.
         voice_range: The usual sounding range of that voice type.
     """
 
@@ -59,14 +63,14 @@ class _UsualVoiceRange:
 
 
 def check_extreme_pitch(context: CheckContext) -> tuple[ReviewIssue, ...]:
-    """Find notes too far off the staff, or outside the usual range of their part's voice type.
+    """Find notes too far off the staff, or outside the usual range of their voice line's type.
 
     A note is too far off the staff when it needs more than `max_ledger_lines` ledger lines;
     this is only checked where a clef is in force (`check_missing_start_signatures` reports a
-    missing clef). The voice range is checked for every note of a part whose name names a voice
-    type; parts with other names get only the ledger-line check. A note with both findings gets
-    one issue naming both; the message asks to check the clef only where one is in force. No fix
-    is offered: the right pitch is unknown.
+    missing clef). The voice range is checked for every note of a voice line with a voice type
+    (see `voice_type_of_voice_line`); other notes get only the ledger-line check. A note with
+    both findings gets one issue naming both; the message asks to check the clef only where one is
+    in force. No fix is offered: the right pitch is unknown.
 
     Args:
         context: The score, settings and views to check.
@@ -77,8 +81,10 @@ def check_extreme_pitch(context: CheckContext) -> tuple[ReviewIssue, ...]:
     max_ledger_lines = context.settings.max_ledger_lines
     issues: list[ReviewIssue] = []
     for part_views in context.part_views:
-        usual_voice_range = _usual_voice_range_of(part_views)
         for note_on_staff in _notes_of_part(part_views):
+            usual_voice_range = _usual_voice_range_of(
+                part=part_views.part, voice_number=note_on_staff.voice_number
+            )
             findings = (
                 *_ledger_line_findings(
                     note_on_staff=note_on_staff, max_ledger_lines=max_ledger_lines
@@ -93,8 +99,8 @@ def check_extreme_pitch(context: CheckContext) -> tuple[ReviewIssue, ...]:
     return tuple(issues)
 
 
-def _usual_voice_range_of(part_views: PartViews) -> _UsualVoiceRange | None:
-    voice_type = voice_type_from_part_name(part_views.part.name)
+def _usual_voice_range_of(*, part: Part, voice_number: int) -> _UsualVoiceRange | None:
+    voice_type = voice_type_of_voice_line(part=part, voice_number=voice_number)
     if voice_type is None:
         return None
     voice_range = USUAL_VOICE_RANGES[voice_type]
@@ -110,7 +116,12 @@ def _notes_of_part(part_views: PartViews) -> list[_NoteOnStaff]:
             for timed_event in voice_in_measure.events:
                 event = timed_event.event
                 if isinstance(event, Note):
-                    note_on_staff = _NoteOnStaff(timed_note=timed_event, note=event, clef=clef)
+                    note_on_staff = _NoteOnStaff(
+                        timed_note=timed_event,
+                        note=event,
+                        clef=clef,
+                        voice_number=voice_line.voice_number,
+                    )
                     notes_on_staff.append(note_on_staff)
     return notes_on_staff
 

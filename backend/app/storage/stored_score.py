@@ -20,9 +20,11 @@ from typing import Annotated, Final, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.domain.score.duration import NoteValue
+from app.domain.score.instrument import Instrument
 from app.domain.score.pitch import Step
 from app.domain.score.provenance import ProvenanceOrigin
 from app.domain.score.signatures import Clef
+from app.domain.score.voice_type import VoiceType
 
 CURRENT_SCORE_FORMAT_VERSION: Final = 1
 """The format that `stored_score_from_score` writes and `stored_score_from_json` reads."""
@@ -38,6 +40,11 @@ class UnsupportedScoreFormatError(ValueError):
 def _is_none(value: object) -> bool:
     """Whether a new optional field holds its default `None`, so the JSON leaves it out."""
     return value is None
+
+
+def _is_empty(value: tuple[object, ...]) -> bool:
+    """Whether a new list field is empty, its default, so the JSON leaves it out."""
+    return not value
 
 
 def _is_read_origin(value: object) -> bool:
@@ -183,11 +190,25 @@ class StoredMeasure(StoredModel):
     provenance: StoredProvenance
 
 
+class StoredVoiceLineType(StoredModel):
+    """A stored `VoiceLineType`."""
+
+    voice_number: int
+    voice_type: VoiceType
+
+
 class StoredPart(StoredModel):
-    """A stored `Part`."""
+    """A stored `Part`.
+
+    `voice_type` and `instrument` came with v2 and `voice_line_types` with v3 (format version 1
+    kept): left out while `None` or empty.
+    """
 
     element_id: str
     name: str
+    voice_type: VoiceType | None = Field(default=None, exclude_if=_is_none)
+    instrument: Instrument | None = Field(default=None, exclude_if=_is_none)
+    voice_line_types: tuple[StoredVoiceLineType, ...] = Field(default=(), exclude_if=_is_empty)
     measures: tuple[StoredMeasure, ...]
 
 

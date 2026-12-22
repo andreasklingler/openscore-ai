@@ -18,6 +18,7 @@ from app.domain.review.rule_checks.missing_start_signatures import (
 from app.domain.review.rule_checks.page_break_signatures import check_page_break_signatures
 from app.domain.review.rule_checks.settings import RuleCheckSettings
 from app.domain.review.rule_checks.tie_target import check_tie_target
+from app.domain.review.rule_checks.voice_clef import check_voice_clef
 from app.domain.score.score import Score
 
 RULE_CHECK_LAYER_NAME = "rule_checks"
@@ -32,8 +33,9 @@ ALL_RULE_CHECKS: tuple[RuleCheck, ...] = (
     check_missing_start_signatures,
     check_page_break_signatures,
     check_extreme_pitch,
+    check_voice_clef,
 )
-"""Every v1 rule check, in the order they run. The review service sorts the issues afterwards."""
+"""Every rule check, in the order they run. The review service sorts the issues afterwards."""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
