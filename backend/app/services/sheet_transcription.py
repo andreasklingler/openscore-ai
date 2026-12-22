@@ -27,7 +27,11 @@ from app.domain.layout import PageLayout
 from app.domain.pages import FailedPage, MultiStaffPage
 from app.domain.part_assignment import PartAssignment
 from app.domain.reading_choice import ReadingChoice
-from app.domain.reading_choice_application import choice_for_reading, choice_to_send
+from app.domain.reading_choice_application import (
+    choice_for_page,
+    choice_for_reading,
+    choice_to_send,
+)
 from app.domain.score.provenance import FIRST_PAGE_NUMBER
 from app.domain.stored_transcriptions import TranscriptionAlreadyStoredError, TranscriptionCacheKey
 from app.domain.validation import InvalidDomainValueError, require_at_least, require_unique
@@ -346,7 +350,8 @@ class SheetTranscriptionService:
             3. A page that could not be read becomes a `FailedPage` with the reason.
             4. Tell the progress listener that the page finished.
 
-        The confirmed choice is sent with the pages only if it skips a staff. Then the staves
+        The confirmed choice is sent only if it skips a staff, and only with pages whose
+        systems all show every staff of the choice. Then the staves
         of all read pages are assigned to parts and the pages converted. A choice that was sent
         but does not fit what was read is dropped, and the pages are
         read again without it, so no staff of the score is left without its notes.
@@ -373,7 +378,11 @@ class SheetTranscriptionService:
             choice=sent_choice, part_assignment=part_assignment
         )
         earlier_readings: tuple[_PageReading, ...] = ()
-        if request.rereads_unfitting_choice and choice_to_read_with != sent_choice:
+        was_sent = any(
+            choice_for_page(choice=sent_choice, page_layout=page.page_layout)
+            for page in request.pages
+        )
+        if request.rereads_unfitting_choice and was_sent and choice_to_read_with != sent_choice:
             earlier_readings = page_readings
             page_readings = await self._read_all_pages(
                 request=replace(request, budget=counting_budget),
@@ -411,7 +420,9 @@ class SheetTranscriptionService:
                 job_id=request.job_id,
                 settings=request.settings,
                 budget=request.budget,
-                reading_choice=reading_choice,
+                reading_choice=choice_for_page(
+                    choice=reading_choice, page_layout=sheet_page.page_layout
+                ),
             )
             for sheet_page in request.pages
         ]
@@ -448,7 +459,7 @@ class SheetTranscriptionService:
             page_with_layout = PageImageWithLayout(
                 image_hash=page.image_hash,
                 page_layout=page.page_layout,
-                reading_choice=reading_choice,
+                reading_choice=choice_for_page(choice=reading_choice, page_layout=page.page_layout),
             )
             stored_result = self._find_result_read_before(page=page_with_layout, settings=settings)
             if stored_result is None:

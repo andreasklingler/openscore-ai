@@ -51,7 +51,9 @@ wrote it.
 - **Skipped parts in v3.** Staves of a skipped part are still read (the
   prompt can't skip a staff that only the assignment identifies) and
   dropped after assignment. The cost saving of skipping stays for sheets
-  where every system shows every staff.
+  where every system shows every staff: on a page where the layout finds all
+  staves in every system, the prompt says not to read the skipped staff's
+  notes (package 58).
 - **Staff counts that differ** between systems are normal in v3 (left-out
   parts). v2's `StaffCountMismatch` page issue is raised only when the
   mapping can't place a staff.

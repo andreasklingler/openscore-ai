@@ -6,6 +6,7 @@ from collections.abc import Iterator
 from dataclasses import replace
 
 import pytest
+from PIL import Image
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import AppSettings
@@ -36,6 +37,8 @@ from tests.scripted_llm_client import (
     ScriptedLlmClient,
     one_note_page_response,
 )
+from tests.unit.imaging.synthetic_pages import PEN, STAFF_LEFT, DrawnStaff, draw_staff
+from tests.unit.imaging.synthetic_pages import blank_page as drawn_page
 from tests.unit.llm.survey.sample_outputs import (
     sample_survey_output,
     sample_survey_staff,
@@ -348,6 +351,20 @@ def test_a_recovered_job_with_a_confirmed_choice_does_not_wait_again(
     assert load_job(dependencies=worker_dependencies, job=job).state is JobState.READY_FOR_REVIEW
 
 
+def page_with_two_joined_staves(*, mark_x: int) -> Image.Image:
+    """A page on which image analysis finds one system of two staves.
+
+    The mark makes pages differ, so they do not share one stored answer.
+    """
+    page = drawn_page(width=1200, height=600)
+    for top_line_y in (100, 260):
+        draw_staff(page=page, staff=DrawnStaff(top_line_y=top_line_y))
+    # The opening line joins the two staves into one system.
+    page[100:342, STAFF_LEFT : STAFF_LEFT + 3] = PEN
+    page[500:520, mark_x : mark_x + 20] = PEN
+    return Image.fromarray(page)
+
+
 def two_staff_page_response() -> LlmResponse:
     """A valid answer: one system of two staves with one note each."""
     measure = sample_one_voice_measure_output(events=[sample_note_output()])
@@ -369,7 +386,9 @@ def test_a_page_retry_of_a_job_with_a_skipped_staff_sends_the_choice_again(
         survey_outcome=survey_response(),
     )
     worker = JobWorker(dependencies=replace(worker_dependencies, llm_client=llm_client))
-    two_pages_pdf = pdf_from_pages(pages=[page_with_ink_box(), blank_page()])
+    two_pages_pdf = pdf_from_pages(
+        pages=[page_with_two_joined_staves(mark_x=300), page_with_two_joined_staves(mark_x=600)]
+    )
     job = upload_job(dependencies=worker_dependencies, pdf_bytes=two_pages_pdf)
     choice = ReadingChoice(
         staves=(

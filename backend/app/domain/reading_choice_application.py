@@ -14,6 +14,7 @@ from app.domain.first_system import (
     first_system_positions,
     performers_by_part,
 )
+from app.domain.layout import PageLayout
 from app.domain.part_assignment import PartAssignment, SurveyNotice
 from app.domain.reading_choice import PerformerChoice, ReadingChoice, ReadingStaffChoice
 from app.domain.score.score import Score
@@ -56,6 +57,21 @@ def choice_to_send(*, choice: ReadingChoice | None) -> ReadingChoice | None:
     make the reading better in a test on a real page.
     """
     if choice is None or not any(staff.is_skipped for staff in choice.staves):
+        return None
+    return choice
+
+
+def choice_for_page(
+    *, choice: ReadingChoice | None, page_layout: PageLayout | None
+) -> ReadingChoice | None:
+    """Return the choice to send with one page, or None to read all of the page.
+
+    A staff can only be told apart by its place in its system, so a choice is sent only when
+    every system found on the page shows as many staves as the choice lists.
+    """
+    if choice is None or page_layout is None or len(page_layout.systems) == 0:
+        return None
+    if any(len(system.staves) != len(choice.staves) for system in page_layout.systems):
         return None
     return choice
 

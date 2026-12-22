@@ -365,7 +365,10 @@ The layout hint also names braced staves:
 ### The confirmed choice in the prompt
 
 When you checked the sheet first and skipped a staff, the reading also gets your
-staves, after the layout hint: who is on each staff of the first system and which staves not to
+staves, after the layout hint, on each page whose systems all show as many
+staves as you confirmed (by the page layout). Other pages are read in full,
+because a staff of a shorter system can't be told apart before the reading.
+The text says who is on each staff of the first system and which staves not to
 read. A skipped staff is still listed in the answer with its measures, clefs and
 signatures, but without voices, so staff numbers and part mapping stay as they
 are and only the notes are saved. A choice that was sent and turns out not
