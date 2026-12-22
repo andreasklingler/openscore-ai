@@ -184,6 +184,9 @@ flowchart TD
 - **Parts:** staves read before keep the parts stored at the first reading, so
   ids and decisions stay valid; the retried page's staves are added
   ([part assignment](layout.md#part-assignment)).
+- **Jobs read before the v3 switch** (WP72) have no stored assignment, and their
+  stored results follow the old schema. A retry there fails the page with
+  `internal_error`; the user uploads the sheet again.
 - **Budget:** each retry run has its own budget, `page_retry_token_limit`
   (default 120000, about three attempts at the output limit). The sheet
   budget is not checked, but every attempt is still added to the job's tokens
