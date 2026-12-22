@@ -335,3 +335,38 @@ def test_parts_of_a_shared_staff_must_name_each_other() -> None:
 
     with pytest.raises(InvalidDomainValueError):
         Score(parts=(soprano, replace(alto, shares_staff_with=None)))
+
+
+def test_left_out_part_takes_the_top_staffs_signature_when_staves_disagree() -> None:
+    first = _measure(measure_id="pg1-m1", voice_numbers=(1,))
+    second = _measure(measure_id="pg1-m2", voice_numbers=(1,))
+    top = replace(second, printed_time_signature=TimeSignature(beats=3, beat_unit=4))
+    lower = replace(second, printed_time_signature=TimeSignature(beats=4, beat_unit=4))
+    assignment = PartAssignment(
+        parts=_identities("P1", "P2", "P3"),
+        staff_assignments=(
+            *(
+                _staff(system=1, staff=n, voices=(AssignedVoice(part_id=ElementId(f"P{n}")),))
+                for n in (1, 2, 3)
+            ),
+            *(
+                _staff(system=2, staff=n, voices=(AssignedVoice(part_id=ElementId(f"P{n}")),))
+                for n in (1, 2)
+            ),
+        ),
+    )
+    third_part_measure = replace(
+        _measure_in_part_two(first),
+        element_id=ElementId("P3-pg1-m1"),
+        voices=(Voice(voice_number=1, events=(sample_note("P3-pg1-m1-v1-e1"),)),),
+    )
+    second_staff = replace(
+        lower,
+        element_id=ElementId("P2-pg1-m2"),
+        voices=(Voice(voice_number=1, events=(sample_note("P2-pg1-m2-v1-e1"),)),),
+    )
+    page = _page((first, _measure_in_part_two(first), third_part_measure), (top, second_staff))
+
+    rest_measure = _assemble(page=page, assignment=assignment).parts[2].measures[1]
+
+    assert rest_measure.printed_time_signature == TimeSignature(beats=3, beat_unit=4)

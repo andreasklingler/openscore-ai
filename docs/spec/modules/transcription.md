@@ -581,7 +581,8 @@ WP72.
 - **Left out.** A part without a staff in a system gets a full-measure rest per
   staff, origin `implied_by_layout`, confidence 1, boxed around the column (the
   page does not hold the layout's staff places). It takes over the time and
-  key signature printed in that column.
+  key signature printed in that column; where staves disagree, the top
+  staff's one.
 - A part that shows only some of its staves in a system (an organ without its
   pedal staff) gets voices only for those shown.
 - Staves merged into one measure count as read if any of them was read, with
