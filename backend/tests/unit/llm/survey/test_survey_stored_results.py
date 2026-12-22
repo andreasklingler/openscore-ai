@@ -5,7 +5,7 @@ import pytest
 from app.domain.content_hash import ContentHash
 from app.llm.call_provenance import LlmCallProvenance
 from app.llm.client import LlmProvider, PromptVersion
-from app.llm.errors import InvalidLlmOutputError
+from app.llm.errors import InvalidLlmOutputError, StoredResultMismatchError
 from app.llm.stage_call import StageAnswer
 from app.llm.survey.output_schema import SheetSurveyOutput
 from app.llm.survey.stage import survey_output_from_text
@@ -14,7 +14,6 @@ from app.llm.survey.stored_results import (
     survey_cache_key,
     survey_record_from_answer,
 )
-from app.llm.transcription.stored_results import StoredResultMismatchError
 from tests.sample_surveys import (
     SAMPLE_SURVEY_JSON,
     SURVEYED_AT,

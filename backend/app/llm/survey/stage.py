@@ -12,6 +12,7 @@ from app.domain.score.provenance import FIRST_PAGE_NUMBER
 from app.domain.validation import require_at_least
 from app.llm.client import ImageMediaType, LlmClient, LlmImage, LlmRequest, PromptVersion
 from app.llm.prompt_files import load_prompt_instructions
+from app.llm.sheet_budget import SheetBudget
 from app.llm.stage_call import (
     StageAnswer,
     StageCall,
@@ -25,7 +26,6 @@ from app.llm.survey.output_schema import (
     sheet_survey_json_schema,
 )
 from app.llm.survey.settings import SurveySettings
-from app.llm.transcription.sheet_budget import SheetBudget
 
 SURVEY_PROMPT_VERSION = PromptVersion("survey/v3")
 SURVEY_STAGE_NAME = "survey"

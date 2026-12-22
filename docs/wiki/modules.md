@@ -208,6 +208,8 @@ LLM access: the provider-agnostic client interface, providers, prompts and stage
 | [errors.py](../../backend/app/llm/errors.py) | Errors of LLM calls and stages (see the errors table in docs/spec/modules/transcription.md). |
 | [output_model.py](../../backend/app/llm/output_model.py) | What the output schemas of all AI stages share: the base model and how blank text is read. |
 | [prompt_files.py](../../backend/app/llm/prompt_files.py) | Versioned prompt files (docs/conventions.md, section 6). |
+| [reasoning_effort.py](../../backend/app/llm/reasoning_effort.py) | The reasoning effort of a call, as the stages read it from config and store it. |
+| [sheet_budget.py](../../backend/app/llm/sheet_budget.py) | The token budget of one sheet, which stops runaway costs. |
 | [stage_call.py](../../backend/app/llm/stage_call.py) | One AI call of a stage: attempts, retries, token budget and output validation. |
 
 ## [app/llm/providers](../../backend/app/llm/providers)
@@ -244,7 +246,6 @@ The transcription stage: one page image in, validated AI output for that page ou
 | [page_request.py](../../backend/app/llm/transcription/page_request.py) | What the transcription stage needs to read one page, shared with the request builder. |
 | [reading_choice_hint.py](../../backend/app/llm/transcription/reading_choice_hint.py) | The reading choice in the prompt: who is on which staff, and which staves not to read. |
 | [settings.py](../../backend/app/llm/transcription/settings.py) | The settings the transcription stage reads, taken from `AppSettings`. |
-| [sheet_budget.py](../../backend/app/llm/transcription/sheet_budget.py) | The token budget of one sheet, which stops runaway costs. |
 | [staff_output_schema.py](../../backend/app/llm/transcription/staff_output_schema.py) | The parts of the page schema about staves: where each stands and what is printed with it. |
 | [stage.py](../../backend/app/llm/transcription/stage.py) | The transcription stage: read one page image with the AI, with retries and a token budget. |
 | [stored_results.py](../../backend/app/llm/transcription/stored_results.py) | Conversions between the stage's `StoredTranscription` and the stored `TranscriptionRecord`. |

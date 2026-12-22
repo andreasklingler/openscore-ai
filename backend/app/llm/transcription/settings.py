@@ -2,9 +2,10 @@
 
 from dataclasses import dataclass
 
-from app.core.config import AppSettings, ReasoningEffortName
+from app.core.config import AppSettings
 from app.domain.validation import require_at_least
 from app.llm.client import ReasoningEffort
+from app.llm.reasoning_effort import reasoning_effort_from_setting
 
 MINIMUM_ATTEMPTS = 1
 
@@ -54,10 +55,3 @@ def transcription_settings_from_app_settings(*, settings: AppSettings) -> Transc
         max_attempts=settings.transcription_max_attempts,
         retry_base_delay_seconds=settings.transcription_retry_base_delay_seconds,
     )
-
-
-def reasoning_effort_from_setting(*, setting: ReasoningEffortName | None) -> ReasoningEffort | None:
-    """Turn the configured effort name into the client's effort, keeping "not set" as None."""
-    if setting is None:
-        return None
-    return ReasoningEffort(setting)

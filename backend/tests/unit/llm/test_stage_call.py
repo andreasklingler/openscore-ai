@@ -24,6 +24,7 @@ from app.llm.errors import (
     SheetBudgetExceededError,
     TransientLlmError,
 )
+from app.llm.sheet_budget import InMemorySheetBudget
 from app.llm.stage_call import (
     RetryLimits,
     StageCall,
@@ -31,7 +32,6 @@ from app.llm.stage_call import (
     run_stage_call,
     validated_output_from_text,
 )
-from app.llm.transcription.sheet_budget import InMemorySheetBudget
 from tests.scripted_llm_client import (
     SCRIPTED_TOKENS_PER_CALL,
     SCRIPTED_USAGE,

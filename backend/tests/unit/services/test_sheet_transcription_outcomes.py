@@ -16,8 +16,8 @@ from app.llm.errors import (
     SheetBudgetExceededError,
     TransientLlmError,
 )
+from app.llm.sheet_budget import InMemorySheetBudget
 from app.llm.transcription.settings import TranscriptionSettings
-from app.llm.transcription.sheet_budget import InMemorySheetBudget
 from app.services.sheet_transcription import (
     PAGE_READING_ERRORS,
     IgnorePageProgress,

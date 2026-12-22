@@ -4,8 +4,8 @@ from dataclasses import dataclass
 
 from app.core.config import AppSettings
 from app.llm.client import ReasoningEffort
+from app.llm.reasoning_effort import reasoning_effort_from_setting
 from app.llm.stage_call import RetryLimits
-from app.llm.transcription.settings import reasoning_effort_from_setting
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

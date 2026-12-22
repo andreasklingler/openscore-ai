@@ -29,7 +29,7 @@ flowchart TD
 | Part | Job | Knows about |
 |---|---|---|
 | Transcription service | per page: look up a stored result or run the stage, store new results; assign the staves to parts and convert; say whether the sheet is readable. The caller (worker, evaluation runner) assembles | stage, storage |
-| Transcription stage | build the request from the versioned prompt; own the retry loop, checking the sheet budget before every attempt; validate the output | client, output schema |
+| Transcription stage | build the request from the versioned prompt; validate the output | client, stage call, output schema |
 | LLM client interface | one attempt of one call for any provider, with a timeout; reports usage | nothing music-specific |
 | OpenAI provider | the only place that imports the OpenAI SDK | client interface |
 | Page assembly | joins pages into a `Score` and gives measures their index | score model and page types (pure, no I/O) |
@@ -111,8 +111,8 @@ classDiagram
   PNG, page layout or none, `TranscriptionSettings`, `SheetBudget`).
 - `run_transcription_stage(request, client) -> StoredTranscription`, in
   `llm/transcription/stage.py`. The prompt is `transcription/v4`.
-- The retry loop lives here. Before each attempt it asks the `SheetBudget`;
-  after each attempt, successful or not, it records the tokens used. Retries
+- The retry loop is `run_stage_call` in `llm/stage_call.py`, shared with the
+  sheet survey. Before each attempt it asks the `SheetBudget`; after each attempt, successful or not, it records the tokens used. Retries
   happen on `TransientLlmError` and invalid output, with exponential backoff
   (the base delay, doubled before each further retry), bounded by config.
   Refusals, rejected requests and truncated output are raised at once.

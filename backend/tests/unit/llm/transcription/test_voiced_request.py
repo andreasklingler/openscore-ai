@@ -5,12 +5,12 @@ from app.domain.layout import BraceGroup, PageLayout, StaffLayout, SystemLayout
 from app.domain.score.provenance import BoundingBox
 from app.llm.client import PromptVersion
 from app.llm.prompt_files import load_prompt_instructions
+from app.llm.sheet_budget import InMemorySheetBudget
 from app.llm.transcription.page_layout_hint import (
     LAYOUT_HINT_HEADING,
     voiced_layout_hint_hash,
 )
 from app.llm.transcription.settings import TranscriptionSettings
-from app.llm.transcription.sheet_budget import InMemorySheetBudget
 from app.llm.transcription.stage import PageTranscriptionRequest
 from app.llm.transcription.voiced_output_schema import (
     VOICED_SCHEMA_NAME,

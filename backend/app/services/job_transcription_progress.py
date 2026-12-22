@@ -14,7 +14,7 @@ from app.domain.ai_usage import ModelTokenUsage
 from app.domain.jobs import Job, JobId, PageStatus
 from app.domain.pages import FailedPage
 from app.llm.client import LlmTokenUsage
-from app.llm.transcription.sheet_budget import InMemorySheetBudget
+from app.llm.sheet_budget import InMemorySheetBudget
 from app.services.sheet_arrangement import ReadSheetPage
 from app.storage.ai_usage_repository import AiUsageRepository
 from app.storage.job_repository import JobRepository

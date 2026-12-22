@@ -5,9 +5,9 @@ import pytest
 from app.core.config import AppSettings, ReasoningEffortName
 from app.domain.validation import InvalidDomainValueError
 from app.llm.client import ReasoningEffort
+from app.llm.reasoning_effort import reasoning_effort_from_setting
 from app.llm.transcription.settings import (
     TranscriptionSettings,
-    reasoning_effort_from_setting,
     transcription_settings_from_app_settings,
 )
 

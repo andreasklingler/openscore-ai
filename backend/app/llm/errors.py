@@ -64,3 +64,11 @@ class SheetBudgetExceededError(OpenScoreError):
 
     error_code: ClassVar[ErrorCode] = ErrorCode.SHEET_BUDGET_EXCEEDED
     http_status: ClassVar[HTTPStatus] = HTTPStatus.SERVICE_UNAVAILABLE
+
+
+class StoredResultMismatchError(ValueError):
+    """A result and a cache key disagree, or a record follows another schema version.
+
+    Both mean a caller bug: a result is stored under the key it was asked with, and records
+    are only looked up with the current schema version.
+    """

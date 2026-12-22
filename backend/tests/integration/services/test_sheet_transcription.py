@@ -18,8 +18,8 @@ from app.domain.reading_choice import PerformerChoice, ReadingChoice, ReadingSta
 from app.llm.call_provenance import LlmCallProvenance
 from app.llm.client import LlmProvider, LlmRequest, LlmResponse
 from app.llm.errors import LlmRefusalError, TransientLlmError
+from app.llm.sheet_budget import InMemorySheetBudget
 from app.llm.transcription.settings import TranscriptionSettings
-from app.llm.transcription.sheet_budget import InMemorySheetBudget
 from app.llm.transcription.stage import StoredTranscription
 from app.llm.transcription.stored_results import (
     PageImageWithLayout,
