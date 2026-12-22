@@ -20,17 +20,17 @@ from app.domain.review.edits import (
     SetPrintedClef,
     SetPrintedKeySignature,
 )
-from app.domain.review.issue_id import ISSUE_ID_SEPARATOR, IssueId
 from app.domain.review.recorded_decisions import RecordedDecision
 from app.domain.review.replay import DecisionReplay, replay_accepted_decisions
 from app.domain.review.rule_checks.check_context import build_check_context
 from app.domain.review.rule_checks.measure_duration import (
-    MEASURE_DURATION_CHECK_NAME,
+    DurationIssueTarget,
     VoiceCorrection,
     corrections_to_pre_apply,
+    duration_issue_target,
 )
 from app.domain.review.rule_checks.settings import RuleCheckSettings
-from app.domain.score.element_id import ElementId
+from app.domain.score.element_id import ElementId, is_event_of_voice
 from app.domain.score.events import Chord, Event, Note, Rest, notes_and_rests_of_event
 from app.domain.score.measure import Measure, Voice
 from app.domain.score.provenance import AlternativeReading, NoteReading, Provenance
@@ -135,24 +135,21 @@ def _unconfirmed_note(*, note: Note, read: Note | Rest | None) -> Note:
     return replace(note, provenance=provenance)
 
 
-@dataclass(frozen=True, slots=True, kw_only=True)
-class _DecidedVoice:
-    """A voice of a bar the user decided on."""
-
-    measure_id: ElementId
-    voice_number: int
-
-    def is_edited_by(self, edit: ScoreEdit) -> bool:
-        """Whether the edit changes this voice; signs printed in the measure are not in it."""
-        match edit:
-            case AppendRest() | RestoreReadEvents():
-                return (edit.element_id, edit.voice_number) == (self.measure_id, self.voice_number)
-            case ReplaceEvent() | RemoveTie() | RemoveEvent():
-                return edit.element_id.startswith(f"{self.measure_id}-v{self.voice_number}-")
-            case SetPrintedKeySignature() | SetPrintedClef():
-                return False
-            case _:
-                assert_never(edit)
+def _edit_changes_voice(*, edit: ScoreEdit, voice: DurationIssueTarget) -> bool:
+    """Whether the edit changes this voice; signs printed in the measure are not in it."""
+    match edit:
+        case AppendRest() | RestoreReadEvents():
+            return (edit.element_id, edit.voice_number) == (voice.measure_id, voice.voice_number)
+        case ReplaceEvent() | RemoveTie() | RemoveEvent():
+            return is_event_of_voice(
+                element_id=edit.element_id,
+                measure_id=voice.measure_id,
+                voice_number=voice.voice_number,
+            )
+        case SetPrintedKeySignature() | SetPrintedClef():
+            return False
+        case _:
+            assert_never(edit)
 
 
 def replay_keeping_decided_bars(
@@ -169,25 +166,27 @@ def replay_keeping_decided_bars(
         previous_score: The version the user last saw.
         decisions: The job's decisions in the order they were made.
     """
-    duration_decisions = [
-        decision for decision in decisions if is_duration_issue_id(decision.issue_id)
-    ]
-    other_decisions = tuple(
-        decision for decision in decisions if not is_duration_issue_id(decision.issue_id)
-    )
-    replay = replay_accepted_decisions(score=score, decisions=other_decisions)
+    duration_targets: list[DurationIssueTarget] = []
+    other_decisions: list[RecordedDecision] = []
+    for decision in decisions:
+        target = duration_issue_target(decision.issue_id)
+        if target is None:
+            other_decisions.append(decision)
+        else:
+            duration_targets.append(target)
+    replay = replay_accepted_decisions(score=score, decisions=tuple(other_decisions))
     kept_score = replay.score
-    decided_voices: list[_DecidedVoice] = []
-    for decision in duration_decisions:
-        _, measure_id_text, voice_number = decision.issue_id.split(ISSUE_ID_SEPARATOR)
-        measure_id = ElementId(measure_id_text)
-        previous_measure = _find_measure(score=previous_score, measure_id=measure_id)
+    decided_voices: list[DurationIssueTarget] = []
+    for target in duration_targets:
+        previous_measure = _find_measure(score=previous_score, measure_id=target.measure_id)
         if previous_measure is None:
             continue
-        decided_voices.append(_DecidedVoice(measure_id=measure_id, voice_number=int(voice_number)))
+        decided_voices.append(target)
         for voice in previous_measure.voices:
-            if voice.voice_number == int(voice_number):
-                kept_score = _score_with_voice(score=kept_score, measure_id=measure_id, voice=voice)
+            if voice.voice_number == target.voice_number:
+                kept_score = _score_with_voice(
+                    score=kept_score, measure_id=target.measure_id, voice=voice
+                )
     stale_decisions = tuple(
         decision
         for decision in replay.stale_decisions
@@ -196,14 +195,13 @@ def replay_keeping_decided_bars(
     return DecisionReplay(score=kept_score, stale_decisions=stale_decisions)
 
 
-def _edits_one_of(*, decision: RecordedDecision, voices: list[_DecidedVoice]) -> bool:
+def _edits_one_of(*, decision: RecordedDecision, voices: list[DurationIssueTarget]) -> bool:
     """Whether the decision changes the notes and rests of one of the voices."""
-    return any(voice.is_edited_by(edit) for edit in decision.accepted_edits for voice in voices)
-
-
-def is_duration_issue_id(issue_id: IssueId) -> bool:
-    """Whether the id is one of the measure duration check."""
-    return issue_id.startswith(f"{MEASURE_DURATION_CHECK_NAME}{ISSUE_ID_SEPARATOR}")
+    return any(
+        _edit_changes_voice(edit=edit, voice=voice)
+        for edit in decision.accepted_edits
+        for voice in voices
+    )
 
 
 def _find_measure(*, score: Score, measure_id: ElementId) -> Measure | None:

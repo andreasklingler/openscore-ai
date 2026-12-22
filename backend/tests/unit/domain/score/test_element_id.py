@@ -4,6 +4,7 @@ from app.domain.score.element_id import (
     element_id_from_text,
     element_id_in_part,
     event_id_on_voice_line,
+    is_event_of_voice,
 )
 from app.domain.validation import InvalidDomainValueError
 
@@ -53,3 +54,17 @@ def test_a_measure_id_is_not_moved_to_a_voice_line() -> None:
             part_id=element_id_from_text("P2"),
             voice_number=1,
         )
+
+
+@pytest.mark.parametrize(
+    ("event_id", "expected"),
+    [("P1-pg3-m5-v1-e4", True), ("P1-pg3-m5-v2-e4", False), ("P1-pg3-m50-v1-e4", False)],
+)
+def test_an_event_belongs_to_one_voice_of_one_measure(event_id: str, expected: bool) -> None:  # noqa: FBT001 - pytest passes it
+    is_of_voice = is_event_of_voice(
+        element_id=element_id_from_text(event_id),
+        measure_id=element_id_from_text("P1-pg3-m5"),
+        voice_number=1,
+    )
+
+    assert is_of_voice is expected
