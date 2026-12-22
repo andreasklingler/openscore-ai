@@ -557,7 +557,7 @@ async def test_a_choice_that_skips_nothing_is_not_sent(
     await service.transcribe_sheet_pages(request=replace(request, knowledge=knowledge))
 
     (call,) = client.requests
-    assert call.instructions == voiced_instructions(page_layout=None)
+    assert call.instructions == voiced_instructions(page_layout=page_layout_with_staff_counts(2))
     assert call.prompt_version == VOICED_PROMPT_VERSION
 
 
