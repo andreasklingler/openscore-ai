@@ -499,6 +499,8 @@ export interface components {
             check_name: string;
             /** Fix Description */
             fix_description: string | null;
+            /** Highlight Element Ids */
+            highlight_element_ids?: string[] | null;
             /** Is Pre Corrected */
             is_pre_corrected?: boolean | null;
             /** Issue Id */

@@ -59,3 +59,16 @@ export function scoreHighlightIdOfIssue(issue: ReviewIssueResponse): string | nu
   }
   return issue.target_id
 }
+
+/**
+ * Everything to highlight in the rendered score for `issue`: the backend's ids where the target
+ * itself is not enough, otherwise the target.
+ */
+export function scoreHighlightIdsOfIssue(issue: ReviewIssueResponse): string[] {
+  const listedIds = issue.highlight_element_ids ?? []
+  if (listedIds.length > 0) {
+    return listedIds
+  }
+  const targetId = scoreHighlightIdOfIssue(issue)
+  return targetId === null ? [] : [targetId]
+}

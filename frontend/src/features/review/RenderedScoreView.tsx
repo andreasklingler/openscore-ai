@@ -4,7 +4,7 @@ import styles from './RenderedScoreView.module.css'
 
 type RenderedScoreViewProps = {
   svgPages: readonly string[]
-  highlightedElementId: string | null
+  highlightedElementIds: readonly string[]
   /** Notes and rests that were corrected automatically and are not confirmed yet. */
   correctedElementIds: readonly string[]
 }
@@ -73,7 +73,7 @@ function HighlightHaloFilter() {
  */
 export function RenderedScoreView({
   svgPages,
-  highlightedElementId,
+  highlightedElementIds,
   correctedElementIds,
 }: RenderedScoreViewProps) {
   const drawingRef = useRef<HTMLDivElement>(null)
@@ -95,13 +95,14 @@ export function RenderedScoreView({
       return
     }
     removeAttributeFromAll({ drawing, attribute: HIGHLIGHT_ATTRIBUTE })
-    if (highlightedElementId === null) {
-      return
+    const drawnElements = highlightedElementIds.flatMap(
+      (elementId) => findDrawnElement({ drawing, elementId }) ?? [],
+    )
+    for (const drawnElement of drawnElements) {
+      drawnElement.setAttribute(HIGHLIGHT_ATTRIBUTE, 'true')
     }
-    const drawnElement = findDrawnElement({ drawing, elementId: highlightedElementId })
-    drawnElement?.setAttribute(HIGHLIGHT_ATTRIBUTE, 'true')
-    drawnElement?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-  }, [svgPages, highlightedElementId])
+    drawnElements[0]?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [svgPages, highlightedElementIds])
 
   return (
     <div ref={drawingRef} className={styles.drawing} data-testid="rendered-score">
