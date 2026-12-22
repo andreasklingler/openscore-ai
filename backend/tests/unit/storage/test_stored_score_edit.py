@@ -43,7 +43,7 @@ EVERY_EDIT_KIND: tuple[ScoreEdit, ...] = (
 # The stored format of a remove-tie edit. If this test fails, the stored format changed: add the
 # new field with a default, or raise CURRENT_SCORE_FORMAT_VERSION and write an upgrade.
 REMOVE_TIE_JSON: dict[str, object] = {
-    "format_version": 1,
+    "format_version": 2,
     "edits": [{"kind": "remove_tie", "element_id": "P1-pg1-m1-v1-e1"}],
 }
 
@@ -64,7 +64,7 @@ def test_stored_format_of_a_remove_tie_edit_is_pinned() -> None:
 
 
 def test_edits_json_of_another_format_version_is_refused() -> None:
-    json_text = json.dumps({**REMOVE_TIE_JSON, "format_version": 2})
+    json_text = json.dumps({**REMOVE_TIE_JSON, "format_version": 3})
 
     with pytest.raises(UnsupportedScoreFormatError):
         stored_accepted_edits_from_json(json_text)
@@ -78,3 +78,11 @@ def test_stored_edit_with_a_malformed_element_id_is_refused() -> None:
 
     with pytest.raises(InvalidDomainValueError):
         edits_from_stored_accepted_edits(stored_accepted_edits)
+
+
+def test_edits_json_of_format_1_still_reads() -> None:
+    json_text = json.dumps({**REMOVE_TIE_JSON, "format_version": 1})
+
+    edits = edits_from_stored_accepted_edits(stored_accepted_edits_from_json(json_text))
+
+    assert edits == (RemoveTie(element_id=NOTE_ID),)

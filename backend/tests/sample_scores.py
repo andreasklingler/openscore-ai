@@ -4,7 +4,7 @@ from dataclasses import replace
 
 from app.domain.score.duration import Duration, NoteValue
 from app.domain.score.element_id import element_id_from_text
-from app.domain.score.events import Note, Rest
+from app.domain.score.events import Chord, Note, Rest
 from app.domain.score.instrument import Instrument
 from app.domain.score.measure import Measure, Voice
 from app.domain.score.pitch import Pitch, Step
@@ -184,3 +184,21 @@ def score_with_a_tie_into_a_rest() -> Score:
     )
     part = Part(element_id=element_id_from_text("P1"), name="Melody", measures=(measure,))
     return Score(parts=(part,))
+
+
+def two_note_chord() -> Chord:
+    """A chord whose upper note is tied and has other readings."""
+    lower_note = Note(
+        element_id=element_id_from_text("P1-pg1-m1-v1-e1-n1"),
+        pitch=B_FLAT_3,
+        duration=DOTTED_HALF,
+        provenance=_provenance(page_number=1, confidence=0.9),
+    )
+    upper_note = Note(
+        element_id=element_id_from_text("P1-pg1-m1-v1-e1-n2"),
+        pitch=F_SHARP_4,
+        duration=DOTTED_HALF,
+        tied_to_next=True,
+        provenance=_unsure_note_provenance(),
+    )
+    return Chord(notes=(lower_note, upper_note))

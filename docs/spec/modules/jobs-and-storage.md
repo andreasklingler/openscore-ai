@@ -72,9 +72,10 @@ the image hashes, which would make stored AI results miss and cost new calls.
   retries can replay exactly what was accepted. The stored accepted edits carry
   the score format version and follow the same upgrade rules.
 - **Score format version**: the score JSON carries its own version, because
-  Alembic doesn't migrate JSON contents. Old versions get a named upgrade
-  function when the format changes. The page layout JSON carries a **layout
-  format version** of its own, with the same rules.
+  Alembic doesn't migrate JSON contents. When the format changes, an old
+  version that is not valid in the new format gets a named upgrade function
+  (see [score model storage](score-model.md#storage)). The page layout JSON
+  carries a **layout format version** of its own, with the same rules.
 - Sheet contents live only in files and these tables, never in logs.
 
 ## Worker

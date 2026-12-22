@@ -1,26 +1,38 @@
 import json
+from dataclasses import replace
+from typing import get_args
 
 import pytest
 from pydantic import ValidationError
 
+from app.domain.score.provenance import ProvenanceOrigin
 from app.domain.validation import InvalidDomainValueError
 from app.storage.stored_score import (
     CURRENT_SCORE_FORMAT_VERSION,
+    READABLE_SCORE_FORMAT_VERSIONS,
+    ReadableScoreFormatVersion,
+    StoredChord,
     UnsupportedScoreFormatError,
     stored_score_from_json,
 )
-from app.storage.stored_score_conversion import score_from_stored_score, stored_score_from_score
+from app.storage.stored_score_conversion import (
+    chord_from_stored_chord,
+    score_from_stored_score,
+    stored_chord_from_chord,
+    stored_score_from_score,
+)
 from tests.sample_scores import (
     score_with_every_field,
     score_with_v2_fields,
     score_with_voice_and_instrument,
     smallest_score,
+    two_note_chord,
 )
 
 # The stored format of `smallest_score()`. If this test fails, the stored format changed: add
 # the new field with a default, or raise CURRENT_SCORE_FORMAT_VERSION and write an upgrade.
 SMALLEST_SCORE_JSON: dict[str, object] = {
-    "format_version": 1,
+    "format_version": 2,
     "title": None,
     "composer": None,
     "parts": [
@@ -128,7 +140,7 @@ def test_v2_fields_are_stored_when_set() -> None:
 
     stored_json = json.loads(json_text)
     first_measure, padded_measure = stored_json["parts"][0]["measures"]
-    assert stored_json["format_version"] == 1
+    assert stored_json["format_version"] == 2
     assert stored_json["date_text"] == "Ostern 1891"
     assert first_measure["provenance"]["system_number"] == 1
     assert "origin" not in first_measure["provenance"]
@@ -150,7 +162,7 @@ def test_voice_type_and_instrument_are_stored_only_when_set() -> None:
 
     stored_json = json.loads(json_text)
     soprano, organ = stored_json["parts"]
-    assert stored_json["format_version"] == 1
+    assert stored_json["format_version"] == 2
     assert soprano["voice_type"] == "soprano"
     assert "instrument" not in soprano
     assert organ["instrument"] == "organ"
@@ -176,10 +188,49 @@ def test_unknown_origin_is_rejected() -> None:
 
 
 def test_unknown_format_version_is_rejected_before_the_rest_is_read() -> None:
-    json_text = json.dumps({"format_version": 2, "something": "new"})
+    json_text = json.dumps({"format_version": 3, "something": "new"})
 
-    with pytest.raises(UnsupportedScoreFormatError, match="format 2"):
+    with pytest.raises(UnsupportedScoreFormatError, match="format 3"):
         stored_score_from_json(json_text)
+
+
+def test_format_1_json_still_reads_as_the_score() -> None:
+    json_text = _json_of_smallest_score_with(format_version=1)
+
+    stored_score = stored_score_from_json(json_text)
+
+    assert score_from_stored_score(stored_score) == smallest_score()
+
+
+def test_implied_by_layout_origin_survives_a_round_trip_through_json() -> None:
+    score = score_with_v2_fields()
+    part = score.parts[0]
+    read_measure, padded_measure = part.measures
+    implied_provenance = replace(
+        padded_measure.provenance, origin=ProvenanceOrigin.IMPLIED_BY_LAYOUT
+    )
+    implied_measure = replace(padded_measure, provenance=implied_provenance)
+    implied_part = replace(part, measures=(read_measure, implied_measure))
+    implied_score = replace(score, parts=(implied_part,))
+    json_text = stored_score_from_score(implied_score).model_dump_json()
+
+    stored_score = stored_score_from_json(json_text)
+
+    assert score_from_stored_score(stored_score) == implied_score
+
+
+def test_readable_format_type_lists_the_readable_versions() -> None:
+    assert get_args(ReadableScoreFormatVersion.__value__) == READABLE_SCORE_FORMAT_VERSIONS
+
+
+def test_chord_survives_a_round_trip_through_json() -> None:
+    chord = two_note_chord()
+    json_text = stored_chord_from_chord(chord).model_dump_json()
+
+    stored_chord = StoredChord.model_validate_json(json_text)
+
+    assert chord_from_stored_chord(stored_chord) == chord
+    assert json.loads(json_text)["kind"] == "chord"
 
 
 def test_json_without_format_version_is_rejected() -> None:
