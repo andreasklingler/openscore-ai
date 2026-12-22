@@ -4,25 +4,28 @@ Adding a check means one new module with its `check_<name>` function and tests, 
 `ALL_RULE_CHECKS`.
 """
 
-from collections.abc import Callable
-from dataclasses import dataclass
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field, replace
 
 from app.domain.review.issues import ReviewIssue
 from app.domain.review.rule_checks.check_context import CheckContext, build_check_context
 from app.domain.review.rule_checks.crossing_voices import check_crossing_voices
 from app.domain.review.rule_checks.extreme_pitch import check_extreme_pitch
 from app.domain.review.rule_checks.low_confidence import check_low_confidence
+from app.domain.review.rule_checks.measure_count import check_measure_count
 from app.domain.review.rule_checks.measure_duration import check_measure_duration
 from app.domain.review.rule_checks.missing_start_signatures import (
     check_missing_start_signatures,
 )
 from app.domain.review.rule_checks.page_break_signatures import check_page_break_signatures
+from app.domain.review.rule_checks.part_signatures import check_part_signatures
 from app.domain.review.rule_checks.rehearsal_order import check_rehearsal_order
 from app.domain.review.rule_checks.settings import RuleCheckSettings
 from app.domain.review.rule_checks.spanner_ends import check_spanner_ends
 from app.domain.review.rule_checks.tie_target import check_tie_target
 from app.domain.review.rule_checks.voice_clef import check_voice_clef
 from app.domain.score.score import Score
+from app.domain.sheet.layout import PageLayout
 
 RULE_CHECK_LAYER_NAME = "rule_checks"
 
@@ -40,6 +43,8 @@ ALL_RULE_CHECKS: tuple[RuleCheck, ...] = (
     check_spanner_ends,
     check_rehearsal_order,
     check_crossing_voices,
+    check_part_signatures,
+    check_measure_count,
 )
 """Every rule check, in the order they run. The review service sorts the issues afterwards."""
 
@@ -53,10 +58,12 @@ class RuleCheckLayer:
     Attributes:
         settings: The thresholds to check against.
         failed_page_numbers: Pages of this job that could not be read.
+        page_layouts: The stored page layouts, by page number.
     """
 
     settings: RuleCheckSettings
     failed_page_numbers: frozenset[int]
+    page_layouts: Mapping[int, PageLayout] = field(default_factory=dict[int, PageLayout])
 
     @property
     def name(self) -> str:
@@ -75,6 +82,7 @@ class RuleCheckLayer:
         context = build_check_context(
             score=score, settings=self.settings, failed_page_numbers=self.failed_page_numbers
         )
+        context = replace(context, page_layouts=self.page_layouts)
         issues: list[ReviewIssue] = []
         for rule_check in ALL_RULE_CHECKS:
             issues.extend(rule_check(context))

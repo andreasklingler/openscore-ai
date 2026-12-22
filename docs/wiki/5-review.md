@@ -35,6 +35,8 @@ protocol, so a later AI review can be added the same way. The order comes from
 | [`check_missing_start_signatures`](../../backend/app/domain/review/rule_checks/missing_start_signatures.py) | a first bar without time signature or clef |
 | [`check_page_break_signatures`](../../backend/app/domain/review/rule_checks/page_break_signatures.py) | key or clef changing at a page break |
 | [`check_extreme_pitch`](../../backend/app/domain/review/rule_checks/extreme_pitch.py) | notes far off the staff or outside the voice range |
+| [`check_part_signatures`](../../backend/app/domain/review/rule_checks/part_signatures.py) | parts that disagree about the time or key signature |
+| [`check_measure_count`](../../backend/app/domain/review/rule_checks/measure_count.py) | another number of bars than the page shows |
 | [`check_voice_clef`](../../backend/app/domain/review/rule_checks/voice_clef.py) | a clef that does not suit the voice |
 | [`check_crossing_voices`](../../backend/app/domain/review/rule_checks/crossing_voices.py) | two voices of one staff that cross for more than a beat |
 | [`check_spanner_ends`](../../backend/app/domain/review/rule_checks/spanner_ends.py) | slurs and hairpins that miss an end or run backwards |
