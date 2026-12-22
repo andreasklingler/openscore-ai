@@ -185,3 +185,13 @@ def test_measure_issue_of_a_later_part_lists_that_bars_notes() -> None:
     )
 
     assert response.highlight_element_ids == note_ids_of(second_part_bar)
+
+
+def test_issue_of_a_score_with_two_parts_names_its_part() -> None:
+    score = score_of_two_parts()
+
+    response = review_issue_response_from_issue(
+        issue=measure_issue_of(score.parts[1].measures[0]), score=score
+    )
+
+    assert response.part_label == score.parts[1].name

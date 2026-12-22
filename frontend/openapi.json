@@ -610,6 +610,17 @@
             ],
             "title": "Page Number"
           },
+          "part_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Part Label"
+          },
           "suggested_action": {
             "anyOf": [
               {
@@ -640,6 +651,7 @@
           "page_number",
           "measure_index",
           "message",
+          "part_label",
           "box",
           "suggested_action",
           "fix_description"
