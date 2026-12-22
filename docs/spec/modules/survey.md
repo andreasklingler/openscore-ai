@@ -30,7 +30,10 @@ When all pages are read, `domain/survey_application.py` applies the survey:
 - **Metadata:** title, composer and date from the survey win over those read
   with the pages. A page retry applies them again.
 - **Parts:** used only when the survey lists as many staves as the sheet's
-  first system has. A staff with two performers is split into two parts. A part
+  first system has. A staff with two performers is split into two parts, except
+  where both are one piano, harpsichord, organ, harp or guitar; that staff stays
+  one part named after the instrument. A split staff for which the survey names
+  only one performer keeps its part names. A part
   takes its name and its voice or instrument from the performer on its staff of
   the first system; parts of one name are numbered. An unknown performer leaves
   the part as it was.

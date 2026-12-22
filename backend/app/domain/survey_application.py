@@ -24,14 +24,18 @@ from app.domain.sheet_survey import SheetSurvey, SurveyPerformer, SurveyStaff
 from app.domain.staff_layout_choice import StaffChoice, StaffLayoutChoice, StaffSharing
 
 PERFORMERS_ON_A_SHARED_STAFF = 2
+# One player plays everything on their staff, also where the survey lists the instrument twice.
+SINGLE_PLAYER_INSTRUMENTS = frozenset(
+    {Instrument.PIANO, Instrument.HARPSICHORD, Instrument.ORGAN, Instrument.HARP, Instrument.GUITAR}
+)
 
 
 def layout_choice_from_survey(*, survey: SheetSurvey) -> StaffLayoutChoice:
     """Split every staff the survey names two performers for into two parts.
 
-    Two performers on one instrument, such as a piano, do not split their staff: a chosen
-    split would also keep the staff out of its keyboard part. Staff numbers the sheet's first
-    system lacks are ignored by part assignment.
+    A piano or another single player's instrument listed twice does not split its staff: a
+    chosen split would also keep the staff out of its keyboard part. Staff numbers the sheet's
+    first system lacks are ignored by part assignment.
     """
     return StaffLayoutChoice(
         staves=tuple(
@@ -46,8 +50,13 @@ def _is_shared_by_two(staff: SurveyStaff) -> bool:
     """Whether two performers who make two parts share the staff."""
     if len(staff.performers) != PERFORMERS_ON_A_SHARED_STAFF:
         return False
-    upper, lower = staff.performers
-    return upper.instrument is None or upper.instrument is not lower.instrument
+    return not _is_one_player(staff.performers)
+
+
+def _is_one_player(performers: Sequence[SurveyPerformer]) -> bool:
+    """Whether all the performers are the same single player's instrument."""
+    instruments = {performer.instrument for performer in performers}
+    return len(instruments) == 1 and instruments <= SINGLE_PLAYER_INSTRUMENTS
 
 
 def survey_fits_assignment(*, survey: SheetSurvey, part_assignment: PartAssignment) -> bool:
@@ -142,6 +151,8 @@ def _performers_of_part(
 
 def _part_as_surveyed(*, part: PartIdentity, performers: Sequence[SurveyPerformer]) -> PartIdentity:
     """Name the part after its performers; one performer also gives voice or instrument."""
+    if performers and _is_one_player(performers):
+        performers = performers[:1]
     names = [name for performer in performers if (name := _performer_name(performer))]
     if not names or len(names) != len(performers):
         return part

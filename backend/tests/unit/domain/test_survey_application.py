@@ -34,6 +34,7 @@ def voice(voice_type: VoiceType) -> SurveyPerformer:
 
 
 PIANO = SurveyPerformer(performer_kind=PerformerKind.INSTRUMENT, instrument=Instrument.PIANO)
+HORN = SurveyPerformer(performer_kind=PerformerKind.INSTRUMENT, instrument=Instrument.HORN)
 SOPRANO = voice(VoiceType.SOPRANO)
 ALTO = voice(VoiceType.ALTO)
 TENOR = voice(VoiceType.TENOR)
@@ -170,3 +171,18 @@ def test_numbering_skips_a_name_that_is_already_taken() -> None:
     )
 
     assert names(named) == ["Soprano 2", "Soprano 3", "Soprano 1"]
+
+
+def test_a_piano_listed_twice_on_a_staff_is_one_piano() -> None:
+    survey = survey_of((PIANO, PIANO))
+
+    named = part_assignment_with_survey(part_assignment=assignment_of((1,)), survey=survey)
+
+    assert names(named) == ["Piano"]
+    assert named.parts[0].instrument is Instrument.PIANO
+
+
+def test_two_horns_on_a_staff_split_it() -> None:
+    choice = layout_choice_from_survey(survey=survey_of((HORN, HORN)))
+
+    assert [(c.staff_number, c.sharing) for c in choice.staves] == [(1, StaffSharing.SPLIT)]
