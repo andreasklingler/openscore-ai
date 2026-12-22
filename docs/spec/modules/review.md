@@ -234,6 +234,8 @@ flowchart TD
 - A [pre-corrected bar](rule-checks.md#pre-correction) is exported as
   corrected, also where the user never looked at it. The review marks it
   "Corrected automatically": it offers Keep and the other readings, not Accept.
+  While its issue is open, the bar is orange in the drawn score (the selected
+  issue stays magenta) and its notes are orange in the PDF.
 - If a page is still failed, the screen warns that it will be missing from
   the export, and asks to confirm.
 - After finishing, decisions and retries answer 409; the job is exported from

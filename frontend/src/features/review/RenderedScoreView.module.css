@@ -13,6 +13,13 @@
   height: auto;
 }
 
+/* Before the highlight rules, so the selected issue stays magenta. */
+.drawing [data-corrected],
+.drawing [data-corrected] * {
+  fill: var(--color-corrected);
+  stroke: var(--color-corrected);
+}
+
 .drawing [data-highlighted],
 .drawing [data-highlighted] * {
   fill: var(--color-highlight);
@@ -35,4 +42,10 @@
 
 .haloColor {
   flood-color: var(--color-highlight-glow);
+}
+
+.correctedLegend {
+  margin: var(--space-2) 0 0;
+  color: var(--color-corrected);
+  font-size: var(--text-sm);
 }

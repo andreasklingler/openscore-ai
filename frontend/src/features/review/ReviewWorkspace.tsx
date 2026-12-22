@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { useId, useMemo } from 'react'
 
 import type { DecisionKind, JobResponse, ReviewStateResponse } from '../../api/apiClient.ts'
 import { Notice } from '../../components/Notice.tsx'
@@ -6,7 +6,11 @@ import { CurrentIssue } from './CurrentIssue.tsx'
 import { FinishReview } from './FinishReview.tsx'
 import { IssueActions } from './IssueActions.tsx'
 import { availableIssueActions } from './availableIssueActions.ts'
-import { pageHighlightOfIssue, scoreHighlightIdOfIssue } from './issueHighlights.ts'
+import {
+  correctedElementIdsOfIssues,
+  pageHighlightOfIssue,
+  scoreHighlightIdOfIssue,
+} from './issueHighlights.ts'
 import { IssuePanel } from './IssuePanel.tsx'
 import { PageButtons } from './PageButtons.tsx'
 import { PageImageView } from './PageImageView.tsx'
@@ -31,6 +35,7 @@ type ReviewWorkspaceProps = {
 export function ReviewWorkspace({ job, reviewState }: ReviewWorkspaceProps) {
   const issuesHeadingId = useId()
   const openIssues = reviewState.open_issues
+  const correctedElementIds = useMemo(() => correctedElementIdsOfIssues(openIssues), [openIssues])
   const selection = useIssueSelection(openIssues)
   const reviewActions = useReviewActions(job.id)
 
@@ -142,6 +147,7 @@ export function ReviewWorkspace({ job, reviewState }: ReviewWorkspaceProps) {
                 jobId={job.id}
                 scoreVersion={reviewState.score_version}
                 highlightedElementId={highlightedElementId}
+                correctedElementIds={correctedElementIds}
               />
             </ReviewPane>
           </div>

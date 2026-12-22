@@ -83,6 +83,8 @@ UNKNOWN_TEXT = ""
 """Written for an unknown title or composer, so music21 does not invent "Music21 Fragment"."""
 
 DATE_TEXT_FIELD_NAME = "date-text"
+# The orange of `--color-corrected` in the frontend (docs/spec/visual-design.md).
+MARK_COLOR = "#C2410C"
 """The `miscellaneous-field` that holds the date. MusicXML has no element for a piece's date."""
 
 _MUSIC21_TYPE_BY_NOTE_VALUE: dict[NoteValue, str] = {
@@ -118,6 +120,19 @@ class _MeasureToWrite:
     tie_marks: Mapping[ElementId, TieMark]
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _NotationContent:
+    """What a MusicXML file holds besides the parts of the score.
+
+    Attributes:
+        title_credits: The texts printed above the music.
+        marked_element_ids: Notes and rests drawn in `MARK_COLOR`.
+    """
+
+    title_credits: tuple[TitleCredit, ...]
+    marked_element_ids: frozenset[ElementId] = frozenset()
+
+
 def musicxml_from_score(score: Score) -> bytes:
     """Write a score as a MusicXML file that keeps our element ids.
 
@@ -135,17 +150,21 @@ def musicxml_from_score(score: Score) -> bytes:
     Raises:
         ElementIdsNotWrittenError: If an element id did not make it into the file exactly once.
     """
-    return _musicxml_with_title_credits(score=score, title_credits=title_credits_of_score(score))
+    content = _NotationContent(title_credits=title_credits_of_score(score))
+    return _musicxml_with_content(score=score, content=content)
 
 
-def musicxml_for_engraving_from_score(score: Score) -> bytes:
+def musicxml_for_engraving_from_score(
+    score: Score, *, marked_element_ids: frozenset[ElementId] = frozenset()
+) -> bytes:
     """Write the MusicXML the PDF is engraved from.
 
     It is the file of `musicxml_from_score` with the title, composer and date wrapped into
-    lines, see `app/exporters/title_credits.py`.
+    lines, see `app/exporters/title_credits.py`, and the marked notes and rests drawn in colour.
 
     Args:
         score: The score to write.
+        marked_element_ids: Notes and rests that were corrected automatically and not confirmed.
 
     Returns:
         The MusicXML file, UTF-8 encoded.
@@ -153,17 +172,21 @@ def musicxml_for_engraving_from_score(score: Score) -> bytes:
     Raises:
         ElementIdsNotWrittenError: If an element id did not make it into the file exactly once.
     """
-    title_credits = printed_title_credits_of_score(score)
-    return _musicxml_with_title_credits(score=score, title_credits=title_credits)
+    content = _NotationContent(
+        title_credits=printed_title_credits_of_score(score),
+        marked_element_ids=marked_element_ids,
+    )
+    return _musicxml_with_content(score=score, content=content)
 
 
-def _musicxml_with_title_credits(*, score: Score, title_credits: tuple[TitleCredit, ...]) -> bytes:
-    """Write the score as MusicXML with these texts printed above the music."""
+def _musicxml_with_content(*, score: Score, content: _NotationContent) -> bytes:
+    """Write the score as MusicXML with these texts above the music and these marks."""
     music21_score = _music21_score_with_metadata(score)
-    for title_credit in title_credits:
+    for title_credit in content.title_credits:
         music21_score.insert(0, _music21_text_box(title_credit))
     for part in score.parts:
         _insert_notation_part(music21_score=music21_score, part=part)
+    _color_elements(music21_score=music21_score, element_ids=content.marked_element_ids)
     musicxml: bytes = GeneralObjectExporter(music21_score).parse()
     require_element_ids_written_once(score=score, musicxml=musicxml)
     return musicxml
@@ -225,6 +248,17 @@ def _music21_text_box(title_credit: TitleCredit) -> music21_text.TextBox:
     text_box = music21_text.TextBox(content=title_credit.text)
     text_box.style = text_style
     return text_box
+
+
+def _color_elements(
+    *, music21_score: music21_stream.Score, element_ids: frozenset[ElementId]
+) -> None:
+    """Draw the notes and rests with these ids in `MARK_COLOR`; chord notes have their own ids."""
+    for element in music21_score.recurse().notesAndRests:
+        notes_and_rests = element.notes if isinstance(element, music21_chord.Chord) else (element,)
+        for note_or_rest in notes_and_rests:
+            if note_or_rest.id in element_ids:
+                note_or_rest.style.color = MARK_COLOR
 
 
 def _insert_notation_part(*, music21_score: music21_stream.Score, part: Part) -> None:
