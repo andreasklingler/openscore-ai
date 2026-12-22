@@ -158,9 +158,9 @@ def test_features_are_converted() -> None:
     ("has_lyrics", "expected_language"), [(True, LyricsLanguage.LATIN), (False, None)]
 )
 def test_lyrics_language_is_kept_only_for_a_page_with_lyrics(
-    has_lyrics: bool, expected_language: LyricsLanguage | None
+    *, has_lyrics: bool, expected_language: LyricsLanguage | None
 ) -> None:
-    raw_output = sample_survey_output()
+    raw_output = sample_survey_output(staves=[])
     raw_output["features"] = {
         "has_lyrics": has_lyrics,
         "has_dynamics": False,
