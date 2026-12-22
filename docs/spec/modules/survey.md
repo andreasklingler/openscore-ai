@@ -21,7 +21,8 @@ After the pages are prepared, the job is `surveying`
   count toward the job's sheet budget and its cost.
 - **A survey never blocks the job.** Whatever goes wrong, only the error type
   is logged, the job has no `survey_key` and the sheet is read without a
-  survey. WP60 tells the user when that happens.
+  survey. Telling the user
+  so comes with WP60.
 
 ## Surveying a page
 

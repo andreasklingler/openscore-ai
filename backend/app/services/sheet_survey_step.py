@@ -51,7 +51,7 @@ class SheetSurveyStep:
         self._sheet_survey = dependencies.sheet_survey
         self._event_loop_runner = dependencies.event_loop_runner
 
-    def survey_key_of_sheet(self, *, job: Job, pages: Sequence[SheetPage]) -> str | None:
+    def survey_sheet_and_return_key(self, *, job: Job, pages: Sequence[SheetPage]) -> str | None:
         """Survey the job's sheet and return the key of the stored answer.
 
         The call's tokens count toward the job's sheet budget. Returns None if the survey

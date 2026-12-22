@@ -15,6 +15,7 @@ from app.llm.errors import LlmRefusalError
 from app.services.sheet_survey_step import page_to_survey
 from app.services.sheet_transcription import SheetPage
 from app.services.worker import JobWorker, WorkerDependencies
+from app.storage.ai_usage_repository import AiUsageRepository
 from app.storage.database import create_database_engine, create_session_factory
 from app.storage.file_store import FileStore
 from app.storage.job_repository import JobRepository, NewJob
@@ -80,6 +81,10 @@ def test_the_sheet_is_surveyed_before_it_is_read(
     assert survey_key_of(session_factory=worker_dependencies.session_factory, job=job) is not None
     # The survey's tokens count toward the job, on top of the one page reading.
     assert job.tokens_used == 2 * SCRIPTED_TOKENS_PER_CALL
+    with worker_dependencies.session_factory() as session:
+        usage = AiUsageRepository(session=session).list_usage(job.id)
+    used_models = {model_usage.model for model_usage in usage}
+    assert worker_dependencies.settings.survey_model in used_models
 
 
 def test_a_failed_survey_does_not_stop_the_job(

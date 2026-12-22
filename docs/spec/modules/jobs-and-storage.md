@@ -122,9 +122,9 @@ flowchart TD
 - **Idempotent steps:** pages are upserted on (job, page number); saving
   version 1 and setting `ready_for_review` happen in one transaction.
 - **Crash recovery** on worker start:
-  - `preparing`, `surveying` and `transcribing` go back to `uploaded`. The
-    survey and the pages already read come from stored AI results, so the
-    re-run is free.
+  - `preparing`, `surveying` and `transcribing` go back to `uploaded`. A
+    stored survey and the pages already read come from stored AI results, so
+    they are not paid again.
   - A page left `reading` during a retry goes back to `retry_queued`; the job
     stays `retrying_page`.
   - **Recovery limit.** Each recovery of a `preparing`, `surveying` or `transcribing` job

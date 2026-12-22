@@ -39,6 +39,8 @@ stateDiagram-v2
 - **A failed page doesn't fail the job.** It becomes a page-level issue in
   review with a "retry this page" action. Only the failed page is sent again;
   every other page reuses its stored result.
+- `surveying` is a first look at one page. If it fails, the sheet is read
+  without it.
 - `transcribing` covers reading the pages and assembling the score. Rule
   checks are not a job state: they run whenever the review is loaded.
 - The job fails if the PDF can't be prepared, if every page fails, or on an

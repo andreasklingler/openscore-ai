@@ -46,7 +46,7 @@ logger = logging.getLogger(__name__)
 
 # The running states whose jobs crash recovery restarts. Restarting a `surveying` or
 # `transcribing` job prepares its pages again and takes the survey and the readings from the
-# stored AI results, so the re-run is free.
+# stored AI results, so what was answered before the crash is not paid again.
 RECOVERED_JOB_STATES = frozenset({JobState.PREPARING, JobState.SURVEYING, JobState.TRANSCRIBING})
 
 
@@ -272,7 +272,7 @@ class JobWorker:
         without one.
         """
         job = self._load_job(job_id)
-        survey_key = self._sheet_survey_step.survey_key_of_sheet(
+        survey_key = self._sheet_survey_step.survey_sheet_and_return_key(
             job=job, pages=self._load_sheet_pages(job_id)
         )
         with self._session_factory() as session:
