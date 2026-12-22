@@ -4,8 +4,8 @@ from uuid import UUID
 import pytest
 
 from app.core.config import ModelPrice
-from app.domain.ai_usage import JobAiUsage, ModelTokenUsage
-from app.domain.jobs import Job, JobId, JobState
+from app.domain.jobs.ai_usage import JobAiUsage, ModelTokenUsage
+from app.domain.jobs.job import Job, JobId, JobState
 from app.services.job_ai_usage import job_ai_usage
 from app.services.job_service import JobWithPages
 

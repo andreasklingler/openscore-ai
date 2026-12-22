@@ -1,6 +1,6 @@
-from app.domain.content_hash import ContentHash
-from app.domain.layout import PageLayout
-from app.domain.stored_transcriptions import TranscriptionCacheKey
+from app.domain.jobs.content_hash import ContentHash
+from app.domain.jobs.stored_transcriptions import TranscriptionCacheKey
+from app.domain.sheet.layout import PageLayout
 from app.llm.client import LlmProvider, ReasoningEffort
 from app.llm.transcription.page_layout_hint import voiced_layout_hint_hash
 from app.llm.transcription.settings import TranscriptionSettings

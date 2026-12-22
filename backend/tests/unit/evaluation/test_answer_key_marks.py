@@ -4,9 +4,9 @@ from dataclasses import replace
 
 import pytest
 
+from app.domain.comparison.score_comparison import compare_scores, compared_score_from_score
 from app.domain.score.directions import DirectionPlace, Dynamic, DynamicMark
 from app.domain.score.score import Score
-from app.domain.score_comparison import compare_scores, compared_score_from_score
 from app.evaluation.answer_key import compared_score_from_answer_key
 from app.exporters.music21_export import musicxml_from_score
 from tests.sample_scores import score_with_a_short_middle_measure

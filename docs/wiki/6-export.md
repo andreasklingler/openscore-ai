@@ -23,7 +23,7 @@ Smaller decisions live next to them: [tie_marks.py](../../backend/app/exporters/
 [signatures_for_export.py](../../backend/app/exporters/signatures_for_export.py),
 [part_staves.py](../../backend/app/exporters/part_staves.py),
 [title_credits.py](../../backend/app/exporters/title_credits.py). File names:
-[`export_file_name`](../../backend/app/domain/export_files.py).
+[`export_file_name`](../../backend/app/domain/jobs/export_files.py).
 
 The review screen uses the same MusicXML writer through
 `GET /api/v1/jobs/{id}/score.musicxml`, for any score version.

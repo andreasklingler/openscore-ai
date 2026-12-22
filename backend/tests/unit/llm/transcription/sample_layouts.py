@@ -1,7 +1,7 @@
 """Page layouts for tests of the layout hint, the prompt and the stored-result key."""
 
-from app.domain.layout import PageLayout, StaffLayout, SystemLayout
 from app.domain.score.provenance import BoundingBox
+from app.domain.sheet.layout import PageLayout, StaffLayout, SystemLayout
 
 STAFF_HEIGHT = 0.02
 STAFF_DISTANCE = 0.04

@@ -10,9 +10,9 @@ from app.api.jobs import JobListResponse, JobResponse
 from app.api.reading_choice import SurveyResponse
 from app.core.config import AppSettings
 from app.domain.errors import ErrorCode
-from app.domain.jobs import JobId, JobState
-from app.domain.layout import PageLayout
+from app.domain.jobs.job import JobId, JobState
 from app.domain.score.voice_type import VoiceType
+from app.domain.sheet.layout import PageLayout
 from app.main import create_app
 from app.storage.job_repository import JobRepository
 from app.storage.page_repository import PageKey, PageRepository

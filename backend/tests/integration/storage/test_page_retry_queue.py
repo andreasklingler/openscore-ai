@@ -3,7 +3,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from sqlalchemy.orm import Session
 
-from app.domain.jobs import (
+from app.domain.jobs.job import (
     MAXIMUM_PAGE_RETRY_RECOVERIES,
     JobFailureReason,
     JobPageNotFoundError,

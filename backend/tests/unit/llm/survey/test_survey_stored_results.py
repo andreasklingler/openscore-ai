@@ -2,7 +2,7 @@ from dataclasses import replace
 
 import pytest
 
-from app.domain.content_hash import ContentHash
+from app.domain.jobs.content_hash import ContentHash
 from app.llm.call_provenance import LlmCallProvenance
 from app.llm.client import LlmProvider, PromptVersion
 from app.llm.errors import InvalidLlmOutputError, StoredResultMismatchError

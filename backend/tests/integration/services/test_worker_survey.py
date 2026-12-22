@@ -10,12 +10,12 @@ from PIL import Image
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import AppSettings
-from app.domain.jobs import Job, JobState, PageStatus
-from app.domain.layout import PageLayout
-from app.domain.pages import PageMetadata
-from app.domain.reading_choice import PerformerChoice, ReadingChoice, ReadingStaffChoice
+from app.domain.jobs.job import Job, JobState, PageStatus
 from app.domain.review.rule_checks.settings import RuleCheckSettings
 from app.domain.score.voice_type import VoiceType
+from app.domain.sheet.layout import PageLayout
+from app.domain.sheet.pages import PageMetadata
+from app.domain.sheet.reading_choice import PerformerChoice, ReadingChoice, ReadingStaffChoice
 from app.llm.client import LlmResponse, LlmTokenUsage
 from app.llm.errors import LlmRefusalError
 from app.services.review_service import ReviewCheckSettings, ReviewService

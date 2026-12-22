@@ -24,14 +24,14 @@ flowchart TD
     group[page_layout_from_staves<br/>imaging/page_layout.py]
     bars[find_staff_bar_lines<br/>imaging/bar_lines.py]
     braces[find_brace_groups<br/>imaging/braces.py]
-    layout[/PageLayout<br/>domain/layout.py/]
+    layout[/PageLayout<br/>domain/sheet/layout.py/]
 
     image --> analyze --> group --> layout
     group -- each staff --> bars --> group
     group -- each system --> braces --> group
 ```
 
-- `domain/layout.py`: the typed layout, boxes relative to the page like
+- `domain/sheet/layout.py`: the typed layout, boxes relative to the page like
   `BoundingBox`.
   - `PageLayout`: `systems`, numbered 1, 2, ... from the top; empty when the
     page has no staff (no usable layout). `staff_counts` gives the staff count
@@ -188,7 +188,7 @@ shape; photos come in [v6](../roadmap/v6-photos-and-ai-review.md).
 
 ## Part assignment
 
-A `PartAssignment` (`domain/part_assignment.py`, pure) says which part each
+A `PartAssignment` (`domain/parts/part_assignment.py`, pure) says which part each
 staff of the sheet belongs to: the parts (id and name), one `StaffAssignment`
 per staff (its `position` and the `voices`, each naming a part), the skipped
 and guessed staves, and why the sheet survey does not name the parts, if it
@@ -197,7 +197,7 @@ does not. How it is decided is described below.
 ### Mapping per system (v3)
 
 Used since the [v3](../roadmap/v3-shared-staves.md) switch (package 72).
-`staff_mapping_from_readings` (`domain/staff_mapping.py`, pure) maps each
+`staff_mapping_from_readings` (`domain/parts/staff_mapping.py`, pure) maps each
 system's staves to the **lines** of the score, one line per staff the sheet
 has, in score order. It takes one `StaffReading` per staff of the sheet.
 
@@ -206,7 +206,7 @@ has, in score order. It takes one `StaffReading` per staff of the sheet.
   out is skipped. A staff goes where, in this order of weight, the printed
   label names the same singers, the clef matches the line's last printed
   clef, the brace matches, and the previous system also showed the line.
-- Labels are compared by the singers they name (`domain/part_labels.py`):
+- Labels are compared by the singers they name (`domain/parts/part_labels.py`):
   `S.` and `Sopran` are the same, `S. A.`, `S/A` and `SA` name two. A number
   that is not printed fits any (`S.` fits `Sopran 1`). Staves
   whose labels name different singers never share a line. Other text can
@@ -221,7 +221,7 @@ has, in score order. It takes one `StaffReading` per staff of the sheet.
 
 ### Parts from the lines (v3)
 
-`part_assignment_from_mapping` (`domain/voice_assignment.py`, pure) turns the
+`part_assignment_from_mapping` (`domain/parts/voice_assignment.py`, pure) turns the
 lines into a `PartAssignment`. It is stored with the job.
 
 - **Keyboard groups** first: the groups the user chose, then braced lines
@@ -236,14 +236,14 @@ lines into a `PartAssignment`. It is stored with the job.
   chose a joint part, which keeps voices 1 and 2 and names both (`S/A`).
 - **Ids and names.** `Pk` is the k-th part in score order. A part is named by
   the printed singer or label, else `Part k`.
-- `StaffLayoutChoice` (`domain/staff_layout_choice.py`) holds the user's
+- `StaffLayoutChoice` (`domain/parts/staff_layout_choice.py`) holds the user's
   choice per staff of the first system. Skipped staves are listed in
   `skipped_positions` and get no part; guessed staves in `guessed_positions`.
 - Each `AssignedVoice` holds the voice number read on the staff, the part,
   the part's staff and the voice number in the part.
 
 **After a page retry** (`extended_part_assignment`,
-`domain/part_assignment_extension.py`) every staff read before keeps its parts, as
+`domain/parts/part_assignment_extension.py`) every staff read before keeps its parts, as
 stored at the first reading, so ids stay. A staff of the retried page takes the
 parts of an earlier staff on the same line, unless its system already uses them;
 otherwise it gets new parts,
@@ -258,7 +258,7 @@ layout and finds stored AI results by it.
 
 ```mermaid
 flowchart LR
-    layout[/PageLayout<br/>domain/layout.py/]
+    layout[/PageLayout<br/>domain/sheet/layout.py/]
     repository[PageRepository<br/>storage/page_repository.py]
     stored[/StoredPageLayout<br/>storage/stored_page_layout.py/]
     row[(pages row<br/>page_layout_json)]

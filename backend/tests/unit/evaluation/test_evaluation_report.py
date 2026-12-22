@@ -4,10 +4,10 @@ from datetime import UTC, datetime
 import pytest
 
 from app.core.config import ModelPrice
-from app.domain.jobs import JobFailureReason
-from app.domain.mark_comparison import MarkCategory, MarkCounts
-from app.domain.part_mapping_comparison import ComparedSystem, PartMappingComparison
-from app.domain.score_comparison import EventCounts, PartComparison, ScoreComparison
+from app.domain.comparison.mark_comparison import MarkCategory, MarkCounts
+from app.domain.comparison.part_mapping_comparison import ComparedSystem, PartMappingComparison
+from app.domain.comparison.score_comparison import EventCounts, PartComparison, ScoreComparison
+from app.domain.jobs.job import JobFailureReason
 from app.evaluation.evaluation_report import (
     EvaluationRunInfo,
     MarkReport,

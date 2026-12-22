@@ -20,7 +20,7 @@ from dataclasses import dataclass
 import numpy as np
 from numpy.typing import NDArray
 
-from app.domain.layout import FIRST_NUMBER, BraceGroup
+from app.domain.sheet.layout import FIRST_NUMBER, BraceGroup
 from app.imaging.page_pixels import InkMask
 from app.imaging.staff_geometry import PlacedStaff, line_rows_at, staff_space_between
 from app.imaging.staff_lines import LINES_PER_STAFF

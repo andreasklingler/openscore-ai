@@ -4,7 +4,7 @@ import pytest
 from PIL import Image
 
 from app.core.config import AppSettings
-from app.domain.uploads import PdfPageTooLargeError, PdfUnreadableError
+from app.domain.jobs.uploads import PdfPageTooLargeError, PdfUnreadableError
 from app.services.page_preparation import count_pdf_pages, crop_white_margins, page_images_from_pdf
 from tests.sample_pdfs import (
     INK_BOX_HEIGHT_PIXELS,

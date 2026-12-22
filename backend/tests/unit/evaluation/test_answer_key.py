@@ -2,8 +2,7 @@ from fractions import Fraction
 
 import pytest
 
-from app.domain.score.pitch import Pitch, Step
-from app.domain.score_comparison import (
+from app.domain.comparison.score_comparison import (
     ComparedEvent,
     ComparedEventKind,
     ComparedPart,
@@ -11,6 +10,7 @@ from app.domain.score_comparison import (
     ComparedVoiceInMeasure,
     ComparedVoiceLine,
 )
+from app.domain.score.pitch import Pitch, Step
 from app.evaluation.answer_key import InvalidAnswerKeyError, compared_score_from_answer_key
 
 THREE_FOUR_ATTRIBUTES = """

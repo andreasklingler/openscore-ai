@@ -11,14 +11,14 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
-from app.domain.measure_columns import (
+from app.domain.assembly.measure_columns import (
     MeasureColumn,
     measure_id_in_column,
     padded_page_measure,
 )
-from app.domain.pages import PageMeasure, PageStaff, PageSystem
 from app.domain.score.element_id import ElementId, element_id_from_text
 from app.domain.score.provenance import FIRST_SYSTEM_NUMBER, BoundingBox, bounding_box_around
+from app.domain.sheet.pages import PageMeasure, PageStaff, PageSystem
 from app.llm.output_model import printed_text_or_none
 from app.llm.transcription.output_schema import PrintedMeasureOutput
 from app.llm.transcription.page_conversion import (

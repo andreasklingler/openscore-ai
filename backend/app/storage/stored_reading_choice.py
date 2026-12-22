@@ -6,12 +6,12 @@ The JSON carries its own `format_version`, which follows the same rules as the s
 
 from typing import Final, Literal
 
-from app.domain.pages import PageMetadata
-from app.domain.reading_choice import PerformerChoice, ReadingChoice, ReadingStaffChoice
+from app.domain.parts.staff_layout_choice import StaffSharing
 from app.domain.score.instrument import Instrument
 from app.domain.score.voice_type import VoiceType
-from app.domain.sheet_survey import LyricsLanguage
-from app.domain.staff_layout_choice import StaffSharing
+from app.domain.sheet.pages import PageMetadata
+from app.domain.sheet.reading_choice import PerformerChoice, ReadingChoice, ReadingStaffChoice
+from app.domain.sheet.sheet_survey import LyricsLanguage
 from app.storage.stored_score import StoredModel
 
 CURRENT_READING_CHOICE_FORMAT_VERSION: Final = 1

@@ -6,7 +6,7 @@ import pytest
 from PIL import ImageDraw
 
 from app.core.config import AppSettings, ModelPrice
-from app.domain.jobs import JobFailureReason
+from app.domain.jobs.job import JobFailureReason
 from app.evaluation.evaluation_report import EvaluationReport, report_table_text
 from app.evaluation.run_evaluation import (
     OVERRIDDEN_SETTINGS,

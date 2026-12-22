@@ -15,7 +15,6 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import assert_never
 
-from app.domain.pages import PageMeasure
 from app.domain.score.duration import Duration
 from app.domain.score.element_id import ElementId
 from app.domain.score.events import Event, Note, Rest
@@ -34,6 +33,7 @@ from app.domain.score.signatures import (
     StaffClef,
     TimeSignature,
 )
+from app.domain.sheet.pages import PageMeasure
 from app.llm.transcription.output_schema import (
     PITCH_TEXT_PATTERN,
     AlternativeOutput,

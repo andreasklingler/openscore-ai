@@ -4,7 +4,7 @@ from uuid import UUID
 import pytest
 from sqlalchemy.orm import Session
 
-from app.domain.jobs import JobFailureReason, JobId, JobNotFoundError, JobState
+from app.domain.jobs.job import JobFailureReason, JobId, JobNotFoundError, JobState
 from app.domain.validation import InvalidDomainValueError
 from app.storage.job_repository import JobRepository, NewJob
 

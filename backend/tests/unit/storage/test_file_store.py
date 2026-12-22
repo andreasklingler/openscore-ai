@@ -2,8 +2,8 @@ from pathlib import Path
 
 import pytest
 
-from app.domain.content_hash import content_hash_of_bytes
 from app.domain.errors import ErrorCode
+from app.domain.jobs.content_hash import content_hash_of_bytes
 from app.storage.file_store import FileStore, StoredFileMissingError
 
 PDF_BYTES = b"%PDF-1.7 test upload"

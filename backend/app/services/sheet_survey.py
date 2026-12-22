@@ -9,9 +9,9 @@ from dataclasses import dataclass
 
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.domain.content_hash import content_hash_of_bytes
-from app.domain.sheet_survey import SheetSurvey
-from app.domain.stored_surveys import SurveyAlreadyStoredError, SurveyCacheKey
+from app.domain.jobs.content_hash import content_hash_of_bytes
+from app.domain.jobs.stored_surveys import SurveyAlreadyStoredError, SurveyCacheKey
+from app.domain.sheet.sheet_survey import SheetSurvey
 from app.llm.call_provenance import LlmCallProvenance
 from app.llm.client import LlmClient
 from app.llm.stage_call import StageAnswer

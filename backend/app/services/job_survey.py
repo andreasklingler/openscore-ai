@@ -4,8 +4,8 @@ import logging
 
 from sqlalchemy.orm import Session
 
-from app.domain.jobs import JobId
-from app.domain.sheet_survey import SheetSurvey
+from app.domain.jobs.job import JobId
+from app.domain.sheet.sheet_survey import SheetSurvey
 from app.llm.errors import InvalidLlmOutputError
 from app.llm.survey.stored_results import survey_answer_from_record
 from app.llm.survey.survey_conversion import sheet_survey_from_output

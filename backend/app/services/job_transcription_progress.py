@@ -10,9 +10,9 @@ from typing import assert_never
 
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.domain.ai_usage import ModelTokenUsage
-from app.domain.jobs import Job, JobId, PageStatus
-from app.domain.pages import FailedPage
+from app.domain.jobs.ai_usage import ModelTokenUsage
+from app.domain.jobs.job import Job, JobId, PageStatus
+from app.domain.sheet.pages import FailedPage
 from app.llm.client import LlmTokenUsage
 from app.llm.sheet_budget import InMemorySheetBudget
 from app.services.sheet_arrangement import ReadSheetPage

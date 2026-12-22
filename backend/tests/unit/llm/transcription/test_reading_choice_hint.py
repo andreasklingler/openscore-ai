@@ -1,5 +1,5 @@
-from app.domain.pages import PageMetadata
-from app.domain.reading_choice import PerformerChoice, ReadingChoice, ReadingStaffChoice
+from app.domain.sheet.pages import PageMetadata
+from app.domain.sheet.reading_choice import PerformerChoice, ReadingChoice, ReadingStaffChoice
 from app.llm.transcription.page_layout_hint import page_hint, voiced_layout_hint_hash
 from app.llm.transcription.reading_choice_hint import reading_choice_hint
 from app.llm.transcription.voiced_request import voiced_instructions

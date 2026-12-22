@@ -1,4 +1,4 @@
-from app.domain.jobs import UPLOAD_FILE_NAME_MAX_LENGTH
+from app.domain.jobs.job import UPLOAD_FILE_NAME_MAX_LENGTH
 from app.services.job_service import FALLBACK_UPLOAD_FILE_NAME, display_file_name
 
 

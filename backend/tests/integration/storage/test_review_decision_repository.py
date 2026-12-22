@@ -1,13 +1,13 @@
 import pytest
 from sqlalchemy.orm import Session
 
-from app.domain.jobs import JobId
+from app.domain.jobs.job import JobId
+from app.domain.jobs.score_versions import ScoreVersion, ScoreVersionConflictError
 from app.domain.review.decisions import DecisionKind
 from app.domain.review.edits import RemoveTie
 from app.domain.review.issue_id import IssueId
 from app.domain.review.recorded_decisions import RecordedDecision
 from app.domain.score.element_id import ElementId
-from app.domain.score_versions import ScoreVersion, ScoreVersionConflictError
 from app.storage.job_repository import JobRepository, NewJob
 from app.storage.review_decision_repository import ReviewDecisionRepository
 

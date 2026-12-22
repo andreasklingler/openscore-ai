@@ -24,7 +24,7 @@ reads; [step 4](4-assembly.md) turns the read pages into the score.
   Two identical page images are never read at the same time, so the second one uses the stored answer.
 - [`JobPageProgress`](../../backend/app/services/job_transcription_progress.py) stores each
   page's status, which the start page shows.
-- A page that cannot be read becomes a [`FailedPage`](../../backend/app/domain/pages.py) with a
+- A page that cannot be read becomes a [`FailedPage`](../../backend/app/domain/sheet/pages.py) with a
   reason ([`page_failure_reason_for_error`](../../backend/app/services/sheet_transcription.py)).
   The other pages go on.
 

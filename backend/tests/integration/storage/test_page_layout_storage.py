@@ -2,8 +2,8 @@ import pytest
 from sqlalchemy import event
 from sqlalchemy.orm import ORMExecuteState, Session
 
-from app.domain.jobs import JobPageNotFoundError, PageFailureReason
-from app.domain.layout import PageLayout
+from app.domain.jobs.job import JobPageNotFoundError, PageFailureReason
+from app.domain.sheet.layout import PageLayout
 from app.storage.job_repository import JobRepository, NewJob
 from app.storage.page_repository import PageKey, PageRepository, PreparedPage
 from tests.sample_page_layouts import smallest_page_layout_with_bar_line

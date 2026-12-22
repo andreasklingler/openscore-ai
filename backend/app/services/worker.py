@@ -21,10 +21,10 @@ from typing import assert_never
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import AppSettings
-from app.domain.content_hash import ContentHash
-from app.domain.jobs import Job, JobFailureReason, JobId, JobPage, JobState
-from app.domain.part_assignment import SurveyNotice
-from app.domain.uploads import PdfUnreadableError
+from app.domain.jobs.content_hash import ContentHash
+from app.domain.jobs.job import Job, JobFailureReason, JobId, JobPage, JobState
+from app.domain.jobs.uploads import PdfUnreadableError
+from app.domain.parts.part_assignment import SurveyNotice
 from app.llm.client import LlmClient
 from app.llm.transcription.settings import transcription_settings_from_app_settings
 from app.services.job_survey import load_sheet_knowledge
