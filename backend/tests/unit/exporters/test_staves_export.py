@@ -29,6 +29,7 @@ from tests.unit.exporters.score_builders import (
     WHOLE,
     measure_of,
     note_of,
+    tied_note_of,
 )
 
 PIANO_AT_100 = MidiSettings(tempo_in_quarter_notes_per_minute=100, general_midi_program=0)
@@ -99,6 +100,14 @@ def _pitch_names(measure: ReadBackMeasure) -> list[list[str]]:
     return [pitch_names for pitch_names in pitch_names_per_voice if pitch_names]
 
 
+def _voice_and_staff_pairs(measure: ElementTree.Element) -> list[tuple[str, str]]:
+    pairs = {
+        (note.findtext("voice", default=""), note.findtext("staff", default=""))
+        for note in measure.findall("note")
+    }
+    return sorted(pairs)
+
+
 def test_part_with_two_staves_is_written_as_one_part_with_a_staff_per_note() -> None:
     musicxml = musicxml_from_score(_piano_score())
 
@@ -143,12 +152,10 @@ def test_voice_numbers_are_unique_within_a_measure_across_staves() -> None:
     musicxml = musicxml_from_score(_piano_score())
 
     root = ElementTree.fromstring(musicxml)  # noqa: S314 - our own exporter's output
-    for measure in root.iter("measure"):
-        voices_and_staves = {
-            (note.findtext("voice"), note.findtext("staff")) for note in measure.findall("note")
-        }
-        voice_numbers = [voice_number for voice_number, _staff in voices_and_staves]
-        assert len(voice_numbers) == len(set(voice_numbers))
+    first_measure, second_measure = root.findall("part/measure")
+    assert _voice_and_staff_pairs(first_measure) == [("1", "1"), ("2", "1"), ("3", "2")]
+    # The empty upper staff holds a hidden rest, so the lower voice is numbered after it.
+    assert _voice_and_staff_pairs(second_measure) == [("1", "1"), ("2", "2")]
 
 
 def test_organ_part_has_three_staves_and_a_following_part_keeps_one() -> None:
@@ -176,35 +183,36 @@ def test_organ_part_has_three_staves_and_a_following_part_keeps_one() -> None:
     assert [name.text for name in root.iter("part-name")] == ["Organ", "Alto"]
     organ_element, alto_element = root.findall("part")
     assert organ_element.findtext("measure/attributes/staves") == "3"
+    clef_signs = [clef.findtext("sign") for clef in organ_element.iter("clef")]
+    assert clef_signs == ["G", "F", "F"]
+    staff_by_note_id = {
+        note.get("id"): note.findtext("staff") for note in organ_element.iter("note")
+    }
+    assert staff_by_note_id["P1-pg1-m1-v1-e1"] == "1"
+    assert staff_by_note_id["P1-pg1-m1-v2-e1"] == "3"
     assert alto_element.find("measure/attributes/staves") is None
 
 
+def _soprano_and_alto_measure(*, index: int, soprano_note: Note) -> Measure:
+    """One measure of a shared staff: the soprano's whole note over two alto half notes."""
+    element_id_start = f"P1-pg1-m{index + 1}-v2"
+    alto_notes = (
+        _note(element_id=f"{element_id_start}-e1", pitch=C4, duration=HALF),
+        _note(element_id=f"{element_id_start}-e2", pitch=D4, duration=HALF),
+    )
+    voices = (
+        _voice(voice_number=1, staff_number=1, notes=(soprano_note,)),
+        _voice(voice_number=2, staff_number=1, notes=alto_notes),
+    )
+    return _measure(index=index, voices=voices)
+
+
 def test_two_voices_on_one_staff_keep_their_ties_over_the_bar_line() -> None:
-    measures = tuple(
-        _measure(
-            index=index,
-            voices=(
-                _voice(
-                    voice_number=1,
-                    staff_number=1,
-                    notes=(
-                        replace(
-                            _note(element_id=f"P1-pg1-m{index + 1}-v1-e1", pitch=G4),
-                            tied_to_next=index == 0,
-                        ),
-                    ),
-                ),
-                _voice(
-                    voice_number=2,
-                    staff_number=1,
-                    notes=(
-                        _note(element_id=f"P1-pg1-m{index + 1}-v2-e1", pitch=C4, duration=HALF),
-                        _note(element_id=f"P1-pg1-m{index + 1}-v2-e2", pitch=D4, duration=HALF),
-                    ),
-                ),
-            ),
-        )
-        for index in (0, 1)
+    tied_soprano_note = tied_note_of(element_id="P1-pg1-m1-v1-e1", pitch=G4, duration=WHOLE)
+    last_soprano_note = _note(element_id="P1-pg1-m2-v1-e1", pitch=G4)
+    measures = (
+        _soprano_and_alto_measure(index=0, soprano_note=tied_soprano_note),
+        _soprano_and_alto_measure(index=1, soprano_note=last_soprano_note),
     )
     part = Part(element_id=element_id_from_text("P1"), name="S/A", measures=measures)
     score = Score(parts=(part,))

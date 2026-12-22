@@ -81,19 +81,6 @@ _MUSIC21_TYPE_BY_NOTE_VALUE: dict[NoteValue, str] = {
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class _StaffToWrite:
-    """One staff of a part.
-
-    Attributes:
-        part: The part the staff belongs to.
-        staff_number: The staff within the part, counted from 1.
-    """
-
-    part: Part
-    staff_number: int
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
 class _MeasureToWrite:
     """One measure of a staff with what writing it needs from the rest of its part.
 
@@ -206,18 +193,16 @@ def _insert_notation_part(*, music21_score: music21_stream.Score, part: Part) ->
     """
     staff_numbers = staff_numbers_of_part(part)
     if len(staff_numbers) == 1:
-        only_staff = _StaffToWrite(part=part, staff_number=staff_numbers[0])
         music21_part = music21_stream.Part()
         music21_part.id = part.element_id
-        _fill_notation_staff(music21_staff=music21_part, staff_to_write=only_staff)
+        _fill_notation_staff(music21_staff=music21_part, part=part, staff_number=staff_numbers[0])
         music21_score.insert(0, music21_part)
         return
     music21_staves: list[music21_stream.PartStaff] = []
     for staff_number in staff_numbers:
         music21_staff = music21_stream.PartStaff()
         music21_staff.id = f"{part.element_id}-staff{staff_number}"
-        staff_to_write = _StaffToWrite(part=part, staff_number=staff_number)
-        _fill_notation_staff(music21_staff=music21_staff, staff_to_write=staff_to_write)
+        _fill_notation_staff(music21_staff=music21_staff, part=part, staff_number=staff_number)
         music21_score.insert(0, music21_staff)
         music21_staves.append(music21_staff)
     brace = music21_layout.StaffGroup(music21_staves, symbol="brace", barTogether=True)
@@ -225,10 +210,8 @@ def _insert_notation_part(*, music21_score: music21_stream.Score, part: Part) ->
 
 
 def _fill_notation_staff(
-    *, music21_staff: music21_stream.Part, staff_to_write: _StaffToWrite
+    *, music21_staff: music21_stream.Part, part: Part, staff_number: int
 ) -> None:
-    part = staff_to_write.part
-    staff_number = staff_to_write.staff_number
     music21_staff.partName = part.name
     instrument_sound = _instrument_sound(part.instrument)
     # A part names its instrument once, on its top staff.
