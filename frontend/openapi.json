@@ -752,6 +752,17 @@
         "additionalProperties": false,
         "description": "The user's answer for one staff.",
         "properties": {
+          "is_joined_to_staff_above": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Joined To Staff Above"
+          },
           "is_skipped": {
             "default": false,
             "title": "Is Skipped",
@@ -922,6 +933,10 @@
             "title": "Confidence",
             "type": "number"
           },
+          "is_joined_to_staff_above": {
+            "title": "Is Joined To Staff Above",
+            "type": "boolean"
+          },
           "performers": {
             "items": {
               "$ref": "#/components/schemas/SurveyPerformerResponse"
@@ -949,7 +964,8 @@
           "staff_number",
           "printed_label",
           "performers",
-          "confidence"
+          "confidence",
+          "is_joined_to_staff_above"
         ],
         "title": "SurveyStaffResponse",
         "type": "object"

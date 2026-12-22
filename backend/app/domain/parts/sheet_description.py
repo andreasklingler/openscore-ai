@@ -10,6 +10,7 @@ without I/O.
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
+from itertools import pairwise
 
 from app.domain.assembly.part_assembly import PartIdentity
 from app.domain.parts.first_system import (
@@ -20,6 +21,7 @@ from app.domain.parts.first_system import (
 from app.domain.parts.part_assignment import PartAssignment, SurveyNotice
 from app.domain.parts.staff_layout_choice import StaffChoice, StaffLayoutChoice, StaffSharing
 from app.domain.score.instrument import Instrument
+from app.domain.score.instrument_names import instrument_from_label
 from app.domain.score.score import Score
 from app.domain.score.voice_type import VoiceLineType
 from app.domain.sheet.pages import PageMetadata
@@ -29,6 +31,13 @@ from app.domain.sheet.sheet_survey import SheetSurvey, SurveyPerformer, SurveySt
 # One player plays everything on their staff, also where the survey lists the instrument twice.
 SINGLE_PLAYER_INSTRUMENTS = frozenset(
     {Instrument.PIANO, Instrument.HARPSICHORD, Instrument.ORGAN, Instrument.HARP, Instrument.GUITAR}
+)
+
+
+# One player reads several staves of these, so braced staves of one of them are one part.
+# Other braced pairs, such as Violin I and II, are separate players.
+GRAND_STAFF_INSTRUMENTS = frozenset(
+    {Instrument.PIANO, Instrument.HARPSICHORD, Instrument.ORGAN, Instrument.HARP}
 )
 
 
@@ -58,11 +67,20 @@ def description_from_survey(*, survey: SheetSurvey) -> SheetDescription:
     chosen split would also keep the staff out of its keyboard part. Other staves are left
     to the reading. Staff numbers the sheet's first system lacks are ignored by part assignment.
     """
+    joined_staff_numbers = staff_numbers_joined_to_staff_above(survey=survey)
+    group_numbers = _group_numbers(
+        staff_numbers=[staff.staff_number for staff in survey.staves],
+        joined_staff_numbers=joined_staff_numbers,
+    )
     layout_choice = StaffLayoutChoice(
         staves=tuple(
-            StaffChoice(staff_number=staff.staff_number, sharing=StaffSharing.SPLIT)
+            StaffChoice(
+                staff_number=staff.staff_number,
+                sharing=StaffSharing.SPLIT if _is_shared_by_two(staff) else None,
+                keyboard_group=group_numbers.get(staff.staff_number),
+            )
             for staff in survey.staves
-            if _is_shared_by_two(staff)
+            if _is_shared_by_two(staff) or staff.staff_number in group_numbers
         )
     )
     return SheetDescription(
@@ -78,14 +96,39 @@ def description_from_survey(*, survey: SheetSurvey) -> SheetDescription:
     )
 
 
+def staff_numbers_joined_to_staff_above(*, survey: SheetSurvey) -> frozenset[int]:
+    """The staves the survey shows to be one instrument with the staff above them.
+
+    Both are in one brace group, and what their performers and printed labels name is one
+    instrument a single player reads on several staves, such as a piano or an organ with its
+    pedal staff. A staff that nothing names goes with the other one.
+    """
+    return frozenset(
+        below.staff_number
+        for above, below in pairwise(survey.staves)
+        if below.brace_group is not None
+        and above.brace_group == below.brace_group
+        and _is_one_grand_staff_instrument(above=above, below=below)
+    )
+
+
 def description_from_reading_choice(*, choice: ReadingChoice) -> SheetDescription:
     """Take the staves and metadata exactly as the user confirmed them."""
+    group_numbers = _group_numbers(
+        staff_numbers=[staff.staff_number for staff in choice.staves],
+        joined_staff_numbers=frozenset(
+            staff.staff_number for staff in choice.staves if staff.is_joined_to_staff_above
+        ),
+    )
     layout_choice = StaffLayoutChoice(
         staves=tuple(
             StaffChoice(
                 staff_number=staff.staff_number,
                 sharing=_sharing_of(staff),
                 is_skipped=staff.is_skipped,
+                keyboard_group=group_numbers.get(staff.staff_number),
+                is_kept_apart=staff.is_joined_to_staff_above is False
+                and staff.staff_number not in group_numbers,
             )
             for staff in choice.staves
         )
@@ -156,6 +199,40 @@ def score_with_description_metadata(*, score: Score, description: SheetDescripti
         title=metadata.title or score.title,
         composer=metadata.composer or score.composer,
         date_text=metadata.date_text or score.date_text,
+    )
+
+
+def _group_numbers(
+    *, staff_numbers: Sequence[int], joined_staff_numbers: frozenset[int]
+) -> dict[int, int]:
+    """Number each run of joined staves; a staff joined to none has no number."""
+    group_numbers: dict[int, int] = {}
+    for above, below in pairwise(staff_numbers):
+        if below in joined_staff_numbers:
+            group_number = group_numbers.setdefault(above, len(set(group_numbers.values())) + 1)
+            group_numbers[below] = group_number
+    return group_numbers
+
+
+def _is_one_grand_staff_instrument(*, above: SurveyStaff, below: SurveyStaff) -> bool:
+    if not (_is_one_player_or_alone(above) and _is_one_player_or_alone(below)):
+        return False
+    performers = (*above.performers, *below.performers)
+    if any(performer.voice_type is not None for performer in performers):
+        return False
+    named = {performer.instrument for performer in performers} | {
+        instrument_from_label(staff.printed_label)
+        for staff in (above, below)
+        if staff.printed_label is not None
+    }
+    named -= {None, Instrument.OTHER}
+    return len(named) == 1 and named <= GRAND_STAFF_INSTRUMENTS
+
+
+def _is_one_player_or_alone(staff: SurveyStaff) -> bool:
+    """Whether the staff holds one performer, or one player's instrument listed twice."""
+    return len(staff.performers) == 1 or _is_one_player(
+        [performer.instrument for performer in staff.performers]
     )
 
 
