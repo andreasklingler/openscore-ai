@@ -46,7 +46,9 @@ flowchart TD
     so any image size works). Page issues outline the whole page; score issues
     highlight nothing;
   - in the rendered score, by element id; measure issues highlight the whole
-    measure.
+    measure. In a score with several parts, only the notes and rests of the
+    part's bar are highlighted (listed in `highlight_element_ids`), because
+    Verovio draws one measure across all parts.
 - The suggestion is shown in words ("Change to F#4, quarter"). An issue with
   other fixes has one "Instead: ..." button for each; `A` accepts the
   suggested one.
@@ -237,9 +239,7 @@ flowchart TD
   Until the user decides on it, the notes and rests of the corrected voice are
   orange in the drawn score (the selected issue stays magenta) and in the PDF.
   The review state lists them in `corrected_element_ids`; measure ids are of no
-  use here, because Verovio draws one measure across all parts. For the same
-  reason a measure issue in a score with several parts lists the notes and rests
-  to highlight in `highlight_element_ids`.
+  use here, because Verovio draws one measure across all parts.
 - If a page is still failed, the screen warns that it will be missing from
   the export, and asks to confirm.
 - After finishing, decisions and retries answer 409; the job is exported from
