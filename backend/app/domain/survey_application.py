@@ -18,6 +18,7 @@ from app.domain.part_assignment import (
     SurveyNotice,
 )
 from app.domain.score.element_id import ElementId
+from app.domain.score.instrument import Instrument
 from app.domain.score.score import Score
 from app.domain.sheet_survey import SheetSurvey, SurveyPerformer, SurveyStaff
 from app.domain.staff_layout_choice import StaffChoice, StaffLayoutChoice, StaffSharing
@@ -28,15 +29,25 @@ PERFORMERS_ON_A_SHARED_STAFF = 2
 def layout_choice_from_survey(*, survey: SheetSurvey) -> StaffLayoutChoice:
     """Split every staff the survey names two performers for into two parts.
 
-    Staff numbers the sheet's first system lacks are ignored by part assignment.
+    Two performers on one instrument, such as a piano, do not split their staff: a chosen
+    split would also keep the staff out of its keyboard part. Staff numbers the sheet's first
+    system lacks are ignored by part assignment.
     """
     return StaffLayoutChoice(
         staves=tuple(
             StaffChoice(staff_number=staff.staff_number, sharing=StaffSharing.SPLIT)
             for staff in survey.staves
-            if len(staff.performers) == PERFORMERS_ON_A_SHARED_STAFF
+            if _is_shared_by_two(staff)
         )
     )
+
+
+def _is_shared_by_two(staff: SurveyStaff) -> bool:
+    """Whether two performers who make two parts share the staff."""
+    if len(staff.performers) != PERFORMERS_ON_A_SHARED_STAFF:
+        return False
+    upper, lower = staff.performers
+    return upper.instrument is None or upper.instrument is not lower.instrument
 
 
 def survey_fits_assignment(*, survey: SheetSurvey, part_assignment: PartAssignment) -> bool:
@@ -113,10 +124,16 @@ def _performers_by_part(
 def _performers_of_part(
     *, part_id: ElementId, assignment: StaffAssignment, staff: SurveyStaff
 ) -> tuple[SurveyPerformer, ...]:
-    """The performers of one part on one staff."""
+    """The performers of one part on one staff.
+
+    None for a split staff the survey names only one performer for: that would give both
+    parts the same name and voice.
+    """
     is_shared_with_another_part = len({voice.part_id for voice in assignment.voices}) > 1
-    if not is_shared_with_another_part or len(staff.performers) < PERFORMERS_ON_A_SHARED_STAFF:
+    if not is_shared_with_another_part:
         return staff.performers
+    if len(staff.performers) < PERFORMERS_ON_A_SHARED_STAFF:
+        return ()
     read_voice_number = next(
         voice.read_voice_number for voice in assignment.voices if voice.part_id == part_id
     )
@@ -140,20 +157,24 @@ def _performer_name(performer: SurveyPerformer) -> str | None:
     """`Soprano` or `Piano`; None when the survey does not say who it is."""
     if performer.voice_type is not None:
         return performer.voice_type.value.capitalize()
-    if performer.instrument is not None and performer.instrument.value != "other":
+    if performer.instrument is not None and performer.instrument is not Instrument.OTHER:
         return performer.instrument.value.replace("_", " ").capitalize()
     return None
 
 
 def _numbered_where_names_repeat(parts: Sequence[PartIdentity]) -> tuple[PartIdentity, ...]:
-    """Tell parts of one name apart: `Soprano 1`, `Soprano 2`."""
+    """Tell parts of one name apart: `Soprano 1`, `Soprano 2`, skipping names already taken."""
     name_counts = Counter(part.name for part in parts)
-    numbers_used: Counter[str] = Counter()
+    taken_names = {part.name for part in parts}
     numbered_parts: list[PartIdentity] = []
     for part in parts:
         if name_counts[part.name] == 1:
             numbered_parts.append(part)
             continue
-        numbers_used[part.name] += 1
-        numbered_parts.append(replace(part, name=f"{part.name} {numbers_used[part.name]}"))
+        number = 1
+        while f"{part.name} {number}" in taken_names:
+            number += 1
+        numbered_name = f"{part.name} {number}"
+        taken_names.add(numbered_name)
+        numbered_parts.append(replace(part, name=numbered_name))
     return tuple(numbered_parts)

@@ -2,7 +2,7 @@ from dataclasses import replace
 
 import pytest
 
-from app.domain.part_assignment import PartAssignment, StaffPosition
+from app.domain.part_assignment import PartAssignment, StaffPosition, SurveyNotice
 from app.domain.part_assignment_extension import extended_part_assignment
 from app.domain.score.signatures import Clef
 from app.domain.staff_mapping import staff_mapping_from_readings
@@ -138,3 +138,16 @@ def test_a_retried_page_never_gives_two_parts_the_same_name() -> None:
 
     names = [part.name for part in extended.parts]
     assert len(names) == len(set(names))
+
+
+def test_the_survey_notice_stays_after_a_retry() -> None:
+    first_assignment = replace(
+        assignment_of(reading(page=1, staff=1)), survey_notice=SurveyNotice.NO_SURVEY
+    )
+
+    extended = extended_part_assignment(
+        first_assignment=first_assignment,
+        readings=[reading(page=1, staff=1), reading(page=2, staff=1)],
+    )
+
+    assert extended.survey_notice is SurveyNotice.NO_SURVEY

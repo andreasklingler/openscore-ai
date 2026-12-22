@@ -143,3 +143,30 @@ def test_voice_type_and_notice_are_stored() -> None:
     stored_json = stored_json_from_part_assignment(assignment)
 
     assert part_assignment_from_stored_json(stored_json) == assignment
+
+
+def test_a_split_staff_with_one_surveyed_performer_keeps_its_parts() -> None:
+    survey = survey_of((SOPRANO,))
+
+    named = part_assignment_with_survey(part_assignment=assignment_of((1, 2)), survey=survey)
+
+    assert names(named) == ["Part 1", "Part 2"]
+    assert [part.voice_type for part in named.parts] == [None, None]
+
+
+def test_two_performers_on_one_instrument_do_not_split_the_staff() -> None:
+    choice = layout_choice_from_survey(survey=survey_of((PIANO, PIANO)))
+
+    assert choice.staves == ()
+
+
+def test_numbering_skips_a_name_that_is_already_taken() -> None:
+    assignment = assignment_of((1,), (2,))
+    third_part = PartIdentity(element_id=ElementId("P3"), name="Soprano 1")
+    assignment = replace(assignment, parts=(*assignment.parts, third_part))
+
+    named = part_assignment_with_survey(
+        part_assignment=assignment, survey=survey_of((SOPRANO,), (SOPRANO,))
+    )
+
+    assert names(named) == ["Soprano 2", "Soprano 3", "Soprano 1"]
