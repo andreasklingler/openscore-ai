@@ -9,6 +9,7 @@ export const JOB_STATUS_TONES: Record<JobState, JobStatusTone> = {
   uploaded: 'progress',
   preparing: 'progress',
   surveying: 'progress',
+  awaiting_choice: 'waiting_for_user',
   transcribing: 'progress',
   retrying_page: 'progress',
   ready_for_review: 'waiting_for_user',

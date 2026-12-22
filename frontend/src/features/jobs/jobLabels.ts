@@ -11,6 +11,7 @@ export const JOB_STATE_LABELS: Record<JobState, string> = {
   uploaded: 'Waiting to start',
   preparing: 'Preparing pages',
   surveying: 'Looking at the sheet',
+  awaiting_choice: 'Waiting for you to check the parts',
   transcribing: 'Reading pages',
   ready_for_review: 'Ready for review',
   retrying_page: 'Retrying a page',

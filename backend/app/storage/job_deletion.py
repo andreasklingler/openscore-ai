@@ -19,12 +19,19 @@ from app.storage.tables import (
     JobAiUsageRow,
     JobRow,
     PageRow,
+    ReadingChoiceRow,
     ReviewDecisionRow,
     ScoreVersionRow,
 )
 
 # Every table with rows that belong to one job. A test fails if a new table is missing here.
-JOB_DATA_ROW_TYPES = (PageRow, ScoreVersionRow, ReviewDecisionRow, JobAiUsageRow)
+JOB_DATA_ROW_TYPES = (
+    PageRow,
+    ScoreVersionRow,
+    ReviewDecisionRow,
+    JobAiUsageRow,
+    ReadingChoiceRow,
+)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

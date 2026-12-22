@@ -1,4 +1,4 @@
-"""Load the sheet survey a job refers to, to apply it when the score is assembled."""
+"""Load what is known about a job's sheet before its pages: its survey and reading choice."""
 
 import logging
 
@@ -9,10 +9,20 @@ from app.domain.sheet_survey import SheetSurvey
 from app.llm.errors import InvalidLlmOutputError
 from app.llm.survey.stored_results import survey_answer_from_record
 from app.llm.survey.survey_conversion import sheet_survey_from_output
+from app.services.sheet_arrangement import SheetKnowledge
 from app.storage.job_repository import JobRepository
+from app.storage.reading_choice_repository import ReadingChoiceRepository
 from app.storage.stored_survey_repository import StoredSurveyRepository
 
 logger = logging.getLogger(__name__)
+
+
+def load_sheet_knowledge(*, session: Session, job_id: JobId) -> SheetKnowledge:
+    """Return the job's survey and confirmed choice, as far as it has them."""
+    return SheetKnowledge(
+        survey=load_job_survey(session=session, job_id=job_id),
+        choice=ReadingChoiceRepository(session=session).find_choice(job_id),
+    )
 
 
 def load_job_survey(*, session: Session, job_id: JobId) -> SheetSurvey | None:

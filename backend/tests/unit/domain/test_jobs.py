@@ -58,6 +58,7 @@ def test_job_state_values_are_the_stored_names_from_the_spec() -> None:
         "uploaded",
         "preparing",
         "surveying",
+        "awaiting_choice",
         "transcribing",
         "ready_for_review",
         "retrying_page",

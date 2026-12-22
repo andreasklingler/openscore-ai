@@ -32,16 +32,20 @@ from app.domain.part_assignment import PartAssignment
 from app.domain.part_assignment_extension import extended_part_assignment
 from app.domain.review.replay import replay_accepted_decisions
 from app.domain.score.score import Score
-from app.domain.survey_application import score_with_survey_metadata
 from app.domain.validation import InvalidDomainValueError
 from app.domain.voice_assembly import assemble_score_from_voiced_pages
 from app.llm.transcription.settings import (
     TranscriptionSettings,
     transcription_settings_from_app_settings,
 )
-from app.services.job_survey import load_job_survey
+from app.services.job_survey import load_sheet_knowledge
 from app.services.job_transcription_progress import ModelTokenLimit, PageRetryTokenBudget
-from app.services.sheet_arrangement import ReadSheetPage, converted_pages, staff_readings_of_pages
+from app.services.sheet_arrangement import (
+    ReadSheetPage,
+    converted_pages,
+    score_with_known_metadata,
+    staff_readings_of_pages,
+)
 from app.services.sheet_transcription import (
     IgnorePageProgress,
     SheetTranscriptionRequest,
@@ -168,7 +172,7 @@ class PageRetryRunner:
         """
         with self._session_factory() as session:
             first_assignment = JobRepository(session=session).get_part_assignment(page.job_id)
-            survey = load_job_survey(session=session, job_id=page.job_id)
+            knowledge = load_sheet_knowledge(session=session, job_id=page.job_id)
         if first_assignment is None:
             message = f"job {page.job_id} has no stored part assignment"
             raise InvalidDomainValueError(message)
@@ -179,8 +183,7 @@ class PageRetryRunner:
             pages=converted_pages(pages=pages, part_assignment=part_assignment),
             part_assignment=part_assignment,
         )
-        if survey is not None:
-            score = score_with_survey_metadata(score=score, survey=survey)
+        score = score_with_known_metadata(score=score, knowledge=knowledge)
         return _RetriedSheet(score=score, part_assignment=part_assignment)
 
     def _load_other_pages(self, *, page: PageKey, settings: TranscriptionSettings) -> _OtherPages:

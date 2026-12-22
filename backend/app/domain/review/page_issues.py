@@ -25,6 +25,10 @@ SURVEY_NOTICE_MESSAGES = {
         "The first look at the sheet found another number of staves than the reading, so its "
         "part names are not used. Check the parts."
     ),
+    SurveyNotice.CHOICE_STAFF_COUNT_DIFFERS: (
+        "The reading found another number of staves than you confirmed, so your part names and "
+        "skipped staves are not used. Check the parts."
+    ),
 }
 
 
