@@ -150,6 +150,37 @@ def test_brace_places_the_staff_of_a_short_system() -> None:
     assert mapping.guessed_positions == frozenset()
 
 
+@pytest.mark.parametrize(
+    ("first_labels", "later_labels", "lines"),
+    [
+        (["S.", "A."], ["T.", "B."], [[(1, 1)], [(1, 2)], [(2, 1)], [(2, 2)]]),
+        (["T.", "B."], ["S.", "A."], [[(2, 1)], [(2, 2)], [(1, 1)], [(1, 2)]]),
+    ],
+)
+def test_system_with_only_new_singers_is_ordered_by_voice(
+    first_labels: list[str], later_labels: list[str], lines: list[list[tuple[int, int]]]
+) -> None:
+    readings = [*_system(1, labels=first_labels), *_system(2, labels=later_labels)]
+
+    mapping = staff_mapping_from_readings(readings)
+
+    assert _places_of_lines(mapping) == lines
+    assert mapping.guessed_positions == frozenset()
+
+
+def test_unreadable_label_of_an_earlier_system_does_not_hide_a_voice_label() -> None:
+    readings = [
+        *_system(1, labels=["Aft"], clefs=[Clef.BASS]),
+        *_system(2, labels=["S.", "A."]),
+        *_system(3, labels=["S.", "T."]),
+    ]
+
+    mapping = staff_mapping_from_readings(readings)
+
+    assert (3, 2) not in _places_of_lines(mapping)[1]
+    assert [(3, 2)] in _places_of_lines(mapping)
+
+
 def test_text_that_names_no_singer_does_not_open_a_new_line() -> None:
     readings = [*_system(1, labels=["Sopran", "Alt"]), *_system(2, labels=["Sopr", "Aft"])]
 

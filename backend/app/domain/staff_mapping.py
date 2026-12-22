@@ -14,6 +14,7 @@ from itertools import groupby
 from app.domain.part_assignment import StaffPosition
 from app.domain.part_labels import ComparableLabel, LabelMatch, comparable_label, label_match
 from app.domain.score.signatures import Clef
+from app.domain.score.voice_type import VoiceType
 from app.domain.staff_readings import StaffReading
 from app.domain.validation import require_not_empty, require_unique
 
@@ -74,12 +75,14 @@ class _Line:
 
     @property
     def label(self) -> ComparableLabel | None:
-        """The label of the first labelled staff in reading order."""
-        for staff in sorted(self.staves, key=_reading_order):
-            label = _label_of(staff)
-            if label is not None:
-                return label
-        return None
+        """The first label in reading order that names singers, or else the first label."""
+        labels = [
+            label
+            for staff in sorted(self.staves, key=_reading_order)
+            if (label := _label_of(staff)) is not None
+        ]
+        labels_with_singers = [label for label in labels if label.singers]
+        return next(iter(labels_with_singers or labels), None)
 
     @property
     def is_braced(self) -> bool:
@@ -297,7 +300,10 @@ def _place_system(system: _SystemToPlace) -> _Placement:
         opens_a_second_line = line_index is None and _has_line_for_singers_of(
             system=system, staff=system.staves[staff_index]
         )
-        if place_count > 1 or opens_a_second_line:
+        has_no_place_to_go_by = all(index is None for index in line_indexes) and (
+            _voice_rank(_label_of(system.staves[staff_index])) is None
+        )
+        if place_count > 1 or opens_a_second_line or has_no_place_to_go_by:
             guessed_staff_indexes.add(staff_index)
     return _Placement(
         line_indexes=line_indexes, guessed_staff_indexes=frozenset(guessed_staff_indexes)
@@ -340,6 +346,28 @@ def _topmost_alignment(
     return tuple(line_indexes)
 
 
+def _voice_rank(label: ComparableLabel | None) -> int | None:
+    """The place of a label's highest voice in the order soprano, alto, tenor, bass."""
+    if label is None or not label.singers:
+        return None
+    voice_order = list(VoiceType)
+    return min(voice_order.index(singer.voice_type) for singer in label.singers)
+
+
+def _index_by_voice_order(*, lines: tuple[_Line, ...], staff: StaffReading) -> int:
+    """Where a new line goes when its system shows none of the lines: before the first line
+    of a lower voice, or at the bottom when the labels don't tell.
+    """
+    staff_rank = _voice_rank(_label_of(staff))
+    if staff_rank is None:
+        return len(lines)
+    for line_index, line in enumerate(lines):
+        line_rank = _voice_rank(line.label)
+        if line_rank is not None and line_rank > staff_rank:
+            return line_index
+    return len(lines)
+
+
 def _lines_with_system(*, system: _SystemToPlace, placement: _Placement) -> tuple[_Line, ...]:
     """Add the placed staves to their lines and give every other staff a new line.
 
@@ -348,7 +376,10 @@ def _lines_with_system(*, system: _SystemToPlace, placement: _Placement) -> tupl
     """
     lines = list(system.lines)
     next_key = max(line.key for line in lines) + 1
-    insert_index = next((index for index in placement.line_indexes if index is not None), 0)
+    insert_index = next(
+        (index for index in placement.line_indexes if index is not None),
+        _index_by_voice_order(lines=system.lines, staff=system.staves[0]),
+    )
     inserted_count = 0
     for staff, line_index in zip(system.staves, placement.line_indexes, strict=True):
         if line_index is None:
