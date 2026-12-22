@@ -6,7 +6,7 @@ import type { ReviewIssueResponse } from '../../api/apiClient.ts'
  */
 export function describeIssueLocation(issue: ReviewIssueResponse): string {
   const location = describePageAndMeasure(issue)
-  if (issue.part_label === undefined || issue.part_label === null) {
+  if (issue.part_label === null) {
     return location
   }
   return `${issue.part_label} · ${location}`

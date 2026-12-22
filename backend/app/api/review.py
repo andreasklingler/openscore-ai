@@ -81,7 +81,7 @@ class ReviewIssueResponse(BaseModel):
     page_number: int | None
     measure_index: int | None
     message: str
-    part_label: str | None = None
+    part_label: str | None
     """The part and voice the issue is about, such as `Alto` or `S/A voice 2`."""
     box: BoxResponse | None
     suggested_action: SuggestedActionKind | None

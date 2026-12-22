@@ -10,7 +10,7 @@ from app.domain.review.issues import ReviewIssue
 from app.domain.review.rule_checks.measure_duration import duration_issue_target
 from app.domain.score.element_id import ElementId
 from app.domain.score.events import notes_and_rests_of_event
-from app.domain.score.measure import Voice
+from app.domain.score.measure import Measure, Voice
 from app.domain.score.score import Part, Score
 
 
@@ -60,17 +60,27 @@ def _find_target(*, issue: ReviewIssue, target_id: ElementId, score: Score) -> _
         for measure in part.measures:
             if measure.element_id == target_id:
                 voice_number = None if duration_target is None else duration_target.voice_number
-                voice = next(
-                    (voice for voice in measure.voices if voice.voice_number == voice_number),
-                    None,
+                return _Target(
+                    part=part, voice=_voice_numbered(measure=measure, voice_number=voice_number)
                 )
+            voice = _voice_holding(measure=measure, element_id=target_id)
+            if voice is not None:
                 return _Target(part=part, voice=voice)
-            for voice in measure.voices:
-                element_ids = (
-                    element.element_id
-                    for event in voice.events
-                    for element in notes_and_rests_of_event(event)
-                )
-                if target_id in element_ids:
-                    return _Target(part=part, voice=voice)
+    return None
+
+
+def _voice_numbered(*, measure: Measure, voice_number: int | None) -> Voice | None:
+    return next((voice for voice in measure.voices if voice.voice_number == voice_number), None)
+
+
+def _voice_holding(*, measure: Measure, element_id: ElementId) -> Voice | None:
+    """The voice of the measure with the note or rest of this id."""
+    for voice in measure.voices:
+        element_ids = (
+            element.element_id
+            for event in voice.events
+            for element in notes_and_rests_of_event(event)
+        )
+        if element_id in element_ids:
+            return voice
     return None
