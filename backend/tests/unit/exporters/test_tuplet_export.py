@@ -8,6 +8,7 @@ from tests.unit.exporters.score_builders import (
     C4,
     D4,
     E4,
+    HALF,
     measure_of,
     note_of,
     rest_of,
@@ -25,6 +26,7 @@ def test_a_triplet_is_written_with_its_ratio_and_bracket() -> None:
         rest_of(element_id="P1-pg1-m1-v1-e2", duration=TRIPLET_EIGHTH),
         note_of(element_id="P1-pg1-m1-v1-e3", pitch=E4, duration=TRIPLET_EIGHTH),
         note_of(element_id="P1-pg1-m1-v1-e4", pitch=D4),
+        note_of(element_id="P1-pg1-m1-v1-e5", pitch=D4, duration=HALF),
     )
 
     musicxml = musicxml_from_score(score_of((measure_of(index=0, events=events),)))
@@ -38,5 +40,5 @@ def test_a_triplet_is_written_with_its_ratio_and_bracket() -> None:
         )
         for note in notes
     ]
-    assert ratios == [("3", "2"), ("3", "2"), ("3", "2"), (None, None)]
+    assert ratios == [("3", "2"), ("3", "2"), ("3", "2"), (None, None), (None, None)]
     assert [tuplet.get("type") for tuplet in root.iter("tuplet")] == ["start", "stop"]
