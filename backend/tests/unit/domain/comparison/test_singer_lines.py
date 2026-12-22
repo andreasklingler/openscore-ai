@@ -175,3 +175,16 @@ def test_a_short_divisi_of_one_singer_does_not_split_their_part() -> None:
         pair = compared_scores_per_singer(transcribed=split, answer_key=answer_key)
 
         assert [part.name for part in pair.answer_key.parts] == [name, "Alto"]
+
+
+def test_a_divisi_part_named_after_one_singer_stays_whole_beside_an_extra_part() -> None:
+    split = _score(
+        _single_voice_part(name="Soprano", is_split_half=True),
+        _single_voice_part(name="Alto", is_split_half=True),
+        _single_voice_part(name="Extra"),
+    )
+    answer_key = _score(_mostly_unison_part(name="Soprano"), _single_voice_part(name="Alto"))
+
+    pair = compared_scores_per_singer(transcribed=split, answer_key=answer_key)
+
+    assert [part.name for part in pair.answer_key.parts] == ["Soprano", "Alto"]

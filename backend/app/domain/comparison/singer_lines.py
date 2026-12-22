@@ -146,7 +146,8 @@ def _stands_for_both_halves(*, transcribed: _SideWalk, answer_key: _SideWalk) ->
     """Whether the next answer-key part holds both singers of the staff we split.
 
     A part of one singer with a short divisi also has two voices. It is named after that singer,
-    or the answer key has as many parts left as we do, one for each of ours.
+    or the answer key has as many parts left as we do, one for each of ours. This is a guess
+    where a name names no singer and one side is missing a part.
     """
     theirs = answer_key.remaining[0]
     return (
