@@ -112,7 +112,7 @@ export interface paths {
         };
         /**
          * Export Job
-         * @description Download the job's last score version as MusicXML or MIDI.
+         * @description Download the job's last score version as MusicXML, MIDI or PDF.
          *
          *     Answers 409 `job_state_conflict` unless the job is `reviewed`.
          */
@@ -329,7 +329,7 @@ export interface components {
          * @description A file format a reviewed job can be downloaded in.
          * @enum {string}
          */
-        ExportFormat: "musicxml" | "midi";
+        ExportFormat: "musicxml" | "midi" | "pdf";
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -819,6 +819,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    "application/pdf": unknown;
                     "application/vnd.recordare.musicxml+xml": unknown;
                     "audio/midi": unknown;
                 };

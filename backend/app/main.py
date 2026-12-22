@@ -68,7 +68,7 @@ class AppServices:
     Attributes:
         job_service: Uploads and job status.
         review_service: Review state, page images and the score as MusicXML.
-        export_service: Reviewed jobs as MusicXML and MIDI downloads.
+        export_service: Reviewed jobs as MusicXML, MIDI and PDF downloads.
         reading_choice_service: The confirm step before a sheet is read.
     """
 
