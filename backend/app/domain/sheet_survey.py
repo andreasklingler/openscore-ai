@@ -143,7 +143,7 @@ class SurveyFeatures:
     has_dynamics: bool
     has_two_voices_on_a_staff: bool
     has_chords: bool
-    lyrics_language: LyricsLanguage | None = None
+    lyrics_language: LyricsLanguage | None
 
     def __post_init__(self) -> None:
         """Check that a lyrics language comes with lyrics."""

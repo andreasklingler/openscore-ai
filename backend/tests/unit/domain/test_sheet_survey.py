@@ -16,7 +16,11 @@ from app.domain.validation import InvalidDomainValueError
 
 UNKNOWN_PERFORMER = SurveyPerformer(performer_kind=PerformerKind.UNKNOWN)
 NO_FEATURES = SurveyFeatures(
-    has_lyrics=False, has_dynamics=False, has_two_voices_on_a_staff=False, has_chords=False
+    has_lyrics=False,
+    has_dynamics=False,
+    has_two_voices_on_a_staff=False,
+    has_chords=False,
+    lyrics_language=None,
 )
 
 

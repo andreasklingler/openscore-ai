@@ -172,7 +172,7 @@ The fields per staff are explained in
 - **Lyrics language.** `lyrics_language` (`german`, `latin`, `english`, `italian`,
   `french`, `other`) is the language most of the words are in, or none without
   lyrics or when it can't be told. A language named for a page without lyrics is
-  dropped. The user corrects it in the confirm step; reading lyrics
+  dropped. The confirm step will let the user correct it; reading lyrics
   ([v4](../roadmap/v4-text-and-expression.md)) will use it.
 - **Metadata** uses `PageMetadata`, like a page that was read. Blank text counts
   as not printed.

@@ -150,7 +150,11 @@ def test_features_are_converted() -> None:
     survey = sheet_survey_from_output(output=output)
 
     assert survey.features == SurveyFeatures(
-        has_lyrics=True, has_dynamics=False, has_two_voices_on_a_staff=True, has_chords=False
+        has_lyrics=True,
+        has_dynamics=False,
+        has_two_voices_on_a_staff=True,
+        has_chords=False,
+        lyrics_language=None,
     )
 
 

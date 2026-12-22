@@ -81,14 +81,14 @@ flowchart TD
   it sees (lyrics, dynamics, two voices per staff, chords) and the language of the lyrics
   (Andreas, 2026-12-22).
 - **The survey call follows the LLM rules** like transcription: its own
-  versioned prompt (`llm/prompts/survey/v1.md`), settings
+  versioned prompt (`llm/prompts/survey/v2.md`), settings
   `OPENSCORE_SURVEY_MODEL`, `_REASONING_EFFORT`, `_MAX_OUTPUT_TOKENS`,
   `_TIMEOUT_SECONDS` and a few more (see the
   [survey module](../modules/survey.md#settings)), a stored result under its own cache key (image hash,
   provider, model, temperature, prompt and schema version, reasoning effort), recorded
   provenance, and its tokens count toward the job's `SheetBudget`.
 - **Confirm.** A confirm screen, opened from the job once the survey has
-  run, shows metadata (editable) and the staff list (rename performers, change
+  run, shows metadata and lyrics language (editable) and the staff list (rename performers, change
   voice or instrument, mark as "skip", split or join a shared staff). **The job need not wait:** at upload the user
   ticks whether to check the parts first. Without the tick, reading
   starts at once with the suggestion. With it, the job waits in a new
@@ -232,7 +232,7 @@ are expected to save less (5 to 15%), which is measured in v4.
 | Survey from the AI | `SheetSurveyOutput` | Pydantic (boundary) |
 | Survey | `SheetSurvey` (metadata, `SurveyStaff`s with their `SurveyPerformer`s, features) | dataclass |
 | User's choice | `ReadingChoiceRequest` | Pydantic (API input) |
-| Choice | `ReadingChoice` (per staff: performer names, voice or instrument, skip, split or joint; preset from v4; edited metadata) | dataclass |
+| Choice | `ReadingChoice` (per staff: performer names, voice or instrument, skip, split or joint; preset from v4; edited metadata and lyrics language) | dataclass |
 
 Conversions: `sheet_survey_from_output`, `reading_choice_from_request`,
 `score_metadata_from_survey`, `score_parts_and_metadata_from_choice`, and `reading_scope_from_choice`, which the
