@@ -1,4 +1,6 @@
-"""Write a `Score` as MusicXML or MIDI with music21. The only module that imports music21.
+"""Write a `Score` as MusicXML or MIDI with music21.
+
+Only this module and `music21_marks.py` import music21.
 
 The public functions take our types and return bytes, so no music21 object leaves this module.
 Calls into music21 pass offsets and items by position: its parameter names (`offsetOrItemOrList`,
@@ -44,13 +46,26 @@ from app.domain.score.instrument import Instrument
 from app.domain.score.measure import Measure
 from app.domain.score.pitch import Pitch
 from app.domain.score.score import Part, Score
-from app.domain.score.signatures import FIRST_STAFF_NUMBER, Clef
-from app.domain.score.views.effective_signatures import effective_signatures
+from app.domain.score.signatures import FIRST_STAFF_NUMBER
+from app.domain.score.views.effective_signatures import (
+    effective_signatures,
+    signatures_after_measure,
+)
 from app.exporters.element_id_check import require_element_ids_written_once
 from app.exporters.instrument_sounds import INSTRUMENT_SOUNDS, InstrumentSound
 from app.exporters.midi_settings import MidiSettings
 from app.exporters.midi_tracks import MidiTrack, channel_of_track, midi_tracks_of_part
-from app.exporters.part_staves import staff_numbers_of_part, voices_on_staff
+from app.exporters.music21_marks import (
+    add_articulations,
+    add_spanners,
+    insert_directions,
+    music21_clef_of,
+)
+from app.exporters.part_staves import (
+    directions_on_staff,
+    staff_numbers_of_part,
+    voices_on_staff,
+)
 from app.exporters.signatures_for_export import (
     SignaturesForExport,
     signature_changes,
@@ -91,6 +106,7 @@ class _MeasureToWrite:
     Attributes:
         measure: The measure itself.
         staff_number: The staff being written; only its voices are written.
+        part_staff_numbers: All staves of the part.
         signatures: The signatures in force at the measure, defaults filled in.
         signatures_before: The signatures in force at the measure before, or None at the first
             measure of the part.
@@ -99,6 +115,7 @@ class _MeasureToWrite:
 
     measure: Measure
     staff_number: int
+    part_staff_numbers: tuple[int, ...]
     signatures: SignaturesForExport
     signatures_before: SignaturesForExport | None
     tie_marks: Mapping[ElementId, TieMark]
@@ -224,6 +241,7 @@ def _insert_notation_part(*, music21_score: music21_stream.Score, part: Part) ->
         music21_part = music21_stream.Part()
         music21_part.id = part.element_id
         _fill_notation_staff(music21_staff=music21_part, part=part, staff_number=staff_numbers[0])
+        add_spanners(music21_staves=(music21_part,), spanners=part.spanners)
         music21_score.insert(0, music21_part)
         return
     music21_staves: list[music21_stream.PartStaff] = []
@@ -233,6 +251,7 @@ def _insert_notation_part(*, music21_score: music21_stream.Score, part: Part) ->
         _fill_notation_staff(music21_staff=music21_staff, part=part, staff_number=staff_number)
         music21_score.insert(0, music21_staff)
         music21_staves.append(music21_staff)
+    add_spanners(music21_staves=music21_staves, spanners=part.spanners)
     brace = music21_layout.StaffGroup(music21_staves, symbol="brace", barTogether=True)
     music21_score.insert(0, brace)
 
@@ -254,12 +273,17 @@ def _fill_notation_staff(
         measure_to_write = _MeasureToWrite(
             measure=measure,
             staff_number=staff_number,
+            part_staff_numbers=staff_numbers_of_part(part),
             signatures=signatures,
             signatures_before=signatures_before,
             tie_marks=tie_marks,
         )
         music21_staff.append(_notation_measure(measure_to_write))
-        signatures_before = signatures
+        # A clef change inside the measure is written there, not again at the next measure.
+        signatures_before = signatures_for_export(
+            signatures_after_measure(signatures=signatures_in_force, measure=measure),
+            staff_number=staff_number,
+        )
 
 
 def _notation_instrument(
@@ -288,6 +312,12 @@ def _notation_measure(measure_to_write: _MeasureToWrite) -> music21_stream.Measu
         music21_measure.id = measure.element_id
     for signature_object in _signature_objects_to_write(measure_to_write):
         music21_measure.append(signature_object)
+    staff_directions = directions_on_staff(
+        directions=measure.directions,
+        staff_number=measure_to_write.staff_number,
+        part_staff_numbers=measure_to_write.part_staff_numbers,
+    )
+    insert_directions(music21_measure=music21_measure, directions=staff_directions)
     voices = voices_on_staff(measure=measure, staff_number=measure_to_write.staff_number)
     for voice in voices:
         music21_voice = music21_stream.Voice()
@@ -308,7 +338,7 @@ def _signature_objects_to_write(
     )
     objects: list[music21_clef.Clef | music21_key.KeySignature | music21_meter.TimeSignature] = []
     if changes.clef is not None:
-        objects.append(_music21_clef(changes.clef))
+        objects.append(music21_clef_of(changes.clef))
     if changes.key_signature is not None:
         objects.append(music21_key.KeySignature(changes.key_signature.fifths))
     if changes.time_signature is not None:
@@ -317,22 +347,6 @@ def _signature_objects_to_write(
             music21_meter.TimeSignature(f"{time_signature.beats}/{time_signature.beat_unit}")
         )
     return objects
-
-
-def _music21_clef(clef: Clef) -> music21_clef.Clef:
-    match clef:
-        case Clef.TREBLE:
-            return music21_clef.TrebleClef()
-        case Clef.BASS:
-            return music21_clef.BassClef()
-        case Clef.ALTO:
-            return music21_clef.AltoClef()
-        case Clef.TENOR:
-            return music21_clef.TenorClef()
-        case Clef.TREBLE_OCTAVE_DOWN:
-            return music21_clef.Treble8vbClef()
-        case _:
-            assert_never(clef)
 
 
 def _notation_event(
@@ -350,6 +364,12 @@ def _notation_event(
 
 
 def _notation_note(*, note: Note, tie_marks: Mapping[ElementId, TieMark]) -> music21_note.Note:
+    music21_note_object = _note_without_marks(note=note, tie_marks=tie_marks)
+    add_articulations(music21_element=music21_note_object, articulations=note.articulations)
+    return music21_note_object
+
+
+def _note_without_marks(*, note: Note, tie_marks: Mapping[ElementId, TieMark]) -> music21_note.Note:
     music21_note_object = music21_note.Note()
     music21_note_object.id = note.element_id
     music21_note_object.pitch = _music21_pitch(note.pitch)
@@ -361,10 +381,17 @@ def _notation_note(*, note: Note, tie_marks: Mapping[ElementId, TieMark]) -> mus
 
 
 def _notation_chord(*, chord: Chord, tie_marks: Mapping[ElementId, TieMark]) -> music21_chord.Chord:
-    """Each note keeps its own id and tie; music21 takes the chord's duration separately."""
-    music21_notes = [_notation_note(note=note, tie_marks=tie_marks) for note in chord.notes]
+    """Each note keeps its own id and tie; music21 takes the chord's duration separately.
+
+    The marks of all notes go on the chord, each once, as they are written on its stem.
+    """
+    music21_notes = [_note_without_marks(note=note, tie_marks=tie_marks) for note in chord.notes]
     music21_chord_object = music21_chord.Chord(music21_notes)
     music21_chord_object.duration = _music21_duration(chord.duration)
+    chord_articulations = tuple(
+        dict.fromkeys(articulation for note in chord.notes for articulation in note.articulations)
+    )
+    add_articulations(music21_element=music21_chord_object, articulations=chord_articulations)
     return music21_chord_object
 
 
@@ -428,4 +455,5 @@ def _playback_note(sounding_note: SoundingNote) -> music21_note.Note:
     music21_note_object = music21_note.Note()
     music21_note_object.pitch = _music21_pitch(sounding_note.pitch)
     music21_note_object.quarterLength = _quarter_length(sounding_note.length)
+    music21_note_object.volume.velocity = sounding_note.velocity
     return music21_note_object
