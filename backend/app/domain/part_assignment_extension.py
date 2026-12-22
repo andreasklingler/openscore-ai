@@ -149,6 +149,7 @@ class _Extension:
             ),
             skipped_positions=frozenset(self._skipped_positions),
             guessed_positions=frozenset(self._guessed_positions),
+            survey_notice=self._first_assignment.survey_notice,
         )
 
     def _is_known(self, position: StaffPosition) -> bool:

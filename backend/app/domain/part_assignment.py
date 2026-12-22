@@ -8,6 +8,7 @@ in docs/spec/modules/layout.md. Pure domain code without I/O.
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
+from enum import StrEnum
 
 from app.domain.assembly import PartIdentity
 from app.domain.pages import MultiStaffPage, PageSystem
@@ -144,6 +145,13 @@ class StaffCountMismatch:
         )
 
 
+class SurveyNotice(StrEnum):
+    """Why the sheet survey does not name the parts, to be told to the user."""
+
+    NO_SURVEY = "no_survey"
+    STAFF_COUNT_DIFFERS = "staff_count_differs"
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class PartAssignment:
     """The parts of a sheet and which staff belongs to which part.
@@ -155,6 +163,8 @@ class PartAssignment:
         staff_count_mismatches: One per page with an unexpected staff count, in page order.
         skipped_positions: Staves of parts the user skipped; they have no assignment (v3).
         guessed_positions: Staves whose part is only a guess (v3).
+        survey_notice: Why the parts are not named by the sheet survey; None when they are, or
+            no survey was asked for.
     """
 
     parts: tuple[PartIdentity, ...]
@@ -162,6 +172,7 @@ class PartAssignment:
     staff_count_mismatches: tuple[StaffCountMismatch, ...] = ()
     skipped_positions: frozenset[StaffPosition] = frozenset()
     guessed_positions: frozenset[StaffPosition] = frozenset()
+    survey_notice: SurveyNotice | None = None
 
     def __post_init__(self) -> None:
         """Check that parts and staves are listed once and staves name only known parts."""

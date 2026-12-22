@@ -13,10 +13,11 @@ from app.domain.part_assignment import (
     PartAssignment,
     StaffAssignment,
     StaffPosition,
+    SurveyNotice,
 )
 from app.domain.score.element_id import element_id_from_text
 from app.domain.score.instrument import Instrument
-from app.domain.score.voice_type import VoiceLineType
+from app.domain.score.voice_type import VoiceLineType, VoiceType
 from app.storage.stored_score import StoredModel, StoredVoiceLineType
 
 CURRENT_PART_ASSIGNMENT_FORMAT_VERSION: Final = 1
@@ -28,6 +29,7 @@ class StoredPartIdentity(StoredModel):
     element_id: str
     name: str
     instrument: Instrument | None
+    voice_type: VoiceType | None = None
     voice_line_types: tuple[StoredVoiceLineType, ...]
     shares_staff_with: str | None
 
@@ -64,6 +66,7 @@ class StoredPartAssignment(StoredModel):
     staff_assignments: tuple[StoredStaffAssignment, ...]
     skipped_positions: tuple[StoredStaffPosition, ...]
     guessed_positions: tuple[StoredStaffPosition, ...]
+    survey_notice: SurveyNotice | None = None
 
 
 def stored_json_from_part_assignment(part_assignment: PartAssignment) -> str:
@@ -80,6 +83,7 @@ def stored_json_from_part_assignment(part_assignment: PartAssignment) -> str:
         ),
         skipped_positions=_stored_positions(part_assignment.skipped_positions),
         guessed_positions=_stored_positions(part_assignment.guessed_positions),
+        survey_notice=part_assignment.survey_notice,
     )
     return stored.model_dump_json()
 
@@ -98,6 +102,7 @@ def part_assignment_from_stored_json(stored_json: str) -> PartAssignment:
         ),
         skipped_positions=frozenset(_position(p) for p in stored.skipped_positions),
         guessed_positions=frozenset(_position(p) for p in stored.guessed_positions),
+        survey_notice=stored.survey_notice,
     )
 
 
@@ -106,6 +111,7 @@ def _stored_part(part: PartIdentity) -> StoredPartIdentity:
         element_id=part.element_id,
         name=part.name,
         instrument=part.instrument,
+        voice_type=part.voice_type,
         voice_line_types=tuple(
             StoredVoiceLineType(
                 voice_number=line_type.voice_number,
@@ -123,6 +129,7 @@ def _part(stored: StoredPartIdentity) -> PartIdentity:
         element_id=element_id_from_text(stored.element_id),
         name=stored.name,
         instrument=stored.instrument,
+        voice_type=stored.voice_type,
         voice_line_types=tuple(
             VoiceLineType(voice_number=line.voice_number, voice_type=line.voice_type)
             for line in stored.voice_line_types

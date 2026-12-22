@@ -33,6 +33,13 @@ class StoredSurveyRepository:
             return None
         return _record_from_row(row)
 
+    def find_survey_by_key_text(self, survey_key: str) -> SurveyRecord | None:
+        """Return the record stored under this key text, as a job refers to it."""
+        row = self._session.get(StoredSurveyRow, survey_key)
+        if row is None:
+            return None
+        return _record_from_row(row)
+
     def save_survey(self, record: SurveyRecord) -> None:
         """Store a new answer under its key.
 

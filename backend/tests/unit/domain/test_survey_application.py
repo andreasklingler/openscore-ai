@@ -1,0 +1,188 @@
+"""What the sheet survey says about the parts and the metadata, applied to a sheet."""
+
+from dataclasses import replace
+
+from app.domain.assembly import PartIdentity
+from app.domain.pages import PageMetadata
+from app.domain.part_assignment import (
+    AssignedVoice,
+    PartAssignment,
+    StaffAssignment,
+    StaffPosition,
+    SurveyNotice,
+)
+from app.domain.score.element_id import ElementId
+from app.domain.score.instrument import Instrument
+from app.domain.score.voice_type import VoiceType
+from app.domain.sheet_survey import (
+    PerformerKind,
+    SheetSurvey,
+    SurveyFeatures,
+    SurveyPerformer,
+    SurveyStaff,
+)
+from app.domain.staff_layout_choice import StaffSharing
+from app.domain.survey_application import layout_choice_from_survey, part_assignment_with_survey
+from app.storage.stored_part_assignment import (
+    part_assignment_from_stored_json,
+    stored_json_from_part_assignment,
+)
+
+
+def voice(voice_type: VoiceType) -> SurveyPerformer:
+    return SurveyPerformer(performer_kind=PerformerKind.VOICE, voice_type=voice_type)
+
+
+PIANO = SurveyPerformer(performer_kind=PerformerKind.INSTRUMENT, instrument=Instrument.PIANO)
+HORN = SurveyPerformer(performer_kind=PerformerKind.INSTRUMENT, instrument=Instrument.HORN)
+SOPRANO = voice(VoiceType.SOPRANO)
+ALTO = voice(VoiceType.ALTO)
+TENOR = voice(VoiceType.TENOR)
+BASS = voice(VoiceType.BASS)
+
+
+def survey_of(*performers_per_staff: tuple[SurveyPerformer, ...]) -> SheetSurvey:
+    staves = tuple(
+        SurveyStaff(staff_number=number, performers=performers, confidence=0.5)
+        for number, performers in enumerate(performers_per_staff, start=1)
+    )
+    features = SurveyFeatures(
+        has_lyrics=False,
+        has_dynamics=False,
+        has_two_voices_on_a_staff=False,
+        has_chords=False,
+        lyrics_language=None,
+    )
+    return SheetSurvey(metadata=PageMetadata(), staves=staves, features=features)
+
+
+def assignment_of(*part_numbers_per_staff: tuple[int, ...]) -> PartAssignment:
+    """Parts named `Part k`; a staff with two numbers is split between those parts."""
+    part_count = max(number for numbers in part_numbers_per_staff for number in numbers)
+    parts = tuple(
+        PartIdentity(element_id=ElementId(f"P{number}"), name=f"Part {number}")
+        for number in range(1, part_count + 1)
+    )
+    staff_assignments = tuple(
+        StaffAssignment(
+            position=StaffPosition(page_number=1, system_number=1, staff_number=staff_number),
+            voices=tuple(
+                AssignedVoice(
+                    part_id=ElementId(f"P{part_number}"),
+                    staff_number_in_part=1,
+                    read_voice_number=read_voice,
+                    voice_number_in_part=1,
+                )
+                for read_voice, part_number in enumerate(numbers, start=1)
+            ),
+        )
+        for staff_number, numbers in enumerate(part_numbers_per_staff, start=1)
+    )
+    return PartAssignment(parts=parts, staff_assignments=staff_assignments)
+
+
+def names(part_assignment: PartAssignment) -> list[str]:
+    return [part.name for part in part_assignment.parts]
+
+
+def test_split_choir_staves_are_named_after_their_voices() -> None:
+    survey = survey_of((SOPRANO, ALTO), (TENOR, BASS))
+
+    named = part_assignment_with_survey(
+        part_assignment=assignment_of((1, 2), (3, 4)), survey=survey
+    )
+
+    assert names(named) == ["Soprano", "Alto", "Tenor", "Bass"]
+    assert [part.voice_type for part in named.parts] == [
+        VoiceType.SOPRANO,
+        VoiceType.ALTO,
+        VoiceType.TENOR,
+        VoiceType.BASS,
+    ]
+    assert named.survey_notice is None
+
+
+def test_parts_of_one_name_are_numbered_and_instruments_are_set() -> None:
+    survey = survey_of((SOPRANO,), (SOPRANO,), (PIANO,))
+
+    named = part_assignment_with_survey(
+        part_assignment=assignment_of((1,), (2,), (3,)), survey=survey
+    )
+
+    assert names(named) == ["Soprano 1", "Soprano 2", "Piano"]
+    assert named.parts[2].instrument is Instrument.PIANO
+
+
+def test_an_unknown_performer_leaves_the_part_as_it_is() -> None:
+    survey = survey_of((SurveyPerformer(performer_kind=PerformerKind.UNKNOWN),))
+
+    named = part_assignment_with_survey(part_assignment=assignment_of((1,)), survey=survey)
+
+    assert names(named) == ["Part 1"]
+
+
+def test_another_staff_count_keeps_the_parts_and_says_so() -> None:
+    survey = survey_of((SOPRANO,))
+
+    named = part_assignment_with_survey(part_assignment=assignment_of((1,), (2,)), survey=survey)
+
+    assert names(named) == ["Part 1", "Part 2"]
+    assert named.survey_notice is SurveyNotice.STAFF_COUNT_DIFFERS
+
+
+def test_only_staves_with_two_performers_are_split() -> None:
+    choice = layout_choice_from_survey(survey=survey_of((SOPRANO, ALTO), (PIANO,)))
+
+    assert [(c.staff_number, c.sharing) for c in choice.staves] == [(1, StaffSharing.SPLIT)]
+
+
+def test_voice_type_and_notice_are_stored() -> None:
+    survey = survey_of((SOPRANO,))
+    named = part_assignment_with_survey(part_assignment=assignment_of((1,)), survey=survey)
+    assignment = replace(named, survey_notice=SurveyNotice.NO_SURVEY)
+
+    stored_json = stored_json_from_part_assignment(assignment)
+
+    assert part_assignment_from_stored_json(stored_json) == assignment
+
+
+def test_a_split_staff_with_one_surveyed_performer_keeps_its_parts() -> None:
+    survey = survey_of((SOPRANO,))
+
+    named = part_assignment_with_survey(part_assignment=assignment_of((1, 2)), survey=survey)
+
+    assert names(named) == ["Part 1", "Part 2"]
+    assert [part.voice_type for part in named.parts] == [None, None]
+
+
+def test_two_performers_on_one_instrument_do_not_split_the_staff() -> None:
+    choice = layout_choice_from_survey(survey=survey_of((PIANO, PIANO)))
+
+    assert choice.staves == ()
+
+
+def test_numbering_skips_a_name_that_is_already_taken() -> None:
+    assignment = assignment_of((1,), (2,))
+    third_part = PartIdentity(element_id=ElementId("P3"), name="Soprano 1")
+    assignment = replace(assignment, parts=(*assignment.parts, third_part))
+
+    named = part_assignment_with_survey(
+        part_assignment=assignment, survey=survey_of((SOPRANO,), (SOPRANO,))
+    )
+
+    assert names(named) == ["Soprano 2", "Soprano 3", "Soprano 1"]
+
+
+def test_a_piano_listed_twice_on_a_staff_is_one_piano() -> None:
+    survey = survey_of((PIANO, PIANO))
+
+    named = part_assignment_with_survey(part_assignment=assignment_of((1,)), survey=survey)
+
+    assert names(named) == ["Piano"]
+    assert named.parts[0].instrument is Instrument.PIANO
+
+
+def test_two_horns_on_a_staff_split_it() -> None:
+    choice = layout_choice_from_survey(survey=survey_of((HORN, HORN)))
+
+    assert [(c.staff_number, c.sharing) for c in choice.staves] == [(1, StaffSharing.SPLIT)]

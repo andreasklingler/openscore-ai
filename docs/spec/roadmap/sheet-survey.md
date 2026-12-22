@@ -153,7 +153,10 @@ organ on a grand staff).
   staff of a brace group stays its own part and takes `voice_type` or
   `instrument` from its performers like any other staff (for example
   "Piano 1", "Piano 2"). The survey is used when its **staff count**
-  equals the layout's staves per system.
+  equals the staves of the sheet's first system.
+- **Since WP60** (v3 is already live): a staff with two performers is split
+  into two parts, named after them; see the
+  [survey module](../modules/survey.md#applied-to-the-score).
 - **After v3** (package 61): without a confirmed choice, the defaults apply
   through the same path: shared staves split, a brace group as one part
   only when a staff label names an instrument. With the confirm step, it
@@ -167,10 +170,10 @@ organ on a grand staff).
   ranges.
 - **Who wins.** The user's confirmed choice wins over the survey, and the
   survey wins over labels read per page; `score_parts_and_metadata_from_choice` and
-  `score_metadata_from_survey` apply this at assembly.
+  `score_with_survey_metadata` apply this at assembly.
 - **Survey vs layout.** The survey describes the staves of the first system
   on the first page where staves are found. When its staff count equals the
-  layout's staves per system, the survey's names, voices and instruments win
+  staves of the sheet's first system, the survey's names, voices and instruments win
   over labels read per page. When the counts differ, the survey's parts are
   not used (the layout and page labels decide, as in v2) and a score-level
   issue says so; its metadata is still used. Transposition per instrument
@@ -192,7 +195,7 @@ organ on a grand staff).
   `SetScoreMetadata` come later (v2.x).
 - All new fields are optional with empty defaults (additive). Export writes
   them to MusicXML `work`, `identification` and `credit`.
-- `score_metadata_from_survey` (and from v2 `score_metadata_from_page_output`)
+- `score_with_survey_metadata` (and from v2 `score_metadata_from_page_output`)
   converts the AI output into these fields. When both exist, the survey wins.
 - Metadata is shown on the review screen and can be edited there; it gets no
   review issues of its own. An edit is a new `ScoreEdit` member,
@@ -235,7 +238,7 @@ are expected to save less (5 to 15%), which is measured in v4.
 | Choice | `ReadingChoice` (per staff: performer names, voice or instrument, skip, split or joint; preset from v4; edited metadata and lyrics language) | dataclass |
 
 Conversions: `sheet_survey_from_output`, `reading_choice_from_request`,
-`score_metadata_from_survey`, `score_parts_and_metadata_from_choice`, and `reading_scope_from_choice`, which the
+`score_with_survey_metadata`, `score_parts_and_metadata_from_choice`, and `reading_scope_from_choice`, which the
 transcription stage's request (`PageTranscriptionRequest`) gains as a new
 field.
 

@@ -22,7 +22,7 @@ from app.domain.jobs import (
     page_numbers_missing_from_score,
     require_job_state_in,
 )
-from app.domain.part_assignment import StaffPosition
+from app.domain.part_assignment import StaffPosition, SurveyNotice
 from app.domain.review.apply_fix import StaleEditError, apply_suggested_fix
 from app.domain.review.deciding import (
     open_issue_with_id,
@@ -32,7 +32,11 @@ from app.domain.review.deciding import (
 from app.domain.review.decisions import DecisionKind, ReviewDecision
 from app.domain.review.issue_order import open_issues_in_review_order
 from app.domain.review.issues import ReviewIssue
-from app.domain.review.page_issues import guessed_part_issues, transcription_failed_issues
+from app.domain.review.page_issues import (
+    guessed_part_issues,
+    survey_issues,
+    transcription_failed_issues,
+)
 from app.domain.review.recorded_decisions import RecordedDecision, decided_issue_ids
 from app.domain.review.rule_checks.rule_check_layer import RuleCheckLayer
 from app.domain.review.rule_checks.settings import RuleCheckSettings
@@ -122,6 +126,8 @@ class _StoredReviewInput:
     """The image of each page that is in the score."""
     guessed_positions: frozenset[StaffPosition]
     """The staves whose part is only a guess."""
+    survey_notice: SurveyNotice | None
+    """Why the sheet survey does not name the parts, if it was meant to."""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -358,6 +364,7 @@ class ReviewService:
         page_issues = (
             *transcription_failed_issues(stored_input.missing_page_numbers),
             *guessed_part_issues(stored_input.guessed_positions),
+            *survey_issues(stored_input.survey_notice),
         )
         return open_issues_in_review_order(
             issues=(*page_issues, *rule_check_issues, *note_head_issues),
@@ -420,6 +427,7 @@ class ReviewService:
             decisions=decisions,
             page_image_hashes=page_image_hashes,
             guessed_positions=guessed_positions,
+            survey_notice=None if part_assignment is None else part_assignment.survey_notice,
         )
 
     def _save_decision(self, decision_to_save: _DecisionToSave) -> None:

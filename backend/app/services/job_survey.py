@@ -1,0 +1,36 @@
+"""Load the sheet survey a job refers to, to apply it when the score is assembled."""
+
+import logging
+
+from sqlalchemy.orm import Session
+
+from app.domain.jobs import JobId
+from app.domain.sheet_survey import SheetSurvey
+from app.llm.errors import InvalidLlmOutputError
+from app.llm.survey.stored_results import survey_answer_from_record
+from app.llm.survey.survey_conversion import sheet_survey_from_output
+from app.storage.job_repository import JobRepository
+from app.storage.stored_survey_repository import StoredSurveyRepository
+
+logger = logging.getLogger(__name__)
+
+
+def load_job_survey(*, session: Session, job_id: JobId) -> SheetSurvey | None:
+    """Return the job's survey, or None if it has none that can be used.
+
+    A survey of a page without staves says nothing about the parts, but its title, composer and
+    date still count, so it is returned too.
+    """
+    survey_key = JobRepository(session=session).get_survey_key(job_id)
+    if survey_key is None:
+        return None
+    record = StoredSurveyRepository(session=session).find_survey_by_key_text(survey_key)
+    if record is None:
+        logger.warning("Job %s refers to a survey that is not stored", job_id)
+        return None
+    try:
+        answer = survey_answer_from_record(record=record)
+    except InvalidLlmOutputError:
+        logger.warning("Job %s has a stored survey that no longer fits the schema", job_id)
+        return None
+    return sheet_survey_from_output(output=answer.output)

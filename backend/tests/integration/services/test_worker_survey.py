@@ -1,6 +1,7 @@
 """The worker's survey step: which page it looks at, what it stores and that it never blocks."""
 
 import asyncio
+import json
 from collections.abc import Iterator
 from dataclasses import replace
 
@@ -8,10 +9,13 @@ import pytest
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import AppSettings
-from app.domain.jobs import Job, JobState
+from app.domain.jobs import Job, JobState, PageStatus
 from app.domain.layout import PageLayout
-from app.llm.client import LlmTokenUsage
+from app.domain.review.rule_checks.settings import RuleCheckSettings
+from app.domain.score.voice_type import VoiceType
+from app.llm.client import LlmResponse, LlmTokenUsage
 from app.llm.errors import LlmRefusalError
+from app.services.review_service import ReviewCheckSettings, ReviewService
 from app.services.sheet_survey_step import page_to_survey
 from app.services.sheet_transcription import SheetPage
 from app.services.worker import JobWorker, WorkerDependencies
@@ -19,9 +23,21 @@ from app.storage.ai_usage_repository import AiUsageRepository
 from app.storage.database import create_database_engine, create_session_factory
 from app.storage.file_store import FileStore
 from app.storage.job_repository import JobRepository, NewJob
-from tests.sample_pdfs import pdf_with_ink_pages
+from app.storage.page_repository import PageKey, PageRepository, page_key_of
+from app.storage.score_version_repository import ScoreVersionRepository
+from tests.sample_pdfs import blank_page, page_with_ink_box, pdf_from_pages, pdf_with_ink_pages
 from tests.sample_surveys import survey_response
-from tests.scripted_llm_client import SCRIPTED_TOKENS_PER_CALL, ScriptedLlmClient
+from tests.scripted_llm_client import (
+    SCRIPTED_TOKENS_PER_CALL,
+    SCRIPTED_USAGE,
+    ScriptedLlmClient,
+    one_note_page_response,
+)
+from tests.unit.llm.survey.sample_outputs import (
+    sample_survey_output,
+    sample_survey_staff,
+    sample_voice_performer,
+)
 from tests.unit.llm.transcription.sample_layouts import page_layout_with_staff_counts
 
 
@@ -32,8 +48,10 @@ def session_factory(app_settings: AppSettings) -> Iterator[sessionmaker[Session]
     engine.dispose()
 
 
-def upload_job(*, dependencies: WorkerDependencies) -> Job:
-    pdf_hash = dependencies.file_store.save_pdf(pdf_bytes=pdf_with_ink_pages(page_count=1))
+def upload_job(*, dependencies: WorkerDependencies, pdf_bytes: bytes | None = None) -> Job:
+    pdf_hash = dependencies.file_store.save_pdf(
+        pdf_bytes=pdf_bytes or pdf_with_ink_pages(page_count=1)
+    )
     new_job = NewJob(upload_file_name="etude.pdf", pdf_sha256=pdf_hash.sha256_hex)
     with dependencies.session_factory() as session:
         job = JobRepository(session=session).create_job(new_job)
@@ -137,3 +155,107 @@ def test_a_job_interrupted_while_surveying_runs_again(
         recovered_job = JobRepository(session=session).get_job(job.id)
     assert recovered_job.state is JobState.UPLOADED
     assert recovered_job.recovery_count == 1
+
+
+def test_the_survey_names_the_part_and_gives_the_title(
+    worker_dependencies: WorkerDependencies,
+) -> None:
+    staff = sample_survey_staff(
+        staff_number=1, performers=[sample_voice_performer(voice_type="tenor")]
+    )
+    survey_output = sample_survey_output(staves=[staff])
+    survey_output["title"] = "Abendlied"
+    answer = LlmResponse(output_text=json.dumps(survey_output), usage=SCRIPTED_USAGE)
+
+    job = run_job(
+        dependencies=worker_dependencies, llm_client=ScriptedLlmClient(survey_outcome=answer)
+    )
+
+    with worker_dependencies.session_factory() as session:
+        score = ScoreVersionRepository(session=session).get_current_version(job.id).score
+    assert score.title == "Abendlied"
+    assert [part.name for part in score.parts] == ["Tenor"]
+    assert score.parts[0].voice_type is VoiceType.TENOR
+
+
+def open_issue_check_names(*, dependencies: WorkerDependencies, job: Job) -> list[str]:
+    check_settings = ReviewCheckSettings(rule_checks=RuleCheckSettings(), note_head_check=None)
+    service = ReviewService(
+        session_factory=dependencies.session_factory,
+        file_store=dependencies.file_store,
+        check_settings=check_settings,
+    )
+    review_state = dependencies.event_loop_runner.run(service.get_review_state(job.id))
+    return [issue.check_name for issue in review_state.open_issues]
+
+
+def test_the_review_says_when_the_survey_failed(worker_dependencies: WorkerDependencies) -> None:
+    refusal = LlmRefusalError(
+        message="refused", usage=LlmTokenUsage(input_tokens=0, output_tokens=0)
+    )
+
+    job = run_job(
+        dependencies=worker_dependencies, llm_client=ScriptedLlmClient(survey_outcome=refusal)
+    )
+
+    assert "survey_not_used" in open_issue_check_names(dependencies=worker_dependencies, job=job)
+
+
+def test_a_surveyed_shared_staff_becomes_two_parts(
+    worker_dependencies: WorkerDependencies,
+) -> None:
+    staff = sample_survey_staff(
+        staff_number=1,
+        performers=[
+            sample_voice_performer(voice_type="soprano"),
+            sample_voice_performer(voice_type="alto"),
+        ],
+    )
+    answer = LlmResponse(
+        output_text=json.dumps(sample_survey_output(staves=[staff])), usage=SCRIPTED_USAGE
+    )
+
+    job = run_job(
+        dependencies=worker_dependencies, llm_client=ScriptedLlmClient(survey_outcome=answer)
+    )
+
+    with worker_dependencies.session_factory() as session:
+        score = ScoreVersionRepository(session=session).get_current_version(job.id).score
+    assert [part.name for part in score.parts] == ["Soprano", "Alto"]
+
+
+def test_a_page_retry_keeps_the_surveyed_title(
+    worker_dependencies: WorkerDependencies,
+) -> None:
+    survey_output = sample_survey_output(staves=[])
+    survey_output["title"] = "Abendlied"
+    answer = LlmResponse(output_text=json.dumps(survey_output), usage=SCRIPTED_USAGE)
+    refusal = LlmRefusalError(message="refused", usage=SCRIPTED_USAGE)
+    llm_client = ScriptedLlmClient(
+        outcomes=[one_note_page_response(), refusal], survey_outcome=answer
+    )
+    # Two different pages: equal images would share one stored answer.
+    two_pages_pdf = pdf_from_pages(pages=[page_with_ink_box(), blank_page()])
+    job = upload_job(dependencies=worker_dependencies, pdf_bytes=two_pages_pdf)
+    worker = JobWorker(dependencies=replace(worker_dependencies, llm_client=llm_client))
+    worker.run_next_job()
+    with worker_dependencies.session_factory() as session:
+        pages = PageRepository(session=session).list_pages(job.id)
+    (failed_page,) = [page for page in pages if page.status is PageStatus.FAILED]
+    queue_retry_of_page(dependencies=worker_dependencies, page=page_key_of(failed_page))
+
+    worker.run_next_page_retry()
+
+    with worker_dependencies.session_factory() as session:
+        saved_version = ScoreVersionRepository(session=session).get_current_version(job.id)
+    assert saved_version.version == 2
+    assert saved_version.score.title == "Abendlied"
+
+
+def queue_retry_of_page(*, dependencies: WorkerDependencies, page: PageKey) -> None:
+    with dependencies.session_factory() as session:
+        PageRepository(session=session).queue_page_retry(page)
+        JobRepository(session=session).set_job_state(
+            job_id=page.job_id, state=JobState.RETRYING_PAGE
+        )
+        session.commit()
