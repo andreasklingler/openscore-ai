@@ -1,7 +1,18 @@
 import type { ReviewIssueResponse } from '../../api/apiClient.ts'
 
-/** Where the issue is, in words: "Page 2, measure 5". Measures are counted from 1 for people. */
+/**
+ * Where the issue is, in words: "Alto · Page 2, measure 5". The part and voice are left out
+ * where there is nothing to tell apart. Measures are counted from 1 for people.
+ */
 export function describeIssueLocation(issue: ReviewIssueResponse): string {
+  const location = describePageAndMeasure(issue)
+  if (issue.part_label === null) {
+    return location
+  }
+  return `${issue.part_label} · ${location}`
+}
+
+function describePageAndMeasure(issue: ReviewIssueResponse): string {
   const { page_number: pageNumber, measure_index: measureIndex } = issue
   const measureNumber = measureIndex === null ? null : measureIndex + 1
   if (pageNumber !== null && measureNumber !== null) {
