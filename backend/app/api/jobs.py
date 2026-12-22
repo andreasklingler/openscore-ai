@@ -6,7 +6,7 @@ from http import HTTPStatus
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, File, UploadFile
+from fastapi import APIRouter, File, Form, UploadFile
 from pydantic import BaseModel, ConfigDict
 
 from app.core.config import AppSettings, ModelPrice
@@ -128,15 +128,24 @@ def create_jobs_router(*, job_service: JobService, settings: AppSettings) -> API
     max_upload_bytes = settings.max_upload_bytes
     model_prices = settings.llm_model_prices
 
-    def upload_job(file: Annotated[UploadFile, File()]) -> JobResponse:
+    def upload_job(
+        file: Annotated[UploadFile, File()],
+        *,
+        check_parts_first: Annotated[bool, Form()] = False,
+    ) -> JobResponse:
         """Upload a PDF and create a job for it. The worker starts on it within seconds.
 
         Reading stops one byte past the limit, which bounds memory. Starlette has already
         spooled the whole upload to a temporary file by then, so the server or proxy in front
         must limit the request body size to bound disk use.
+
+        With `check_parts_first`, reading waits until the user confirms what the first look
+        at the sheet found.
         """
         content = file.file.read(max_upload_bytes + BYTES_READ_PAST_THE_LIMIT)
-        upload = PdfUpload(file_name=file.filename, content=content)
+        upload = PdfUpload(
+            file_name=file.filename, content=content, check_parts_first=check_parts_first
+        )
         job_with_pages = job_service.create_job_from_upload(upload)
         return job_response_from_job_with_pages(
             job_with_pages=job_with_pages, model_prices=model_prices

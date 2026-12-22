@@ -32,10 +32,12 @@ class PdfUpload:
     Attributes:
         file_name: The name the browser sent, if any. Only shown in the job list.
         content: The file's bytes, at most one byte more than the upload limit.
+        check_parts_first: Whether the user wants to confirm the parts before the reading.
     """
 
     file_name: str | None
     content: bytes
+    check_parts_first: bool = False
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -82,6 +84,7 @@ class JobService:
         new_job = NewJob(
             upload_file_name=display_file_name(upload.file_name),
             pdf_sha256=pdf_hash.sha256_hex,
+            check_parts_first=upload.check_parts_first,
         )
         with self._session_factory() as session:
             job = JobRepository(session=session).create_job(new_job)

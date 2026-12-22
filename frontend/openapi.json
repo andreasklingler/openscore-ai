@@ -34,6 +34,11 @@
       },
       "Body_upload_job_api_v1_jobs_post": {
         "properties": {
+          "check_parts_first": {
+            "default": false,
+            "title": "Check Parts First",
+            "type": "boolean"
+          },
           "file": {
             "contentMediaType": "application/octet-stream",
             "format": "binary",
@@ -107,6 +112,41 @@
         },
         "title": "HTTPValidationError",
         "type": "object"
+      },
+      "Instrument": {
+        "description": "Common choir accompaniment and orchestra instruments, in the order of a full score.\n\nA size or tuning that shares its family's name on the sheet (alto recorder, clarinet in A)\nis not an instrument of its own; the printed label keeps the exact name.",
+        "enum": [
+          "piccolo",
+          "flute",
+          "recorder",
+          "oboe",
+          "english_horn",
+          "clarinet",
+          "bass_clarinet",
+          "bassoon",
+          "contrabassoon",
+          "saxophone",
+          "horn",
+          "trumpet",
+          "flugelhorn",
+          "trombone",
+          "euphonium",
+          "tuba",
+          "timpani",
+          "percussion",
+          "harp",
+          "guitar",
+          "piano",
+          "harpsichord",
+          "organ",
+          "violin",
+          "viola",
+          "cello",
+          "double_bass",
+          "other"
+        ],
+        "title": "Instrument",
+        "type": "string"
       },
       "IssueLevel": {
         "description": "What an issue is about: a page, one element (note, rest), a measure, a part or the score.",
@@ -242,6 +282,19 @@
         "title": "JobState",
         "type": "string"
       },
+      "LyricsLanguage": {
+        "description": "The language of the words written to the notes.",
+        "enum": [
+          "german",
+          "latin",
+          "english",
+          "italian",
+          "french",
+          "other"
+        ],
+        "title": "LyricsLanguage",
+        "type": "string"
+      },
       "PageFailureReason": {
         "description": "Why a page could not be read.",
         "enum": [
@@ -297,6 +350,119 @@
         ],
         "title": "PageStatus",
         "type": "string"
+      },
+      "PerformerChoiceRequest": {
+        "additionalProperties": false,
+        "description": "Who sings or plays a staff: a part name with its voice or instrument.",
+        "properties": {
+          "instrument": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Instrument"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "voice_type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VoiceType"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "PerformerChoiceRequest",
+        "type": "object"
+      },
+      "PerformerKind": {
+        "description": "Whether a staff is sung or played.",
+        "enum": [
+          "voice",
+          "instrument",
+          "unknown"
+        ],
+        "title": "PerformerKind",
+        "type": "string"
+      },
+      "ReadingChoiceRequest": {
+        "additionalProperties": false,
+        "description": "The user's answers: every staff from the top, the metadata and the lyrics language.",
+        "properties": {
+          "composer": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Composer"
+          },
+          "date_text": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Text"
+          },
+          "lyrics_language": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LyricsLanguage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "staves": {
+            "items": {
+              "$ref": "#/components/schemas/StaffChoiceRequest"
+            },
+            "maxItems": 60,
+            "minItems": 1,
+            "title": "Staves",
+            "type": "array"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "staves"
+        ],
+        "title": "ReadingChoiceRequest",
+        "type": "object"
       },
       "ReviewDecisionRequest": {
         "additionalProperties": false,
@@ -537,6 +703,55 @@
         "title": "ReviewStateResponse",
         "type": "object"
       },
+      "StaffChoiceRequest": {
+        "additionalProperties": false,
+        "description": "The user's answer for one staff.",
+        "properties": {
+          "is_skipped": {
+            "default": false,
+            "title": "Is Skipped",
+            "type": "boolean"
+          },
+          "performers": {
+            "items": {
+              "$ref": "#/components/schemas/PerformerChoiceRequest"
+            },
+            "maxItems": 2,
+            "minItems": 1,
+            "title": "Performers",
+            "type": "array"
+          },
+          "sharing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StaffSharing"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "staff_number": {
+            "title": "Staff Number",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "staff_number",
+          "performers"
+        ],
+        "title": "StaffChoiceRequest",
+        "type": "object"
+      },
+      "StaffSharing": {
+        "description": "What the two singers of a shared staff become.",
+        "enum": [
+          "split",
+          "joint"
+        ],
+        "title": "StaffSharing",
+        "type": "string"
+      },
       "SuggestedActionKind": {
         "description": "What the user can do about an issue besides keeping it.",
         "enum": [
@@ -545,6 +760,149 @@
         ],
         "title": "SuggestedActionKind",
         "type": "string"
+      },
+      "SurveyPerformerResponse": {
+        "description": "Who the survey found on a staff.",
+        "properties": {
+          "instrument": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Instrument"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "performer_kind": {
+            "$ref": "#/components/schemas/PerformerKind"
+          },
+          "voice_type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VoiceType"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "performer_kind",
+          "voice_type",
+          "instrument"
+        ],
+        "title": "SurveyPerformerResponse",
+        "type": "object"
+      },
+      "SurveyResponse": {
+        "description": "What the first look at the sheet found, to pre-fill the confirm step.",
+        "properties": {
+          "composer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Composer"
+          },
+          "date_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Text"
+          },
+          "has_lyrics": {
+            "title": "Has Lyrics",
+            "type": "boolean"
+          },
+          "lyrics_language": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LyricsLanguage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "staves": {
+            "items": {
+              "$ref": "#/components/schemas/SurveyStaffResponse"
+            },
+            "title": "Staves",
+            "type": "array"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "title",
+          "composer",
+          "date_text",
+          "has_lyrics",
+          "lyrics_language",
+          "staves"
+        ],
+        "title": "SurveyResponse",
+        "type": "object"
+      },
+      "SurveyStaffResponse": {
+        "description": "One staff of the sheet's first system, as the survey saw it.",
+        "properties": {
+          "confidence": {
+            "title": "Confidence",
+            "type": "number"
+          },
+          "performers": {
+            "items": {
+              "$ref": "#/components/schemas/SurveyPerformerResponse"
+            },
+            "title": "Performers",
+            "type": "array"
+          },
+          "printed_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Printed Label"
+          },
+          "staff_number": {
+            "title": "Staff Number",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "staff_number",
+          "printed_label",
+          "performers",
+          "confidence"
+        ],
+        "title": "SurveyStaffResponse",
+        "type": "object"
       },
       "ValidationError": {
         "properties": {
@@ -585,6 +943,17 @@
         ],
         "title": "ValidationError",
         "type": "object"
+      },
+      "VoiceType": {
+        "description": "The four choir voice types.",
+        "enum": [
+          "soprano",
+          "alto",
+          "tenor",
+          "bass"
+        ],
+        "title": "VoiceType",
+        "type": "string"
       }
     }
   },
@@ -639,7 +1008,7 @@
         ]
       },
       "post": {
-        "description": "Upload a PDF and create a job for it. The worker starts on it within seconds.\n\nReading stops one byte past the limit, which bounds memory. Starlette has already\nspooled the whole upload to a temporary file by then, so the server or proxy in front\nmust limit the request body size to bound disk use.",
+        "description": "Upload a PDF and create a job for it. The worker starts on it within seconds.\n\nReading stops one byte past the limit, which bounds memory. Starlette has already\nspooled the whole upload to a temporary file by then, so the server or proxy in front\nmust limit the request body size to bound disk use.\n\nWith `check_parts_first`, reading waits until the user confirms what the first look\nat the sheet found.",
         "operationId": "upload_job_api_v1_jobs_post",
         "requestBody": {
           "content": {
@@ -966,6 +1335,60 @@
         ]
       }
     },
+    "/api/v1/jobs/{job_id}/reading-choice": {
+      "post": {
+        "description": "Store the user's answers; a waiting job is then read with them.",
+        "operationId": "confirm_reading_choice_api_v1_jobs__job_id__reading_choice_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReadingChoiceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Confirm Reading Choice",
+        "tags": [
+          "reading choice"
+        ]
+      }
+    },
     "/api/v1/jobs/{job_id}/review": {
       "get": {
         "description": "Re-run the checks on the current score version and return the open issues.\n\nAnswers 409 `job_state_conflict` unless the job is `ready_for_review` or\n`retrying_page`.",
@@ -1101,6 +1524,50 @@
         "summary": "Get Score Musicxml",
         "tags": [
           "review"
+        ]
+      }
+    },
+    "/api/v1/jobs/{job_id}/survey": {
+      "get": {
+        "description": "What the first look at the sheet found.",
+        "operationId": "get_survey_api_v1_jobs__job_id__survey_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SurveyResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Survey",
+        "tags": [
+          "reading choice"
         ]
       }
     }
