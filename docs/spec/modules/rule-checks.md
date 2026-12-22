@@ -209,8 +209,10 @@ valid, so showing it as read helps nobody.
 - Keep confirms the correction. Because the id is the same, a decided bar gets
   no further duration issue, also after restoring what was read.
 - On a page retry, a voice with a decided duration issue is taken over from
-  the last score version (`keep_decided_bars`), and those decisions are not
-  replayed, so a changed ranking cannot alter it.
+  the last score version after the other fixes are replayed
+  (`replay_keeping_decided_bars`), so a changed ranking cannot alter it.
+- Known limit: a tie that assembly dropped before a failed page does not come
+  back in a decided bar.
 
 ## Decisions and re-checks
 

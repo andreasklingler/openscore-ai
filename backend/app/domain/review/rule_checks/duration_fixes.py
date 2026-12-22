@@ -347,8 +347,8 @@ def _append_rest_candidates(voice: VoiceToFix) -> list[_Candidate]:
         return []
     rest_durations = _rest_durations_filling(missing_length)
     edits: list[ScoreEdit] = [*_ties_to_remove_at_end(voice.events)]
-    for rest_number, duration in enumerate(rest_durations, start=1):
-        rest_id = element_id_from_text(f"{voice.measure_id}-v{voice.voice_number}-fix{rest_number}")
+    rest_ids = _unused_rest_ids(voice=voice, count=len(rest_durations))
+    for rest_id, duration in zip(rest_ids, rest_durations, strict=True):
         edits.append(
             AppendRest(
                 element_id=voice.measure_id,
@@ -376,6 +376,23 @@ def _append_rest_candidates(voice: VoiceToFix) -> list[_Candidate]:
             change_size=missing_length,
         )
     ]
+
+
+def _unused_rest_ids(*, voice: VoiceToFix, count: int) -> tuple[ElementId, ...]:
+    """Ids for new rests; the voice may already hold rests an earlier fix added."""
+    used_ids = {
+        element.element_id
+        for timed_event in voice.events
+        for element in notes_and_rests_of_event(timed_event.event)
+    }
+    rest_ids: list[ElementId] = []
+    rest_number = 1
+    while len(rest_ids) < count:
+        rest_id = element_id_from_text(f"{voice.measure_id}-v{voice.voice_number}-fix{rest_number}")
+        if rest_id not in used_ids:
+            rest_ids.append(rest_id)
+        rest_number += 1
+    return tuple(rest_ids)
 
 
 def _describe_new_rest(duration: Duration) -> str:

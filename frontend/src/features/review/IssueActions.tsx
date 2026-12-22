@@ -41,11 +41,10 @@ export function IssueActions({
   onRetryPage,
 }: IssueActionsProps) {
   const { canAccept, canKeep, pageNumberToRetry } = availableIssueActions(issue)
-  const isPreCorrected = issue.is_pre_corrected === true
   const otherFixes = fixesOfferedInstead(issue)
   return (
     <div className={styles.actions}>
-      {canAccept && !isPreCorrected && (
+      {canAccept && (
         <Button
           variant="primary"
           isMainAction
@@ -56,7 +55,7 @@ export function IssueActions({
           Accept
         </Button>
       )}
-      {canAccept &&
+      {issue.suggested_action === 'fix' &&
         otherFixes.map(({ description, fixIndex }) => (
           <Button
             key={`${issue.issue_id}-${fixIndex}`}

@@ -13,9 +13,11 @@ from app.domain.review.apply_fix import apply_score_edit
 from app.domain.review.decisions import DecisionKind
 from app.domain.review.edits import RemoveTie, ScoreEdit, SetPrintedKeySignature
 from app.domain.review.issue_id import IssueId
+from app.domain.review.pre_correction import PreCorrection, pre_correct_bars
 from app.domain.review.recorded_decisions import RecordedDecision
 from app.domain.review.rule_checks.settings import RuleCheckSettings
 from app.domain.score.element_id import ElementId
+from app.domain.score.score import Score
 from app.domain.score.signatures import KeySignature
 from app.domain.score_versions import SavedScoreVersion, ScoreVersion, next_score_version
 from app.llm.client import LlmClient
@@ -411,3 +413,25 @@ def test_a_bar_with_a_decided_duration_issue_is_taken_over_from_the_last_version
     retried_score = harness.current_score_version(job).score
     assert retried_score.parts[0].measures[0].voices == (emptied_voice,)
     assert harness.decided_issue_ids(job) == [issue_id]
+
+
+def test_the_first_reading_and_a_retry_both_pre_correct(
+    harness: RetryHarness, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    corrected_scores: list[str] = []
+
+    def spy_on(module_name: str) -> None:
+        def recording_pre_correction(score: Score) -> PreCorrection:
+            corrected_scores.append(module_name)
+            return pre_correct_bars(score)
+
+        monkeypatch.setattr(f"{module_name}.pre_correct_bars", recording_pre_correction)
+
+    spy_on("app.services.worker")
+    spy_on("app.services.page_retry")
+    job = harness.job_in_review_with_a_failed_second_page()
+    harness.queue_retry_of_the_failed_page(job)
+
+    harness.worker(llm_client=ScriptedLlmClient()).run_next_work()
+
+    assert corrected_scores == ["app.services.worker", "app.services.page_retry"]

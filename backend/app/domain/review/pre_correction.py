@@ -6,11 +6,12 @@ then reports the bar with the other choices. On a page retry, bars the user alre
 keep what they held.
 """
 
-from collections.abc import Collection
 from dataclasses import dataclass, replace
 
 from app.domain.review.apply_fix import apply_suggested_fix
 from app.domain.review.issue_id import ISSUE_ID_SEPARATOR, IssueId
+from app.domain.review.recorded_decisions import RecordedDecision
+from app.domain.review.replay import DecisionReplay, replay_accepted_decisions
 from app.domain.review.rule_checks.check_context import build_check_context
 from app.domain.review.rule_checks.measure_duration import (
     MEASURE_DURATION_CHECK_NAME,
@@ -21,7 +22,7 @@ from app.domain.review.rule_checks.settings import RuleCheckSettings
 from app.domain.score.element_id import ElementId
 from app.domain.score.events import Chord, Event, Note, Rest, notes_and_rests_of_event
 from app.domain.score.measure import Measure, Voice
-from app.domain.score.provenance import Provenance
+from app.domain.score.provenance import AlternativeReading, NoteReading, Provenance
 from app.domain.score.score import Score
 
 
@@ -62,15 +63,21 @@ def _score_with_correction(*, score: Score, correction: VoiceCorrection) -> Scor
     voice_as_read = _voice_of(score=score, correction=correction)
     fixed_score = apply_suggested_fix(score=score, fix=correction.fix)
     fixed_voice = _voice_of(score=fixed_score, correction=correction)
-    provenances = {
-        element.element_id: element.provenance
+    read_elements = {
+        element.element_id: element
         for event in voice_as_read.events
         for element in notes_and_rests_of_event(event)
     }
+    measure = _find_measure(score=score, measure_id=correction.measure_id)
+    if measure is None:
+        message = f"the score has no measure {correction.measure_id}"
+        raise ValueError(message)
     corrected_voice = replace(
         fixed_voice,
         events=tuple(
-            _event_with_provenance(event=event, provenances=provenances)
+            _unconfirmed_event(
+                event=event, read_elements=read_elements, added_provenance=measure.provenance
+            )
             for event in fixed_voice.events
         ),
         events_as_read=voice_as_read.events,
@@ -80,44 +87,91 @@ def _score_with_correction(*, score: Score, correction: VoiceCorrection) -> Scor
     )
 
 
-def _event_with_provenance(*, event: Event, provenances: dict[ElementId, Provenance]) -> Event:
-    """Give every note and rest that was read its own provenance back."""
+def _unconfirmed_event(
+    *, event: Event, read_elements: dict[ElementId, Note | Rest], added_provenance: Provenance
+) -> Event:
+    """Give every note and rest the provenance of something the user has not confirmed."""
     match event:
-        case Note() | Rest():
-            return replace(event, provenance=provenances.get(event.element_id, event.provenance))
+        case Note():
+            return _unconfirmed_note(note=event, read=read_elements.get(event.element_id))
+        case Rest():
+            read = read_elements.get(event.element_id)
+            provenance = added_provenance if read is None else read.provenance
+            return replace(event, provenance=provenance)
         case Chord():
             notes = tuple(
-                replace(note, provenance=provenances.get(note.element_id, note.provenance))
+                _unconfirmed_note(note=note, read=read_elements.get(note.element_id))
                 for note in event.notes
             )
             return Chord(notes=notes)
 
 
-def keep_decided_bars(
-    *, score: Score, previous_score: Score, decided_issue_ids: Collection[IssueId]
-) -> Score:
-    """Take the voices with a decided duration issue over from the previous score version.
+def _unconfirmed_note(*, note: Note, read: Note | Rest | None) -> Note:
+    """The read provenance; other readings of a changed note keep its corrected duration."""
+    if read is None:
+        return note
+    if read.duration == note.duration:
+        return replace(note, provenance=read.provenance)
+    current_reading = NoteReading(
+        pitch=note.pitch, duration=note.duration, tied_to_next=note.tied_to_next
+    )
+    alternatives: list[AlternativeReading] = []
+    for alternative in read.provenance.alternative_readings:
+        reading = replace(alternative.reading, duration=note.duration)
+        if reading != current_reading:
+            alternatives.append(replace(alternative, reading=reading))
+    provenance = replace(read.provenance, alternative_readings=tuple(alternatives))
+    return replace(note, provenance=provenance)
+
+
+def replay_keeping_decided_bars(
+    *, score: Score, previous_score: Score, decisions: tuple[RecordedDecision, ...]
+) -> DecisionReplay:
+    """Replay the accepted fixes on a score assembled again, keeping decided bars as they were.
+
+    A voice with a decided duration issue is taken over from the previous version, which holds
+    every fix accepted on it. So it is taken over last, and a fix that no longer applies to
+    such a bar is not stale: its result is already there.
 
     Args:
-        score: The score assembled again. It is not modified.
+        score: The score assembled and pre-corrected again. It is not modified.
         previous_score: The version the user last saw.
-        decided_issue_ids: The issues the user decided on; others than duration issues are
-            ignored.
+        decisions: The job's decisions in the order they were made.
     """
-    kept_score = score
-    for issue_id in decided_issue_ids:
-        if not is_duration_issue_id(issue_id):
-            continue
-        _, measure_id, voice_number = issue_id.split(ISSUE_ID_SEPARATOR)
-        previous_measure = _find_measure(score=previous_score, measure_id=ElementId(measure_id))
+    duration_decisions = [
+        decision for decision in decisions if is_duration_issue_id(decision.issue_id)
+    ]
+    other_decisions = tuple(
+        decision for decision in decisions if not is_duration_issue_id(decision.issue_id)
+    )
+    replay = replay_accepted_decisions(score=score, decisions=other_decisions)
+    kept_score = replay.score
+    decided_measure_ids: list[ElementId] = []
+    for decision in duration_decisions:
+        _, measure_id_text, voice_number = decision.issue_id.split(ISSUE_ID_SEPARATOR)
+        measure_id = ElementId(measure_id_text)
+        previous_measure = _find_measure(score=previous_score, measure_id=measure_id)
         if previous_measure is None:
             continue
+        decided_measure_ids.append(measure_id)
         for voice in previous_measure.voices:
             if voice.voice_number == int(voice_number):
-                kept_score = _score_with_voice(
-                    score=kept_score, measure_id=previous_measure.element_id, voice=voice
-                )
-    return kept_score
+                kept_score = _score_with_voice(score=kept_score, measure_id=measure_id, voice=voice)
+    stale_decisions = tuple(
+        decision
+        for decision in replay.stale_decisions
+        if not _edits_a_bar_of(decision=decision, measure_ids=decided_measure_ids)
+    )
+    return DecisionReplay(score=kept_score, stale_decisions=stale_decisions)
+
+
+def _edits_a_bar_of(*, decision: RecordedDecision, measure_ids: list[ElementId]) -> bool:
+    """Whether the decision changes one of the measures or their notes and rests."""
+    return any(
+        edit.element_id == measure_id or edit.element_id.startswith(f"{measure_id}-")
+        for edit in decision.accepted_edits
+        for measure_id in measure_ids
+    )
 
 
 def is_duration_issue_id(issue_id: IssueId) -> bool:

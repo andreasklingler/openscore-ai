@@ -436,7 +436,7 @@ class JobWorker:
             job_repository.set_job_state(job_id=job_id, state=JobState.READY_FOR_REVIEW)
             session.commit()
         logger.info(
-            "Job %s is ready for review, %d bars corrected",
+            "Job %s is ready for review, %d voices of bars corrected",
             job_id,
             pre_correction.corrected_voice_count,
         )

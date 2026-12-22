@@ -300,11 +300,32 @@ def _voice_with_element_replaced(*, voice: Voice, new_element: Note | Rest) -> V
     new_events_as_read = None
     if voice.events_as_read is not None:
         # The change holds also after the automatic correction of the bar is undone.
-        new_events_as_read = tuple(
-            _event_with_element_replaced(event=event, new_element=new_element)
-            for event in voice.events_as_read
-        )
+        new_events_as_read = _events_as_read_with_change(voice=voice, new_element=new_element)
     return replace(voice, events=new_events, events_as_read=new_events_as_read)
+
+
+def _events_as_read_with_change(*, voice: Voice, new_element: Note | Rest) -> tuple[Event, ...]:
+    """What was read, with the same change: only what differs from the current element.
+
+    The current element may hold a corrected duration, which restoring must not bring back.
+    """
+    events_as_read = voice.events_as_read or ()
+    current_elements = {
+        element.element_id: element
+        for event in voice.events
+        for element in notes_and_rests_of_event(event)
+    }
+    current = current_elements.get(new_element.element_id)
+    new_events: list[Event] = []
+    for event in events_as_read:
+        for read in notes_and_rests_of_event(event):
+            if read.element_id == new_element.element_id and current is not None:
+                changed_element = new_element
+                if new_element.duration == current.duration:
+                    changed_element = replace(new_element, duration=read.duration)
+                event = _event_with_element_replaced(event=event, new_element=changed_element)
+        new_events.append(event)
+    return tuple(new_events)
 
 
 def _event_with_element_replaced(*, event: Event, new_element: Note | Rest) -> Event:

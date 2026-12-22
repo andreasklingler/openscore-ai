@@ -22,7 +22,8 @@ export function availableIssueActions(issue: ReviewIssueResponse): AvailableIssu
     }
   }
   return {
-    canAccept: issue.suggested_action === 'fix',
+    // A corrected bar has nothing left to accept: keeping it is the confirmation.
+    canAccept: issue.suggested_action === 'fix' && issue.is_pre_corrected !== true,
     canKeep: true,
     pageNumberToRetry: null,
   }

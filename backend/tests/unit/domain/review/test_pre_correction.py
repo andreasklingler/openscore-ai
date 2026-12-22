@@ -1,12 +1,22 @@
 from dataclasses import replace
+from uuid import uuid4
 
-from app.domain.review.apply_fix import apply_suggested_fix
+from app.domain.jobs import JobId
+from app.domain.review.apply_fix import apply_score_edit, apply_suggested_fix
+from app.domain.review.decisions import DecisionKind
+from app.domain.review.edits import AppendRest, ReplaceEvent, ScoreEdit
+from app.domain.review.issue_id import IssueId
 from app.domain.review.issues import ReviewIssue
-from app.domain.review.pre_correction import keep_decided_bars, pre_correct_bars
+from app.domain.review.pre_correction import pre_correct_bars, replay_keeping_decided_bars
+from app.domain.review.recorded_decisions import RecordedDecision
 from app.domain.review.rule_checks.measure_duration import check_measure_duration
-from app.domain.score.duration import NoteValue
-from app.domain.score.events import Note
+from app.domain.score.duration import Duration, NoteValue
+from app.domain.score.element_id import ElementId
+from app.domain.score.events import Note, Rest
+from app.domain.score.pitch import Pitch, Step
+from app.domain.score.provenance import NoteReading
 from app.domain.score.score import Score
+from app.domain.score_versions import ScoreVersion
 from app.storage.stored_score import stored_score_from_json
 from app.storage.stored_score_conversion import (
     score_from_stored_score,
@@ -14,6 +24,8 @@ from app.storage.stored_score_conversion import (
 )
 from tests.sample_scores import score_with_a_short_middle_measure
 from tests.unit.domain.review.rule_checks.score_builders import context_of, full_measure, score_of
+
+D_4 = Pitch(step=Step.D, alteration=0, octave=4)
 
 
 def _second_bar_notes(score: Score) -> list[Note]:
@@ -91,28 +103,111 @@ def test_a_corrected_score_survives_storing() -> None:
     assert read_back == corrected_score
 
 
-def test_a_decided_bar_is_taken_over_from_the_previous_version() -> None:
+def _decision(*, issue_id: str, edits: tuple[ScoreEdit, ...]) -> RecordedDecision:
+    return RecordedDecision(
+        job_id=JobId(uuid4()),
+        issue_id=IssueId(issue_id),
+        kind=DecisionKind.ACCEPT,
+        seen_score_version=ScoreVersion(1),
+        produced_score_version=ScoreVersion(2),
+        accepted_edits=edits,
+    )
+
+
+def _pitch_change(note: Note) -> ReplaceEvent:
+    reading = NoteReading(pitch=D_4, duration=note.duration)
+    return ReplaceEvent(element_id=note.element_id, replacement=reading)
+
+
+def test_a_retry_keeps_every_fix_on_a_decided_bar() -> None:
     read_score = score_with_a_short_middle_measure()
     corrected_score = pre_correct_bars(read_score).score
     issue = _corrected_issue(corrected_score)
-    restored_score = apply_suggested_fix(score=corrected_score, fix=issue.offered_fixes()[-1])
-    assembled_again = pre_correct_bars(read_score).score
-
-    kept_score = keep_decided_bars(
-        score=assembled_again,
-        previous_score=restored_score,
-        decided_issue_ids=[issue.issue_id],
+    quarter = Duration(note_value=NoteValue.QUARTER)
+    first_note = _second_bar_notes(corrected_score)[0]
+    shorten = ReplaceEvent(
+        element_id=first_note.element_id,
+        replacement=NoteReading(pitch=D_4, duration=quarter),
+    )
+    other_way = issue.offered_fixes()[0]
+    previous_score = apply_score_edit(score=corrected_score, edit=shorten)
+    previous_score = apply_suggested_fix(score=previous_score, fix=other_way)
+    decisions = (
+        _decision(issue_id="low_confidence:x:confidence", edits=(shorten,)),
+        _decision(issue_id=issue.issue_id, edits=other_way.edits),
     )
 
-    assert kept_score == restored_score
+    replay = replay_keeping_decided_bars(
+        score=pre_correct_bars(read_score).score,
+        previous_score=previous_score,
+        decisions=decisions,
+    )
+
+    assert replay.score == previous_score
+    assert replay.stale_decisions == ()
 
 
 def test_a_bar_without_a_decision_is_not_taken_over() -> None:
-    read_score = score_with_a_short_middle_measure()
-    corrected_score = pre_correct_bars(read_score).score
+    corrected_score = pre_correct_bars(score_with_a_short_middle_measure()).score
 
-    kept_score = keep_decided_bars(
-        score=corrected_score, previous_score=replace(read_score), decided_issue_ids=[]
+    replay = replay_keeping_decided_bars(
+        score=corrected_score,
+        previous_score=score_with_a_short_middle_measure(),
+        decisions=(),
     )
 
-    assert kept_score == corrected_score
+    assert replay.score == corrected_score
+
+
+def test_restoring_after_a_pitch_fix_brings_back_the_read_duration() -> None:
+    corrected_score = pre_correct_bars(score_with_a_short_middle_measure()).score
+    corrected_note = _second_bar_notes(corrected_score)[0]
+    repitched_score = apply_score_edit(score=corrected_score, edit=_pitch_change(corrected_note))
+
+    restore = _corrected_issue(repitched_score).offered_fixes()[-1]
+    restored_note = _second_bar_notes(apply_suggested_fix(score=repitched_score, fix=restore))[0]
+
+    assert restored_note.pitch == D_4
+    assert restored_note.duration.note_value == NoteValue.QUARTER
+
+
+def test_rests_added_by_the_correction_are_not_confirmed() -> None:
+    read_score = score_with_a_short_middle_measure()
+    part = read_score.parts[0]
+    voice = part.measures[1].voices[0]
+    dotted = Duration(note_value=NoteValue.QUARTER, dots=1)
+    events = (replace(_second_bar_notes(read_score)[0], duration=dotted), *voice.events[1:])
+    measure = replace(part.measures[1], voices=(replace(voice, events=events),))
+    measures = (part.measures[0], measure, part.measures[2])
+    score = replace(read_score, parts=(replace(part, measures=measures),))
+
+    corrected_score = pre_correct_bars(score).score
+
+    added_rests = [
+        event
+        for event in corrected_score.parts[0].measures[1].voices[0].events
+        if isinstance(event, Rest)
+    ]
+    for rest in added_rests:
+        assert rest.provenance == measure.provenance
+
+
+def test_a_rest_added_later_gets_an_unused_id() -> None:
+    score = score_with_a_short_middle_measure()
+    used_rest = Rest(
+        element_id=ElementId("P1-pg1-m2-v1-fix1"),
+        duration=Duration(note_value=NoteValue.EIGHTH),
+        provenance=_second_bar_notes(score)[0].provenance,
+    )
+    with_rest = apply_score_edit(
+        score=score,
+        edit=AppendRest(
+            element_id=ElementId("P1-pg1-m2"),
+            voice_number=1,
+            rest_id=used_rest.element_id,
+            duration=used_rest.duration,
+        ),
+    )
+
+    for fix in _corrected_issue(with_rest).offered_fixes():
+        apply_suggested_fix(score=with_rest, fix=fix)

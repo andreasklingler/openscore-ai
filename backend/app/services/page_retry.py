@@ -30,13 +30,7 @@ from app.domain.jobs import JobId, JobPage, JobState, PageFailureReason, PageSta
 from app.domain.pages import FailedPage
 from app.domain.part_assignment import PartAssignment
 from app.domain.part_assignment_extension import extended_part_assignment
-from app.domain.review.pre_correction import (
-    is_duration_issue_id,
-    keep_decided_bars,
-    pre_correct_bars,
-)
-from app.domain.review.recorded_decisions import decided_issue_ids
-from app.domain.review.replay import replay_accepted_decisions
+from app.domain.review.pre_correction import pre_correct_bars, replay_keeping_decided_bars
 from app.domain.score.score import Score
 from app.domain.validation import InvalidDomainValueError
 from app.domain.voice_assembly import assemble_score_from_voiced_pages
@@ -277,19 +271,10 @@ class PageRetryRunner:
             decisions = decision_repository.list_decisions(job_id)
             score_version_repository = ScoreVersionRepository(session=session)
             current_version = score_version_repository.get_current_version(job_id)
-            # A decided bar is taken over as it is; its fix is therefore not replayed.
-            score = keep_decided_bars(
+            replay = replay_keeping_decided_bars(
                 score=retried_sheet.score,
                 previous_score=current_version.score,
-                decided_issue_ids=decided_issue_ids(decisions),
-            )
-            replay = replay_accepted_decisions(
-                score=score,
-                decisions=tuple(
-                    decision
-                    for decision in decisions
-                    if not is_duration_issue_id(decision.issue_id)
-                ),
+                decisions=decisions,
             )
             for stale_decision in replay.stale_decisions:
                 decision_repository.delete_decision(job_id=job_id, issue_id=stale_decision.issue_id)
