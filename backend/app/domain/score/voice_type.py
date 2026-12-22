@@ -26,15 +26,19 @@ class VoiceType(StrEnum):
 _VOICE_TYPES_BY_NAME_WORD: dict[str, VoiceType] = {
     "soprano": VoiceType.SOPRANO,
     "sopran": VoiceType.SOPRANO,
+    "sopr": VoiceType.SOPRANO,
+    "sop": VoiceType.SOPRANO,
     "s": VoiceType.SOPRANO,
     "alto": VoiceType.ALTO,
     "alt": VoiceType.ALTO,
     "a": VoiceType.ALTO,
     "tenor": VoiceType.TENOR,
+    "ten": VoiceType.TENOR,
     "t": VoiceType.TENOR,
     "bass": VoiceType.BASS,
     "baß": VoiceType.BASS,
     "basso": VoiceType.BASS,
+    "bas": VoiceType.BASS,
     "b": VoiceType.BASS,
 }
 """The first word of a part name, lower case and without a trailing dot, per voice type."""
