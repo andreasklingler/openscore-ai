@@ -22,7 +22,9 @@ from app.domain.validation import (
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class PerformerChoice:
-    """Who the user says sings or plays a staff, or one of the two who share it.
+    """Who sings or plays a staff, or one of the two who share it, as the user confirmed it.
+
+    A `SheetDescription` also uses it for what the survey guessed.
 
     Attributes:
         name: The part name, e.g. `Soprano` or `Horn 1`.

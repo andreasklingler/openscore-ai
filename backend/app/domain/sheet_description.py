@@ -68,7 +68,9 @@ def description_from_survey(*, survey: SheetSurvey) -> SheetDescription:
     return SheetDescription(
         layout_choice=layout_choice,
         performers_by_staff_number={
-            staff.staff_number: tuple(_surveyed_performer(p) for p in staff.performers)
+            staff.staff_number: tuple(
+                _surveyed_performer(performer) for performer in staff.performers
+            )
             for staff in survey.staves
         },
         metadata=survey.metadata,

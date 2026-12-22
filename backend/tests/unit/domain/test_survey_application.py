@@ -201,3 +201,15 @@ def test_two_horns_on_a_staff_split_it() -> None:
     choice = layout_choice_from_survey(survey=survey_of((HORN, HORN)))
 
     assert [(c.staff_number, c.sharing) for c in choice.staves] == [(1, StaffSharing.SPLIT)]
+
+
+def test_a_survey_becomes_an_unconfirmed_description_with_unnamed_performers_as_none() -> None:
+    unknown = SurveyPerformer(performer_kind=PerformerKind.UNKNOWN)
+
+    description = description_from_survey(survey=survey_of((SOPRANO, unknown)))
+
+    assert description.is_confirmed is False
+    (soprano, unnamed) = description.performers_by_staff_number[1]
+    assert soprano is not None
+    assert soprano.name == "Soprano"
+    assert unnamed is None

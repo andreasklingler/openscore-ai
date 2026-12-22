@@ -48,8 +48,9 @@ Who splits, skips and names parts: the confirmed choice, or else the survey. Bot
 `SheetDescription` ([sheet_description.py](../../backend/app/domain/sheet_description.py)) and are
 applied the same way, if they name as many staves as the first system has. Otherwise labels and
 braces decide, and a confirmed choice that does not fit is not replaced by the survey. A guess
-(the survey) differs from a confirmed choice in that repeated names are numbered, an instrument
-listed twice on one staff counts once, and unread title or composer leave the page's own.
+(the survey) differs from a confirmed choice in that repeated names are numbered, a piano or
+other single player's instrument listed twice on one staff counts once, and an unread title,
+composer or date leaves the page's own.
 
 ## Pages to score (step 5)
 
