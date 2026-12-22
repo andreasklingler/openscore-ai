@@ -24,6 +24,11 @@ def voice_type_of_voice_line(*, part: Part, voice_number: int) -> VoiceType | No
             line_type.voice_number: line_type.voice_type for line_type in part.voice_line_types
         }
         return types_by_number.get(voice_number)
+    return _whole_part_voice_type(part)
+
+
+def _whole_part_voice_type(part: Part) -> VoiceType | None:
+    """Return the one voice type of a part without voice line types."""
     if part.voice_type is not None:
         return part.voice_type
     if part.instrument is not None:
@@ -43,5 +48,5 @@ def voice_types_of_part(part: Part) -> tuple[VoiceType, ...]:
     """
     if part.voice_line_types:
         return tuple(line_type.voice_type for line_type in part.voice_line_types)
-    whole_part_type = voice_type_of_voice_line(part=part, voice_number=1)
+    whole_part_type = _whole_part_voice_type(part)
     return () if whole_part_type is None else (whole_part_type,)

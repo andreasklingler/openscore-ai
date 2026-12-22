@@ -2,10 +2,13 @@
 
 from dataclasses import replace
 
+import pytest
+
 from app.domain.review.issues import IssueLevel
 from app.domain.review.rule_checks.check_context import CheckContext
 from app.domain.review.rule_checks.extreme_pitch import check_extreme_pitch
 from app.domain.review.rule_checks.voice_clef import check_voice_clef
+from app.domain.score.instrument import Instrument
 from app.domain.score.measure import Measure, Voice
 from app.domain.score.pitch import Pitch, Step
 from app.domain.score.score import Part, Score
@@ -40,7 +43,7 @@ def measure_with_clef(*, index: int, clef: Clef) -> Measure:
     return replace(full_measure(index), printed_clefs=(staff_clef,))
 
 
-def part_named(name: str, *, measures: tuple[Measure, ...]) -> Part:
+def part_named(*, name: str, measures: tuple[Measure, ...]) -> Part:
     return replace(score_of(*measures).parts[0], name=name)
 
 
@@ -49,7 +52,7 @@ def context_of_part(part: Part) -> CheckContext:
 
 
 def test_each_voice_line_of_a_shared_part_has_its_own_range() -> None:
-    part = part_named("S/A", measures=(shared_measure_of_high_notes(),))
+    part = part_named(name="S/A", measures=(shared_measure_of_high_notes(),))
     shared_part = replace(part, voice_line_types=SOPRANO_AND_ALTO)
 
     issues = check_extreme_pitch(context_of_part(shared_part))
@@ -65,7 +68,7 @@ def test_a_bass_clef_in_a_soprano_part_is_reported_once_where_it_starts() -> Non
         measure_with_clef(index=2, clef=Clef.TREBLE),
         measure_with_clef(index=3, clef=Clef.BASS),
     )
-    soprano = part_named("Soprano", measures=measures)
+    soprano = part_named(name="Soprano", measures=measures)
 
     issues = check_voice_clef(context_of_part(soprano))
 
@@ -76,23 +79,78 @@ def test_a_bass_clef_in_a_soprano_part_is_reported_once_where_it_starts() -> Non
     )
 
 
-def test_a_shared_staff_clef_needs_to_suit_only_one_of_its_voices() -> None:
+def bass_clef_part(name: str) -> Part:
+    return part_named(name=name, measures=(measure_with_clef(index=0, clef=Clef.BASS),))
+
+
+def test_a_shared_staff_clef_that_suits_one_of_its_voices_is_fine() -> None:
     tenor_and_bass = (
         VoiceLineType(voice_number=1, voice_type=VoiceType.TENOR),
         VoiceLineType(voice_number=2, voice_type=VoiceType.BASS),
     )
-    part = part_named("T/B", measures=(measure_with_clef(index=0, clef=Clef.BASS),))
-    soprano_and_alto = part_named("S/A", measures=(measure_with_clef(index=0, clef=Clef.BASS),))
+    shared_part = replace(bass_clef_part("T/B"), voice_line_types=tenor_and_bass)
 
-    fitting = replace(part, voice_line_types=tenor_and_bass)
-    unfitting = replace(soprano_and_alto, voice_line_types=SOPRANO_AND_ALTO)
+    assert check_voice_clef(context_of_part(shared_part)) == ()
 
-    assert check_voice_clef(context_of_part(fitting)) == ()
-    issues = check_voice_clef(context_of_part(unfitting))
-    assert "soprano and alto part" in issues[0].message
+
+def test_a_shared_staff_clef_that_suits_none_of_its_voices_is_reported() -> None:
+    shared_part = replace(bass_clef_part("S/A"), voice_line_types=SOPRANO_AND_ALTO)
+
+    (issue,) = check_voice_clef(context_of_part(shared_part))
+
+    assert issue.message == (
+        "A bass clef is unusual for a soprano and alto part. Please check the clef."
+    )
+
+
+@pytest.mark.parametrize(
+    ("name", "clef", "message_start"),
+    [
+        ("Alto", Clef.BASS, "A bass clef is unusual for an alto part."),
+        ("Soprano", Clef.ALTO, "An alto clef is unusual for a soprano part."),
+    ],
+)
+def test_the_clef_message_uses_the_right_article(name: str, clef: Clef, message_start: str) -> None:
+    part = part_named(name=name, measures=(measure_with_clef(index=0, clef=clef),))
+
+    (issue,) = check_voice_clef(context_of_part(part))
+
+    assert issue.message.startswith(message_start)
+
+
+def test_two_voices_of_one_type_are_named_once() -> None:
+    two_sopranos = (
+        VoiceLineType(voice_number=1, voice_type=VoiceType.SOPRANO),
+        VoiceLineType(voice_number=2, voice_type=VoiceType.SOPRANO),
+    )
+    shared_part = replace(bass_clef_part("S1/S2"), voice_line_types=two_sopranos)
+
+    (issue,) = check_voice_clef(context_of_part(shared_part))
+
+    assert "for a soprano part" in issue.message
+
+
+def test_an_instrument_part_named_like_a_voice_gets_no_clef_check() -> None:
+    saxophone_part = replace(
+        part_named(name="Alto saxophone", measures=(measure_with_clef(index=0, clef=Clef.BASS),)),
+        instrument=Instrument.SAXOPHONE,
+    )
+
+    assert check_voice_clef(context_of_part(saxophone_part)) == ()
+
+
+def test_a_clef_on_a_second_staff_is_not_checked() -> None:
+    treble_above_bass = (
+        StaffClef(staff_number=1, clef=Clef.TREBLE),
+        StaffClef(staff_number=2, clef=Clef.BASS),
+    )
+    measure = replace(full_measure(0), printed_clefs=treble_above_bass)
+    soprano = part_named(name="Soprano", measures=(measure,))
+
+    assert check_voice_clef(context_of_part(soprano)) == ()
 
 
 def test_a_part_without_a_known_voice_gets_no_clef_check() -> None:
-    melody = part_named("Melody", measures=(measure_with_clef(index=0, clef=Clef.BASS),))
+    melody = bass_clef_part("Melody")
 
     assert check_voice_clef(context_of_part(melody)) == ()

@@ -1,6 +1,7 @@
 """Check: the clef must fit who sings the part; a bass clef in a soprano part is suspicious."""
 
 from collections.abc import Mapping
+from dataclasses import dataclass
 from types import MappingProxyType
 
 from app.domain.review.issue_id import issue_id_for_element
@@ -28,6 +29,19 @@ PLAUSIBLE_CLEFS: Mapping[VoiceType, frozenset[Clef]] = MappingProxyType(
 clef (the octave is implied), or shares a bass staff with the bass."""
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _ClefChange:
+    """A measure where another clef comes into force.
+
+    Attributes:
+        measure: The first measure with the clef.
+        clef: The clef in force from there on.
+    """
+
+    measure: Measure
+    clef: Clef
+
+
 def check_voice_clef(context: CheckContext) -> tuple[ReviewIssue, ...]:
     """Find measures where a clef comes into force that suits none of the part's voices.
 
@@ -47,34 +61,39 @@ def check_voice_clef(context: CheckContext) -> tuple[ReviewIssue, ...]:
         voice_types = voice_types_of_part(part_views.part)
         if not voice_types:
             continue
-        for measure, clef in _clef_changes(part_views):
-            if not any(clef in PLAUSIBLE_CLEFS[voice_type] for voice_type in voice_types):
-                issues.append(_clef_issue(measure=measure, clef=clef, voice_types=voice_types))
+        for clef_change in _clef_changes(part_views):
+            if not any(
+                clef_change.clef in PLAUSIBLE_CLEFS[voice_type] for voice_type in voice_types
+            ):
+                issues.append(_clef_issue(clef_change=clef_change, voice_types=voice_types))
     return tuple(issues)
 
 
-def _clef_changes(part_views: PartViews) -> list[tuple[Measure, Clef]]:
+def _clef_changes(part_views: PartViews) -> list[_ClefChange]:
     """Return each measure where another clef comes into force on the first staff."""
-    changes: list[tuple[Measure, Clef]] = []
+    changes: list[_ClefChange] = []
     clef_before: Clef | None = None
     for measure, signatures in zip(
         part_views.part.measures, part_views.signatures_per_measure, strict=True
     ):
         clef = signatures.clef_on_staff(FIRST_STAFF_NUMBER)
         if clef is not None and clef != clef_before:
-            changes.append((measure, clef))
+            changes.append(_ClefChange(measure=measure, clef=clef))
         clef_before = clef
     return changes
 
 
-def _clef_issue(*, measure: Measure, clef: Clef, voice_types: tuple[VoiceType, ...]) -> ReviewIssue:
+def _clef_issue(*, clef_change: _ClefChange, voice_types: tuple[VoiceType, ...]) -> ReviewIssue:
+    measure = clef_change.measure
     issue_id = issue_id_for_element(
         check_name=VOICE_CLEF_CHECK_NAME,
         target_id=measure.element_id,
         finding_key=VOICE_CLEF_FINDING_KEY,
     )
-    singers = " and ".join(voice_types)
-    message = f"A {describe_clef(clef)} is unusual for a {singers} part. Please check the clef."
+    clef_words = _with_article(describe_clef(clef_change.clef))
+    # Two voices of one type (first and second soprano) name it once.
+    singers = _with_article(" and ".join(dict.fromkeys(voice_types)))
+    message = f"{clef_words.capitalize()} is unusual for {singers} part. Please check the clef."
     measure_start = ScorePosition(measure_index=measure.index, offset=MEASURE_START)
     return ReviewIssue(
         issue_id=issue_id,
@@ -85,3 +104,9 @@ def _clef_issue(*, measure: Measure, clef: Clef, voice_types: tuple[VoiceType, .
         position=measure_start,
         message=message,
     )
+
+
+def _with_article(words: str) -> str:
+    """Put `a` or `an` before clef or voice words, e.g. `an alto clef`."""
+    article = "an" if words.startswith("a") else "a"
+    return f"{article} {words}"

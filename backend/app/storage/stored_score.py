@@ -42,6 +42,11 @@ def _is_none(value: object) -> bool:
     return value is None
 
 
+def _is_empty(value: tuple[object, ...]) -> bool:
+    """Whether a new list field is empty, its default, so the JSON leaves it out."""
+    return not value
+
+
 def _is_read_origin(value: object) -> bool:
     """Whether a provenance origin holds its default `read`, so the JSON leaves it out."""
     return value == ProvenanceOrigin.READ
@@ -183,11 +188,6 @@ class StoredMeasure(StoredModel):
     printed_clefs: tuple[StoredStaffClef, ...]
     voices: tuple[StoredVoice, ...]
     provenance: StoredProvenance
-
-
-def _is_empty(value: tuple[object, ...]) -> bool:
-    """Whether a new list field is empty, its default, so the JSON leaves it out."""
-    return not value
 
 
 class StoredVoiceLineType(StoredModel):

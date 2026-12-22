@@ -23,6 +23,7 @@ classDiagram
         name
         voice_type?
         instrument?
+        voice_line_types
         measures
     }
     class Measure {
