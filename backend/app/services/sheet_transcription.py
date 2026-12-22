@@ -45,6 +45,10 @@ from app.llm.errors import (
     TransientLlmError,
 )
 from app.llm.sheet_budget import SheetBudget
+from app.llm.transcription.marks_merge import marked_output_of_notes_and_marks
+from app.llm.transcription.marks_stage import PageMarks
+from app.llm.transcription.marks_stored_results import NotesOfPage
+from app.llm.transcription.reading_format import PageReading
 from app.llm.transcription.settings import TranscriptionSettings
 from app.llm.transcription.stage import (
     PageTranscriptionRequest,
@@ -57,6 +61,8 @@ from app.llm.transcription.stored_results import (
     transcription_record_from_result,
     transcription_result_from_record,
 )
+from app.llm.transcription.voiced_output_schema import VoicedPageOutput
+from app.services.page_marks import PageMarksReader, ReadMarks
 from app.services.parallel_page_reading import PageReadingTurns, results_of_parallel_readings
 from app.services.sheet_arrangement import ReadSheetPage, fitting_reading_choice
 from app.storage.file_store import FileStore
@@ -290,6 +296,15 @@ class _PageReading:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class _NotesReading:
+    """A page whose notes are read, before its marks."""
+
+    page: ReadSheetPage
+    cost: PageReadingCost
+    notes: VoicedPageOutput
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class _PageToRead:
     """One page of a sheet together with what reading it needs."""
 
@@ -320,6 +335,7 @@ class SheetTranscriptionService:
         """
         self._client = client
         self._session_factory = session_factory
+        self._marks_reader = PageMarksReader(client=client, session_factory=session_factory)
 
     async def transcribe_whole_sheet(
         self, *, request: SheetTranscriptionRequest
@@ -452,10 +468,13 @@ class SheetTranscriptionService:
             if stored_result is None:
                 message = f"page {page.page_number} has no stored AI result for the request"
                 raise StoredTranscriptionMissingError(message)
+            output: PageReading = stored_result.output
+            if settings.read_marks:
+                notes_page = NotesOfPage(image_hash=page.image_hash, notes=stored_result.output)
+                marks = self._marks_reader.stored_marks(page=notes_page, settings=settings)
+                output = _with_marks(notes=stored_result.output, marks=marks)
             read_page = ReadSheetPage(
-                page_number=page.page_number,
-                output=stored_result.output,
-                page_layout=page.page_layout,
+                page_number=page.page_number, output=output, page_layout=page.page_layout
             )
             read_pages.append(read_page)
         return tuple(read_pages)
@@ -530,20 +549,33 @@ class SheetTranscriptionService:
             result=stored_result,
             from_stored_result=from_stored_result,
         )
-        return _PageReading(page=read_page, cost=cost)
+        if not page_to_read.settings.read_marks:
+            return _PageReading(page=read_page, cost=cost)
+        notes_reading = _NotesReading(page=read_page, cost=cost, notes=stored_result.output)
+        return await self._with_marks_read(page_to_read=page_to_read, notes_reading=notes_reading)
+
+    async def _with_marks_read(
+        self, *, page_to_read: _PageToRead, notes_reading: _NotesReading
+    ) -> _PageReading:
+        """Add the marks to a page's notes; a page whose marks call fails keeps its notes."""
+        marks_reading = await self._marks_reader.read_marks(
+            page=NotesOfPage(image_hash=page_to_read.image_hash, notes=notes_reading.notes),
+            request=_page_request(page_to_read),
+        )
+        page, cost = notes_reading.page, notes_reading.cost
+        if marks_reading is None:
+            return _PageReading(page=page, cost=cost)
+        output = _with_marks(notes=notes_reading.notes, marks=marks_reading.marks)
+        return _PageReading(
+            page=replace(page, output=output),
+            cost=_cost_with_marks(cost=cost, marks_reading=marks_reading),
+        )
 
     async def _run_stage(self, page_to_read: _PageToRead) -> StoredTranscription:
         """Read the page with the AI, with the stage's retries and budget checks."""
-        page_request = PageTranscriptionRequest(
-            job_id=page_to_read.job_id,
-            page_number=page_to_read.sheet_page.page_number,
-            page_image_png=page_to_read.sheet_page.png_bytes,
-            settings=page_to_read.settings,
-            budget=page_to_read.budget,
-            page_layout=page_to_read.sheet_page.page_layout,
-            reading_choice=page_to_read.reading_choice,
+        stored_result = await run_transcription_stage(
+            request=_page_request(page_to_read), client=self._client
         )
-        stored_result = await run_transcription_stage(request=page_request, client=self._client)
         _log_page_outcome(page_to_read=page_to_read, outcome=PageOutcome.NEW_RESULT)
         return stored_result
 
@@ -644,4 +676,37 @@ def _log_page_outcome(*, page_to_read: _PageToRead, outcome: PageOutcome) -> Non
         page_to_read.job_id,
         page_to_read.sheet_page.page_number,
         outcome,
+    )
+
+
+def _page_request(page_to_read: _PageToRead) -> PageTranscriptionRequest:
+    return PageTranscriptionRequest(
+        job_id=page_to_read.job_id,
+        page_number=page_to_read.sheet_page.page_number,
+        page_image_png=page_to_read.sheet_page.png_bytes,
+        settings=page_to_read.settings,
+        budget=page_to_read.budget,
+        page_layout=page_to_read.sheet_page.page_layout,
+        reading_choice=page_to_read.reading_choice,
+    )
+
+
+def _with_marks(*, notes: VoicedPageOutput, marks: PageMarks | None) -> PageReading:
+    if marks is None:
+        return notes
+    return marked_output_of_notes_and_marks(notes=notes, marks=marks.output)
+
+
+def _cost_with_marks(*, cost: PageReadingCost, marks_reading: ReadMarks) -> PageReadingCost:
+    """Add the tokens and duration of the marks call to the cost of the notes call."""
+    provenance = marks_reading.marks.provenance
+    duration = None
+    if cost.call_duration_seconds is not None and provenance.call_duration_seconds is not None:
+        duration = cost.call_duration_seconds + provenance.call_duration_seconds
+    return PageReadingCost(
+        page_number=cost.page_number,
+        input_tokens=cost.input_tokens + provenance.input_tokens,
+        output_tokens=cost.output_tokens + provenance.output_tokens,
+        call_duration_seconds=duration,
+        from_stored_result=cost.from_stored_result and marks_reading.from_stored_result,
     )

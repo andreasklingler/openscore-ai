@@ -1,4 +1,4 @@
-"""Schema version 5 and prompt v5: the reading with marks."""
+"""A page of notes with its marks (schema 5), and the marks the prompt asks for."""
 
 import pytest
 from pydantic import ValidationError
@@ -7,11 +7,10 @@ from app.domain.score.articulation import Articulation
 from app.domain.score.directions import Dynamic
 from app.llm.prompt_files import load_prompt_instructions
 from app.llm.transcription.marked_output_schema import (
-    MARKED_PROMPT_VERSION,
     MarkedPageOutput,
     MarkKind,
-    marked_page_json_schema,
 )
+from app.llm.transcription.marks_request import MARKS_PROMPT_VERSION
 from tests.unit.llm.transcription.sample_marked_outputs import (
     sample_marked_page_output,
     sample_marked_voice_output,
@@ -21,7 +20,6 @@ from tests.unit.llm.transcription.sample_outputs import (
     sample_note_output,
     sample_rest_output,
 )
-from tests.unit.llm.transcription.strict_mode import strict_mode_problems
 
 
 def test_marks_and_every_kind_of_direction_are_accepted() -> None:
@@ -104,10 +102,6 @@ def test_multi_measure_rest_with_one_full_measure_rest_is_accepted() -> None:
     assert output.staves[0].measures[0].multi_measure_rest_count == 3
 
 
-def test_json_schema_follows_openai_strict_mode() -> None:
-    assert strict_mode_problems(schema=dict(marked_page_json_schema())) == []
-
-
 def test_every_articulation_of_the_score_model_can_be_read() -> None:
     assert {articulation.value for articulation in Articulation} <= {
         kind.value for kind in MarkKind
@@ -116,6 +110,6 @@ def test_every_articulation_of_the_score_model_can_be_read() -> None:
 
 @pytest.mark.parametrize("value", [*(kind.value for kind in MarkKind), *(d.value for d in Dynamic)])
 def test_the_prompt_names_every_mark_and_dynamic(value: str) -> None:
-    prompt = load_prompt_instructions(prompt_version=MARKED_PROMPT_VERSION)
+    prompt = load_prompt_instructions(prompt_version=MARKS_PROMPT_VERSION)
 
     assert f"`{value}`" in prompt

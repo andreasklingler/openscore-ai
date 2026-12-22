@@ -1,10 +1,10 @@
-"""What the AI returns for one page with its marks: schema version 5.
+"""A page of notes with its marks: schema version 5.
 
 It is `voiced_output_schema.py` plus the marks: each voice of a measure lists the marks on its
 events (articulations and the ends of slurs and hairpins), and each measure lists its directions
-(dynamics, words, rehearsal marks and clef changes). Both point at an event by its number, so
-the answer grows only where the page has marks, and the note and rest models stay as they are.
-It follows the OpenAI strict-mode rules named in docs/spec/modules/transcription.md.
+(dynamics, words, rehearsal marks and clef changes). Both point at an event by its number.
+No call asks for a whole page in this shape: it is put together from the notes and the marks
+(`marks_merge.py`), and the marks answer reuses its mark and direction models.
 
 Class docstrings and field descriptions end up in the JSON schema the model reads.
 """
@@ -16,7 +16,6 @@ from pydantic import Field, model_validator
 
 from app.domain.score.directions import Dynamic
 from app.domain.score.signatures import Clef
-from app.llm.client import JsonSchema, PromptVersion
 from app.llm.output_model import OutputModel
 from app.llm.transcription.output_schema import PrintedMeasureOutput
 from app.llm.transcription.staff_output_schema import (
@@ -29,15 +28,6 @@ from app.llm.transcription.voiced_output_schema import (
     require_one_full_measure_rest,
     require_voices_numbered_from_one,
 )
-
-MARKED_SCHEMA_VERSION = 5
-"""Version of this schema, part of the stored-result key."""
-
-MARKED_SCHEMA_NAME = "marked_page_transcription"
-"""The name the provider shows for the schema."""
-
-MARKED_PROMPT_VERSION = PromptVersion("transcription/v5")
-"""The prompt that goes with this schema."""
 
 FIRST_EVENT_NUMBER = 1
 
@@ -171,9 +161,3 @@ class MarkedPageOutput(PageMetadataOutput):
         """Reject a staff listed twice, and systems or staves skipped in the numbering."""
         require_every_staff_position_once(staves=self.staves)
         return self
-
-
-def marked_page_json_schema() -> JsonSchema:
-    """Return the JSON schema of `MarkedPageOutput`, as sent to the provider."""
-    # Pydantic types the schema as `dict[str, Any]`, but it only emits JSON values.
-    return MarkedPageOutput.model_json_schema()
