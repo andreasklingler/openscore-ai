@@ -106,6 +106,8 @@ The [score model](../modules/score-model.md) already has most of this.
 
 ## Open
 
+- A unison measure of a split shared staff is copied to both parts. A review
+  fix on one copy doesn't change the other.
 - A piano or organ brace with no instrument label and no confirm step
   reads as separate parts. The v3 evaluation run shows how often this
   happens; if often, the survey's instrument kind could count without the

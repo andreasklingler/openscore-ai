@@ -18,8 +18,9 @@ wrote it.
   labels, clefs and the previous system), so element ids can no longer come
   from the staff's place (`part_id_for_staff` goes away in 70). The mapping
   works on `StaffReading`s, a summary per staff position taken from the AI
-  output (`staff_readings_from_output`: printed label, clef, number of
-  voices, brace group) plus the stored `PageLayout`. Page conversion then
+  output (`staff_readings_from_output`: printed label, clef, how many measures
+  were read and how many of them hold two voices, brace group from the stored
+  `PageLayout`). Page conversion then
   takes the assignment as input and gives every element the id of its
   assigned part.
 - **Part ids by score order.** `Pk` is the k-th part in score order: parts in
@@ -33,6 +34,10 @@ wrote it.
   gives voice 1 to Soprano (voice 1) and voice 2 to Alto (voice 1); a joint
   staff gives both to S/A as voices 1 and 2; a keyboard group gives each
   staff to the keyboard part as staves 1, 2 (and 3 for an organ pedal).
+- **One written voice on a shared staff is unison.** In closed score, a
+  measure with only one voice on a split shared staff is sung by both parts
+  (a silent part has its rest written), so it goes to both parts, each copy
+  with its own ids. On a joint staff it stays voice 1.
 - **Split, joint and the user's choice.** A staff whose measures mostly hold
   two voices is shared. The assignment takes an optional
   `StaffLayoutChoice` (per first-system staff: split or joint, keyboard
@@ -95,12 +100,12 @@ flowchart TD
 | 68 | **Prompt for shared and grand staves**: next prompt version; the layout hint names brace groups; asks for both voices of a shared staff by stem direction and for chords; not live | [transcription module](../modules/transcription.md#prompt) | 66, 67 |
 | 69 | **Mapping per system**: `StaffReading`; maps each system's staves to part identities by labels (abbreviations like `S.`, `Ten.`, combined labels like "S. A."), clefs and the previous system; `StaffCountMismatch` only where a staff can't be placed | [layout module](../modules/layout.md#part-assignment) | 66, 67 |
 | 70 | **Conversion with assignment**: page conversion takes the assignment and gives ids from the assigned parts (chord note ids as above); `part_id_for_staff` removed; left-out parts get full-measure rests with `implied_by_layout` | [conversion and assembly](../modules/transcription.md#conversion-and-assembly) | 76 |
-| 71 | **Assembly of voices into parts**: assembly builds split, joint and keyboard parts from the assigned voices; ties followed per voice line; sets the optional `Part.shares_staff_with` for split pairs | [assembly with several parts](../modules/transcription.md#assembly-with-several-parts) | 70 |
+| 71 | **Assembly of voices into parts**: assembly builds split, joint and keyboard parts from the assigned voices; ties followed per voice line; a one-voice measure of a split shared staff is copied to both parts, each copy with its own ids; sets the optional `Part.shares_staff_with` for split pairs | [assembly with several parts](../modules/transcription.md#assembly-with-several-parts) | 70 |
 | 72 | **Switch the pipeline to v3**: worker, page retry and readability move to the new schema, prompt, assignment and assembly; retry keeps the first read's assignment; skipped parts dropped after assignment; the v2 path is removed | [transcription stage](../stages/3-transcription.md), [page retry](../modules/review.md#retrying-a-page) | 64, 65, 68, 71, 75 |
 | 73 | **Evaluation with voices**: answer keys with two voices per staff, chords, keyboard parts on several staves and braced voice staves; lines compared per part and voice number, whether our score split or joined | [evaluation module](../modules/evaluation.md), [v3 evaluation](v3-shared-staves.md#evaluation-and-exit-criteria) | 63 |
 | 74 | **Review names the voice**: issue messages and the issue list name part and voice ("Alto, bar 12"; "S/A voice 2" for a joint part); highlights unchanged | [review module](../modules/review.md) | 72 |
 | 75 | **Chords wherever notes are handled**: the sites that pick notes with `isinstance` also handle a chord's notes: `exporters/tie_marks.py`, `exporters/sounding_notes.py`, `imaging/note_head_check.py`, rule checks (`extreme_pitch`, ties from chord notes in `tie_target`) | [rule checks](../modules/rule-checks.md), [export module](../modules/export.md) | 63 |
-| 76 | **Part ids, names and voices**: `AssignedVoice` with read voice number and voice number in part; `StaffLayoutChoice`; shared staves split by default or as chosen; brace groups as one part only when a staff label names an instrument (v2 package 59's name to `Instrument` table, extended for printed labels and abbreviations), else separate parts; part ids by score order; part names from labels | [layout module](../modules/layout.md#part-assignment) | 69 |
+| 76 | **Part ids, names and voices**: `AssignedVoice` with read voice number and voice number in part; `StaffLayoutChoice`; shared staves split by default or as chosen; brace groups as one part only when a staff label names an instrument (v2 package 59's name to `Instrument` table, extended for printed labels and abbreviations), else separate parts; part ids by score order; part names from labels; "mostly two voices" is judged over measures that hold notes only, so long rests don't count against a shared staff (76 adds a measures-with-notes count to `StaffReading`) | [layout module](../modules/layout.md#part-assignment) | 69 |
 | 77 | **Crossing voices check**: two voices of one staff (a joint part's voices 1 and 2, or a split pair linked by `Part.shares_staff_with`) that cross for longer than a beat | [v3 new checks](v3-shared-staves.md#new-checks) | 71 |
 
 Survey package 61 (split or joint and keyboard groups on the confirm screen)

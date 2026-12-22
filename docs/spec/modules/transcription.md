@@ -268,12 +268,71 @@ The measures, notes and rests (`llm/transcription/output_schema.py`):
   list doesn't matter. Anything else is invalid output.
 - Staff counts may differ between systems; part assignment reports that
   ([layout module](layout.md#part-assignment)).
-- Each staff has one voice. Several voices on a staff
-  ([v3](../roadmap/v3-shared-staves.md)) are a new schema version.
+- Each staff has one voice. Several voices on a staff and chords are
+  [schema version 4](#output-schema-version-4-voices-and-chords).
 - The schema stays compatible with OpenAI's strict mode: no extra properties,
   every field required (optional values are nullable), unions as plain
   `anyOf` with `kind` (no discriminated `oneOf`), and regexes without Python
   named groups. A unit test checks the generated schema for this.
+
+### Output schema version 4: voices and chords
+
+Built beside version 3 and not used by the app until the v3 switch (WP72).
+`VoicedPageOutput` (`llm/transcription/voiced_output_schema.py`,
+`VOICED_SCHEMA_VERSION = 4`) has the page and staff fields of version 3. A
+measure holds `voices` instead of `events`:
+
+```mermaid
+classDiagram
+    class VoicedMeasureOutput {
+        voices
+    }
+    class VoiceOutput {
+        voice_number
+        stem_direction?
+        events
+    }
+    class ChordOutput {
+        kind = chord
+        note_value
+        dots
+        notes
+    }
+    class ChordNoteOutput {
+        pitch
+        tied_to_next
+        box
+        confidence
+        alternatives
+    }
+    VoicedMeasureOutput *-- VoiceOutput
+    VoiceOutput *-- NoteOutput
+    VoiceOutput *-- RestOutput
+    VoiceOutput *-- ChordOutput
+    ChordOutput *-- ChordNoteOutput
+```
+
+| Field | Type and rule |
+|---|---|
+| `voice_number` | 1 for the only voice of a measure or the one with stems up, 2 for stems down; numbered without gaps, list order free |
+| `stem_direction` | `up`, `down` or null (mixed, or no stems); only in the AI output, not in the score |
+| `ChordOutput.notes` | at least two; they share the chord's note value and dots |
+| `ChordNoteOutput.alternatives` | notes only, never a rest (see [rule checks](rule-checks.md)) |
+
+- A multi-measure rest holds one voice with one full-measure rest.
+- `multi_staff_page_from_voiced_output` (`voiced_page_conversion.py`) converts
+  like version 3, with events in their voice (`P1-pg3-m2-v2-e1`) and chord
+  notes numbered from the lowest up (`P1-pg3-m2-v1-e1-n1`). A measure without
+  voices gets an empty voice 1. Both versions share the measure columns and
+  padding (`measure_column_layout.py`).
+- `staff_readings_from_output` (`voiced_staff_readings.py`) gives one
+  `StaffReading` (`domain/staff_readings.py`) per staff of a page: position,
+  printed part label, first clef printed on the staff, `measure_count` (rests and
+  empty measures count, a multi-measure rest in full),
+  `two_voice_measure_count` (measures in which both voices hold events) and
+  the staff's brace group from the page layout. The
+  [mapping per system](../roadmap/v3-work-packages.md#design-decisions-for-v3)
+  uses them.
 
 ## Prompt
 
