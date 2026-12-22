@@ -89,6 +89,8 @@ class ReviewIssue:
             issues can only offer `RetryPage`, and only page issues can offer it.
         other_fixes: Further fixes to choose from instead of the suggested one, best first.
             Only with a `SuggestedFix` as suggested action.
+        is_pre_corrected: Whether the score was already corrected before the review. Keeping
+            the issue then keeps the correction, and every offered fix replaces it.
     """
 
     issue_id: IssueId
@@ -100,6 +102,7 @@ class ReviewIssue:
     message: str
     suggested_action: SuggestedAction | None = None
     other_fixes: tuple[SuggestedFix, ...] = ()
+    is_pre_corrected: bool = False
 
     def offered_fixes(self) -> tuple[SuggestedFix, ...]:
         """The fixes the user can choose from, the suggested one first."""

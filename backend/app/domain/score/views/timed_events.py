@@ -135,19 +135,28 @@ def timed_events(part: Part) -> tuple[TimedVoiceLine, ...]:
 def _timed_voice_in_measure(
     *, voice: Voice, signatures: EffectiveSignatures
 ) -> TimedVoiceInMeasure:
+    events = timed_voice_events(
+        voice=voice,
+        measure_index=signatures.measure_index,
+        time_signature=signatures.time_signature,
+    )
+    return TimedVoiceInMeasure(
+        measure_index=signatures.measure_index, staff_number=voice.staff_number, events=events
+    )
+
+
+def timed_voice_events(
+    *, voice: Voice, measure_index: int, time_signature: TimeSignature | None
+) -> tuple[TimedEvent, ...]:
     """Place the events of one voice in one measure one after the other, from the start."""
-    timed_events_of_voice: list[TimedEvent] = []
+    events_in_time: list[TimedEvent] = []
     offset = MEASURE_START
     for event in voice.events:
-        position = ScorePosition(measure_index=signatures.measure_index, offset=offset)
-        length = _event_length(event=event, time_signature=signatures.time_signature)
-        timed_events_of_voice.append(TimedEvent(event=event, position=position, length=length))
+        position = ScorePosition(measure_index=measure_index, offset=offset)
+        length = _event_length(event=event, time_signature=time_signature)
+        events_in_time.append(TimedEvent(event=event, position=position, length=length))
         offset += length
-    return TimedVoiceInMeasure(
-        measure_index=signatures.measure_index,
-        staff_number=voice.staff_number,
-        events=tuple(timed_events_of_voice),
-    )
+    return tuple(events_in_time)
 
 
 def _event_length(*, event: Event, time_signature: TimeSignature | None) -> Fraction:

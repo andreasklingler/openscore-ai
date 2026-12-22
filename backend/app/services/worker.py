@@ -24,6 +24,7 @@ from app.core.config import AppSettings
 from app.domain.content_hash import ContentHash
 from app.domain.jobs import Job, JobFailureReason, JobId, JobPage, JobState
 from app.domain.part_assignment import SurveyNotice
+from app.domain.review.pre_correction import pre_correct_bars
 from app.domain.uploads import PdfUnreadableError
 from app.domain.voice_assembly import assemble_score_from_voiced_pages
 from app.llm.client import LlmClient
@@ -426,13 +427,19 @@ class JobWorker:
             part_assignment = replace(part_assignment, survey_notice=SurveyNotice.NO_SURVEY)
         else:
             score = score_with_known_metadata(score=score, knowledge=knowledge)
+        pre_correction = pre_correct_bars(score)
+        score = pre_correction.score
         with self._session_factory() as session:
             ScoreVersionRepository(session=session).save_first_version(job_id=job_id, score=score)
             job_repository = JobRepository(session=session)
             job_repository.save_part_assignment(job_id=job_id, part_assignment=part_assignment)
             job_repository.set_job_state(job_id=job_id, state=JobState.READY_FOR_REVIEW)
             session.commit()
-        logger.info("Job %s is ready for review", job_id)
+        logger.info(
+            "Job %s is ready for review, %d voices of bars corrected",
+            job_id,
+            pre_correction.corrected_voice_count,
+        )
 
     def _mark_job_failed(self, *, job_id: JobId, failure_reason: JobFailureReason) -> None:
         """Fail the job with `failure_reason` in a fresh transaction."""

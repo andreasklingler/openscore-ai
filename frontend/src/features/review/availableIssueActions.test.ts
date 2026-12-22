@@ -48,4 +48,10 @@ describe('availableIssueActions', () => {
       pageNumberToRetry: null,
     })
   })
+
+  it('offers no Accept, also not by keyboard, for a corrected bar', () => {
+    const issue = sampleIssue({ level: 'measure', is_pre_corrected: true })
+
+    expect(availableIssueActions(issue).canAccept).toBe(false)
+  })
 })

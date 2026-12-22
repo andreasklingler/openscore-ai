@@ -27,4 +27,29 @@ describe('IssueActions', () => {
 
     expect(onAcceptOtherFix).toHaveBeenCalledExactlyOnceWith(2)
   })
+
+  it('offers no Accept for a corrected bar, only the other readings', async () => {
+    const onAccept = vi.fn()
+    const issue = sampleIssue({
+      level: 'measure',
+      is_pre_corrected: true,
+      fix_description: 'Change to D4 half',
+      other_fix_descriptions: ['Restore what was read'],
+    })
+    render(
+      <IssueActions
+        issue={issue}
+        isDisabled={false}
+        onAccept={onAccept}
+        onAcceptOtherFix={vi.fn()}
+        onKeep={vi.fn()}
+        onRetryPage={vi.fn()}
+      />,
+    )
+
+    await userEvent.click(screen.getByRole('button', { name: 'Instead: Change to D4 half' }))
+
+    expect(screen.queryByRole('button', { name: 'Accept' })).not.toBeInTheDocument()
+    expect(onAccept).toHaveBeenCalledOnce()
+  })
 })

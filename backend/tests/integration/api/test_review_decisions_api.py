@@ -10,6 +10,7 @@ from app.api.review import ReviewStateResponse
 from app.core.config import AppSettings
 from app.domain.errors import ErrorCode
 from app.domain.jobs import Job, JobState
+from app.domain.review.pre_correction import pre_correct_bars
 from app.domain.score.duration import NoteValue
 from app.domain.score.events import Note
 from app.main import create_app
@@ -285,3 +286,51 @@ def test_accepting_a_fix_the_issue_does_not_offer_is_refused(
 
     assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
     assert read_error_code(response.content) == ErrorCode.NO_SUGGESTED_FIX
+
+
+def test_keeping_a_corrected_bar_leaves_no_further_issue_for_it(
+    client: TestClient, stored_jobs: StoredJobs
+) -> None:
+    score = pre_correct_bars(score_with_a_short_middle_measure()).score
+    job = stored_jobs.create_job_ready_for_review(score=score)
+    review_url = f"{JOBS_URL}/{job.id}/review"
+    review_state = ReviewStateResponse.model_validate_json(client.get(review_url).content)
+    (issue,) = [
+        issue for issue in review_state.open_issues if issue.check_name == "measure_duration"
+    ]
+    decision = {"issue_id": issue.issue_id, "kind": "keep", "score_version": 1}
+
+    response = client.post(f"{JOBS_URL}/{job.id}/decisions", json=decision)
+
+    assert issue.is_pre_corrected
+    review_state = ReviewStateResponse.model_validate_json(response.content)
+    assert review_state.score_version == 1
+    assert issue.issue_id not in open_issue_ids(review_state)
+
+
+def test_restoring_what_was_read_is_not_corrected_or_flagged_again(
+    client: TestClient, stored_jobs: StoredJobs
+) -> None:
+    score = pre_correct_bars(score_with_a_short_middle_measure()).score
+    job = stored_jobs.create_job_ready_for_review(score=score)
+    review_url = f"{JOBS_URL}/{job.id}/review"
+    review_state = ReviewStateResponse.model_validate_json(client.get(review_url).content)
+    (issue,) = [
+        issue for issue in review_state.open_issues if issue.check_name == "measure_duration"
+    ]
+    assert issue.other_fix_descriptions is not None
+    decision = {
+        "issue_id": issue.issue_id,
+        "kind": "accept",
+        "score_version": 1,
+        "fix_index": len(issue.other_fix_descriptions),
+    }
+
+    response = client.post(f"{JOBS_URL}/{job.id}/decisions", json=decision)
+
+    review_state = ReviewStateResponse.model_validate_json(response.content)
+    assert review_state.score_version == 2
+    assert issue.issue_id not in open_issue_ids(review_state)
+    with stored_jobs.session_factory() as session:
+        saved_version = ScoreVersionRepository(session=session).get_current_version(job.id)
+    assert saved_version.score == score_with_a_short_middle_measure()

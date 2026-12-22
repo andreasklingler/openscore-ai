@@ -15,6 +15,7 @@ from app.domain.review.edits import (
     RemoveEvent,
     RemoveTie,
     ReplaceEvent,
+    RestoreReadEvents,
     ScoreEdit,
     SetPrintedClef,
     SetPrintedKeySignature,
@@ -90,6 +91,14 @@ class StoredRemoveEvent(StoredModel):
     element_id: str
 
 
+class StoredRestoreReadEvents(StoredModel):
+    """A stored `RestoreReadEvents`."""
+
+    kind: Literal["restore_read_events"] = "restore_read_events"
+    element_id: str
+    voice_number: int
+
+
 type StoredScoreEditMember = (
     StoredReplaceEvent
     | StoredRemoveTie
@@ -97,6 +106,7 @@ type StoredScoreEditMember = (
     | StoredSetPrintedClef
     | StoredAppendRest
     | StoredRemoveEvent
+    | StoredRestoreReadEvents
 )
 """A stored `ScoreEdit`. New edit kinds join this union, with their own `kind`."""
 
@@ -190,6 +200,10 @@ def stored_score_edit_from_score_edit(
             )
         case RemoveEvent():
             return StoredRemoveEvent(element_id=edit.element_id)
+        case RestoreReadEvents():
+            return StoredRestoreReadEvents(
+                element_id=edit.element_id, voice_number=edit.voice_number
+            )
         case _:
             assert_never(edit)
 
@@ -221,5 +235,7 @@ def score_edit_from_stored_score_edit(
             )
         case StoredRemoveEvent():
             return RemoveEvent(element_id=element_id)
+        case StoredRestoreReadEvents():
+            return RestoreReadEvents(element_id=element_id, voice_number=stored_edit.voice_number)
         case _:
             assert_never(stored_edit)

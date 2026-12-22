@@ -24,6 +24,7 @@ from app.domain.part_mapping_comparison import (
     compare_part_mapping,
     compared_systems_from_score,
 )
+from app.domain.review.pre_correction import pre_correct_bars
 from app.domain.review.rule_checks.rule_check_layer import RuleCheckLayer
 from app.domain.score.score import Score
 from app.domain.score_comparison import (
@@ -76,6 +77,8 @@ class ComparedSheet:
     tokens_used: int
     # Empty by default, the cost of a sheet that read no page; every reading site passes it.
     page_costs: tuple[PageReadingCost, ...] = ()
+    corrected_bar_count: int = 0
+    """Voices of bars the app corrects before the review, as it does in a job."""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -215,9 +218,12 @@ class SheetEvaluator:
         answer_key: ComparedScore,
     ) -> ComparedSheet:
         """Assemble the pages, compare the score, check the part mapping and count issues."""
-        score = assemble_score_from_voiced_pages(
+        assembled_score = assemble_score_from_voiced_pages(
             pages=result.pages, part_assignment=result.part_assignment
         )
+        # As in the app, so the comparison shows what the user gets.
+        pre_correction = pre_correct_bars(assembled_score)
+        score = pre_correction.score
         transcribed = compared_score_from_score(score)
         comparison = compare_scores(transcribed=transcribed, answer_key=answer_key)
         part_mapping = compare_part_mapping(
@@ -231,6 +237,7 @@ class SheetEvaluator:
             comparison=comparison,
             part_mapping=part_mapping,
             flagged_issue_count=flagged_issue_count,
+            corrected_bar_count=pre_correction.corrected_voice_count,
             tokens_used=result.tokens_used,
             page_costs=result.page_costs,
         )
