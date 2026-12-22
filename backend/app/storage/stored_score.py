@@ -20,9 +20,11 @@ from typing import Annotated, Final, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.domain.score.duration import NoteValue
+from app.domain.score.instrument import Instrument
 from app.domain.score.pitch import Step
 from app.domain.score.provenance import ProvenanceOrigin
 from app.domain.score.signatures import Clef
+from app.domain.score.voice_type import VoiceType
 
 CURRENT_SCORE_FORMAT_VERSION: Final = 1
 """The format that `stored_score_from_score` writes and `stored_score_from_json` reads."""
@@ -184,10 +186,15 @@ class StoredMeasure(StoredModel):
 
 
 class StoredPart(StoredModel):
-    """A stored `Part`."""
+    """A stored `Part`.
+
+    `voice_type` and `instrument` came with v2 (format version 1 kept): left out while `None`.
+    """
 
     element_id: str
     name: str
+    voice_type: VoiceType | None = Field(default=None, exclude_if=_is_none)
+    instrument: Instrument | None = Field(default=None, exclude_if=_is_none)
     measures: tuple[StoredMeasure, ...]
 
 
