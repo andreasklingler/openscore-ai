@@ -3,13 +3,14 @@
 [Back to overview](../README.md) · Roadmap: [v2 several parts](../roadmap/v2-several-parts.md), [v2 work packages](../roadmap/v2-work-packages.md) · Related: [note head check](note-head-check.md)
 
 Before the AI reads a page, image analysis finds its layout: the systems on
-the page, the staves in each system and the bar lines of each staff. The prompt then says how many systems
-and staves to fill, and checks compare the AI's reading with what the image
+the page, the staves in each system, the curly braces joining staves and the
+bar lines of each staff. The prompt then says how many systems and staves to fill, and checks compare the AI's reading with what the image
 shows. Plain image analysis, no AI and no cost ([A2](../roadmap/assumptions.md)).
 
 Built so far: systems and staves (WP31), bar lines (WP32), part assignment
-(WP35, [below](#part-assignment)) and the stored layout (WP47,
-[below](#stored-layout)). Nothing in the live pipeline uses the layout yet;
+(WP35, [below](#part-assignment)), the stored layout (WP47,
+[below](#stored-layout)) and braces (WP66, [below](#how-braces-are-found)).
+Nothing in the live pipeline uses the layout yet;
 WP37 switches it on.
 
 ## Parts
@@ -20,10 +21,12 @@ flowchart TD
     analyze[Page analysis<br/>ink + staves<br/>imaging/]
     group[page_layout_from_staves<br/>imaging/page_layout.py]
     bars[find_staff_bar_lines<br/>imaging/bar_lines.py]
+    braces[find_brace_groups<br/>imaging/braces.py]
     layout[/PageLayout<br/>domain/layout.py/]
 
     image --> analyze --> group --> layout
     group -- each staff --> bars --> group
+    group -- each system --> braces --> group
 ```
 
 - `domain/layout.py`: the typed layout, boxes relative to the page like
@@ -34,7 +37,11 @@ flowchart TD
     without it no staff has bar lines and `measure_count` says nothing.
     `page_layout_from_staves` always sets it.
   - `SystemLayout`: `system_number`, `staves` (at least one, numbered 1, 2,
-    ... from the top); `box` is the box around its staves.
+    ... from the top); `box` is the box around its staves. `brace_groups`: the
+    staves joined by a curly brace, top to bottom, not overlapping (empty by
+    default).
+  - `BraceGroup`: `first_staff_number` and `last_staff_number`, at least two
+    neighbouring staves. A square bracket makes no group.
   - `StaffLayout`: `staff_number` in its system, `box` from the staff's left
     to its right end and from its top line to its bottom line (around both
     ends on a slanted staff; ledger lines lie outside). `bar_lines`: the bar
@@ -48,9 +55,14 @@ flowchart TD
     on the bottom staff).
 - `imaging/page_layout.py`: `page_layout_from_staves(ink, staves)` takes the
   staves of `find_staves` (see [note head check](note-head-check.md#parts))
-  and groups them, in three steps; then finds the bar lines of each staff.
+  and groups them, in three steps; then finds the braces of each system and
+  the bar lines of each staff.
 - `imaging/bar_lines.py`: `find_staff_bar_lines(ink, staff_in_system)` for one
   staff with its neighbours in the system (`StaffInSystem`).
+- `imaging/braces.py`: `find_brace_groups(ink, placed_staves)` for the staves
+  of one system.
+- `imaging/stroke_tracing.py`: which ink in a window belongs to strokes running
+  from its first to its last row, following the pen row by row.
 - `imaging/staff_ink.py`: ink between a staff's lines (note head on a
   stroke, music in a stretch of staff); rows within half the staff's measured
   line thickness of a line's center, plus one row (note head) or two rows
@@ -127,6 +139,51 @@ Checks on the reading (WP48) compare the measures read with `measure_count`,
 not with the number of bar lines: the opening line is left out and a closing
 bar line ends the last measure, so the two differ by design.
 
+## How braces are found
+
+Braces are looked for in each system once it is grouped, from 3 staff spaces
+left of the staves' left ends (a brace may stand outside a choir bracket) to
+1.5 spaces right of them. Only strokes that run all the way through the looked-at
+rows count, with breaks of up to 0.15 spaces, so labels and clefs beside them
+are left out.
+
+1. **Strokes in each gap.** How many strokes lie side by side in the gap
+   between two staves. Beside the line that opens the system, a brace is one
+   stroke more.
+2. **Which staves can share a brace.** A run of 2 to 4 neighbouring staves
+   whose gaps all have the same number of strokes, at least one. The gap between
+   a choir and a piano has only the opening line, so it ends the group.
+3. **The shape.** Each of the strokes is followed from 2 spaces below the
+   group's top line to 2 spaces above its bottom line (hand-drawn braces may stop
+   short). Its left edge is smoothed, so staff lines don't count, and its lean is
+   taken out. It is a brace if it has
+   - **a tip**: in the middle half of its height, a point at least 0.25 spaces
+     left of the edge within 1 space above and below it;
+   - **no second tip**: further than 2.5 spaces from it, no point juts out more
+     than half as far; a shaky line has several;
+   - **two bent arms**: on each side the edge is furthest right within 2.5
+     spaces of the tip and bends back left beyond it, by at least 0.08 spaces on
+     each side and 0.3 on both together. A straight line or bracket with a mark
+     touching it has a tip but no bent arms.
+4. **Widest first.** The middle staves of a brace around four look like a
+   braced pair, so the widest group wins and groups never overlap.
+
+| System start | Brace groups |
+|---|---|
+| opening line only, or a square bracket, also with a mark touching it | none |
+| brace, with or without an opening line | the staves it joins |
+| choir bracket above a piano brace | the piano staves |
+| brace around an organ's manuals, pedal staff below | the manuals only |
+| brace around all three organ staves | the three staves |
+| two braces below each other | two groups |
+| braced pair in a choir bracket, brace left or right of the bracket | the braced pair |
+
+Tried on engraved pages (Verovio) with these starts, all right except that a
+brace right of the bracket was only tried on drawn test pages, and on a
+handwritten closed score with a brace and no opening line, both systems right.
+Of six flatter braces on a leaning phone photo, tested one by one, four had the
+shape; photos come in [v6](../roadmap/v6-photos-and-ai-review.md).
+
 ## Part assignment
 
 After the AI has read the pages, `staff_assignments_from_pages`
@@ -190,8 +247,9 @@ flowchart LR
   layout without systems is stored too: the page was analyzed and has no staff.
 - Preparing a page again drops its layout, which belongs to the earlier image.
   A page retry keeps it: the image stays the same.
-- The JSON carries its own **layout format version** (now 1), with the same
-  rules as the [score format version](jobs-and-storage.md#data).
+- The JSON carries its own **layout format version** (now 2), with the same
+  rules as the [score format version](jobs-and-storage.md#data). Version 2
+  added `brace_groups`; version 1 is still read, as a layout without braces.
 - `bar_lines_were_searched` is stored with the layout, so a staff where no bar
   line was found differs from a layout made without looking for them.
 
@@ -219,8 +277,23 @@ flowchart LR
   are equal; the evaluation run shows whether it happens.
 - A brace or bracket drawn within two staff spaces of the staff's left end
   covers all five line heights and widens the staff's box to include it.
-  Brackets joining staves count as joining strokes; curved braces are not
-  tested yet.
+  Brackets joining staves count as joining strokes.
+- **A brace does not prove a keyboard part.** Two handwritten sheets draw a
+  curly brace around choir staves in closed score (S/A over T/B) or around
+  other groups of staves, so the layout only says which staves the brace joins.
+  What makes a brace group one part is decided in
+  [v3](../roadmap/v3-shared-staves.md#model-changes).
+- A brace alone does not keep staves in one system: grouping runs first and
+  needs a stroke straight enough to count as joining, or clear gap sizes. A
+  braced pair with no opening line, no joined bar line and even gaps is split
+  into two systems, and its brace is not found.
+- A brace whose body runs along the opening line counts as one stroke with it.
+  It can be missed, or the group can take in a neighbouring staff, such as an
+  organ's pedal staff.
+- A shaky line (swinging by about 0.05 spaces or more) that also has a mark
+  touching it near its middle can still look like a brace, and so can a line
+  shaking quickly and irregularly by about 0.25 spaces without any mark.
+- A label touching the brace itself can hide it: it looks like a second tip.
 - Bar lines: a hollow note head on a stem as tall as the staff is not
   caught by the note head test (its ring is thin beside the stem), so such a
   stem counts as a bar line. An accidental or note touching a bar line, or

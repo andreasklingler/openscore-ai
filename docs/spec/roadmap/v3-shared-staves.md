@@ -77,8 +77,8 @@ The [score model](../modules/score-model.md) already has most of this.
   label mapping alone would give a filled measure the id of a read one
   ([assembly with several parts](../modules/transcription.md#assembly-with-several-parts)).
   v3 decides where ids get their part before mapping by label (see Open).
-- **Grand staves.** The layout detects curly braces (not tested yet, see
-  the [layout module](../modules/layout.md)) and marks brace groups; the
+- **Grand staves.** The layout detects curly braces (see the
+  [layout module](../modules/layout.md#how-braces-are-found)) and marks brace groups; the
   prompt asks for a keyboard part's staves together, with chords and two
   voices per staff. A choir bracket is not a brace group.
 - Reading a shared staff asks for both voices at once; if voices get mixed up

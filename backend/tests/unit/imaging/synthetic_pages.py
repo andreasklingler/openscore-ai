@@ -148,3 +148,67 @@ def draw_leaning_bar_line(*, page: GrayPixels, bar_line: DrawnBarLine, drift: in
     for row in range(top, bottom):
         left = bar_line.x + round(drift * (row - top) / (bottom - top))
         page[row, left : left + LEANING_BAR_LINE_THICKNESS] = PEN
+
+
+BRACE_WIDTH = 24
+BRACE_THICKNESS = 3
+BRACE_DISTANCES_FROM_TIP = (0.0, 0.12, 0.25, 0.6, 0.85, 1.0)
+"""Heights along one arm of a brace: 0 at the tip, 1 at the arm's end."""
+BRACE_OFFSETS_FROM_TIP = (0.0, 0.5, 0.6, 0.25, 0.4, 1.0)
+"""How far right of the tip the arm lies at those heights, as shares of `BRACE_WIDTH`."""
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class DrawnBrace:
+    """A curly brace from the first staff's top line to the last staff's bottom line.
+
+    Attributes:
+        tip_x: The column of its tip, its leftmost point; its ends lie `BRACE_WIDTH` further right.
+        first_staff: The top staff it joins.
+        last_staff: The bottom staff it joins.
+        tip_height_share: How far down its height the tip lies; 0.5 is the middle.
+    """
+
+    tip_x: int
+    first_staff: DrawnStaff
+    last_staff: DrawnStaff
+    tip_height_share: float = 0.5
+
+
+def draw_brace(*, page: GrayPixels, brace: DrawnBrace) -> None:
+    """Draw the brace: from the tip each arm swings right, bends back and ends furthest right."""
+    top = round(brace.first_staff.top_line_y + brace.first_staff.slope * brace.tip_x)
+    bottom = round(brace.last_staff.bottom_line_y_at(brace.tip_x))
+    tip_row = top + brace.tip_height_share * (bottom - top)
+    for row in range(top, bottom + 1):
+        arm_height = tip_row - top if row < tip_row else bottom - tip_row
+        distance_from_tip = abs(row - tip_row) / arm_height
+        offset = np.interp(distance_from_tip, BRACE_DISTANCES_FROM_TIP, BRACE_OFFSETS_FROM_TIP)
+        left = brace.tip_x + round(float(offset) * BRACE_WIDTH)
+        page[row, left : left + BRACE_THICKNESS] = PEN
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class DrawnWave:
+    """How a shaky hand draws a straight line: swinging evenly to both sides.
+
+    Attributes:
+        amplitude: How far it swings to each side, in pixels.
+        period: The height of one full swing, in pixels.
+    """
+
+    amplitude: float
+    period: float
+
+
+WAVY_LINE_THICKNESS = 3
+
+
+def draw_wavy_line(*, page: GrayPixels, line: DrawnBarLine, wave: DrawnWave) -> None:
+    """Draw a line on level staves that swings around its column."""
+    top = line.upper_staff.top_line_y
+    bottom = round(line.lower_staff.bottom_line_y_at(line.x)) + LINE_THICKNESS
+    for row in range(top, bottom):
+        swing = wave.amplitude * np.sin(2 * np.pi * (row - top) / wave.period)
+        left = line.x + round(float(swing))
+        page[row, left : left + WAVY_LINE_THICKNESS] = PEN
