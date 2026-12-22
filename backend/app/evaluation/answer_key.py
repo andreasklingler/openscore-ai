@@ -34,8 +34,11 @@ from app.domain.comparison.score_comparison import (
     ComparedVoiceInMeasure,
     ComparedVoiceLine,
 )
+from app.domain.comparison.survey_comparison import Performer, SurveyExpectation
+from app.domain.parts.part_labels import singers_in_label
 from app.domain.parts.voice_assignment import VOICES_READ_PER_STAFF
 from app.domain.score.duration import QUARTER_NOTES_PER_WHOLE_NOTE
+from app.domain.score.instrument_names import instrument_from_label
 from app.domain.score.measure import FIRST_VOICE_NUMBER
 from app.domain.score.pitch import Pitch, Step
 from app.domain.validation import InvalidDomainValueError
@@ -91,6 +94,39 @@ def compared_score_from_answer_key(musicxml_bytes: bytes) -> ComparedScore:
     measure_count = _common_measure_count(answer_key_parts)
     compared_parts = tuple(_compared_part(answer_key_part) for answer_key_part in answer_key_parts)
     return ComparedScore(measure_count=measure_count, parts=compared_parts)
+
+
+def survey_expectation_from_answer_key(musicxml_bytes: bytes) -> SurveyExpectation:
+    """Read what the sheet survey should find: title, composer and performers.
+
+    A part is one instrument when its name, or else its instrument's name, names one. Otherwise
+    it is a voice, or two voices when the name names two singers.
+
+    Raises:
+        InvalidAnswerKeyError: If the file is not readable MusicXML or has no parts.
+    """
+    parsed_score = _parse_musicxml(musicxml_bytes)
+    metadata = parsed_score.metadata
+    performers = tuple(
+        performer
+        for answer_key_part in _answer_key_parts(parsed_score)
+        for performer in _performers_of_part(answer_key_part.staves[0].music21_part)
+    )
+    return SurveyExpectation(
+        title=None if metadata is None else metadata.title,
+        composer=None if metadata is None else metadata.composer,
+        performers=performers,
+    )
+
+
+def _performers_of_part(music21_part: music21_stream.Part) -> tuple[Performer, ...]:
+    part_name = _part_name(music21_part)
+    instrument_name = music21_part.getInstrument(returnDefault=True).instrumentName
+    instrument = instrument_from_label(part_name) or instrument_from_label(instrument_name or "")
+    if instrument is not None:
+        return (instrument,)
+    singer_count = max(1, len(singers_in_label(part_name)))
+    return (None,) * singer_count
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
