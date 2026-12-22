@@ -337,12 +337,12 @@ export interface components {
          * JobState
          * @description Where a job is in its lifecycle.
          *
-         *     `uploaded -> preparing -> transcribing -> ready_for_review -> reviewed`, with
-         *     `ready_for_review <-> retrying_page` for page retries. `preparing` and `transcribing` can end
-         *     in `failed`.
+         *     `uploaded -> preparing -> surveying -> transcribing -> ready_for_review -> reviewed`, with
+         *     `ready_for_review <-> retrying_page` for page retries. `preparing`, `surveying` and
+         *     `transcribing` can end in `failed`.
          * @enum {string}
          */
-        JobState: "uploaded" | "preparing" | "transcribing" | "ready_for_review" | "retrying_page" | "reviewed" | "failed";
+        JobState: "uploaded" | "preparing" | "surveying" | "transcribing" | "ready_for_review" | "retrying_page" | "reviewed" | "failed";
         /**
          * PageFailureReason
          * @description Why a page could not be read.

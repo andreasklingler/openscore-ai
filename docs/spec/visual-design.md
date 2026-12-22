@@ -146,7 +146,7 @@ Only the start page uses these, so they live in `features/jobs/`:
 
 | Job state | Words (unchanged) | Badge tone |
 |---|---|---|
-| `uploaded`, `preparing`, `transcribing`, `retrying_page` | Waiting to start, Preparing pages, Reading pages, Retrying a page | accent on accent-soft |
+| `uploaded`, `preparing`, `surveying`, `transcribing`, `retrying_page` | Waiting to start, Preparing pages, Looking at the sheet, Reading pages, Retrying a page | accent on accent-soft |
 | `ready_for_review` | Ready for review | warn on warn-soft |
 | `reviewed` | Reviewed | ok on ok-soft |
 | `failed` | Failed | bad on bad-soft |

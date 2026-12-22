@@ -29,7 +29,7 @@ def survey_request(*, page_number: int = 1, max_attempts: int = 3) -> PageSurvey
 
 
 async def test_request_carries_prompt_schema_image_and_settings() -> None:
-    client = ScriptedLlmClient(outcomes=[survey_response()])
+    client = ScriptedLlmClient(outcomes=[survey_response()], answers_surveys_apart=False)
 
     await run_survey_stage(request=survey_request(), client=client)
 
@@ -50,7 +50,7 @@ async def test_request_carries_prompt_schema_image_and_settings() -> None:
 
 
 async def test_valid_answer_is_returned() -> None:
-    client = ScriptedLlmClient(outcomes=[survey_response()])
+    client = ScriptedLlmClient(outcomes=[survey_response()], answers_surveys_apart=False)
 
     answer = await run_survey_stage(request=survey_request(), client=client)
 
@@ -59,7 +59,9 @@ async def test_valid_answer_is_returned() -> None:
 
 async def test_answer_that_breaks_the_survey_schema_is_retried() -> None:
     invalid_response = LlmResponse(output_text='{"staves": []}', usage=SCRIPTED_USAGE)
-    client = ScriptedLlmClient(outcomes=[invalid_response, survey_response()])
+    client = ScriptedLlmClient(
+        outcomes=[invalid_response, survey_response()], answers_surveys_apart=False
+    )
 
     await run_survey_stage(request=survey_request(), client=client)
 
@@ -68,7 +70,9 @@ async def test_answer_that_breaks_the_survey_schema_is_retried() -> None:
 
 async def test_attempts_are_limited_by_the_survey_settings() -> None:
     invalid_response = LlmResponse(output_text='{"staves": []}', usage=SCRIPTED_USAGE)
-    client = ScriptedLlmClient(outcomes=[invalid_response, survey_response()])
+    client = ScriptedLlmClient(
+        outcomes=[invalid_response, survey_response()], answers_surveys_apart=False
+    )
 
     with pytest.raises(InvalidLlmOutputError):
         await run_survey_stage(request=survey_request(max_attempts=1), client=client)

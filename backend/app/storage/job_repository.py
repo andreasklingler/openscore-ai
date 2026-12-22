@@ -206,6 +206,16 @@ class JobRepository:
             return None
         return part_assignment_from_stored_json(stored_json)
 
+    def save_survey_key(self, *, job_id: JobId, survey_key: str) -> None:
+        """Link the job to the stored survey of its sheet, replacing an earlier link."""
+        row = self._load_row(job_id)
+        row.survey_key = survey_key
+        self._session.flush()
+
+    def get_survey_key(self, job_id: JobId) -> str | None:
+        """The key of the job's stored survey, or None if the sheet has no survey."""
+        return self._load_row(job_id).survey_key
+
     def claim_oldest_uploaded_job(self) -> Job | None:
         """Move the oldest `uploaded` job to `preparing` and return it; `None` if there is none.
 
@@ -241,8 +251,8 @@ class JobRepository:
         the worker does not loop forever.
 
         Args:
-            interrupted_states: The running states to recover, each `preparing` or
-                `transcribing`.
+            interrupted_states: The running states to recover, each `preparing`, `surveying`
+                or `transcribing`.
         """
         _require_running_states(interrupted_states)
         failed_rows = self._fail_jobs_at_the_recovery_limit(interrupted_states)
