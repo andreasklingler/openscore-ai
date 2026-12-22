@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 
+from app.domain.score.directions import Direction
 from app.domain.score.element_id import ElementId, require_valid_element_id
 from app.domain.score.events import Event
 from app.domain.score.provenance import Provenance
@@ -96,6 +97,7 @@ class Measure:
         printed_key_signature: The key signature printed in this measure, if any.
         printed_clefs: The clefs printed in this measure, at most one per staff.
         voices: The voices of this measure, at least one.
+        directions: Dynamics, words, rehearsal marks and clef changes placed in this measure.
         provenance: Where the measure was read and how sure the AI was.
     """
 
@@ -106,6 +108,7 @@ class Measure:
     printed_key_signature: KeySignature | None = None
     printed_clefs: tuple[StaffClef, ...] = ()
     voices: tuple[Voice, ...]
+    directions: tuple[Direction, ...] = ()
     provenance: Provenance
 
     def __post_init__(self) -> None:

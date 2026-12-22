@@ -123,6 +123,8 @@ The score model: our own typed model of a piece of music, from `Score` down to `
 
 | Module | What it does |
 |---|---|
+| [articulation.py](../../backend/app/domain/score/articulation.py) | Marks written on a single note, such as a staccato dot. |
+| [directions.py](../../backend/app/domain/score/directions.py) | Marks placed in a measure: dynamics, words, rehearsal marks and clef changes. |
 | [duration.py](../../backend/app/domain/score/duration.py) | Written note lengths, and their exact length as a fraction of a whole note. |
 | [element_id.py](../../backend/app/domain/score/element_id.py) | Stable ids for parts, measures and events. |
 | [element_provenance.py](../../backend/app/domain/score/element_provenance.py) | Find where an element of a score was read, by its element id. |
@@ -136,6 +138,7 @@ The score model: our own typed model of a piece of music, from `Score` down to `
 | [score.py](../../backend/app/domain/score/score.py) | The whole piece: a score made of parts, each made of measures. |
 | [score_position.py](../../backend/app/domain/score/score_position.py) | A point in musical time, the same across all parts of a score. |
 | [signatures.py](../../backend/app/domain/score/signatures.py) | Time signatures, key signatures and clefs, as printed on the page. |
+| [spanners.py](../../backend/app/domain/score/spanners.py) | Marks that reach from one element to another: slurs and hairpins. |
 | [staff_position.py](../../backend/app/domain/score/staff_position.py) | Where a pitch sits on a five-line staff, and how many ledger lines it needs. |
 | [voice_type.py](../../backend/app/domain/score/voice_type.py) | Choir voice types, recognised from a part's name, and the usual sounding range of each. |
 

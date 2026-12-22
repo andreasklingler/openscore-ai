@@ -7,6 +7,7 @@ so pyright points at each place to update when a new event type joins the `Event
 from dataclasses import dataclass
 from typing import assert_never
 
+from app.domain.score.articulation import Articulation
 from app.domain.score.duration import Duration
 from app.domain.score.element_id import ElementId, require_valid_element_id
 from app.domain.score.pitch import Pitch
@@ -26,6 +27,7 @@ class Note:
         duration: The written duration.
         tied_to_next: Whether a tie leads to the next event of the same voice line, also across
             bar lines and page breaks.
+        articulations: The marks on the note, each at most once.
         provenance: Where the note was read and how sure the AI was.
     """
 
@@ -33,11 +35,13 @@ class Note:
     pitch: Pitch
     duration: Duration
     tied_to_next: bool = False
+    articulations: tuple[Articulation, ...] = ()
     provenance: Provenance
 
     def __post_init__(self) -> None:
-        """Check the element id format."""
+        """Check the element id format and that no mark is listed twice."""
         require_valid_element_id(self.element_id)
+        require_unique(field_name="articulations", values=self.articulations)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

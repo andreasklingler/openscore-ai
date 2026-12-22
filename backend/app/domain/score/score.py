@@ -4,12 +4,13 @@ Measures belong to parts, like MusicXML's part-wise layout. A full score is seve
 the same measure indexes.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from app.domain.score.element_id import ElementId, require_valid_element_id
 from app.domain.score.events import notes_and_rests_of_event
 from app.domain.score.instrument import Instrument
 from app.domain.score.measure import FIRST_MEASURE_INDEX, Measure
+from app.domain.score.spanners import Spanner
 from app.domain.score.voice_type import VoiceLineType, VoiceType
 from app.domain.validation import InvalidDomainValueError, require_not_empty, require_unique
 
@@ -31,6 +32,9 @@ class Part:
         shares_staff_with: The other part written on the same staff, for the two parts a
             shared staff was split into; `None` otherwise.
         measures: The measures in order, at least one, with indexes 0, 1, 2, ...
+        spanners: The slurs and hairpins of the part. Both ends are notes or rests of this part,
+            among the events or the events as read, so undoing a bar correction brings the
+            spanner back. Readers skip a spanner whose ends are not both among the events.
     """
 
     element_id: ElementId
@@ -40,9 +44,10 @@ class Part:
     voice_line_types: tuple[VoiceLineType, ...] = ()
     shares_staff_with: ElementId | None = None
     measures: tuple[Measure, ...]
+    spanners: tuple[Spanner, ...] = ()
 
     def __post_init__(self) -> None:
-        """Check the element id, the voices or instrument, and that measure indexes have no gaps."""
+        """Check the element id, voices or instrument, measure indexes and spanner ends."""
         require_valid_element_id(self.element_id)
         self._require_voice_line_types_alone()
         if self.voice_type is not None and self.instrument is not None:
@@ -59,6 +64,17 @@ class Part:
         if actual_indexes != expected_indexes:
             message = f"measure indexes must run 0, 1, 2, ... in order, got {actual_indexes}"
             raise InvalidDomainValueError(message)
+        self._require_spanners_within_part()
+
+    def _require_spanners_within_part(self) -> None:
+        if not self.spanners:
+            return
+        require_unique(field_name="spanners", values=self.spanners)
+        known_ids = _spanner_end_candidates(self.measures)
+        for spanner in self.spanners:
+            if not _has_both_ends(spanner=spanner, element_ids=known_ids):
+                message = f"both ends of a spanner must be in part {self.element_id}, got {spanner}"
+                raise InvalidDomainValueError(message)
 
     def _require_voice_line_types_alone(self) -> None:
         if not self.voice_line_types:
@@ -68,6 +84,38 @@ class Part:
             raise InvalidDomainValueError(message)
         voice_numbers = [line_type.voice_number for line_type in self.voice_line_types]
         require_unique(field_name="voice line type numbers", values=voice_numbers)
+
+
+def part_with_measures(*, part: Part, measures: tuple[Measure, ...]) -> Part:
+    """Put changed measures into a part; a slur or hairpin that lost an end is dropped.
+
+    Use this wherever notes or rests can disappear, because `Part` rejects a spanner that
+    points at a missing element.
+    """
+    remaining_ids = _spanner_end_candidates(measures)
+    spanners = tuple(
+        spanner
+        for spanner in part.spanners
+        if _has_both_ends(spanner=spanner, element_ids=remaining_ids)
+    )
+    return replace(part, measures=measures, spanners=spanners)
+
+
+def _spanner_end_candidates(measures: tuple[Measure, ...]) -> frozenset[ElementId]:
+    """The ids of all notes and rests, those in events as read included."""
+    events = [
+        event
+        for measure in measures
+        for voice in measure.voices
+        for event in (*voice.events, *(voice.events_as_read or ()))
+    ]
+    return frozenset(
+        element.element_id for event in events for element in notes_and_rests_of_event(event)
+    )
+
+
+def _has_both_ends(*, spanner: Spanner, element_ids: frozenset[ElementId]) -> bool:
+    return spanner.start_element_id in element_ids and spanner.end_element_id in element_ids
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

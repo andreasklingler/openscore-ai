@@ -23,11 +23,14 @@ from typing import Annotated, Final, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.domain.score.articulation import Articulation
+from app.domain.score.directions import Dynamic
 from app.domain.score.duration import NoteValue
 from app.domain.score.instrument import Instrument
 from app.domain.score.pitch import Step
 from app.domain.score.provenance import ProvenanceOrigin
 from app.domain.score.signatures import Clef
+from app.domain.score.spanners import SpannerKind
 from app.domain.score.voice_type import VoiceType
 
 CURRENT_SCORE_FORMAT_VERSION: Final = 2
@@ -143,6 +146,7 @@ class StoredNote(StoredModel):
     pitch: StoredPitch
     duration: StoredDuration
     tied_to_next: bool
+    articulations: tuple[Articulation, ...] = Field(default=(), exclude_if=_is_empty)
     provenance: StoredProvenance
 
 
@@ -195,6 +199,60 @@ class StoredStaffClef(StoredModel):
     clef: Clef
 
 
+class StoredDirectionPlace(StoredModel):
+    """A stored `DirectionPlace`; the offset is a fraction of a whole note."""
+
+    offset_numerator: int
+    offset_denominator: int = Field(ge=1)
+    staff_number: int
+
+
+class StoredDynamicMark(StoredModel):
+    """A stored `DynamicMark`."""
+
+    kind: Literal["dynamic"] = "dynamic"
+    place: StoredDirectionPlace
+    dynamic: Dynamic
+
+
+class StoredWordsMark(StoredModel):
+    """A stored `WordsMark`."""
+
+    kind: Literal["words"] = "words"
+    place: StoredDirectionPlace
+    text: str
+
+
+class StoredRehearsalMark(StoredModel):
+    """A stored `RehearsalMark`."""
+
+    kind: Literal["rehearsal"] = "rehearsal"
+    place: StoredDirectionPlace
+    text: str
+
+
+class StoredClefChange(StoredModel):
+    """A stored `ClefChange`."""
+
+    kind: Literal["clef_change"] = "clef_change"
+    place: StoredDirectionPlace
+    clef: Clef
+
+
+type StoredDirection = Annotated[
+    StoredDynamicMark | StoredWordsMark | StoredRehearsalMark | StoredClefChange,
+    Field(discriminator="kind"),
+]
+
+
+class StoredSpanner(StoredModel):
+    """A stored `Spanner`."""
+
+    kind: SpannerKind
+    start_element_id: str
+    end_element_id: str
+
+
 class StoredMeasure(StoredModel):
     """A stored `Measure`."""
 
@@ -205,6 +263,7 @@ class StoredMeasure(StoredModel):
     printed_key_signature: StoredKeySignature | None
     printed_clefs: tuple[StoredStaffClef, ...]
     voices: tuple[StoredVoice, ...]
+    directions: tuple[StoredDirection, ...] = Field(default=(), exclude_if=_is_empty)
     provenance: StoredProvenance
 
 
@@ -219,7 +278,7 @@ class StoredPart(StoredModel):
     """A stored `Part`.
 
     `voice_type` and `instrument` came with v2, `voice_line_types` and `shares_staff_with` with
-    v3 (format version kept): left out while `None` or empty.
+    v3, `spanners` with v4 (format version kept): left out while `None` or empty.
     """
 
     element_id: str
@@ -229,6 +288,7 @@ class StoredPart(StoredModel):
     voice_line_types: tuple[StoredVoiceLineType, ...] = Field(default=(), exclude_if=_is_empty)
     shares_staff_with: str | None = Field(default=None, exclude_if=_is_none)
     measures: tuple[StoredMeasure, ...]
+    spanners: tuple[StoredSpanner, ...] = Field(default=(), exclude_if=_is_empty)
 
 
 class StoredScore(StoredModel):

@@ -24,7 +24,7 @@ from app.domain.score.element_id import ElementId
 from app.domain.score.events import Chord, Event, Note, Rest, notes_and_rests_of_event
 from app.domain.score.measure import Measure, Voice
 from app.domain.score.provenance import EventReading, NoteReading, Provenance, RestReading
-from app.domain.score.score import Part, Score
+from app.domain.score.score import Part, Score, part_with_measures
 from app.domain.score.signatures import StaffClef
 
 CONFIRMED_CONFIDENCE = 1.0
@@ -140,6 +140,8 @@ def _all_events(score: Score) -> Iterator[Event]:
 def _element_from_reading(*, old_element: Note | Rest, reading: EventReading) -> Note | Rest:
     """Keep the old id, page and box; the user confirmed it, so confidence is 1."""
     confirmed_provenance = _confirmed_provenance(old_element.provenance)
+    # A reading holds no marks, so a note that stays a note keeps its own.
+    articulations = old_element.articulations if isinstance(old_element, Note) else ()
     match reading:
         case NoteReading():
             return Note(
@@ -147,6 +149,7 @@ def _element_from_reading(*, old_element: Note | Rest, reading: EventReading) ->
                 pitch=reading.pitch,
                 duration=reading.duration,
                 tied_to_next=reading.tied_to_next,
+                articulations=articulations,
                 provenance=confirmed_provenance,
             )
         case RestReading():
@@ -238,17 +241,15 @@ def _measure_with_read_events(*, measure: Measure, edit: RestoreReadEvents) -> M
 
 
 def _score_without_event(*, score: Score, element_id: ElementId) -> Score:
-    new_parts = tuple(
-        replace(
-            part,
-            measures=tuple(
-                _measure_without_event(measure=measure, element_id=element_id)
-                for measure in part.measures
-            ),
-        )
-        for part in score.parts
-    )
+    new_parts = tuple(_part_without_event(part=part, element_id=element_id) for part in score.parts)
     return replace(score, parts=new_parts)
+
+
+def _part_without_event(*, part: Part, element_id: ElementId) -> Part:
+    new_measures = tuple(
+        _measure_without_event(measure=measure, element_id=element_id) for measure in part.measures
+    )
+    return part_with_measures(part=part, measures=new_measures)
 
 
 def _measure_without_event(*, measure: Measure, element_id: ElementId) -> Measure:
@@ -387,4 +388,4 @@ def _part_with_measure_replaced(*, part: Part, new_measure: Measure) -> Part:
         new_measure if measure.element_id == new_measure.element_id else measure
         for measure in part.measures
     )
-    return replace(part, measures=new_measures)
+    return part_with_measures(part=part, measures=new_measures)
