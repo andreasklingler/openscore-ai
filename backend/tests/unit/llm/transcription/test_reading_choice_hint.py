@@ -1,8 +1,8 @@
 from app.domain.sheet.pages import PageMetadata
 from app.domain.sheet.reading_choice import PerformerChoice, ReadingChoice, ReadingStaffChoice
+from app.llm.transcription.marked_request import marked_instructions
 from app.llm.transcription.page_layout_hint import page_hint, voiced_layout_hint_hash
 from app.llm.transcription.reading_choice_hint import reading_choice_hint
-from app.llm.transcription.voiced_request import voiced_instructions
 from tests.unit.llm.transcription.sample_layouts import page_layout_with_staff_counts
 
 
@@ -37,7 +37,7 @@ def test_the_choice_follows_the_layout_in_the_instructions() -> None:
     page_layout = page_layout_with_staff_counts(2)
     choice = choice_of_two_staves()
 
-    instructions = voiced_instructions(page_layout=page_layout, reading_choice=choice)
+    instructions = marked_instructions(page_layout=page_layout, reading_choice=choice)
 
     layout_position = instructions.index("- System 1: 2 staves")
     assert layout_position < instructions.index('- Staff 1: "Soprano"')

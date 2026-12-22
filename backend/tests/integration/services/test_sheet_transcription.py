@@ -1,3 +1,4 @@
+import json
 import logging
 from collections.abc import Iterator
 from dataclasses import dataclass, field, replace
@@ -12,6 +13,10 @@ from app.core.config import AppSettings
 from app.domain.jobs.content_hash import content_hash_of_bytes
 from app.domain.jobs.job import JobId, PageFailureReason
 from app.domain.parts.part_assignment import SurveyNotice
+from app.domain.score.articulation import Articulation
+from app.domain.score.directions import DynamicMark
+from app.domain.score.events import notes_of_event
+from app.domain.score.spanners import SpannerKind
 from app.domain.sheet.layout import PageLayout
 from app.domain.sheet.pages import FailedPage, MultiStaffPage, PageMeasure, PageMetadata
 from app.domain.sheet.reading_choice import PerformerChoice, ReadingChoice, ReadingStaffChoice
@@ -33,6 +38,7 @@ from app.services.sheet_arrangement import (
     SheetKnowledge,
     converted_pages,
     part_assignment_for_pages,
+    score_from_read_pages,
 )
 from app.services.sheet_transcription import (
     SheetPage,
@@ -54,7 +60,14 @@ from tests.scripted_llm_client import (
     empty_page_response,
     one_note_page_response,
 )
+from tests.unit.llm.survey.sample_outputs import JsonObject
 from tests.unit.llm.transcription.sample_layouts import page_layout_with_staff_counts
+from tests.unit.llm.transcription.sample_marked_outputs import (
+    sample_marked_measure_output,
+    sample_marked_staff_page_output,
+    sample_marked_voice_output,
+)
+from tests.unit.llm.transcription.sample_outputs import sample_note_output
 from tests.unit.llm.transcription.sample_voiced_outputs import (
     sample_voiced_page_output,
     validated_marked,
@@ -658,3 +671,36 @@ async def test_a_page_with_a_system_that_leaves_staves_out_is_read_in_full(
 
     (call,) = client.requests
     assert "do not read" not in call.instructions
+
+
+async def test_marks_the_ai_reads_reach_the_score(
+    session_factory: sessionmaker[Session],
+) -> None:
+    voice = sample_marked_voice_output(
+        events=[sample_note_output(), sample_note_output()],
+        marks=[
+            {"event_number": 1, "mark": "slur_start"},
+            {"event_number": 2, "mark": "slur_end"},
+            {"event_number": 1, "mark": "staccato"},
+        ],
+    )
+    dynamic: JsonObject = {"kind": "dynamic", "event_number": 1, "dynamic": "mf"}
+    measure = sample_marked_measure_output(voice=voice, directions=[dynamic])
+    page_output = sample_marked_staff_page_output(measures=[measure])
+    answer = LlmResponse(output_text=json.dumps(page_output), usage=SCRIPTED_USAGE)
+    client = ScriptedLlmClient(then=answer)
+    service = SheetTranscriptionService(client=client, session_factory=session_factory)
+    request = sheet_request(pages=(sheet_page(page_number=1),))
+
+    result = await service.transcribe_sheet_pages(request=request)
+    score = score_from_read_pages(
+        result.pages,
+        part_assignment=part_assignment_for_pages(result.pages),
+        knowledge=SheetKnowledge(),
+    ).score
+
+    [part] = score.parts
+    (first_note,) = notes_of_event(part.measures[0].voices[0].events[0])
+    assert [spanner.kind for spanner in part.spanners] == [SpannerKind.SLUR]
+    assert first_note.articulations == (Articulation.STACCATO,)
+    assert [type(direction) for direction in part.measures[0].directions] == [DynamicMark]

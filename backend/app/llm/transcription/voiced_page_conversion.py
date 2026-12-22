@@ -12,10 +12,8 @@ from app.domain.score.element_id import ElementId, element_id_from_text
 from app.domain.score.events import Chord, Event, Note
 from app.domain.score.measure import FIRST_VOICE_NUMBER, Voice
 from app.domain.score.pitch import semitones_above_c0
-from app.domain.score.provenance import FIRST_PAGE_NUMBER
 from app.domain.score.signatures import FIRST_STAFF_NUMBER
 from app.domain.sheet.pages import MultiStaffPage, PageMeasure, PageMetadata
-from app.domain.validation import InvalidDomainValueError
 from app.llm.output_model import printed_text_or_none
 from app.llm.transcription.measure_column_layout import (
     ReadPage,
@@ -27,7 +25,6 @@ from app.llm.transcription.page_conversion import (
     FIRST_NUMBER_ON_PAGE,
     MeasureContents,
     MeasureOnPage,
-    UnconvertibleAiOutputError,
     event_from_output,
     event_provenance_from_output,
     page_measure_with_voices,
@@ -72,24 +69,6 @@ def _voice_from_output(*, voice_output: VoiceOutput, measure_on_page: MeasureOnP
     return Voice(
         voice_number=voice_output.voice_number, staff_number=FIRST_STAFF_NUMBER, events=events
     )
-
-
-def require_voiced_output_converts(output: VoicedPageOutput) -> None:
-    """Check that the output converts into a `MultiStaffPage`, without keeping the page.
-
-    The page schema mirrors the score model's rules, so this should always pass. It is checked
-    anyway before an AI answer is used or stored: an answer the model rejects must count as
-    invalid output (retried, never stored), or one bad answer would block its page for good.
-
-    Raises:
-        UnconvertibleAiOutputError: If the score model rejects the output. The message names
-            only the error type, never the values, which are sheet contents.
-    """
-    try:
-        multi_staff_page_from_voiced_output(output=output, page_number=FIRST_PAGE_NUMBER)
-    except InvalidDomainValueError as error:
-        message = f"the score model rejects the output ({type(error).__name__})"
-        raise UnconvertibleAiOutputError(message) from None
 
 
 def multi_staff_page_from_voiced_output(

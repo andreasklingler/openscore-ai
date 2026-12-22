@@ -290,8 +290,8 @@ The transcription stage: one page image in, validated AI output for that page ou
 
 | Module | What it does |
 |---|---|
-| [marked_page_conversion.py](../../backend/app/llm/transcription/marked_page_conversion.py) | Turn the AI output with marks into a page, not used by the app yet. |
-| [marked_output_schema.py](../../backend/app/llm/transcription/marked_output_schema.py) | What the AI returns for one page with its marks: schema version 5, not used by the app yet. |
+| [marked_page_conversion.py](../../backend/app/llm/transcription/marked_page_conversion.py) | Turn the AI output with marks into a page. |
+| [marked_output_schema.py](../../backend/app/llm/transcription/marked_output_schema.py) | What the AI returns for one page with its marks: schema version 5. |
 | [marked_request.py](../../backend/app/llm/transcription/marked_request.py) | Build the AI call that reads a page with its marks: prompt v5 and schema 5. |
 | [measure_column_layout.py](../../backend/app/llm/transcription/measure_column_layout.py) | Lay out the staves of one page in measure columns: the part every output schema shares. |
 | [output_schema.py](../../backend/app/llm/transcription/output_schema.py) | What the AI returns for one measure: its signatures, clef, notes and rests. |
@@ -305,7 +305,6 @@ The transcription stage: one page image in, validated AI output for that page ou
 | [stored_results.py](../../backend/app/llm/transcription/stored_results.py) | Conversions between the stage's `StoredTranscription` and the stored `TranscriptionRecord`. |
 | [voiced_output_schema.py](../../backend/app/llm/transcription/voiced_output_schema.py) | What the AI returns for one page with up to two voices per staff and chords: schema version 4. |
 | [voiced_page_conversion.py](../../backend/app/llm/transcription/voiced_page_conversion.py) | Turn the validated AI output with voices and chords (schema 4) into a `MultiStaffPage`. |
-| [voiced_request.py](../../backend/app/llm/transcription/voiced_request.py) | Build the AI call that reads a page with two voices per staff: prompt v4 and schema 4. |
 | [voiced_staff_readings.py](../../backend/app/llm/transcription/voiced_staff_readings.py) | Summarise each staff of an AI output with voices (schema 4) as a `StaffReading`. |
 
 ## [app/services](../../backend/app/services)

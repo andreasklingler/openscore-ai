@@ -1,4 +1,4 @@
-"""Turn the AI output with marks (schema 5) into a `MultiStaffPage`. Not used by the app yet.
+"""Turn the AI output with marks (schema 5) into a `MultiStaffPage`.
 
 The notes and rests are converted exactly as for schema 4 (`voiced_page_conversion.py`); this
 module then puts the marks on them. A mark that fits nowhere is dropped, so that one misplaced
@@ -9,6 +9,8 @@ docs/spec/modules/transcription.md.
 from dataclasses import dataclass, replace
 from fractions import Fraction
 from typing import assert_never
+
+from pydantic import ValidationError
 
 from app.domain.score.articulation import Articulation
 from app.domain.score.directions import (
@@ -60,7 +62,9 @@ _MARKS_ONLY_IN_SCHEMA_5 = {
 def require_marked_output_converts(output: MarkedPageOutput) -> None:
     """Check that the output converts into a `MultiStaffPage`, without keeping the page.
 
-    As `require_voiced_output_converts`, with the marks.
+    The page schema mirrors the score model's rules, so this should always pass. It is checked
+    anyway before an AI answer is used or stored: an answer the model rejects must count as
+    invalid output (retried, never stored), or one bad answer would block its page for good.
 
     Raises:
         UnconvertibleAiOutputError: If the score model rejects the output. The message names
@@ -68,7 +72,7 @@ def require_marked_output_converts(output: MarkedPageOutput) -> None:
     """
     try:
         multi_staff_page_from_marked_output(output=output, page_number=FIRST_PAGE_NUMBER)
-    except InvalidDomainValueError as error:
+    except (InvalidDomainValueError, ValidationError) as error:
         message = f"the score model rejects the output ({type(error).__name__})"
         raise UnconvertibleAiOutputError(message) from None
 

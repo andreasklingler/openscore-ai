@@ -29,8 +29,8 @@ readings and origin. Score objects are immutable; a change makes a new one.
 The score can also hold marks: [`Articulation`](../../backend/app/domain/score/articulation.py)s
 on a note, [`Direction`](../../backend/app/domain/score/directions.py)s in a measure (dynamics,
 words, rehearsal marks, clef changes) and a part's
-[`Spanner`](../../backend/app/domain/score/spanners.py)s (slurs, hairpins). The AI reading does
-not fill them yet. The export writes them, and dynamics and hairpins set the MIDI loudness.
+[`Spanner`](../../backend/app/domain/score/spanners.py)s (slurs, hairpins). The AI reading fills
+them (schema 5). The export writes them, and dynamics and hairpins set the MIDI loudness.
 
 ## Database tables
 

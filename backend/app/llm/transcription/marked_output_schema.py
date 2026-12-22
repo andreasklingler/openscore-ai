@@ -1,4 +1,4 @@
-"""What the AI returns for one page with its marks: schema version 5. Not used by the app yet.
+"""What the AI returns for one page with its marks: schema version 5.
 
 It is `voiced_output_schema.py` plus the marks: each voice of a measure lists the marks on its
 events (articulations and the ends of slurs and hairpins), and each measure lists its directions
@@ -31,7 +31,7 @@ from app.llm.transcription.voiced_output_schema import (
 )
 
 MARKED_SCHEMA_VERSION = 5
-"""Version of this schema, part of the stored-result key once the app reads with it."""
+"""Version of this schema, part of the stored-result key."""
 
 MARKED_SCHEMA_NAME = "marked_page_transcription"
 """The name the provider shows for the schema."""

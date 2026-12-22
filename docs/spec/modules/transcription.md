@@ -354,8 +354,8 @@ stored results). It tells the model to:
 flowchart LR
     layout[/PageLayout<br/>or none/]
     hint[voiced_layout_hint_from_page_layout]
-    prompt[/Prompt file v4/]
-    request[voiced_llm_request_for_page]
+    prompt[/Prompt file v5/]
+    request[marked_llm_request_for_page]
     key[multi_staff_cache_key]
 
     layout --> hint
@@ -513,9 +513,10 @@ flowchart TD
 
 ### Conversion of read pages (v3)
 
-`multi_staff_page_from_voiced_output`
-(`llm/transcription/voiced_page_conversion.py`) converts one page on its own,
-without knowing the parts.
+`multi_staff_page_from_marked_output`
+(`llm/transcription/marked_page_conversion.py`) converts one page on its own,
+without knowing the parts: notes and rests with
+`multi_staff_page_from_voiced_output`, then the marks on them.
 
 - The k-th staff of a system gets the ids of part `Pk`, with its voice numbers
   as read: voice 2 of the second staff is `P2-pg3-m5-v2-e1`. So does a skipped

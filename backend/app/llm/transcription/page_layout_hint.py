@@ -1,6 +1,6 @@
 """The layout hint: what the prompt tells the AI about the systems and staves on the page.
 
-The prompt file (`transcription/v4`) explains how to use the hint; this module only writes the
+The prompt file (`transcription/v5`) explains how to use the hint; this module only writes the
 page's own data under the heading the prompt names. The hint states the systems and the staves
 per system, but not the measure counts, so that comparing the measures read with the bar lines
 found stays a meaningful check. See "Prompt" in docs/spec/modules/transcription.md.
@@ -16,7 +16,7 @@ LAYOUT_HINT_HEADING = "## Layout of this page"
 
 
 def voiced_layout_hint_from_page_layout(*, page_layout: PageLayout | None) -> str | None:
-    """Write the hint of prompt `transcription/v4`, which also names the braced staves.
+    """Write the hint of prompt `transcription/v5`, which also names the braced staves.
 
     Returns:
         The hint, or None when there is no layout or image analysis found no staff.

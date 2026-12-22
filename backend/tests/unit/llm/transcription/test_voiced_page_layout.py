@@ -4,9 +4,9 @@ from pydantic import JsonValue
 from app.domain.assembly.measure_columns import PADDED_MEASURE_CONFIDENCE
 from app.domain.score.events import Chord
 from app.domain.score.provenance import BoundingBox, ProvenanceOrigin
+from app.llm.transcription.marked_page_conversion import require_marked_output_converts
 from app.llm.transcription.output_schema import BoundingBoxOutput
 from app.llm.transcription.page_conversion import UnconvertibleAiOutputError
-from app.llm.transcription.voiced_page_conversion import require_voiced_output_converts
 from tests.unit.llm.transcription.sample_outputs import (
     JsonObject,
     page_from_output,
@@ -17,6 +17,7 @@ from tests.unit.llm.transcription.sample_outputs import (
     sample_staff_output,
     validated,
 )
+from tests.unit.llm.transcription.sample_voiced_outputs import validated_marked
 
 
 def measures_of_one_note(count: int) -> list[JsonValue]:
@@ -224,11 +225,11 @@ def test_printed_texts_are_stripped_and_blank_ones_are_not_printed() -> None:
 def test_an_output_that_matches_the_schema_converts() -> None:
     page_output = two_systems_of_two_staves(measure_counts=(2, 1, 1, 1))
 
-    require_voiced_output_converts(validated(page_output))
+    require_marked_output_converts(validated_marked(page_output))
 
 
 def test_an_output_the_score_model_rejects_fails_the_check_without_its_values() -> None:
-    output = validated(two_systems_of_two_staves(measure_counts=(1, 1, 1, 1)))
+    output = validated_marked(two_systems_of_two_staves(measure_counts=(1, 1, 1, 1)))
     # Built without validation: a measure box whose left edge is right of its right edge.
     inverted_box = BoundingBoxOutput.model_construct(x0=0.75, y0=0.1, x1=0.25, y1=0.3)
     first_staff = output.staves[0]
@@ -237,7 +238,7 @@ def test_an_output_the_score_model_rejects_fails_the_check_without_its_values() 
     broken_output = output.model_copy(update={"staves": (broken_staff, *output.staves[1:])})
 
     with pytest.raises(UnconvertibleAiOutputError) as raised:
-        require_voiced_output_converts(broken_output)
+        require_marked_output_converts(broken_output)
 
     assert "0.75" not in str(raised.value)
     assert raised.value.__cause__ is None

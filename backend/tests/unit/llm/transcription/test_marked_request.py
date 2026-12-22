@@ -3,25 +3,28 @@ from uuid import UUID
 from app.domain.jobs.job import JobId
 from app.domain.score.provenance import BoundingBox
 from app.domain.sheet.layout import BraceGroup, PageLayout, StaffLayout, SystemLayout
+from app.domain.sheet.pages import PageMetadata
+from app.domain.sheet.reading_choice import PerformerChoice, ReadingChoice, ReadingStaffChoice
 from app.llm.client import PromptVersion
 from app.llm.prompt_files import load_prompt_instructions
 from app.llm.sheet_budget import InMemorySheetBudget
+from app.llm.transcription.marked_output_schema import (
+    MARKED_PROMPT_VERSION,
+    MARKED_SCHEMA_NAME,
+    marked_page_json_schema,
+)
+from app.llm.transcription.marked_request import (
+    marked_llm_request_for_page,
+    marked_prompt_version,
+)
 from app.llm.transcription.page_layout_hint import (
     LAYOUT_HINT_HEADING,
     voiced_layout_hint_hash,
 )
 from app.llm.transcription.settings import TranscriptionSettings
 from app.llm.transcription.stage import PageTranscriptionRequest
-from app.llm.transcription.voiced_output_schema import (
-    VOICED_SCHEMA_NAME,
-    voiced_page_json_schema,
-)
-from app.llm.transcription.voiced_request import (
-    VOICED_PROMPT_VERSION,
-    voiced_llm_request_for_page,
-)
 
-PROMPT = load_prompt_instructions(prompt_version=VOICED_PROMPT_VERSION)
+PROMPT = load_prompt_instructions(prompt_version=MARKED_PROMPT_VERSION)
 PROMPT_WORDS = " ".join(PROMPT.split())
 
 
@@ -51,12 +54,12 @@ def page_request(*, page_layout: PageLayout | None) -> PageTranscriptionRequest:
     )
 
 
-def test_request_carries_prompt_v4_and_schema_4() -> None:
-    llm_request = voiced_llm_request_for_page(page_request=page_request(page_layout=None))
+def test_request_carries_prompt_v5_and_schema_5() -> None:
+    llm_request = marked_llm_request_for_page(page_request=page_request(page_layout=None))
 
-    assert llm_request.prompt_version == PromptVersion("transcription/v4")
-    assert llm_request.output_schema_name == VOICED_SCHEMA_NAME
-    assert llm_request.output_json_schema == voiced_page_json_schema()
+    assert llm_request.prompt_version == PromptVersion("transcription/v5")
+    assert llm_request.output_schema_name == MARKED_SCHEMA_NAME
+    assert llm_request.output_json_schema == marked_page_json_schema()
     assert llm_request.instructions == PROMPT
 
 
@@ -65,7 +68,7 @@ def test_layout_hint_names_braced_staves() -> None:
     brace_group = BraceGroup(first_staff_number=2, last_staff_number=3)
     system = SystemLayout(system_number=1, staves=staves, brace_groups=(brace_group,))
 
-    llm_request = voiced_llm_request_for_page(
+    llm_request = marked_llm_request_for_page(
         page_request=page_request(page_layout=PageLayout(systems=(system,)))
     )
 
@@ -87,7 +90,7 @@ def test_prompt_explains_stems_shared_notes_and_the_hint() -> None:
 def test_without_systems_no_hint_is_sent_or_hashed() -> None:
     empty_layout = PageLayout(systems=())
 
-    llm_request = voiced_llm_request_for_page(page_request=page_request(page_layout=empty_layout))
+    llm_request = marked_llm_request_for_page(page_request=page_request(page_layout=empty_layout))
 
     assert llm_request.instructions == PROMPT
     assert voiced_layout_hint_hash(page_layout=empty_layout) is None
@@ -103,3 +106,12 @@ def test_hint_hash_changes_with_the_braces() -> None:
     unbraced_hash = voiced_layout_hint_hash(page_layout=PageLayout(systems=(unbraced,)))
 
     assert braced_hash != unbraced_hash
+
+
+def test_a_request_with_the_confirmed_staves_records_its_own_prompt_version() -> None:
+    staff = ReadingStaffChoice(staff_number=1, performers=(PerformerChoice(name="Soprano"),))
+    choice = ReadingChoice(staves=(staff,), metadata=PageMetadata())
+
+    assert marked_prompt_version(reading_choice=choice) == PromptVersion(
+        "transcription/v5+choice-v1"
+    )
