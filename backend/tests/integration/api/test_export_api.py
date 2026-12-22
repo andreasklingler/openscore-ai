@@ -1,4 +1,4 @@
-"""The export route: a reviewed job as a MusicXML or MIDI download."""
+"""The export route: a reviewed job as a MusicXML, MIDI or PDF download."""
 
 from dataclasses import replace
 from http import HTTPStatus
@@ -18,6 +18,7 @@ from tests.unit.exporters.music21_reader import read_back_midi
 JOBS_URL = "/api/v1/jobs"
 UNKNOWN_JOB_ID = "00000000-0000-4000-8000-000000000099"
 MIDI_FILE_START = b"MThd"
+PDF_FILE_START = b"%PDF-"
 
 
 @pytest.fixture
@@ -67,6 +68,17 @@ def test_midi_export_downloads_a_midi_file(client: TestClient, stored_jobs: Stor
     assert response.content.startswith(MIDI_FILE_START)
 
 
+def test_pdf_export_downloads_a_pdf_file(client: TestClient, stored_jobs: StoredJobs) -> None:
+    job = create_reviewed_job(stored_jobs=stored_jobs, score=score_with_a_tie_into_a_rest())
+
+    response = client.get(f"{JOBS_URL}/{job.id}/export/pdf")
+
+    assert response.status_code == HTTPStatus.OK
+    assert response.headers["content-type"] == "application/pdf"
+    assert response.headers["content-disposition"] == 'attachment; filename="etude.pdf"'
+    assert response.content.startswith(PDF_FILE_START)
+
+
 @pytest.mark.parametrize(
     "state", [JobState.READY_FOR_REVIEW, JobState.RETRYING_PAGE, JobState.TRANSCRIBING]
 )
@@ -106,7 +118,7 @@ def test_export_in_an_unknown_format_is_an_invalid_request(
 ) -> None:
     job = create_reviewed_job(stored_jobs=stored_jobs, score=smallest_score())
 
-    response = client.get(f"{JOBS_URL}/{job.id}/export/pdf")
+    response = client.get(f"{JOBS_URL}/{job.id}/export/abc")
 
     assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
     assert read_error_code(response.content) is ErrorCode.INVALID_REQUEST

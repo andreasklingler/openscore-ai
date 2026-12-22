@@ -1,4 +1,4 @@
-"""Export route: a reviewed job as a MusicXML or MIDI file to download."""
+"""Export route: a reviewed job as a MusicXML, MIDI or PDF file to download."""
 
 from collections.abc import Mapping
 from http import HTTPStatus
@@ -7,7 +7,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Response
 
-from app.api.media_types import MIDI_MEDIA_TYPE, MUSICXML_MEDIA_TYPE
+from app.api.media_types import MIDI_MEDIA_TYPE, MUSICXML_MEDIA_TYPE, PDF_MEDIA_TYPE
 from app.domain.export_files import ExportFormat
 from app.domain.jobs import JobId
 from app.services.export_service import ExportedFile, ExportService
@@ -17,6 +17,7 @@ MEDIA_TYPES: Mapping[ExportFormat, str] = MappingProxyType(
     {
         ExportFormat.MUSICXML: MUSICXML_MEDIA_TYPE,
         ExportFormat.MIDI: MIDI_MEDIA_TYPE,
+        ExportFormat.PDF: PDF_MEDIA_TYPE,
     }
 )
 
@@ -44,7 +45,7 @@ def create_export_router(export_service: ExportService) -> APIRouter:
     router = APIRouter(tags=["export"])
 
     def export_job(job_id: UUID, export_format: ExportFormat) -> Response:
-        """Download the job's last score version as MusicXML or MIDI.
+        """Download the job's last score version as MusicXML, MIDI or PDF.
 
         Answers 409 `job_state_conflict` unless the job is `reviewed`.
         """
