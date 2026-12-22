@@ -6,10 +6,13 @@ column. Page conversion pads a staff that is too short, assembly a part that has
 system; both build the same kind of empty measure here. Pure domain code without I/O.
 """
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 from app.domain.pages import PageMeasure
+from app.domain.score.duration import Duration, NoteValue
 from app.domain.score.element_id import ElementId, element_id_from_text
+from app.domain.score.events import Rest
 from app.domain.score.measure import FIRST_VOICE_NUMBER, Voice
 from app.domain.score.provenance import (
     FIRST_PAGE_NUMBER,
@@ -18,6 +21,7 @@ from app.domain.score.provenance import (
     Provenance,
     ProvenanceOrigin,
 )
+from app.domain.score.signatures import KeySignature, TimeSignature
 from app.domain.validation import require_at_least
 
 FIRST_COLUMN_NUMBER = 1
@@ -62,6 +66,58 @@ def measure_id_in_column(*, part_id: ElementId, measure_column: MeasureColumn) -
     """
     return element_id_from_text(
         f"{part_id}-pg{measure_column.page_number}-m{measure_column.column_number}"
+    )
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class RestingMeasure:
+    """What the measure of a left-out part is built from.
+
+    Attributes:
+        element_id: The id of the part's measure.
+        provenance: The place to show, with origin `implied_by_layout`.
+        printed_time_signature: The time signature printed in the column on another staff.
+        printed_key_signature: The key signature printed in the column on another staff.
+    """
+
+    element_id: ElementId
+    provenance: Provenance
+    printed_time_signature: TimeSignature | None = None
+    printed_key_signature: KeySignature | None = None
+
+
+def resting_page_measure(
+    *, resting_measure: RestingMeasure, voices_by_staff: Mapping[int, int]
+) -> PageMeasure:
+    """Build the measure of a part that a system leaves out: a full-measure rest per staff.
+
+    Args:
+        resting_measure: The measure's id, place and signatures.
+        voices_by_staff: Per staff number of the part, the voice number of its rest.
+    """
+    voices = tuple(
+        Voice(
+            voice_number=voice_number,
+            staff_number=staff_number,
+            events=(
+                Rest(
+                    element_id=element_id_from_text(
+                        f"{resting_measure.element_id}-v{voice_number}-e1"
+                    ),
+                    duration=Duration(note_value=NoteValue.WHOLE, dots=0),
+                    is_full_measure=True,
+                    provenance=resting_measure.provenance,
+                ),
+            ),
+        )
+        for staff_number, voice_number in sorted(voices_by_staff.items())
+    )
+    return PageMeasure(
+        element_id=resting_measure.element_id,
+        printed_time_signature=resting_measure.printed_time_signature,
+        printed_key_signature=resting_measure.printed_key_signature,
+        voices=voices,
+        provenance=resting_measure.provenance,
     )
 
 

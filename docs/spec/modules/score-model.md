@@ -24,6 +24,7 @@ classDiagram
         voice_type?
         instrument?
         voice_line_types
+        shares_staff_with
         measures
     }
     class Measure {
@@ -110,6 +111,7 @@ Added for [v2](../roadmap/v2-several-parts.md) (WP43) and the
 | `Part.voice_type` | `VoiceType \| None`: soprano, alto, tenor, bass | who sings the part; `None` when unknown, for two voices sharing one part and for a voice that is none of the four (baritone) |
 | `Part.instrument` | `Instrument \| None` | what plays the part (list in `domain/score/instrument.py`, with `other`); `None` when unknown |
 | `Part.voice_line_types` | `VoiceLineType`s (voice number, `VoiceType`), empty by default | who sings each voice line of a joint part such as S/A (v3, WP65); such a part has no `voice_type` and no `instrument` |
+| `Part.shares_staff_with` | `ElementId \| None` | the other part of a shared staff that was split in two (v3, WP71); `Score` rejects an id that names no other part |
 | `Provenance.system_number` | `int \| None`, from 1 | the system on the page, counted from the top; `None` in scores read before sheets were read by staff (before WP37) |
 | `Provenance.origin` | `ProvenanceOrigin`: `read` (default), `padded`, `implied_by_layout` (v3) | `implied_by_layout` marks the full-measure rests of a part that a system leaves out (filled from package 71 on). `padded` marks the empty measures that page conversion adds where a staff has fewer measures than the others in its system, and assembly where a system has no staff for a part |
 
@@ -180,7 +182,8 @@ keeper for WP06 (2026-12-20):
   `format_version`: v1 JSON reads back unchanged and scores that don't use
   the field are stored byte for byte as before. Any change to an existing
   field raises the format version. `date_text`, `system_number`, `origin`,
-  and the part's `voice_type`, `instrument` and `voice_line_types` (left out
+  and the part's `voice_type`, `instrument`, `voice_line_types` and
+  `shares_staff_with` (left out
   while empty) were added this way.
 
 ## Derived views

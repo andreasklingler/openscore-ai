@@ -44,12 +44,14 @@ class PartIdentity:
         name: The part name shown to the user and written to exports.
         instrument: The instrument that plays the part, if known.
         voice_line_types: Who sings each voice line of a part shared by two singers.
+        shares_staff_with: The other part on the same staff, for a split shared staff.
     """
 
     element_id: ElementId
     name: str
     instrument: Instrument | None = None
     voice_line_types: tuple[VoiceLineType, ...] = ()
+    shares_staff_with: ElementId | None = None
 
 
 def assemble_part_from_pages(
@@ -103,6 +105,7 @@ def assemble_part_from_pages(
         name=part_identity.name,
         instrument=part_identity.instrument,
         voice_line_types=part_identity.voice_line_types,
+        shares_staff_with=part_identity.shares_staff_with,
         measures=measures,
     )
 

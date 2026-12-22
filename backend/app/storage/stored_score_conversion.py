@@ -80,6 +80,7 @@ def _stored_part_from_part(part: Part) -> StoredPart:
         voice_type=part.voice_type,
         instrument=part.instrument,
         voice_line_types=stored_voice_line_types,
+        shares_staff_with=part.shares_staff_with,
         measures=stored_measures,
     )
 
@@ -241,6 +242,9 @@ def _part_from_stored_part(stored_part: StoredPart) -> Part:
         voice_type=stored_part.voice_type,
         instrument=stored_part.instrument,
         voice_line_types=voice_line_types,
+        shares_staff_with=None
+        if stored_part.shares_staff_with is None
+        else element_id_from_text(stored_part.shares_staff_with),
         measures=measures,
     )
 
