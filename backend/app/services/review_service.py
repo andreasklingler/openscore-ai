@@ -18,6 +18,7 @@ from app.domain.jobs.content_hash import ContentHash
 from app.domain.jobs.job import (
     Job,
     JobId,
+    JobPage,
     JobState,
     page_numbers_missing_from_score,
     require_job_state_in,
@@ -49,6 +50,7 @@ from app.domain.review.rule_checks.rule_check_layer import RuleCheckLayer
 from app.domain.review.rule_checks.settings import RuleCheckSettings
 from app.domain.score.element_id import ElementId
 from app.domain.score.score import Score
+from app.domain.sheet.layout import PageLayout
 from app.exporters.music21_export import musicxml_from_score
 from app.imaging.note_head_check import NoteHeadCheckSettings, NoteHeadPositionLayer
 from app.imaging.page_analysis import AnalyzedPage
@@ -58,7 +60,7 @@ from app.services.page_analysis_cache import PageAnalysisCache
 from app.storage.ai_usage_repository import AiUsageRepository
 from app.storage.file_store import FileStore, StoredFileMissingError
 from app.storage.job_repository import JobRepository
-from app.storage.page_repository import PageKey, PageRepository
+from app.storage.page_repository import PageKey, PageRepository, page_key_of
 from app.storage.review_decision_repository import ReviewDecisionRepository
 from app.storage.score_version_repository import ScoreVersionRepository
 
@@ -133,6 +135,8 @@ class _StoredReviewInput:
     """The staves whose part is only a guess."""
     survey_notice: SurveyNotice | None
     """Why the sheet survey does not name the parts, if it was meant to."""
+    page_layouts: Mapping[int, PageLayout]
+    """What image analysis found on each page that has a stored layout."""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -364,6 +368,7 @@ class ReviewService:
         rule_check_layer = RuleCheckLayer(
             settings=self._check_settings.rule_checks,
             failed_page_numbers=stored_input.missing_page_numbers,
+            page_layouts=stored_input.page_layouts,
         )
         rule_check_issues = await rule_check_layer.run(score)
         note_head_issues = await self._note_head_issues(
@@ -417,6 +422,7 @@ class ReviewService:
             require_job_state_in(job=job, allowed_states=REVIEWABLE_JOB_STATES)
             current_version = ScoreVersionRepository(session=session).get_current_version(job_id)
             pages = PageRepository(session=session).list_pages(job_id)
+            page_layouts = _stored_page_layouts(session=session, pages=pages)
             decisions = ReviewDecisionRepository(session=session).list_decisions(job_id)
             part_assignment = JobRepository(session=session).get_part_assignment(job_id)
         guessed_positions: frozenset[StaffPosition] = (
@@ -436,6 +442,7 @@ class ReviewService:
             page_image_hashes=page_image_hashes,
             guessed_positions=guessed_positions,
             survey_notice=None if part_assignment is None else part_assignment.survey_notice,
+            page_layouts=page_layouts,
         )
 
     def _save_decision(self, decision_to_save: _DecisionToSave) -> None:
@@ -527,3 +534,13 @@ def _require_seen_version_is_current(
             f"{current_version}; reload the review."
         )
         raise ScoreVersionConflictError(message=message)
+
+
+def _stored_page_layouts(*, session: Session, pages: list[JobPage]) -> dict[int, PageLayout]:
+    page_repository = PageRepository(session=session)
+    page_layouts: dict[int, PageLayout] = {}
+    for page in pages:
+        page_layout = page_repository.get_page_layout(page_key_of(page))
+        if page_layout is not None:
+            page_layouts[page.page_number] = page_layout
+    return page_layouts
