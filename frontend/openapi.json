@@ -640,6 +640,41 @@
       }
     },
     "/api/v1/jobs/{job_id}": {
+      "delete": {
+        "description": "Delete a job with its score, review and files; stored AI results are kept.",
+        "operationId": "delete_job_api_v1_jobs__job_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Job",
+        "tags": [
+          "jobs"
+        ]
+      },
       "get": {
         "description": "Read one job: its state, failure reason and the status of each page.",
         "operationId": "get_job_api_v1_jobs__job_id__get",

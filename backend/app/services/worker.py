@@ -255,6 +255,10 @@ class JobWorker:
         # transaction would make the API wait.
         page_layouts = [find_page_layout(page_image) for page_image in page_images]
         with self._session_factory() as session:
+            job_repository = JobRepository(session=session)
+            # The first write takes the database lock, so deleting another job cannot remove
+            # a page image between saving it and saving the page that uses it.
+            job_repository.set_page_count(job_id=job.id, page_count=len(page_images))
             page_repository = PageRepository(session=session)
             for page_image, page_layout in zip(page_images, page_layouts, strict=True):
                 image_hash = self._file_store.save_page_image(png_bytes=page_image.png_bytes)
@@ -263,8 +267,6 @@ class JobWorker:
                 page_repository.save_prepared_page(prepared_page)
                 if page_layout is not None:
                     page_repository.save_page_layout(page=page_key, page_layout=page_layout)
-            job_repository = JobRepository(session=session)
-            job_repository.set_page_count(job_id=job.id, page_count=len(page_images))
             job_repository.set_job_state(job_id=job.id, state=JobState.SURVEYING)
             session.commit()
         logger.info("Job %s prepared %d pages", job.id, len(page_images))

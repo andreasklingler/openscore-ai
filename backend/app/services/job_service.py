@@ -1,20 +1,25 @@
 """Job use cases of the API: create a job from an uploaded PDF, read jobs and their pages."""
 
+import logging
 from dataclasses import dataclass
 
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import BYTES_PER_MEGABYTE, AppSettings
 from app.domain.ai_usage import ModelTokenUsage
+from app.domain.content_hash import ContentHash
 from app.domain.jobs import UPLOAD_FILE_NAME_MAX_LENGTH, Job, JobId, JobPage
 from app.domain.uploads import InvalidUploadError
 from app.services.page_preparation import count_pdf_pages
 from app.storage.ai_usage_repository import AiUsageRepository
 from app.storage.file_store import FileStore
+from app.storage.job_deletion import JobDeletionRepository, JobFiles
 from app.storage.job_repository import JobRepository, NewJob
 from app.storage.page_repository import PageRepository
 
 FALLBACK_UPLOAD_FILE_NAME = "upload.pdf"
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -45,7 +50,7 @@ class JobWithPages:
 
 
 class JobService:
-    """Creates jobs from uploads and reads jobs with their pages."""
+    """Creates jobs from uploads, reads jobs with their pages and deletes jobs."""
 
     def __init__(
         self,
@@ -78,7 +83,44 @@ class JobService:
         with self._session_factory() as session:
             job = JobRepository(session=session).create_job(new_job)
             session.commit()
+        # Deleting another job with the same PDF may have removed the file before the new job
+        # was saved. From here on the job keeps it, so saving once more is enough.
+        self._file_store.save_pdf(pdf_bytes=upload.content)
         return JobWithPages(job=job, pages=(), model_usages=())
+
+    def delete_job(self, job_id: JobId) -> None:
+        """Delete the job with its score, review, page images and PDF.
+
+        Files another job also uses stay. So do the stored AI results, so uploading the same
+        sheet again costs nothing.
+
+        Raises:
+            JobNotFoundError: If there is no job with `job_id`.
+            JobStateConflictError: If the worker is busy with the job.
+        """
+        with self._session_factory() as session:
+            job_files = JobDeletionRepository(session=session).delete_job(job_id)
+            session.commit()
+        logger.info("Job %s deleted", job_id)
+        self._remove_unused_files(job_files)
+
+    def _remove_unused_files(self, job_files: JobFiles) -> None:
+        """Remove the files of a deleted job that no other job uses.
+
+        The job is already gone, so a file that cannot be removed is only logged.
+        """
+        with self._session_factory() as session:
+            repository = JobDeletionRepository(session=session)
+            unused_files = repository.lock_and_find_unused_files(job_files)
+            try:
+                for pdf_hash in unused_files.pdf_hashes:
+                    self._file_store.delete_pdf(pdf_hash=ContentHash(sha256_hex=pdf_hash))
+                for image_hash in unused_files.page_image_hashes:
+                    self._file_store.delete_page_image(
+                        image_hash=ContentHash(sha256_hex=image_hash)
+                    )
+            except OSError as error:
+                logger.warning("A file of a deleted job stays: %s", type(error).__name__)
 
     def get_job_with_pages(self, job_id: JobId) -> JobWithPages:
         """Return the job with its pages, or raise `JobNotFoundError`."""
