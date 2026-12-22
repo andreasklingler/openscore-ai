@@ -100,6 +100,8 @@ Comparing a transcribed score with its answer key, for the evaluation.
 | Module | What it does |
 |---|---|
 | [mark_comparison.py](../../backend/app/domain/comparison/mark_comparison.py) | Count the dynamics, slurs and other marks the AI found, against an answer key. |
+| [flags.py](../../backend/app/domain/comparison/flags.py) | Count how many wrong notes the review flags and how many flags are false. |
+| [flagged_elements.py](../../backend/app/domain/comparison/flagged_elements.py) | Find the notes and rests that review issues point at. |
 | [part_mapping_comparison.py](../../backend/app/domain/comparison/part_mapping_comparison.py) | Check, system by system, that the AI gave each staff to the right part. |
 | [score_comparison.py](../../backend/app/domain/comparison/score_comparison.py) | Compare a transcribed score with its answer key, for the evaluation of the AI reader. |
 | [sequence_alignment.py](../../backend/app/domain/comparison/sequence_alignment.py) | Align two sequences with an edit distance, for comparing a transcription with its answer key. |
@@ -213,6 +215,7 @@ Evaluation: measure how well the AI reads sheets whose correct transcription is 
 | [evaluation_set.py](../../backend/app/evaluation/evaluation_set.py) | The evaluation set on disk: one folder per sheet, plus the folder the reports go to. |
 | [reading_cost.py](../../backend/app/evaluation/reading_cost.py) | Reading time and cost per page, from the AI answers a sheet was read with. |
 | [run_evaluation.py](../../backend/app/evaluation/run_evaluation.py) | Command-line evaluation run: `python -m app.evaluation.run_evaluation` from `backend/`. |
+| [repeated_reads.py](../../backend/app/evaluation/repeated_reads.py) | Store several reads of one setup apart and say how much they differ. |
 | [sheet_evaluation.py](../../backend/app/evaluation/sheet_evaluation.py) | Evaluate one sheet: read it with the app's own code and compare it with its answer key. |
 
 ## [app/exporters](../../backend/app/exporters)
@@ -341,6 +344,7 @@ Use cases: orchestrate domain logic, storage and other adapters.
 | [sheet_survey.py](../../backend/app/services/sheet_survey.py) | The sheet survey service: survey one page, reusing the stored answer when there is one. |
 | [sheet_survey_step.py](../../backend/app/services/sheet_survey_step.py) | The worker's survey step: a first look at a sheet before its pages are read. |
 | [sheet_transcription.py](../../backend/app/services/sheet_transcription.py) | The transcription service: read every page of one sheet, reusing stored AI results. |
+| [page_note_head_check.py](../../backend/app/services/page_note_head_check.py) | Run the note head check on page images held in memory, for the evaluation. |
 | [worker.py](../../backend/app/services/worker.py) | The job worker: claims work from the database and runs the pipeline on it. |
 
 ## [app/storage](../../backend/app/storage)

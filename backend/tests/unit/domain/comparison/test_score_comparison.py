@@ -3,6 +3,7 @@ from fractions import Fraction
 
 import pytest
 
+from app.domain.comparison.flags import FlagCounts, FlagSource
 from app.domain.comparison.score_comparison import (
     ComparedEvent,
     ComparedEventKind,
@@ -410,3 +411,72 @@ def test_sum_event_counts_adds_every_count() -> None:
         aligned_note_pair_count=4,
         equal_pitch_count=2,
     )
+
+
+# Flag score
+
+
+def test_compare_scores_counts_flags_against_wrong_events_per_check() -> None:
+    note_head_flag = frozenset({FlagSource.NOTE_HEAD_CHECK})
+    rule_flag = frozenset({FlagSource.RULE_CHECK})
+    transcribed = _one_line_score(
+        replace(QUARTER_C4, flagged_by=rule_flag),
+        replace(QUARTER_E4, flagged_by=note_head_flag),
+        QUARTER_E4,
+    )
+    answer_key = _one_line_score(QUARTER_C4, QUARTER_D4, QUARTER_D4)
+
+    flag_score = compare_scores(transcribed=transcribed, answer_key=answer_key).flag_score()
+
+    assert flag_score.all_checks == FlagCounts(
+        read_event_count=3,
+        wrong_event_count=2,
+        flagged_event_count=2,
+        flagged_wrong_event_count=1,
+    )
+    assert flag_score.note_head_check == FlagCounts(
+        read_event_count=3,
+        wrong_event_count=2,
+        flagged_event_count=1,
+        flagged_wrong_event_count=1,
+    )
+
+
+def test_compared_score_from_score_keeps_who_flags_an_event() -> None:
+    score = Score(
+        title=None,
+        composer=None,
+        parts=(
+            Part(
+                element_id=element_id_from_text("P1"),
+                name="Melody",
+                measures=(sample_measure(element_id="P1-m1", index=0),),
+            ),
+        ),
+    )
+    flagged = {element_id_from_text("P1-m1-v1-e1"): frozenset({FlagSource.RULE_CHECK})}
+
+    compared_score = compared_score_from_score(score, flagged=flagged)
+
+    (event,) = compared_score.parts[0].voice_lines[0].events()
+    assert event.flagged_by == frozenset({FlagSource.RULE_CHECK})
+
+
+def test_a_wrong_length_is_no_miss_of_the_note_head_check() -> None:
+    transcribed = _one_line_score(QUARTER_D4)
+    answer_key = _one_line_score(HALF_D4)
+
+    flag_score = compare_scores(transcribed=transcribed, answer_key=answer_key).flag_score()
+
+    assert flag_score.all_checks.wrong_event_count == 1
+    assert flag_score.note_head_check.wrong_event_count == 0
+
+
+def test_an_extra_event_counts_as_wrong_in_the_flag_score() -> None:
+    transcribed = _one_line_score(QUARTER_C4, QUARTER_E4)
+    answer_key = _one_line_score(QUARTER_C4)
+
+    flag_score = compare_scores(transcribed=transcribed, answer_key=answer_key).flag_score()
+
+    assert flag_score.all_checks.read_event_count == 2
+    assert flag_score.all_checks.wrong_event_count == 1
