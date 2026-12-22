@@ -15,6 +15,8 @@ def strict_mode_problems(*, schema: JsonValue, path: str = "$") -> list[str]:
     for unsupported_keyword in ("oneOf", "allOf", "discriminator", "default"):
         if unsupported_keyword in schema:
             problems.append(f"{path}: {unsupported_keyword}")
+    if "$ref" in schema and len(schema) > 1:
+        problems.append(f"{path}: keywords next to $ref")
     pattern = schema.get("pattern")
     if isinstance(pattern, str) and "(?P<" in pattern:
         problems.append(f"{path}: pattern with a Python named group")

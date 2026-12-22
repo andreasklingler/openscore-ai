@@ -105,7 +105,7 @@ flowchart LR
 | Part | Where |
 |---|---|
 | Prompt | `llm/prompts/survey/v2.md` |
-| Output schema (Pydantic), `SURVEY_SCHEMA_VERSION = 2` | `llm/survey/output_schema.py` |
+| Output schema (Pydantic), `SURVEY_SCHEMA_VERSION = 3` | `llm/survey/output_schema.py` |
 | Conversion | `llm/survey/survey_conversion.py` |
 | Survey types (dataclasses) | `domain/sheet_survey.py` |
 | `Instrument` | `domain/score/instrument.py` |
