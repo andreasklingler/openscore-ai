@@ -5,6 +5,10 @@
 Every backend module with the first line of its own description. Tests in
 `backend/tests/unit` follow the same folders.
 
+Which folder may import which is listed in
+[test_folder_imports.py](../../backend/tests/unit/test_folder_imports.py), which fails on a new
+dependency. `domain` and `core` import no other folder.
+
 ## [app](../../backend/app)
 
 OpenScore AI backend.
