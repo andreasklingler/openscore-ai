@@ -9,14 +9,14 @@ deeper. When a lower level shows a problem, we fix the higher level first.
 
 Users upload a PDF of a hand-written or copied music sheet. An AI model
 transcribes it into our own score model. Rule checks flag doubtful places, a
-human reviews them, and the result is exported as MusicXML and MIDI.
+human reviews them, and the result is exported as MusicXML, MIDI and PDF.
 
 ```mermaid
 flowchart LR
     user([User in the browser])
     app[OpenScore AI]
     ai[(AI provider<br/>OpenAI first)]
-    files[/MusicXML and MIDI files/]
+    files[/MusicXML, MIDI and PDF files/]
 
     user -- "uploads PDF,<br/>reviews issues" --> app
     app -- "page images,<br/>prompt" --> ai
@@ -54,7 +54,7 @@ below is the reliable way down:
 3. [Transcription](stages/3-transcription.md): AI reads each page into the score model
 4. [Rule checks](stages/4-rule-checks.md): deterministic checks find doubtful places (run again after every review decision, not stored)
 5. [Human review](stages/5-human-review.md): the user accepts or rejects suggested fixes
-6. [Export](stages/6-export.md): score model becomes MusicXML and MIDI
+6. [Export](stages/6-export.md): score model becomes MusicXML, MIDI and PDF
 
 Cross-cutting pages:
 
@@ -74,7 +74,7 @@ Cross-cutting pages:
 | Music | one melody line | full vocal score (Partitur) with several voices, see [roadmap](roadmap/README.md) |
 | Input | multi-page PDF | part sheets as a second source, phone photos, see [roadmap](roadmap/README.md) |
 | Review | rule checks, then human review | AI review layers, cross-voice consistency checks |
-| Output | MusicXML, MIDI | more formats as needed |
+| Output | MusicXML, MIDI, PDF | more formats as needed |
 | Users | private use, one AI API key in `.env`, backend in Docker | accounts and per-user limits if others use it |
 
 ## Principles

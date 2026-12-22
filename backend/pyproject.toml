@@ -29,7 +29,11 @@ dependencies = [
     "sqlalchemy>=2.0.30",
     # Starlette >= 1.7 types TestClient against httpx2.
     "starlette>=1.7",
+    # PDF export: Verovio (LGPL, unmodified) engraves the score and Typst (Apache) puts the
+    # pages into a PDF. Only app/exporters/pdf_export.py imports them.
+    "typst>=0.15",
     "uvicorn[standard]>=0.30",
+    "verovio>=6.5",
 ]
 
 [project.optional-dependencies]

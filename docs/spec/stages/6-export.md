@@ -9,11 +9,14 @@ flowchart LR
     score[/Reviewed Score/]
     to_xml[Convert to MusicXML]
     to_midi[Convert to MIDI]
+    engrave[Engrave as PDF]
     xml[/.musicxml file/]
     midi[/.mid file/]
+    pdf[/.pdf file/]
 
     score --> to_xml --> xml
     score --> to_midi --> midi
+    to_xml --> engrave --> pdf
 ```
 
 - Each converter is one named, tested function from our model to the format.
@@ -21,6 +24,8 @@ flowchart LR
 - The MusicXML exporter writes our element ids as MusicXML `id` attributes, so
   [review](../modules/review.md#element-ids-in-the-drawing) can highlight
   notes. A test checks that the ids survive.
+- The PDF is engraved from the same MusicXML the user can download, on A4
+  pages, for printing and reading.
 - A job is exported from its last score version.
 
 ## Library
@@ -29,3 +34,5 @@ flowchart LR
 - music21 doesn't pass pyright strict, so it lives in **one adapter module**
   with one documented suppression. Our score model never imports it; only the
   converters do.
+- **Verovio** (LGPL, unmodified) engraves the PDF's pages and **Typst**
+  (Apache) puts them into one PDF ([details](../modules/export.md#pdf)).

@@ -6,6 +6,7 @@ describe('exportFileUrl', () => {
   it.each([
     ['musicxml', '/api/v1/jobs/job-1/export/musicxml'],
     ['midi', '/api/v1/jobs/job-1/export/midi'],
+    ['pdf', '/api/v1/jobs/job-1/export/pdf'],
   ] as const)('points a %s download at the export route', (exportFormat, expectedUrl) => {
     expect(exportFileUrl({ jobId: 'job-1', exportFormat })).toBe(expectedUrl)
   })
