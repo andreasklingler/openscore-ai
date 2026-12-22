@@ -27,7 +27,7 @@ from app.llm.transcription.stored_results import (
     transcription_record_from_result,
 )
 from app.llm.transcription.voiced_output_schema import VOICED_SCHEMA_VERSION
-from app.llm.transcription.voiced_request import VOICED_PROMPT_VERSION
+from app.llm.transcription.voiced_request import VOICED_PROMPT_VERSION, voiced_instructions
 from app.services.sheet_arrangement import ReadSheetPage, SheetKnowledge
 from app.services.sheet_transcription import (
     SheetPage,
@@ -557,7 +557,8 @@ async def test_a_choice_that_skips_nothing_is_not_sent(
     await service.transcribe_sheet_pages(request=replace(request, knowledge=knowledge))
 
     (call,) = client.requests
-    assert "Soprano" not in call.instructions
+    assert call.instructions == voiced_instructions(page_layout=None)
+    assert call.prompt_version == VOICED_PROMPT_VERSION
 
 
 @pytest.mark.parametrize(
