@@ -44,13 +44,12 @@ guess is remembered and becomes a review issue.
 A shared staff (for example S/A) becomes two parts, or one joint part if the user chose that.
 Braced staves become one instrument part when the label names the instrument.
 
-Who splits, skips and names parts:
-
-- With a confirmed choice: the choice, if it names as many staves as the first system has.
-  Otherwise labels and braces decide, and the survey is not consulted
-  ([reading_choice_application.py](../../backend/app/domain/reading_choice_application.py)).
-- Without one: the survey if it fits, otherwise labels and braces
-  ([survey_application.py](../../backend/app/domain/survey_application.py)).
+Who splits, skips and names parts: the confirmed choice, or else the survey. Both become a
+`SheetDescription` ([sheet_description.py](../../backend/app/domain/sheet_description.py)) and are
+applied the same way, if they name as many staves as the first system has. Otherwise labels and
+braces decide, and a confirmed choice that does not fit is not replaced by the survey. A guess
+(the survey) differs from a confirmed choice in that repeated names are numbered, an instrument
+listed twice on one staff counts once, and unread title or composer leave the page's own.
 
 ## Pages to score (step 5)
 

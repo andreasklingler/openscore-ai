@@ -60,18 +60,18 @@ Pure domain models and business rules. Imports nothing from the other layers.
 | [part_labels.py](../../backend/app/domain/part_labels.py) | Read the part name printed at a staff's start: which singers it names. |
 | [part_mapping_comparison.py](../../backend/app/domain/part_mapping_comparison.py) | Check, system by system, that the AI gave each staff to the right part. |
 | [reading_choice.py](../../backend/app/domain/reading_choice.py) | What the user confirmed about a sheet before it is read: its staves, metadata and lyrics. |
-| [reading_choice_application.py](../../backend/app/domain/reading_choice_application.py) | Apply the user's confirmed reading choice to the parts and the metadata of a sheet. |
+| [reading_choice_application.py](../../backend/app/domain/reading_choice_application.py) | Decide whether the user's confirmed reading choice is sent to the AI with a page. |
 | [score_comparison.py](../../backend/app/domain/score_comparison.py) | Compare a transcribed score with its answer key, for the evaluation of the AI reader. |
 | [score_metadata.py](../../backend/app/domain/score_metadata.py) | The title, composer and date of a sheet, taken from the pages that print them. |
 | [score_versions.py](../../backend/app/domain/score_versions.py) | Versions of a job's score: every accepted fix and every page retry saves a new one. |
 | [sequence_alignment.py](../../backend/app/domain/sequence_alignment.py) | Align two sequences with an edit distance, for comparing a transcription with its answer key. |
+| [sheet_description.py](../../backend/app/domain/sheet_description.py) | What the survey guessed or the user confirmed is on a sheet, and how that names and splits its parts. |
 | [sheet_survey.py](../../backend/app/domain/sheet_survey.py) | The sheet survey: what is on a sheet, found with a first look before the music is read. |
 | [staff_layout_choice.py](../../backend/app/domain/staff_layout_choice.py) | What the user chose for the staves of a sheet: split or joint, keyboard parts, skipped. |
 | [staff_mapping.py](../../backend/app/domain/staff_mapping.py) | Map the staves of every system to the lines of the score. |
 | [staff_readings.py](../../backend/app/domain/staff_readings.py) | What one read staff tells about the parts on it, the input of mapping staves to parts. |
 | [stored_surveys.py](../../backend/app/domain/stored_surveys.py) | Stored sheet surveys: every paid survey answer is kept, so it is never paid for twice. |
 | [stored_transcriptions.py](../../backend/app/domain/stored_transcriptions.py) | Stored AI transcriptions: every paid page reading is kept, so it is never paid for twice. |
-| [survey_application.py](../../backend/app/domain/survey_application.py) | Apply what the sheet survey found to the parts and the metadata of a sheet. |
 | [uploads.py](../../backend/app/domain/uploads.py) | Errors for uploaded files that cannot become a job. |
 | [validation.py](../../backend/app/domain/validation.py) | Invariant checks shared by the domain dataclasses. |
 | [voice_assembly.py](../../backend/app/domain/voice_assembly.py) | Assembly of voices into parts: build the v3 score from staves that hold several voices. |
