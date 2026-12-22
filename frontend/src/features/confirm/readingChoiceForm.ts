@@ -12,6 +12,8 @@ export const MAXIMUM_PERFORMERS = 2
 export type PerformerFields = {
   name: string
   performerKind: PerformerKind
+  /** The numbered name the form gave; a name the user typed differs from it. */
+  numberedName?: string
 }
 
 export type StaffFields = {
@@ -20,6 +22,8 @@ export type StaffFields = {
   performers: PerformerFields[]
   isJoined: boolean
   isSkipped: boolean
+  /** One player reads it with the staff above, as one part: a piano or organ. */
+  isJoinedToStaffAbove: boolean
 }
 
 export type ChoiceForm = {
@@ -32,6 +36,18 @@ export type ChoiceForm = {
 }
 
 type SurveyPerformer = SurveyStaffResponse['performers'][number]
+
+/** One player reads several staves of these, and is listed once also where the survey says twice. */
+const GRAND_STAFF_INSTRUMENTS = new Set<string>(['piano', 'harpsichord', 'organ', 'harp'])
+
+function withoutRepeatedPlayer(performers: SurveyPerformer[]): SurveyPerformer[] {
+  const [upper, lower] = performers
+  const isOnePlayer =
+    upper?.instrument != null &&
+    upper.instrument === lower?.instrument &&
+    GRAND_STAFF_INSTRUMENTS.has(upper.instrument)
+  return isOnePlayer ? [upper] : performers
+}
 
 function performerKindOfSurvey(performer: SurveyPerformer): PerformerKind {
   if (performer.voice_type !== null) {
@@ -76,7 +92,7 @@ export function performerWithKind({ performer, performerKind }: KindChange): Per
 }
 
 function staffFieldsOfSurvey(staff: SurveyStaffResponse): StaffFields {
-  const performers = staff.performers.map((performer) => {
+  const performers = withoutRepeatedPlayer(staff.performers).map((performer) => {
     const performerKind = performerKindOfSurvey(performer)
     const printedName = staff.printed_label?.slice(0, MAXIMUM_NAME_LENGTH)
     const name = defaultNameOfKind(performerKind) ?? printedName ?? `Part ${staff.staff_number}`
@@ -88,19 +104,25 @@ function staffFieldsOfSurvey(staff: SurveyStaffResponse): StaffFields {
     performers,
     isJoined: false,
     isSkipped: false,
+    isJoinedToStaffAbove: staff.is_joined_to_staff_above,
   }
+}
+
+/** A staff that is left out, or belongs to the part of the staff above, names no part. */
+function namesNoPart({ isSkipped, isJoinedToStaffAbove }: StaffFields): boolean {
+  return isSkipped || isJoinedToStaffAbove
 }
 
 /** Tell parts of one name apart, as the score does: `Soprano 1`, `Soprano 2`. */
 function numberRepeatedNames(staves: StaffFields[]): StaffFields[] {
   const names = staves
-    .filter((staff) => !staff.isSkipped)
+    .filter((staff) => !namesNoPart(staff))
     .flatMap((staff) => staff.performers.map((performer) => performer.name))
   const takenCounts = new Map<string, number>()
   return staves.map((staff) => ({
     ...staff,
     performers: staff.performers.map((performer) => {
-      if (staff.isSkipped) {
+      if (namesNoPart(staff)) {
         return performer
       }
       const isRepeated = names.indexOf(performer.name) !== names.lastIndexOf(performer.name)
@@ -109,7 +131,8 @@ function numberRepeatedNames(staves: StaffFields[]): StaffFields[] {
       }
       const number = (takenCounts.get(performer.name) ?? 0) + 1
       takenCounts.set(performer.name, number)
-      return { ...performer, name: `${performer.name} ${number}` }
+      const numberedName = `${performer.name} ${number}`
+      return { ...performer, name: numberedName, numberedName }
     }),
   }))
 }
@@ -120,6 +143,39 @@ export const MAXIMUM_TEXT_LENGTH = 300
 
 function textFieldOf(value: string | null): string {
   return (value ?? '').slice(0, MAXIMUM_TEXT_LENGTH)
+}
+
+/** A default name without its number, so that it can be numbered anew. */
+function withoutNumber(performer: PerformerFields): PerformerFields {
+  if (performer.name !== performer.numberedName) {
+    return performer
+  }
+  return { ...performer, name: performer.name.replace(/ \d+$/, '') }
+}
+
+type StaffChange = {
+  staves: StaffFields[]
+  changed: StaffFields
+}
+
+/** The staves with one changed. Joining or leaving out a staff numbers the default names anew. */
+export function stavesWithChange({ staves, changed }: StaffChange): StaffFields[] {
+  const changedStaves = staves.map((staff) =>
+    staff.staffNumber === changed.staffNumber ? changed : staff,
+  )
+  const isRenumbered = staves.some(
+    (staff) =>
+      staff.staffNumber === changed.staffNumber && namesNoPart(staff) !== namesNoPart(changed),
+  )
+  if (!isRenumbered) {
+    return changedStaves
+  }
+  return numberRepeatedNames(
+    changedStaves.map((staff) => ({
+      ...staff,
+      performers: staff.performers.map(withoutNumber),
+    })),
+  )
 }
 
 /** The form as the survey pre-fills it. */
@@ -139,6 +195,18 @@ export function formProblem(form: ChoiceForm): string | null {
   const keptStaves = form.staves.filter((staff) => !staff.isSkipped)
   if (keptStaves.length === 0) {
     return 'Keep at least one staff.'
+  }
+  const hasSharedJoin = form.staves.some((staff, index) => {
+    const above = form.staves[index - 1]
+    return (
+      !staff.isSkipped &&
+      staff.isJoinedToStaffAbove &&
+      above !== undefined &&
+      Math.max(above.performers.length, staff.performers.length) > 1
+    )
+  })
+  if (hasSharedJoin) {
+    return 'A staff with two parts cannot be one instrument with another staff.'
   }
   const hasBlankName = keptStaves.some((staff) =>
     staff.performers.some((performer) => performer.name.trim() === ''),
@@ -167,6 +235,7 @@ export function requestFromForm(form: ChoiceForm): ReadingChoiceRequest {
       performers: staff.performers.map(performerRequest),
       sharing: staff.performers.length < MAXIMUM_PERFORMERS || !staff.isJoined ? null : 'joint',
       is_skipped: staff.isSkipped,
+      is_joined_to_staff_above: !staff.isSkipped && staff.isJoinedToStaffAbove,
     })),
   }
 }

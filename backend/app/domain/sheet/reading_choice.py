@@ -5,6 +5,7 @@ docs/spec/modules/survey.md. Pure domain code.
 """
 
 from dataclasses import dataclass
+from itertools import pairwise
 
 from app.domain.parts.staff_layout_choice import StaffSharing
 from app.domain.score.instrument import Instrument
@@ -53,12 +54,16 @@ class ReadingStaffChoice:
         performers: One, or two on a shared staff with the upper voice first.
         sharing: Whether two performers become two parts or one; None means two parts.
         is_skipped: Whether the staff is left out of the score.
+        is_joined_to_staff_above: Whether one player reads this staff together with the one
+            above it, as one part (a piano, an organ with its pedals). False keeps them apart;
+            None when the user was not asked, so a brace and a printed label decide.
     """
 
     staff_number: int
     performers: tuple[PerformerChoice, ...]
     sharing: StaffSharing | None = None
     is_skipped: bool = False
+    is_joined_to_staff_above: bool | None = None
 
     def __post_init__(self) -> None:
         """Check the staff number and the performer count."""
@@ -68,6 +73,9 @@ class ReadingStaffChoice:
             value=len(self.performers),
             allowed_values=ALLOWED_PERFORMERS_PER_STAFF,
         )
+        if self.is_joined_to_staff_above and self.staff_number == 1:
+            message = "the top staff has no staff above to be joined to"
+            raise InvalidDomainValueError(message)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -91,6 +99,11 @@ class ReadingChoice:
             field_name="chosen staff numbers",
             numbers=[staff.staff_number for staff in self.staves],
         )
+        for above, below in pairwise(self.staves):
+            is_one_instrument = below.is_joined_to_staff_above
+            if is_one_instrument and max(len(above.performers), len(below.performers)) > 1:
+                message = f"staff {below.staff_number} cannot be joined: a staff has two parts"
+                raise InvalidDomainValueError(message)
         if all(staff.is_skipped for staff in self.staves):
             message = "a reading choice must keep at least one staff"
             raise InvalidDomainValueError(message)
