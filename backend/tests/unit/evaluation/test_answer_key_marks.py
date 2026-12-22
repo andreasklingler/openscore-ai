@@ -4,6 +4,7 @@ from dataclasses import replace
 
 import pytest
 
+from app.domain.comparison.mark_comparison import MarkCategory
 from app.domain.comparison.score_comparison import compare_scores, compared_score_from_score
 from app.domain.score.directions import DirectionPlace, Dynamic, DynamicMark
 from app.domain.score.score import Score
@@ -92,3 +93,35 @@ def test_answer_key_reader_leaves_a_clef_before_the_bar_line_to_the_next_measure
     bass_clef = "<attributes><clef><sign>F</sign><line>4</line></clef></attributes>"
 
     assert _answer_key_marks(after_note=bass_clef) == []
+
+
+def _staff_note(*, step: str, staff: int, slur: str = "") -> str:
+    """A quarter note of one staff, its voice numbered as MuseScore does: 1, then 5."""
+    voice = 1 if staff == 1 else 5
+    notations = f'<notations><slur type="{slur}"/></notations>' if slur else ""
+    return (
+        f"<note><pitch><step>{step}</step><octave>3</octave></pitch><duration>1</duration>"
+        f"<voice>{voice}</voice><type>quarter</type><staff>{staff}</staff>{notations}</note>"
+    )
+
+
+def test_answer_key_reader_reads_a_slur_on_the_lower_staff_of_a_keyboard_part() -> None:
+    contents = (
+        "<attributes><divisions>1</divisions><staves>2</staves></attributes>"
+        + _staff_note(step="C", staff=1)
+        + _staff_note(step="D", staff=1)
+        + "<backup><duration>2</duration></backup>"
+        + _staff_note(step="E", staff=2, slur="start")
+        + _staff_note(step="F", staff=2, slur="stop")
+    )
+    musicxml = (
+        '<score-partwise version="4.0"><part-list><score-part id="P1">'
+        "<part-name>Organ</part-name></score-part></part-list>"
+        f'<part id="P1"><measure number="1">{contents}</measure></part></score-partwise>'
+    )
+
+    answer_key = compared_score_from_answer_key(musicxml.encode())
+
+    (slur,) = answer_key.parts[0].marks
+    assert slur.category == MarkCategory.SLUR
+    assert slur.voice_number == 3
