@@ -10,7 +10,12 @@ from typing import assert_never
 
 from app.domain.review.apply_fix import apply_suggested_fix
 from app.domain.review.edits import RestoreReadEvents
-from app.domain.review.issue_id import issue_id_for_element
+from app.domain.review.issue_id import (
+    IssueId,
+    is_issue_of_check,
+    issue_id_for_element,
+    parts_of_issue_id,
+)
 from app.domain.review.issues import IssueLevel, ReviewIssue, SuggestedFix
 from app.domain.review.rule_checks.check_context import CheckContext, PartViews
 from app.domain.review.rule_checks.descriptions import (
@@ -34,7 +39,7 @@ from app.domain.review.rule_checks.voice_fit import (
     mismatch_of_event_fits,
     total_length,
 )
-from app.domain.score.element_id import ElementId
+from app.domain.score.element_id import ElementId, element_id_from_text
 from app.domain.score.events import Event, Note, notes_and_rests_of_event
 from app.domain.score.measure import Measure, Voice
 from app.domain.score.provenance import ProvenanceOrigin
@@ -54,6 +59,24 @@ class _VoiceToCheck:
     voice_number: int
     voice_in_measure: TimedVoiceInMeasure
     time_signature: TimeSignature
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class DurationIssueTarget:
+    """The voice of a bar that a measure duration issue is about."""
+
+    measure_id: ElementId
+    voice_number: int
+
+
+def duration_issue_target(issue_id: IssueId) -> DurationIssueTarget | None:
+    """Return the voice a measure duration issue is about, or None for another check's issue."""
+    if not is_issue_of_check(issue_id=issue_id, check_name=MEASURE_DURATION_CHECK_NAME):
+        return None
+    parts = parts_of_issue_id(issue_id)
+    return DurationIssueTarget(
+        measure_id=element_id_from_text(parts.subject), voice_number=int(parts.finding_key)
+    )
 
 
 def check_measure_duration(context: CheckContext) -> tuple[ReviewIssue, ...]:
