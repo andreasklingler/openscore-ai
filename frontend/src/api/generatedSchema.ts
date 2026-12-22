@@ -525,6 +525,8 @@ export interface components {
         ReviewStateResponse: {
             /** Composer */
             composer: string | null;
+            /** Corrected Element Ids */
+            corrected_element_ids?: string[] | null;
             /** Date Text */
             date_text: string | null;
             /** Decided Count */

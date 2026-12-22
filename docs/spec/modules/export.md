@@ -116,6 +116,9 @@ title, because Verovio would let long texts overlap or leave the page.
 - Typst puts the drawings into one vector PDF with its own embedded serif font,
   which covers umlauts and central European letters. No system library or font
   is needed, on Linux or Windows.
+- Notes and rests of a [pre-corrected bar](rule-checks.md#pre-correction) the
+  user has not decided on are drawn in orange. A decision, Keep included,
+  removes the colour. The MusicXML and MIDI downloads are not marked.
 - The PDF shows what the score holds: title, composer, date, part names, notes
   and rests, and the marks. There are no lyrics, because the score has none.
   Letters the font lacks (e.g. Chinese or Japanese) print as empty boxes.

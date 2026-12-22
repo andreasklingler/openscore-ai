@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { useId, useMemo } from 'react'
 
 import type { DecisionKind, JobResponse, ReviewStateResponse } from '../../api/apiClient.ts'
 import { Notice } from '../../components/Notice.tsx'
@@ -31,6 +31,10 @@ type ReviewWorkspaceProps = {
 export function ReviewWorkspace({ job, reviewState }: ReviewWorkspaceProps) {
   const issuesHeadingId = useId()
   const openIssues = reviewState.open_issues
+  const correctedElementIds = useMemo(
+    () => reviewState.corrected_element_ids ?? [],
+    [reviewState.corrected_element_ids],
+  )
   const selection = useIssueSelection(openIssues)
   const reviewActions = useReviewActions(job.id)
 
@@ -142,6 +146,7 @@ export function ReviewWorkspace({ job, reviewState }: ReviewWorkspaceProps) {
                 jobId={job.id}
                 scoreVersion={reviewState.score_version}
                 highlightedElementId={highlightedElementId}
+                correctedElementIds={correctedElementIds}
               />
             </ReviewPane>
           </div>

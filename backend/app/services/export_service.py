@@ -10,6 +10,8 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.domain.jobs.export_files import ExportFormat, export_file_name
 from app.domain.jobs.job import JobId, JobState, require_job_state_in
+from app.domain.review.pre_correction import unconfirmed_corrected_element_ids
+from app.domain.score.element_id import ElementId
 from app.domain.score.score import Score
 from app.exporters.midi_settings import MidiSettings
 from app.exporters.music21_export import (
@@ -19,6 +21,7 @@ from app.exporters.music21_export import (
 )
 from app.exporters.pdf_export import pdf_from_musicxml
 from app.storage.job_repository import JobRepository
+from app.storage.review_decision_repository import ReviewDecisionRepository
 from app.storage.score_version_repository import ScoreVersionRepository
 
 EXPORTABLE_JOB_STATES = frozenset({JobState.REVIEWED})
@@ -46,6 +49,7 @@ class _ReviewedScore:
 
     upload_file_name: str
     score: Score
+    marked_element_ids: frozenset[ElementId]
 
 
 class ExportService:
@@ -66,7 +70,7 @@ class ExportService:
             JobStateConflictError: If the job is not `reviewed`.
         """
         reviewed_score = self._load_reviewed_score(job_id)
-        content = self._file_content(score=reviewed_score.score, export_format=export_format)
+        content = self._file_content(reviewed_score=reviewed_score, export_format=export_format)
         file_name = export_file_name(
             upload_file_name=reviewed_score.upload_file_name, export_format=export_format
         )
@@ -78,16 +82,29 @@ class ExportService:
             job = JobRepository(session=session).get_job(job_id)
             require_job_state_in(job=job, allowed_states=EXPORTABLE_JOB_STATES)
             last_version = ScoreVersionRepository(session=session).get_current_version(job_id)
-        return _ReviewedScore(upload_file_name=job.upload_file_name, score=last_version.score)
+            decisions = ReviewDecisionRepository(session=session).list_decisions(job_id)
+        return _ReviewedScore(
+            upload_file_name=job.upload_file_name,
+            score=last_version.score,
+            marked_element_ids=unconfirmed_corrected_element_ids(
+                score=last_version.score, decisions=decisions
+            ),
+        )
 
-    def _file_content(self, *, score: Score, export_format: ExportFormat) -> bytes:
-        """Write `score` in `export_format`."""
+    def _file_content(
+        self, *, reviewed_score: _ReviewedScore, export_format: ExportFormat
+    ) -> bytes:
+        """Write the score in `export_format`; only the PDF marks corrected bars."""
+        score = reviewed_score.score
         match export_format:
             case ExportFormat.MUSICXML:
                 return musicxml_from_score(score)
             case ExportFormat.MIDI:
                 return midi_from_score(score=score, settings=self._midi_settings)
             case ExportFormat.PDF:
-                return pdf_from_musicxml(musicxml_for_engraving_from_score(score))
+                engraving_musicxml = musicxml_for_engraving_from_score(
+                    score, marked_element_ids=reviewed_score.marked_element_ids
+                )
+                return pdf_from_musicxml(engraving_musicxml)
             case _:
                 assert_never(export_format)

@@ -41,6 +41,8 @@
   --color-highlight-border: color-mix(in srgb, var(--color-highlight) 80%, transparent);
   --color-highlight-fill: color-mix(in srgb, var(--color-highlight) 22%, transparent);
   --color-highlight-glow: color-mix(in srgb, var(--color-highlight) 50%, transparent);
+  /* Orange: a bar corrected automatically that nobody has confirmed. */
+  --color-corrected: #c2410c;
 
   /* Typography: families */
   --font-display: 'Source Serif 4', Georgia, serif;
