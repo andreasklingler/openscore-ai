@@ -176,16 +176,22 @@ flowchart TD
 
 | Route | Does | Returns |
 |---|---|---|
-| `POST /api/v1/jobs` | upload a PDF (multipart) | `JobResponse` |
+| `POST /api/v1/jobs` | upload a PDF (multipart), with `check_parts_first` (default false) | `JobResponse` |
 | `GET /api/v1/jobs` | list jobs, newest first | `JobListResponse` |
 | `GET /api/v1/jobs/{job_id}` | state, failure reason and status per page | `JobResponse` |
 | `DELETE /api/v1/jobs/{job_id}` | delete a job | 204, no body |
+| `GET /api/v1/jobs/{job_id}/survey` | what the sheet survey found, 404 without one | `SurveyResponse` |
+| `POST /api/v1/jobs/{job_id}/reading-choice` | store the [confirmed choice](survey.md#reading-choice) | `JobResponse` |
 
 - Upload limits from config: 50 MB, 50 pages (first guesses). No page may be
   larger than 24 inches on a side (A2 is 23.4; also from config), so one
   rendered page can't take all of the worker's memory. Too large or not a PDF: 422 with `invalid_upload`.
   Behind the web container (Docker), requests more than 1 MB above the limit
   get 413 with `invalid_upload` from nginx before they reach the API.
+- `reading-choice` answers 409 `job_state_conflict` unless the job is
+  `awaiting_choice`, and 422 `invalid_request` for answers that do not fit
+  together (staves not numbered from 1, all skipped, two kinds of performer).
+  Its route and the survey route are in `api/reading_choice.py`.
 - Uploading the same PDF again creates a new job, but every page comes from the
   stored AI results, so it costs nothing.
 
