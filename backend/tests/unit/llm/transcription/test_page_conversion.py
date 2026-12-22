@@ -11,11 +11,11 @@ from app.domain.score.provenance import (
     RestReading,
 )
 from app.domain.score.signatures import Clef, KeySignature, StaffClef, TimeSignature
-from app.llm.transcription.multi_staff_output_schema import MultiStaffPageOutput
-from app.llm.transcription.multi_staff_page_conversion import multi_staff_page_from_ai_output
 from app.llm.transcription.page_conversion import pitch_from_text
+from app.llm.transcription.voiced_output_schema import VoicedPageOutput
 from tests.unit.llm.transcription.sample_outputs import (
     JsonObject,
+    page_from_output,
     sample_measure_output,
     sample_note_output,
     sample_one_note_page,
@@ -25,9 +25,9 @@ from tests.unit.llm.transcription.sample_outputs import (
 )
 
 
-def converted_staff(*, output: MultiStaffPageOutput, page_number: int) -> PageStaff:
+def converted_staff(*, output: VoicedPageOutput, page_number: int) -> PageStaff:
     """Convert a page of one system with one staff, and return that staff."""
-    page = multi_staff_page_from_ai_output(output=output, page_number=page_number)
+    page = page_from_output(output=output, page_number=page_number)
     [system] = page.systems
     [staff] = system.staves
     return staff

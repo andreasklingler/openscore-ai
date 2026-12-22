@@ -4,14 +4,12 @@ from pydantic import JsonValue
 from app.domain.measure_columns import PADDED_MEASURE_CONFIDENCE
 from app.domain.score.events import Chord
 from app.domain.score.provenance import BoundingBox, ProvenanceOrigin
-from app.llm.transcription.multi_staff_page_conversion import (
-    multi_staff_page_from_ai_output,
-    require_multi_staff_output_converts,
-)
 from app.llm.transcription.output_schema import BoundingBoxOutput
 from app.llm.transcription.page_conversion import UnconvertibleAiOutputError
+from app.llm.transcription.voiced_page_conversion import require_voiced_output_converts
 from tests.unit.llm.transcription.sample_outputs import (
     JsonObject,
+    page_from_output,
     sample_measure_output,
     sample_multi_staff_page_output,
     sample_note_output,
@@ -47,7 +45,7 @@ def test_systems_and_staves_come_from_the_output_in_order() -> None:
     assert isinstance(staves, list)
     page_output["staves"] = list(reversed(staves))
 
-    page = multi_staff_page_from_ai_output(output=validated(page_output), page_number=3)
+    page = page_from_output(output=validated(page_output), page_number=3)
 
     assert page.page_number == 3
     assert [system.system_number for system in page.systems] == [1, 2]
@@ -57,7 +55,7 @@ def test_systems_and_staves_come_from_the_output_in_order() -> None:
 def test_page_without_staves_has_no_systems() -> None:
     output = validated(sample_multi_staff_page_output(staves=[]))
 
-    page = multi_staff_page_from_ai_output(output=output, page_number=1)
+    page = page_from_output(output=output, page_number=1)
 
     assert page.systems == ()
 
@@ -65,7 +63,7 @@ def test_page_without_staves_has_no_systems() -> None:
 def test_measure_ids_count_columns_across_systems_with_the_staff_as_part() -> None:
     output = validated(two_systems_of_two_staves(measure_counts=(2, 2, 1, 1)))
 
-    page = multi_staff_page_from_ai_output(output=output, page_number=3)
+    page = page_from_output(output=output, page_number=3)
 
     measure_ids = [
         [measure.element_id for measure in staff.measures]
@@ -83,7 +81,7 @@ def test_measure_ids_count_columns_across_systems_with_the_staff_as_part() -> No
 def test_event_ids_follow_the_measure_column() -> None:
     output = validated(two_systems_of_two_staves(measure_counts=(1, 1, 1, 1)))
 
-    page = multi_staff_page_from_ai_output(output=output, page_number=3)
+    page = page_from_output(output=output, page_number=3)
 
     event = page.systems[1].staves[1].measures[0].voices[0].events[0]
     assert not isinstance(event, Chord)
@@ -93,7 +91,7 @@ def test_event_ids_follow_the_measure_column() -> None:
 def test_shorter_staff_is_padded_at_its_end_in_its_system() -> None:
     output = validated(two_systems_of_two_staves(measure_counts=(3, 1, 1, 1)))
 
-    page = multi_staff_page_from_ai_output(output=output, page_number=2)
+    page = page_from_output(output=output, page_number=2)
 
     short_staff = page.systems[0].staves[1]
     assert [measure.element_id for measure in short_staff.measures] == [
@@ -130,7 +128,7 @@ def test_padded_measure_is_empty_in_its_column_at_the_staff_height() -> None:
     ]
     output = validated(sample_multi_staff_page_output(staves=staves))
 
-    page = multi_staff_page_from_ai_output(output=output, page_number=2)
+    page = page_from_output(output=output, page_number=2)
 
     padded_measure = page.systems[0].staves[1].measures[1]
     assert len(padded_measure.voices) == 1
@@ -152,7 +150,7 @@ def test_staff_without_measures_is_padded_with_the_column_box() -> None:
     ]
     output = validated(sample_multi_staff_page_output(staves=staves))
 
-    page = multi_staff_page_from_ai_output(output=output, page_number=1)
+    page = page_from_output(output=output, page_number=1)
 
     padded_measure = page.systems[0].staves[1].measures[0]
     assert padded_measure.provenance.bounding_box == BoundingBox(x0=0.1, y0=0.1, x1=0.4, y1=0.2)
@@ -162,7 +160,7 @@ def test_staff_without_measures_is_padded_with_the_column_box() -> None:
 def test_measures_and_events_know_their_system() -> None:
     output = validated(two_systems_of_two_staves(measure_counts=(1, 1, 1, 1)))
 
-    page = multi_staff_page_from_ai_output(output=output, page_number=1)
+    page = page_from_output(output=output, page_number=1)
 
     measure = page.systems[1].staves[0].measures[0]
     assert measure.provenance.system_number == 2
@@ -183,7 +181,7 @@ def test_multi_measure_rest_fills_columns_before_padding() -> None:
     ]
     output = validated(sample_multi_staff_page_output(staves=staves))
 
-    page = multi_staff_page_from_ai_output(output=output, page_number=1)
+    page = page_from_output(output=output, page_number=1)
 
     rest_staff, note_staff = page.systems[0].staves
     assert [measure.element_id for measure in rest_staff.measures] == [
@@ -201,7 +199,7 @@ def test_multi_measure_rest_fills_columns_before_padding() -> None:
 def test_system_of_staves_without_measures_has_no_columns() -> None:
     output = validated(two_systems_of_two_staves(measure_counts=(0, 0, 1, 1)))
 
-    page = multi_staff_page_from_ai_output(output=output, page_number=1)
+    page = page_from_output(output=output, page_number=1)
 
     assert page.systems[0].staves[0].measures == ()
     assert page.systems[1].staves[0].measures[0].element_id == "P1-pg1-m1"
@@ -215,7 +213,7 @@ def test_printed_texts_are_stripped_and_blank_ones_are_not_printed() -> None:
     page_output["composer"] = "   "
     page_output["date_text"] = "1782"
 
-    page = multi_staff_page_from_ai_output(output=validated(page_output), page_number=1)
+    page = page_from_output(output=validated(page_output), page_number=1)
 
     assert page.metadata.title == "Kyrie"
     assert page.metadata.composer is None
@@ -226,7 +224,7 @@ def test_printed_texts_are_stripped_and_blank_ones_are_not_printed() -> None:
 def test_an_output_that_matches_the_schema_converts() -> None:
     page_output = two_systems_of_two_staves(measure_counts=(2, 1, 1, 1))
 
-    require_multi_staff_output_converts(validated(page_output))
+    require_voiced_output_converts(validated(page_output))
 
 
 def test_an_output_the_score_model_rejects_fails_the_check_without_its_values() -> None:
@@ -239,7 +237,7 @@ def test_an_output_the_score_model_rejects_fails_the_check_without_its_values() 
     broken_output = output.model_copy(update={"staves": (broken_staff, *output.staves[1:])})
 
     with pytest.raises(UnconvertibleAiOutputError) as raised:
-        require_multi_staff_output_converts(broken_output)
+        require_voiced_output_converts(broken_output)
 
     assert "0.75" not in str(raised.value)
     assert raised.value.__cause__ is None

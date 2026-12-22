@@ -188,62 +188,15 @@ shape; photos come in [v6](../roadmap/v6-photos-and-ai-review.md).
 
 ## Part assignment
 
-After the AI has read the pages, `staff_assignments_from_pages`
-(`domain/part_assignment.py`, pure) decides which part each staff belongs to.
-It works on the read `MultiStaffPage`s, not on the image layout, because the
-part labels come from the reading.
-
-```mermaid
-flowchart LR
-    pages[/MultiStaffPages<br/>domain/pages.py/]
-    assign[staff_assignments_from_pages<br/>domain/part_assignment.py]
-    result[/PartAssignment/]
-    parts[/parts<br/>id and name/]
-    staves[/StaffAssignment<br/>one per staff/]
-    mismatches[/StaffCountMismatch<br/>one per doubtful page/]
-
-    pages --> assign --> result
-    result --> parts
-    result --> staves
-    result --> mismatches
-```
-
-- **Which part.** The k-th staff of every system belongs to part `Pk`, the id
-  the page conversion already uses in element ids (`part_id_for_staff`).
-- **How many parts.** As many as the largest system has staves, so no staff
-  that was read is dropped. A system with fewer staves leaves the last parts
-  without a staff there; [assembly](transcription.md#assembly-with-several-parts)
-  fills them with padded measures.
-- **Names.** The labels printed at the first system of the lowest page that
-  has one, as printed (`Soprano`, `S.`); a part without a label there is
-  `Part k`. Labels of later systems are not used.
-- **`StaffAssignment`**: `position` (page, system and staff number) and
-  `voices`, the parts on the staff: part id and staff number within the part.
-  One entry in v2; in v3 one per voice number read on the staff.
-- **Unexpected staff counts.** The expected count is the one most systems of
-  the sheet have, the larger one on a tie. Every page with a system that
-  differs gets one `StaffCountMismatch`: page number, expected count and the
-  count per system. In a differing system the position alone decides, so its
-  part mapping is a guess (`guessed_system_numbers`), and the page issue made
-  from this data must say so.
-
-- **After a page retry** the assignment is worked out again from all read
-  pages, the retried one included, so the result doesn't depend on the order of
-  retries:
-  - Every staff read before keeps its part, because its place in its system
-    decides. So element ids, and the decisions on them, stay valid.
-  - Names can change, only when the retried page now holds the sheet's first
-    system: `Part 1` becomes `Soprano`. If that system prints no labels but a
-    later page does, the names go back to `Part 1`, `Part 2`, as if all pages
-    had been read at once.
-  - The part count can grow. If a system of the retried page has more staves
-    than all others, a new part `P(k+1)` appears, and every other page gets
-    padded measures for it, which are flagged.
+A `PartAssignment` (`domain/part_assignment.py`, pure) says which part each
+staff of the sheet belongs to: the parts (id and name), one `StaffAssignment`
+per staff (its `position` and the `voices`, each naming a part), the skipped
+and guessed staves, and why the sheet survey does not name the parts, if it
+does not. How it is decided is described below.
 
 ### Mapping per system (v3)
 
-Used since the [v3](../roadmap/v3-shared-staves.md) switch (package 72). The part
-assignment by position above is the v2 path, which is no longer used.
+Used since the [v3](../roadmap/v3-shared-staves.md) switch (package 72).
 `staff_mapping_from_readings` (`domain/staff_mapping.py`, pure) maps each
 system's staves to the **lines** of the score, one line per staff the sheet
 has, in score order. It takes one `StaffReading` per staff of the sheet.
@@ -328,17 +281,6 @@ flowchart LR
 
 ## Open points
 
-- A system that leaves out a resting part (soprano, tenor and bass without
-  the alto) is mapped by position, so the tenor lands in the alto part. The
-  page is reported, but not corrected. Settled in
-  [v3](../roadmap/v3-shared-staves.md), which maps parts per system by labels
-  (`S.`, `Ten.`), clefs and the previous system. The evaluation run shows how
-  often this matters before then.
-- If the first system itself leaves out a part, its labels name the wrong
-  parts on the whole sheet (`Soprano`, `Tenor`, `Bass`, `Part 4`), while only
-  that system is reported. Also settled in
-  [v3](../roadmap/v3-shared-staves.md), including whether names come from the
-  first system with the expected staff count instead.
 - Choir staves with no stroke between them and no clearly wider gap between
   systems read as one system per staff, so the page would be read as a single
   part. How often choir pages look like this is measured in the evaluation

@@ -4,7 +4,17 @@ from collections.abc import Sequence
 
 from pydantic import JsonValue
 
-from app.llm.transcription.multi_staff_output_schema import MultiStaffPageOutput
+from app.domain.assembly import PartIdentity
+from app.domain.pages import MultiStaffPage
+from app.domain.part_assignment import (
+    AssignedVoice,
+    PartAssignment,
+    StaffAssignment,
+    StaffPosition,
+)
+from app.domain.score.element_id import ElementId, element_id_from_text
+from app.llm.transcription.voiced_output_schema import VoicedPageOutput
+from app.llm.transcription.voiced_page_conversion import multi_staff_page_from_voiced_output
 
 type JsonObject = dict[str, JsonValue]
 
@@ -47,7 +57,7 @@ def sample_measure_output(*, events: Sequence[JsonValue]) -> JsonObject:
         "multi_measure_rest_count": None,
         "box": sample_box(),
         "confidence": 0.95,
-        "events": list(events),
+        "voices": [{"voice_number": 1, "stem_direction": None, "events": list(events)}],
     }
 
 
@@ -77,5 +87,38 @@ def sample_multi_staff_page_output(*, staves: Sequence[JsonValue]) -> JsonObject
     return {"title": None, "composer": None, "date_text": None, "staves": list(staves)}
 
 
-def validated(page_output: JsonObject) -> MultiStaffPageOutput:
-    return MultiStaffPageOutput.model_validate(page_output)
+def validated(page_output: JsonObject) -> VoicedPageOutput:
+    return VoicedPageOutput.model_validate(page_output)
+
+
+def page_from_output(*, output: VoicedPageOutput, page_number: int) -> MultiStaffPage:
+    """Convert a page where staff k of every system is part `Pk`."""
+    positions = [
+        StaffPosition(
+            page_number=page_number,
+            system_number=staff.system_number,
+            staff_number=staff.staff_number,
+        )
+        for staff in output.staves
+    ]
+    part_numbers = sorted({position.staff_number for position in positions})
+    part_assignment = PartAssignment(
+        parts=tuple(
+            PartIdentity(element_id=_staff_part_id(number), name=f"Part {number}")
+            for number in part_numbers
+        ),
+        staff_assignments=tuple(
+            StaffAssignment(
+                position=position,
+                voices=(AssignedVoice(part_id=_staff_part_id(position.staff_number)),),
+            )
+            for position in positions
+        ),
+    )
+    return multi_staff_page_from_voiced_output(
+        output=output, page_number=page_number, part_assignment=part_assignment
+    )
+
+
+def _staff_part_id(staff_number: int) -> ElementId:
+    return element_id_from_text(f"P{staff_number}")

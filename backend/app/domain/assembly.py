@@ -1,6 +1,6 @@
 """Page assembly: join the measures one part has on each page into one `Part`.
 
-`app.domain.multi_part_assembly` does this for every part of a sheet and builds the `Score`.
+`app.domain.voice_assembly` does this for every part of a sheet and builds the `Score`.
 
 It lives next to the page types rather than in `score/`, because it knows both levels; the
 score model never imports page types.

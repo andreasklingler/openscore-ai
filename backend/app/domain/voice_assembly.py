@@ -3,7 +3,7 @@
 The part assignment says which part and voice line each voice of a staff belongs to. Assembly
 takes each part's voices out of the pages, one measure per column, and joins the pages with
 `assemble_part_from_pages`. A measure with one voice on a split shared staff is sung by both
-parts; a part that a system leaves out rests there. See assembly with several parts in
+parts; a part that a system leaves out rests there. See assembly of voices into parts in
 docs/spec/modules/transcription.md. Pure domain code without I/O.
 """
 
@@ -13,7 +13,6 @@ from typing import assert_never
 
 from app.domain.assembly import NoMeasuresToAssembleError, PartIdentity, assemble_part_from_pages
 from app.domain.measure_columns import RestingMeasure, resting_page_measure
-from app.domain.multi_part_assembly import score_metadata_from_page_output
 from app.domain.pages import (
     FailedPage,
     MultiStaffPage,
@@ -28,6 +27,7 @@ from app.domain.score.measure import Voice
 from app.domain.score.provenance import Provenance, ProvenanceOrigin, bounding_box_around
 from app.domain.score.score import Part, Score
 from app.domain.score.signatures import KeySignature, StaffClef, TimeSignature
+from app.domain.score_metadata import score_metadata_from_page_output
 from app.domain.validation import InvalidDomainValueError
 
 IMPLIED_REST_CONFIDENCE = 1.0

@@ -17,11 +17,9 @@ from app.domain.measure_columns import (
     padded_page_measure,
 )
 from app.domain.pages import PageMeasure, PageStaff, PageSystem
-from app.domain.part_assignment import part_id_for_staff
-from app.domain.score.element_id import ElementId
+from app.domain.score.element_id import ElementId, element_id_from_text
 from app.domain.score.provenance import FIRST_SYSTEM_NUMBER, BoundingBox, bounding_box_around
 from app.llm.output_model import printed_text_or_none
-from app.llm.transcription.multi_staff_output_schema import StaffHeaderOutput
 from app.llm.transcription.output_schema import PrintedMeasureOutput
 from app.llm.transcription.page_conversion import (
     FIRST_NUMBER_ON_PAGE,
@@ -29,6 +27,7 @@ from app.llm.transcription.page_conversion import (
     bounding_box_from_output,
     measures_standing_for,
 )
+from app.llm.transcription.staff_output_schema import StaffHeaderOutput
 
 
 class MeasureConverter[MeasureT: PrintedMeasureOutput](Protocol):
@@ -95,7 +94,7 @@ def read_staff_from_output[MeasureT: PrintedMeasureOutput](
     return ReadStaff(
         staff_number=staff_output.staff_number,
         part_label=printed_text_or_none(staff_output.part_label),
-        part_id=part_id_for_staff(staff_number=staff_output.staff_number),
+        part_id=element_id_from_text(f"P{staff_output.staff_number}"),
         measure_outputs=tuple(expanded_measure_outputs),
     )
 
