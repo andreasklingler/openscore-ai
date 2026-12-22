@@ -499,6 +499,22 @@ flowchart TD
   the accepted fixes (see [review](review.md#retrying-a-page)); indexes after
   it may shift, ids don't.
 
+### Conversion with a part assignment (v3)
+
+`multi_staff_page_from_voiced_output`
+(`llm/transcription/voiced_page_conversion.py`) takes the sheet's
+[part assignment](layout.md#parts-from-the-lines-v3). Not live until WP72.
+
+- A voice's event ids name the part and voice line the assignment gives it, so
+  a split staff's voice 1 is `P1-pg3-m5-v1-e1` and its voice 2
+  `P2-pg3-m5-v1-e1`. The measure id names the part of the first voice.
+- The page still holds staves, with voice numbers as read; assembly builds the
+  parts. Padded measures carry the staff's first part too. Both staves of a
+  keyboard part carry its measure id on the page.
+- A skipped staff is converted with ids `skipped2-pg3-m5`, because a system's
+  staff numbers have no gaps. They never reach a score.
+- A staff, or a voice with events, without a part is rejected.
+
 ### Assembly with several parts
 
 ```mermaid

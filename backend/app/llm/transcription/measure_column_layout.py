@@ -18,6 +18,7 @@ from app.domain.measure_columns import (
 )
 from app.domain.pages import PageMeasure, PageStaff, PageSystem
 from app.domain.part_assignment import part_id_for_staff
+from app.domain.score.element_id import ElementId
 from app.domain.score.provenance import FIRST_SYSTEM_NUMBER, BoundingBox, bounding_box_around
 from app.llm.output_model import printed_text_or_none
 from app.llm.transcription.multi_staff_output_schema import StaffHeaderOutput
@@ -45,11 +46,13 @@ class ReadStaff[MeasureT: PrintedMeasureOutput]:
     Attributes:
         staff_number: The staff in its system, counted from 1 from the top.
         part_label: The part name printed at the staff's start, as the AI read it.
+        part_id: The part the staff's measure ids name.
         measure_outputs: The read measures left to right; none is a multi-measure rest.
     """
 
     staff_number: int
     part_label: str | None
+    part_id: ElementId
     measure_outputs: tuple[MeasureT, ...]
 
 
@@ -82,13 +85,17 @@ class _SystemLayoutOnPage[MeasureT: PrintedMeasureOutput]:
 def read_staff_from_output[MeasureT: PrintedMeasureOutput](
     *, staff_output: StaffHeaderOutput, measure_outputs: Sequence[MeasureT]
 ) -> ReadStaff[MeasureT]:
-    """Take a staff's number, label and measures, with every multi-measure rest expanded."""
+    """Take a staff's number, label and measures, with every multi-measure rest expanded.
+
+    Its measure ids name part `Pk` for staff k; conversion with a part assignment replaces it.
+    """
     expanded_measure_outputs: list[MeasureT] = []
     for measure_output in measure_outputs:
         expanded_measure_outputs.extend(measures_standing_for(measure_output=measure_output))
     return ReadStaff(
         staff_number=staff_output.staff_number,
         part_label=printed_text_or_none(staff_output.part_label),
+        part_id=part_id_for_staff(staff_number=staff_output.staff_number),
         measure_outputs=tuple(expanded_measure_outputs),
     )
 
@@ -174,18 +181,17 @@ def _read_page_measures[MeasureT: PrintedMeasureOutput](
 ) -> tuple[PageMeasure, ...]:
     """Convert the measures read on a staff, numbering them from the system's first column."""
     system_on_page = layout.system_on_page
-    part_id = part_id_for_staff(staff_number=read_staff.staff_number)
     measures: list[PageMeasure] = []
     for column_offset, measure_output in enumerate(read_staff.measure_outputs):
+        measure_column = _measure_column(system_on_page=system_on_page, column_offset=column_offset)
         measure_on_page = MeasureOnPage(
             element_id=measure_id_in_column(
-                part_id=part_id,
-                measure_column=_measure_column(
-                    system_on_page=system_on_page, column_offset=column_offset
-                ),
+                part_id=read_staff.part_id, measure_column=measure_column
             ),
             page_number=system_on_page.page_number,
             system_number=system_on_page.system_number,
+            staff_number=read_staff.staff_number,
+            column_number=measure_column.column_number,
         )
         measure = layout.convert_measure(
             measure_output=measure_output, measure_on_page=measure_on_page
@@ -202,7 +208,6 @@ def _padded_page_measures[MeasureT: PrintedMeasureOutput](
     Each box spans the column's width and the staff's height, taken from the staff's
     read measures; a staff with none gets the whole column box.
     """
-    part_id = part_id_for_staff(staff_number=read_staff.staff_number)
     read_boxes = [
         bounding_box_from_output(box=measure_output.box)
         for measure_output in read_staff.measure_outputs
@@ -218,7 +223,7 @@ def _padded_page_measures[MeasureT: PrintedMeasureOutput](
                 x0=column_box.x0, y0=staff_box.y0, x1=column_box.x1, y1=staff_box.y1
             )
         padded_measure = padded_page_measure(
-            part_id=part_id,
+            part_id=read_staff.part_id,
             measure_column=_measure_column(
                 system_on_page=system_on_page, column_offset=column_offset
             ),
