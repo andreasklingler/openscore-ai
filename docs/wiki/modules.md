@@ -195,6 +195,7 @@ Views derived from a score: computed on demand, never stored, so they cannot dis
 
 | Module | What it does |
 |---|---|
+| [clef_in_force.py](../../backend/app/domain/score/views/clef_in_force.py) | The clef in force at any offset of a measure, following clef changes. |
 | [effective_signatures.py](../../backend/app/domain/score/views/effective_signatures.py) | The time signature, key signature and clefs in force at each measure of a part. |
 | [timed_events.py](../../backend/app/domain/score/views/timed_events.py) | Every event of a part placed in time, grouped by voice line and measure. |
 
@@ -292,14 +293,16 @@ The transcription stage: one page image in, validated AI output for that page ou
 
 | Module | What it does |
 |---|---|
-| [marked_page_conversion.py](../../backend/app/llm/transcription/marked_page_conversion.py) | Turn the AI output with marks into a page, not used by the app yet. |
-| [marked_output_schema.py](../../backend/app/llm/transcription/marked_output_schema.py) | What the AI returns for one page with its marks: schema version 5, not used by the app yet. |
+| [marked_page_conversion.py](../../backend/app/llm/transcription/marked_page_conversion.py) | Turn the AI output with marks into a page. |
+| [marked_output_schema.py](../../backend/app/llm/transcription/marked_output_schema.py) | What the AI returns for one page with its marks: schema version 5. |
 | [measure_column_layout.py](../../backend/app/llm/transcription/measure_column_layout.py) | Lay out the staves of one page in measure columns: the part every output schema shares. |
+| [marked_request.py](../../backend/app/llm/transcription/marked_request.py) | Build the AI call that also reads the marks: prompt v5 and schema 5. |
 | [output_schema.py](../../backend/app/llm/transcription/output_schema.py) | What the AI returns for one measure: its signatures, clef, notes and rests. |
 | [page_conversion.py](../../backend/app/llm/transcription/page_conversion.py) | Turn the AI's measures, notes and rests into those of the score model. |
 | [page_layout_hint.py](../../backend/app/llm/transcription/page_layout_hint.py) | The layout hint: what the prompt tells the AI about the systems and staves on the page. |
 | [page_request.py](../../backend/app/llm/transcription/page_request.py) | What the transcription stage needs to read one page, shared with the request builder. |
 | [reading_choice_hint.py](../../backend/app/llm/transcription/reading_choice_hint.py) | The reading choice in the prompt: who is on which staff, and which staves not to read. |
+| [reading_format.py](../../backend/app/llm/transcription/reading_format.py) | The two reading formats, notes only or with marks, and what differs between them. |
 | [settings.py](../../backend/app/llm/transcription/settings.py) | The settings the transcription stage reads, taken from `AppSettings`. |
 | [staff_output_schema.py](../../backend/app/llm/transcription/staff_output_schema.py) | The parts of the page schema about staves: where each stands and what is printed with it. |
 | [stage.py](../../backend/app/llm/transcription/stage.py) | The transcription stage: read one page image with the AI, with retries and a token budget. |

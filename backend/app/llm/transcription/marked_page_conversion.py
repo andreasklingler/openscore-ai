@@ -1,4 +1,4 @@
-"""Turn the AI output with marks (schema 5) into a `MultiStaffPage`. Not used by the app yet.
+"""Turn the AI output with marks (schema 5) into a `MultiStaffPage`.
 
 The notes and rests are converted exactly as for schema 4 (`voiced_page_conversion.py`); this
 module then puts the marks on them. A mark that fits nowhere is dropped, so that one misplaced
@@ -9,6 +9,8 @@ docs/spec/modules/transcription.md.
 from dataclasses import dataclass, replace
 from fractions import Fraction
 from typing import assert_never
+
+from pydantic import ValidationError
 
 from app.domain.score.articulation import Articulation
 from app.domain.score.directions import (
@@ -22,8 +24,10 @@ from app.domain.score.directions import (
 )
 from app.domain.score.events import Chord, Event, Note, Rest
 from app.domain.score.measure import FIRST_VOICE_NUMBER, Voice
+from app.domain.score.provenance import FIRST_PAGE_NUMBER
 from app.domain.score.spanners import SpannerEndKind
 from app.domain.sheet.pages import MultiStaffPage, PageMeasure, PageStaff, SpannerEnd
+from app.domain.validation import InvalidDomainValueError
 from app.llm.output_model import printed_text_or_none
 from app.llm.transcription.marked_output_schema import (
     FIRST_EVENT_NUMBER,
@@ -37,7 +41,10 @@ from app.llm.transcription.marked_output_schema import (
     RehearsalMarkOutput,
     WordsOutput,
 )
-from app.llm.transcription.page_conversion import measures_standing_for
+from app.llm.transcription.page_conversion import (
+    UnconvertibleAiOutputError,
+    measures_standing_for,
+)
 from app.llm.transcription.staff_output_schema import staff_outputs_by_system
 from app.llm.transcription.voiced_output_schema import VoicedPageOutput
 from app.llm.transcription.voiced_page_conversion import multi_staff_page_from_voiced_output
@@ -50,6 +57,29 @@ _MARKS_ONLY_IN_SCHEMA_5 = {
         "__all__": {"measures": {"__all__": {"directions": True, "voices": {"__all__": {"marks"}}}}}
     }
 }
+
+
+def require_marked_output_converts(output: MarkedPageOutput) -> None:
+    """Check that the output converts into a `MultiStaffPage`, without keeping the page.
+
+    The page schema mirrors the score model's rules, so this should always pass. It is checked
+    anyway before an AI answer is used or stored: an answer the model rejects must count as
+    invalid output (retried, never stored), or one bad answer would block its page for good.
+
+    Raises:
+        UnconvertibleAiOutputError: If the score model rejects the output. The message names
+            only the error type, never the values, which are sheet contents.
+    """
+    try:
+        multi_staff_page_from_marked_output(output=output, page_number=FIRST_PAGE_NUMBER)
+    except (InvalidDomainValueError, ValidationError) as error:
+        message = f"the score model rejects the output ({type(error).__name__})"
+        raise UnconvertibleAiOutputError(message) from None
+
+
+def voiced_output_of(output: MarkedPageOutput) -> VoicedPageOutput:
+    """The same reading without its marks, for what only looks at notes and staves."""
+    return VoicedPageOutput.model_validate(output.model_dump(exclude=_MARKS_ONLY_IN_SCHEMA_5))
 
 
 def multi_staff_page_from_marked_output(
@@ -65,10 +95,9 @@ def multi_staff_page_from_marked_output(
         The page of `multi_staff_page_from_voiced_output`, with articulations on its notes,
         directions in its measures and the ends of slurs and hairpins.
     """
-    voiced_output = VoicedPageOutput.model_validate(
-        output.model_dump(exclude=_MARKS_ONLY_IN_SCHEMA_5)
+    page = multi_staff_page_from_voiced_output(
+        output=voiced_output_of(output), page_number=page_number
     )
-    page = multi_staff_page_from_voiced_output(output=voiced_output, page_number=page_number)
     marked_systems = staff_outputs_by_system(staves=output.staves)
     systems = tuple(
         replace(

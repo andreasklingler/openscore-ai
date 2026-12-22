@@ -1,4 +1,5 @@
 from dataclasses import replace
+from fractions import Fraction
 
 import pytest
 
@@ -6,6 +7,7 @@ from app.domain.review.apply_fix import apply_suggested_fix
 from app.domain.review.edits import ReplaceEvent
 from app.domain.review.issue_order import open_issues_in_review_order
 from app.domain.review.issues import ReviewIssue, SuggestedFix
+from app.domain.score.directions import ClefChange, DirectionPlace
 from app.domain.score.element_id import element_id_from_text
 from app.domain.score.events import Chord, Note
 from app.domain.score.pitch import Pitch, Step
@@ -23,7 +25,11 @@ from app.imaging.note_head_check import (
 from app.imaging.note_heads import PixelBox
 from app.imaging.page_analysis import AnalyzedPage
 from app.imaging.staff_lines import find_staves
-from tests.unit.domain.review.rule_checks.score_builders import measure_with_events, score_of
+from tests.unit.domain.review.rule_checks.score_builders import (
+    measure_with_events,
+    quarter_rest,
+    score_of,
+)
 from tests.unit.domain.sample_elements import QUARTER
 from tests.unit.imaging.synthetic_pages import (
     DrawnNote,
@@ -308,3 +314,24 @@ def test_chord_note_with_its_own_box_is_measured() -> None:
 
 def test_chord_notes_that_share_a_box_are_skipped() -> None:
     assert chord_issues(share_one_box=True) == ()
+
+
+def test_a_clef_change_inside_a_measure_decides_the_pitch_after_it() -> None:
+    page, box = page_with_one_note(position=0)
+    note = Note(
+        element_id=element_id_from_text("P1-pg1-m1-v1-e2"),
+        pitch=E4,
+        duration=QUARTER,
+        provenance=Provenance(
+            page_number=1, bounding_box=relative_box(box=box, page=page), confidence=0.9
+        ),
+    )
+    rest = quarter_rest("P1-pg1-m1-v1-e1")
+    change = ClefChange(place=DirectionPlace(offset=Fraction(1, 4)), clef=Clef.BASS)
+    measure = replace(measure_with_events(index=0, events=(rest, note)), directions=(change,))
+    layer = NoteHeadPositionLayer(settings=SETTINGS, pages={1: page})
+
+    (issue,) = layer.issues_of_score(score_of(measure))
+
+    # The bottom line is G2 in the bass clef.
+    assert suggested_pitch(issue) == Pitch(step=Step.G, alteration=0, octave=2)
