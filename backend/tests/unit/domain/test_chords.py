@@ -239,3 +239,16 @@ def test_wrong_pitch_in_a_chord_counts_against_the_pitch_accuracy() -> None:
 def test_compared_chord_needs_pitches() -> None:
     with pytest.raises(InvalidDomainValueError, match="chord pitches"):
         ComparedEvent(kind=ComparedEventKind.CHORD, pitch=None, length=HALF.length())
+
+
+def test_measure_fix_never_offers_a_rest_for_a_chord_note() -> None:
+    quarter = Duration(note_value=NoteValue.QUARTER)
+    rest_alternative = AlternativeReading(reading=RestReading(duration=quarter), confidence=0.3)
+    provenance = replace(upper_note().provenance, alternative_readings=(rest_alternative,))
+    half_lower = replace(quarter_note(LOWER_ID), duration=HALF)
+    half_upper = replace(upper_note(), duration=HALF, provenance=provenance)
+    score = score_with_first_event(chord_of(lower=half_lower, upper=half_upper))
+
+    issues = check_measure_duration(context_of(score))
+
+    assert issues[0].suggested_action is None
