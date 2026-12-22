@@ -10,7 +10,11 @@ from app.exporters.music21_export import midi_from_score, musicxml_from_score
 from app.exporters.sounding_notes import sounding_voice_lines
 from app.exporters.tie_marks import TieMark, tie_marks_of_part
 from tests.unit.chord_builders import E4, G4, chord, note
-from tests.unit.domain.review.rule_checks.score_builders import measure_with_events, score_of
+from tests.unit.domain.review.rule_checks.score_builders import (
+    measure_with_events,
+    quarter_rest,
+    score_of,
+)
 from tests.unit.exporters.music21_reader import read_back_midi
 
 PIANO_AT_100 = MidiSettings(tempo_in_quarter_notes_per_minute=100, general_midi_program=0)
@@ -91,3 +95,16 @@ def test_tie_chain_runs_from_a_note_through_a_chord_to_a_note() -> None:
     }
     assert pitches_and_lengths(part) == [(E4, Fraction(3, 4)), (G4, QUARTER_LENGTH)]
     assert ElementId("P1-pg1-m1-v1-e2-n2") not in tie_marks_of_part(part)
+
+
+def test_tie_out_of_an_overfull_measure_still_sounds_on() -> None:
+    rests = tuple(quarter_rest(f"P1-pg1-m1-v1-e{number}") for number in range(1, 6))
+    tied = note(element_id="P1-pg1-m1-v1-e6", pitch=E4, tied_to_next=True)
+    overfull_measure = measure_with_events(index=0, events=(*rests, tied))
+    target = note(element_id="P1-pg1-m2-v1-e1", pitch=E4)
+    next_measure = measure_with_events(index=1, events=(target,))
+    part = score_of(overfull_measure, next_measure).parts[0]
+
+    notes = sounding_voice_lines(part)[0].notes
+
+    assert [sounding.pitch for sounding in notes] == [E4]

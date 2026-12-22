@@ -67,11 +67,11 @@ class _ChordDurationChange:
     """A new duration for one chord of a voice.
 
     Attributes:
-        event_position: The chord's place among the events of the voice.
+        chord_start: Where in time the chord starts, which tells the chords of a voice apart.
         duration: The new duration.
     """
 
-    event_position: int
+    chord_start: ScorePosition
     duration: Duration
 
 
@@ -190,15 +190,12 @@ def _replacements_that_fit(voice_to_check: _VoiceToCheck) -> list[ReplaceEvent]:
                 if mismatch_with_alternative is not None:
                     continue
                 reading = alternative.reading
-                if isinstance(timed_event.event, Chord) and _changes_only_duration(
-                    element=element, reading=reading
-                ):
-                    # A fix on any note of a chord gives all its notes the new duration.
-                    change = _ChordDurationChange(
-                        event_position=event_position, duration=reading.duration
-                    )
-                    if change in chord_changes_seen:
-                        continue
+                change = _chord_duration_change(
+                    timed_event=timed_event, element=element, reading=reading
+                )
+                if change is not None and change in chord_changes_seen:
+                    continue
+                if change is not None:
                     chord_changes_seen.add(change)
                 replacements.append(
                     ReplaceEvent(element_id=element.element_id, replacement=reading)
@@ -206,11 +203,20 @@ def _replacements_that_fit(voice_to_check: _VoiceToCheck) -> list[ReplaceEvent]:
     return replacements
 
 
-def _changes_only_duration(*, element: Note | Rest, reading: EventReading) -> bool:
-    """Whether a reading keeps a note's pitch and tie."""
+def _chord_duration_change(
+    *, timed_event: TimedEvent, element: Note | Rest, reading: EventReading
+) -> _ChordDurationChange | None:
+    """The chord's new duration, if the reading changes nothing but that; else `None`.
+
+    A fix on any note of a chord gives all its notes the new duration, so equal changes are one.
+    """
+    if not isinstance(timed_event.event, Chord):
+        return None
     if not isinstance(element, Note) or not isinstance(reading, NoteReading):
-        return False
-    return (reading.pitch, reading.tied_to_next) == (element.pitch, element.tied_to_next)
+        return None
+    if (reading.pitch, reading.tied_to_next) != (element.pitch, element.tied_to_next):
+        return None
+    return _ChordDurationChange(chord_start=timed_event.position, duration=reading.duration)
 
 
 def _fix_if_exactly_one_reading_fits(voice_to_check: _VoiceToCheck) -> SuggestedFix | None:
