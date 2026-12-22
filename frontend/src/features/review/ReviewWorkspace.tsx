@@ -6,7 +6,7 @@ import { CurrentIssue } from './CurrentIssue.tsx'
 import { FinishReview } from './FinishReview.tsx'
 import { IssueActions } from './IssueActions.tsx'
 import { availableIssueActions } from './availableIssueActions.ts'
-import { pageHighlightOfIssue, scoreHighlightIdOfIssue } from './issueHighlights.ts'
+import { pageHighlightOfIssue, scoreHighlightIdsOfIssue } from './issueHighlights.ts'
 import { IssuePanel } from './IssuePanel.tsx'
 import { PageButtons } from './PageButtons.tsx'
 import { PageImageView } from './PageImageView.tsx'
@@ -40,8 +40,10 @@ export function ReviewWorkspace({ job, reviewState }: ReviewWorkspaceProps) {
 
   const { selectedIssue } = selection
   const pageHighlight = selectedIssue === null ? null : pageHighlightOfIssue(selectedIssue)
-  const highlightedElementId =
-    selectedIssue === null ? null : scoreHighlightIdOfIssue(selectedIssue)
+  const highlightedElementIds = useMemo(
+    () => (selectedIssue === null ? [] : scoreHighlightIdsOfIssue(selectedIssue)),
+    [selectedIssue],
+  )
   const retriedPageNumbers = pageNumbersBeingReadAgain(job)
   // Decisions, retries and finishing need `ready_for_review`; the backend answers 409 otherwise.
   const isReadyForDecisions =
@@ -145,7 +147,7 @@ export function ReviewWorkspace({ job, reviewState }: ReviewWorkspaceProps) {
               <RenderedScorePane
                 jobId={job.id}
                 scoreVersion={reviewState.score_version}
-                highlightedElementId={highlightedElementId}
+                highlightedElementIds={highlightedElementIds}
                 correctedElementIds={correctedElementIds}
               />
             </ReviewPane>
