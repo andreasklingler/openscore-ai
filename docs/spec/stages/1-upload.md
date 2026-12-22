@@ -27,6 +27,8 @@ stateDiagram-v2
     uploaded --> preparing
     preparing --> surveying
     surveying --> transcribing
+    surveying --> awaiting_choice
+    awaiting_choice --> transcribing
     transcribing --> ready_for_review
     ready_for_review --> retrying_page
     retrying_page --> ready_for_review
@@ -41,6 +43,8 @@ stateDiagram-v2
   every other page reuses its stored result.
 - `surveying` is a first look at one page. If it fails, the sheet is read
   without it.
+- `awaiting_choice` waits for the user to confirm the parts; only jobs that
+  asked for it get there.
 - `transcribing` covers reading the pages and assembling the score. Rule
   checks are not a job state: they run whenever the review is loaded.
 - The job fails if the PDF can't be prepared, if every page fails, or on an

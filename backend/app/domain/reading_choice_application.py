@@ -58,7 +58,7 @@ def part_assignment_with_reading_choice(
     so.
     """
     if not reading_choice_fits_assignment(choice=choice, part_assignment=part_assignment):
-        return replace(part_assignment, survey_notice=SurveyNotice.STAFF_COUNT_DIFFERS)
+        return replace(part_assignment, survey_notice=SurveyNotice.CHOICE_STAFF_COUNT_DIFFERS)
     chosen_performers = performers_by_part(
         part_assignment=part_assignment,
         performers_by_staff_number={

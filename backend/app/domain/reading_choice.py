@@ -14,9 +14,9 @@ from app.domain.staff_layout_choice import StaffSharing
 from app.domain.validation import (
     InvalidDomainValueError,
     require_at_least,
+    require_counted_from_one,
     require_int_in_range,
     require_not_empty,
-    require_unique,
 )
 
 
@@ -73,7 +73,8 @@ class ReadingChoice:
     """The user's confirmed answers about a sheet.
 
     Attributes:
-        staves: The staves of the first system, each at most once.
+        staves: Every staff of the first system from the top, numbered 1, 2, ...; at least one
+            is not skipped.
         metadata: Title, composer and date as the score shall have them; None leaves it empty.
         lyrics_language: The language of the words, if the sheet has any and it is known.
     """
@@ -83,8 +84,11 @@ class ReadingChoice:
     lyrics_language: LyricsLanguage | None = None
 
     def __post_init__(self) -> None:
-        """Check that no staff is chosen twice."""
-        require_unique(
+        """Check the staff numbering and that something is left to read."""
+        require_counted_from_one(
             field_name="chosen staff numbers",
-            values=[staff.staff_number for staff in self.staves],
+            numbers=[staff.staff_number for staff in self.staves],
         )
+        if all(staff.is_skipped for staff in self.staves):
+            message = "a reading choice must keep at least one staff"
+            raise InvalidDomainValueError(message)

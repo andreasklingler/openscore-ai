@@ -169,8 +169,8 @@ organ on a grand staff).
   only when neither field is set, so a "Bass clarinet" never gets choir
   ranges.
 - **Who wins.** The user's confirmed choice wins over the survey, and the
-  survey wins over labels read per page; `score_parts_and_metadata_from_choice` and
-  `score_with_survey_metadata` apply this at assembly.
+  survey wins over labels read per page; `part_assignment_with_reading_choice` and
+  `score_with_reading_choice_metadata` apply this at assembly.
 - **Survey vs layout.** The survey describes the staves of the first system
   on the first page where staves are found. When its staff count equals the
   staves of the sheet's first system, the survey's names, voices and instruments win
@@ -238,7 +238,7 @@ are expected to save less (5 to 15%), which is measured in v4.
 | Choice | `ReadingChoice` (per staff: performer names, voice or instrument, skip, split or joint; preset from v4; edited metadata and lyrics language) | dataclass |
 
 Conversions: `sheet_survey_from_output`, `reading_choice_from_request`,
-`score_with_survey_metadata`, `score_parts_and_metadata_from_choice`, and `reading_scope_from_choice`, which the
+`score_with_survey_metadata`, `part_assignment_with_reading_choice`, and `reading_scope_from_choice`, which the
 transcription stage's request (`PageTranscriptionRequest`) gains as a new
 field.
 

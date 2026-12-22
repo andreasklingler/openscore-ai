@@ -1,12 +1,16 @@
 """The confirmed reading choice: its rules, how it names parts and how it is stored."""
 
+from dataclasses import replace
+
 import pytest
 
 from app.domain.pages import PageMetadata
+from app.domain.part_assignment import SurveyNotice
 from app.domain.reading_choice import PerformerChoice, ReadingChoice, ReadingStaffChoice
 from app.domain.reading_choice_application import (
     layout_choice_from_reading_choice,
     part_assignment_with_reading_choice,
+    score_with_reading_choice_metadata,
 )
 from app.domain.score.instrument import Instrument
 from app.domain.score.voice_type import VoiceLineType, VoiceType
@@ -17,6 +21,7 @@ from app.storage.stored_reading_choice import (
     reading_choice_from_stored_json,
     stored_json_from_reading_choice,
 )
+from tests.sample_scores import smallest_score
 from tests.unit.domain.test_survey_application import assignment_of, names
 
 SOPRANO = PerformerChoice(name="Sopran", voice_type=VoiceType.SOPRANO)
@@ -85,3 +90,33 @@ def test_a_stored_choice_reads_back_the_same() -> None:
     stored_json = stored_json_from_reading_choice(choice)
 
     assert reading_choice_from_stored_json(stored_json) == choice
+
+
+def test_a_choice_must_list_the_staves_from_the_top() -> None:
+    with pytest.raises(InvalidDomainValueError):
+        choice_of(ReadingStaffChoice(staff_number=2, performers=(ALTO,)))
+
+
+def test_a_choice_cannot_skip_every_staff() -> None:
+    with pytest.raises(InvalidDomainValueError):
+        choice_of(ReadingStaffChoice(staff_number=1, performers=(ALTO,), is_skipped=True))
+
+
+def test_a_choice_for_another_staff_count_keeps_the_parts_and_says_so() -> None:
+    choice = choice_of(ReadingStaffChoice(staff_number=1, performers=(ALTO,)))
+
+    named = part_assignment_with_reading_choice(
+        part_assignment=assignment_of((1,), (2,)), choice=choice
+    )
+
+    assert names(named) == ["Part 1", "Part 2"]
+    assert named.survey_notice is SurveyNotice.CHOICE_STAFF_COUNT_DIFFERS
+
+
+def test_an_emptied_title_stays_empty() -> None:
+    choice = choice_of(ReadingStaffChoice(staff_number=1, performers=(ALTO,)))
+    score = replace(smallest_score(), title="Read title")
+
+    confirmed = score_with_reading_choice_metadata(score=score, choice=choice)
+
+    assert confirmed.title is None

@@ -320,3 +320,23 @@ def test_a_failed_survey_does_not_make_a_job_wait(
     JobWorker(dependencies=replace(worker_dependencies, llm_client=llm_client)).run_next_job()
 
     assert load_job(dependencies=worker_dependencies, job=job).state is JobState.READY_FOR_REVIEW
+
+
+def test_a_recovered_job_with_a_confirmed_choice_does_not_wait_again(
+    worker_dependencies: WorkerDependencies,
+) -> None:
+    llm_client = ScriptedLlmClient(survey_outcome=survey_response())
+    job = upload_job_to_check_first(dependencies=worker_dependencies)
+    choice = ReadingChoice(
+        staves=(
+            ReadingStaffChoice(staff_number=1, performers=(PerformerChoice(name="Vorsänger"),)),
+        ),
+        metadata=PageMetadata(),
+    )
+    with worker_dependencies.session_factory() as session:
+        ReadingChoiceRepository(session=session).save_choice(job_id=job.id, choice=choice)
+        session.commit()
+
+    JobWorker(dependencies=replace(worker_dependencies, llm_client=llm_client)).run_next_work()
+
+    assert load_job(dependencies=worker_dependencies, job=job).state is JobState.READY_FOR_REVIEW

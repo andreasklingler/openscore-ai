@@ -186,7 +186,11 @@ class JobWorker:
         reads a single page. Confirmed jobs go before new ones, because the user just asked
         for them. Return whether there was anything to run.
         """
-        return self.run_next_page_retry() or self.run_next_confirmed_job() or self.run_next_job()
+        if self.run_next_page_retry():
+            return True
+        if self.run_next_confirmed_job():
+            return True
+        return self.run_next_job()
 
     def run_next_page_retry(self) -> bool:
         """Claim the oldest queued page retry and run it. Return whether there was one to run.
