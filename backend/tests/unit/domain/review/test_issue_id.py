@@ -1,9 +1,12 @@
 import pytest
 
 from app.domain.review.issue_id import (
+    IssueId,
+    is_issue_of_check,
     issue_id_for_element,
     issue_id_for_page,
     issue_id_for_score,
+    parts_of_issue_id,
 )
 from app.domain.score.element_id import ElementId
 from app.domain.validation import InvalidDomainValueError
@@ -66,3 +69,27 @@ def test_issue_id_rejects_check_name_not_in_lower_snake_case(check_name: str) ->
 def test_issue_id_rejects_empty_finding_key_or_one_with_separator(finding_key: str) -> None:
     with pytest.raises(InvalidDomainValueError, match="finding key"):
         issue_id_for_score(check_name="measure_duration", finding_key=finding_key)
+
+
+def test_an_issue_id_is_taken_apart_again() -> None:
+    issue_id = IssueId("measure_duration:P1-pg1-m2:1")
+
+    parts = parts_of_issue_id(issue_id)
+
+    assert (parts.check_name, parts.subject, parts.finding_key) == (
+        "measure_duration",
+        "P1-pg1-m2",
+        "1",
+    )
+
+
+def test_an_issue_belongs_to_the_check_named_in_full() -> None:
+    issue_id = IssueId("measure_duration:P1-pg1-m2:1")
+
+    assert is_issue_of_check(issue_id=issue_id, check_name="measure_duration")
+    assert not is_issue_of_check(issue_id=issue_id, check_name="measure")
+
+
+def test_an_issue_id_with_too_few_parts_is_not_taken_apart() -> None:
+    with pytest.raises(InvalidDomainValueError, match="3 parts"):
+        parts_of_issue_id(IssueId("tie_target:gone"))
