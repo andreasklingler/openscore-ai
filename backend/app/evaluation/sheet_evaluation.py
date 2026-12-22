@@ -5,8 +5,8 @@ Steps per sheet (docs/spec/modules/evaluation.md#flow):
 1. Read the answer key. A missing or rejected key skips the sheet, before any AI call.
 2. Prepare the pages from `sheet.pdf`, as the worker does.
 3. Read the pages with `transcribe_whole_sheet`, reusing stored AI results.
-4. Assemble the score, compare it with the answer key part by part, check the part mapping
-   of each system and count the rule check issues.
+4. Assemble the score, run the rule checks and the note head check, compare the score with
+   the answer key part by part, with what each check flags, and check the part mapping.
 
 A sheet the app could not read fails with the job failure reason the worker would give it.
 """
@@ -17,6 +17,8 @@ from dataclasses import dataclass
 from typing import assert_never
 
 from app.core.config import AppSettings
+from app.domain.comparison.flagged_elements import SourcedIssues, flagged_elements
+from app.domain.comparison.flags import FlagSource
 from app.domain.comparison.part_mapping_comparison import (
     PartMappingComparison,
     compare_part_mapping,
@@ -31,16 +33,21 @@ from app.domain.comparison.score_comparison import (
 from app.domain.comparison.singer_lines import compared_score_per_singer, compared_scores_per_singer
 from app.domain.jobs.job import JobFailureReason, JobId
 from app.domain.jobs.uploads import PdfUnreadableError
+from app.domain.review.issues import ReviewIssue
 from app.domain.review.rule_checks.rule_check_layer import RuleCheckLayer
 from app.domain.score.score import Score
-from app.domain.sheet.pages import FailedPage, MultiStaffPage
+from app.domain.sheet.pages import FailedPage
 from app.evaluation.answer_key import InvalidAnswerKeyError, compared_score_from_answer_key
 from app.evaluation.evaluation_set import EvaluationSheet
 from app.llm.sheet_budget import InMemorySheetBudget
 from app.llm.transcription.settings import transcription_settings_from_app_settings
 from app.services.page_layout_finding import find_page_layout
+from app.services.page_note_head_check import PageNoteHeadCheck
 from app.services.page_preparation import page_images_from_pdf
-from app.services.review_service import rule_check_settings_from_app_settings
+from app.services.review_service import (
+    note_head_check_settings_from_app_settings,
+    rule_check_settings_from_app_settings,
+)
 from app.services.sheet_arrangement import (
     SheetKnowledge,
     converted_pages,
@@ -124,6 +131,15 @@ class SkippedSheet:
 type SheetOutcome = ComparedSheet | FailedSheet | SkippedSheet
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _ReadSheet:
+    """A sheet with its prepared pages and what was read from them."""
+
+    sheet: EvaluationSheet
+    pages: tuple[SheetPage, ...]
+    result: SheetTranscriptionResult
+
+
 class SheetEvaluator:
     """Evaluates sheets with the same settings and reading code as the app."""
 
@@ -160,7 +176,8 @@ class SheetEvaluator:
             )
         result = await self._transcribe_pages(sheet_pages)
         return await self._outcome_of_transcription(
-            sheet=sheet, result=result, answer_key=answer_key
+            read_sheet=_ReadSheet(sheet=sheet, pages=sheet_pages, result=result),
+            answer_key=answer_key,
         )
 
     def _prepare_pages(self, pdf_bytes: bytes) -> tuple[SheetPage, ...]:
@@ -191,17 +208,14 @@ class SheetEvaluator:
         return await self._sheet_transcription.transcribe_whole_sheet(request=request)
 
     async def _outcome_of_transcription(
-        self,
-        *,
-        sheet: EvaluationSheet,
-        result: SheetTranscriptionResult,
-        answer_key: ComparedScore,
+        self, *, read_sheet: _ReadSheet, answer_key: ComparedScore
     ) -> SheetOutcome:
         """Compare a readable sheet, or fail it with the reason the worker would give."""
+        sheet, result = read_sheet.sheet, read_sheet.result
         readability = sheet_readability_of_pages(converted_pages(result.pages))
         match readability:
             case SheetReadability.READABLE:
-                return await self._compared_sheet(sheet=sheet, result=result, answer_key=answer_key)
+                return await self._compared_sheet(read_sheet=read_sheet, answer_key=answer_key)
             case SheetReadability.ALL_PAGES_FAILED:
                 failure_reason = JobFailureReason.ALL_PAGES_FAILED
             case SheetReadability.NO_MUSIC_FOUND:
@@ -218,13 +232,10 @@ class SheetEvaluator:
         )
 
     async def _compared_sheet(
-        self,
-        *,
-        sheet: EvaluationSheet,
-        result: SheetTranscriptionResult,
-        answer_key: ComparedScore,
+        self, *, read_sheet: _ReadSheet, answer_key: ComparedScore
     ) -> ComparedSheet:
         """Assemble the pages, compare the score, check the part mapping and count issues."""
+        sheet, result = read_sheet.sheet, read_sheet.result
         # As in the app, so the comparison shows what the user gets.
         pre_correction = score_from_read_pages(
             result.pages,
@@ -232,8 +243,17 @@ class SheetEvaluator:
             knowledge=SheetKnowledge(),
         )
         score = pre_correction.score
+        rule_check_issues = await self._rule_check_issues(score=score, read_sheet=read_sheet)
+        issues_by_source = (
+            SourcedIssues(source=FlagSource.RULE_CHECK, issues=rule_check_issues),
+            SourcedIssues(
+                source=FlagSource.NOTE_HEAD_CHECK,
+                issues=await self._note_head_issues(score=score, pages=read_sheet.pages),
+            ),
+        )
+        flagged = flagged_elements(score=score, issues_by_source=issues_by_source)
         pair = compared_scores_per_singer(
-            transcribed=compared_score_from_score(score), answer_key=answer_key
+            transcribed=compared_score_from_score(score, flagged=flagged), answer_key=answer_key
         )
         transcribed, answer_key = pair.transcribed, pair.answer_key
         comparison = compare_scores(transcribed=transcribed, answer_key=answer_key)
@@ -242,32 +262,45 @@ class SheetEvaluator:
             answer_key=answer_key,
             systems=compared_systems_from_score(score),
         )
-        flagged_issue_count = await self._count_rule_check_issues(
-            score=score, pages=converted_pages(result.pages)
-        )
         return ComparedSheet(
             sheet_name=sheet.name,
             comparison=comparison,
             part_mapping=part_mapping,
-            flagged_issue_count=flagged_issue_count,
+            flagged_issue_count=len(rule_check_issues),
             corrected_bar_count=pre_correction.corrected_voice_count,
             tokens_used=result.tokens_used,
             page_costs=result.page_costs,
         )
 
-    async def _count_rule_check_issues(
-        self, *, score: Score, pages: tuple[MultiStaffPage | FailedPage, ...]
-    ) -> int:
-        """Run the rule checks with the app's thresholds, as the review does, and count issues."""
+    async def _rule_check_issues(
+        self, *, score: Score, read_sheet: _ReadSheet
+    ) -> tuple[ReviewIssue, ...]:
+        """Run the rule checks with the app's thresholds and page layouts, as the review does."""
         failed_page_numbers = frozenset(
-            page.page_number for page in pages if isinstance(page, FailedPage)
+            page.page_number
+            for page in converted_pages(read_sheet.result.pages)
+            if isinstance(page, FailedPage)
         )
+        page_layouts = {
+            page.page_number: page.page_layout
+            for page in read_sheet.pages
+            if page.page_layout is not None
+        }
         rule_check_layer = RuleCheckLayer(
             settings=rule_check_settings_from_app_settings(self._settings),
             failed_page_numbers=failed_page_numbers,
+            page_layouts=page_layouts,
         )
-        issues = await rule_check_layer.run(score)
-        return len(issues)
+        return await rule_check_layer.run(score)
+
+    async def _note_head_issues(
+        self, *, score: Score, pages: tuple[SheetPage, ...]
+    ) -> tuple[ReviewIssue, ...]:
+        """Run the note head check on the page images, unless the app has it switched off."""
+        note_head_settings = note_head_check_settings_from_app_settings(self._settings)
+        if note_head_settings is None:
+            return ()
+        return await PageNoteHeadCheck(settings=note_head_settings, pages=pages).run(score)
 
 
 def _missing_files_problem(sheet: EvaluationSheet) -> str | None:

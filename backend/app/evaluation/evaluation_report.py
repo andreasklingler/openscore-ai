@@ -18,6 +18,7 @@ from typing import assert_never
 from pydantic import BaseModel, ConfigDict
 
 from app.core.config import ModelPrice
+from app.domain.comparison.flags import FlagCounts, FlagScore, sum_flag_scores
 from app.domain.comparison.mark_comparison import MarkCategory, MarkCounts, sum_mark_counts
 from app.domain.comparison.part_mapping_comparison import ComparedSystem, PartMappingComparison
 from app.domain.comparison.score_comparison import EventCounts, PartComparison, sum_event_counts
@@ -63,6 +64,7 @@ class EvaluationRunInfo(_ReportModel):
         temperature: The temperature sent, or None when it was left out of the call.
         model_price: The model's price from the settings that the costs were figured with, or
             None when the settings have none for the model.
+        read_number: Which read of a repeated run this is, counted from 1.
     """
 
     started_at: datetime
@@ -73,6 +75,7 @@ class EvaluationRunInfo(_ReportModel):
     reasoning_effort: ReasoningEffort | None = None
     temperature: float | None = None
     model_price: ModelPrice | None = None
+    read_number: int = 1
 
 
 class MarkReport(_ReportModel):
@@ -139,6 +142,24 @@ class PartMappingReport(_ReportModel):
     wrongly_mapped_systems: tuple[SystemReport, ...]
 
 
+class FlagCountsReport(_ReportModel):
+    """How well flags fit the wrong notes and rests; see `FlagCounts`. Rates are None for n/a."""
+
+    read_event_count: int = 0
+    wrong_event_count: int = 0
+    flagged_event_count: int = 0
+    flagged_wrong_event_count: int = 0
+    flagged_wrong_rate: float | None = None
+    false_flag_rate: float | None = None
+
+
+class FlagScoreReport(_ReportModel):
+    """The flag score of the whole review and of the note head check alone."""
+
+    all_checks: FlagCountsReport = FlagCountsReport()
+    note_head_check: FlagCountsReport = FlagCountsReport()
+
+
 class ComparedSheetReport(_ReportModel):
     """The numbers of one sheet that was read and compared, in total and per part."""
 
@@ -154,6 +175,7 @@ class ComparedSheetReport(_ReportModel):
     parts: tuple[PartReport, ...]
     part_mapping: PartMappingReport
     marks: tuple[MarkReport, ...] = ()
+    flag_score: FlagScoreReport = FlagScoreReport()
 
 
 class PartTotals(_ReportModel):
@@ -215,6 +237,7 @@ class EvaluationTotals(_ReportModel):
     correctly_mapped_system_count: int
     parts: tuple[PartTotals, ...]
     marks: tuple[MarkReport, ...] = ()
+    flag_score: FlagScoreReport = FlagScoreReport()
 
 
 class EvaluationReport(_ReportModel):
@@ -298,6 +321,9 @@ def evaluation_totals(
         correctly_mapped_system_count=sum(
             part_mapping.correctly_mapped_system_count() for part_mapping in part_mappings
         ),
+        flag_score=_flag_score_report(
+            sum_flag_scores(sheet.comparison.flag_score() for sheet in compared_sheets)
+        ),
         parts=_part_totals(compared_sheets),
         marks=_mark_reports(
             sum_mark_counts(
@@ -336,6 +362,7 @@ def report_file_name(run: EvaluationRunInfo) -> str:
 
     Seconds are kept, so runs started in the same minute get different files. The reasoning
     effort is named only when one was sent, so runs that differ only in effort are told apart.
+    Further reads of a repeated run add `-read<number>`.
     """
     start_time_text = run.started_at.strftime("%Y-%m-%dT%H:%M:%S")
     setup_parts = [run.model]
@@ -343,6 +370,8 @@ def report_file_name(run: EvaluationRunInfo) -> str:
         setup_parts.append(run.reasoning_effort.value)
     setup_text = "-".join(setup_parts)
     name = f"{start_time_text}-{setup_text}-{run.prompt_version}"
+    if run.read_number > 1:
+        name = f"{name}-read{run.read_number}"
     for character in CHARACTERS_REPLACED_IN_FILE_NAMES:
         name = name.replace(character, FILE_NAME_REPLACEMENT)
     return name + REPORT_FILE_SUFFIX
@@ -369,6 +398,7 @@ def report_table_text(report: EvaluationReport) -> str:
     lines.append(_totals_row(report.totals))
     lines.extend(_part_rows_of_totals(report.totals))
     lines.append(_part_mapping_line(report.totals))
+    lines.extend(_flag_lines(report.totals.flag_score))
     lines.extend(_mark_lines(report.totals.marks))
     if report.totals.corrected_bar_count > 0:
         lines.append(f"Bars corrected automatically: {report.totals.corrected_bar_count}")
@@ -460,6 +490,45 @@ def _compared_sheet_report(
         ),
         part_mapping=_part_mapping_report(sheet.part_mapping),
         marks=_mark_reports(comparison.mark_counts()),
+        flag_score=_flag_score_report(comparison.flag_score()),
+    )
+
+
+def _flag_score_report(flag_score: FlagScore) -> FlagScoreReport:
+    return FlagScoreReport(
+        all_checks=_flag_counts_report(flag_score.all_checks),
+        note_head_check=_flag_counts_report(flag_score.note_head_check),
+    )
+
+
+def _flag_counts_report(counts: FlagCounts) -> FlagCountsReport:
+    return FlagCountsReport(
+        read_event_count=counts.read_event_count,
+        wrong_event_count=counts.wrong_event_count,
+        flagged_event_count=counts.flagged_event_count,
+        flagged_wrong_event_count=counts.flagged_wrong_event_count,
+        flagged_wrong_rate=counts.flagged_wrong_rate(),
+        false_flag_rate=counts.false_flag_rate(),
+    )
+
+
+def _flag_lines(flag_score: FlagScoreReport) -> list[str]:
+    """The flag score of the totals, only when something was compared."""
+    if flag_score.all_checks.read_event_count == 0:
+        return []
+    return [
+        _flag_line(label="Flag score", counts=flag_score.all_checks),
+        _flag_line(label="  note head check alone", counts=flag_score.note_head_check),
+    ]
+
+
+def _flag_line(*, label: str, counts: FlagCountsReport) -> str:
+    false_flag_count = counts.flagged_event_count - counts.flagged_wrong_event_count
+    return (
+        f"{label}: {counts.flagged_wrong_event_count} of {counts.wrong_event_count} wrong "
+        f"notes and rests flagged ({_rate_text(counts.flagged_wrong_rate)}), "
+        f"{false_flag_count} of {counts.flagged_event_count} flags false "
+        f"({_rate_text(counts.false_flag_rate)})"
     )
 
 
