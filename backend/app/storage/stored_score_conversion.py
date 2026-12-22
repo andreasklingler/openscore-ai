@@ -116,7 +116,7 @@ def _stored_voice_from_voice(voice: Voice) -> StoredVoice:
     )
 
 
-def _stored_event_from_event(event: Event) -> StoredNote | StoredRest:
+def _stored_event_from_event(event: Event) -> StoredNote | StoredRest | StoredChord:
     match event:
         case Note():
             return _stored_note_from_note(event)
@@ -127,6 +127,8 @@ def _stored_event_from_event(event: Event) -> StoredNote | StoredRest:
                 is_full_measure=event.is_full_measure,
                 provenance=_stored_provenance_from_provenance(event.provenance),
             )
+        case Chord():
+            return stored_chord_from_chord(event)
         case _:
             assert_never(event)
 
@@ -277,7 +279,7 @@ def _voice_from_stored_voice(stored_voice: StoredVoice) -> Voice:
     )
 
 
-def _event_from_stored_event(stored_event: StoredNote | StoredRest) -> Event:
+def _event_from_stored_event(stored_event: StoredNote | StoredRest | StoredChord) -> Event:
     match stored_event:
         case StoredNote():
             return _note_from_stored_note(stored_event)
@@ -288,6 +290,8 @@ def _event_from_stored_event(stored_event: StoredNote | StoredRest) -> Event:
                 is_full_measure=stored_event.is_full_measure,
                 provenance=_provenance_from_stored_provenance(stored_event.provenance),
             )
+        case StoredChord():
+            return chord_from_stored_chord(stored_event)
         case _:
             assert_never(stored_event)
 

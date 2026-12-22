@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from fractions import Fraction
 from typing import assert_never
 
+from music21 import chord as music21_chord
 from music21 import clef as music21_clef
 from music21 import duration as music21_duration
 from music21 import instrument as music21_instrument
@@ -37,7 +38,7 @@ from music21.musicxml.m21ToXml import GeneralObjectExporter
 
 from app.domain.score.duration import Duration, NoteValue
 from app.domain.score.element_id import ElementId
-from app.domain.score.events import Event, Note, Rest
+from app.domain.score.events import Chord, Event, Note, Rest
 from app.domain.score.instrument import Instrument
 from app.domain.score.measure import Measure
 from app.domain.score.pitch import Pitch
@@ -294,12 +295,14 @@ def _music21_clef(clef: Clef) -> music21_clef.Clef:
 
 def _notation_event(
     *, event: Event, measure_to_write: _MeasureToWrite
-) -> music21_note.Note | music21_note.Rest:
+) -> music21_note.Note | music21_note.Rest | music21_chord.Chord:
     match event:
         case Note():
             return _notation_note(note=event, tie_marks=measure_to_write.tie_marks)
         case Rest():
             return _notation_rest(rest=event, signatures=measure_to_write.signatures)
+        case Chord():
+            return _notation_chord(chord=event, tie_marks=measure_to_write.tie_marks)
         case _:
             assert_never(event)
 
@@ -313,6 +316,14 @@ def _notation_note(*, note: Note, tie_marks: Mapping[ElementId, TieMark]) -> mus
     if tie_mark is not None:
         music21_note_object.tie = music21_tie.Tie(tie_mark.value)
     return music21_note_object
+
+
+def _notation_chord(*, chord: Chord, tie_marks: Mapping[ElementId, TieMark]) -> music21_chord.Chord:
+    """Each note keeps its own id and tie; music21 takes the chord's duration separately."""
+    music21_notes = [_notation_note(note=note, tie_marks=tie_marks) for note in chord.notes]
+    music21_chord_object = music21_chord.Chord(music21_notes)
+    music21_chord_object.duration = _music21_duration(chord.duration)
+    return music21_chord_object
 
 
 def _notation_rest(*, rest: Rest, signatures: SignaturesForExport) -> music21_note.Rest:

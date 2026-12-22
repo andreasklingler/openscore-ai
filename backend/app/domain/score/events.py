@@ -1,10 +1,11 @@
-"""The events of a voice: in v1 notes and rests.
+"""The events of a voice: notes, rests and chords.
 
 Every function that handles events uses an exhaustive `match` ending in `typing.assert_never`,
 so pyright points at each place to update when a new event type joins the `Event` union.
 """
 
 from dataclasses import dataclass
+from typing import assert_never
 
 from app.domain.score.duration import Duration
 from app.domain.score.element_id import ElementId, require_valid_element_id
@@ -66,7 +67,7 @@ class Chord:
     """Several notes that start together on one stem and last equally long.
 
     A chord has no element id of its own, because MusicXML only carries ids on notes and
-    measures: issues and fixes point at its notes. It is not part of `Event` yet.
+    measures: issues and fixes point at its notes.
 
     Attributes:
         notes: At least two notes, each with its own id, pitch, tie and provenance.
@@ -92,5 +93,23 @@ class Chord:
         return self.notes[0].duration
 
 
-type Event = Note | Rest
-"""One event in a voice. New event types (chords, grace notes, tuplets) join this union."""
+type Event = Note | Rest | Chord
+"""One event in a voice. New event types (grace notes, tuplets) join this union."""
+
+
+def notes_and_rests_of_event(event: Event) -> tuple[Note | Rest, ...]:
+    """Return the parts of an event that have an element id and provenance of their own.
+
+    Args:
+        event: A note, rest or chord.
+
+    Returns:
+        The notes of a chord, else the note or rest itself.
+    """
+    match event:
+        case Note() | Rest():
+            return (event,)
+        case Chord():
+            return event.notes
+        case _:
+            assert_never(event)

@@ -114,7 +114,7 @@ confidence or element ids, and the `Score` must not get fake ones.
 
 | Type | Fields |
 |---|---|
-| `ComparedEvent` | kind (note or rest), pitch (notes only), length as a `Fraction` |
+| `ComparedEvent` | kind (note, rest or chord), pitch (notes only), length as a `Fraction`, chord pitches (the set of a chord's pitches; chords only) |
 | `ComparedVoiceInMeasure` | measure index (from 0, the same in every part), events in order |
 | `ComparedVoiceLine` | voice number, its voice in each measure that has one (measure indexes increasing); `events()` joins them, `events_in_measures(indexes)` picks some |
 | `ComparedPart` | name, voice lines (each voice number once); `events_in_measures(indexes)` gives the events voice line after voice line |
@@ -170,6 +170,10 @@ The runner pools the counts for the totals.
 | `part_mapping` | systems with every part on the right staff, of all systems ([part mapping](#part-mapping)) | sums |
 | `flagged_issue_count` | issues raised by the rule checks | sum |
 | `note_head_flags` (planned) | per threshold pair of the [note head check](note-head-check.md#tuning-and-open-points): flagged notes whose pitch differs from the answer key (hits), flagged notes that match (false flags), unflagged notes that differ (misses), over aligned note pairs | sums |
+
+In the pitch accuracy a chord counts like a note: an aligned pair of a chord
+with a note or chord is a note pair, and its pitches are equal only if both
+sides have the same set.
 
 With no aligned pairs, an accuracy is reported as "n/a", not 0.
 

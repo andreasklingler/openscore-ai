@@ -8,7 +8,7 @@ from app.domain.assembly import (
 from app.domain.jobs import PageFailureReason
 from app.domain.pages import FailedPage, PageMeasure, TranscribedPage
 from app.domain.score.element_id import element_id_from_text
-from app.domain.score.events import Event, Note
+from app.domain.score.events import Chord, Event, Note
 from app.domain.score.measure import Measure, Voice
 from app.domain.score.signatures import Clef, KeySignature, StaffClef, TimeSignature
 from app.domain.validation import InvalidDomainValueError
@@ -263,6 +263,7 @@ def test_drops_ties_at_the_end_of_a_page_followed_by_a_failed_page() -> None:
     assert tie_flags == [True, False]
     assert is_tied(measures[0].voices[0].events[0])
     untied_note = measures[1].voices[0].events[1]
+    assert not isinstance(untied_note, Chord)
     assert untied_note.element_id == "P1-pg1-m2-v1-e2"
     assert untied_note.provenance == sample_provenance()
 

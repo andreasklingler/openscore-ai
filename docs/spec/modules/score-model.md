@@ -47,11 +47,11 @@ classDiagram
     Voice *-- Event
 ```
 
-`Event` is a union type: in v1 `Note | Rest`.
+`Event` is a union type: `Note | Rest`, and from v3 also `Chord`.
 
 `Chord` (v3) holds two or more `Note`s that start together and share one
 duration. Each note keeps its own id, pitch, tie and provenance; the chord has
-no id. It joins the `Event` union with package 63.
+no id.
 
 ```mermaid
 classDiagram

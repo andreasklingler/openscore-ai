@@ -95,6 +95,12 @@ classDiagram
 | `check_voice_clef` (v3, WP65) | measure | `clef` | where a clef comes into force on staff 1 that suits none of the part's voice types (soprano: treble; alto: treble, alto; tenor: treble octave down, treble, tenor, bass; bass: bass); a staff shared by voices needs to suit only one (so a treble clef on a T/B staff passes, because tenors may read it); reported once, not at repeats | none |
 | `transcription_failed` (from the service) | page | page number | a page that could not be read | `RetryPage` |
 
+With chords (v3): a chord counts its one duration; a tie into a chord leads to
+the chord's note of the same pitch; and each chord note is an element of its
+own, with its own issues and fixes. Because a chord has one duration, a fix
+that gives one of its notes another duration gives it to all of them, and a fix
+that turns one of its notes into a rest replaces the whole chord with that rest.
+
 Skips, to avoid false findings:
 
 - Checks that need a time signature or clef skip measures where none is in

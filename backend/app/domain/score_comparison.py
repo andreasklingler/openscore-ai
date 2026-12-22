@@ -13,7 +13,7 @@ from enum import StrEnum
 from fractions import Fraction
 from typing import assert_never
 
-from app.domain.score.events import Note, Rest
+from app.domain.score.events import Chord, Note, Rest
 from app.domain.score.measure import FIRST_MEASURE_INDEX, FIRST_VOICE_NUMBER
 from app.domain.score.pitch import Pitch
 from app.domain.score.score import Part, Score
@@ -31,38 +31,45 @@ FIRST_PART_NUMBER = 1
 
 
 class ComparedEventKind(StrEnum):
-    """Whether a compared event is a note or a rest."""
+    """Whether a compared event is a note, a rest or a chord."""
 
     NOTE = "note"
     REST = "rest"
+    CHORD = "chord"
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class ComparedEvent:
-    """A note or rest reduced to what the evaluation compares.
+    """A note, rest or chord reduced to what the evaluation compares.
 
     Ties are ignored in v1: tied notes stay separate events, as written.
 
     Attributes:
-        kind: Note or rest.
-        pitch: The sounding pitch of a note; `None` for a rest.
+        kind: Note, rest or chord.
+        pitch: The sounding pitch of a note; `None` for a rest or chord.
         length: How long the event lasts, as a fraction of a whole note. A full-measure rest
             lasts the measure's length.
+        chord_pitches: The set of sounding pitches of a chord; empty for a note or rest.
     """
 
     kind: ComparedEventKind
     pitch: Pitch | None
     length: Fraction
+    chord_pitches: frozenset[Pitch] = frozenset()
 
     def __post_init__(self) -> None:
-        """Check that notes have a pitch, rests have none, and the length is positive."""
+        """Check the pitches that the kind allows and that the length is positive."""
         is_note = self.kind == ComparedEventKind.NOTE
         has_pitch = self.pitch is not None
         if is_note and not has_pitch:
             message = "a note must have a pitch"
             raise InvalidDomainValueError(message)
         if not is_note and has_pitch:
-            message = "a rest must not have a pitch"
+            message = f"a {self.kind} must not have a pitch"
+            raise InvalidDomainValueError(message)
+        is_chord = self.kind == ComparedEventKind.CHORD
+        if is_chord != bool(self.chord_pitches):
+            message = "a chord, and only a chord, must have chord pitches"
             raise InvalidDomainValueError(message)
         if self.length <= 0:
             message = f"length must be positive, got {self.length}"
@@ -329,6 +336,13 @@ def _compared_event_from_timed_event(timed_event: TimedEvent) -> ComparedEvent:
             )
         case Rest():
             return ComparedEvent(kind=ComparedEventKind.REST, pitch=None, length=timed_event.length)
+        case Chord():
+            return ComparedEvent(
+                kind=ComparedEventKind.CHORD,
+                pitch=None,
+                length=timed_event.length,
+                chord_pitches=frozenset(note.pitch for note in event.notes),
+            )
         case _:
             assert_never(event)
 
@@ -429,9 +443,11 @@ def _voice_line_pairs(
 
 
 def _are_both_notes(aligned_pair: AlignedPair[ComparedEvent]) -> bool:
-    is_transcribed_note = aligned_pair.transcribed.kind == ComparedEventKind.NOTE
-    is_answer_key_note = aligned_pair.answer_key.kind == ComparedEventKind.NOTE
-    return is_transcribed_note and is_answer_key_note
+    """Whether both events sound: a chord counts as notes for the pitch accuracy."""
+    return (
+        aligned_pair.transcribed.kind != ComparedEventKind.REST
+        and aligned_pair.answer_key.kind != ComparedEventKind.REST
+    )
 
 
 def _have_equal_lengths(aligned_pair: AlignedPair[ComparedEvent]) -> bool:
@@ -439,4 +455,8 @@ def _have_equal_lengths(aligned_pair: AlignedPair[ComparedEvent]) -> bool:
 
 
 def _have_equal_pitches(aligned_pair: AlignedPair[ComparedEvent]) -> bool:
-    return aligned_pair.transcribed.pitch == aligned_pair.answer_key.pitch
+    transcribed, answer_key = aligned_pair.transcribed, aligned_pair.answer_key
+    return (
+        transcribed.pitch == answer_key.pitch
+        and transcribed.chord_pitches == answer_key.chord_pitches
+    )

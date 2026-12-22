@@ -5,7 +5,7 @@ from app.domain.review.issue_id import issue_id_for_element
 from app.domain.review.issues import IssueLevel, ReviewIssue, SuggestedFix
 from app.domain.review.rule_checks.check_context import CheckContext, PartViews
 from app.domain.review.rule_checks.descriptions import describe_reading
-from app.domain.score.events import Event
+from app.domain.score.events import Note, Rest, notes_and_rests_of_event
 from app.domain.score.measure import Measure
 from app.domain.score.provenance import AlternativeReading
 from app.domain.score.score_position import MEASURE_START, ScorePosition
@@ -36,12 +36,12 @@ def check_low_confidence(context: CheckContext) -> tuple[ReviewIssue, ...]:
             if measure.provenance.confidence < threshold
         ]
         issues.extend(_unsure_measure_issue(measure) for measure in unsure_measures)
-        unsure_events = [
-            timed_event
-            for timed_event in _all_timed_events(part_views)
-            if timed_event.event.provenance.confidence < threshold
-        ]
-        issues.extend(_unsure_event_issue(timed_event) for timed_event in unsure_events)
+        for timed_event in _all_timed_events(part_views):
+            issues.extend(
+                _unsure_element_issue(element=element, position=timed_event.position)
+                for element in notes_and_rests_of_event(timed_event.event)
+                if element.provenance.confidence < threshold
+            )
     return tuple(issues)
 
 
@@ -71,33 +71,32 @@ def _unsure_measure_issue(measure: Measure) -> ReviewIssue:
     )
 
 
-def _unsure_event_issue(timed_event: TimedEvent) -> ReviewIssue:
-    event = timed_event.event
+def _unsure_element_issue(*, element: Note | Rest, position: ScorePosition) -> ReviewIssue:
     issue_id = issue_id_for_element(
         check_name=LOW_CONFIDENCE_CHECK_NAME,
-        target_id=event.element_id,
+        target_id=element.element_id,
         finding_key=LOW_CONFIDENCE_FINDING_KEY,
     )
     return ReviewIssue(
         issue_id=issue_id,
         check_name=LOW_CONFIDENCE_CHECK_NAME,
         level=IssueLevel.ELEMENT,
-        target_id=event.element_id,
-        page_number=event.provenance.page_number,
-        position=timed_event.position,
+        target_id=element.element_id,
+        page_number=element.provenance.page_number,
+        position=position,
         message="This note or rest was hard to read. Please check it.",
-        suggested_action=_fix_with_best_alternative(event),
+        suggested_action=_fix_with_best_alternative(element),
     )
 
 
-def _fix_with_best_alternative(event: Event) -> SuggestedFix | None:
+def _fix_with_best_alternative(element: Note | Rest) -> SuggestedFix | None:
     """Offer the alternative reading the AI found most likely; the first one wins a tie."""
-    alternative_readings = event.provenance.alternative_readings
+    alternative_readings = element.provenance.alternative_readings
     if len(alternative_readings) == 0:
         return None
     best_alternative = max(alternative_readings, key=_confidence_of_alternative)
     replacement = best_alternative.reading
-    edit = ReplaceEvent(element_id=event.element_id, replacement=replacement)
+    edit = ReplaceEvent(element_id=element.element_id, replacement=replacement)
     return SuggestedFix(description=f"Change to {describe_reading(replacement)}", edits=(edit,))
 
 

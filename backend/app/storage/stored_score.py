@@ -157,13 +157,13 @@ class StoredRest(StoredModel):
 
 
 class StoredChord(StoredModel):
-    """A stored `Chord`. Not in `StoredEvent` until `Chord` joins the `Event` union."""
+    """A stored `Chord`."""
 
     kind: Literal["chord"] = "chord"
     notes: tuple[StoredNote, ...]
 
 
-type StoredEvent = Annotated[StoredNote | StoredRest, Field(discriminator="kind")]
+type StoredEvent = Annotated[StoredNote | StoredRest | StoredChord, Field(discriminator="kind")]
 
 
 class StoredVoice(StoredModel):

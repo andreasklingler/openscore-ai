@@ -9,7 +9,7 @@ from dataclasses import replace
 from app.domain.review.rule_checks.check_context import CheckContext, build_check_context
 from app.domain.review.rule_checks.settings import RuleCheckSettings
 from app.domain.score.element_id import element_id_from_text
-from app.domain.score.events import Event, Note, Rest
+from app.domain.score.events import Chord, Event, Note, Rest
 from app.domain.score.measure import Measure, Voice
 from app.domain.score.provenance import BoundingBox, Provenance
 from app.domain.score.score import Part, Score
@@ -82,6 +82,7 @@ def _voice_on_page(*, voice: Voice, page_number: int) -> Voice:
 
 
 def _event_on_page(*, event: Event, page_number: int) -> Event:
+    assert not isinstance(event, Chord)
     page_provenance = replace(event.provenance, page_number=page_number)
     return replace(event, provenance=page_provenance)
 

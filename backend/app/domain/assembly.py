@@ -16,7 +16,7 @@ from typing import assert_never
 
 from app.domain.pages import FailedPage, PageMeasure, TranscribedPage
 from app.domain.score.element_id import ElementId
-from app.domain.score.events import Event, Note, Rest
+from app.domain.score.events import Chord, Event, Note, Rest
 from app.domain.score.measure import FIRST_MEASURE_INDEX, Measure, Voice
 from app.domain.score.score import Part
 from app.domain.validation import InvalidDomainValueError, require_unique
@@ -179,6 +179,9 @@ def _event_without_tie(event: Event) -> Event:
             return replace(event, tied_to_next=False)
         case Rest():
             return event
+        case Chord():
+            notes = tuple(replace(note, tied_to_next=False) for note in event.notes)
+            return Chord(notes=notes)
         case _:
             assert_never(event)
 
