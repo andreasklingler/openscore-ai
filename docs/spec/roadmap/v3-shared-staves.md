@@ -46,11 +46,12 @@ The [score model](../modules/score-model.md) already has most of this.
   closed score S/A + T/B). A brace group becomes one instrument part only
   with evidence:
   - a printed label on any staff of the group that names an instrument
-    (the label table of v2 package 54, for example `Klavier`, `Pno.`,
-    `Orgel`), read on the page;
+    (a printed label to `Instrument` table that package 76 adds, with
+    German and English names and abbreviations, for example `Klavier`,
+    `Pno.`, `Orgel`), read on the page;
   - or the user's choice in the confirm step, which survey package 61
-    pre-fills from the survey (a group whose performers are all
-    `instrument` is offered as one part; any `voice` keeps them separate).
+    pre-fills: one part when such a label exists or the survey's
+    performers for the group are all `instrument`, else separate parts.
 
   Otherwise its staves stay separate parts, and shared staves among them
   are split as usual.
@@ -104,6 +105,10 @@ The [score model](../modules/score-model.md) already has most of this.
 
 ## Open
 
+- A piano or organ brace with no instrument label and no confirm step
+  reads as separate parts. The v3 evaluation run shows how often this
+  happens; if often, the survey's instrument kind could count without the
+  confirm step.
 - Element ids, part ids, `AssignedVoice`, skipped parts and chord ids are
   settled in the [v3 work packages](v3-work-packages.md#design-decisions-for-v3).
 - Organ pedal staff: read as staff 3 of the organ part when the survey labels
