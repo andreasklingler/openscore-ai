@@ -31,7 +31,7 @@ rests moved to v1).
 - A new output schema version adds these fields. Each new field is a separate,
   measurable addition, so if one makes reading worse (a longer answer can
   lower note accuracy), it can be read in its own pass instead.
-- **Lyrics pass (proposal).** Lyrics are read in a separate call per system
+- **Lyrics pass (proposal).** Lyrics are read in a separate call per page
   with the notes already known, so the AI only places syllables. If
   hand-written German text is hard to read ([A7](assumptions.md)), the user
   pastes the text once and we only align it.

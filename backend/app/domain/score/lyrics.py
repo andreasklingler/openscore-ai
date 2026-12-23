@@ -38,10 +38,13 @@ class Lyric:
     syllabic: Syllabic
 
     def __post_init__(self) -> None:
-        """Check the verse number and that there is a syllable."""
+        """Check the verse number and that there is a printable syllable."""
         require_at_least(
             field_name="verse_number", value=self.verse_number, minimum=FIRST_VERSE_NUMBER
         )
         if not self.text.strip():
             message = "the text of a lyric must not be blank"
+            raise InvalidDomainValueError(message)
+        if not self.text.isprintable():
+            message = "the text of a lyric must not hold control characters"
             raise InvalidDomainValueError(message)
