@@ -119,10 +119,11 @@ and the frontend types are generated from the OpenAPI schema
   issues name two or more parts, the issue list offers "Part" to show one:
   its issues and those about no part; next and previous stay within them, and
   all issues show again once the part has none left.
-- Issues are not stored. `GET /review` re-runs the rule checks and the
-  [note head check](note-head-check.md) on the current version; the rule checks
-  are pure and fast, and the note head check reads analyzed page images from an
-  in-memory cache. Only score versions and decisions are stored.
+- Issues are not stored. They are found by the rule checks and the
+  [note head check](note-head-check.md) on the current version. The last check of
+  each job is kept in memory and run again only when something it reads changes,
+  because on a long score it takes seconds. Only score versions and decisions are
+  stored.
 
 ### Types and errors
 
