@@ -6,7 +6,7 @@ from app.domain.review.harmony.findings import HarmonyFindingKind
 from app.domain.review.harmony.harmony_check import find_harmony_findings
 from app.domain.score.duration import Duration, NoteValue
 from app.domain.score.element_id import element_id_from_text
-from app.domain.score.events import Note
+from app.domain.score.events import Chord, Note
 from app.domain.score.instrument import Instrument
 from app.domain.score.measure import Measure, Voice
 from app.domain.score.pitch import Pitch, Step
@@ -39,6 +39,26 @@ def _part(part_id: str, *notes: tuple[str, Duration]) -> Part:
         provenance=sample_provenance(),
     )
     return Part(element_id=element_id_from_text(part_id), name=part_id, measures=(measure,))
+
+
+def _with_chord_on_third_beat(part: Part, *, pitch_names: tuple[str, str]) -> Part:
+    measure = part.measures[0]
+    voice = measure.voices[0]
+    third = voice.events[2]
+    assert isinstance(third, Note)
+    chord = Chord(
+        notes=tuple(
+            replace(
+                third,
+                element_id=element_id_from_text(f"{third.element_id}-{name}"),
+                pitch=_pitch(name),
+            )
+            for name in pitch_names
+        )
+    )
+    events = (*voice.events[:2], chord, *voice.events[3:])
+    changed = replace(measure, voices=(replace(voice, events=events),))
+    return replace(part, measures=(changed,))
 
 
 def _in_key(part: Part, *, fifths: int) -> Part:
@@ -161,9 +181,11 @@ def test_an_octave_is_a_usual_leap() -> None:
     assert _suspects(part, kind=HarmonyFindingKind.UNUSUAL_LEAP) == []
 
 
-def test_a_chord_in_a_doubled_part_does_not_decide_by_its_note_order() -> None:
-    upper = _part("P1", ("C5", QUARTER), ("D5", QUARTER), ("E5", QUARTER), ("F5", QUARTER))
-    lower = _part("P2", ("C4", QUARTER), ("D4", QUARTER), ("E4", QUARTER), ("F4", QUARTER))
+@pytest.mark.parametrize("order", [("C4", "E4"), ("E4", "C4")])
+def test_a_chord_in_a_doubled_part_is_not_compared(order: tuple[str, str]) -> None:
+    upper = _part("P1", ("C5", QUARTER), ("D5", QUARTER), ("C5", QUARTER), ("F5", QUARTER))
+    lower = _part("P2", ("C4", QUARTER), ("D4", QUARTER), ("C4", QUARTER), ("F4", QUARTER))
+    lower = _with_chord_on_third_beat(lower, pitch_names=order)
 
     assert _suspects(upper, lower, kind=HarmonyFindingKind.DOUBLING_DIFFERS) == []
 
@@ -176,11 +198,11 @@ def test_parts_that_differ_twice_are_not_taken_as_doubled() -> None:
 
 
 def test_a_suspension_tied_before_it_steps_down_is_not_reported() -> None:
-    suspension = _part("P1", ("F4", QUARTER), ("F4", QUARTER), ("E4", HALF))
+    suspension = _part("P1", ("F4", HALF), ("F4", QUARTER), ("E4", QUARTER))
     moving = _part("P2", ("A3", QUARTER), ("G3", QUARTER), ("G3", HALF))
     bass = _part("P3", ("D3", QUARTER), ("C3", QUARTER), ("C3", HALF))
 
-    assert "P1-m1-e2" not in _suspects(suspension, moving, bass)
+    assert _suspects(suspension, moving, bass) == []
 
 
 def test_a_leap_is_not_counted_across_a_bar_without_the_voice() -> None:
