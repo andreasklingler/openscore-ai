@@ -65,9 +65,7 @@ def multi_staff_cache_key(
         provider=provider.value,
         model=settings.model,
         temperature=settings.temperature,
-        prompt_version=voiced_prompt_version(
-            reading_choice=page.reading_choice, short_answers=settings.short_answers
-        ),
+        prompt_version=voiced_prompt_version(reading_choice=page.reading_choice, settings=settings),
         schema_version=transcription_schema_version(settings=settings),
         reasoning_effort=reasoning_effort_name(reasoning_effort=settings.reasoning_effort),
         layout_hint_hash=voiced_layout_hint_hash(

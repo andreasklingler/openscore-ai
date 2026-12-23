@@ -21,7 +21,9 @@ not force one on it.
   Windows, no system packages. Rejected: PyMuPDF (AGPL), pdf2image (needs the
   Poppler binaries installed).
 - **200 DPI, grayscale** (`OPENSCORE_PAGE_RENDER_DPI`). Grayscale is enough for
-  handwritten notes and keeps PNGs small.
+  handwritten notes and keeps PNGs small. With
+  `OPENSCORE_TRANSCRIPTION_FULL_SIZE_IMAGES` a scan is rendered at its own resolution, up to
+  400 DPI, because thin short lines are lost at 200.
 - **Margins cropped** to the smallest rectangle holding ink (gray value below
   200), so light scanner noise does not stop the crop. A blank page stays whole.
   No straightening in v1 (input is real scans).

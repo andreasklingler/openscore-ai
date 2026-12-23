@@ -182,6 +182,12 @@ class AppSettings(BaseSettings):
     # Ask for the notes in the short answer format, which costs about a third and is about three
     # times as fast. False asks for the long format.
     transcription_short_answers: bool = False
+    # Tell the model to count the short lines of notes above and below the staff instead of
+    # judging their distance from it.
+    transcription_ledger_line_rule: bool = False
+    # Render a scanned page at the scan's own resolution and have the model read the notes from
+    # the image at full size. Reads notes better, for a few cents more per page.
+    transcription_full_size_images: bool = False
     # Read the notes of a page with several systems one system at a time, all at once, which
     # takes about half as long and costs a little more. Each page then makes one call per system,
     # so more calls run at once than the number of parallel pages.

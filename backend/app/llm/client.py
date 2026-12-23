@@ -45,6 +45,15 @@ class ImageMediaType(StrEnum):
     JPEG = "image/jpeg"
 
 
+class ImageDetail(StrEnum):
+    """How finely the model looks at an image."""
+
+    HIGH = "high"
+    """The provider may shrink a large image first."""
+    ORIGINAL = "original"
+    """The image keeps its size, so fine strokes survive; costs more input tokens."""
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class LlmImage:
     """An image sent to the model, for example one rendered page.
@@ -54,6 +63,7 @@ class LlmImage:
 
     media_type: ImageMediaType
     data: bytes = field(repr=False)
+    detail: ImageDetail = ImageDetail.HIGH
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

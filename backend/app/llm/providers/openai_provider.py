@@ -196,13 +196,19 @@ def api_input_from_request(*, request: LlmRequest) -> ResponseInputParam:
 
 
 def api_input_from_image(*, page_image: LlmImage) -> ResponseInputParam:
-    """Build the user input: the image as a base64 data URL, in full detail."""
+    """Build the user input: the image as a base64 data URL, in the detail it asks for."""
     encoded_image = base64.b64encode(page_image.data).decode("ascii")
     image_data_url = f"data:{page_image.media_type};base64,{encoded_image}"
     return [
         {
             "role": "user",
-            "content": [{"type": "input_image", "image_url": image_data_url, "detail": "high"}],
+            "content": [
+                {
+                    "type": "input_image",
+                    "image_url": image_data_url,
+                    "detail": page_image.detail.value,
+                }
+            ],
         }
     ]
 

@@ -8,7 +8,7 @@ See "Prompt" in docs/spec/modules/transcription.md.
 
 from app.domain.sheet.layout import PageLayout
 from app.domain.sheet.reading_choice import ReadingChoice
-from app.llm.client import ImageMediaType, LlmImage, LlmRequest, PromptVersion
+from app.llm.client import ImageDetail, ImageMediaType, LlmImage, LlmRequest, PromptVersion
 from app.llm.prompt_files import load_prompt_instructions
 from app.llm.transcription.page_layout_hint import only_system_hint, page_hint
 from app.llm.transcription.page_request import PageTranscriptionRequest
@@ -37,13 +37,32 @@ SHORT_PROMPT_VERSION = PromptVersion("transcription/v6")
 SHORT_PROMPT_VERSION_WITH_CHOICE = PromptVersion("transcription/v6+choice-v1")
 
 
+LEDGER_LINE_PROMPT_VERSION = PromptVersion("transcription/ledger-lines-v1")
+"""The rule for notes above and below the staff, added to the reading prompt when switched on."""
+
+ANSWER_FORMAT_HEADING = "## How to write the answer"
+"""The rules added to a prompt go before this section, which closes the short prompt."""
+
+LEDGER_LINE_SUFFIX = "+" + LEDGER_LINE_PROMPT_VERSION.removeprefix("transcription/")
+FULL_SIZE_SUFFIX = "+full-size"
+"""Not a prompt file: a reading of the full-size image must not be taken for one of a smaller
+image, and the version is what tells stored readings apart."""
+
+
 def voiced_prompt_version(
-    *, reading_choice: ReadingChoice | None, short_answers: bool = False
+    *, reading_choice: ReadingChoice | None, settings: TranscriptionSettings
 ) -> PromptVersion:
-    """Name the prompt files a reading is asked with."""
+    """Name the prompt files a reading is asked with, and whether the image is read full size."""
+    short_answers = settings.short_answers
     if reading_choice is None:
-        return SHORT_PROMPT_VERSION if short_answers else VOICED_PROMPT_VERSION
-    return SHORT_PROMPT_VERSION_WITH_CHOICE if short_answers else VOICED_PROMPT_VERSION_WITH_CHOICE
+        version = SHORT_PROMPT_VERSION if short_answers else VOICED_PROMPT_VERSION
+    else:
+        version = (
+            SHORT_PROMPT_VERSION_WITH_CHOICE if short_answers else VOICED_PROMPT_VERSION_WITH_CHOICE
+        )
+    ledger_line_suffix = LEDGER_LINE_SUFFIX if settings.ledger_line_rule else ""
+    full_size_suffix = FULL_SIZE_SUFFIX if settings.full_size_images else ""
+    return PromptVersion(f"{version}{ledger_line_suffix}{full_size_suffix}")
 
 
 def transcription_schema_version(*, settings: TranscriptionSettings) -> int:
@@ -62,10 +81,14 @@ def voiced_llm_request_for_page(*, page_request: PageTranscriptionRequest) -> Ll
         temperature=settings.temperature,
         reasoning_effort=settings.reasoning_effort,
         prompt_version=voiced_prompt_version(
-            reading_choice=page_request.reading_choice, short_answers=settings.short_answers
+            reading_choice=page_request.reading_choice, settings=settings
         ),
         instructions=_instructions_for_page(page_request),
-        page_image=LlmImage(media_type=ImageMediaType.PNG, data=page_request.page_image_png),
+        page_image=LlmImage(
+            media_type=ImageMediaType.PNG,
+            data=page_request.page_image_png,
+            detail=ImageDetail.ORIGINAL if settings.full_size_images else ImageDetail.HIGH,
+        ),
         output_schema_name=schema_name,
         output_json_schema=schema,
         max_output_tokens=settings.max_output_tokens,
@@ -80,9 +103,20 @@ def _instructions_for_page(page_request: PageTranscriptionRequest) -> str:
         reading_choice=page_request.reading_choice,
         short_answers=page_request.settings.short_answers,
     )
+    if page_request.settings.ledger_line_rule:
+        instructions = _with_ledger_line_rule(instructions)
     if page_request.only_system is None:
         return instructions
     return f"{instructions}\n{only_system_hint(page_request.only_system)}\n"
+
+
+def _with_ledger_line_rule(instructions: str) -> str:
+    """Add the rule after the rules on notes, so before the answer format where there is one."""
+    rule = load_prompt_instructions(prompt_version=LEDGER_LINE_PROMPT_VERSION)
+    before, heading, after = instructions.partition(ANSWER_FORMAT_HEADING)
+    if not heading:
+        return f"{instructions}\n{rule}"
+    return f"{before}{rule}\n{heading}{after}"
 
 
 def voiced_instructions(
