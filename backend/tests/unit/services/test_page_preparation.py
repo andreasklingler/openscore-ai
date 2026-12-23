@@ -145,13 +145,6 @@ def test_full_size_images_follow_the_resolution_of_the_scan(
     (page_image,) = page_images_from_pdf(pdf_bytes=pdf_bytes, settings=settings)
 
     assert page_image.width_pixels == pytest.approx(rendered_width, abs=2)
-    usual_png_bytes = page_image.usual_size_png_bytes or page_image.png_bytes
-    usual_settings = AppSettings(page_render_dpi=SAMPLE_PDF_DPI)
-    (usual_image,) = page_images_from_pdf(pdf_bytes=pdf_bytes, settings=usual_settings)
-    if full_size and scan_dpi > SAMPLE_PDF_DPI:
-        assert usual_png_bytes == usual_image.png_bytes
-    else:
-        assert page_image.usual_size_png_bytes is None
 
 
 def test_a_scan_placed_a_quarter_turn_round_keeps_its_resolution() -> None:
@@ -163,3 +156,28 @@ def test_a_scan_placed_a_quarter_turn_round_keeps_its_resolution() -> None:
 
     # A letter page, 8.5 inches wide, at the scan's 200 DPI.
     assert page_image.width_pixels == pytest.approx(1700, abs=2)
+
+
+def test_a_page_rendered_larger_also_gets_a_usual_size_image_of_the_same_part() -> None:
+    settings = AppSettings(page_render_dpi=SAMPLE_PDF_DPI, transcription_full_size_images=True)
+    page = page_with_ink_box()
+    # A single dark pixel in the margin, which a coarser rendering averages away.
+    page.putpixel((40, 1000), 0)
+
+    (page_image,) = page_images_from_pdf(
+        pdf_bytes=pdf_from_pages(pages=[page], dpi=300), settings=settings
+    )
+
+    assert page_image.usual_size_png_bytes is not None
+    usual_image = Image.open(io.BytesIO(page_image.usual_size_png_bytes))
+    assert usual_image.width / usual_image.height == pytest.approx(
+        page_image.width_pixels / page_image.height_pixels, rel=0.01
+    )
+
+
+def test_a_page_of_the_usual_size_has_no_second_image() -> None:
+    pdf_bytes = pdf_with_ink_pages(page_count=1)
+
+    (page_image,) = page_images_from_pdf(pdf_bytes=pdf_bytes, settings=SAMPLE_SETTINGS)
+
+    assert page_image.usual_size_png_bytes is None

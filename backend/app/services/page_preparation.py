@@ -73,28 +73,9 @@ def page_images_from_pdf(*, pdf_bytes: bytes, settings: AppSettings) -> list[Pag
         try:
             _check_page_sizes(document=document, max_page_side_inches=settings.max_page_side_inches)
             for page_index in range(len(document)):
-                render_dpi = _render_dpi(
-                    document=document, page_index=page_index, settings=settings
+                page_images.append(
+                    _page_image_of_page(document=document, page_index=page_index, settings=settings)
                 )
-                rendered_page = _render_page_in_grayscale(
-                    document=document,
-                    page_index=page_index,
-                    render_scale=render_dpi / POINTS_PER_INCH,
-                )
-                page_image = _page_image_from_rendered_page(
-                    page_number=page_index + FIRST_PAGE_NUMBER, rendered_page=rendered_page
-                )
-                if render_dpi > settings.page_render_dpi:
-                    usual_page = _render_page_in_grayscale(
-                        document=document,
-                        page_index=page_index,
-                        render_scale=settings.page_render_dpi / POINTS_PER_INCH,
-                    )
-                    page_image = replace(
-                        page_image,
-                        usual_size_png_bytes=_png_bytes_of(crop_white_margins(usual_page)),
-                    )
-                page_images.append(page_image)
         finally:
             document.close()
     return page_images
@@ -108,15 +89,20 @@ def crop_white_margins(image: Image.Image) -> Image.Image:
     Args:
         image: A grayscale (mode `L`) page image.
     """
+    ink_bounding_box = _ink_bounding_box(image)
+    if ink_bounding_box is None:
+        return image
+    return image.crop(ink_bounding_box)
+
+
+def _ink_bounding_box(image: Image.Image) -> tuple[int, int, int, int] | None:
+    """The smallest rectangle holding all ink, or None on a blank page."""
     ink_lookup_table = [
         INK_PIXEL if gray_value < INK_THRESHOLD else MARGIN_PIXEL
         for gray_value in range(GRAY_LEVEL_COUNT)
     ]
     ink_mask = image.point(ink_lookup_table)
-    ink_bounding_box = ink_mask.getbbox()
-    if ink_bounding_box is None:
-        return image
-    return image.crop(ink_bounding_box)
+    return ink_mask.getbbox()
 
 
 def _open_pdf_with_pages(pdf_bytes: bytes) -> pypdfium2.PdfDocument:
@@ -150,6 +136,46 @@ def _check_page_sizes(*, document: pypdfium2.PdfDocument, max_page_side_inches: 
                 f"Page {page_number} is larger than {max_page_side_inches:g} inches on one side."
             )
             raise PdfPageTooLargeError(message=message)
+
+
+def _page_image_of_page(
+    *, document: pypdfium2.PdfDocument, page_index: int, settings: AppSettings
+) -> PageImage:
+    """Render, crop and encode the page at `page_index` (counted from 0).
+
+    A page rendered larger than usual also gets a rendering at the usual resolution, for
+    layout finding.
+    """
+    render_dpi = _render_dpi(document=document, page_index=page_index, settings=settings)
+    rendered_page = _render_page_in_grayscale(
+        document=document, page_index=page_index, render_scale=render_dpi / POINTS_PER_INCH
+    )
+    page_image = _page_image_from_rendered_page(
+        page_number=page_index + FIRST_PAGE_NUMBER, rendered_page=rendered_page
+    )
+    if render_dpi <= settings.page_render_dpi:
+        return page_image
+    usual_page = _render_page_in_grayscale(
+        document=document,
+        page_index=page_index,
+        render_scale=settings.page_render_dpi / POINTS_PER_INCH,
+    )
+    ink_bounding_box = _ink_bounding_box(rendered_page)
+    if ink_bounding_box is not None:
+        # Both images must show the same part of the page, because layout boxes are relative
+        # to it. So the crop found on the large rendering is scaled, not found again.
+        left, top, right, bottom = ink_bounding_box
+        width_ratio = usual_page.width / rendered_page.width
+        height_ratio = usual_page.height / rendered_page.height
+        usual_page = usual_page.crop(
+            (
+                round(left * width_ratio),
+                round(top * height_ratio),
+                round(right * width_ratio),
+                round(bottom * height_ratio),
+            )
+        )
+    return replace(page_image, usual_size_png_bytes=_png_bytes_of(usual_page))
 
 
 def _render_dpi(

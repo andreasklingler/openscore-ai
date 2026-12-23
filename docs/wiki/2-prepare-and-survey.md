@@ -18,7 +18,7 @@ flowchart TD
 [`page_images_from_pdf`](../../backend/app/services/page_preparation.py) renders each page at
 200 dpi (or, with full-size images switched on, the scan's own higher resolution) in grayscale and cuts off the white margins
 ([`crop_white_margins`](../../backend/app/services/page_preparation.py)). Out: one
-[`PageImage`](../../backend/app/domain/sheet/page_images.py) per page.
+[`PageImage`](../../backend/app/domain/sheet/page_images.py) per page. Where a page is rendered larger than usual, layout finding runs on a second, usual-size rendering of it.
 
 ## Layout (no AI)
 
