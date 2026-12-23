@@ -32,6 +32,7 @@ HTTP layer: routers, request and response schemas, error responses.
 | [reading_choice.py](../../backend/app/api/reading_choice.py) | Confirm step routes: what the sheet survey found, and the user's answer to it. |
 | [review.py](../../backend/app/api/review.py) | Review routes: review state, decisions, page retry, finishing, page images and MusicXML. |
 | [unexpected_error_middleware.py](../../backend/app/api/unexpected_error_middleware.py) | Answers unexpected exceptions with 500 `internal_error` without leaking their text to logs. |
+| [part_sheets.py](../../backend/app/api/part_sheets.py) | Part sheet routes: upload further PDFs for a job, list them and remove them. |
 
 ## [app/core](../../backend/app/core)
 
@@ -350,6 +351,9 @@ Use cases: orchestrate domain logic, storage and other adapters.
 | [sheet_transcription.py](../../backend/app/services/sheet_transcription.py) | The transcription service: read every page of one sheet, reusing stored AI results. |
 | [page_note_head_check.py](../../backend/app/services/page_note_head_check.py) | Run the note head check on page images held in memory, for the evaluation. |
 | [worker.py](../../backend/app/services/worker.py) | The job worker: claims work from the database and runs the pipeline on it. |
+| [part_sheet_service.py](../../backend/app/services/part_sheet_service.py) | Part sheet use cases: upload a further PDF for a job, list and remove them. |
+| [unused_files.py](../../backend/app/services/unused_files.py) | Remove the files of something just deleted that nothing else uses. |
+| [upload_checks.py](../../backend/app/services/upload_checks.py) | The checks every uploaded PDF passes before it is stored. |
 
 ## [app/storage](../../backend/app/storage)
 

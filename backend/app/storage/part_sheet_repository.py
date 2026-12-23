@@ -6,8 +6,18 @@ from dataclasses import dataclass
 from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
-from app.domain.jobs.job import JobId, JobNotFoundError, require_sha256_hex
-from app.domain.jobs.part_sheet import PartSheet, PartSheetNotFoundError, PartSheetState
+from app.domain.jobs.job import (
+    JobId,
+    JobNotFoundError,
+    JobStateConflictError,
+    require_sha256_hex,
+)
+from app.domain.jobs.part_sheet import (
+    PartSheet,
+    PartSheetKey,
+    PartSheetNotFoundError,
+    PartSheetState,
+)
 from app.domain.score.element_id import ElementId
 from app.domain.score.score import Score
 from app.domain.validation import InvalidDomainValueError
@@ -28,14 +38,6 @@ class NewPartSheet:
     def __post_init__(self) -> None:
         """Check the PDF hash, so no invalid part sheet reaches the database."""
         require_sha256_hex(field_name="pdf_sha256", value=self.pdf_sha256)
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class PartSheetKey:
-    """Names one part sheet of one job."""
-
-    job_id: JobId
-    source_number: int
 
 
 class PartSheetRepository:
@@ -144,8 +146,28 @@ class PartSheetRepository:
         return _part_sheet_from_row(row)
 
     def delete_part_sheet(self, key: PartSheetKey) -> None:
-        """Remove the part sheet and its page rows; files are the caller's business."""
+        """Remove the part sheet and its page rows; files are the caller's business.
+
+        Raises:
+            PartSheetNotFoundError: If the job has no such part sheet.
+            JobStateConflictError: If the worker is reading it.
+        """
+        # A write first, so the worker cannot start reading the sheet until the commit.
+        lock_statement = (
+            update(PartSheetRow)
+            .where(
+                PartSheetRow.job_id == key.job_id,
+                PartSheetRow.source_number == key.source_number,
+                PartSheetRow.state != PartSheetState.READING,
+            )
+            .values(state=PartSheetRow.state)
+            .returning(PartSheetRow.source_number)
+        )
+        is_locked = self._session.scalars(lock_statement).one_or_none() is not None
         row = self._load_row(key)
+        if not is_locked:
+            message = "This is not possible while the part sheet is being read."
+            raise JobStateConflictError(message=message)
         self._delete_page_rows(key)
         self._session.delete(row)
         self._session.flush()

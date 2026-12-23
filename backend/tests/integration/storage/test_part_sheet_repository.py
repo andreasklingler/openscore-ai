@@ -4,13 +4,13 @@ import pytest
 from sqlalchemy.orm import Session
 
 from app.domain.jobs.job import JobId, JobNotFoundError, JobStateConflictError
-from app.domain.jobs.part_sheet import PartSheetNotFoundError, PartSheetState
+from app.domain.jobs.part_sheet import PartSheetKey, PartSheetNotFoundError, PartSheetState
 from app.domain.score.element_id import ElementId
 from app.domain.score.source_scores import score_as_source
 from app.domain.validation import InvalidDomainValueError
 from app.storage.job_deletion import JobDeletionRepository
 from app.storage.job_repository import JobRepository, NewJob
-from app.storage.part_sheet_repository import NewPartSheet, PartSheetKey, PartSheetRepository
+from app.storage.part_sheet_repository import NewPartSheet, PartSheetRepository
 from app.storage.tables import PartSheetRow
 from tests.sample_scores import score_with_every_field
 

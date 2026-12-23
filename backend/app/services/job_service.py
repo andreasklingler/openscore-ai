@@ -1,22 +1,19 @@
 """Job use cases of the API: create a job from an uploaded PDF, read jobs, delete a job."""
 
 import logging
-from collections.abc import Callable
 from dataclasses import dataclass
-from functools import partial
 
-from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.core.config import BYTES_PER_MEGABYTE, AppSettings
+from app.core.config import AppSettings
 from app.domain.jobs.ai_usage import ModelTokenUsage
-from app.domain.jobs.content_hash import ContentHash, content_hash_of_bytes
+from app.domain.jobs.content_hash import content_hash_of_bytes
 from app.domain.jobs.job import UPLOAD_FILE_NAME_MAX_LENGTH, Job, JobId, JobPage
-from app.domain.jobs.uploads import InvalidUploadError
-from app.services.page_preparation import count_pdf_pages
+from app.services.unused_files import UnusedFilesContext, remove_unused_files
+from app.services.upload_checks import check_uploaded_pdf
 from app.storage.ai_usage_repository import AiUsageRepository
 from app.storage.file_store import FileStore
-from app.storage.job_deletion import JobDeletionRepository, JobFiles
+from app.storage.job_deletion import JobDeletionRepository
 from app.storage.job_repository import JobRepository, NewJob
 from app.storage.page_repository import PageRepository
 from app.storage.reading_choice_repository import ReadingChoiceRepository
@@ -80,8 +77,7 @@ class JobService:
         Raises:
             InvalidUploadError: The file is too large, has too many pages or is not a PDF.
         """
-        self._check_upload_size(upload)
-        self._check_upload_page_count(upload)
+        check_uploaded_pdf(content=upload.content, settings=self._settings)
         pdf_hash = content_hash_of_bytes(upload.content)
         new_job = NewJob(
             upload_file_name=display_file_name(upload.file_name),
@@ -110,35 +106,10 @@ class JobService:
             job_files = JobDeletionRepository(session=session).delete_job(job_id)
             session.commit()
         logger.info("Job %s deleted", job_id)
-        self._remove_unused_files(job_id=job_id, job_files=job_files)
-
-    def _remove_unused_files(self, *, job_id: JobId, job_files: JobFiles) -> None:
-        """Remove the files of a deleted job that no other job uses.
-
-        The job is already gone, so whatever goes wrong here is only logged.
-        """
-        try:
-            with self._session_factory() as session:
-                repository = JobDeletionRepository(session=session)
-                unused_files = repository.lock_and_find_unused_files(job_files)
-                self._remove_files(job_id=job_id, unused_files=unused_files)
-        except OperationalError:
-            logger.warning("Job %s: the database was busy, its files stay", job_id)
-
-    def _remove_files(self, *, job_id: JobId, unused_files: JobFiles) -> None:
-        """Remove each file on its own, so one that cannot be removed does not keep the rest."""
-        for pdf_hash in unused_files.pdf_hashes:
-            content_hash = ContentHash(sha256_hex=pdf_hash)
-            _remove_or_log(
-                job_id=job_id,
-                remove=partial(self._file_store.delete_pdf, pdf_hash=content_hash),
-            )
-        for image_hash in unused_files.page_image_hashes:
-            content_hash = ContentHash(sha256_hex=image_hash)
-            _remove_or_log(
-                job_id=job_id,
-                remove=partial(self._file_store.delete_page_image, image_hash=content_hash),
-            )
+        unused = UnusedFilesContext(
+            session_factory=self._session_factory, file_store=self._file_store, job_id=job_id
+        )
+        remove_unused_files(context=unused, job_files=job_files)
 
     def get_job_with_pages(self, job_id: JobId) -> JobWithPages:
         """Return the job with its pages, or raise `JobNotFoundError`."""
@@ -171,33 +142,9 @@ class JobService:
                 jobs_with_pages.append(job_with_pages)
         return jobs_with_pages
 
-    def _check_upload_size(self, upload: PdfUpload) -> None:
-        """Raise `InvalidUploadError` if the upload is larger than the configured limit."""
-        max_upload_bytes = self._settings.max_upload_bytes
-        if len(upload.content) > max_upload_bytes:
-            max_megabytes = max_upload_bytes // BYTES_PER_MEGABYTE
-            message = f"The file is larger than {max_megabytes} MB."
-            raise InvalidUploadError(message=message)
-
-    def _check_upload_page_count(self, upload: PdfUpload) -> None:
-        """Raise `InvalidUploadError` for a non-PDF, too many pages or a page too large."""
-        page_count = count_pdf_pages(pdf_bytes=upload.content, settings=self._settings)
-        max_upload_pages = self._settings.max_upload_pages
-        if page_count > max_upload_pages:
-            message = f"The PDF has {page_count} pages; at most {max_upload_pages} are allowed."
-            raise InvalidUploadError(message=message)
-
-
-def _remove_or_log(*, job_id: JobId, remove: Callable[[], None]) -> None:
-    """Run `remove`; a file the system refuses to delete (e.g. still open) is only logged."""
-    try:
-        remove()
-    except OSError as error:
-        logger.warning("Job %s: a file stays after %s", job_id, type(error).__name__)
-
 
 def display_file_name(raw_file_name: str | None) -> str:
-    """The upload's file name as shown in the job list: without folders, and not too long.
+    """The upload's file name as shown to the user: without folders, and not too long.
 
     Some browsers send a full Windows path (`C:` and folders); only the last part is kept. A
     missing or empty name becomes `upload.pdf`.

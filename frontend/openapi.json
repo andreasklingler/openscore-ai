@@ -52,6 +52,21 @@
         "title": "Body_upload_job_api_v1_jobs_post",
         "type": "object"
       },
+      "Body_upload_part_sheet_api_v1_jobs__job_id__part_sheets_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "format": "binary",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_part_sheet_api_v1_jobs__job_id__part_sheets_post",
+        "type": "object"
+      },
       "BoxResponse": {
         "description": "A rectangle on the page image, relative to the page size: (0, 0) is the top left.",
         "properties": {
@@ -357,6 +372,80 @@
           "retry_queued"
         ],
         "title": "PageStatus",
+        "type": "string"
+      },
+      "PartSheetListResponse": {
+        "description": "A job's part sheets in upload order.",
+        "properties": {
+          "part_sheets": {
+            "items": {
+              "$ref": "#/components/schemas/PartSheetResponse"
+            },
+            "title": "Part Sheets",
+            "type": "array"
+          }
+        },
+        "required": [
+          "part_sheets"
+        ],
+        "title": "PartSheetListResponse",
+        "type": "object"
+      },
+      "PartSheetResponse": {
+        "description": "One part sheet of a job and how far reading it got.",
+        "properties": {
+          "failure_reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JobFailureReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "page_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page Count"
+          },
+          "source_number": {
+            "title": "Source Number",
+            "type": "integer"
+          },
+          "state": {
+            "$ref": "#/components/schemas/PartSheetState"
+          },
+          "upload_file_name": {
+            "title": "Upload File Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_number",
+          "upload_file_name",
+          "state",
+          "failure_reason",
+          "page_count"
+        ],
+        "title": "PartSheetResponse",
+        "type": "object"
+      },
+      "PartSheetState": {
+        "description": "How far reading a part sheet got: `uploaded -> reading -> read` or `failed`.",
+        "enum": [
+          "uploaded",
+          "reading",
+          "read",
+          "failed"
+        ],
+        "title": "PartSheetState",
         "type": "string"
       },
       "PerformerChoiceRequest": {
@@ -1401,6 +1490,148 @@
         "summary": "Retry Page",
         "tags": [
           "review"
+        ]
+      }
+    },
+    "/api/v1/jobs/{job_id}/part-sheets": {
+      "get": {
+        "description": "List a job's part sheets.",
+        "operationId": "list_part_sheets_api_v1_jobs__job_id__part_sheets_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartSheetListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Part Sheets",
+        "tags": [
+          "part sheets"
+        ]
+      },
+      "post": {
+        "description": "Upload one singer's or instrument's music to check the score against.",
+        "operationId": "upload_part_sheet_api_v1_jobs__job_id__part_sheets_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_part_sheet_api_v1_jobs__job_id__part_sheets_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartSheetResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upload Part Sheet",
+        "tags": [
+          "part sheets"
+        ]
+      }
+    },
+    "/api/v1/jobs/{job_id}/part-sheets/{source_number}": {
+      "delete": {
+        "description": "Remove a part sheet, its file and what was read from it.",
+        "operationId": "delete_part_sheet_api_v1_jobs__job_id__part_sheets__source_number__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "source_number",
+            "required": true,
+            "schema": {
+              "title": "Source Number",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Part Sheet",
+        "tags": [
+          "part sheets"
         ]
       }
     },
