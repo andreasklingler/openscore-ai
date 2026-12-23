@@ -34,6 +34,7 @@ from app.domain.score.repeats import NO_REPEAT_MARKS, RepeatMarks
 from app.domain.score.score import Part, Score
 from app.domain.score.signatures import KeySignature, StaffClef, TimeSignature
 from app.domain.score.spanners import Spanner, UnpairedSpannerEnd
+from app.domain.score.transposition import Transposition
 from app.domain.score.voice_type import VoiceLineType
 from app.storage.stored_score import (
     CURRENT_SCORE_FORMAT_VERSION,
@@ -60,6 +61,7 @@ from app.storage.stored_score import (
     StoredSpanner,
     StoredStaffClef,
     StoredTimeSignature,
+    StoredTransposition,
     StoredTupletRatio,
     StoredUnpairedSpannerEnd,
     StoredVoice,
@@ -112,12 +114,33 @@ def _stored_part_from_part(part: Part) -> StoredPart:
         name=part.name,
         voice_type=part.voice_type,
         instrument=part.instrument,
+        transposition=stored_transposition_from_transposition(part.transposition),
         voice_line_types=stored_voice_line_types,
         shares_staff_with=part.shares_staff_with,
         measures=stored_measures,
         spanners=stored_spanners,
         unpaired_spanner_ends=stored_unpaired_ends,
     )
+
+
+def stored_transposition_from_transposition(
+    transposition: Transposition | None,
+) -> StoredTransposition | None:
+    """Turn a transposition into its stored form; None stays None."""
+    if transposition is None:
+        return None
+    return StoredTransposition(
+        diatonic_steps=transposition.diatonic_steps, semitones=transposition.semitones
+    )
+
+
+def transposition_from_stored_transposition(
+    stored: StoredTransposition | None,
+) -> Transposition | None:
+    """Read a stored transposition; None stays None."""
+    if stored is None:
+        return None
+    return Transposition(diatonic_steps=stored.diatonic_steps, semitones=stored.semitones)
 
 
 def _stored_measure_from_measure(measure: Measure) -> StoredMeasure:
@@ -330,6 +353,7 @@ def _part_from_stored_part(stored_part: StoredPart) -> Part:
         name=stored_part.name,
         voice_type=stored_part.voice_type,
         instrument=stored_part.instrument,
+        transposition=transposition_from_stored_transposition(stored_part.transposition),
         voice_line_types=voice_line_types,
         shares_staff_with=None
         if stored_part.shares_staff_with is None
