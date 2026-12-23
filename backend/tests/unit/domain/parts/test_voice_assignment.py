@@ -10,6 +10,7 @@ from app.domain.parts.staff_readings import StaffReading
 from app.domain.parts.voice_assignment import part_assignment_from_mapping
 from app.domain.score.element_id import ElementId
 from app.domain.score.instrument import Instrument
+from app.domain.score.transposition import Transposition
 from app.domain.score.voice_type import VoiceLineType, VoiceType
 from app.domain.sheet.layout import BraceGroup
 from app.domain.validation import InvalidDomainValueError
@@ -229,3 +230,21 @@ def test_assigned_voice_numbers_start_at_one(
             read_voice_number=read_voice_number,
             voice_number_in_part=voice_number_in_part,
         )
+
+
+@pytest.mark.parametrize(
+    ("label", "transposition"),
+    [
+        ("Trompete in B", Transposition(diatonic_steps=-1, semitones=-2)),
+        ("Horn in F", Transposition(diatonic_steps=-4, semitones=-7)),
+        ("Kontrabass", Transposition(diatonic_steps=-7, semitones=-12)),
+        ("Trompete", None),
+        ("Violine", None),
+    ],
+)
+def test_the_key_on_the_label_gives_the_part_its_transposition(
+    label: str, transposition: Transposition | None
+) -> None:
+    assignment = _assignment([_Staff(label=label)])
+
+    assert [part.transposition for part in assignment.parts] == [transposition]
