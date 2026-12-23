@@ -12,6 +12,7 @@ from sqlalchemy import (
     Enum,
     Float,
     ForeignKey,
+    ForeignKeyConstraint,
     String,
     Text,
     TypeDecorator,
@@ -29,6 +30,7 @@ from app.domain.jobs.job import (
     PageFailureReason,
     PageStatus,
 )
+from app.domain.jobs.part_sheet import PartSheetState
 from app.domain.review.decisions import DecisionKind
 
 SHA256_HEX_LENGTH = 64
@@ -97,6 +99,9 @@ class JobRow(TableBase):
 
     `survey_key` names the job's row in `stored_surveys`, NULL for a job without a survey; it
     too is loaded only when asked for.
+
+    `last_source_number` is the highest source number the job has given to a part sheet, so a
+    removed sheet's number is never used again.
     """
 
     __tablename__ = "jobs"
@@ -116,6 +121,49 @@ class JobRow(TableBase):
     part_assignment_json: Mapped[str | None] = mapped_column(Text, deferred=True)
     survey_key: Mapped[str | None] = mapped_column(Text, deferred=True)
     check_parts_first: Mapped[bool] = mapped_column(server_default=false(), deferred=True)
+    last_source_number: Mapped[int] = mapped_column(server_default=text("1"), deferred=True)
+
+
+class PartSheetRow(TableBase):
+    """A row of `part_sheets`, see `app.domain.jobs.part_sheet.PartSheet`.
+
+    `stored_score_json` is the JSON of `app.storage.stored_score.StoredScore` with what was read
+    from the sheet, NULL until it was read. It is loaded only when asked for.
+    """
+
+    __tablename__ = "part_sheets"
+
+    job_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("jobs.id"), primary_key=True)
+    source_number: Mapped[int] = mapped_column(primary_key=True)
+    upload_file_name: Mapped[str] = mapped_column(String(UPLOAD_FILE_NAME_MAX_LENGTH))
+    pdf_sha256: Mapped[str] = mapped_column(String(SHA256_HEX_LENGTH))
+    state: Mapped[PartSheetState] = mapped_column(_stored_as_value(PartSheetState))
+    failure_reason: Mapped[JobFailureReason | None] = mapped_column(
+        _stored_as_value(JobFailureReason)
+    )
+    page_count: Mapped[int | None]
+    matched_part_id: Mapped[str | None] = mapped_column(Text)
+    recovery_count: Mapped[int] = mapped_column(server_default=text("0"))
+    stored_score_json: Mapped[str | None] = mapped_column(Text, deferred=True)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime)
+    updated_at: Mapped[datetime] = mapped_column(UtcDateTime)
+
+
+class PartSheetPageRow(TableBase):
+    """A row of `part_sheet_pages`: the stored image of one page of a part sheet."""
+
+    __tablename__ = "part_sheet_pages"
+
+    job_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("jobs.id"), primary_key=True)
+    source_number: Mapped[int] = mapped_column(primary_key=True)
+    page_number: Mapped[int] = mapped_column(primary_key=True)
+    image_sha256: Mapped[str] = mapped_column(String(SHA256_HEX_LENGTH))
+
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["job_id", "source_number"], ["part_sheets.job_id", "part_sheets.source_number"]
+        ),
+    )
 
 
 class ReadingChoiceRow(TableBase):

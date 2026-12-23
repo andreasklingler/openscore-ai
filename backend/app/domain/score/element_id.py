@@ -14,8 +14,13 @@ ElementId = NewType("ElementId", str)
 # A valid XML id that music21 keeps: an ASCII letter first, then ASCII letters, digits and `-`.
 _ELEMENT_ID_PATTERN = re.compile(r"[A-Za-z][A-Za-z0-9-]*")
 
+# The prefix of an element of a part sheet, `S2-`, see `app.domain.score.source_scores`.
+_SOURCE_PREFIX = r"(?:S\d+-)?"
+_PART_PREFIX_PATTERN = re.compile(_SOURCE_PREFIX + r"[A-Za-z0-9]+-")
+
 _EVENT_ID_PATTERN = re.compile(
-    r"[A-Za-z0-9]+-(?P<measure_place>pg\d+-m\d+)-v\d+-(?P<event_place>e\d+(-n\d+)?)"
+    _SOURCE_PREFIX
+    + r"[A-Za-z0-9]+-(?P<measure_place>pg\d+-m\d+)-v\d+-(?P<event_place>e\d+(-n\d+)?)"
 )
 
 
@@ -58,7 +63,7 @@ def require_valid_element_id(element_id: ElementId) -> None:
 
 def element_id_in_part(*, element_id: ElementId, part_id: ElementId) -> ElementId:
     """The same place in another part: the measure `P1-pg3-m5` becomes `P2-pg3-m5`."""
-    _, place = element_id.split("-", maxsplit=1)
+    place = _PART_PREFIX_PATTERN.sub("", element_id, count=1)
     return element_id_from_text(f"{part_id}-{place}")
 
 
