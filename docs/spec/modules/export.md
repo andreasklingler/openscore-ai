@@ -63,6 +63,7 @@ flowchart TD
 | `Note.articulations` | `articulations` (marcato as `strong-accent`), `fermata` upright; a chord gets the marks of all its notes, each once |
 | `Measure.directions` | `dynamics`, `words` (above the staff), `rehearsal` and a clef at the offset, on their staff |
 | `Measure.closing_bar_line` | right `barline` with style `light-light` (double) or `light-heavy` (final); a repeat sign takes its place |
+| `Measure.jump_marks` | segno and coda signs at the start of the measure; "To Coda", "Fine", "D.C." and "D.S." as words above its end. MIDI takes each D.C. or D.S. once, then plays without repeats, to the coda or up to Fine |
 | `Measure.repeat_marks` | repeat bar lines and `ending` brackets. MIDI plays them out in the same order for all parts; a tie does not lead across a jump. Dynamics keep their written order, so one inside a first ending still holds in the second. No D.C., D.S. or coda |
 | `Part.spanners` | `slur` and `wedge` between the written notes; a spanner with an end that is not written (removed by a bar correction) is left out |
 | `Part` | one MusicXML part, in score order |

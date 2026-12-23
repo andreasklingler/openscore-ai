@@ -28,6 +28,7 @@ from app.domain.score.closing_bar_line import ClosingBarLine
 from app.domain.score.directions import Dynamic
 from app.domain.score.duration import NoteValue
 from app.domain.score.instrument import Instrument
+from app.domain.score.jumps import JumpInstruction
 from app.domain.score.pitch import Step
 from app.domain.score.provenance import MAIN_SOURCE_NUMBER, ProvenanceOrigin
 from app.domain.score.signatures import Clef
@@ -277,6 +278,16 @@ class StoredRepeatMarks(StoredModel):
     ending_numbers: tuple[int, ...]
 
 
+class StoredJumpMarks(StoredModel):
+    """A stored `JumpMarks`."""
+
+    has_segno: bool
+    starts_coda: bool
+    leaves_for_coda: bool
+    ends_at_fine: bool
+    jump: JumpInstruction | None
+
+
 class StoredMeasure(StoredModel):
     """A stored `Measure`."""
 
@@ -290,6 +301,7 @@ class StoredMeasure(StoredModel):
     directions: tuple[StoredDirection, ...] = Field(default=(), exclude_if=_is_empty)
     repeat_marks: StoredRepeatMarks | None = Field(default=None, exclude_if=_is_none)
     closing_bar_line: ClosingBarLine | None = Field(default=None, exclude_if=_is_none)
+    jump_marks: StoredJumpMarks | None = Field(default=None, exclude_if=_is_none)
     provenance: StoredProvenance
 
 
