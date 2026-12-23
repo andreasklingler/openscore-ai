@@ -3,7 +3,7 @@
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from app.domain.score.repeats import FIRST_ENDING_NUMBER, RepeatMarks
+from app.domain.score.repeats import FIRST_ENDING_NUMBER, RepeatMarks, combined_repeat_marks
 from app.domain.score.score import Part
 
 PLAYS_OF_A_PLAIN_REPEAT = 2
@@ -16,19 +16,7 @@ def repeat_marks_of_parts(parts: Sequence[Part]) -> tuple[RepeatMarks, ...]:
     """
     measures_by_index = zip(*(part.measures for part in parts), strict=True)
     return tuple(
-        RepeatMarks(
-            starts_repeat=any(measure.repeat_marks.starts_repeat for measure in measures),
-            ends_repeat=any(measure.repeat_marks.ends_repeat for measure in measures),
-            ending_numbers=tuple(
-                sorted(
-                    {
-                        number
-                        for measure in measures
-                        for number in measure.repeat_marks.ending_numbers
-                    }
-                )
-            ),
-        )
+        combined_repeat_marks([measure.repeat_marks for measure in measures])
         for measures in measures_by_index
     )
 

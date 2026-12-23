@@ -674,8 +674,11 @@ def marks_response() -> LlmResponse:
         "system_number": 1,
         "staff_number": 1,
         "measure_number": 1,
-        "voices": [{"voice_number": 1, "marks": [{"event_number": 1, "mark": "staccato"}]}],
+        "voices": [
+            {"voice_number": 1, "marks": [{"event_number": 1, "mark": "staccato"}], "tuplets": []}
+        ],
         "directions": [{"kind": "dynamic", "event_number": 1, "dynamic": "mf"}],
+        "repeat": {"starts_repeat": False, "ends_repeat": False, "ending_numbers": []},
     }
     return LlmResponse(output_text=json.dumps({"measures": [measure]}), usage=SCRIPTED_USAGE)
 
