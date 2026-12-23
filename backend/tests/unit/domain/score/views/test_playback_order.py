@@ -17,6 +17,7 @@ SECOND_ENDING = RepeatMarks(ending_numbers=(2,))
         ([PLAIN, PLAIN], (0, 1)),
         # A stray second ending is played rather than lost.
         ([PLAIN, SECOND_ENDING, PLAIN], (0, 1, 2)),
+        ([PLAIN, SECOND_ENDING, SECOND_ENDING, PLAIN], (0, 1, 2, 3)),
         ([PLAIN, END, PLAIN], (0, 1, 0, 1, 2)),
         ([PLAIN, START, END, PLAIN], (0, 1, 2, 1, 2, 3)),
         ([END, END], (0, 0, 1, 1)),

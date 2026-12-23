@@ -82,7 +82,7 @@ def _is_skipped(*, playback: _Playback, marks: RepeatMarks) -> bool:
     """
     if not marks.ending_numbers or playback.pass_number in marks.ending_numbers:
         return False
-    return playback.in_ending or playback.pass_number > FIRST_ENDING_NUMBER
+    return playback.pass_number > FIRST_ENDING_NUMBER
 
 
 def _start_section(playback: _Playback) -> None:
