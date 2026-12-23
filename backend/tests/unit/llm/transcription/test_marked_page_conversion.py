@@ -365,10 +365,13 @@ def test_a_chord_in_a_tuplet_and_its_alternative_readings_get_the_ratio() -> Non
         "pitch": "G4",
         "note_value": "quarter",
         "dots": 0,
+        "tied_to_next": False,
         "confidence": 0.4,
     }
-    note = sample_note_output() | {"alternatives": [alternative]}
-    voice = sample_marked_voice_output(events=[note, sample_chord_output()], marks=[])
+    note: JsonObject = sample_note_output()
+    note["alternatives"] = [alternative]
+    chord: JsonObject = sample_chord_output(pitches=("C4", "E4"))
+    voice = sample_marked_voice_output(events=[note, chord], marks=[])
     voice["tuplets"] = [_tuplet(events=(1, 2))]
     measure = sample_marked_measure_output(voice=voice, directions=[])
 
