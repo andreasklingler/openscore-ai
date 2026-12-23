@@ -22,6 +22,7 @@ from app.domain.review.edits import (
     SetPrintedKeySignature,
 )
 from app.domain.review.issues import SuggestedFix
+from app.domain.score.articulation import Articulation
 from app.domain.score.element_id import ElementId
 from app.domain.score.events import Chord, Event, Note, Rest, notes_and_rests_of_event
 from app.domain.score.measure import Measure, Voice
@@ -143,11 +144,24 @@ def _all_events(score: Score) -> Iterator[Event]:
 # Step 2: build the changed element.
 
 
+def _marks_to_keep(old_element: Note | Rest) -> tuple[tuple[Articulation, ...], bool]:
+    """The marks a new note keeps, and whether a new rest keeps a fermata."""
+    match old_element:
+        case Note():
+            return old_element.articulations, Articulation.FERMATA in old_element.articulations
+        case Rest():
+            fermata = (Articulation.FERMATA,) if old_element.has_fermata else ()
+            return fermata, old_element.has_fermata
+        case _:
+            assert_never(old_element)
+
+
 def _element_from_reading(*, old_element: Note | Rest, reading: EventReading) -> Note | Rest:
     """Keep the old id, page and box; the user confirmed it, so confidence is 1."""
     confirmed_provenance = _confirmed_provenance(old_element.provenance)
-    # A reading holds no marks, so a note that stays a note keeps its own.
-    articulations = old_element.articulations if isinstance(old_element, Note) else ()
+    # A reading holds no marks, so a note that stays a note keeps its own. A fermata can stand
+    # over a note or a rest, so it also stays when the one becomes the other.
+    articulations, has_fermata = _marks_to_keep(old_element)
     match reading:
         case NoteReading():
             return Note(
@@ -163,6 +177,7 @@ def _element_from_reading(*, old_element: Note | Rest, reading: EventReading) ->
                 element_id=old_element.element_id,
                 duration=reading.duration,
                 is_full_measure=reading.is_full_measure,
+                has_fermata=has_fermata,
                 provenance=confirmed_provenance,
             )
         case _:

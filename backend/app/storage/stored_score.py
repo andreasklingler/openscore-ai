@@ -52,6 +52,10 @@ class UnsupportedScoreFormatError(ValueError):
     """
 
 
+def _is_false(value: object) -> bool:
+    return value is False
+
+
 def _is_none(value: object) -> bool:
     """Whether a new optional field holds its default `None`, so the JSON leaves it out."""
     return value is None
@@ -174,6 +178,7 @@ class StoredRest(StoredModel):
     element_id: str
     duration: StoredDuration
     is_full_measure: bool
+    has_fermata: bool = Field(default=False, exclude_if=_is_false)
     provenance: StoredProvenance
 
 

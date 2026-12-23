@@ -8,6 +8,7 @@ from collections.abc import Sequence
 from app.domain.review.issue_id import issue_id_for_element
 from app.domain.review.issues import IssueLevel, ReviewIssue
 from app.domain.review.rule_checks.check_context import CheckContext
+from app.domain.score.directions import MEASURE_START
 from app.domain.score.jumps import DAL_SEGNO_INSTRUCTIONS, JumpInstruction, JumpMarks
 from app.domain.score.score_position import ScorePosition
 from app.domain.score.views.playback_order import jump_marks_of_parts
@@ -46,7 +47,7 @@ def check_jump_targets(context: CheckContext) -> tuple[ReviewIssue, ...]:
                 level=IssueLevel.MEASURE,
                 target_id=measure.element_id,
                 page_number=measure.provenance.page_number,
-                position=ScorePosition(measure_index=measure_index),
+                position=ScorePosition(measure_index=measure_index, offset=MEASURE_START),
                 message=message,
                 suggested_action=None,
             )

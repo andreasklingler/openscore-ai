@@ -109,6 +109,34 @@ def test_a_note_replaced_by_a_rest_keeps_the_spanner_end() -> None:
     assert edited.parts[0].spanners == (_slur(),)
 
 
+@pytest.mark.parametrize(
+    "reading",
+    [
+        RestReading(duration=QUARTER, is_full_measure=False),
+        NoteReading(
+            pitch=Pitch(step=Step.D, alteration=0, octave=4), duration=QUARTER, tied_to_next=False
+        ),
+    ],
+)
+def test_a_fermata_stays_when_a_rest_is_replaced(reading: RestReading | NoteReading) -> None:
+    first_edit = ReplaceEvent(
+        element_id=FIRST_NOTE_ID,
+        replacement=RestReading(duration=QUARTER, is_full_measure=False),
+    )
+    # The marked note carries a fermata, so it first becomes a rest with one.
+    with_rest = apply_score_edit(score=_score_with_every_mark(), edit=first_edit)
+
+    score = apply_score_edit(
+        score=with_rest, edit=ReplaceEvent(element_id=FIRST_NOTE_ID, replacement=reading)
+    )
+
+    element = score.parts[0].measures[0].voices[0].events[0]
+    if isinstance(element, Rest):
+        assert element.has_fermata
+    else:
+        assert notes_of_event(element)[0].articulations == (Articulation.FERMATA,)
+
+
 def test_removing_a_note_drops_the_spanners_that_end_on_it() -> None:
     edit = RemoveEvent(element_id=SECOND_NOTE_ID)
 

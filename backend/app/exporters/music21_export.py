@@ -40,6 +40,7 @@ from music21.midi import MidiFile
 from music21.midi.translate import music21ObjectToMidiFile
 from music21.musicxml.m21ToXml import GeneralObjectExporter
 
+from app.domain.score.articulation import Articulation
 from app.domain.score.duration import QUARTER_NOTES_PER_WHOLE_NOTE, Duration
 from app.domain.score.element_id import ElementId
 from app.domain.score.events import Chord, Event, Note, Rest
@@ -469,6 +470,8 @@ def _notation_rest(*, rest: Rest, signatures: SignaturesForExport) -> music21_no
         music21_rest.fullMeasure = True
     else:
         music21_rest.duration = _music21_duration(rest.duration)
+    if rest.has_fermata:
+        add_articulations(music21_element=music21_rest, articulations=(Articulation.FERMATA,))
     return music21_rest
 
 

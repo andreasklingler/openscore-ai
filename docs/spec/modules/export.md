@@ -61,6 +61,7 @@ flowchart TD
 | `tied_to_next` | tie start on this note, tie stop on the next (`continue` on a note in the middle of a chain). Only a tie into a note of the same pitch is written; a tie into a rest, another pitch or nothing is left out and reported by rule checks |
 | full-measure rest | a whole-bar rest (`measure="yes"`) |
 | `Note.articulations` | `articulations` (marcato as `strong-accent`), `fermata` upright; a chord gets the marks of all its notes, each once |
+| `Rest.has_fermata` | `fermata` upright on the rest |
 | `Measure.directions` | `dynamics`, `words` (above the staff), `rehearsal` and a clef at the offset, on their staff |
 | `Measure.closing_bar_line` | right `barline` with style `light-light` (double) or `light-heavy` (final); a repeat sign takes its place |
 | `Measure.jump_marks` | segno and coda signs at the start of the measure; "To Coda", "Fine", "D.C." and "D.S." as words above its end. MIDI takes each D.C. or D.S. once, then plays without repeats, to the coda or up to Fine |

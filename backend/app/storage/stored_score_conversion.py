@@ -220,6 +220,7 @@ def _stored_event_from_event(event: Event) -> StoredNote | StoredRest | StoredCh
                 element_id=event.element_id,
                 duration=stored_duration_from_duration(event.duration),
                 is_full_measure=event.is_full_measure,
+                has_fermata=event.has_fermata,
                 provenance=_stored_provenance_from_provenance(event.provenance),
             )
         case Chord():
@@ -446,6 +447,7 @@ def _event_from_stored_event(stored_event: StoredNote | StoredRest | StoredChord
                 element_id=element_id_from_text(stored_event.element_id),
                 duration=duration_from_stored_duration(stored_event.duration),
                 is_full_measure=stored_event.is_full_measure,
+                has_fermata=stored_event.has_fermata,
                 provenance=_provenance_from_stored_provenance(stored_event.provenance),
             )
         case StoredChord():

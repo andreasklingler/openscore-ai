@@ -88,10 +88,10 @@ def _notation_direction(
 
 def add_articulations(
     *,
-    music21_element: music21_note.Note | music21_chord.Chord,
+    music21_element: music21_note.GeneralNote,
     articulations: tuple[Articulation, ...],
 ) -> None:
-    """Put the marks on a note or chord. A fermata is an expression in music21."""
+    """Put the marks on a note, chord or rest. A fermata is an expression in music21."""
     for articulation in articulations:
         match articulation:
             case Articulation.ACCENT:

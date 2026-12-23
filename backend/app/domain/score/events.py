@@ -53,12 +53,14 @@ class Rest:
         duration: The written duration.
         is_full_measure: Whether the rest fills the whole measure. Its length is then the
             measure's length, not its written duration (a whole rest in a 3/4 bar lasts 3/4).
+        has_fermata: Whether a fermata stands over the rest. The other marks only go on notes.
         provenance: Where the rest was read and how sure the AI was.
     """
 
     element_id: ElementId
     duration: Duration
     is_full_measure: bool = False
+    has_fermata: bool = False
     provenance: Provenance
 
     def __post_init__(self) -> None:

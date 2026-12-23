@@ -8,6 +8,7 @@ from pydantic import ValidationError
 from app.domain.score.closing_bar_line import ClosingBarLine
 from app.domain.score.duration import Duration, NoteValue, TupletRatio
 from app.domain.score.element_id import ElementId
+from app.domain.score.events import Rest
 from app.domain.score.jumps import JumpInstruction, JumpMarks
 from app.domain.score.measure import Voice
 from app.domain.score.provenance import ProvenanceOrigin
@@ -344,3 +345,22 @@ def test_jump_marks_are_stored_only_when_set() -> None:
 
     assert score_from_stored_score(stored) == marked_score
     assert "jump_marks" not in stored_score_from_score(score).model_dump_json()
+
+
+def test_a_fermata_on_a_rest_is_stored_only_when_set() -> None:
+    score = smallest_score()
+    rest = Rest(
+        element_id=ElementId("P1-pg1-m1-v1-e1"),
+        duration=Duration(note_value=NoteValue.WHOLE),
+        has_fermata=True,
+        provenance=score.parts[0].measures[0].provenance,
+    )
+    [part] = score.parts
+    [voice] = part.measures[0].voices
+    measure = replace(part.measures[0], voices=(replace(voice, events=(rest,)),))
+    marked_score = replace(score, parts=(replace(part, measures=(measure, *part.measures[1:])),))
+
+    stored = stored_score_from_score(marked_score)
+
+    assert score_from_stored_score(stored) == marked_score
+    assert "has_fermata" not in stored_score_from_score(score).model_dump_json()
