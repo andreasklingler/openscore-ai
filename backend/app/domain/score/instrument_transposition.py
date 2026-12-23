@@ -83,6 +83,9 @@ _BY_KEY: Mapping[Instrument, Mapping[InstrumentKey, Transposition]] = MappingPro
     }
 )
 
+INSTRUMENTS_THAT_TRANSPOSE_BY_KEY = frozenset(_BY_KEY)
+"""Without a key named for them, how these sound is not known."""
+
 _WITHOUT_A_KEY: Mapping[Instrument, Transposition] = MappingProxyType(
     {
         Instrument.PICCOLO: _OCTAVE_UP,

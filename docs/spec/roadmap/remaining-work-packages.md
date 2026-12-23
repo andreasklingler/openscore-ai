@@ -165,8 +165,19 @@ Added by Andreas on 2026-12-23, to be built before the next hard test.
 | 131 | **Reading lyrics** (**run**): a third AI call per page with the notes already read and the confirmed lyrics language, behind a setting that is off by default | 130 |
 | 132 | **Words compared with part sheets**: a difference is a review issue, like a note difference | 131 |
 
+## Harmony check and AI solving
+
+Added by Andreas on 2026-12-23: the review of a piece like his Introitus should
+have at most 3 to 5 cases.
+
+| # | Package | Needs |
+|---|---|---|
+| 133 | **Harmony check** ([spec](../modules/harmony-check.md)): find doubtful notes without any AI call | none |
+| 134 | **AI solving** (**run**): the AI gets each doubtful bar with all parts and its picture, and settles what it can | 133 |
+| 135 | **At most five cases**: what the AI settled is listed and can be undone, the most important doubts stay | 134 |
+
 ## Not planned
 
-The AI review layers of v6; reading presets and the extra credit fields
+The other AI review layers of v6; reading presets and the extra credit fields
 of the [sheet survey](sheet-survey.md); the layout-fix review and double
 reading.

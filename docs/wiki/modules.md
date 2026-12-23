@@ -167,6 +167,21 @@ Review: issues found in a score, the fixes they suggest and the user's decisions
 | [replay.py](../../backend/app/domain/review/replay.py) | Replaying accepted fixes on a score assembled again after a page retry. |
 | [review_layer.py](../../backend/app/domain/review/review_layer.py) | The protocol every review layer implements: rule checks now, AI review layers later. |
 
+## [app/domain/review/harmony](../../backend/app/domain/review/harmony)
+
+Finds notes that clash with what sounds at the same moment, without any AI call.
+
+| Module | What it does |
+|---|---|
+| [chords.py](../../backend/app/domain/review/harmony/chords.py) | Which sets of sounding notes make a chord built in thirds. |
+| [clashes.py](../../backend/app/domain/review/harmony/clashes.py) | Find the notes that clash with what sounds at the same moment. |
+| [doubled_lines.py](../../backend/app/domain/review/harmony/doubled_lines.py) | Find the one note where two parts that double each other go apart. |
+| [findings.py](../../backend/app/domain/review/harmony/findings.py) | What the harmony checks report: a note worth a closer look, and why. |
+| [harmony_check.py](../../backend/app/domain/review/harmony/harmony_check.py) | Run every harmony check on a score. They need no AI call. |
+| [note_lines.py](../../backend/app/domain/review/harmony/note_lines.py) | Every note of a score as it sounds, at its place in time. |
+| [pitches.py](../../backend/app/domain/review/harmony/pitches.py) | Small questions about pitches that the harmony checks share. |
+| [single_notes.py](../../backend/app/domain/review/harmony/single_notes.py) | Find notes doubtful for their own key or line: a lone accidental or a wild leap. |
+
 ## [app/domain/review/rule_checks](../../backend/app/domain/review/rule_checks)
 
 Rule checks: deterministic checks that find doubtful places in a score.
