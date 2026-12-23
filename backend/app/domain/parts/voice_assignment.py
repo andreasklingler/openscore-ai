@@ -271,7 +271,8 @@ def _sharing_of(line: _LineWithChoice) -> StaffSharing | None:
     """Return how a line is shared, None for a line of one singer.
 
     The user's choice wins. Else a staff is shared when its label names two singers, or when
-    most of its measures with notes hold two voices; the parts are then split.
+    most of its measures with notes hold two voices; the parts are then split. Two players of
+    an instrument, such as `Hörner 1.2`, stay one part.
     """
     if line.choice is not None and line.choice.sharing is not None:
         return line.choice.sharing
@@ -279,7 +280,9 @@ def _sharing_of(line: _LineWithChoice) -> StaffSharing | None:
         return StaffSharing.SPLIT
     with_notes = sum(staff.measures_with_notes_count for staff in line.line.staves)
     with_two_voices = sum(staff.two_voice_measure_count for staff in line.line.staves)
-    return StaffSharing.SPLIT if with_two_voices * 2 > with_notes else None
+    if with_two_voices * 2 <= with_notes:
+        return None
+    return StaffSharing.SPLIT if _instrument_of_line(line.line) is None else StaffSharing.JOINT
 
 
 def _singers_of(line: ScoreLine) -> tuple[LabelSinger, ...]:

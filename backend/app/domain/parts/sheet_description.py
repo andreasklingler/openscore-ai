@@ -79,11 +79,12 @@ class SheetDescription:
 
 
 def description_from_survey(*, survey: SheetSurvey) -> SheetDescription:
-    """Split every staff the survey names two performers for into two parts.
+    """Split every staff the survey names two singers for into two parts.
 
-    A piano or another single player's instrument listed twice does not split its staff: a
-    chosen split would also keep the staff out of its keyboard part. Other staves are left
-    to the reading. Staff numbers the sheet's first system lacks are ignored by part assignment.
+    Two players of one instrument, such as two horns, stay one part. A piano or another single
+    player's instrument listed twice does not split its staff either: a chosen split would
+    also keep the staff out of its keyboard part. Other staves are left to the reading. Staff
+    numbers the sheet's first system lacks are ignored by part assignment.
     """
     joined_staff_numbers = staff_numbers_joined_to_staff_above(survey=survey)
     group_numbers = _group_numbers(
@@ -94,7 +95,7 @@ def description_from_survey(*, survey: SheetSurvey) -> SheetDescription:
         staves=tuple(
             StaffChoice(
                 staff_number=staff.staff_number,
-                sharing=StaffSharing.SPLIT if _is_shared_by_two(staff) else None,
+                sharing=_surveyed_sharing(staff),
                 keyboard_group=group_numbers.get(staff.staff_number),
             )
             for staff in survey.staves
@@ -255,8 +256,21 @@ def _is_one_player_or_alone(staff: SurveyStaff) -> bool:
     )
 
 
+def _surveyed_sharing(staff: SurveyStaff) -> StaffSharing | None:
+    """How the survey's performers share the staff, None where they make no shared staff."""
+    if not _is_shared_by_two(staff):
+        return None
+    instruments = [performer.instrument for performer in staff.performers]
+    return StaffSharing.JOINT if _is_one_instrument(instruments) else StaffSharing.SPLIT
+
+
+def _is_one_instrument(instruments: Sequence[Instrument | None]) -> bool:
+    """Whether all the performers play the same instrument."""
+    return len(set(instruments)) == 1 and instruments[0] is not None
+
+
 def _is_shared_by_two(staff: SurveyStaff) -> bool:
-    """Whether two performers who make two parts share the staff."""
+    """Whether two performers share the staff, other than one player listed twice."""
     if len(staff.performers) != PERFORMERS_ON_A_SHARED_STAFF:
         return False
     instruments = [performer.instrument for performer in staff.performers]
@@ -303,7 +317,8 @@ def _described_part(
     named = [performer for performer in performers if performer is not None]
     if not named or len(named) != len(performers):
         return part
-    if not is_confirmed and _is_one_player([performer.instrument for performer in named]):
+    # A guess lists two horns as two performers of one name; the part is named once.
+    if not is_confirmed and _is_one_instrument([performer.instrument for performer in named]):
         named = named[:1]
     name = "/".join(performer.name for performer in named)
     if len(named) > 1:

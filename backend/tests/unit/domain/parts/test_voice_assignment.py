@@ -248,3 +248,15 @@ def test_the_key_on_the_label_gives_the_part_its_transposition(
     assignment = _assignment([_Staff(label=label)])
 
     assert [part.transposition for part in assignment.parts] == [transposition]
+
+
+@pytest.mark.parametrize(
+    ("label", "expected_names"),
+    [("Hörner 1.2 in F", ["Hörner 1.2 in F"]), ("Chor", ["Chor 1", "Chor 2"])],
+)
+def test_two_voices_on_an_instrument_staff_stay_one_part(
+    label: str, expected_names: list[str]
+) -> None:
+    assignment = _assignment([_Staff(label=label, two_voices=4)])
+
+    assert _names(assignment) == expected_names

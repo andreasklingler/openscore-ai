@@ -89,3 +89,18 @@ describe('ConfirmPage with a transposing instrument', () => {
     })
   })
 })
+
+describe('ConfirmPage with two players of one instrument', () => {
+  it('starts them as one part', async () => {
+    const horn = { performer_kind: 'instrument', voice_type: null, instrument: 'horn' }
+    const staff = { ...SURVEY.staves[0], performers: [horn, horn] }
+    stubFetchByPath({
+      [JOB_PATH]: { status: 200, body: sampleJob({ id: 'job-1', state: 'awaiting_choice' }) },
+      [`${JOB_PATH}/survey`]: { status: 200, body: { ...SURVEY, staves: [staff] } },
+    })
+
+    renderWithQueryClient(<ConfirmPage jobId="job-1" />)
+
+    expect(await screen.findByLabelText('Keep both in one part')).toBeChecked()
+  })
+})

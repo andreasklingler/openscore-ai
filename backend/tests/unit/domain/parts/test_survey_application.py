@@ -203,10 +203,19 @@ def test_a_piano_listed_twice_on_a_staff_is_one_piano() -> None:
     assert named.parts[0].instrument is Instrument.PIANO
 
 
-def test_two_horns_on_a_staff_split_it() -> None:
+def test_two_horns_on_a_staff_stay_one_part() -> None:
     choice = layout_choice_from_survey(survey=survey_of((HORN, HORN)))
 
-    assert [(c.staff_number, c.sharing) for c in choice.staves] == [(1, StaffSharing.SPLIT)]
+    assert [(c.staff_number, c.sharing) for c in choice.staves] == [(1, StaffSharing.JOINT)]
+
+
+def test_a_horn_pair_the_survey_names_is_one_part_with_one_name() -> None:
+    named = part_assignment_with_survey(
+        part_assignment=assignment_of((1,)), survey=survey_of((HORN, HORN))
+    )
+
+    assert names(named) == ["Horn"]
+    assert named.parts[0].instrument is Instrument.HORN
 
 
 def test_a_survey_becomes_an_unconfirmed_description_with_unnamed_performers_as_none() -> None:

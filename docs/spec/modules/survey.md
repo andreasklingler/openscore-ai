@@ -31,8 +31,8 @@ When all pages are read, `domain/parts/sheet_description.py` applies the survey:
   with the pages. A page retry applies them again.
 - **Parts:** used only when the survey lists as many staves as the sheet's
   first system has. A staff with two performers is split into two parts, except
-  where both are one piano, harpsichord, organ, harp, harmonium, celesta,
-  accordion or guitar; that staff stays
+  where both are the same instrument, such as two horns or a piano listed twice;
+  that staff stays
   one part named after the instrument. A split staff for which the survey names
   only one performer keeps its part names. A part
   takes its name and its voice or instrument from the performer on its staff of
@@ -47,7 +47,8 @@ When all pages are read, `domain/parts/sheet_description.py` applies the survey:
 What the user confirms about a sheet is a `ReadingChoice`
 (`domain/sheet/reading_choice.py`), stored per job in `reading_choices`: per staff of
 the first system one or two performers (name, voice or instrument), whether a
-shared staff is split (the default) or joined, whether it is skipped, and
+shared staff is split (the default for singers) or joined (the default for two
+players of one instrument), whether it is skipped, and
 whether it is one instrument with the staff above; plus title, composer, date
 and the lyrics language.
 
@@ -63,6 +64,10 @@ and the lyrics language.
   sheet is read without a confirm step. Two
   players in one part keep instrument and transposition only when both are the
   same; soprano and baritone saxophone are not told apart from alto and tenor.
+- **Two players on one staff** (WP118). Two performers of the same instrument,
+  such as two horns, start as one joint part; the user can split them. Two
+  singers still start as two parts. Without a confirm step the same holds: a
+  staff with two voices whose label names an instrument stays one part.
 - **One instrument on several staves** (WP61). A run of joined staves becomes
   one part (`StaffChoice.keyboard_group`), named after its top staff. Staves the
   user left apart are not grouped by their brace. The survey pre-fills two
