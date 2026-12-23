@@ -11,6 +11,7 @@ import threading
 
 import pypdfium2
 from PIL import Image
+from pypdfium2.raw import FPDF_PAGEOBJ_IMAGE
 
 from app.core.config import AppSettings
 from app.domain.jobs.uploads import PdfPageTooLargeError, PdfUnreadableError
@@ -18,6 +19,11 @@ from app.domain.score.provenance import FIRST_PAGE_NUMBER
 from app.domain.sheet.page_images import PageImage
 
 POINTS_PER_INCH = 72
+# Full-size rendering follows the scan's resolution up to these limits; more only adds cost.
+MAXIMUM_SCAN_RENDER_DPI = 400
+MAXIMUM_SCAN_RENDER_SIDE_PIXELS = 6000
+# An image narrower than this share of its page is a stamp or logo, not the scan.
+SCAN_IMAGE_MINIMUM_WIDTH_SHARE = 0.5
 # Gray values below this count as ink; lighter pixels (paper, scanner noise) as margin.
 INK_THRESHOLD = 200
 INK_PIXEL = 255
@@ -49,6 +55,9 @@ def count_pdf_pages(*, pdf_bytes: bytes, settings: AppSettings) -> int:
 def page_images_from_pdf(*, pdf_bytes: bytes, settings: AppSettings) -> list[PageImage]:
     """Render every page of the PDF in grayscale at `settings.page_render_dpi`, margins cropped.
 
+    With `settings.transcription_full_size_images`, a scanned page is rendered at the scan's own
+    resolution where that is higher.
+
     Each page is cropped and encoded right after it is rendered, so only one full-size bitmap
     is in memory at a time.
 
@@ -56,15 +65,19 @@ def page_images_from_pdf(*, pdf_bytes: bytes, settings: AppSettings) -> list[Pag
         PdfUnreadableError: The bytes are not a PDF that PDFium can open, or it has no pages.
         PdfPageTooLargeError: A page is larger than `settings.max_page_side_inches`.
     """
-    render_scale = settings.page_render_dpi / POINTS_PER_INCH
     page_images: list[PageImage] = []
     with _PDFIUM_LOCK:
         document = _open_pdf_with_pages(pdf_bytes)
         try:
             _check_page_sizes(document=document, max_page_side_inches=settings.max_page_side_inches)
             for page_index in range(len(document)):
+                render_dpi = _render_dpi(
+                    document=document, page_index=page_index, settings=settings
+                )
                 rendered_page = _render_page_in_grayscale(
-                    document=document, page_index=page_index, render_scale=render_scale
+                    document=document,
+                    page_index=page_index,
+                    render_scale=render_dpi / POINTS_PER_INCH,
                 )
                 page_image = _page_image_from_rendered_page(
                     page_number=page_index + FIRST_PAGE_NUMBER, rendered_page=rendered_page
@@ -125,6 +138,37 @@ def _check_page_sizes(*, document: pypdfium2.PdfDocument, max_page_side_inches: 
                 f"Page {page_number} is larger than {max_page_side_inches:g} inches on one side."
             )
             raise PdfPageTooLargeError(message=message)
+
+
+def _render_dpi(
+    *, document: pypdfium2.PdfDocument, page_index: int, settings: AppSettings
+) -> float:
+    """The resolution to render the page at `page_index` (counted from 0) with."""
+    if not settings.transcription_full_size_images:
+        return settings.page_render_dpi
+    page = document[page_index]
+    try:
+        width_points, height_points = page.get_size()
+        scan_dpi = max(
+            (
+                image.get_metadata().horizontal_dpi
+                for image in page.get_objects(filter=[FPDF_PAGEOBJ_IMAGE])
+                if isinstance(image, pypdfium2.PdfImage)
+                and _width_of(image) >= SCAN_IMAGE_MINIMUM_WIDTH_SHARE * width_points
+            ),
+            default=0.0,
+        )
+    finally:
+        page.close()
+    longest_side_inches = max(width_points, height_points) / POINTS_PER_INCH
+    limit_dpi = min(MAXIMUM_SCAN_RENDER_DPI, MAXIMUM_SCAN_RENDER_SIDE_PIXELS / longest_side_inches)
+    return max(settings.page_render_dpi, min(scan_dpi, limit_dpi))
+
+
+def _width_of(image: pypdfium2.PdfImage) -> float:
+    """How wide the image is drawn on its page, in points."""
+    left, _, right, _ = image.get_bounds()
+    return right - left
 
 
 def _render_page_in_grayscale(

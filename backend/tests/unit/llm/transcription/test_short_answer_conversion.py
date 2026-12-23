@@ -7,7 +7,7 @@ import pytest
 
 from app.domain.score.duration import NoteValue
 from app.llm.call_provenance import LlmCallProvenance
-from app.llm.client import LlmProvider, PromptVersion
+from app.llm.client import ImageDetail, LlmProvider, PromptVersion
 from app.llm.errors import InvalidLlmOutputError
 from app.llm.transcription.output_schema import NoteOutput, RestOutput
 from app.llm.transcription.short_answer_conversion import voiced_output_from_short_answer
@@ -229,3 +229,32 @@ def test_an_unsure_chord_is_unsure_in_every_note() -> None:
 
 def test_the_short_schema_meets_openai_strict_mode_rules() -> None:
     assert strict_mode_problems(schema=dict(short_page_json_schema())) == []
+
+
+@pytest.mark.parametrize("short_answers", [True, False])
+def test_the_ledger_line_rule_and_full_size_image_are_asked_for_when_switched_on(
+    *,
+    short_answers: bool,
+) -> None:
+    plain_request = page_request(page_layout=None)
+    settings = replace(
+        plain_request.settings,
+        short_answers=short_answers,
+        ledger_line_rule=True,
+        full_size_images=True,
+    )
+
+    request = voiced_llm_request_for_page(page_request=replace(plain_request, settings=settings))
+
+    assert request.prompt_version.endswith("+ledger-lines-v1+full-size")
+    assert request.page_image.detail is ImageDetail.ORIGINAL
+    rule_start = request.instructions.index("## Notes above and below the staff")
+    if short_answers:
+        assert rule_start < request.instructions.index("## How to write the answer")
+
+
+def test_neither_the_rule_nor_the_full_size_image_is_asked_for_by_default() -> None:
+    request = voiced_llm_request_for_page(page_request=page_request(page_layout=None))
+
+    assert "## Notes above and below the staff" not in request.instructions
+    assert request.page_image.detail is ImageDetail.HIGH

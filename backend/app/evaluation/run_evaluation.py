@@ -209,11 +209,11 @@ async def run_evaluation(
 
 def _prompt_version_of_run(settings: AppSettings) -> PromptVersion:
     """Name every prompt a page was read with."""
-    short_answers = settings.transcription_short_answers
+    transcription_settings = transcription_settings_from_app_settings(settings=settings)
     version = (
-        prompt_version_with_marks(reading_choice=None, short_answers=short_answers)
+        prompt_version_with_marks(reading_choice=None, settings=transcription_settings)
         if settings.transcription_read_marks
-        else voiced_prompt_version(reading_choice=None, short_answers=short_answers)
+        else voiced_prompt_version(reading_choice=None, settings=transcription_settings)
     )
     if settings.transcription_read_by_system:
         version = PromptVersion(f"{version}+by-system")

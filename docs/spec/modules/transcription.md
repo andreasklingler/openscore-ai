@@ -252,6 +252,24 @@ the other format, also when the job was first read with the other one.
 The answer is stored as the AI gave it and converted again on reuse. A new reading uses the
 format that is set; a page retry also finds answers stored in the other one.
 
+### Notes above and below the staff, and full-size images
+
+Two switches make low and high notes read better. Both are off in the code and on in
+`.env.example`.
+
+- `OPENSCORE_TRANSCRIPTION_LEDGER_LINE_RULE` adds the prompt `transcription/ledger-lines-v1`:
+  count the short lines of a note outside the staff instead of judging its distance.
+- `OPENSCORE_TRANSCRIPTION_FULL_SIZE_IMAGES` renders a scanned page at the scan's own
+  resolution (at most 400 DPI and 6000 pixels a side, never below
+  `OPENSCORE_PAGE_RENDER_DPI`) and sends the image of the notes call with detail `original`,
+  so the provider does not shrink it. The model must accept that detail.
+
+Both are part of the recorded prompt version, so stored readings made without them are not
+reused. In one test on three pages of one piece, 41 doubtful notes outside the staff were right
+12 times as stored, 20 read again unchanged, 21 with the rule and 35 with the rule and full-size
+images (judged by Claude). Notes inside the staff did not get better. The full-size read cost
+about 17 instead of 14 US cents a page.
+
 ### Reading one system at a time
 
 With `OPENSCORE_TRANSCRIPTION_READ_BY_SYSTEM=true` (off by default) the notes of a page with

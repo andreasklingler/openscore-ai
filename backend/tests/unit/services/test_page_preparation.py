@@ -122,3 +122,25 @@ def test_the_page_size_limit_follows_its_setting() -> None:
     page_count = count_pdf_pages(pdf_bytes=pdf_with_an_oversized_page(), settings=generous_settings)
 
     assert page_count == 1
+
+
+@pytest.mark.parametrize(
+    ("full_size", "scan_dpi", "rendered_width"),
+    [
+        # Off: the configured 100 DPI, so a 300 DPI scan comes out at a third of its size.
+        (False, 300, 133),
+        # On: the scan's own resolution where it is higher.
+        (True, 300, 400),
+        # On, but the scan is coarser than the configured resolution: never rendered smaller.
+        (True, 50, 800),
+    ],
+)
+def test_full_size_images_follow_the_resolution_of_the_scan(
+    *, full_size: bool, scan_dpi: int, rendered_width: int
+) -> None:
+    settings = AppSettings(page_render_dpi=SAMPLE_PDF_DPI, transcription_full_size_images=full_size)
+    pdf_bytes = pdf_from_pages(pages=[page_with_ink_box()], dpi=scan_dpi)
+
+    (page_image,) = page_images_from_pdf(pdf_bytes=pdf_bytes, settings=settings)
+
+    assert page_image.width_pixels == pytest.approx(rendered_width, abs=2)
