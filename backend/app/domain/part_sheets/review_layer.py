@@ -1,0 +1,268 @@
+"""The review layer that turns differences between score and part sheets into issues.
+
+The score's reading stays unless the user takes the sheet's: a suggested fix holds a copy of
+what the sheet says, so it still applies after the sheet is read again or removed.
+"""
+
+from dataclasses import dataclass
+from itertools import count, groupby
+from typing import assert_never
+
+from app.domain.part_sheets.comparison import PartComparison, source_disagreements_from_scores
+from app.domain.part_sheets.disagreements import DisagreementKind, SourceDisagreement
+from app.domain.review.edits import InsertEvent, RemoveEvent, ReplaceEvent
+from app.domain.review.issue_id import issue_id_for_element
+from app.domain.review.issues import IssueLevel, ReviewIssue, SuggestedFix
+from app.domain.review.rule_checks.descriptions import describe_reading
+from app.domain.score.element_id import ElementId, element_id_from_text
+from app.domain.score.events import notes_and_rests_of_event
+from app.domain.score.score import Score
+from app.domain.score.score_position import MEASURE_START, ScorePosition
+from app.domain.score.views.timed_events import timed_events
+
+NOTE_CHECK_NAME = "part_sheet_note"
+BAR_CHECK_NAME = "part_sheet_bar"
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ConfirmedPartSheet:
+    """A read part sheet the user matched to a part.
+
+    Attributes:
+        source_number: The sheet's number within the job.
+        name: What to call the sheet in messages: its file name.
+        part_id: The part of the score it is.
+        sheet_score: What was read from it.
+    """
+
+    source_number: int
+    name: str
+    part_id: ElementId
+    sheet_score: Score
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _Place:
+    """Where to show an issue."""
+
+    page_number: int
+    position: ScorePosition
+
+
+class PartSheetComparisonLayer:
+    """Raises an issue wherever a part sheet and the score differ."""
+
+    def __init__(self, *, sheets: tuple[ConfirmedPartSheet, ...]) -> None:
+        """Compare with these sheets."""
+        self._sheets = sheets
+
+    @property
+    def name(self) -> str:
+        """The layer's name."""
+        return "part_sheets"
+
+    async def run(self, score: Score) -> tuple[ReviewIssue, ...]:
+        """The issues of every sheet, in no particular order."""
+        return tuple(
+            issue for sheet in self._sheets for issue in _issues_of_sheet(score=score, sheet=sheet)
+        )
+
+
+def _issues_of_sheet(*, score: Score, sheet: ConfirmedPartSheet) -> list[ReviewIssue]:
+    comparison = PartComparison(
+        score=score,
+        part_id=sheet.part_id,
+        sheet_score=sheet.sheet_score,
+        sheet_source_number=sheet.source_number,
+    )
+    disagreements = source_disagreements_from_scores(comparison)
+    builder = _IssueBuilder(score=score, sheet=sheet)
+    issues: list[ReviewIssue] = []
+    # Several notes missed in a row are one issue, so they are inserted in their order.
+    for _, run in groupby(disagreements, key=_run_key):
+        issues.append(builder.issue(tuple(run)))
+    return issues
+
+
+def _run_key(disagreement: SourceDisagreement) -> tuple[object, ...]:
+    if disagreement.kind is DisagreementKind.EVENT_MISSING_IN_SCORE:
+        return (disagreement.kind, disagreement.measure_id, disagreement.previous_element_id)
+    return (disagreement.kind, disagreement.score_element_id, disagreement.sheet_element_id)
+
+
+class _IssueBuilder:
+    def __init__(self, *, score: Score, sheet: ConfirmedPartSheet) -> None:
+        self._sheet = sheet
+        self._places = _places(score=score, part_id=sheet.part_id)
+        self._used_ids = _element_ids_of_part(score=score, part_id=sheet.part_id)
+
+    def issue(self, run: tuple[SourceDisagreement, ...]) -> ReviewIssue:
+        """The issue of one difference, or of notes missed in a row."""
+        first = run[0]
+        match first.kind:
+            case DisagreementKind.DIFFERENT_EVENT:
+                return self._different_event(first)
+            case DisagreementKind.EVENT_MISSING_IN_SHEET:
+                return self._note_too_many(first)
+            case DisagreementKind.EVENT_MISSING_IN_SCORE:
+                return self._missed_notes(run)
+            case DisagreementKind.MEASURE_MISSING_IN_SCORE:
+                message = f"Part sheet '{self._sheet.name}' has one or more bars after this one."
+                return self._bar_issue(disagreement=first, message=message)
+            case DisagreementKind.MEASURE_MISSING_IN_SHEET:
+                message = f"Part sheet '{self._sheet.name}' lacks this bar or some bars from here."
+                return self._bar_issue(disagreement=first, message=message)
+            case _:
+                assert_never(first.kind)
+
+    def _different_event(self, disagreement: SourceDisagreement) -> ReviewIssue:
+        reading = disagreement.sheet_reading
+        fix = None
+        message = f"Part sheet '{self._sheet.name}' says something else here."
+        if reading is not None:
+            described = describe_reading(reading)
+            message = f"Part sheet '{self._sheet.name}' has {described} here."
+            edit = ReplaceEvent(element_id=disagreement.score_element_id, replacement=reading)
+            fix = SuggestedFix(description=f"Change to {described}", edits=(edit,))
+        return self._note_issue(disagreement=disagreement, message=message, fix=fix)
+
+    def _note_too_many(self, disagreement: SourceDisagreement) -> ReviewIssue:
+        fix = None
+        if disagreement.score_reading is not None:
+            edit = RemoveEvent(element_id=disagreement.score_element_id)
+            described = describe_reading(disagreement.score_reading)
+            fix = SuggestedFix(description=f"Remove the {described}", edits=(edit,))
+        message = f"Part sheet '{self._sheet.name}' does not have this."
+        return self._note_issue(disagreement=disagreement, message=message, fix=fix)
+
+    def _missed_notes(self, run: tuple[SourceDisagreement, ...]) -> ReviewIssue:
+        first = run[0]
+        readings = [item.sheet_reading for item in run if item.sheet_reading is not None]
+        described = ", ".join(describe_reading(reading) for reading in readings)
+        fix = None
+        message = f"Part sheet '{self._sheet.name}' has more notes here."
+        if len(readings) == len(run):
+            message = f"Part sheet '{self._sheet.name}' also has {described} here."
+            fix = SuggestedFix(description=f"Add {described}", edits=self._insert_edits(run))
+        target_id = first.previous_element_id or first.measure_id
+        level = IssueLevel.MEASURE if first.previous_element_id is None else IssueLevel.ELEMENT
+        place = self._places[target_id]
+        return ReviewIssue(
+            issue_id=issue_id_for_element(
+                check_name=NOTE_CHECK_NAME,
+                target_id=target_id,
+                finding_key=f"s{first.sheet_source_number}-missing",
+            ),
+            check_name=NOTE_CHECK_NAME,
+            level=level,
+            target_id=target_id,
+            page_number=place.page_number,
+            position=place.position,
+            message=message,
+            suggested_action=fix,
+        )
+
+    def _insert_edits(self, run: tuple[SourceDisagreement, ...]) -> tuple[InsertEvent, ...]:
+        edits: list[InsertEvent] = []
+        previous_element_id = run[0].previous_element_id
+        for disagreement in run:
+            if disagreement.sheet_reading is None:
+                continue
+            event_id = self._unused_event_id(disagreement)
+            edits.append(
+                InsertEvent(
+                    element_id=disagreement.measure_id,
+                    voice_number=disagreement.voice_number,
+                    event_id=event_id,
+                    previous_element_id=previous_element_id,
+                    content=disagreement.sheet_reading,
+                )
+            )
+            previous_element_id = event_id
+        return tuple(edits)
+
+    def _unused_event_id(self, disagreement: SourceDisagreement) -> ElementId:
+        stem = (
+            f"{disagreement.measure_id}-v{disagreement.voice_number}"
+            f"-s{disagreement.sheet_source_number}x"
+        )
+        for number in count(1):
+            candidate = element_id_from_text(f"{stem}{number}")
+            if candidate not in self._used_ids:
+                self._used_ids.add(candidate)
+                return candidate
+        message = "count() never ends"
+        raise AssertionError(message)
+
+    def _note_issue(
+        self, *, disagreement: SourceDisagreement, message: str, fix: SuggestedFix | None
+    ) -> ReviewIssue:
+        target_id = disagreement.score_element_id
+        place = self._places[target_id]
+        return ReviewIssue(
+            issue_id=issue_id_for_element(
+                check_name=NOTE_CHECK_NAME,
+                target_id=target_id,
+                finding_key=f"s{disagreement.sheet_source_number}",
+            ),
+            check_name=NOTE_CHECK_NAME,
+            level=IssueLevel.ELEMENT,
+            target_id=target_id,
+            page_number=place.page_number,
+            position=place.position,
+            message=message,
+            suggested_action=fix,
+        )
+
+    def _bar_issue(self, *, disagreement: SourceDisagreement, message: str) -> ReviewIssue:
+        target_id = disagreement.score_element_id
+        place = self._places[target_id]
+        kind = "after" if disagreement.kind is DisagreementKind.MEASURE_MISSING_IN_SCORE else "here"
+        return ReviewIssue(
+            issue_id=issue_id_for_element(
+                check_name=BAR_CHECK_NAME,
+                target_id=target_id,
+                finding_key=f"s{disagreement.sheet_source_number}-{kind}",
+            ),
+            check_name=BAR_CHECK_NAME,
+            level=IssueLevel.MEASURE,
+            target_id=target_id,
+            page_number=place.page_number,
+            position=place.position,
+            message=message,
+        )
+
+
+def _places(*, score: Score, part_id: ElementId) -> dict[ElementId, _Place]:
+    """Where each measure, note and rest of the part is."""
+    places: dict[ElementId, _Place] = {}
+    for part in score.parts:
+        if part.element_id != part_id:
+            continue
+        for measure in part.measures:
+            places[measure.element_id] = _Place(
+                page_number=measure.provenance.page_number,
+                position=ScorePosition(measure_index=measure.index, offset=MEASURE_START),
+            )
+        for voice_line in timed_events(part):
+            for timed_measure in voice_line.measures:
+                for timed_event in timed_measure.events:
+                    for element in notes_and_rests_of_event(timed_event.event):
+                        places[element.element_id] = _Place(
+                            page_number=element.provenance.page_number,
+                            position=timed_event.position,
+                        )
+    return places
+
+
+def _element_ids_of_part(*, score: Score, part_id: ElementId) -> set[ElementId]:
+    """Every note and rest id of the part, also of voices as read before a correction."""
+    return {
+        element.element_id
+        for part in score.parts
+        if part.element_id == part_id
+        for measure in part.measures
+        for voice in measure.voices
+        for event in (*voice.events, *(voice.events_as_read or ()))
+        for element in notes_and_rests_of_event(event)
+    }
