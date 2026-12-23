@@ -9,6 +9,7 @@ from app.api.jobs import JobResponse
 from app.api.review import ReviewStateResponse
 from app.core.config import AppSettings
 from app.domain.errors import ErrorCode
+from app.domain.jobs.content_hash import ContentHash
 from app.domain.jobs.job import Job, JobState
 from app.domain.review.issues import ReviewIssue
 from app.domain.review.pre_correction import pre_correct_bars
@@ -16,7 +17,10 @@ from app.domain.review.rule_checks.rule_check_layer import RuleCheckLayer
 from app.domain.score.duration import NoteValue
 from app.domain.score.events import Note
 from app.domain.score.score import Score
+from app.imaging.page_analysis import AnalyzedPage
+from app.imaging.page_pixels import UnreadablePageImageError
 from app.main import create_app
+from app.services.page_analysis_cache import PageAnalysisCache
 from app.storage.score_version_repository import ScoreVersionRepository
 from tests.integration.api.stored_jobs import StoredJobs, read_error_code
 from tests.sample_scores import (
@@ -352,8 +356,11 @@ def test_restoring_what_was_read_is_not_corrected_or_flagged_again(
 
 
 def test_keeping_and_reading_the_review_again_check_the_score_only_once(
-    client: TestClient, stored_jobs: StoredJobs, monkeypatch: pytest.MonkeyPatch
+    app_settings: AppSettings, stored_jobs: StoredJobs, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    # The stored pages are no real images, and a check that cannot read one is not kept.
+    settings = app_settings.model_copy(update={"review_note_head_check_enabled": False})
+    client = TestClient(create_app(settings=settings))
     job = stored_jobs.create_job_ready_for_review(score=score_with_a_tie_into_a_rest())
     checked_scores: list[Score] = []
     run_rule_checks = RuleCheckLayer.run
@@ -370,3 +377,22 @@ def test_keeping_and_reading_the_review_again_check_the_score_only_once(
     client.get(f"{JOBS_URL}/{job.id}/review")
 
     assert len(checked_scores) == 1
+
+
+def test_a_check_that_could_not_read_a_page_is_not_kept(
+    client: TestClient, stored_jobs: StoredJobs, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    job = stored_jobs.create_job_ready_for_review(score=smallest_score())
+    read_hashes: list[ContentHash] = []
+
+    def unreadable_page(_cache: PageAnalysisCache, image_hash: ContentHash) -> AnalyzedPage:
+        read_hashes.append(image_hash)
+        message = "unreadable"
+        raise UnreadablePageImageError(message)
+
+    monkeypatch.setattr(PageAnalysisCache, "analyzed_page", unreadable_page)
+
+    client.get(f"{JOBS_URL}/{job.id}/review")
+    client.get(f"{JOBS_URL}/{job.id}/review")
+
+    assert len(read_hashes) == 2

@@ -141,6 +141,13 @@ class IssueDecision:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class _NoteHeadFindings:
+    issues: tuple[ReviewIssue, ...]
+    skipped_a_page: bool
+    """Whether a page image could not be read."""
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class _StoredReviewInput:
     """What a review state is built from, as loaded from the database."""
 
@@ -290,7 +297,7 @@ class ReviewService:
             JobStateConflictError: If the job is not `ready_for_review` or `retrying_page`.
         """
         stored_input = await anyio.to_thread.run_sync(self._load_review_input, job_id)
-        check = await self._checked(stored_input)
+        check = await self._kept_or_new_check(stored_input)
         return self._review_state(
             stored_input=stored_input,
             check=check,
@@ -335,7 +342,7 @@ class ReviewService:
             seen_score_version=issue_decision.seen_score_version,
             current_version=stored_input.current_version.version,
         )
-        check = await self._checked(stored_input)
+        check = await self._kept_or_new_check(stored_input)
         open_issues = _undecided_issues(check=check, stored_input=stored_input)
         issue = open_issue_with_id(
             open_issues=open_issues, issue_id=issue_decision.decision.issue_id
@@ -445,7 +452,7 @@ class ReviewService:
         score = score_with_sheet_words(score=corrected_score, sheets=part_sheets)
         return musicxml_from_score(score)
 
-    async def _checked(self, stored_input: _StoredReviewInput) -> CheckResult:
+    async def _kept_or_new_check(self, stored_input: _StoredReviewInput) -> CheckResult:
         """The job's kept check if nothing it reads changed, else a new one, which is kept."""
         job_id = stored_input.job.id
         inputs = _check_inputs(stored_input)
@@ -453,7 +460,9 @@ class ReviewService:
         if kept_result is not None:
             return kept_result
         result = await self._run_checks(inputs)
-        self._check_cache.keep_result(job_id=job_id, inputs=inputs, result=result)
+        # A page image that could not be read may be readable next time, so ask again then.
+        if not result.skipped_a_page:
+            self._check_cache.keep_result(job_id=job_id, inputs=inputs, result=result)
         return result
 
     async def _run_checks(self, inputs: CheckInputs) -> CheckResult:
@@ -470,7 +479,7 @@ class ReviewService:
             page_layouts=inputs.page_layouts,
         )
         rule_check_issues = await rule_check_layer.run(score)
-        note_head_issues = await self._note_head_issues(
+        note_heads = await self._check_note_heads(
             score=score, page_image_hashes=inputs.page_image_hashes
         )
         part_sheet_layer = PartSheetComparisonLayer(sheets=inputs.part_sheets)
@@ -482,7 +491,7 @@ class ReviewService:
         )
         found_issues = resolved_issues(
             issues=without_confirmed_doubts(
-                issues=(*rule_check_issues, *note_head_issues, *part_sheet_issues), score=score
+                issues=(*rule_check_issues, *note_heads.issues, *part_sheet_issues), score=score
             ),
             resolutions=inputs.resolutions,
             corrections=corrections,
@@ -491,7 +500,9 @@ class ReviewService:
             issues=(*page_issues, *corrections.issues, *found_issues),
             decided_issue_ids=frozenset(),
         )
-        return CheckResult(corrections=corrections, issues=issues)
+        return CheckResult(
+            corrections=corrections, issues=issues, skipped_a_page=note_heads.skipped_a_page
+        )
 
     def _review_state(
         self,
@@ -529,18 +540,21 @@ class ReviewService:
         )
         return issues_within_case_limit(issues=issues, limit=limit)
 
-    async def _note_head_issues(
+    async def _check_note_heads(
         self, *, score: Score, page_image_hashes: Mapping[int, ContentHash]
-    ) -> tuple[ReviewIssue, ...]:
+    ) -> _NoteHeadFindings:
         """Measure the note heads on the page images, unless the check is switched off."""
         note_head_check_settings = self._check_settings.note_head_check
         if note_head_check_settings is None:
-            return ()
+            return _NoteHeadFindings(issues=(), skipped_a_page=False)
         analyzed_pages = await anyio.to_thread.run_sync(self._analyzed_pages, page_image_hashes)
         note_head_layer = NoteHeadPositionLayer(
             settings=note_head_check_settings, pages=analyzed_pages
         )
-        return await note_head_layer.run(score)
+        return _NoteHeadFindings(
+            issues=await note_head_layer.run(score),
+            skipped_a_page=len(analyzed_pages) < len(page_image_hashes),
+        )
 
     def _analyzed_pages(
         self, page_image_hashes: Mapping[int, ContentHash]

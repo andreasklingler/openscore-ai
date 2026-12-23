@@ -133,8 +133,9 @@ and the frontend types are generated from the OpenAPI schema
   user was looking at) and optionally `fix_index` (1 or more for one of the
   other fixes). The decision stores the edits applied, not the index, so a
   replay after a page retry cannot pick a different fix.
-- The service re-runs the checks on that version and looks the issue up. The
-  fix always comes from the server's issue, never from the browser.
+- The service looks the issue up in the check of that version, running the
+  checks only if the kept check is out of date. The fix always comes from the
+  server's issue, never from the browser.
 
 | Situation | Error code | HTTP |
 |---|---|---|
@@ -170,7 +171,7 @@ sequenceDiagram
 
     Screen->>Service: decision, score version
     Service->>Storage: load score and decisions
-    Service->>Domain: run checks, find the issue
+    Service->>Domain: find the issue in the kept or a new check
     alt accept
         Service->>Domain: apply_suggested_fix
         Domain-->>Service: new Score

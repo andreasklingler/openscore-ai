@@ -47,6 +47,8 @@ class CheckResult:
     corrections: AutomaticCorrections
     issues: tuple[ReviewIssue, ...]
     """Every issue in review order, the decided ones included."""
+    skipped_a_page: bool = False
+    """Whether a page could not be checked; such a result is not worth keeping."""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -58,7 +60,8 @@ class _Entry:
 class ReviewCheckCache:
     """The last check of each of the most recently reviewed jobs.
 
-    Not thread-safe: use it from the event loop only.
+    Not thread-safe: use it from the event loop only. A deleted job's entry stays in memory until
+    newer ones push it out.
     """
 
     def __init__(self, *, capacity: int = DEFAULT_CACHED_JOB_COUNT) -> None:
