@@ -17,7 +17,7 @@ from app.domain.score.directions import (
     RehearsalMark,
     WordsMark,
 )
-from app.domain.score.duration import Duration
+from app.domain.score.duration import Duration, TupletRatio
 from app.domain.score.element_id import element_id_from_text
 from app.domain.score.events import Chord, Event, Note, Rest
 from app.domain.score.measure import Measure, Voice
@@ -58,6 +58,7 @@ from app.storage.stored_score import (
     StoredSpanner,
     StoredStaffClef,
     StoredTimeSignature,
+    StoredTupletRatio,
     StoredUnpairedSpannerEnd,
     StoredVoice,
     StoredVoiceLineType,
@@ -220,7 +221,12 @@ def _stored_pitch_from_pitch(pitch: Pitch) -> StoredPitch:
 
 def stored_duration_from_duration(duration: Duration) -> StoredDuration:
     """Convert a duration to its stored model."""
-    return StoredDuration(note_value=duration.note_value, dots=duration.dots)
+    stored_tuplet = None
+    if duration.tuplet is not None:
+        stored_tuplet = StoredTupletRatio(
+            actual_notes=duration.tuplet.actual_notes, normal_notes=duration.tuplet.normal_notes
+        )
+    return StoredDuration(note_value=duration.note_value, dots=duration.dots, tuplet=stored_tuplet)
 
 
 def _stored_provenance_from_provenance(provenance: Provenance) -> StoredProvenance:
@@ -438,7 +444,13 @@ def _pitch_from_stored_pitch(stored_pitch: StoredPitch) -> Pitch:
 
 def duration_from_stored_duration(stored_duration: StoredDuration) -> Duration:
     """Convert a stored duration back, checking its invariants."""
-    return Duration(note_value=stored_duration.note_value, dots=stored_duration.dots)
+    tuplet = None
+    if stored_duration.tuplet is not None:
+        tuplet = TupletRatio(
+            actual_notes=stored_duration.tuplet.actual_notes,
+            normal_notes=stored_duration.tuplet.normal_notes,
+        )
+    return Duration(note_value=stored_duration.note_value, dots=stored_duration.dots, tuplet=tuplet)
 
 
 def _provenance_from_stored_provenance(stored_provenance: StoredProvenance) -> Provenance:

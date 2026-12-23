@@ -79,11 +79,19 @@ class StoredPitch(StoredModel):
     octave: int
 
 
+class StoredTupletRatio(StoredModel):
+    """A stored `TupletRatio`."""
+
+    actual_notes: int
+    normal_notes: int
+
+
 class StoredDuration(StoredModel):
     """A stored `Duration`."""
 
     note_value: NoteValue
     dots: int
+    tuplet: StoredTupletRatio | None = Field(default=None, exclude_if=_is_none)
 
 
 class StoredBoundingBox(StoredModel):

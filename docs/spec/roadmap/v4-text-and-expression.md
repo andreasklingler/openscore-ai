@@ -22,7 +22,7 @@ rests moved to v1).
 | Dynamics (p, mf, f, sf, fp), expression words ("Marcato") and clef changes inside a measure | `Measure.directions`, each placed by offset and staff number (already planned) |
 | Hairpins and slurs | spanners: proposal `Part.spanners`, each with a kind, a start element id and an end element id, so it can cross bar lines, systems and pages |
 | Rehearsal marks | a direction kind with its text ("E") |
-| Tuplets | a `Tuplet` event grouping notes (design decision already noted in the score model) |
+| Tuplets | `Duration.tuplet`, a ratio on each note and rest (see the score model) |
 | Repeats and endings | barline fields on `Measure`; a view expands them for MIDI |
 | Multi-measure rests | moved to v1 (Andreas, 2026-12-21, after the first test sheets): read as one measure with its number, expanded by page conversion into full-measure rests (see [transcription](../modules/transcription.md)). The score keeps no mark of the grouping yet; v5 alignment can add one if it needs the rests as anchors |
 
