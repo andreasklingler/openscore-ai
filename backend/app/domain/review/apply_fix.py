@@ -7,10 +7,12 @@ the old version stays as it was.
 
 from collections.abc import Iterator
 from dataclasses import replace
+from itertools import chain
 from typing import assert_never
 
 from app.domain.review.edits import (
     AppendRest,
+    InsertEvent,
     RemoveEvent,
     RemoveTie,
     ReplaceEvent,
@@ -95,6 +97,10 @@ def apply_score_edit(*, score: Score, edit: ScoreEdit) -> Score:
         case RemoveEvent():
             _find_note_or_rest(score=score, element_id=edit.element_id)
             return _score_without_event(score=score, element_id=edit.element_id)
+        case InsertEvent():
+            old_measure = _find_measure(score=score, element_id=edit.element_id)
+            new_measure = _measure_with_event_inserted(score=score, measure=old_measure, edit=edit)
+            return _score_with_measure_replaced(score=score, new_measure=new_measure)
         case RestoreReadEvents():
             old_measure = _find_measure(score=score, element_id=edit.element_id)
             new_measure = _measure_with_read_events(measure=old_measure, edit=edit)
@@ -201,28 +207,116 @@ def _measure_with_printed_clef_set(*, measure: Measure, edit: SetPrintedClef) ->
 
 def _measure_with_rest_appended(*, score: Score, measure: Measure, edit: AppendRest) -> Measure:
     """The new rest has no place on the page of its own, so it takes the measure's."""
-    if any(
-        element.element_id == edit.rest_id
-        for event in _all_events(score)
-        for element in notes_and_rests_of_event(event)
-    ):
-        message = f"the score already has an element with id {edit.rest_id!r}"
-        raise StaleEditError(message)
+    _require_unused_id(score=score, element_id=edit.rest_id)
     rest = Rest(
         element_id=edit.rest_id,
         duration=edit.duration,
         provenance=_confirmed_provenance(measure.provenance),
     )
-    if edit.voice_number not in [voice.voice_number for voice in measure.voices]:
-        message = f"measure {measure.element_id!r} has no voice {edit.voice_number}"
+    voice = _voice_of_measure(measure=measure, voice_number=edit.voice_number)
+    return _measure_with_voice(measure=measure, voice=replace(voice, events=(*voice.events, rest)))
+
+
+def _measure_with_event_inserted(*, score: Score, measure: Measure, edit: InsertEvent) -> Measure:
+    """Put the new event after the named one, also in the voice as read before correction."""
+    _require_unused_id(score=score, element_id=edit.event_id)
+    voice = _voice_of_measure(measure=measure, voice_number=edit.voice_number)
+    event = _inserted_element(measure=measure, edit=edit)
+    position = _position_after(events=voice.events, element_id=edit.previous_element_id)
+    if position is None:
+        message = f"voice {edit.voice_number} has no event {edit.previous_element_id!r}"
         raise StaleEditError(message)
-    new_voices = tuple(
-        replace(voice, events=(*voice.events, rest))
-        if voice.voice_number == edit.voice_number
-        else voice
+    new_voice = replace(voice, events=(*voice.events[:position], event, *voice.events[position:]))
+    if voice.events_as_read is not None:
+        new_events_as_read = _events_as_read_with_insertion(
+            voice=voice, event=event, events_before=voice.events[:position]
+        )
+        new_voice = replace(new_voice, events_as_read=new_events_as_read)
+    return _measure_with_voice(measure=measure, voice=new_voice)
+
+
+def _events_as_read_with_insertion(
+    *, voice: Voice, event: Event, events_before: tuple[Event, ...]
+) -> tuple[Event, ...]:
+    """The voice as read with the new event too, so undoing a correction keeps it.
+
+    It follows the closest event before it that was also read: a correction may have added
+    the events in between.
+    """
+    events_as_read = voice.events_as_read or ()
+    position = 0
+    for previous in reversed(events_before):
+        previous_id = notes_and_rests_of_event(previous)[0].element_id
+        found = _position_after(events=events_as_read, element_id=previous_id)
+        if found is not None:
+            position = found
+            break
+    return (*events_as_read[:position], event, *events_as_read[position:])
+
+
+def _require_unused_id(*, score: Score, element_id: ElementId) -> None:
+    """Check the id also against what was read before a correction, which can be restored."""
+    events_as_read = (
+        event
+        for measure in _all_measures(score)
         for voice in measure.voices
+        for event in voice.events_as_read or ()
+    )
+    if any(
+        element.element_id == element_id
+        for event in chain(_all_events(score), events_as_read)
+        for element in notes_and_rests_of_event(event)
+    ):
+        message = f"the score already has an element with id {element_id!r}"
+        raise StaleEditError(message)
+
+
+def _voice_of_measure(*, measure: Measure, voice_number: int) -> Voice:
+    for voice in measure.voices:
+        if voice.voice_number == voice_number:
+            return voice
+    message = f"measure {measure.element_id!r} has no voice {voice_number}"
+    raise StaleEditError(message)
+
+
+def _measure_with_voice(*, measure: Measure, voice: Voice) -> Measure:
+    """The measure with `voice` in place of the voice of the same number."""
+    new_voices = tuple(
+        voice if old.voice_number == voice.voice_number else old for old in measure.voices
     )
     return replace(measure, voices=new_voices)
+
+
+def _inserted_element(*, measure: Measure, edit: InsertEvent) -> Note | Rest:
+    provenance = _confirmed_provenance(measure.provenance)
+    match edit.content:
+        case NoteReading():
+            return Note(
+                element_id=edit.event_id,
+                pitch=edit.content.pitch,
+                duration=edit.content.duration,
+                tied_to_next=edit.content.tied_to_next,
+                provenance=provenance,
+            )
+        case RestReading():
+            return Rest(
+                element_id=edit.event_id,
+                duration=edit.content.duration,
+                is_full_measure=edit.content.is_full_measure,
+                provenance=provenance,
+            )
+        case _:
+            assert_never(edit.content)
+
+
+def _position_after(*, events: tuple[Event, ...], element_id: ElementId | None) -> int | None:
+    """The index behind the event holding `element_id`; 0 for none, None if it is not there."""
+    if element_id is None:
+        return 0
+    for index, event in enumerate(events):
+        if element_id in [element.element_id for element in notes_and_rests_of_event(event)]:
+            return index + 1
+    return None
 
 
 def _measure_with_read_events(*, measure: Measure, edit: RestoreReadEvents) -> Measure:
