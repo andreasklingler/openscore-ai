@@ -1,7 +1,7 @@
 import pytest
 
 from app.domain.score.pitch import Pitch, Step
-from app.domain.score.transposition import Transposition, concert_pitch
+from app.domain.score.transposition import Transposition, concert_pitch, fifths_shift
 from app.domain.validation import InvalidDomainValueError
 
 B_FLAT_DOWN = Transposition(diatonic_steps=-1, semitones=-2)
@@ -65,3 +65,13 @@ def test_only_perfect_major_and_minor_intervals_up_to_two_octaves_are_accepted(
 ) -> None:
     with pytest.raises(InvalidDomainValueError):
         Transposition(diatonic_steps=diatonic_steps, semitones=semitones)
+
+
+@pytest.mark.parametrize(
+    ("transposition", "shift"),
+    [(B_FLAT_DOWN, -2), (HORN_IN_F, -1), (OCTAVE_UP, 0), (MINOR_THIRD_UP, -3)],
+)
+def test_a_transposition_moves_the_key_along_the_circle_of_fifths(
+    transposition: Transposition, shift: int
+) -> None:
+    assert fifths_shift(transposition) == shift
