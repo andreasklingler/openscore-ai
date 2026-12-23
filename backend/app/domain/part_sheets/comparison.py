@@ -34,6 +34,7 @@ from app.domain.score.pitch import Pitch
 from app.domain.score.provenance import (
     Provenance,
     ProvenanceOrigin,
+    bounding_box_around,
 )
 from app.domain.score.score import Part, Score
 
@@ -388,6 +389,7 @@ def _provenance_of(event: Event) -> Provenance:
         case Note() | Rest():
             return event.provenance
         case Chord():
-            return event.notes[0].provenance
+            box = bounding_box_around(tuple(note.provenance.bounding_box for note in event.notes))
+            return replace(event.notes[0].provenance, bounding_box=box)
         case _:
             assert_never(event)

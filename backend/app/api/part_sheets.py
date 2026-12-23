@@ -8,6 +8,7 @@ from fastapi import APIRouter, File, Response, UploadFile
 from pydantic import BaseModel, ConfigDict
 
 from app.api.jobs import BYTES_READ_PAST_THE_LIMIT
+from app.api.media_types import PNG_MEDIA_TYPE
 from app.domain.jobs.job import JobFailureReason, JobId
 from app.domain.jobs.part_sheet import PartSheet, PartSheetKey, PartSheetState
 from app.domain.score.element_id import ElementId
@@ -18,7 +19,6 @@ from app.services.part_sheet_service import (
     PartSheetUpload,
 )
 
-PNG_MEDIA_TYPE = "image/png"
 PART_SHEET_PAGE_IMAGE_PATH = (
     "/api/v1/jobs/{job_id}/part-sheets/{source_number}/pages/{page_number}/image"
 )

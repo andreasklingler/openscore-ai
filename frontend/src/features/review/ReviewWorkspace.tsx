@@ -154,26 +154,32 @@ export function ReviewWorkspace({ job, reviewState }: ReviewWorkspaceProps) {
         </section>
         <div className={styles.mainArea}>
           <div className={styles.panes}>
-            <ReviewPane
-              title="Uploaded sheet"
-              headerControls={
-                <PageButtons
-                  pageNumber={selection.shownPageNumber}
-                  pageCount={job.page_count ?? job.pages.length}
-                  onShowPage={selection.showPage}
-                />
+            <div
+              className={
+                selectedIssue?.part_sheet_place == null ? styles.pageColumn : styles.stackedPages
               }
             >
-              <PageImageView
-                imageUrl={pageImageUrl({ jobId: job.id, pageNumber: selection.shownPageNumber })}
-                imageDescription={`Page ${selection.shownPageNumber} of the uploaded sheet`}
-                pageNumber={selection.shownPageNumber}
-                highlight={pageHighlight}
-              />
-            </ReviewPane>
-            {selectedIssue?.part_sheet_place != null && (
-              <PartSheetPane jobId={job.id} place={selectedIssue.part_sheet_place} />
-            )}
+              <ReviewPane
+                title="Uploaded sheet"
+                headerControls={
+                  <PageButtons
+                    pageNumber={selection.shownPageNumber}
+                    pageCount={job.page_count ?? job.pages.length}
+                    onShowPage={selection.showPage}
+                  />
+                }
+              >
+                <PageImageView
+                  imageUrl={pageImageUrl({ jobId: job.id, pageNumber: selection.shownPageNumber })}
+                  imageDescription={`Page ${selection.shownPageNumber} of the uploaded sheet`}
+                  pageNumber={selection.shownPageNumber}
+                  highlight={pageHighlight}
+                />
+              </ReviewPane>
+              {selectedIssue?.part_sheet_place != null && (
+                <PartSheetPane jobId={job.id} place={selectedIssue.part_sheet_place} />
+              )}
+            </div>
             <ReviewPane title="Transcribed score">
               <RenderedScorePane
                 jobId={job.id}
