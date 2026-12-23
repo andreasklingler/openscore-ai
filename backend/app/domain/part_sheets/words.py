@@ -124,7 +124,8 @@ def _syllables(
         )
         for event in events
         for lyric in _lyrics_of_event(event)
-        if verses is None or lyric.verse_number in verses
+        if (verses is None or lyric.verse_number in verses)
+        and any(character.isalnum() for character in lyric.text)
     ]
     return tuple(sorted(syllables, key=lambda syllable: syllable.verse_number))
 
@@ -145,7 +146,10 @@ def _edits_taking_the_sheet_words(
     A note with no counterpart on the sheet loses its words of these verses. No edits when a
     syllable of the sheet has no counterpart, because the fix would lose it.
     """
-    paired_sheet_events = tuple(pair.sheet_event for pair in bar.pairs)
+    # A sheet note opposite a rest of the score has no note to go on either.
+    paired_sheet_events = tuple(
+        pair.sheet_event for pair in bar.pairs if notes_of_event(pair.score_event)
+    )
     if len(_syllables(paired_sheet_events)) != len(_syllables(bar.sheet_events)):
         return ()
     pairs_by_score_event = {id(pair.score_event): pair for pair in bar.pairs}

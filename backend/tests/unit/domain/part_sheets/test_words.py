@@ -8,7 +8,7 @@ from app.domain.part_sheets.review_layer import (
 from app.domain.review.apply_fix import apply_suggested_fix
 from app.domain.review.issues import SuggestedFix
 from app.domain.score.element_id import ElementId
-from app.domain.score.events import notes_of_event
+from app.domain.score.events import Rest, notes_of_event
 from app.domain.score.lyrics import Lyric, Syllabic
 from app.domain.score.score import Score
 from app.storage.stored_score_edit import (
@@ -56,6 +56,19 @@ def with_a_syllable_added(*, score: Score, syllable: Lyric) -> Score:
     (note,) = notes_of_event(first_note)
     sung_note = replace(note, lyrics=(*note.lyrics, syllable))
     voice = replace(measure.voices[0], events=(sung_note, *other_events))
+    new_measure = replace(measure, voices=(voice,))
+    new_part = replace(part, measures=(new_measure, *part.measures[1:]))
+    return replace(score, parts=(new_part,))
+
+
+def with_a_rest_as_second_event(score: Score) -> Score:
+    """The score with a quarter rest in place of the second note of its first measure."""
+    part = score.parts[0]
+    measure = part.measures[0]
+    first, second, *others = measure.voices[0].events
+    (note,) = notes_of_event(second)
+    rest = Rest(element_id=note.element_id, duration=note.duration, provenance=note.provenance)
+    voice = replace(measure.voices[0], events=(first, rest, *others))
     new_measure = replace(measure, voices=(voice,))
     new_part = replace(part, measures=(new_measure, *part.measures[1:]))
     return replace(score, parts=(new_part,))
@@ -155,3 +168,19 @@ def test_a_difference_without_a_note_for_the_sheets_word_has_no_fix() -> None:
 
     (issue,) = [issue for issue in issues if issue.check_name == "part_sheet_words"]
     assert issue.suggested_action is None
+
+
+def test_a_difference_with_the_sheets_word_opposite_a_rest_has_no_fix() -> None:
+    score = with_a_rest_as_second_event(sung_score("e . wi"))
+    layer = PartSheetComparisonLayer(sheets=(sheet(sung_score("e ge wi")),))
+
+    issues = layer.find_issues(score)
+
+    (issue,) = [issue for issue in issues if issue.check_name == "part_sheet_words"]
+    assert issue.suggested_action is None
+
+
+def test_a_lone_punctuation_mark_is_no_word() -> None:
+    layer = PartSheetComparisonLayer(sheets=(sheet(sung_score("e .")),))
+
+    assert layer.find_issues(sung_score("e ,")) == ()
