@@ -21,10 +21,16 @@ export function PartSheetPanel({ jobId }: PartSheetPanelProps) {
   function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
     const pickedFile = event.target.files?.item(0)
     if (pickedFile) {
+      remove.reset()
       upload.mutate(pickedFile)
     }
     // Cleared so that picking the same file again uploads it again.
     event.target.value = ''
+  }
+
+  function removeSheet(sourceNumber: number) {
+    upload.reset()
+    remove.mutate(sourceNumber)
   }
 
   return (
@@ -34,7 +40,7 @@ export function PartSheetPanel({ jobId }: PartSheetPanelProps) {
         and reading each one costs money.
       </p>
       {partSheetsQuery.data !== undefined && (
-        <PartSheetList partSheets={partSheetsQuery.data} onRemove={remove.mutate} />
+        <PartSheetList partSheets={partSheetsQuery.data} onRemove={removeSheet} />
       )}
       <input
         ref={fileInputRef}

@@ -1,11 +1,16 @@
 from collections.abc import Iterator
+from uuid import UUID
 
 import pytest
 from fastapi.testclient import TestClient
 from httpx2 import Response
 
 from app.core.config import AppSettings
+from app.domain.jobs.job import JobId, JobState
 from app.main import create_app
+from app.services import part_sheet_service
+from app.storage.database import create_database_engine, create_session_factory
+from app.storage.job_repository import JobRepository
 from tests.sample_pdfs import pdf_with_ink_pages
 
 
@@ -64,3 +69,37 @@ def test_removing_a_part_sheet_removes_its_file(
     assert response.status_code == 204
     assert len(list(app_settings.data_directory.rglob("*.pdf"))) == file_count_with_sheet - 1
     assert client.get(f"/api/v1/jobs/{job_id}/part-sheets").json() == {"part_sheets": []}
+
+
+def set_job_state(*, app_settings: AppSettings, job_id: str, state: JobState) -> None:
+    with create_session_factory(create_database_engine(app_settings.database_url))() as session:
+        JobRepository(session=session).set_job_state(job_id=JobId(UUID(job_id)), state=state)
+        session.commit()
+
+
+def test_a_finished_job_takes_no_part_sheets(client: TestClient, app_settings: AppSettings) -> None:
+    job_id = upload_job(client)
+    set_job_state(app_settings=app_settings, job_id=job_id, state=JobState.REVIEWED)
+
+    response = upload_part_sheet(
+        client=client, job_id=job_id, content=pdf_with_ink_pages(page_count=2)
+    )
+
+    assert response.status_code == 409
+
+
+def test_a_job_takes_only_so_many_part_sheets(
+    client: TestClient, app_settings: AppSettings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(part_sheet_service, "MAXIMUM_PART_SHEETS_PER_JOB", 1)
+    job_id = upload_job(client)
+    upload_part_sheet(client=client, job_id=job_id, content=pdf_with_ink_pages(page_count=2))
+    file_count = len(list(app_settings.data_directory.rglob("*.pdf")))
+
+    response = upload_part_sheet(
+        client=client, job_id=job_id, content=pdf_with_ink_pages(page_count=3)
+    )
+
+    assert response.status_code == 422
+    assert len(client.get(f"/api/v1/jobs/{job_id}/part-sheets").json()["part_sheets"]) == 1
+    assert len(list(app_settings.data_directory.rglob("*.pdf"))) == file_count

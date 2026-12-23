@@ -21,6 +21,7 @@ from app.domain.jobs.part_sheet import (
 from app.domain.score.element_id import ElementId
 from app.domain.score.score import Score
 from app.domain.validation import InvalidDomainValueError
+from app.storage.job_deletion import JobFiles
 from app.storage.job_repository import Clock, utc_now
 from app.storage.stored_score import stored_score_from_json
 from app.storage.stored_score_conversion import score_from_stored_score, stored_score_from_score
@@ -145,8 +146,8 @@ class PartSheetRepository:
         self._session.flush()
         return _part_sheet_from_row(row)
 
-    def delete_part_sheet(self, key: PartSheetKey) -> None:
-        """Remove the part sheet and its page rows; files are the caller's business.
+    def delete_part_sheet(self, key: PartSheetKey) -> JobFiles:
+        """Remove the part sheet and its page rows, and return the files it used.
 
         Raises:
             PartSheetNotFoundError: If the job has no such part sheet.
@@ -168,9 +169,15 @@ class PartSheetRepository:
         if not is_locked:
             message = "This is not possible while the part sheet is being read."
             raise JobStateConflictError(message=message)
+        # Collected after the lock, so the worker cannot add a page image in between.
+        job_files = JobFiles(
+            pdf_hashes=frozenset({row.pdf_sha256}),
+            page_image_hashes=frozenset(self.list_page_image_hashes(key)),
+        )
         self._delete_page_rows(key)
         self._session.delete(row)
         self._session.flush()
+        return job_files
 
     def _delete_page_rows(self, key: PartSheetKey) -> None:
         delete_statement = delete(PartSheetPageRow).where(

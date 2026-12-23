@@ -8,17 +8,18 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.core.config import AppSettings
 from app.domain.jobs.ai_usage import ModelTokenUsage
 from app.domain.jobs.content_hash import content_hash_of_bytes
-from app.domain.jobs.job import UPLOAD_FILE_NAME_MAX_LENGTH, Job, JobId, JobPage
+from app.domain.jobs.job import Job, JobId, JobPage
 from app.services.unused_files import UnusedFilesContext, remove_unused_files
-from app.services.upload_checks import check_uploaded_pdf
+from app.services.upload_checks import (
+    FALLBACK_UPLOAD_FILE_NAME as FALLBACK_UPLOAD_FILE_NAME,
+)
+from app.services.upload_checks import check_uploaded_pdf, display_file_name
 from app.storage.ai_usage_repository import AiUsageRepository
 from app.storage.file_store import FileStore
 from app.storage.job_deletion import JobDeletionRepository
 from app.storage.job_repository import JobRepository, NewJob
 from app.storage.page_repository import PageRepository
 from app.storage.reading_choice_repository import ReadingChoiceRepository
-
-FALLBACK_UPLOAD_FILE_NAME = "upload.pdf"
 
 logger = logging.getLogger(__name__)
 
@@ -106,10 +107,10 @@ class JobService:
             job_files = JobDeletionRepository(session=session).delete_job(job_id)
             session.commit()
         logger.info("Job %s deleted", job_id)
-        unused = UnusedFilesContext(
+        context = UnusedFilesContext(
             session_factory=self._session_factory, file_store=self._file_store, job_id=job_id
         )
-        remove_unused_files(context=unused, job_files=job_files)
+        remove_unused_files(context=context, job_files=job_files)
 
     def get_job_with_pages(self, job_id: JobId) -> JobWithPages:
         """Return the job with its pages, or raise `JobNotFoundError`."""
@@ -141,18 +142,3 @@ class JobService:
                 )
                 jobs_with_pages.append(job_with_pages)
         return jobs_with_pages
-
-
-def display_file_name(raw_file_name: str | None) -> str:
-    """The upload's file name as shown to the user: without folders, and not too long.
-
-    Some browsers send a full Windows path (`C:` and folders); only the last part is kept. A
-    missing or empty name becomes `upload.pdf`.
-    """
-    if raw_file_name is None:
-        return FALLBACK_UPLOAD_FILE_NAME
-    name_without_folders = raw_file_name.replace("\\", "/").rsplit("/", maxsplit=1)[-1]
-    trimmed_name = name_without_folders.strip()
-    if trimmed_name == "":
-        return FALLBACK_UPLOAD_FILE_NAME
-    return trimmed_name[:UPLOAD_FILE_NAME_MAX_LENGTH]

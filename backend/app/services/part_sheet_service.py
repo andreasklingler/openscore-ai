@@ -9,11 +9,9 @@ from app.core.config import AppSettings
 from app.domain.jobs.content_hash import content_hash_of_bytes
 from app.domain.jobs.job import JobId, JobState, require_job_state_in
 from app.domain.jobs.part_sheet import PartSheet, PartSheetKey, TooManyPartSheetsError
-from app.services.job_service import display_file_name
 from app.services.unused_files import UnusedFilesContext, remove_unused_files
-from app.services.upload_checks import check_uploaded_pdf
+from app.services.upload_checks import check_uploaded_pdf, display_file_name
 from app.storage.file_store import FileStore
-from app.storage.job_deletion import JobFiles
 from app.storage.job_repository import JobRepository
 from app.storage.part_sheet_repository import NewPartSheet, PartSheetRepository
 
@@ -101,17 +99,12 @@ class PartSheetService:
             JobStateConflictError: If the worker is reading it.
         """
         with self._session_factory() as session:
-            repository = PartSheetRepository(session=session)
-            job_files = JobFiles(
-                pdf_hashes=frozenset({repository.get_part_sheet(key).pdf_sha256}),
-                page_image_hashes=frozenset(repository.list_page_image_hashes(key)),
-            )
-            repository.delete_part_sheet(key)
+            job_files = PartSheetRepository(session=session).delete_part_sheet(key)
             session.commit()
         logger.info("Job %s part sheet %d deleted", key.job_id, key.source_number)
-        unused = UnusedFilesContext(
+        context = UnusedFilesContext(
             session_factory=self._session_factory,
             file_store=self._file_store,
             job_id=key.job_id,
         )
-        remove_unused_files(context=unused, job_files=job_files)
+        remove_unused_files(context=context, job_files=job_files)

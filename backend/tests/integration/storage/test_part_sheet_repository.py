@@ -137,3 +137,13 @@ def test_a_job_cannot_be_deleted_while_a_part_sheet_is_read(session: Session) ->
 
     with pytest.raises(JobStateConflictError, match="part sheet"):
         JobDeletionRepository(session=session).delete_job(job_id)
+
+
+def test_a_part_sheet_cannot_be_removed_while_it_is_read(session: Session) -> None:
+    key = add_sheet(session=session, job_id=new_job_id(session))
+    row = session.get_one(PartSheetRow, (key.job_id, key.source_number))
+    row.state = PartSheetState.READING
+    session.flush()
+
+    with pytest.raises(JobStateConflictError, match="being read"):
+        PartSheetRepository(session=session).delete_part_sheet(key)

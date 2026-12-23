@@ -7,14 +7,13 @@ from uuid import UUID
 from fastapi import APIRouter, File, UploadFile
 from pydantic import BaseModel, ConfigDict
 
+from app.api.jobs import BYTES_READ_PAST_THE_LIMIT
 from app.domain.jobs.job import JobFailureReason, JobId
 from app.domain.jobs.part_sheet import PartSheet, PartSheetKey, PartSheetState
 from app.services.part_sheet_service import PartSheetService, PartSheetUpload
 
 PART_SHEETS_PATH = "/api/v1/jobs/{job_id}/part-sheets"
 PART_SHEET_PATH = "/api/v1/jobs/{job_id}/part-sheets/{source_number}"
-# One byte past the limit is enough to tell that a file is too large.
-BYTES_READ_PAST_THE_LIMIT = 1
 
 
 class PartSheetResponse(BaseModel):
