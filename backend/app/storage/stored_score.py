@@ -24,6 +24,7 @@ from typing import Annotated, Final, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.domain.score.articulation import Articulation
+from app.domain.score.closing_bar_line import ClosingBarLine
 from app.domain.score.directions import Dynamic
 from app.domain.score.duration import NoteValue
 from app.domain.score.instrument import Instrument
@@ -288,6 +289,7 @@ class StoredMeasure(StoredModel):
     voices: tuple[StoredVoice, ...]
     directions: tuple[StoredDirection, ...] = Field(default=(), exclude_if=_is_empty)
     repeat_marks: StoredRepeatMarks | None = Field(default=None, exclude_if=_is_none)
+    closing_bar_line: ClosingBarLine | None = Field(default=None, exclude_if=_is_none)
     provenance: StoredProvenance
 
 

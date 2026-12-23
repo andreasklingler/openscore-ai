@@ -11,7 +11,7 @@ each feature is.
 
 ```mermaid
 flowchart TD
-    s1[Step 1: dynamics, slurs and other marks<br/>11 PRs]
+    s1[Step 1: dynamics, slurs and other marks<br/>15 PRs]
     s2[Step 2: piano, organ and similar<br/>5 PRs]
     s3[Step 3: better and cheaper reading<br/>14 PRs]
     s4[Step 4: part sheets as a double check<br/>9 PRs]
@@ -21,7 +21,7 @@ flowchart TD
     s1 --> s2 --> s3 --> s4 --> s5 --> s6
 ```
 
-52 PRs in total. The count for later steps is an estimate: each step starts
+56 PRs in total. The count for later steps is an estimate: each step starts
 with a trial on a real page, which can add, merge or drop packages. Andreas
 moved the marks before piano and organ (2026-12-22).
 
@@ -61,6 +61,10 @@ simplifications 2 and 3, which change the same code.
 | 123 | **Reading tuplets** (**run**) | 100 |
 | 101 | **Repeats and endings in the model and export**; MIDI plays them out | 99 |
 | 124 | **Reading repeats and endings** (**run**) | 101 |
+| 126 | **Double and final bar lines** in the model and export | 101 |
+| 127 | **Fermata on a rest** in the model and export | 93 |
+| 128 | **D.C., D.S., Fine, segno and coda** in the model and export; MIDI plays the jumps, a check flags a jump without a target | 101 |
+| 129 | **Reading them** (**run**) | 126 to 128 |
 
 ## Step 2: piano, organ and other instruments on several staves
 

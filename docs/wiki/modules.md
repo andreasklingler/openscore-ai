@@ -208,6 +208,7 @@ The score model: our own typed model of a piece of music, from `Score` down to `
 | [provenance.py](../../backend/app/domain/score/provenance.py) | Where an element came from: its place on the page image and how sure the AI was. |
 | [score.py](../../backend/app/domain/score/score.py) | The whole piece: a score made of parts, each made of measures. |
 | [score_position.py](../../backend/app/domain/score/score_position.py) | A point in musical time, the same across all parts of a score. |
+| [closing_bar_line.py](../../backend/app/domain/score/closing_bar_line.py) | Double and final bar lines. |
 | [repeats.py](../../backend/app/domain/score/repeats.py) | Repeat bar lines and endings of a measure. |
 | [signatures.py](../../backend/app/domain/score/signatures.py) | Time signatures, key signatures and clefs, as printed on the page. |
 | [source_scores.py](../../backend/app/domain/score/source_scores.py) | Mark a score as read from a part sheet, so it never gets mixed up with the full score. |
@@ -259,6 +260,7 @@ Exporters: turn a `Score` into files.
 | [midi_settings.py](../../backend/app/exporters/midi_settings.py) | How exported MIDI files sound: their tempo and instrument. |
 | [midi_tracks.py](../../backend/app/exporters/midi_tracks.py) | The tracks of an exported MIDI file: one per voice line, named after its part. |
 | [music21_export.py](../../backend/app/exporters/music21_export.py) | Write a `Score` as MusicXML or MIDI with music21. |
+| [music21_bar_lines.py](../../backend/app/exporters/music21_bar_lines.py) | Double and final bar lines in the export. |
 | [music21_repeats.py](../../backend/app/exporters/music21_repeats.py) | Repeat signs and ending brackets in the export. |
 | [music21_tuplets.py](../../backend/app/exporters/music21_tuplets.py) | Where each tuplet bracket starts and stops in the export. |
 | [music21_marks.py](../../backend/app/exporters/music21_marks.py) | The music21 objects for directions, articulations, slurs and hairpins. |

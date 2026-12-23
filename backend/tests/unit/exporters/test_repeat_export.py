@@ -4,6 +4,9 @@ from dataclasses import replace
 from fractions import Fraction
 from xml.etree import ElementTree
 
+import pytest
+
+from app.domain.score.closing_bar_line import ClosingBarLine
 from app.domain.score.measure import Measure
 from app.domain.score.pitch import Pitch
 from app.domain.score.repeats import RepeatMarks
@@ -125,3 +128,27 @@ def test_midi_is_written_for_a_score_with_repeats() -> None:
     assert len(midi_from_score(score=repeated, settings=settings)) > len(
         midi_from_score(score=plain, settings=settings)
     )
+
+
+@pytest.mark.parametrize(
+    ("closing_bar_line", "bar_style"),
+    [(ClosingBarLine.DOUBLE, "light-light"), (ClosingBarLine.FINAL, "light-heavy")],
+)
+def test_a_double_or_final_bar_line_is_written(
+    closing_bar_line: ClosingBarLine, bar_style: str
+) -> None:
+    measure = measure_with_one_note(index=0, pitch=C4, repeat_marks=RepeatMarks())
+    score = score_of((replace(measure, closing_bar_line=closing_bar_line),))
+
+    root = ElementTree.fromstring(musicxml_from_score(score))  # noqa: S314 - our own output
+
+    assert [style.text for style in root.iter("bar-style")] == [bar_style]
+
+
+def test_a_repeat_sign_takes_the_place_of_a_final_bar_line() -> None:
+    measure = measure_with_one_note(index=0, pitch=C4, repeat_marks=RepeatMarks(ends_repeat=True))
+    score = score_of((replace(measure, closing_bar_line=ClosingBarLine.FINAL),))
+
+    root = ElementTree.fromstring(musicxml_from_score(score))  # noqa: S314 - our own output
+
+    assert [repeat.get("direction") for repeat in root.iter("repeat")] == ["backward"]

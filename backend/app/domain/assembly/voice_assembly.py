@@ -25,6 +25,7 @@ from app.domain.assembly.part_staff_voices import (
 )
 from app.domain.assembly.score_metadata import score_metadata_from_page_output
 from app.domain.parts.part_assignment import AssignedVoice, PartAssignment, StaffPosition
+from app.domain.score.closing_bar_line import combined_closing_bar_line
 from app.domain.score.directions import Direction
 from app.domain.score.element_id import (
     ElementId,
@@ -231,8 +232,8 @@ def _part_measures_in_system(
 def _left_out_measure(*, column: Sequence[PageMeasure], part: _PartInAssignment) -> PageMeasure:
     """A rest where the system shows no staff of the part, boxed around the whole column.
 
-    It takes over the signatures and repeat signs of the column, which hold for the resting part
-    too.
+    It takes over the signatures, repeat signs and bar line of the column, which hold for the
+    resting part too.
     """
     first_provenance = column[0].provenance
     provenance = Provenance(
@@ -251,6 +252,9 @@ def _left_out_measure(*, column: Sequence[PageMeasure], part: _PartInAssignment)
         printed_time_signature=_first_time_signature(column),
         printed_key_signature=_first_key_signature(column),
         repeat_marks=combined_repeat_marks([measure.repeat_marks for measure in column]),
+        closing_bar_line=combined_closing_bar_line(
+            [measure.closing_bar_line for measure in column]
+        ),
     )
     return resting_page_measure(
         resting_measure=resting_measure, voices_by_staff=part.rest_voices_by_staff
@@ -313,6 +317,9 @@ def _merged_measure(
         directions=tuple(directions),
         spanner_ends=tuple(spanner_ends),
         repeat_marks=combined_repeat_marks([measure.repeat_marks for measure in measures]),
+        closing_bar_line=combined_closing_bar_line(
+            [measure.closing_bar_line for measure in measures]
+        ),
         provenance=_merged_provenance([measure.provenance for measure in measures]),
     )
 

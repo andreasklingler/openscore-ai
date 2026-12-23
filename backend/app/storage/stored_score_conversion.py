@@ -169,6 +169,7 @@ def _stored_measure_from_measure(measure: Measure) -> StoredMeasure:
         voices=stored_voices,
         directions=stored_directions,
         repeat_marks=_stored_repeat_marks_from_repeat_marks(measure.repeat_marks),
+        closing_bar_line=measure.closing_bar_line,
         provenance=_stored_provenance_from_provenance(measure.provenance),
     )
 
@@ -391,6 +392,7 @@ def _measure_from_stored_measure(stored_measure: StoredMeasure) -> Measure:
         voices=voices,
         directions=directions,
         repeat_marks=_repeat_marks_from_stored(stored_measure.repeat_marks),
+        closing_bar_line=stored_measure.closing_bar_line,
         provenance=_provenance_from_stored_provenance(stored_measure.provenance),
     )
 

@@ -8,6 +8,7 @@ measures out of the read pages, one `TranscribedPage` per part and page, and joi
 from dataclasses import dataclass, field
 
 from app.domain.jobs.job import PageFailureReason
+from app.domain.score.closing_bar_line import ClosingBarLine
 from app.domain.score.directions import Direction
 from app.domain.score.element_id import ElementId
 from app.domain.score.measure import MeasureContentsToCheck, Voice, check_measure_contents
@@ -58,6 +59,7 @@ class PageMeasure:
         directions: Dynamics, words, rehearsal marks and clef changes placed in this measure.
         spanner_ends: The ends of slurs and hairpins at its events; assembly pairs them.
         repeat_marks: The repeat signs and ending bracket of the measure.
+        closing_bar_line: The double or final bar line at its right, or None for a single one.
         provenance: Where the measure was read and how sure the AI was.
     """
 
@@ -70,6 +72,7 @@ class PageMeasure:
     directions: tuple[Direction, ...] = ()
     spanner_ends: tuple[SpannerEnd, ...] = ()
     repeat_marks: RepeatMarks = NO_REPEAT_MARKS
+    closing_bar_line: ClosingBarLine | None = None
     provenance: Provenance
 
     def __post_init__(self) -> None:

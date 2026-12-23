@@ -5,6 +5,7 @@ from typing import get_args
 import pytest
 from pydantic import ValidationError
 
+from app.domain.score.closing_bar_line import ClosingBarLine
 from app.domain.score.duration import Duration, NoteValue, TupletRatio
 from app.domain.score.element_id import ElementId
 from app.domain.score.measure import Voice
@@ -317,3 +318,15 @@ def test_repeat_marks_are_stored_only_when_set() -> None:
 
     assert score_from_stored_score(stored) == marked_score
     assert "repeat_marks" not in stored_score_from_score(score).model_dump_json()
+
+
+def test_a_closing_bar_line_is_stored_only_when_set() -> None:
+    score = smallest_score()
+    [part] = score.parts
+    measure = replace(part.measures[0], closing_bar_line=ClosingBarLine.FINAL)
+    marked_score = replace(score, parts=(replace(part, measures=(measure, *part.measures[1:])),))
+
+    stored = stored_score_from_score(marked_score)
+
+    assert score_from_stored_score(stored) == marked_score
+    assert "closing_bar_line" not in stored_score_from_score(score).model_dump_json()
