@@ -46,7 +46,7 @@ staves ([`page_to_survey`](../../backend/app/services/sheet_survey_step.py)) and
 
 1. Look for a stored answer for this image, model, settings and prompt.
 2. Otherwise [`run_survey_stage`](../../backend/app/llm/survey/stage.py) sends
-   [prompt survey/v3](../../backend/app/llm/prompts/survey/v3.md). The answer must match
+   [prompt survey/v4](../../backend/app/llm/prompts/survey/v4.md). The answer must match
    [`SheetSurveyOutput`](../../backend/app/llm/survey/output_schema.py).
 3. Store the answer.
 

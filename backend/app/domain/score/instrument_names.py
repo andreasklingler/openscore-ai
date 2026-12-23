@@ -26,7 +26,7 @@ _NAMES_BY_INSTRUMENT: Mapping[Instrument, tuple[str, ...]] = MappingProxyType(
         Instrument.CONTRABASSOON: ("contrabassoon", "kontrafagott"),
         Instrument.SAXOPHONE: ("saxophone", "saxophon", "sax"),
         Instrument.HORN: ("horn", "hn", "hörner", "hr", "french horn"),
-        Instrument.TRUMPET: ("trumpet", "trompete", "trompeten", "trp", "tpt", "trpt"),
+        Instrument.TRUMPET: ("trumpet", "trompete", "trompeten", "trp", "tpt", "trpt", "tromp"),
         Instrument.FLUGELHORN: ("flugelhorn", "flügelhorn", "flh"),
         Instrument.TROMBONE: ("trombone", "posaune", "posaunen", "pos", "tbn", "trb"),
         Instrument.EUPHONIUM: ("euphonium", "euph"),
