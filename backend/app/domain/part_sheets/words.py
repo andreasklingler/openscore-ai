@@ -1,10 +1,11 @@
 """Check the words of the score against the part sheets, bar by bar.
 
 A bar of the score without any words takes those of the matched sheet. Where both have words and
-they differ, the user decides. Punctuation, capitals and the split into syllables' hyphens are
-not differences.
+they differ, the user decides. Punctuation, capitals and hyphens are not differences. Only the
+verses a sheet has are compared, so a one-verse sheet never touches the other verses.
 """
 
+from collections.abc import Mapping
 from dataclasses import dataclass, replace
 
 from app.domain.part_sheets.comparison import (
@@ -13,14 +14,14 @@ from app.domain.part_sheets.comparison import (
     PartComparison,
     paired_bars_from_scores,
 )
-from app.domain.review.apply_fix import apply_score_edit
 from app.domain.review.edits import SetLyrics
-from app.domain.score.events import Event, notes_of_event
+from app.domain.score.element_id import ElementId
+from app.domain.score.events import Chord, Event, Note, Rest, notes_of_event
 from app.domain.score.lyrics import Lyric
-from app.domain.score.score import Score
+from app.domain.score.measure import Measure, Voice
+from app.domain.score.score import Score, part_with_measures
 
-type BarWords = tuple[tuple[int, str], ...]
-"""The verse and bare syllable of each word sung in a bar, in order."""
+type LyricsByNoteId = Mapping[ElementId, tuple[Lyric, ...]]
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -31,13 +32,23 @@ class WordDifference:
         bar: The paired bar.
         score_text: The words of the score in that bar.
         sheet_text: The words of the sheet there.
-        edits: What gives the score the words of the sheet.
+        edits: What gives the score the words of the sheet; empty when a syllable of the sheet
+            has no note in the score to go on.
     """
 
     bar: PairedBar
     score_text: str
     sheet_text: str
     edits: tuple[SetLyrics, ...]
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _SungSyllable:
+    """A syllable of a bar, as written and as compared."""
+
+    written_text: str
+    verse_number: int
+    bare_text: str
 
 
 def score_with_words_from_sheets(*, comparisons: tuple[PartComparison, ...]) -> Score:
@@ -57,12 +68,16 @@ def score_with_words_from_sheets(*, comparisons: tuple[PartComparison, ...]) -> 
         raise ValueError(message)
     score = comparisons[0].score
     for comparison in comparisons:
+        lyrics_by_note_id: dict[ElementId, tuple[Lyric, ...]] = {}
         for bar in paired_bars_from_scores(replace(comparison, score=score)):
-            if _words(_score_events(bar)):
+            if _syllables(bar.score_events):
                 continue
-            for edit in _edits_taking_the_sheet_words(bar):
-                if edit.lyrics:
-                    score = apply_score_edit(score=score, edit=edit)
+            for pair in bar.pairs:
+                sheet_lyrics = _lyrics_of_event(pair.sheet_event)
+                if sheet_lyrics:
+                    for note in notes_of_event(pair.score_event):
+                        lyrics_by_note_id[note.element_id] = sheet_lyrics
+        score = _score_with_lyrics(score=score, lyrics_by_note_id=lyrics_by_note_id)
     return score
 
 
@@ -70,52 +85,126 @@ def word_differences(comparison: PartComparison) -> tuple[WordDifference, ...]:
     """The bars where both have words and they differ."""
     differences: list[WordDifference] = []
     for bar in paired_bars_from_scores(comparison):
-        score_words = _words(_score_events(bar))
-        sheet_words = _words(tuple(pair.sheet_event for pair in bar.pairs))
-        if not score_words or not sheet_words or score_words == sheet_words:
+        sheet_syllables = _syllables(bar.sheet_events)
+        verses = frozenset(syllable.verse_number for syllable in sheet_syllables)
+        score_syllables = _syllables(bar.score_events, verses=verses)
+        if not score_syllables or not sheet_syllables:
+            continue
+        if _compared(score_syllables) == _compared(sheet_syllables):
             continue
         differences.append(
             WordDifference(
                 bar=bar,
-                score_text=_text_of(score_words),
-                sheet_text=_text_of(sheet_words),
-                edits=_edits_taking_the_sheet_words(bar),
+                score_text=_text_of(score_syllables),
+                sheet_text=_text_of(sheet_syllables),
+                edits=_edits_taking_the_sheet_words(bar=bar, verses=verses),
             )
         )
     return tuple(differences)
 
 
-def _score_events(bar: PairedBar) -> tuple[Event, ...]:
-    return tuple(pair.score_event for pair in bar.pairs)
-
-
 def _lyrics_of_event(event: Event) -> tuple[Lyric, ...]:
-    """The words of a note, or of the first note of a chord that has any."""
-    return next((note.lyrics for note in notes_of_event(event) if note.lyrics), ())
+    """The words of a note; of a chord the first of each verse, as the export writes it."""
+    lyrics_by_verse: dict[int, Lyric] = {}
+    for note in notes_of_event(event):
+        for lyric in note.lyrics:
+            lyrics_by_verse.setdefault(lyric.verse_number, lyric)
+    return tuple(lyrics_by_verse[verse] for verse in sorted(lyrics_by_verse))
 
 
-def _words(events: tuple[Event, ...]) -> BarWords:
-    return tuple(
-        (lyric.verse_number, bare_text)
+def _syllables(
+    events: tuple[Event, ...], *, verses: frozenset[int] | None = None
+) -> tuple[_SungSyllable, ...]:
+    """The syllables of the events, verse by verse; all verses unless `verses` names some."""
+    syllables = [
+        _SungSyllable(
+            written_text=lyric.text,
+            verse_number=lyric.verse_number,
+            bare_text="".join(filter(str.isalnum, lyric.text)).casefold(),
+        )
         for event in events
         for lyric in _lyrics_of_event(event)
-        if (bare_text := "".join(filter(str.isalnum, lyric.text)).casefold())
+        if verses is None or lyric.verse_number in verses
+    ]
+    return tuple(sorted(syllables, key=lambda syllable: syllable.verse_number))
+
+
+def _compared(syllables: tuple[_SungSyllable, ...]) -> list[tuple[int, str]]:
+    return [(syllable.verse_number, syllable.bare_text) for syllable in syllables]
+
+
+def _text_of(syllables: tuple[_SungSyllable, ...]) -> str:
+    return " ".join(syllable.written_text for syllable in syllables)
+
+
+def _edits_taking_the_sheet_words(
+    *, bar: PairedBar, verses: frozenset[int]
+) -> tuple[SetLyrics, ...]:
+    """One edit per note of the score whose words in these verses are not the sheet's.
+
+    A note with no counterpart on the sheet loses its words of these verses. No edits when a
+    syllable of the sheet has no counterpart, because the fix would lose it.
+    """
+    paired_sheet_events = tuple(pair.sheet_event for pair in bar.pairs)
+    if len(_syllables(paired_sheet_events)) != len(_syllables(bar.sheet_events)):
+        return ()
+    pairs_by_score_event = {id(pair.score_event): pair for pair in bar.pairs}
+    edits: list[SetLyrics] = []
+    for score_event in bar.score_events:
+        pair: EventPair | None = pairs_by_score_event.get(id(score_event))
+        sheet_lyrics = () if pair is None else _lyrics_of_event(pair.sheet_event)
+        for note in notes_of_event(score_event):
+            other_verses = tuple(lyric for lyric in note.lyrics if lyric.verse_number not in verses)
+            lyrics = tuple(
+                sorted((*other_verses, *sheet_lyrics), key=lambda lyric: lyric.verse_number)
+            )
+            if lyrics != note.lyrics:
+                edits.append(SetLyrics(element_id=note.element_id, lyrics=lyrics))
+    return tuple(edits)
+
+
+def _score_with_lyrics(*, score: Score, lyrics_by_note_id: LyricsByNoteId) -> Score:
+    """The score with these words on these notes, rebuilt once."""
+    if not lyrics_by_note_id:
+        return score
+    parts = tuple(
+        part_with_measures(
+            part=part,
+            measures=tuple(
+                _measure_with_lyrics(measure=measure, lyrics_by_note_id=lyrics_by_note_id)
+                for measure in part.measures
+            ),
+        )
+        for part in score.parts
     )
+    return replace(score, parts=parts)
 
 
-def _text_of(words: BarWords) -> str:
-    return " ".join(text for _, text in words)
-
-
-def _edits_taking_the_sheet_words(bar: PairedBar) -> tuple[SetLyrics, ...]:
-    """One edit per paired note whose words are not the sheet's."""
-    return tuple(edit for pair in bar.pairs for edit in _edits_of_pair(pair))
-
-
-def _edits_of_pair(pair: EventPair) -> tuple[SetLyrics, ...]:
-    sheet_lyrics = _lyrics_of_event(pair.sheet_event)
-    return tuple(
-        SetLyrics(element_id=note.element_id, lyrics=sheet_lyrics)
-        for note in notes_of_event(pair.score_event)
-        if note.lyrics != sheet_lyrics
+def _measure_with_lyrics(*, measure: Measure, lyrics_by_note_id: LyricsByNoteId) -> Measure:
+    voices = tuple(
+        _voice_with_lyrics(voice=voice, lyrics_by_note_id=lyrics_by_note_id)
+        for voice in measure.voices
     )
+    return replace(measure, voices=voices)
+
+
+def _voice_with_lyrics(*, voice: Voice, lyrics_by_note_id: LyricsByNoteId) -> Voice:
+    events = tuple(
+        _event_with_lyrics(event=event, lyrics_by_note_id=lyrics_by_note_id)
+        for event in voice.events
+    )
+    return replace(voice, events=events)
+
+
+def _event_with_lyrics(*, event: Event, lyrics_by_note_id: LyricsByNoteId) -> Event:
+    def sung(note: Note) -> Note:
+        lyrics = lyrics_by_note_id.get(note.element_id)
+        return note if lyrics is None else replace(note, lyrics=lyrics)
+
+    match event:
+        case Note():
+            return sung(event)
+        case Chord():
+            return Chord(notes=tuple(sung(note) for note in event.notes))
+        case Rest():
+            return event

@@ -48,6 +48,19 @@ def _lyrics(text: str) -> tuple[Lyric, ...]:
     return () if text == "." else (Lyric(text=text, syllabic=Syllabic.SINGLE),)
 
 
+def with_a_syllable_added(*, score: Score, syllable: Lyric) -> Score:
+    """The score with the syllable added to its very first note."""
+    part = score.parts[0]
+    measure = part.measures[0]
+    first_note, *other_events = measure.voices[0].events
+    (note,) = notes_of_event(first_note)
+    sung_note = replace(note, lyrics=(*note.lyrics, syllable))
+    voice = replace(measure.voices[0], events=(sung_note, *other_events))
+    new_measure = replace(measure, voices=(voice,))
+    new_part = replace(part, measures=(new_measure, *part.measures[1:]))
+    return replace(score, parts=(new_part,))
+
+
 def words_of(score: Score) -> list[str]:
     return [
         " ".join(
@@ -114,3 +127,31 @@ def test_a_words_fix_survives_storage() -> None:
     stored = stored_accepted_edits_from_edits(edits)
 
     assert edits_from_stored_accepted_edits(stored) == edits
+
+
+def test_a_one_verse_sheet_leaves_the_second_verse_alone() -> None:
+    score = sung_score("e we")
+    second_verse = Lyric(verse_number=2, text="zwo", syllabic=Syllabic.SINGLE)
+    score = with_a_syllable_added(score=score, syllable=second_verse)
+
+    (issue,) = PartSheetComparisonLayer(sheets=(sheet(sung_score("e wi")),)).find_issues(score)
+
+    assert isinstance(issue.suggested_action, SuggestedFix)
+    fixed = apply_suggested_fix(score=score, fix=issue.suggested_action)
+    assert words_of(fixed) == ["ezwo wi"]
+
+
+def test_a_word_on_a_note_the_sheet_lacks_counts_as_words_of_the_bar() -> None:
+    score = sung_score(". . . Herr")
+    filled = score_with_sheet_words(score=score, sheets=(sheet(sung_score("Herr . .")),))
+
+    assert words_of(filled) == [". . . Herr"]
+
+
+def test_a_difference_without_a_note_for_the_sheets_word_has_no_fix() -> None:
+    layer = PartSheetComparisonLayer(sheets=(sheet(sung_score("e . . wi")),))
+
+    issues = layer.find_issues(sung_score("e . ."))
+
+    (issue,) = [issue for issue in issues if issue.check_name == "part_sheet_words"]
+    assert issue.suggested_action is None

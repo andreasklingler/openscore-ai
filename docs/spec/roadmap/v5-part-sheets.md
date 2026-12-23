@@ -69,7 +69,10 @@ asking.
   the sheet's words. They are added when the score is shown or exported, so
   removing the sheet removes them again.
 - A difference is one issue per bar (`part_sheet_words`), ignoring punctuation,
-  capitals and hyphens. Its fix is a `SetLyrics` edit per note.
+  capitals and hyphens. Only the verses the sheet has are compared and changed.
+  Its fix is a `SetLyrics` edit per note; there is none when a syllable of the
+  sheet has no note in the score to go on.
+- With two sheets for one part, the first one fills an empty bar.
 
 ## Known limits
 

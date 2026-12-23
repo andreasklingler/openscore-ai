@@ -151,9 +151,11 @@ class _IssueBuilder:
             f"Part sheet '{self._sheet.name}' sings '{difference.sheet_text}' here, "
             f"the score '{difference.score_text}'."
         )
-        fix = SuggestedFix(
-            description=f"Take the words '{difference.sheet_text}'", edits=difference.edits
-        )
+        fix = None
+        if difference.edits:
+            fix = SuggestedFix(
+                description=f"Take the words '{difference.sheet_text}'", edits=difference.edits
+            )
         return ReviewIssue(
             issue_id=issue_id_for_element(
                 check_name=WORDS_CHECK_NAME,

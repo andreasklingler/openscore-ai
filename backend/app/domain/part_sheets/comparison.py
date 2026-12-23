@@ -96,9 +96,11 @@ class EventPair:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class PairedBar:
-    """A bar both have, with the events that stand opposite each other."""
+    """A bar both have: its events on each side, and those that stand opposite each other."""
 
     measure_id: ElementId
+    score_events: tuple[Event, ...]
+    sheet_events: tuple[Event, ...]
     pairs: tuple[EventPair, ...]
     sheet_provenance: Provenance
 
@@ -170,6 +172,8 @@ def _paired_bar(*, pair: _MeasurePair, context: _Context) -> PairedBar:
     )
     return PairedBar(
         measure_id=pair.score_measure.element_id,
+        score_events=score_events,
+        sheet_events=sheet_events,
         pairs=pairs,
         sheet_provenance=pair.sheet_measure.provenance,
     )
