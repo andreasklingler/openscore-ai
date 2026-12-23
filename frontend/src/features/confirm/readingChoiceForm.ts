@@ -45,8 +45,9 @@ export type ChoiceForm = {
 
 type SurveyPerformer = SurveyStaffResponse['performers'][number]
 
-/** One player reads several staves of these, and is listed once also where the survey says twice. */
-const GRAND_STAFF_INSTRUMENTS = new Set<string>([
+/** One player plays everything on their staff, also where the survey lists the instrument twice. */
+const SINGLE_PLAYER_INSTRUMENTS = new Set<string>([
+  'guitar',
   'piano',
   'harpsichord',
   'organ',
@@ -61,7 +62,7 @@ function withoutRepeatedPlayer(performers: SurveyPerformer[]): SurveyPerformer[]
   const isOnePlayer =
     upper?.instrument != null &&
     upper.instrument === lower?.instrument &&
-    GRAND_STAFF_INSTRUMENTS.has(upper.instrument)
+    SINGLE_PLAYER_INSTRUMENTS.has(upper.instrument)
   return isOnePlayer ? [upper] : performers
 }
 
@@ -115,7 +116,8 @@ function offeredKey({ instrument, instrument_key }: SurveyPerformer): Instrument
 
 /** Two players of one instrument, such as two horns, start as one part. */
 function areOneInstrument([upper, lower]: SurveyPerformer[]): boolean {
-  return upper?.instrument != null && upper.instrument === lower?.instrument
+  const instrument = upper?.instrument
+  return instrument != null && instrument !== 'other' && instrument === lower?.instrument
 }
 
 function staffFieldsOfSurvey(staff: SurveyStaffResponse): StaffFields {

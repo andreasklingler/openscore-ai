@@ -312,3 +312,11 @@ def test_two_players_in_one_part_keep_a_shared_instrument_and_key(
 
     assert named.parts[0].instrument is instrument
     assert named.parts[0].transposition == transposition
+
+
+def test_two_unlisted_instruments_on_a_staff_are_not_taken_for_one() -> None:
+    other = SurveyPerformer(performer_kind=PerformerKind.INSTRUMENT, instrument=Instrument.OTHER)
+
+    choice = layout_choice_from_survey(survey=survey_of((other, other)))
+
+    assert [staff.sharing for staff in choice.staves] == [StaffSharing.SPLIT]

@@ -20,7 +20,7 @@ from app.domain.parts.first_system import (
 )
 from app.domain.parts.part_assignment import PartAssignment, SurveyNotice
 from app.domain.parts.staff_layout_choice import StaffChoice, StaffLayoutChoice, StaffSharing
-from app.domain.score.instrument import Instrument
+from app.domain.score.instrument import GRAND_STAFF_INSTRUMENTS, Instrument
 from app.domain.score.instrument_names import instrument_from_label, instrument_key_of_performer
 from app.domain.score.instrument_transposition import transposition_of_instrument
 from app.domain.score.score import Score
@@ -40,21 +40,6 @@ SINGLE_PLAYER_INSTRUMENTS = frozenset(
         Instrument.ACCORDION,
         Instrument.HARP,
         Instrument.GUITAR,
-    }
-)
-
-
-# One player reads several staves of these, so braced staves of one of them are one part.
-# Other braced pairs, such as Violin I and II, are separate players.
-GRAND_STAFF_INSTRUMENTS = frozenset(
-    {
-        Instrument.PIANO,
-        Instrument.HARPSICHORD,
-        Instrument.ORGAN,
-        Instrument.HARMONIUM,
-        Instrument.CELESTA,
-        Instrument.ACCORDION,
-        Instrument.HARP,
     }
 )
 
@@ -265,8 +250,8 @@ def _surveyed_sharing(staff: SurveyStaff) -> StaffSharing | None:
 
 
 def _is_one_instrument(instruments: Sequence[Instrument | None]) -> bool:
-    """Whether all the performers play the same instrument."""
-    return len(set(instruments)) == 1 and instruments[0] is not None
+    """Whether all the performers play the same instrument, one that is in the list."""
+    return len(set(instruments)) == 1 and instruments[0] not in (None, Instrument.OTHER)
 
 
 def _is_shared_by_two(staff: SurveyStaff) -> bool:

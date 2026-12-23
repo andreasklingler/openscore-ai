@@ -20,7 +20,7 @@ from app.domain.parts.part_labels import LabelSinger
 from app.domain.parts.staff_layout_choice import StaffChoice, StaffLayoutChoice, StaffSharing
 from app.domain.parts.staff_mapping import ScoreLine, StaffMapping
 from app.domain.score.element_id import ElementId, element_id_from_text
-from app.domain.score.instrument import Instrument
+from app.domain.score.instrument import GRAND_STAFF_INSTRUMENTS, Instrument
 from app.domain.score.instrument_names import instrument_from_label, instrument_key_from_label
 from app.domain.score.instrument_transposition import transposition_of_instrument
 from app.domain.score.measure import FIRST_VOICE_NUMBER
@@ -174,7 +174,8 @@ def _keyboard_groups(lines: Sequence[_LineWithChoice]) -> list[_KeyboardGroup]:
         # staff as one part is no such choice: a piano's staves are each one singer's.
         is_free = not any(i in taken_indexes or _is_taken_by_choice(lines[i]) for i in indexes)
         instrument = _instrument_of_lines([lines[index] for index in indexes])
-        if is_free and instrument is not None:
+        # Braced staves of other instruments, such as two pairs of horns, are separate players.
+        if is_free and instrument in GRAND_STAFF_INSTRUMENTS:
             groups.append(_KeyboardGroup(line_indexes=indexes, instrument=instrument))
             taken_indexes.update(indexes)
     return groups

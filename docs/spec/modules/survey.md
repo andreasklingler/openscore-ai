@@ -65,7 +65,9 @@ and the lyrics language.
   players in one part keep instrument and transposition only when both are the
   same; soprano and baritone saxophone are not told apart from alto and tenor.
 - **Two players on one staff** (WP118). Two performers of the same instrument,
-  such as two horns, start as one joint part; the user can split them. Two
+  such as two horns, start as one joint part; the user can split them. On the
+  confirm screen it is named after both (`Horn 1/Horn 2`), without one after
+  the instrument. Two
   singers still start as two parts. Without a confirm step the same holds: a
   staff with two voices whose label names an instrument stays one part.
 - **One instrument on several staves** (WP61). A run of joined staves becomes
