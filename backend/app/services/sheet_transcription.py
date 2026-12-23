@@ -65,7 +65,7 @@ from app.llm.transcription.stored_results import (
     transcription_result_from_record,
 )
 from app.llm.transcription.voiced_output_schema import VoicedPageOutput
-from app.services.page_lyrics import PageLyricsReader, ReadLyrics
+from app.services.page_lyrics import PageLyricsReader
 from app.services.page_marks import PageMarksReader
 from app.services.parallel_page_reading import PageReadingTurns, results_of_parallel_readings
 from app.services.sheet_arrangement import ReadSheetPage, fitting_reading_choice
@@ -305,7 +305,7 @@ class _PageReading:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class _NotesReading:
-    """A page whose notes are read, before its marks."""
+    """A page whose notes are read, with what the further calls added so far."""
 
     page: ReadSheetPage
     cost: PageReadingCost
@@ -611,7 +611,7 @@ class SheetTranscriptionService:
             notes=notes_reading.notes,
             lyrics_language=page_to_read.lyrics_language,
         )
-        lyrics_reading: ReadLyrics | None = await self._lyrics_reader.read_lyrics(
+        lyrics_reading = await self._lyrics_reader.read_lyrics(
             page=sung_page, request=_page_request(page_to_read)
         )
         if lyrics_reading is None:

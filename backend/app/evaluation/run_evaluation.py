@@ -51,9 +51,10 @@ from app.evaluation.repeated_reads import (
 )
 from app.evaluation.sheet_evaluation import SheetEvaluator, SheetOutcome, SkippedSheet
 from app.evaluation.survey_evaluation import SurveyEvaluator
-from app.llm.client import LlmClient, ReasoningEffort
+from app.llm.client import LlmClient, PromptVersion, ReasoningEffort
 from app.llm.providers.unconfigured_client import create_llm_client_or_stand_in
 from app.llm.reasoning_effort import reasoning_effort_from_setting
+from app.llm.transcription.lyrics_request import LYRICS_PROMPT_VERSION
 from app.llm.transcription.marks_request import prompt_version_with_marks
 from app.llm.transcription.voiced_output_schema import VOICED_SCHEMA_VERSION
 from app.llm.transcription.voiced_request import VOICED_PROMPT_VERSION
@@ -183,11 +184,7 @@ async def run_evaluation(
         started_at=started_at,
         provider=dependencies.llm_client.provider,
         model=settings.transcription_model,
-        prompt_version=(
-            prompt_version_with_marks(reading_choice=None)
-            if settings.transcription_read_marks
-            else VOICED_PROMPT_VERSION
-        ),
+        prompt_version=_prompt_version_of_run(settings),
         schema_version=VOICED_SCHEMA_VERSION,
         reasoning_effort=reasoning_effort_from_setting(
             setting=settings.transcription_reasoning_effort
@@ -205,6 +202,18 @@ async def run_evaluation(
     )
     report_path = _write_report(report=report, evaluation_directory=evaluation_directory)
     return EvaluationRunResult(report=report, report_path=report_path)
+
+
+def _prompt_version_of_run(settings: AppSettings) -> PromptVersion:
+    """Name every prompt a page was read with."""
+    version = (
+        prompt_version_with_marks(reading_choice=None)
+        if settings.transcription_read_marks
+        else VOICED_PROMPT_VERSION
+    )
+    if settings.transcription_read_lyrics:
+        return PromptVersion(f"{version}+{LYRICS_PROMPT_VERSION}")
+    return version
 
 
 def _write_report(*, report: EvaluationReport, evaluation_directory: Path) -> Path:

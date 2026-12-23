@@ -1,6 +1,7 @@
 """The worker reads a queued page again, replays the accepted fixes and saves a new version."""
 
 import asyncio
+import json
 from collections.abc import Iterator
 from dataclasses import dataclass, replace
 
@@ -18,11 +19,14 @@ from app.domain.review.pre_correction import PreCorrection, pre_correct_bars
 from app.domain.review.recorded_decisions import RecordedDecision
 from app.domain.review.rule_checks.settings import RuleCheckSettings
 from app.domain.score.element_id import ElementId
+from app.domain.score.events import notes_of_event
 from app.domain.score.score import Score
 from app.domain.score.signatures import KeySignature
-from app.llm.client import LlmClient
+from app.domain.sheet.sheet_survey import LyricsLanguage
+from app.llm.client import LlmClient, LlmResponse
 from app.llm.errors import LlmRefusalError, TransientLlmError
 from app.services.review_service import ReviewCheckSettings, ReviewService
+from app.services.sheet_arrangement import SheetKnowledge
 from app.services.worker import JobWorker, WorkerDependencies
 from app.storage.database import create_database_engine, create_session_factory
 from app.storage.file_store import FileStore
@@ -433,3 +437,44 @@ def test_the_first_reading_and_a_retry_both_pre_correct(
     harness.worker(llm_client=ScriptedLlmClient()).run_next_work()
 
     assert len(corrected_scores) == 2
+
+
+def lyrics_answer() -> LlmResponse:
+    measure = {
+        "system_number": 1,
+        "staff_number": 1,
+        "measure_number": 1,
+        "voice_numbers": [1],
+        "verse_number": 1,
+        "syllables": [{"event_number": 1, "text": "Herr"}],
+    }
+    return LlmResponse(output_text=json.dumps({"measures": [measure]}), usage=SCRIPTED_USAGE)
+
+
+def test_a_retry_keeps_the_words_read_in_the_language_of_the_sheet(
+    harness: RetryHarness, retry_settings: AppSettings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def latin(_: SheetKnowledge) -> LyricsLanguage:
+        return LyricsLanguage.LATIN
+
+    monkeypatch.setattr(SheetKnowledge, "lyrics_language", latin)
+    settings = retry_settings.model_copy(
+        update={"transcription_read_lyrics": True, "transcription_parallel_pages": 1}
+    )
+    job = harness.upload_job()
+    one_note_page = ScriptedLlmClient().then
+    first_run_client = ScriptedLlmClient(outcomes=[one_note_page, lyrics_answer(), refusal()])
+    harness.worker(llm_client=first_run_client, settings=settings).run_next_job()
+    harness.queue_retry_of_the_failed_page(job)
+    retry_client = ScriptedLlmClient(outcomes=[one_note_page, lyrics_answer()])
+
+    harness.worker(llm_client=retry_client, settings=settings).run_next_work()
+
+    saved_version = harness.current_score_version(job)
+    sung_texts = [
+        [lyric.text for note in notes_of_event(event) for lyric in note.lyrics]
+        for measure in saved_version.score.parts[0].measures
+        for event in measure.voices[0].events
+    ]
+    assert sung_texts == [["Herr"], ["Herr"]]
+    assert "The words are in latin." in retry_client.requests[1].instructions

@@ -38,7 +38,9 @@ class LyricsMeasureOutput(OutputModel):
     voice_numbers: Annotated[
         tuple[PlaceNumber, ...], Field(description="The voices that sing these syllables.")
     ]
-    verse_number: PlaceNumber
+    verse_number: Annotated[
+        int, Field(ge=1, description="1, or the line of words from the top under the same notes.")
+    ]
     syllables: tuple[SyllableOutput, ...]
 
 

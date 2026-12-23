@@ -219,7 +219,7 @@ class PageRetryRunner:
         with self._session_factory() as session:
             page_repository = PageRepository(session=session)
             pages = page_repository.list_pages(page.job_id)
-            lyrics_language = self._lyrics_language(page.job_id)
+            knowledge = load_sheet_knowledge(session=session, job_id=page.job_id)
             other_pages = [
                 job_page for job_page in pages if job_page.page_number != page.page_number
             ]
@@ -228,7 +228,7 @@ class PageRetryRunner:
                     page_number=job_page.page_number,
                     image_hash=ContentHash(sha256_hex=job_page.image_sha256),
                     page_layout=page_repository.get_page_layout(page_key_of(job_page)),
-                    lyrics_language=lyrics_language,
+                    lyrics_language=knowledge.lyrics_language(),
                 )
                 for job_page in other_pages
                 if job_page.status is PageStatus.OK

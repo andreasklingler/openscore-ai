@@ -8,7 +8,7 @@ from app.llm.transcription.lyrics_conversion import lyric_from_text, page_with_l
 from app.llm.transcription.lyrics_output_schema import LyricsPageOutput
 from app.llm.transcription.lyrics_request import SungPage, lyrics_prompt_addition
 from app.llm.transcription.voiced_page_conversion import multi_staff_page_from_voiced_output
-from tests.unit.llm.transcription.sample_outputs import sample_note_output
+from tests.unit.llm.transcription.sample_outputs import sample_note_output, sample_rest_output
 from tests.unit.llm.transcription.sample_voiced_outputs import (
     sample_one_voice_measure_output,
     sample_voiced_page_output,
@@ -56,6 +56,8 @@ def _lyrics_of_first_measure(lyrics: LyricsPageOutput) -> list[tuple[Lyric, ...]
         ("Ge-", "Ge", Syllabic.BEGIN),
         ("-lüb-", "lüb", Syllabic.MIDDLE),
         ("-de", "de", Syllabic.END),
+        ("Ge\u2013", "Ge", Syllabic.BEGIN),
+        ("de_", "de", Syllabic.SINGLE),
     ],
 )
 def test_the_hyphens_say_where_a_syllable_stands(
@@ -98,3 +100,20 @@ def test_the_call_names_the_language_and_lists_the_notes() -> None:
 
     assert addition.startswith("The words are in latin.")
     assert "system_number 1, staff_number 1" in addition
+
+
+def test_words_after_a_multi_measure_rest_land_in_their_measure() -> None:
+    rest = sample_one_voice_measure_output(
+        events=[{**sample_rest_output(), "is_full_measure": True}]
+    )
+    rest["multi_measure_rest_count"] = 3
+    sung = sample_one_voice_measure_output(events=[sample_note_output()])
+    notes = validated_voiced(sample_voiced_page_output(measures=[rest, sung]))
+    page = multi_staff_page_from_voiced_output(output=notes, page_number=1)
+    lyrics = _lyrics(syllables=[(1, "Herr")], measure_number=2)
+
+    sung_page = page_with_lyrics(page=page, notes=notes, lyrics=lyrics)
+
+    measures = sung_page.systems[0].staves[0].measures
+    (note,) = notes_of_event(measures[3].voices[0].events[0])
+    assert [lyric.text for lyric in note.lyrics] == ["Herr"]

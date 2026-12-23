@@ -26,6 +26,9 @@ type LyricsByNote = dict[NotePlace, dict[int, Lyric]]
 """The syllable of each verse, by the note it is sung on."""
 
 HYPHEN = "-"
+DASH_VARIANTS = str.maketrans(dict.fromkeys("\u2010\u2011\u2012\u2013\u2014", HYPHEN))
+"""Dashes the model may write for a hyphen."""
+EXTENDER_LINE = "_"
 
 
 def page_with_lyrics(
@@ -62,7 +65,8 @@ def lyric_from_text(*, text: str, verse_number: int) -> Lyric | None:
     Returns:
         The lyric, or `None` if nothing is left to sing.
     """
-    printable_text = "".join(character for character in text if character.isprintable()).strip()
+    hyphenated_text = text.translate(DASH_VARIANTS).replace(EXTENDER_LINE, "")
+    printable_text = "".join(filter(str.isprintable, hyphenated_text)).strip()
     syllable = printable_text.strip(HYPHEN).strip()
     if not syllable:
         return None
