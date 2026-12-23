@@ -6,6 +6,7 @@ from app.llm.transcription.marks_request import notes_listing
 from app.llm.transcription.marks_stored_results import NotesOfPage, marks_cache_key
 from app.llm.transcription.settings import TranscriptionSettings
 from tests.unit.llm.survey.sample_outputs import JsonObject
+from tests.unit.llm.transcription.sample_marked_outputs import sample_signs_output
 from tests.unit.llm.transcription.sample_outputs import sample_rest_output, sample_staff_output
 from tests.unit.llm.transcription.sample_voiced_outputs import (
     sample_one_note_voiced_page,
@@ -39,6 +40,7 @@ def marks_of_one_measure(*, measure_number: int, voice_number: int) -> MarksPage
             }
         ],
         "repeat": {"starts_repeat": False, "ends_repeat": True, "ending_numbers": [1]},
+        "signs": sample_signs_output(),
         "directions": [{"kind": "dynamic", "event_number": 1, "dynamic": "mf"}],
     }
     return MarksPageOutput.model_validate({"measures": [measure]})
@@ -125,3 +127,44 @@ def test_a_repeat_read_at_one_staff_holds_for_every_staff_of_the_system() -> Non
     )
 
     assert [staff.measures[0].repeat.ending_numbers for staff in merged.staves] == [(1,), (1,)]
+
+
+def test_bar_line_signs_read_at_two_staves_are_combined_on_both() -> None:
+    measure = sample_voiced_measure_output(
+        voices=[sample_voice_output(voice_number=1, events=[sample_rest_output()])]
+    )
+    page = sample_voiced_page_output(measures=[])
+    page["staves"] = [
+        sample_staff_output(system_number=1, staff_number=number, measures=[measure])
+        for number in (1, 2)
+    ]
+    read_signs = (
+        sample_signs_output() | {"closing_bar_line": "double", "has_segno": True},
+        sample_signs_output() | {"closing_bar_line": "final", "jump": "da_capo"},
+    )
+    marks = MarksPageOutput.model_validate(
+        {
+            "measures": [
+                {
+                    "system_number": 1,
+                    "staff_number": number,
+                    "measure_number": 1,
+                    "voices": [],
+                    "directions": [],
+                    "repeat": {
+                        "starts_repeat": False,
+                        "ends_repeat": False,
+                        "ending_numbers": [],
+                    },
+                    "signs": signs,
+                }
+                for number, signs in enumerate(read_signs, start=1)
+            ]
+        }
+    )
+
+    merged = marked_output_of_notes_and_marks(notes=validated_voiced(page), marks=marks)
+
+    for staff in merged.staves:
+        signs = staff.measures[0].signs
+        assert (signs.closing_bar_line, signs.has_segno, signs.jump) == ("final", True, "da_capo")

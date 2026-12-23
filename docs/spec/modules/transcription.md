@@ -294,7 +294,7 @@ accuracy, so v5 is no longer used.
 
 1. The notes, exactly as without the setting: same request, cache key and
    result.
-2. The marks: prompt `marks/v2`, the page image and a list of the notes just
+2. The marks: prompt `marks/v3`, the page image and a list of the notes just
    read. The answer (`MarksPageOutput`) names only measures with a mark,
    tuplet, direction or repeat sign. `marks_merge.py` puts them on the notes, giving a
    `MarkedPageOutput` in memory. Marks naming a measure, voice or event that
@@ -312,10 +312,10 @@ accuracy, so v5 is no longer used.
   missing on a page (only the log says so). That review issue has to be built
   before marks are ever on by default.
 
-### Output schema version 6: marks, tuplets and repeats
+### Output schema version 7: marks, tuplets, repeats and jumps
 
 `MarkedPageOutput` (`llm/transcription/marked_output_schema.py`) is version 4
-plus the marks, tuplets and repeat signs. No call asks for it as a whole; it is put together from the
+plus the marks, tuplets, repeat signs, bar lines and jump signs. No call asks for it as a whole; it is put together from the
 notes and the marks ([Reading marks](#reading-marks)).
 
 | Field | Type and rule |
@@ -324,6 +324,7 @@ notes and the marks ([Reading marks](#reading-marks)).
 | `MarkedMeasureOutput.directions` | dynamic, words, rehearsal or clef_change, each at an `event_number` of voice 1 |
 | `MarkedVoiceOutput.tuplets` | first and last `event_number`, `actual_notes` and `normal_notes` |
 | `MarkedMeasureOutput.repeat` | `starts_repeat`, `ends_repeat`, `ending_numbers` |
+| `MarkedMeasureOutput.signs` | `closing_bar_line` (double, final or null), `has_segno`, `starts_coda`, `leaves_for_coda`, `ends_at_fine`, `jump` |
 
 - The note reading does not know about tuplets; the marks call names the
   events, and conversion puts the ratio on their durations. A tuplet that
@@ -331,7 +332,9 @@ notes and the marks ([Reading marks](#reading-marks)).
   dropped.
 - A repeat sign or ending read at one staff holds for every staff of its
   system. Of a multi-measure rest, the first measure starts the repeat and the
-  last ends it. Staves are matched by the measure's number in the reading, so where one staff
+  last ends it. Bar lines and jump signs are handled the same way: segno and coda go to the
+  first measure, the bar line, "Fine", "To Coda" and D.C. or D.S. to the last. A fermata mark on
+  a rest is kept. Staves are matched by the measure's number in the reading, so where one staff
   reads a multi-measure rest as one measure and another as several, a repeat sign can land on
   the wrong measure.
 
@@ -478,7 +481,7 @@ service reads it back with `VoicedPageOutput.model_validate_json`, so
 `storage/` never imports `llm/`.
 
 - A marks answer (`MarksPageOutput`) is stored in the same table under its own
-  key: prompt version `marks/v2`, the marks schema version, and in
+  key: prompt version `marks/v3`, the marks schema version, and in
   `layout_hint_hash` a hash of the note list, which is what that call adds to
   its prompt.
 - `TranscriptionCacheKey` and `TranscriptionRecord` (key, output JSON text, call

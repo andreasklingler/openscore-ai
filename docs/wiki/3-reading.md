@@ -14,7 +14,7 @@ flowchart TD
 By default a page is read for its notes only (prompt v4, schema 4). With
 `OPENSCORE_TRANSCRIPTION_READ_MARKS=true` a second call per page follows
 ([page_marks.py](../../backend/app/services/page_marks.py)): it gets the page image and the list
-of notes just read, and returns only dynamics, slurs, hairpins and other marks, tuplets and repeat signs
+of notes just read, and returns only dynamics, slurs, hairpins and other marks, tuplets, repeat signs, double and final bar lines and jump signs
 ([marks_stage.py](../../backend/app/llm/transcription/marks_stage.py)). The notes are read
 exactly as without it. If the marks call fails, the page keeps its notes without marks.
 

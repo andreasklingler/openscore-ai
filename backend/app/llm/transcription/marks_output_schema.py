@@ -1,7 +1,7 @@
 """What the AI returns when it adds the marks to notes that were already read.
 
-Only measures with a mark, a tuplet, a direction or a repeat sign are listed, each named by its
-place on the page.
+Only measures with a mark, a tuplet, a direction, a repeat or jump sign or a special bar line are
+listed, each named by its place on the page.
 It follows the OpenAI strict-mode rules named in docs/spec/modules/transcription.md.
 
 Class docstrings and field descriptions end up in the JSON schema the model reads.
@@ -17,10 +17,11 @@ from app.llm.transcription.marked_output_schema import (
     DirectionOutput,
     EventMarkOutput,
     RepeatOutput,
+    SignsOutput,
     TupletOutput,
 )
 
-MARKS_SCHEMA_VERSION = 2
+MARKS_SCHEMA_VERSION = 3
 """Version of this schema, part of the stored-result key."""
 
 MARKS_SCHEMA_NAME = "page_marks"
@@ -46,6 +47,7 @@ class MarksMeasureOutput(OutputModel):
     voices: tuple[MarksVoiceOutput, ...]
     directions: tuple[DirectionOutput, ...]
     repeat: RepeatOutput
+    signs: SignsOutput
 
 
 class MarksPageOutput(OutputModel):

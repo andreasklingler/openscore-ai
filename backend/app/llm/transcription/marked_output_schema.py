@@ -1,8 +1,9 @@
-"""A page of notes with its marks: schema version 6.
+"""A page of notes with its marks: schema version 7.
 
 It is `voiced_output_schema.py` plus the marks: each voice of a measure lists the marks on its
 events (articulations and the ends of slurs and hairpins) and its tuplets, and each measure lists
-its directions (dynamics, words, rehearsal marks and clef changes) and its repeat signs. Marks,
+its directions (dynamics, words, rehearsal marks and clef changes), its repeat signs, its closing
+bar line and its jump signs. Marks,
 tuplets and directions point at an event by its number.
 No call asks for a whole page in this shape: it is put together from the notes and the marks
 (`marks_merge.py`), and the marks answer reuses its mark and direction models.
@@ -15,7 +16,9 @@ from typing import Annotated, Literal, Self
 
 from pydantic import Field, model_validator
 
+from app.domain.score.closing_bar_line import ClosingBarLine
 from app.domain.score.directions import Dynamic
+from app.domain.score.jumps import JumpInstruction
 from app.domain.score.signatures import Clef
 from app.llm.output_model import OutputModel
 from app.llm.transcription.output_schema import PrintedMeasureOutput
@@ -110,6 +113,33 @@ class RepeatOutput(OutputModel):
 NO_REPEAT_OUTPUT = RepeatOutput(starts_repeat=False, ends_repeat=False, ending_numbers=())
 
 
+class SignsOutput(OutputModel):
+    """The bar line that closes a measure and the signs and instructions that make music jump."""
+
+    closing_bar_line: Annotated[
+        ClosingBarLine | None,
+        Field(description="A double or final bar line at the right of the measure, else null."),
+    ]
+    has_segno: Annotated[bool, Field(description="A segno sign stands at the measure's start.")]
+    starts_coda: Annotated[bool, Field(description="The coda section starts here.")]
+    leaves_for_coda: Annotated[bool, Field(description='"To Coda" stands at this measure.')]
+    ends_at_fine: Annotated[bool, Field(description='"Fine" stands at this measure.')]
+    jump: Annotated[
+        JumpInstruction | None,
+        Field(description="A D.C. or D.S. instruction at this measure, else null."),
+    ]
+
+
+NO_SIGNS_OUTPUT = SignsOutput(
+    closing_bar_line=None,
+    has_segno=False,
+    starts_coda=False,
+    leaves_for_coda=False,
+    ends_at_fine=False,
+    jump=None,
+)
+
+
 class DynamicOutput(OutputModel):
     """A dynamic such as mf."""
 
@@ -161,6 +191,7 @@ class MarkedMeasureOutput(PrintedMeasureOutput):
     voices: tuple[MarkedVoiceOutput, ...]
     directions: tuple[DirectionOutput, ...]
     repeat: RepeatOutput
+    signs: SignsOutput
 
     @model_validator(mode="after")
     def _check_voices_are_numbered_from_one(self) -> Self:

@@ -1,4 +1,4 @@
-"""Turn the AI output with marks (schema 6) into a `MultiStaffPage`.
+"""Turn the AI output with marks (schema 7) into a `MultiStaffPage`.
 
 The notes and rests are converted exactly as for schema 4 (`voiced_page_conversion.py`); this
 module then puts the marks, tuplets and repeat signs on them. A mark or tuplet that fits nowhere
@@ -23,6 +23,7 @@ from app.domain.score.directions import (
     WordsMark,
 )
 from app.domain.score.events import Chord, Event, Note, Rest
+from app.domain.score.jumps import JumpMarks
 from app.domain.score.measure import FIRST_VOICE_NUMBER, Voice
 from app.domain.score.provenance import FIRST_PAGE_NUMBER
 from app.domain.score.repeats import ALLOWED_ENDING_NUMBERS, RepeatMarks
@@ -41,6 +42,7 @@ from app.llm.transcription.marked_output_schema import (
     MarkKind,
     RehearsalMarkOutput,
     RepeatOutput,
+    SignsOutput,
     WordsOutput,
 )
 from app.llm.transcription.page_conversion import (
@@ -55,13 +57,14 @@ from app.llm.transcription.voiced_page_conversion import multi_staff_page_from_v
 _SLUR_ENDS = frozenset({SpannerEndKind.SLUR_START, SpannerEndKind.SLUR_END})
 """A slur joins notes, so these are dropped on a rest; a hairpin may start or end on one."""
 
-_MARKS_ONLY_IN_SCHEMA_6 = {
+_MARKS_ONLY_IN_SCHEMA_7 = {
     "staves": {
         "__all__": {
             "measures": {
                 "__all__": {
                     "directions": True,
                     "repeat": True,
+                    "signs": True,
                     "voices": {"__all__": {"marks", "tuplets"}},
                 }
             }
@@ -90,7 +93,7 @@ def require_marked_output_converts(output: MarkedPageOutput) -> None:
 
 def voiced_output_of(output: MarkedPageOutput) -> VoicedPageOutput:
     """The same reading without its marks, for what only looks at notes and staves."""
-    return VoicedPageOutput.model_validate(output.model_dump(exclude=_MARKS_ONLY_IN_SCHEMA_6))
+    return VoicedPageOutput.model_validate(output.model_dump(exclude=_MARKS_ONLY_IN_SCHEMA_7))
 
 
 def multi_staff_page_from_marked_output(
@@ -146,8 +149,9 @@ def _staff_with_marks(
 def _outputs_standing_for(measure_output: MarkedMeasureOutput) -> list[MarkedMeasureOutput]:
     """Spread one read measure over the measures it stands for.
 
-    A multi-measure rest's marks stand where the rest starts, so only its first measure has
-    them. A repeat sign at its right bar line belongs to its last, and an ending covers all.
+    A multi-measure rest's marks, segno and coda stand where the rest starts, so only its first
+    measure has them. A repeat sign or bar line at its right, "Fine", "To Coda" and a D.C. or
+    D.S. belong to its last, and an ending covers all.
     """
     outputs = measures_standing_for(measure_output=measure_output)
     return [
@@ -166,12 +170,27 @@ def _output_at_position(
             "ends_repeat": output.repeat.ends_repeat and position == count - 1,
         }
     )
+    signs = _signs_at_position(signs=output.signs, is_first=is_first, is_last=position == count - 1)
     if is_first:
-        return output.model_copy(update={"repeat": repeat})
+        return output.model_copy(update={"repeat": repeat, "signs": signs})
     unmarked_voices = tuple(
         voice.model_copy(update={"marks": (), "tuplets": ()}) for voice in output.voices
     )
-    return output.model_copy(update={"directions": (), "voices": unmarked_voices, "repeat": repeat})
+    return output.model_copy(
+        update={"directions": (), "voices": unmarked_voices, "repeat": repeat, "signs": signs}
+    )
+
+
+def _signs_at_position(*, signs: SignsOutput, is_first: bool, is_last: bool) -> SignsOutput:
+    """Keep the signs of the measure's start on the first copy, those of its end on the last."""
+    return SignsOutput(
+        closing_bar_line=signs.closing_bar_line if is_last else None,
+        has_segno=signs.has_segno and is_first,
+        starts_coda=signs.starts_coda and is_first,
+        leaves_for_coda=signs.leaves_for_coda and is_last,
+        ends_at_fine=signs.ends_at_fine and is_last,
+        jump=signs.jump if is_last else None,
+    )
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -193,12 +212,24 @@ def _measure_with_marks(
         voices=tuple(marked.voice for marked in marked_voices),
         spanner_ends=tuple(end for marked in marked_voices for end in marked.spanner_ends),
         repeat_marks=_repeat_marks_from_output(measure_output.repeat),
+        closing_bar_line=measure_output.signs.closing_bar_line,
+        jump_marks=_jump_marks_from_output(measure_output.signs),
     )
     # Directions are placed after the tuplets are on, which change when an event starts.
     directions = _directions_of_measure(
         directions=measure_output.directions, measure=marked_measure
     )
     return replace(marked_measure, directions=directions)
+
+
+def _jump_marks_from_output(signs: SignsOutput) -> JumpMarks:
+    return JumpMarks(
+        has_segno=signs.has_segno,
+        starts_coda=signs.starts_coda,
+        leaves_for_coda=signs.leaves_for_coda,
+        ends_at_fine=signs.ends_at_fine,
+        jump=signs.jump,
+    )
 
 
 def _repeat_marks_from_output(repeat: RepeatOutput) -> RepeatMarks:
@@ -265,7 +296,7 @@ def _meaning_of_mark(mark: MarkKind) -> Articulation | SpannerEndKind:
 
 
 def _event_with_articulations(*, event: Event, articulations: list[Articulation]) -> Event:
-    """Put the marks on a note, or on every note of a chord. A rest holds none."""
+    """Put the marks on a note, or on every note of a chord. A rest only holds a fermata."""
     if not articulations:
         return event
     unique_articulations = tuple(dict.fromkeys(articulations))
@@ -276,7 +307,7 @@ def _event_with_articulations(*, event: Event, articulations: list[Articulation]
             notes = tuple(replace(note, articulations=unique_articulations) for note in event.notes)
             return Chord(notes=notes)
         case Rest():
-            return event
+            return replace(event, has_fermata=Articulation.FERMATA in unique_articulations)
         case _:
             assert_never(event)
 
