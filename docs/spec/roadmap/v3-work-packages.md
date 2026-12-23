@@ -45,7 +45,7 @@ wrote it.
   `StaffLayoutChoice` (per first-system staff: split or joint, keyboard
   group or not, skip). Without one, shared staves are split, and a brace
   group becomes one part only when a printed label on one of its staves
-  names an instrument (see
+  names an instrument one player reads on several staves (see
   [v3 model changes](v3-shared-staves.md#model-changes)); otherwise its
   staves stay separate parts. Survey package 61 fills the choice from the
   confirmed `ReadingChoice`, pre-filled from the survey. A combined label ("S. A.", "Sopran Alt") is split into two

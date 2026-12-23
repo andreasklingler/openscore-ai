@@ -262,13 +262,11 @@ def test_two_voices_on_an_instrument_staff_stay_one_part(
     assert _names(assignment) == expected_names
 
 
-def test_braced_horn_pairs_stay_two_parts() -> None:
+@pytest.mark.parametrize("sharing", [None, StaffSharing.JOINT])
+def test_braced_horn_pairs_stay_two_parts(sharing: StaffSharing | None) -> None:
     horns = [_Staff(label=label, two_voices=4, braced=(1, 2)) for label in ("Horn 1.2", "Horn 3.4")]
-    joint = StaffLayoutChoice(
-        staves=tuple(
-            StaffChoice(staff_number=number, sharing=StaffSharing.JOINT) for number in (1, 2)
-        )
+    choice = StaffLayoutChoice(
+        staves=tuple(StaffChoice(staff_number=number, sharing=sharing) for number in (1, 2))
     )
 
-    for choice in (None, joint):
-        assert _names(_assignment(horns, choice=choice)) == ["Horn 1.2", "Horn 3.4"]
+    assert _names(_assignment(horns, choice=choice)) == ["Horn 1.2", "Horn 3.4"]

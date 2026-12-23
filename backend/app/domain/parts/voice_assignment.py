@@ -1,7 +1,8 @@
 """Decide which parts the score lines become, and which voice of each staff goes where.
 
 A shared staff becomes two parts, or one joint part when the user chooses that. Braced staves
-become one instrument part when a label names the instrument. Part ids follow the score order.
+become one instrument part when a label names an instrument that a single player reads on
+several staves. Part ids follow the score order.
 See part assignment in docs/spec/modules/layout.md. Pure domain code without I/O.
 """
 
