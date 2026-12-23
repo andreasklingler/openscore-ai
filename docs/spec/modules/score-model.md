@@ -272,7 +272,7 @@ need them anyway.
 | Lyrics | optional field on `Note`, default empty | new optional field |
 | Chords in one voice | `Chord` holding `Note`s, each with its own id, provenance and tie | new union member |
 | Grace notes | `GraceNote` | new union member |
-| Repeats, endings | optional barline fields on `Measure`; a view expands them for MIDI | new optional field |
+| Repeats, endings | `Measure.repeat_marks` (`RepeatMarks`); `views/playback_order.py` expands them for MIDI, the same order for all parts. No D.C., D.S. or coda | new optional field |
 | Several staves per part | `staff_number` on `Voice`, `printed_clefs` per staff | none, already in v1 |
 | Transposing instruments | optional transposition on `Part` | new optional field |
 | Harmony analysis | an AI review layer reading vertical slices | none |

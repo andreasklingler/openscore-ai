@@ -261,6 +261,14 @@ class StoredSpanner(StoredModel):
     end_element_id: str
 
 
+class StoredRepeatMarks(StoredModel):
+    """A stored `RepeatMarks`."""
+
+    starts_repeat: bool
+    ends_repeat: bool
+    ending_numbers: tuple[int, ...]
+
+
 class StoredMeasure(StoredModel):
     """A stored `Measure`."""
 
@@ -272,6 +280,7 @@ class StoredMeasure(StoredModel):
     printed_clefs: tuple[StoredStaffClef, ...]
     voices: tuple[StoredVoice, ...]
     directions: tuple[StoredDirection, ...] = Field(default=(), exclude_if=_is_empty)
+    repeat_marks: StoredRepeatMarks | None = Field(default=None, exclude_if=_is_none)
     provenance: StoredProvenance
 
 

@@ -188,6 +188,7 @@ The score model: our own typed model of a piece of music, from `Score` down to `
 | [provenance.py](../../backend/app/domain/score/provenance.py) | Where an element came from: its place on the page image and how sure the AI was. |
 | [score.py](../../backend/app/domain/score/score.py) | The whole piece: a score made of parts, each made of measures. |
 | [score_position.py](../../backend/app/domain/score/score_position.py) | A point in musical time, the same across all parts of a score. |
+| [repeats.py](../../backend/app/domain/score/repeats.py) | Repeat bar lines and endings of a measure. |
 | [signatures.py](../../backend/app/domain/score/signatures.py) | Time signatures, key signatures and clefs, as printed on the page. |
 | [spanners.py](../../backend/app/domain/score/spanners.py) | Marks that reach from one element to another: slurs and hairpins. |
 | [staff_position.py](../../backend/app/domain/score/staff_position.py) | Where a pitch sits on a five-line staff, and how many ledger lines it needs. |
@@ -201,6 +202,7 @@ Views derived from a score: computed on demand, never stored, so they cannot dis
 |---|---|
 | [clef_in_force.py](../../backend/app/domain/score/views/clef_in_force.py) | The clef in force at any offset of a measure, following clef changes. |
 | [effective_signatures.py](../../backend/app/domain/score/views/effective_signatures.py) | The time signature, key signature and clefs in force at each measure of a part. |
+| [playback_order.py](../../backend/app/domain/score/views/playback_order.py) | The order the measures are played in, with repeats and endings. |
 | [timed_events.py](../../backend/app/domain/score/views/timed_events.py) | Every event of a part placed in time, grouped by voice line and measure. |
 | [tuplet_groups.py](../../backend/app/domain/score/views/tuplet_groups.py) | Which notes of a voice belong to one tuplet. |
 
@@ -231,6 +233,7 @@ Exporters: turn a `Score` into files.
 | [midi_settings.py](../../backend/app/exporters/midi_settings.py) | How exported MIDI files sound: their tempo and instrument. |
 | [midi_tracks.py](../../backend/app/exporters/midi_tracks.py) | The tracks of an exported MIDI file: one per voice line, named after its part. |
 | [music21_export.py](../../backend/app/exporters/music21_export.py) | Write a `Score` as MusicXML or MIDI with music21. |
+| [music21_repeats.py](../../backend/app/exporters/music21_repeats.py) | Repeat signs and ending brackets in the export. |
 | [music21_tuplets.py](../../backend/app/exporters/music21_tuplets.py) | Where each tuplet bracket starts and stops in the export. |
 | [music21_marks.py](../../backend/app/exporters/music21_marks.py) | The music21 objects for directions, articulations, slurs and hairpins. |
 | [part_staves.py](../../backend/app/exporters/part_staves.py) | The staves of a part: how many a file needs, and which voices each one holds. |

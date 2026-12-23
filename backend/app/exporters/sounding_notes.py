@@ -5,6 +5,7 @@ earlier measures end by their time signature (4/4 where none is printed), so par
 time signatures line up by measure index even where a measure was read with too few notes.
 """
 
+from bisect import bisect_right
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from fractions import Fraction
@@ -73,11 +74,15 @@ class _PartTiming:
     loudness: Loudness
 
 
-def sounding_voice_lines(part: Part) -> tuple[SoundingVoiceLine, ...]:
+def sounding_voice_lines(
+    part: Part, *, measure_order: tuple[int, ...] | None = None
+) -> tuple[SoundingVoiceLine, ...]:
     """Return the sounding notes of every voice line of a part.
 
     Args:
         part: The part to read.
+        measure_order: The measure indexes in the order they are played, or None for the
+            written order.
 
     Returns:
         One entry per voice line, ordered by voice number. Rests leave gaps between notes.
@@ -93,10 +98,40 @@ def sounding_voice_lines(part: Part) -> tuple[SoundingVoiceLine, ...]:
         tie_marks=tie_marks_of_part(part),
         loudness=loudness_of_part(part=part, part_times=part_times),
     )
-    return tuple(
+    written_lines = tuple(
         _sounding_voice_line(voice_line=voice_line, part_timing=part_timing)
         for voice_line in voice_lines
     )
+    if measure_order is None or measure_order == tuple(range(len(part.measures))):
+        return written_lines
+    return tuple(
+        _as_played(voice_line=voice_line, part=part, measure_order=measure_order)
+        for voice_line in written_lines
+    )
+
+
+def _as_played(
+    *, voice_line: SoundingVoiceLine, part: Part, measure_order: tuple[int, ...]
+) -> SoundingVoiceLine:
+    """Move the notes of each measure to every time the measure is played.
+
+    A note belongs to the measure in whose time it starts, so a note tied over a bar line keeps
+    its whole length.
+    """
+    start_times = measure_start_times(part)
+    measure_lengths = _measure_lengths(part)
+    notes_by_measure: list[list[SoundingNote]] = [[] for _ in start_times]
+    for note in voice_line.notes:
+        notes_by_measure[bisect_right(start_times, note.start) - 1].append(note)
+    played_notes: list[SoundingNote] = []
+    played_start = SCORE_START
+    for measure_index in measure_order:
+        shift = played_start - start_times[measure_index]
+        played_notes.extend(
+            replace(note, start=note.start + shift) for note in notes_by_measure[measure_index]
+        )
+        played_start += measure_lengths[measure_index]
+    return replace(voice_line, notes=tuple(played_notes))
 
 
 def _element_spans(
@@ -131,11 +166,17 @@ def measure_start_times(part: Part) -> tuple[Fraction, ...]:
     """
     start_times: list[Fraction] = []
     next_measure_start = SCORE_START
-    for signatures in effective_signatures(part):
+    for measure_length in _measure_lengths(part):
         start_times.append(next_measure_start)
-        time_signature = signatures_for_export(signatures).time_signature
-        next_measure_start += time_signature.measure_length()
+        next_measure_start += measure_length
     return tuple(start_times)
+
+
+def _measure_lengths(part: Part) -> tuple[Fraction, ...]:
+    return tuple(
+        signatures_for_export(signatures).time_signature.measure_length()
+        for signatures in effective_signatures(part)
+    )
 
 
 def _sounding_voice_line(
