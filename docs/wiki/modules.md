@@ -32,7 +32,7 @@ HTTP layer: routers, request and response schemas, error responses.
 | [reading_choice.py](../../backend/app/api/reading_choice.py) | Confirm step routes: what the sheet survey found, and the user's answer to it. |
 | [review.py](../../backend/app/api/review.py) | Review routes: review state, decisions, page retry, finishing, page images and MusicXML. |
 | [unexpected_error_middleware.py](../../backend/app/api/unexpected_error_middleware.py) | Answers unexpected exceptions with 500 `internal_error` without leaking their text to logs. |
-| [part_sheets.py](../../backend/app/api/part_sheets.py) | Part sheet routes: upload further PDFs for a job, list them and remove them. |
+| [part_sheets.py](../../backend/app/api/part_sheets.py) | Part sheet routes: upload further PDFs for a job, list them, say which part each is, and remove them. |
 
 ## [app/core](../../backend/app/core)
 
@@ -108,6 +108,14 @@ Comparing a transcribed score with its answer key, for the evaluation.
 | [score_comparison.py](../../backend/app/domain/comparison/score_comparison.py) | Compare a transcribed score with its answer key, for the evaluation of the AI reader. |
 | [sequence_alignment.py](../../backend/app/domain/comparison/sequence_alignment.py) | Align two sequences with an edit distance, for comparing a transcription with its answer key. |
 | [singer_lines.py](../../backend/app/domain/comparison/singer_lines.py) | Give each singer of a shared staff a line of their own before scores are compared. |
+
+## [app/domain/part_sheets](../../backend/app/domain/part_sheets)
+
+Checking the score against part sheets.
+
+| Module | What it does |
+|---|---|
+| [matching.py](../../backend/app/domain/part_sheets/matching.py) | Suggest which part of the score a part sheet is, by its notes and names. |
 
 ## [app/domain/jobs](../../backend/app/domain/jobs)
 
@@ -358,7 +366,7 @@ Use cases: orchestrate domain logic, storage and other adapters.
 | [sheet_transcription.py](../../backend/app/services/sheet_transcription.py) | The transcription service: read every page of one sheet, reusing stored AI results. |
 | [page_note_head_check.py](../../backend/app/services/page_note_head_check.py) | Run the note head check on page images held in memory, for the evaluation. |
 | [worker.py](../../backend/app/services/worker.py) | The job worker: claims work from the database and runs the pipeline on it. |
-| [part_sheet_service.py](../../backend/app/services/part_sheet_service.py) | Part sheet use cases: upload a further PDF for a job, list and remove them. |
+| [part_sheet_service.py](../../backend/app/services/part_sheet_service.py) | Part sheet use cases: upload a further PDF for a job, list, match to a part and remove them. |
 | [unused_files.py](../../backend/app/services/unused_files.py) | Remove the files of something just deleted that nothing else uses. |
 | [upload_checks.py](../../backend/app/services/upload_checks.py) | The checks every uploaded PDF passes before it is stored. |
 | [part_sheet_reading.py](../../backend/app/services/part_sheet_reading.py) | Read a part sheet in the worker: the same pipeline as for the score, into a score of its own. |
