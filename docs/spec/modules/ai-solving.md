@@ -20,6 +20,9 @@ flowchart LR
   the doubts with their fixes and the notes one step off, and the picture of the bar.
 - For each doubt the AI answers: as read, one of the offered fixes, or another written pitch,
   with `sure`, `likely` or `unsure`. It cannot report anything else or invent other changes.
+- The AI only changes notes in place (another reading, a removed tie). A doubt with a fix that
+  adds or removes notes, or reaches into another bar, is not judged and stays a case.
+- One note or chord is changed once; a suggestion that would take a change back is not shown.
 - Only doubts about one note, rest or bar are judged. Page problems and findings about a whole
   part or score stay cases.
 - **Cases.** Among doubts that are not `sure`, the least certain ones stay with the user, up to

@@ -35,6 +35,7 @@ def apply_automatic_corrections(
         score=ai_corrections.score,
         issues=(*key_corrections.issues, *ai_corrections.issues),
         handled_issue_ids=ai_corrections.handled_issue_ids,
+        changed_event_ids=ai_corrections.changed_event_ids,
     )
 
 

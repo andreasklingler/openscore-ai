@@ -96,11 +96,13 @@ def _issue_doubts(
         if not can_be_judged(issue) or issue.target_id is None or issue.target_id not in places:
             continue
         place = places[issue.target_id]
-        fixes = tuple(
-            fix
-            for fix in issue.offered_fixes()
-            if _stays_in_bar(fix=fix, measure_index=place.measure_index, places=places)
-        )
+        fixes = issue.offered_fixes()
+        # Where the AI could not choose a fix, "as read" must not close the case either.
+        if not all(
+            _can_be_chosen(fix=fix, measure_index=place.measure_index, places=places)
+            for fix in fixes
+        ):
+            continue
         doubts.append(
             _LocatedDoubt(
                 measure_index=place.measure_index,
@@ -138,7 +140,7 @@ def _harmony_doubts(
     ]
 
 
-def _stays_in_bar(
+def _can_be_chosen(
     *, fix: SuggestedFix, measure_index: int, places: dict[ElementId, _ElementPlace]
 ) -> bool:
     # Only edits that keep the same notes: an accept applies to the stored score, which must

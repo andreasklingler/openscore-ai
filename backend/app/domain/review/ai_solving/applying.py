@@ -68,6 +68,7 @@ def apply_ai_resolutions(
         score=corrected_score,
         issues=tuple(issues),
         handled_issue_ids=frozenset(handled_issue_ids),
+        changed_event_ids=frozenset(claimed_events),
     )
 
 
@@ -79,7 +80,7 @@ def resolved_issues(
     *,
     issues: tuple[ReviewIssue, ...],
     resolutions: tuple[Resolution, ...],
-    handled_issue_ids: frozenset[IssueId],
+    corrections: AutomaticCorrections,
 ) -> tuple[ReviewIssue, ...]:
     """Settle the issues the AI answered, and put its change first on those left to the user.
 
@@ -94,17 +95,24 @@ def resolved_issues(
     resolved: list[ReviewIssue] = []
     for issue in issues:
         resolution = resolutions_by_issue.get(issue.issue_id)
-        if issue.issue_id in handled_issue_ids:
+        if issue.issue_id in corrections.handled_issue_ids:
             continue
         if resolution is None:
             resolved.append(issue)
-        elif resolution.is_left_to_user:
+        elif resolution.is_left_to_user and not _touches_changed_event(resolution, corrections):
             resolved.append(_with_ai_suggestion(issue=issue, resolution=resolution))
         elif not resolution.edits:
             resolved.append(_kept_as_read(issue=issue, resolution=resolution))
         else:
             resolved.append(issue)
     return tuple(resolved)
+
+
+def _touches_changed_event(resolution: Resolution, corrections: AutomaticCorrections) -> bool:
+    return any(
+        event_id_of_element(edit.element_id) in corrections.changed_event_ids
+        for edit in resolution.edits
+    )
 
 
 def _with_ai_suggestion(*, issue: ReviewIssue, resolution: Resolution) -> ReviewIssue:

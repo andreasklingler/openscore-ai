@@ -56,19 +56,19 @@ def test_a_note_comes_with_the_notes_one_step_off() -> None:
     assert [(pitch.step, pitch.octave) for pitch in pitches] == [(Step.D, 4), (Step.B, 3)]
 
 
-def test_a_fix_that_reaches_into_another_bar_is_not_offered() -> None:
+def test_an_issue_with_a_fix_the_ai_cannot_choose_is_not_judged() -> None:
     within = SuggestedFix(description="In the bar", edits=(change_to_d(),))
     across = SuggestedFix(
         description="Over two bars", edits=(change_to_d(), change_to_d("P1-pg1-m2-v1-e1"))
     )
 
-    (bar,) = doubtful_bars(
+    bars = doubtful_bars(
         score=two_part_score(),
-        issues=(issue_about(SOPRANO_NOTE, fixes=(across, within)),),
+        issues=(issue_about(SOPRANO_NOTE, fixes=(within, across)),),
         findings=(),
     )
 
-    assert bar.doubts[0].fixes == (within,)
+    assert bars == ()
 
 
 def test_a_settled_issue_is_no_doubt() -> None:

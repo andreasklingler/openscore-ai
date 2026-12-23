@@ -4,6 +4,7 @@ from dataclasses import dataclass
 
 from app.domain.review.issue_id import IssueId
 from app.domain.review.issues import ReviewIssue
+from app.domain.score.element_id import ElementId
 from app.domain.score.score import Score
 
 
@@ -15,9 +16,12 @@ class AutomaticCorrections:
         score: The corrected score; the given one where nothing was corrected.
         issues: One issue per correction, which offers to undo it.
         handled_issue_ids: See below.
+        changed_event_ids: See below.
     """
 
     score: Score
     issues: tuple[ReviewIssue, ...]
     handled_issue_ids: frozenset[IssueId] = frozenset()
     """Review issues an AI change answered, or the user undid: they are not shown again."""
+    changed_event_ids: frozenset[ElementId] = frozenset()
+    """Notes and chords the user or the AI changed: an older suggestion would take that back."""

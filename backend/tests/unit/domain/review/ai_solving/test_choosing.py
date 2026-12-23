@@ -78,3 +78,14 @@ def test_a_suggestion_that_would_take_back_an_applied_change_is_not_stored() -> 
     resolutions = resolutions_from_verdicts(verdicts=verdicts, max_cases=5, other_case_count=0)
 
     assert [resolution.edits for resolution in resolutions] == [(change_to_d(),)]
+
+
+def test_only_one_open_case_of_a_note_suggests_a_change() -> None:
+    verdicts = (
+        verdict(SOPRANO_NOTE, certainty=Certainty.UNSURE, edits=(change_to_d(),)),
+        verdict(SOPRANO_NOTE, certainty=Certainty.UNSURE, edits=(change_to_e(),)),
+    )
+
+    resolutions = resolutions_from_verdicts(verdicts=verdicts, max_cases=5, other_case_count=0)
+
+    assert [resolution.edits for resolution in resolutions] == [(change_to_d(),)]

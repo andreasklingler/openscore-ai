@@ -7,6 +7,7 @@ from app.domain.review.ai_solving.applying import (
 )
 from app.domain.review.ai_solving.resolutions import Certainty, Resolution
 from app.domain.review.automatic_corrections import apply_automatic_corrections
+from app.domain.review.corrected_score import AutomaticCorrections
 from app.domain.review.edits import KeepAsRead, ScoreEdit
 from app.domain.review.issues import SuggestedFix
 from app.domain.score.events import Note
@@ -90,7 +91,7 @@ def test_an_issue_kept_as_read_is_settled_and_still_offers_its_fixes() -> None:
     (issue,) = resolved_issues(
         issues=(issue_about(SOPRANO_NOTE, fixes=(fix,)),),
         resolutions=(_resolution(edits=(), certainty=Certainty.UNSURE),),
-        handled_issue_ids=frozenset(),
+        corrections=AutomaticCorrections(score=two_part_score(), issues=()),
     )
 
     assert issue.is_settled
@@ -102,7 +103,7 @@ def test_an_issue_left_to_the_user_suggests_the_ai_change_first() -> None:
     (issue,) = resolved_issues(
         issues=(issue_about(SOPRANO_NOTE),),
         resolutions=(_resolution(edits=(change_to_d(),), is_left_to_user=True),),
-        handled_issue_ids=frozenset(),
+        corrections=AutomaticCorrections(score=two_part_score(), issues=()),
     )
 
     assert not issue.is_handled_automatically
@@ -118,7 +119,7 @@ def test_an_issue_whose_change_was_applied_is_dropped() -> None:
     issues = resolved_issues(
         issues=(issue_about(SOPRANO_NOTE),),
         resolutions=resolutions,
-        handled_issue_ids=applied.handled_issue_ids,
+        corrections=applied,
     )
 
     assert issues == ()
@@ -134,7 +135,7 @@ def test_an_issue_whose_change_could_not_be_applied_stays_a_case() -> None:
     issues = resolved_issues(
         issues=(issue_about(SOPRANO_NOTE),),
         resolutions=resolutions,
-        handled_issue_ids=applied.handled_issue_ids,
+        corrections=applied,
     )
 
     assert issues == (issue_about(SOPRANO_NOTE),)
@@ -154,3 +155,17 @@ def test_undoing_a_change_does_not_let_another_change_of_the_note_in() -> None:
 
     assert len(applied.issues) == 1
     assert _first_step(corrections.score) is Step.C
+
+
+def test_a_suggestion_for_a_note_the_user_changed_is_no_longer_offered() -> None:
+    resolutions = (_resolution(edits=(change_to_d(),), is_left_to_user=True),)
+    edited = UserChanges(edited_element_ids=frozenset({SOPRANO_NOTE}))
+    applied = apply_ai_resolutions(
+        score=two_part_score(), resolutions=resolutions, user_changes=edited
+    )
+
+    issues = resolved_issues(
+        issues=(issue_about(SOPRANO_NOTE),), resolutions=resolutions, corrections=applied
+    )
+
+    assert issues == (issue_about(SOPRANO_NOTE),)

@@ -34,11 +34,13 @@ def resolutions_from_verdicts(
         if issue is None and not _is_applied(verdict):
             continue
         is_left_to_user = verdict in left_to_user
-        if is_left_to_user and any(
-            event_id_of_element(edit.element_id) in changed_events for edit in verdict.edits
-        ):
-            # Its suggestion was built without that change and would take it back.
-            continue
+        if is_left_to_user:
+            events = {event_id_of_element(edit.element_id) for edit in verdict.edits}
+            if events & changed_events:
+                # Its suggestion was built without that change and would take it back.
+                continue
+            # Likewise, only one open case per note may suggest a change.
+            changed_events |= events
         resolutions.append(
             Resolution(
                 element_id=verdict.doubt.element_id,
