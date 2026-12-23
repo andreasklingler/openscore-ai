@@ -145,12 +145,12 @@ classDiagram
   default applies; `none`, `minimal`, `low`, `medium` or `high` trade reading
   care for time and cost: `LlmRequest.reasoning_effort` is a `ReasoningEffort`
   or `None`, sent to OpenAI as `reasoning.effort`),
-  `TRANSCRIPTION_MAX_OUTPUT_TOKENS` (32000, reasoning tokens included),
-  `TRANSCRIPTION_TIMEOUT_SECONDS` (300), `TRANSCRIPTION_MAX_ATTEMPTS` (3),
+  `TRANSCRIPTION_MAX_OUTPUT_TOKENS` (100000, reasoning tokens included),
+  `TRANSCRIPTION_TIMEOUT_SECONDS` (900), `TRANSCRIPTION_MAX_ATTEMPTS` (3),
   `TRANSCRIPTION_RETRY_BASE_DELAY_SECONDS` (2), `SHEET_TOKEN_LIMIT` (800000),
   `TRANSCRIPTION_PARALLEL_PAGES` (3, see
   [reading pages in parallel](#reading-pages-in-parallel)),
-  `PAGE_RETRY_TOKEN_LIMIT` (120000, see [retrying a page](review.md#retrying-a-page)).
+  `PAGE_RETRY_TOKEN_LIMIT` (330000, see [retrying a page](review.md#retrying-a-page)).
   `LLM_MODEL_PRICES` (empty) only prices the evaluation report, see
   [reading time and cost](evaluation.md#reading-time-and-cost).
 
@@ -212,7 +212,7 @@ The measures, notes and rests (`llm/transcription/output_schema.py`):
 | `key_signature` | `fifths`, -7 to 7 |
 | `printed_number` | string, since sheets print things like `12a` |
 | `multi_measure_rest_count` | only for a multi-measure rest (a bar with a number like `3`): the number, 2 to 99; the measure must then hold exactly one full-measure rest, else the output is invalid. Null otherwise |
-| `box` | `{x0, y0, x1, y1}` relative to the page, 0 to 1, with x0 < x1 and y0 < y1 |
+| `box` | `{x0, y0, x1, y1}` relative to the page, 0 to 1, with x0 < x1 and y0 < y1; a box that breaks this is repaired before validation (`box_repair.py`) |
 | `confidence` | 0 to 1 |
 | `alternatives` | other readings of the same event (note or rest, without box or alternatives), each with a confidence; empty when sure |
 
