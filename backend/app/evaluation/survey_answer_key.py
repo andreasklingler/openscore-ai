@@ -16,17 +16,36 @@ from app.domain.sheet.sheet_survey import PerformerKind
 from app.evaluation.answer_key import first_staves_of_answer_key
 
 _PLACEHOLDER_TEXTS = frozenset(
-    {"title", "untitled", "untitled score", "composer", "composer / arranger"}
+    {
+        "title",
+        "untitled",
+        "untitled score",
+        "composer",
+        "composer / arranger",
+        "titel",
+        "komponist",
+        "unbenannte partitur",
+    }
 )
 """What MuseScore writes where nobody filled in the score properties."""
 
 _TRANSPOSITION = re.compile(
-    r"\bin [a-h](?:-flat| flat|[b♭#♯]|s|is|es)?\b|(?<!\w)(?:b♭|bb|e♭|eb)(?!\w)", re.IGNORECASE
+    r"\bin [a-h](?:-flat| flat|[b♭#♯]|s|is|es)?(?!\w)|(?<!\w)(?:b♭|bb|e♭|eb)(?!\w)", re.IGNORECASE
 )
 """The key of a transposing instrument, as in `Horn in F` or `B♭ Clarinet`."""
 
 _VOICE_WORDS = frozenset(
-    {"voice", "choir", "chor", "coro", "stimme", "baritone", "bariton", "mezzosopran"}
+    {
+        "voice",
+        "choir",
+        "chor",
+        "coro",
+        "stimme",
+        "baritone",
+        "bariton",
+        "mezzosopran",
+        "mezzo-soprano",
+    }
 )
 """Names of singers that are none of the four choir voices."""
 

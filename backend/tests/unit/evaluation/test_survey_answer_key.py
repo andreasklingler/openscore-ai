@@ -52,6 +52,8 @@ def test_musescore_placeholders_count_as_empty() -> None:
     [
         ("Horn in F", Instrument.HORN),
         ("B♭ Clarinet", Instrument.CLARINET),
+        ("Clarinet in B♭", Instrument.CLARINET),
+        ("Horn in F#", Instrument.HORN),
         ("Trumpet in Bb", Instrument.TRUMPET),
         ("Alto Saxophone", Instrument.SAXOPHONE),
         ("Bariton", PerformerKind.VOICE),
