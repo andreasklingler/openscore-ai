@@ -18,7 +18,9 @@ from app.domain.jobs.job import JobFailureReason
 from app.domain.jobs.part_sheet import PartSheet, PartSheetKey
 from app.domain.jobs.uploads import PdfUnreadableError
 from app.domain.score.source_scores import score_as_source
+from app.domain.sheet.sheet_survey import LyricsLanguage
 from app.llm.transcription.settings import transcription_settings_from_app_settings
+from app.services.job_survey import load_sheet_knowledge
 from app.services.job_transcription_progress import ModelTokenLimit, OwnLimitTokenBudget
 from app.services.page_layout_finding import find_page_layout
 from app.services.page_preparation import page_images_from_pdf
@@ -95,6 +97,11 @@ class PartSheetReader:
             )
             self._fail(key=key, failure_reason=JobFailureReason.INTERNAL_ERROR)
 
+    def _lyrics_language(self, key: PartSheetKey) -> LyricsLanguage | None:
+        """A part sheet is sung in the language of the job's score."""
+        with self._session_factory() as session:
+            return load_sheet_knowledge(session=session, job_id=key.job_id).lyrics_language()
+
     def _read(self, *, part_sheet: PartSheet, key: PartSheetKey) -> None:
         pages = self._prepare_pages(part_sheet=part_sheet, key=key)
         request = SheetTranscriptionRequest(
@@ -111,6 +118,7 @@ class PartSheetReader:
                 ),
             ),
             parallel_pages=self._settings.transcription_parallel_pages,
+            lyrics_language=self._lyrics_language(key),
         )
         reading = self._sheet_transcription.transcribe_whole_sheet(request=request)
         result = self._event_loop_runner.run(reading)

@@ -753,3 +753,69 @@ async def test_a_failed_marks_call_keeps_the_notes_and_is_asked_again(
     assert isinstance(first_page.output, VoicedPageOutput)
     assert_first_note_has_the_marks(second_run.pages)
     assert len(client.requests) == 3
+
+
+SETTINGS_WITH_LYRICS = replace(SETTINGS, read_lyrics=True)
+
+
+def lyrics_response() -> LlmResponse:
+    measure: JsonObject = {
+        "system_number": 1,
+        "staff_number": 1,
+        "measure_number": 1,
+        "voice_numbers": [1],
+        "verse_number": 1,
+        "syllables": [{"event_number": 1, "text": "Herr"}],
+    }
+    return LlmResponse(output_text=json.dumps({"measures": [measure]}), usage=SCRIPTED_USAGE)
+
+
+def assert_first_note_is_sung(pages: tuple[ReadSheetPage | FailedPage, ...]) -> None:
+    score = score_from_read_pages(
+        pages,
+        part_assignment=part_assignment_for_pages(pages),
+        knowledge=SheetKnowledge(),
+    ).score
+    [part] = score.parts
+    (first_note,) = notes_of_event(part.measures[0].voices[0].events[0])
+    assert [lyric.text for lyric in first_note.lyrics] == ["Herr"]
+
+
+async def test_words_read_in_a_further_call_reach_the_score(
+    session_factory: sessionmaker[Session],
+) -> None:
+    client = ScriptedLlmClient(outcomes=[one_note_page_response(), lyrics_response()])
+    service = SheetTranscriptionService(client=client, session_factory=session_factory)
+    page = sheet_page(page_number=1)
+    request = replace(sheet_request(pages=(page,)), settings=SETTINGS_WITH_LYRICS)
+
+    result = await service.transcribe_sheet_pages(request=request)
+    stored_pages = service.transcribed_pages_from_stored_results(
+        pages=(stored_image_of(page),), settings=SETTINGS_WITH_LYRICS
+    )
+
+    assert_first_note_is_sung(result.pages)
+    assert stored_pages == result.pages
+    assert result.tokens_used == 2 * SCRIPTED_TOKENS_PER_CALL
+
+
+async def test_a_failed_lyrics_call_keeps_the_notes_and_is_asked_again(
+    session_factory: sessionmaker[Session],
+) -> None:
+    client = ScriptedLlmClient(
+        outcomes=[one_note_page_response(), LlmRefusalError(message="no", usage=SCRIPTED_USAGE)],
+        then=lyrics_response(),
+    )
+    service = SheetTranscriptionService(client=client, session_factory=session_factory)
+    request = replace(
+        sheet_request(pages=(sheet_page(page_number=1),)), settings=SETTINGS_WITH_LYRICS
+    )
+
+    first_run = await service.transcribe_sheet_pages(request=request)
+    second_run = await service.transcribe_sheet_pages(request=request)
+
+    [first_page] = first_run.pages
+    assert isinstance(first_page, ReadSheetPage)
+    assert first_page.lyrics is None
+    assert_first_note_is_sung(second_run.pages)
+    assert len(client.requests) == 3
