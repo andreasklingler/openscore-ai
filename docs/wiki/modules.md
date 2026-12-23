@@ -361,9 +361,11 @@ The transcription stage: one page image in, validated AI output for that page ou
 | [stage.py](../../backend/app/llm/transcription/stage.py) | The transcription stage: read one page image with the AI, with retries and a token budget. |
 | [stored_results.py](../../backend/app/llm/transcription/stored_results.py) | Conversions between the stage's `StoredTranscription` and the stored `TranscriptionRecord`. |
 | [tuplet_conversion.py](../../backend/app/llm/transcription/tuplet_conversion.py) | Put the tuplets the AI read on the durations of a voice. |
+| [short_answer_conversion.py](../../backend/app/llm/transcription/short_answer_conversion.py) | Turn an answer in the short format (one string per voice) into the page output of schema 4; unreadable events mark their measure as doubtful. |
+| [short_answer_schema.py](../../backend/app/llm/transcription/short_answer_schema.py) | What the AI returns for one page in the short answer format: schema version 8. |
 | [voiced_output_schema.py](../../backend/app/llm/transcription/voiced_output_schema.py) | What the AI returns for one page with up to two voices per staff and chords: schema version 4. |
 | [voiced_page_conversion.py](../../backend/app/llm/transcription/voiced_page_conversion.py) | Turn the validated AI output with voices and chords (schema 4) into a `MultiStaffPage`. |
-| [voiced_request.py](../../backend/app/llm/transcription/voiced_request.py) | Build the AI call that reads a page with two voices per staff: prompt v4 and schema 4. |
+| [voiced_request.py](../../backend/app/llm/transcription/voiced_request.py) | Build the AI call that reads a page with two voices per staff, in the long format (prompt v4, schema 4) or the short one (prompt v6, schema 8). |
 | [voiced_staff_readings.py](../../backend/app/llm/transcription/voiced_staff_readings.py) | Summarise each staff of an AI output with voices (schema 4) as a `StaffReading`. |
 
 ## [app/services](../../backend/app/services)

@@ -27,6 +27,7 @@ class TranscriptionSettings:
             further retry.
         read_marks: Whether to also read dynamics, slurs and other marks.
         read_lyrics: Whether to also read the sung words.
+        short_answers: Whether the notes are asked for in the short answer format.
     """
 
     model: str
@@ -38,6 +39,7 @@ class TranscriptionSettings:
     retry_base_delay_seconds: float
     read_marks: bool = False
     read_lyrics: bool = False
+    short_answers: bool = False
 
     def __post_init__(self) -> None:
         """Require at least one attempt, so the stage always calls the model once."""
@@ -60,4 +62,5 @@ def transcription_settings_from_app_settings(*, settings: AppSettings) -> Transc
         retry_base_delay_seconds=settings.transcription_retry_base_delay_seconds,
         read_marks=settings.transcription_read_marks,
         read_lyrics=settings.transcription_read_lyrics,
+        short_answers=settings.transcription_short_answers,
     )

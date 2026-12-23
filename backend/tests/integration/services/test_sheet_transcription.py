@@ -821,3 +821,59 @@ async def test_a_failed_lyrics_call_keeps_the_notes_and_is_asked_again(
     assert first_page.lyrics is None
     assert_first_note_is_sung(second_run.pages)
     assert len(client.requests) == 3
+
+
+def short_answer_response() -> LlmResponse:
+    measure = {
+        "printed_number": None,
+        "time_signature": None,
+        "key_fifths": None,
+        "clef": None,
+        "multi_measure_rest_count": None,
+        "box": [100, 100, 300, 200],
+        "voices": ["C4:1"],
+    }
+    staff = {"system_number": 1, "staff_number": 1, "part_label": None, "measures": [measure]}
+    page = {"title": None, "composer": None, "date_text": None, "staves": [staff]}
+    return LlmResponse(output_text=json.dumps(page), usage=SCRIPTED_USAGE)
+
+
+async def test_switching_the_answer_format_reads_anew_but_retries_still_find_the_page(
+    session_factory: sessionmaker[Session],
+) -> None:
+    client = ScriptedLlmClient()
+    service = SheetTranscriptionService(client=client, session_factory=session_factory)
+    page = sheet_page(page_number=1)
+    await service.transcribe_sheet_pages(request=sheet_request(pages=(page,)))
+    short_settings = replace(SETTINGS, short_answers=True)
+
+    stored_pages = service.transcribed_pages_from_stored_results(
+        pages=(stored_image_of(page),), settings=short_settings
+    )
+
+    assert [stored_page.page_number for stored_page in stored_pages] == [1]
+    short_key = multi_staff_cache_key(
+        page=PageImageWithLayout(
+            image_hash=content_hash_of_bytes(page.png_bytes), page_layout=None
+        ),
+        settings=short_settings,
+        provider=client.provider,
+    )
+    with session_factory() as session:
+        assert StoredTranscriptionRepository(session=session).find_transcription(short_key) is None
+
+
+async def test_a_page_read_in_the_short_format_is_stored_as_the_ai_gave_it(
+    session_factory: sessionmaker[Session],
+) -> None:
+    client = ScriptedLlmClient(then=short_answer_response())
+    service = SheetTranscriptionService(client=client, session_factory=session_factory)
+    request = sheet_request(pages=(sheet_page(page_number=1),))
+    request = replace(request, settings=replace(request.settings, short_answers=True))
+
+    first_run = await service.transcribe_sheet_pages(request=request)
+    second_run = await service.transcribe_sheet_pages(request=request)
+
+    assert second_run.pages == first_run.pages
+    assert len(client.requests) == 1
+    assert client.requests[0].output_schema_name == "short_page_transcription"

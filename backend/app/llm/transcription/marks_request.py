@@ -22,9 +22,13 @@ MARKS_PROMPT_VERSION = PromptVersion("marks/v3")
 NOTES_HEADING = "## Notes read on this page"
 
 
-def prompt_version_with_marks(*, reading_choice: ReadingChoice | None) -> PromptVersion:
+def prompt_version_with_marks(
+    *, reading_choice: ReadingChoice | None, short_answers: bool = False
+) -> PromptVersion:
     """Name the prompts of a reading with marks: the one for the notes and the one for marks."""
-    notes_version = voiced_prompt_version(reading_choice=reading_choice)
+    notes_version = voiced_prompt_version(
+        reading_choice=reading_choice, short_answers=short_answers
+    )
     return PromptVersion(f"{notes_version}+{MARKS_PROMPT_VERSION}")
 
 

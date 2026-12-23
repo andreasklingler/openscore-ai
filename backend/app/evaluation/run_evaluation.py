@@ -56,8 +56,11 @@ from app.llm.providers.unconfigured_client import create_llm_client_or_stand_in
 from app.llm.reasoning_effort import reasoning_effort_from_setting
 from app.llm.transcription.lyrics_request import LYRICS_PROMPT_VERSION
 from app.llm.transcription.marks_request import prompt_version_with_marks
-from app.llm.transcription.voiced_output_schema import VOICED_SCHEMA_VERSION
-from app.llm.transcription.voiced_request import VOICED_PROMPT_VERSION
+from app.llm.transcription.settings import transcription_settings_from_app_settings
+from app.llm.transcription.voiced_request import (
+    transcription_schema_version,
+    voiced_prompt_version,
+)
 from app.services.sheet_survey import SheetSurveyService
 from app.services.sheet_transcription import SheetTranscriptionService
 from app.storage.database import (
@@ -185,7 +188,7 @@ async def run_evaluation(
         provider=dependencies.llm_client.provider,
         model=settings.transcription_model,
         prompt_version=_prompt_version_of_run(settings),
-        schema_version=VOICED_SCHEMA_VERSION,
+        schema_version=_schema_version_of_run(settings),
         reasoning_effort=reasoning_effort_from_setting(
             setting=settings.transcription_reasoning_effort
         ),
@@ -206,14 +209,20 @@ async def run_evaluation(
 
 def _prompt_version_of_run(settings: AppSettings) -> PromptVersion:
     """Name every prompt a page was read with."""
+    short_answers = settings.transcription_short_answers
     version = (
-        prompt_version_with_marks(reading_choice=None)
+        prompt_version_with_marks(reading_choice=None, short_answers=short_answers)
         if settings.transcription_read_marks
-        else VOICED_PROMPT_VERSION
+        else voiced_prompt_version(reading_choice=None, short_answers=short_answers)
     )
     if settings.transcription_read_lyrics:
         return PromptVersion(f"{version}+{LYRICS_PROMPT_VERSION}")
     return version
+
+
+def _schema_version_of_run(settings: AppSettings) -> int:
+    transcription_settings = transcription_settings_from_app_settings(settings=settings)
+    return transcription_schema_version(settings=transcription_settings)
 
 
 def _write_report(*, report: EvaluationReport, evaluation_directory: Path) -> Path:
