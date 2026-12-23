@@ -104,6 +104,7 @@ Comparing a transcribed score with its answer key, for the evaluation.
 | [flags.py](../../backend/app/domain/comparison/flags.py) | Count how many wrong notes the review flags and how many flags are false. |
 | [flagged_elements.py](../../backend/app/domain/comparison/flagged_elements.py) | Find the notes and rests that review issues point at. |
 | [part_mapping_comparison.py](../../backend/app/domain/comparison/part_mapping_comparison.py) | Check, system by system, that the AI gave each staff to the right part. |
+| [survey_comparison.py](../../backend/app/domain/comparison/survey_comparison.py) | Compare the sheet survey with the title, composer and performers of an answer key. |
 | [score_comparison.py](../../backend/app/domain/comparison/score_comparison.py) | Compare a transcribed score with its answer key, for the evaluation of the AI reader. |
 | [sequence_alignment.py](../../backend/app/domain/comparison/sequence_alignment.py) | Align two sequences with an edit distance, for comparing a transcription with its answer key. |
 | [singer_lines.py](../../backend/app/domain/comparison/singer_lines.py) | Give each singer of a shared staff a line of their own before scores are compared. |
@@ -223,6 +224,9 @@ Evaluation: measure how well the AI reads sheets whose correct transcription is 
 | [reading_cost.py](../../backend/app/evaluation/reading_cost.py) | Reading time and cost per page, from the AI answers a sheet was read with. |
 | [run_evaluation.py](../../backend/app/evaluation/run_evaluation.py) | Command-line evaluation run: `python -m app.evaluation.run_evaluation` from `backend/`. |
 | [repeated_reads.py](../../backend/app/evaluation/repeated_reads.py) | Store several reads of one setup apart and say how much they differ. |
+| [survey_evaluation.py](../../backend/app/evaluation/survey_evaluation.py) | Survey an evaluation sheet as the app does and compare it with its answer key. |
+| [survey_answer_key.py](../../backend/app/evaluation/survey_answer_key.py) | Read from an answer key the title, composer and performers the survey should find. |
+| [survey_report.py](../../backend/app/evaluation/survey_report.py) | The survey numbers in the evaluation report, per sheet and in total. |
 | [sheet_evaluation.py](../../backend/app/evaluation/sheet_evaluation.py) | Evaluate one sheet: read it with the app's own code and compare it with its answer key. |
 
 ## [app/exporters](../../backend/app/exporters)
