@@ -112,7 +112,9 @@ def _line_issue(
         issue_id=issue_id_for_element(
             check_name=first.issue.check_name,
             target_id=first.measure_id,
-            finding_key=f"s{sheet_on_score.source_number}-{LINE_FINDING_KEY}",
+            # The count is part of the id: what is left after taking some of the sheet's
+            # reading is a new case, not the one already decided.
+            finding_key=f"s{sheet_on_score.source_number}-{LINE_FINDING_KEY}{len(on_line)}",
         ),
         check_name=first.issue.check_name,
         level=IssueLevel.MEASURE,

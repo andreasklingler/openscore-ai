@@ -4,6 +4,9 @@ from fractions import Fraction
 from app.domain.assembly.split_bars import join_split_bars
 from app.domain.score.closing_bar_line import ClosingBarLine
 from app.domain.score.directions import DirectionPlace, Dynamic, DynamicMark
+from app.domain.score.duration import Duration, NoteValue
+from app.domain.score.element_id import ElementId
+from app.domain.score.events import Rest
 from app.domain.score.measure import Measure
 from app.domain.score.score import Score
 from app.domain.score.signatures import TimeSignature
@@ -71,3 +74,18 @@ def test_a_score_of_several_parts_is_left_as_it_is() -> None:
     )
 
     assert join_split_bars(score) is score
+
+
+def test_a_half_with_a_full_measure_rest_is_not_joined() -> None:
+    score = one_part("CD", "EF")
+    second = score.parts[0].measures[1]
+    rest = Rest(
+        element_id=ElementId("P1-pg1-m2-v1-r1"),
+        duration=Duration(note_value=NoteValue.WHOLE),
+        is_full_measure=True,
+        provenance=second.provenance,
+    )
+    voice = replace(second.voices[0], events=(rest,))
+    score = with_measure(score=score, index=1, measure=replace(second, voices=(voice,)))
+
+    assert join_split_bars(score) == score

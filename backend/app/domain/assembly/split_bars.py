@@ -76,6 +76,9 @@ def _is_one_bar(halves: _Halves) -> bool:
     if time_signature is None or not _is_line_break_without_signs(halves):
         return False
     bar_length = time_signature.measure_length()
+    voices = (*halves.first.voices, *halves.second.voices)
+    if any(_has_full_measure_rest(voice.events) for voice in voices):
+        return False
     first_lengths = _voice_lengths(halves.first)
     second_lengths = _voice_lengths(halves.second)
     if not first_lengths or first_lengths.keys() != second_lengths.keys():
@@ -111,12 +114,8 @@ def _is_line_break_without_signs(halves: _Halves) -> bool:
 
 
 def _voice_lengths(measure: Measure) -> dict[int, Fraction]:
-    """The length of each voice with events; a full-measure rest counts as a whole bar."""
-    return {
-        voice.voice_number: _length(voice.events)
-        for voice in measure.voices
-        if voice.events and not _has_full_measure_rest(voice.events)
-    }
+    """The length of each voice with events."""
+    return {voice.voice_number: _length(voice.events) for voice in measure.voices if voice.events}
 
 
 def _has_full_measure_rest(events: Iterable[Event]) -> bool:

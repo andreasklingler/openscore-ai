@@ -55,7 +55,6 @@ from app.domain.review.page_issues import (
 from app.domain.review.pre_correction import unconfirmed_corrected_element_ids
 from app.domain.review.recorded_decisions import (
     RecordedDecision,
-    accepted_issue_ids,
     decided_issue_ids,
 )
 from app.domain.review.rule_checks.rule_check_layer import RuleCheckLayer
@@ -379,7 +378,7 @@ class ReviewService:
             part_sheets = load_confirmed_part_sheets(session=session, job_id=job_id)
             decisions = ReviewDecisionRepository(session=session).list_decisions(job_id)
         corrected_score = apply_automatic_corrections(
-            score=saved_version.score, undone_issue_ids=accepted_issue_ids(decisions)
+            score=saved_version.score, decisions=decisions
         ).score
         score = score_with_sheet_words(score=corrected_score, sheets=part_sheets)
         return musicxml_from_score(score)
@@ -569,7 +568,7 @@ def _require_seen_version_is_current(
 def _automatic_corrections(stored_input: _StoredReviewInput) -> AutomaticCorrections:
     return apply_automatic_corrections(
         score=stored_input.current_version.score,
-        undone_issue_ids=accepted_issue_ids(stored_input.decisions),
+        decisions=stored_input.decisions,
     )
 
 

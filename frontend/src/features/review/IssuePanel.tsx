@@ -102,6 +102,7 @@ export function IssuePanel({
           </select>
         </label>
       )}
+      {cases.length === 0 && <p className={styles.empty}>No open issues left.</p>}
       <IssueButtons
         label="Open issues"
         issues={cases}
@@ -109,7 +110,10 @@ export function IssuePanel({
         onSelectIssue={onSelectIssue}
       />
       {handled.length > 0 && (
-        <details className={styles.handled}>
+        <details
+          className={styles.handled}
+          open={handled.some((issue) => issue.issue_id === selectedIssue.issue_id) || undefined}
+        >
           <summary>Handled automatically ({handled.length})</summary>
           <IssueButtons
             label="Handled automatically"

@@ -6,19 +6,21 @@ the same place is unchanged. The correction is worked out from the stored score 
 and export, so the user can undo it with a decision. Pure domain code.
 """
 
-from collections.abc import Iterator
 from dataclasses import dataclass, replace
 
 from app.domain.review.corrected_score import AutomaticCorrections
-from app.domain.review.edits import SetPrintedKeySignature
+from app.domain.review.edits import InsertEvent, ReplaceEvent, SetPrintedKeySignature
 from app.domain.review.issue_id import IssueId, issue_id_for_score
 from app.domain.review.issues import IssueLevel, ReviewIssue, SuggestedFix
+from app.domain.review.recorded_decisions import RecordedDecision, accepted_issue_ids
 from app.domain.review.rule_checks.check_context import part_views_of
 from app.domain.review.rule_checks.descriptions import describe_key_signature
 from app.domain.review.rule_checks.page_break_signatures import PageBreak, page_breaks_of_part
-from app.domain.score.events import Chord, Event, Note, Rest
+from app.domain.score.element_id import ElementId
+from app.domain.score.events import Chord, Event, Note, Rest, notes_of_event
 from app.domain.score.measure import Measure, Voice
-from app.domain.score.pitch import Step
+from app.domain.score.pitch import Pitch, Step
+from app.domain.score.provenance import NoteReading
 from app.domain.score.score import Part, Score
 from app.domain.score.score_position import MEASURE_START, ScorePosition
 from app.domain.score.signatures import KeySignature
@@ -47,32 +49,41 @@ class _Slip:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class _KeyChange:
-    """The alteration a step was read with, and the one it has."""
+    """The alteration a step was read with, the one it has, and the notes to leave alone."""
 
     wrong_alterations: dict[Step, int]
     right_alterations: dict[Step, int]
+    confirmed_ids: frozenset[ElementId]
 
 
 def correct_page_key_slips(
-    *, score: Score, undone_issue_ids: frozenset[IssueId]
+    *, score: Score, decisions: tuple[RecordedDecision, ...]
 ) -> AutomaticCorrections:
     """Restore the key in force on every page that was read in a wrong one.
 
-    Notes whose alteration came from the wrong key get the one of the right key.
+    Notes whose alteration came from the wrong key get the one of the right key, also an
+    accidental that happens to match it. Notes the user put there by accepting a fix stay.
+    Pages are taken in order, each against the key in force after the corrections before it.
 
     Args:
         score: A stored score version. It is not modified.
-        undone_issue_ids: The corrections the user has undone, which are left out.
+        decisions: The job's decisions; an accepted correction issue undoes the correction.
     """
+    undone_issue_ids = accepted_issue_ids(decisions)
+    confirmed_ids = _confirmed_element_ids(decisions)
     corrected_score = score
     issues: list[ReviewIssue] = []
-    for slip in _slips(score):
+    for page_number in _later_page_numbers(score):
+        slip = _slip_of_page(score=corrected_score, page_number=page_number)
         issue_id = issue_id_for_score(
-            check_name=PAGE_KEY_SLIP_CHECK_NAME, finding_key=f"page{slip.page_number}"
+            check_name=PAGE_KEY_SLIP_CHECK_NAME, finding_key=f"page{page_number}"
         )
-        if issue_id in undone_issue_ids:
+        if slip is None or issue_id in undone_issue_ids:
             continue
-        fixed_parts = tuple(_corrected_part(part=part, slip=slip) for part in corrected_score.parts)
+        fixed_parts = tuple(
+            _corrected_part(part=part, slip=slip, confirmed_ids=confirmed_ids)
+            for part in corrected_score.parts
+        )
         changed_note_count = sum(
             _count_changed_notes(before=before, after=after)
             for before, after in zip(corrected_score.parts, fixed_parts, strict=True)
@@ -82,33 +93,51 @@ def correct_page_key_slips(
     return AutomaticCorrections(score=corrected_score, issues=tuple(issues))
 
 
-def _slips(score: Score) -> Iterator[_Slip]:
-    breaks_by_page: dict[int, list[tuple[Part, PageBreak]]] = {}
-    for part in score.parts:
-        for page_break in page_breaks_of_part(part_views_of(part)):
-            page_number = page_break.first_measure.provenance.page_number
-            breaks_by_page.setdefault(page_number, []).append((part, page_break))
-    for page_number, part_breaks in sorted(breaks_by_page.items()):
-        slip = _slip_of_page(page_number=page_number, part_breaks=part_breaks)
-        if slip is not None:
-            yield slip
+def _confirmed_element_ids(decisions: tuple[RecordedDecision, ...]) -> frozenset[ElementId]:
+    """The notes and rests the user put into the score by accepting a fix."""
+    edits = (edit for decision in decisions for edit in decision.accepted_edits)
+    return frozenset(
+        edit.event_id if isinstance(edit, InsertEvent) else edit.element_id
+        for edit in edits
+        if isinstance(edit, ReplaceEvent | InsertEvent)
+    )
 
 
-def _slip_of_page(*, page_number: int, part_breaks: list[tuple[Part, PageBreak]]) -> _Slip | None:
+def _later_page_numbers(score: Score) -> list[int]:
+    """Every page of the score but its first."""
+    page_numbers = {
+        measure.provenance.page_number for part in score.parts for measure in part.measures
+    }
+    return sorted(page_numbers)[1:]
+
+
+def _slip_of_page(*, score: Score, page_number: int) -> _Slip | None:
+    """The slip at the start of a page, if the reading and its witnesses show one.
+
+    A page after a gap is left alone: the missing page may have changed the key.
+    """
     changed: dict[str, PageBreak] = {}
     key_pairs: set[tuple[KeySignature, KeySignature]] = set()
     has_witness = False
-    for part, page_break in part_breaks:
-        printed_key = page_break.first_measure.printed_key_signature
-        key_before = page_break.signatures_before.key_signature
-        if printed_key is None or key_before is None:
-            continue
-        is_transposing = part.transposition is not None
-        if printed_key == key_before:
-            has_witness = has_witness or is_transposing
-        elif not is_transposing:
-            changed[part.element_id] = page_break
-            key_pairs.add((printed_key, key_before))
+    for part in score.parts:
+        for page_break in page_breaks_of_part(part_views_of(part)):
+            if page_break.first_measure.provenance.page_number != page_number:
+                continue
+            printed_key = page_break.first_measure.printed_key_signature
+            key_before = page_break.signatures_before.key_signature
+            if page_break.previous_page_number != page_number - 1:
+                return None
+            if printed_key is None or key_before is None:
+                continue
+            is_transposing = part.transposition is not None
+            if printed_key == key_before:
+                has_witness = has_witness or is_transposing
+            elif is_transposing:
+                # A transposing part that changes too shows a real change of key.
+                return None
+            else:
+                changed[part.element_id] = page_break
+                key_pairs.add((printed_key, key_before))
     if not has_witness or len(key_pairs) != 1:
         return None
     ((wrong_key, right_key),) = key_pairs
@@ -126,7 +155,7 @@ def _alterations(key: KeySignature) -> dict[Step, int]:
     return alterations
 
 
-def _corrected_part(*, part: Part, slip: _Slip) -> Part:
+def _corrected_part(*, part: Part, slip: _Slip, confirmed_ids: frozenset[ElementId]) -> Part:
     """Remove the wrong key and correct the notes up to the next printed key."""
     page_break = slip.page_breaks.get(part.element_id)
     if page_break is None:
@@ -134,6 +163,7 @@ def _corrected_part(*, part: Part, slip: _Slip) -> Part:
     key_change = _KeyChange(
         wrong_alterations=_alterations(slip.wrong_key),
         right_alterations=_alterations(slip.right_key),
+        confirmed_ids=confirmed_ids,
     )
     first_index = page_break.first_measure.index
     measures = list(part.measures)
@@ -167,20 +197,45 @@ def _corrected_event(*, event: Event, key_change: _KeyChange) -> Event:
 
 
 def _corrected_note(*, note: Note, key_change: _KeyChange) -> Note:
-    step = note.pitch.step
-    if note.pitch.alteration != key_change.wrong_alterations[step]:
+    """The note in the right key, and so the other readings the AI offered for it."""
+    if note.element_id in key_change.confirmed_ids:
         return note
-    alteration = key_change.right_alterations[step]
-    return replace(note, pitch=replace(note.pitch, alteration=alteration))
+    alternatives = tuple(
+        replace(
+            alternative,
+            reading=replace(
+                alternative.reading,
+                pitch=_corrected_pitch(pitch=alternative.reading.pitch, key_change=key_change),
+            ),
+        )
+        if isinstance(alternative.reading, NoteReading)
+        else alternative
+        for alternative in note.provenance.alternative_readings
+    )
+    return replace(
+        note,
+        pitch=_corrected_pitch(pitch=note.pitch, key_change=key_change),
+        provenance=replace(note.provenance, alternative_readings=alternatives),
+    )
+
+
+def _corrected_pitch(*, pitch: Pitch, key_change: _KeyChange) -> Pitch:
+    if pitch.alteration != key_change.wrong_alterations[pitch.step]:
+        return pitch
+    return replace(pitch, alteration=key_change.right_alterations[pitch.step])
 
 
 def _count_changed_notes(*, before: Part, after: Part) -> int:
     return sum(
-        old_event != new_event
+        _written_pitches(old_event) != _written_pitches(new_event)
         for old_measure, new_measure in zip(before.measures, after.measures, strict=True)
         for old_voice, new_voice in zip(old_measure.voices, new_measure.voices, strict=True)
         for old_event, new_event in zip(old_voice.events, new_voice.events, strict=True)
     )
+
+
+def _written_pitches(event: Event) -> tuple[Pitch, ...]:
+    return tuple(note.pitch for note in notes_of_event(event))
 
 
 def _slip_issue(*, slip: _Slip, issue_id: IssueId, note_count: int) -> ReviewIssue:

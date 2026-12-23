@@ -70,3 +70,11 @@ def test_a_fix_of_the_note_value_keeps_the_doubt() -> None:
     fix = fix_to(step=Step.C, duration=Duration(note_value=NoteValue.HALF))
 
     assert is_left(score=parts_singing("C", "C", "C"), issue=doubt(fix=fix))
+
+
+def test_a_fix_to_another_octave_keeps_the_doubt() -> None:
+    reading = NoteReading(pitch=Pitch(step=Step.C, alteration=0, octave=5), duration=QUARTER)
+    edit = ReplaceEvent(element_id=DOUBTED, replacement=reading)
+    fix = SuggestedFix(description="Change", edits=(edit,))
+
+    assert is_left(score=parts_singing("C", "C", "C"), issue=doubt(fix=fix))

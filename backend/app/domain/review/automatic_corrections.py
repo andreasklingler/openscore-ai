@@ -5,18 +5,18 @@ they see the same corrected score, and a correction the user undid is left out e
 """
 
 from app.domain.review.corrected_score import AutomaticCorrections
-from app.domain.review.issue_id import IssueId
 from app.domain.review.page_key_slip import correct_page_key_slips
+from app.domain.review.recorded_decisions import RecordedDecision
 from app.domain.score.score import Score
 
 
 def apply_automatic_corrections(
-    *, score: Score, undone_issue_ids: frozenset[IssueId]
+    *, score: Score, decisions: tuple[RecordedDecision, ...]
 ) -> AutomaticCorrections:
     """Correct what cannot be right in a stored score version.
 
     Args:
         score: The stored version. It is not modified.
-        undone_issue_ids: The corrections the user has undone, which are left out.
+        decisions: The job's decisions; an accepted correction issue undoes the correction.
     """
-    return correct_page_key_slips(score=score, undone_issue_ids=undone_issue_ids)
+    return correct_page_key_slips(score=score, decisions=decisions)

@@ -22,6 +22,15 @@ class PartNotes:
     measures: tuple[str, ...]
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _MeasurePlace:
+    """Which measure of which part, and how far down the page it was read."""
+
+    part_id: str
+    index: int
+    top: float
+
+
 def score_of_parts(*parts: PartNotes, separate_places: bool = False) -> Score:
     """A score with the given parts, all notes quarters in octave 4.
 
@@ -38,7 +47,7 @@ def score_of_parts(*parts: PartNotes, separate_places: bool = False) -> Score:
 
 def _part(*, part_notes: PartNotes, top: float) -> Part:
     measures = tuple(
-        _measure(element_id=f"{part_notes.part_id}-pg1-m{index + 1}", steps=steps, top=top)
+        _measure(place=_MeasurePlace(part_id=part_notes.part_id, index=index, top=top), steps=steps)
         for index, steps in enumerate(part_notes.measures)
     )
     return Part(
@@ -48,11 +57,11 @@ def _part(*, part_notes: PartNotes, top: float) -> Part:
     )
 
 
-def _measure(*, element_id: str, steps: str, top: float) -> Measure:
-    measure_id = element_id
+def _measure(*, place: _MeasurePlace, steps: str) -> Measure:
+    measure_id = f"{place.part_id}-pg1-m{place.index + 1}"
     provenance = Provenance(
         page_number=1,
-        bounding_box=BoundingBox(x0=0.1, y0=top, x1=0.2, y1=top + 0.05),
+        bounding_box=BoundingBox(x0=0.1, y0=place.top, x1=0.2, y1=place.top + 0.05),
         confidence=0.9,
     )
     notes = tuple(
@@ -66,7 +75,7 @@ def _measure(*, element_id: str, steps: str, top: float) -> Measure:
     )
     return Measure(
         element_id=element_id_from_text(measure_id),
-        index=int(measure_id.rsplit("-m", 1)[1]) - 1,
+        index=place.index,
         voices=(Voice(voice_number=1, events=notes),),
         provenance=provenance,
     )
