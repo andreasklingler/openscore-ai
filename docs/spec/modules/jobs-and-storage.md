@@ -122,6 +122,12 @@ page retry and the review of the score don't depend on them.
   (`sheet_token_limit`); tokens and cost count on the job. Stored AI results are reused. A
   sheet whose pages partly fail is kept with the pages that were read; a failure never
   touches the job. A sheet a crash interrupted waits again, at most as often as a job.
+- **Matching.** Which part a read sheet is, the user confirms (`matched_part_id`); only a
+  confirmed sheet is compared with the score. Until then the list carries a suggestion
+  (`suggested_part_id`): the part whose pitches agree best, in order, with the sheet's, with a
+  bonus when the name read on the sheet or the file name agrees. Nothing is suggested below a
+  minimum or on a tie. The suggestion is computed when asked, not stored. A part can be chosen
+  while the job is `ready_for_review` or `retrying_page`; "not chosen" clears it.
 
 ## Worker
 
@@ -206,7 +212,8 @@ flowchart TD
 | `GET /api/v1/jobs/{job_id}` | state, failure reason and status per page | `JobResponse` |
 | `DELETE /api/v1/jobs/{job_id}` | delete a job | 204, no body |
 | `POST /api/v1/jobs/{job_id}/part-sheets` | upload a part sheet (multipart), at most 30 per job, not for `reviewed` or `failed` jobs | `PartSheetResponse` |
-| `GET /api/v1/jobs/{job_id}/part-sheets` | the job's part sheets | `PartSheetListResponse` |
+| `GET /api/v1/jobs/{job_id}/part-sheets` | the job's part sheets and the score's parts | `PartSheetListResponse` |
+| `PUT /api/v1/jobs/{job_id}/part-sheets/{source_number}/part` | say which part of the score a read sheet is (`part_id`, or null) | `PartSheetResponse` |
 | `DELETE /api/v1/jobs/{job_id}/part-sheets/{source_number}` | remove one, not while it is read | 204, no body |
 | `GET /api/v1/jobs/{job_id}/survey` | what the sheet survey found, 404 without one | `SurveyResponse` |
 | `POST /api/v1/jobs/{job_id}/reading-choice` | store the [confirmed choice](survey.md#reading-choice) | `JobResponse` |

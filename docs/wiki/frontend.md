@@ -32,7 +32,8 @@ CI fails when the two differ.
   job is in progress. There is no push from the server.
 - [`JobDetails`](../../frontend/src/features/jobs/JobDetails.tsx) shows the next action.
 
-A reviewable job's card also has the part sheets behind a button: upload, state and removal
+A reviewable job's card also has the part sheets behind a button: upload, state, removal, and
+for a read sheet the confirmation of which part it is
 ([`PartSheets`](../../frontend/src/features/partSheets/PartSheets.tsx), [`usePartSheets`](../../frontend/src/features/partSheets/usePartSheets.ts)).
 
 ## Confirm page
