@@ -34,6 +34,7 @@ from app.domain.score.score import Score
 from app.domain.sheet.pages import FailedPage
 from app.domain.sheet.reading_choice import ReadingChoice
 from app.domain.sheet.reading_choice_application import choice_for_reading
+from app.domain.sheet.sheet_survey import LyricsLanguage
 from app.domain.validation import InvalidDomainValueError
 from app.llm.transcription.settings import (
     TranscriptionSettings,
@@ -176,6 +177,11 @@ class PageRetryRunner:
             return choice
         return choice_for_reading(choice=choice, part_assignment=first_assignment)
 
+    def _lyrics_language(self, job_id: JobId) -> LyricsLanguage | None:
+        """The language the words of the sheet are read with."""
+        with self._session_factory() as session:
+            return load_sheet_knowledge(session=session, job_id=job_id).lyrics_language()
+
     def _retried_sheet(
         self, *, page: PageKey, pages: tuple[ReadSheetPage | FailedPage, ...]
     ) -> _RetriedSheet:
@@ -213,6 +219,7 @@ class PageRetryRunner:
         with self._session_factory() as session:
             page_repository = PageRepository(session=session)
             pages = page_repository.list_pages(page.job_id)
+            knowledge = load_sheet_knowledge(session=session, job_id=page.job_id)
             other_pages = [
                 job_page for job_page in pages if job_page.page_number != page.page_number
             ]
@@ -221,12 +228,15 @@ class PageRetryRunner:
                     page_number=job_page.page_number,
                     image_hash=ContentHash(sha256_hex=job_page.image_sha256),
                     page_layout=page_repository.get_page_layout(page_key_of(job_page)),
+                    lyrics_language=knowledge.lyrics_language(),
                 )
                 for job_page in other_pages
                 if job_page.status is PageStatus.OK
             )
         read_pages = self._sheet_transcription.transcribed_pages_from_stored_results(
-            pages=images_of_read_pages, settings=settings, reading_choice=reading_choice
+            pages=images_of_read_pages,
+            settings=settings,
+            reading_choice=reading_choice,
         )
         failed_pages = tuple(
             _failed_page_of(job_page)
@@ -269,6 +279,7 @@ class PageRetryRunner:
             budget=budget,
             progress=IgnorePageProgress(),
             reading_choice=reading_choice,
+            lyrics_language=self._lyrics_language(claimed_page.job_id),
         )
         reading = self._sheet_transcription.transcribe_sheet_pages(request=request)
         result = self._event_loop_runner.run(reading)

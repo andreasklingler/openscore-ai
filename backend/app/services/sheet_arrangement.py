@@ -31,7 +31,9 @@ from app.domain.sheet.layout import PageLayout
 from app.domain.sheet.pages import FailedPage, MultiStaffPage
 from app.domain.sheet.reading_choice import ReadingChoice
 from app.domain.sheet.reading_choice_application import choice_for_reading
-from app.domain.sheet.sheet_survey import SheetSurvey
+from app.domain.sheet.sheet_survey import LyricsLanguage, SheetSurvey
+from app.llm.transcription.lyrics_conversion import page_with_lyrics
+from app.llm.transcription.lyrics_output_schema import LyricsPageOutput
 from app.llm.transcription.reading_format import (
     PageReading,
     multi_staff_page_from_reading,
@@ -49,11 +51,13 @@ class ReadSheetPage:
         output: The validated AI output. Left out of `repr`, so sheet contents never end up
             in a log.
         page_layout: The layout the page was read with; its braces help to assign parts.
+        lyrics: The sung words of the page, if they were read. Left out of `repr` too.
     """
 
     page_number: int
     output: PageReading = field(repr=False)
     page_layout: PageLayout | None
+    lyrics: LyricsPageOutput | None = field(default=None, repr=False)
 
 
 def staff_readings_of_pages(
@@ -90,6 +94,14 @@ class SheetKnowledge:
             return description_from_reading_choice(choice=self.choice)
         if self.survey is not None:
             return description_from_survey(survey=self.survey)
+        return None
+
+    def lyrics_language(self) -> LyricsLanguage | None:
+        """The language of the words: as confirmed, or else as the survey saw it."""
+        if self.choice is not None:
+            return self.choice.lyrics_language
+        if self.survey is not None:
+            return self.survey.features.lyrics_language
         return None
 
 
@@ -150,6 +162,16 @@ def _score_with_known_metadata(*, score: Score, knowledge: SheetKnowledge) -> Sc
     return score_with_description_metadata(score=score, description=description)
 
 
+def _page_from_reading(read_page: ReadSheetPage) -> MultiStaffPage:
+    page = multi_staff_page_from_reading(
+        reading=read_page.output, page_number=read_page.page_number
+    )
+    if read_page.lyrics is None:
+        return page
+    notes = notes_of_reading(read_page.output)
+    return page_with_lyrics(page=page, notes=notes, lyrics=read_page.lyrics)
+
+
 def converted_pages(
     pages: Sequence[ReadSheetPage | FailedPage],
 ) -> tuple[MultiStaffPage | FailedPage, ...]:
@@ -160,7 +182,7 @@ def converted_pages(
 def _converted_page(page: ReadSheetPage | FailedPage) -> MultiStaffPage | FailedPage:
     match page:
         case ReadSheetPage():
-            return multi_staff_page_from_reading(reading=page.output, page_number=page.page_number)
+            return _page_from_reading(page)
         case FailedPage():
             return page
         case _:

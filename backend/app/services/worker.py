@@ -409,6 +409,7 @@ class JobWorker:
             progress=JobPageProgress(job_id=job.id, session_factory=self._session_factory),
             parallel_pages=self._settings.transcription_parallel_pages,
             reading_choice=knowledge.choice,
+            lyrics_language=knowledge.lyrics_language(),
         )
         reading = self._sheet_transcription.transcribe_whole_sheet(request=request)
         result = self._event_loop_runner.run(reading)

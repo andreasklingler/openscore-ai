@@ -34,7 +34,9 @@ from app.domain.sheet.reading_choice_application import (
     choice_for_page,
     choice_to_send,
 )
+from app.domain.sheet.sheet_survey import LyricsLanguage
 from app.domain.validation import InvalidDomainValueError, require_at_least, require_unique
+from app.llm.call_provenance import LlmCallProvenance
 from app.llm.client import LlmClient, LlmTokenUsage
 from app.llm.errors import (
     InvalidLlmOutputError,
@@ -45,6 +47,7 @@ from app.llm.errors import (
     TransientLlmError,
 )
 from app.llm.sheet_budget import SheetBudget
+from app.llm.transcription.lyrics_request import SungPage
 from app.llm.transcription.marks_merge import marked_output_of_notes_and_marks
 from app.llm.transcription.marks_stage import PageMarks
 from app.llm.transcription.marks_stored_results import NotesOfPage
@@ -62,7 +65,8 @@ from app.llm.transcription.stored_results import (
     transcription_result_from_record,
 )
 from app.llm.transcription.voiced_output_schema import VoicedPageOutput
-from app.services.page_marks import PageMarksReader, ReadMarks
+from app.services.page_lyrics import PageLyricsReader
+from app.services.page_marks import PageMarksReader
 from app.services.parallel_page_reading import PageReadingTurns, results_of_parallel_readings
 from app.services.sheet_arrangement import ReadSheetPage, fitting_reading_choice
 from app.storage.file_store import FileStore
@@ -140,11 +144,13 @@ class StoredPageImage:
         page_number: The page in the uploaded PDF, counted from 1.
         image_hash: The content hash of the page image.
         page_layout: The layout the page was read with, or None if it was read without one.
+        lyrics_language: The language its words were read with, if known.
     """
 
     page_number: int
     image_hash: ContentHash
     page_layout: PageLayout | None
+    lyrics_language: LyricsLanguage | None = None
 
     def __post_init__(self) -> None:
         """Check that the page number is counted from 1."""
@@ -190,6 +196,7 @@ class SheetTranscriptionRequest:
         progress: Hears when each page starts and finishes.
         parallel_pages: How many pages may be read at once, at least 1.
         reading_choice: The choice the user confirmed, if the sheet was checked first.
+        lyrics_language: The language of the sung words, if known.
     """
 
     job_id: JobId
@@ -199,6 +206,7 @@ class SheetTranscriptionRequest:
     progress: PageProgressListener = field(default_factory=IgnorePageProgress)
     parallel_pages: int = ONE_PAGE_AT_A_TIME
     reading_choice: ReadingChoice | None = None
+    lyrics_language: LyricsLanguage | None = None
 
     def __post_init__(self) -> None:
         """Require at least one page, unique page numbers and at least one page at once."""
@@ -297,7 +305,7 @@ class _PageReading:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class _NotesReading:
-    """A page whose notes are read, before its marks."""
+    """A page whose notes are read, with what the further calls added so far."""
 
     page: ReadSheetPage
     cost: PageReadingCost
@@ -314,6 +322,7 @@ class _PageToRead:
     settings: TranscriptionSettings
     budget: SheetBudget
     reading_choice: ReadingChoice | None
+    lyrics_language: LyricsLanguage | None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -336,6 +345,7 @@ class SheetTranscriptionService:
         self._client = client
         self._session_factory = session_factory
         self._marks_reader = PageMarksReader(client=client, session_factory=session_factory)
+        self._lyrics_reader = PageLyricsReader(client=client, session_factory=session_factory)
 
     async def transcribe_whole_sheet(
         self, *, request: SheetTranscriptionRequest
@@ -426,6 +436,7 @@ class SheetTranscriptionService:
                 reading_choice=choice_for_page(
                     choice=reading_choice, page_layout=sheet_page.page_layout
                 ),
+                lyrics_language=request.lyrics_language,
             )
             for sheet_page in request.pages
         ]
@@ -476,6 +487,15 @@ class SheetTranscriptionService:
             read_page = ReadSheetPage(
                 page_number=page.page_number, output=output, page_layout=page.page_layout
             )
+            if settings.read_lyrics:
+                sung_page = SungPage(
+                    image_hash=page.image_hash,
+                    notes=stored_result.output,
+                    lyrics_language=page.lyrics_language,
+                )
+                lyrics = self._lyrics_reader.stored_lyrics(page=sung_page, settings=settings)
+                if lyrics is not None:
+                    read_page = replace(read_page, lyrics=lyrics.output)
             read_pages.append(read_page)
         return tuple(read_pages)
 
@@ -549,14 +569,20 @@ class SheetTranscriptionService:
             result=stored_result,
             from_stored_result=from_stored_result,
         )
-        if not page_to_read.settings.read_marks:
-            return _PageReading(page=read_page, cost=cost)
         notes_reading = _NotesReading(page=read_page, cost=cost, notes=stored_result.output)
-        return await self._with_marks_read(page_to_read=page_to_read, notes_reading=notes_reading)
+        if page_to_read.settings.read_marks:
+            notes_reading = await self._with_marks_read(
+                page_to_read=page_to_read, notes_reading=notes_reading
+            )
+        if page_to_read.settings.read_lyrics:
+            notes_reading = await self._with_lyrics_read(
+                page_to_read=page_to_read, notes_reading=notes_reading
+            )
+        return _PageReading(page=notes_reading.page, cost=notes_reading.cost)
 
     async def _with_marks_read(
         self, *, page_to_read: _PageToRead, notes_reading: _NotesReading
-    ) -> _PageReading:
+    ) -> _NotesReading:
         """Add the marks to a page's notes; a page whose marks call fails keeps its notes."""
         marks_reading = await self._marks_reader.read_marks(
             page=NotesOfPage(image_hash=page_to_read.image_hash, notes=notes_reading.notes),
@@ -564,11 +590,40 @@ class SheetTranscriptionService:
         )
         page, cost = notes_reading.page, notes_reading.cost
         if marks_reading is None:
-            return _PageReading(page=page, cost=cost)
+            return notes_reading
         output = _with_marks(notes=notes_reading.notes, marks=marks_reading.marks)
-        return _PageReading(
+        return replace(
+            notes_reading,
             page=replace(page, output=output),
-            cost=_cost_with_marks(cost=cost, marks_reading=marks_reading),
+            cost=_cost_with_call(
+                cost=cost,
+                provenance=marks_reading.marks.provenance,
+                from_stored_result=marks_reading.from_stored_result,
+            ),
+        )
+
+    async def _with_lyrics_read(
+        self, *, page_to_read: _PageToRead, notes_reading: _NotesReading
+    ) -> _NotesReading:
+        """Add the sung words to a page; a page whose lyrics call fails keeps its notes."""
+        sung_page = SungPage(
+            image_hash=page_to_read.image_hash,
+            notes=notes_reading.notes,
+            lyrics_language=page_to_read.lyrics_language,
+        )
+        lyrics_reading = await self._lyrics_reader.read_lyrics(
+            page=sung_page, request=_page_request(page_to_read)
+        )
+        if lyrics_reading is None:
+            return notes_reading
+        return replace(
+            notes_reading,
+            page=replace(notes_reading.page, lyrics=lyrics_reading.lyrics.output),
+            cost=_cost_with_call(
+                cost=notes_reading.cost,
+                provenance=lyrics_reading.lyrics.provenance,
+                from_stored_result=lyrics_reading.from_stored_result,
+            ),
         )
 
     async def _run_stage(self, page_to_read: _PageToRead) -> StoredTranscription:
@@ -697,9 +752,10 @@ def _with_marks(*, notes: VoicedPageOutput, marks: PageMarks | None) -> PageRead
     return marked_output_of_notes_and_marks(notes=notes, marks=marks.output)
 
 
-def _cost_with_marks(*, cost: PageReadingCost, marks_reading: ReadMarks) -> PageReadingCost:
-    """Add the tokens and duration of the marks call to the cost of the notes call."""
-    provenance = marks_reading.marks.provenance
+def _cost_with_call(
+    *, cost: PageReadingCost, provenance: LlmCallProvenance, from_stored_result: bool
+) -> PageReadingCost:
+    """Add the tokens and duration of a further call to the cost of the page so far."""
     duration = None
     if cost.call_duration_seconds is not None and provenance.call_duration_seconds is not None:
         duration = cost.call_duration_seconds + provenance.call_duration_seconds
@@ -708,5 +764,5 @@ def _cost_with_marks(*, cost: PageReadingCost, marks_reading: ReadMarks) -> Page
         input_tokens=cost.input_tokens + provenance.input_tokens,
         output_tokens=cost.output_tokens + provenance.output_tokens,
         call_duration_seconds=duration,
-        from_stored_result=cost.from_stored_result and marks_reading.from_stored_result,
+        from_stored_result=cost.from_stored_result and from_stored_result,
     )
