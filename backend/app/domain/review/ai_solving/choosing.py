@@ -1,6 +1,7 @@
 """Decide which judged doubts the app settles and which few stay cases for the user."""
 
 from app.domain.review.ai_solving.resolutions import Certainty, Resolution, Verdict
+from app.domain.score.element_id import event_id_of_element
 
 _MOST_DOUBTFUL_FIRST = (Certainty.UNSURE, Certainty.LIKELY)
 
@@ -21,10 +22,22 @@ def resolutions_from_verdicts(
     left_to_user = _verdicts_left_to_user(
         verdicts=verdicts, case_count=max(max_cases - other_case_count, 0)
     )
+    changed_events = {
+        event_id_of_element(edit.element_id)
+        for verdict in verdicts
+        if verdict not in left_to_user and _is_applied(verdict)
+        for edit in verdict.edits
+    }
     resolutions: list[Resolution] = []
     for verdict in verdicts:
         issue = verdict.doubt.issue
-        if issue is None and (not verdict.edits or verdict.certainty is Certainty.UNSURE):
+        if issue is None and not _is_applied(verdict):
+            continue
+        is_left_to_user = verdict in left_to_user
+        if is_left_to_user and any(
+            event_id_of_element(edit.element_id) in changed_events for edit in verdict.edits
+        ):
+            # Its suggestion was built without that change and would take it back.
             continue
         resolutions.append(
             Resolution(
@@ -32,10 +45,16 @@ def resolutions_from_verdicts(
                 issue_id=None if issue is None else issue.issue_id,
                 edits=verdict.edits,
                 certainty=verdict.certainty,
-                is_left_to_user=verdict in left_to_user,
+                is_left_to_user=is_left_to_user,
             )
         )
     return tuple(resolutions)
+
+
+def _is_applied(verdict: Verdict) -> bool:
+    """Whether a verdict not left to the user changes the score."""
+    is_harmony_guess = verdict.doubt.issue is None and verdict.certainty is Certainty.UNSURE
+    return bool(verdict.edits) and not is_harmony_guess
 
 
 def _verdicts_left_to_user(*, verdicts: tuple[Verdict, ...], case_count: int) -> list[Verdict]:

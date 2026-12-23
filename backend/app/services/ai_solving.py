@@ -9,14 +9,18 @@ from app.core.config import AppSettings
 from app.domain.jobs.job import JobId
 from app.domain.review.ai_solving.choosing import resolutions_from_verdicts
 from app.domain.review.ai_solving.doubts import doubtful_bars
-from app.domain.review.ai_solving.resolutions import DoubtfulBar, Resolution, Verdict
+from app.domain.review.ai_solving.resolutions import (
+    AiCall,
+    DoubtfulBar,
+    Resolution,
+    Verdict,
+)
 from app.domain.review.harmony.harmony_check import find_harmony_findings
 from app.domain.review.issues import ReviewIssue
 from app.domain.score.provenance import BoundingBox, bounding_box_around
 from app.domain.score.score import Score
 from app.imaging.bar_crop import bar_image_png
 from app.llm.client import LlmClient
-from app.llm.errors import InvalidLlmOutputError, LlmCallError, SheetBudgetExceededError
 from app.llm.reasoning_effort import reasoning_effort_from_setting
 from app.llm.review.bar_text import bar_question_text
 from app.llm.review.conversion import verdicts_from_output
@@ -61,6 +65,25 @@ class SolvingRequest:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class SolvingResult:
+    """What solving produced.
+
+    Attributes:
+        resolutions: What the review does with each judged doubt.
+        calls: Where each answer came from: provider, model, prompt version and tokens.
+    """
+
+    resolutions: tuple[Resolution, ...] = ()
+    calls: tuple[AiCall, ...] = ()
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _JudgedBar:
+    verdicts: tuple[Verdict, ...]
+    call: AiCall
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class _BarOnPage:
     """Where a bar is: the box around it in every part on its page."""
 
@@ -95,7 +118,7 @@ class AiSolver:
         self._client = client
         self._settings = settings
 
-    async def solve(self, request: SolvingRequest) -> tuple[Resolution, ...]:
+    async def solve(self, request: SolvingRequest) -> SolvingResult:
         """Judge the doubtful bars. A bar the AI can't answer keeps its issues as they are."""
         bars = doubtful_bars(
             score=request.score,
@@ -104,12 +127,13 @@ class AiSolver:
         )
         free_slots = asyncio.Semaphore(self._settings.parallel_bars)
 
-        async def judge(bar: DoubtfulBar) -> tuple[Verdict, ...]:
+        async def judge(bar: DoubtfulBar) -> _JudgedBar | None:
             async with free_slots:
                 return await self._judge_bar(bar=bar, request=request)
 
-        verdicts_per_bar = await asyncio.gather(*(judge(bar) for bar in bars))
-        verdicts = tuple(verdict for of_bar in verdicts_per_bar for verdict in of_bar)
+        answers = await asyncio.gather(*(judge(bar) for bar in bars))
+        judged_bars = tuple(answer for answer in answers if answer is not None)
+        verdicts = tuple(verdict for judged in judged_bars for verdict in judged.verdicts)
         judged_issue_ids = {
             verdict.doubt.issue.issue_id for verdict in verdicts if verdict.doubt.issue is not None
         }
@@ -120,16 +144,33 @@ class AiSolver:
         logger.info(
             "Job %s: the AI judged %d doubts in %d bars", request.job_id, len(verdicts), len(bars)
         )
-        return resolutions_from_verdicts(
+        resolutions = resolutions_from_verdicts(
             verdicts=verdicts,
             max_cases=self._settings.max_cases,
             other_case_count=other_case_count,
         )
+        return SolvingResult(
+            resolutions=resolutions, calls=tuple(judged.call for judged in judged_bars)
+        )
 
-    async def _judge_bar(self, *, bar: DoubtfulBar, request: SolvingRequest) -> tuple[Verdict, ...]:
+    async def _judge_bar(self, *, bar: DoubtfulBar, request: SolvingRequest) -> _JudgedBar | None:
+        """Ask about one bar. A bar that fails loses only its own answer."""
+        try:
+            return await self._ask_about_bar(bar=bar, request=request)
+        # Catching everything keeps the answers already paid for. Only the error type is
+        # logged: messages and tracebacks may contain sheet contents.
+        except Exception as error:  # noqa: BLE001 - see the comment above
+            logger.warning(
+                "Bar not judged job_id=%s error=%s", request.job_id, type(error).__name__
+            )
+            return None
+
+    async def _ask_about_bar(
+        self, *, bar: DoubtfulBar, request: SolvingRequest
+    ) -> _JudgedBar | None:
         place = _place_of_bar(score=request.score, measure_index=bar.measure_index)
         if place is None or place.page_number not in request.page_images:
-            return ()
+            return None
         review_request = BarReviewRequest(
             job_id=request.job_id,
             page_number=place.page_number,
@@ -140,17 +181,17 @@ class AiSolver:
             settings=self._settings.review,
             budget=request.budget,
         )
-        try:
-            output = await run_bar_review(request=review_request, client=self._client)
-        except (LlmCallError, InvalidLlmOutputError, SheetBudgetExceededError) as error:
-            logger.warning(
-                "Bar not judged job_id=%s page_number=%d error=%s",
-                request.job_id,
-                place.page_number,
-                type(error).__name__,
-            )
-            return ()
-        return verdicts_from_output(output=output, bar=bar, score=request.score)
+        answer = await run_bar_review(request=review_request, client=self._client)
+        verdicts = verdicts_from_output(output=answer.output, bar=bar, score=request.score)
+        call = AiCall(
+            provider=answer.provenance.provider.value,
+            model=answer.provenance.model,
+            prompt_version=answer.provenance.prompt_version,
+            answered_at=answer.provenance.timestamp,
+            input_tokens=answer.provenance.input_tokens,
+            output_tokens=answer.provenance.output_tokens,
+        )
+        return _JudgedBar(verdicts=verdicts, call=call)
 
 
 def _place_of_bar(*, score: Score, measure_index: int) -> _BarOnPage | None:

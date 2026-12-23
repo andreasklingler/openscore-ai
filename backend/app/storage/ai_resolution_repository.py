@@ -5,7 +5,7 @@ from typing import Literal
 from sqlalchemy.orm import Session
 
 from app.domain.jobs.job import JobId
-from app.domain.review.ai_solving.resolutions import Certainty, Resolution
+from app.domain.review.ai_solving.resolutions import AiCall, Certainty, Resolution
 from app.domain.review.issue_id import IssueId
 from app.domain.score.element_id import element_id_from_text
 from app.storage.stored_score import StoredModel
@@ -27,10 +27,22 @@ class StoredResolution(StoredModel):
     is_left_to_user: bool
 
 
+class StoredCall(StoredModel):
+    """Where one answer came from."""
+
+    provider: str
+    model: str
+    prompt_version: str
+    answered_at: str
+    input_tokens: int
+    output_tokens: int
+
+
 class StoredResolutions(StoredModel):
     """The resolutions of one job."""
 
     resolutions: tuple[StoredResolution, ...]
+    calls: tuple[StoredCall, ...] = ()
 
 
 class AiResolutionRepository:
@@ -40,10 +52,17 @@ class AiResolutionRepository:
         """Use `session` for every query."""
         self._session = session
 
-    def save_resolutions(self, *, job_id: JobId, resolutions: tuple[Resolution, ...]) -> None:
+    def save_resolutions(
+        self,
+        *,
+        job_id: JobId,
+        resolutions: tuple[Resolution, ...],
+        calls: tuple[AiCall, ...] = (),
+    ) -> None:
         """Save the job's resolutions, in place of earlier ones."""
         stored = StoredResolutions(
-            resolutions=tuple(_stored_resolution(resolution) for resolution in resolutions)
+            resolutions=tuple(_stored_resolution(resolution) for resolution in resolutions),
+            calls=tuple(_stored_call(call) for call in calls),
         )
         row = JobAiResolutionsRow(job_id=job_id, resolutions_json=stored.model_dump_json())
         self._session.merge(row)
@@ -69,6 +88,17 @@ def _stored_resolution(resolution: Resolution) -> StoredResolution:
         edits=tuple(stored_score_edit_from_score_edit(edit) for edit in resolution.edits),
         certainty=resolution.certainty.value,
         is_left_to_user=resolution.is_left_to_user,
+    )
+
+
+def _stored_call(call: AiCall) -> StoredCall:
+    return StoredCall(
+        provider=call.provider,
+        model=call.model,
+        prompt_version=call.prompt_version,
+        answered_at=call.answered_at.isoformat(),
+        input_tokens=call.input_tokens,
+        output_tokens=call.output_tokens,
     )
 
 

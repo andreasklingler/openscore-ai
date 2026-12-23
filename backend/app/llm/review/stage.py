@@ -20,6 +20,7 @@ from app.llm.review.output_schema import (
 from app.llm.sheet_budget import SheetBudget
 from app.llm.stage_call import (
     RetryLimits,
+    StageAnswer,
     StageCall,
     StageCallLogContext,
     run_stage_call,
@@ -64,7 +65,9 @@ class BarReviewRequest:
     budget: SheetBudget
 
 
-async def run_bar_review(*, request: BarReviewRequest, client: LlmClient) -> BarReviewOutput:
+async def run_bar_review(
+    *, request: BarReviewRequest, client: LlmClient
+) -> StageAnswer[BarReviewOutput]:
     """Judge one bar, with the retries and budget checks of `run_stage_call`.
 
     Raises:
@@ -105,5 +108,4 @@ async def run_bar_review(*, request: BarReviewRequest, client: LlmClient) -> Bar
             page_number=request.page_number,
         ),
     )
-    answer = await run_stage_call(stage_call=stage_call, client=client)
-    return answer.output
+    return await run_stage_call(stage_call=stage_call, client=client)

@@ -26,12 +26,12 @@ from app.domain.jobs.content_hash import ContentHash
 from app.domain.jobs.job import Job, JobFailureReason, JobId, JobPage, JobState
 from app.domain.jobs.uploads import PdfUnreadableError
 from app.domain.parts.part_assignment import SurveyNotice
-from app.domain.review.ai_solving.resolutions import Resolution
 from app.llm.client import LlmClient
 from app.llm.transcription.settings import transcription_settings_from_app_settings
 from app.services.ai_solving import (
     AiSolver,
     SolvingRequest,
+    SolvingResult,
     ai_solving_settings_from_app_settings,
 )
 from app.services.job_survey import load_sheet_knowledge
@@ -491,12 +491,12 @@ class JobWorker:
         if knowledge.survey is None and knowledge.choice is None:
             part_assignment = replace(part_assignment, survey_notice=SurveyNotice.NO_SURVEY)
         score = pre_correction.score
-        resolutions = self._solve_doubts(
+        solving = self._solve_doubts(
             UnsavedReading(job_id=job_id, score=score, part_assignment=part_assignment)
         )
         with self._session_factory() as session:
             AiResolutionRepository(session=session).save_resolutions(
-                job_id=job_id, resolutions=resolutions
+                job_id=job_id, resolutions=solving.resolutions, calls=solving.calls
             )
             ScoreVersionRepository(session=session).save_first_version(job_id=job_id, score=score)
             job_repository = JobRepository(session=session)
@@ -509,22 +509,22 @@ class JobWorker:
             pre_correction.corrected_voice_count,
         )
 
-    def _solve_doubts(self, reading: UnsavedReading) -> tuple[Resolution, ...]:
+    def _solve_doubts(self, reading: UnsavedReading) -> SolvingResult:
         """Let the AI settle the reading's doubts, if it is switched on.
 
         Solving is an extra: when it fails, the review simply has all its cases.
         """
         if not self._settings.review_ai_solving_enabled:
-            return ()
+            return SolvingResult()
         try:
             return self._event_loop_runner.run(self._checked_and_solved(reading))
         # Any error here is a bug or a broken file; the reading must not be lost to it. Only the
         # error type is logged: messages and tracebacks may contain sheet contents.
         except Exception as error:  # noqa: BLE001 - see the comment above
             logger.error("Job %s not solved: %s", reading.job_id, type(error).__name__)
-            return ()
+            return SolvingResult()
 
-    async def _checked_and_solved(self, reading: UnsavedReading) -> tuple[Resolution, ...]:
+    async def _checked_and_solved(self, reading: UnsavedReading) -> SolvingResult:
         review_service = ReviewService(
             session_factory=self._session_factory,
             file_store=self._file_store,

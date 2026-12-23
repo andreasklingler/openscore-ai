@@ -1,6 +1,7 @@
 """A doubt put to the AI, its verdict and what becomes of it."""
 
 from dataclasses import dataclass
+from datetime import datetime
 from enum import StrEnum
 
 from app.domain.review.edits import ScoreEdit
@@ -16,6 +17,18 @@ class Certainty(StrEnum):
     SURE = "sure"
     LIKELY = "likely"
     UNSURE = "unsure"
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class AiCall:
+    """Where an answer came from, recorded with the resolutions."""
+
+    provider: str
+    model: str
+    prompt_version: str
+    answered_at: datetime
+    input_tokens: int
+    output_tokens: int
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

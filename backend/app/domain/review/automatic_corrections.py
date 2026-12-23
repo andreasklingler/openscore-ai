@@ -34,6 +34,7 @@ def apply_automatic_corrections(
     return AutomaticCorrections(
         score=ai_corrections.score,
         issues=(*key_corrections.issues, *ai_corrections.issues),
+        handled_issue_ids=ai_corrections.handled_issue_ids,
     )
 
 

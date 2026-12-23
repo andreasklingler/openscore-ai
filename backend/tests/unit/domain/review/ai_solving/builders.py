@@ -29,6 +29,13 @@ def change_to_d(element_id: str = SOPRANO_NOTE) -> ReplaceEvent:
     return ReplaceEvent(element_id=element_id_from_text(element_id), replacement=reading)
 
 
+def change_to_e() -> ReplaceEvent:
+    """Make the soprano's first note an E."""
+    pitch = Pitch(step=Step.E, alteration=0, octave=4)
+    reading = NoteReading(pitch=pitch, duration=QUARTER)
+    return ReplaceEvent(element_id=SOPRANO_NOTE, replacement=reading)
+
+
 def issue_about(element_id: str, *, fixes: tuple[SuggestedFix, ...] = ()) -> ReviewIssue:
     issue_id = issue_id_for_element(
         check_name="low_confidence",

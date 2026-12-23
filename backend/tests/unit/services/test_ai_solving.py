@@ -56,7 +56,10 @@ def test_the_ai_gets_the_bar_as_picture_and_text_and_its_verdict_is_kept() -> No
     answer = LlmResponse(output_text=json.dumps({"verdicts": [verdict]}), usage=SCRIPTED_USAGE)
     client = ScriptedLlmClient(then=answer)
 
-    resolutions = asyncio.run(_solver(client).solve(_request()))
+    result = asyncio.run(_solver(client).solve(_request()))
+
+    resolutions = result.resolutions
+    assert result.calls[0].prompt_version == "review/v1"
 
     soprano = next(item for item in resolutions if item.element_id == SOPRANO_NOTE)
     assert soprano.certainty is Certainty.SURE
@@ -70,4 +73,4 @@ def test_a_bar_the_ai_refuses_leaves_its_issues_as_they_are() -> None:
     refusal = LlmRefusalError(message="No.", usage=SCRIPTED_USAGE)
     client = ScriptedLlmClient(then=refusal)
 
-    assert asyncio.run(_solver(client).solve(_request())) == ()
+    assert asyncio.run(_solver(client).solve(_request())).resolutions == ()

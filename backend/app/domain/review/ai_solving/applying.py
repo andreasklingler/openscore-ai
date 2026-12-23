@@ -5,10 +5,10 @@ from dataclasses import dataclass, replace
 from app.domain.review.ai_solving.resolutions import Certainty, Resolution
 from app.domain.review.apply_fix import StaleEditError, apply_suggested_fix
 from app.domain.review.corrected_score import AutomaticCorrections
-from app.domain.review.edits import KeepAsRead
+from app.domain.review.edits import KeepAsRead, ScoreEdit
 from app.domain.review.issue_id import IssueId, issue_id_for_element
 from app.domain.review.issues import IssueLevel, ReviewIssue, SuggestedFix
-from app.domain.score.element_id import ElementId
+from app.domain.score.element_id import ElementId, event_id_of_element
 from app.domain.score.score import Score
 
 AI_SOLVED_CHECK_NAME = "ai_solved"
@@ -31,33 +31,60 @@ class UserChanges:
 def apply_ai_resolutions(
     *, score: Score, resolutions: tuple[Resolution, ...], user_changes: UserChanges
 ) -> AutomaticCorrections:
-    """Make the AI's changes that are not left to the user, each with an entry that undoes it."""
+    """Make the AI's changes that are not left to the user, each with an entry that undoes it.
+
+    One note or chord is changed at most once. An undone change still counts, so undoing it
+    never lets another change of the same note take its place.
+    """
     corrected_score = score
     issues: list[ReviewIssue] = []
-    changed_element_ids = set(user_changes.edited_element_ids)
+    handled_issue_ids: set[IssueId] = set()
+    applied_edits: set[ScoreEdit] = set()
+    claimed_events = {event_id_of_element(element) for element in user_changes.edited_element_ids}
     for resolution in resolutions:
         if resolution.is_left_to_user or not resolution.edits:
             continue
         issue_id = _correction_issue_id(resolution)
-        element_ids = {edit.element_id for edit in resolution.edits}
-        if issue_id in user_changes.undone_issue_ids or element_ids & changed_element_ids:
+        events = {event_id_of_element(edit.element_id) for edit in resolution.edits}
+        if issue_id in user_changes.undone_issue_ids:
+            claimed_events |= events
+            handled_issue_ids.update(_answered_issue_ids(resolution))
+            continue
+        if set(resolution.edits) <= applied_edits:
+            handled_issue_ids.update(_answered_issue_ids(resolution))
+            continue
+        if events & claimed_events:
             continue
         fix = SuggestedFix(description="The AI's change", edits=resolution.edits)
         try:
             corrected_score = apply_suggested_fix(score=corrected_score, fix=fix)
         except StaleEditError:
             continue
-        changed_element_ids |= element_ids
+        claimed_events |= events
+        applied_edits.update(resolution.edits)
+        handled_issue_ids.update(_answered_issue_ids(resolution))
         issues.append(_correction_issue(resolution=resolution, issue_id=issue_id))
-    return AutomaticCorrections(score=corrected_score, issues=tuple(issues))
+    return AutomaticCorrections(
+        score=corrected_score,
+        issues=tuple(issues),
+        handled_issue_ids=frozenset(handled_issue_ids),
+    )
+
+
+def _answered_issue_ids(resolution: Resolution) -> tuple[IssueId, ...]:
+    return () if resolution.issue_id is None else (resolution.issue_id,)
 
 
 def resolved_issues(
-    *, issues: tuple[ReviewIssue, ...], resolutions: tuple[Resolution, ...]
+    *,
+    issues: tuple[ReviewIssue, ...],
+    resolutions: tuple[Resolution, ...],
+    handled_issue_ids: frozenset[IssueId],
 ) -> tuple[ReviewIssue, ...]:
     """Settle the issues the AI answered, and put its change first on those left to the user.
 
-    An issue whose change was applied is dropped: its correction entry stands for it.
+    An issue whose change was applied is dropped: its correction entry stands for it. One
+    whose change could not be applied stays a case.
     """
     resolutions_by_issue = {
         resolution.issue_id: resolution
@@ -67,12 +94,16 @@ def resolved_issues(
     resolved: list[ReviewIssue] = []
     for issue in issues:
         resolution = resolutions_by_issue.get(issue.issue_id)
+        if issue.issue_id in handled_issue_ids:
+            continue
         if resolution is None:
             resolved.append(issue)
         elif resolution.is_left_to_user:
             resolved.append(_with_ai_suggestion(issue=issue, resolution=resolution))
         elif not resolution.edits:
             resolved.append(_kept_as_read(issue=issue, resolution=resolution))
+        else:
+            resolved.append(issue)
     return tuple(resolved)
 
 
@@ -91,7 +122,6 @@ def _kept_as_read(*, issue: ReviewIssue, resolution: Resolution) -> ReviewIssue:
         issue,
         message=f"{prefix}Kept as read by the AI. {issue.message}",
         is_settled=True,
-        is_unsure=is_unsure,
     )
 
 
@@ -114,5 +144,4 @@ def _correction_issue(*, resolution: Resolution, issue_id: IssueId) -> ReviewIss
         message=f"{prefix}The AI changed this after comparing it with the page.",
         suggested_action=SuggestedFix(description="Undo: keep what was read", edits=(undo,)),
         is_pre_corrected=True,
-        is_unsure=is_unsure,
     )

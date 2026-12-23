@@ -458,6 +458,7 @@ class ReviewService:
                 issues=(*rule_check_issues, *note_head_issues, *part_sheet_issues), score=score
             ),
             resolutions=stored_input.resolutions,
+            handled_issue_ids=corrections.handled_issue_ids,
         )
         return open_issues_in_review_order(
             issues=(*page_issues, *corrections.issues, *found_issues),

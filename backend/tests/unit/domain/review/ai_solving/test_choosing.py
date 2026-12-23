@@ -4,6 +4,7 @@ from tests.unit.domain.review.ai_solving.builders import (
     ALTO_NOTE,
     SOPRANO_NOTE,
     change_to_d,
+    change_to_e,
     harmony_verdict,
     verdict,
 )
@@ -66,3 +67,14 @@ def test_a_harmony_doubt_is_only_stored_as_a_change_the_ai_is_not_unsure_of() ->
 
     assert [resolution.element_id for resolution in resolutions] == [ALTO_NOTE]
     assert _left_to_user(resolutions) == []
+
+
+def test_a_suggestion_that_would_take_back_an_applied_change_is_not_stored() -> None:
+    verdicts = (
+        verdict(SOPRANO_NOTE, certainty=Certainty.SURE, edits=(change_to_d(),)),
+        verdict(SOPRANO_NOTE, certainty=Certainty.UNSURE, edits=(change_to_e(),)),
+    )
+
+    resolutions = resolutions_from_verdicts(verdicts=verdicts, max_cases=5, other_case_count=0)
+
+    assert [resolution.edits for resolution in resolutions] == [(change_to_d(),)]

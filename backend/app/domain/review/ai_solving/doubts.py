@@ -4,6 +4,7 @@ from collections import defaultdict
 from dataclasses import dataclass
 
 from app.domain.review.ai_solving.resolutions import Doubt, DoubtfulBar
+from app.domain.review.edits import RemoveTie, ReplaceEvent
 from app.domain.review.harmony.findings import HarmonyFinding, HarmonyFindingKind
 from app.domain.review.issues import IssueLevel, ReviewIssue, SuggestedFix
 from app.domain.score.element_id import ElementId
@@ -140,8 +141,12 @@ def _harmony_doubts(
 def _stays_in_bar(
     *, fix: SuggestedFix, measure_index: int, places: dict[ElementId, _ElementPlace]
 ) -> bool:
+    # Only edits that keep the same notes: an accept applies to the stored score, which must
+    # have every element a later fix names.
     return all(
-        edit.element_id in places and places[edit.element_id].measure_index == measure_index
+        isinstance(edit, ReplaceEvent | RemoveTie)
+        and edit.element_id in places
+        and places[edit.element_id].measure_index == measure_index
         for edit in fix.edits
     )
 

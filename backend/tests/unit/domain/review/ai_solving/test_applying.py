@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 from app.domain.review.ai_solving.applying import (
     UserChanges,
     apply_ai_resolutions,
@@ -13,6 +15,7 @@ from app.domain.score.score import Score
 from tests.unit.domain.review.ai_solving.builders import (
     SOPRANO_NOTE,
     change_to_d,
+    change_to_e,
     issue_about,
     two_part_score,
 )
@@ -49,7 +52,6 @@ def test_a_change_is_applied_with_an_entry_that_undoes_it() -> None:
     (entry,) = corrections.issues
     assert _first_step(corrections.score) is Step.D
     assert entry.is_pre_corrected
-    assert entry.is_unsure
     assert entry.message.startswith("Unsure: ")
     assert entry.undo_fix_index() == 0
     assert entry.offered_fixes()[0].edits == (KeepAsRead(element_id=SOPRANO_NOTE),)
@@ -88,10 +90,11 @@ def test_an_issue_kept_as_read_is_settled_and_still_offers_its_fixes() -> None:
     (issue,) = resolved_issues(
         issues=(issue_about(SOPRANO_NOTE, fixes=(fix,)),),
         resolutions=(_resolution(edits=(), certainty=Certainty.UNSURE),),
+        handled_issue_ids=frozenset(),
     )
 
     assert issue.is_settled
-    assert issue.is_unsure
+    assert issue.message.startswith("Unsure: ")
     assert issue.offered_fixes() == (fix,)
 
 
@@ -99,6 +102,7 @@ def test_an_issue_left_to_the_user_suggests_the_ai_change_first() -> None:
     (issue,) = resolved_issues(
         issues=(issue_about(SOPRANO_NOTE),),
         resolutions=(_resolution(edits=(change_to_d(),), is_left_to_user=True),),
+        handled_issue_ids=frozenset(),
     )
 
     assert not issue.is_handled_automatically
@@ -106,9 +110,47 @@ def test_an_issue_left_to_the_user_suggests_the_ai_change_first() -> None:
 
 
 def test_an_issue_whose_change_was_applied_is_dropped() -> None:
+    resolutions = (_resolution(edits=(change_to_d(),)),)
+    applied = apply_ai_resolutions(
+        score=two_part_score(), resolutions=resolutions, user_changes=UserChanges()
+    )
+
     issues = resolved_issues(
         issues=(issue_about(SOPRANO_NOTE),),
-        resolutions=(_resolution(edits=(change_to_d(),)),),
+        resolutions=resolutions,
+        handled_issue_ids=applied.handled_issue_ids,
     )
 
     assert issues == ()
+
+
+def test_an_issue_whose_change_could_not_be_applied_stays_a_case() -> None:
+    resolutions = (_resolution(edits=(change_to_d(),)),)
+    edited = UserChanges(edited_element_ids=frozenset({SOPRANO_NOTE}))
+    applied = apply_ai_resolutions(
+        score=two_part_score(), resolutions=resolutions, user_changes=edited
+    )
+
+    issues = resolved_issues(
+        issues=(issue_about(SOPRANO_NOTE),),
+        resolutions=resolutions,
+        handled_issue_ids=applied.handled_issue_ids,
+    )
+
+    assert issues == (issue_about(SOPRANO_NOTE),)
+
+
+def test_undoing_a_change_does_not_let_another_change_of_the_note_in() -> None:
+    first = _resolution(edits=(change_to_d(),))
+    second = replace(first, issue_id=None, edits=(change_to_e(),))
+    applied = apply_ai_resolutions(
+        score=two_part_score(), resolutions=(first, second), user_changes=UserChanges()
+    )
+    undone = UserChanges(undone_issue_ids=frozenset({applied.issues[0].issue_id}))
+
+    corrections = apply_ai_resolutions(
+        score=two_part_score(), resolutions=(first, second), user_changes=undone
+    )
+
+    assert len(applied.issues) == 1
+    assert _first_step(corrections.score) is Step.C
