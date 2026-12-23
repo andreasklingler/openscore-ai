@@ -231,7 +231,8 @@ def _part_measures_in_system(
 def _left_out_measure(*, column: Sequence[PageMeasure], part: _PartInAssignment) -> PageMeasure:
     """A rest where the system shows no staff of the part, boxed around the whole column.
 
-    It takes over the signatures printed in the column, which hold for the resting part too.
+    It takes over the signatures and repeat signs of the column, which hold for the resting part
+    too.
     """
     first_provenance = column[0].provenance
     provenance = Provenance(
@@ -249,6 +250,7 @@ def _left_out_measure(*, column: Sequence[PageMeasure], part: _PartInAssignment)
         provenance=provenance,
         printed_time_signature=_first_time_signature(column),
         printed_key_signature=_first_key_signature(column),
+        repeat_marks=combined_repeat_marks([measure.repeat_marks for measure in column]),
     )
     return resting_page_measure(
         resting_measure=resting_measure, voices_by_staff=part.rest_voices_by_staff

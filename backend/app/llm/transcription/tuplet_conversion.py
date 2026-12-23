@@ -9,6 +9,7 @@ from typing import assert_never
 
 from app.domain.score.duration import ALLOWED_TUPLET_NOTE_COUNTS, Duration, TupletRatio
 from app.domain.score.events import Chord, Event, Note, Rest
+from app.domain.score.provenance import EventReading, NoteReading, Provenance, RestReading
 from app.llm.transcription.marked_output_schema import TupletOutput
 
 
@@ -44,19 +45,49 @@ def _event_in_tuplet(*, event: Event, ratio: TupletRatio) -> Event:
     """The event with the ratio on its duration; a full-measure rest is in no tuplet."""
     match event:
         case Note():
-            return replace(event, duration=_duration_in_tuplet(event.duration, ratio=ratio))
+            return _note_in_tuplet(note=event, ratio=ratio)
         case Rest():
             if event.is_full_measure:
                 return event
-            return replace(event, duration=_duration_in_tuplet(event.duration, ratio=ratio))
-        case Chord():
-            notes = tuple(
-                replace(note, duration=_duration_in_tuplet(note.duration, ratio=ratio))
-                for note in event.notes
+            return replace(
+                event,
+                duration=_duration_in_tuplet(event.duration, ratio=ratio),
+                provenance=_alternatives_in_tuplet(event.provenance, ratio=ratio),
             )
+        case Chord():
+            notes = tuple(_note_in_tuplet(note=note, ratio=ratio) for note in event.notes)
             return Chord(notes=notes)
         case _:
             assert_never(event)
+
+
+def _note_in_tuplet(*, note: Note, ratio: TupletRatio) -> Note:
+    return replace(
+        note,
+        duration=_duration_in_tuplet(note.duration, ratio=ratio),
+        provenance=_alternatives_in_tuplet(note.provenance, ratio=ratio),
+    )
+
+
+def _alternatives_in_tuplet(provenance: Provenance, *, ratio: TupletRatio) -> Provenance:
+    """Put the other readings in the tuplet too, so that accepting one keeps the note in it."""
+    alternatives = tuple(
+        replace(alternative, reading=_reading_in_tuplet(alternative.reading, ratio=ratio))
+        for alternative in provenance.alternative_readings
+    )
+    return replace(provenance, alternative_readings=alternatives)
+
+
+def _reading_in_tuplet(reading: EventReading, *, ratio: TupletRatio) -> EventReading:
+    match reading:
+        case NoteReading():
+            return replace(reading, duration=_duration_in_tuplet(reading.duration, ratio=ratio))
+        case RestReading():
+            if reading.is_full_measure:
+                return reading
+            return replace(reading, duration=_duration_in_tuplet(reading.duration, ratio=ratio))
+        case _:
+            assert_never(reading)
 
 
 def _duration_in_tuplet(duration: Duration, *, ratio: TupletRatio) -> Duration:

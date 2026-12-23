@@ -331,7 +331,9 @@ notes and the marks ([Reading marks](#reading-marks)).
   dropped.
 - A repeat sign or ending read at one staff holds for every staff of its
   system. Of a multi-measure rest, the first measure starts the repeat and the
-  last ends it.
+  last ends it. Staves are matched by the measure's number in the reading, so where one staff
+  reads a multi-measure rest as one measure and another as several, a repeat sign can land on
+  the wrong measure.
 
 - Marks point at events instead of extending the note models, so the answer
   grows only where the page has marks.

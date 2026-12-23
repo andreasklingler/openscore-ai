@@ -9,6 +9,7 @@ from app.domain.jobs.job import PageFailureReason
 from app.domain.parts.part_assignment import PartAssignment
 from app.domain.score.articulation import Articulation
 from app.domain.score.directions import ClefChange, DynamicMark, WordsMark
+from app.domain.score.duration import TupletRatio
 from app.domain.score.events import notes_of_event
 from app.domain.score.repeats import RepeatMarks
 from app.domain.score.score import Part
@@ -356,3 +357,44 @@ def test_a_repeated_rest_ends_at_the_last_measure_it_stands_for() -> None:
         RepeatMarks(starts_repeat=True),
         RepeatMarks(ends_repeat=True),
     ]
+
+
+def test_a_chord_in_a_tuplet_and_its_alternative_readings_get_the_ratio() -> None:
+    alternative: JsonObject = {
+        "kind": "note",
+        "pitch": "G4",
+        "note_value": "quarter",
+        "dots": 0,
+        "confidence": 0.4,
+    }
+    note = sample_note_output() | {"alternatives": [alternative]}
+    voice = sample_marked_voice_output(events=[note, sample_chord_output()], marks=[])
+    voice["tuplets"] = [_tuplet(events=(1, 2))]
+    measure = sample_marked_measure_output(voice=voice, directions=[])
+
+    events = _parts(pages=[[measure]])[0].measures[0].voices[0].events
+
+    ratio = TupletRatio(actual_notes=3, normal_notes=2)
+    assert [event.duration.tuplet for event in events] == [ratio, ratio]
+    [reading] = notes_of_event(events[0])[0].provenance.alternative_readings
+    assert reading.reading.duration.tuplet == ratio
+
+
+def test_a_full_measure_rest_is_in_no_tuplet() -> None:
+    voice = sample_marked_voice_output(
+        events=[sample_rest_output() | {"is_full_measure": True}], marks=[]
+    )
+    voice["tuplets"] = [_tuplet(events=(1, 1))]
+    measure = sample_marked_measure_output(voice=voice, directions=[])
+
+    [rest] = _parts(pages=[[measure]])[0].measures[0].voices[0].events
+
+    assert rest.duration.tuplet is None
+
+
+def test_of_two_overlapping_tuplets_only_the_first_counts() -> None:
+    measure = _triplet_measure(tuplets=[_tuplet(events=(1, 2)), _tuplet(events=(2, 3))])
+
+    events = _parts(pages=[[measure]])[0].measures[0].voices[0].events
+
+    assert [event.duration.tuplet is None for event in events] == [False, False, True]

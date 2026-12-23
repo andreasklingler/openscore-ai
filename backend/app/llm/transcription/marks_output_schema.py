@@ -1,6 +1,6 @@
 """What the AI returns when it adds the marks to notes that were already read.
 
-Only measures with a mark or a direction are listed, each named by its place on the page.
+Only measures with a mark, a tuplet, a direction or a repeat sign are listed, each named by its place on the page.
 It follows the OpenAI strict-mode rules named in docs/spec/modules/transcription.md.
 
 Class docstrings and field descriptions end up in the JSON schema the model reads.
