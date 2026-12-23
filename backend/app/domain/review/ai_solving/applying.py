@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass, replace
 
+from app.domain.review.ai_solving.bar_lengths import BarLengths
 from app.domain.review.ai_solving.resolutions import Certainty, Resolution
 from app.domain.review.apply_fix import StaleEditError, apply_suggested_fix
 from app.domain.review.corrected_score import AutomaticCorrections
@@ -34,11 +35,13 @@ def apply_ai_resolutions(
     """Make the AI's changes that are not left to the user, each with an entry that undoes it.
 
     One note or chord is changed at most once. An undone change still counts, so undoing it
-    never lets another change of the same note take its place.
+    never lets another change of the same note take its place. A change that would make a bar
+    add up less well than before is not made; its issue stays.
     """
     if not resolutions:
         return AutomaticCorrections(score=score, issues=())
     corrected_score = score
+    bar_lengths = BarLengths(score=score)
     issues: list[ReviewIssue] = []
     handled_issue_ids: set[IssueId] = set()
     applied_edits: set[ScoreEdit] = set()
@@ -59,9 +62,12 @@ def apply_ai_resolutions(
             continue
         fix = SuggestedFix(description="The AI's change", edits=resolution.edits)
         try:
-            corrected_score = apply_suggested_fix(score=corrected_score, fix=fix)
+            changed_score = apply_suggested_fix(score=corrected_score, fix=fix)
         except StaleEditError:
             continue
+        if bar_lengths.worsens(before=corrected_score, after=changed_score, edits=fix.edits):
+            continue
+        corrected_score = changed_score
         claimed_events |= events
         applied_edits.update(resolution.edits)
         handled_issue_ids.update(_answered_issue_ids(resolution))
