@@ -80,7 +80,9 @@ class PartSheetEvaluator:
         confirmed: list[ConfirmedPartSheet] = []
         tokens_used = 0
         part_sheet_paths = sheet.part_sheet_paths
-        for source_number, path in enumerate(part_sheet_paths, FIRST_PART_SHEET_SOURCE_NUMBER):
+        for source_number, path in enumerate(
+            part_sheet_paths, start=FIRST_PART_SHEET_SOURCE_NUMBER
+        ):
             read = await self._read(pdf_bytes=path.read_bytes(), source_number=source_number)
             tokens_used += read.tokens_used
             part_id = None
@@ -89,7 +91,10 @@ class PartSheetEvaluator:
                     score=score, sheet_score=read.score, upload_file_name=path.name
                 )
             if read.score is None or part_id is None:
-                logger.warning("Sheet %s: part sheet %d is not used", sheet.name, source_number)
+                problem = "could not be read" if read.score is None else "fits no part clearly"
+                logger.warning(
+                    "Sheet %s: part sheet %d %s and is not used", sheet.name, source_number, problem
+                )
                 continue
             confirmed.append(
                 ConfirmedPartSheet(

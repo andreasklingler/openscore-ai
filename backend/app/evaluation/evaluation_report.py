@@ -12,6 +12,7 @@ also gets its numbers per part, and the totals per part number pool the compared
 
 from collections import defaultdict
 from collections.abc import Sequence
+from dataclasses import dataclass
 from datetime import datetime
 from typing import assert_never
 
@@ -171,6 +172,10 @@ class FlagScoreReport(_ReportModel):
     note_head_check: FlagCountsReport = FlagCountsReport()
     part_sheet_check: FlagCountsReport | None = None
     """Only where part sheets were compared."""
+    part_sheet_count: int = 0
+    """Part sheets compared with their sheet's score."""
+    unused_part_sheet_count: int = 0
+    """Part sheets that could not be read or matched to a part."""
 
 
 class ComparedSheetReport(_ReportModel):
@@ -347,7 +352,7 @@ def evaluation_totals(
         ),
         flag_score=_flag_score_report(
             sum_flag_scores(sheet.comparison.flag_score() for sheet in compared_sheets),
-            part_sheet_check=_part_sheet_flag_counts(compared_sheets),
+            part_sheets=_part_sheet_use(compared_sheets),
         ),
         parts=_part_totals(compared_sheets),
         marks=_mark_reports(
@@ -517,34 +522,46 @@ def _compared_sheet_report(
         part_mapping=_part_mapping_report(sheet.part_mapping),
         marks=_mark_reports(comparison.mark_counts()),
         flag_score=_flag_score_report(
-            comparison.flag_score(),
-            part_sheet_check=comparison.flag_score().part_sheet_check
-            if sheet.part_sheet_count
-            else None,
+            comparison.flag_score(), part_sheets=_part_sheet_use((sheet,))
         ),
         survey=survey_report(sheet.survey),
     )
 
 
-def _part_sheet_flag_counts(compared_sheets: Sequence[ComparedSheet]) -> FlagCounts | None:
-    """The part sheet flags of the sheets that had part sheets; None if none had."""
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _PartSheetUse:
+    """The part sheets of the sheets reported on, and what they alone flag."""
+
+    used_count: int
+    unused_count: int
+    flag_counts: FlagCounts | None
+
+
+def _part_sheet_use(compared_sheets: Sequence[ComparedSheet]) -> _PartSheetUse:
+    """Flags are pooled over the sheets that had a part sheet compared; None if none had."""
     with_part_sheets = [sheet for sheet in compared_sheets if sheet.part_sheet_count]
-    if not with_part_sheets:
-        return None
-    return sum_flag_counts(
-        sheet.comparison.flag_score().part_sheet_check for sheet in with_part_sheets
+    flag_counts = None
+    if with_part_sheets:
+        flag_counts = sum_flag_counts(
+            sheet.comparison.flag_score().part_sheet_check for sheet in with_part_sheets
+        )
+    return _PartSheetUse(
+        used_count=sum(sheet.part_sheet_count for sheet in compared_sheets),
+        unused_count=sum(sheet.unused_part_sheet_count for sheet in compared_sheets),
+        flag_counts=flag_counts,
     )
 
 
-def _flag_score_report(
-    flag_score: FlagScore, *, part_sheet_check: FlagCounts | None
-) -> FlagScoreReport:
+def _flag_score_report(flag_score: FlagScore, *, part_sheets: _PartSheetUse) -> FlagScoreReport:
+    part_sheet_check = None
+    if part_sheets.flag_counts is not None:
+        part_sheet_check = _flag_counts_report(part_sheets.flag_counts)
     return FlagScoreReport(
         all_checks=_flag_counts_report(flag_score.all_checks),
         note_head_check=_flag_counts_report(flag_score.note_head_check),
-        part_sheet_check=None
-        if part_sheet_check is None
-        else _flag_counts_report(part_sheet_check),
+        part_sheet_check=part_sheet_check,
+        part_sheet_count=part_sheets.used_count,
+        unused_part_sheet_count=part_sheets.unused_count,
     )
 
 
@@ -570,6 +587,11 @@ def _flag_lines(flag_score: FlagScoreReport) -> list[str]:
     if flag_score.part_sheet_check is not None:
         label = "  part sheets alone, on sheets that have them"
         lines.append(_flag_line(label=label, counts=flag_score.part_sheet_check))
+    if flag_score.part_sheet_count or flag_score.unused_part_sheet_count:
+        lines.append(
+            f"Part sheets: {flag_score.part_sheet_count} compared, "
+            f"{flag_score.unused_part_sheet_count} not used"
+        )
     return lines
 
 

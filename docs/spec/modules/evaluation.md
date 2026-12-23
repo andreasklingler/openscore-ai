@@ -17,7 +17,8 @@ unset or empty, the command stops with a message saying how to set it):
 evaluation/
 ├── <sheet-name>/
 │   ├── sheet.pdf          the scan, as a user would upload it
-│   └── answer.musicxml    the correct transcription, made by hand in MuseScore
+│   ├── answer.musicxml    the correct transcription, made by hand in MuseScore
+│   └── parts/*.pdf        optional part sheets, named after their part
 └── results/               written by the evaluation run
 ```
 
@@ -225,7 +226,7 @@ were read (notes, rests and chords), after the singer split.
 - An event is **flagged** when an element issue points at it (for a chord, at
   one of its notes) or a measure issue points at its measure in its part.
   Page, part and score issues point at no note and flag none. The note head
-  check and the rule checks count; page notices such as a guessed part do not.
+  check, the rule checks and the part sheet comparison count; page notices such as a guessed part do not.
 - Numbers: read, wrong, flagged, and wrong-and-flagged events; the share of
   wrong events that are flagged, and the share of flags that are false (on a
   right event). "n/a" without wrong or flagged events.

@@ -19,7 +19,7 @@ from app.evaluation.run_evaluation import (
     settings_with_overrides,
     setup_overrides_from_arguments,
 )
-from app.llm.client import LlmClient, ReasoningEffort
+from app.llm.client import LlmClient, LlmResponse, ReasoningEffort
 from app.llm.errors import LlmRefusalError
 from app.storage.database import create_database_engine, create_session_factory
 from tests.overlapping_llm_client import OverlappingLlmClient
@@ -35,6 +35,11 @@ from tests.scripted_llm_client import (
     SCRIPTED_USAGE,
     ScriptedLlmClient,
     empty_page_response,
+)
+from tests.unit.llm.transcription.sample_outputs import sample_note_output
+from tests.unit.llm.transcription.sample_voiced_outputs import (
+    sample_one_voice_measure_output,
+    sample_voiced_page_output,
 )
 
 STARTED_AT = datetime(2026, 12, 21, 18, 4, 5, tzinfo=UTC)
@@ -589,3 +594,52 @@ async def test_part_sheets_of_a_sheet_are_read_compared_and_reported_on_their_ow
     assert compared.flag_score.part_sheet_check is not None
     assert compared.flag_score.part_sheet_check.flagged_event_count == 0
     assert "part sheets alone" in report_table_text(run_result.report)
+    assert "Part sheets: 1 compared, 1 not used" in report_table_text(run_result.report)
+    totals = run_result.report.totals.flag_score
+    assert (totals.part_sheet_count, totals.unused_part_sheet_count) == (1, 1)
+
+
+def two_note_response(*, second_pitch: str) -> LlmResponse:
+    """A page with a quarter F#4 and a second quarter of the given pitch."""
+    notes = [sample_note_output(), {**sample_note_output(), "pitch": second_pitch}]
+    measure = sample_one_voice_measure_output(events=notes)
+    page = sample_voiced_page_output(measures=[measure])
+    return LlmResponse(output_text=json.dumps(page), usage=SCRIPTED_USAGE)
+
+
+# The page reads F#4 F#4 where the music says F#4 F4, as the part sheet reads it.
+TWO_NOTE_ANSWER_KEY = ONE_NOTE_ANSWER_KEY.replace(
+    b"</note>",
+    b"</note><note><pitch><step>F</step><octave>4</octave></pitch>"
+    b"<duration>1</duration><voice>1</voice><type>quarter</type></note>",
+)
+
+
+@pytest.mark.anyio
+async def test_a_differing_part_sheet_flags_the_note_in_its_own_counts(
+    app_settings: AppSettings, tmp_path: Path
+) -> None:
+    evaluation_directory = tmp_path / "evaluation"
+    add_sheet(
+        evaluation_directory=evaluation_directory,
+        name="misread",
+        files={
+            "sheet.pdf": pdf_with_ink_pages(page_count=1),
+            "answer.musicxml": TWO_NOTE_ANSWER_KEY,
+        },
+    )
+    parts_folder = evaluation_directory / "misread" / "parts"
+    parts_folder.mkdir()
+    (parts_folder / "flute.pdf").write_bytes(pdf_with_another_image())
+    client = ScriptedLlmClient(
+        outcomes=[two_note_response(second_pitch="F#4"), two_note_response(second_pitch="F4")]
+    )
+
+    run_result = await evaluate(
+        app_settings=app_settings, client=client, evaluation_directory=evaluation_directory
+    )
+
+    [compared] = run_result.report.compared_sheets
+    check = compared.flag_score.part_sheet_check
+    assert check is not None
+    assert (check.wrong_event_count, check.flagged_wrong_event_count) == (1, 1)

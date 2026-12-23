@@ -45,7 +45,8 @@ class EvaluationSheet:
     @property
     def part_sheet_paths(self) -> tuple[Path, ...]:
         """The sheet's part sheets in name order; empty without a `parts` folder."""
-        return tuple(sorted((self.folder / PART_SHEETS_FOLDER_NAME).glob("*.pdf")))
+        paths = (self.folder / PART_SHEETS_FOLDER_NAME).glob("*")
+        return tuple(sorted(path for path in paths if path.suffix.lower() == ".pdf"))
 
 
 def find_evaluation_sheets(evaluation_directory: Path) -> tuple[EvaluationSheet, ...]:

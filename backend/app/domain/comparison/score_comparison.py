@@ -503,7 +503,7 @@ def _compare_parts(
         ),
         part_sheet_check=_flag_counts(
             read_events=read_events,
-            right_events=right_pitch_events,
+            right_events=right_events,
             sources=frozenset({FlagSource.PART_SHEET}),
         ),
     )

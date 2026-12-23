@@ -56,7 +56,7 @@ class FlagCounts:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class FlagScore:
-    """The flag counts of the whole review, and of the note head check alone.
+    """The flag counts of the whole review, and of single checks alone.
 
     Attributes:
         all_checks: Counting an event as flagged if any check flagged it.
@@ -89,7 +89,7 @@ def sum_flag_counts(flag_counts: Iterable[FlagCounts]) -> FlagCounts:
 
 
 def sum_flag_scores(flag_scores: Iterable[FlagScore]) -> FlagScore:
-    """Pool flag scores, the whole review and the note head check each on their own."""
+    """Pool flag scores, the whole review and each single check on its own."""
     scores = tuple(flag_scores)
     return FlagScore(
         all_checks=sum_flag_counts(score.all_checks for score in scores),
