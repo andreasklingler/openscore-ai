@@ -9,6 +9,7 @@ from itertools import pairwise
 
 from app.domain.parts.staff_layout_choice import StaffSharing
 from app.domain.score.instrument import Instrument
+from app.domain.score.instrument_transposition import InstrumentKey
 from app.domain.score.voice_type import VoiceType
 from app.domain.sheet.pages import PageMetadata
 from app.domain.sheet.sheet_survey import ALLOWED_PERFORMERS_PER_STAFF, LyricsLanguage
@@ -31,17 +32,22 @@ class PerformerChoice:
         name: The part name, e.g. `Soprano` or `Horn 1`.
         voice_type: The choir voice, if it is one.
         instrument: The instrument, if it is one.
+        instrument_key: The key of a transposing instrument, if the sheet or the user names one.
     """
 
     name: str
     voice_type: VoiceType | None = None
     instrument: Instrument | None = None
+    instrument_key: InstrumentKey | None = None
 
     def __post_init__(self) -> None:
-        """Check the name and that a performer is not both a voice and an instrument."""
+        """Check the name, voice or instrument, and that only an instrument has a key."""
         require_not_empty(field_name="performer name", values=self.name.strip())
         if self.voice_type is not None and self.instrument is not None:
             message = "a performer has a voice type or an instrument, not both"
+            raise InvalidDomainValueError(message)
+        if self.instrument_key is not None and self.instrument is None:
+            message = "only an instrument has a key"
             raise InvalidDomainValueError(message)
 
 

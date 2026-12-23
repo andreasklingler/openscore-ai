@@ -194,6 +194,7 @@ The score model: our own typed model of a piece of music, from `Score` down to `
 | [events.py](../../backend/app/domain/score/events.py) | The events of a voice: notes, rests and chords. |
 | [instrument.py](../../backend/app/domain/score/instrument.py) | The instruments a staff or a part can be written for. |
 | [instrument_names.py](../../backend/app/domain/score/instrument_names.py) | Recognise an instrument from the name printed at a staff, in English or German. |
+| [instrument_transposition.py](../../backend/app/domain/score/instrument_transposition.py) | Which transposition an instrument has in the key the sheet names, such as "Horn in F". |
 | [measure.py](../../backend/app/domain/score/measure.py) | Measures and the voices inside them. |
 | [part_voice_types.py](../../backend/app/domain/score/part_voice_types.py) | Who sings the voice lines of a part, as far as it is known. |
 | [pitch.py](../../backend/app/domain/score/pitch.py) | Pitch as step, alteration and octave, like MusicXML, so the spelling survives. |

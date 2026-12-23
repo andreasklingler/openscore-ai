@@ -7,6 +7,7 @@ export type SurveyStaffResponse = components['schemas']['SurveyStaffResponse']
 export type ReadingChoiceRequest = components['schemas']['ReadingChoiceRequest']
 export type VoiceType = components['schemas']['VoiceType']
 export type Instrument = components['schemas']['Instrument']
+export type InstrumentKey = components['schemas']['InstrumentKey']
 export type LyricsLanguage = components['schemas']['LyricsLanguage']
 
 /** What the first look at the sheet found. */
