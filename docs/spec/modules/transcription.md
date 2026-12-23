@@ -242,9 +242,11 @@ in thousandths of the page. `?` marks an unsure event and `|` starts another rea
 
 `short_answer_conversion.py` turns the answer into a `VoicedPageOutput`, so nothing later in the
 app knows about the format. Compared with schema 4: confidence has two levels (sure 0.95,
-unsure 0.5), the heads of a chord share one box and have no alternatives, and stem directions are
+unsure 0.5) and a measure has none of its own, the heads of a chord share one box and have no alternatives, and stem directions are
 not read. An event that cannot be understood is left out and its measure gets confidence 0, so
-the review shows it; more than 5% such events count as invalid output, which is retried.
+the review shows it; three or more such events that are also over 5% of the page count as invalid
+output, which is retried. A retry of a page takes an answer in the format now set before one in
+the other format, also when the job was first read with the other one.
 
 The answer is stored as the AI gave it and converted again on reuse. A new reading uses the
 format that is set; a page retry also finds answers stored in the other one.

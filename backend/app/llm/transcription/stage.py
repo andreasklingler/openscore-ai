@@ -48,7 +48,6 @@ class StoredTranscription:
         output: The validated AI output.
         schema_version: The version of the output schema the output follows.
         provenance: The call that produced the output.
-        short_answer: The short answer the output was converted from, if it was one.
     """
 
     output: VoicedPageOutput

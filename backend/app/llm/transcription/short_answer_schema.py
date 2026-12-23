@@ -39,8 +39,8 @@ class ShortMeasureOutput(OutputModel):
     key_fifths: int | None
     clef: Clef | None
     multi_measure_rest_count: int | None
-    box: list[int]
-    voices: list[str]
+    box: tuple[int, ...]
+    voices: tuple[str, ...]
 
     @model_validator(mode="after")
     def _check_box_has_two_corners(self) -> Self:

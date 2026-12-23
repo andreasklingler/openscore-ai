@@ -11,18 +11,27 @@ from app.llm.client import LlmProvider, PromptVersion
 from app.llm.errors import InvalidLlmOutputError
 from app.llm.transcription.output_schema import NoteOutput, RestOutput
 from app.llm.transcription.short_answer_conversion import voiced_output_from_short_answer
-from app.llm.transcription.short_answer_schema import SHORT_SCHEMA_VERSION, ShortPageOutput
+from app.llm.transcription.short_answer_schema import (
+    SHORT_SCHEMA_VERSION,
+    ShortPageOutput,
+    short_page_json_schema,
+)
 from app.llm.transcription.stage import StoredTranscription, page_answer_from_text
 from app.llm.transcription.stored_results import (
     transcription_record_from_result,
     transcription_result_from_record,
 )
-from app.llm.transcription.voiced_output_schema import ChordOutput, VoicedEventOutput
+from app.llm.transcription.voiced_output_schema import (
+    ChordOutput,
+    VoicedEventOutput,
+    VoicedMeasureOutput,
+)
 from app.llm.transcription.voiced_request import (
     SHORT_PROMPT_VERSION,
     voiced_llm_request_for_page,
 )
 from tests.sample_transcriptions import CALLED_AT, sample_cache_key
+from tests.unit.llm.transcription.strict_mode import strict_mode_problems
 from tests.unit.llm.transcription.test_voiced_request import page_request
 
 
@@ -42,9 +51,13 @@ def short_answer_text(*voices: str) -> str:
     return json.dumps(page)
 
 
+def measure_of(answer_text: str) -> VoicedMeasureOutput:
+    answer = ShortPageOutput.model_validate_json(answer_text)
+    return voiced_output_from_short_answer(answer).staves[0].measures[0]
+
+
 def events_of(voice: str) -> tuple[VoicedEventOutput, ...]:
-    answer = ShortPageOutput.model_validate_json(short_answer_text(voice))
-    return voiced_output_from_short_answer(answer).staves[0].measures[0].voices[0].events
+    return measure_of(short_answer_text(voice)).voices[0].events
 
 
 def test_a_note_keeps_its_pitch_length_tie_and_box() -> None:
@@ -117,7 +130,7 @@ def test_one_unreadable_event_marks_its_measure_as_doubtful() -> None:
 
 
 def test_an_answer_with_many_unreadable_events_is_rejected() -> None:
-    answer = ShortPageOutput.model_validate_json(short_answer_text("C4:4 X9:4 C4:3"))
+    answer = ShortPageOutput.model_validate_json(short_answer_text("C4:4 X9:4 C4:3 what"))
 
     with pytest.raises(InvalidLlmOutputError):
         voiced_output_from_short_answer(answer)
@@ -168,3 +181,51 @@ def test_a_stored_short_answer_is_converted_again_when_reused() -> None:
     assert "C4:1" in record.output_json
     assert reused.output == answer.output
     assert reused.short_answer == answer.short_answer
+
+
+@pytest.mark.parametrize(("sign", "beats"), [("C", 4), ("¢", 2)])
+def test_common_and_cut_time_signs_are_read(sign: str, beats: int) -> None:
+    measure = measure_of(short_answer_text("C4:1").replace('"4/4"', json.dumps(sign)))
+
+    assert measure.time_signature is not None
+    assert measure.time_signature.beats == beats
+
+
+def test_a_time_signature_that_is_not_understood_makes_the_measure_doubtful() -> None:
+    measure = measure_of(short_answer_text("C4:1").replace('"4/4"', '"four"'))
+
+    assert measure.time_signature is None
+    assert measure.confidence == 0.0
+
+
+def test_a_third_voice_is_left_out_and_makes_the_measure_doubtful() -> None:
+    measure = measure_of(short_answer_text("C4:1", "E4:1", "G4:1"))
+
+    assert len(measure.voices) == 2
+    assert measure.confidence == 0.0
+
+
+@pytest.mark.parametrize("voice", ["D4:4@-1,2,3,4|E4", "D4:4@1,2,3?|E4"])
+def test_a_bad_box_or_other_reading_does_not_lose_the_note(voice: str) -> None:
+    (note,) = events_of(voice)
+
+    assert isinstance(note, NoteOutput)
+    assert (note.pitch, note.alternatives) == ("D4", ())
+
+
+def test_a_box_is_put_in_order_and_kept_on_the_page() -> None:
+    (note,) = events_of("C4:4@900,2000,100,50")
+
+    assert isinstance(note, NoteOutput)
+    assert (note.box.x0, note.box.y0, note.box.x1, note.box.y1) == (0.1, 0.05, 0.9, 1.0)
+
+
+def test_an_unsure_chord_is_unsure_in_every_note() -> None:
+    (chord,) = events_of("C4+E4:2?")
+
+    assert isinstance(chord, ChordOutput)
+    assert {note.confidence for note in chord.notes} == {0.5}
+
+
+def test_the_short_schema_meets_openai_strict_mode_rules() -> None:
+    assert strict_mode_problems(schema=dict(short_page_json_schema())) == []

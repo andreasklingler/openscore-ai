@@ -45,7 +45,9 @@ SURE_CONFIDENCE = 0.95
 UNSURE_CONFIDENCE = 0.5
 UNREADABLE_CONFIDENCE = 0.0
 MAXIMUM_UNREADABLE_SHARE = 0.05
-"""Above this share of events that cannot be understood, the answer is not used."""
+MINIMUM_UNREADABLE_COUNT = 3
+"""An answer is not used when at least this many events, and more than this share of them,
+cannot be understood. A page with few events is not rejected for one bad one."""
 
 MAXIMUM_VOICES = 2
 PAGE_THOUSANDTHS = 1000
@@ -58,7 +60,8 @@ NOTE_VALUES_BY_CODE = {
     "32": NoteValue.THIRTY_SECOND,
     "64": NoteValue.SIXTY_FOURTH,
 }
-_EVENT = re.compile(r"^([^:@]+):([0-9]+)(\.*)(?:@([0-9,]+))?$")
+_EVENT = re.compile(r"^([^:@]+):([0-9]+)(\.*)(?:@([0-9,-]+))?$")
+TIME_SIGNATURE_SIGNS = {"C": "4/4", "¢": "2/2", "C|": "2/2"}
 # The model sometimes writes a natural sign as `n`, which the plain letter already says.
 _HEAD = re.compile(r"^([A-G])(##|#|bb|b|n)?([0-9])(~?)$")
 
@@ -77,6 +80,26 @@ class _Reading:
     is_full_measure: bool
     note_value: NoteValue
     dots: int
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _WrittenReading:
+    """A reading with the box written after it, if there is one."""
+
+    reading: _Reading
+    box_numbers: tuple[int, ...]
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _ConvertedMeasure:
+    output: VoicedMeasureOutput
+    unreadable_count: int
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _ConvertedVoice:
+    output: VoiceOutput
+    unreadable_count: int
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -99,20 +122,26 @@ def voiced_output_from_short_answer(answer: ShortPageOutput) -> VoicedPageOutput
     Raises:
         InvalidLlmOutputError: A value is out of range, or too many events cannot be understood.
     """
-    unreadable: list[str] = []
     try:
-        staves = tuple(_staff(staff=staff, unreadable=unreadable) for staff in answer.staves)
+        converted_staves = [
+            (staff, [_measure(measure) for measure in staff.measures]) for staff in answer.staves
+        ]
         output = VoicedPageOutput(
             title=answer.title,
             composer=answer.composer,
             date_text=answer.date_text,
-            staves=staves,
+            staves=tuple(
+                _staff(staff=staff, measures=measures) for staff, measures in converted_staves
+            ),
         )
     except ValidationError as error:
         # `from None`: the chained error would print sheet contents into logged tracebacks.
         message = f"The AI output did not fit the page schema ({error.error_count()} errors)."
         raise InvalidLlmOutputError(message=message) from None
-    _require_mostly_readable(answer=answer, unreadable_count=len(unreadable))
+    unreadable_count = sum(
+        measure.unreadable_count for _, measures in converted_staves for measure in measures
+    )
+    _require_mostly_readable(answer=answer, unreadable_count=unreadable_count)
     return output
 
 
@@ -126,47 +155,38 @@ def _require_mostly_readable(*, answer: ShortPageOutput, unreadable_count: int) 
         for voice in measure.voices
     )
     logger.warning("AI output has %d unreadable events of %d", unreadable_count, event_count)
-    if unreadable_count > event_count * MAXIMUM_UNREADABLE_SHARE:
+    is_too_many = unreadable_count > event_count * MAXIMUM_UNREADABLE_SHARE
+    if unreadable_count >= MINIMUM_UNREADABLE_COUNT and is_too_many:
         message = "Too many events of the AI output could not be understood."
         raise InvalidLlmOutputError(message=message)
 
 
-def _staff(*, staff: ShortStaffOutput, unreadable: list[str]) -> VoicedStaffOutput:
+def _staff(*, staff: ShortStaffOutput, measures: list[_ConvertedMeasure]) -> VoicedStaffOutput:
     return VoicedStaffOutput(
         system_number=staff.system_number,
         staff_number=staff.staff_number,
         part_label=staff.part_label,
-        measures=tuple(
-            _measure(measure=measure, unreadable=unreadable) for measure in staff.measures
-        ),
+        measures=tuple(measure.output for measure in measures),
     )
 
 
-def _measure(*, measure: ShortMeasureOutput, unreadable: list[str]) -> VoicedMeasureOutput:
-    """Convert one measure; `unreadable` collects the events that are left out."""
+def _measure(measure: ShortMeasureOutput) -> _ConvertedMeasure:
+    """Convert one measure; anything left out or not understood makes it doubtful."""
     measure_box = _box_from_thousandths(measure.box)
-    unreadable_before = len(unreadable)
-    voices: list[VoiceOutput] = []
-    for voice_number, voice_text in enumerate(measure.voices[:MAXIMUM_VOICES], start=1):
-        events: list[VoicedEventOutput] = []
-        for event_text in voice_text.split():
-            try:
-                event = _event_from_text(text=event_text, measure_box=measure_box)
-                events.append(_event_output(event))
-            except (_UnreadableEventError, ValidationError):
-                unreadable.append(event_text)
-        voices.append(
-            VoiceOutput(
-                voice_number=1 if voice_number == 1 else 2,
-                stem_direction=None,
-                events=tuple(events),
-            )
-        )
-    lost_voices = len(measure.voices) > MAXIMUM_VOICES
-    is_complete = len(unreadable) == unreadable_before and not lost_voices
-    return VoicedMeasureOutput(
+    voices = [
+        _voice(text=text, voice_number=number, measure_box=measure_box)
+        for number, text in enumerate(measure.voices[:MAXIMUM_VOICES], start=1)
+    ]
+    unreadable_count = sum(voice.unreadable_count for voice in voices)
+    time_signature = _time_signature(measure.time_signature)
+    is_complete = (
+        unreadable_count == 0
+        and len(measure.voices) <= MAXIMUM_VOICES
+        and (measure.time_signature is None or time_signature is not None)
+    )
+    output = VoicedMeasureOutput(
         printed_number=measure.printed_number,
-        time_signature=_time_signature(measure.time_signature),
+        time_signature=time_signature,
         key_signature=(
             None if measure.key_fifths is None else KeySignatureOutput(fifths=measure.key_fifths)
         ),
@@ -174,8 +194,26 @@ def _measure(*, measure: ShortMeasureOutput, unreadable: list[str]) -> VoicedMea
         multi_measure_rest_count=_multi_measure_rest_count(measure.multi_measure_rest_count),
         box=measure_box,
         confidence=SURE_CONFIDENCE if is_complete else UNREADABLE_CONFIDENCE,
-        voices=tuple(voices),
+        voices=tuple(voice.output for voice in voices),
     )
+    return _ConvertedMeasure(output=output, unreadable_count=unreadable_count)
+
+
+def _voice(*, text: str, voice_number: int, measure_box: BoundingBoxOutput) -> _ConvertedVoice:
+    events: list[VoicedEventOutput] = []
+    unreadable_count = 0
+    for event_text in text.split():
+        try:
+            event = _event_from_text(text=event_text, measure_box=measure_box)
+            events.append(_event_output(event))
+        except (_UnreadableEventError, ValidationError):
+            unreadable_count += 1
+    output = VoiceOutput(
+        voice_number=1 if voice_number == 1 else 2,
+        stem_direction=None,
+        events=tuple(events),
+    )
+    return _ConvertedVoice(output=output, unreadable_count=unreadable_count)
 
 
 def _multi_measure_rest_count(count: int | None) -> int | None:
@@ -184,17 +222,18 @@ def _multi_measure_rest_count(count: int | None) -> int | None:
 
 
 def _time_signature(text: str | None) -> TimeSignatureOutput | None:
-    """Read `4/4`; anything else counts as not read."""
+    """Read `4/4`, `C` or `¢`; anything else counts as not read."""
     if text is None:
         return None
+    fraction = TIME_SIGNATURE_SIGNS.get(text.strip(), text)
     try:
-        beats, beat_unit = (int(number) for number in text.split("/"))
+        beats, beat_unit = (int(number) for number in fraction.split("/"))
         return TimeSignatureOutput.model_validate({"beats": beats, "beat_unit": beat_unit})
     except ValueError:
         return None
 
 
-def _box_from_thousandths(numbers: list[int]) -> BoundingBoxOutput:
+def _box_from_thousandths(numbers: tuple[int, ...]) -> BoundingBoxOutput:
     """Order the corners and keep the box on the page, with a positive width and height."""
     x0, y0, x1, y1 = (min(max(number, 0), PAGE_THOUSANDTHS) for number in numbers)
     left, right = sorted((x0, x1))
@@ -209,22 +248,28 @@ def _box_from_thousandths(numbers: list[int]) -> BoundingBoxOutput:
 
 
 def _event_from_text(*, text: str, measure_box: BoundingBoxOutput) -> _Event:
+    """Read one event; a bad box or another reading that cannot be read is left out."""
     main_text, *other_texts = text.split("|")
-    reading, box_numbers = _reading_and_box(main_text)
-    other_readings = tuple(_reading_and_box(other)[0] for other in other_texts if other)
-    is_unsure = "?" in text or len(other_readings) > 0
+    written = _written_reading(main_text)
+    other_readings: list[_Reading] = []
+    for other_text in other_texts:
+        try:
+            other_readings.append(_written_reading(other_text).reading)
+        except _UnreadableEventError:
+            continue
+    is_unsure = "?" in text or len(other_texts) > 0
     box = measure_box
-    if box_numbers is not None and len(box_numbers) == BOX_NUMBER_COUNT:
-        box = _box_from_thousandths(box_numbers)
+    if len(written.box_numbers) == BOX_NUMBER_COUNT:
+        box = _box_from_thousandths(written.box_numbers)
     return _Event(
-        reading=reading,
-        other_readings=other_readings,
+        reading=written.reading,
+        other_readings=tuple(other_readings),
         box=box,
         confidence=UNSURE_CONFIDENCE if is_unsure else SURE_CONFIDENCE,
     )
 
 
-def _reading_and_box(text: str) -> tuple[_Reading, list[int] | None]:
+def _written_reading(text: str) -> _WrittenReading:
     match = _EVENT.match(text.replace("?", ""))
     if match is None:
         raise _UnreadableEventError
@@ -239,9 +284,10 @@ def _reading_and_box(text: str) -> tuple[_Reading, list[int] | None]:
         note_value=note_value,
         dots=len(dots),
     )
-    if box_text is None:
-        return reading, None
-    return reading, [int(number) for number in box_text.split(",") if number]
+    box_numbers = tuple(
+        int(number) for number in (box_text or "").split(",") if number.lstrip("-").isdigit()
+    )
+    return _WrittenReading(reading=reading, box_numbers=box_numbers)
 
 
 def _head(text: str) -> _Head:
