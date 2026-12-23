@@ -45,6 +45,7 @@ them is one issue. The order comes from
 | [`check_voice_clef`](../../backend/app/domain/review/rule_checks/voice_clef.py) | a clef that does not suit the voice |
 | [`check_crossing_voices`](../../backend/app/domain/review/rule_checks/crossing_voices.py) | two voices of one staff that cross for more than a beat |
 | [`check_spanner_ends`](../../backend/app/domain/review/rule_checks/spanner_ends.py) | slurs and hairpins that miss an end or run backwards |
+| [`check_jump_targets`](../../backend/app/domain/review/rule_checks/jump_targets.py) | a D.C., D.S. or "To Coda" without its segno, coda or Fine |
 | [`check_rehearsal_order`](../../backend/app/domain/review/rule_checks/rehearsal_order.py) | rehearsal marks out of order |
 
 Checks read derived views of the score:

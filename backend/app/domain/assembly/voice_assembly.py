@@ -31,6 +31,7 @@ from app.domain.score.element_id import (
     ElementId,
     element_id_in_part,
 )
+from app.domain.score.jumps import combined_jump_marks
 from app.domain.score.measure import Voice
 from app.domain.score.provenance import Provenance, ProvenanceOrigin, bounding_box_around
 from app.domain.score.repeats import combined_repeat_marks
@@ -232,8 +233,8 @@ def _part_measures_in_system(
 def _left_out_measure(*, column: Sequence[PageMeasure], part: _PartInAssignment) -> PageMeasure:
     """A rest where the system shows no staff of the part, boxed around the whole column.
 
-    It takes over the signatures, repeat signs and bar line of the column, which hold for the
-    resting part too.
+    It takes over the signatures, repeat signs, bar line and jump marks of the column, which
+    hold for the resting part too.
     """
     first_provenance = column[0].provenance
     provenance = Provenance(
@@ -255,6 +256,7 @@ def _left_out_measure(*, column: Sequence[PageMeasure], part: _PartInAssignment)
         closing_bar_line=combined_closing_bar_line(
             [measure.closing_bar_line for measure in column]
         ),
+        jump_marks=combined_jump_marks([measure.jump_marks for measure in column]),
     )
     return resting_page_measure(
         resting_measure=resting_measure, voices_by_staff=part.rest_voices_by_staff
@@ -320,6 +322,7 @@ def _merged_measure(
         closing_bar_line=combined_closing_bar_line(
             [measure.closing_bar_line for measure in measures]
         ),
+        jump_marks=combined_jump_marks([measure.jump_marks for measure in measures]),
         provenance=_merged_provenance([measure.provenance for measure in measures]),
     )
 

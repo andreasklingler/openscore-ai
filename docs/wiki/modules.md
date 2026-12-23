@@ -177,6 +177,7 @@ Rule checks: deterministic checks that find doubtful places in a score.
 | [missing_start_signatures.py](../../backend/app/domain/review/rule_checks/missing_start_signatures.py) | Check: the first measure of each part must print a time signature and a clef. |
 | [part_signatures.py](../../backend/app/domain/review/rule_checks/part_signatures.py) | Check: all parts must be in the same time signature, and all sung parts in the same key. |
 | [note_alignment.py](../../backend/app/domain/review/rule_checks/note_alignment.py) | Flag notes that sound together but are not printed under each other (off unless set). |
+| [jump_targets.py](../../backend/app/domain/review/rule_checks/jump_targets.py) | Check: every D.C., D.S. and "To Coda" has the sign it needs. |
 | [rehearsal_order.py](../../backend/app/domain/review/rule_checks/rehearsal_order.py) | Check: rehearsal marks count upwards, such as A, B, C or 1, 2, 3. |
 | [page_break_signatures.py](../../backend/app/domain/review/rule_checks/page_break_signatures.py) | Check: a page must not start in a different key or clef than the previous page ended in. |
 | [rule_check_layer.py](../../backend/app/domain/review/rule_checks/rule_check_layer.py) | The review layer that runs every rule check on a score. |
@@ -209,6 +210,7 @@ The score model: our own typed model of a piece of music, from `Score` down to `
 | [score.py](../../backend/app/domain/score/score.py) | The whole piece: a score made of parts, each made of measures. |
 | [score_position.py](../../backend/app/domain/score/score_position.py) | A point in musical time, the same across all parts of a score. |
 | [closing_bar_line.py](../../backend/app/domain/score/closing_bar_line.py) | Double and final bar lines. |
+| [jumps.py](../../backend/app/domain/score/jumps.py) | D.C., D.S., Fine, segno and coda signs of a measure. |
 | [repeats.py](../../backend/app/domain/score/repeats.py) | Repeat bar lines and endings of a measure. |
 | [signatures.py](../../backend/app/domain/score/signatures.py) | Time signatures, key signatures and clefs, as printed on the page. |
 | [source_scores.py](../../backend/app/domain/score/source_scores.py) | Mark a score as read from a part sheet, so it never gets mixed up with the full score. |
@@ -225,7 +227,7 @@ Views derived from a score: computed on demand, never stored, so they cannot dis
 |---|---|
 | [clef_in_force.py](../../backend/app/domain/score/views/clef_in_force.py) | The clef in force at any offset of a measure, following clef changes. |
 | [effective_signatures.py](../../backend/app/domain/score/views/effective_signatures.py) | The time signature, key signature and clefs in force at each measure of a part. |
-| [playback_order.py](../../backend/app/domain/score/views/playback_order.py) | The order the measures are played in, with repeats and endings. |
+| [playback_order.py](../../backend/app/domain/score/views/playback_order.py) | The order the measures are played in, with repeats, endings and jumps. |
 | [timed_events.py](../../backend/app/domain/score/views/timed_events.py) | Every event of a part placed in time, grouped by voice line and measure. |
 | [tuplet_groups.py](../../backend/app/domain/score/views/tuplet_groups.py) | Which notes of a voice belong to one tuplet. |
 
@@ -261,6 +263,7 @@ Exporters: turn a `Score` into files.
 | [midi_tracks.py](../../backend/app/exporters/midi_tracks.py) | The tracks of an exported MIDI file: one per voice line, named after its part. |
 | [music21_export.py](../../backend/app/exporters/music21_export.py) | Write a `Score` as MusicXML or MIDI with music21. |
 | [music21_bar_lines.py](../../backend/app/exporters/music21_bar_lines.py) | Double and final bar lines in the export. |
+| [music21_jumps.py](../../backend/app/exporters/music21_jumps.py) | D.C., D.S., Fine, segno and coda in the export. |
 | [music21_repeats.py](../../backend/app/exporters/music21_repeats.py) | Repeat signs and ending brackets in the export. |
 | [music21_tuplets.py](../../backend/app/exporters/music21_tuplets.py) | Where each tuplet bracket starts and stops in the export. |
 | [music21_marks.py](../../backend/app/exporters/music21_marks.py) | The music21 objects for directions, articulations, slurs and hairpins. |
