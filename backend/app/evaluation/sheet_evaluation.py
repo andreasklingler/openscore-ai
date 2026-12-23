@@ -37,8 +37,13 @@ from app.domain.review.issues import ReviewIssue
 from app.domain.review.rule_checks.rule_check_layer import RuleCheckLayer
 from app.domain.score.score import Score
 from app.domain.sheet.pages import FailedPage
-from app.evaluation.answer_key import InvalidAnswerKeyError, compared_score_from_answer_key
+from app.evaluation.answer_key import (
+    InvalidAnswerKeyError,
+    compared_score_from_answer_key,
+)
 from app.evaluation.evaluation_set import EvaluationSheet
+from app.evaluation.survey_answer_key import survey_expectation_from_answer_key
+from app.evaluation.survey_evaluation import SurveyedSheet, SurveyEvaluator
 from app.llm.sheet_budget import InMemorySheetBudget
 from app.llm.transcription.settings import transcription_settings_from_app_settings
 from app.services.page_layout_finding import find_page_layout
@@ -92,6 +97,8 @@ class ComparedSheet:
     page_costs: tuple[PageReadingCost, ...] = ()
     corrected_bar_count: int = 0
     """Voices of bars the app corrects before the review, as it does in a job."""
+    survey: SurveyedSheet | None = None
+    """The sheet survey compared with the answer key; None if not run or failed."""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -144,11 +151,16 @@ class SheetEvaluator:
     """Evaluates sheets with the same settings and reading code as the app."""
 
     def __init__(
-        self, *, sheet_transcription: SheetTranscriptionService, settings: AppSettings
+        self,
+        *,
+        sheet_transcription: SheetTranscriptionService,
+        settings: AppSettings,
+        survey_evaluator: SurveyEvaluator,
     ) -> None:
-        """Read sheets with `sheet_transcription`, using the app's `settings`."""
+        """Read and survey sheets as the app does, using the app's `settings`."""
         self._sheet_transcription = sheet_transcription
         self._settings = settings
+        self._survey_evaluator = survey_evaluator
 
     async def evaluate_sheet(self, sheet: EvaluationSheet) -> SheetOutcome:
         """Read the sheet and compare it with its answer key.
@@ -262,7 +274,12 @@ class SheetEvaluator:
             answer_key=answer_key,
             systems=compared_systems_from_score(score),
         )
+        survey = await self._survey_evaluator.evaluate_survey(
+            pages=read_sheet.pages,
+            expectation=survey_expectation_from_answer_key(sheet.answer_key_path.read_bytes()),
+        )
         return ComparedSheet(
+            survey=survey,
             sheet_name=sheet.name,
             comparison=comparison,
             part_mapping=part_mapping,
