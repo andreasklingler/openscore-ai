@@ -11,6 +11,7 @@ dependencies = [
     "fastapi>=0.115",
     # Writes MusicXML and MIDI, and reads evaluation answer keys. Only
     # the music21 modules in app/exporters/ and the answer-key reader in app/evaluation/ import it.
+    # music21_overfull_bars.py replaces its `makeTies`: check that file when upgrading.
     "music21>=10.5",
     # Image analysis of page images (app/imaging/): staff lines and note head positions.
     "numpy>=2.0",

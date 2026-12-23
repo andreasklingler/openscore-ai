@@ -2,7 +2,9 @@
 
 Issues are never stored. Every review state runs the rule checks again on the current score
 version (they are pure and fast), adds one page issue per page missing from the score and
-hides the issues that have a decision. Only score versions and decisions are stored.
+hides the issues that have a decision. The answer to a keep is the exception: the score is
+unchanged, so it reuses the issues found before saving. Only score versions and decisions are
+stored.
 """
 
 import logging
@@ -345,7 +347,9 @@ class ReviewService:
             return await self.get_review_state(job_id)
         # A keep changes nothing in the score, so checking it again, which takes seconds on a
         # long score, would only find the same issues without this one.
-        input_after_keep = _with_decision(stored_input, decision=decision_to_save.decision)
+        input_after_keep = _with_decision(
+            stored_input=stored_input, decision=decision_to_save.decision
+        )
         remaining_issues = tuple(
             open_issue for open_issue in open_issues if open_issue.issue_id != issue.issue_id
         )
@@ -617,7 +621,7 @@ class ReviewService:
 
 
 def _with_decision(
-    stored_input: _StoredReviewInput, *, decision: RecordedDecision
+    *, stored_input: _StoredReviewInput, decision: RecordedDecision
 ) -> _StoredReviewInput:
     return replace(stored_input, decisions=(*stored_input.decisions, decision))
 

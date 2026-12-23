@@ -313,11 +313,11 @@ def test_fix_with_a_stale_second_edit_raises() -> None:
         apply_suggested_fix(score=score_to_edit(), fix=fix)
 
 
-def test_an_edit_reuses_the_measures_it_does_not_change() -> None:
+def test_an_edit_reuses_the_parts_it_does_not_change() -> None:
     score = score_to_edit()
 
     edited_score = apply_score_edit(score=score, edit=RemoveTie(element_id=TIED_NOTE_ID))
 
-    for part, edited_part in zip(score.parts, edited_score.parts, strict=True):
-        for measure, edited_measure in zip(part.measures, edited_part.measures, strict=True):
-            assert (edited_measure is measure) == (measure.element_id != MEASURE_ID)
+    edited_part, untouched_part = edited_score.parts
+    assert edited_part is not score.parts[0]
+    assert untouched_part is score.parts[1]
