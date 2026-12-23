@@ -58,6 +58,7 @@ from app.exporters.element_id_check import require_element_ids_written_once
 from app.exporters.instrument_sounds import INSTRUMENT_SOUNDS, InstrumentSound
 from app.exporters.midi_settings import MidiSettings
 from app.exporters.midi_tracks import MidiTrack, channel_of_track, midi_tracks_of_part
+from app.exporters.music21_bar_lines import add_closing_bar_lines
 from app.exporters.music21_marks import (
     add_articulations,
     add_spanners,
@@ -270,6 +271,8 @@ def _insert_notation_part(*, music21_score: music21_stream.Score, part: Part) ->
         music21_part = music21_stream.Part()
         music21_part.id = part.element_id
         _fill_notation_staff(music21_staff=music21_part, part=part, staff_number=staff_numbers[0])
+        # Before the repeats: a repeat sign takes the place of a double or final bar line.
+        add_closing_bar_lines(music21_staff=music21_part, measures=part.measures)
         add_repeats(music21_staff=music21_part, measures=part.measures)
         add_spanners(music21_staves=(music21_part,), spanners=part.spanners)
         music21_score.insert(0, music21_part)
@@ -279,6 +282,8 @@ def _insert_notation_part(*, music21_score: music21_stream.Score, part: Part) ->
         music21_staff = music21_stream.PartStaff()
         music21_staff.id = f"{part.element_id}-staff{staff_number}"
         _fill_notation_staff(music21_staff=music21_staff, part=part, staff_number=staff_number)
+        # Before the repeats, as above.
+        add_closing_bar_lines(music21_staff=music21_staff, measures=part.measures)
         add_repeats(music21_staff=music21_staff, measures=part.measures)
         music21_score.insert(0, music21_staff)
         music21_staves.append(music21_staff)

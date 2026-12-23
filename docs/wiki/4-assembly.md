@@ -72,6 +72,7 @@ in B"), or from the key confirmed on the confirm screen
   which the app does not use yet.
 - A repeat sign or ending holds for all parts: one on any staff of a part is kept, and a part
   that a system leaves out takes over those of the column. Tuplets are on the durations already.
+  A double or final bar line is carried the same way; where staves differ, final wins.
 - Title, composer and date come from the pages. A confirmed choice then replaces all three, empty
   ones included. Without a choice, the survey replaces only the ones it read
   ([`score_from_read_pages`](../../backend/app/services/sheet_arrangement.py)).

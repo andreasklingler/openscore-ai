@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 
+from app.domain.score.closing_bar_line import ClosingBarLine
 from app.domain.score.directions import Direction
 from app.domain.score.element_id import ElementId, require_valid_element_id
 from app.domain.score.events import Event
@@ -100,6 +101,7 @@ class Measure:
         voices: The voices of this measure, at least one.
         directions: Dynamics, words, rehearsal marks and clef changes placed in this measure.
         repeat_marks: Repeat signs at its bar lines and the ending it belongs to.
+        closing_bar_line: The double or final bar line at its right, or None for a single one.
         provenance: Where the measure was read and how sure the AI was.
     """
 
@@ -112,6 +114,7 @@ class Measure:
     voices: tuple[Voice, ...]
     directions: tuple[Direction, ...] = ()
     repeat_marks: RepeatMarks = NO_REPEAT_MARKS
+    closing_bar_line: ClosingBarLine | None = None
     provenance: Provenance
 
     def __post_init__(self) -> None:

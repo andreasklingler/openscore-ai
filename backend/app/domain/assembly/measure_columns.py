@@ -9,6 +9,7 @@ system; both build the same kind of empty measure here. Pure domain code without
 from collections.abc import Mapping
 from dataclasses import dataclass
 
+from app.domain.score.closing_bar_line import ClosingBarLine
 from app.domain.score.duration import Duration, NoteValue
 from app.domain.score.element_id import ElementId, element_id_from_text
 from app.domain.score.events import Rest
@@ -80,6 +81,7 @@ class RestingMeasure:
         printed_time_signature: The time signature printed in the column on another staff.
         printed_key_signature: The key signature printed in the column on another staff.
         repeat_marks: The repeat signs of the column, which hold for the resting part too.
+        closing_bar_line: The double or final bar line of the column.
     """
 
     element_id: ElementId
@@ -87,6 +89,7 @@ class RestingMeasure:
     printed_time_signature: TimeSignature | None = None
     printed_key_signature: KeySignature | None = None
     repeat_marks: RepeatMarks = NO_REPEAT_MARKS
+    closing_bar_line: ClosingBarLine | None = None
 
 
 def resting_page_measure(
@@ -121,6 +124,7 @@ def resting_page_measure(
         printed_key_signature=resting_measure.printed_key_signature,
         voices=voices,
         repeat_marks=resting_measure.repeat_marks,
+        closing_bar_line=resting_measure.closing_bar_line,
         provenance=resting_measure.provenance,
     )
 

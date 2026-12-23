@@ -11,6 +11,7 @@ from app.domain.parts.part_assignment import (
     StaffAssignment,
     StaffPosition,
 )
+from app.domain.score.closing_bar_line import ClosingBarLine
 from app.domain.score.element_id import ElementId
 from app.domain.score.events import Chord, Note, Rest, notes_and_rests_of_event
 from app.domain.score.measure import Voice
@@ -470,6 +471,7 @@ def test_a_left_out_part_takes_over_the_repeat_signs_of_the_column() -> None:
     second = replace(
         _measure(measure_id="pg1-m2", voice_numbers=(1,)),
         repeat_marks=RepeatMarks(ends_repeat=True, ending_numbers=(1,)),
+        closing_bar_line=ClosingBarLine.DOUBLE,
     )
     assignment = PartAssignment(
         parts=_identities("P1", "P2"),
@@ -484,3 +486,42 @@ def test_a_left_out_part_takes_over_the_repeat_signs_of_the_column() -> None:
     rest_measure = _assemble(page=page, assignment=assignment).parts[1].measures[1]
 
     assert rest_measure.repeat_marks == RepeatMarks(ends_repeat=True, ending_numbers=(1,))
+    assert rest_measure.closing_bar_line is ClosingBarLine.DOUBLE
+
+
+@pytest.mark.parametrize(
+    ("upper_line", "lower_line", "expected"),
+    [
+        (None, None, None),
+        (None, ClosingBarLine.DOUBLE, ClosingBarLine.DOUBLE),
+        (ClosingBarLine.DOUBLE, ClosingBarLine.FINAL, ClosingBarLine.FINAL),
+    ],
+)
+def test_a_part_keeps_the_strongest_bar_line_of_its_staves(
+    upper_line: ClosingBarLine | None,
+    lower_line: ClosingBarLine | None,
+    expected: ClosingBarLine | None,
+) -> None:
+    upper = replace(_measure(measure_id="pg1-m1", voice_numbers=(1,)), closing_bar_line=upper_line)
+    lower = replace(_measure_in_part_two(upper), closing_bar_line=lower_line)
+    assignment = PartAssignment(
+        parts=_identities("P1"),
+        staff_assignments=tuple(
+            _staff(
+                system=1,
+                staff=staff,
+                voices=(
+                    AssignedVoice(
+                        part_id=ElementId("P1"),
+                        staff_number_in_part=staff,
+                        voice_number_in_part=2 * staff - 1,
+                    ),
+                ),
+            )
+            for staff in (1, 2)
+        ),
+    )
+
+    score = _assemble(page=_page((upper, lower)), assignment=assignment)
+
+    assert score.parts[0].measures[0].closing_bar_line is expected
