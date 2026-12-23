@@ -16,8 +16,14 @@ function samplePartSheet(overrides: Partial<PartSheetResponse> = {}): PartSheetR
     state: 'read',
     failure_reason: null,
     page_count: 1,
+    matched_part_id: null,
+    suggested_part_id: null,
     ...overrides,
   }
+}
+
+function listBody(partSheets: PartSheetResponse[]) {
+  return { part_sheets: partSheets, score_parts: [{ part_id: 'P1', name: 'Soprano' }] }
 }
 
 async function openPanel() {
@@ -42,7 +48,7 @@ describe('PartSheets', () => {
       state: 'failed',
       failure_reason: 'no_music_found',
     })
-    stubFetchWithResponses([{ status: 200, body: { part_sheets: [samplePartSheet(), failed] } }])
+    stubFetchWithResponses([{ status: 200, body: listBody([samplePartSheet(), failed]) }])
     renderWithQueryClient(<PartSheets jobId={JOB_ID} />)
 
     await openPanel()
@@ -52,7 +58,7 @@ describe('PartSheets', () => {
   })
 
   it('uploads the picked file to the job', async () => {
-    const fakeFetch = stubFetchWithResponses([{ status: 200, body: { part_sheets: [] } }])
+    const fakeFetch = stubFetchWithResponses([{ status: 200, body: listBody([]) }])
     renderWithQueryClient(<PartSheets jobId={JOB_ID} />)
     const user = await openPanel()
 
@@ -66,9 +72,7 @@ describe('PartSheets', () => {
   })
 
   it('removes a sheet by its number', async () => {
-    const fakeFetch = stubFetchWithResponses([
-      { status: 200, body: { part_sheets: [samplePartSheet()] } },
-    ])
+    const fakeFetch = stubFetchWithResponses([{ status: 200, body: listBody([samplePartSheet()]) }])
     renderWithQueryClient(<PartSheets jobId={JOB_ID} />)
     const user = await openPanel()
 
@@ -95,7 +99,7 @@ describe('PartSheets', () => {
       vi.fn(async (request: Request) =>
         request.method === 'POST'
           ? neverAnswered
-          : Response.json({ part_sheets: [samplePartSheet()] }, { status: 200 }),
+          : Response.json(listBody([samplePartSheet()]), { status: 200 }),
       ),
     )
     renderWithQueryClient(<PartSheets jobId={JOB_ID} />)
@@ -108,5 +112,43 @@ describe('PartSheets', () => {
     await user.click(await screen.findByRole('button', { name: 'Remove soprano.pdf' }))
 
     expect(screen.getByRole('button', { name: 'Uploading…' })).toBeDisabled()
+  })
+
+  it('presets the suggested part and sends it when confirmed', async () => {
+    const suggested = samplePartSheet({ suggested_part_id: 'P1' })
+    const fakeFetch = stubFetchWithResponses([{ status: 200, body: listBody([suggested]) }])
+    renderWithQueryClient(<PartSheets jobId={JOB_ID} />)
+    const user = await openPanel()
+    expect(await screen.findByLabelText('Which part is soprano.pdf?')).toHaveValue('P1')
+
+    await user.click(screen.getByRole('button', { name: 'Confirm the part of soprano.pdf' }))
+
+    const sent = fakeFetch.mock.calls.map(([request]) => `${request.method} ${request.url}`)
+    expect(sent).toContain(`PUT ${window.location.origin}/api/v1/jobs/${JOB_ID}/part-sheets/2/part`)
+    const put = fakeFetch.mock.calls.find(([request]) => request.method === 'PUT')
+    await expect(put?.[0].json()).resolves.toEqual({ part_id: 'P1' })
+  })
+
+  it('says a changed choice is not saved yet', async () => {
+    const confirmed = samplePartSheet({ matched_part_id: 'P1' })
+    stubFetchWithResponses([{ status: 200, body: listBody([confirmed]) }])
+    renderWithQueryClient(<PartSheets jobId={JOB_ID} />)
+    const user = await openPanel()
+
+    await user.selectOptions(await screen.findByLabelText('Which part is soprano.pdf?'), '')
+
+    expect(screen.getByText('Not saved yet. Confirm to keep it.')).toBeInTheDocument()
+  })
+
+  it('has nothing to confirm once the shown part is confirmed', async () => {
+    const confirmed = samplePartSheet({ matched_part_id: 'P1' })
+    stubFetchWithResponses([{ status: 200, body: listBody([confirmed]) }])
+    renderWithQueryClient(<PartSheets jobId={JOB_ID} />)
+
+    await openPanel()
+
+    expect(
+      await screen.findByRole('button', { name: 'Confirm the part of soprano.pdf' }),
+    ).toBeDisabled()
   })
 })

@@ -212,6 +212,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs/{job_id}/part-sheets/{source_number}/part": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Choose Part
+         * @description Confirm which part of the score a sheet is.
+         */
+        put: operations["choose_part_api_v1_jobs__job_id__part_sheets__source_number__part_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs/{job_id}/reading-choice": {
         parameters: {
             query?: never;
@@ -488,12 +508,22 @@ export interface components {
          */
         PageStatus: "pending" | "reading" | "ok" | "failed" | "retry_queued";
         /**
+         * PartChoiceRequest
+         * @description Which part of the score a sheet is; null takes the answer back.
+         */
+        PartChoiceRequest: {
+            /** Part Id */
+            part_id: string | null;
+        };
+        /**
          * PartSheetListResponse
-         * @description A job's part sheets in upload order.
+         * @description A job's part sheets in upload order, with the parts of its score.
          */
         PartSheetListResponse: {
             /** Part Sheets */
             part_sheets: components["schemas"]["PartSheetResponse"][];
+            /** Score Parts */
+            score_parts: components["schemas"]["ScorePartResponse"][];
         };
         /**
          * PartSheetResponse
@@ -501,11 +531,15 @@ export interface components {
          */
         PartSheetResponse: {
             failure_reason: components["schemas"]["JobFailureReason"] | null;
+            /** Matched Part Id */
+            matched_part_id: string | null;
             /** Page Count */
             page_count: number | null;
             /** Source Number */
             source_number: number;
             state: components["schemas"]["PartSheetState"];
+            /** Suggested Part Id */
+            suggested_part_id: string | null;
             /** Upload File Name */
             upload_file_name: string;
         };
@@ -626,6 +660,16 @@ export interface components {
             score_version: number;
             /** Title */
             title: string | null;
+        };
+        /**
+         * ScorePartResponse
+         * @description A part of the score a part sheet can be matched to.
+         */
+        ScorePartResponse: {
+            /** Name */
+            name: string;
+            /** Part Id */
+            part_id: string;
         };
         /**
          * StaffChoiceRequest
@@ -1081,6 +1125,42 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    choose_part_api_v1_jobs__job_id__part_sheets__source_number__part_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+                source_number: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartChoiceRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartSheetResponse"];
+                };
             };
             /** @description Validation Error */
             422: {
