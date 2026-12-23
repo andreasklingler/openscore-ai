@@ -321,6 +321,7 @@ Measuring things on page images with plain image analysis, without AI. Pure, num
 | [bar_crop.py](../../backend/app/imaging/bar_crop.py) | Cut one bar, across all its staves, out of a page image. |
 | [bar_lines.py](../../backend/app/imaging/bar_lines.py) | Find the bar lines of a staff. |
 | [braces.py](../../backend/app/imaging/braces.py) | Find the curly braces at the start of a system. |
+| [ledger_lines.py](../../backend/app/imaging/ledger_lines.py) | Read the position of a note outside its staff by counting its short ledger lines. |
 | [note_head_check.py](../../backend/app/imaging/note_head_check.py) | Review layer: flag notes whose head sits on another line or space than their pitch says. |
 | [note_heads.py](../../backend/app/imaging/note_heads.py) | Measure where a note head sits on its staff, inside the box the AI gave for the note. |
 | [page_analysis.py](../../backend/app/imaging/page_analysis.py) | A page image analyzed once for measuring: its ink and its staves. |

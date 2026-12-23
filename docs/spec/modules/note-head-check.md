@@ -46,6 +46,12 @@ flowchart TD
     half spaces above the bottom line, is the measured staff position (same
     scale as `staff_position`). None when the box holds no head-sized shape or
     a second shape at least half as large.
+  - `ledger_lines.py`: `read_outside_note(ink, staves, box)` for filled heads
+    outside the staff. Hand writers do not keep the line spacing there, so the
+    distance does not tell D from C; the short ledger lines are counted
+    instead (none, through the head, or between head and staff). The staff is
+    the one from which those lines add up. A head is found but not counted
+    (a line missing, two shapes close together): the note is not flagged.
   - `note_head_check.py`: the layer. For each note with a clef in force
     (effective signatures, so `treble_octave_down` counts), it compares the
     measured position with `staff_position(pitch, clef)`.
@@ -98,6 +104,10 @@ rule check settings in `ReviewCheckSettings`.
   note that is wrong is a hit, a flagged note that is right is a false flag.
   Each threshold pair is one evaluation run, and the pair with the most hits at
   a false-flag share below one in five is chosen.
+- Half and whole notes are not counted (a hollow head's rim looks like a
+  short line); they are measured by distance as before.
+- The counting thresholds come from a handful of notes on one of Andreas's
+  pages. Measure them on more notes before relying on them.
 - Box precision on real readings is not measured yet; if boxes often miss the
   head, the layer finds nothing rather than wrong things.
 - Chord notes are measured one by one. Chord notes that share their box with

@@ -5,6 +5,9 @@ note head on the page image (`note_heads.py`) and compares the measured staff po
 position of the note's pitch under the clef in force. It never changes a note: it raises an
 issue with the measured pitch as a suggested fix, and the user decides.
 
+A filled head outside the staff is read by counting its short lines instead (`ledger_lines.py`),
+because hand-written spacing there is too uneven to measure.
+
 Two findings, both with the same finding key, so an issue keeps its id whatever the pitch is:
 
 - the head clearly sits on another position ("wrong position"): the fix is the measured pitch;
@@ -26,6 +29,7 @@ from app.domain.review.edits import ReplaceEvent
 from app.domain.review.issue_id import issue_id_for_element
 from app.domain.review.issues import IssueLevel, ReviewIssue, SuggestedFix
 from app.domain.review.rule_checks.descriptions import describe_pitch, describe_reading
+from app.domain.score.duration import NoteValue
 from app.domain.score.events import Chord, Event, Note, notes_of_event
 from app.domain.score.pitch import Pitch
 from app.domain.score.provenance import BoundingBox, NoteReading
@@ -35,6 +39,7 @@ from app.domain.score.staff_position import pitch_at_staff_position, staff_posit
 from app.domain.score.views.clef_in_force import measure_clefs
 from app.domain.score.views.effective_signatures import effective_signatures
 from app.domain.score.views.timed_events import TimedEvent, timed_events
+from app.imaging.ledger_lines import read_outside_note
 from app.imaging.note_heads import PixelBox, measured_staff_position, staff_of_box
 from app.imaging.page_analysis import AnalyzedPage, PageSize
 
@@ -55,6 +60,8 @@ DEFAULT_WRONG_POSITION_DISTANCE = 0.75
 
 
 HALF_A_POSITION = 0.5
+
+HOLLOW_NOTE_VALUES = frozenset({NoteValue.WHOLE, NoteValue.HALF})
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -165,6 +172,10 @@ class NoteHeadPositionLayer:
         if page is None:
             return None
         box = pixel_box_on_page(bounding_box=bounding_box, page_size=page.size)
+        if note.duration.note_value not in HOLLOW_NOTE_VALUES:
+            outside_note = read_outside_note(ink=page.ink, staves=page.staves, box=box)
+            if outside_note is not None:
+                return outside_note.position
         staff = staff_of_box(staves=page.staves, box=box)
         if staff is None:
             return None
