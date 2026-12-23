@@ -9,7 +9,7 @@ from app.domain.score.element_id import ElementId
 from app.domain.score.events import Note
 from app.domain.score.measure import Voice
 from app.domain.score.pitch import Step
-from app.domain.score.provenance import NoteReading
+from app.domain.score.provenance import NoteReading, ProvenanceOrigin
 from app.domain.score.score import Score
 from tests.sample_part_scores import PartNotes, score_of_parts
 
@@ -96,7 +96,7 @@ def test_rehearsal_marks_hold_the_bars_together() -> None:
 
     (difference,) = differences(score=score, sheet=sheet)
 
-    assert difference.kind is DisagreementKind.MEASURE_MISSING_IN_SCORE
+    assert difference.kind is DisagreementKind.MEASURE_MISSING_AT_START
 
 
 def test_a_sheet_written_an_octave_away_agrees() -> None:
@@ -188,3 +188,32 @@ def test_a_mark_above_another_part_holds_the_bars_together() -> None:
     (difference,) = source_disagreements_from_scores(comparison)
 
     assert difference.measure_id == "P2-pg1-m1"
+
+
+def with_numbers(score: Score, *numbers: str) -> Score:
+    part = score.parts[0]
+    measures = tuple(
+        replace(measure, printed_number=number or None)
+        for measure, number in zip(part.measures, numbers, strict=True)
+    )
+    return replace(score, parts=(replace(part, measures=measures),))
+
+
+def test_printed_measure_numbers_hold_the_bars_together() -> None:
+    score = with_numbers(one_part("CDEF", "CDEF"), "", "9")
+    sheet = with_numbers(one_part("CDEF", "CDEF", "CDEF"), "", "", "9")
+
+    (difference,) = differences(score=score, sheet=sheet)
+
+    assert difference.kind is DisagreementKind.MEASURE_MISSING_AT_START
+
+
+def test_a_padded_sheet_bar_says_nothing() -> None:
+    sheet = one_part("GGGG")
+    part = sheet.parts[0]
+    measure = part.measures[0]
+    provenance = replace(measure.provenance, origin=ProvenanceOrigin.PADDED, confidence=0.0)
+    measure = replace(measure, provenance=provenance)
+    sheet = replace(sheet, parts=(replace(part, measures=(measure,)),))
+
+    assert differences(score=one_part("CDEF"), sheet=sheet) == ()

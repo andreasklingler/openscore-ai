@@ -69,6 +69,8 @@ def share_of_differences(
     score_bar: tuple[EventContent, ...], sheet_bar: tuple[EventContent, ...]
 ) -> float:
     """How unlike two bars are: 0 when equal, 1 when nothing agrees."""
+    if score_bar == sheet_bar:
+        return 0.0
     longest = max(len(score_bar), len(sheet_bar))
     if longest == 0:
         return 0.0

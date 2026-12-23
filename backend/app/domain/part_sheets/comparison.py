@@ -9,6 +9,7 @@ told apart from the part's own notes.
 """
 
 from dataclasses import dataclass, replace
+from difflib import SequenceMatcher
 from itertools import pairwise, product
 
 from app.domain.part_sheets.disagreements import DisagreementKind, SourceDisagreement
@@ -104,7 +105,7 @@ def _differences_of_steps(
     *, steps: tuple[AlignmentStep, ...], problem: "_MeasureProblem", context: _Context
 ) -> list[SourceDisagreement]:
     disagreements: list[SourceDisagreement] = []
-    previous_score_measure = problem.part.measures[0]
+    previous_score_measure: Measure | None = None
     run_kind: DisagreementKind | None = None
     for step in steps:
         score_measure = (
@@ -122,7 +123,12 @@ def _differences_of_steps(
         elif sheet_measure is not None:
             found = [
                 _bar_only_in_sheet(
-                    sheet_measure=sheet_measure, after=previous_score_measure, context=context
+                    sheet_measure=sheet_measure,
+                    neighbour=_Neighbour(
+                        measure=previous_score_measure or problem.part.measures[0],
+                        is_before_it=previous_score_measure is None,
+                    ),
+                    context=context,
                 )
             ]
         is_one_sided = score_measure is None or sheet_measure is None
@@ -134,14 +140,30 @@ def _differences_of_steps(
     return disagreements
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _Neighbour:
+    """The score bar next to a bar only the sheet has."""
+
+    measure: Measure
+    is_before_it: bool
+    """Whether the sheet's bar comes before this one: it is the score's first."""
+
+
 def _bar_only_in_sheet(
-    *, sheet_measure: Measure, after: Measure, context: _Context
+    *, sheet_measure: Measure, neighbour: _Neighbour, context: _Context
 ) -> SourceDisagreement:
+    """Placed after the score bar before it, or before the first bar when there is none."""
+    place = neighbour.measure
+    kind = (
+        DisagreementKind.MEASURE_MISSING_AT_START
+        if neighbour.is_before_it
+        else DisagreementKind.MEASURE_MISSING_IN_SCORE
+    )
     return SourceDisagreement(
-        kind=DisagreementKind.MEASURE_MISSING_IN_SCORE,
-        measure_id=after.element_id,
-        voice_number=_voice_of(measure=after, context=context).voice_number,
-        score_element_id=after.element_id,
+        kind=kind,
+        measure_id=place.element_id,
+        voice_number=_voice_of(measure=place, context=context).voice_number,
+        score_element_id=place.element_id,
         sheet_source_number=context.sheet_source_number,
         sheet_element_id=sheet_measure.element_id,
     )
@@ -185,17 +207,8 @@ def _pitches(*, part: Part, voice_number: int) -> tuple[Pitch, ...]:
 
 
 def _count_of_common_pitches(*, first: tuple[Pitch, ...], second: tuple[Pitch, ...]) -> int:
-    def difference(one: Pitch, other: Pitch) -> float:
-        return float(one != other)
-
-    steps = align_with_gaps(AlignmentProblem(first=first, second=second, difference=difference))
-    return sum(
-        1
-        for step in steps
-        if step.first_index is not None
-        and step.second_index is not None
-        and first[step.first_index] == second[step.second_index]
-    )
+    matcher = SequenceMatcher(a=first, b=second, autojunk=False)
+    return sum(block.size for block in matcher.get_matching_blocks())
 
 
 def _reading_of_sheet(*, part: Part, sheet_part: Part) -> _Reading:

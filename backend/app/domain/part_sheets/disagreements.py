@@ -18,6 +18,8 @@ class DisagreementKind(StrEnum):
     """The score has a note or rest the sheet does not have."""
     MEASURE_MISSING_IN_SCORE = "measure_missing_in_score"
     """The sheet has bars the score does not have."""
+    MEASURE_MISSING_AT_START = "measure_missing_at_start"
+    """The sheet has bars before the score's first one."""
     MEASURE_MISSING_IN_SHEET = "measure_missing_in_sheet"
     """The score has a bar with notes the sheet does not have."""
 
