@@ -27,9 +27,7 @@ def add_repeats(*, music21_staff: music21_stream.Part, measures: Sequence[Measur
             music21_measure.leftBarline = music21_bar.Repeat(direction="start")
         if measure.repeat_marks.ends_repeat:
             music21_measure.rightBarline = music21_bar.Repeat(direction="end")
-    for ending_numbers, group in groupby(
-        paired, key=lambda pair: pair[0].repeat_marks.ending_numbers
-    ):
+    for ending_numbers, group in groupby(paired, key=_ending_numbers_of_pair):
         if not ending_numbers:
             continue
         bracketed = [music21_measure for _, music21_measure in group]
