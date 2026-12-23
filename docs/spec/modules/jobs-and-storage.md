@@ -116,6 +116,11 @@ page retry and the review of the score don't depend on them.
 - What was read is a score of its own in the [stored score](score-model.md#storage)
   format. Its element ids are prefixed with the source (`S2-P1-pg1-m1`) and its
   provenance names the source.
+- **Reading.** The worker reads a waiting sheet with the pipeline of the score, without survey
+  or reading choice, before it takes a new job. Each sheet has a token limit of its own
+  (`sheet_token_limit`); tokens and cost count on the job. Stored AI results are reused. A
+  sheet whose pages partly fail is kept with the pages that were read; a failure never
+  touches the job. A sheet a crash interrupted waits again, at most as often as a job.
 
 ## Worker
 

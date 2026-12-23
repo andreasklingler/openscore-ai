@@ -7,8 +7,11 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from app.domain.jobs.job import (
+    MAXIMUM_JOB_RECOVERIES,
+    JobFailureReason,
     JobId,
     JobNotFoundError,
+    JobState,
     JobStateConflictError,
     require_sha256_hex,
 )
@@ -85,6 +88,79 @@ class PartSheetRepository:
     def get_part_sheet(self, key: PartSheetKey) -> PartSheet:
         """Return the part sheet, or raise `PartSheetNotFoundError`."""
         return _part_sheet_from_row(self._load_row(key))
+
+    def claim_oldest_uploaded(self) -> PartSheet | None:
+        """Move the oldest uploaded part sheet of a job that did not fail to `reading`.
+
+        One conditional `UPDATE`, so a sheet removed meanwhile is not claimed. Returns None if
+        no sheet waits.
+        """
+        query = (
+            select(PartSheetRow.job_id, PartSheetRow.source_number)
+            .join(JobRow, JobRow.id == PartSheetRow.job_id)
+            .where(PartSheetRow.state == PartSheetState.UPLOADED, JobRow.state != JobState.FAILED)
+            .order_by(PartSheetRow.created_at, PartSheetRow.job_id, PartSheetRow.source_number)
+            .limit(1)
+        )
+        waiting = self._session.execute(query).one_or_none()
+        if waiting is None:
+            return None
+        claim_statement = (
+            update(PartSheetRow)
+            .where(
+                PartSheetRow.job_id == waiting.job_id,
+                PartSheetRow.source_number == waiting.source_number,
+                PartSheetRow.state == PartSheetState.UPLOADED,
+            )
+            .values(state=PartSheetState.READING, updated_at=self._clock())
+            .returning(PartSheetRow)
+        )
+        claimed_row = self._session.scalars(claim_statement).one_or_none()
+        if claimed_row is None:
+            return None
+        return _part_sheet_from_row(claimed_row)
+
+    def mark_failed(self, *, key: PartSheetKey, failure_reason: JobFailureReason) -> PartSheet:
+        """Move the part sheet to `failed` and keep why."""
+        row = self._load_row(key)
+        row.state = PartSheetState.FAILED
+        row.failure_reason = failure_reason
+        row.updated_at = self._clock()
+        self._session.flush()
+        return _part_sheet_from_row(row)
+
+    def recover_interrupted(self) -> None:
+        """Queue again every sheet a crash left in `reading`, up to the recovery limit.
+
+        A sheet at the limit fails with `internal_error`, so one that keeps crashing the worker
+        does not loop forever.
+        """
+        interrupted = PartSheetRow.state == PartSheetState.READING
+        fail_statement = (
+            update(PartSheetRow)
+            .where(interrupted, PartSheetRow.recovery_count >= MAXIMUM_JOB_RECOVERIES)
+            .values(
+                state=PartSheetState.FAILED,
+                failure_reason=JobFailureReason.INTERNAL_ERROR,
+                updated_at=self._clock(),
+            )
+        )
+        self._session.execute(fail_statement)
+        requeue_statement = (
+            update(PartSheetRow)
+            .where(interrupted)
+            .values(
+                state=PartSheetState.UPLOADED,
+                recovery_count=PartSheetRow.recovery_count + 1,
+                updated_at=self._clock(),
+            )
+        )
+        self._session.execute(requeue_statement)
+
+    def lock(self, key: PartSheetKey) -> None:
+        """Take the database write lock, so files saved next cannot be removed as unused."""
+        self._load_row(key).updated_at = self._clock()
+        self._session.flush()
 
     def save_page_images(self, *, key: PartSheetKey, image_hashes: Sequence[str]) -> None:
         """Store the images of the sheet's pages, in page order, replacing earlier ones."""
