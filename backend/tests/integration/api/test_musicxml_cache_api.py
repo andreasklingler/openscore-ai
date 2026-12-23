@@ -1,5 +1,7 @@
 """The review screen and the download share one MusicXML file per score."""
 
+from http import HTTPStatus
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -47,7 +49,8 @@ def test_the_shown_file_is_downloaded_without_writing_it_again(
 def decide_between_two_downloads(*, client: TestClient, job: Job, kind: str) -> None:
     decision = {"issue_id": TIE_ISSUE_ID, "kind": kind, "score_version": 1}
     client.get(f"/api/v1/jobs/{job.id}/export/musicxml")
-    client.post(f"/api/v1/jobs/{job.id}/decisions", json=decision)
+    decided = client.post(f"/api/v1/jobs/{job.id}/decisions", json=decision)
+    assert decided.status_code == HTTPStatus.OK
     client.get(f"/api/v1/jobs/{job.id}/export/musicxml")
 
 

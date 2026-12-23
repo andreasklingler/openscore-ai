@@ -64,6 +64,7 @@ class MusicXmlCache:
         # Compared and written outside the lock, so other jobs are served meanwhile. Entries
         # are immutable, and one that no longer fits is simply replaced.
         if entry is not None and entry.inputs == inputs:
+            self._mark_as_shown(job_id)
             return entry.musicxml
         musicxml = musicxml_from_score(corrected_score_with_words(inputs))
         with self._lock:
@@ -72,6 +73,11 @@ class MusicXmlCache:
             while len(self._entries) > self._capacity:
                 self._entries.popitem(last=False)
         return musicxml
+
+    def _mark_as_shown(self, job_id: JobId) -> None:
+        with self._lock:
+            if job_id in self._entries:
+                self._entries.move_to_end(job_id)
 
 
 def corrected_score_with_words(inputs: MusicXmlInputs) -> Score:
