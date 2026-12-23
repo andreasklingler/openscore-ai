@@ -23,12 +23,14 @@ from app.domain.jobs.job import (
     page_numbers_missing_from_score,
     require_job_state_in,
 )
+from app.domain.jobs.part_sheet import PartSheetKey
 from app.domain.jobs.score_versions import (
     SavedScoreVersion,
     ScoreVersion,
     ScoreVersionConflictError,
     next_score_version,
 )
+from app.domain.part_sheets.review_layer import ConfirmedPartSheet, PartSheetComparisonLayer
 from app.domain.parts.part_assignment import StaffPosition, SurveyNotice
 from app.domain.review.apply_fix import StaleEditError, apply_suggested_fix
 from app.domain.review.deciding import (
@@ -61,6 +63,7 @@ from app.storage.ai_usage_repository import AiUsageRepository
 from app.storage.file_store import FileStore, StoredFileMissingError
 from app.storage.job_repository import JobRepository
 from app.storage.page_repository import PageKey, PageRepository, page_key_of
+from app.storage.part_sheet_repository import PartSheetRepository
 from app.storage.review_decision_repository import ReviewDecisionRepository
 from app.storage.score_version_repository import ScoreVersionRepository
 
@@ -137,6 +140,8 @@ class _StoredReviewInput:
     """Why the sheet survey does not name the parts, if it was meant to."""
     page_layouts: Mapping[int, PageLayout]
     """What image analysis found on each page that has a stored layout."""
+    part_sheets: tuple[ConfirmedPartSheet, ...]
+    """The read part sheets the user matched to a part."""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -374,13 +379,15 @@ class ReviewService:
         note_head_issues = await self._note_head_issues(
             score=score, page_image_hashes=stored_input.page_image_hashes
         )
+        part_sheet_layer = PartSheetComparisonLayer(sheets=stored_input.part_sheets)
+        part_sheet_issues = await anyio.to_thread.run_sync(part_sheet_layer.find_issues, score)
         page_issues = (
             *transcription_failed_issues(stored_input.missing_page_numbers),
             *guessed_part_issues(stored_input.guessed_positions),
             *survey_issues(stored_input.survey_notice),
         )
         return open_issues_in_review_order(
-            issues=(*page_issues, *rule_check_issues, *note_head_issues),
+            issues=(*page_issues, *rule_check_issues, *note_head_issues, *part_sheet_issues),
             decided_issue_ids=decided_issue_ids(stored_input.decisions),
         )
 
@@ -425,6 +432,7 @@ class ReviewService:
             page_layouts = _stored_page_layouts(session=session, pages=pages)
             decisions = ReviewDecisionRepository(session=session).list_decisions(job_id)
             part_assignment = JobRepository(session=session).get_part_assignment(job_id)
+            part_sheets = _confirmed_part_sheets(session=session, job_id=job_id)
         guessed_positions: frozenset[StaffPosition] = (
             frozenset() if part_assignment is None else part_assignment.guessed_positions
         )
@@ -443,6 +451,7 @@ class ReviewService:
             guessed_positions=guessed_positions,
             survey_notice=None if part_assignment is None else part_assignment.survey_notice,
             page_layouts=page_layouts,
+            part_sheets=part_sheets,
         )
 
     def _save_decision(self, decision_to_save: _DecisionToSave) -> None:
@@ -534,6 +543,26 @@ def _require_seen_version_is_current(
             f"{current_version}; reload the review."
         )
         raise ScoreVersionConflictError(message=message)
+
+
+def _confirmed_part_sheets(*, session: Session, job_id: JobId) -> tuple[ConfirmedPartSheet, ...]:
+    repository = PartSheetRepository(session=session)
+    confirmed: list[ConfirmedPartSheet] = []
+    for part_sheet in repository.list_part_sheets(job_id):
+        if part_sheet.matched_part_id is None:
+            continue
+        key = PartSheetKey(job_id=job_id, source_number=part_sheet.source_number)
+        sheet_score = repository.get_read_score(key)
+        if sheet_score is not None:
+            confirmed.append(
+                ConfirmedPartSheet(
+                    source_number=part_sheet.source_number,
+                    name=part_sheet.upload_file_name,
+                    part_id=part_sheet.matched_part_id,
+                    sheet_score=sheet_score,
+                )
+            )
+    return tuple(confirmed)
 
 
 def _stored_page_layouts(*, session: Session, pages: list[JobPage]) -> dict[int, PageLayout]:

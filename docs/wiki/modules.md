@@ -118,6 +118,8 @@ Checking the score against part sheets.
 | [matching.py](../../backend/app/domain/part_sheets/matching.py) | Suggest which part of the score a part sheet is, by its notes and names. |
 | [comparison.py](../../backend/app/domain/part_sheets/comparison.py) | Find where a part sheet and its part of the score differ, bar by bar and note by note. |
 | [event_content.py](../../backend/app/domain/part_sheets/event_content.py) | What a note or rest says, to compare two sources, and how unlike two bars are. |
+| [review_layer.py](../../backend/app/domain/part_sheets/review_layer.py) | Turn the differences between score and part sheets into review issues with fixes. |
+| [fix_safety.py](../../backend/app/domain/part_sheets/fix_safety.py) | Offer a sheet's reading as a fix only if the bar can still be written out afterwards. |
 | [disagreements.py](../../backend/app/domain/part_sheets/disagreements.py) | What one difference between score and part sheet holds. |
 | [gap_alignment.py](../../backend/app/domain/part_sheets/gap_alignment.py) | Align two sequences keeping the items without a counterpart. |
 
