@@ -4,6 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.core.config import AppSettings
+from app.domain.jobs.job import Job
 from app.domain.score.score import Score
 from app.main import create_app
 from app.services import musicxml_cache
@@ -43,19 +44,28 @@ def test_the_shown_file_is_downloaded_without_writing_it_again(
     assert len(written_scores) == 1
 
 
-@pytest.mark.parametrize(("kind", "written_count"), [("keep", 1), ("accept", 2)])
-def test_only_an_accepted_fix_writes_the_file_again(
-    client: TestClient,
-    stored_jobs: StoredJobs,
-    written_scores: list[Score],
-    kind: str,
-    written_count: int,
-) -> None:
-    job = stored_jobs.create_job_ready_for_review(score=score_with_a_tie_into_a_rest())
+def decide_between_two_downloads(*, client: TestClient, job: Job, kind: str) -> None:
     decision = {"issue_id": TIE_ISSUE_ID, "kind": kind, "score_version": 1}
-
     client.get(f"/api/v1/jobs/{job.id}/export/musicxml")
     client.post(f"/api/v1/jobs/{job.id}/decisions", json=decision)
     client.get(f"/api/v1/jobs/{job.id}/export/musicxml")
 
-    assert len(written_scores) == written_count
+
+def test_a_kept_issue_does_not_write_the_file_again(
+    client: TestClient, stored_jobs: StoredJobs, written_scores: list[Score]
+) -> None:
+    job = stored_jobs.create_job_ready_for_review(score=score_with_a_tie_into_a_rest())
+
+    decide_between_two_downloads(client=client, job=job, kind="keep")
+
+    assert len(written_scores) == 1
+
+
+def test_an_accepted_fix_writes_the_file_again(
+    client: TestClient, stored_jobs: StoredJobs, written_scores: list[Score]
+) -> None:
+    job = stored_jobs.create_job_ready_for_review(score=score_with_a_tie_into_a_rest())
+
+    decide_between_two_downloads(client=client, job=job, kind="accept")
+
+    assert len(written_scores) == 2
