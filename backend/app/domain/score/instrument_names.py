@@ -34,6 +34,9 @@ _NAMES_BY_INSTRUMENT: Mapping[Instrument, tuple[str, ...]] = MappingProxyType(
         Instrument.PIANO: ("piano", "klavier", "pianoforte", "pno", "pf", "klav", "pft"),
         Instrument.HARPSICHORD: ("harpsichord", "cembalo", "cemb"),
         Instrument.ORGAN: ("organ", "orgel", "org", "organo"),
+        Instrument.HARMONIUM: ("harmonium",),
+        Instrument.CELESTA: ("celesta", "celeste"),
+        Instrument.ACCORDION: ("accordion", "akkordeon", "akk"),
         Instrument.VIOLIN: (
             "violin",
             "violine",

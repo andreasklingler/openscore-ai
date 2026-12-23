@@ -38,7 +38,15 @@ export type ChoiceForm = {
 type SurveyPerformer = SurveyStaffResponse['performers'][number]
 
 /** One player reads several staves of these, and is listed once also where the survey says twice. */
-const GRAND_STAFF_INSTRUMENTS = new Set<string>(['piano', 'harpsichord', 'organ', 'harp'])
+const GRAND_STAFF_INSTRUMENTS = new Set<string>([
+  'piano',
+  'harpsichord',
+  'organ',
+  'harp',
+  'harmonium',
+  'celesta',
+  'accordion',
+])
 
 function withoutRepeatedPlayer(performers: SurveyPerformer[]): SurveyPerformer[] {
   const [upper, lower] = performers

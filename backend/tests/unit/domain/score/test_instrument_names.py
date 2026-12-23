@@ -14,6 +14,9 @@ from app.domain.score.instrument_names import instrument_from_label
         ("Bass Clarinet", Instrument.BASS_CLARINET),
         ("Flöte 1", Instrument.FLUTE),
         ("Hörner", Instrument.HORN),
+        ("Harmonium", Instrument.HARMONIUM),
+        ("Celeste", Instrument.CELESTA),
+        ("Akk.", Instrument.ACCORDION),
     ],
 )
 def test_instrument_is_recognised(label: str, instrument: Instrument) -> None:
