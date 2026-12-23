@@ -169,8 +169,14 @@ def test_ink_below_a_note_on_the_staff_is_not_taken_for_its_head() -> None:
     assert read_outside_note(ink=ink, staves=find_staves(ink), box=taller_box) is None
 
 
-def test_head_a_space_out_with_an_unseen_short_line_has_no_position() -> None:
-    assert read(note=LowOrHighNote(head_y=BOTTOM_LINE_Y + 20)) == OutsideNote(position=None)
+def test_plain_head_hanging_a_space_out_is_just_below_the_staff() -> None:
+    assert read(note=LowOrHighNote(head_y=BOTTOM_LINE_Y + 20)) == OutsideNote(position=-1)
+
+
+def test_wide_head_a_space_out_with_no_visible_short_line_has_no_position() -> None:
+    note = LowOrHighNote(head_y=BOTTOM_LINE_Y + 20, head_half_width=12)
+
+    assert read(note=note) == OutsideNote(position=None)
 
 
 def test_note_between_two_staves_with_uncountable_lines_has_no_position() -> None:
@@ -241,3 +247,15 @@ def test_staff_line_that_leaves_the_fitted_line_is_followed() -> None:
     box = draw(page=page, note=LowOrHighNote(head_y=BOTTOM_LINE_Y + sag))
 
     assert read_outside_note(ink=ink_of(page), staves=staves, box=box) is None
+
+
+def test_joint_of_stem_and_flag_above_the_staff_is_not_taken_for_a_head() -> None:
+    page = staff_page()
+    stem_x = NOTE_X - HEAD_HALF_WIDTH
+    # One head on the staff with a stem to each side, as where two voices share a note.
+    draw(page=page, note=LowOrHighNote(head_y=TOP_LINE_Y + 20))
+    page[TOP_LINE_Y - 22 : TOP_LINE_Y + 20, stem_x : stem_x + 2] = PEN
+    page[TOP_LINE_Y - 22 : TOP_LINE_Y - 12, stem_x : stem_x + 11] = PEN
+    box = PixelBox(left=NOTE_X - 10, top=TOP_LINE_Y - 22, right=NOTE_X + 10, bottom=TOP_LINE_Y + 28)
+
+    assert read_drawn(page=page, box=box) is None

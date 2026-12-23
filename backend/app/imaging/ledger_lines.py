@@ -82,7 +82,13 @@ HEAD_BEYOND_LINE_MAXIMUM_IN_SPACES = 1.3
 
 HEAD_WITHOUT_LINE_MAXIMUM_IN_SPACES = 0.85
 """A head further out than this with no short line may have one that was not seen, so it is not
-taken to be just outside the staff."""
+taken to be just outside the staff, unless it is plain."""
+
+PLAIN_HEAD_WITHOUT_LINE_MAXIMUM_IN_SPACES = 1.2
+"""How far a plain head hangs from the staff at most: writers often leave a gap."""
+
+PLAIN_HEAD_MAXIMUM_WIDTH_IN_SPACES = 1.15
+"""A head with a line through it is wider than this in some row, so a narrower one is plain."""
 
 STAFF_REACH_IN_SPACES = 4.0
 """Staves this close to the box may be the note's staff. Only one of them should be able to
@@ -298,7 +304,14 @@ def _candidates_by_stem_end(
         ],
         stem.bottom,
     )
-    yield [blob for blob in at_top if right_of_stem(blob=blob)], stem.top
+    yield (
+        [
+            blob
+            for blob in at_top
+            if right_of_stem(blob=blob) and not _is_only_a_joint(window=window, blob=blob)
+        ],
+        stem.top,
+    )
     # Some writers put the stem of a note going up on the left of its head.
     thickest_line = SHORT_LINE_MAXIMUM_THICKNESS_IN_SPACES * window.line_gap
     yield (
@@ -473,7 +486,11 @@ def _position_beside(*, window: _Window, head: _Head, lines: _StaffLines) -> int
         for distance in _short_line_distances(window=window, beside=beside)
         if distance <= head_distance + HEAD_ON_LINE_MAXIMUM_DISTANCE_IN_SPACES
     ]
-    steps = _steps_beyond_staff(head_distance=head_distance, line_distances=line_distances)
+    steps = _steps_beyond_staff(
+        head_distance=head_distance,
+        line_distances=line_distances,
+        is_plain=_is_plain_head(window=window, head=head),
+    )
     if steps is None:
         return None
     return -steps if side is Side.BELOW else TOP_LINE_POSITION + steps
@@ -487,6 +504,17 @@ class _Beside:
     outer_line_y: float
     side: Side
     line_gap: float
+
+
+def _is_plain_head(*, window: _Window, head: _Head) -> bool:
+    """Whether no row of the head is wide enough to have a line through it."""
+    widest = PLAIN_HEAD_MAXIMUM_WIDTH_IN_SPACES * window.line_gap
+    return all(
+        run.height <= widest
+        for row in range(head.rows.first_row, head.rows.last_row + 1)
+        for run in _bands_of(tuple(window.ink[row].tolist()))
+        if run.first_row <= head.right and run.last_row >= head.left
+    )
 
 
 def _short_line_distances(*, window: _Window, beside: _Beside) -> list[float]:
@@ -545,7 +573,9 @@ def _bands_of(is_member: tuple[bool, ...]) -> tuple[RowBand, ...]:
     return tuple(bands)
 
 
-def _steps_beyond_staff(*, head_distance: float, line_distances: list[float]) -> int | None:
+def _steps_beyond_staff(
+    *, head_distance: float, line_distances: list[float], is_plain: bool
+) -> int | None:
     """How many staff positions the head lies beyond the outer line; None if unclear."""
     steps_between_lines = [far - near for near, far in itertools.pairwise([0.0, *line_distances])]
     if any(
@@ -553,11 +583,14 @@ def _steps_beyond_staff(*, head_distance: float, line_distances: list[float]) ->
         for step in steps_between_lines
     ):
         return None
+    without_line_maximum = (
+        PLAIN_HEAD_WITHOUT_LINE_MAXIMUM_IN_SPACES
+        if is_plain
+        else HEAD_WITHOUT_LINE_MAXIMUM_IN_SPACES
+    )
     distance_past_last = head_distance - (line_distances[-1] if line_distances else 0.0)
     maximum_distance = (
-        HEAD_BEYOND_LINE_MAXIMUM_IN_SPACES
-        if line_distances
-        else HEAD_WITHOUT_LINE_MAXIMUM_IN_SPACES
+        HEAD_BEYOND_LINE_MAXIMUM_IN_SPACES if line_distances else without_line_maximum
     )
     if distance_past_last > maximum_distance:
         return None

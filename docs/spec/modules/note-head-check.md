@@ -112,9 +112,11 @@ rule check settings in `ReviewCheckSettings`.
   a false-flag share below one in five is chosen.
 - A thick short line through a head can merge with it and go unseen; the note
   then reads one position off (one of 42 judged notes).
-- A head further than 0.85 spaces out with no short line is not counted, as a
-  line could have been missed. Writers often let the first head below or above
-  the staff hang that far, so this is the most common uncounted case.
+- Writers often let the first head below or above the staff hang about a
+  space out. With no short line, a plain head (no row wider than 1.15 spaces)
+  is counted as just outside up to 1.2 spaces; a wider one only up to 0.85, as
+  a line through it could have been missed. A narrow head whose line was not
+  seen would read one position off.
 - A short line that barely sticks out beside its head is not seen.
 - Half and whole notes are not counted (a hollow head's rim looks like a
   short line); they are measured by distance as before.
