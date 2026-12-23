@@ -20,7 +20,6 @@ from app.domain.jobs.job import JobId
 from app.domain.sheet.sheet_survey import LyricsLanguage
 from app.llm.client import LlmRequest
 from app.llm.providers.openai_provider import api_input_from_image, api_text_config_from_request
-from app.llm.sheet_budget import SheetBudget
 from app.llm.transcription.lyrics_request import SungPage, lyrics_llm_request_for_page
 from app.llm.transcription.marks_request import marks_llm_request_for_page
 from app.llm.transcription.page_request import PageTranscriptionRequest
@@ -82,7 +81,7 @@ async def _run(arguments: argparse.Namespace) -> None:
             max_attempts=1,
             retry_base_delay_seconds=1.0,
         ),
-        budget=SheetBudget(token_limit=10_000_000),
+        budget=None,  # type: ignore[arg-type]  # building a request never asks the budget
         page_layout=find_page_layout(page),
     )
     sung = SungPage(
