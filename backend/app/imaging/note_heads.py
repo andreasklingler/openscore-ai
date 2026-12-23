@@ -214,7 +214,7 @@ def _head_row_band(*, crop: InkMask, line_gap: float) -> RowBand | None:
     """
     bridge_radius = max(1, round(SHAPE_BRIDGE_IN_SPACES * line_gap))
     bridged_ink = _grown_by(mask=crop, radius=bridge_radius)
-    bridged_shapes = _shapes_of(bridged_ink)
+    bridged_shapes = shapes_of(bridged_ink)
     shapes = [bridged_shape & crop for bridged_shape in bridged_shapes]
     shapes.sort(key=lambda shape: int(shape.sum()), reverse=True)
     if not shapes:
@@ -242,7 +242,7 @@ def _head_row_band(*, crop: InkMask, line_gap: float) -> RowBand | None:
     return head_band
 
 
-def _shapes_of(crop: InkMask) -> list[InkMask]:
+def shapes_of(crop: InkMask) -> list[InkMask]:
     """Split the ink into connected shapes (pixels touching at a side)."""
     remaining_ink = crop.copy()
     shapes: list[InkMask] = []

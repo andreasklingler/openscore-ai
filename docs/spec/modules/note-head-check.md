@@ -46,6 +46,18 @@ flowchart TD
     half spaces above the bottom line, is the measured staff position (same
     scale as `staff_position`). None when the box holds no head-sized shape or
     a second shape at least half as large.
+  - `ledger_lines.py`: `read_outside_note(ink, staves, box)` for filled heads
+    outside the staff. Hand writers do not keep the line spacing there, so the
+    distance does not tell D from C; the short ledger lines are counted
+    instead (none, through the head, or between head and staff). The head is
+    found first: solid ink at one end of the stem, left of it at the lower end
+    or right of it at the upper end, so that flags, beams and short lines are
+    not taken for it. A line through the head must stick out on both sides of
+    it, so a wide head or one touching its neighbour is not a line. The staff's
+    outer lines are moved onto nearby ink, because curved lines can leave the
+    fitted height. The staff is the one from which the lines add up. If a head
+    is found but its lines cannot be counted, the note is not flagged. A head
+    on the five lines, or none found, is left to the distance measurement.
   - `note_head_check.py`: the layer. For each note with a clef in force
     (effective signatures, so `treble_octave_down` counts), it compares the
     measured position with `staff_position(pitch, clef)`.
@@ -98,6 +110,21 @@ rule check settings in `ReviewCheckSettings`.
   note that is wrong is a hit, a flagged note that is right is a false flag.
   Each threshold pair is one evaluation run, and the pair with the most hits at
   a false-flag share below one in five is chosen.
+- A thick short line through a head can merge with it and go unseen; the note
+  then reads one position off (one of 42 judged notes).
+- Writers often let the first head below or above the staff hang about a
+  space out. With no short line, a plain head (no row wider than 1.15 spaces)
+  is counted as just outside up to 1.2 spaces; a wider one only up to 0.85, as
+  a line through it could have been missed. A narrow head whose line was not
+  seen would read one position off.
+- A short line that barely sticks out beside its head is not seen.
+- A box that holds both a head on the staff and one outside it (two chord
+  notes with slightly different boxes) is read as the outside head, so the
+  note on the staff can be flagged wrongly.
+- Half and whole notes are not counted (a hollow head's rim looks like a
+  short line); they are measured by distance as before.
+- The counting rules were checked on 42 judged notes of one three-page sheet.
+  Measure them on other writers before relying on them.
 - Box precision on real readings is not measured yet; if boxes often miss the
   head, the layer finds nothing rather than wrong things.
 - Chord notes are measured one by one. Chord notes that share their box with
