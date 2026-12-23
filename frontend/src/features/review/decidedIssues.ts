@@ -1,3 +1,4 @@
+import { splitByHandling } from './handledIssues.ts'
 import type { ReviewStateResponse } from '../../api/apiClient.ts'
 
 /** How many issues of a review are decided, out of all issues it has had so far. */
@@ -12,7 +13,7 @@ export type DecidedIssueCounts = {
  */
 export function decidedIssueCounts(reviewState: ReviewStateResponse): DecidedIssueCounts {
   const decidedCount = reviewState.decided_count
-  const totalCount = decidedCount + reviewState.open_issues.length
+  const totalCount = decidedCount + splitByHandling(reviewState.open_issues).cases.length
   return { decidedCount, totalCount }
 }
 

@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import assert_never
 
-from app.domain.review.edits import ScoreEdit
+from app.domain.review.edits import RestoreReadEvents, ScoreEdit, SetPrintedKeySignature
 from app.domain.review.issue_id import (
     ISSUE_ID_SEPARATOR,
     WHOLE_SCORE_SUBJECT,
@@ -64,6 +64,13 @@ class RetryPage:
         )
 
 
+def _is_undo(fix: SuggestedFix) -> bool:
+    """A fix that only puts back what was read."""
+    return len(fix.edits) == 1 and isinstance(
+        fix.edits[0], RestoreReadEvents | SetPrintedKeySignature
+    )
+
+
 type SuggestedAction = SuggestedFix | RetryPage
 """What the user can do about an issue besides keeping it. Matched with `assert_never`."""
 
@@ -109,6 +116,9 @@ class ReviewIssue:
         is_pre_corrected: Whether the score was already corrected before the review. Keeping
             the issue then keeps the correction, and every offered fix replaces it.
         part_sheet_place: For a difference to a part sheet, where that sheet has the passage.
+        is_settled: The app has closed the issue without changing the score, for example a
+            tie between two pitches, which is never exported. The screen lists it with the
+            automatic corrections.
     """
 
     issue_id: IssueId
@@ -122,6 +132,20 @@ class ReviewIssue:
     other_fixes: tuple[SuggestedFix, ...] = ()
     is_pre_corrected: bool = False
     part_sheet_place: PartSheetPlace | None = None
+    is_settled: bool = False
+
+    @property
+    def is_handled_automatically(self) -> bool:
+        """Whether the app has dealt with it already, so it is not a case to decide."""
+        return self.is_pre_corrected or self.is_settled
+
+    def undo_fix_index(self) -> int | None:
+        """Which offered fix takes back the automatic correction, if there is one."""
+        if not self.is_pre_corrected:
+            return None
+        return next(
+            (index for index, fix in enumerate(self.offered_fixes()) if _is_undo(fix)), None
+        )
 
     def offered_fixes(self) -> tuple[SuggestedFix, ...]:
         """The fixes the user can choose from, the suggested one first."""

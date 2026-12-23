@@ -751,6 +751,17 @@
             ],
             "title": "Highlight Element Ids"
           },
+          "is_handled_automatically": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Handled Automatically"
+          },
           "is_pre_corrected": {
             "anyOf": [
               {
@@ -861,6 +872,17 @@
               }
             ],
             "title": "Target Id"
+          },
+          "undo_fix_index": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Undo Fix Index"
           }
         },
         "required": [

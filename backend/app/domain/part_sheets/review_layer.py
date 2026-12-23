@@ -11,6 +11,11 @@ from typing import assert_never
 from app.domain.part_sheets.comparison import PartComparison, source_disagreements_from_scores
 from app.domain.part_sheets.disagreements import DisagreementKind, SourceDisagreement
 from app.domain.part_sheets.fix_safety import is_safe_fix
+from app.domain.part_sheets.line_grouping import (
+    NoteDifference,
+    SheetOnScore,
+    grouped_by_line,
+)
 from app.domain.part_sheets.words import (
     WordDifference,
     score_with_words_from_sheets,
@@ -100,10 +105,20 @@ def _issues_of_sheet(*, score: Score, sheet: ConfirmedPartSheet) -> list[ReviewI
     comparison = _comparison_of_sheet(score=score, sheet=sheet)
     disagreements = source_disagreements_from_scores(comparison)
     builder = _IssueBuilder(score=score, sheet=sheet)
+    differences: list[NoteDifference] = []
     issues: list[ReviewIssue] = []
     # Several notes missed in a row are one issue, so they are inserted in their order.
     for _, run in groupby(disagreements, key=_run_key):
-        issues.append(builder.issue(tuple(run)))
+        first, *others = run
+        issue = builder.issue((first, *others))
+        if issue.check_name == NOTE_CHECK_NAME:
+            differences.append(NoteDifference(issue=issue, measure_id=first.measure_id))
+        else:
+            issues.append(issue)
+    sheet_on_score = SheetOnScore(
+        score=score, part_id=sheet.part_id, source_number=sheet.source_number, name=sheet.name
+    )
+    issues.extend(grouped_by_line(differences=differences, sheet_on_score=sheet_on_score))
     issues.extend(builder.words_issue(difference) for difference in word_differences(comparison))
     return issues
 

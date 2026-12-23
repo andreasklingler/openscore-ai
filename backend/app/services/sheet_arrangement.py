@@ -12,6 +12,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import assert_never
 
+from app.domain.assembly.split_bars import join_split_bars
 from app.domain.assembly.voice_assembly import assemble_score_from_voiced_pages
 from app.domain.parts.part_assignment import PartAssignment
 from app.domain.parts.sheet_description import (
@@ -151,7 +152,10 @@ def score_from_read_pages(
     score = assemble_score_from_voiced_pages(
         pages=converted_pages(pages), part_assignment=part_assignment
     )
-    return pre_correct_bars(_score_with_known_metadata(score=score, knowledge=knowledge))
+    score_of_whole_bars = join_split_bars(score)
+    return pre_correct_bars(
+        _score_with_known_metadata(score=score_of_whole_bars, knowledge=knowledge)
+    )
 
 
 def _score_with_known_metadata(*, score: Score, knowledge: SheetKnowledge) -> Score:

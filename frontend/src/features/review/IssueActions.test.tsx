@@ -52,4 +52,29 @@ describe('IssueActions', () => {
     expect(screen.queryByRole('button', { name: 'Accept' })).not.toBeInTheDocument()
     expect(onAccept).toHaveBeenCalledOnce()
   })
+
+  it('calls the fix that takes a correction back Undo', async () => {
+    const onAcceptOtherFix = vi.fn()
+    const issue = sampleIssue({
+      level: 'measure',
+      is_pre_corrected: true,
+      fix_description: 'Change to D4 half',
+      other_fix_descriptions: ['Restore what was read'],
+      undo_fix_index: 1,
+    })
+    render(
+      <IssueActions
+        issue={issue}
+        isDisabled={false}
+        onAccept={vi.fn()}
+        onAcceptOtherFix={onAcceptOtherFix}
+        onKeep={vi.fn()}
+        onRetryPage={vi.fn()}
+      />,
+    )
+
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
+
+    expect(onAcceptOtherFix).toHaveBeenCalledExactlyOnceWith(1)
+  })
 })

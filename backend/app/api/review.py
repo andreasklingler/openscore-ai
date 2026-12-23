@@ -104,6 +104,10 @@ class ReviewIssueResponse(BaseModel):
     """Further fixes to choose from, numbered from 1 in `ReviewDecisionRequest.fix_index`."""
     is_pre_corrected: bool | None = None
     """The score already holds a correction; keeping the issue keeps it."""
+    is_handled_automatically: bool | None = None
+    """Not a case to decide: listed apart from the open cases."""
+    undo_fix_index: int | None = None
+    """Which offered fix takes back the automatic correction, as `fix_index`."""
     highlight_element_ids: list[str] | None = None
     """What to highlight in the drawn score instead of the target: the notes and rests of a
     measure issue where the score has several parts, because a drawn measure spans all parts."""
@@ -215,6 +219,8 @@ def review_issue_response_from_issue(*, issue: ReviewIssue, score: Score) -> Rev
         fix_description=fix_description,
         other_fix_descriptions=[fix.description for fix in issue.other_fixes],
         is_pre_corrected=issue.is_pre_corrected,
+        is_handled_automatically=issue.is_handled_automatically,
+        undo_fix_index=issue.undo_fix_index(),
         highlight_element_ids=_highlight_element_ids(issue=issue, score=score),
         part_sheet_place=_part_sheet_place_response(issue.part_sheet_place),
     )

@@ -147,4 +147,21 @@ def _broken_tie_issue(*, tied_note: _TiedNote, problem: str) -> ReviewIssue:
         position=tied_note.timed_note.position,
         message=problem,
         suggested_action=fix,
+        # A tie between two different pitches is a slur or a slip of the pen; no export has it.
+        is_settled=_leads_to_another_pitch(tied_note),
+    )
+
+
+def _leads_to_another_pitch(tied_note: _TiedNote) -> bool:
+    """Whether the next notes are on other lines or spaces than the tied one.
+
+    A target that differs only by its accidental stays a case: it is often a misread sign.
+    """
+    next_timed_event = tied_note.next_timed_event
+    if next_timed_event is None or isinstance(next_timed_event.event, Rest):
+        return False
+    tied_pitch = tied_note.note.pitch
+    return all(
+        (note.pitch.step, note.pitch.octave) != (tied_pitch.step, tied_pitch.octave)
+        for note in notes_of_event(next_timed_event.event)
     )

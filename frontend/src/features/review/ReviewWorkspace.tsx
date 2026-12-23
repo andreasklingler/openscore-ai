@@ -12,6 +12,7 @@ import { IssuePanel } from './IssuePanel.tsx'
 import { PageButtons } from './PageButtons.tsx'
 import { PageImageView } from './PageImageView.tsx'
 import { PartSheetPane } from './PartSheetPane.tsx'
+import { casesFirst, splitByHandling } from './handledIssues.ts'
 import { issuesOfPart, partNamesOfIssues } from './partFilter.ts'
 import { describePagesBeingReadAgain, pageNumbersBeingReadAgain } from './pagesBeingReadAgain.ts'
 import { RenderedScorePane } from './RenderedScorePane.tsx'
@@ -39,10 +40,9 @@ export function ReviewWorkspace({ job, reviewState }: ReviewWorkspaceProps) {
   if (chosenPartName !== null && !partNames.includes(chosenPartName)) {
     setChosenPartName(null)
   }
-  const openIssues = issuesOfPart({
-    openIssues: reviewState.open_issues,
-    partName: chosenPartName,
-  })
+  const openIssues = casesFirst(
+    issuesOfPart({ openIssues: reviewState.open_issues, partName: chosenPartName }),
+  )
   const correctedElementIds = useMemo(
     () => reviewState.corrected_element_ids ?? [],
     [reviewState.corrected_element_ids],
@@ -74,10 +74,12 @@ export function ReviewWorkspace({ job, reviewState }: ReviewWorkspaceProps) {
         onSuccess: (reviewStateAfter) =>
           selection.selectIssueAfterDecision({
             decidedIssueId,
-            openIssuesAfter: issuesOfPart({
-              openIssues: reviewStateAfter.open_issues,
-              partName: chosenPartName,
-            }),
+            openIssuesAfter: casesFirst(
+              issuesOfPart({
+                openIssues: reviewStateAfter.open_issues,
+                partName: chosenPartName,
+              }),
+            ),
           }),
       },
     )
@@ -85,7 +87,7 @@ export function ReviewWorkspace({ job, reviewState }: ReviewWorkspaceProps) {
 
   /** Choosing a part selects an issue again, so that both views show what the list selects. */
   function choosePart(partName: string | null): void {
-    const issuesShown = issuesOfPart({ openIssues: reviewState.open_issues, partName })
+    const issuesShown = casesFirst(issuesOfPart({ openIssues: reviewState.open_issues, partName }))
     const issueStillShown = issuesShown.find((issue) => issue.issue_id === selectedIssue?.issue_id)
     setChosenPartName(partName)
     selection.selectIssue((issueStillShown ?? issuesShown[0])?.issue_id ?? null)
@@ -137,7 +139,7 @@ export function ReviewWorkspace({ job, reviewState }: ReviewWorkspaceProps) {
           </h2>
           <IssuePanel
             openIssues={openIssues}
-            openIssueCount={reviewState.open_issues.length}
+            openIssueCount={splitByHandling(reviewState.open_issues).cases.length}
             partNames={partNames}
             chosenPartName={chosenPartName}
             onChoosePart={choosePart}
