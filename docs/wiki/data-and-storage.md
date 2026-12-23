@@ -42,7 +42,7 @@ services do.
 |---|---|---|
 | `jobs` | state, token count, part assignment, survey key | [`JobRepository`](../../backend/app/storage/job_repository.py) |
 | `pages` | image hash, status, layout | [`PageRepository`](../../backend/app/storage/page_repository.py) |
-| `part_sheets`, `part_sheet_pages` | further PDFs of a job, their page images and what was read from them (not filled yet) | [`PartSheetRepository`](../../backend/app/storage/part_sheet_repository.py) |
+| `part_sheets`, `part_sheet_pages` | further PDFs of a job, their page images and what was read from them | [`PartSheetRepository`](../../backend/app/storage/part_sheet_repository.py) |
 | `reading_choices` | the confirmed choice | [`ReadingChoiceRepository`](../../backend/app/storage/reading_choice_repository.py) |
 | `score_versions` | every version of a score | [`ScoreVersionRepository`](../../backend/app/storage/score_version_repository.py) |
 | `review_decisions` | decisions and accepted edits | [`ReviewDecisionRepository`](../../backend/app/storage/review_decision_repository.py) |

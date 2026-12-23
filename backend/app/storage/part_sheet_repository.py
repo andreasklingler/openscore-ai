@@ -6,15 +6,31 @@ from dataclasses import dataclass
 from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
-from app.domain.jobs.job import JobId, JobNotFoundError, require_sha256_hex
-from app.domain.jobs.part_sheet import PartSheet, PartSheetNotFoundError, PartSheetState
+from app.domain.jobs.job import (
+    MAXIMUM_JOB_RECOVERIES,
+    JobFailureReason,
+    JobId,
+    JobNotFoundError,
+    JobState,
+    JobStateConflictError,
+    require_sha256_hex,
+)
+from app.domain.jobs.part_sheet import (
+    PartSheet,
+    PartSheetKey,
+    PartSheetNotFoundError,
+    PartSheetState,
+)
 from app.domain.score.element_id import ElementId
 from app.domain.score.score import Score
 from app.domain.validation import InvalidDomainValueError
+from app.storage.job_deletion import JobFiles
 from app.storage.job_repository import Clock, utc_now
 from app.storage.stored_score import stored_score_from_json
 from app.storage.stored_score_conversion import score_from_stored_score, stored_score_from_score
 from app.storage.tables import JobRow, PartSheetPageRow, PartSheetRow
+
+JOB_STATES_WITH_A_SCORE = (JobState.READY_FOR_REVIEW, JobState.RETRYING_PAGE, JobState.REVIEWED)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -31,11 +47,11 @@ class NewPartSheet:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class PartSheetKey:
-    """Names one part sheet of one job."""
+class PartSheetRecovery:
+    """What crash recovery did with the interrupted part sheets."""
 
-    job_id: JobId
-    source_number: int
+    requeued: tuple[PartSheet, ...]
+    failed: tuple[PartSheet, ...]
 
 
 class PartSheetRepository:
@@ -82,6 +98,88 @@ class PartSheetRepository:
     def get_part_sheet(self, key: PartSheetKey) -> PartSheet:
         """Return the part sheet, or raise `PartSheetNotFoundError`."""
         return _part_sheet_from_row(self._load_row(key))
+
+    def claim_oldest_uploaded(self) -> PartSheet | None:
+        """Move the oldest uploaded part sheet of a job that has its score to `reading`.
+
+        A sheet waits until its job was read: its tokens count on the job, and the score must
+        not find its budget used up by part sheets. One conditional `UPDATE`, so a sheet removed
+        meanwhile is not claimed. Returns None if
+        no sheet waits.
+        """
+        query = (
+            select(PartSheetRow.job_id, PartSheetRow.source_number)
+            .join(JobRow, JobRow.id == PartSheetRow.job_id)
+            .where(
+                PartSheetRow.state == PartSheetState.UPLOADED,
+                JobRow.state.in_(JOB_STATES_WITH_A_SCORE),
+            )
+            .order_by(PartSheetRow.created_at, PartSheetRow.job_id, PartSheetRow.source_number)
+            .limit(1)
+        )
+        waiting = self._session.execute(query).one_or_none()
+        if waiting is None:
+            return None
+        claim_statement = (
+            update(PartSheetRow)
+            .where(
+                PartSheetRow.job_id == waiting.job_id,
+                PartSheetRow.source_number == waiting.source_number,
+                PartSheetRow.state == PartSheetState.UPLOADED,
+            )
+            .values(state=PartSheetState.READING, updated_at=self._clock())
+            .returning(PartSheetRow)
+        )
+        claimed_row = self._session.scalars(claim_statement).one_or_none()
+        if claimed_row is None:
+            return None
+        return _part_sheet_from_row(claimed_row)
+
+    def mark_failed(self, *, key: PartSheetKey, failure_reason: JobFailureReason) -> PartSheet:
+        """Move the part sheet to `failed` and keep why."""
+        row = self._load_row(key)
+        row.state = PartSheetState.FAILED
+        row.failure_reason = failure_reason
+        row.updated_at = self._clock()
+        self._session.flush()
+        return _part_sheet_from_row(row)
+
+    def recover_interrupted(self) -> PartSheetRecovery:
+        """Queue again every sheet a crash left in `reading`, up to the recovery limit.
+
+        A sheet at the limit fails with `internal_error`, so one that keeps crashing the worker
+        does not loop forever.
+        """
+        interrupted = PartSheetRow.state == PartSheetState.READING
+        fail_statement = (
+            update(PartSheetRow)
+            .where(interrupted, PartSheetRow.recovery_count >= MAXIMUM_JOB_RECOVERIES)
+            .values(
+                state=PartSheetState.FAILED,
+                failure_reason=JobFailureReason.INTERNAL_ERROR,
+                updated_at=self._clock(),
+            )
+        )
+        failed = self._session.scalars(fail_statement.returning(PartSheetRow)).all()
+        requeue_statement = (
+            update(PartSheetRow)
+            .where(interrupted)
+            .values(
+                state=PartSheetState.UPLOADED,
+                recovery_count=PartSheetRow.recovery_count + 1,
+                updated_at=self._clock(),
+            )
+        )
+        requeued = self._session.scalars(requeue_statement.returning(PartSheetRow)).all()
+        return PartSheetRecovery(
+            requeued=tuple(_part_sheet_from_row(row) for row in requeued),
+            failed=tuple(_part_sheet_from_row(row) for row in failed),
+        )
+
+    def lock(self, key: PartSheetKey) -> None:
+        """Take the database write lock, so files saved next cannot be removed as unused."""
+        self._load_row(key).updated_at = self._clock()
+        self._session.flush()
 
     def save_page_images(self, *, key: PartSheetKey, image_hashes: Sequence[str]) -> None:
         """Store the images of the sheet's pages, in page order, replacing earlier ones."""
@@ -143,12 +241,38 @@ class PartSheetRepository:
         self._session.flush()
         return _part_sheet_from_row(row)
 
-    def delete_part_sheet(self, key: PartSheetKey) -> None:
-        """Remove the part sheet and its page rows; files are the caller's business."""
+    def delete_part_sheet(self, key: PartSheetKey) -> JobFiles:
+        """Remove the part sheet and its page rows, and return the files it used.
+
+        Raises:
+            PartSheetNotFoundError: If the job has no such part sheet.
+            JobStateConflictError: If the worker is reading it.
+        """
+        # A write first, so the worker cannot start reading the sheet until the commit.
+        lock_statement = (
+            update(PartSheetRow)
+            .where(
+                PartSheetRow.job_id == key.job_id,
+                PartSheetRow.source_number == key.source_number,
+                PartSheetRow.state != PartSheetState.READING,
+            )
+            .values(state=PartSheetRow.state)
+            .returning(PartSheetRow.source_number)
+        )
+        is_locked = self._session.scalars(lock_statement).one_or_none() is not None
         row = self._load_row(key)
+        if not is_locked:
+            message = "This is not possible while the part sheet is being read."
+            raise JobStateConflictError(message=message)
+        # Collected after the lock, so the worker cannot add a page image in between.
+        job_files = JobFiles(
+            pdf_hashes=frozenset({row.pdf_sha256}),
+            page_image_hashes=frozenset(self.list_page_image_hashes(key)),
+        )
         self._delete_page_rows(key)
         self._session.delete(row)
         self._session.flush()
+        return job_files
 
     def _delete_page_rows(self, key: PartSheetKey) -> None:
         delete_statement = delete(PartSheetPageRow).where(

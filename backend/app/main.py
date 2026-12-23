@@ -11,6 +11,7 @@ from fastapi import FastAPI
 from app.api.error_responses import register_error_handlers
 from app.api.export import create_export_router
 from app.api.jobs import create_jobs_router
+from app.api.part_sheets import create_part_sheets_router
 from app.api.reading_choice import create_reading_choice_router
 from app.api.review import create_review_router
 from app.api.unexpected_error_middleware import UnexpectedErrorMiddleware
@@ -19,6 +20,7 @@ from app.core.logging_setup import configure_logging
 from app.exporters.midi_settings import midi_settings_from_app_settings
 from app.services.export_service import ExportService
 from app.services.job_service import JobService
+from app.services.part_sheet_service import PartSheetService
 from app.services.reading_choice_service import ReadingChoiceService
 from app.services.review_service import ReviewService, review_check_settings_from_app_settings
 from app.storage.database import create_database_engine, create_session_factory
@@ -46,6 +48,12 @@ def create_app(*, settings: AppSettings | None = None) -> FastAPI:
     jobs_router = create_jobs_router(job_service=services.job_service, settings=settings)
     application.include_router(jobs_router)
     application.include_router(
+        create_part_sheets_router(
+            part_sheet_service=services.part_sheet_service,
+            max_upload_bytes=settings.max_upload_bytes,
+        )
+    )
+    application.include_router(
         create_review_router(
             review_service=services.review_service, model_prices=settings.llm_model_prices
         )
@@ -67,12 +75,14 @@ class AppServices:
 
     Attributes:
         job_service: Uploads and job status.
+        part_sheet_service: Further PDFs of single parts.
         review_service: Review state, page images and the score as MusicXML.
         export_service: Reviewed jobs as MusicXML, MIDI and PDF downloads.
         reading_choice_service: The confirm step before a sheet is read.
     """
 
     job_service: JobService
+    part_sheet_service: PartSheetService
     review_service: ReviewService
     export_service: ExportService
     reading_choice_service: ReadingChoiceService
@@ -97,6 +107,9 @@ def create_services(*, settings: AppSettings) -> AppServices:
     )
     return AppServices(
         job_service=job_service,
+        part_sheet_service=PartSheetService(
+            session_factory=session_factory, file_store=file_store, settings=settings
+        ),
         review_service=review_service,
         export_service=export_service,
         reading_choice_service=ReadingChoiceService(session_factory=session_factory),

@@ -1,7 +1,7 @@
 from dataclasses import replace
 
 from app.domain.review.issue_id import issue_id_for_element, issue_id_for_page
-from app.domain.review.issue_place import part_and_voice_of_issue
+from app.domain.review.issue_place import part_and_voice_of_issue, part_name_of_issue
 from app.domain.review.issues import IssueLevel, ReviewIssue
 from app.domain.score.element_id import ElementId
 from app.domain.score.measure import Measure, Voice
@@ -110,3 +110,30 @@ def test_several_parts_name_the_part_alone_when_it_has_one_voice() -> None:
     label = part_and_voice_of_issue(issue=_issue(target_id="P1-pg1-m1-v1-e1"), score=score)
 
     assert label == "Melody"
+
+
+def test_the_part_name_is_given_only_where_there_are_several_parts() -> None:
+    soprano = score_of(full_measure(0)).parts[0]
+    other_measure = replace(
+        full_measure(0),
+        element_id=ElementId("P2-pg1-m1"),
+        voices=(Voice(voice_number=1, events=()),),
+    )
+    alto = Part(element_id=ElementId("P2"), name="Alto", measures=(other_measure,))
+    issue = _issue(target_id="P2-pg1-m1")
+
+    assert part_name_of_issue(issue=issue, score=Score(parts=(soprano, alto))) == "Alto"
+    assert part_name_of_issue(issue=issue, score=Score(parts=(alto,))) is None
+
+
+def test_an_unknown_target_has_no_part_name() -> None:
+    soprano = score_of(full_measure(0)).parts[0]
+    other_measure = replace(
+        full_measure(0),
+        element_id=ElementId("P2-pg1-m1"),
+        voices=(Voice(voice_number=1, events=()),),
+    )
+    alto = Part(element_id=ElementId("P2"), name="Alto", measures=(other_measure,))
+    issue = _issue(target_id="P9-pg1-m1-v1-e1")
+
+    assert part_name_of_issue(issue=issue, score=Score(parts=(soprano, alto))) is None
