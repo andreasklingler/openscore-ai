@@ -36,6 +36,8 @@ def apply_ai_resolutions(
     One note or chord is changed at most once. An undone change still counts, so undoing it
     never lets another change of the same note take its place.
     """
+    if not resolutions:
+        return AutomaticCorrections(score=score, issues=())
     corrected_score = score
     issues: list[ReviewIssue] = []
     handled_issue_ids: set[IssueId] = set()
