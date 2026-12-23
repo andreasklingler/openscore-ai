@@ -36,9 +36,8 @@ from app.domain.sheet.reading_choice_application import (
     choice_to_send,
 )
 from app.domain.sheet.sheet_survey import LyricsLanguage
-from app.domain.sheet.system_bands import SystemBand, system_bands
+from app.domain.sheet.system_selection import SystemToRead, systems_to_read
 from app.domain.validation import InvalidDomainValueError, require_at_least, require_unique
-from app.imaging.page_crop import cropped_page_png
 from app.llm.call_provenance import LlmCallProvenance
 from app.llm.client import LlmClient, LlmTokenUsage
 from app.llm.errors import (
@@ -67,13 +66,13 @@ from app.llm.transcription.stored_results import (
     transcription_record_from_result,
     transcription_result_from_record,
 )
-from app.llm.transcription.system_merge import holds_one_system
+from app.llm.transcription.system_merge import shows_the_system_asked_for
 from app.llm.transcription.voiced_output_schema import VoicedPageOutput
 from app.services.page_lyrics import PageLyricsReader
 from app.services.page_marks import PageMarksReader
 from app.services.parallel_page_reading import PageReadingTurns, results_of_parallel_readings
 from app.services.sheet_arrangement import ReadSheetPage, fitting_reading_choice
-from app.services.system_reading import band_image_hash, joined_transcription
+from app.services.system_reading import joined_transcription
 from app.storage.file_store import FileStore
 from app.storage.stored_transcription_repository import StoredTranscriptionRepository
 
@@ -302,10 +301,11 @@ class _CountingSheetBudget:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class _NotesAnswer:
-    """The notes the AI read on an image, and whether they were stored before."""
+    """The notes the AI read, whether they were stored before, and the calls not used."""
 
     result: StoredTranscription
     from_stored_result: bool
+    unused_calls: tuple[LlmCallProvenance, ...] = ()
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -336,6 +336,7 @@ class _PageToRead:
     budget: SheetBudget
     reading_choice: ReadingChoice | None
     lyrics_language: LyricsLanguage | None
+    only_system: SystemToRead | None = None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -410,7 +411,8 @@ class SheetTranscriptionService:
         Once the budget is used up, every later page that has no stored result fails with
         `budget_exceeded` without a call, while stored results are still used for free. The
         calls running at that moment finish, so the sheet can go over its budget by up to
-        `request.parallel_pages` calls.
+        `request.parallel_pages` calls, or that many times the systems of a page when pages
+        are read one system at a time.
 
         A stored result that no longer matches the page schema fails its page with
         `invalid_output`.
@@ -525,7 +527,7 @@ class SheetTranscriptionService:
             (settings, other_format), (settings.read_by_system, not settings.read_by_system)
         ):
             stored_result = (
-                self._find_band_results(page=page, settings=format_settings)
+                self._find_system_results(page=page, settings=format_settings)
                 if read_by_system
                 else self._find_image_result(page=page, settings=format_settings)
             )
@@ -533,25 +535,24 @@ class SheetTranscriptionService:
                 return stored_result
         return None
 
-    def _find_band_results(
+    def _find_system_results(
         self, *, page: PageImageWithLayout, settings: TranscriptionSettings
     ) -> StoredTranscription | None:
         """Join the stored results of a page read one system at a time, if all are there."""
-        bands = system_bands(page.page_layout)
-        if bands is None:
+        systems = systems_to_read(page.page_layout)
+        if systems is None:
             return None
         results: list[StoredTranscription] = []
-        for band in bands:
-            band_page = replace(
-                page,
-                image_hash=band_image_hash(image_hash=page.image_hash, band=band),
-                page_layout=band.layout,
+        for system in systems:
+            result = self._find_image_result(
+                page=replace(page, only_system=system), settings=settings
             )
-            result = self._find_image_result(page=band_page, settings=settings)
-            if result is None or not holds_one_system(result.output):
+            if result is None or not shows_the_system_asked_for(
+                output=result.output, system=system
+            ):
                 return None
             results.append(result)
-        return joined_transcription(bands=bands, results=tuple(results))
+        return joined_transcription(tuple(results))
 
     def _find_image_result(
         self, *, page: PageImageWithLayout, settings: TranscriptionSettings
@@ -608,6 +609,8 @@ class SheetTranscriptionService:
             result=stored_result,
             from_stored_result=from_stored_result,
         )
+        for unused_call in notes_answer.unused_calls:
+            cost = _cost_with_call(cost=cost, provenance=unused_call, from_stored_result=False)
         notes_reading = _NotesReading(page=read_page, cost=cost, notes=stored_result.output)
         if page_to_read.settings.read_marks:
             notes_reading = await self._with_marks_read(
@@ -626,35 +629,59 @@ class SheetTranscriptionService:
             PageReadingError: A call failed, or a stored answer no longer matches the schema or
                 the score model.
         """
-        bands = None
+        systems = None
         if page_to_read.settings.read_by_system:
-            bands = system_bands(page_to_read.sheet_page.page_layout)
-        if bands is None:
+            systems = systems_to_read(page_to_read.sheet_page.page_layout)
+        if systems is None:
             return await self._notes_of_image(page_to_read)
-        return await self._notes_of_bands(page_to_read=page_to_read, bands=bands)
+        return await self._notes_of_systems(page_to_read=page_to_read, systems=systems)
 
-    async def _notes_of_bands(
-        self, *, page_to_read: _PageToRead, bands: tuple[SystemBand, ...]
+    async def _notes_of_systems(
+        self, *, page_to_read: _PageToRead, systems: tuple[SystemToRead, ...]
     ) -> _NotesAnswer:
-        """Read all bands at once; read the page whole if a band does not show one system."""
-        answers = await results_of_parallel_readings(
+        """Read all systems at once; read the page whole if an answer is not its system.
+
+        A call that fails does not stop the others, which are paid for and stored.
+        """
+        outcomes = await results_of_parallel_readings(
             [
-                self._notes_of_image(_band_to_read(page_to_read=page_to_read, band=band))
-                for band in bands
+                self._outcome_of_system(replace(page_to_read, only_system=system))
+                for system in systems
             ]
         )
+        answers: list[_NotesAnswer] = []
+        for outcome in outcomes:
+            if not isinstance(outcome, _NotesAnswer):
+                raise outcome
+            answers.append(outcome)
         results = tuple(answer.result for answer in answers)
-        if not all(holds_one_system(result.output) for result in results):
+        fits = all(
+            shows_the_system_asked_for(output=result.output, system=system)
+            for system, result in zip(systems, results, strict=True)
+        )
+        if not fits:
             logger.info(
-                "Page read whole after a band showed other systems job_id=%s page_number=%d",
+                "Page read whole: an answer was not its system job_id=%s page_number=%d",
                 page_to_read.job_id,
                 page_to_read.sheet_page.page_number,
             )
-            return await self._notes_of_image(page_to_read)
+            whole = await self._notes_of_image(page_to_read)
+            unused_calls = tuple(
+                answer.result.provenance for answer in answers if not answer.from_stored_result
+            )
+            return replace(whole, unused_calls=unused_calls)
         return _NotesAnswer(
-            result=joined_transcription(bands=bands, results=results),
+            result=joined_transcription(results),
             from_stored_result=all(answer.from_stored_result for answer in answers),
         )
+
+    async def _outcome_of_system(
+        self, page_to_read: _PageToRead
+    ) -> _NotesAnswer | PageReadingError:
+        try:
+            return await self._notes_of_image(page_to_read)
+        except PAGE_READING_ERRORS as error:
+            return error
 
     async def _notes_of_image(self, page_to_read: _PageToRead) -> _NotesAnswer:
         """Find the stored answer for exactly this image and request, or ask and store it."""
@@ -663,6 +690,7 @@ class SheetTranscriptionService:
                 image_hash=page_to_read.image_hash,
                 page_layout=page_to_read.sheet_page.page_layout,
                 reading_choice=page_to_read.reading_choice,
+                only_system=page_to_read.only_system,
             ),
             settings=page_to_read.settings,
             provider=self._client.provider,
@@ -829,23 +857,6 @@ def _log_page_outcome(*, page_to_read: _PageToRead, outcome: PageOutcome) -> Non
     )
 
 
-def _band_to_read(*, page_to_read: _PageToRead, band: SystemBand) -> _PageToRead:
-    """Make one system of a page a page of its own to read."""
-    sheet_page = page_to_read.sheet_page
-    band_page = SheetPage(
-        page_number=sheet_page.page_number,
-        png_bytes=cropped_page_png(
-            png_bytes=sheet_page.png_bytes, top=band.top, bottom=band.bottom
-        ),
-        page_layout=band.layout,
-    )
-    return replace(
-        page_to_read,
-        sheet_page=band_page,
-        image_hash=band_image_hash(image_hash=page_to_read.image_hash, band=band),
-    )
-
-
 def _page_request(page_to_read: _PageToRead) -> PageTranscriptionRequest:
     return PageTranscriptionRequest(
         job_id=page_to_read.job_id,
@@ -855,6 +866,7 @@ def _page_request(page_to_read: _PageToRead) -> PageTranscriptionRequest:
         budget=page_to_read.budget,
         page_layout=page_to_read.sheet_page.page_layout,
         reading_choice=page_to_read.reading_choice,
+        only_system=page_to_read.only_system,
     )
 
 

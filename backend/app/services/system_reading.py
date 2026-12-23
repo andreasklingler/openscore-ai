@@ -1,33 +1,14 @@
-"""What reading a page one system at a time needs: the bands, their keys and the joined result.
+"""Join the results of a page read one system at a time."""
 
-A band's notes are read like a page of their own, so each band has its own stored result. The
-key names the page image and the band's place rather than the cropped bytes, so a stored result
-is found again without cutting the image.
-"""
-
-from app.domain.jobs.content_hash import ContentHash, content_hash_of_bytes
-from app.domain.sheet.system_bands import SystemBand
 from app.llm.call_provenance import LlmCallProvenance
 from app.llm.transcription.stage import StoredTranscription
-from app.llm.transcription.system_merge import BandReading, merged_page_output
+from app.llm.transcription.system_merge import merged_page_output
 
 
-def band_image_hash(*, image_hash: ContentHash, band: SystemBand) -> ContentHash:
-    """Name a band of a page image."""
-    text = f"{image_hash.sha256_hex}:band:{band.top:.6f}:{band.bottom:.6f}"
-    return content_hash_of_bytes(text.encode("utf-8"))
-
-
-def joined_transcription(
-    *, bands: tuple[SystemBand, ...], results: tuple[StoredTranscription, ...]
-) -> StoredTranscription:
-    """Join the results of a page's bands into the result of the page."""
-    readings = tuple(
-        BandReading(band=band, output=result.output)
-        for band, result in zip(bands, results, strict=True)
-    )
+def joined_transcription(results: tuple[StoredTranscription, ...]) -> StoredTranscription:
+    """Join the results of a page's systems, top system first, into the result of the page."""
     return StoredTranscription(
-        output=merged_page_output(readings),
+        output=merged_page_output(tuple(result.output for result in results)),
         schema_version=results[0].schema_version,
         provenance=_joined_provenance(tuple(result.provenance for result in results)),
     )

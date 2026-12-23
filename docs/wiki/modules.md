@@ -58,7 +58,7 @@ A sheet and its pages: images, layout, survey, reading choice and pages as read.
 
 | Module | What it does |
 |---|---|
-| [system_bands.py](../../backend/app/domain/sheet/system_bands.py) | Cut a page into one band per system, or say that it is not safe to. |
+| [system_selection.py](../../backend/app/domain/sheet/system_selection.py) | Which systems of a page are asked for one by one, or that the page is read whole. |
 | [layout.py](../../backend/app/domain/sheet/layout.py) | The layout of a page: its systems, their staves and braces, and the bar lines of each staff. |
 | [page_images.py](../../backend/app/domain/sheet/page_images.py) | Page images: one prepared image per PDF page, the input of transcription and review. |
 | [pages.py](../../backend/app/domain/sheet/pages.py) | One page after transcription: the level between the AI output and the assembled `Score`. |
@@ -289,7 +289,6 @@ Measuring things on page images with plain image analysis, without AI. Pure, num
 | [note_heads.py](../../backend/app/imaging/note_heads.py) | Measure where a note head sits on its staff, inside the box the AI gave for the note. |
 | [page_analysis.py](../../backend/app/imaging/page_analysis.py) | A page image analyzed once for measuring: its ink and its staves. |
 | [page_layout.py](../../backend/app/imaging/page_layout.py) | Group the staves of a page into systems and find their braces and bar lines. |
-| [page_crop.py](../../backend/app/imaging/page_crop.py) | Cut a horizontal band out of a page image. |
 | [page_pixels.py](../../backend/app/imaging/page_pixels.py) | Page images as pixel arrays, and which pixels hold ink. |
 | [staff_geometry.py](../../backend/app/imaging/staff_geometry.py) | Where a staff's lines run, column by column, for measuring around them. |
 | [staff_ink.py](../../backend/app/imaging/staff_ink.py) | Ink between the lines of a staff: a note head on a stroke, or music in a stretch of staff. |
@@ -365,7 +364,7 @@ The transcription stage: one page image in, validated AI output for that page ou
 | [tuplet_conversion.py](../../backend/app/llm/transcription/tuplet_conversion.py) | Put the tuplets the AI read on the durations of a voice. |
 | [short_answer_conversion.py](../../backend/app/llm/transcription/short_answer_conversion.py) | Turn an answer in the short format (one string per voice) into the page output of schema 4; unreadable events mark their measure as doubtful. |
 | [short_answer_schema.py](../../backend/app/llm/transcription/short_answer_schema.py) | What the AI returns for one page in the short answer format: schema version 8. |
-| [system_merge.py](../../backend/app/llm/transcription/system_merge.py) | Join the readings of a page's system bands into the reading of the whole page. |
+| [system_merge.py](../../backend/app/llm/transcription/system_merge.py) | Join the readings of a page's systems into the reading of the whole page. |
 | [voiced_output_schema.py](../../backend/app/llm/transcription/voiced_output_schema.py) | What the AI returns for one page with up to two voices per staff and chords: schema version 4. |
 | [voiced_page_conversion.py](../../backend/app/llm/transcription/voiced_page_conversion.py) | Turn the validated AI output with voices and chords (schema 4) into a `MultiStaffPage`. |
 | [voiced_request.py](../../backend/app/llm/transcription/voiced_request.py) | Build the AI call that reads a page with two voices per staff, in the long format (prompt v4, schema 4) or the short one (prompt v6, schema 8). |
@@ -395,7 +394,7 @@ Use cases: orchestrate domain logic, storage and other adapters.
 | [sheet_arrangement.py](../../backend/app/services/sheet_arrangement.py) | Turn the AI outputs of a sheet's pages into its score. |
 | [sheet_survey.py](../../backend/app/services/sheet_survey.py) | The sheet survey service: survey one page, reusing the stored answer when there is one. |
 | [sheet_survey_step.py](../../backend/app/services/sheet_survey_step.py) | The worker's survey step: a first look at a sheet before its pages are read. |
-| [system_reading.py](../../backend/app/services/system_reading.py) | What reading a page one system at a time needs: the key of a band and the joined result. |
+| [system_reading.py](../../backend/app/services/system_reading.py) | Join the results of a page read one system at a time. |
 | [sheet_transcription.py](../../backend/app/services/sheet_transcription.py) | The transcription service: read every page of one sheet, reusing stored AI results. |
 | [page_note_head_check.py](../../backend/app/services/page_note_head_check.py) | Run the note head check on page images held in memory, for the evaluation. |
 | [worker.py](../../backend/app/services/worker.py) | The job worker: claims work from the database and runs the pipeline on it. |

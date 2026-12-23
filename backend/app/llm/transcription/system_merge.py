@@ -1,90 +1,57 @@
-"""Join the readings of a page's system bands into the reading of the whole page. Pure."""
+"""Join the readings of a page's systems into the reading of the whole page. Pure.
 
-from dataclasses import dataclass
+A call that reads one system numbers it 1, as the schema wants systems counted from 1, so the
+numbers are moved to the system's place here.
+"""
 
-from app.domain.sheet.system_bands import SystemBand
-from app.llm.transcription.output_schema import BoundingBoxOutput, NoteOutput, RestOutput
-from app.llm.transcription.voiced_output_schema import (
-    ChordOutput,
-    VoicedEventOutput,
-    VoicedMeasureOutput,
-    VoicedPageOutput,
-    VoicedStaffOutput,
-)
+import statistics
+
+from app.domain.sheet.layout import SystemLayout
+from app.domain.sheet.system_selection import SystemToRead
+from app.llm.transcription.voiced_output_schema import VoicedPageOutput
 
 
-@dataclass(frozen=True, slots=True, kw_only=True)
-class BandReading:
-    """What was read on one band."""
+def shows_the_system_asked_for(*, output: VoicedPageOutput, system: SystemToRead) -> bool:
+    """Whether a reading holds the system it was asked for and no other.
 
-    band: SystemBand
-    output: VoicedPageOutput
-
-
-def holds_one_system(output: VoicedPageOutput) -> bool:
-    """Whether a band's reading is one system, as the band should show."""
-    return {staff.system_number for staff in output.staves} <= {1}
-
-
-def merged_page_output(readings: tuple[BandReading, ...]) -> VoicedPageOutput:
-    """Number the systems from the top and place every box on the whole page.
-
-    Title, composer and date are taken from the first band that has one. Every reading must
-    hold one system (`holds_one_system`).
+    The reading of the last system may also hold further systems below it, which the layout
+    missed. Which system was read is told by where its measure boxes are on the page.
     """
-    staves = tuple(
-        _staff_on_page(staff=staff, band=reading.band, system_number=system_number)
-        for system_number, reading in enumerate(readings, start=1)
-        for staff in reading.output.staves
-    )
-    outputs = [reading.output for reading in readings]
+    system_count = len({staff.system_number for staff in output.staves})
+    if system_count == 0 or (system_count > 1 and not system.is_last):
+        return False
+    centers = [
+        (measure.box.y0 + measure.box.y1) / 2
+        for staff in output.staves
+        if staff.system_number == 1
+        for measure in staff.measures
+    ]
+    if not centers:
+        return True
+    center = statistics.median(centers)
+    nearest = min(system.page_systems, key=lambda other: _distance(system=other, height=center))
+    return nearest.system_number == system.system_number
+
+
+def merged_page_output(outputs: tuple[VoicedPageOutput, ...]) -> VoicedPageOutput:
+    """Join the readings, top system first, and number the systems from the top.
+
+    Title, composer and date are taken from the first reading that has one.
+    """
     return VoicedPageOutput(
         title=next((output.title for output in outputs if output.title is not None), None),
         composer=next((output.composer for output in outputs if output.composer is not None), None),
         date_text=next(
             (output.date_text for output in outputs if output.date_text is not None), None
         ),
-        staves=staves,
+        staves=tuple(
+            staff.model_copy(update={"system_number": staff.system_number + systems_above})
+            for systems_above, output in enumerate(outputs)
+            for staff in output.staves
+        ),
     )
 
 
-def _staff_on_page(
-    *, staff: VoicedStaffOutput, band: SystemBand, system_number: int
-) -> VoicedStaffOutput:
-    measures = tuple(_measure_on_page(measure=measure, band=band) for measure in staff.measures)
-    return staff.model_copy(update={"system_number": system_number, "measures": measures})
-
-
-def _measure_on_page(*, measure: VoicedMeasureOutput, band: SystemBand) -> VoicedMeasureOutput:
-    voices = tuple(
-        voice.model_copy(
-            update={
-                "events": tuple(_event_on_page(event=event, band=band) for event in voice.events)
-            }
-        )
-        for voice in measure.voices
-    )
-    box = _box_on_page(box=measure.box, band=band)
-    return measure.model_copy(update={"box": box, "voices": voices})
-
-
-def _event_on_page(*, event: VoicedEventOutput, band: SystemBand) -> VoicedEventOutput:
-    match event:
-        case NoteOutput() | RestOutput():
-            return event.model_copy(update={"box": _box_on_page(box=event.box, band=band)})
-        case ChordOutput():
-            notes = tuple(
-                note.model_copy(update={"box": _box_on_page(box=note.box, band=band)})
-                for note in event.notes
-            )
-            return event.model_copy(update={"notes": notes})
-
-
-def _box_on_page(*, box: BoundingBoxOutput, band: SystemBand) -> BoundingBoxOutput:
-    height = band.bottom - band.top
-    return BoundingBoxOutput(
-        x0=box.x0,
-        y0=band.top + box.y0 * height,
-        x1=box.x1,
-        y1=min(band.top + box.y1 * height, 1.0),
-    )
+def _distance(*, system: SystemLayout, height: float) -> float:
+    """How far a height on the page is from a system's staves."""
+    return max(system.box.y0 - height, height - system.box.y1, 0.0)
