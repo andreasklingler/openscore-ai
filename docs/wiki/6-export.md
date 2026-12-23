@@ -19,6 +19,8 @@ calls [`ExportService.export_job`](../../backend/app/services/export_service.py)
 | MIDI | [`midi_from_score`](../../backend/app/exporters/music21_export.py): one track per voice line ([midi_tracks.py](../../backend/app/exporters/midi_tracks.py)), ties joined, repeats and endings played out ([sounding_notes.py](../../backend/app/exporters/sounding_notes.py), [playback_order.py](../../backend/app/domain/score/views/playback_order.py)) |
 | PDF | [`musicxml_for_engraving_from_score`](../../backend/app/exporters/music21_export.py), then [`pdf_from_musicxml`](../../backend/app/exporters/pdf_export.py): Verovio draws SVG pages, Typst makes the PDF. Automatically corrected notes nobody decided on are orange ([`unconfirmed_corrected_element_ids`](../../backend/app/domain/review/pre_correction.py)) |
 
+A transposing part plays at concert pitch in MIDI ([`concert_pitch`](../../backend/app/domain/score/transposition.py)). MusicXML and PDF keep the written notes, and the MusicXML names the transposition.
+
 Smaller decisions live next to them: [tie_marks.py](../../backend/app/exporters/tie_marks.py),
 [signatures_for_export.py](../../backend/app/exporters/signatures_for_export.py),
 [part_staves.py](../../backend/app/exporters/part_staves.py),

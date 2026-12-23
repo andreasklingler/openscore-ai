@@ -291,6 +291,13 @@ class StoredMeasure(StoredModel):
     provenance: StoredProvenance
 
 
+class StoredTransposition(StoredModel):
+    """A stored `Transposition`."""
+
+    diatonic_steps: int
+    semitones: int
+
+
 class StoredVoiceLineType(StoredModel):
     """A stored `VoiceLineType`."""
 
@@ -309,14 +316,15 @@ class StoredPart(StoredModel):
     """A stored `Part`.
 
     `voice_type` and `instrument` came with v2, `voice_line_types` and `shares_staff_with` with
-    v3, `spanners` and `unpaired_spanner_ends` with v4 (format version kept): left out while
-    `None` or empty.
+    v3, `spanners` and `unpaired_spanner_ends` with v4, `transposition` with v7 (format version
+    kept): left out while `None` or empty.
     """
 
     element_id: str
     name: str
     voice_type: VoiceType | None = Field(default=None, exclude_if=_is_none)
     instrument: Instrument | None = Field(default=None, exclude_if=_is_none)
+    transposition: StoredTransposition | None = Field(default=None, exclude_if=_is_none)
     voice_line_types: tuple[StoredVoiceLineType, ...] = Field(default=(), exclude_if=_is_empty)
     shares_staff_with: str | None = Field(default=None, exclude_if=_is_none)
     measures: tuple[StoredMeasure, ...]
