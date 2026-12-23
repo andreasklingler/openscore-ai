@@ -12,7 +12,7 @@ from app.services.job_transcription_progress import (
     JobPageProgress,
     JobTokenBudget,
     ModelTokenLimit,
-    PageRetryTokenBudget,
+    OwnLimitTokenBudget,
 )
 from app.services.sheet_arrangement import ReadSheetPage
 from app.storage.ai_usage_repository import AiUsageRepository
@@ -134,7 +134,7 @@ def test_a_page_retry_has_its_own_limit_even_after_the_sheet_budget_ran_out(
         JobRepository(session=session).add_tokens_used(job_id=job.id, tokens=5000)
         session.commit()
 
-    budget = PageRetryTokenBudget(
+    budget = OwnLimitTokenBudget(
         job_id=job.id, session_factory=session_factory, model_limit=limit_of(60)
     )
 
@@ -148,7 +148,7 @@ def test_a_page_retry_has_its_own_limit_even_after_the_sheet_budget_ran_out(
 def test_a_page_retry_adds_each_attempt_to_the_job(
     session_factory: sessionmaker[Session], job: Job
 ) -> None:
-    budget = PageRetryTokenBudget(
+    budget = OwnLimitTokenBudget(
         job_id=job.id, session_factory=session_factory, model_limit=limit_of(1000)
     )
 
@@ -163,7 +163,7 @@ def test_the_budgets_keep_the_input_and_output_tokens_of_each_model(
     job_budget = JobTokenBudget(
         job=job, session_factory=session_factory, model_limit=limit_of(1000)
     )
-    retry_budget = PageRetryTokenBudget(
+    retry_budget = OwnLimitTokenBudget(
         job_id=job.id,
         session_factory=session_factory,
         model_limit=ModelTokenLimit(model="other-model", token_limit=1000),

@@ -17,17 +17,11 @@ Read the orchestra staves of the target sheet. Choir comes first (Andreas,
 
 ## Model changes
 
-- **Transposition.** Optional `Part.transposition` (interval from written to
-  concert pitch). `Pitch` stays the pitch as written, with the key signature
-  and earlier accidentals applied. The module spec calls this "sounding
-  pitch" today ([score model](../modules/score-model.md#v1-types),
-  [export](../modules/export.md)), which is the same thing as long as no part
-  transposes; when v7 starts, both pages change that wording to "written
-  pitch, accidentals applied". Nothing changes for existing parts. Views and
-  checks that compare parts use a new named function
-  `concert_pitch(note, part)`. MIDI export (`sounding_notes.py`) applies
-  `Part.transposition`, and the prompt asks for written pitch on
-  transposing staves ([A6](assumptions.md)).
+- **Transposition** (built, WP115). Optional `Part.transposition`, the interval
+  from written to concert pitch; `Pitch` stays as written. Views and checks that
+  compare parts use `concert_pitch(pitch, transposition=)`, and MIDI plays it
+  ([transposing parts](../modules/score-model.md#transposing-parts)). The prompt
+  asks for written pitch on transposing staves ([A6](assumptions.md)).
 - **Multi-staff parts** other than piano and organ (those come in v3), e.g.
   harp. `Voice.staff_number` and per-staff clefs (already in v1).
 - **Instruments.** Optional `Part.instrument` (a StrEnum of the instruments

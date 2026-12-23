@@ -32,6 +32,7 @@ HTTP layer: routers, request and response schemas, error responses.
 | [reading_choice.py](../../backend/app/api/reading_choice.py) | Confirm step routes: what the sheet survey found, and the user's answer to it. |
 | [review.py](../../backend/app/api/review.py) | Review routes: review state, decisions, page retry, finishing, page images and MusicXML. |
 | [unexpected_error_middleware.py](../../backend/app/api/unexpected_error_middleware.py) | Answers unexpected exceptions with 500 `internal_error` without leaking their text to logs. |
+| [part_sheets.py](../../backend/app/api/part_sheets.py) | Part sheet routes: upload further PDFs for a job, list them, say which part each is, and remove them. |
 
 ## [app/core](../../backend/app/core)
 
@@ -103,9 +104,18 @@ Comparing a transcribed score with its answer key, for the evaluation.
 | [flags.py](../../backend/app/domain/comparison/flags.py) | Count how many wrong notes the review flags and how many flags are false. |
 | [flagged_elements.py](../../backend/app/domain/comparison/flagged_elements.py) | Find the notes and rests that review issues point at. |
 | [part_mapping_comparison.py](../../backend/app/domain/comparison/part_mapping_comparison.py) | Check, system by system, that the AI gave each staff to the right part. |
+| [survey_comparison.py](../../backend/app/domain/comparison/survey_comparison.py) | Compare the sheet survey with the title, composer and performers of an answer key. |
 | [score_comparison.py](../../backend/app/domain/comparison/score_comparison.py) | Compare a transcribed score with its answer key, for the evaluation of the AI reader. |
 | [sequence_alignment.py](../../backend/app/domain/comparison/sequence_alignment.py) | Align two sequences with an edit distance, for comparing a transcription with its answer key. |
 | [singer_lines.py](../../backend/app/domain/comparison/singer_lines.py) | Give each singer of a shared staff a line of their own before scores are compared. |
+
+## [app/domain/part_sheets](../../backend/app/domain/part_sheets)
+
+Checking the score against part sheets.
+
+| Module | What it does |
+|---|---|
+| [matching.py](../../backend/app/domain/part_sheets/matching.py) | Suggest which part of the score a part sheet is, by its notes and names. |
 
 ## [app/domain/jobs](../../backend/app/domain/jobs)
 
@@ -194,6 +204,7 @@ The score model: our own typed model of a piece of music, from `Score` down to `
 | [source_scores.py](../../backend/app/domain/score/source_scores.py) | Mark a score as read from a part sheet, so it never gets mixed up with the full score. |
 | [spanners.py](../../backend/app/domain/score/spanners.py) | Marks that reach from one element to another: slurs and hairpins. |
 | [staff_position.py](../../backend/app/domain/score/staff_position.py) | Where a pitch sits on a five-line staff, and how many ledger lines it needs. |
+| [transposition.py](../../backend/app/domain/score/transposition.py) | Transposing instruments: how far what is played lies from what is written. |
 | [voice_type.py](../../backend/app/domain/score/voice_type.py) | Choir voice types, recognised from a part's name, and the usual sounding range of each. |
 
 ## [app/domain/score/views](../../backend/app/domain/score/views)
@@ -221,6 +232,9 @@ Evaluation: measure how well the AI reads sheets whose correct transcription is 
 | [reading_cost.py](../../backend/app/evaluation/reading_cost.py) | Reading time and cost per page, from the AI answers a sheet was read with. |
 | [run_evaluation.py](../../backend/app/evaluation/run_evaluation.py) | Command-line evaluation run: `python -m app.evaluation.run_evaluation` from `backend/`. |
 | [repeated_reads.py](../../backend/app/evaluation/repeated_reads.py) | Store several reads of one setup apart and say how much they differ. |
+| [survey_evaluation.py](../../backend/app/evaluation/survey_evaluation.py) | Survey an evaluation sheet as the app does and compare it with its answer key. |
+| [survey_answer_key.py](../../backend/app/evaluation/survey_answer_key.py) | Read from an answer key the title, composer and performers the survey should find. |
+| [survey_report.py](../../backend/app/evaluation/survey_report.py) | The survey numbers in the evaluation report, per sheet and in total. |
 | [sheet_evaluation.py](../../backend/app/evaluation/sheet_evaluation.py) | Evaluate one sheet: read it with the app's own code and compare it with its answer key. |
 
 ## [app/exporters](../../backend/app/exporters)
@@ -241,7 +255,7 @@ Exporters: turn a `Score` into files.
 | [part_staves.py](../../backend/app/exporters/part_staves.py) | The staves of a part: how many a file needs, and which voices each one holds. |
 | [pdf_export.py](../../backend/app/exporters/pdf_export.py) | PDF export: a MusicXML score engraved on A4 pages. |
 | [signatures_for_export.py](../../backend/app/exporters/signatures_for_export.py) | The signatures an exported measure is written with, filling in defaults where none is printed. |
-| [sounding_notes.py](../../backend/app/exporters/sounding_notes.py) | The notes of a part as they sound: pitch, start and length in time, ties joined. |
+| [sounding_notes.py](../../backend/app/exporters/sounding_notes.py) | The notes of a part as they sound: concert pitch, start and length in time, ties joined. |
 | [tie_marks.py](../../backend/app/exporters/tie_marks.py) | Where each tie starts and stops, as files write ties. |
 | [title_credits.py](../../backend/app/exporters/title_credits.py) | The texts printed above the music on the first page: title, composer and date. |
 
@@ -354,6 +368,10 @@ Use cases: orchestrate domain logic, storage and other adapters.
 | [sheet_transcription.py](../../backend/app/services/sheet_transcription.py) | The transcription service: read every page of one sheet, reusing stored AI results. |
 | [page_note_head_check.py](../../backend/app/services/page_note_head_check.py) | Run the note head check on page images held in memory, for the evaluation. |
 | [worker.py](../../backend/app/services/worker.py) | The job worker: claims work from the database and runs the pipeline on it. |
+| [part_sheet_service.py](../../backend/app/services/part_sheet_service.py) | Part sheet use cases: upload a further PDF for a job, list, match to a part and remove them. |
+| [unused_files.py](../../backend/app/services/unused_files.py) | Remove the files of something just deleted that nothing else uses. |
+| [upload_checks.py](../../backend/app/services/upload_checks.py) | The checks every uploaded PDF passes before it is stored. |
+| [part_sheet_reading.py](../../backend/app/services/part_sheet_reading.py) | Read a part sheet in the worker: the same pipeline as for the score, into a score of its own. |
 
 ## [app/storage](../../backend/app/storage)
 

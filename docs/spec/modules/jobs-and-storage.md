@@ -116,6 +116,21 @@ page retry and the review of the score don't depend on them.
 - What was read is a score of its own in the [stored score](score-model.md#storage)
   format. Its element ids are prefixed with the source (`S2-P1-pg1-m1`) and its
   provenance names the source.
+- **Reading.** The worker reads a waiting sheet once its job has a score (`ready_for_review`,
+  `retrying_page` or `reviewed`), with the pipeline of the score, without survey or reading
+  choice, and before it takes a new job. Each sheet has a token limit of its own
+  (`sheet_token_limit`); tokens and cost count on the job. Stored AI results are reused. A
+  sheet whose pages partly fail is kept with the pages that were read; a failure never
+  touches the job. A sheet a crash interrupted waits again, at most as often as a job.
+- **Matching.** Which part a read sheet is, the user confirms (`matched_part_id`); only a
+  confirmed sheet is compared with the score. Until then the list carries a suggestion
+  (`suggested_part_id`): the part whose pitches agree best, in order, with the sheet's, with a
+  bonus when the name read on the sheet or the file name agrees (more for the exact part name). Nothing is suggested below a
+  minimum or on a tie. The suggestion is computed when asked, not stored. A part can be chosen
+  while the job is `ready_for_review` or `retrying_page`; "not chosen" clears it. Matching and
+  comparison assume sheet and score are written in the same key: a part sheet transposed
+  differently from the score (a horn sheet in F against a concert-pitch score) has to be
+  revisited with transposing instruments (roadmap step 6).
 
 ## Worker
 
@@ -133,12 +148,13 @@ flowchart TD
     survey -- "check parts first" --> wait
     wait -- "choice stored" --> read
     poll -- "page retry_queued" --> retry
+    poll -- "part sheet uploaded" --> sheet[Read the part sheet]
 ```
 
 - **Claiming** is one conditional `UPDATE`: a job from `uploaded` to
-  `preparing`, or a page from `retry_queued` to `reading`. Nothing runs twice.
-  A queued page retry is claimed first, then a confirmed job, then an uploaded
-  job.
+  `preparing`, a page from `retry_queued` to `reading`, or a part sheet from
+  `uploaded` to `reading`. Nothing runs twice. A queued page retry is claimed
+  first, then a confirmed job, then a part sheet, then an uploaded job.
 - **Check parts first:** a job created with `jobs.check_parts_first` waits in
   `awaiting_choice` after the survey, when the survey found staves. A failed or
   empty survey never makes it wait. A waiting job holds no worker and is not
@@ -154,6 +170,8 @@ flowchart TD
     they are not paid again.
   - A page left `reading` during a retry goes back to `retry_queued`; the job
     stays `retrying_page`.
+  - A part sheet left `reading` goes back to `uploaded`, or fails with
+    `internal_error` at the recovery limit of a job.
   - **Recovery limit.** Each recovery of a `preparing`, `surveying` or `transcribing` job
     raises `jobs.recovery_count`; a job that would be recovered a third time
     fails with `internal_error` instead. Each recovery of a retried page raises
@@ -163,7 +181,7 @@ flowchart TD
     its retry recovery count to 0. So nothing that keeps crashing the worker
     (for example out of memory) loops forever. Known trade-off: a normal
     restart (deploy, reboot) during a run also counts; fine for private use.
-    The log gets the job id, page number and count only.
+    The log gets the job id, page or source number and count only.
 - **Unexpected errors** (not an `OpenScoreError`): the job goes to `failed`
   with reason `internal_error`; the log gets the job id and error type only.
   So a broken job never loops on restart. During a page retry only the page
@@ -196,6 +214,10 @@ flowchart TD
 | `GET /api/v1/jobs` | list jobs, newest first | `JobListResponse` |
 | `GET /api/v1/jobs/{job_id}` | state, failure reason and status per page | `JobResponse` |
 | `DELETE /api/v1/jobs/{job_id}` | delete a job | 204, no body |
+| `POST /api/v1/jobs/{job_id}/part-sheets` | upload a part sheet (multipart), at most 30 per job, not for `reviewed` or `failed` jobs | `PartSheetResponse` |
+| `GET /api/v1/jobs/{job_id}/part-sheets` | the job's part sheets and the score's parts | `PartSheetListResponse` |
+| `PUT /api/v1/jobs/{job_id}/part-sheets/{source_number}/part` | say which part of the score a read sheet is (`part_id`, or null) | `PartSheetResponse` |
+| `DELETE /api/v1/jobs/{job_id}/part-sheets/{source_number}` | remove one, not while it is read | 204, no body |
 | `GET /api/v1/jobs/{job_id}/survey` | what the sheet survey found, 404 without one | `SurveyResponse` |
 | `POST /api/v1/jobs/{job_id}/reading-choice` | store the [confirmed choice](survey.md#reading-choice) | `JobResponse` |
 

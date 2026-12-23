@@ -92,8 +92,37 @@ class PartSheet:
         )
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class PartSheetKey:
+    """Names one part sheet of one job."""
+
+    job_id: JobId
+    source_number: int
+
+
 class PartSheetNotFoundError(OpenScoreError):
     """The job has no part sheet with the requested source number."""
 
     error_code = ErrorCode.NOT_FOUND
     http_status = HTTPStatus.NOT_FOUND
+
+
+class TooManyPartSheetsError(OpenScoreError):
+    """The job already has as many part sheets as it can have."""
+
+    error_code = ErrorCode.INVALID_UPLOAD
+    http_status = HTTPStatus.UNPROCESSABLE_ENTITY
+
+
+class UnknownScorePartError(OpenScoreError):
+    """The score has no part with the id a part sheet was matched to."""
+
+    error_code = ErrorCode.INVALID_REQUEST
+    http_status = HTTPStatus.UNPROCESSABLE_ENTITY
+
+
+class PartSheetNotReadError(OpenScoreError):
+    """A part sheet can be matched to a part only once it was read."""
+
+    error_code = ErrorCode.JOB_STATE_CONFLICT
+    http_status = HTTPStatus.CONFLICT

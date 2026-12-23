@@ -3,11 +3,12 @@
 One worker process runs next to the API (docs/adr/0002-job-queue-in-the-database.md). It
 polls the database and runs one piece of work at a time: a queued page retry first, because
 the user waits for it on the review screen, then a job whose parts the user just confirmed,
-otherwise the oldest uploaded job. For a job it prepares the pages, surveys the sheet, reads
-the pages with the AI, several at once, assembles the score and saves it as version 1 (see the
-worker in docs/spec/modules/jobs-and-storage.md). A job the user wants to check first pauses
-after the survey.
-Page retries run in `app.services.page_retry`.
+then a waiting part sheet, otherwise the oldest uploaded job. For a job it prepares the
+pages, surveys the sheet, reads the pages with the AI, several at once, assembles the score
+and saves it as version 1 (see the worker in docs/spec/modules/jobs-and-storage.md). A job
+the user wants to check first pauses after the survey.
+Page retries run in `app.services.page_retry`, part sheets in
+`app.services.part_sheet_reading`.
 """
 
 import asyncio
@@ -32,6 +33,7 @@ from app.services.job_transcription_progress import JobPageProgress, JobTokenBud
 from app.services.page_layout_finding import find_page_layout
 from app.services.page_preparation import page_images_from_pdf
 from app.services.page_retry import PageRetryDependencies, PageRetryRunner
+from app.services.part_sheet_reading import PartSheetReader, PartSheetReaderDependencies
 from app.services.sheet_arrangement import (
     SheetKnowledge,
     converted_pages,
@@ -52,6 +54,7 @@ from app.services.sheet_transcription import (
 from app.storage.file_store import FileStore
 from app.storage.job_repository import JobRepository
 from app.storage.page_repository import PageKey, PageRepository, PreparedPage, page_key_of
+from app.storage.part_sheet_repository import PartSheetRepository
 from app.storage.score_version_repository import ScoreVersionRepository
 
 logger = logging.getLogger(__name__)
@@ -116,9 +119,18 @@ class JobWorker:
                 event_loop_runner=dependencies.event_loop_runner,
             )
         )
+        self._part_sheet_reader = PartSheetReader(
+            dependencies=PartSheetReaderDependencies(
+                session_factory=dependencies.session_factory,
+                file_store=dependencies.file_store,
+                settings=dependencies.settings,
+                sheet_transcription=self._sheet_transcription,
+                event_loop_runner=dependencies.event_loop_runner,
+            )
+        )
 
     def recover_interrupted_jobs(self) -> None:
-        """Restart the jobs and page retries a crash interrupted, up to the recovery limits.
+        """Restart jobs, page retries and part sheets a crash interrupted, up to the limits.
 
         Call once at start, before any job is claimed. Work that was recovered too often fails
         instead (docs/spec/modules/jobs-and-storage.md#worker): a job with `internal_error`, a
@@ -126,6 +138,7 @@ class JobWorker:
         """
         self._recover_interrupted_jobs()
         self._recover_interrupted_page_retries()
+        self._recover_interrupted_part_sheets()
 
     def _recover_interrupted_jobs(self) -> None:
         """Return interrupted jobs to `uploaded`, or fail those at the recovery limit."""
@@ -176,6 +189,26 @@ class JobWorker:
                 failed_page.retry_recovery_count,
             )
 
+    def _recover_interrupted_part_sheets(self) -> None:
+        """Queue interrupted part sheets again, or fail those at the recovery limit."""
+        with self._session_factory() as session:
+            recovery = PartSheetRepository(session=session).recover_interrupted()
+            session.commit()
+        for sheet in recovery.requeued:
+            logger.warning(
+                "Job %s part sheet %d was interrupted; it is read again (recovery %d)",
+                sheet.job_id,
+                sheet.source_number,
+                sheet.recovery_count,
+            )
+        for sheet in recovery.failed:
+            logger.error(
+                "Job %s part sheet %d failed: interrupted again after %d recoveries",
+                sheet.job_id,
+                sheet.source_number,
+                sheet.recovery_count,
+            )
+
     def run_until_stopped(self, *, stop_event: threading.Event) -> None:
         """Run work until `stop_event` is set, waiting the poll interval whenever idle."""
         poll_interval_seconds = self._settings.worker_poll_interval_seconds
@@ -185,17 +218,30 @@ class JobWorker:
                 stop_event.wait(timeout=poll_interval_seconds)
 
     def run_next_work(self) -> bool:
-        """Run the oldest queued page retry, confirmed job or uploaded job, in this order.
+        """Run the oldest page retry, confirmed job, part sheet or uploaded job, in this order.
 
         Page retries go first: the user waits for them on the review screen, and one retry
         reads a single page. Confirmed jobs go before new ones, because the user just asked
-        for them. Return whether there was anything to run.
+        for them. Part sheets come before new jobs too: they belong to a job under review.
+        Return whether there was anything to run.
         """
         if self.run_next_page_retry():
             return True
         if self.run_next_confirmed_job():
             return True
+        if self.run_next_part_sheet():
+            return True
         return self.run_next_job()
+
+    def run_next_part_sheet(self) -> bool:
+        """Claim the oldest uploaded part sheet and read it. Return whether there was one."""
+        with self._session_factory() as session:
+            part_sheet = PartSheetRepository(session=session).claim_oldest_uploaded()
+            session.commit()
+        if part_sheet is None:
+            return False
+        self._part_sheet_reader.read_claimed_part_sheet(part_sheet)
+        return True
 
     def run_next_page_retry(self) -> bool:
         """Claim the oldest queued page retry and run it. Return whether there was one to run.

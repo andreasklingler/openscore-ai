@@ -24,6 +24,7 @@ from music21 import chord as music21_chord
 from music21 import clef as music21_clef
 from music21 import duration as music21_duration
 from music21 import instrument as music21_instrument
+from music21 import interval as music21_interval
 from music21 import key as music21_key
 from music21 import layout as music21_layout
 from music21 import metadata as music21_metadata
@@ -47,6 +48,7 @@ from app.domain.score.measure import Measure
 from app.domain.score.pitch import Pitch
 from app.domain.score.score import Part, Score
 from app.domain.score.signatures import FIRST_STAFF_NUMBER
+from app.domain.score.transposition import Transposition
 from app.domain.score.views.effective_signatures import (
     effective_signatures,
     signatures_after_measure,
@@ -290,8 +292,9 @@ def _fill_notation_staff(
 ) -> None:
     music21_staff.partName = part.name
     instrument_sound = _instrument_sound(part.instrument)
+    has_instrument_data = instrument_sound is not None or part.transposition is not None
     # A part names its instrument once, on its top staff.
-    if instrument_sound is not None and staff_number == FIRST_STAFF_NUMBER:
+    if has_instrument_data and staff_number == FIRST_STAFF_NUMBER:
         instrument_object = _notation_instrument(part=part, instrument_sound=instrument_sound)
         music21_staff.insert(0, instrument_object)
     tie_marks = tie_marks_of_part(part)
@@ -316,15 +319,27 @@ def _fill_notation_staff(
 
 
 def _notation_instrument(
-    *, part: Part, instrument_sound: InstrumentSound
+    *, part: Part, instrument_sound: InstrumentSound | None
 ) -> music21_instrument.Instrument:
-    """music21 writes this as the part's `score-instrument` and `midi-instrument`."""
+    """music21 writes this as the part's `score-instrument`, `midi-instrument` and `transpose`."""
     music21_instrument_object = music21_instrument.Instrument()
-    music21_instrument_object.instrumentName = instrument_sound.instrument_name
-    music21_instrument_object.midiProgram = instrument_sound.general_midi_program
+    if instrument_sound is not None:
+        music21_instrument_object.instrumentName = instrument_sound.instrument_name
+        music21_instrument_object.midiProgram = instrument_sound.general_midi_program
+    if part.transposition is not None:
+        music21_instrument_object.transposition = _music21_interval(part.transposition)
     # Without it, music21 replaces the part's name with an empty one.
     music21_instrument_object.partName = part.name
     return music21_instrument_object
+
+
+def _music21_interval(transposition: Transposition) -> music21_interval.Interval:
+    # music21 counts intervals from 1 (a unison), negative downwards: a second down is -2.
+    steps = transposition.diatonic_steps
+    generic_interval = steps + 1 if steps >= 0 else steps - 1
+    return music21_interval.intervalFromGenericAndChromatic(
+        generic_interval, transposition.semitones
+    )
 
 
 def _instrument_sound(instrument: Instrument | None) -> InstrumentSound | None:

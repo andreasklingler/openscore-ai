@@ -1,4 +1,4 @@
-"""The notes of a part as they sound: pitch, start and length in time, ties joined.
+"""The notes of a part as they sound: concert pitch, start and length in time, ties joined.
 
 MIDI has no measures and no ties, only notes that start and stop. Measures start where the
 earlier measures end by their time signature (4/4 where none is printed), so parts with the same
@@ -13,6 +13,7 @@ from app.domain.score.element_id import ElementId
 from app.domain.score.events import notes_and_rests_of_event, notes_of_event
 from app.domain.score.pitch import Pitch
 from app.domain.score.score import Part
+from app.domain.score.transposition import Transposition, concert_pitch
 from app.domain.score.views.effective_signatures import effective_signatures
 from app.domain.score.views.timed_events import TimedVoiceLine, timed_events
 from app.exporters.loudness import (
@@ -39,7 +40,8 @@ class SoundingNote:
     """One note as it sounds.
 
     Attributes:
-        pitch: The sounding pitch. For tied notes, the pitch of the first note of the tie.
+        pitch: The concert pitch, after the part's transposition. For tied notes, the pitch of
+            the first note of the tie.
         start: When the note starts, in whole notes from the start of the score.
         length: How long it sounds, in whole notes. Tied notes add up.
         velocity: How loud it starts, as a MIDI velocity.
@@ -113,12 +115,27 @@ def sounding_voice_lines(
         loudness=loudness_of_part(part=part, part_times=part_times),
     )
     played_measures = _played_measures(part=part, measure_order=measure_order)
-    return tuple(
+    written_voice_lines = (
         _sounding_voice_line(
             voice_line=voice_line, part_timing=part_timing, played_measures=played_measures
         )
         for voice_line in voice_lines
     )
+    return tuple(
+        _at_concert_pitch(voice_line=voice_line, transposition=part.transposition)
+        for voice_line in written_voice_lines
+    )
+
+
+def _at_concert_pitch(
+    *, voice_line: SoundingVoiceLine, transposition: Transposition | None
+) -> SoundingVoiceLine:
+    """Move written pitches to concert pitch; done last, so ties are matched as written."""
+    notes = tuple(
+        replace(note, pitch=concert_pitch(note.pitch, transposition=transposition))
+        for note in voice_line.notes
+    )
+    return replace(voice_line, notes=notes)
 
 
 def _played_measures(
