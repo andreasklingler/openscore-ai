@@ -1,19 +1,25 @@
 import asyncio
 from collections.abc import Iterator
+from dataclasses import replace
 from uuid import UUID
 
 import pytest
 from fastapi.testclient import TestClient
 from httpx2 import Response
 
+from app.api.review import ReviewStateResponse
 from app.core.config import AppSettings
 from app.domain.jobs.job import JobId, JobState
+from app.domain.part_sheets.review_layer import NOTE_CHECK_NAME
+from app.domain.score.events import Note
+from app.domain.score.pitch import Step
 from app.main import create_app
 from app.services import part_sheet_service
 from app.services.worker import JobWorker, WorkerDependencies
 from app.storage.database import create_database_engine, create_session_factory
 from app.storage.file_store import FileStore
 from app.storage.job_repository import JobRepository
+from app.storage.score_version_repository import ScoreVersionRepository
 from tests.sample_pdfs import pdf_with_ink_pages
 from tests.scripted_llm_client import ScriptedLlmClient
 
@@ -188,3 +194,59 @@ def test_no_part_is_chosen_once_the_review_is_finished(
     response = choose_part(client=client, job_id=job_id, part_id="P1")
 
     assert response.status_code == 409
+
+
+def misread_the_first_note(*, app_settings: AppSettings, job_id: str) -> None:
+    """Save a score version whose first note is a step higher than the sheet's."""
+    with create_session_factory(create_database_engine(app_settings.database_url))() as session:
+        repository = ScoreVersionRepository(session=session)
+        current = repository.get_current_version(JobId(UUID(job_id)))
+        score = current.score
+        part = score.parts[0]
+        measure = part.measures[0]
+        voice = measure.voices[0]
+        first = voice.events[0]
+        assert isinstance(first, Note)
+        misread = replace(first, pitch=replace(first.pitch, step=Step.B))
+        voice = replace(voice, events=(misread, *voice.events[1:]))
+        measure = replace(measure, voices=(voice, *measure.voices[1:]))
+        part = replace(part, measures=(measure, *part.measures[1:]))
+        repository.save_next_version(
+            job_id=JobId(UUID(job_id)),
+            score=replace(score, parts=(part, *score.parts[1:])),
+            based_on_version=current.version,
+        )
+        session.commit()
+
+
+def part_sheet_issues(client: TestClient, job_id: str) -> list[dict[str, object]]:
+    state = ReviewStateResponse.model_validate(client.get(f"/api/v1/jobs/{job_id}/review").json())
+    return [
+        issue.model_dump(mode="json")
+        for issue in state.open_issues
+        if issue.check_name == NOTE_CHECK_NAME
+    ]
+
+
+def test_a_confirmed_sheet_that_differs_raises_an_issue_that_can_be_accepted(
+    client: TestClient, app_settings: AppSettings
+) -> None:
+    job_id = job_with_a_read_part_sheet(client=client, app_settings=app_settings)
+    misread_the_first_note(app_settings=app_settings, job_id=job_id)
+    before_confirming = part_sheet_issues(client, job_id)
+    choose_part(client=client, job_id=job_id, part_id="P1")
+
+    (issue,) = part_sheet_issues(client, job_id)
+    review = client.get(f"/api/v1/jobs/{job_id}/review").json()
+    accepted = client.post(
+        f"/api/v1/jobs/{job_id}/decisions",
+        json={
+            "issue_id": issue["issue_id"],
+            "kind": "accept",
+            "score_version": review["score_version"],
+        },
+    )
+
+    assert before_confirming == []
+    assert accepted.status_code == 200
+    assert part_sheet_issues(client, job_id) == []
