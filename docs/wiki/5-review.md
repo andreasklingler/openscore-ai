@@ -19,10 +19,13 @@ checks again. Of the review itself, only score versions and decisions are stored
 |---|---|
 | Rule checks | [`RuleCheckLayer`](../../backend/app/domain/review/rule_checks/rule_check_layer.py) |
 | Note head position on the page image | [`NoteHeadPositionLayer`](../../backend/app/imaging/note_head_check.py) |
+| Differences to confirmed part sheets | [`PartSheetComparisonLayer`](../../backend/app/domain/part_sheets/review_layer.py) |
 | Failed pages, guessed parts, unused survey | [page_issues.py](../../backend/app/domain/review/page_issues.py) |
 
-Both layers follow the [`ReviewLayer`](../../backend/app/domain/review/review_layer.py)
-protocol, so a later AI review can be added the same way. The order comes from
+All three layers follow the [`ReviewLayer`](../../backend/app/domain/review/review_layer.py)
+protocol, so a later AI review can be added the same way. Comparing part sheets runs in a worker
+thread. It offers a fix only if every voice of the bar still fits it afterwards
+([fix_safety.py](../../backend/app/domain/part_sheets/fix_safety.py)). The order comes from
 [`open_issues_in_review_order`](../../backend/app/domain/review/issue_order.py).
 
 ### The rule checks
