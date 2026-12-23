@@ -77,8 +77,8 @@ class OwnLimitTokenBudget:
     """A `SheetBudget` with a limit of its own that still adds every attempt's tokens to the job.
 
     Used for a page retry (`page_retry_token_limit`) and for reading a part sheet. It starts
-    from 0, so a page that failed because the sheet budget ran out can be read again. The job's `tokens_used` keeps counting
-    everything the job spent.
+    from 0, so a page that failed because the sheet budget ran out can be read again. The job's
+    `tokens_used` keeps counting everything the job spent.
     """
 
     def __init__(
