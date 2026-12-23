@@ -139,8 +139,15 @@ def test_bar_line_signs_read_at_two_staves_are_combined_on_both() -> None:
         for number in (1, 2)
     ]
     read_signs = (
-        sample_signs_output() | {"closing_bar_line": "double", "has_segno": True},
-        sample_signs_output() | {"closing_bar_line": "final", "jump": "da_capo"},
+        sample_signs_output()
+        | {"closing_bar_line": "double", "has_segno": True, "leaves_for_coda": True},
+        sample_signs_output()
+        | {
+            "closing_bar_line": "final",
+            "jump": "da_capo",
+            "starts_coda": True,
+            "ends_at_fine": True,
+        },
     )
     marks = MarksPageOutput.model_validate(
         {
@@ -165,6 +172,15 @@ def test_bar_line_signs_read_at_two_staves_are_combined_on_both() -> None:
 
     merged = marked_output_of_notes_and_marks(notes=validated_voiced(page), marks=marks)
 
-    for staff in merged.staves:
-        signs = staff.measures[0].signs
-        assert (signs.closing_bar_line, signs.has_segno, signs.jump) == ("final", True, "da_capo")
+    combined = sample_signs_output() | {
+        "closing_bar_line": "final",
+        "has_segno": True,
+        "starts_coda": True,
+        "leaves_for_coda": True,
+        "ends_at_fine": True,
+        "jump": "da_capo",
+    }
+    assert [staff.measures[0].signs.model_dump(mode="json") for staff in merged.staves] == [
+        combined,
+        combined,
+    ]

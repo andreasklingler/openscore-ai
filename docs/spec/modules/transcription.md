@@ -296,7 +296,7 @@ accuracy, so v5 is no longer used.
    result.
 2. The marks: prompt `marks/v3`, the page image and a list of the notes just
    read. The answer (`MarksPageOutput`) names only measures with a mark,
-   tuplet, direction or repeat sign. `marks_merge.py` puts them on the notes, giving a
+   tuplet, direction, repeat or jump sign, or special bar line. `marks_merge.py` puts them on the notes, giving a
    `MarkedPageOutput` in memory. Marks naming a measure, voice or event that
    the notes do not have are dropped.
 
@@ -335,7 +335,7 @@ notes and the marks ([Reading marks](#reading-marks)).
   last ends it. Bar lines and jump signs are handled the same way: segno and coda go to the
   first measure, the bar line, "Fine", "To Coda" and D.C. or D.S. to the last. A fermata mark on
   a rest is kept. Staves are matched by the measure's number in the reading, so where one staff
-  reads a multi-measure rest as one measure and another as several, a repeat sign can land on
+  reads a multi-measure rest as one measure and another as several, a repeat sign, bar line or jump sign can land on
   the wrong measure.
 
 - Marks point at events instead of extending the note models, so the answer

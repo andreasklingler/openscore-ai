@@ -1,15 +1,15 @@
 """Put the marks of the second call on the notes of the first, as one `MarkedPageOutput`.
 
 A mark for a measure or voice that the notes do not have is dropped, so one misplaced mark never
-loses a page. Repeat signs, endings, bar lines and jump signs hold for all staves of their
-system, so
-one read at any staff is put on each of them. Pure, without I/O.
+loses a page. Repeat signs, endings, bar lines and jump signs hold for all staves of their system,
+so one read at any staff is put on each of them. Pure, without I/O.
 """
 
 from collections.abc import Sequence
 from dataclasses import dataclass
 
 from app.domain.score.closing_bar_line import combined_closing_bar_line
+from app.domain.score.jumps import combined_jump_marks
 from app.llm.transcription.marked_output_schema import (
     NO_REPEAT_OUTPUT,
     NO_SIGNS_OUTPUT,
@@ -20,6 +20,7 @@ from app.llm.transcription.marked_output_schema import (
     RepeatOutput,
     SignsOutput,
 )
+from app.llm.transcription.marked_page_conversion import jump_marks_of_signs
 from app.llm.transcription.marks_output_schema import MarksMeasureOutput, MarksPageOutput
 from app.llm.transcription.voiced_output_schema import (
     VoicedMeasureOutput,
@@ -87,19 +88,21 @@ def _signs_of_system_measures(marks: MarksPageOutput) -> dict[SystemMeasure, Sig
     signs: dict[SystemMeasure, SignsOutput] = {}
     for measure in marks.measures:
         place = (measure.system_number, measure.measure_number)
-        known = signs.get(place, NO_SIGNS_OUTPUT)
-        read = measure.signs
-        signs[place] = SignsOutput(
-            closing_bar_line=combined_closing_bar_line(
-                [known.closing_bar_line, read.closing_bar_line]
-            ),
-            has_segno=known.has_segno or read.has_segno,
-            starts_coda=known.starts_coda or read.starts_coda,
-            leaves_for_coda=known.leaves_for_coda or read.leaves_for_coda,
-            ends_at_fine=known.ends_at_fine or read.ends_at_fine,
-            jump=known.jump or read.jump,
-        )
+        signs[place] = _combined_signs(signs.get(place, NO_SIGNS_OUTPUT), measure.signs)
     return signs
+
+
+def _combined_signs(known: SignsOutput, read: SignsOutput) -> SignsOutput:
+    """A sign either of them has counts, as the score model combines parts."""
+    jumps = combined_jump_marks([jump_marks_of_signs(known), jump_marks_of_signs(read)])
+    return SignsOutput(
+        closing_bar_line=combined_closing_bar_line([known.closing_bar_line, read.closing_bar_line]),
+        has_segno=jumps.has_segno,
+        starts_coda=jumps.starts_coda,
+        leaves_for_coda=jumps.leaves_for_coda,
+        ends_at_fine=jumps.ends_at_fine,
+        jump=jumps.jump,
+    )
 
 
 def _marked_staff(

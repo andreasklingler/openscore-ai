@@ -213,7 +213,7 @@ def _measure_with_marks(
         spanner_ends=tuple(end for marked in marked_voices for end in marked.spanner_ends),
         repeat_marks=_repeat_marks_from_output(measure_output.repeat),
         closing_bar_line=measure_output.signs.closing_bar_line,
-        jump_marks=_jump_marks_from_output(measure_output.signs),
+        jump_marks=jump_marks_of_signs(measure_output.signs),
     )
     # Directions are placed after the tuplets are on, which change when an event starts.
     directions = _directions_of_measure(
@@ -222,7 +222,8 @@ def _measure_with_marks(
     return replace(marked_measure, directions=directions)
 
 
-def _jump_marks_from_output(signs: SignsOutput) -> JumpMarks:
+def jump_marks_of_signs(signs: SignsOutput) -> JumpMarks:
+    """The jump signs of one measure as the score model holds them."""
     return JumpMarks(
         has_segno=signs.has_segno,
         starts_coda=signs.starts_coda,
