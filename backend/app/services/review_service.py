@@ -184,6 +184,7 @@ def rule_check_settings_from_app_settings(settings: AppSettings) -> RuleCheckSet
     return RuleCheckSettings(
         low_confidence_threshold=settings.review_low_confidence_threshold,
         max_ledger_lines=settings.review_max_ledger_lines,
+        alignment_tolerance=settings.review_alignment_tolerance,
     )
 
 
