@@ -1,10 +1,9 @@
 """Review use cases of the API: review state, decisions, page retry, finishing, files.
 
-Issues are never stored. Every review state runs the rule checks again on the current score
-version (they are pure and fast), adds one page issue per page missing from the score and
-hides the issues that have a decision. The answer to a keep is the exception: the score is
-unchanged, so it reuses the issues found before saving. Only score versions and decisions are
-stored.
+Issues are never stored. A review state runs the checks on the current score version, adds one
+page issue per page missing from the score and hides the issues that have a decision. The check
+of each job is kept in memory until something it reads changes, see `review_check_cache.py`.
+Only score versions and decisions are stored.
 """
 
 import logging
@@ -45,7 +44,6 @@ from app.domain.review.apply_fix import StaleEditError, apply_suggested_fix
 from app.domain.review.automatic_corrections import apply_automatic_corrections
 from app.domain.review.case_limit import CaseLimit, issues_within_case_limit
 from app.domain.review.confirmed_doubts import without_confirmed_doubts
-from app.domain.review.corrected_score import AutomaticCorrections
 from app.domain.review.deciding import (
     open_issue_with_id,
     require_not_a_page_issue,
@@ -76,6 +74,7 @@ from app.imaging.page_pixels import UnreadablePageImageError
 from app.services.confirmed_part_sheets import load_confirmed_part_sheets
 from app.services.job_service import JobWithPages
 from app.services.page_analysis_cache import PageAnalysisCache
+from app.services.review_check_cache import CheckInputs, CheckResult, ReviewCheckCache
 from app.storage.ai_resolution_repository import AiResolutionRepository
 from app.storage.ai_usage_repository import AiUsageRepository
 from app.storage.file_store import FileStore, StoredFileMissingError
@@ -139,6 +138,13 @@ class IssueDecision:
     job_id: JobId
     decision: ReviewDecision
     seen_score_version: ScoreVersion
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _NoteHeadFindings:
+    issues: tuple[ReviewIssue, ...]
+    skipped_a_page: bool
+    """Whether a page image could not be read."""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -278,6 +284,7 @@ class ReviewService:
         self._file_store = file_store
         self._check_settings = check_settings
         self._page_analysis_cache = PageAnalysisCache(file_store=file_store)
+        self._check_cache = ReviewCheckCache()
 
     async def get_review_state(self, job_id: JobId) -> ReviewState:
         """Check the current score version and return its open issues in review order.
@@ -290,10 +297,11 @@ class ReviewService:
             JobStateConflictError: If the job is not `ready_for_review` or `retrying_page`.
         """
         stored_input = await anyio.to_thread.run_sync(self._load_review_input, job_id)
-        open_issues = await self._find_open_issues(stored_input)
-        return _review_state(
+        check = await self._kept_or_new_check(stored_input)
+        return self._review_state(
             stored_input=stored_input,
-            open_issues=self._within_case_limit(issues=open_issues, stored_input=stored_input),
+            check=check,
+            open_issues=_undecided_issues(check=check, stored_input=stored_input),
         )
 
     async def find_issues_before_review(self, reading: UnsavedReading) -> CheckedReading:
@@ -303,17 +311,17 @@ class ReviewService:
             JobNotFoundError: If there is no job with the reading's job id.
         """
         stored_input = await anyio.to_thread.run_sync(self._load_unsaved_input, reading)
-        open_issues = await self._find_open_issues(stored_input)
+        check = await self._run_checks(_check_inputs(stored_input))
         return CheckedReading(
-            score=_automatic_corrections(stored_input).score,
-            open_issues=open_issues,
+            score=check.corrections.score,
+            open_issues=_undecided_issues(check=check, stored_input=stored_input),
             page_image_hashes=stored_input.page_image_hashes,
         )
 
     async def decide_issue(self, issue_decision: IssueDecision) -> ReviewState:
         """Accept or keep one open issue, then return the new review state.
 
-        The issue is looked up by running the checks again on the version the user saw, so an
+        The issue is looked up in the check of the version the user saw, so an
         accept applies the server's own suggested fix. An accept saves the fixed score as the
         next version together with the decision, in one transaction; a keep saves only the
         decision.
@@ -334,7 +342,8 @@ class ReviewService:
             seen_score_version=issue_decision.seen_score_version,
             current_version=stored_input.current_version.version,
         )
-        open_issues = await self._find_open_issues(stored_input)
+        check = await self._kept_or_new_check(stored_input)
+        open_issues = _undecided_issues(check=check, stored_input=stored_input)
         issue = open_issue_with_id(
             open_issues=open_issues, issue_id=issue_decision.decision.issue_id
         )
@@ -345,19 +354,15 @@ class ReviewService:
         await anyio.to_thread.run_sync(self._save_decision, decision_to_save)
         if decision_to_save.fixed_score is not None:
             return await self.get_review_state(job_id)
-        # A keep changes nothing in the score, so checking it again, which takes seconds on a
-        # long score, would only find the same issues without this one.
+        # A keep changes nothing the checks read, so there is no need to load the job again.
         input_after_keep = _with_decision(
             stored_input=stored_input, decision=decision_to_save.decision
         )
         remaining_issues = tuple(
             open_issue for open_issue in open_issues if open_issue.issue_id != issue.issue_id
         )
-        return _review_state(
-            stored_input=input_after_keep,
-            open_issues=self._within_case_limit(
-                issues=remaining_issues, stored_input=input_after_keep
-            ),
+        return self._review_state(
+            stored_input=input_after_keep, check=check, open_issues=remaining_issues
         )
 
     def finish_review(self, job_id: JobId) -> JobWithPages:
@@ -447,36 +452,75 @@ class ReviewService:
         score = score_with_sheet_words(score=corrected_score, sheets=part_sheets)
         return musicxml_from_score(score)
 
-    async def _find_open_issues(self, stored_input: _StoredReviewInput) -> tuple[ReviewIssue, ...]:
-        """Run the checks, add the page issues, hide decided issues and sort them."""
-        corrections = _automatic_corrections(stored_input)
+    async def _kept_or_new_check(self, stored_input: _StoredReviewInput) -> CheckResult:
+        """The job's kept check if nothing it reads changed, else a new one, which is kept."""
+        job_id = stored_input.job.id
+        inputs = _check_inputs(stored_input)
+        kept_result = self._check_cache.result_for(job_id=job_id, inputs=inputs)
+        if kept_result is not None:
+            return kept_result
+        result = await self._run_checks(inputs)
+        # A page image that could not be read may be readable next time, so ask again then.
+        if not result.skipped_a_page:
+            self._check_cache.keep_result(job_id=job_id, inputs=inputs, result=result)
+        return result
+
+    async def _run_checks(self, inputs: CheckInputs) -> CheckResult:
+        """Run the checks, add the page issues and sort every issue, decided ones included."""
+        corrections = apply_automatic_corrections(
+            score=inputs.score,
+            decisions=inputs.accepted_decisions,
+            resolutions=inputs.resolutions,
+        )
         score = corrections.score
         rule_check_layer = RuleCheckLayer(
             settings=self._check_settings.rule_checks,
-            failed_page_numbers=stored_input.missing_page_numbers,
-            page_layouts=stored_input.page_layouts,
+            failed_page_numbers=inputs.missing_page_numbers,
+            page_layouts=inputs.page_layouts,
         )
         rule_check_issues = await rule_check_layer.run(score)
-        note_head_issues = await self._note_head_issues(
-            score=score, page_image_hashes=stored_input.page_image_hashes
+        note_heads = await self._check_note_heads(
+            score=score, page_image_hashes=inputs.page_image_hashes
         )
-        part_sheet_layer = PartSheetComparisonLayer(sheets=stored_input.part_sheets)
+        part_sheet_layer = PartSheetComparisonLayer(sheets=inputs.part_sheets)
         part_sheet_issues = await anyio.to_thread.run_sync(part_sheet_layer.find_issues, score)
         page_issues = (
-            *transcription_failed_issues(stored_input.missing_page_numbers),
-            *guessed_part_issues(stored_input.guessed_positions),
-            *survey_issues(stored_input.survey_notice),
+            *transcription_failed_issues(inputs.missing_page_numbers),
+            *guessed_part_issues(inputs.guessed_positions),
+            *survey_issues(inputs.survey_notice),
         )
         found_issues = resolved_issues(
             issues=without_confirmed_doubts(
-                issues=(*rule_check_issues, *note_head_issues, *part_sheet_issues), score=score
+                issues=(*rule_check_issues, *note_heads.issues, *part_sheet_issues), score=score
             ),
-            resolutions=stored_input.resolutions,
+            resolutions=inputs.resolutions,
             corrections=corrections,
         )
-        return open_issues_in_review_order(
+        issues = open_issues_in_review_order(
             issues=(*page_issues, *corrections.issues, *found_issues),
-            decided_issue_ids=decided_issue_ids(stored_input.decisions),
+            decided_issue_ids=frozenset(),
+        )
+        return CheckResult(
+            corrections=corrections, issues=issues, skipped_a_page=note_heads.skipped_a_page
+        )
+
+    def _review_state(
+        self,
+        *,
+        stored_input: _StoredReviewInput,
+        check: CheckResult,
+        open_issues: tuple[ReviewIssue, ...],
+    ) -> ReviewState:
+        return ReviewState(
+            job_state=stored_input.job.state,
+            score_version=stored_input.current_version.version,
+            score=check.corrections.score,
+            open_issues=self._within_case_limit(issues=open_issues, stored_input=stored_input),
+            decided_count=len(stored_input.decisions),
+            missing_page_numbers=stored_input.missing_page_numbers,
+            corrected_element_ids=unconfirmed_corrected_element_ids(
+                score=stored_input.current_version.score, decisions=stored_input.decisions
+            ),
         )
 
     def _within_case_limit(
@@ -496,18 +540,21 @@ class ReviewService:
         )
         return issues_within_case_limit(issues=issues, limit=limit)
 
-    async def _note_head_issues(
+    async def _check_note_heads(
         self, *, score: Score, page_image_hashes: Mapping[int, ContentHash]
-    ) -> tuple[ReviewIssue, ...]:
+    ) -> _NoteHeadFindings:
         """Measure the note heads on the page images, unless the check is switched off."""
         note_head_check_settings = self._check_settings.note_head_check
         if note_head_check_settings is None:
-            return ()
+            return _NoteHeadFindings(issues=(), skipped_a_page=False)
         analyzed_pages = await anyio.to_thread.run_sync(self._analyzed_pages, page_image_hashes)
         note_head_layer = NoteHeadPositionLayer(
             settings=note_head_check_settings, pages=analyzed_pages
         )
-        return await note_head_layer.run(score)
+        return _NoteHeadFindings(
+            issues=await note_head_layer.run(score),
+            skipped_a_page=len(analyzed_pages) < len(page_image_hashes),
+        )
 
     def _analyzed_pages(
         self, page_image_hashes: Mapping[int, ContentHash]
@@ -626,20 +673,27 @@ def _with_decision(
     return replace(stored_input, decisions=(*stored_input.decisions, decision))
 
 
-def _review_state(
-    *, stored_input: _StoredReviewInput, open_issues: tuple[ReviewIssue, ...]
-) -> ReviewState:
-    return ReviewState(
-        job_state=stored_input.job.state,
-        score_version=stored_input.current_version.version,
-        score=_automatic_corrections(stored_input).score,
-        open_issues=open_issues,
-        decided_count=len(stored_input.decisions),
-        missing_page_numbers=stored_input.missing_page_numbers,
-        corrected_element_ids=unconfirmed_corrected_element_ids(
-            score=stored_input.current_version.score, decisions=stored_input.decisions
+def _check_inputs(stored_input: _StoredReviewInput) -> CheckInputs:
+    return CheckInputs(
+        score=stored_input.current_version.score,
+        accepted_decisions=tuple(
+            decision for decision in stored_input.decisions if decision.kind is DecisionKind.ACCEPT
         ),
+        missing_page_numbers=stored_input.missing_page_numbers,
+        page_image_hashes=stored_input.page_image_hashes,
+        page_layouts=stored_input.page_layouts,
+        guessed_positions=stored_input.guessed_positions,
+        survey_notice=stored_input.survey_notice,
+        part_sheets=stored_input.part_sheets,
+        resolutions=stored_input.resolutions,
     )
+
+
+def _undecided_issues(
+    *, check: CheckResult, stored_input: _StoredReviewInput
+) -> tuple[ReviewIssue, ...]:
+    decided_ids = decided_issue_ids(stored_input.decisions)
+    return tuple(issue for issue in check.issues if issue.issue_id not in decided_ids)
 
 
 def _build_decision_to_save(
@@ -700,14 +754,6 @@ def _require_seen_version_is_current(
             f"{current_version}; reload the review."
         )
         raise ScoreVersionConflictError(message=message)
-
-
-def _automatic_corrections(stored_input: _StoredReviewInput) -> AutomaticCorrections:
-    return apply_automatic_corrections(
-        score=stored_input.current_version.score,
-        decisions=stored_input.decisions,
-        resolutions=stored_input.resolutions,
-    )
 
 
 def _stored_page_layouts(*, session: Session, pages: list[JobPage]) -> dict[int, PageLayout]:

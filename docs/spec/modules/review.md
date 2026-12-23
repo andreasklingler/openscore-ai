@@ -119,10 +119,11 @@ and the frontend types are generated from the OpenAPI schema
   issues name two or more parts, the issue list offers "Part" to show one:
   its issues and those about no part; next and previous stay within them, and
   all issues show again once the part has none left.
-- Issues are not stored. `GET /review` re-runs the rule checks and the
-  [note head check](note-head-check.md) on the current version; the rule checks
-  are pure and fast, and the note head check reads analyzed page images from an
-  in-memory cache. Only score versions and decisions are stored.
+- Issues are not stored. They are found by the rule checks and the
+  [note head check](note-head-check.md) on the current version. The last check of
+  each job is kept in memory and run again only when something it reads changes,
+  because on a long score it takes seconds. Only score versions and decisions are
+  stored.
 
 ### Types and errors
 
@@ -132,8 +133,9 @@ and the frontend types are generated from the OpenAPI schema
   user was looking at) and optionally `fix_index` (1 or more for one of the
   other fixes). The decision stores the edits applied, not the index, so a
   replay after a page retry cannot pick a different fix.
-- The service re-runs the checks on that version and looks the issue up. The
-  fix always comes from the server's issue, never from the browser.
+- The service looks the issue up in the check of that version, running the
+  checks only if the kept check is out of date. The fix always comes from the
+  server's issue, never from the browser.
 
 | Situation | Error code | HTTP |
 |---|---|---|
@@ -169,7 +171,7 @@ sequenceDiagram
 
     Screen->>Service: decision, score version
     Service->>Storage: load score and decisions
-    Service->>Domain: run checks, find the issue
+    Service->>Domain: find the issue in the kept or a new check
     alt accept
         Service->>Domain: apply_suggested_fix
         Domain-->>Service: new Score

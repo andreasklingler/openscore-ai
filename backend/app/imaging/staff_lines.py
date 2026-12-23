@@ -7,6 +7,7 @@ staff keeps its line heights per strip and reads them in between by linear inter
 """
 
 import itertools
+from bisect import bisect_right
 from collections import Counter
 from dataclasses import dataclass
 
@@ -68,13 +69,20 @@ class Staff:
 
         Outside the sampled range the nearest sample is used.
         """
-        sample_xs = np.array(self.sample_xs, dtype=np.float64)
-        line_ys = np.array(self.line_ys, dtype=np.float64)
-        heights = [
-            float(np.interp(x, sample_xs, line_ys[:, line_index]))
-            for line_index in range(LINES_PER_STAFF)
-        ]
-        return tuple(heights)
+        # Plain Python, not numpy: checking a long score asks tens of thousands of times for
+        # one position each, and building arrays for that is what takes the time.
+        right = bisect_right(self.sample_xs, x)
+        if right == 0:
+            return self.line_ys[0]
+        if right == len(self.sample_xs):
+            return self.line_ys[-1]
+        left = right - 1
+        offset = x - self.sample_xs[left]
+        width = self.sample_xs[right] - self.sample_xs[left]
+        return tuple(
+            (right_y - left_y) / width * offset + left_y
+            for left_y, right_y in zip(self.line_ys[left], self.line_ys[right], strict=True)
+        )
 
     def bottom_line_y_at(self, x: float) -> float:
         """The height of the bottom line at a horizontal position."""

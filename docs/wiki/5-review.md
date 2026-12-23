@@ -12,8 +12,11 @@ flowchart TD
 ```
 
 Every `GET /api/v1/jobs/{id}/review` calls
-[`ReviewService.get_review_state`](../../backend/app/services/review_service.py), which runs the
-checks again. Of the review itself, only score versions and decisions are stored.
+[`ReviewService.get_review_state`](../../backend/app/services/review_service.py). The last check of
+each job is kept in memory ([review_check_cache.py](../../backend/app/services/review_check_cache.py))
+and run again only when something it reads changes: the score, an accepted fix, a page, a part
+sheet or the AI's answers. Keeping an issue changes none of these. Of the review itself, only score
+versions and decisions are stored.
 
 | Source of issues | Code |
 |---|---|
