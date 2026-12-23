@@ -11,6 +11,7 @@ from app.domain.score.events import notes_and_rests_of_event
 from app.domain.score.instrument import Instrument
 from app.domain.score.measure import FIRST_MEASURE_INDEX, Measure
 from app.domain.score.spanners import Spanner, UnpairedSpannerEnd
+from app.domain.score.transposition import Transposition
 from app.domain.score.voice_type import VoiceLineType, VoiceType
 from app.domain.validation import InvalidDomainValueError, require_not_empty, require_unique
 
@@ -26,6 +27,8 @@ class Part:
             by two voices and for a voice that is none of the four, such as a baritone.
         instrument: The instrument that plays the part, if known. A part has a voice type or an
             instrument, never both.
+        transposition: The interval from the written to the sounding pitch, for a transposing
+            instrument; `None` for a part that sounds as written.
         voice_line_types: Who sings each voice line of a part shared by several voices, such as
             S/A, at most one per voice number. Empty for every other part; a part that has them
             has no `voice_type` and no `instrument`.
@@ -43,6 +46,7 @@ class Part:
     name: str
     voice_type: VoiceType | None = None
     instrument: Instrument | None = None
+    transposition: Transposition | None = None
     voice_line_types: tuple[VoiceLineType, ...] = ()
     shares_staff_with: ElementId | None = None
     measures: tuple[Measure, ...]
