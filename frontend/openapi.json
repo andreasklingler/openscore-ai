@@ -1521,7 +1521,7 @@
     },
     "/api/v1/jobs/{job_id}/export/{export_format}": {
       "get": {
-        "description": "Download the job's last score version as MusicXML, MIDI or PDF.\n\nAnswers 409 `job_state_conflict` unless the job is `reviewed`.",
+        "description": "Download the job's last score version as MusicXML, MIDI or PDF.\n\nAnswers 409 `job_state_conflict` unless the job is `ready_for_review` or `reviewed`.\nOpen issues are exported as transcribed; downloading does not finish the review.",
         "operationId": "export_job_api_v1_jobs__job_id__export__export_format__get",
         "parameters": [
           {

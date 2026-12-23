@@ -1,4 +1,4 @@
-"""Export route: a reviewed job as a MusicXML, MIDI or PDF file to download."""
+"""Export route: a job's score as a MusicXML, MIDI or PDF file to download."""
 
 from collections.abc import Mapping
 from http import HTTPStatus
@@ -47,7 +47,8 @@ def create_export_router(export_service: ExportService) -> APIRouter:
     def export_job(job_id: UUID, export_format: ExportFormat) -> Response:
         """Download the job's last score version as MusicXML, MIDI or PDF.
 
-        Answers 409 `job_state_conflict` unless the job is `reviewed`.
+        Answers 409 `job_state_conflict` unless the job is `ready_for_review` or `reviewed`.
+        Open issues are exported as transcribed; downloading does not finish the review.
         """
         exported_file = export_service.export_job(job_id=JobId(job_id), export_format=export_format)
         return download_response_from_exported_file(exported_file)

@@ -4,6 +4,7 @@ import type { DecisionKind, JobResponse, ReviewStateResponse } from '../../api/a
 import { pageImageUrl } from '../../api/review.ts'
 import { Notice } from '../../components/Notice.tsx'
 import { CurrentIssue } from './CurrentIssue.tsx'
+import { DownloadUnfinished } from './DownloadUnfinished.tsx'
 import { FinishReview } from './FinishReview.tsx'
 import { IssueActions } from './IssueActions.tsx'
 import { availableIssueActions } from './availableIssueActions.ts'
@@ -152,6 +153,12 @@ export function ReviewWorkspace({ job, reviewState }: ReviewWorkspaceProps) {
               isDisabled={!isReadyForDecisions}
               onFinish={() => reviewActions.finishReview()}
             />
+            {job.state === 'ready_for_review' && (
+              <DownloadUnfinished
+                jobId={job.id}
+                failedPageNumbers={reviewState.failed_page_numbers}
+              />
+            )}
           </div>
         </section>
         <div className={styles.mainArea}>

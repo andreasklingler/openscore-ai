@@ -15,7 +15,7 @@ type JobListItemProps = {
 
 /**
  * One uploaded PDF as a card: its name, upload details and state; then either why it failed, or
- * its progress, its pages and the next action (a link to the review screen, or the downloads).
+ * its progress, its pages and the next actions (a link to the review screen, the downloads).
  * A job the worker is not busy with can be deleted.
  */
 export function JobListItem({ job }: JobListItemProps) {

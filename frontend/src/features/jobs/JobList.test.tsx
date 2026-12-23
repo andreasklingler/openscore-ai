@@ -190,7 +190,21 @@ describe('JobList download links', () => {
     expect(pdfLink).toHaveAttribute('download')
   })
 
-  it.each(['transcribing', 'ready_for_review', 'retrying_page', 'failed'] as const)(
+  it('offers the downloads beside the review link before the review is finished', async () => {
+    const job = sampleJob({ state: 'ready_for_review' })
+    stubFetchWithResponses([{ status: 200, body: { jobs: [job] } }])
+
+    renderWithQueryClient(<JobList />)
+
+    const downloads = await screen.findByRole('list', { name: 'Downloads' })
+    expect(within(downloads).getByRole('link', { name: 'Download MusicXML' })).toHaveAttribute(
+      'href',
+      `/api/v1/jobs/${job.id}/export/musicxml`,
+    )
+    expect(screen.getByRole('link', { name: 'Review' })).toBeInTheDocument()
+  })
+
+  it.each(['transcribing', 'retrying_page', 'failed'] as const)(
     'offers no downloads for a %s job',
     async (state) => {
       const job = sampleJob({ state })

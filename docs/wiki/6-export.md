@@ -10,8 +10,8 @@ flowchart LR
 ```
 
 `GET /api/v1/jobs/{id}/export/{format}` ([`create_export_router`](../../backend/app/api/export.py))
-calls [`ExportService.export_job`](../../backend/app/services/export_service.py). Only a
-`reviewed` job can be exported. Nothing is stored; each download is made again.
+calls [`ExportService.export_job`](../../backend/app/services/export_service.py). A job can be exported
+once it is `ready_for_review` or `reviewed`; downloading does not finish the review. Nothing is stored; each download is made again.
 
 | Format | Code |
 |---|---|

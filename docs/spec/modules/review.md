@@ -259,6 +259,9 @@ flowchart TD
   orange in the drawn score (the selected issue stays magenta) and in the PDF.
   The review state lists them in `corrected_element_ids`; measure ids are of no
   use here, because Verovio draws one measure across all parts.
+- The score can be downloaded without finishing: the sidebar has the download
+  links under the finish block, and the review stays open. A failed page is
+  named there as missing.
 - If a page is still failed, the screen warns that it will be missing from
   the export, and asks to confirm.
 - After finishing, decisions and retries answer 409; the job is exported from

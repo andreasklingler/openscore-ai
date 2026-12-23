@@ -201,7 +201,7 @@ flowchart TD
   5. the action: **Review** (`ButtonLink`, primary) when reviewable, **Download
      MusicXML**, **Download MIDI** and **Download PDF** (`ButtonLink`,
      secondary) when
-     reviewed. A failed job shows its failure reason in bad colour instead of
+     reviewed, and also beside **Review** while ready for review. A failed job shows its failure reason in bad colour instead of
      items 3 to 5, as in [upload](stages/1-upload.md). Showing the progress
      text only while in progress and hiding a failed job's chips are small
      behaviour changes; the WP29 PR names them.
@@ -251,7 +251,9 @@ page, both at half height, so the transcribed score stays beside them.
   finish block unchanged in content: **Finish review** (`Button`, secondary),
   the note "Open issues stay as transcribed. A finished review is final.", and
   when needed the "Confirm finishing" group, styled with warn colours and
-  keeping its `group` role, no live region.
+  keeping its `group` role, no live region. Under it, while ready for review:
+  a muted note that the score can be downloaded as it is, a warn line naming
+  failed pages, and the three download links.
 - **Panes**: two equal panes on surface, each with a small header: "Uploaded
   sheet" (`h2`) with the previous and next page buttons and "Page 1 of 2", and
   "Transcribed score" (`h2`).

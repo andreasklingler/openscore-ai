@@ -134,7 +134,10 @@ title, because Verovio would let long texts overlap or leave the page.
 `GET /api/v1/jobs/{job_id}/export/{export_format}`
 
 - `export_format`: StrEnum `musicxml`, `midi` or `pdf`.
-- Needs job state `reviewed`, else 409 `job_state_conflict`.
+- Needs job state `ready_for_review` or `reviewed`, else 409
+  `job_state_conflict`. Downloading does not finish the review (Andreas,
+  2026-12-23); open issues are exported as transcribed. Not while a page is read
+  again, because the score is about to change.
 - Uses the job's last score version. File name from the upload's name, made
   safe (letters, digits, `-`, `_` only), e.g. `choir-piece.musicxml`.
 - File response with an explicit `response_class`.

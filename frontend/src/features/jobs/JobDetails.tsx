@@ -8,13 +8,14 @@ import { isJobInProgress } from './jobProgress.ts'
 import { JobProgress } from './JobProgress.tsx'
 import { PageProgress } from './PageProgress.tsx'
 
+const DOWNLOADABLE_JOB_STATES: ReadonlySet<JobState> = new Set(['ready_for_review', 'reviewed'])
 const REVIEWABLE_JOB_STATES: ReadonlySet<JobState> = new Set(['ready_for_review', 'retrying_page'])
 
 type JobDetailsProps = {
   job: JobResponse
 }
 
-/** Progress, pages and the next action (review or downloads) of a job that has not failed. */
+/** Progress, pages and the next action (review, downloads) of a job that has not failed. */
 export function JobDetails({ job }: JobDetailsProps) {
   return (
     <>
@@ -35,7 +36,7 @@ export function JobDetails({ job }: JobDetailsProps) {
         </div>
       )}
       {REVIEWABLE_JOB_STATES.has(job.state) && <PartSheets jobId={job.id} />}
-      {job.state === 'reviewed' && <ExportLinks jobId={job.id} />}
+      {DOWNLOADABLE_JOB_STATES.has(job.state) && <ExportLinks jobId={job.id} />}
     </>
   )
 }
