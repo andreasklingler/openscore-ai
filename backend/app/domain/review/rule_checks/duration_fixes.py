@@ -318,7 +318,13 @@ def _duration_of_length(length: Fraction) -> Duration | None:
 
 
 def _with_duration(*, element: Note | Rest, duration: Duration) -> EventReading | None:
-    """The element as read, with another duration; `None` for a full-measure rest."""
+    """The element as read, with another duration.
+
+    `None` for a full-measure rest, and for a change to a note or rest in a tuplet: the offered
+    durations are plain ones, so they would take it out of its tuplet.
+    """
+    if element.duration.tuplet is not None and duration != element.duration:
+        return None
     match element:
         case Note():
             return NoteReading(
