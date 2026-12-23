@@ -179,3 +179,65 @@ def test_note_between_two_staves_with_uncountable_lines_has_no_position() -> Non
     finding = read(note=LowOrHighNote(head_y=BOTTOM_LINE_Y + 34), staves=(STAFF, lower_staff))
 
     assert finding == OutsideNote(position=None)
+
+
+def read_drawn(*, page: GrayPixels, box: PixelBox) -> OutsideNote | None:
+    ink = ink_of(page)
+    return read_outside_note(ink=ink, staves=find_staves(ink), box=box)
+
+
+def staff_page() -> GrayPixels:
+    page = blank_page()
+    draw_staff(page=page, staff=STAFF)
+    return page
+
+
+@pytest.mark.parametrize("beam_left", [NOTE_X - 70, NOTE_X - 8])
+def test_beam_or_flag_below_a_note_on_the_staff_is_not_its_head(beam_left: int) -> None:
+    page = staff_page()
+    note = LowOrHighNote(head_y=BOTTOM_LINE_Y - 30)
+    draw(page=page, note=note)
+    # The stem goes down from the head to a beam (left) or a flag (right) below the staff.
+    stem_x = NOTE_X - HEAD_HALF_WIDTH
+    page[note.head_y : BOTTOM_LINE_Y + 30, stem_x : stem_x + 2] = PEN
+    beam_right = stem_x + 2 if beam_left < stem_x - 20 else stem_x + 14
+    page[BOTTOM_LINE_Y + 22 : BOTTOM_LINE_Y + 30, min(beam_left, stem_x) : beam_right] = PEN
+    box = PixelBox(
+        left=NOTE_X - 12, top=note.head_y - 10, right=NOTE_X + 12, bottom=BOTTOM_LINE_Y + 32
+    )
+
+    assert read_drawn(page=page, box=box) is None
+
+
+def test_stem_up_note_is_read_at_the_lower_end_of_its_stem() -> None:
+    page = staff_page()
+    head_y = BOTTOM_LINE_Y + 19
+    # The head is left of its stem, which reaches far up into the staff.
+    draw(page=page, note=LowOrHighNote(head_y=head_y, short_line_ys=(head_y,)))
+    page[head_y : head_y + STEM_LENGTH + 2, NOTE_X - 8 : NOTE_X - 6] = 255
+    page[head_y - STEM_LENGTH : head_y, NOTE_X + 7 : NOTE_X + 9] = PEN
+    box = PixelBox(left=NOTE_X - 10, top=head_y - STEM_LENGTH, right=NOTE_X + 11, bottom=head_y + 8)
+
+    assert read_drawn(page=page, box=box) == OutsideNote(position=-2)
+
+
+def test_head_touching_its_neighbour_is_not_taken_for_a_short_line() -> None:
+    page = staff_page()
+    head_y = BOTTOM_LINE_Y + 14
+    box = draw(page=page, note=LowOrHighNote(head_y=head_y))
+    # A stroke from the head to the next note, sticking out on one side only.
+    page[head_y - 2 : head_y + 2, NOTE_X : NOTE_X + 30] = PEN
+
+    assert read_drawn(page=page, box=box) == OutsideNote(position=-1)
+
+
+def test_staff_line_that_leaves_the_fitted_line_is_followed() -> None:
+    page = staff_page()
+    # Around the note the bottom line sags, so a head on it lies below the fitted line.
+    page[BOTTOM_LINE_Y - 2 : BOTTOM_LINE_Y + 3, NOTE_X - 70 : NOTE_X + 70] = 255
+    sag = 8
+    page[BOTTOM_LINE_Y + sag - 1 : BOTTOM_LINE_Y + sag + 1, NOTE_X - 70 : NOTE_X + 70] = PEN
+    staves = find_staves(ink_of(staff_page()))
+    box = draw(page=page, note=LowOrHighNote(head_y=BOTTOM_LINE_Y + sag))
+
+    assert read_outside_note(ink=ink_of(page), staves=staves, box=box) is None
