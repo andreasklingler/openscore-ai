@@ -30,6 +30,7 @@ from app.domain.score.provenance import (
     Provenance,
     RestReading,
 )
+from app.domain.score.repeats import NO_REPEAT_MARKS, RepeatMarks
 from app.domain.score.score import Part, Score
 from app.domain.score.signatures import KeySignature, StaffClef, TimeSignature
 from app.domain.score.spanners import Spanner, UnpairedSpannerEnd
@@ -52,6 +53,7 @@ from app.storage.stored_score import (
     StoredPitch,
     StoredProvenance,
     StoredRehearsalMark,
+    StoredRepeatMarks,
     StoredRest,
     StoredRestReading,
     StoredScore,
@@ -143,6 +145,7 @@ def _stored_measure_from_measure(measure: Measure) -> StoredMeasure:
         printed_clefs=stored_clefs,
         voices=stored_voices,
         directions=stored_directions,
+        repeat_marks=_stored_repeat_marks_from_repeat_marks(measure.repeat_marks),
         provenance=_stored_provenance_from_provenance(measure.provenance),
     )
 
@@ -363,6 +366,7 @@ def _measure_from_stored_measure(stored_measure: StoredMeasure) -> Measure:
         printed_clefs=clefs,
         voices=voices,
         directions=directions,
+        repeat_marks=_repeat_marks_from_stored(stored_measure.repeat_marks),
         provenance=_provenance_from_stored_provenance(stored_measure.provenance),
     )
 
@@ -491,6 +495,29 @@ def event_reading_from_stored_event_reading(
             )
         case _:
             assert_never(stored_reading)
+
+
+# Repeat marks, in both directions
+
+
+def _stored_repeat_marks_from_repeat_marks(repeat_marks: RepeatMarks) -> StoredRepeatMarks | None:
+    if repeat_marks == NO_REPEAT_MARKS:
+        return None
+    return StoredRepeatMarks(
+        starts_repeat=repeat_marks.starts_repeat,
+        ends_repeat=repeat_marks.ends_repeat,
+        ending_numbers=repeat_marks.ending_numbers,
+    )
+
+
+def _repeat_marks_from_stored(stored_marks: StoredRepeatMarks | None) -> RepeatMarks:
+    if stored_marks is None:
+        return NO_REPEAT_MARKS
+    return RepeatMarks(
+        starts_repeat=stored_marks.starts_repeat,
+        ends_repeat=stored_marks.ends_repeat,
+        ending_numbers=stored_marks.ending_numbers,
+    )
 
 
 # Key signatures, in both directions
