@@ -94,6 +94,7 @@ Building the score from the read pages.
 | [score_metadata.py](../../backend/app/domain/assembly/score_metadata.py) | The title, composer and date of a sheet, taken from the pages that print them. |
 | [spanner_pairing.py](../../backend/app/domain/assembly/spanner_pairing.py) | Pair the written ends of slurs and hairpins into the spanners of a part. |
 | [voice_assembly.py](../../backend/app/domain/assembly/voice_assembly.py) | Assembly of voices into parts: build the v3 score from staves that hold several voices. |
+| [split_bars.py](../../backend/app/domain/assembly/split_bars.py) | Join a bar that a one-part sheet writes over two lines. |
 
 ## [app/domain/comparison](../../backend/app/domain/comparison)
 
@@ -124,6 +125,7 @@ Checking the score against part sheets.
 | [fix_safety.py](../../backend/app/domain/part_sheets/fix_safety.py) | Offer a sheet's reading as a fix only if the bar can still be written out afterwards. |
 | [disagreements.py](../../backend/app/domain/part_sheets/disagreements.py) | What one difference between score and part sheet holds. |
 | [gap_alignment.py](../../backend/app/domain/part_sheets/gap_alignment.py) | Align two sequences keeping the items without a counterpart. |
+| [line_grouping.py](../../backend/app/domain/part_sheets/line_grouping.py) | One issue for a line where part sheet and score differ all through. |
 
 ## [app/domain/jobs](../../backend/app/domain/jobs)
 
@@ -148,6 +150,10 @@ Review: issues found in a score, the fixes they suggest and the user's decisions
 | Module | What it does |
 |---|---|
 | [apply_fix.py](../../backend/app/domain/review/apply_fix.py) | Apply a suggested fix to a score, giving a new score. |
+| [automatic_corrections.py](../../backend/app/domain/review/automatic_corrections.py) | Every correction made on a stored score, for review, rendering and export. |
+| [corrected_score.py](../../backend/app/domain/review/corrected_score.py) | A corrected score with the list entries that undo its corrections. |
+| [page_key_slip.py](../../backend/app/domain/review/page_key_slip.py) | Correct a key read wrong at the start of a page. |
+| [confirmed_doubts.py](../../backend/app/domain/review/confirmed_doubts.py) | Drop doubts about pitches that other parts confirm. |
 | [deciding.py](../../backend/app/domain/review/deciding.py) | Rules for deciding on one open issue: which issue it is, and whether the decision fits it. |
 | [decisions.py](../../backend/app/domain/review/decisions.py) | The user's decision on one review issue. |
 | [edits.py](../../backend/app/domain/review/edits.py) | Score edits: the single changes a suggested fix is made of. |

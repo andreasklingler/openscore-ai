@@ -27,7 +27,7 @@ CLEF_FINDING_KEY = "clef"
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class _PageBreak:
+class PageBreak:
     """The first measure of a page and the signs in force at the end of the previous page.
 
     Attributes:
@@ -52,7 +52,7 @@ class _ConflictToReport:
         fix: The fix that removes the printed sign.
     """
 
-    page_break: _PageBreak
+    page_break: PageBreak
     finding_key: str
     message: str
     fix: SuggestedFix
@@ -74,7 +74,7 @@ def check_page_break_signatures(context: CheckContext) -> tuple[ReviewIssue, ...
     """
     issues: list[ReviewIssue] = []
     for part_views in context.part_views:
-        for page_break in _page_breaks(part_views):
+        for page_break in page_breaks_of_part(part_views):
             if context.has_failed_page_between(
                 earlier_page_number=page_break.previous_page_number,
                 later_page_number=page_break.first_measure.provenance.page_number,
@@ -85,14 +85,15 @@ def check_page_break_signatures(context: CheckContext) -> tuple[ReviewIssue, ...
     return tuple(issues)
 
 
-def _page_breaks(part_views: PartViews) -> list[_PageBreak]:
+def page_breaks_of_part(part_views: PartViews) -> list[PageBreak]:
+    """The first measure of each page of the part, with the signs in force before it."""
     measures = part_views.part.measures
-    page_breaks: list[_PageBreak] = []
+    page_breaks: list[PageBreak] = []
     for previous_measure, measure in pairwise(measures):
         previous_page_number = previous_measure.provenance.page_number
         if measure.provenance.page_number == previous_page_number:
             continue
-        page_break = _PageBreak(
+        page_break = PageBreak(
             first_measure=measure,
             signatures_before=signatures_after_measure(
                 signatures=part_views.signatures_per_measure[previous_measure.index],
@@ -104,7 +105,7 @@ def _page_breaks(part_views: PartViews) -> list[_PageBreak]:
     return page_breaks
 
 
-def _key_conflicts(page_break: _PageBreak) -> list[_ConflictToReport]:
+def _key_conflicts(page_break: PageBreak) -> list[_ConflictToReport]:
     printed_key = page_break.first_measure.printed_key_signature
     key_before = page_break.signatures_before.key_signature
     if printed_key is None or key_before is None or printed_key == key_before:
@@ -128,7 +129,7 @@ def _key_conflicts(page_break: _PageBreak) -> list[_ConflictToReport]:
     return [conflict]
 
 
-def _clef_conflicts(page_break: _PageBreak) -> list[_ConflictToReport]:
+def _clef_conflicts(page_break: PageBreak) -> list[_ConflictToReport]:
     conflicts: list[_ConflictToReport] = []
     for printed_clef in page_break.first_measure.printed_clefs:
         conflict = _clef_conflict_on_staff(page_break=page_break, printed_clef=printed_clef)
@@ -138,7 +139,7 @@ def _clef_conflicts(page_break: _PageBreak) -> list[_ConflictToReport]:
 
 
 def _clef_conflict_on_staff(
-    *, page_break: _PageBreak, printed_clef: StaffClef
+    *, page_break: PageBreak, printed_clef: StaffClef
 ) -> _ConflictToReport | None:
     staff_number = printed_clef.staff_number
     clef_before = page_break.signatures_before.clef_on_staff(staff_number)

@@ -11,7 +11,9 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.domain.jobs.export_files import ExportFormat, export_file_name
 from app.domain.jobs.job import JobId, JobState, require_job_state_in
 from app.domain.part_sheets.review_layer import score_with_sheet_words
+from app.domain.review.automatic_corrections import apply_automatic_corrections
 from app.domain.review.pre_correction import unconfirmed_corrected_element_ids
+from app.domain.review.recorded_decisions import accepted_issue_ids
 from app.domain.score.element_id import ElementId
 from app.domain.score.score import Score
 from app.exporters.midi_settings import MidiSettings
@@ -86,9 +88,12 @@ class ExportService:
             last_version = ScoreVersionRepository(session=session).get_current_version(job_id)
             decisions = ReviewDecisionRepository(session=session).list_decisions(job_id)
             part_sheets = load_confirmed_part_sheets(session=session, job_id=job_id)
+        corrected_score = apply_automatic_corrections(
+            score=last_version.score, undone_issue_ids=accepted_issue_ids(decisions)
+        ).score
         return _ReviewedScore(
             upload_file_name=job.upload_file_name,
-            score=score_with_sheet_words(score=last_version.score, sheets=part_sheets),
+            score=score_with_sheet_words(score=corrected_score, sheets=part_sheets),
             marked_element_ids=unconfirmed_corrected_element_ids(
                 score=last_version.score, decisions=decisions
             ),

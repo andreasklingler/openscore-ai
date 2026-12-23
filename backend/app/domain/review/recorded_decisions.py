@@ -67,3 +67,10 @@ class RecordedDecision:
 def decided_issue_ids(decisions: tuple[RecordedDecision, ...]) -> frozenset[IssueId]:
     """Return the ids of the issues that have a decision, which the review hides."""
     return frozenset(decision.issue_id for decision in decisions)
+
+
+def accepted_issue_ids(decisions: tuple[RecordedDecision, ...]) -> frozenset[IssueId]:
+    """The issues whose fix the user accepted."""
+    return frozenset(
+        decision.issue_id for decision in decisions if decision.kind is DecisionKind.ACCEPT
+    )

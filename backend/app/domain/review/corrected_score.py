@@ -1,0 +1,19 @@
+"""A score with automatic corrections, and the list entries that let the user undo them."""
+
+from dataclasses import dataclass
+
+from app.domain.review.issues import ReviewIssue
+from app.domain.score.score import Score
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class AutomaticCorrections:
+    """What the app corrected by itself.
+
+    Attributes:
+        score: The corrected score; the given one where nothing was corrected.
+        issues: One issue per correction, which offers to undo it.
+    """
+
+    score: Score
+    issues: tuple[ReviewIssue, ...]

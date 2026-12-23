@@ -655,6 +655,8 @@ export interface components {
             fix_description: string | null;
             /** Highlight Element Ids */
             highlight_element_ids?: string[] | null;
+            /** Is Handled Automatically */
+            is_handled_automatically?: boolean | null;
             /** Is Pre Corrected */
             is_pre_corrected?: boolean | null;
             /** Issue Id */
@@ -676,6 +678,8 @@ export interface components {
             suggested_action: components["schemas"]["SuggestedActionKind"] | null;
             /** Target Id */
             target_id: string | null;
+            /** Undo Fix Index */
+            undo_fix_index?: number | null;
         };
         /**
          * ReviewStateResponse

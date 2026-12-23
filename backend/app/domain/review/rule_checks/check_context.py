@@ -86,7 +86,7 @@ def build_check_context(
     Returns:
         The context every check reads.
     """
-    part_views = tuple(_part_views_of(part) for part in score.parts)
+    part_views = tuple(part_views_of(part) for part in score.parts)
     return CheckContext(
         score=score,
         settings=settings,
@@ -95,7 +95,8 @@ def build_check_context(
     )
 
 
-def _part_views_of(part: Part) -> PartViews:
+def part_views_of(part: Part) -> PartViews:
+    """One part with the signs in force and its voice lines."""
     signatures_per_measure = effective_signatures(part)
     voice_lines = timed_events(part)
     return PartViews(

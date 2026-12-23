@@ -36,6 +36,9 @@ from app.domain.part_sheets.review_layer import (
 )
 from app.domain.parts.part_assignment import StaffPosition, SurveyNotice
 from app.domain.review.apply_fix import StaleEditError, apply_suggested_fix
+from app.domain.review.automatic_corrections import apply_automatic_corrections
+from app.domain.review.confirmed_doubts import without_confirmed_doubts
+from app.domain.review.corrected_score import AutomaticCorrections
 from app.domain.review.deciding import (
     open_issue_with_id,
     require_not_a_page_issue,
@@ -50,7 +53,11 @@ from app.domain.review.page_issues import (
     transcription_failed_issues,
 )
 from app.domain.review.pre_correction import unconfirmed_corrected_element_ids
-from app.domain.review.recorded_decisions import RecordedDecision, decided_issue_ids
+from app.domain.review.recorded_decisions import (
+    RecordedDecision,
+    accepted_issue_ids,
+    decided_issue_ids,
+)
 from app.domain.review.rule_checks.rule_check_layer import RuleCheckLayer
 from app.domain.review.rule_checks.settings import RuleCheckSettings
 from app.domain.score.element_id import ElementId
@@ -247,7 +254,7 @@ class ReviewService:
         return ReviewState(
             job_state=stored_input.job.state,
             score_version=stored_input.current_version.version,
-            score=stored_input.current_version.score,
+            score=_automatic_corrections(stored_input).score,
             open_issues=open_issues,
             decided_count=len(stored_input.decisions),
             missing_page_numbers=stored_input.missing_page_numbers,
@@ -370,12 +377,17 @@ class ReviewService:
                 job_id=job_id, version=score_version_key.version
             )
             part_sheets = load_confirmed_part_sheets(session=session, job_id=job_id)
-        score = score_with_sheet_words(score=saved_version.score, sheets=part_sheets)
+            decisions = ReviewDecisionRepository(session=session).list_decisions(job_id)
+        corrected_score = apply_automatic_corrections(
+            score=saved_version.score, undone_issue_ids=accepted_issue_ids(decisions)
+        ).score
+        score = score_with_sheet_words(score=corrected_score, sheets=part_sheets)
         return musicxml_from_score(score)
 
     async def _find_open_issues(self, stored_input: _StoredReviewInput) -> tuple[ReviewIssue, ...]:
         """Run the checks, add the page issues, hide decided issues and sort them."""
-        score = stored_input.current_version.score
+        corrections = _automatic_corrections(stored_input)
+        score = corrections.score
         rule_check_layer = RuleCheckLayer(
             settings=self._check_settings.rule_checks,
             failed_page_numbers=stored_input.missing_page_numbers,
@@ -392,8 +404,11 @@ class ReviewService:
             *guessed_part_issues(stored_input.guessed_positions),
             *survey_issues(stored_input.survey_notice),
         )
+        found_issues = without_confirmed_doubts(
+            issues=(*rule_check_issues, *note_head_issues, *part_sheet_issues), score=score
+        )
         return open_issues_in_review_order(
-            issues=(*page_issues, *rule_check_issues, *note_head_issues, *part_sheet_issues),
+            issues=(*page_issues, *corrections.issues, *found_issues),
             decided_issue_ids=decided_issue_ids(stored_input.decisions),
         )
 
@@ -549,6 +564,13 @@ def _require_seen_version_is_current(
             f"{current_version}; reload the review."
         )
         raise ScoreVersionConflictError(message=message)
+
+
+def _automatic_corrections(stored_input: _StoredReviewInput) -> AutomaticCorrections:
+    return apply_automatic_corrections(
+        score=stored_input.current_version.score,
+        undone_issue_ids=accepted_issue_ids(stored_input.decisions),
+    )
 
 
 def _stored_page_layouts(*, session: Session, pages: list[JobPage]) -> dict[int, PageLayout]:

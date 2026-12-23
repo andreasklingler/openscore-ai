@@ -147,4 +147,11 @@ def _broken_tie_issue(*, tied_note: _TiedNote, problem: str) -> ReviewIssue:
         position=tied_note.timed_note.position,
         message=problem,
         suggested_action=fix,
+        # A tie between two different pitches is a slur or a slip of the pen; no export has it.
+        is_settled=_leads_to_another_pitch(tied_note),
     )
+
+
+def _leads_to_another_pitch(tied_note: _TiedNote) -> bool:
+    next_timed_event = tied_note.next_timed_event
+    return next_timed_event is not None and not isinstance(next_timed_event.event, Rest)
