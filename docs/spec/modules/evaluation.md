@@ -199,7 +199,7 @@ The runner pools the counts for the totals.
 | `part_mapping` | systems with every part on the right staff, of all systems ([part mapping](#part-mapping)) | sums |
 | `flagged_issue_count` | issues raised by the rule checks | sum |
 | `corrected_bar_count` | voices of bars [pre-corrected](rule-checks.md#pre-correction) before the comparison, as in the app | sum |
-| `flag_score` | the [flag score](#flag-score), for all checks and for the note head check alone | pooled counts |
+| `flag_score` | the [flag score](#flag-score), for all checks, for the note head check alone and, where the sheet has part sheets, for the part sheet comparison alone | pooled counts |
 
 In the pitch accuracy a chord counts like a note: an aligned pair of a chord
 with a note or chord is a note pair, and its pitches are equal only if both
@@ -229,6 +229,10 @@ were read (notes, rests and chords), after the singer split.
 - Numbers: read, wrong, flagged, and wrong-and-flagged events; the share of
   wrong events that are flagged, and the share of flags that are false (on a
   right event). "n/a" without wrong or flagged events.
+- A sheet folder may hold part sheets as `parts/*.pdf`, named after their part
+  (`alto.pdf`). Each is read as the app reads one and matched by the app's
+  suggestion (without one it is left out, and the log says so). Its issues count
+  as flags, and are also counted on their own.
 - Where only one voice of a shared staff is written, both singers have its
   events, so a wrong or flagged note there counts twice.
 - Once for the whole review and once for the note head check alone, which is

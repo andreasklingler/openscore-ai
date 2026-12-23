@@ -501,6 +501,11 @@ def _compare_parts(
             right_events=right_pitch_events,
             sources=frozenset({FlagSource.NOTE_HEAD_CHECK}),
         ),
+        part_sheet_check=_flag_counts(
+            read_events=read_events,
+            right_events=right_pitch_events,
+            sources=frozenset({FlagSource.PART_SHEET}),
+        ),
     )
     return PartComparison(
         flag_score=flag_score,

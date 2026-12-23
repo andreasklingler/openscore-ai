@@ -4,7 +4,8 @@
 evaluation/
 ├── <sheet-name>/
 │   ├── sheet.pdf          the scan, as a user would upload it
-│   └── answer.musicxml    the correct transcription, made by hand in MuseScore
+│   ├── answer.musicxml    the correct transcription, made by hand in MuseScore
+│   └── parts/*.pdf        optional part sheets, named after their part, e.g. `alto.pdf`
 └── results/               written by the evaluation run
 ```
 """
@@ -15,6 +16,7 @@ from pathlib import Path
 SHEET_FILE_NAME = "sheet.pdf"
 ANSWER_KEY_FILE_NAME = "answer.musicxml"
 RESULTS_FOLDER_NAME = "results"
+PART_SHEETS_FOLDER_NAME = "parts"
 HIDDEN_NAME_PREFIX = "."
 
 
@@ -39,6 +41,11 @@ class EvaluationSheet:
     def answer_key_path(self) -> Path:
         """The correct transcription."""
         return self.folder / ANSWER_KEY_FILE_NAME
+
+    @property
+    def part_sheet_paths(self) -> tuple[Path, ...]:
+        """The sheet's part sheets in name order; empty without a `parts` folder."""
+        return tuple(sorted((self.folder / PART_SHEETS_FOLDER_NAME).glob("*.pdf")))
 
 
 def find_evaluation_sheets(evaluation_directory: Path) -> tuple[EvaluationSheet, ...]:

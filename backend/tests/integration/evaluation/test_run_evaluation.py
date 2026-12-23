@@ -558,3 +558,34 @@ async def test_a_failed_survey_leaves_the_sheet_compared(
 
     assert run_result.report.compared_sheets[0].survey is None
     assert run_result.report.totals.survey.surveyed_sheet_count == 0
+
+
+@pytest.mark.anyio
+async def test_part_sheets_of_a_sheet_are_read_compared_and_reported_on_their_own(
+    app_settings: AppSettings, tmp_path: Path
+) -> None:
+    evaluation_directory = tmp_path / "evaluation"
+    add_sheet(
+        evaluation_directory=evaluation_directory,
+        name="with-parts",
+        files={
+            "sheet.pdf": pdf_with_ink_pages(page_count=1),
+            "answer.musicxml": ONE_NOTE_ANSWER_KEY,
+        },
+    )
+    parts_folder = evaluation_directory / "with-parts" / "parts"
+    parts_folder.mkdir()
+    (parts_folder / "flute.pdf").write_bytes(pdf_with_another_image())
+    (parts_folder / "broken.pdf").write_bytes(b"not a pdf")
+
+    run_result = await evaluate(
+        app_settings=app_settings,
+        client=ScriptedLlmClient(),
+        evaluation_directory=evaluation_directory,
+    )
+
+    [compared] = run_result.report.compared_sheets
+    assert compared.tokens_used == 2 * SCRIPTED_TOKENS_PER_CALL
+    assert compared.flag_score.part_sheet_check is not None
+    assert compared.flag_score.part_sheet_check.flagged_event_count == 0
+    assert "part sheets alone" in report_table_text(run_result.report)

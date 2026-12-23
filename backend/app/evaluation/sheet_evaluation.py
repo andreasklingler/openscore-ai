@@ -42,6 +42,7 @@ from app.evaluation.answer_key import (
     compared_score_from_answer_key,
 )
 from app.evaluation.evaluation_set import EvaluationSheet
+from app.evaluation.part_sheet_evaluation import PartSheetEvaluator
 from app.evaluation.survey_answer_key import survey_expectation_from_answer_key
 from app.evaluation.survey_evaluation import SurveyedSheet, SurveyEvaluator
 from app.llm.sheet_budget import InMemorySheetBudget
@@ -99,6 +100,10 @@ class ComparedSheet:
     """Voices of bars the app corrects before the review, as it does in a job."""
     survey: SurveyedSheet | None = None
     """The sheet survey compared with the answer key; None if not run or failed."""
+    part_sheet_count: int = 0
+    """Part sheets that were compared with the score."""
+    unused_part_sheet_count: int = 0
+    """Part sheets that could not be read or matched to a part."""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -161,6 +166,9 @@ class SheetEvaluator:
         self._sheet_transcription = sheet_transcription
         self._settings = settings
         self._survey_evaluator = survey_evaluator
+        self._part_sheet_evaluator = PartSheetEvaluator(
+            sheet_transcription=sheet_transcription, settings=settings
+        )
 
     async def evaluate_sheet(self, sheet: EvaluationSheet) -> SheetOutcome:
         """Read the sheet and compare it with its answer key.
@@ -263,6 +271,11 @@ class SheetEvaluator:
                 issues=await self._note_head_issues(score=score, pages=read_sheet.pages),
             ),
         )
+        part_sheets = await self._part_sheet_evaluator.findings(sheet=sheet, score=score)
+        issues_by_source = (
+            *issues_by_source,
+            SourcedIssues(source=FlagSource.PART_SHEET, issues=part_sheets.issues),
+        )
         flagged = flagged_elements(score=score, issues_by_source=issues_by_source)
         pair = compared_scores_per_singer(
             transcribed=compared_score_from_score(score, flagged=flagged), answer_key=answer_key
@@ -285,8 +298,10 @@ class SheetEvaluator:
             part_mapping=part_mapping,
             flagged_issue_count=len(rule_check_issues),
             corrected_bar_count=pre_correction.corrected_voice_count,
-            tokens_used=result.tokens_used,
+            tokens_used=result.tokens_used + part_sheets.tokens_used,
             page_costs=result.page_costs,
+            part_sheet_count=part_sheets.used_sheet_count,
+            unused_part_sheet_count=part_sheets.unused_sheet_count,
         )
 
     async def _rule_check_issues(
