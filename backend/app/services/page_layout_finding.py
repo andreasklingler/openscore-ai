@@ -25,7 +25,11 @@ def find_page_layout(page_image: PageImage) -> PageLayout | None:
         The page is then read without a layout hint.
     """
     try:
-        analyzed_page = analyzed_page_from_png(page_image.png_bytes)
+        # Layout finding is tuned to the usual resolution and finds less on larger pages. Its
+        # boxes are relative to the page, so they fit the full-size image too.
+        analyzed_page = analyzed_page_from_png(
+            page_image.usual_size_png_bytes or page_image.png_bytes
+        )
         return page_layout_from_staves(ink=analyzed_page.ink, staves=analyzed_page.staves)
     # The layout only helps the reading, so no error in the analysis of an unusual page may cost
     # the user the sheet. Only the error type is logged: messages may describe sheet contents.
