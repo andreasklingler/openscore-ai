@@ -215,6 +215,8 @@ def _prompt_version_of_run(settings: AppSettings) -> PromptVersion:
         if settings.transcription_read_marks
         else voiced_prompt_version(reading_choice=None, short_answers=short_answers)
     )
+    if settings.transcription_read_by_system:
+        version = PromptVersion(f"{version}+by-system")
     if settings.transcription_read_lyrics:
         return PromptVersion(f"{version}+{LYRICS_PROMPT_VERSION}")
     return version

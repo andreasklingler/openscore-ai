@@ -11,6 +11,7 @@ from app.domain.jobs.content_hash import ContentHash
 from app.domain.jobs.stored_transcriptions import TranscriptionCacheKey, TranscriptionRecord
 from app.domain.sheet.layout import PageLayout
 from app.domain.sheet.reading_choice import ReadingChoice
+from app.domain.sheet.system_selection import SystemToRead
 from app.llm.call_provenance import LlmCallProvenance
 from app.llm.client import LlmProvider, PromptVersion
 from app.llm.errors import StoredResultMismatchError
@@ -44,6 +45,7 @@ class PageImageWithLayout:
     image_hash: ContentHash
     page_layout: PageLayout | None
     reading_choice: ReadingChoice | None = None
+    only_system: SystemToRead | None = None
 
 
 def multi_staff_cache_key(
@@ -69,7 +71,9 @@ def multi_staff_cache_key(
         schema_version=transcription_schema_version(settings=settings),
         reasoning_effort=reasoning_effort_name(reasoning_effort=settings.reasoning_effort),
         layout_hint_hash=voiced_layout_hint_hash(
-            page_layout=page.page_layout, reading_choice=page.reading_choice
+            page_layout=page.page_layout,
+            reading_choice=page.reading_choice,
+            only_system=page.only_system,
         ),
     )
 

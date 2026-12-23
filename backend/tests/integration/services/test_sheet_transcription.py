@@ -3,11 +3,9 @@ import logging
 from collections.abc import Iterator
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
-from io import BytesIO
 from uuid import UUID
 
 import pytest
-from PIL import Image
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -26,6 +24,7 @@ from app.llm.call_provenance import LlmCallProvenance
 from app.llm.client import LlmProvider, LlmRequest, LlmResponse
 from app.llm.errors import LlmRefusalError, TransientLlmError
 from app.llm.sheet_budget import InMemorySheetBudget
+from app.llm.transcription.output_schema import BoundingBoxOutput
 from app.llm.transcription.settings import TranscriptionSettings
 from app.llm.transcription.stage import StoredTranscription
 from app.llm.transcription.stored_results import (
@@ -52,6 +51,7 @@ from app.services.sheet_transcription import (
     StoredTranscriptionMissingError,
     sheet_readability_of_pages,
 )
+from app.services.system_reading import joined_provenance
 from app.storage.database import create_database_engine, create_session_factory
 from app.storage.stored_transcription_repository import StoredTranscriptionRepository
 from app.storage.tables import StoredTranscriptionRow
@@ -884,9 +884,7 @@ async def test_a_page_read_in_the_short_format_is_stored_as_the_ai_gave_it(
 
 
 def two_system_page() -> SheetPage:
-    """A white page image with two systems of one staff each."""
-    image = BytesIO()
-    Image.new("L", (100, 200), color=255).save(image, format="PNG")
+    """A page with two systems of one staff each."""
     systems = tuple(
         SystemLayout(
             system_number=number,
@@ -896,50 +894,98 @@ def two_system_page() -> SheetPage:
         )
         for number, top in enumerate((0.2, 0.6), start=1)
     )
-    return SheetPage(
-        page_number=1, png_bytes=image.getvalue(), page_layout=PageLayout(systems=systems)
+    return sheet_page(page_number=1, page_layout=PageLayout(systems=systems))
+
+
+def system_response(*tops: float) -> LlmResponse:
+    """One note on each system, numbered from 1, with its measure box starting at each height."""
+    output = validated_voiced(sample_one_note_voiced_page())
+    staff = output.staves[0]
+    staves = tuple(
+        staff.model_copy(
+            update={
+                "system_number": number,
+                "measures": (
+                    staff.measures[0].model_copy(
+                        update={"box": BoundingBoxOutput(x0=0.1, y0=top, x1=0.9, y1=top + 0.1)}
+                    ),
+                ),
+            }
+        )
+        for number, top in enumerate(tops, start=1)
     )
+    answer = output.model_copy(update={"staves": staves})
+    return LlmResponse(output_text=answer.model_dump_json(), usage=SCRIPTED_USAGE)
+
+
+def by_system_request(page: SheetPage) -> SheetTranscriptionRequest:
+    settings = replace(SETTINGS, read_by_system=True)
+    return replace(sheet_request(pages=(page,)), settings=settings)
 
 
 async def test_a_page_read_by_system_is_joined_and_found_again_without_a_call(
     session_factory: sessionmaker[Session],
 ) -> None:
-    client = ScriptedLlmClient()
+    client = ScriptedLlmClient(outcomes=(system_response(0.2), system_response(0.6)))
     service = SheetTranscriptionService(client=client, session_factory=session_factory)
     page = two_system_page()
-    settings = replace(SETTINGS, read_by_system=True)
-    request = replace(sheet_request(pages=(page,)), settings=settings)
 
-    result = await service.transcribe_sheet_pages(request=request)
+    result = await service.transcribe_sheet_pages(request=by_system_request(page))
     stored_pages = service.transcribed_pages_from_stored_results(
         pages=(stored_image_of(page),), settings=SETTINGS
     )
 
-    assert len(client.requests) == 2
-    assert all("System 1: 1 staff" in call.instructions for call in client.requests)
+    assert [call.page_image.data for call in client.requests] == [page.png_bytes] * 2
+    assert "Read only system 1" in client.requests[0].instructions
+    assert "more systems below" in client.requests[1].instructions
     (read_page,) = result.pages
     assert isinstance(read_page, ReadSheetPage)
     assert [staff.system_number for staff in read_page.output.staves] == [1, 2]
     assert stored_pages == result.pages
 
 
-async def test_a_page_is_read_whole_when_a_band_shows_two_systems(
-    session_factory: sessionmaker[Session],
+@pytest.mark.parametrize("second_answer", [system_response(0.2), system_response()])
+async def test_a_page_is_read_whole_when_an_answer_is_not_its_system(
+    session_factory: sessionmaker[Session], second_answer: LlmResponse
 ) -> None:
-    page_output = sample_one_note_voiced_page()
-    output = validated_voiced(page_output)
-    second_staff = output.staves[0].model_copy(update={"system_number": 2})
-    two_systems = output.model_copy(update={"staves": (*output.staves, second_staff)})
-    response = LlmResponse(output_text=two_systems.model_dump_json(), usage=SCRIPTED_USAGE)
-    client = ScriptedLlmClient(then=response)
+    client = ScriptedLlmClient(
+        outcomes=(system_response(0.2), second_answer, system_response(0.2, 0.6))
+    )
     service = SheetTranscriptionService(client=client, session_factory=session_factory)
-    request = sheet_request(pages=(two_system_page(),))
-    request = replace(request, settings=replace(SETTINGS, read_by_system=True))
 
-    result = await service.transcribe_sheet_pages(request=request)
+    result = await service.transcribe_sheet_pages(request=by_system_request(two_system_page()))
 
     assert len(client.requests) == 3
-    assert "System 2" in client.requests[-1].instructions
+    assert "Read only system" not in client.requests[-1].instructions
     (read_page,) = result.pages
     assert isinstance(read_page, ReadSheetPage)
     assert len(read_page.output.staves) == 2
+    (cost,) = result.page_costs
+    assert cost.input_tokens == 3 * SCRIPTED_USAGE.input_tokens
+    assert cost.call_duration_seconds is not None
+
+
+async def test_a_system_that_fails_fails_the_page_and_keeps_the_other_answer(
+    session_factory: sessionmaker[Session],
+) -> None:
+    client = ScriptedLlmClient(
+        outcomes=(LlmRefusalError(message="refused", usage=SCRIPTED_USAGE), system_response(0.6))
+    )
+    service = SheetTranscriptionService(client=client, session_factory=session_factory)
+
+    result = await service.transcribe_sheet_pages(request=by_system_request(two_system_page()))
+
+    assert result.pages == (FailedPage(page_number=1, reason=PageFailureReason.REFUSED),)
+    assert stored_transcription_count(session_factory) == 1
+
+
+def test_calls_made_at_once_sum_their_tokens_and_take_the_longest_time() -> None:
+    first = earlier_result().provenance
+    calls = (
+        replace(first, call_duration_seconds=10.0),
+        replace(first, call_duration_seconds=30.0),
+    )
+
+    joined = joined_provenance(calls)
+
+    assert (joined.input_tokens, joined.call_duration_seconds) == (2 * first.input_tokens, 30.0)
