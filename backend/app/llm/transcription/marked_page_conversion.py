@@ -1,8 +1,8 @@
-"""Turn the AI output with marks (schema 5) into a `MultiStaffPage`.
+"""Turn the AI output with marks (schema 6) into a `MultiStaffPage`.
 
 The notes and rests are converted exactly as for schema 4 (`voiced_page_conversion.py`); this
-module then puts the marks on them. A mark that fits nowhere is dropped, so that one misplaced
-mark never loses a page. Pure, without I/O. See conversion in
+module then puts the marks, tuplets and repeat signs on them. A mark or tuplet that fits nowhere
+is dropped, so that one misplaced mark never loses a page. Pure, without I/O. See conversion in
 docs/spec/modules/transcription.md.
 """
 
@@ -25,6 +25,7 @@ from app.domain.score.directions import (
 from app.domain.score.events import Chord, Event, Note, Rest
 from app.domain.score.measure import FIRST_VOICE_NUMBER, Voice
 from app.domain.score.provenance import FIRST_PAGE_NUMBER
+from app.domain.score.repeats import ALLOWED_ENDING_NUMBERS, RepeatMarks
 from app.domain.score.spanners import SpannerEndKind
 from app.domain.sheet.pages import MultiStaffPage, PageMeasure, PageStaff, SpannerEnd
 from app.domain.validation import InvalidDomainValueError
@@ -39,6 +40,7 @@ from app.llm.transcription.marked_output_schema import (
     MarkedVoiceOutput,
     MarkKind,
     RehearsalMarkOutput,
+    RepeatOutput,
     WordsOutput,
 )
 from app.llm.transcription.page_conversion import (
@@ -46,15 +48,24 @@ from app.llm.transcription.page_conversion import (
     measures_standing_for,
 )
 from app.llm.transcription.staff_output_schema import staff_outputs_by_system
+from app.llm.transcription.tuplet_conversion import events_with_tuplets
 from app.llm.transcription.voiced_output_schema import VoicedPageOutput
 from app.llm.transcription.voiced_page_conversion import multi_staff_page_from_voiced_output
 
 _SLUR_ENDS = frozenset({SpannerEndKind.SLUR_START, SpannerEndKind.SLUR_END})
 """A slur joins notes, so these are dropped on a rest; a hairpin may start or end on one."""
 
-_MARKS_ONLY_IN_SCHEMA_5 = {
+_MARKS_ONLY_IN_SCHEMA_6 = {
     "staves": {
-        "__all__": {"measures": {"__all__": {"directions": True, "voices": {"__all__": {"marks"}}}}}
+        "__all__": {
+            "measures": {
+                "__all__": {
+                    "directions": True,
+                    "repeat": True,
+                    "voices": {"__all__": {"marks", "tuplets"}},
+                }
+            }
+        }
     }
 }
 
@@ -79,7 +90,7 @@ def require_marked_output_converts(output: MarkedPageOutput) -> None:
 
 def voiced_output_of(output: MarkedPageOutput) -> VoicedPageOutput:
     """The same reading without its marks, for what only looks at notes and staves."""
-    return VoicedPageOutput.model_validate(output.model_dump(exclude=_MARKS_ONLY_IN_SCHEMA_5))
+    return VoicedPageOutput.model_validate(output.model_dump(exclude=_MARKS_ONLY_IN_SCHEMA_6))
 
 
 def multi_staff_page_from_marked_output(
@@ -93,7 +104,8 @@ def multi_staff_page_from_marked_output(
 
     Returns:
         The page of `multi_staff_page_from_voiced_output`, with articulations on its notes,
-        directions in its measures and the ends of slurs and hairpins.
+        tuplet ratios on its durations, directions and repeat marks in its measures and the ends
+        of slurs and hairpins.
     """
     page = multi_staff_page_from_voiced_output(
         output=voiced_output_of(output), page_number=page_number
@@ -132,20 +144,34 @@ def _staff_with_marks(
 
 
 def _outputs_standing_for(measure_output: MarkedMeasureOutput) -> list[MarkedMeasureOutput]:
-    """A multi-measure rest's marks stand where the rest starts, so only its first has them."""
-    first_output, *following_outputs = measures_standing_for(measure_output=measure_output)
-    unmarked_outputs = [
-        following.model_copy(
-            update={
-                "directions": (),
-                "voices": tuple(
-                    voice.model_copy(update={"marks": ()}) for voice in following.voices
-                ),
-            }
-        )
-        for following in following_outputs
+    """Spread one read measure over the measures it stands for.
+
+    A multi-measure rest's marks stand where the rest starts, so only its first measure has
+    them. A repeat sign at its right bar line belongs to its last, and an ending covers all.
+    """
+    outputs = measures_standing_for(measure_output=measure_output)
+    return [
+        _output_at_position(output=output, position=position, count=len(outputs))
+        for position, output in enumerate(outputs)
     ]
-    return [first_output, *unmarked_outputs]
+
+
+def _output_at_position(
+    *, output: MarkedMeasureOutput, position: int, count: int
+) -> MarkedMeasureOutput:
+    is_first = position == 0
+    repeat = output.repeat.model_copy(
+        update={
+            "starts_repeat": output.repeat.starts_repeat and is_first,
+            "ends_repeat": output.repeat.ends_repeat and position == count - 1,
+        }
+    )
+    if is_first:
+        return output.model_copy(update={"repeat": repeat})
+    unmarked_voices = tuple(
+        voice.model_copy(update={"marks": (), "tuplets": ()}) for voice in output.voices
+    )
+    return output.model_copy(update={"directions": (), "voices": unmarked_voices, "repeat": repeat})
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -162,11 +188,28 @@ def _measure_with_marks(
         _voice_with_marks(voice=voice, voice_output=outputs_by_number.get(voice.voice_number))
         for voice in measure.voices
     ]
-    return replace(
+    marked_measure = replace(
         measure,
         voices=tuple(marked.voice for marked in marked_voices),
         spanner_ends=tuple(end for marked in marked_voices for end in marked.spanner_ends),
-        directions=_directions_of_measure(directions=measure_output.directions, measure=measure),
+        repeat_marks=_repeat_marks_from_output(measure_output.repeat),
+    )
+    # Directions are placed after the tuplets are on, which change when an event starts.
+    directions = _directions_of_measure(
+        directions=measure_output.directions, measure=marked_measure
+    )
+    return replace(marked_measure, directions=directions)
+
+
+def _repeat_marks_from_output(repeat: RepeatOutput) -> RepeatMarks:
+    """Convert the repeat signs; an ending number that no score has is dropped."""
+    ending_numbers = sorted(
+        {number for number in repeat.ending_numbers if number in ALLOWED_ENDING_NUMBERS}
+    )
+    return RepeatMarks(
+        starts_repeat=repeat.starts_repeat,
+        ends_repeat=repeat.ends_repeat,
+        ending_numbers=tuple(ending_numbers),
     )
 
 
@@ -192,8 +235,9 @@ def _voice_with_marks(*, voice: Voice, voice_output: MarkedVoiceOutput | None) -
                 )
                 spanner_ends.append(spanner_end)
         events.append(_event_with_articulations(event=event, articulations=articulations))
+    tupleted_events = events_with_tuplets(events=tuple(events), tuplets=voice_output.tuplets)
     return _MarkedVoice(
-        voice=replace(voice, events=tuple(events)), spanner_ends=tuple(spanner_ends)
+        voice=replace(voice, events=tupleted_events), spanner_ends=tuple(spanner_ends)
     )
 
 

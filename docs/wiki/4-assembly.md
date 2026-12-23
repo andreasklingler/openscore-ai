@@ -42,6 +42,7 @@ guess is remembered and becomes a review issue.
 ## Lines to parts (step 3)
 
 A shared staff (for example S/A) becomes two parts, or one joint part if the user chose that.
+Two players of one instrument (two horns) stay one joint part unless the user splits them.
 Staves of one instrument (piano, organ) become one part: those the user joined on the confirm
 screen, or else braced staves the survey or a printed label shows to be one instrument.
 
@@ -69,6 +70,8 @@ in B"), or from the key confirmed on the confirm screen
   their staff in the part. Only a reading with marks has them
   ([`multi_staff_page_from_marked_output`](../../backend/app/llm/transcription/marked_page_conversion.py)),
   which the app does not use yet.
+- A repeat sign or ending holds for all parts: one on any staff of a part is kept, and a part
+  that a system leaves out takes over those of the column. Tuplets are on the durations already.
 - Title, composer and date come from the pages. A confirmed choice then replaces all three, empty
   ones included. Without a choice, the survey replaces only the ones it read
   ([`score_from_read_pages`](../../backend/app/services/sheet_arrangement.py)).

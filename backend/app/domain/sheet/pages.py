@@ -12,6 +12,7 @@ from app.domain.score.directions import Direction
 from app.domain.score.element_id import ElementId
 from app.domain.score.measure import MeasureContentsToCheck, Voice, check_measure_contents
 from app.domain.score.provenance import FIRST_PAGE_NUMBER, FIRST_SYSTEM_NUMBER, Provenance
+from app.domain.score.repeats import NO_REPEAT_MARKS, RepeatMarks
 from app.domain.score.signatures import FIRST_STAFF_NUMBER, KeySignature, StaffClef, TimeSignature
 from app.domain.score.spanners import SpannerEndKind
 from app.domain.validation import (
@@ -56,6 +57,7 @@ class PageMeasure:
         voices: The voices of this measure, at least one.
         directions: Dynamics, words, rehearsal marks and clef changes placed in this measure.
         spanner_ends: The ends of slurs and hairpins at its events; assembly pairs them.
+        repeat_marks: The repeat signs and ending bracket of the measure.
         provenance: Where the measure was read and how sure the AI was.
     """
 
@@ -67,6 +69,7 @@ class PageMeasure:
     voices: tuple[Voice, ...]
     directions: tuple[Direction, ...] = ()
     spanner_ends: tuple[SpannerEnd, ...] = ()
+    repeat_marks: RepeatMarks = NO_REPEAT_MARKS
     provenance: Provenance
 
     def __post_init__(self) -> None:

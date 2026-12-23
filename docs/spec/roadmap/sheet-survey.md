@@ -156,10 +156,11 @@ organ on a grand staff).
   "Piano 1", "Piano 2"). The survey is used when its **staff count**
   equals the staves of the sheet's first system.
 - **Since WP60** (v3 is already live): a staff with two performers is split
-  into two parts, named after them; see the
+  into two parts, named after them (from WP118 two players of one instrument
+  stay one part); see the
   [survey module](../modules/survey.md#applied-to-the-score).
 - **After v3** (package 61): without a confirmed choice, the defaults apply
-  through the same path: shared staves split, a brace group as one part
+  through the same path: shared staves of singers split, a brace group as one part
   when its labels and performers name one instrument read on several staves
   (or a label alone names one instrument). The confirm step is pre-filled by
   the same rule.

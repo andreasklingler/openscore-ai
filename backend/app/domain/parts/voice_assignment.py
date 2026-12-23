@@ -1,7 +1,8 @@
 """Decide which parts the score lines become, and which voice of each staff goes where.
 
 A shared staff becomes two parts, or one joint part when the user chooses that. Braced staves
-become one instrument part when a label names the instrument. Part ids follow the score order.
+become one instrument part when a label names an instrument that a single player reads on
+several staves. Part ids follow the score order.
 See part assignment in docs/spec/modules/layout.md. Pure domain code without I/O.
 """
 
@@ -20,7 +21,7 @@ from app.domain.parts.part_labels import LabelSinger
 from app.domain.parts.staff_layout_choice import StaffChoice, StaffLayoutChoice, StaffSharing
 from app.domain.parts.staff_mapping import ScoreLine, StaffMapping
 from app.domain.score.element_id import ElementId, element_id_from_text
-from app.domain.score.instrument import Instrument
+from app.domain.score.instrument import GRAND_STAFF_INSTRUMENTS, Instrument
 from app.domain.score.instrument_names import instrument_from_label, instrument_key_from_label
 from app.domain.score.instrument_transposition import transposition_of_instrument
 from app.domain.score.measure import FIRST_VOICE_NUMBER
@@ -174,7 +175,8 @@ def _keyboard_groups(lines: Sequence[_LineWithChoice]) -> list[_KeyboardGroup]:
         # staff as one part is no such choice: a piano's staves are each one singer's.
         is_free = not any(i in taken_indexes or _is_taken_by_choice(lines[i]) for i in indexes)
         instrument = _instrument_of_lines([lines[index] for index in indexes])
-        if is_free and instrument is not None:
+        # Braced staves of other instruments, such as two pairs of horns, are separate players.
+        if is_free and instrument in GRAND_STAFF_INSTRUMENTS:
             groups.append(_KeyboardGroup(line_indexes=indexes, instrument=instrument))
             taken_indexes.update(indexes)
     return groups
@@ -271,7 +273,8 @@ def _sharing_of(line: _LineWithChoice) -> StaffSharing | None:
     """Return how a line is shared, None for a line of one singer.
 
     The user's choice wins. Else a staff is shared when its label names two singers, or when
-    most of its measures with notes hold two voices; the parts are then split.
+    most of its measures with notes hold two voices; the parts are then split. Two players of
+    an instrument, such as `Hörner 1.2`, stay one part.
     """
     if line.choice is not None and line.choice.sharing is not None:
         return line.choice.sharing
@@ -279,7 +282,9 @@ def _sharing_of(line: _LineWithChoice) -> StaffSharing | None:
         return StaffSharing.SPLIT
     with_notes = sum(staff.measures_with_notes_count for staff in line.line.staves)
     with_two_voices = sum(staff.two_voice_measure_count for staff in line.line.staves)
-    return StaffSharing.SPLIT if with_two_voices * 2 > with_notes else None
+    if with_two_voices * 2 <= with_notes:
+        return None
+    return StaffSharing.SPLIT if _instrument_of_line(line.line) is None else StaffSharing.JOINT
 
 
 def _singers_of(line: ScoreLine) -> tuple[LabelSinger, ...]:

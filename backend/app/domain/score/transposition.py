@@ -62,6 +62,19 @@ class Transposition:
             raise InvalidDomainValueError(message)
 
 
+def fifths_shift(transposition: Transposition) -> int:
+    """How far a transposition moves a key signature along the circle of fifths.
+
+    Positive is towards sharps: a part that is written in C and sounds in B flat shifts by -2.
+    """
+    fifths_per_semitone = 7
+    fifths_per_letter_name = 12
+    return (
+        transposition.semitones * fifths_per_semitone
+        - transposition.diatonic_steps * fifths_per_letter_name
+    )
+
+
 def _usual_semitones(diatonic_steps: int) -> tuple[int, ...]:
     """The semitones an interval of so many letter names has when perfect, major or minor."""
     octaves, steps_above_octave = divmod(abs(diatonic_steps), _STEPS_PER_OCTAVE)

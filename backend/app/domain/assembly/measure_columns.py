@@ -20,6 +20,7 @@ from app.domain.score.provenance import (
     Provenance,
     ProvenanceOrigin,
 )
+from app.domain.score.repeats import NO_REPEAT_MARKS, RepeatMarks
 from app.domain.score.signatures import KeySignature, TimeSignature
 from app.domain.sheet.pages import PageMeasure
 from app.domain.validation import require_at_least
@@ -78,12 +79,14 @@ class RestingMeasure:
         provenance: The place to show, with origin `implied_by_layout`.
         printed_time_signature: The time signature printed in the column on another staff.
         printed_key_signature: The key signature printed in the column on another staff.
+        repeat_marks: The repeat signs of the column, which hold for the resting part too.
     """
 
     element_id: ElementId
     provenance: Provenance
     printed_time_signature: TimeSignature | None = None
     printed_key_signature: KeySignature | None = None
+    repeat_marks: RepeatMarks = NO_REPEAT_MARKS
 
 
 def resting_page_measure(
@@ -117,6 +120,7 @@ def resting_page_measure(
         printed_time_signature=resting_measure.printed_time_signature,
         printed_key_signature=resting_measure.printed_key_signature,
         voices=voices,
+        repeat_marks=resting_measure.repeat_marks,
         provenance=resting_measure.provenance,
     )
 
