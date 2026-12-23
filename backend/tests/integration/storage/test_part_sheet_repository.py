@@ -4,13 +4,13 @@ import pytest
 from sqlalchemy.orm import Session
 
 from app.domain.jobs.job import JobId, JobNotFoundError, JobStateConflictError
-from app.domain.jobs.part_sheet import PartSheetNotFoundError, PartSheetState
+from app.domain.jobs.part_sheet import PartSheetKey, PartSheetNotFoundError, PartSheetState
 from app.domain.score.element_id import ElementId
 from app.domain.score.source_scores import score_as_source
 from app.domain.validation import InvalidDomainValueError
 from app.storage.job_deletion import JobDeletionRepository
 from app.storage.job_repository import JobRepository, NewJob
-from app.storage.part_sheet_repository import NewPartSheet, PartSheetKey, PartSheetRepository
+from app.storage.part_sheet_repository import NewPartSheet, PartSheetRepository
 from app.storage.tables import PartSheetRow
 from tests.sample_scores import score_with_every_field
 
@@ -137,3 +137,13 @@ def test_a_job_cannot_be_deleted_while_a_part_sheet_is_read(session: Session) ->
 
     with pytest.raises(JobStateConflictError, match="part sheet"):
         JobDeletionRepository(session=session).delete_job(job_id)
+
+
+def test_a_part_sheet_cannot_be_removed_while_it_is_read(session: Session) -> None:
+    key = add_sheet(session=session, job_id=new_job_id(session))
+    row = session.get_one(PartSheetRow, (key.job_id, key.source_number))
+    row.state = PartSheetState.READING
+    session.flush()
+
+    with pytest.raises(JobStateConflictError, match="being read"):
+        PartSheetRepository(session=session).delete_part_sheet(key)

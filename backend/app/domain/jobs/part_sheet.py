@@ -92,8 +92,23 @@ class PartSheet:
         )
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class PartSheetKey:
+    """Names one part sheet of one job."""
+
+    job_id: JobId
+    source_number: int
+
+
 class PartSheetNotFoundError(OpenScoreError):
     """The job has no part sheet with the requested source number."""
 
     error_code = ErrorCode.NOT_FOUND
     http_status = HTTPStatus.NOT_FOUND
+
+
+class TooManyPartSheetsError(OpenScoreError):
+    """The job already has as many part sheets as it can have."""
+
+    error_code = ErrorCode.INVALID_UPLOAD
+    http_status = HTTPStatus.UNPROCESSABLE_ENTITY
