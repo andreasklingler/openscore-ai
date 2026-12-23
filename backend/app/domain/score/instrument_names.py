@@ -28,7 +28,16 @@ _NAMES_BY_INSTRUMENT: Mapping[Instrument, tuple[str, ...]] = MappingProxyType(
         Instrument.HORN: ("horn", "hn", "hörner", "hr", "french horn"),
         Instrument.TRUMPET: ("trumpet", "trompete", "trompeten", "trp", "tpt", "trpt", "tromp"),
         Instrument.FLUGELHORN: ("flugelhorn", "flügelhorn", "flh"),
-        Instrument.TROMBONE: ("trombone", "posaune", "posaunen", "pos", "tbn", "trb"),
+        Instrument.TROMBONE: (
+            "trombone",
+            "posaune",
+            "posaunen",
+            "posaun",
+            "pos",
+            "tbn",
+            "trb",
+            "tromb",
+        ),
         Instrument.EUPHONIUM: ("euphonium", "euph"),
         Instrument.TUBA: ("tuba",),
         Instrument.TIMPANI: ("timpani", "pauken", "pauke", "timp", "pk"),
@@ -159,4 +168,4 @@ def _words_of_label(label: str) -> list[str]:
     text = label.lower().replace("\u266d", "b")
     text = _FLAT_KEY.sub(r"\1b", text)
     words = _WORD_SEPARATORS.sub(" ", text).split()
-    return [word for word in words if word not in _PART_NUMBER_WORDS]
+    return [word for word in words if word not in _PART_NUMBER_WORDS and not word.isdigit()]
