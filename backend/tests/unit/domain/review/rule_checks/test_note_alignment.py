@@ -82,3 +82,30 @@ def test_notes_without_a_system_and_padded_notes_are_left_out() -> None:
     lower = replace(SHIFTED, measures=(measure,))
 
     assert _targets(parts=(STRAIGHT, lower), tolerance=TOLERANCE) == []
+
+
+def _with_second_voice(*, part: Part, x0: float, staff_number: int) -> Part:
+    note = _note_at(element_id=f"{part.element_id}-pg1-m1-v2-e1", x0=x0)
+    voice = Voice(voice_number=2, staff_number=staff_number, events=(note,))
+    measure = part.measures[0]
+    return replace(part, measures=(replace(measure, voices=(*measure.voices, voice)),))
+
+
+def test_heads_set_aside_on_one_staff_raise_nothing() -> None:
+    upper = _with_second_voice(part=STRAIGHT, x0=0.125, staff_number=1)
+    lower = _part(part_id="P2", x_positions=(0.1, 0.3, 0.5, 0.7))
+
+    assert _targets(parts=(upper, lower), tolerance=TOLERANCE) == []
+
+
+def test_the_two_staves_of_one_part_are_compared() -> None:
+    keyboard = _with_second_voice(part=STRAIGHT, x0=0.2, staff_number=2)
+
+    assert _targets(parts=(keyboard,), tolerance=TOLERANCE) == ["P1-pg1-m1"]
+
+
+def test_the_parts_of_a_split_staff_count_as_one_staff() -> None:
+    upper = replace(STRAIGHT, shares_staff_with=ElementId("P2"))
+    lower = replace(SHIFTED, shares_staff_with=ElementId("P1"))
+
+    assert _targets(parts=(upper, lower), tolerance=TOLERANCE) == []

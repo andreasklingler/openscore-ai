@@ -1,4 +1,4 @@
-"""Check: notes that sound together in a system are printed under each other.
+"""Check: notes that sound together on the staves of a system are printed under each other.
 
 Where one stands clearly to the side, a note length before it was probably misread. The check
 relies on how precise the AI's boxes are, which is not measured yet (assumption A4), so it is
@@ -13,8 +13,9 @@ from statistics import median
 
 from app.domain.review.issue_id import issue_id_for_element
 from app.domain.review.issues import IssueLevel, ReviewIssue
-from app.domain.review.rule_checks.check_context import CheckContext
-from app.domain.score.events import Note, notes_and_rests_of_event
+from app.domain.review.rule_checks.check_context import CheckContext, PartViews
+from app.domain.score.element_id import ElementId
+from app.domain.score.events import Event, Note, notes_and_rests_of_event
 from app.domain.score.measure import Measure
 from app.domain.score.provenance import ProvenanceOrigin
 from app.domain.score.score_position import MEASURE_START, ScorePosition
@@ -43,10 +44,18 @@ class _Onset:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class _PlacedNote:
-    """Where the note that starts at an onset is printed in one part."""
+class _Staff:
+    """One staff on the page; the two parts of a split shared staff are on the same one."""
 
-    part_index: int
+    part_id: ElementId
+    staff_number: int
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _PlacedNote:
+    """Where the leftmost note head that starts at an onset on a staff is printed."""
+
+    staff: _Staff
     measure: Measure
     x_center: float
 
@@ -54,8 +63,10 @@ class _PlacedNote:
 def check_note_alignment(context: CheckContext) -> tuple[ReviewIssue, ...]:
     """Find, per system, the first measure where notes that start together are not aligned.
 
-    Only notes of different parts are compared, by the middle of their boxes. Only the first
-    such measure of a system is reported: a wrong length shifts everything after it.
+    Each staff counts with its leftmost note head, by the middle of its box: heads of one
+    staff are set aside from each other on purpose. Only the first such measure of a system is
+    reported: a wrong length shifts everything after it. With two staves, which of them is
+    wrong can't be told, and the upper one is named.
 
     Args:
         context: The score, settings and views to check.
@@ -78,44 +89,57 @@ def check_note_alignment(context: CheckContext) -> tuple[ReviewIssue, ...]:
 
 
 def _notes_by_onset(context: CheckContext) -> dict[_Onset, list[_PlacedNote]]:
-    notes_by_onset: defaultdict[_Onset, list[_PlacedNote]] = defaultdict(list)
-    for part_index in range(len(context.part_views)):
-        for onset, placed_note in _placed_notes_of_part(context=context, part_index=part_index):
-            notes_by_onset[onset].append(placed_note)
-    return notes_by_onset
+    """The leftmost note of each staff at each onset, staves in score order."""
+    notes_of_staves: defaultdict[_Onset, dict[_Staff, _PlacedNote]] = defaultdict(dict)
+    for part_views in context.part_views:
+        for onset, placed_note in _placed_notes_of_part(part_views):
+            notes_of_staff = notes_of_staves[onset]
+            leftmost = notes_of_staff.get(placed_note.staff)
+            if leftmost is None or placed_note.x_center < leftmost.x_center:
+                notes_of_staff[placed_note.staff] = placed_note
+    return {onset: list(notes.values()) for onset, notes in notes_of_staves.items()}
 
 
-def _placed_notes_of_part(
-    *, context: CheckContext, part_index: int
-) -> Iterator[tuple[_Onset, _PlacedNote]]:
-    part_views = context.part_views[part_index]
-    measures_by_index = {measure.index: measure for measure in part_views.part.measures}
+def _placed_notes_of_part(part_views: PartViews) -> Iterator[tuple[_Onset, _PlacedNote]]:
+    part = part_views.part
+    staff_part_id = part.element_id
+    if part.shares_staff_with is not None:
+        staff_part_id = min(part.element_id, part.shares_staff_with)
+    measures_by_index = {measure.index: measure for measure in part.measures}
     for voice_line in part_views.voice_lines:
         for voice_in_measure in voice_line.measures:
+            staff = _Staff(part_id=staff_part_id, staff_number=voice_in_measure.staff_number)
             for timed_event in voice_in_measure.events:
-                note = notes_and_rests_of_event(timed_event.event)[0]
-                provenance = note.provenance
-                is_printed_note = isinstance(note, Note) and (
-                    provenance.origin is ProvenanceOrigin.READ
-                )
-                if not is_printed_note or provenance.system_number is None:
-                    continue
-                place = _SystemPlace(
-                    page_number=provenance.page_number, system_number=provenance.system_number
-                )
-                box = provenance.bounding_box
-                yield (
-                    _Onset(
+                for note in _printed_notes(timed_event.event):
+                    provenance = note.provenance
+                    if provenance.system_number is None:
+                        continue
+                    place = _SystemPlace(
+                        page_number=provenance.page_number,
+                        system_number=provenance.system_number,
+                    )
+                    onset = _Onset(
                         place=place,
                         measure_index=voice_in_measure.measure_index,
                         offset=timed_event.position.offset,
-                    ),
-                    _PlacedNote(
-                        part_index=part_index,
-                        measure=measures_by_index[voice_in_measure.measure_index],
-                        x_center=(box.x0 + box.x1) / 2,
-                    ),
-                )
+                    )
+                    box = provenance.bounding_box
+                    yield (
+                        onset,
+                        _PlacedNote(
+                            staff=staff,
+                            measure=measures_by_index[voice_in_measure.measure_index],
+                            x_center=(box.x0 + box.x1) / 2,
+                        ),
+                    )
+
+
+def _printed_notes(event: Event) -> Iterator[Note]:
+    """The notes of the event that were read from the page; rests and padding are not."""
+    for note_or_rest in notes_and_rests_of_event(event):
+        is_read = note_or_rest.provenance.origin is ProvenanceOrigin.READ
+        if isinstance(note_or_rest, Note) and is_read:
+            yield note_or_rest
 
 
 def _outlier(*, placed_notes: list[_PlacedNote], tolerance: float) -> _PlacedNote | None:
@@ -123,7 +147,7 @@ def _outlier(*, placed_notes: list[_PlacedNote], tolerance: float) -> _PlacedNot
 
     Of two that are equally far off, the one higher in the score.
     """
-    if len({placed_note.part_index for placed_note in placed_notes}) <= 1:
+    if len(placed_notes) <= 1:
         return None
     x_centers = [placed_note.x_center for placed_note in placed_notes]
     if max(x_centers) - min(x_centers) <= tolerance:
