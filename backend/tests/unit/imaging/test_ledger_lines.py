@@ -145,7 +145,11 @@ def test_wide_heads_are_not_taken_for_short_lines(
     assert read(note=note) == OutsideNote(position=position)
 
 
-@pytest.mark.parametrize("head_y", [BOTTOM_LINE_Y + 3, TOP_LINE_Y - 3])
+@pytest.mark.parametrize(
+    "head_y",
+    [BOTTOM_LINE_Y + offset for offset in (3, 4, 5, 6)]
+    + [TOP_LINE_Y - offset for offset in (3, 4, 5, 6)],
+)
 def test_head_on_an_outer_line_drawn_slightly_off_is_left_to_the_other_measurement(
     head_y: int,
 ) -> None:

@@ -106,6 +106,9 @@ rule check settings in `ReviewCheckSettings`.
   note that is wrong is a hit, a flagged note that is right is a false flag.
   Each threshold pair is one evaluation run, and the pair with the most hits at
   a false-flag share below one in five is chosen.
+- A short line that sticks out less than a fifth of a space on each side of
+  its head is not seen, and a very flat, wide head can look like a line. Either
+  gives a flag one position off.
 - Half and whole notes are not counted (a hollow head's rim looks like a
   short line); they are measured by distance as before.
 - The counting thresholds come from a handful of notes on one of Andreas's

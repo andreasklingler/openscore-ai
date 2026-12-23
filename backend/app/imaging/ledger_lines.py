@@ -46,6 +46,9 @@ HEAD_MINIMUM_WIDTH_IN_SPACES = 0.45
 HEAD_MINIMUM_HEIGHT_IN_SPACES = 0.35
 """A head shows at least this many head-wide rows."""
 
+USUAL_HEAD_HALF_HEIGHT_IN_SPACES = 0.45
+"""Used to place a head that reaches the outer staff line, whose inner part is not searched."""
+
 STAFF_HEAD_MINIMUM_HEIGHT_IN_SPACES = 0.2
 """This much head-wide ink between or just inside the lines means the head is on the staff."""
 
@@ -251,14 +254,26 @@ def _outside_note_of(*, columns: _RowsBesideStaff, side: Side) -> OutsideNote | 
     shapes = _outside_shapes_of(columns)
     if shapes is None:
         return None
-    head_distance = columns.spaces_from_line(shapes.head.center)
-    if head_distance < HEAD_BEYOND_STAFF_MINIMUM_IN_SPACES:
+    if _distance_from_staff(columns=columns, head=shapes.head) < (
+        HEAD_BEYOND_STAFF_MINIMUM_IN_SPACES
+    ):
         return None
     steps = _steps_beyond_staff(columns=columns, shapes=shapes)
     if steps is None:
         return OutsideNote(position=None)
     position = -steps if side is Side.BELOW else TOP_LINE_POSITION + steps
     return OutsideNote(position=position)
+
+
+def _distance_from_staff(*, columns: _RowsBesideStaff, head: RowBand) -> float:
+    """How far the head's middle lies from the outer line, in spaces.
+
+    A head that reaches the first searched row may go on across the line, which would make the
+    middle of the rows seen lie too far out, so it is placed from its far end instead.
+    """
+    if head.first_row > 0:
+        return columns.spaces_from_line(head.center)
+    return columns.spaces_from_line(head.last_row) - USUAL_HEAD_HALF_HEIGHT_IN_SPACES
 
 
 def _outside_shapes_of(columns: _RowsBesideStaff) -> _Shapes | None:
