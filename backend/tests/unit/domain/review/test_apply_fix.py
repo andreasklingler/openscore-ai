@@ -311,3 +311,13 @@ def test_fix_with_a_stale_second_edit_raises() -> None:
 
     with pytest.raises(StaleEditError):
         apply_suggested_fix(score=score_to_edit(), fix=fix)
+
+
+def test_an_edit_reuses_the_parts_it_does_not_change() -> None:
+    score = score_to_edit()
+
+    edited_score = apply_score_edit(score=score, edit=RemoveTie(element_id=TIED_NOTE_ID))
+
+    edited_part, untouched_part = edited_score.parts
+    assert edited_part is not score.parts[0]
+    assert untouched_part is score.parts[1]

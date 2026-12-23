@@ -2,12 +2,14 @@
 
 Issues are never stored. Every review state runs the rule checks again on the current score
 version (they are pure and fast), adds one page issue per page missing from the score and
-hides the issues that have a decision. Only score versions and decisions are stored.
+hides the issues that have a decision. The answer to a keep is the exception: the score is
+unchanged, so it reuses the issues found before saving. Only score versions and decisions are
+stored.
 """
 
 import logging
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from typing import assert_never
 
@@ -289,16 +291,9 @@ class ReviewService:
         """
         stored_input = await anyio.to_thread.run_sync(self._load_review_input, job_id)
         open_issues = await self._find_open_issues(stored_input)
-        return ReviewState(
-            job_state=stored_input.job.state,
-            score_version=stored_input.current_version.version,
-            score=_automatic_corrections(stored_input).score,
+        return _review_state(
+            stored_input=stored_input,
             open_issues=self._within_case_limit(issues=open_issues, stored_input=stored_input),
-            decided_count=len(stored_input.decisions),
-            missing_page_numbers=stored_input.missing_page_numbers,
-            corrected_element_ids=unconfirmed_corrected_element_ids(
-                score=stored_input.current_version.score, decisions=stored_input.decisions
-            ),
         )
 
     async def find_issues_before_review(self, reading: UnsavedReading) -> CheckedReading:
@@ -348,7 +343,22 @@ class ReviewService:
             issue_decision=issue_decision, issue=issue, score=stored_input.current_version.score
         )
         await anyio.to_thread.run_sync(self._save_decision, decision_to_save)
-        return await self.get_review_state(job_id)
+        if decision_to_save.fixed_score is not None:
+            return await self.get_review_state(job_id)
+        # A keep changes nothing in the score, so checking it again, which takes seconds on a
+        # long score, would only find the same issues without this one.
+        input_after_keep = _with_decision(
+            stored_input=stored_input, decision=decision_to_save.decision
+        )
+        remaining_issues = tuple(
+            open_issue for open_issue in open_issues if open_issue.issue_id != issue.issue_id
+        )
+        return _review_state(
+            stored_input=input_after_keep,
+            open_issues=self._within_case_limit(
+                issues=remaining_issues, stored_input=input_after_keep
+            ),
+        )
 
     def finish_review(self, job_id: JobId) -> JobWithPages:
         """Mark the job `reviewed`; open issues stay as transcribed, like a keep.
@@ -608,6 +618,28 @@ class ReviewService:
                 )
             ReviewDecisionRepository(session=session).save_decision(decision)
             session.commit()
+
+
+def _with_decision(
+    *, stored_input: _StoredReviewInput, decision: RecordedDecision
+) -> _StoredReviewInput:
+    return replace(stored_input, decisions=(*stored_input.decisions, decision))
+
+
+def _review_state(
+    *, stored_input: _StoredReviewInput, open_issues: tuple[ReviewIssue, ...]
+) -> ReviewState:
+    return ReviewState(
+        job_state=stored_input.job.state,
+        score_version=stored_input.current_version.version,
+        score=_automatic_corrections(stored_input).score,
+        open_issues=open_issues,
+        decided_count=len(stored_input.decisions),
+        missing_page_numbers=stored_input.missing_page_numbers,
+        corrected_element_ids=unconfirmed_corrected_element_ids(
+            score=stored_input.current_version.score, decisions=stored_input.decisions
+        ),
+    )
 
 
 def _build_decision_to_save(

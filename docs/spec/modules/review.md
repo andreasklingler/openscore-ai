@@ -174,10 +174,11 @@ sequenceDiagram
         Service->>Domain: apply_suggested_fix
         Domain-->>Service: new Score
         Service->>Storage: save new version and decision
+        Service->>Domain: run checks again
     else keep
         Service->>Storage: save decision only
+        Note over Service: the score is unchanged: reuse the issues found
     end
-    Service->>Domain: run checks again
     Service->>Service: add page issues, hide decided, sort
     Service-->>Screen: ReviewStateResponse
 ```

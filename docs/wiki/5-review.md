@@ -98,6 +98,8 @@ flowchart TD
 3. An accept applies the [edits](../../backend/app/domain/review/edits.py) with
    [`apply_suggested_fix`](../../backend/app/domain/review/apply_fix.py), giving a new immutable
    `Score`. Decision and new version are saved in one transaction.
+4. After an accept the new version is checked. A keep changes nothing in the score, so the
+   answer is the issues of step 2 without the kept one.
 
 **Finish** ([`ReviewService.finish_review`](../../backend/app/services/review_service.py))
 moves the job to `reviewed`. Open issues leave the score as it is, so automatic bar corrections stay applied. There is no way back.

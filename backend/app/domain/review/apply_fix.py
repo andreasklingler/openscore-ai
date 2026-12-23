@@ -378,26 +378,30 @@ def _part_without_event(*, part: Part, element_id: ElementId) -> Part:
     new_measures = tuple(
         _measure_without_event(measure=measure, element_id=element_id) for measure in part.measures
     )
-    return part_with_measures(part=part, measures=new_measures)
+    return _part_with_new_measures(part=part, measures=new_measures)
 
 
 def _measure_without_event(*, measure: Measure, element_id: ElementId) -> Measure:
     new_voices = tuple(
-        replace(
-            voice,
-            events=tuple(
-                event
-                for event in voice.events
-                if element_id
-                not in [element.element_id for element in notes_and_rests_of_event(event)]
-            ),
-        )
-        for voice in measure.voices
+        _voice_without_event(voice=voice, element_id=element_id) for voice in measure.voices
     )
-    return replace(measure, voices=new_voices)
+    return _measure_with_voices(measure=measure, voices=new_voices)
+
+
+def _voice_without_event(*, voice: Voice, element_id: ElementId) -> Voice:
+    remaining_events = tuple(
+        event
+        for event in voice.events
+        if element_id not in [element.element_id for element in notes_and_rests_of_event(event)]
+    )
+    if len(remaining_events) == len(voice.events):
+        return voice
+    return replace(voice, events=remaining_events)
 
 
 # Step 3: rebuild the score with the changed element. Ids are unique, so at most one matches.
+# Parts, measures and voices without a change are reused: rebuilding them all makes each edit
+# of a long score slow.
 
 
 def _score_with_element_replaced(*, score: Score, new_element: Note | Rest) -> Score:
@@ -412,7 +416,7 @@ def _part_with_element_replaced(*, part: Part, new_element: Note | Rest) -> Part
         _measure_with_element_replaced(measure=measure, new_element=new_element)
         for measure in part.measures
     )
-    return replace(part, measures=new_measures)
+    return _part_with_new_measures(part=part, measures=new_measures)
 
 
 def _measure_with_element_replaced(*, measure: Measure, new_element: Note | Rest) -> Measure:
@@ -420,13 +424,15 @@ def _measure_with_element_replaced(*, measure: Measure, new_element: Note | Rest
         _voice_with_element_replaced(voice=voice, new_element=new_element)
         for voice in measure.voices
     )
-    return replace(measure, voices=new_voices)
+    return _measure_with_voices(measure=measure, voices=new_voices)
 
 
 def _voice_with_element_replaced(*, voice: Voice, new_element: Note | Rest) -> Voice:
     new_events = tuple(
         _event_with_element_replaced(event=event, new_element=new_element) for event in voice.events
     )
+    if all(new is old for new, old in zip(new_events, voice.events, strict=True)):
+        return voice
     new_events_as_read = None
     if voice.events_as_read is not None:
         # The change holds also after the automatic correction of the bar is undone.
@@ -517,4 +523,18 @@ def _part_with_measure_replaced(*, part: Part, new_measure: Measure) -> Part:
         new_measure if measure.element_id == new_measure.element_id else measure
         for measure in part.measures
     )
-    return part_with_measures(part=part, measures=new_measures)
+    return _part_with_new_measures(part=part, measures=new_measures)
+
+
+def _part_with_new_measures(*, part: Part, measures: tuple[Measure, ...]) -> Part:
+    """The part with these measures, or the part itself if each of them is the old one."""
+    if all(new is old for new, old in zip(measures, part.measures, strict=True)):
+        return part
+    return part_with_measures(part=part, measures=measures)
+
+
+def _measure_with_voices(*, measure: Measure, voices: tuple[Voice, ...]) -> Measure:
+    """The measure with these voices, or the measure itself if each of them is the old one."""
+    if all(new is old for new, old in zip(voices, measure.voices, strict=True)):
+        return measure
+    return replace(measure, voices=voices)

@@ -452,3 +452,28 @@ def test_score_without_title_composer_and_date_has_no_credits(date_text: str | N
 
     assert b"<credit" not in musicxml
     assert b"<miscellaneous" not in musicxml
+
+
+def test_a_note_across_the_bar_line_of_an_overfull_bar_stays_in_its_bar() -> None:
+    # Five beats in 4/4: the last half note starts on the fourth beat.
+    overfull_measure = measure_of(
+        index=0,
+        events=(
+            note_of(element_id="P1-pg1-m1-v1-e1", pitch=C4, duration=HALF),
+            note_of(element_id="P1-pg1-m1-v1-e2", pitch=D4),
+            note_of(element_id="P1-pg1-m1-v1-e3", pitch=E4, duration=HALF),
+        ),
+    )
+    next_measure = measure_of(
+        index=1, events=(note_of(element_id="P1-pg1-m2-v1-e1", pitch=F4, duration=WHOLE),)
+    )
+
+    musicxml = musicxml_from_score(score_of((overfull_measure, next_measure)))
+
+    first_bar, second_bar = ElementTree.fromstring(musicxml).iter("measure")  # noqa: S314 - ours
+    assert [note.get("id") for note in first_bar.iter("note")] == [
+        "P1-pg1-m1-v1-e1",
+        "P1-pg1-m1-v1-e2",
+        "P1-pg1-m1-v1-e3",
+    ]
+    assert [note.get("id") for note in second_bar.iter("note")] == ["P1-pg1-m2-v1-e1"]
