@@ -35,7 +35,6 @@ from app.domain.jobs.score_versions import (
 from app.domain.part_sheets.review_layer import (
     ConfirmedPartSheet,
     PartSheetComparisonLayer,
-    score_with_sheet_words,
 )
 from app.domain.parts.part_assignment import PartAssignment, StaffPosition, SurveyNotice
 from app.domain.review.ai_solving.applying import resolved_issues
@@ -67,12 +66,12 @@ from app.domain.review.rule_checks.settings import RuleCheckSettings
 from app.domain.score.element_id import ElementId
 from app.domain.score.score import Score
 from app.domain.sheet.layout import PageLayout
-from app.exporters.music21_export import musicxml_from_score
 from app.imaging.note_head_check import NoteHeadCheckSettings, NoteHeadPositionLayer
 from app.imaging.page_analysis import AnalyzedPage
 from app.imaging.page_pixels import UnreadablePageImageError
 from app.services.confirmed_part_sheets import load_confirmed_part_sheets
 from app.services.job_service import JobWithPages
+from app.services.musicxml_cache import MusicXmlCache, MusicXmlInputs, accepted_decisions_of
 from app.services.page_analysis_cache import PageAnalysisCache
 from app.services.review_check_cache import CheckInputs, CheckResult, ReviewCheckCache
 from app.storage.ai_resolution_repository import AiResolutionRepository
@@ -285,6 +284,8 @@ class ReviewService:
         self._check_settings = check_settings
         self._page_analysis_cache = PageAnalysisCache(file_store=file_store)
         self._check_cache = ReviewCheckCache()
+        self.musicxml_cache = MusicXmlCache()
+        """The files shown on the review screen; the download shares them."""
 
     async def get_review_state(self, job_id: JobId) -> ReviewState:
         """Check the current score version and return its open issues in review order.
@@ -446,11 +447,13 @@ class ReviewService:
             part_sheets = load_confirmed_part_sheets(session=session, job_id=job_id)
             decisions = ReviewDecisionRepository(session=session).list_decisions(job_id)
             resolutions = AiResolutionRepository(session=session).list_resolutions(job_id)
-        corrected_score = apply_automatic_corrections(
-            score=saved_version.score, decisions=decisions, resolutions=resolutions
-        ).score
-        score = score_with_sheet_words(score=corrected_score, sheets=part_sheets)
-        return musicxml_from_score(score)
+        inputs = MusicXmlInputs(
+            score=saved_version.score,
+            accepted_decisions=accepted_decisions_of(decisions),
+            resolutions=resolutions,
+            part_sheets=part_sheets,
+        )
+        return self.musicxml_cache.musicxml_of(job_id=job_id, inputs=inputs)
 
     async def _kept_or_new_check(self, stored_input: _StoredReviewInput) -> CheckResult:
         """The job's kept check if nothing it reads changed, else a new one, which is kept."""
@@ -676,9 +679,7 @@ def _with_decision(
 def _check_inputs(stored_input: _StoredReviewInput) -> CheckInputs:
     return CheckInputs(
         score=stored_input.current_version.score,
-        accepted_decisions=tuple(
-            decision for decision in stored_input.decisions if decision.kind is DecisionKind.ACCEPT
-        ),
+        accepted_decisions=accepted_decisions_of(stored_input.decisions),
         missing_page_numbers=stored_input.missing_page_numbers,
         page_image_hashes=stored_input.page_image_hashes,
         page_layouts=stored_input.page_layouts,

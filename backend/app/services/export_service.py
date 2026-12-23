@@ -10,19 +10,21 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.domain.jobs.export_files import ExportFormat, export_file_name
 from app.domain.jobs.job import JobId, JobState, require_job_state_in
-from app.domain.part_sheets.review_layer import score_with_sheet_words
-from app.domain.review.automatic_corrections import apply_automatic_corrections
 from app.domain.review.pre_correction import unconfirmed_corrected_element_ids
 from app.domain.score.element_id import ElementId
-from app.domain.score.score import Score
 from app.exporters.midi_settings import MidiSettings
 from app.exporters.music21_export import (
     midi_from_score,
     musicxml_for_engraving_from_score,
-    musicxml_from_score,
 )
 from app.exporters.pdf_export import pdf_from_musicxml
 from app.services.confirmed_part_sheets import load_confirmed_part_sheets
+from app.services.musicxml_cache import (
+    MusicXmlCache,
+    MusicXmlInputs,
+    accepted_decisions_of,
+    corrected_score_with_words,
+)
 from app.storage.ai_resolution_repository import AiResolutionRepository
 from app.storage.job_repository import JobRepository
 from app.storage.review_decision_repository import ReviewDecisionRepository
@@ -54,8 +56,9 @@ class ExportedFile:
 class _ExportSource:
     """What an export is made from, as loaded from the database."""
 
+    job_id: JobId
     upload_file_name: str
-    score: Score
+    musicxml_inputs: MusicXmlInputs
     marked_element_ids: frozenset[ElementId]
 
 
@@ -63,9 +66,17 @@ class ExportService:
     """Makes the files a job can be downloaded as."""
 
     def __init__(
-        self, *, session_factory: sessionmaker[Session], midi_settings: MidiSettings
+        self,
+        *,
+        session_factory: sessionmaker[Session],
+        midi_settings: MidiSettings,
+        musicxml_cache: MusicXmlCache | None = None,
     ) -> None:
-        """Use `session_factory` for the database and `midi_settings` for tempo and sound."""
+        """Use `session_factory` for the database and `midi_settings` for tempo and sound.
+
+        Pass the review's `musicxml_cache`, so a file it has shown is not written again.
+        """
+        self._musicxml_cache = MusicXmlCache() if musicxml_cache is None else musicxml_cache
         self._session_factory = session_factory
         self._midi_settings = midi_settings
 
@@ -92,12 +103,15 @@ class ExportService:
             decisions = ReviewDecisionRepository(session=session).list_decisions(job_id)
             part_sheets = load_confirmed_part_sheets(session=session, job_id=job_id)
             resolutions = AiResolutionRepository(session=session).list_resolutions(job_id)
-        corrected_score = apply_automatic_corrections(
-            score=last_version.score, decisions=decisions, resolutions=resolutions
-        ).score
         return _ExportSource(
+            job_id=job_id,
             upload_file_name=job.upload_file_name,
-            score=score_with_sheet_words(score=corrected_score, sheets=part_sheets),
+            musicxml_inputs=MusicXmlInputs(
+                score=last_version.score,
+                accepted_decisions=accepted_decisions_of(decisions),
+                resolutions=resolutions,
+                part_sheets=part_sheets,
+            ),
             marked_element_ids=unconfirmed_corrected_element_ids(
                 score=last_version.score, decisions=decisions
             ),
@@ -105,15 +119,18 @@ class ExportService:
 
     def _file_content(self, *, export_source: _ExportSource, export_format: ExportFormat) -> bytes:
         """Write the score in `export_format`; only the PDF marks corrected bars."""
-        score = export_source.score
         match export_format:
             case ExportFormat.MUSICXML:
-                return musicxml_from_score(score)
+                return self._musicxml_cache.musicxml_of(
+                    job_id=export_source.job_id, inputs=export_source.musicxml_inputs
+                )
             case ExportFormat.MIDI:
+                score = corrected_score_with_words(export_source.musicxml_inputs)
                 return midi_from_score(score=score, settings=self._midi_settings)
             case ExportFormat.PDF:
                 engraving_musicxml = musicxml_for_engraving_from_score(
-                    score, marked_element_ids=export_source.marked_element_ids
+                    corrected_score_with_words(export_source.musicxml_inputs),
+                    marked_element_ids=export_source.marked_element_ids,
                 )
                 return pdf_from_musicxml(engraving_musicxml)
             case _:

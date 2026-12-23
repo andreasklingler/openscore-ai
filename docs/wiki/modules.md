@@ -429,6 +429,7 @@ Use cases: orchestrate domain logic, storage and other adapters.
 | [job_survey.py](../../backend/app/services/job_survey.py) | Load what is known about a job's sheet before its pages: its survey and reading choice. |
 | [job_transcription_progress.py](../../backend/app/services/job_transcription_progress.py) | Where the worker keeps a job's reading progress: the token count and the page statuses. |
 | [page_analysis_cache.py](../../backend/app/services/page_analysis_cache.py) | Keeps analyzed page images in memory, so a review state does not scan every page again. |
+| [musicxml_cache.py](../../backend/app/services/musicxml_cache.py) | Keeps each job's last MusicXML in memory, shared by the review screen and the download. |
 | [page_layout_finding.py](../../backend/app/services/page_layout_finding.py) | Finds the layout of a prepared page image, so the page can be read with a layout hint. |
 | [page_preparation.py](../../backend/app/services/page_preparation.py) | Page preparation: turn an uploaded PDF into one grayscale page image per page. |
 | [ai_solving.py](../../backend/app/services/ai_solving.py) | Let the AI settle the doubts of a new reading before the user reviews it. |

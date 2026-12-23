@@ -104,6 +104,7 @@ def create_services(*, settings: AppSettings) -> AppServices:
     export_service = ExportService(
         session_factory=session_factory,
         midi_settings=midi_settings_from_app_settings(settings),
+        musicxml_cache=review_service.musicxml_cache,
     )
     return AppServices(
         job_service=job_service,
