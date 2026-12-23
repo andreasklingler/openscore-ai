@@ -53,6 +53,24 @@ def part_and_voice_of_issue(*, issue: ReviewIssue, score: Score) -> str | None:
     return f"{target.part.name} {voice_text}"
 
 
+def part_name_of_issue(*, issue: ReviewIssue, score: Score) -> str | None:
+    """Return the name of the part the issue is about.
+
+    Args:
+        issue: The issue, found on `score`.
+        score: The score the issue was found on.
+
+    Returns:
+        The part's name; `None` for a page or score issue and in a score of one part.
+    """
+    if issue.target_id is None or len(score.parts) == 1:
+        return None
+    target = _find_target(issue=issue, target_id=issue.target_id, score=score)
+    if target is None:
+        return None
+    return target.part.name
+
+
 def _find_target(*, issue: ReviewIssue, target_id: ElementId, score: Score) -> _Target | None:
     """Find a measure, note or rest by its id."""
     duration_target = duration_issue_target(issue.issue_id)

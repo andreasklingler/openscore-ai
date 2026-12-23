@@ -73,16 +73,18 @@ time, in this order:
 
 1. A queued page retry ([page 5](5-review.md#page-retry)), because the user is waiting.
 2. A job whose parts the user just confirmed: read it.
-3. A waiting part sheet: read it with [`PartSheetReader`](../../backend/app/services/part_sheet_reading.py).
+3. A waiting part sheet of a job that has its score: read it with [`PartSheetReader`](../../backend/app/services/part_sheet_reading.py).
 4. The oldest uploaded job: prepare, survey, then read or wait.
 
 Claiming is a database update in
-[`JobRepository`](../../backend/app/storage/job_repository.py), so a job is claimed once.
+[`JobRepository`](../../backend/app/storage/job_repository.py) (part sheets:
+[`PartSheetRepository`](../../backend/app/storage/part_sheet_repository.py)), so work is claimed once.
 
 **Errors.** An unreadable PDF fails the job with `pdf_unreadable`; any other unexpected error
 with `internal_error`. Only the error type is logged, never the message, because it could
 contain sheet contents.
 
 **Crashes.** At start, [`JobWorker.recover_interrupted_jobs`](../../backend/app/services/worker.py)
-puts half-done jobs back to `uploaded` and half-done retries back into the queue. After two
+puts half-done jobs back to `uploaded`, half-done retries back into the queue and half-read part
+sheets back to `uploaded`. After two
 recoveries the job or page fails instead. What the AI answered before the crash is stored and not paid again.

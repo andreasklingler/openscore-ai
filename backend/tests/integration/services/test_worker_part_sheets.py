@@ -183,6 +183,15 @@ def test_a_sheet_waits_until_its_job_has_a_score(
     assert not worker.run_next_part_sheet()
 
 
+@pytest.mark.parametrize("job_state", [JobState.RETRYING_PAGE, JobState.REVIEWED])
+def test_a_sheet_of_a_job_with_a_score_is_read(
+    worker: JobWorker, stored: Stored, job_state: JobState
+) -> None:
+    add_part_sheet(stored=stored, pdf_bytes=pdf_with_ink_pages(page_count=1), job_state=job_state)
+
+    assert worker.run_next_part_sheet()
+
+
 def test_a_sheet_of_a_failed_job_is_not_read(worker: JobWorker, stored: Stored) -> None:
     key = add_part_sheet(stored=stored, pdf_bytes=pdf_with_ink_pages(page_count=1))
     with stored.session_factory() as session:
@@ -202,8 +211,10 @@ def test_a_sheet_with_an_unreadable_page_keeps_the_pages_that_were_read(
 
     worker.run_next_part_sheet()
 
-    part_sheet = load_part_sheet(session_factory=stored.session_factory, key=key)
-    assert part_sheet.state is PartSheetState.READ
+    with stored.session_factory() as session:
+        score = PartSheetRepository(session=session).get_read_score(key)
+    assert score is not None
+    assert [measure.provenance.page_number for measure in score.parts[0].measures] == [2]
 
 
 def test_an_unexpected_error_fails_the_sheet_and_leaves_the_job(
