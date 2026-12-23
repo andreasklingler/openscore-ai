@@ -40,7 +40,7 @@ from app.llm.transcription.settings import (
     transcription_settings_from_app_settings,
 )
 from app.services.job_survey import load_sheet_knowledge
-from app.services.job_transcription_progress import ModelTokenLimit, PageRetryTokenBudget
+from app.services.job_transcription_progress import ModelTokenLimit, OwnLimitTokenBudget
 from app.services.sheet_arrangement import (
     ReadSheetPage,
     score_from_read_pages,
@@ -255,7 +255,7 @@ class PageRetryRunner:
         sheet_page = load_sheet_page(
             page=claimed_page, page_layout=page_layout, file_store=self._file_store
         )
-        budget = PageRetryTokenBudget(
+        budget = OwnLimitTokenBudget(
             job_id=claimed_page.job_id,
             session_factory=self._session_factory,
             model_limit=ModelTokenLimit(

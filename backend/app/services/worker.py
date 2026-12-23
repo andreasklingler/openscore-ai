@@ -130,7 +130,7 @@ class JobWorker:
         )
 
     def recover_interrupted_jobs(self) -> None:
-        """Restart the jobs and page retries a crash interrupted, up to the recovery limits.
+        """Restart jobs, page retries and part sheets a crash interrupted, up to the limits.
 
         Call once at start, before any job is claimed. Work that was recovered too often fails
         instead (docs/spec/modules/jobs-and-storage.md#worker): a job with `internal_error`, a
@@ -192,8 +192,22 @@ class JobWorker:
     def _recover_interrupted_part_sheets(self) -> None:
         """Queue interrupted part sheets again, or fail those at the recovery limit."""
         with self._session_factory() as session:
-            PartSheetRepository(session=session).recover_interrupted()
+            recovery = PartSheetRepository(session=session).recover_interrupted()
             session.commit()
+        for sheet in recovery.requeued:
+            logger.warning(
+                "Job %s part sheet %d was interrupted; it is read again (recovery %d)",
+                sheet.job_id,
+                sheet.source_number,
+                sheet.recovery_count,
+            )
+        for sheet in recovery.failed:
+            logger.error(
+                "Job %s part sheet %d failed: interrupted again after %d recoveries",
+                sheet.job_id,
+                sheet.source_number,
+                sheet.recovery_count,
+            )
 
     def run_until_stopped(self, *, stop_event: threading.Event) -> None:
         """Run work until `stop_event` is set, waiting the poll interval whenever idle."""
@@ -208,8 +222,8 @@ class JobWorker:
 
         Page retries go first: the user waits for them on the review screen, and one retry
         reads a single page. Confirmed jobs go before new ones, because the user just asked
-        for them, and so are part sheets, which belong to a job under review. Return whether there
-        was anything to run.
+        for them. Part sheets come before new jobs too: they belong to a job under review.
+        Return whether there was anything to run.
         """
         if self.run_next_page_retry():
             return True

@@ -30,6 +30,8 @@ from app.storage.stored_score import stored_score_from_json
 from app.storage.stored_score_conversion import score_from_stored_score, stored_score_from_score
 from app.storage.tables import JobRow, PartSheetPageRow, PartSheetRow
 
+JOB_STATES_WITH_A_SCORE = (JobState.READY_FOR_REVIEW, JobState.RETRYING_PAGE, JobState.REVIEWED)
+
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class NewPartSheet:
@@ -42,6 +44,14 @@ class NewPartSheet:
     def __post_init__(self) -> None:
         """Check the PDF hash, so no invalid part sheet reaches the database."""
         require_sha256_hex(field_name="pdf_sha256", value=self.pdf_sha256)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class PartSheetRecovery:
+    """What crash recovery did with the interrupted part sheets."""
+
+    requeued: tuple[PartSheet, ...]
+    failed: tuple[PartSheet, ...]
 
 
 class PartSheetRepository:
@@ -90,15 +100,20 @@ class PartSheetRepository:
         return _part_sheet_from_row(self._load_row(key))
 
     def claim_oldest_uploaded(self) -> PartSheet | None:
-        """Move the oldest uploaded part sheet of a job that did not fail to `reading`.
+        """Move the oldest uploaded part sheet of a job that has its score to `reading`.
 
-        One conditional `UPDATE`, so a sheet removed meanwhile is not claimed. Returns None if
+        A sheet waits until its job was read: its tokens count on the job, and the score must
+        not find its budget used up by part sheets. One conditional `UPDATE`, so a sheet removed
+        meanwhile is not claimed. Returns None if
         no sheet waits.
         """
         query = (
             select(PartSheetRow.job_id, PartSheetRow.source_number)
             .join(JobRow, JobRow.id == PartSheetRow.job_id)
-            .where(PartSheetRow.state == PartSheetState.UPLOADED, JobRow.state != JobState.FAILED)
+            .where(
+                PartSheetRow.state == PartSheetState.UPLOADED,
+                JobRow.state.in_(JOB_STATES_WITH_A_SCORE),
+            )
             .order_by(PartSheetRow.created_at, PartSheetRow.job_id, PartSheetRow.source_number)
             .limit(1)
         )
@@ -129,7 +144,7 @@ class PartSheetRepository:
         self._session.flush()
         return _part_sheet_from_row(row)
 
-    def recover_interrupted(self) -> None:
+    def recover_interrupted(self) -> PartSheetRecovery:
         """Queue again every sheet a crash left in `reading`, up to the recovery limit.
 
         A sheet at the limit fails with `internal_error`, so one that keeps crashing the worker
@@ -145,7 +160,7 @@ class PartSheetRepository:
                 updated_at=self._clock(),
             )
         )
-        self._session.execute(fail_statement)
+        failed = self._session.scalars(fail_statement.returning(PartSheetRow)).all()
         requeue_statement = (
             update(PartSheetRow)
             .where(interrupted)
@@ -155,7 +170,11 @@ class PartSheetRepository:
                 updated_at=self._clock(),
             )
         )
-        self._session.execute(requeue_statement)
+        requeued = self._session.scalars(requeue_statement.returning(PartSheetRow)).all()
+        return PartSheetRecovery(
+            requeued=tuple(_part_sheet_from_row(row) for row in requeued),
+            failed=tuple(_part_sheet_from_row(row) for row in failed),
+        )
 
     def lock(self, key: PartSheetKey) -> None:
         """Take the database write lock, so files saved next cannot be removed as unused."""

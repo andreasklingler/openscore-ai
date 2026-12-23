@@ -8,6 +8,7 @@ part sheet never changes the job: whatever goes wrong fails only the sheet.
 import asyncio
 import logging
 from dataclasses import dataclass
+from typing import assert_never
 
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -18,7 +19,7 @@ from app.domain.jobs.part_sheet import PartSheet, PartSheetKey
 from app.domain.jobs.uploads import PdfUnreadableError
 from app.domain.score.source_scores import score_as_source
 from app.llm.transcription.settings import transcription_settings_from_app_settings
-from app.services.job_transcription_progress import ModelTokenLimit, PageRetryTokenBudget
+from app.services.job_transcription_progress import ModelTokenLimit, OwnLimitTokenBudget
 from app.services.page_layout_finding import find_page_layout
 from app.services.page_preparation import page_images_from_pdf
 from app.services.sheet_arrangement import (
@@ -31,6 +32,7 @@ from app.services.sheet_transcription import (
     SheetPage,
     SheetReadability,
     SheetTranscriptionRequest,
+    SheetTranscriptionResult,
     SheetTranscriptionService,
     sheet_readability_of_pages,
 )
@@ -100,7 +102,7 @@ class PartSheetReader:
             pages=pages,
             settings=transcription_settings_from_app_settings(settings=self._settings),
             # Each sheet gets the limit of a whole sheet of its own and counts on the job.
-            budget=PageRetryTokenBudget(
+            budget=OwnLimitTokenBudget(
                 job_id=key.job_id,
                 session_factory=self._session_factory,
                 model_limit=ModelTokenLimit(
@@ -113,9 +115,17 @@ class PartSheetReader:
         reading = self._sheet_transcription.transcribe_whole_sheet(request=request)
         result = self._event_loop_runner.run(reading)
         readability = sheet_readability_of_pages(converted_pages(result.pages))
-        if readability is not SheetReadability.READABLE:
-            self._fail(key=key, failure_reason=JobFailureReason(readability.value))
-            return
+        match readability:
+            case SheetReadability.READABLE:
+                self._save_read_score(key=key, result=result)
+            case SheetReadability.ALL_PAGES_FAILED:
+                self._fail(key=key, failure_reason=JobFailureReason.ALL_PAGES_FAILED)
+            case SheetReadability.NO_MUSIC_FOUND:
+                self._fail(key=key, failure_reason=JobFailureReason.NO_MUSIC_FOUND)
+            case _:
+                assert_never(readability)
+
+    def _save_read_score(self, *, key: PartSheetKey, result: SheetTranscriptionResult) -> None:
         knowledge = SheetKnowledge()
         part_assignment = part_assignment_for_pages(result.pages, knowledge=knowledge)
         score = score_from_read_pages(

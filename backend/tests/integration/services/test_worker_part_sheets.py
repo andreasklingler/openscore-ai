@@ -6,8 +6,10 @@ import pytest
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import AppSettings
-from app.domain.jobs.job import JobFailureReason, JobId
+from app.domain.jobs.job import JobFailureReason, JobId, JobState
 from app.domain.jobs.part_sheet import PartSheet, PartSheetKey, PartSheetState
+from app.llm.errors import LlmRefusalError
+from app.services import part_sheet_reading
 from app.services.worker import JobWorker, WorkerDependencies
 from app.storage.database import create_database_engine, create_session_factory
 from app.storage.file_store import FileStore
@@ -16,6 +18,7 @@ from app.storage.part_sheet_repository import NewPartSheet, PartSheetRepository
 from tests.sample_pdfs import pdf_with_ink_pages
 from tests.scripted_llm_client import (
     SCRIPTED_TOKENS_PER_CALL,
+    SCRIPTED_USAGE,
     ScriptedLlmClient,
     empty_page_response,
 )
@@ -60,7 +63,9 @@ def worker(
     return JobWorker(dependencies=dependencies)
 
 
-def add_part_sheet(*, stored: Stored, pdf_bytes: bytes) -> PartSheetKey:
+def add_part_sheet(
+    *, stored: Stored, pdf_bytes: bytes, job_state: JobState = JobState.READY_FOR_REVIEW
+) -> PartSheetKey:
     pdf_hash = FileStore(data_directory=stored.app_settings.data_directory).save_pdf(
         pdf_bytes=pdf_bytes
     )
@@ -68,6 +73,7 @@ def add_part_sheet(*, stored: Stored, pdf_bytes: bytes) -> PartSheetKey:
         job = JobRepository(session=session).create_job(
             NewJob(upload_file_name="choir.pdf", pdf_sha256="a" * 64)
         )
+        JobRepository(session=session).set_job_state(job_id=job.id, state=job_state)
         new_part_sheet = NewPartSheet(
             job_id=job.id, upload_file_name="soprano.pdf", pdf_sha256=pdf_hash.sha256_hex
         )
@@ -166,3 +172,53 @@ def test_a_sheet_that_keeps_crashing_the_worker_fails(worker: JobWorker, stored:
 
     part_sheet = load_part_sheet(session_factory=stored.session_factory, key=key)
     assert part_sheet.failure_reason is JobFailureReason.INTERNAL_ERROR
+
+
+@pytest.mark.parametrize("job_state", [JobState.UPLOADED, JobState.TRANSCRIBING])
+def test_a_sheet_waits_until_its_job_has_a_score(
+    worker: JobWorker, stored: Stored, job_state: JobState
+) -> None:
+    add_part_sheet(stored=stored, pdf_bytes=pdf_with_ink_pages(page_count=1), job_state=job_state)
+
+    assert not worker.run_next_part_sheet()
+
+
+def test_a_sheet_of_a_failed_job_is_not_read(worker: JobWorker, stored: Stored) -> None:
+    key = add_part_sheet(stored=stored, pdf_bytes=pdf_with_ink_pages(page_count=1))
+    with stored.session_factory() as session:
+        JobRepository(session=session).mark_job_failed(
+            job_id=key.job_id, failure_reason=JobFailureReason.INTERNAL_ERROR
+        )
+        session.commit()
+
+    assert not worker.run_next_part_sheet()
+
+
+def test_a_sheet_with_an_unreadable_page_keeps_the_pages_that_were_read(
+    worker: JobWorker, stored: Stored, llm_client: ScriptedLlmClient
+) -> None:
+    llm_client.outcomes = (LlmRefusalError(message="refused", usage=SCRIPTED_USAGE),)
+    key = add_part_sheet(stored=stored, pdf_bytes=pdf_with_ink_pages(page_count=2))
+
+    worker.run_next_part_sheet()
+
+    part_sheet = load_part_sheet(session_factory=stored.session_factory, key=key)
+    assert part_sheet.state is PartSheetState.READ
+
+
+def test_an_unexpected_error_fails_the_sheet_and_leaves_the_job(
+    worker: JobWorker, stored: Stored, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def broken(*, pdf_bytes: bytes, settings: AppSettings) -> None:
+        raise RuntimeError
+
+    monkeypatch.setattr(part_sheet_reading, "page_images_from_pdf", broken)
+    key = add_part_sheet(stored=stored, pdf_bytes=pdf_with_ink_pages(page_count=1))
+
+    worker.run_next_work()
+
+    part_sheet = load_part_sheet(session_factory=stored.session_factory, key=key)
+    assert part_sheet.failure_reason is JobFailureReason.INTERNAL_ERROR
+    with stored.session_factory() as session:
+        job = JobRepository(session=session).get_job(key.job_id)
+    assert job.state is JobState.READY_FOR_REVIEW
