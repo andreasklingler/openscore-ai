@@ -179,7 +179,7 @@ flowchart TD
   today.
 - **Intro**: `h1` "OpenScore AI" in display size, then one line in `lg`
   muted: "Upload a scanned PDF. The AI reads each page, rule checks flag
-  doubtful notes, and you confirm every fix before you export."
+  doubtful notes, and you can review every fix before you export."
 - **Upload a sheet** (`h2`, as today): a dashed drop zone on surface. Inside:
   a document icon, the label "PDF of a music sheet" (as today), a
   secondary "Choose a PDF" control for the file input, and the picked file's
@@ -264,7 +264,7 @@ page, both at half height, so the transcribed score stays beside them.
   **Accept** `A` (primary), **Keep** `K` (secondary) or **Retry page**
   (primary). Texts as today.
 - **No open issues**: the sidebar shows today's sentence "No open issues
-  left. Finish the review to export the score." and the current issue area
+  left. Finish the review to make it final." and the current issue area
   is not shown.
 - **Reviewed**: the main area shows the finished view as today, with the
   download links as `ButtonLink`s.

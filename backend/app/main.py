@@ -77,7 +77,7 @@ class AppServices:
         job_service: Uploads and job status.
         part_sheet_service: Further PDFs of single parts.
         review_service: Review state, page images and the score as MusicXML.
-        export_service: Reviewed jobs as MusicXML, MIDI and PDF downloads.
+        export_service: Read jobs as MusicXML, MIDI and PDF downloads.
         reading_choice_service: The confirm step before a sheet is read.
     """
 

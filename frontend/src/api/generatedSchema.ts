@@ -419,7 +419,7 @@ export interface components {
         DecisionKind: "accept" | "keep";
         /**
          * ExportFormat
-         * @description A file format a reviewed job can be downloaded in.
+         * @description A file format a job can be downloaded in.
          * @enum {string}
          */
         ExportFormat: "musicxml" | "midi" | "pdf";

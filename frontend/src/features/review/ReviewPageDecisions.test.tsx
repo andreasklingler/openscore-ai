@@ -349,6 +349,16 @@ describe('ReviewPage decisions', () => {
     expect(screen.getByRole('button', { name: 'Finish review' })).toBeInTheDocument()
   })
 
+  it('offers no downloads while a page is being read again', async () => {
+    renderReviewPage({
+      job: sampleJob({ ...JOB_WITH_A_FAILED_PAGE, state: 'retrying_page' }),
+      reviewState: sampleReviewState({ job_state: 'retrying_page', open_issues: [PAGE_ISSUE] }),
+    })
+
+    expect(await screen.findByRole('button', { name: 'Finish review' })).toBeDisabled()
+    expect(screen.queryByRole('list', { name: 'Downloads' })).not.toBeInTheDocument()
+  })
+
   it('warns that a failed page will be missing before finishing', async () => {
     const user = userEvent.setup()
     const { fakeFetch } = renderReviewPage({

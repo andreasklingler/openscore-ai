@@ -75,9 +75,7 @@ export function IssuePanel({
   const issueListHeadingId = useId()
   const { cases, handled } = splitByHandling(openIssues)
   if (selectedIssue === null) {
-    return (
-      <p className={styles.empty}>No open issues left. Finish the review to export the score.</p>
-    )
+    return <p className={styles.empty}>No open issues left. Finish the review to make it final.</p>
   }
   return (
     <section className={styles.panel} aria-labelledby={issueListHeadingId}>

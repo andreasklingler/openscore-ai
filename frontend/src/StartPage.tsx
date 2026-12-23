@@ -5,7 +5,7 @@ import styles from './StartPage.module.css'
 import { useBackendStatus } from './useBackendStatus.ts'
 
 const INTRODUCTION =
-  'Upload a scanned PDF. The AI reads each page, rule checks flag doubtful notes, and you confirm every fix before you export.'
+  'Upload a scanned PDF. The AI reads each page, rule checks flag doubtful notes, and you can review every fix before you export.'
 
 /** The start page: top bar with the backend status, introduction, upload form and the uploads. */
 export function StartPage() {

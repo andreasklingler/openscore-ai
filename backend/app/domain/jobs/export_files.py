@@ -1,4 +1,4 @@
-"""The file formats a reviewed job can be downloaded in, and the names of those files."""
+"""The file formats a job can be downloaded in, and the names of those files."""
 
 import re
 import unicodedata
@@ -18,7 +18,7 @@ FILE_NAME_STEM_MAX_LENGTH = 100
 
 
 class ExportFormat(StrEnum):
-    """A file format a reviewed job can be downloaded in."""
+    """A file format a job can be downloaded in."""
 
     MUSICXML = "musicxml"
     """Uncompressed MusicXML, for notation programs."""

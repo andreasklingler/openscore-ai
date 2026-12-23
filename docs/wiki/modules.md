@@ -26,7 +26,7 @@ HTTP layer: routers, request and response schemas, error responses.
 | Module | What it does |
 |---|---|
 | [error_responses.py](../../backend/app/api/error_responses.py) | The JSON error shape of the API and the exception handlers that produce it. |
-| [export.py](../../backend/app/api/export.py) | Export route: a reviewed job as a MusicXML, MIDI or PDF file to download. |
+| [export.py](../../backend/app/api/export.py) | Export route: a job's score as a MusicXML, MIDI or PDF file to download. |
 | [jobs.py](../../backend/app/api/jobs.py) | Job routes: upload a PDF, list jobs, read one job with its page statuses, delete a job. |
 | [media_types.py](../../backend/app/api/media_types.py) | Media types of the files the API sends. |
 | [reading_choice.py](../../backend/app/api/reading_choice.py) | Confirm step routes: what the sheet survey found, and the user's answer to it. |
@@ -135,7 +135,7 @@ Uploads, jobs and what is stored: score versions, paid AI answers, usage and exp
 |---|---|
 | [ai_usage.py](../../backend/app/domain/jobs/ai_usage.py) | What the AI calls of a job used, per model, and what that costs. |
 | [content_hash.py](../../backend/app/domain/jobs/content_hash.py) | Content hashes: the SHA-256 of a file's bytes, used as its name and as a cache key. |
-| [export_files.py](../../backend/app/domain/jobs/export_files.py) | The file formats a reviewed job can be downloaded in, and the names of those files. |
+| [export_files.py](../../backend/app/domain/jobs/export_files.py) | The file formats a job can be downloaded in, and the names of those files. |
 | [job.py](../../backend/app/domain/jobs/job.py) | Jobs and their pages: the states they go through and what is stored about them. |
 | [part_sheet.py](../../backend/app/domain/jobs/part_sheet.py) | Part sheets: further PDFs of a job, each one singer's or instrument's music. |
 | [score_versions.py](../../backend/app/domain/jobs/score_versions.py) | Versions of a job's score: every accepted fix and every page retry saves a new one. |
@@ -420,7 +420,7 @@ Use cases: orchestrate domain logic, storage and other adapters.
 
 | Module | What it does |
 |---|---|
-| [export_service.py](../../backend/app/services/export_service.py) | Export use case of the API: a reviewed job as a MusicXML, MIDI or PDF file to download. |
+| [export_service.py](../../backend/app/services/export_service.py) | Export use case of the API: a job's score as a MusicXML, MIDI or PDF file to download. |
 | [job_ai_usage.py](../../backend/app/services/job_ai_usage.py) | Sum a job's token usage and price it with the prices from the settings. |
 | [job_service.py](../../backend/app/services/job_service.py) | Job use cases of the API: create a job from an uploaded PDF, read jobs, delete a job. |
 | [job_survey.py](../../backend/app/services/job_survey.py) | Load what is known about a job's sheet before its pages: its survey and reading choice. |
