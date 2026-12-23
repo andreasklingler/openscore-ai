@@ -1,3 +1,4 @@
+import asyncio
 from collections.abc import Iterator
 from uuid import UUID
 
@@ -9,9 +10,12 @@ from app.core.config import AppSettings
 from app.domain.jobs.job import JobId, JobState
 from app.main import create_app
 from app.services import part_sheet_service
+from app.services.worker import JobWorker, WorkerDependencies
 from app.storage.database import create_database_engine, create_session_factory
+from app.storage.file_store import FileStore
 from app.storage.job_repository import JobRepository
 from tests.sample_pdfs import pdf_with_ink_pages
+from tests.scripted_llm_client import ScriptedLlmClient
 
 
 @pytest.fixture
@@ -68,7 +72,7 @@ def test_removing_a_part_sheet_removes_its_file(
 
     assert response.status_code == 204
     assert len(list(app_settings.data_directory.rglob("*.pdf"))) == file_count_with_sheet - 1
-    assert client.get(f"/api/v1/jobs/{job_id}/part-sheets").json() == {"part_sheets": []}
+    assert client.get(f"/api/v1/jobs/{job_id}/part-sheets").json()["part_sheets"] == []
 
 
 def set_job_state(*, app_settings: AppSettings, job_id: str, state: JobState) -> None:
@@ -103,3 +107,62 @@ def test_a_job_takes_only_so_many_part_sheets(
     assert response.status_code == 422
     assert len(client.get(f"/api/v1/jobs/{job_id}/part-sheets").json()["part_sheets"]) == 1
     assert len(list(app_settings.data_directory.rglob("*.pdf"))) == file_count
+
+
+def run_worker_once(app_settings: AppSettings) -> None:
+    session_factory = create_session_factory(create_database_engine(app_settings.database_url))
+    with asyncio.Runner() as event_loop_runner:
+        dependencies = WorkerDependencies(
+            session_factory=session_factory,
+            file_store=FileStore(data_directory=app_settings.data_directory),
+            settings=app_settings,
+            llm_client=ScriptedLlmClient(),
+            event_loop_runner=event_loop_runner,
+        )
+        JobWorker(dependencies=dependencies).run_next_work()
+
+
+def job_with_a_read_part_sheet(*, client: TestClient, app_settings: AppSettings) -> str:
+    job_id = upload_job(client)
+    run_worker_once(app_settings)
+    upload_part_sheet(client=client, job_id=job_id, content=pdf_with_ink_pages(page_count=2))
+    run_worker_once(app_settings)
+    return job_id
+
+
+def choose_part(*, client: TestClient, job_id: str, part_id: str | None) -> Response:
+    return client.put(f"/api/v1/jobs/{job_id}/part-sheets/2/part", json={"part_id": part_id})
+
+
+def test_a_read_sheet_comes_with_a_suggestion_until_the_user_confirms(
+    client: TestClient, app_settings: AppSettings
+) -> None:
+    job_id = job_with_a_read_part_sheet(client=client, app_settings=app_settings)
+
+    listed = client.get(f"/api/v1/jobs/{job_id}/part-sheets").json()
+    response = choose_part(client=client, job_id=job_id, part_id="P1")
+
+    assert [part["part_id"] for part in listed["score_parts"]] == ["P1"]
+    assert listed["part_sheets"][0]["suggested_part_id"] == "P1"
+    assert listed["part_sheets"][0]["matched_part_id"] is None
+    assert response.json()["matched_part_id"] == "P1"
+
+
+def test_a_part_the_score_does_not_have_is_refused(
+    client: TestClient, app_settings: AppSettings
+) -> None:
+    job_id = job_with_a_read_part_sheet(client=client, app_settings=app_settings)
+
+    response = choose_part(client=client, job_id=job_id, part_id="P9")
+
+    assert response.status_code == 422
+
+
+def test_an_unread_sheet_cannot_be_matched(client: TestClient, app_settings: AppSettings) -> None:
+    job_id = upload_job(client)
+    run_worker_once(app_settings)
+    upload_part_sheet(client=client, job_id=job_id, content=pdf_with_ink_pages(page_count=2))
+
+    response = choose_part(client=client, job_id=job_id, part_id="P1")
+
+    assert response.status_code == 409

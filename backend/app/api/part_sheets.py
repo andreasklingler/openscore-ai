@@ -1,4 +1,4 @@
-"""Part sheet routes: upload further PDFs for a job, list them and remove them."""
+"""Part sheet routes: upload further PDFs for a job, list, match and remove them."""
 
 from http import HTTPStatus
 from typing import Annotated
@@ -10,10 +10,17 @@ from pydantic import BaseModel, ConfigDict
 from app.api.jobs import BYTES_READ_PAST_THE_LIMIT
 from app.domain.jobs.job import JobFailureReason, JobId
 from app.domain.jobs.part_sheet import PartSheet, PartSheetKey, PartSheetState
-from app.services.part_sheet_service import PartSheetService, PartSheetUpload
+from app.domain.score.element_id import ElementId
+from app.services.part_sheet_service import (
+    PartChoice,
+    PartSheetOverview,
+    PartSheetService,
+    PartSheetUpload,
+)
 
 PART_SHEETS_PATH = "/api/v1/jobs/{job_id}/part-sheets"
 PART_SHEET_PATH = "/api/v1/jobs/{job_id}/part-sheets/{source_number}"
+PART_CHOICE_PATH = "/api/v1/jobs/{job_id}/part-sheets/{source_number}/part"
 
 
 class PartSheetResponse(BaseModel):
@@ -26,17 +33,41 @@ class PartSheetResponse(BaseModel):
     state: PartSheetState
     failure_reason: JobFailureReason | None
     page_count: int | None
+    matched_part_id: str | None
+    """The part of the score the user said the sheet is."""
+    suggested_part_id: str | None
+    """The part the sheet most likely is, to confirm."""
+
+
+class ScorePartResponse(BaseModel):
+    """A part of the score a part sheet can be matched to."""
+
+    model_config = ConfigDict(frozen=True)
+
+    part_id: str
+    name: str
 
 
 class PartSheetListResponse(BaseModel):
-    """A job's part sheets in upload order."""
+    """A job's part sheets in upload order, with the parts of its score."""
 
     model_config = ConfigDict(frozen=True)
 
     part_sheets: list[PartSheetResponse]
+    score_parts: list[ScorePartResponse]
 
 
-def part_sheet_response_from_part_sheet(part_sheet: PartSheet) -> PartSheetResponse:
+class PartChoiceRequest(BaseModel):
+    """Which part of the score a sheet is; null takes the answer back."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    part_id: str | None
+
+
+def part_sheet_response_from_part_sheet(
+    part_sheet: PartSheet, *, suggested_part_id: str | None = None
+) -> PartSheetResponse:
     """Describe a part sheet for the API."""
     return PartSheetResponse(
         source_number=part_sheet.source_number,
@@ -44,6 +75,23 @@ def part_sheet_response_from_part_sheet(part_sheet: PartSheet) -> PartSheetRespo
         state=part_sheet.state,
         failure_reason=part_sheet.failure_reason,
         page_count=part_sheet.page_count,
+        matched_part_id=part_sheet.matched_part_id,
+        suggested_part_id=suggested_part_id,
+    )
+
+
+def part_sheet_list_response_from_overview(overview: PartSheetOverview) -> PartSheetListResponse:
+    """Describe a job's part sheets and score parts for the API."""
+    return PartSheetListResponse(
+        part_sheets=[
+            part_sheet_response_from_part_sheet(
+                suggested.part_sheet, suggested_part_id=suggested.suggested_part_id
+            )
+            for suggested in overview.sheets
+        ],
+        score_parts=[
+            ScorePartResponse(part_id=part.part_id, name=part.name) for part in overview.score_parts
+        ],
     )
 
 
@@ -65,9 +113,18 @@ def create_part_sheets_router(
 
     def list_part_sheets(job_id: UUID) -> PartSheetListResponse:
         """List a job's part sheets."""
-        part_sheets = part_sheet_service.list_part_sheets(JobId(job_id))
-        responses = [part_sheet_response_from_part_sheet(sheet) for sheet in part_sheets]
-        return PartSheetListResponse(part_sheets=responses)
+        overview = part_sheet_service.overview(JobId(job_id))
+        return part_sheet_list_response_from_overview(overview)
+
+    def choose_part(
+        job_id: UUID, source_number: int, request: PartChoiceRequest
+    ) -> PartSheetResponse:
+        """Confirm which part of the score a sheet is."""
+        choice = PartChoice(
+            key=PartSheetKey(job_id=JobId(job_id), source_number=source_number),
+            part_id=None if request.part_id is None else ElementId(request.part_id),
+        )
+        return part_sheet_response_from_part_sheet(part_sheet_service.choose_part(choice))
 
     def delete_part_sheet(job_id: UUID, source_number: int) -> None:
         """Remove a part sheet, its file and what was read from it."""
@@ -86,6 +143,12 @@ def create_part_sheets_router(
         endpoint=list_part_sheets,
         methods=["GET"],
         response_model=PartSheetListResponse,
+    )
+    router.add_api_route(
+        path=PART_CHOICE_PATH,
+        endpoint=choose_part,
+        methods=["PUT"],
+        response_model=PartSheetResponse,
     )
     router.add_api_route(
         path=PART_SHEET_PATH,
