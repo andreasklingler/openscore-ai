@@ -78,6 +78,8 @@ classDiagram
 | `other_fixes` | further `SuggestedFix`es to choose from instead of the suggested one, best first |
 | `ReviewDecision` | `issue_id`, `DecisionKind` (StrEnum: accept, keep) and `fix_index` (which offered fix, 0 is the suggested one) |
 
+- `InsertEvent`: the new event takes the measure's page and box and gets confidence 1.0. It is
+  also put into the voice as read before correction, so undoing the correction keeps it.
 - `apply_suggested_fix(score, fix) -> Score` applies the edits to a new
   `Score`. If a target id no longer exists it raises `StaleEditError`.
 - `ReplaceEvent` keeps the target's `element_id`, even for note to rest. The
