@@ -15,6 +15,9 @@ By default a page is read for its notes only (prompt v4, schema 4). With
 `OPENSCORE_TRANSCRIPTION_SHORT_ANSWERS=true` the notes come back in a short form (prompt v6,
 schema 8), which [`voiced_output_from_short_answer`](../../backend/app/llm/transcription/short_answer_conversion.py)
 turns into the same page output, for about a third of the cost and time. With
+`OPENSCORE_TRANSCRIPTION_READ_BY_SYSTEM=true` a page with several systems gets one notes call per
+system, all at once ([`system_bands`](../../backend/app/domain/sheet/system_bands.py)); the marks
+and lyrics calls still get the whole page. With
 `OPENSCORE_TRANSCRIPTION_READ_MARKS=true` a second call per page follows
 ([page_marks.py](../../backend/app/services/page_marks.py)): it gets the page image and the list
 of notes just read, and returns only dynamics, slurs, hairpins and other marks, tuplets, repeat signs, double and final bar lines and jump signs

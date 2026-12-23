@@ -251,6 +251,25 @@ the other format, also when the job was first read with the other one.
 The answer is stored as the AI gave it and converted again on reuse. A new reading uses the
 format that is set; a page retry also finds answers stored in the other one.
 
+### Reading one system at a time
+
+With `OPENSCORE_TRANSCRIPTION_READ_BY_SYSTEM=true` (off by default) the notes of a page with
+several systems are read one system per call, all calls at once, which takes about half as long.
+The instructions are sent once per call, so a page costs a little more.
+
+Each call gets a full-width band of the page, from the staff line that ends the system above to
+the one that starts the system below (`domain/sheet/system_bands.py`), so words, dynamics and
+ledger-line notes in the gaps are in the picture. The page is read whole when the layout has one
+system, the systems differ in staff count, or two overlap; and after the fact when a band's
+reading shows more than one system. A system the layout missed altogether is inside a
+neighbouring band and leads to that fallback only if the model reports it as a second system.
+
+The bands' readings are joined into one page (`llm/transcription/system_merge.py`): systems
+numbered from the top and boxes placed on the page. Each band has its own stored result. The
+marks and lyrics calls are not cut: they get the whole page and the joined notes, so slurs and
+hairpins that run into the next system are read as before. A band does not see the signatures
+printed on earlier systems.
+
 ### Output schema version 4: voices and chords
 
 The app reads with this version since the v3 switch (WP72). Stored answers and the

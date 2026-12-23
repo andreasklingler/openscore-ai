@@ -3,9 +3,11 @@ import logging
 from collections.abc import Iterator
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
+from io import BytesIO
 from uuid import UUID
 
 import pytest
+from PIL import Image
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -16,7 +18,8 @@ from app.domain.parts.part_assignment import SurveyNotice
 from app.domain.score.articulation import Articulation
 from app.domain.score.directions import DynamicMark
 from app.domain.score.events import notes_of_event
-from app.domain.sheet.layout import PageLayout
+from app.domain.score.provenance import BoundingBox
+from app.domain.sheet.layout import PageLayout, StaffLayout, SystemLayout
 from app.domain.sheet.pages import FailedPage, MultiStaffPage, PageMeasure, PageMetadata
 from app.domain.sheet.reading_choice import PerformerChoice, ReadingChoice, ReadingStaffChoice
 from app.llm.call_provenance import LlmCallProvenance
@@ -63,6 +66,7 @@ from tests.unit.llm.survey.sample_outputs import JsonObject
 from tests.unit.llm.transcription.sample_layouts import page_layout_with_staff_counts
 from tests.unit.llm.transcription.sample_marked_outputs import sample_signs_output
 from tests.unit.llm.transcription.sample_voiced_outputs import (
+    sample_one_note_voiced_page,
     sample_voiced_page_output,
     validated_voiced,
 )
@@ -877,3 +881,65 @@ async def test_a_page_read_in_the_short_format_is_stored_as_the_ai_gave_it(
     assert second_run.pages == first_run.pages
     assert len(client.requests) == 1
     assert client.requests[0].output_schema_name == "short_page_transcription"
+
+
+def two_system_page() -> SheetPage:
+    """A white page image with two systems of one staff each."""
+    image = BytesIO()
+    Image.new("L", (100, 200), color=255).save(image, format="PNG")
+    systems = tuple(
+        SystemLayout(
+            system_number=number,
+            staves=(
+                StaffLayout(staff_number=1, box=BoundingBox(x0=0.1, y0=top, x1=0.9, y1=top + 0.1)),
+            ),
+        )
+        for number, top in enumerate((0.2, 0.6), start=1)
+    )
+    return SheetPage(
+        page_number=1, png_bytes=image.getvalue(), page_layout=PageLayout(systems=systems)
+    )
+
+
+async def test_a_page_read_by_system_is_joined_and_found_again_without_a_call(
+    session_factory: sessionmaker[Session],
+) -> None:
+    client = ScriptedLlmClient()
+    service = SheetTranscriptionService(client=client, session_factory=session_factory)
+    page = two_system_page()
+    settings = replace(SETTINGS, read_by_system=True)
+    request = replace(sheet_request(pages=(page,)), settings=settings)
+
+    result = await service.transcribe_sheet_pages(request=request)
+    stored_pages = service.transcribed_pages_from_stored_results(
+        pages=(stored_image_of(page),), settings=SETTINGS
+    )
+
+    assert len(client.requests) == 2
+    assert all("System 1: 1 staff" in call.instructions for call in client.requests)
+    (read_page,) = result.pages
+    assert isinstance(read_page, ReadSheetPage)
+    assert [staff.system_number for staff in read_page.output.staves] == [1, 2]
+    assert stored_pages == result.pages
+
+
+async def test_a_page_is_read_whole_when_a_band_shows_two_systems(
+    session_factory: sessionmaker[Session],
+) -> None:
+    page_output = sample_one_note_voiced_page()
+    output = validated_voiced(page_output)
+    second_staff = output.staves[0].model_copy(update={"system_number": 2})
+    two_systems = output.model_copy(update={"staves": (*output.staves, second_staff)})
+    response = LlmResponse(output_text=two_systems.model_dump_json(), usage=SCRIPTED_USAGE)
+    client = ScriptedLlmClient(then=response)
+    service = SheetTranscriptionService(client=client, session_factory=session_factory)
+    request = sheet_request(pages=(two_system_page(),))
+    request = replace(request, settings=replace(SETTINGS, read_by_system=True))
+
+    result = await service.transcribe_sheet_pages(request=request)
+
+    assert len(client.requests) == 3
+    assert "System 2" in client.requests[-1].instructions
+    (read_page,) = result.pages
+    assert isinstance(read_page, ReadSheetPage)
+    assert len(read_page.output.staves) == 2

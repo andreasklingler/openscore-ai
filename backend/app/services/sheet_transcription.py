@@ -36,7 +36,9 @@ from app.domain.sheet.reading_choice_application import (
     choice_to_send,
 )
 from app.domain.sheet.sheet_survey import LyricsLanguage
+from app.domain.sheet.system_bands import SystemBand, system_bands
 from app.domain.validation import InvalidDomainValueError, require_at_least, require_unique
+from app.imaging.page_crop import cropped_page_png
 from app.llm.call_provenance import LlmCallProvenance
 from app.llm.client import LlmClient, LlmTokenUsage
 from app.llm.errors import (
@@ -65,11 +67,13 @@ from app.llm.transcription.stored_results import (
     transcription_record_from_result,
     transcription_result_from_record,
 )
+from app.llm.transcription.system_merge import holds_one_system
 from app.llm.transcription.voiced_output_schema import VoicedPageOutput
 from app.services.page_lyrics import PageLyricsReader
 from app.services.page_marks import PageMarksReader
 from app.services.parallel_page_reading import PageReadingTurns, results_of_parallel_readings
 from app.services.sheet_arrangement import ReadSheetPage, fitting_reading_choice
+from app.services.system_reading import band_image_hash, joined_transcription
 from app.storage.file_store import FileStore
 from app.storage.stored_transcription_repository import StoredTranscriptionRepository
 
@@ -297,6 +301,14 @@ class _CountingSheetBudget:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class _NotesAnswer:
+    """The notes the AI read on an image, and whether they were stored before."""
+
+    result: StoredTranscription
+    from_stored_result: bool
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class _PageReading:
     """One page as read, with the cost of its AI answer; a page without an answer has none."""
 
@@ -505,17 +517,54 @@ class SheetTranscriptionService:
     ) -> StoredTranscription | None:
         """Return the result of a page that was read before, or None if there is none.
 
-        Jobs read before the choice was part of the prompt have their results stored without
-        it, and a job may have been read in the other answer format, so those are looked up
-        too.
+        A job may have been read in the other answer format, or whole instead of one system at
+        a time or the other way round, so those are looked up too.
         """
         other_format = replace(settings, short_answers=not settings.short_answers)
-        for tried_settings, reading_choice in product(
-            (settings, other_format), dict.fromkeys((page.reading_choice, None))
+        for format_settings, read_by_system in product(
+            (settings, other_format), (settings.read_by_system, not settings.read_by_system)
         ):
+            stored_result = (
+                self._find_band_results(page=page, settings=format_settings)
+                if read_by_system
+                else self._find_image_result(page=page, settings=format_settings)
+            )
+            if stored_result is not None:
+                return stored_result
+        return None
+
+    def _find_band_results(
+        self, *, page: PageImageWithLayout, settings: TranscriptionSettings
+    ) -> StoredTranscription | None:
+        """Join the stored results of a page read one system at a time, if all are there."""
+        bands = system_bands(page.page_layout)
+        if bands is None:
+            return None
+        results: list[StoredTranscription] = []
+        for band in bands:
+            band_page = replace(
+                page,
+                image_hash=band_image_hash(image_hash=page.image_hash, band=band),
+                page_layout=band.layout,
+            )
+            result = self._find_image_result(page=band_page, settings=settings)
+            if result is None or not holds_one_system(result.output):
+                return None
+            results.append(result)
+        return joined_transcription(bands=bands, results=tuple(results))
+
+    def _find_image_result(
+        self, *, page: PageImageWithLayout, settings: TranscriptionSettings
+    ) -> StoredTranscription | None:
+        """Find the stored result of one image.
+
+        Jobs read before the choice was part of the prompt have their results stored without
+        it, so those are looked up too.
+        """
+        for reading_choice in dict.fromkeys((page.reading_choice, None)):
             cache_key = multi_staff_cache_key(
                 page=replace(page, reading_choice=reading_choice),
-                settings=tried_settings,
+                settings=settings,
                 provider=self._client.provider,
             )
             stored_result = self._find_stored_result(cache_key)
@@ -537,33 +586,14 @@ class SheetTranscriptionService:
     async def _read_page(self, page_to_read: _PageToRead) -> _PageReading:
         """Read one page from the stored results or with the AI."""
         sheet_page = page_to_read.sheet_page
-        cache_key = multi_staff_cache_key(
-            page=PageImageWithLayout(
-                image_hash=page_to_read.image_hash,
-                page_layout=sheet_page.page_layout,
-                reading_choice=page_to_read.reading_choice,
-            ),
-            settings=page_to_read.settings,
-            provider=self._client.provider,
-        )
         try:
-            stored_result = self._find_stored_result(cache_key)
-        except InvalidLlmOutputError as error:
-            # A stored answer that no longer matches the schema or the score model fails only its
-            # page.
+            notes_answer = await self._notes_of_page(page_to_read)
+        except PAGE_READING_ERRORS as error:
             return _PageReading(
                 page=_failed_page(page_to_read=page_to_read, error=error), cost=None
             )
-        from_stored_result = stored_result is not None
-        if stored_result is None:
-            try:
-                stored_result = await self._run_stage(page_to_read)
-            except PAGE_READING_ERRORS as error:
-                failed_page = _failed_page(page_to_read=page_to_read, error=error)
-                return _PageReading(page=failed_page, cost=None)
-            self._store_result(cache_key=cache_key, result=stored_result)
-        else:
-            _log_page_outcome(page_to_read=page_to_read, outcome=PageOutcome.STORED_RESULT)
+        stored_result = notes_answer.result
+        from_stored_result = notes_answer.from_stored_result
         read_page = ReadSheetPage(
             page_number=sheet_page.page_number,
             output=stored_result.output,
@@ -584,6 +614,62 @@ class SheetTranscriptionService:
                 page_to_read=page_to_read, notes_reading=notes_reading
             )
         return _PageReading(page=notes_reading.page, cost=notes_reading.cost)
+
+    async def _notes_of_page(self, page_to_read: _PageToRead) -> _NotesAnswer:
+        """Read the notes of a page, one system at a time where that is set and safe.
+
+        Raises:
+            PageReadingError: A call failed, or a stored answer no longer matches the schema or
+                the score model.
+        """
+        bands = None
+        if page_to_read.settings.read_by_system:
+            bands = system_bands(page_to_read.sheet_page.page_layout)
+        if bands is None:
+            return await self._notes_of_image(page_to_read)
+        return await self._notes_of_bands(page_to_read=page_to_read, bands=bands)
+
+    async def _notes_of_bands(
+        self, *, page_to_read: _PageToRead, bands: tuple[SystemBand, ...]
+    ) -> _NotesAnswer:
+        """Read all bands at once; read the page whole if a band does not show one system."""
+        answers = await results_of_parallel_readings(
+            [
+                self._notes_of_image(_band_to_read(page_to_read=page_to_read, band=band))
+                for band in bands
+            ]
+        )
+        results = tuple(answer.result for answer in answers)
+        if not all(holds_one_system(result.output) for result in results):
+            logger.info(
+                "Page read whole after a band showed other systems job_id=%s page_number=%d",
+                page_to_read.job_id,
+                page_to_read.sheet_page.page_number,
+            )
+            return await self._notes_of_image(page_to_read)
+        return _NotesAnswer(
+            result=joined_transcription(bands=bands, results=results),
+            from_stored_result=all(answer.from_stored_result for answer in answers),
+        )
+
+    async def _notes_of_image(self, page_to_read: _PageToRead) -> _NotesAnswer:
+        """Find the stored answer for exactly this image and request, or ask and store it."""
+        cache_key = multi_staff_cache_key(
+            page=PageImageWithLayout(
+                image_hash=page_to_read.image_hash,
+                page_layout=page_to_read.sheet_page.page_layout,
+                reading_choice=page_to_read.reading_choice,
+            ),
+            settings=page_to_read.settings,
+            provider=self._client.provider,
+        )
+        stored_result = self._find_stored_result(cache_key)
+        if stored_result is not None:
+            _log_page_outcome(page_to_read=page_to_read, outcome=PageOutcome.STORED_RESULT)
+            return _NotesAnswer(result=stored_result, from_stored_result=True)
+        stored_result = await self._run_stage(page_to_read)
+        self._store_result(cache_key=cache_key, result=stored_result)
+        return _NotesAnswer(result=stored_result, from_stored_result=False)
 
     async def _with_marks_read(
         self, *, page_to_read: _PageToRead, notes_reading: _NotesReading
@@ -736,6 +822,23 @@ def _log_page_outcome(*, page_to_read: _PageToRead, outcome: PageOutcome) -> Non
         page_to_read.job_id,
         page_to_read.sheet_page.page_number,
         outcome,
+    )
+
+
+def _band_to_read(*, page_to_read: _PageToRead, band: SystemBand) -> _PageToRead:
+    """Make one system of a page a page of its own to read."""
+    sheet_page = page_to_read.sheet_page
+    band_page = SheetPage(
+        page_number=sheet_page.page_number,
+        png_bytes=cropped_page_png(
+            png_bytes=sheet_page.png_bytes, top=band.top, bottom=band.bottom
+        ),
+        page_layout=band.layout,
+    )
+    return replace(
+        page_to_read,
+        sheet_page=band_page,
+        image_hash=band_image_hash(image_hash=page_to_read.image_hash, band=band),
     )
 
 
