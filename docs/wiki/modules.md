@@ -118,6 +118,7 @@ Uploads, jobs and what is stored: score versions, paid AI answers, usage and exp
 | [content_hash.py](../../backend/app/domain/jobs/content_hash.py) | Content hashes: the SHA-256 of a file's bytes, used as its name and as a cache key. |
 | [export_files.py](../../backend/app/domain/jobs/export_files.py) | The file formats a reviewed job can be downloaded in, and the names of those files. |
 | [job.py](../../backend/app/domain/jobs/job.py) | Jobs and their pages: the states they go through and what is stored about them. |
+| [part_sheet.py](../../backend/app/domain/jobs/part_sheet.py) | Part sheets: further PDFs of a job, each one singer's or instrument's music. |
 | [score_versions.py](../../backend/app/domain/jobs/score_versions.py) | Versions of a job's score: every accepted fix and every page retry saves a new one. |
 | [stored_surveys.py](../../backend/app/domain/jobs/stored_surveys.py) | Stored sheet surveys: every paid survey answer is kept, so it is never paid for twice. |
 | [stored_transcriptions.py](../../backend/app/domain/jobs/stored_transcriptions.py) | Stored AI transcriptions: every paid page reading is kept, so it is never paid for twice. |
@@ -190,6 +191,7 @@ The score model: our own typed model of a piece of music, from `Score` down to `
 | [score.py](../../backend/app/domain/score/score.py) | The whole piece: a score made of parts, each made of measures. |
 | [score_position.py](../../backend/app/domain/score/score_position.py) | A point in musical time, the same across all parts of a score. |
 | [signatures.py](../../backend/app/domain/score/signatures.py) | Time signatures, key signatures and clefs, as printed on the page. |
+| [source_scores.py](../../backend/app/domain/score/source_scores.py) | Mark a score as read from a part sheet, so it never gets mixed up with the full score. |
 | [spanners.py](../../backend/app/domain/score/spanners.py) | Marks that reach from one element to another: slurs and hairpins. |
 | [staff_position.py](../../backend/app/domain/score/staff_position.py) | Where a pitch sits on a five-line staff, and how many ledger lines it needs. |
 | [voice_type.py](../../backend/app/domain/score/voice_type.py) | Choir voice types, recognised from a part's name, and the usual sounding range of each. |
@@ -365,6 +367,7 @@ Repositories that load and save: the database and the file store.
 | [job_deletion.py](../../backend/app/storage/job_deletion.py) | Delete a job's rows and find out which of its files no other job still uses. |
 | [job_repository.py](../../backend/app/storage/job_repository.py) | Load and save jobs in the `jobs` table. |
 | [page_repository.py](../../backend/app/storage/page_repository.py) | Load and save the pages of jobs in the `pages` table. |
+| [part_sheet_repository.py](../../backend/app/storage/part_sheet_repository.py) | Load and save the part sheets of jobs, their page images and what was read from them. |
 | [reading_choice_repository.py](../../backend/app/storage/reading_choice_repository.py) | Save and load the confirmed reading choice of a job in the `reading_choices` table. |
 | [review_decision_repository.py](../../backend/app/storage/review_decision_repository.py) | Save and list the review decisions of a job in the `review_decisions` table. |
 | [score_version_repository.py](../../backend/app/storage/score_version_repository.py) | Load and save the versions of a job's score in the `score_versions` table. |

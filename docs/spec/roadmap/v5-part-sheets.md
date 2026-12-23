@@ -26,9 +26,10 @@ flowchart TD
     align --> compare --> issues
 ```
 
-- **Upload.** A job holds one full score and any number of part sheets, each
-  a `SourceDocument` with its kind and the part it belongs to. The user picks
-  the part from the parts found in the score.
+- **Upload.** A job holds one full score and any number of
+  [part sheets](../modules/jobs-and-storage.md#part-sheets), each a
+  `PartSheet`. The user picks the part it belongs to from the parts found in
+  the score.
 - **Reading.** A part sheet is a single-part sheet, so the v1 pipeline (plus
   v4 features) reads it.
 - **Alignment.** Parts differ in layout: multi-measure rests, cue notes, other
@@ -59,16 +60,15 @@ flowchart TD
 
 ## Model changes
 
-- `SourceDocument` (source number, 1 for the main source; kind: main or
-  part sheet; part id for a part sheet) and an optional source number in
-  `Provenance` (which source the page belongs
-  to).
+- `PartSheet` (source number from 2, file, state, matched part id) and a
+  source number in `Provenance` (which PDF the page belongs to; 1, the full
+  score, by default).
 - Element ids of part-sheet elements get a source prefix (`S2-P1-pg3-m2`), so
   they never collide with the score's ids for the same page number.
 - `SourceDisagreement` (score element, part sheet element, kind of
   difference).
-- Jobs and the database get a source per uploaded PDF; existing jobs have one
-  source of kind main.
+- The full score stays in `jobs` and `pages` as source 1; only part sheets
+  get tables of their own, so existing jobs don't change.
 
 ## Evaluation and exit criteria
 

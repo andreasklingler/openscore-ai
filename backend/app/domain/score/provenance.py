@@ -17,6 +17,9 @@ from app.domain.validation import (
 
 FIRST_PAGE_NUMBER = 1
 FIRST_SYSTEM_NUMBER = 1
+MAIN_SOURCE_NUMBER = 1
+"""The source number of the job's own sheet, the full score."""
+FIRST_PART_SHEET_SOURCE_NUMBER = MAIN_SOURCE_NUMBER + 1
 
 
 class ProvenanceOrigin(StrEnum):
@@ -143,6 +146,8 @@ class Provenance:
         system_number: The system on the page the element is in, counted from 1 from the top;
             `None` in scores stored before pages were read system by system.
         origin: Whether the element was read or added as padding.
+        source_number: Which of the job's PDFs `page_number` belongs to: the full score (1) or a
+            part sheet (2 and up).
     """
 
     page_number: int
@@ -151,9 +156,10 @@ class Provenance:
     alternative_readings: tuple[AlternativeReading, ...] = ()
     system_number: int | None = None
     origin: ProvenanceOrigin = ProvenanceOrigin.READ
+    source_number: int = MAIN_SOURCE_NUMBER
 
     def __post_init__(self) -> None:
-        """Check the page number, the system number and the confidence."""
+        """Check the page, system and source numbers and the confidence."""
         require_at_least(
             field_name="page_number", value=self.page_number, minimum=FIRST_PAGE_NUMBER
         )
@@ -161,4 +167,7 @@ class Provenance:
             require_at_least(
                 field_name="system_number", value=self.system_number, minimum=FIRST_SYSTEM_NUMBER
             )
+        require_at_least(
+            field_name="source_number", value=self.source_number, minimum=MAIN_SOURCE_NUMBER
+        )
         require_fraction_of_one(field_name="confidence", value=self.confidence)
