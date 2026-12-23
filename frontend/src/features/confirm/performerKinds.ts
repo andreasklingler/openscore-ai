@@ -59,7 +59,10 @@ export const INSTRUMENT_KEY_LABELS: Record<InstrumentKey, string> = {
   b_flat: 'In B♭ (B)',
 }
 
-/** The keys the instruments that transpose by key come in, as the backend knows them. */
+/**
+ * The keys offered for the instruments that transpose by key. A copy of the backend's table in
+ * `instrument_transposition.py`, plus "In C" where that means "as written".
+ */
 export const KEYS_OF_INSTRUMENT: Partial<Record<Instrument, readonly InstrumentKey[]>> = {
   clarinet: ['b_flat', 'a', 'c', 'd', 'e_flat'],
   bass_clarinet: ['b_flat', 'a'],
@@ -105,7 +108,7 @@ function option(performerKind: PerformerKind, label: string): PerformerKindOptio
   return { value: performerKindValue(performerKind), label, performerKind }
 }
 
-export function keysOf<Key extends string>(labels: Record<Key, string>): Key[] {
+function keysOf<Key extends string>(labels: Record<Key, string>): Key[] {
   // Object.keys types its result as string[]; the guard narrows it back without a cast.
   return Object.keys(labels).filter((key): key is Key => key in labels)
 }

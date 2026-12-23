@@ -5,7 +5,12 @@ import type {
   SurveyResponse,
   SurveyStaffResponse,
 } from '../../api/readingChoice.ts'
-import { INSTRUMENT_LABELS, type PerformerKind, VOICE_LABELS } from './performerKinds.ts'
+import {
+  INSTRUMENT_LABELS,
+  KEYS_OF_INSTRUMENT,
+  type PerformerKind,
+  VOICE_LABELS,
+} from './performerKinds.ts'
 
 /** A staff holds one performer, or two that share it. */
 export const MAXIMUM_PERFORMERS = 2
@@ -102,12 +107,18 @@ export function performerWithKind({ performer, performerKind }: KindChange): Per
   return { name: takesDefault ? defaultName : performer.name, performerKind }
 }
 
+/** The surveyed key, if the screen offers it for this instrument: what is sent is what shows. */
+function offeredKey({ instrument, instrument_key }: SurveyPerformer): InstrumentKey | null {
+  const keys = instrument === null ? undefined : KEYS_OF_INSTRUMENT[instrument]
+  return keys?.find((key) => key === instrument_key) ?? null
+}
+
 function staffFieldsOfSurvey(staff: SurveyStaffResponse): StaffFields {
   const performers = withoutRepeatedPlayer(staff.performers).map((performer) => {
     const performerKind = performerKindOfSurvey(performer)
     const printedName = staff.printed_label?.slice(0, MAXIMUM_NAME_LENGTH)
     const name = defaultNameOfKind(performerKind) ?? printedName ?? `Part ${staff.staff_number}`
-    return { name, performerKind, instrumentKey: performer.instrument_key }
+    return { name, performerKind, instrumentKey: offeredKey(performer) }
   })
   return {
     staffNumber: staff.staff_number,

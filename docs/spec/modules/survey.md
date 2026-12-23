@@ -51,6 +51,18 @@ shared staff is split (the default) or joined, whether it is skipped, and
 whether it is one instrument with the staff above; plus title, composer, date
 and the lyrics language.
 
+- **Transposing instruments** (WP116, first half). A performer who plays an
+  instrument may have an `instrument_key` ("Horn in F"). The survey's answer
+  to the screen reads it from the staff's printed label
+  (`instrument_key_from_label`); on the screen the user can change it for
+  clarinet, bass clarinet, trumpet, horn, flugelhorn and saxophone.
+  `transposition_of_instrument` turns instrument and key into the part's
+  [transposition](score-model.md#transposing-parts). Without a key these
+  instruments sound as written; piccolo, double bass, contrabassoon, guitar
+  and English horn transpose without one. The label also gives the key where a
+  sheet is read without a confirm step. Two
+  players in one part keep instrument and transposition only when both are the
+  same; soprano and baritone saxophone are not told apart from alto and tenor.
 - **One instrument on several staves** (WP61). A run of joined staves becomes
   one part (`StaffChoice.keyboard_group`), named after its top staff. Staves the
   user left apart are not grouped by their brace. The survey pre-fills two
@@ -63,16 +75,6 @@ and the lyrics language.
   be joined. Choices stored before WP61 say nothing
   (`is_joined_to_staff_above` is null), so brace and label decide as before.
 
-- **Transposing instruments** (WP116, first half). A performer who plays an
-  instrument may have an `instrument_key` ("Horn in F"). The survey's answer
-  to the screen reads it from the staff's printed label
-  (`instrument_key_from_label`); on the screen the user can change it for
-  clarinet, bass clarinet, trumpet, horn, flugelhorn and saxophone.
-  `transposition_of_instrument` turns instrument and key into the part's
-  [transposition](score-model.md#transposing-parts). Without a key these
-  instruments sound as written; piccolo, double bass, contrabassoon, guitar
-  and English horn transpose without one. The label also gives the key where a
-  sheet is read without a confirm step.
 - It **wins over the survey** and the page labels. Title, composer and date are
   taken exactly as confirmed, so a removed title stays empty.
 - Its staves are used only when it lists as many as the sheet's first system

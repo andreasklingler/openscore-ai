@@ -280,3 +280,26 @@ def test_the_transposition_is_stored_with_the_assignment() -> None:
     stored_json = stored_json_from_part_assignment(assignment)
 
     assert part_assignment_from_stored_json(stored_json) == assignment
+
+
+@pytest.mark.parametrize(
+    ("second_key", "instrument", "transposition"),
+    [(InstrumentKey.F, Instrument.HORN, HORN_IN_F), (InstrumentKey.E_FLAT, None, None)],
+)
+def test_two_players_in_one_part_keep_a_shared_instrument_and_key(
+    second_key: InstrumentKey, instrument: Instrument | None, transposition: Transposition | None
+) -> None:
+    performers = tuple(
+        PerformerChoice(name="Horn", instrument=Instrument.HORN, instrument_key=key)
+        for key in (InstrumentKey.F, second_key)
+    )
+    staff = ReadingStaffChoice(staff_number=1, performers=performers, sharing=StaffSharing.JOINT)
+    choice = ReadingChoice(staves=(staff,), metadata=PageMetadata())
+
+    named = part_assignment_with_description(
+        part_assignment=transposing_assignment(HORN_IN_F),
+        description=description_from_reading_choice(choice=choice),
+    )
+
+    assert named.parts[0].instrument is instrument
+    assert named.parts[0].transposition == transposition

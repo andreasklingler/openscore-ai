@@ -1,5 +1,7 @@
 """The confirm step routes: the survey a job shows and the choice it takes."""
 
+import json
+from dataclasses import replace
 from http import HTTPStatus
 
 import pytest
@@ -22,6 +24,12 @@ from app.storage.stored_survey_repository import StoredSurveyRepository, survey_
 from tests.integration.api.stored_jobs import StoredJobs, read_error_code
 from tests.sample_pdfs import pdf_with_ink_pages
 from tests.sample_surveys import sample_survey_record
+from tests.unit.llm.survey.sample_outputs import (
+    sample_instrument_performer,
+    sample_survey_output,
+    sample_survey_staff,
+    sample_voice_performer,
+)
 from tests.unit.llm.transcription.sample_layouts import page_layout_with_staff_counts
 
 JOBS_URL = "/api/v1/jobs"
@@ -184,3 +192,31 @@ def test_the_key_of_a_transposing_instrument_is_stored(
         choice = ReadingChoiceRepository(session=session).find_choice(job.id)
     assert choice is not None
     assert choice.staves[0].performers[0].instrument_key is InstrumentKey.E_FLAT
+
+
+def test_the_survey_names_the_key_printed_at_a_staff(
+    client: TestClient, stored_jobs: StoredJobs
+) -> None:
+    job = stored_jobs.create_job_with_pages(state=JobState.AWAITING_CHOICE)
+    performers = [
+        sample_instrument_performer(instrument="horn"),
+        sample_voice_performer(voice_type="alto"),
+    ]
+    staff = sample_survey_staff(staff_number=1, performers=performers)
+    staff["printed_label"] = "Horn in F"
+    record = replace(
+        sample_survey_record(), output_json=json.dumps(sample_survey_output(staves=[staff]))
+    )
+    with stored_jobs.session_factory() as session:
+        StoredSurveyRepository(session=session).save_survey(record)
+        JobRepository(session=session).save_survey_key(
+            job_id=job.id, survey_key=survey_key_text(record.cache_key)
+        )
+        session.commit()
+
+    response = client.get(f"{JOBS_URL}/{job.id}/survey")
+
+    survey = SurveyResponse.model_validate_json(response.content)
+    horn, alto = survey.staves[0].performers
+    assert horn.instrument_key is InstrumentKey.F
+    assert alto.instrument_key is None

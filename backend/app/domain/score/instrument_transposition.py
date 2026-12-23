@@ -24,51 +24,61 @@ class InstrumentKey(StrEnum):
     B_FLAT = "b_flat"
 
 
-def _interval(diatonic_steps: int, semitones: int) -> Transposition:
-    return Transposition(diatonic_steps=diatonic_steps, semitones=semitones)
-
-
-_OCTAVE_UP = _interval(7, 12)
-_OCTAVE_DOWN = _interval(-7, -12)
-_FIFTH_DOWN = _interval(-4, -7)
+_OCTAVE_UP = Transposition(diatonic_steps=7, semitones=12)
+_OCTAVE_DOWN = Transposition(diatonic_steps=-7, semitones=-12)
+_MAJOR_SECOND_UP = Transposition(diatonic_steps=1, semitones=2)
+_MINOR_THIRD_UP = Transposition(diatonic_steps=2, semitones=3)
+_MAJOR_THIRD_UP = Transposition(diatonic_steps=2, semitones=4)
+_FOURTH_UP = Transposition(diatonic_steps=3, semitones=5)
+_FIFTH_UP = Transposition(diatonic_steps=4, semitones=7)
+_MAJOR_SECOND_DOWN = Transposition(diatonic_steps=-1, semitones=-2)
+_MINOR_THIRD_DOWN = Transposition(diatonic_steps=-2, semitones=-3)
+_FOURTH_DOWN = Transposition(diatonic_steps=-3, semitones=-5)
+_FIFTH_DOWN = Transposition(diatonic_steps=-4, semitones=-7)
+_MINOR_SIXTH_DOWN = Transposition(diatonic_steps=-5, semitones=-8)
+_MAJOR_SIXTH_DOWN = Transposition(diatonic_steps=-5, semitones=-9)
+_MINOR_SEVENTH_DOWN = Transposition(diatonic_steps=-6, semitones=-10)
+_MAJOR_NINTH_DOWN = Transposition(diatonic_steps=-8, semitones=-14)
+_MINOR_TENTH_DOWN = Transposition(diatonic_steps=-9, semitones=-15)
 
 _BY_KEY: Mapping[Instrument, Mapping[InstrumentKey, Transposition]] = MappingProxyType(
     {
         Instrument.CLARINET: {
-            InstrumentKey.B_FLAT: _interval(-1, -2),
-            InstrumentKey.A: _interval(-2, -3),
-            InstrumentKey.D: _interval(1, 2),
-            InstrumentKey.E_FLAT: _interval(2, 3),
+            InstrumentKey.B_FLAT: _MAJOR_SECOND_DOWN,
+            InstrumentKey.A: _MINOR_THIRD_DOWN,
+            InstrumentKey.D: _MAJOR_SECOND_UP,
+            InstrumentKey.E_FLAT: _MINOR_THIRD_UP,
         },
         Instrument.BASS_CLARINET: {
-            InstrumentKey.B_FLAT: _interval(-8, -14),
-            InstrumentKey.A: _interval(-9, -15),
+            InstrumentKey.B_FLAT: _MAJOR_NINTH_DOWN,
+            InstrumentKey.A: _MINOR_TENTH_DOWN,
         },
         Instrument.TRUMPET: {
-            InstrumentKey.B_FLAT: _interval(-1, -2),
-            InstrumentKey.A: _interval(-2, -3),
-            InstrumentKey.D: _interval(1, 2),
-            InstrumentKey.E_FLAT: _interval(2, 3),
-            InstrumentKey.E: _interval(2, 4),
-            InstrumentKey.F: _interval(3, 5),
-            InstrumentKey.G: _interval(4, 7),
+            InstrumentKey.B_FLAT: _MAJOR_SECOND_DOWN,
+            InstrumentKey.A: _MINOR_THIRD_DOWN,
+            InstrumentKey.D: _MAJOR_SECOND_UP,
+            InstrumentKey.E_FLAT: _MINOR_THIRD_UP,
+            InstrumentKey.E: _MAJOR_THIRD_UP,
+            InstrumentKey.F: _FOURTH_UP,
+            InstrumentKey.G: _FIFTH_UP,
         },
         # A horn sounds below what it reads; in C by a whole octave.
         Instrument.HORN: {
             InstrumentKey.C: _OCTAVE_DOWN,
-            InstrumentKey.B_FLAT: _interval(-1, -2),
-            InstrumentKey.A: _interval(-2, -3),
-            InstrumentKey.G: _interval(-3, -5),
+            InstrumentKey.B_FLAT: _MAJOR_SECOND_DOWN,
+            InstrumentKey.A: _MINOR_THIRD_DOWN,
+            InstrumentKey.G: _FOURTH_DOWN,
             InstrumentKey.F: _FIFTH_DOWN,
-            InstrumentKey.E: _interval(-5, -8),
-            InstrumentKey.E_FLAT: _interval(-5, -9),
-            InstrumentKey.D: _interval(-6, -10),
+            InstrumentKey.E: _MINOR_SIXTH_DOWN,
+            InstrumentKey.E_FLAT: _MAJOR_SIXTH_DOWN,
+            InstrumentKey.D: _MINOR_SEVENTH_DOWN,
         },
-        Instrument.FLUGELHORN: {InstrumentKey.B_FLAT: _interval(-1, -2)},
-        # B flat is the tenor and E flat the alto saxophone.
+        Instrument.FLUGELHORN: {InstrumentKey.B_FLAT: _MAJOR_SECOND_DOWN},
+        # B flat is the tenor and E flat the alto saxophone; soprano and baritone are not told
+        # apart, so theirs come out an octave off.
         Instrument.SAXOPHONE: {
-            InstrumentKey.B_FLAT: _interval(-8, -14),
-            InstrumentKey.E_FLAT: _interval(-5, -9),
+            InstrumentKey.B_FLAT: _MAJOR_NINTH_DOWN,
+            InstrumentKey.E_FLAT: _MAJOR_SIXTH_DOWN,
         },
     }
 )
@@ -95,8 +105,8 @@ def transposition_of_instrument(
 
     Returns:
         The interval from written to concert pitch, or None where the part sounds as written.
-        A clarinet, trumpet, horn or saxophone without a key counts as that: the key can't be
-        guessed.
+        An instrument that transposes by key sounds as written when no key is given: the key
+        can't be guessed.
     """
     if instrument is None:
         return None

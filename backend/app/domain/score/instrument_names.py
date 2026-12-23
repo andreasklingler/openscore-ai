@@ -5,7 +5,8 @@ whole label counts, so `Bass clarinet` is a clarinet and never a bass. The key o
 transposing instrument is written with it: `Trompete in B`, `Es-Klarinette`, `Cl. Bb`.
 """
 
-from collections.abc import Mapping, Sequence
+import re
+from collections.abc import Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
 
@@ -61,7 +62,13 @@ _INSTRUMENTS_BY_NAME: Mapping[str, Instrument] = MappingProxyType(
     {name: instrument for instrument, names in _NAMES_BY_INSTRUMENT.items() for name in names}
 )
 
-_PART_NUMBER_WORDS = frozenset({"1", "2", "3", "4", "i", "ii", "iii", "iv"})
+_PART_NUMBER_WORDS = frozenset({"1", "2", "3", "4", "i", "ii", "iii", "iv", "u", "und"})
+
+_WORD_SEPARATORS = re.compile(r"[.,/()+&]")
+"""What may stand between the words and part numbers of a label, as in `Hörner 1/2 (F)`."""
+
+_FLAT_KEY = re.compile(r"\b([be])[ -]flat\b")
+"""`b flat` or `e-flat`."""
 
 
 # German names: `B` is B flat and `Es` is E flat.
@@ -115,11 +122,18 @@ def instrument_key_from_label(label: str) -> InstrumentKey | None:
     return words.key if words.name in _INSTRUMENTS_BY_NAME else None
 
 
+def instrument_key_of_performer(
+    instrument: Instrument | None, *, printed_label: str | None
+) -> InstrumentKey | None:
+    """Return the key a staff's printed label names for who plays it, if an instrument does."""
+    if instrument is None or printed_label is None:
+        return None
+    return instrument_key_from_label(printed_label)
+
+
 def _label_words(label: str) -> _LabelWords:
     """Split a label into the instrument's name and its key."""
-    text = label.lower().replace("\u266d", "b").replace(".", " ")
-    words = [word for word in text.split() if word not in _PART_NUMBER_WORDS]
-    words = _without_flat_words(words)
+    words = _words_of_label(label)
     if "in" in words[:-1]:
         position = words.index("in")
         key = _KEYS_BY_WORD.get(words[position + 1])
@@ -131,18 +145,18 @@ def _label_words(label: str) -> _LabelWords:
         if hyphen and first_word in _KEYS_BY_WORD:
             name = " ".join([rest, *words[1:]])
             return _LabelWords(name=name, key=_KEYS_BY_WORD[first_word])
-    if len(words) > 1 and words[-1] in _KEYS_BY_WORD:
-        # `Horn F`
-        return _LabelWords(name=" ".join(words[:-1]), key=_KEYS_BY_WORD[words[-1]])
+    if len(words) > 1:
+        # `Horn F`, `Bb Trumpet`
+        if words[-1] in _KEYS_BY_WORD:
+            return _LabelWords(name=" ".join(words[:-1]), key=_KEYS_BY_WORD[words[-1]])
+        if words[0] in _KEYS_BY_WORD:
+            return _LabelWords(name=" ".join(words[1:]), key=_KEYS_BY_WORD[words[0]])
     return _LabelWords(name=" ".join(words), key=None)
 
 
-def _without_flat_words(words: Sequence[str]) -> list[str]:
-    """Write `b flat` as the one word `bb`."""
-    joined: list[str] = []
-    for word in words:
-        if word == "flat" and joined:
-            joined[-1] += "b"
-        else:
-            joined.append(word)
-    return joined
+def _words_of_label(label: str) -> list[str]:
+    """The words of a label without part numbers, a flat key written as one word (`bb`)."""
+    text = label.lower().replace("\u266d", "b")
+    text = _FLAT_KEY.sub(r"\1b", text)
+    words = _WORD_SEPARATORS.sub(" ", text).split()
+    return [word for word in words if word not in _PART_NUMBER_WORDS]

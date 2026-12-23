@@ -21,7 +21,7 @@ from app.domain.parts.first_system import (
 from app.domain.parts.part_assignment import PartAssignment, SurveyNotice
 from app.domain.parts.staff_layout_choice import StaffChoice, StaffLayoutChoice, StaffSharing
 from app.domain.score.instrument import Instrument
-from app.domain.score.instrument_names import instrument_from_label, instrument_key_from_label
+from app.domain.score.instrument_names import instrument_from_label, instrument_key_of_performer
 from app.domain.score.instrument_transposition import transposition_of_instrument
 from app.domain.score.score import Score
 from app.domain.score.voice_type import VoiceLineType
@@ -286,14 +286,13 @@ def _surveyed_performer(
         name = performer.instrument.value.replace("_", " ").capitalize()
     else:
         return None
-    instrument_key = None
-    if performer.instrument is not None and printed_label is not None:
-        instrument_key = instrument_key_from_label(printed_label)
     return PerformerChoice(
         name=name,
         voice_type=performer.voice_type,
         instrument=performer.instrument,
-        instrument_key=instrument_key,
+        instrument_key=instrument_key_of_performer(
+            performer.instrument, printed_label=printed_label
+        ),
     )
 
 
@@ -308,13 +307,7 @@ def _described_part(
         named = named[:1]
     name = "/".join(performer.name for performer in named)
     if len(named) > 1:
-        return replace(
-            part,
-            name=name,
-            instrument=None,
-            transposition=None,
-            voice_line_types=_voice_line_types(named),
-        )
+        return _joint_part(part=part, name=name, performers=named)
     (performer,) = named
     transposition = transposition_of_instrument(performer.instrument, key=performer.instrument_key)
     # A guess without a key leaves the one the reading found on the staff's label.
@@ -327,6 +320,26 @@ def _described_part(
         instrument=performer.instrument,
         transposition=transposition,
         voice_line_types=(),
+    )
+
+
+def _joint_part(
+    *, part: PartIdentity, name: str, performers: Sequence[PerformerChoice]
+) -> PartIdentity:
+    """Make a part that two performers share.
+
+    Two of one instrument in one key, such as two horns in F, keep both; otherwise the part
+    has neither and sounds as written.
+    """
+    shared = {(performer.instrument, performer.instrument_key) for performer in performers}
+    instrument, key = next(iter(shared)) if len(shared) == 1 else (None, None)
+    return replace(
+        part,
+        name=name,
+        voice_type=None,
+        instrument=instrument,
+        transposition=transposition_of_instrument(instrument, key=key),
+        voice_line_types=_voice_line_types(performers),
     )
 
 

@@ -15,7 +15,7 @@ from app.domain.jobs.job import JobId
 from app.domain.parts.sheet_description import staff_numbers_joined_to_staff_above
 from app.domain.parts.staff_layout_choice import StaffSharing
 from app.domain.score.instrument import Instrument
-from app.domain.score.instrument_names import instrument_key_from_label
+from app.domain.score.instrument_names import instrument_key_of_performer
 from app.domain.score.instrument_transposition import InstrumentKey
 from app.domain.score.voice_type import VoiceType
 from app.domain.sheet.pages import PageMetadata
@@ -207,20 +207,15 @@ def _staff_response(*, staff: SurveyStaff, is_joined_to_staff_above: bool) -> Su
                 performer_kind=performer.performer_kind,
                 voice_type=performer.voice_type,
                 instrument=performer.instrument,
-                instrument_key=None
-                if performer.instrument is None
-                else _instrument_key_of_staff(staff),
+                instrument_key=instrument_key_of_performer(
+                    performer.instrument, printed_label=staff.printed_label
+                ),
             )
             for performer in staff.performers
         ],
         confidence=staff.confidence,
         is_joined_to_staff_above=is_joined_to_staff_above,
     )
-
-
-def _instrument_key_of_staff(staff: SurveyStaff) -> InstrumentKey | None:
-    label = staff.printed_label
-    return None if label is None else instrument_key_from_label(label)
 
 
 def create_reading_choice_router(
