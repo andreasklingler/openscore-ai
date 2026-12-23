@@ -338,6 +338,11 @@ The transcription stage: one page image in, validated AI output for that page ou
 | [marked_page_conversion.py](../../backend/app/llm/transcription/marked_page_conversion.py) | Turn the AI output with marks into a page. |
 | [marked_output_schema.py](../../backend/app/llm/transcription/marked_output_schema.py) | A page of notes with its marks: schema version 6, put together from two AI answers. |
 | [measure_column_layout.py](../../backend/app/llm/transcription/measure_column_layout.py) | Lay out the staves of one page in measure columns: the part every output schema shares. |
+| [lyrics_conversion.py](../../backend/app/llm/transcription/lyrics_conversion.py) | Put the words of a lyrics answer on the notes of a page. |
+| [lyrics_output_schema.py](../../backend/app/llm/transcription/lyrics_output_schema.py) | What the AI returns when it adds the sung words to read notes. |
+| [lyrics_request.py](../../backend/app/llm/transcription/lyrics_request.py) | Build the lyrics call: prompt lyrics/v1, the language and the list of notes. |
+| [lyrics_stage.py](../../backend/app/llm/transcription/lyrics_stage.py) | The lyrics call of one page, with retries and the token budget. |
+| [lyrics_stored_results.py](../../backend/app/llm/transcription/lyrics_stored_results.py) | Store lyrics answers and find them again. |
 | [marks_merge.py](../../backend/app/llm/transcription/marks_merge.py) | Put the marks of the second call on the notes of the first. |
 | [marks_output_schema.py](../../backend/app/llm/transcription/marks_output_schema.py) | What the AI returns when it adds the marks to read notes. |
 | [marks_request.py](../../backend/app/llm/transcription/marks_request.py) | Build the marks call: prompt marks/v2 and the list of notes. |
@@ -374,6 +379,7 @@ Use cases: orchestrate domain logic, storage and other adapters.
 | [page_layout_finding.py](../../backend/app/services/page_layout_finding.py) | Finds the layout of a prepared page image, so the page can be read with a layout hint. |
 | [page_preparation.py](../../backend/app/services/page_preparation.py) | Page preparation: turn an uploaded PDF into one grayscale page image per page. |
 | [page_retry.py](../../backend/app/services/page_retry.py) | Page retry in the worker: read one failed page again and save the score as a new version. |
+| [page_lyrics.py](../../backend/app/services/page_lyrics.py) | Read and keep the sung words of pages whose notes were read. |
 | [page_marks.py](../../backend/app/services/page_marks.py) | Read and keep the marks of pages whose notes were read. |
 | [parallel_page_reading.py](../../backend/app/services/parallel_page_reading.py) | Reading several pages of one sheet at once: who may read when, and what ends the reading. |
 | [reading_choice_service.py](../../backend/app/services/reading_choice_service.py) | The confirm step's use cases: show what the sheet survey found and store the user's answer. |

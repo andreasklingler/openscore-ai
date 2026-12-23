@@ -18,6 +18,14 @@ of notes just read, and returns only dynamics, slurs, hairpins and other marks, 
 ([marks_stage.py](../../backend/app/llm/transcription/marks_stage.py)). The notes are read
 exactly as without it. If the marks call fails, the page keeps its notes without marks.
 
+With `OPENSCORE_TRANSCRIPTION_READ_LYRICS=true` one more call per page reads the sung words
+([page_lyrics.py](../../backend/app/services/page_lyrics.py),
+[lyrics_stage.py](../../backend/app/llm/transcription/lyrics_stage.py)). It gets the page image,
+the language of the words (confirmed, or else from the survey) and the list of notes, and says
+which syllable is sung on which note.
+[`page_with_lyrics`](../../backend/app/llm/transcription/lyrics_conversion.py) puts them on the
+converted page. If the call fails, the page keeps its notes without words.
+
 ## Entry point
 
 The worker builds a [`SheetTranscriptionRequest`](../../backend/app/services/sheet_transcription.py)

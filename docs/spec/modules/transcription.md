@@ -466,6 +466,23 @@ The stored-result key's layout hint hash covers this text too, so a changed
 choice reads the page again, and a reading without a choice keeps its old key.
 A page retry also finds results stored before the choice was sent.
 
+### Reading lyrics
+
+With `OPENSCORE_TRANSCRIPTION_READ_LYRICS=true` (off by default) a page gets one more call,
+prompt `lyrics/v1`, after its notes (and marks). The notes and marks calls are unchanged.
+
+- **Input:** the page image, the language of the words if known (the confirmed
+  choice, or else the survey) and the note list of the marks call.
+- **Output** (`LyricsPageOutput`, lyrics schema version 1): per measure of a staff, the voices
+  that sing, the verse and one `(event_number, text)` per syllable. A hyphen at
+  the end or start of `text` says that the word goes on or went on, so a word
+  can break across measures and pages without any state.
+- **Conversion:** syllables for a note that does not exist, or for a rest, are
+  dropped. A line shared by two staves is listed for each, so every part gets
+  its own copy.
+- **Stored** like the marks answer, keyed by the note list and language too. A
+  failed call stores nothing and keeps the page's notes.
+
 ## What is stored
 
 `StoredTranscription`: the validated `VoicedPageOutput`, its schema
