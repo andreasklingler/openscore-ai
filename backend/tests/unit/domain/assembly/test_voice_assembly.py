@@ -15,6 +15,7 @@ from app.domain.score.element_id import ElementId
 from app.domain.score.events import Chord, Note, Rest, notes_and_rests_of_event
 from app.domain.score.measure import Voice
 from app.domain.score.provenance import BoundingBox, ProvenanceOrigin
+from app.domain.score.repeats import RepeatMarks
 from app.domain.score.score import Part, Score
 from app.domain.score.signatures import Clef, KeySignature, StaffClef, TimeSignature
 from app.domain.score.voice_type import VoiceLineType, VoiceType
@@ -462,3 +463,24 @@ def test_a_voice_with_events_but_no_part_is_rejected() -> None:
 
     with pytest.raises(InvalidDomainValueError, match="voice 2"):
         _assemble(page=page, assignment=first_voice_only)
+
+
+def test_a_left_out_part_takes_over_the_repeat_signs_of_the_column() -> None:
+    first = _measure(measure_id="pg1-m1", voice_numbers=(1,))
+    second = replace(
+        _measure(measure_id="pg1-m2", voice_numbers=(1,)),
+        repeat_marks=RepeatMarks(ends_repeat=True, ending_numbers=(1,)),
+    )
+    assignment = PartAssignment(
+        parts=_identities("P1", "P2"),
+        staff_assignments=(
+            _staff(system=1, staff=1, voices=(AssignedVoice(part_id=ElementId("P1")),)),
+            _staff(system=1, staff=2, voices=(AssignedVoice(part_id=ElementId("P2")),)),
+            _staff(system=2, staff=1, voices=(AssignedVoice(part_id=ElementId("P1")),)),
+        ),
+    )
+    page = _page((first, _measure_in_part_two(first)), (second,))
+
+    rest_measure = _assemble(page=page, assignment=assignment).parts[1].measures[1]
+
+    assert rest_measure.repeat_marks == RepeatMarks(ends_repeat=True, ending_numbers=(1,))

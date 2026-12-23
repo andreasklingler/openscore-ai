@@ -24,6 +24,7 @@ def sample_marked_voice_output(*, events: list[JsonObject], marks: list[JsonObje
     """Voice 1 with its events and the marks on them."""
     voice = sample_voice_output(voice_number=1, events=events)
     voice["marks"] = [*marks]
+    voice["tuplets"] = []
     return voice
 
 
@@ -36,6 +37,7 @@ def sample_marked_measure_output(
     """One measure holding the voice and directions."""
     measure = sample_voiced_measure_output(voices=[voice])
     measure["directions"] = [*directions]
+    measure["repeat"] = {"starts_repeat": False, "ends_repeat": False, "ending_numbers": []}
     measure["multi_measure_rest_count"] = multi_measure_rest_count
     return measure
 

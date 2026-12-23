@@ -35,7 +35,8 @@ flowchart TD
 - **Alignment.** Parts differ in layout: multi-measure rests, cue notes, other
   line breaks. Alignment expands multi-measure rests and uses rehearsal marks
   and printed measure numbers as anchors ([A9](assumptions.md)). Cue notes
-  (small notes of another part) are left out of the comparison.
+  (small notes of another part) are to be left out of the comparison; the score
+  model does not mark them yet, so for now they show as differences.
 - **Comparison.** A new function, `source_disagreements_from_scores`. It can
   reuse the edit-distance alignment of the
   [evaluation comparison](../modules/evaluation.md#comparison-level), but not
@@ -49,14 +50,24 @@ flowchart TD
   `PartSheetComparisonLayer` built from the stored comparison (see
   [pipeline](pipeline.md#a-checkpoint)). Its `SuggestedFix` is the part's
   reading; keeping the score's reading is the existing `DecisionKind.keep`.
-  Differences by an extra or missing event need new additive `ScoreEdit`
-  members (`InsertEvent`, `RemoveEvent`); until they exist, such
-  disagreements come without a suggested fix. The review shows both page images, score and part,
+  Differences by an extra or missing event use the `ScoreEdit` members
+  `InsertEvent` and `RemoveEvent`. The review shows both page images, score and part,
   side by side at that measure.
-- Agreement raises confidence: an element both sources read the same way
+- Not built yet: agreement raises confidence: an element both sources read the same way
   with high confidence needs no review, even if one reading alone was
   doubtful. This can cut review work, not only add issues.
 - The result is always the full score. Part sheets only serve as a check.
+
+## Known limits
+
+- The comparison is computed again on every review from the stored sheet scores; it is not
+  stored.
+- A fix that would make a voice longer than its bar is not offered until the bar has room.
+- Cue notes are not told apart from the part's own notes, so they show as differences.
+- Only one voice of a sheet is compared: the second voice of a divisi bar is not checked.
+- "Agreement raises confidence" (see [review](#review)) is not built: a sheet only adds issues.
+- Only sheets the user matched to a part are compared. A difference in a chord and a missing
+  or extra bar come without a suggested fix.
 
 ## Model changes
 

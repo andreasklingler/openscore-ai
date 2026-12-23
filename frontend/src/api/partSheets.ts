@@ -1,15 +1,15 @@
-import { apiClient, type PartSheetResponse } from './apiClient.ts'
+import { apiClient, type PartSheetListResponse, type PartSheetResponse } from './apiClient.ts'
 import { apiRequestErrorFromResponseBody } from './apiRequestError.ts'
 
-/** The part sheets of a job, in upload order. */
-export async function fetchPartSheets(jobId: string): Promise<PartSheetResponse[]> {
+/** The part sheets of a job, in upload order, and the parts they can be matched to. */
+export async function fetchPartSheets(jobId: string): Promise<PartSheetListResponse> {
   const { data, error } = await apiClient.GET('/api/v1/jobs/{job_id}/part-sheets', {
     params: { path: { job_id: jobId } },
   })
   if (error !== undefined) {
     throw apiRequestErrorFromResponseBody(error)
   }
-  return data.part_sheets
+  return data
 }
 
 function formDataWithFile({ file }: { file: Blob }): FormData {
@@ -51,4 +51,27 @@ export async function deletePartSheet({
   if (error !== undefined) {
     throw apiRequestErrorFromResponseBody(error)
   }
+}
+
+/** Say which part of the score a sheet is, or with null that it is not chosen. */
+export async function choosePartOfSheet({
+  jobId,
+  sourceNumber,
+  partId,
+}: {
+  jobId: string
+  sourceNumber: number
+  partId: string | null
+}): Promise<PartSheetResponse> {
+  const { data, error } = await apiClient.PUT(
+    '/api/v1/jobs/{job_id}/part-sheets/{source_number}/part',
+    {
+      params: { path: { job_id: jobId, source_number: sourceNumber } },
+      body: { part_id: partId },
+    },
+  )
+  if (error !== undefined) {
+    throw apiRequestErrorFromResponseBody(error)
+  }
+  return data
 }

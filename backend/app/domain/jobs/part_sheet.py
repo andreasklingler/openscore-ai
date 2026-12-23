@@ -112,3 +112,17 @@ class TooManyPartSheetsError(OpenScoreError):
 
     error_code = ErrorCode.INVALID_UPLOAD
     http_status = HTTPStatus.UNPROCESSABLE_ENTITY
+
+
+class UnknownScorePartError(OpenScoreError):
+    """The score has no part with the id a part sheet was matched to."""
+
+    error_code = ErrorCode.INVALID_REQUEST
+    http_status = HTTPStatus.UNPROCESSABLE_ENTITY
+
+
+class PartSheetNotReadError(OpenScoreError):
+    """A part sheet can be matched to a part only once it was read."""
+
+    error_code = ErrorCode.JOB_STATE_CONFLICT
+    http_status = HTTPStatus.CONFLICT

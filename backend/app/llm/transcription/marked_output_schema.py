@@ -1,8 +1,9 @@
-"""A page of notes with its marks: schema version 5.
+"""A page of notes with its marks: schema version 6.
 
 It is `voiced_output_schema.py` plus the marks: each voice of a measure lists the marks on its
-events (articulations and the ends of slurs and hairpins), and each measure lists its directions
-(dynamics, words, rehearsal marks and clef changes). Both point at an event by its number.
+events (articulations and the ends of slurs and hairpins) and its tuplets, and each measure lists
+its directions (dynamics, words, rehearsal marks and clef changes) and its repeat signs. Marks,
+tuplets and directions point at an event by its number.
 No call asks for a whole page in this shape: it is put together from the notes and the marks
 (`marks_merge.py`), and the marks answer reuses its mark and direction models.
 
@@ -70,10 +71,43 @@ class EventMarkOutput(OutputModel):
     mark: MarkKind
 
 
+class TupletOutput(OutputModel):
+    """A group of notes and rests under a tuplet number, for example a triplet."""
+
+    first_event_number: EventNumber
+    last_event_number: EventNumber
+    actual_notes: Annotated[
+        int, Field(ge=1, description="The number written at the group, 3 for a triplet.")
+    ]
+    normal_notes: Annotated[
+        int,
+        Field(ge=1, description="How many notes of that value the group lasts, 2 for a triplet."),
+    ]
+
+
 class MarkedVoiceOutput(VoiceOutput):
-    """One voice of a staff within one measure, with the marks on its events."""
+    """One voice of a staff within one measure, with the marks and tuplets on its events."""
 
     marks: tuple[EventMarkOutput, ...]
+    tuplets: tuple[TupletOutput, ...]
+
+
+class RepeatOutput(OutputModel):
+    """The repeat signs and ending bracket of one measure."""
+
+    starts_repeat: Annotated[
+        bool, Field(description="A repeat sign stands at the left bar line of the measure.")
+    ]
+    ends_repeat: Annotated[
+        bool, Field(description="A repeat sign stands at the right bar line of the measure.")
+    ]
+    ending_numbers: Annotated[
+        tuple[int, ...],
+        Field(description="The numbers of the ending bracket over the measure, else empty."),
+    ]
+
+
+NO_REPEAT_OUTPUT = RepeatOutput(starts_repeat=False, ends_repeat=False, ending_numbers=())
 
 
 class DynamicOutput(OutputModel):
@@ -126,6 +160,7 @@ class MarkedMeasureOutput(PrintedMeasureOutput):
 
     voices: tuple[MarkedVoiceOutput, ...]
     directions: tuple[DirectionOutput, ...]
+    repeat: RepeatOutput
 
     @model_validator(mode="after")
     def _check_voices_are_numbered_from_one(self) -> Self:

@@ -32,7 +32,7 @@ HTTP layer: routers, request and response schemas, error responses.
 | [reading_choice.py](../../backend/app/api/reading_choice.py) | Confirm step routes: what the sheet survey found, and the user's answer to it. |
 | [review.py](../../backend/app/api/review.py) | Review routes: review state, decisions, page retry, finishing, page images and MusicXML. |
 | [unexpected_error_middleware.py](../../backend/app/api/unexpected_error_middleware.py) | Answers unexpected exceptions with 500 `internal_error` without leaking their text to logs. |
-| [part_sheets.py](../../backend/app/api/part_sheets.py) | Part sheet routes: upload further PDFs for a job, list them and remove them. |
+| [part_sheets.py](../../backend/app/api/part_sheets.py) | Part sheet routes: upload further PDFs for a job, list them, say which part each is, and remove them. |
 
 ## [app/core](../../backend/app/core)
 
@@ -109,6 +109,20 @@ Comparing a transcribed score with its answer key, for the evaluation.
 | [sequence_alignment.py](../../backend/app/domain/comparison/sequence_alignment.py) | Align two sequences with an edit distance, for comparing a transcription with its answer key. |
 | [singer_lines.py](../../backend/app/domain/comparison/singer_lines.py) | Give each singer of a shared staff a line of their own before scores are compared. |
 
+## [app/domain/part_sheets](../../backend/app/domain/part_sheets)
+
+Checking the score against part sheets.
+
+| Module | What it does |
+|---|---|
+| [matching.py](../../backend/app/domain/part_sheets/matching.py) | Suggest which part of the score a part sheet is, by its notes and names. |
+| [comparison.py](../../backend/app/domain/part_sheets/comparison.py) | Find where a part sheet and its part of the score differ, bar by bar and note by note. |
+| [event_content.py](../../backend/app/domain/part_sheets/event_content.py) | What a note or rest says, to compare two sources, and how unlike two bars are. |
+| [review_layer.py](../../backend/app/domain/part_sheets/review_layer.py) | Turn the differences between score and part sheets into review issues with fixes. |
+| [fix_safety.py](../../backend/app/domain/part_sheets/fix_safety.py) | Offer a sheet's reading as a fix only if the bar can still be written out afterwards. |
+| [disagreements.py](../../backend/app/domain/part_sheets/disagreements.py) | What one difference between score and part sheet holds. |
+| [gap_alignment.py](../../backend/app/domain/part_sheets/gap_alignment.py) | Align two sequences keeping the items without a counterpart. |
+
 ## [app/domain/jobs](../../backend/app/domain/jobs)
 
 Uploads, jobs and what is stored: score versions, paid AI answers, usage and exports.
@@ -162,6 +176,7 @@ Rule checks: deterministic checks that find doubtful places in a score.
 | [measure_duration.py](../../backend/app/domain/review/rule_checks/measure_duration.py) | Check: the notes and rests of each voice must fill the measure exactly. |
 | [missing_start_signatures.py](../../backend/app/domain/review/rule_checks/missing_start_signatures.py) | Check: the first measure of each part must print a time signature and a clef. |
 | [part_signatures.py](../../backend/app/domain/review/rule_checks/part_signatures.py) | Check: all parts must be in the same time signature, and all sung parts in the same key. |
+| [note_alignment.py](../../backend/app/domain/review/rule_checks/note_alignment.py) | Flag notes that sound together but are not printed under each other (off unless set). |
 | [rehearsal_order.py](../../backend/app/domain/review/rule_checks/rehearsal_order.py) | Check: rehearsal marks count upwards, such as A, B, C or 1, 2, 3. |
 | [page_break_signatures.py](../../backend/app/domain/review/rule_checks/page_break_signatures.py) | Check: a page must not start in a different key or clef than the previous page ended in. |
 | [rule_check_layer.py](../../backend/app/domain/review/rule_checks/rule_check_layer.py) | The review layer that runs every rule check on a score. |
@@ -314,11 +329,11 @@ The transcription stage: one page image in, validated AI output for that page ou
 | Module | What it does |
 |---|---|
 | [marked_page_conversion.py](../../backend/app/llm/transcription/marked_page_conversion.py) | Turn the AI output with marks into a page. |
-| [marked_output_schema.py](../../backend/app/llm/transcription/marked_output_schema.py) | A page of notes with its marks: schema version 5, put together from two AI answers. |
+| [marked_output_schema.py](../../backend/app/llm/transcription/marked_output_schema.py) | A page of notes with its marks: schema version 6, put together from two AI answers. |
 | [measure_column_layout.py](../../backend/app/llm/transcription/measure_column_layout.py) | Lay out the staves of one page in measure columns: the part every output schema shares. |
 | [marks_merge.py](../../backend/app/llm/transcription/marks_merge.py) | Put the marks of the second call on the notes of the first. |
 | [marks_output_schema.py](../../backend/app/llm/transcription/marks_output_schema.py) | What the AI returns when it adds the marks to read notes. |
-| [marks_request.py](../../backend/app/llm/transcription/marks_request.py) | Build the marks call: prompt marks/v1 and the list of notes. |
+| [marks_request.py](../../backend/app/llm/transcription/marks_request.py) | Build the marks call: prompt marks/v2 and the list of notes. |
 | [marks_stage.py](../../backend/app/llm/transcription/marks_stage.py) | The marks call of one page, with retries and the token budget. |
 | [marks_stored_results.py](../../backend/app/llm/transcription/marks_stored_results.py) | Store marks answers and find them again. |
 | [output_schema.py](../../backend/app/llm/transcription/output_schema.py) | What the AI returns for one measure: its signatures, clef, notes and rests. |
@@ -331,6 +346,7 @@ The transcription stage: one page image in, validated AI output for that page ou
 | [staff_output_schema.py](../../backend/app/llm/transcription/staff_output_schema.py) | The parts of the page schema about staves: where each stands and what is printed with it. |
 | [stage.py](../../backend/app/llm/transcription/stage.py) | The transcription stage: read one page image with the AI, with retries and a token budget. |
 | [stored_results.py](../../backend/app/llm/transcription/stored_results.py) | Conversions between the stage's `StoredTranscription` and the stored `TranscriptionRecord`. |
+| [tuplet_conversion.py](../../backend/app/llm/transcription/tuplet_conversion.py) | Put the tuplets the AI read on the durations of a voice. |
 | [voiced_output_schema.py](../../backend/app/llm/transcription/voiced_output_schema.py) | What the AI returns for one page with up to two voices per staff and chords: schema version 4. |
 | [voiced_page_conversion.py](../../backend/app/llm/transcription/voiced_page_conversion.py) | Turn the validated AI output with voices and chords (schema 4) into a `MultiStaffPage`. |
 | [voiced_request.py](../../backend/app/llm/transcription/voiced_request.py) | Build the AI call that reads a page with two voices per staff: prompt v4 and schema 4. |
@@ -361,7 +377,7 @@ Use cases: orchestrate domain logic, storage and other adapters.
 | [sheet_transcription.py](../../backend/app/services/sheet_transcription.py) | The transcription service: read every page of one sheet, reusing stored AI results. |
 | [page_note_head_check.py](../../backend/app/services/page_note_head_check.py) | Run the note head check on page images held in memory, for the evaluation. |
 | [worker.py](../../backend/app/services/worker.py) | The job worker: claims work from the database and runs the pipeline on it. |
-| [part_sheet_service.py](../../backend/app/services/part_sheet_service.py) | Part sheet use cases: upload a further PDF for a job, list and remove them. |
+| [part_sheet_service.py](../../backend/app/services/part_sheet_service.py) | Part sheet use cases: upload a further PDF for a job, list, match to a part and remove them. |
 | [unused_files.py](../../backend/app/services/unused_files.py) | Remove the files of something just deleted that nothing else uses. |
 | [upload_checks.py](../../backend/app/services/upload_checks.py) | The checks every uploaded PDF passes before it is stored. |
 | [part_sheet_reading.py](../../backend/app/services/part_sheet_reading.py) | Read a part sheet in the worker: the same pipeline as for the score, into a score of its own. |

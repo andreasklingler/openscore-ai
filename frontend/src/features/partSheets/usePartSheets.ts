@@ -1,10 +1,20 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import type { PartSheetResponse } from '../../api/apiClient.ts'
-import { deletePartSheet, fetchPartSheets, uploadPartSheet } from '../../api/partSheets.ts'
+import {
+  choosePartOfSheet,
+  deletePartSheet,
+  fetchPartSheets,
+  uploadPartSheet,
+} from '../../api/partSheets.ts'
 
 /** How often the list is fetched again while a sheet still waits or is being read. */
 export const PART_SHEET_POLL_INTERVAL_MILLISECONDS = 2000
+
+export type PartChoice = {
+  sourceNumber: number
+  partId: string | null
+}
 
 function partSheetsQueryKey(jobId: string) {
   return ['partSheets', jobId] as const
@@ -20,13 +30,13 @@ export function usePartSheets(jobId: string) {
     queryKey: partSheetsQueryKey(jobId),
     queryFn: () => fetchPartSheets(jobId),
     refetchInterval: (query) => {
-      const partSheets = query.state.data ?? []
+      const partSheets = query.state.data?.part_sheets ?? []
       return partSheets.some(isStillBeingRead) ? PART_SHEET_POLL_INTERVAL_MILLISECONDS : false
     },
   })
 }
 
-/** Upload and remove part sheets; the list is fetched again after either. */
+/** Upload, remove and match part sheets; the list is fetched again after each. */
 export function usePartSheetChanges(jobId: string) {
   const queryClient = useQueryClient()
   const refetchList = () => queryClient.invalidateQueries({ queryKey: partSheetsQueryKey(jobId) })
@@ -38,5 +48,10 @@ export function usePartSheetChanges(jobId: string) {
     mutationFn: (sourceNumber: number) => deletePartSheet({ jobId, sourceNumber }),
     onSettled: refetchList,
   })
-  return { upload, remove }
+  const choosePart = useMutation({
+    mutationFn: ({ sourceNumber, partId }: PartChoice) =>
+      choosePartOfSheet({ jobId, sourceNumber, partId }),
+    onSettled: refetchList,
+  })
+  return { upload, remove, choosePart }
 }
