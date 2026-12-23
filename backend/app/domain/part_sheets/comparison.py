@@ -24,7 +24,13 @@ from app.domain.part_sheets.event_content import (
     shifted_by_octaves,
     single_reading,
 )
-from app.domain.part_sheets.gap_alignment import AlignmentProblem, AlignmentStep, align_with_gaps
+from app.domain.part_sheets.gap_alignment import (
+    GAP_COST,
+    AlignmentProblem,
+    AlignmentStep,
+    GapCosts,
+    align_with_gaps,
+)
 from app.domain.part_sheets.matching import main_part_of_sheet
 from app.domain.score.directions import RehearsalMark
 from app.domain.score.element_id import ElementId
@@ -38,6 +44,12 @@ from app.domain.score.provenance import (
 )
 from app.domain.score.score import Part, Score
 
+SURPLUS_BAR_COST = 0.9
+"""The cost of a bar the longer side has before or after the other one, against 1 elsewhere.
+
+A part sheet and the score often do not cover the same stretch: the score may go on into the
+next movement, or the sheet may hold movements the score does not.
+"""
 OCTAVE_SHIFTS = (0, -1, 1)
 """Octaves the sheet may be written away from the score; on a tie the first wins."""
 
@@ -135,10 +147,12 @@ def _differences_of_steps(
                 )
             ]
         is_one_sided = score_measure is None or sheet_measure is None
-        kind = found[0].kind if is_one_sided and found else None
-        if kind is None or kind is not run_kind:
-            disagreements.extend(found)
-        run_kind = kind
+        # A rest bar only the score has says nothing, so it does not end a run either.
+        if not is_one_sided or found:
+            kind = found[0].kind if is_one_sided else None
+            if kind is None or kind is not run_kind:
+                disagreements.extend(found)
+            run_kind = kind
         previous_score_measure = score_measure or previous_score_measure
     return disagreements
 
@@ -286,6 +300,23 @@ def _anchors(marks: _Marks) -> tuple[tuple[int, int], ...]:
     return tuple(anchors)
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _BarCounts:
+    score: int
+    sheet: int
+
+
+def _surplus_gaps(*, is_longer: bool, is_first_section: bool, is_last_section: bool) -> GapCosts:
+    """Cheap gaps at the piece's ends for the side that has more bars, and only for that one.
+
+    Cheap gaps for both sides would make leaving bars unpaired cheaper than comparing them.
+    """
+    return GapCosts(
+        leading=SURPLUS_BAR_COST if is_longer and is_first_section else GAP_COST,
+        trailing=SURPLUS_BAR_COST if is_longer and is_last_section else GAP_COST,
+    )
+
+
 def _aligned_measures(*, problem: _MeasureProblem, context: _Context) -> tuple[AlignmentStep, ...]:
     """Align the bars, section by section between the marks both have."""
     score_bars = tuple(
@@ -296,11 +327,22 @@ def _aligned_measures(*, problem: _MeasureProblem, context: _Context) -> tuple[A
     )
     borders = [(0, 0), *_anchors(problem.marks), (len(score_bars), len(sheet_bars))]
     steps: list[AlignmentStep] = []
+    bar_counts = _BarCounts(score=len(score_bars), sheet=len(sheet_bars))
     for (score_start, sheet_start), (score_end, sheet_end) in pairwise(borders):
         section = AlignmentProblem(
             first=score_bars[score_start:score_end],
             second=sheet_bars[sheet_start:sheet_end],
             difference=share_of_differences,
+            first_gaps=_surplus_gaps(
+                is_longer=bar_counts.score > bar_counts.sheet,
+                is_first_section=score_start == 0 and sheet_start == 0,
+                is_last_section=score_end == bar_counts.score,
+            ),
+            second_gaps=_surplus_gaps(
+                is_longer=bar_counts.sheet > bar_counts.score,
+                is_first_section=score_start == 0 and sheet_start == 0,
+                is_last_section=score_end == bar_counts.score,
+            ),
         )
         steps.extend(
             AlignmentStep(
