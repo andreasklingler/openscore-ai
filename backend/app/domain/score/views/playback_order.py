@@ -60,11 +60,11 @@ def playback_order(repeat_marks: Sequence[RepeatMarks]) -> tuple[int, ...]:
             _start_section(playback)
         if marks.starts_repeat and playback.index != playback.repeat_start_index:
             _start_section(playback)
-        if marks.ending_numbers:
+        if _is_skipped(playback=playback, marks=marks):
             playback.in_ending = True
-            if playback.pass_number not in marks.ending_numbers:
-                playback.index += 1
-                continue
+            playback.index += 1
+            continue
+        playback.in_ending = bool(marks.ending_numbers)
         order.append(playback.index)
         _move_on(playback=playback, marks=marks)
     return tuple(order)
@@ -72,6 +72,17 @@ def playback_order(repeat_marks: Sequence[RepeatMarks]) -> tuple[int, ...]:
 
 def _leaves_the_endings(*, playback: _Playback, marks: RepeatMarks) -> bool:
     return playback.in_ending and not marks.ending_numbers
+
+
+def _is_skipped(*, playback: _Playback, marks: RepeatMarks) -> bool:
+    """Whether the measure belongs to an ending of another pass.
+
+    An ending with no first ending or repeat before it, likely a misread number, is played, so
+    that no music is lost.
+    """
+    if not marks.ending_numbers or playback.pass_number in marks.ending_numbers:
+        return False
+    return playback.in_ending or playback.pass_number > FIRST_ENDING_NUMBER
 
 
 def _start_section(playback: _Playback) -> None:

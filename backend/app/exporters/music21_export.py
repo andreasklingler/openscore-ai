@@ -191,6 +191,8 @@ def midi_from_score(*, score: Score, settings: MidiSettings) -> bytes:
     A track of a part with an instrument plays with that instrument's sound, every other track
     with the configured one.
 
+    Repeats and endings are played out, in the same order in every track.
+
     Each track plays on its own MIDI channel, as far as there are enough channels.
 
     Args:

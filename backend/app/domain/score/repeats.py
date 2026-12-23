@@ -2,9 +2,11 @@
 
 from dataclasses import dataclass
 
-from app.domain.validation import require_at_least, require_unique
+from app.domain.validation import require_int_in_range, require_unique
 
 FIRST_ENDING_NUMBER = 1
+ALLOWED_ENDING_NUMBERS = range(FIRST_ENDING_NUMBER, 9)
+"""Each ending repeats the section once more, so a misread large number must not get through."""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -27,8 +29,10 @@ class RepeatMarks:
         """Check that ending numbers are counted from 1 and listed once."""
         require_unique(field_name="ending numbers", values=self.ending_numbers)
         for ending_number in self.ending_numbers:
-            require_at_least(
-                field_name="ending number", value=ending_number, minimum=FIRST_ENDING_NUMBER
+            require_int_in_range(
+                field_name="ending number",
+                value=ending_number,
+                allowed_values=ALLOWED_ENDING_NUMBERS,
             )
 
 

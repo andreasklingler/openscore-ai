@@ -9,7 +9,7 @@ from app.domain.score.pitch import Pitch
 from app.domain.score.repeats import RepeatMarks
 from app.domain.score.score import Score
 from app.domain.score.views.playback_order import playback_order, repeat_marks_of_parts
-from app.exporters.music21_export import musicxml_from_score
+from app.exporters.music21_export import MidiSettings, midi_from_score, musicxml_from_score
 from app.exporters.sounding_notes import sounding_voice_lines
 from tests.unit.exporters.score_builders import (
     C4,
@@ -19,6 +19,7 @@ from tests.unit.exporters.score_builders import (
     measure_of,
     note_of,
     score_of,
+    tied_note_of,
 )
 
 
@@ -41,6 +42,13 @@ def score_with_two_endings() -> Score:
     )
 
 
+def played_notes(score: Score) -> list[tuple[Pitch, Fraction, Fraction]]:
+    [voice_line] = sounding_voice_lines(
+        score.parts[0], measure_order=playback_order(repeat_marks_of_parts(score.parts))
+    )
+    return [(note.pitch, note.start, note.length) for note in voice_line.notes]
+
+
 def test_repeat_signs_and_endings_are_written() -> None:
     musicxml = musicxml_from_score(score_with_two_endings())
 
@@ -60,3 +68,60 @@ def test_the_sounding_notes_follow_the_repeat_and_the_endings() -> None:
 
     assert [note.pitch for note in voice_line.notes] == [C4, D4, C4, E4]
     assert [note.start for note in voice_line.notes] == [Fraction(n) for n in range(4)]
+
+
+def test_a_tie_into_a_repeated_measure_sounds_again_on_the_second_pass() -> None:
+    first = measure_with_one_note(index=0, pitch=C4, repeat_marks=RepeatMarks())
+    tied = tied_note_of(element_id="P1-pg1-m1-v1-e1", pitch=C4, duration=WHOLE)
+    repeated = measure_with_one_note(
+        index=1, pitch=C4, repeat_marks=RepeatMarks(starts_repeat=True, ends_repeat=True)
+    )
+    measures = (replace(first, voices=measure_of(index=0, events=(tied,)).voices), repeated)
+
+    assert played_notes(score_of(measures)) == [(C4, 0, 2), (C4, 2, 1)]
+
+
+def test_a_tie_out_of_the_first_ending_does_not_swallow_the_second() -> None:
+    before = measure_with_one_note(index=0, pitch=E4, repeat_marks=RepeatMarks())
+    tied = tied_note_of(element_id="P1-pg1-m2-v1-e1", pitch=C4, duration=WHOLE)
+    first_ending = replace(
+        measure_of(index=1, events=(tied,)),
+        repeat_marks=RepeatMarks(ending_numbers=(1,), ends_repeat=True),
+    )
+    second_ending = measure_with_one_note(
+        index=2, pitch=C4, repeat_marks=RepeatMarks(ending_numbers=(2,))
+    )
+
+    notes = played_notes(score_of((before, first_ending, second_ending)))
+
+    assert notes == [(E4, 0, 1), (C4, 1, 1), (E4, 2, 1), (C4, 3, 1)]
+
+
+def test_an_overfull_measure_keeps_its_notes_with_it() -> None:
+    notes = (
+        note_of(element_id="P1-pg1-m1-v1-e1", pitch=C4, duration=WHOLE),
+        note_of(element_id="P1-pg1-m1-v1-e2", pitch=D4),
+    )
+    first_ending = replace(
+        measure_of(index=0, events=notes),
+        repeat_marks=RepeatMarks(ending_numbers=(1,), ends_repeat=True),
+    )
+    second_ending = measure_with_one_note(
+        index=1, pitch=E4, repeat_marks=RepeatMarks(ending_numbers=(2,))
+    )
+
+    pitches = [pitch for pitch, _, _ in played_notes(score_of((first_ending, second_ending)))]
+
+    assert pitches == [C4, D4, E4]
+
+
+def test_midi_is_written_for_a_score_with_repeats() -> None:
+    plain = score_of((measure_with_one_note(index=0, pitch=C4, repeat_marks=RepeatMarks()),))
+    repeated = score_of(
+        (measure_with_one_note(index=0, pitch=C4, repeat_marks=RepeatMarks(ends_repeat=True)),)
+    )
+    settings = MidiSettings(tempo_in_quarter_notes_per_minute=120, general_midi_program=0)
+
+    assert len(midi_from_score(score=repeated, settings=settings)) > len(
+        midi_from_score(score=plain, settings=settings)
+    )

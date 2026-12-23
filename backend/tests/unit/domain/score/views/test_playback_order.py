@@ -15,6 +15,8 @@ SECOND_ENDING = RepeatMarks(ending_numbers=(2,))
     ("marks", "expected_order"),
     [
         ([PLAIN, PLAIN], (0, 1)),
+        # A stray second ending is played rather than lost.
+        ([PLAIN, SECOND_ENDING, PLAIN], (0, 1, 2)),
         ([PLAIN, END, PLAIN], (0, 1, 0, 1, 2)),
         ([PLAIN, START, END, PLAIN], (0, 1, 2, 1, 2, 3)),
         ([END, END], (0, 0, 1, 1)),
@@ -45,7 +47,7 @@ def test_measures_are_played_with_repeats_and_endings(
     assert playback_order(marks) == expected_order
 
 
-@pytest.mark.parametrize("ending_numbers", [(0,), (1, 1)])
+@pytest.mark.parametrize("ending_numbers", [(0,), (1, 1), (12,)])
 def test_ending_numbers_are_counted_from_one_and_listed_once(
     ending_numbers: tuple[int, ...],
 ) -> None:
