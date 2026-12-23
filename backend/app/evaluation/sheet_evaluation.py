@@ -40,9 +40,9 @@ from app.domain.sheet.pages import FailedPage
 from app.evaluation.answer_key import (
     InvalidAnswerKeyError,
     compared_score_from_answer_key,
-    survey_expectation_from_answer_key,
 )
 from app.evaluation.evaluation_set import EvaluationSheet
+from app.evaluation.survey_answer_key import survey_expectation_from_answer_key
 from app.evaluation.survey_evaluation import SurveyedSheet, SurveyEvaluator
 from app.llm.sheet_budget import InMemorySheetBudget
 from app.llm.transcription.settings import transcription_settings_from_app_settings

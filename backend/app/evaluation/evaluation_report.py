@@ -72,6 +72,8 @@ class EvaluationRunInfo(_ReportModel):
         model_price: The model's price from the settings that the costs were figured with, or
             None when the settings have none for the model.
         read_number: Which read of a repeated run this is, counted from 1.
+        survey_model: The model that surveyed the sheets.
+        survey_reasoning_effort: The reasoning effort sent with the survey, if any.
     """
 
     started_at: datetime
@@ -83,6 +85,8 @@ class EvaluationRunInfo(_ReportModel):
     temperature: float | None = None
     model_price: ModelPrice | None = None
     read_number: int = 1
+    survey_model: str | None = None
+    survey_reasoning_effort: str | None = None
 
 
 class MarkReport(_ReportModel):

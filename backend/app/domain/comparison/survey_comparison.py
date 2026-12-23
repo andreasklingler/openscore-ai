@@ -1,18 +1,30 @@
 """Compare what the sheet survey found with what the answer key says is on the sheet.
 
 The survey's title, composer and list of performers are compared (assumption A15 in
-docs/spec/roadmap/assumptions.md). A performer is an instrument or, without one, a voice.
+docs/spec/roadmap/assumptions.md). A performer is an instrument, a voice, or unknown; voice types
+are not compared.
 Pure domain code without I/O.
 """
 
+import unicodedata
 from dataclasses import dataclass
 
 from app.domain.comparison.sequence_alignment import SequencePair, align_sequences
 from app.domain.score.instrument import Instrument
-from app.domain.sheet.sheet_survey import SheetSurvey, SurveyStaff
+from app.domain.sheet.sheet_survey import (
+    PerformerKind,
+    SheetSurvey,
+    SurveyPerformer,
+    SurveyStaff,
+)
 
-type Performer = Instrument | None
-"""The instrument a performer plays; `None` for a voice or an unknown performer."""
+type Performer = Instrument | PerformerKind
+"""The instrument a performer plays; else whether it is a voice or unknown."""
+
+INSTRUMENTS_ON_SEVERAL_STAVES = frozenset(
+    {Instrument.PIANO, Instrument.ORGAN, Instrument.HARPSICHORD, Instrument.HARP}
+)
+"""Instruments whose braced staves one player reads; two braced violins stay two."""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -77,9 +89,15 @@ def _performers_of_staves(staves: tuple[SurveyStaff, ...]) -> tuple[Performer, .
     staff_above: SurveyStaff | None = None
     for staff in staves:
         if not _continues_instrument(staff=staff, staff_above=staff_above):
-            performers.extend(performer.instrument for performer in staff.performers)
+            performers.extend(_compared_performer(performer) for performer in staff.performers)
         staff_above = staff
     return tuple(performers)
+
+
+def _compared_performer(performer: SurveyPerformer) -> Performer:
+    if performer.instrument is None:
+        return performer.performer_kind
+    return performer.instrument
 
 
 def _continues_instrument(*, staff: SurveyStaff, staff_above: SurveyStaff | None) -> bool:
@@ -89,7 +107,7 @@ def _continues_instrument(*, staff: SurveyStaff, staff_above: SurveyStaff | None
     instrument = staff.performers[0].instrument
     return (
         staff.brace_group == staff_above.brace_group
-        and instrument is not None
+        and instrument in INSTRUMENTS_ON_SEVERAL_STAVES
         and instrument == staff_above.performers[0].instrument
     )
 
@@ -103,4 +121,5 @@ def _is_text_right(*, found: str | None, expected: str | None) -> bool | None:
 
 
 def _comparable_text(text: str) -> str:
-    return "".join(character for character in text.casefold() if character.isalnum())
+    composed_text = unicodedata.normalize("NFC", text.casefold())
+    return "".join(character for character in composed_text if character.isalnum())

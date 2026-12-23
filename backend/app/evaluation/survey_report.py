@@ -31,6 +31,7 @@ class SurveyTotals(BaseModel):
         title_count: Of those, sheets whose answer key has a title.
         composer_count: Of those, sheets whose answer key has a composer.
         cost_usd: Cost of all survey calls; None without a price for the survey model.
+        seconds_per_survey: Mean call time over the surveys that have one.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -46,6 +47,7 @@ class SurveyTotals(BaseModel):
     input_tokens: int = 0
     output_tokens: int = 0
     cost_usd: float | None = None
+    seconds_per_survey: float | None = None
 
 
 def survey_report(sheet: SurveyedSheet | None) -> SurveyReport | None:
@@ -76,7 +78,11 @@ def survey_totals(
     cost_usd = None
     if price is not None:
         cost_usd = price.cost_usd(input_tokens=input_tokens, output_tokens=output_tokens)
+    durations = [
+        sheet.call_duration_seconds for sheet in surveyed if sheet.call_duration_seconds is not None
+    ]
     return SurveyTotals(
+        seconds_per_survey=sum(durations) / len(durations) if durations else None,
         surveyed_sheet_count=len(surveyed),
         title_count=sum(1 for count in counts if count.is_title_right is not None),
         right_title_count=sum(1 for count in counts if count.is_title_right),
@@ -96,11 +102,15 @@ def survey_lines(totals: SurveyTotals) -> list[str]:
     if totals.surveyed_sheet_count == 0:
         return []
     cost_text = "n/a" if totals.cost_usd is None else f"{totals.cost_usd:.4f}"
+    seconds_text = (
+        "n/a" if totals.seconds_per_survey is None else f"{totals.seconds_per_survey:.1f}"
+    )
     return [
         f"Survey of {totals.surveyed_sheet_count} sheets: "
         f"title right on {totals.right_title_count} of {totals.title_count}, "
         f"composer on {totals.right_composer_count} of {totals.composer_count}, "
         f"{totals.found_performer_count} of {totals.performer_count} performers found, "
         f"{totals.extra_performer_count} extra; "
-        f"{totals.input_tokens + totals.output_tokens} tokens, cost USD {cost_text}"
+        f"{totals.input_tokens + totals.output_tokens} tokens, cost USD {cost_text}, "
+        f"{seconds_text} seconds per survey"
     ]

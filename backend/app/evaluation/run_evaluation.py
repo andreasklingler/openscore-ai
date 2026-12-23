@@ -195,6 +195,8 @@ async def run_evaluation(
         temperature=settings.transcription_temperature,
         model_price=settings.llm_model_prices.get(settings.transcription_model),
         read_number=dependencies.read_number,
+        survey_model=settings.survey_model,
+        survey_reasoning_effort=settings.survey_reasoning_effort,
     )
     report = evaluation_report_from_outcomes(
         run=run_info,

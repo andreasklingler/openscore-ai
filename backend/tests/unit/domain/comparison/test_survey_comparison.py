@@ -45,7 +45,9 @@ def test_a_piano_on_two_staves_counts_once_and_texts_ignore_case_and_punctuation
         ),
     )
     expectation = SurveyExpectation(
-        title="Ave verum", composer="Mozart", performers=(None, None, Instrument.PIANO)
+        title="Ave verum",
+        composer="Mozart",
+        performers=(PerformerKind.VOICE, PerformerKind.VOICE, Instrument.PIANO),
     )
 
     counts = compare_survey(survey=survey, expectation=expectation)
@@ -58,10 +60,20 @@ def test_a_piano_on_two_staves_counts_once_and_texts_ignore_case_and_punctuation
 
 def test_a_missed_and_a_wrong_performer_are_counted() -> None:
     survey = _survey(title=None, staves=(_staff(number=1, performers=(PIANO,)),))
-    expectation = SurveyExpectation(title=None, composer=None, performers=(None, Instrument.ORGAN))
+    expectation = SurveyExpectation(
+        title=None, composer=None, performers=(PerformerKind.VOICE, Instrument.ORGAN)
+    )
 
     counts = compare_survey(survey=survey, expectation=expectation)
 
     assert counts.is_title_right is None
     assert counts.found_performer_count == 0
     assert counts.extra_performer_count == 1
+
+
+def test_an_unknown_performer_does_not_count_as_a_voice() -> None:
+    unknown = SurveyPerformer(performer_kind=PerformerKind.UNKNOWN)
+    survey = _survey(title=None, staves=(_staff(number=1, performers=(unknown,)),))
+    expectation = SurveyExpectation(title=None, composer=None, performers=(PerformerKind.VOICE,))
+
+    assert compare_survey(survey=survey, expectation=expectation).found_performer_count == 0

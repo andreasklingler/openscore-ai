@@ -218,6 +218,7 @@ Evaluation: measure how well the AI reads sheets whose correct transcription is 
 | [run_evaluation.py](../../backend/app/evaluation/run_evaluation.py) | Command-line evaluation run: `python -m app.evaluation.run_evaluation` from `backend/`. |
 | [repeated_reads.py](../../backend/app/evaluation/repeated_reads.py) | Store several reads of one setup apart and say how much they differ. |
 | [survey_evaluation.py](../../backend/app/evaluation/survey_evaluation.py) | Survey an evaluation sheet as the app does and compare it with its answer key. |
+| [survey_answer_key.py](../../backend/app/evaluation/survey_answer_key.py) | Read from an answer key the title, composer and performers the survey should find. |
 | [survey_report.py](../../backend/app/evaluation/survey_report.py) | The survey numbers in the evaluation report, per sheet and in total. |
 | [sheet_evaluation.py](../../backend/app/evaluation/sheet_evaluation.py) | Evaluate one sheet: read it with the app's own code and compare it with its answer key. |
 
