@@ -92,7 +92,7 @@ classDiagram
 | `StaffClef` | staff_number, clef | `printed_clefs` holds one per staff, so several staves per part need no change |
 | `Clef` | StrEnum: treble, bass, alto, tenor, treble_octave_down | |
 | `NoteValue` | StrEnum: whole down to sixty_fourth | |
-| `Pitch` | sounding pitch: key signature and earlier accidentals in the measure applied, like MusicXML | |
+| `Pitch` | pitch as written: key signature and earlier accidentals in the measure applied, like MusicXML. On a transposing part it is not what sounds | [`Part.transposition`](#transposing-parts) |
 | `Pitch.octave` | scientific pitch notation, 0 to 9 like MusicXML | C4 is middle C |
 | `ElementId` | NewType of str | rules below |
 | `Provenance` | page_number, bounding box, confidence, alternative readings, system_number?, origin | see [overview](../score-model.md) and [v2 fields](#v2-fields) |
@@ -122,6 +122,18 @@ both. Nothing fills the two fields yet: the survey does from WP60 on.
 A fix keeps an event's `system_number` and `origin`; it only drops the
 alternatives and sets the confidence to 1. The review title row shows title,
 composer and date.
+
+### Transposing parts
+
+`Part.transposition` (WP115) is a `Transposition(diatonic_steps, semitones)`, the
+interval from written to concert pitch, or `None` for a part that sounds as
+written. Both numbers are needed to spell a note: a clarinet in B flat is -1
+step and -2 semitones. It is never (0, 0), and at most two octaves either way.
+
+`Pitch` stays as written. `concert_pitch(pitch, transposition=)` in
+`domain/score/transposition.py` gives what sounds; a spelling beyond a double
+sharp or flat takes the next letter. Playback and checks that compare parts use
+it. Views, review edits and notation export work on written pitches.
 
 ### Rules
 
@@ -279,7 +291,7 @@ need them anyway.
 | Grace notes | `GraceNote` | new union member |
 | Repeats, endings | `Measure.repeat_marks` (`RepeatMarks`); `views/playback_order.py` expands them for MIDI, the same order for all parts. No D.C., D.S. or coda | new optional field |
 | Several staves per part | `staff_number` on `Voice`, `printed_clefs` per staff | none, already in v1 |
-| Transposing instruments | optional transposition on `Part` | new optional field |
+| Transposing instruments | `Part.transposition`, see [transposing parts](#transposing-parts) | new optional field |
 | Harmony analysis | an AI review layer reading vertical slices | none |
 | Tuplets | `Duration.tuplet`, a `TupletRatio` (3 in the time of 2 for a triplet); the export draws the brackets. Two limits: no nested tuplets, and no stored group, so a group is taken to end where its written lengths add up (`views/tuplet_groups.py`) | new optional field |
 

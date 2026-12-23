@@ -34,6 +34,7 @@ from app.domain.score.repeats import NO_REPEAT_MARKS, RepeatMarks
 from app.domain.score.score import Part, Score
 from app.domain.score.signatures import KeySignature, StaffClef, TimeSignature
 from app.domain.score.spanners import Spanner, UnpairedSpannerEnd
+from app.domain.score.transposition import Transposition
 from app.domain.score.voice_type import VoiceLineType
 from app.storage.stored_score import (
     CURRENT_SCORE_FORMAT_VERSION,
@@ -60,6 +61,7 @@ from app.storage.stored_score import (
     StoredSpanner,
     StoredStaffClef,
     StoredTimeSignature,
+    StoredTransposition,
     StoredTupletRatio,
     StoredUnpairedSpannerEnd,
     StoredVoice,
@@ -112,6 +114,12 @@ def _stored_part_from_part(part: Part) -> StoredPart:
         name=part.name,
         voice_type=part.voice_type,
         instrument=part.instrument,
+        transposition=None
+        if part.transposition is None
+        else StoredTransposition(
+            diatonic_steps=part.transposition.diatonic_steps,
+            semitones=part.transposition.semitones,
+        ),
         voice_line_types=stored_voice_line_types,
         shares_staff_with=part.shares_staff_with,
         measures=stored_measures,
@@ -330,6 +338,12 @@ def _part_from_stored_part(stored_part: StoredPart) -> Part:
         name=stored_part.name,
         voice_type=stored_part.voice_type,
         instrument=stored_part.instrument,
+        transposition=None
+        if stored_part.transposition is None
+        else Transposition(
+            diatonic_steps=stored_part.transposition.diatonic_steps,
+            semitones=stored_part.transposition.semitones,
+        ),
         voice_line_types=voice_line_types,
         shares_staff_with=None
         if stored_part.shares_staff_with is None
