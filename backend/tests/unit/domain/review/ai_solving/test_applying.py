@@ -8,11 +8,14 @@ from app.domain.review.ai_solving.applying import (
 from app.domain.review.ai_solving.resolutions import Certainty, Resolution
 from app.domain.review.automatic_corrections import apply_automatic_corrections
 from app.domain.review.corrected_score import AutomaticCorrections
-from app.domain.review.edits import KeepAsRead, ScoreEdit
+from app.domain.review.edits import KeepAsRead, ReplaceEvent, ScoreEdit
 from app.domain.review.issues import SuggestedFix
+from app.domain.score.duration import Duration, NoteValue
 from app.domain.score.events import Note
-from app.domain.score.pitch import Step
+from app.domain.score.pitch import Pitch, Step
+from app.domain.score.provenance import NoteReading
 from app.domain.score.score import Score
+from app.domain.score.signatures import TimeSignature
 from tests.unit.domain.review.ai_solving.builders import (
     SOPRANO_NOTE,
     change_to_d,
@@ -169,3 +172,66 @@ def test_a_suggestion_for_a_note_the_user_changed_is_no_longer_offered() -> None
     )
 
     assert issues == (issue_about(SOPRANO_NOTE),)
+
+
+def _note_with_length(*, step: Step, duration: Duration) -> ReplaceEvent:
+    reading = NoteReading(pitch=Pitch(step=step, alteration=0, octave=4), duration=duration)
+    return ReplaceEvent(element_id=SOPRANO_NOTE, replacement=reading)
+
+
+def _score_in_four_four() -> Score:
+    score = two_part_score()
+    signature = TimeSignature(beats=4, beat_unit=4)
+    parts = tuple(
+        replace(
+            part,
+            measures=(
+                replace(part.measures[0], printed_time_signature=signature),
+                *part.measures[1:],
+            ),
+        )
+        for part in score.parts
+    )
+    return replace(score, parts=parts)
+
+
+def test_a_change_that_would_overfill_a_bar_is_not_made() -> None:
+    too_long = _note_with_length(step=Step.D, duration=Duration(note_value=NoteValue.HALF))
+    resolution = _resolution(edits=(too_long,))
+
+    corrections = apply_ai_resolutions(
+        score=_score_in_four_four(), resolutions=(resolution,), user_changes=UserChanges()
+    )
+
+    assert corrections.score == _score_in_four_four()
+    assert corrections.issues == ()
+    assert resolution.issue_id not in corrections.handled_issue_ids
+
+
+def test_another_change_of_the_note_that_fits_the_bar_is_made_instead() -> None:
+    too_long = _note_with_length(step=Step.D, duration=Duration(note_value=NoteValue.HALF))
+
+    corrections = apply_ai_resolutions(
+        score=_score_in_four_four(),
+        resolutions=(_resolution(edits=(too_long,)), _resolution(edits=(change_to_e(),))),
+        user_changes=UserChanges(),
+    )
+
+    assert _first_step(corrections.score) is Step.E
+
+
+def test_a_short_bar_is_not_made_too_long() -> None:
+    score = _score_in_four_four()
+    soprano, alto = score.parts
+    first_bar = soprano.measures[0]
+    (voice,) = first_bar.voices
+    short_bar = replace(first_bar, voices=(replace(voice, events=voice.events[:3]),))
+    short_soprano = replace(soprano, measures=(short_bar, *soprano.measures[1:]))
+    short_score = replace(score, parts=(short_soprano, alto))
+    half = _note_with_length(step=Step.D, duration=Duration(note_value=NoteValue.HALF, dots=1))
+
+    corrections = apply_ai_resolutions(
+        score=short_score, resolutions=(_resolution(edits=(half,)),), user_changes=UserChanges()
+    )
+
+    assert corrections.score == short_score

@@ -153,6 +153,7 @@ Review: issues found in a score, the fixes they suggest and the user's decisions
 | [automatic_corrections.py](../../backend/app/domain/review/automatic_corrections.py) | Every correction made on a stored score, for review, rendering and export. |
 | [corrected_score.py](../../backend/app/domain/review/corrected_score.py) | A corrected score with the list entries that undo its corrections. |
 | [page_key_slip.py](../../backend/app/domain/review/page_key_slip.py) | Correct a key read wrong at the start of a page. |
+| [case_limit.py](../../backend/app/domain/review/case_limit.py) | Keep the review short: only the most important issues stay cases. |
 | [confirmed_doubts.py](../../backend/app/domain/review/confirmed_doubts.py) | Drop doubts about pitches that other parts confirm. |
 | [deciding.py](../../backend/app/domain/review/deciding.py) | Rules for deciding on one open issue: which issue it is, and whether the decision fits it. |
 | [decisions.py](../../backend/app/domain/review/decisions.py) | The user's decision on one review issue. |
@@ -174,6 +175,7 @@ The AI settles the doubts of a review, and leaves only the most important ones t
 | Module | What it does |
 |---|---|
 | [applying.py](../../backend/app/domain/review/ai_solving/applying.py) | Apply the stored AI resolutions to a score and to its review issues. |
+| [bar_lengths.py](../../backend/app/domain/review/ai_solving/bar_lengths.py) | Tell whether a change makes a bar fit its time signature less well. |
 | [choosing.py](../../backend/app/domain/review/ai_solving/choosing.py) | Decide which judged doubts the app settles and which few stay cases. |
 | [doubts.py](../../backend/app/domain/review/ai_solving/doubts.py) | Collect what to ask the AI, bar by bar. |
 | [resolutions.py](../../backend/app/domain/review/ai_solving/resolutions.py) | A doubt put to the AI, its verdict and what becomes of it. |
