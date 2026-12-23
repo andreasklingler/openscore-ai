@@ -72,6 +72,7 @@ from app.exporters.music21_marks import (
     insert_directions,
     music21_clef_of,
 )
+from app.exporters.music21_overfull_bars import bars_kept_as_read
 from app.exporters.music21_repeats import add_repeats
 from app.exporters.music21_tuplets import MUSIC21_TYPE_BY_NOTE_VALUE, mark_tuplet_groups
 from app.exporters.part_staves import (
@@ -190,7 +191,8 @@ def _musicxml_with_content(*, score: Score, content: _NotationContent) -> bytes:
     for part in score.parts:
         _insert_notation_part(music21_score=music21_score, part=part)
     _color_elements(music21_score=music21_score, element_ids=content.marked_element_ids)
-    musicxml: bytes = GeneralObjectExporter(music21_score).parse()
+    with bars_kept_as_read():
+        musicxml: bytes = GeneralObjectExporter(music21_score).parse()
     require_element_ids_written_once(score=score, musicxml=musicxml)
     return musicxml
 

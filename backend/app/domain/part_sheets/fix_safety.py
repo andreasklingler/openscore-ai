@@ -5,6 +5,7 @@ full-measure rest next to other events: the score could then no longer be export
 difference is shown without a fix. It may get one once another difference in the bar is accepted.
 """
 
+from dataclasses import replace
 from fractions import Fraction
 from typing import assert_never
 
@@ -12,8 +13,8 @@ from app.domain.review.apply_fix import StaleEditError, apply_suggested_fix
 from app.domain.review.issues import SuggestedFix
 from app.domain.score.element_id import ElementId
 from app.domain.score.events import Chord, Event, Note, Rest
-from app.domain.score.measure import Measure
-from app.domain.score.score import Score
+from app.domain.score.measure import FIRST_MEASURE_INDEX, Measure
+from app.domain.score.score import Part, Score
 from app.domain.score.signatures import TimeSignature
 from app.domain.score.views.effective_signatures import effective_signatures
 
@@ -29,20 +30,31 @@ def is_safe_fix(*, score: Score, fix: SuggestedFix, measure_id: ElementId) -> bo
         fix: The fix to try; the score is not changed.
         measure_id: The bar the fix edits.
     """
-    try:
-        fixed_score = apply_suggested_fix(score=score, fix=fix)
-    except StaleEditError:
-        return False
-    for part, fixed_part in zip(score.parts, fixed_score.parts, strict=True):
-        signatures = effective_signatures(part)
+    for part in score.parts:
         for index, measure in enumerate(part.measures):
-            if measure.element_id == measure_id:
-                return _fits(
-                    before=measure,
-                    after=fixed_part.measures[index],
-                    time_signature=signatures[index].time_signature,
-                )
+            if measure.element_id != measure_id:
+                continue
+            # The fix is tried on the bar alone: copying the whole score for every candidate
+            # fix made the review of a long score slow.
+            bar_alone = _score_of_one_bar(part=part, measure=measure)
+            try:
+                fixed_bar = apply_suggested_fix(score=bar_alone, fix=fix)
+            except StaleEditError:
+                return False
+            return _fits(
+                before=measure,
+                after=fixed_bar.parts[0].measures[0],
+                time_signature=effective_signatures(part)[index].time_signature,
+            )
     return False
+
+
+def _score_of_one_bar(*, part: Part, measure: Measure) -> Score:
+    only_measure = replace(measure, index=FIRST_MEASURE_INDEX)
+    # A new part, not a copy: slurs and the shared staff point outside this bar.
+    return Score(
+        parts=(Part(element_id=part.element_id, name=part.name, measures=(only_measure,)),)
+    )
 
 
 def _fits(*, before: Measure, after: Measure, time_signature: TimeSignature | None) -> bool:

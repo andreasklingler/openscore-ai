@@ -101,6 +101,18 @@ def test_kept_issue_stays_hidden_in_the_review_state(
     assert review_state.decided_count == 1
 
 
+def test_keeping_an_issue_answers_the_same_state_as_checking_again(
+    client: TestClient, stored_jobs: StoredJobs
+) -> None:
+    job = stored_jobs.create_job_ready_for_review(score=score_with_a_tie_into_a_rest())
+    decision = {"issue_id": TIE_ISSUE_ID, "kind": "keep", "score_version": 1}
+
+    response = client.post(f"{JOBS_URL}/{job.id}/decisions", json=decision)
+
+    checked_again = client.get(f"{JOBS_URL}/{job.id}/review")
+    assert response.json() == checked_again.json()
+
+
 def test_decision_on_an_old_score_version_answers_score_version_conflict(
     client: TestClient, stored_jobs: StoredJobs
 ) -> None:

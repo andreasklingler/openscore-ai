@@ -299,6 +299,7 @@ Exporters: turn a `Score` into files.
 | [music21_export.py](../../backend/app/exporters/music21_export.py) | Write a `Score` as MusicXML or MIDI with music21. |
 | [music21_bar_lines.py](../../backend/app/exporters/music21_bar_lines.py) | Double and final bar lines in the export. |
 | [music21_jumps.py](../../backend/app/exporters/music21_jumps.py) | D.C., D.S., Fine, segno and coda in the export. |
+| [music21_overfull_bars.py](../../backend/app/exporters/music21_overfull_bars.py) | Keep music21 from moving what overfills a bar into the next bar. |
 | [music21_repeats.py](../../backend/app/exporters/music21_repeats.py) | Repeat signs and ending brackets in the export. |
 | [music21_tuplets.py](../../backend/app/exporters/music21_tuplets.py) | Where each tuplet bracket starts and stops in the export. |
 | [music21_marks.py](../../backend/app/exporters/music21_marks.py) | The music21 objects for directions, articulations, slurs and hairpins. |
