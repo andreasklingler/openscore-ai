@@ -29,6 +29,7 @@ from app.domain.score.directions import Dynamic
 from app.domain.score.duration import NoteValue
 from app.domain.score.instrument import Instrument
 from app.domain.score.jumps import JumpInstruction
+from app.domain.score.lyrics import Syllabic
 from app.domain.score.pitch import Step
 from app.domain.score.provenance import MAIN_SOURCE_NUMBER, ProvenanceOrigin
 from app.domain.score.signatures import Clef
@@ -159,6 +160,14 @@ class StoredProvenance(StoredModel):
     source_number: int = Field(default=MAIN_SOURCE_NUMBER, exclude_if=_is_main_source)
 
 
+class StoredLyric(StoredModel):
+    """A stored `Lyric`."""
+
+    verse_number: int
+    text: str
+    syllabic: Syllabic
+
+
 class StoredNote(StoredModel):
     """A stored `Note`."""
 
@@ -168,6 +177,7 @@ class StoredNote(StoredModel):
     duration: StoredDuration
     tied_to_next: bool
     articulations: tuple[Articulation, ...] = Field(default=(), exclude_if=_is_empty)
+    lyrics: tuple[StoredLyric, ...] = Field(default=(), exclude_if=_is_empty)
     provenance: StoredProvenance
 
 

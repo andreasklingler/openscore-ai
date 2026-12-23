@@ -62,6 +62,7 @@ classDiagram
         pitch
         duration
         tied_to_next
+        lyrics
         provenance
     }
     class Rest {
@@ -227,6 +228,8 @@ optional and empty by default; nothing reads or exports them yet.
   judges a whole measure by its starting clef (to be closed in package 99).
 - Replacing a note with another reading keeps its articulations. A fermata also stays when
   a note becomes a rest or a rest becomes a note.
+  A note that stays a note keeps its lyrics; one that becomes a rest loses them. A chord is
+  exported with one syllable per verse, from its first note that has one.
 - Removing a note or rest drops the spanners and unpaired ends on it
   (`part_with_measures`). A bar correction keeps them, because the events as
   read still hold their ends; undoing it brings them back. Readers of
@@ -289,7 +292,7 @@ need them anyway.
 
 | Feature | Where it goes | Kind of change |
 |---|---|---|
-| Lyrics | optional field on `Note`, default empty | new optional field |
+| Lyrics | `Note.lyrics`, `Lyric(verse_number, text, syllabic)` per verse, default empty. A syllable held over several notes stands on the first one only | new optional field |
 | Chords in one voice | `Chord` holding `Note`s, each with its own id, provenance and tie | new union member |
 | Grace notes | `GraceNote` | new union member |
 | Fermata over a rest | `Rest.has_fermata` | new optional field |

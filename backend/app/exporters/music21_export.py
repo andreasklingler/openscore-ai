@@ -45,6 +45,7 @@ from app.domain.score.duration import QUARTER_NOTES_PER_WHOLE_NOTE, Duration
 from app.domain.score.element_id import ElementId
 from app.domain.score.events import Chord, Event, Note, Rest
 from app.domain.score.instrument import Instrument
+from app.domain.score.lyrics import Lyric
 from app.domain.score.measure import Measure
 from app.domain.score.pitch import Pitch
 from app.domain.score.score import Part, Score
@@ -432,6 +433,7 @@ def _notation_event(
 def _notation_note(*, note: Note, tie_marks: Mapping[ElementId, TieMark]) -> music21_note.Note:
     music21_note_object = _note_without_marks(note=note, tie_marks=tie_marks)
     add_articulations(music21_element=music21_note_object, articulations=note.articulations)
+    music21_note_object.lyrics = _music21_lyrics(note.lyrics)
     return music21_note_object
 
 
@@ -458,7 +460,30 @@ def _notation_chord(*, chord: Chord, tie_marks: Mapping[ElementId, TieMark]) -> 
         dict.fromkeys(articulation for note in chord.notes for articulation in note.articulations)
     )
     add_articulations(music21_element=music21_chord_object, articulations=chord_articulations)
+    music21_chord_object.lyrics = _music21_lyrics(_lyrics_of_chord(chord))
     return music21_chord_object
+
+
+def _lyrics_of_chord(chord: Chord) -> tuple[Lyric, ...]:
+    """A chord is sung on one syllable per verse: the first of its notes that has one."""
+    lyrics_by_verse: dict[int, Lyric] = {}
+    for note in chord.notes:
+        for lyric in note.lyrics:
+            lyrics_by_verse.setdefault(lyric.verse_number, lyric)
+    return tuple(lyrics_by_verse[verse] for verse in sorted(lyrics_by_verse))
+
+
+def _music21_lyrics(lyrics: tuple[Lyric, ...]) -> list[music21_note.Lyric]:
+    # `applyRaw` keeps music21 from reading hyphens in the text as syllable marks.
+    return [
+        music21_note.Lyric(
+            text=lyric.text,
+            number=lyric.verse_number,
+            syllabic=lyric.syllabic.value,
+            applyRaw=True,
+        )
+        for lyric in lyrics
+    ]
 
 
 def _notation_rest(*, rest: Rest, signatures: SignaturesForExport) -> music21_note.Rest:
