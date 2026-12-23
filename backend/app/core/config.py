@@ -68,7 +68,8 @@ DEFAULT_SURVEY_MAX_OUTPUT_TOKENS = 8_000
 DEFAULT_SURVEY_TIMEOUT_SECONDS = 120.0
 DEFAULT_SURVEY_MAX_ATTEMPTS = 3
 DEFAULT_SURVEY_RETRY_BASE_DELAY_SECONDS = 2.0
-# About 25 pages at the reading limits above; roughly $5 at $10 per million output tokens.
+# About 16 orchestra pages of 50,000 tokens each, or more of smaller pages; roughly $8 at
+# $10 per million output tokens. A longer sheet needs a higher limit.
 DEFAULT_SHEET_TOKEN_LIMIT = 800_000
 # Enough for every attempt of reading one page at the limits above (3 x 100,000 output tokens
 # plus the image and prompt), so a retry is not cut short; it keeps one retry's cost bounded.

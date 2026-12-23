@@ -4,6 +4,8 @@ A box only says where to highlight an element in review, while rejecting it reje
 paid answer of the page. So before the answer is validated, corners in the wrong order are
 swapped, coordinates off the page are moved onto it, and a box without width or height gets a
 minimal one. The output models stay strict.
+
+A repaired box is not marked: one that lay far off the page highlights the wrong place in review.
 """
 
 import logging
@@ -44,7 +46,7 @@ def output_text_with_repaired_boxes(output_text: str) -> str:
     repaired_answer = _with_repaired_boxes(answer)
     if repaired_answer == answer:
         return output_text
-    logger.warning("Repaired boxes with impossible corners in the AI output")
+    logger.warning("Repaired impossible boxes in the AI output")
     return _JSON_VALUE_ADAPTER.dump_json(repaired_answer).decode()
 
 
@@ -68,14 +70,14 @@ def _repaired_box(raw_box: JsonValue) -> JsonValue:
         corners = _BoxCorners.model_validate(raw_box)
     except ValidationError:
         return raw_box
-    left, right = _repaired_side(corners.x0, corners.x1)
-    top, bottom = _repaired_side(corners.y0, corners.y1)
+    left, right = _repaired_side(first_coordinate=corners.x0, second_coordinate=corners.x1)
+    top, bottom = _repaired_side(first_coordinate=corners.y0, second_coordinate=corners.y1)
     return {"x0": left, "y0": top, "x1": right, "y1": bottom}
 
 
-def _repaired_side(first: float, second: float) -> tuple[float, float]:
+def _repaired_side(*, first_coordinate: float, second_coordinate: float) -> tuple[float, float]:
     """Order one side's two coordinates, keep them on the page and apart from each other."""
-    start, end = sorted((_on_page(first), _on_page(second)))
+    start, end = sorted((_on_page(first_coordinate), _on_page(second_coordinate)))
     if start < end:
         return start, end
     widened_start = min(start, PAGE_END - MINIMUM_BOX_SIDE)
