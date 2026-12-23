@@ -28,7 +28,7 @@ from app.domain.score.directions import Dynamic
 from app.domain.score.duration import NoteValue
 from app.domain.score.instrument import Instrument
 from app.domain.score.pitch import Step
-from app.domain.score.provenance import ProvenanceOrigin
+from app.domain.score.provenance import MAIN_SOURCE_NUMBER, ProvenanceOrigin
 from app.domain.score.signatures import Clef
 from app.domain.score.spanners import SpannerEndKind, SpannerKind
 from app.domain.score.voice_type import VoiceType
@@ -63,6 +63,11 @@ def _is_empty(value: tuple[object, ...]) -> bool:
 def _is_read_origin(value: object) -> bool:
     """Whether a provenance origin holds its default `read`, so the JSON leaves it out."""
     return value == ProvenanceOrigin.READ
+
+
+def _is_main_source(value: object) -> bool:
+    """Whether a provenance names the full score as its source, so the JSON leaves it out."""
+    return value == MAIN_SOURCE_NUMBER
 
 
 class StoredModel(BaseModel):
@@ -135,7 +140,8 @@ class StoredAlternativeReading(StoredModel):
 class StoredProvenance(StoredModel):
     """A stored `Provenance`.
 
-    `system_number` and `origin` came with v2 (format version 1 kept): left out while default.
+    `system_number` and `origin` came with v2, `source_number` with part sheets (format version
+    kept): each is left out while default.
     """
 
     page_number: int
@@ -144,6 +150,7 @@ class StoredProvenance(StoredModel):
     alternative_readings: tuple[StoredAlternativeReading, ...]
     system_number: int | None = Field(default=None, exclude_if=_is_none)
     origin: ProvenanceOrigin = Field(default=ProvenanceOrigin.READ, exclude_if=_is_read_origin)
+    source_number: int = Field(default=MAIN_SOURCE_NUMBER, exclude_if=_is_main_source)
 
 
 class StoredNote(StoredModel):

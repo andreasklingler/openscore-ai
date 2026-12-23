@@ -136,7 +136,7 @@ and named, tested conversions. Names are proposals.
 | Which staff is which part | `StaffAssignment` (page, system, staff, `voices`: one or more entries of part id and staff number in the part, from v3 also stem direction; one entry in v2, two on a shared staff in v3), collected in `PartAssignment` with the parts and the pages whose staff counts differ | dataclass |
 | Image region to read | `ReadingRegion` (page, box, staves, escalation step) | dataclass |
 | Checkpoint result | `CheckpointResult` (checkpoint, region, passed checks, failures) | dataclass |
-| Second source | `SourceDocument` (source number, 1 for the main source; kind: main or part sheet; part id for a part sheet) | dataclass |
+| Second source | `PartSheet` (source number from 2, file, state, matched part id); the full score is source 1 | dataclass |
 | Source comparison | `SourceDisagreement` | dataclass |
 
 Conversions (proposed): `page_layout_from_output`,

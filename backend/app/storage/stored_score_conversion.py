@@ -247,6 +247,7 @@ def _stored_provenance_from_provenance(provenance: Provenance) -> StoredProvenan
         alternative_readings=stored_alternatives,
         system_number=provenance.system_number,
         origin=provenance.origin,
+        source_number=provenance.source_number,
     )
 
 
@@ -472,6 +473,7 @@ def _provenance_from_stored_provenance(stored_provenance: StoredProvenance) -> P
         alternative_readings=alternatives,
         system_number=stored_provenance.system_number,
         origin=stored_provenance.origin,
+        source_number=stored_provenance.source_number,
     )
 
 
