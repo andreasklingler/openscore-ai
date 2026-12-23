@@ -35,7 +35,8 @@ flowchart TD
 - **Alignment.** Parts differ in layout: multi-measure rests, cue notes, other
   line breaks. Alignment expands multi-measure rests and uses rehearsal marks
   and printed measure numbers as anchors ([A9](assumptions.md)). Cue notes
-  (small notes of another part) are left out of the comparison.
+  (small notes of another part) are to be left out of the comparison; the score
+  model does not mark them yet, so for now they show as differences.
 - **Comparison.** A new function, `source_disagreements_from_scores`. It can
   reuse the edit-distance alignment of the
   [evaluation comparison](../modules/evaluation.md#comparison-level), but not

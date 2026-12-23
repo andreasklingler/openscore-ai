@@ -3,21 +3,35 @@
 The bars of both are aligned first, so a bar one side lacks does not make every later bar
 differ; rehearsal marks both have are fixed points. Inside a pair of bars the notes and rests
 are aligned the same way. Both sides must be written in the same key; a part written an octave
-away from the score is recognised and compared at the score's octave.
+away from the score is recognised and compared at the score's octave. Only one voice of the
+sheet is compared, so the second voice of a divisi bar is not checked, and cue notes are not
+told apart from the part's own notes.
 """
 
 from dataclasses import dataclass, replace
-from itertools import pairwise
+from itertools import pairwise, product
 
 from app.domain.part_sheets.disagreements import DisagreementKind, SourceDisagreement
+from app.domain.part_sheets.event_content import (
+    EventContent,
+    content_of_event,
+    event_alignment_problem,
+    first_element_id,
+    is_same_content,
+    share_of_differences,
+    shifted_by_octaves,
+    single_reading,
+)
 from app.domain.part_sheets.gap_alignment import AlignmentProblem, AlignmentStep, align_with_gaps
 from app.domain.part_sheets.matching import main_part_of_sheet
 from app.domain.score.directions import RehearsalMark
 from app.domain.score.element_id import ElementId
-from app.domain.score.events import Chord, Event, Note, Rest, notes_of_event
-from app.domain.score.measure import FIRST_VOICE_NUMBER, Measure
+from app.domain.score.events import notes_of_event
+from app.domain.score.measure import FIRST_VOICE_NUMBER, Measure, Voice
 from app.domain.score.pitch import Pitch
-from app.domain.score.provenance import EventReading, NoteReading, RestReading
+from app.domain.score.provenance import (
+    ProvenanceOrigin,
+)
 from app.domain.score.score import Part, Score
 
 OCTAVE_SHIFTS = (0, -1, 1)
@@ -35,17 +49,11 @@ class PartComparison:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class _Content:
-    """What an event says, without id and place: what two sources are compared by."""
+class _Reading:
+    """Which voice of the part the sheet is, and how many octaves it is written away."""
 
-    readings: tuple[EventReading, ...]
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class _MeasurePair:
-    score_measure: Measure
-    sheet_measure: Measure
     voice_number: int
+    octave_shift: int
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -53,12 +61,19 @@ class _Context:
     """What stays the same over a whole comparison."""
 
     sheet_source_number: int
-    voice_number: int
-    octave_shift: int
+    reading: _Reading
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _MeasurePair:
+    score_measure: Measure
+    sheet_measure: Measure
 
 
 def source_disagreements_from_scores(comparison: PartComparison) -> tuple[SourceDisagreement, ...]:
     """Every place where the sheet differs from its part, in the order of the score.
+
+    A run of bars one side lacks is one difference, at its first bar.
 
     Args:
         comparison: The score, the confirmed part and what was read from the sheet.
@@ -66,83 +81,114 @@ def source_disagreements_from_scores(comparison: PartComparison) -> tuple[Source
     Returns:
         The differences; empty when the score no longer has the part.
     """
-    part = next((p for p in comparison.score.parts if p.element_id == comparison.part_id), None)
+    part = next(
+        (part for part in comparison.score.parts if part.element_id == comparison.part_id), None
+    )
     if part is None:
         return ()
     sheet_part = main_part_of_sheet(comparison.sheet_score)
     context = _Context(
         sheet_source_number=comparison.sheet_source_number,
-        voice_number=_voice_the_sheet_is(part=part, sheet_part=sheet_part),
-        octave_shift=_octave_shift(part=part, sheet_part=sheet_part),
+        reading=_reading_of_sheet(part=part, sheet_part=sheet_part),
     )
-    steps = _aligned_measures(part=part, sheet_part=sheet_part, context=context)
+    marks = _Marks(
+        score=_marks_of_parts(comparison.score.parts),
+        sheet=_marks_of_parts(comparison.sheet_score.parts),
+    )
+    problem = _MeasureProblem(part=part, sheet_part=sheet_part, marks=marks)
+    steps = _aligned_measures(problem=problem, context=context)
+    return tuple(_differences_of_steps(steps=steps, problem=problem, context=context))
+
+
+def _differences_of_steps(
+    *, steps: tuple[AlignmentStep, ...], problem: "_MeasureProblem", context: _Context
+) -> list[SourceDisagreement]:
     disagreements: list[SourceDisagreement] = []
-    previous_score_measure = part.measures[0]
+    previous_score_measure = problem.part.measures[0]
+    run_kind: DisagreementKind | None = None
     for step in steps:
-        score_measure = None if step.first_index is None else part.measures[step.first_index]
-        sheet_measure = (
-            None if step.second_index is None else sheet_part.measures[step.second_index]
+        score_measure = (
+            None if step.first_index is None else problem.part.measures[step.first_index]
         )
+        sheet_measure = (
+            None if step.second_index is None else problem.sheet_part.measures[step.second_index]
+        )
+        found: list[SourceDisagreement] = []
         if score_measure is not None and sheet_measure is not None:
-            pair = _MeasurePair(
-                score_measure=score_measure,
-                sheet_measure=sheet_measure,
-                voice_number=context.voice_number,
-            )
-            disagreements.extend(_differences_in_measure(pair=pair, context=context))
+            pair = _MeasurePair(score_measure=score_measure, sheet_measure=sheet_measure)
+            found = _differences_in_measure(pair=pair, context=context)
         elif score_measure is not None:
-            disagreements.extend(_bar_only_in_score(measure=score_measure, context=context))
+            found = _bar_only_in_score(measure=score_measure, context=context)
         elif sheet_measure is not None:
-            disagreements.append(
-                SourceDisagreement(
-                    kind=DisagreementKind.MEASURE_MISSING_IN_SCORE,
-                    measure_id=previous_score_measure.element_id,
-                    voice_number=context.voice_number,
-                    score_element_id=previous_score_measure.element_id,
-                    sheet_source_number=context.sheet_source_number,
-                    sheet_element_id=sheet_measure.element_id,
+            found = [
+                _bar_only_in_sheet(
+                    sheet_measure=sheet_measure, after=previous_score_measure, context=context
                 )
-            )
+            ]
+        is_one_sided = score_measure is None or sheet_measure is None
+        kind = found[0].kind if is_one_sided and found else None
+        if kind is None or kind is not run_kind:
+            disagreements.extend(found)
+        run_kind = kind
         previous_score_measure = score_measure or previous_score_measure
-    return tuple(disagreements)
+    return disagreements
 
 
-def _bar_only_in_score(*, measure: Measure, context: _Context) -> tuple[SourceDisagreement, ...]:
+def _bar_only_in_sheet(
+    *, sheet_measure: Measure, after: Measure, context: _Context
+) -> SourceDisagreement:
+    return SourceDisagreement(
+        kind=DisagreementKind.MEASURE_MISSING_IN_SCORE,
+        measure_id=after.element_id,
+        voice_number=_voice_of(measure=after, context=context).voice_number,
+        score_element_id=after.element_id,
+        sheet_source_number=context.sheet_source_number,
+        sheet_element_id=sheet_measure.element_id,
+    )
+
+
+def _bar_only_in_score(*, measure: Measure, context: _Context) -> list[SourceDisagreement]:
     """A bar of rests only is not reported: parts sum those up, so it may just be unexpanded."""
-    events = _events_of_voice(measure=measure, voice_number=context.voice_number)
-    if not any(notes_of_event(event) for event in events):
-        return ()
+    voice = _voice_of(measure=measure, context=context)
+    if not any(notes_of_event(event) for event in voice.events):
+        return []
     missing = SourceDisagreement(
         kind=DisagreementKind.MEASURE_MISSING_IN_SHEET,
         measure_id=measure.element_id,
-        voice_number=context.voice_number,
+        voice_number=voice.voice_number,
         score_element_id=measure.element_id,
         sheet_source_number=context.sheet_source_number,
     )
-    return (missing,)
+    return [missing]
 
 
-def _events_of_voice(*, measure: Measure, voice_number: int) -> tuple[Event, ...]:
-    """The events of the voice; a bar with one voice only is sung by every singer of it."""
+def _voice(*, measure: Measure, voice_number: int) -> Voice:
+    """The voice; a bar with one voice only is sung by every singer of the staff."""
     for voice in measure.voices:
         if voice.voice_number == voice_number:
-            return voice.events
-    return measure.voices[0].events
+            return voice
+    return measure.voices[0]
+
+
+def _voice_of(*, measure: Measure, context: _Context) -> Voice:
+    """The voice of a score bar that the sheet is compared with."""
+    return _voice(measure=measure, voice_number=context.reading.voice_number)
 
 
 def _pitches(*, part: Part, voice_number: int) -> tuple[Pitch, ...]:
     return tuple(
         note.pitch
         for measure in part.measures
-        for event in _events_of_voice(measure=measure, voice_number=voice_number)
+        for event in _voice(measure=measure, voice_number=voice_number).events
         for note in notes_of_event(event)
     )
 
 
 def _count_of_common_pitches(*, first: tuple[Pitch, ...], second: tuple[Pitch, ...]) -> int:
-    steps = align_with_gaps(
-        AlignmentProblem(first=first, second=second, difference=lambda a, b: float(a != b))
-    )
+    def difference(one: Pitch, other: Pitch) -> float:
+        return float(one != other)
+
+    steps = align_with_gaps(AlignmentProblem(first=first, second=second, difference=difference))
     return sum(
         1
         for step in steps
@@ -152,83 +198,92 @@ def _count_of_common_pitches(*, first: tuple[Pitch, ...], second: tuple[Pitch, .
     )
 
 
-def _voice_the_sheet_is(*, part: Part, sheet_part: Part) -> int:
-    """For a shared staff: the voice of the part whose notes agree best with the sheet."""
+def _reading_of_sheet(*, part: Part, sheet_part: Part) -> _Reading:
+    """The voice and octave shift under which most notes of the sheet agree with the part.
+
+    Ties prefer no shift, then the first voice.
+    """
     voice_numbers = sorted(
         {voice.voice_number for measure in part.measures for voice in measure.voices}
     )
-    if len(voice_numbers) == 1:
-        return voice_numbers[0]
     sheet_pitches = _pitches(part=sheet_part, voice_number=FIRST_VOICE_NUMBER)
-    return max(
-        voice_numbers,
-        key=lambda number: _count_of_common_pitches(
-            first=_pitches(part=part, voice_number=number), second=sheet_pitches
-        ),
-    )
+
+    def common_count(reading: _Reading) -> int:
+        shifted = tuple(
+            shifted_by_octaves(pitch=pitch, octaves=reading.octave_shift) for pitch in sheet_pitches
+        )
+        score_pitches = _pitches(part=part, voice_number=reading.voice_number)
+        return _count_of_common_pitches(first=score_pitches, second=shifted)
+
+    readings = [
+        _Reading(voice_number=voice_number, octave_shift=shift)
+        for shift, voice_number in product(OCTAVE_SHIFTS, voice_numbers)
+    ]
+    return max(readings, key=common_count)
 
 
-def _octave_shift(*, part: Part, sheet_part: Part) -> int:
-    """The octaves to add to the sheet's notes to compare them with the score's."""
-    score_pitches = _pitches(part=part, voice_number=FIRST_VOICE_NUMBER)
-    sheet_pitches = _pitches(part=sheet_part, voice_number=FIRST_VOICE_NUMBER)
-    return max(
-        OCTAVE_SHIFTS,
-        key=lambda shift: _count_of_common_pitches(
-            first=score_pitches,
-            second=tuple(_shifted(pitch=pitch, octaves=shift) for pitch in sheet_pitches),
-        ),
-    )
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _Marks:
+    """The measure index of each rehearsal mark and printed number, in score and sheet."""
+
+    score: dict[str, int]
+    sheet: dict[str, int]
 
 
-def _shifted(*, pitch: Pitch, octaves: int) -> Pitch:
-    octave = min(max(pitch.octave + octaves, 0), 9)
-    return replace(pitch, octave=octave)
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _MeasureProblem:
+    part: Part
+    sheet_part: Part
+    marks: _Marks
 
 
-def _rehearsal_marks(part: Part) -> dict[str, int]:
-    """The index of the measure of each rehearsal mark."""
-    return {
-        direction.text.strip().casefold(): index
-        for index, measure in enumerate(part.measures)
-        for direction in measure.directions
-        if isinstance(direction, RehearsalMark)
-    }
+def _marks_of_parts(parts: tuple[Part, ...]) -> dict[str, int]:
+    """Where each rehearsal mark and printed measure number is.
+
+    All parts are looked at: a mark is often written above one staff only, and measure
+    indexes are the same in every part.
+    """
+    marks: dict[str, int] = {}
+    for part in parts:
+        for index, measure in enumerate(part.measures):
+            if measure.printed_number is not None:
+                marks.setdefault(f"measure {measure.printed_number}", index)
+            for direction in measure.directions:
+                if isinstance(direction, RehearsalMark):
+                    marks.setdefault(f"mark {direction.text.strip().casefold()}", index)
+    return marks
 
 
-def _anchors(*, part: Part, sheet_part: Part) -> tuple[tuple[int, int], ...]:
-    """Measure index pairs that start at the same rehearsal mark, in order in both."""
-    sheet_marks = _rehearsal_marks(sheet_part)
+def _anchors(marks: _Marks) -> tuple[tuple[int, int], ...]:
+    """Measure index pairs that start at the same mark or number, in order in both."""
     anchors: list[tuple[int, int]] = []
-    for text, score_index in sorted(_rehearsal_marks(part).items(), key=lambda mark: mark[1]):
-        sheet_index = sheet_marks.get(text)
-        if sheet_index is not None and (not anchors or sheet_index > anchors[-1][1]):
+    for text, score_index in sorted(marks.score.items(), key=lambda mark: mark[1]):
+        sheet_index = marks.sheet.get(text)
+        is_after_the_last = not anchors or (
+            sheet_index is not None
+            and score_index > anchors[-1][0]
+            and sheet_index > anchors[-1][1]
+        )
+        if sheet_index is not None and is_after_the_last:
             anchors.append((score_index, sheet_index))
     return tuple(anchors)
 
 
-def _aligned_measures(
-    *, part: Part, sheet_part: Part, context: _Context
-) -> tuple[AlignmentStep, ...]:
-    """Align the bars, section by section between the rehearsal marks."""
-
-    def difference(first: Measure, second: Measure) -> float:
-        pair = _MeasurePair(
-            score_measure=first, sheet_measure=second, voice_number=context.voice_number
-        )
-        return _share_of_differences(pair=pair, context=context)
-
-    borders = [
-        (0, 0),
-        *_anchors(part=part, sheet_part=sheet_part),
-        (len(part.measures), len(sheet_part.measures)),
-    ]
+def _aligned_measures(*, problem: _MeasureProblem, context: _Context) -> tuple[AlignmentStep, ...]:
+    """Align the bars, section by section between the marks both have."""
+    score_bars = tuple(
+        _score_contents(measure=measure, context=context) for measure in problem.part.measures
+    )
+    sheet_bars = tuple(
+        _sheet_contents(measure=measure, context=context) for measure in problem.sheet_part.measures
+    )
+    borders = [(0, 0), *_anchors(problem.marks), (len(score_bars), len(sheet_bars))]
     steps: list[AlignmentStep] = []
     for (score_start, sheet_start), (score_end, sheet_end) in pairwise(borders):
         section = AlignmentProblem(
-            first=part.measures[score_start:score_end],
-            second=sheet_part.measures[sheet_start:sheet_end],
-            difference=difference,
+            first=score_bars[score_start:score_end],
+            second=sheet_bars[sheet_start:sheet_end],
+            difference=share_of_differences,
         )
         steps.extend(
             AlignmentStep(
@@ -240,128 +295,69 @@ def _aligned_measures(
     return tuple(steps)
 
 
-def _content(*, event: Event, octave_shift: int) -> _Content:
-    match event:
-        case Rest():
-            # A full-measure rest lasts the bar, whatever its written duration.
-            duration = event.duration
-            return _Content(
-                readings=(RestReading(duration=duration, is_full_measure=event.is_full_measure),)
-            )
-        case Note() | Chord():
-            return _Content(
-                readings=tuple(
-                    NoteReading(
-                        pitch=_shifted(pitch=note.pitch, octaves=octave_shift),
-                        duration=note.duration,
-                        tied_to_next=note.tied_to_next,
-                    )
-                    for note in notes_of_event(event)
-                )
-            )
+def _score_contents(*, measure: Measure, context: _Context) -> tuple[EventContent, ...]:
+    voice = _voice_of(measure=measure, context=context)
+    return tuple(content_of_event(event=event, octave_shift=0) for event in voice.events)
 
 
-def _is_same(*, first: _Content, second: _Content) -> bool:
-    if first == second:
-        return True
-    return all(
-        isinstance(reading, RestReading) and reading.is_full_measure
-        for reading in (*first.readings, *second.readings)
-    )
-
-
-def _contents(*, pair: _MeasurePair, context: _Context) -> AlignmentProblem[_Content]:
-    score_events = _events_of_voice(measure=pair.score_measure, voice_number=pair.voice_number)
-    sheet_events = _events_of_voice(measure=pair.sheet_measure, voice_number=FIRST_VOICE_NUMBER)
-    return AlignmentProblem(
-        first=tuple(_content(event=event, octave_shift=0) for event in score_events),
-        second=tuple(
-            _content(event=event, octave_shift=context.octave_shift) for event in sheet_events
-        ),
-        difference=lambda first, second: float(not _is_same(first=first, second=second)),
-    )
-
-
-def _share_of_differences(*, pair: _MeasurePair, context: _Context) -> float:
-    """How unlike two bars are: 0 when equal, 1 when nothing agrees."""
-    problem = _contents(pair=pair, context=context)
-    longest = max(len(problem.first), len(problem.second))
-    if longest == 0:
-        return 0.0
-    steps = align_with_gaps(problem)
-    equal = sum(
-        1
-        for step in steps
-        if step.first_index is not None
-        and step.second_index is not None
-        and _is_same(
-            first=problem.first[step.first_index], second=problem.second[step.second_index]
-        )
-    )
-    return 1.0 - equal / longest
+def _sheet_contents(*, measure: Measure, context: _Context) -> tuple[EventContent, ...]:
+    voice = _voice(measure=measure, voice_number=FIRST_VOICE_NUMBER)
+    shift = context.reading.octave_shift
+    return tuple(content_of_event(event=event, octave_shift=shift) for event in voice.events)
 
 
 def _differences_in_measure(*, pair: _MeasurePair, context: _Context) -> list[SourceDisagreement]:
-    score_events = _events_of_voice(measure=pair.score_measure, voice_number=pair.voice_number)
-    sheet_events = _events_of_voice(measure=pair.sheet_measure, voice_number=FIRST_VOICE_NUMBER)
-    problem = _contents(pair=pair, context=context)
+    """Compare two bars note by note; a sheet bar that was only padded says nothing."""
+    if pair.sheet_measure.provenance.origin is ProvenanceOrigin.PADDED:
+        return []
+    voice = _voice_of(measure=pair.score_measure, context=context)
+    sheet_events = _voice(measure=pair.sheet_measure, voice_number=FIRST_VOICE_NUMBER).events
+    score_bar = _score_contents(measure=pair.score_measure, context=context)
+    sheet_bar = _sheet_contents(measure=pair.sheet_measure, context=context)
     base = SourceDisagreement(
         kind=DisagreementKind.DIFFERENT_EVENT,
         measure_id=pair.score_measure.element_id,
-        voice_number=pair.voice_number,
+        voice_number=voice.voice_number,
         score_element_id=pair.score_measure.element_id,
         sheet_source_number=context.sheet_source_number,
     )
     differences: list[SourceDisagreement] = []
     previous_element_id: ElementId | None = None
-    for step in align_with_gaps(problem):
-        score_event = None if step.first_index is None else score_events[step.first_index]
-        sheet_event = None if step.second_index is None else sheet_events[step.second_index]
+    for step in align_with_gaps(event_alignment_problem(score_bar=score_bar, sheet_bar=sheet_bar)):
         if step.first_index is not None and step.second_index is not None:
-            first, second = problem.first[step.first_index], problem.second[step.second_index]
-            if not _is_same(first=first, second=second):
+            first, second = score_bar[step.first_index], sheet_bar[step.second_index]
+            if not is_same_content(first=first, second=second):
+                # A fix needs one note or rest on both sides; a chord gets none.
+                is_single = len(first.readings) == 1 and len(second.readings) == 1
                 differences.append(
                     replace(
                         base,
-                        score_element_id=_first_element_id(score_events[step.first_index]),
-                        sheet_element_id=_first_element_id(sheet_events[step.second_index]),
-                        score_reading=_single_reading(first),
-                        sheet_reading=_single_reading(second),
+                        score_element_id=first_element_id(voice.events[step.first_index]),
+                        sheet_element_id=first_element_id(sheet_events[step.second_index]),
+                        score_reading=first.readings[0] if is_single else None,
+                        sheet_reading=second.readings[0] if is_single else None,
                     )
                 )
-        elif score_event is not None and step.first_index is not None:
+        elif step.first_index is not None:
             differences.append(
                 replace(
                     base,
                     kind=DisagreementKind.EVENT_MISSING_IN_SHEET,
-                    score_element_id=_first_element_id(score_event),
-                    score_reading=_single_reading(problem.first[step.first_index]),
+                    score_element_id=first_element_id(voice.events[step.first_index]),
+                    score_reading=single_reading(score_bar[step.first_index]),
                 )
             )
-        elif sheet_event is not None and step.second_index is not None:
+        elif step.second_index is not None:
+            # Several missed notes in a row share the previous element, in the sheet's order.
             differences.append(
                 replace(
                     base,
                     kind=DisagreementKind.EVENT_MISSING_IN_SCORE,
                     previous_element_id=previous_element_id,
-                    sheet_element_id=_first_element_id(sheet_event),
-                    sheet_reading=_single_reading(problem.second[step.second_index]),
+                    sheet_element_id=first_element_id(sheet_events[step.second_index]),
+                    sheet_reading=single_reading(sheet_bar[step.second_index]),
                 )
             )
-        if score_event is not None:
-            previous_element_id = _first_element_id(score_event)
+        if step.first_index is not None:
+            previous_element_id = first_element_id(voice.events[step.first_index])
     return differences
-
-
-def _first_element_id(event: Event) -> ElementId:
-    """The id of a note or rest; of a chord, the id of its first note."""
-    match event:
-        case Note() | Rest():
-            return event.element_id
-        case Chord():
-            return event.notes[0].element_id
-
-
-def _single_reading(content: _Content) -> EventReading | None:
-    """The reading of a note or rest; a chord has none a fix could use."""
-    return content.readings[0] if len(content.readings) == 1 else None

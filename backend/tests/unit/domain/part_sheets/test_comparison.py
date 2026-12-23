@@ -1,10 +1,13 @@
 from dataclasses import replace
 
+import pytest
+
 from app.domain.part_sheets.comparison import PartComparison, source_disagreements_from_scores
 from app.domain.part_sheets.disagreements import DisagreementKind, SourceDisagreement
 from app.domain.score.directions import DirectionPlace, RehearsalMark
 from app.domain.score.element_id import ElementId
 from app.domain.score.events import Note
+from app.domain.score.measure import Voice
 from app.domain.score.pitch import Step
 from app.domain.score.provenance import NoteReading
 from app.domain.score.score import Score
@@ -84,7 +87,7 @@ def with_mark(score: Score, *, measure_index: int) -> Score:
         replace(measure, directions=(mark,)) if index == measure_index else measure
         for index, measure in enumerate(part.measures)
     )
-    return replace(score, parts=(replace(part, measures=measures),))
+    return replace(score, parts=(replace(part, measures=measures), *score.parts[1:]))
 
 
 def test_rehearsal_marks_hold_the_bars_together() -> None:
@@ -121,3 +124,67 @@ def test_a_part_the_score_no_longer_has_gives_nothing() -> None:
     )
 
     assert source_disagreements_from_scores(comparison) == ()
+
+
+def shared_staff(*, upper: str, lower: str, lower_octave: int = 3) -> Score:
+    """One part whose staff two singers share."""
+    score = one_part(upper)
+    part = score.parts[0]
+    measure = part.measures[0]
+    below = tuple(
+        replace(
+            event,
+            element_id=ElementId(event.element_id.replace("-v1-", "-v2-")),
+            pitch=replace(event.pitch, octave=lower_octave),
+        )
+        for event in one_part(lower).parts[0].measures[0].voices[0].events
+        if isinstance(event, Note)
+    )
+    voices = (*measure.voices, Voice(voice_number=2, events=below))
+    measure = replace(measure, voices=voices)
+    return replace(score, parts=(replace(part, measures=(measure,)),))
+
+
+@pytest.mark.parametrize("sheet_steps", ["CCFF", "GGAA"])
+def test_a_sheet_is_compared_with_its_own_voice_of_a_shared_staff(sheet_steps: str) -> None:
+    score = shared_staff(upper="GGAA", lower="CCFF")
+
+    assert differences(score=score, sheet=one_part(sheet_steps)) == ()
+
+
+def test_a_unison_bar_names_the_voice_it_has() -> None:
+    score = shared_staff(upper="GGAA", lower="CCFF", lower_octave=4)
+    part = score.parts[0]
+    unison = one_part("CCFF", "CD").parts[0].measures[1]
+    score = replace(score, parts=(replace(part, measures=(*part.measures, unison)),))
+
+    (difference,) = differences(score=score, sheet=one_part("CCFF", "CDE"))
+
+    assert difference.voice_number == 1
+
+
+def test_a_run_of_bars_the_sheet_lacks_is_one_difference() -> None:
+    (difference,) = differences(
+        score=one_part("CDEF", "GABC", "BAGF", "EEFF"), sheet=one_part("CDEF", "EEFF")
+    )
+
+    assert difference.kind is DisagreementKind.MEASURE_MISSING_IN_SHEET
+    assert difference.measure_id == "P1-pg1-m2"
+
+
+def test_a_mark_above_another_part_holds_the_bars_together() -> None:
+    score = score_of_parts(
+        PartNotes(part_id="P1", name="Soprano", measures=("GGGG", "GGGG")),
+        PartNotes(part_id="P2", name="Alto", measures=("CDEF", "CDEF")),
+    )
+    score = with_mark(score, measure_index=1)
+    comparison = PartComparison(
+        score=score,
+        part_id=ElementId("P2"),
+        sheet_score=with_mark(one_part("CDEF", "CDEF", "CDEF"), measure_index=2),
+        sheet_source_number=2,
+    )
+
+    (difference,) = source_disagreements_from_scores(comparison)
+
+    assert difference.measure_id == "P2-pg1-m1"
