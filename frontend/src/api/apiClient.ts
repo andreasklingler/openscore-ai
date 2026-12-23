@@ -16,6 +16,8 @@ export type SuggestedActionKind = components['schemas']['SuggestedActionKind']
 export type DecisionKind = components['schemas']['DecisionKind']
 export type ExportFormat = components['schemas']['ExportFormat']
 export type PartSheetResponse = components['schemas']['PartSheetResponse']
+export type PartSheetListResponse = components['schemas']['PartSheetListResponse']
+export type ScorePartResponse = components['schemas']['ScorePartResponse']
 export type PartSheetState = components['schemas']['PartSheetState']
 
 /**

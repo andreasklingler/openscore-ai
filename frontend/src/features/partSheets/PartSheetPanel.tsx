@@ -14,9 +14,9 @@ type PartSheetPanelProps = {
 /** Upload and see a job's part sheets: the same music again, to check the score against. */
 export function PartSheetPanel({ jobId }: PartSheetPanelProps) {
   const partSheetsQuery = usePartSheets(jobId)
-  const { upload, remove } = usePartSheetChanges(jobId)
+  const { upload, remove, choosePart } = usePartSheetChanges(jobId)
   const fileInputRef = useRef<HTMLInputElement>(null)
-  const error = upload.error ?? remove.error ?? partSheetsQuery.error
+  const error = upload.error ?? remove.error ?? choosePart.error ?? partSheetsQuery.error
 
   function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
     const pickedFile = event.target.files?.item(0)
@@ -45,7 +45,12 @@ export function PartSheetPanel({ jobId }: PartSheetPanelProps) {
         and reading each one costs money.
       </p>
       {partSheetsQuery.data !== undefined && (
-        <PartSheetList partSheets={partSheetsQuery.data} onRemove={removeSheet} />
+        <PartSheetList
+          partSheets={partSheetsQuery.data.part_sheets}
+          scoreParts={partSheetsQuery.data.score_parts}
+          onRemove={removeSheet}
+          onChoosePart={choosePart.mutate}
+        />
       )}
       <input
         ref={fileInputRef}

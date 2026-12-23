@@ -32,3 +32,17 @@
 .fileInput {
   display: none;
 }
+
+.match {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.matchLabel {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
