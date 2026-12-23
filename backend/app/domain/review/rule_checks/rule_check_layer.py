@@ -17,6 +17,7 @@ from app.domain.review.rule_checks.measure_duration import check_measure_duratio
 from app.domain.review.rule_checks.missing_start_signatures import (
     check_missing_start_signatures,
 )
+from app.domain.review.rule_checks.note_alignment import check_note_alignment
 from app.domain.review.rule_checks.page_break_signatures import check_page_break_signatures
 from app.domain.review.rule_checks.part_signatures import check_part_signatures
 from app.domain.review.rule_checks.rehearsal_order import check_rehearsal_order
@@ -45,6 +46,7 @@ ALL_RULE_CHECKS: tuple[RuleCheck, ...] = (
     check_crossing_voices,
     check_part_signatures,
     check_measure_count,
+    check_note_alignment,
 )
 """Every rule check, in the order they run. The review service sorts the issues afterwards."""
 
