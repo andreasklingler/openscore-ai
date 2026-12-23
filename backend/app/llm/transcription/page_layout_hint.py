@@ -9,6 +9,7 @@ found stays a meaningful check. See "Prompt" in docs/spec/modules/transcription.
 from app.domain.jobs.content_hash import ContentHash, content_hash_of_bytes
 from app.domain.sheet.layout import PageLayout, SystemLayout
 from app.domain.sheet.reading_choice import ReadingChoice
+from app.domain.sheet.system_selection import SystemToRead
 from app.llm.transcription.reading_choice_hint import reading_choice_hint
 
 LAYOUT_HINT_HEADING = "## Layout of this page"
@@ -28,12 +29,15 @@ def voiced_layout_hint_from_page_layout(*, page_layout: PageLayout | None) -> st
 
 
 def page_hint(
-    *, page_layout: PageLayout | None, reading_choice: ReadingChoice | None
+    *,
+    page_layout: PageLayout | None,
+    reading_choice: ReadingChoice | None,
+    only_system: SystemToRead | None = None,
 ) -> str | None:
-    """Join what is added to the prompt for one page: its layout and the user's choice.
+    """Join what is added to the prompt: the page's layout, the user's choice, what to read.
 
     Returns:
-        The text, or None when there is neither a usable layout nor a choice.
+        The text, or None when there is nothing to add.
     """
     hints: list[str] = []
     layout_hint = voiced_layout_hint_from_page_layout(page_layout=page_layout)
@@ -41,21 +45,46 @@ def page_hint(
         hints.append(layout_hint)
     if reading_choice is not None:
         hints.append(reading_choice_hint(reading_choice=reading_choice))
+    if only_system is not None:
+        hints.append(only_system_hint(only_system))
     return "\n\n".join(hints) or None
 
 
 def voiced_layout_hint_hash(
-    *, page_layout: PageLayout | None, reading_choice: ReadingChoice | None = None
+    *,
+    page_layout: PageLayout | None,
+    reading_choice: ReadingChoice | None = None,
+    only_system: SystemToRead | None = None,
 ) -> ContentHash | None:
     """Hash the added text for the stored-result key; braces and the user's choice count.
 
     The hash covers the text that is sent, not the whole layout or choice: two that differ only
     in what is not sent ask the AI the same question, so they share the stored answer.
     """
-    hint = page_hint(page_layout=page_layout, reading_choice=reading_choice)
+    hint = page_hint(
+        page_layout=page_layout, reading_choice=reading_choice, only_system=only_system
+    )
     if hint is None:
         return None
     return content_hash_of_bytes(hint.encode("utf-8"))
+
+
+def only_system_hint(system: SystemToRead) -> str:
+    """Ask for one system of the page; the others are read by other calls."""
+    lines = [
+        "## Read one system only",
+        "",
+        f"Read only system {system.system_number} of this page, counted from the top, and return "
+        "only its staves. Give it `system_number` 1, whatever its place on the page. The other "
+        "systems are read separately. Use the whole page for what system "
+        f"{system.system_number} does not show itself: clefs, key and time signatures, part "
+        "names, title, composer and date. Boxes are still relative to the whole page.",
+    ]
+    if system.is_last:
+        lines.append(
+            "If there are more systems below it than listed above, read them too, numbered 2, 3, …"
+        )
+    return "\n".join(lines)
 
 
 def _system_line(system: SystemLayout) -> str:

@@ -36,6 +36,7 @@ from app.domain.sheet.reading_choice_application import (
     choice_to_send,
 )
 from app.domain.sheet.sheet_survey import LyricsLanguage
+from app.domain.sheet.system_selection import SystemToRead, systems_to_read
 from app.domain.validation import InvalidDomainValueError, require_at_least, require_unique
 from app.llm.call_provenance import LlmCallProvenance
 from app.llm.client import LlmClient, LlmTokenUsage
@@ -65,11 +66,13 @@ from app.llm.transcription.stored_results import (
     transcription_record_from_result,
     transcription_result_from_record,
 )
+from app.llm.transcription.system_merge import shows_the_system_asked_for
 from app.llm.transcription.voiced_output_schema import VoicedPageOutput
 from app.services.page_lyrics import PageLyricsReader
 from app.services.page_marks import PageMarksReader
 from app.services.parallel_page_reading import PageReadingTurns, results_of_parallel_readings
 from app.services.sheet_arrangement import ReadSheetPage, fitting_reading_choice
+from app.services.system_reading import joined_provenance, joined_transcription
 from app.storage.file_store import FileStore
 from app.storage.stored_transcription_repository import StoredTranscriptionRepository
 
@@ -297,6 +300,15 @@ class _CountingSheetBudget:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class _NotesAnswer:
+    """The notes the AI read, whether they were stored before, and the calls not used."""
+
+    result: StoredTranscription
+    from_stored_result: bool
+    unused_calls: tuple[LlmCallProvenance, ...] = ()
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class _PageReading:
     """One page as read, with the cost of its AI answer; a page without an answer has none."""
 
@@ -324,6 +336,7 @@ class _PageToRead:
     budget: SheetBudget
     reading_choice: ReadingChoice | None
     lyrics_language: LyricsLanguage | None
+    only_system: SystemToRead | None = None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -398,7 +411,8 @@ class SheetTranscriptionService:
         Once the budget is used up, every later page that has no stored result fails with
         `budget_exceeded` without a call, while stored results are still used for free. The
         calls running at that moment finish, so the sheet can go over its budget by up to
-        `request.parallel_pages` calls.
+        `request.parallel_pages` calls, or that many times the systems of a page when pages
+        are read one system at a time.
 
         A stored result that no longer matches the page schema fails its page with
         `invalid_output`.
@@ -505,6 +519,46 @@ class SheetTranscriptionService:
     ) -> StoredTranscription | None:
         """Return the result of a page that was read before, or None if there is none.
 
+        A job may have been read in the other answer format, or whole instead of one system at
+        a time or the other way round, so those are looked up too.
+        """
+        other_format = replace(settings, short_answers=not settings.short_answers)
+        for format_settings, read_by_system in product(
+            (settings, other_format), (settings.read_by_system, not settings.read_by_system)
+        ):
+            stored_result = (
+                self._find_system_results(page=page, settings=format_settings)
+                if read_by_system
+                else self._find_image_result(page=page, settings=format_settings)
+            )
+            if stored_result is not None:
+                return stored_result
+        return None
+
+    def _find_system_results(
+        self, *, page: PageImageWithLayout, settings: TranscriptionSettings
+    ) -> StoredTranscription | None:
+        """Join the stored results of a page read one system at a time, if all are there."""
+        systems = systems_to_read(page.page_layout)
+        if systems is None:
+            return None
+        results: list[StoredTranscription] = []
+        for system in systems:
+            result = self._find_image_result(
+                page=replace(page, only_system=system), settings=settings
+            )
+            if result is None or not shows_the_system_asked_for(
+                output=result.output, system=system
+            ):
+                return None
+            results.append(result)
+        return joined_transcription(tuple(results))
+
+    def _find_image_result(
+        self, *, page: PageImageWithLayout, settings: TranscriptionSettings
+    ) -> StoredTranscription | None:
+        """Find the stored result of one image.
+
         Jobs read before the choice was part of the prompt have their results stored without
         it, and a job may have been read in the other answer format, so those are looked up
         too.
@@ -537,33 +591,14 @@ class SheetTranscriptionService:
     async def _read_page(self, page_to_read: _PageToRead) -> _PageReading:
         """Read one page from the stored results or with the AI."""
         sheet_page = page_to_read.sheet_page
-        cache_key = multi_staff_cache_key(
-            page=PageImageWithLayout(
-                image_hash=page_to_read.image_hash,
-                page_layout=sheet_page.page_layout,
-                reading_choice=page_to_read.reading_choice,
-            ),
-            settings=page_to_read.settings,
-            provider=self._client.provider,
-        )
         try:
-            stored_result = self._find_stored_result(cache_key)
-        except InvalidLlmOutputError as error:
-            # A stored answer that no longer matches the schema or the score model fails only its
-            # page.
+            notes_answer = await self._notes_of_page(page_to_read)
+        except PAGE_READING_ERRORS as error:
             return _PageReading(
                 page=_failed_page(page_to_read=page_to_read, error=error), cost=None
             )
-        from_stored_result = stored_result is not None
-        if stored_result is None:
-            try:
-                stored_result = await self._run_stage(page_to_read)
-            except PAGE_READING_ERRORS as error:
-                failed_page = _failed_page(page_to_read=page_to_read, error=error)
-                return _PageReading(page=failed_page, cost=None)
-            self._store_result(cache_key=cache_key, result=stored_result)
-        else:
-            _log_page_outcome(page_to_read=page_to_read, outcome=PageOutcome.STORED_RESULT)
+        stored_result = notes_answer.result
+        from_stored_result = notes_answer.from_stored_result
         read_page = ReadSheetPage(
             page_number=sheet_page.page_number,
             output=stored_result.output,
@@ -574,6 +609,13 @@ class SheetTranscriptionService:
             result=stored_result,
             from_stored_result=from_stored_result,
         )
+        if notes_answer.unused_calls:
+            # They ran at once, so together they took as long as the longest of them.
+            cost = _cost_with_call(
+                cost=cost,
+                provenance=joined_provenance(notes_answer.unused_calls),
+                from_stored_result=False,
+            )
         notes_reading = _NotesReading(page=read_page, cost=cost, notes=stored_result.output)
         if page_to_read.settings.read_marks:
             notes_reading = await self._with_marks_read(
@@ -584,6 +626,87 @@ class SheetTranscriptionService:
                 page_to_read=page_to_read, notes_reading=notes_reading
             )
         return _PageReading(page=notes_reading.page, cost=notes_reading.cost)
+
+    async def _notes_of_page(self, page_to_read: _PageToRead) -> _NotesAnswer:
+        """Read the notes of a page, one system at a time where that is set and safe.
+
+        Raises:
+            PageReadingError: A call failed, or a stored answer no longer matches the schema or
+                the score model.
+        """
+        systems = None
+        if page_to_read.settings.read_by_system:
+            systems = systems_to_read(page_to_read.sheet_page.page_layout)
+        if systems is None:
+            return await self._notes_of_image(page_to_read)
+        return await self._notes_of_systems(page_to_read=page_to_read, systems=systems)
+
+    async def _notes_of_systems(
+        self, *, page_to_read: _PageToRead, systems: tuple[SystemToRead, ...]
+    ) -> _NotesAnswer:
+        """Read all systems at once; read the page whole if an answer is not its system.
+
+        A call that fails does not stop the others, which are paid for and stored.
+        """
+        outcomes = await results_of_parallel_readings(
+            [
+                self._outcome_of_system(replace(page_to_read, only_system=system))
+                for system in systems
+            ]
+        )
+        answers: list[_NotesAnswer] = []
+        for outcome in outcomes:
+            if not isinstance(outcome, _NotesAnswer):
+                raise outcome
+            answers.append(outcome)
+        results = tuple(answer.result for answer in answers)
+        fits = all(
+            shows_the_system_asked_for(output=result.output, system=system)
+            for system, result in zip(systems, results, strict=True)
+        )
+        if not fits:
+            logger.info(
+                "Page read whole: an answer was not its system job_id=%s page_number=%d",
+                page_to_read.job_id,
+                page_to_read.sheet_page.page_number,
+            )
+            whole = await self._notes_of_image(page_to_read)
+            unused_calls = tuple(
+                answer.result.provenance for answer in answers if not answer.from_stored_result
+            )
+            return replace(whole, unused_calls=unused_calls)
+        return _NotesAnswer(
+            result=joined_transcription(results),
+            from_stored_result=all(answer.from_stored_result for answer in answers),
+        )
+
+    async def _outcome_of_system(
+        self, page_to_read: _PageToRead
+    ) -> _NotesAnswer | PageReadingError:
+        try:
+            return await self._notes_of_image(page_to_read)
+        except PAGE_READING_ERRORS as error:
+            return error
+
+    async def _notes_of_image(self, page_to_read: _PageToRead) -> _NotesAnswer:
+        """Find the stored answer for exactly this image and request, or ask and store it."""
+        cache_key = multi_staff_cache_key(
+            page=PageImageWithLayout(
+                image_hash=page_to_read.image_hash,
+                page_layout=page_to_read.sheet_page.page_layout,
+                reading_choice=page_to_read.reading_choice,
+                only_system=page_to_read.only_system,
+            ),
+            settings=page_to_read.settings,
+            provider=self._client.provider,
+        )
+        stored_result = self._find_stored_result(cache_key)
+        if stored_result is not None:
+            _log_page_outcome(page_to_read=page_to_read, outcome=PageOutcome.STORED_RESULT)
+            return _NotesAnswer(result=stored_result, from_stored_result=True)
+        stored_result = await self._run_stage(page_to_read)
+        self._store_result(cache_key=cache_key, result=stored_result)
+        return _NotesAnswer(result=stored_result, from_stored_result=False)
 
     async def _with_marks_read(
         self, *, page_to_read: _PageToRead, notes_reading: _NotesReading
@@ -748,6 +871,7 @@ def _page_request(page_to_read: _PageToRead) -> PageTranscriptionRequest:
         budget=page_to_read.budget,
         page_layout=page_to_read.sheet_page.page_layout,
         reading_choice=page_to_read.reading_choice,
+        only_system=page_to_read.only_system,
     )
 
 

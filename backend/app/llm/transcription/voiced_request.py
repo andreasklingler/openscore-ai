@@ -10,7 +10,7 @@ from app.domain.sheet.layout import PageLayout
 from app.domain.sheet.reading_choice import ReadingChoice
 from app.llm.client import ImageMediaType, LlmImage, LlmRequest, PromptVersion
 from app.llm.prompt_files import load_prompt_instructions
-from app.llm.transcription.page_layout_hint import page_hint
+from app.llm.transcription.page_layout_hint import only_system_hint, page_hint
 from app.llm.transcription.page_request import PageTranscriptionRequest
 from app.llm.transcription.settings import TranscriptionSettings
 from app.llm.transcription.short_answer_schema import (
@@ -64,17 +64,25 @@ def voiced_llm_request_for_page(*, page_request: PageTranscriptionRequest) -> Ll
         prompt_version=voiced_prompt_version(
             reading_choice=page_request.reading_choice, short_answers=settings.short_answers
         ),
-        instructions=voiced_instructions(
-            page_layout=page_request.page_layout,
-            reading_choice=page_request.reading_choice,
-            short_answers=settings.short_answers,
-        ),
+        instructions=_instructions_for_page(page_request),
         page_image=LlmImage(media_type=ImageMediaType.PNG, data=page_request.page_image_png),
         output_schema_name=schema_name,
         output_json_schema=schema,
         max_output_tokens=settings.max_output_tokens,
         timeout_seconds=settings.timeout_seconds,
     )
+
+
+def _instructions_for_page(page_request: PageTranscriptionRequest) -> str:
+    """The prompt with the page's hints, and which system to read when only one is asked for."""
+    instructions = voiced_instructions(
+        page_layout=page_request.page_layout,
+        reading_choice=page_request.reading_choice,
+        short_answers=page_request.settings.short_answers,
+    )
+    if page_request.only_system is None:
+        return instructions
+    return f"{instructions}\n{only_system_hint(page_request.only_system)}\n"
 
 
 def voiced_instructions(

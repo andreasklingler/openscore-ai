@@ -6,6 +6,7 @@ from app.domain.jobs.job import JobId
 from app.domain.score.provenance import FIRST_PAGE_NUMBER
 from app.domain.sheet.layout import PageLayout
 from app.domain.sheet.reading_choice import ReadingChoice
+from app.domain.sheet.system_selection import SystemToRead
 from app.domain.validation import require_at_least
 from app.llm.sheet_budget import SheetBudget
 from app.llm.transcription.settings import TranscriptionSettings
@@ -26,6 +27,7 @@ class PageTranscriptionRequest:
             without a layout hint.
         reading_choice: What the user confirmed about the staves, or None if the sheet was
             not checked first.
+        only_system: The one system to read, or None to read the whole page.
     """
 
     job_id: JobId
@@ -35,6 +37,7 @@ class PageTranscriptionRequest:
     budget: SheetBudget
     page_layout: PageLayout | None
     reading_choice: ReadingChoice | None = None
+    only_system: SystemToRead | None = None
 
     def __post_init__(self) -> None:
         """Check that the page number is counted from 1."""

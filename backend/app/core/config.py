@@ -182,6 +182,10 @@ class AppSettings(BaseSettings):
     # Ask for the notes in the short answer format, which costs about a third and is about three
     # times as fast. False asks for the long format.
     transcription_short_answers: bool = False
+    # Read the notes of a page with several systems one system at a time, all at once, which
+    # takes about half as long and costs a little more. Each page then makes one call per system,
+    # so more calls run at once than the number of parallel pages.
+    transcription_read_by_system: bool = False
     # Pages of one sheet read at once. The sheet token limit can be exceeded by this many calls.
     transcription_parallel_pages: int = Field(default=DEFAULT_TRANSCRIPTION_PARALLEL_PAGES, ge=1)
 
