@@ -162,6 +162,28 @@ describe('ReviewPage decisions', () => {
     ])
   })
 
+  it('shows one part, and selects the next issue of that part with N', async () => {
+    const user = userEvent.setup()
+    renderReviewPage({
+      reviewState: sampleReviewState({
+        open_issues: [
+          { ...FIX_ISSUE, part_name: 'Soprano' },
+          { ...NO_FIX_ISSUE, part_name: 'Alto' },
+          { ...THIRD_ISSUE, part_name: 'Alto' },
+        ],
+      }),
+    })
+    await findCurrentIssue('Page 1, measure 1')
+
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Part' }), 'Alto')
+
+    expect(await findCurrentIssue('Page 1, measure 2')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '2 of 3 open issues' })).toBeInTheDocument()
+    await user.tab()
+    await user.keyboard('n')
+    expect(await findCurrentIssue('Page 1, measure 3')).toBeInTheDocument()
+  })
+
   it('offers only keep for an issue without a suggested fix', async () => {
     renderReviewPage({ reviewState: sampleReviewState({ open_issues: [NO_FIX_ISSUE] }) })
 
