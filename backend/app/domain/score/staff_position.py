@@ -110,7 +110,7 @@ def ledger_lines_outside_staff(position: int) -> int:
 
 
 def _bottom_line_pitch(clef: Clef) -> Pitch:
-    """The written pitch on the bottom staff line of a clef.
+    """The stored pitch on the bottom staff line of a clef.
 
     A treble clef with an 8 below sounds an octave lower than written, so its bottom line sounds
     E3 instead of E4.
