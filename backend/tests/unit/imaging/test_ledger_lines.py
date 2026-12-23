@@ -41,6 +41,8 @@ class LowOrHighNote:
     head_y: int
     short_line_ys: tuple[int, ...] = ()
     stem_up: bool = False
+    head_half_width: int = HEAD_HALF_WIDTH
+    short_line_half_width: int = SHORT_LINE_HALF_WIDTH
 
 
 def draw(*, page: GrayPixels, note: LowOrHighNote) -> PixelBox:
@@ -49,20 +51,20 @@ def draw(*, page: GrayPixels, note: LowOrHighNote) -> PixelBox:
         first_row = line_y - SHORT_LINE_THICKNESS // 2
         page[
             first_row : first_row + SHORT_LINE_THICKNESS,
-            NOTE_X - SHORT_LINE_HALF_WIDTH : NOTE_X + SHORT_LINE_HALF_WIDTH,
+            NOTE_X - note.short_line_half_width : NOTE_X + note.short_line_half_width,
         ] = PEN
     head_rows = slice(note.head_y - HEAD_HALF_HEIGHT, note.head_y + HEAD_HALF_HEIGHT + 1)
     for row in range(head_rows.start, head_rows.stop):
         share = 1 - ((row - note.head_y) / (HEAD_HALF_HEIGHT + 1)) ** 2
-        half_width = round(HEAD_HALF_WIDTH * share**0.5)
+        half_width = round(note.head_half_width * share**0.5)
         page[row, NOTE_X - half_width : NOTE_X + half_width + 1] = PEN
     stem_end = note.head_y - STEM_LENGTH if note.stem_up else note.head_y + STEM_LENGTH
-    stem_x = NOTE_X - HEAD_HALF_WIDTH
+    stem_x = NOTE_X - note.head_half_width
     page[min(stem_end, note.head_y) : max(stem_end, note.head_y), stem_x : stem_x + 2] = PEN
     return PixelBox(
-        left=NOTE_X - HEAD_HALF_WIDTH - 2,
+        left=NOTE_X - note.head_half_width - 2,
         top=min(stem_end, note.head_y - HEAD_HALF_HEIGHT),
-        right=NOTE_X + HEAD_HALF_WIDTH + 2,
+        right=NOTE_X + note.head_half_width + 2,
         bottom=max(stem_end, note.head_y + HEAD_HALF_HEIGHT),
     )
 
@@ -118,3 +120,58 @@ def test_head_far_out_without_a_short_line_has_no_position() -> None:
 @pytest.mark.parametrize("head_y", [BOTTOM_LINE_Y, BOTTOM_LINE_Y - 30])
 def test_head_on_the_staff_is_left_to_the_other_measurement(head_y: int) -> None:
     assert read(note=LowOrHighNote(head_y=head_y)) is None
+
+
+@pytest.mark.parametrize("head_half_width", [8, 10, 12])
+@pytest.mark.parametrize(
+    "placed",
+    [
+        (12, (), -1),
+        (20, (20,), -2),
+        (34, (17,), -3),
+    ],
+)
+def test_wide_heads_are_not_taken_for_short_lines(
+    head_half_width: int, placed: tuple[int, tuple[int, ...], int]
+) -> None:
+    head_below, lines_below, position = placed
+    note = LowOrHighNote(
+        head_y=BOTTOM_LINE_Y + head_below,
+        short_line_ys=tuple(BOTTOM_LINE_Y + line_below for line_below in lines_below),
+        head_half_width=head_half_width,
+        short_line_half_width=head_half_width + 8,
+    )
+
+    assert read(note=note) == OutsideNote(position=position)
+
+
+@pytest.mark.parametrize("head_y", [BOTTOM_LINE_Y + 3, TOP_LINE_Y - 3])
+def test_head_on_an_outer_line_drawn_slightly_off_is_left_to_the_other_measurement(
+    head_y: int,
+) -> None:
+    note = LowOrHighNote(head_y=head_y, stem_up=head_y < BOTTOM_LINE_Y)
+
+    assert read(note=note) is None
+
+
+def test_ink_below_a_note_on_the_staff_is_not_taken_for_its_head() -> None:
+    page = blank_page()
+    draw_staff(page=page, staff=STAFF)
+    box = draw(page=page, note=LowOrHighNote(head_y=TOP_LINE_Y + 50))
+    page[BOTTOM_LINE_Y + 20 : BOTTOM_LINE_Y + 30, NOTE_X - 9 : NOTE_X + 9] = PEN
+    taller_box = PixelBox(left=box.left, top=box.top, right=box.right, bottom=BOTTOM_LINE_Y + 32)
+    ink = ink_of(page)
+
+    assert read_outside_note(ink=ink, staves=find_staves(ink), box=taller_box) is None
+
+
+def test_head_a_space_out_with_an_unseen_short_line_has_no_position() -> None:
+    assert read(note=LowOrHighNote(head_y=BOTTOM_LINE_Y + 20)) == OutsideNote(position=None)
+
+
+def test_note_between_two_staves_with_uncountable_lines_has_no_position() -> None:
+    lower_staff = DrawnStaff(top_line_y=400)
+
+    finding = read(note=LowOrHighNote(head_y=BOTTOM_LINE_Y + 34), staves=(STAFF, lower_staff))
+
+    assert finding == OutsideNote(position=None)

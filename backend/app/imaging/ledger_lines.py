@@ -27,8 +27,15 @@ END_MARGIN_IN_SPACES = 0.25
 FIRST_ROW_IN_SPACES = 0.2
 """Rows closer to the outer staff line than this belong to that line."""
 
-SHORT_LINE_MINIMUM_WIDTH_IN_SPACES = 1.15
-"""Ink running this far along a row is a short line; a hand-drawn head alone is narrower."""
+SHORT_LINE_MINIMUM_WIDTH_IN_SPACES = 1.0
+"""A short line runs at least this far along a row."""
+
+SHORT_LINE_MINIMUM_WIDENING = 1.25
+"""A short line starts and ends abruptly: it is this much wider than the ink just before or after
+it. A head, however wide, gets wider and narrower gradually."""
+
+SHORT_LINE_EDGE_IN_SPACES = 0.12
+"""How far before and after a short line the ink it is compared with lies."""
 
 SHORT_LINE_MAXIMUM_THICKNESS_IN_SPACES = 0.45
 """Wide ink thicker than this is a beam or something else, not a short line."""
@@ -37,14 +44,23 @@ HEAD_MINIMUM_WIDTH_IN_SPACES = 0.45
 """A row belongs to a head if its ink runs at least this far; stems are thinner."""
 
 HEAD_MINIMUM_HEIGHT_IN_SPACES = 0.35
+"""A head shows at least this many head-wide rows."""
+
+STAFF_HEAD_MINIMUM_HEIGHT_IN_SPACES = 0.2
+"""This much head-wide ink between or just inside the lines means the head is on the staff."""
+
+STAFF_LINE_HALF_HEIGHT_IN_SPACES = 0.15
+"""Rows this close to a staff line belong to the line."""
 
 OTHER_SHAPE_MINIMUM_DISTANCE_IN_SPACES = 1.0
 """Head-wide ink this far behind the head is a flag or a beam; any closer, it is unclear which
 of the two is the head."""
 
 LINE_STEP_MINIMUM_IN_SPACES = 0.5
+"""The least distance of the first short line from the staff, and of each one from the last."""
+
 LINE_STEP_MAXIMUM_IN_SPACES = 1.45
-"""How far the first short line lies from the staff, and each further one from the last."""
+"""The largest such distance."""
 
 HEAD_ON_LINE_MAXIMUM_DISTANCE_IN_SPACES = 0.45
 """A head whose middle is this close to the outermost short line has the line through it."""
@@ -53,7 +69,11 @@ HEAD_BEYOND_STAFF_MINIMUM_IN_SPACES = 0.4
 """A head closer to the outer staff line than this sits on that line, not outside the staff."""
 
 HEAD_BEYOND_LINE_MAXIMUM_IN_SPACES = 1.3
-"""A head further out than this has a short line that was not found."""
+"""A head further out than this from the outermost short line has one that was not found."""
+
+HEAD_WITHOUT_LINE_MAXIMUM_IN_SPACES = 0.85
+"""A head further out than this with no short line may have one that was not seen, so it is not
+taken to be just outside the staff."""
 
 STAFF_REACH_IN_SPACES = 4.0
 """Staves this close to the box may be the note's staff. Only one of them should be able to
@@ -91,7 +111,7 @@ class _SearchArea:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class _Columns:
+class _RowsBesideStaff:
     """The ink beside one staff: rows counted outward from its outer line."""
 
     widest_runs: tuple[int, ...]
@@ -132,14 +152,17 @@ def read_outside_note(
         for staff in staves
         if _distance_in_spaces(staff=staff, box=box) <= STAFF_REACH_IN_SPACES
     ]
-    findings = [_read_beside_staff(ink=ink, staff=staff, box=box) for staff in staves_nearby]
-    counted = [
-        finding for finding in findings if finding is not None and finding.position is not None
-    ]
+    if any(_has_head_on_staff(ink=ink, staff=staff, box=box) for staff in staves_nearby):
+        return None
+    possible_findings = (
+        _read_beside_staff(ink=ink, staff=staff, box=box) for staff in staves_nearby
+    )
+    findings = [finding for finding in possible_findings if finding is not None]
+    counted = [finding for finding in findings if finding.position is not None]
     if len(counted) == 1:
         return counted[0]
-    if len(findings) == 1:
-        return findings[0]
+    if findings and not counted:
+        return OutsideNote(position=None)
     return None
 
 
@@ -160,11 +183,36 @@ def _read_beside_staff(*, ink: InkMask, staff: Staff, box: PixelBox) -> OutsideN
         return None
     side = Side.BELOW if reach_below >= reach_above else Side.ABOVE
     area = _SearchArea(staff=staff, box=box, side=side)
-    columns = _columns_beside_staff(ink=ink, area=area)
+    columns = _rows_beside_staff(ink=ink, area=area)
     return _outside_note_of(columns=columns, side=side)
 
 
-def _columns_beside_staff(*, ink: InkMask, area: _SearchArea) -> _Columns:
+def _has_head_on_staff(*, ink: InkMask, staff: Staff, box: PixelBox) -> bool:
+    """Whether the box shows head-wide ink on the five lines, away from the lines themselves."""
+    line_gap = staff.line_gap_at(box.center_x)
+    line_ys = staff.line_ys_at(box.center_x)
+    half_line = max(2, round(STAFF_LINE_HALF_HEIGHT_IN_SPACES * line_gap))
+    margin = round(SIDE_MARGIN_IN_SPACES * line_gap)
+    left = max(0, box.left - margin)
+    right = min(ink.shape[1], box.right + margin)
+    # Only between the outer lines: what lies outside is read separately.
+    first_row = max(box.top, round(line_ys[0]))
+    last_row = min(box.bottom, round(line_ys[-1]))
+    minimum_height = STAFF_HEAD_MINIMUM_HEIGHT_IN_SPACES * line_gap
+    head_rows = 0
+    for row in range(max(0, first_row), min(ink.shape[0], last_row)):
+        if any(abs(row - line_y) <= half_line for line_y in line_ys):
+            continue
+        if _widest_run(ink[row, left:right]) >= HEAD_MINIMUM_WIDTH_IN_SPACES * line_gap:
+            head_rows += 1
+            if head_rows >= minimum_height:
+                return True
+        else:
+            head_rows = 0
+    return False
+
+
+def _rows_beside_staff(*, ink: InkMask, area: _SearchArea) -> _RowsBesideStaff:
     staff = area.staff
     box = area.box
     side = area.side
@@ -185,7 +233,7 @@ def _columns_beside_staff(*, ink: InkMask, area: _SearchArea) -> _Columns:
         if not 0 <= row < ink.shape[0]:
             break
         widest_runs.append(_widest_run(ink[row, left:right]))
-    return _Columns(
+    return _RowsBesideStaff(
         widest_runs=tuple(widest_runs),
         first_distance=first_distance,
         line_gap=line_gap,
@@ -199,8 +247,8 @@ def _widest_run(row: InkMask) -> int:
     return int(run_lengths.max(initial=0))
 
 
-def _outside_note_of(*, columns: _Columns, side: Side) -> OutsideNote | None:
-    shapes = _shapes_of(columns)
+def _outside_note_of(*, columns: _RowsBesideStaff, side: Side) -> OutsideNote | None:
+    shapes = _outside_shapes_of(columns)
     if shapes is None:
         return None
     head_distance = columns.spaces_from_line(shapes.head.center)
@@ -213,17 +261,18 @@ def _outside_note_of(*, columns: _Columns, side: Side) -> OutsideNote | None:
     return OutsideNote(position=position)
 
 
-def _shapes_of(columns: _Columns) -> _Shapes | None:
+def _outside_shapes_of(columns: _RowsBesideStaff) -> _Shapes | None:
     """Split the rows into short lines and the head nearest the staff; None if unclear."""
     line_gap = columns.line_gap
-    short_line_width = SHORT_LINE_MINIMUM_WIDTH_IN_SPACES * line_gap
     head_width = HEAD_MINIMUM_WIDTH_IN_SPACES * line_gap
-    short_lines = tuple(
-        band
-        for band in _bands_of(tuple(run >= short_line_width for run in columns.widest_runs))
-        if band.height <= SHORT_LINE_MAXIMUM_THICKNESS_IN_SPACES * line_gap
+    short_lines = _short_lines_of(columns)
+    short_line_rows = {
+        row for line in short_lines for row in range(line.first_row, line.last_row + 1)
+    }
+    is_head_row = tuple(
+        run >= head_width and row not in short_line_rows
+        for row, run in enumerate(columns.widest_runs)
     )
-    is_head_row = tuple(head_width <= run < short_line_width for run in columns.widest_runs)
     heads = [
         head
         for head in _joined_across(bands=_bands_of(is_head_row), short_lines=short_lines)
@@ -239,6 +288,30 @@ def _shapes_of(columns: _Columns) -> _Shapes | None:
         if gap_to_next < OTHER_SHAPE_MINIMUM_DISTANCE_IN_SPACES * line_gap:
             return None
     return _Shapes(short_lines=short_lines, head=nearest_head)
+
+
+def _short_lines_of(columns: _RowsBesideStaff) -> tuple[RowBand, ...]:
+    """The thin, abruptly wider runs of rows: the short ledger lines."""
+    line_gap = columns.line_gap
+    runs = columns.widest_runs
+    edge = max(2, round(SHORT_LINE_EDGE_IN_SPACES * line_gap))
+    short_lines: list[RowBand] = []
+    # A short line across a head stands out from the head, so look at every width from the
+    # least a line can have up to the widest ink.
+    minimum_width = round(SHORT_LINE_MINIMUM_WIDTH_IN_SPACES * line_gap)
+    for width in range(minimum_width, max(runs, default=0) + 1):
+        for band in _bands_of(tuple(run >= width for run in runs)):
+            before = runs[band.first_row - edge] if band.first_row >= edge else 0
+            after = runs[band.last_row + edge] if band.last_row + edge < len(runs) else 0
+            is_thin = band.height <= SHORT_LINE_MAXIMUM_THICKNESS_IN_SPACES * line_gap
+            is_abrupt = max(before, after) * SHORT_LINE_MINIMUM_WIDENING <= width
+            is_new = all(
+                band.first_row > line.last_row or band.last_row < line.first_row
+                for line in short_lines
+            )
+            if is_thin and is_abrupt and is_new:
+                short_lines.append(band)
+    return tuple(sorted(short_lines, key=lambda line: line.first_row))
 
 
 def _bands_of(is_member: tuple[bool, ...]) -> tuple[RowBand, ...]:
@@ -270,7 +343,7 @@ def _joined_across(
     return joined
 
 
-def _steps_beyond_staff(*, columns: _Columns, shapes: _Shapes) -> int | None:
+def _steps_beyond_staff(*, columns: _RowsBesideStaff, shapes: _Shapes) -> int | None:
     """How many staff positions the head lies beyond the outer line; None if unclear."""
     head_distance = columns.spaces_from_line(shapes.head.center)
     line_distances = [
@@ -286,7 +359,12 @@ def _steps_beyond_staff(*, columns: _Columns, shapes: _Shapes) -> int | None:
     ):
         return None
     distance_past_last = head_distance - (line_distances[-1] if line_distances else 0.0)
-    if distance_past_last > HEAD_BEYOND_LINE_MAXIMUM_IN_SPACES:
+    maximum_distance = (
+        HEAD_BEYOND_LINE_MAXIMUM_IN_SPACES
+        if line_distances
+        else HEAD_WITHOUT_LINE_MAXIMUM_IN_SPACES
+    )
+    if distance_past_last > maximum_distance:
         return None
     line_positions = HALF_SPACES_PER_SPACE * len(line_distances)
     is_on_line = (

@@ -50,8 +50,10 @@ flowchart TD
     outside the staff. Hand writers do not keep the line spacing there, so the
     distance does not tell D from C; the short ledger lines are counted
     instead (none, through the head, or between head and staff). The staff is
-    the one from which those lines add up. A head is found but not counted
-    (a line missing, two shapes close together): the note is not flagged.
+    the one from which those lines add up. If a head is found but
+    its lines cannot be counted (a line missing, two shapes close together),
+    the note is not flagged. A box with head-wide ink on the five lines is
+    left to the distance measurement.
   - `note_head_check.py`: the layer. For each note with a clef in force
     (effective signatures, so `treble_octave_down` counts), it compares the
     measured position with `staff_position(pitch, clef)`.

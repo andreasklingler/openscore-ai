@@ -356,3 +356,31 @@ def test_low_note_without_a_short_line_is_flagged_as_the_note_just_below_the_sta
     (issue,) = layer.issues_of_score(score)
 
     assert suggested_pitch(issue) == D4
+
+
+@pytest.mark.parametrize(
+    ("head_position", "read_step"),
+    [
+        # Read right: a head just below the staff, hanging low.
+        (-1.5, Step.D),
+        # Too far out to count without a short line: not flagged rather than guessed.
+        (-3.0, Step.C),
+    ],
+)
+def test_low_note_that_is_right_or_cannot_be_counted_is_not_flagged(
+    head_position: float, read_step: Step
+) -> None:
+    page = blank_page()
+    draw_staff(page=page, staff=STAFF)
+    head_y = round(STAFF.y_of_position(position=head_position, x=500))
+    page[head_y - 8 : head_y + 9, 492:509] = PEN
+    box = PixelBox(left=490, top=head_y - 9, right=510, bottom=head_y + 50)
+    ink = ink_of(page)
+    analyzed_page = AnalyzedPage(ink=ink, staves=find_staves(ink))
+    score = score_with_one_note(
+        pitch=Pitch(step=read_step, alteration=0, octave=4),
+        bounding_box=relative_box(box=box, page=analyzed_page),
+    )
+    layer = NoteHeadPositionLayer(settings=SETTINGS, pages={1: analyzed_page})
+
+    assert layer.issues_of_score(score) == ()
