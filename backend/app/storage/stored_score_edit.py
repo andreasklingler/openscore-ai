@@ -12,6 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.domain.review.edits import (
     AppendRest,
+    InsertEvent,
     RemoveEvent,
     RemoveTie,
     ReplaceEvent,
@@ -91,6 +92,17 @@ class StoredRemoveEvent(StoredModel):
     element_id: str
 
 
+class StoredInsertEvent(StoredModel):
+    """A stored `InsertEvent`."""
+
+    kind: Literal["insert_event"] = "insert_event"
+    element_id: str
+    voice_number: int
+    event_id: str
+    previous_element_id: str | None
+    content: StoredEventReading
+
+
 class StoredRestoreReadEvents(StoredModel):
     """A stored `RestoreReadEvents`."""
 
@@ -106,6 +118,7 @@ type StoredScoreEditMember = (
     | StoredSetPrintedClef
     | StoredAppendRest
     | StoredRemoveEvent
+    | StoredInsertEvent
     | StoredRestoreReadEvents
 )
 """A stored `ScoreEdit`. New edit kinds join this union, with their own `kind`."""
@@ -200,6 +213,14 @@ def stored_score_edit_from_score_edit(
             )
         case RemoveEvent():
             return StoredRemoveEvent(element_id=edit.element_id)
+        case InsertEvent():
+            return StoredInsertEvent(
+                element_id=edit.element_id,
+                voice_number=edit.voice_number,
+                event_id=edit.event_id,
+                previous_element_id=edit.previous_element_id,
+                content=stored_event_reading_from_event_reading(edit.content),
+            )
         case RestoreReadEvents():
             return StoredRestoreReadEvents(
                 element_id=edit.element_id, voice_number=edit.voice_number
@@ -235,7 +256,20 @@ def score_edit_from_stored_score_edit(
             )
         case StoredRemoveEvent():
             return RemoveEvent(element_id=element_id)
+        case StoredInsertEvent():
+            return _insert_event_from_stored(stored_edit)
         case StoredRestoreReadEvents():
             return RestoreReadEvents(element_id=element_id, voice_number=stored_edit.voice_number)
         case _:
             assert_never(stored_edit)
+
+
+def _insert_event_from_stored(stored_edit: StoredInsertEvent) -> InsertEvent:
+    previous = stored_edit.previous_element_id
+    return InsertEvent(
+        element_id=element_id_from_text(stored_edit.element_id),
+        voice_number=stored_edit.voice_number,
+        event_id=element_id_from_text(stored_edit.event_id),
+        previous_element_id=None if previous is None else element_id_from_text(previous),
+        content=event_reading_from_stored_event_reading(stored_edit.content),
+    )

@@ -1,15 +1,24 @@
-import type { PartSheetResponse } from '../../api/apiClient.ts'
+import type { PartSheetResponse, ScorePartResponse } from '../../api/apiClient.ts'
 import { Button } from '../../components/Button.tsx'
+import { PartSheetMatch } from './PartSheetMatch.tsx'
 import { partSheetStateText } from './partSheetStateText.ts'
 import styles from './PartSheets.module.css'
+import type { PartChoice } from './usePartSheets.ts'
 
 type PartSheetListProps = {
   partSheets: PartSheetResponse[]
+  scoreParts: ScorePartResponse[]
   onRemove: (sourceNumber: number) => void
+  onChoosePart: (choice: PartChoice) => void
 }
 
 /** The part sheets of a job with where reading each one stands. */
-export function PartSheetList({ partSheets, onRemove }: PartSheetListProps) {
+export function PartSheetList({
+  partSheets,
+  scoreParts,
+  onRemove,
+  onChoosePart,
+}: PartSheetListProps) {
   if (partSheets.length === 0) {
     return <p className={styles.hint}>No part sheets yet.</p>
   }
@@ -27,6 +36,13 @@ export function PartSheetList({ partSheets, onRemove }: PartSheetListProps) {
           >
             Remove
           </Button>
+          {partSheet.state === 'read' && scoreParts.length > 0 && (
+            <PartSheetMatch
+              partSheet={partSheet}
+              scoreParts={scoreParts}
+              onChoosePart={onChoosePart}
+            />
+          )}
         </li>
       ))}
     </ul>

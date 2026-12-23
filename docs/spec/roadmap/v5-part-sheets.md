@@ -49,9 +49,8 @@ flowchart TD
   `PartSheetComparisonLayer` built from the stored comparison (see
   [pipeline](pipeline.md#a-checkpoint)). Its `SuggestedFix` is the part's
   reading; keeping the score's reading is the existing `DecisionKind.keep`.
-  Differences by an extra or missing event need new additive `ScoreEdit`
-  members (`InsertEvent`, `RemoveEvent`); until they exist, such
-  disagreements come without a suggested fix. The review shows both page images, score and part,
+  Differences by an extra or missing event use the `ScoreEdit` members
+  `InsertEvent` and `RemoveEvent`. The review shows both page images, score and part,
   side by side at that measure.
 - Agreement raises confidence: an element both sources read the same way
   with high confidence needs no review, even if one reading alone was

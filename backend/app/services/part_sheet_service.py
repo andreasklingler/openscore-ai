@@ -1,4 +1,4 @@
-"""Part sheet use cases of the API: upload a further PDF for a job, list and remove them."""
+"""Part sheet use cases of the API: upload further PDFs for a job, list, match and remove them."""
 
 import logging
 from dataclasses import dataclass
@@ -8,17 +8,30 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.core.config import AppSettings
 from app.domain.jobs.content_hash import content_hash_of_bytes
 from app.domain.jobs.job import JobId, JobState, require_job_state_in
-from app.domain.jobs.part_sheet import PartSheet, PartSheetKey, TooManyPartSheetsError
+from app.domain.jobs.part_sheet import (
+    PartSheet,
+    PartSheetKey,
+    PartSheetNotReadError,
+    PartSheetState,
+    TooManyPartSheetsError,
+    UnknownScorePartError,
+)
+from app.domain.part_sheets.matching import suggested_part_of_sheet
+from app.domain.score.element_id import ElementId
+from app.domain.score.score import Score
 from app.services.unused_files import UnusedFilesContext, remove_unused_files
 from app.services.upload_checks import check_uploaded_pdf, display_file_name
 from app.storage.file_store import FileStore
 from app.storage.job_repository import JobRepository
 from app.storage.part_sheet_repository import NewPartSheet, PartSheetRepository
+from app.storage.score_version_repository import ScoreVersionRepository
 
 # A choir and a small orchestra fit; it only stops runaway uploads, each of which costs money.
 MAXIMUM_PART_SHEETS_PER_JOB = 30
 # A finished or failed job has no review left that a part sheet could help with.
 JOB_STATES_TAKING_PART_SHEETS = frozenset(JobState) - {JobState.REVIEWED, JobState.FAILED}
+
+JOB_STATES_TAKING_PART_CHOICES = frozenset({JobState.READY_FOR_REVIEW, JobState.RETRYING_PAGE})
 
 logger = logging.getLogger(__name__)
 
@@ -36,8 +49,40 @@ class PartSheetUpload:
     content: bytes
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ScorePartName:
+    """A part of the score a sheet can be matched to."""
+
+    part_id: ElementId
+    name: str
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class SuggestedPartSheet:
+    """A part sheet with the part it most likely is, None before it is read or when unclear."""
+
+    part_sheet: PartSheet
+    suggested_part_id: ElementId | None
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class PartSheetOverview:
+    """A job's part sheets and the parts of its score, empty while the job has no score."""
+
+    sheets: tuple[SuggestedPartSheet, ...]
+    score_parts: tuple[ScorePartName, ...]
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class PartChoice:
+    """Which part of the score the user says a sheet is; None takes the answer back."""
+
+    key: PartSheetKey
+    part_id: ElementId | None
+
+
 class PartSheetService:
-    """Adds part sheets to jobs, lists and removes them."""
+    """Adds part sheets to jobs, lists them, matches them to parts and removes them."""
 
     def __init__(
         self,
@@ -81,15 +126,53 @@ class PartSheetService:
         logger.info("Job %s got part sheet %d", job_id, part_sheet.source_number)
         return part_sheet
 
-    def list_part_sheets(self, job_id: JobId) -> tuple[PartSheet, ...]:
-        """The job's part sheets in upload order.
+    def overview(self, job_id: JobId) -> PartSheetOverview:
+        """The job's part sheets in upload order; unconfirmed ones with their suggested part.
 
         Raises:
             JobNotFoundError: If there is no job with `job_id`.
         """
         with self._session_factory() as session:
             JobRepository(session=session).get_job(job_id)
-            return PartSheetRepository(session=session).list_part_sheets(job_id)
+            score = _current_score(session=session, job_id=job_id)
+            repository = PartSheetRepository(session=session)
+            sheets = tuple(
+                _with_suggestion(repository=repository, part_sheet=part_sheet, score=score)
+                for part_sheet in repository.list_part_sheets(job_id)
+            )
+        score_parts = () if score is None else score.parts
+        return PartSheetOverview(
+            sheets=sheets,
+            score_parts=tuple(
+                ScorePartName(part_id=part.element_id, name=part.name) for part in score_parts
+            ),
+        )
+
+    def choose_part(self, choice: PartChoice) -> PartSheet:
+        """Store which part of the score a sheet is, as the user confirmed it.
+
+        Raises:
+            JobNotFoundError: If there is no job with the choice's job id.
+            JobStateConflictError: If the job is not under review.
+            PartSheetNotFoundError: If the job has no such part sheet.
+            PartSheetNotReadError: If the sheet was not read.
+            UnknownScorePartError: If the score has no such part.
+        """
+        job_id = choice.key.job_id
+        with self._session_factory() as session:
+            job = JobRepository(session=session).get_job(job_id)
+            require_job_state_in(job=job, allowed_states=JOB_STATES_TAKING_PART_CHOICES)
+            score = _current_score(session=session, job_id=job_id)
+            repository = PartSheetRepository(session=session)
+            if repository.get_part_sheet(choice.key).state is not PartSheetState.READ:
+                message = "The part sheet was not read yet."
+                raise PartSheetNotReadError(message=message)
+            part_ids = () if score is None else tuple(part.element_id for part in score.parts)
+            if choice.part_id is not None and choice.part_id not in part_ids:
+                raise UnknownScorePartError(message="The score has no such part.")
+            part_sheet = repository.set_matched_part(key=choice.key, part_id=choice.part_id)
+            session.commit()
+        return part_sheet
 
     def delete_part_sheet(self, key: PartSheetKey) -> None:
         """Remove a part sheet with its files, unless another upload uses them.
@@ -108,3 +191,24 @@ class PartSheetService:
             job_id=key.job_id,
         )
         remove_unused_files(context=context, job_files=job_files)
+
+
+def _current_score(*, session: Session, job_id: JobId) -> Score | None:
+    """The job's current score, or None while it has none."""
+    repository = ScoreVersionRepository(session=session)
+    if repository.get_current_version_number(job_id) is None:
+        return None
+    return repository.get_current_version(job_id).score
+
+
+def _with_suggestion(
+    *, repository: PartSheetRepository, part_sheet: PartSheet, score: Score | None
+) -> SuggestedPartSheet:
+    key = PartSheetKey(job_id=part_sheet.job_id, source_number=part_sheet.source_number)
+    sheet_score = repository.get_read_score(key)
+    if part_sheet.matched_part_id is not None or score is None or sheet_score is None:
+        return SuggestedPartSheet(part_sheet=part_sheet, suggested_part_id=None)
+    suggested_part_id = suggested_part_of_sheet(
+        score=score, sheet_score=sheet_score, upload_file_name=part_sheet.upload_file_name
+    )
+    return SuggestedPartSheet(part_sheet=part_sheet, suggested_part_id=suggested_part_id)
