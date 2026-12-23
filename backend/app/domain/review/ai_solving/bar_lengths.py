@@ -45,32 +45,32 @@ class BarLengths:
                         self._places[event_id_of_element(first_element.element_id)] = place
 
     def worsens(self, *, before: Score, after: Score, edits: tuple[ScoreEdit, ...]) -> bool:
-        """Whether a voice of an edited bar is further from filling it `after` than `before`."""
+        """Whether a voice of an edited bar gets further from filling it, or too long."""
         places = {
             self._places[event_id]
             for event_id in (event_id_of_element(edit.element_id) for edit in edits)
             if event_id in self._places
         }
         return any(
-            new_error > old_error
+            abs(new_excess) > abs(old_excess) or new_excess > max(old_excess, 0)
             for place in places
-            for old_error, new_error in zip(
-                _voice_errors(score=before, place=place),
-                _voice_errors(score=after, place=place),
+            for old_excess, new_excess in zip(
+                _voice_excesses(score=before, place=place),
+                _voice_excesses(score=after, place=place),
                 strict=True,
             )
         )
 
 
-def _voice_errors(*, score: Score, place: _BarPlace) -> list[Fraction]:
-    """How far each voice of the bar is from the length the time signature asks for."""
+def _voice_excesses(*, score: Score, place: _BarPlace) -> list[Fraction]:
+    """How much longer each voice is than the time signature asks for; negative if shorter."""
     measure = score.parts[place.part_index].measures[place.measure_index]
     wanted = place.time_signature.measure_length()
-    errors: list[Fraction] = []
+    excesses: list[Fraction] = []
     for voice in measure.voices:
         events = timed_voice_events(
             voice=voice, measure_index=measure.index, time_signature=place.time_signature
         )
         length = total_length([fit_of_timed_event(event) for event in events])
-        errors.append(abs(length - wanted))
-    return errors
+        excesses.append(length - wanted)
+    return excesses

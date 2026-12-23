@@ -218,3 +218,20 @@ def test_another_change_of_the_note_that_fits_the_bar_is_made_instead() -> None:
     )
 
     assert _first_step(corrections.score) is Step.E
+
+
+def test_a_short_bar_is_not_made_too_long() -> None:
+    score = _score_in_four_four()
+    soprano, alto = score.parts
+    first_bar = soprano.measures[0]
+    (voice,) = first_bar.voices
+    short_bar = replace(first_bar, voices=(replace(voice, events=voice.events[:3]),))
+    short_soprano = replace(soprano, measures=(short_bar, *soprano.measures[1:]))
+    short_score = replace(score, parts=(short_soprano, alto))
+    half = _note_with_length(step=Step.D, duration=Duration(note_value=NoteValue.HALF, dots=1))
+
+    corrections = apply_ai_resolutions(
+        score=short_score, resolutions=(_resolution(edits=(half,)),), user_changes=UserChanges()
+    )
+
+    assert corrections.score == short_score

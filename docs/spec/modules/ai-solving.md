@@ -33,7 +33,8 @@ flowchart LR
   when the AI was.
 - A doubt only the harmony check raised never becomes a case: its change is applied unless the
   AI is unsure.
-- A change that would make a bar add up less well than before is not made; its case stays.
+- A change that would make a bar add up less well than before, or too long, is not made; its
+  case stays.
 - A failed call leaves that bar's cases as they are. A page read again later is not solved.
 - **Case limit.** The review asks at most `OPENSCORE_REVIEW_AI_MAX_CASES` times, also for issues
   the AI never judged, such as those of a part sheet added after the reading. Every decision
