@@ -167,6 +167,17 @@ Review: issues found in a score, the fixes they suggest and the user's decisions
 | [replay.py](../../backend/app/domain/review/replay.py) | Replaying accepted fixes on a score assembled again after a page retry. |
 | [review_layer.py](../../backend/app/domain/review/review_layer.py) | The protocol every review layer implements: rule checks now, AI review layers later. |
 
+## [app/domain/review/ai_solving](../../backend/app/domain/review/ai_solving)
+
+The AI settles the doubts of a review, and leaves only the most important ones to the user.
+
+| Module | What it does |
+|---|---|
+| [applying.py](../../backend/app/domain/review/ai_solving/applying.py) | Apply the stored AI resolutions to a score and to its review issues. |
+| [choosing.py](../../backend/app/domain/review/ai_solving/choosing.py) | Decide which judged doubts the app settles and which few stay cases. |
+| [doubts.py](../../backend/app/domain/review/ai_solving/doubts.py) | Collect what to ask the AI, bar by bar. |
+| [resolutions.py](../../backend/app/domain/review/ai_solving/resolutions.py) | A doubt put to the AI, its verdict and what becomes of it. |
+
 ## [app/domain/review/harmony](../../backend/app/domain/review/harmony)
 
 Finds notes that clash with what sounds at the same moment, without any AI call.
@@ -304,6 +315,7 @@ Measuring things on page images with plain image analysis, without AI. Pure, num
 
 | Module | What it does |
 |---|---|
+| [bar_crop.py](../../backend/app/imaging/bar_crop.py) | Cut one bar, across all its staves, out of a page image. |
 | [bar_lines.py](../../backend/app/imaging/bar_lines.py) | Find the bar lines of a staff. |
 | [braces.py](../../backend/app/imaging/braces.py) | Find the curly braces at the start of a system. |
 | [note_head_check.py](../../backend/app/imaging/note_head_check.py) | Review layer: flag notes whose head sits on another line or space than their pitch says. |
@@ -339,6 +351,17 @@ LLM providers: the only modules that import a vendor SDK.
 |---|---|
 | [openai_provider.py](../../backend/app/llm/providers/openai_provider.py) | The OpenAI provider: the only module that imports the OpenAI SDK. |
 | [unconfigured_client.py](../../backend/app/llm/providers/unconfigured_client.py) | The client the worker uses while no API key is configured. |
+
+## [app/llm/review](../../backend/app/llm/review)
+
+The AI call that judges the doubts of one bar.
+
+| Module | What it does |
+|---|---|
+| [bar_text.py](../../backend/app/llm/review/bar_text.py) | Write one bar, its neighbours and its doubts as the text the AI reads. |
+| [conversion.py](../../backend/app/llm/review/conversion.py) | Turn the AI's answer about a bar into verdicts with score edits. |
+| [output_schema.py](../../backend/app/llm/review/output_schema.py) | What the AI answers about the doubts of one bar. |
+| [stage.py](../../backend/app/llm/review/stage.py) | Ask the AI about the doubts of one bar. |
 
 ## [app/llm/survey](../../backend/app/llm/survey)
 
@@ -405,6 +428,7 @@ Use cases: orchestrate domain logic, storage and other adapters.
 | [page_analysis_cache.py](../../backend/app/services/page_analysis_cache.py) | Keeps analyzed page images in memory, so a review state does not scan every page again. |
 | [page_layout_finding.py](../../backend/app/services/page_layout_finding.py) | Finds the layout of a prepared page image, so the page can be read with a layout hint. |
 | [page_preparation.py](../../backend/app/services/page_preparation.py) | Page preparation: turn an uploaded PDF into one grayscale page image per page. |
+| [ai_solving.py](../../backend/app/services/ai_solving.py) | Let the AI settle the doubts of a new reading before the user reviews it. |
 | [page_retry.py](../../backend/app/services/page_retry.py) | Page retry in the worker: read one failed page again and save the score as a new version. |
 | [confirmed_part_sheets.py](../../backend/app/services/confirmed_part_sheets.py) | Load the part sheets matched to a part, with their reading. |
 | [page_lyrics.py](../../backend/app/services/page_lyrics.py) | Read and keep the sung words of pages whose notes were read. |
@@ -432,6 +456,7 @@ Repositories that load and save: the database and the file store.
 |---|---|
 | [ai_usage_repository.py](../../backend/app/storage/ai_usage_repository.py) | Stores the tokens each job's AI calls used, one row per job and model. |
 | [database.py](../../backend/app/storage/database.py) | Database engine, sessions and schema migrations. |
+| [ai_resolution_repository.py](../../backend/app/storage/ai_resolution_repository.py) | Save and load what the AI settled of a review. |
 | [file_store.py](../../backend/app/storage/file_store.py) | Content-addressed file store for uploaded PDFs and rendered page images. |
 | [job_deletion.py](../../backend/app/storage/job_deletion.py) | Delete a job's rows and find out which of its files no other job still uses. |
 | [job_repository.py](../../backend/app/storage/job_repository.py) | Load and save jobs in the `jobs` table. |

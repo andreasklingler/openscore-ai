@@ -37,6 +37,21 @@ class ReplaceEvent:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class KeepAsRead:
+    """Change nothing: accepting it undoes a change the app made only on display and export.
+
+    Attributes:
+        element_id: The element that stays as read.
+    """
+
+    element_id: ElementId
+
+    def __post_init__(self) -> None:
+        """Check the element id format."""
+        require_valid_element_id(self.element_id)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class SetLyrics:
     """Put these words on a note, in place of the ones it has; none removes them.
 
@@ -204,6 +219,7 @@ class RestoreReadEvents:
 
 type ScoreEdit = (
     ReplaceEvent
+    | KeepAsRead
     | RemoveTie
     | SetLyrics
     | SetPrintedKeySignature

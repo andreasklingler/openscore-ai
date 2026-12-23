@@ -24,6 +24,9 @@ _EVENT_ID_PATTERN = re.compile(
 )
 
 
+_CHORD_NOTE_SUFFIX = re.compile(r"-n\d+$")
+
+
 def element_id_from_text(text: str) -> ElementId:
     """Check the element id format and return `text` as an `ElementId`.
 
@@ -84,6 +87,11 @@ def event_id_on_voice_line(
     return element_id_from_text(
         f"{part_id}-{match['measure_place']}-v{voice_number}-{match['event_place']}"
     )
+
+
+def event_id_of_element(element_id: ElementId) -> ElementId:
+    """The event an element belongs to: a chord note's id without its note number."""
+    return element_id_from_text(_CHORD_NOTE_SUFFIX.sub("", element_id))
 
 
 def is_event_of_voice(*, element_id: ElementId, measure_id: ElementId, voice_number: int) -> bool:

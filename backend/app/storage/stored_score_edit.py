@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.domain.review.edits import (
     AppendRest,
     InsertEvent,
+    KeepAsRead,
     RemoveEvent,
     RemoveTie,
     ReplaceEvent,
@@ -53,6 +54,13 @@ class StoredReplaceEvent(StoredModel):
     kind: Literal["replace_event"] = "replace_event"
     element_id: str
     replacement: StoredEventReading
+
+
+class StoredKeepAsRead(StoredModel):
+    """A stored `KeepAsRead`."""
+
+    kind: Literal["keep_as_read"] = "keep_as_read"
+    element_id: str
 
 
 class StoredSetLyrics(StoredModel):
@@ -126,6 +134,7 @@ class StoredRestoreReadEvents(StoredModel):
 type StoredScoreEditMember = (
     StoredReplaceEvent
     | StoredRemoveTie
+    | StoredKeepAsRead
     | StoredSetLyrics
     | StoredSetPrintedKeySignature
     | StoredSetPrintedClef
@@ -209,6 +218,8 @@ def stored_score_edit_from_score_edit(
         case SetLyrics():
             stored_lyrics = stored_lyrics_from_lyrics(edit.lyrics)
             return StoredSetLyrics(element_id=edit.element_id, lyrics=stored_lyrics)
+        case KeepAsRead():
+            return StoredKeepAsRead(element_id=edit.element_id)
         case RemoveTie():
             return StoredRemoveTie(element_id=edit.element_id)
         case SetPrintedKeySignature():
@@ -257,6 +268,8 @@ def score_edit_from_stored_score_edit(
         case StoredSetLyrics():
             lyrics = lyrics_from_stored_lyrics(stored_edit.lyrics)
             return SetLyrics(element_id=element_id, lyrics=lyrics)
+        case StoredKeepAsRead():
+            return KeepAsRead(element_id=element_id)
         case StoredRemoveTie():
             return RemoveTie(element_id=element_id)
         case StoredSetPrintedKeySignature():

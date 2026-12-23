@@ -125,7 +125,7 @@ class OpenAiLlmClient:
             return await self._sdk_client.responses.create(
                 model=request.model,
                 instructions=request.instructions,
-                input=api_input_from_image(page_image=request.page_image),
+                input=api_input_from_request(request=request),
                 text=api_text_config_from_request(request=request),
                 temperature=temperature,
                 reasoning=reasoning,
@@ -184,6 +184,15 @@ def create_openai_llm_client(*, settings: AppSettings) -> OpenAiLlmClient:
         max_retries=NO_SDK_RETRIES,
     )
     return OpenAiLlmClient(sdk_client=sdk_client)
+
+
+def api_input_from_request(*, request: LlmRequest) -> ResponseInputParam:
+    """Build the user input: the image, followed by the request's text if it has any."""
+    image_input = api_input_from_image(page_image=request.page_image)
+    if request.input_text is None:
+        return image_input
+    text_input: ResponseInputParam = [{"role": "user", "content": request.input_text}]
+    return [*image_input, *text_input]
 
 
 def api_input_from_image(*, page_image: LlmImage) -> ResponseInputParam:

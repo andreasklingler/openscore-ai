@@ -4,7 +4,12 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import assert_never
 
-from app.domain.review.edits import RestoreReadEvents, ScoreEdit, SetPrintedKeySignature
+from app.domain.review.edits import (
+    KeepAsRead,
+    RestoreReadEvents,
+    ScoreEdit,
+    SetPrintedKeySignature,
+)
 from app.domain.review.issue_id import (
     ISSUE_ID_SEPARATOR,
     WHOLE_SCORE_SUBJECT,
@@ -67,7 +72,7 @@ class RetryPage:
 def _is_undo(fix: SuggestedFix) -> bool:
     """A fix that only puts back what was read."""
     return len(fix.edits) == 1 and isinstance(
-        fix.edits[0], RestoreReadEvents | SetPrintedKeySignature
+        fix.edits[0], RestoreReadEvents | SetPrintedKeySignature | KeepAsRead
     )
 
 
