@@ -1,11 +1,14 @@
 from dataclasses import replace
 
+import pytest
+
 from app.domain.review.rule_checks.part_signatures import check_part_signatures
 from app.domain.score.element_id import element_id_from_text
 from app.domain.score.instrument import Instrument
 from app.domain.score.measure import Measure
 from app.domain.score.score import Part, Score
 from app.domain.score.signatures import KeySignature, TimeSignature
+from app.domain.score.transposition import Transposition
 from tests.unit.domain.review.rule_checks.score_builders import context_of, full_measure
 
 THREE_FOUR = TimeSignature(beats=3, beat_unit=4)
@@ -81,3 +84,42 @@ def test_a_second_part_that_starts_to_differ_later_is_reported_too() -> None:
         soprano.measures[0].element_id,
         later_bar.element_id,
     ]
+
+
+B_FLAT_DOWN = Transposition(diatonic_steps=-1, semitones=-2)
+
+
+def transposing_part(*, key: int, instrument: Instrument = Instrument.CLARINET) -> Part:
+    part = part_of(part_id="P2", key=key, instrument=instrument)
+    return replace(part, transposition=B_FLAT_DOWN)
+
+
+@pytest.mark.parametrize(
+    ("sung_key", "written_key", "instrument"),
+    [
+        (0, 2, Instrument.CLARINET),
+        (-2, 0, Instrument.CLARINET),
+        # Six sharps sound like the six flats of the singers.
+        (-6, -4, Instrument.CLARINET),
+        (6, -4, Instrument.CLARINET),
+        # A trumpet part is often written without a key.
+        (3, 0, Instrument.TRUMPET),
+    ],
+)
+def test_a_transposing_part_in_the_fitting_key_has_no_issue(
+    sung_key: int, written_key: int, instrument: Instrument
+) -> None:
+    parts = (
+        part_of(part_id="P1", key=sung_key),
+        transposing_part(key=written_key, instrument=instrument),
+    )
+
+    assert check_part_signatures(context_of(Score(parts=parts))) == ()
+
+
+def test_a_transposing_part_that_sounds_in_another_key_is_reported() -> None:
+    parts = (part_of(part_id="P1", key=0), transposing_part(key=0))
+
+    (issue,) = check_part_signatures(context_of(Score(parts=parts)))
+
+    assert "sounds in a key of 2 flats here, but other parts have" in issue.message

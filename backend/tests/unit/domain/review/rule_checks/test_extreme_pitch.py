@@ -14,6 +14,7 @@ from app.domain.score.measure import Measure
 from app.domain.score.pitch import Pitch, Step
 from app.domain.score.score import Score
 from app.domain.score.signatures import Clef, StaffClef
+from app.domain.score.transposition import Transposition
 from app.domain.score.voice_type import VoiceType
 from tests.unit.domain.review.rule_checks.score_builders import (
     context_of,
@@ -270,3 +271,41 @@ def test_a_clef_change_counts_from_its_place_on_its_own_staff(
     issues = check_extreme_pitch(context_of(score_of(measure)))
 
     assert [issue.target_id for issue in issues] == flagged_ids
+
+
+def _score_of_instrument(
+    *, instrument: Instrument, pitch: Pitch, transposition: Transposition | None = None
+) -> Score:
+    score = _score_with_one_note(pitch=pitch, clef=Clef.TREBLE)
+    part = replace(score.parts[0], instrument=instrument, transposition=transposition)
+    return replace(score, parts=(part,))
+
+
+def test_note_below_the_range_of_its_instrument_is_reported() -> None:
+    low_note = Pitch(step=Step.C, alteration=0, octave=3)
+    score = _score_of_instrument(instrument=Instrument.FLUTE, pitch=low_note)
+
+    (issue,) = check_extreme_pitch(context_of(score))
+
+    assert "is below what a flute can play (B3 to D7)" in issue.message
+
+
+def test_the_instrument_range_is_checked_by_the_pitch_that_sounds() -> None:
+    octave_down = Transposition(diatonic_steps=-7, semitones=-12)
+    written = Pitch(step=Step.C, alteration=0, octave=4)
+    score = _score_of_instrument(
+        instrument=Instrument.VIOLIN, pitch=written, transposition=octave_down
+    )
+
+    (issue,) = check_extreme_pitch(context_of(score))
+
+    assert "sounds as C3, which is below what a violin can play" in issue.message
+
+
+@pytest.mark.parametrize("instrument", [Instrument.PIANO, Instrument.OTHER, Instrument.FLUTE])
+def test_a_playable_note_or_an_instrument_without_a_range_has_no_issue(
+    instrument: Instrument,
+) -> None:
+    score = _score_of_instrument(instrument=instrument, pitch=G_4)
+
+    assert check_extreme_pitch(context_of(score)) == ()

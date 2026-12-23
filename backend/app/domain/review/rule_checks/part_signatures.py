@@ -1,13 +1,13 @@
 """Check: all parts must be in the same time signature, and all sung parts in the same key.
 
 What sounds together is written in one time and one key, so a part that differs was most likely
-misread. Instrument parts are left out of the key comparison, because a transposing instrument
-is written in another key.
+misread. A transposing instrument is compared by the key that sounds. Other instrument parts are
+left out of the key comparison, because they may transpose without it being known.
 """
 
 from collections import Counter
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from app.domain.review.issue_id import issue_id_for_element
 from app.domain.review.issues import IssueLevel, ReviewIssue
@@ -16,12 +16,22 @@ from app.domain.review.rule_checks.descriptions import (
     describe_key_signature,
     describe_time_signature,
 )
+from app.domain.score.instrument import Instrument
 from app.domain.score.score_position import MEASURE_START, ScorePosition
 from app.domain.score.signatures import KeySignature, TimeSignature
+from app.domain.score.transposition import fifths_shift
 
 PART_SIGNATURES_CHECK_NAME = "part_signatures"
 TIME_FINDING_KEY = "time"
 KEY_FINDING_KEY = "key"
+
+INSTRUMENTS_WRITTEN_WITHOUT_A_KEY = frozenset(
+    {Instrument.HORN, Instrument.TRUMPET, Instrument.TIMPANI}
+)
+"""Often written with no key signature at all, whatever key sounds."""
+
+_FIFTHS_IN_A_CIRCLE = 12
+_MOST_FIFTHS = 7
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -72,10 +82,14 @@ def check_part_signatures(context: CheckContext) -> tuple[ReviewIssue, ...]:
     Returns:
         One measure issue per start of a disagreement, with finding key `time` or `key`.
     """
-    sung_parts = [views for views in context.part_views if views.part.instrument is None]
+    keyed_parts = [
+        views
+        for views in context.part_views
+        if views.part.instrument is None or views.part.transposition is not None
+    ]
     disagreements = [
         *_time_disagreements(context.part_views),
-        *_key_disagreements(sung_parts),
+        *_key_disagreements(keyed_parts),
     ]
     return tuple(_disagreement_issue(disagreement) for disagreement in disagreements)
 
@@ -106,14 +120,17 @@ def _time_disagreements(parts: Sequence[PartViews]) -> list[_Disagreement]:
 
 
 def _key_disagreements(parts: Sequence[PartViews]) -> list[_Disagreement]:
-    signatures_per_part = [
-        [signatures.key_signature for signatures in views.signatures_per_measure] for views in parts
-    ]
+    signatures_per_part = _sounding_keys(parts)
     disagreements: list[_Disagreement] = []
     for start in _starts(signatures_per_part):
         part_views = parts[start.part_index]
+        wording = (
+            "has a key signature of"
+            if part_views.part.transposition is None
+            else "is transposing, and sounds in a key of"
+        )
         message = (
-            f"{part_views.part.name} has a key signature of "
+            f"{part_views.part.name} {wording} "
             f"{describe_key_signature(start.signature)} here, but other parts have "
             f"{describe_key_signature(start.usual_signature)}."
         )
@@ -126,6 +143,55 @@ def _key_disagreements(parts: Sequence[PartViews]) -> list[_Disagreement]:
             )
         )
     return disagreements
+
+
+def _sounding_keys(parts: Sequence[PartViews]) -> list[list[KeySignature | None]]:
+    """The key each part sounds in at each measure; None where there is nothing to compare.
+
+    A key that is the same sound as that of the first part that does not transpose, such as
+    6 sharps for 6 flats, is taken as that one.
+    """
+    keys_per_part = [
+        [_sounding_key(views=views, key=s.key_signature) for s in views.signatures_per_measure]
+        for views in parts
+    ]
+    untransposed_keys = [
+        keys
+        for views, keys in zip(parts, keys_per_part, strict=True)
+        if views.part.transposition is None
+    ]
+    if not untransposed_keys:
+        return keys_per_part
+    return [
+        [
+            _spelled_like(key=key, reference=reference)
+            for key, reference in zip(keys, untransposed_keys[0], strict=True)
+        ]
+        for keys in keys_per_part
+    ]
+
+
+def _sounding_key(*, views: PartViews, key: KeySignature | None) -> KeySignature | None:
+    part = views.part
+    if key is None or part.transposition is None:
+        return key
+    if key.fifths == 0 and part.instrument in INSTRUMENTS_WRITTEN_WITHOUT_A_KEY:
+        return None
+    fifths = key.fifths + fifths_shift(part.transposition)
+    while fifths > _MOST_FIFTHS:
+        fifths -= _FIFTHS_IN_A_CIRCLE
+    while fifths < -_MOST_FIFTHS:
+        fifths += _FIFTHS_IN_A_CIRCLE
+    return replace(key, fifths=fifths)
+
+
+def _spelled_like(
+    *, key: KeySignature | None, reference: KeySignature | None
+) -> KeySignature | None:
+    if key is None or reference is None:
+        return key
+    is_same_sound = abs(key.fifths - reference.fifths) == _FIFTHS_IN_A_CIRCLE
+    return reference if is_same_sound else key
 
 
 def _starts[SignatureT: (TimeSignature, KeySignature)](
