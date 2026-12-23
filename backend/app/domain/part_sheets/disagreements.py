@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from app.domain.score.element_id import ElementId
-from app.domain.score.provenance import EventReading
+from app.domain.score.provenance import EventReading, Provenance
 
 
 class DisagreementKind(StrEnum):
@@ -39,6 +39,7 @@ class SourceDisagreement:
         previous_element_id: For a missing event, the score note or rest it would follow.
         sheet_source_number: Which part sheet disagrees.
         sheet_element_id: The sheet's note, rest or measure, None when the sheet has none.
+        sheet_provenance: Where the sheet has the passage: that note, or else the bar.
         score_reading: What the score says, None when it has nothing or a chord here.
         sheet_reading: What the sheet says, None when it has nothing or a chord here.
     """
@@ -50,5 +51,6 @@ class SourceDisagreement:
     previous_element_id: ElementId | None = None
     sheet_source_number: int
     sheet_element_id: ElementId | None = None
+    sheet_provenance: Provenance | None = None
     score_reading: EventReading | None = None
     sheet_reading: EventReading | None = None

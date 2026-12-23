@@ -9,7 +9,7 @@ type ReviewPaneProps = {
   children: ReactNode
 }
 
-/** One of the two views of the review screen: a header with its title, then its content. */
+/** One view of the review screen: a header with its title, then its content. */
 export function ReviewPane({ title, headerControls, children }: ReviewPaneProps) {
   const headingId = useId()
   return (

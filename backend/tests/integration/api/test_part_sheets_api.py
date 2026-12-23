@@ -250,3 +250,26 @@ def test_a_confirmed_sheet_that_differs_raises_an_issue_that_can_be_accepted(
     assert before_confirming == []
     assert accepted.status_code == 200
     assert part_sheet_issues(client, job_id) == []
+
+
+def test_a_sheet_page_image_is_served_and_the_issue_points_at_it(
+    client: TestClient, app_settings: AppSettings
+) -> None:
+    job_id = job_with_a_read_part_sheet(client=client, app_settings=app_settings)
+    misread_the_first_note(app_settings=app_settings, job_id=job_id)
+    choose_part(client=client, job_id=job_id, part_id="P1")
+
+    state = ReviewStateResponse.model_validate(client.get(f"/api/v1/jobs/{job_id}/review").json())
+    (place,) = [
+        issue.part_sheet_place
+        for issue in state.open_issues
+        if issue.check_name == NOTE_CHECK_NAME and issue.part_sheet_place is not None
+    ]
+    image = client.get(
+        f"/api/v1/jobs/{job_id}/part-sheets/{place.source_number}/pages/{place.page_number}/image"
+    )
+    missing = client.get(f"/api/v1/jobs/{job_id}/part-sheets/2/pages/9/image")
+
+    assert image.status_code == 200
+    assert image.headers["content-type"] == "image/png"
+    assert missing.status_code == 404

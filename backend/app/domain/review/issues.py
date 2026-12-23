@@ -14,7 +14,7 @@ from app.domain.review.issue_id import (
     require_valid_finding_key,
 )
 from app.domain.score.element_id import ElementId, require_valid_element_id
-from app.domain.score.provenance import FIRST_PAGE_NUMBER
+from app.domain.score.provenance import FIRST_PAGE_NUMBER, BoundingBox
 from app.domain.score.score_position import ScorePosition
 from app.domain.validation import InvalidDomainValueError, require_at_least, require_not_empty
 
@@ -69,6 +69,23 @@ type SuggestedAction = SuggestedFix | RetryPage
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class PartSheetPlace:
+    """Where a part sheet has the passage an issue is about, to show it beside the score's page.
+
+    Attributes:
+        source_number: The part sheet within the job.
+        file_name: The sheet's file name.
+        page_number: The page of the sheet, counted from 1.
+        bounding_box: Where on that page.
+    """
+
+    source_number: int
+    file_name: str
+    page_number: int
+    bounding_box: BoundingBox
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class ReviewIssue:
     """A doubtful place in a score, found by a review layer.
 
@@ -91,6 +108,7 @@ class ReviewIssue:
             Only with a `SuggestedFix` as suggested action.
         is_pre_corrected: Whether the score was already corrected before the review. Keeping
             the issue then keeps the correction, and every offered fix replaces it.
+        part_sheet_place: For a difference to a part sheet, where that sheet has the passage.
     """
 
     issue_id: IssueId
@@ -103,6 +121,7 @@ class ReviewIssue:
     suggested_action: SuggestedAction | None = None
     other_fixes: tuple[SuggestedFix, ...] = ()
     is_pre_corrected: bool = False
+    part_sheet_place: PartSheetPlace | None = None
 
     def offered_fixes(self) -> tuple[SuggestedFix, ...]:
         """The fixes the user can choose from, the suggested one first."""

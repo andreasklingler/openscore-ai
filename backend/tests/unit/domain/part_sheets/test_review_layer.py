@@ -1,4 +1,5 @@
 import asyncio
+from dataclasses import replace
 
 import pytest
 
@@ -6,9 +7,15 @@ from app.domain.part_sheets.review_layer import ConfirmedPartSheet, PartSheetCom
 from app.domain.review.apply_fix import apply_suggested_fix
 from app.domain.review.issues import IssueLevel, ReviewIssue, SuggestedFix
 from app.domain.score.element_id import ElementId
+from app.domain.score.events import Note
+from app.domain.score.measure import Measure
+from app.domain.score.provenance import BoundingBox
 from app.domain.score.score import Score
 from app.exporters.music21_export import musicxml_from_score
 from tests.sample_part_scores import PartNotes, score_of_parts
+
+NOTE_BOX = BoundingBox(x0=0.1, y0=0.1, x1=0.2, y1=0.2)
+BAR_BOX = BoundingBox(x0=0.1, y0=0.1, x1=0.9, y1=0.2)
 
 
 def one_part(*measures: str) -> Score:
@@ -118,3 +125,53 @@ def test_a_score_with_an_accepted_fix_can_be_exported(
     fixed = apply_suggested_fix(score=score, fix=fix_of(issue))
 
     assert musicxml_from_score(fixed)
+
+
+def with_boxes_by_kind(score: Score) -> Score:
+    """Give notes and bars boxes that tell them apart."""
+    part = score.parts[0]
+    measures = tuple(_with_boxes(measure) for measure in part.measures)
+    return replace(score, parts=(replace(part, measures=measures),))
+
+
+def _with_boxes(measure: Measure) -> Measure:
+    notes = tuple(
+        replace(event, provenance=replace(event.provenance, bounding_box=NOTE_BOX))
+        for event in measure.voices[0].events
+        if isinstance(event, Note)
+    )
+    return replace(
+        measure,
+        provenance=replace(measure.provenance, bounding_box=BAR_BOX),
+        voices=(replace(measure.voices[0], events=notes),),
+    )
+
+
+def place_kind(issue: ReviewIssue) -> str:
+    place = issue.part_sheet_place
+    if place is None:
+        return "nowhere"
+    assert (place.source_number, place.file_name, place.page_number) == (2, "soprano.pdf", 1)
+    return "note" if place.bounding_box == NOTE_BOX else "bar"
+
+
+@pytest.mark.parametrize(
+    ("score_measures", "sheet_measures", "expected_places"),
+    [
+        (("CDEF",), ("CDGF",), ["note"]),
+        (("CF",), ("CDEF",), ["note"]),
+        (("CDEF",), ("CDF",), ["bar"]),
+        (("CDEF", "EEFF"), ("CDEF", "GABC", "EEFF"), ["bar"]),
+        (("CDEF", "GABC", "EEFF"), ("CDEF", "EEFF"), ["nowhere"]),
+    ],
+)
+def test_an_issue_names_the_place_of_the_passage_on_the_sheet(
+    score_measures: tuple[str, ...],
+    sheet_measures: tuple[str, ...],
+    expected_places: list[str],
+) -> None:
+    sheet = with_boxes_by_kind(one_part(*sheet_measures))
+
+    issues = issues_of(score=one_part(*score_measures), sheet=sheet)
+
+    assert [place_kind(issue) for issue in issues] == expected_places

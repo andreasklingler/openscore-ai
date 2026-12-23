@@ -32,7 +32,7 @@ HTTP layer: routers, request and response schemas, error responses.
 | [reading_choice.py](../../backend/app/api/reading_choice.py) | Confirm step routes: what the sheet survey found, and the user's answer to it. |
 | [review.py](../../backend/app/api/review.py) | Review routes: review state, decisions, page retry, finishing, page images and MusicXML. |
 | [unexpected_error_middleware.py](../../backend/app/api/unexpected_error_middleware.py) | Answers unexpected exceptions with 500 `internal_error` without leaking their text to logs. |
-| [part_sheets.py](../../backend/app/api/part_sheets.py) | Part sheet routes: upload further PDFs for a job, list them, say which part each is, and remove them. |
+| [part_sheets.py](../../backend/app/api/part_sheets.py) | Part sheet routes: upload further PDFs for a job, list them, say which part each is, serve their page images and remove them. |
 
 ## [app/core](../../backend/app/core)
 

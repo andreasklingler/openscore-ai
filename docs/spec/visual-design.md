@@ -226,6 +226,9 @@ flowchart TD
     header --> title --> body
 ```
 
+For an issue that comes from a part sheet, that sheet's page is shown below the uploaded sheet's
+page, both at half height, so the transcribed score stays beside them.
+
 - **Top bar**: `AppHeader` with the "Back to uploads" link (as today), then
   on the right "N of M issues decided" with a `ProgressBar`. N is
   `decided_count`, M is `decided_count` plus the open issues, page issues

@@ -36,6 +36,9 @@ A reviewable job's card also has the part sheets behind a button: upload, state,
 for a read sheet the confirmation of which part it is
 ([`PartSheets`](../../frontend/src/features/partSheets/PartSheets.tsx), [`usePartSheets`](../../frontend/src/features/partSheets/usePartSheets.ts)).
 
+In the review, an issue that comes from a part sheet shows that sheet's page below the score's
+page ([`PartSheetPane`](../../frontend/src/features/review/PartSheetPane.tsx)).
+
 ## Confirm page
 
 [`ConfirmPage`](../../frontend/src/features/confirm/ConfirmPage.tsx) loads job and survey

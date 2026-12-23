@@ -13,7 +13,7 @@ from app.domain.part_sheets.disagreements import DisagreementKind, SourceDisagre
 from app.domain.part_sheets.fix_safety import is_safe_fix
 from app.domain.review.edits import InsertEvent, RemoveEvent, ReplaceEvent
 from app.domain.review.issue_id import issue_id_for_element
-from app.domain.review.issues import IssueLevel, ReviewIssue, SuggestedFix
+from app.domain.review.issues import IssueLevel, PartSheetPlace, ReviewIssue, SuggestedFix
 from app.domain.review.rule_checks.descriptions import describe_reading
 from app.domain.score.element_id import ElementId, element_id_from_text
 from app.domain.score.events import notes_and_rests_of_event
@@ -170,6 +170,18 @@ class _IssueBuilder:
             position=place.position,
             message=message,
             suggested_action=fix,
+            part_sheet_place=self._sheet_place(first),
+        )
+
+    def _sheet_place(self, disagreement: SourceDisagreement) -> PartSheetPlace | None:
+        provenance = disagreement.sheet_provenance
+        if provenance is None:
+            return None
+        return PartSheetPlace(
+            source_number=disagreement.sheet_source_number,
+            file_name=self._sheet.name,
+            page_number=provenance.page_number,
+            bounding_box=provenance.bounding_box,
         )
 
     def _only_if_safe(
@@ -230,6 +242,7 @@ class _IssueBuilder:
             position=place.position,
             message=message,
             suggested_action=fix,
+            part_sheet_place=self._sheet_place(disagreement),
         )
 
     def _bar_issue(self, *, disagreement: SourceDisagreement, message: str) -> ReviewIssue:
@@ -247,6 +260,7 @@ class _IssueBuilder:
             page_number=place.page_number,
             position=place.position,
             message=message,
+            part_sheet_place=self._sheet_place(disagreement),
         )
 
 

@@ -75,3 +75,17 @@ export async function choosePartOfSheet({
   }
   return data
 }
+
+/** The image of one page of a part sheet. */
+export function partSheetPageImageUrl({
+  jobId,
+  sourceNumber,
+  pageNumber,
+}: {
+  jobId: string
+  sourceNumber: number
+  pageNumber: number
+}): string {
+  const encodedJobId = encodeURIComponent(jobId)
+  return `/api/v1/jobs/${encodedJobId}/part-sheets/${sourceNumber}/pages/${pageNumber}/image`
+}

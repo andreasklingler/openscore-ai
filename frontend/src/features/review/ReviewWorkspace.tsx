@@ -1,6 +1,7 @@
 import { useId, useMemo, useState } from 'react'
 
 import type { DecisionKind, JobResponse, ReviewStateResponse } from '../../api/apiClient.ts'
+import { pageImageUrl } from '../../api/review.ts'
 import { Notice } from '../../components/Notice.tsx'
 import { CurrentIssue } from './CurrentIssue.tsx'
 import { FinishReview } from './FinishReview.tsx'
@@ -10,6 +11,7 @@ import { pageHighlightOfIssue, scoreHighlightIdsOfIssue } from './issueHighlight
 import { IssuePanel } from './IssuePanel.tsx'
 import { PageButtons } from './PageButtons.tsx'
 import { PageImageView } from './PageImageView.tsx'
+import { PartSheetPane } from './PartSheetPane.tsx'
 import { issuesOfPart, partNamesOfIssues } from './partFilter.ts'
 import { describePagesBeingReadAgain, pageNumbersBeingReadAgain } from './pagesBeingReadAgain.ts'
 import { RenderedScorePane } from './RenderedScorePane.tsx'
@@ -152,22 +154,32 @@ export function ReviewWorkspace({ job, reviewState }: ReviewWorkspaceProps) {
         </section>
         <div className={styles.mainArea}>
           <div className={styles.panes}>
-            <ReviewPane
-              title="Uploaded sheet"
-              headerControls={
-                <PageButtons
-                  pageNumber={selection.shownPageNumber}
-                  pageCount={job.page_count ?? job.pages.length}
-                  onShowPage={selection.showPage}
-                />
+            <div
+              className={
+                selectedIssue?.part_sheet_place == null ? styles.pageColumn : styles.stackedPages
               }
             >
-              <PageImageView
-                jobId={job.id}
-                pageNumber={selection.shownPageNumber}
-                highlight={pageHighlight}
-              />
-            </ReviewPane>
+              <ReviewPane
+                title="Uploaded sheet"
+                headerControls={
+                  <PageButtons
+                    pageNumber={selection.shownPageNumber}
+                    pageCount={job.page_count ?? job.pages.length}
+                    onShowPage={selection.showPage}
+                  />
+                }
+              >
+                <PageImageView
+                  imageUrl={pageImageUrl({ jobId: job.id, pageNumber: selection.shownPageNumber })}
+                  imageDescription={`Page ${selection.shownPageNumber} of the uploaded sheet`}
+                  pageNumber={selection.shownPageNumber}
+                  highlight={pageHighlight}
+                />
+              </ReviewPane>
+              {selectedIssue?.part_sheet_place != null && (
+                <PartSheetPane jobId={job.id} place={selectedIssue.part_sheet_place} />
+              )}
+            </div>
             <ReviewPane title="Transcribed score">
               <RenderedScorePane
                 jobId={job.id}

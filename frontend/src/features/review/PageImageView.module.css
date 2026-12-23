@@ -1,5 +1,5 @@
 .scrollArea {
-  max-height: 70vh;
+  max-height: var(--page-image-height, 70vh);
   overflow: auto;
   border: 1px solid var(--color-line);
 }

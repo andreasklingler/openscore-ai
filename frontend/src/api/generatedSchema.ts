@@ -212,6 +212,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs/{job_id}/part-sheets/{source_number}/pages/{page_number}/image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Page Image
+         * @description Return one page image of a part sheet as PNG.
+         */
+        get: operations["get_page_image_api_v1_jobs__job_id__part_sheets__source_number__pages__page_number__image_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs/{job_id}/part-sheets/{source_number}/part": {
         parameters: {
             query?: never;
@@ -532,6 +552,19 @@ export interface components {
             score_parts: components["schemas"]["ScorePartResponse"][];
         };
         /**
+         * PartSheetPlaceResponse
+         * @description Where a part sheet has the passage of an issue.
+         */
+        PartSheetPlaceResponse: {
+            box: components["schemas"]["BoxResponse"];
+            /** File Name */
+            file_name: string;
+            /** Page Number */
+            page_number: number;
+            /** Source Number */
+            source_number: number;
+        };
+        /**
          * PartSheetResponse
          * @description One part sheet of a job and how far reading it got.
          */
@@ -639,6 +672,7 @@ export interface components {
             part_label: string | null;
             /** Part Name */
             part_name: string | null;
+            part_sheet_place?: components["schemas"]["PartSheetPlaceResponse"] | null;
             suggested_action: components["schemas"]["SuggestedActionKind"] | null;
             /** Target Id */
             target_id: string | null;
@@ -1133,6 +1167,39 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_page_image_api_v1_jobs__job_id__part_sheets__source_number__pages__page_number__image_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+                source_number: number;
+                page_number: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": unknown;
+                };
             };
             /** @description Validation Error */
             422: {

@@ -436,6 +436,34 @@
         "title": "PartSheetListResponse",
         "type": "object"
       },
+      "PartSheetPlaceResponse": {
+        "description": "Where a part sheet has the passage of an issue.",
+        "properties": {
+          "box": {
+            "$ref": "#/components/schemas/BoxResponse"
+          },
+          "file_name": {
+            "title": "File Name",
+            "type": "string"
+          },
+          "page_number": {
+            "title": "Page Number",
+            "type": "integer"
+          },
+          "source_number": {
+            "title": "Source Number",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "source_number",
+          "file_name",
+          "page_number",
+          "box"
+        ],
+        "title": "PartSheetPlaceResponse",
+        "type": "object"
+      },
       "PartSheetResponse": {
         "description": "One part sheet of a job and how far reading it got.",
         "properties": {
@@ -802,6 +830,16 @@
               }
             ],
             "title": "Part Name"
+          },
+          "part_sheet_place": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PartSheetPlaceResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "suggested_action": {
             "anyOf": [
@@ -1750,6 +1788,64 @@
           }
         },
         "summary": "Delete Part Sheet",
+        "tags": [
+          "part sheets"
+        ]
+      }
+    },
+    "/api/v1/jobs/{job_id}/part-sheets/{source_number}/pages/{page_number}/image": {
+      "get": {
+        "description": "Return one page image of a part sheet as PNG.",
+        "operationId": "get_page_image_api_v1_jobs__job_id__part_sheets__source_number__pages__page_number__image_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "source_number",
+            "required": true,
+            "schema": {
+              "title": "Source Number",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "page_number",
+            "required": true,
+            "schema": {
+              "title": "Page Number",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/png": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Page Image",
         "tags": [
           "part sheets"
         ]

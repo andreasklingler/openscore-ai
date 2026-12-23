@@ -127,6 +127,25 @@ describe('ReviewPage', () => {
     expect(renderMusicXmlAsSvgPages).toHaveBeenCalledWith(MUSICXML)
   })
 
+  it('shows the page of the part sheet beside an issue that comes from it', async () => {
+    const issue = {
+      ...NOTE_ISSUE,
+      part_sheet_place: {
+        source_number: 2,
+        file_name: 'soprano.pdf',
+        page_number: 3,
+        box: { x0: 0.1, y0: 0.1, x1: 0.2, y1: 0.2 },
+      },
+    }
+    renderReviewPage({ reviewState: sampleReviewState({ open_issues: [issue] }) })
+
+    const sheetImage = await screen.findByRole('img', {
+      name: 'Page 3 of the part sheet soprano.pdf',
+    })
+
+    expect(sheetImage).toHaveAttribute('src', `/api/v1/jobs/${JOB.id}/part-sheets/2/pages/3/image`)
+  })
+
   it('shows the title, composer and date read from the sheet under the heading', async () => {
     renderReviewPage({
       reviewState: sampleReviewState({
