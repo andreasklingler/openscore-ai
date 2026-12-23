@@ -73,7 +73,7 @@ classDiagram
 | `page_number`, `position` | where to show it; `position` is a `ScorePosition` from the timed events; `None` where it doesn't apply |
 | `message` | English text for the user; never contains AI output verbatim |
 | `suggested_action` | `SuggestedFix`, `RetryPage` or `None`, matched with `assert_never` |
-| `ScoreEdit` | union of `ReplaceEvent`, `RemoveTie`, `SetPrintedKeySignature`, `SetPrintedClef` (with `staff_number`), `AppendRest` (measure, voice, new rest id, duration), `RemoveEvent`; each names its target `element_id`; a `SetPrinted*` value may be `None` to remove the printed sign |
+| `ScoreEdit` | union of `ReplaceEvent`, `RemoveTie`, `SetPrintedKeySignature`, `SetPrintedClef` (with `staff_number`), `AppendRest` (measure, voice, new rest id, duration), `RemoveEvent`, `InsertEvent` (measure, voice, new event id, the event it follows or none for the start, the note or rest); each names its target `element_id`; a `SetPrinted*` value may be `None` to remove the printed sign |
 | `SuggestedFix.edits` | one or more `ScoreEdit`s, applied together |
 | `other_fixes` | further `SuggestedFix`es to choose from instead of the suggested one, best first |
 | `ReviewDecision` | `issue_id`, `DecisionKind` (StrEnum: accept, keep) and `fix_index` (which offered fix, 0 is the suggested one) |
