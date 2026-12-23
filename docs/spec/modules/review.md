@@ -207,7 +207,7 @@ flowchart TD
   stored results follow the old schema. A retry there fails the page with
   `internal_error`; the user uploads the sheet again.
 - **Budget:** each retry run has its own budget, `page_retry_token_limit`
-  (default 120000, about three attempts at the output limit). The sheet
+  (default 330000, about three attempts at the output limit). The sheet
   budget is not checked, but every attempt is still added to the job's tokens
   used.
 - **Replay:** `replay_accepted_decisions(score, decisions)` (pure domain code)
