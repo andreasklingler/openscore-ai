@@ -164,18 +164,25 @@ def _page_image_of_page(
     if ink_bounding_box is not None:
         # Both images must show the same part of the page, because layout boxes are relative
         # to it. So the crop found on the large rendering is scaled, not found again.
-        left, top, right, bottom = ink_bounding_box
-        width_ratio = usual_page.width / rendered_page.width
-        height_ratio = usual_page.height / rendered_page.height
         usual_page = usual_page.crop(
-            (
-                round(left * width_ratio),
-                round(top * height_ratio),
-                round(right * width_ratio),
-                round(bottom * height_ratio),
-            )
+            _scaled_box(box=ink_bounding_box, from_size=rendered_page.size, to_size=usual_page.size)
         )
     return replace(page_image, usual_size_png_bytes=_png_bytes_of(usual_page))
+
+
+def _scaled_box(
+    *, box: tuple[int, int, int, int], from_size: tuple[int, int], to_size: tuple[int, int]
+) -> tuple[int, int, int, int]:
+    """Scale a box to an image of another size, rounding outwards so it never gets empty."""
+    left, top, right, bottom = box
+    width_ratio = to_size[0] / from_size[0]
+    height_ratio = to_size[1] / from_size[1]
+    return (
+        math.floor(left * width_ratio),
+        math.floor(top * height_ratio),
+        math.ceil(right * width_ratio),
+        math.ceil(bottom * height_ratio),
+    )
 
 
 def _render_dpi(
