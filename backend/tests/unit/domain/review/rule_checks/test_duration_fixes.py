@@ -4,7 +4,7 @@ from app.domain.review.apply_fix import apply_suggested_fix
 from app.domain.review.edits import AppendRest, RemoveEvent, RemoveTie, ReplaceEvent
 from app.domain.review.issues import ReviewIssue
 from app.domain.review.rule_checks.measure_duration import check_measure_duration
-from app.domain.score.duration import Duration, NoteValue
+from app.domain.score.duration import Duration, NoteValue, TupletRatio
 from app.domain.score.element_id import ElementId
 from app.domain.score.events import Event, Note
 from app.domain.score.measure import Measure, Voice
@@ -270,3 +270,17 @@ def test_removing_either_of_two_equal_rests_is_offered_once() -> None:
     ]
 
     assert len(removals) == 1
+
+
+def test_no_fix_takes_a_note_out_of_its_tuplet() -> None:
+    # A plain quarter in place of the triplet eighth would fill the measure exactly.
+    triplet = TupletRatio(actual_notes=3, normal_notes=2)
+    triplet_eighth = Duration(note_value=NoteValue.EIGHTH, tuplet=triplet)
+    first, second, third, fourth = _notes(4)
+    in_tuplet = replace(fourth, duration=triplet_eighth)
+    score = _middle_measure_score((first, second, third, in_tuplet))
+
+    edits = [edit for fix in _only_issue(score).offered_fixes() for edit in fix.edits]
+
+    changed_ids = [edit.element_id for edit in edits if isinstance(edit, ReplaceEvent)]
+    assert in_tuplet.element_id not in changed_ids

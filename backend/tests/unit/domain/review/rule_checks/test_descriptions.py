@@ -11,7 +11,7 @@ from app.domain.review.rule_checks.descriptions import (
     describe_reading,
     describe_time_signature,
 )
-from app.domain.score.duration import Duration, NoteValue
+from app.domain.score.duration import Duration, NoteValue, TupletRatio
 from app.domain.score.pitch import Pitch, Step
 from app.domain.score.provenance import NoteReading, RestReading
 from app.domain.score.signatures import Clef, KeySignature, TimeSignature
@@ -71,3 +71,11 @@ def test_beat_count_is_described_as_a_whole_or_mixed_number(
     beat_count: Fraction, expected_text: str
 ) -> None:
     assert describe_beat_count(beat_count) == expected_text
+
+
+def test_a_note_in_a_tuplet_names_the_ratio() -> None:
+    triplet = TupletRatio(actual_notes=3, normal_notes=2)
+
+    words = describe_duration(Duration(note_value=NoteValue.EIGHTH, tuplet=triplet))
+
+    assert words == "3:2 eighth"

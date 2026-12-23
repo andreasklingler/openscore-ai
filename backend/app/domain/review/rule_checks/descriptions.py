@@ -30,7 +30,7 @@ def describe_pitch(pitch: Pitch) -> str:
 
 
 def describe_duration(duration: Duration) -> str:
-    """Return a duration in words, e.g. `quarter`, `dotted half` or `thirty-second`.
+    """Return a duration in words, e.g. `quarter`, `dotted half` or `3:2 eighth`.
 
     Args:
         duration: The duration to describe.
@@ -40,7 +40,9 @@ def describe_duration(duration: Duration) -> str:
     """
     dot_words = _DOT_WORDS[duration.dots]
     note_value_words = duration.note_value.value.replace("_", "-")
-    return f"{dot_words}{note_value_words}"
+    tuplet = duration.tuplet
+    tuplet_words = "" if tuplet is None else f"{tuplet.actual_notes}:{tuplet.normal_notes} "
+    return f"{tuplet_words}{dot_words}{note_value_words}"
 
 
 def describe_reading(reading: EventReading) -> str:

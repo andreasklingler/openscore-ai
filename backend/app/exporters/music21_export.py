@@ -39,7 +39,7 @@ from music21.midi import MidiFile
 from music21.midi.translate import music21ObjectToMidiFile
 from music21.musicxml.m21ToXml import GeneralObjectExporter
 
-from app.domain.score.duration import QUARTER_NOTES_PER_WHOLE_NOTE, Duration, NoteValue
+from app.domain.score.duration import QUARTER_NOTES_PER_WHOLE_NOTE, Duration
 from app.domain.score.element_id import ElementId
 from app.domain.score.events import Chord, Event, Note, Rest
 from app.domain.score.instrument import Instrument
@@ -61,6 +61,7 @@ from app.exporters.music21_marks import (
     insert_directions,
     music21_clef_of,
 )
+from app.exporters.music21_tuplets import MUSIC21_TYPE_BY_NOTE_VALUE, mark_tuplet_groups
 from app.exporters.part_staves import (
     directions_on_staff,
     staff_numbers_of_part,
@@ -86,16 +87,6 @@ DATE_TEXT_FIELD_NAME = "date-text"
 """The `miscellaneous-field` that holds the date. MusicXML has no element for a piece's date."""
 # The orange of `--color-corrected` in the frontend (docs/spec/visual-design.md).
 MARK_COLOR = "#C2410C"
-
-_MUSIC21_TYPE_BY_NOTE_VALUE: dict[NoteValue, str] = {
-    NoteValue.WHOLE: "whole",
-    NoteValue.HALF: "half",
-    NoteValue.QUARTER: "quarter",
-    NoteValue.EIGHTH: "eighth",
-    NoteValue.SIXTEENTH: "16th",
-    NoteValue.THIRTY_SECOND: "32nd",
-    NoteValue.SIXTY_FOURTH: "64th",
-}
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -353,8 +344,13 @@ def _notation_measure(measure_to_write: _MeasureToWrite) -> music21_stream.Measu
     for voice in voices:
         music21_voice = music21_stream.Voice()
         music21_voice.id = str(voice.voice_number)
-        for event in voice.events:
-            music21_voice.append(_notation_event(event=event, measure_to_write=measure_to_write))
+        notation_events = [
+            _notation_event(event=event, measure_to_write=measure_to_write)
+            for event in voice.events
+        ]
+        mark_tuplet_groups(notation_events=notation_events, events=voice.events)
+        for notation_event in notation_events:
+            music21_voice.append(notation_event)
         music21_measure.insert(0, music21_voice)
     return music21_measure
 
@@ -448,7 +444,8 @@ def _music21_pitch(pitch: Pitch) -> music21_pitch.Pitch:
 
 
 def _music21_duration(duration: Duration) -> music21_duration.Duration:
-    music21_type = _MUSIC21_TYPE_BY_NOTE_VALUE[duration.note_value]
+    music21_type = MUSIC21_TYPE_BY_NOTE_VALUE[duration.note_value]
+    # A tuplet ratio is added for the whole voice, once its groups are known.
     return music21_duration.Duration(type=music21_type, dots=duration.dots)
 
 

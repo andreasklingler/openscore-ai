@@ -5,6 +5,7 @@ from typing import get_args
 import pytest
 from pydantic import ValidationError
 
+from app.domain.score.duration import Duration, NoteValue, TupletRatio
 from app.domain.score.element_id import ElementId
 from app.domain.score.measure import Voice
 from app.domain.score.provenance import ProvenanceOrigin
@@ -19,8 +20,10 @@ from app.storage.stored_score import (
 )
 from app.storage.stored_score_conversion import (
     chord_from_stored_chord,
+    duration_from_stored_duration,
     score_from_stored_score,
     stored_chord_from_chord,
+    stored_duration_from_duration,
     stored_score_from_score,
 )
 from tests.sample_scores import (
@@ -289,3 +292,14 @@ def test_shared_staff_link_survives_a_round_trip_through_json() -> None:
     stored_score = stored_score_from_json(stored_score_from_score(score).model_dump_json())
 
     assert score_from_stored_score(stored_score) == score
+
+
+def test_a_tuplet_is_stored_only_when_set() -> None:
+    triplet = TupletRatio(actual_notes=3, normal_notes=2)
+    duration = Duration(note_value=NoteValue.EIGHTH, tuplet=triplet)
+
+    stored_duration = stored_duration_from_duration(duration)
+    plain_duration = stored_duration_from_duration(Duration(note_value=NoteValue.EIGHTH))
+
+    assert duration_from_stored_duration(stored_duration) == duration
+    assert "tuplet" not in plain_duration.model_dump_json()
