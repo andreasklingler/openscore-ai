@@ -27,7 +27,7 @@ from app.llm.survey.output_schema import (
 )
 from app.llm.survey.settings import SurveySettings
 
-SURVEY_PROMPT_VERSION = PromptVersion("survey/v3")
+SURVEY_PROMPT_VERSION = PromptVersion("survey/v4")
 SURVEY_STAGE_NAME = "survey"
 
 
