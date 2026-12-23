@@ -4,6 +4,7 @@ import pytest
 
 from app.domain.review.edits import (
     AppendRest,
+    InsertEvent,
     RemoveEvent,
     RemoveTie,
     ReplaceEvent,
@@ -40,6 +41,22 @@ EVERY_EDIT_KIND: tuple[ScoreEdit, ...] = (
     SetPrintedKeySignature(element_id=MEASURE_ID, key_signature=None),
     SetPrintedClef(element_id=MEASURE_ID, staff_number=2, clef=Clef.BASS),
     SetPrintedClef(element_id=MEASURE_ID, clef=None),
+    InsertEvent(
+        element_id=MEASURE_ID,
+        voice_number=1,
+        event_id=ElementId("P1-pg1-m1-v1-e9"),
+        previous_element_id=NOTE_ID,
+        content=RestReading(duration=QUARTER),
+    ),
+    InsertEvent(
+        element_id=MEASURE_ID,
+        voice_number=1,
+        event_id=ElementId("P1-pg1-m1-v1-e9"),
+        previous_element_id=None,
+        content=NoteReading(
+            pitch=Pitch(step=Step.F, alteration=0, octave=4), duration=QUARTER, tied_to_next=True
+        ),
+    ),
 )
 
 # The stored format of a remove-tie edit. If this test fails, the stored format changed: add the
