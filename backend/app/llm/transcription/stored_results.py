@@ -17,9 +17,18 @@ from app.llm.errors import StoredResultMismatchError
 from app.llm.reasoning_effort import reasoning_effort_name
 from app.llm.transcription.page_layout_hint import voiced_layout_hint_hash
 from app.llm.transcription.settings import TranscriptionSettings
-from app.llm.transcription.stage import StoredTranscription, page_output_from_text
+from app.llm.transcription.short_answer_schema import SHORT_SCHEMA_VERSION
+from app.llm.transcription.stage import (
+    PageAnswer,
+    StoredTranscription,
+    page_output_from_text,
+    short_page_answer_from_text,
+)
 from app.llm.transcription.voiced_output_schema import VOICED_SCHEMA_VERSION
-from app.llm.transcription.voiced_request import voiced_prompt_version
+from app.llm.transcription.voiced_request import (
+    transcription_schema_version,
+    voiced_prompt_version,
+)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -54,8 +63,10 @@ def multi_staff_cache_key(
         provider=provider.value,
         model=settings.model,
         temperature=settings.temperature,
-        prompt_version=voiced_prompt_version(reading_choice=page.reading_choice),
-        schema_version=VOICED_SCHEMA_VERSION,
+        prompt_version=voiced_prompt_version(
+            reading_choice=page.reading_choice, short_answers=settings.short_answers
+        ),
+        schema_version=transcription_schema_version(settings=settings),
         reasoning_effort=reasoning_effort_name(reasoning_effort=settings.reasoning_effort),
         layout_hint_hash=voiced_layout_hint_hash(
             page_layout=page.page_layout, reading_choice=page.reading_choice
@@ -76,7 +87,7 @@ def transcription_record_from_result(
     provenance = result.provenance
     return TranscriptionRecord(
         cache_key=cache_key,
-        output_json=result.output.model_dump_json(),
+        output_json=(result.short_answer or result.output).model_dump_json(),
         called_at=provenance.timestamp,
         input_tokens=provenance.input_tokens,
         output_tokens=provenance.output_tokens,
@@ -97,13 +108,7 @@ def transcription_result_from_record(*, record: TranscriptionRecord) -> StoredTr
             not convert into a page of the score model.
     """
     cache_key = record.cache_key
-    if cache_key.schema_version != VOICED_SCHEMA_VERSION:
-        message = (
-            f"The record follows schema version {cache_key.schema_version}, "
-            f"not the current {VOICED_SCHEMA_VERSION}."
-        )
-        raise StoredResultMismatchError(message)
-    output = page_output_from_text(output_text=record.output_json)
+    answer = _page_answer_from_record(record)
     provenance = LlmCallProvenance(
         provider=LlmProvider(cache_key.provider),
         model=cache_key.model,
@@ -114,8 +119,25 @@ def transcription_result_from_record(*, record: TranscriptionRecord) -> StoredTr
         call_duration_seconds=record.call_duration_seconds,
     )
     return StoredTranscription(
-        output=output, schema_version=cache_key.schema_version, provenance=provenance
+        output=answer.output,
+        schema_version=cache_key.schema_version,
+        provenance=provenance,
+        short_answer=answer.short_answer,
     )
+
+
+def _page_answer_from_record(record: TranscriptionRecord) -> PageAnswer:
+    """Validate the stored output in the format its schema version names."""
+    schema_version = record.cache_key.schema_version
+    if schema_version == VOICED_SCHEMA_VERSION:
+        return PageAnswer(output=page_output_from_text(record.output_json), short_answer=None)
+    if schema_version == SHORT_SCHEMA_VERSION:
+        return short_page_answer_from_text(record.output_json)
+    message = (
+        f"The record follows schema version {schema_version}, not one of the current "
+        f"{VOICED_SCHEMA_VERSION} and {SHORT_SCHEMA_VERSION}."
+    )
+    raise StoredResultMismatchError(message)
 
 
 def _require_result_matches_key(

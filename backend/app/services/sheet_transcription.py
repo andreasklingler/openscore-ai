@@ -16,6 +16,7 @@ import logging
 from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from enum import StrEnum
+from itertools import product
 from typing import Protocol, assert_never
 
 from sqlalchemy.orm import Session, sessionmaker
@@ -505,12 +506,16 @@ class SheetTranscriptionService:
         """Return the result of a page that was read before, or None if there is none.
 
         Jobs read before the choice was part of the prompt have their results stored without
-        it, so those are looked up too.
+        it, and a job may have been read in the other answer format, so those are looked up
+        too.
         """
-        for reading_choice in dict.fromkeys((page.reading_choice, None)):
+        other_format = replace(settings, short_answers=not settings.short_answers)
+        for tried_settings, reading_choice in product(
+            (settings, other_format), dict.fromkeys((page.reading_choice, None))
+        ):
             cache_key = multi_staff_cache_key(
                 page=replace(page, reading_choice=reading_choice),
-                settings=settings,
+                settings=tried_settings,
                 provider=self._client.provider,
             )
             stored_result = self._find_stored_result(cache_key)

@@ -179,6 +179,9 @@ class AppSettings(BaseSettings):
     transcription_read_marks: bool = False
     # Also read the sung words, in a further call per page. Off by default until tested.
     transcription_read_lyrics: bool = False
+    # Ask for the notes in the short answer format, which costs about a third and is about three
+    # times as fast. False asks for the long format.
+    transcription_short_answers: bool = False
     # Pages of one sheet read at once. The sheet token limit can be exceeded by this many calls.
     transcription_parallel_pages: int = Field(default=DEFAULT_TRANSCRIPTION_PARALLEL_PAGES, ge=1)
 

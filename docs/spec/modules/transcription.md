@@ -111,7 +111,8 @@ classDiagram
 - Input: `PageTranscriptionRequest` (job id and page number for the logs, page
   PNG, page layout or none, `TranscriptionSettings`, `SheetBudget`).
 - `run_transcription_stage(request, client) -> StoredTranscription`, in
-  `llm/transcription/stage.py`. The prompt is `transcription/v4`.
+  `llm/transcription/stage.py`. The prompt is `transcription/v4`, or `v6` for
+  [short answers](#short-answer-format).
 - The retry loop is `run_stage_call` in `llm/stage_call.py`, shared with the
   sheet survey. Before each attempt it asks the `SheetBudget`; after each
   attempt, successful or not, it records the tokens used. Retries happen on
@@ -226,6 +227,27 @@ The measures, notes and rests (`llm/transcription/output_schema.py`):
   every field required (optional values are nullable), unions as plain
   `anyOf` with `kind` (no discriminated `oneOf`), and regexes without Python
   named groups. A unit test checks the generated schema for this.
+
+### Short answer format
+
+With `OPENSCORE_TRANSCRIPTION_SHORT_ANSWERS=true` (off by default in the code, on in
+`.env.example`) the same reading is asked for in a shorter form: prompt `transcription/v6` (v4
+with its box rules replaced by the format) and schema version 8 (`ShortPageOutput`). Almost all
+output tokens of the long format are the JSON around each note, so this format costs about a
+third and takes about a third of the time.
+
+Each voice of a measure is one string of events `HEADS:LENGTH@x0,y0,x1,y1`, separated by spaces,
+for example `r:4@510,100,529,112 C4+E4:4.@541,104,549,128 G4~:8?@575,99,585,119|A4:8`. Boxes are
+in thousandths of the page. `?` marks an unsure event and `|` starts another reading of it.
+
+`short_answer_conversion.py` turns the answer into a `VoicedPageOutput`, so nothing later in the
+app knows about the format. Compared with schema 4: confidence has two levels (sure 0.95,
+unsure 0.5), the heads of a chord share one box and have no alternatives, and stem directions are
+not read. An event that cannot be understood is left out and its measure gets confidence 0, so
+the review shows it; more than 5% such events count as invalid output, which is retried.
+
+The answer is stored as the AI gave it and converted again on reuse. A new reading uses the
+format that is set; a page retry also finds answers stored in the other one.
 
 ### Output schema version 4: voices and chords
 

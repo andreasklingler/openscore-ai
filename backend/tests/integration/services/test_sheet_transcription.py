@@ -821,3 +821,28 @@ async def test_a_failed_lyrics_call_keeps_the_notes_and_is_asked_again(
     assert first_page.lyrics is None
     assert_first_note_is_sung(second_run.pages)
     assert len(client.requests) == 3
+
+
+async def test_switching_the_answer_format_reads_anew_but_retries_still_find_the_page(
+    session_factory: sessionmaker[Session],
+) -> None:
+    client = ScriptedLlmClient()
+    service = SheetTranscriptionService(client=client, session_factory=session_factory)
+    page = sheet_page(page_number=1)
+    await service.transcribe_sheet_pages(request=sheet_request(pages=(page,)))
+    short_settings = replace(SETTINGS, short_answers=True)
+
+    stored_pages = service.transcribed_pages_from_stored_results(
+        pages=(stored_image_of(page),), settings=short_settings
+    )
+
+    assert [stored_page.page_number for stored_page in stored_pages] == [1]
+    short_key = multi_staff_cache_key(
+        page=PageImageWithLayout(
+            image_hash=content_hash_of_bytes(page.png_bytes), page_layout=None
+        ),
+        settings=short_settings,
+        provider=client.provider,
+    )
+    with session_factory() as session:
+        assert StoredTranscriptionRepository(session=session).find_transcription(short_key) is None
