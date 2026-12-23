@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import AppSettings
 from app.domain.jobs.job import Job, JobState
+from app.domain.review.issues import IssueLevel
 from app.llm.client import LlmResponse
 from app.llm.errors import LlmRefusalError
 from app.services.review_service import (
@@ -129,3 +130,19 @@ def test_a_failed_review_call_leaves_the_job_ready_with_its_cases(
         resolutions = AiResolutionRepository(session=session).list_resolutions(job.id)
     assert job.state is JobState.READY_FOR_REVIEW
     assert resolutions == ()
+
+
+def test_the_review_asks_no_more_cases_than_the_limit(
+    app_settings: AppSettings, dependencies: WorkerDependencies
+) -> None:
+    settings = _solving_settings(app_settings).model_copy(update={"review_ai_max_cases": 0})
+    refusal = LlmRefusalError(message="No.", usage=SCRIPTED_USAGE)
+    job = _read_one_page(settings=settings, dependencies=dependencies, review_answer=refusal)
+
+    state = _review_state(settings=settings, dependencies=dependencies, job=job)
+
+    assert state.open_issues
+    assert all(
+        issue.is_handled_automatically or issue.level is IssueLevel.PAGE
+        for issue in state.open_issues
+    )

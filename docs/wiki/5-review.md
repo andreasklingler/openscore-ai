@@ -72,7 +72,13 @@ each doubtful bar ([ai_solving.py](../../backend/app/services/ai_solving.py)): a
 and its neighbours as text, plus the picture of the bar. At most five cases stay
 ([choosing.py](../../backend/app/domain/review/ai_solving/choosing.py)). The rest are stored with
 the job and applied when the score is shown or exported, never written into the stored score, so
-each change can be undone. A bar the AI can't answer keeps its cases.
+each change can be undone. A change that would make a bar add up less well than before is not
+made. A bar the AI can't answer keeps its cases.
+
+With solving on, the review state also has a
+[case limit](../../backend/app/domain/review/case_limit.py): part sheets added later bring issues
+the AI never saw, so of all open cases only the most important five stay, decided ones counted.
+The others are listed as handled: the score stays as read, and their fixes can still be taken.
 
 ## Decisions
 

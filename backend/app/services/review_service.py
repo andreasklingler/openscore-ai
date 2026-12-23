@@ -41,6 +41,7 @@ from app.domain.review.ai_solving.applying import resolved_issues
 from app.domain.review.ai_solving.resolutions import Resolution
 from app.domain.review.apply_fix import StaleEditError, apply_suggested_fix
 from app.domain.review.automatic_corrections import apply_automatic_corrections
+from app.domain.review.case_limit import CaseLimit, issues_within_case_limit
 from app.domain.review.confirmed_doubts import without_confirmed_doubts
 from app.domain.review.corrected_score import AutomaticCorrections
 from app.domain.review.deciding import (
@@ -196,10 +197,12 @@ class ReviewCheckSettings:
         rule_checks: The rule check thresholds.
         note_head_check: When a measured note head is flagged, or None to switch the note head
             check off.
+        max_cases: The most cases the user is asked; None for no limit.
     """
 
     rule_checks: RuleCheckSettings
     note_head_check: NoteHeadCheckSettings | None
+    max_cases: int | None = None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -254,6 +257,7 @@ def review_check_settings_from_app_settings(settings: AppSettings) -> ReviewChec
     return ReviewCheckSettings(
         rule_checks=rule_check_settings_from_app_settings(settings),
         note_head_check=note_head_check_settings_from_app_settings(settings),
+        max_cases=settings.review_ai_max_cases if settings.review_ai_solving_enabled else None,
     )
 
 
@@ -285,7 +289,10 @@ class ReviewService:
         """
         stored_input = await anyio.to_thread.run_sync(self._load_review_input, job_id)
         open_issues = await self._find_open_issues(stored_input)
-        return _review_state(stored_input=stored_input, open_issues=open_issues)
+        return _review_state(
+            stored_input=stored_input,
+            open_issues=self._within_case_limit(issues=open_issues, stored_input=stored_input),
+        )
 
     async def find_issues_before_review(self, reading: UnsavedReading) -> CheckedReading:
         """Check a score that is not saved yet, so it can be solved before the user sees it.
@@ -338,10 +345,14 @@ class ReviewService:
             return await self.get_review_state(job_id)
         # A keep changes nothing in the score, so checking it again, which takes seconds on a
         # long score, would only find the same issues without this one.
+        input_after_keep = _with_decision(stored_input, decision=decision_to_save.decision)
+        remaining_issues = tuple(
+            open_issue for open_issue in open_issues if open_issue.issue_id != issue.issue_id
+        )
         return _review_state(
-            stored_input=_with_decision(stored_input, decision=decision_to_save.decision),
-            open_issues=tuple(
-                open_issue for open_issue in open_issues if open_issue.issue_id != issue.issue_id
+            stored_input=input_after_keep,
+            open_issues=self._within_case_limit(
+                issues=remaining_issues, stored_input=input_after_keep
             ),
         )
 
@@ -463,6 +474,23 @@ class ReviewService:
             issues=(*page_issues, *corrections.issues, *found_issues),
             decided_issue_ids=decided_issue_ids(stored_input.decisions),
         )
+
+    def _within_case_limit(
+        self, *, issues: tuple[ReviewIssue, ...], stored_input: _StoredReviewInput
+    ) -> tuple[ReviewIssue, ...]:
+        """Settle what is over the case limit, if there is one."""
+        if self._check_settings.max_cases is None:
+            return issues
+        limit = CaseLimit(
+            max_cases=self._check_settings.max_cases,
+            decided_count=len(stored_input.decisions),
+            unsure_issue_ids=frozenset(
+                resolution.issue_id
+                for resolution in stored_input.resolutions
+                if resolution.is_left_to_user and resolution.issue_id is not None
+            ),
+        )
+        return issues_within_case_limit(issues=issues, limit=limit)
 
     async def _note_head_issues(
         self, *, score: Score, page_image_hashes: Mapping[int, ContentHash]
