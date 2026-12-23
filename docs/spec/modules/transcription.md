@@ -294,9 +294,9 @@ accuracy, so v5 is no longer used.
 
 1. The notes, exactly as without the setting: same request, cache key and
    result.
-2. The marks: prompt `marks/v1`, the page image and a list of the notes just
-   read. The answer (`MarksPageOutput`) names only measures with a mark or
-   direction. `marks_merge.py` puts them on the notes, giving a
+2. The marks: prompt `marks/v2`, the page image and a list of the notes just
+   read. The answer (`MarksPageOutput`) names only measures with a mark,
+   tuplet, direction or repeat sign. `marks_merge.py` puts them on the notes, giving a
    `MarkedPageOutput` in memory. Marks naming a measure, voice or event that
    the notes do not have are dropped.
 
@@ -312,16 +312,26 @@ accuracy, so v5 is no longer used.
   missing on a page (only the log says so). That review issue has to be built
   before marks are ever on by default.
 
-### Output schema version 5: marks
+### Output schema version 6: marks, tuplets and repeats
 
 `MarkedPageOutput` (`llm/transcription/marked_output_schema.py`) is version 4
-plus the marks. No call asks for it as a whole; it is put together from the
+plus the marks, tuplets and repeat signs. No call asks for it as a whole; it is put together from the
 notes and the marks ([Reading marks](#reading-marks)).
 
 | Field | Type and rule |
 |---|---|
 | `MarkedVoiceOutput.marks` | per event of the voice, by `event_number` from 1: accent, staccato, tenuto, marcato, fermata, breath_mark, slur_start, slur_end, crescendo_start, diminuendo_start, hairpin_end |
 | `MarkedMeasureOutput.directions` | dynamic, words, rehearsal or clef_change, each at an `event_number` of voice 1 |
+| `MarkedVoiceOutput.tuplets` | first and last `event_number`, `actual_notes` and `normal_notes` |
+| `MarkedMeasureOutput.repeat` | `starts_repeat`, `ends_repeat`, `ending_numbers` |
+
+- The note reading does not know about tuplets; the marks call names the
+  events, and conversion puts the ratio on their durations. A tuplet that
+  overlaps another, reaches past the voice or has an impossible ratio is
+  dropped.
+- A repeat sign or ending read at one staff holds for every staff of its
+  system. Of a multi-measure rest, the first measure starts the repeat and the
+  last ends it.
 
 - Marks point at events instead of extending the note models, so the answer
   grows only where the page has marks.
@@ -466,7 +476,7 @@ service reads it back with `VoicedPageOutput.model_validate_json`, so
 `storage/` never imports `llm/`.
 
 - A marks answer (`MarksPageOutput`) is stored in the same table under its own
-  key: prompt version `marks/v1`, the marks schema version, and in
+  key: prompt version `marks/v2`, the marks schema version, and in
   `layout_hint_hash` a hash of the note list, which is what that call adds to
   its prompt.
 - `TranscriptionCacheKey` and `TranscriptionRecord` (key, output JSON text, call

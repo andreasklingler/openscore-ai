@@ -32,6 +32,7 @@ from app.domain.score.element_id import (
 )
 from app.domain.score.measure import Voice
 from app.domain.score.provenance import Provenance, ProvenanceOrigin, bounding_box_around
+from app.domain.score.repeats import combined_repeat_marks
 from app.domain.score.score import Part, Score
 from app.domain.score.signatures import KeySignature, StaffClef, TimeSignature
 from app.domain.sheet.pages import (
@@ -309,6 +310,7 @@ def _merged_measure(
         voices=tuple(voices),
         directions=tuple(directions),
         spanner_ends=tuple(spanner_ends),
+        repeat_marks=combined_repeat_marks([measure.repeat_marks for measure in measures]),
         provenance=_merged_provenance([measure.provenance for measure in measures]),
     )
 

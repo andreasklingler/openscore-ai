@@ -2,12 +2,15 @@
 
 from fractions import Fraction
 
+import pytest
+
 from app.domain.assembly.voice_assembly import assemble_score_from_voiced_pages
 from app.domain.jobs.job import PageFailureReason
 from app.domain.parts.part_assignment import PartAssignment
 from app.domain.score.articulation import Articulation
 from app.domain.score.directions import ClefChange, DynamicMark, WordsMark
 from app.domain.score.events import notes_of_event
+from app.domain.score.repeats import RepeatMarks
 from app.domain.score.score import Part
 from app.domain.score.signatures import Clef
 from app.domain.score.spanners import SpannerKind
@@ -277,4 +280,79 @@ def test_ends_without_a_partner_are_kept_for_the_review() -> None:
         ("P1-pg1-m1-v1-e3", "crescendo_start"),
         ("P1-pg1-m2-v1-e2", "slur_start"),
         ("P1-pg1-m2-v1-e1", "diminuendo_start"),
+    ]
+
+
+def _triplet_measure(*, tuplets: list[JsonObject]) -> JsonObject:
+    """Three notes in voice 1, with a dynamic at the third."""
+    voice = sample_marked_voice_output(events=[sample_note_output() for _ in range(3)], marks=[])
+    voice["tuplets"] = [*tuplets]
+    dynamic: JsonObject = {"kind": "dynamic", "event_number": 3, "dynamic": "p"}
+    return sample_marked_measure_output(voice=voice, directions=[dynamic])
+
+
+def _tuplet(*, events: tuple[int, int], actual: int = 3) -> JsonObject:
+    """A tuplet in the time of two over the events from the first to the last of `events`."""
+    first, last = events
+    return {
+        "first_event_number": first,
+        "last_event_number": last,
+        "actual_notes": actual,
+        "normal_notes": 2,
+    }
+
+
+def test_a_triplet_shortens_its_notes_and_moves_what_follows() -> None:
+    measure = _triplet_measure(tuplets=[_tuplet(events=(1, 3))])
+
+    part = _parts(pages=[[measure]])[0]
+
+    events = part.measures[0].voices[0].events
+    assert [event.duration.length() for event in events] == [Fraction(1, 6)] * 3
+    assert part.measures[0].directions[0].place.offset == Fraction(1, 3)
+
+
+@pytest.mark.parametrize(
+    "tuplet",
+    [
+        _tuplet(events=(2, 1)),
+        _tuplet(events=(2, 4)),
+        _tuplet(events=(1, 3), actual=2),
+        _tuplet(events=(1, 3), actual=99),
+    ],
+)
+def test_a_tuplet_that_fits_nowhere_is_dropped(tuplet: JsonObject) -> None:
+    part = _parts(pages=[[_triplet_measure(tuplets=[tuplet])]])[0]
+
+    events = part.measures[0].voices[0].events
+    assert [event.duration.tuplet for event in events] == [None] * 3
+
+
+def test_repeat_signs_and_endings_reach_the_score() -> None:
+    measure = _marked_measure()
+    measure["repeat"] = {
+        "starts_repeat": True,
+        "ends_repeat": True,
+        "ending_numbers": [2, 1, 1, 40],
+    }
+
+    part = _parts(pages=[[measure]])[0]
+
+    assert part.measures[0].repeat_marks == RepeatMarks(
+        starts_repeat=True, ends_repeat=True, ending_numbers=(1, 2)
+    )
+
+
+def test_a_repeated_rest_ends_at_the_last_measure_it_stands_for() -> None:
+    voice = sample_marked_voice_output(
+        events=[sample_rest_output() | {"is_full_measure": True}], marks=[]
+    )
+    measure = sample_marked_measure_output(voice=voice, directions=[], multi_measure_rest_count=2)
+    measure["repeat"] = {"starts_repeat": True, "ends_repeat": True, "ending_numbers": []}
+
+    part = _parts(pages=[[measure]])[0]
+
+    assert [measure.repeat_marks for measure in part.measures] == [
+        RepeatMarks(starts_repeat=True),
+        RepeatMarks(ends_repeat=True),
     ]
