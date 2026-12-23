@@ -1,7 +1,8 @@
 import pytest
 
 from app.domain.score.instrument import Instrument
-from app.domain.score.instrument_names import instrument_from_label
+from app.domain.score.instrument_names import instrument_from_label, instrument_key_from_label
+from app.domain.score.instrument_transposition import InstrumentKey
 
 
 @pytest.mark.parametrize(
@@ -26,3 +27,13 @@ def test_instrument_is_recognised(label: str, instrument: Instrument) -> None:
 @pytest.mark.parametrize("label", ["Sopran", "B.", "Bass", ""])
 def test_singer_or_empty_label_names_no_instrument(label: str) -> None:
     assert instrument_from_label(label) is None
+
+
+def test_a_handwritten_trumpet_abbreviation_keeps_its_key() -> None:
+    assert instrument_from_label("I/II Tromp. B") is Instrument.TRUMPET
+    assert instrument_key_from_label("I/II Tromp. B") is InstrumentKey.B_FLAT
+
+
+@pytest.mark.parametrize("label", ["7/II Posaun.", "Tromb. 5"])
+def test_a_misread_part_number_or_abbreviation_still_names_the_trombone(label: str) -> None:
+    assert instrument_from_label(label) is Instrument.TROMBONE
