@@ -11,6 +11,7 @@ from app.domain.review.issues import ReviewIssue
 from app.domain.review.rule_checks.check_context import CheckContext, build_check_context
 from app.domain.review.rule_checks.crossing_voices import check_crossing_voices
 from app.domain.review.rule_checks.extreme_pitch import check_extreme_pitch
+from app.domain.review.rule_checks.jump_targets import check_jump_targets
 from app.domain.review.rule_checks.low_confidence import check_low_confidence
 from app.domain.review.rule_checks.measure_count import check_measure_count
 from app.domain.review.rule_checks.measure_duration import check_measure_duration
@@ -43,6 +44,7 @@ ALL_RULE_CHECKS: tuple[RuleCheck, ...] = (
     check_voice_clef,
     check_spanner_ends,
     check_rehearsal_order,
+    check_jump_targets,
     check_crossing_voices,
     check_part_signatures,
     check_measure_count,

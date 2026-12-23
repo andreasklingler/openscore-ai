@@ -11,6 +11,7 @@ from app.domain.jobs.job import PageFailureReason
 from app.domain.score.closing_bar_line import ClosingBarLine
 from app.domain.score.directions import Direction
 from app.domain.score.element_id import ElementId
+from app.domain.score.jumps import NO_JUMP_MARKS, JumpMarks
 from app.domain.score.measure import MeasureContentsToCheck, Voice, check_measure_contents
 from app.domain.score.provenance import FIRST_PAGE_NUMBER, FIRST_SYSTEM_NUMBER, Provenance
 from app.domain.score.repeats import NO_REPEAT_MARKS, RepeatMarks
@@ -60,6 +61,7 @@ class PageMeasure:
         spanner_ends: The ends of slurs and hairpins at its events; assembly pairs them.
         repeat_marks: The repeat signs and ending bracket of the measure.
         closing_bar_line: The double or final bar line at its right, or None for a single one.
+        jump_marks: Its D.C., D.S., Fine, segno and coda signs.
         provenance: Where the measure was read and how sure the AI was.
     """
 
@@ -73,6 +75,7 @@ class PageMeasure:
     spanner_ends: tuple[SpannerEnd, ...] = ()
     repeat_marks: RepeatMarks = NO_REPEAT_MARKS
     closing_bar_line: ClosingBarLine | None = None
+    jump_marks: JumpMarks = NO_JUMP_MARKS
     provenance: Provenance
 
     def __post_init__(self) -> None:

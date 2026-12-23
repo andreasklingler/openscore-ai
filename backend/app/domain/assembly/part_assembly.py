@@ -243,5 +243,6 @@ def _measure_from_page_measure(*, page_measure: PageMeasure, index: int) -> Meas
         directions=page_measure.directions,
         repeat_marks=page_measure.repeat_marks,
         closing_bar_line=page_measure.closing_bar_line,
+        jump_marks=page_measure.jump_marks,
         provenance=page_measure.provenance,
     )

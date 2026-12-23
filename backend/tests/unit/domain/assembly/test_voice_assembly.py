@@ -14,11 +14,13 @@ from app.domain.parts.part_assignment import (
 from app.domain.score.closing_bar_line import ClosingBarLine
 from app.domain.score.element_id import ElementId
 from app.domain.score.events import Chord, Note, Rest, notes_and_rests_of_event
+from app.domain.score.jumps import JumpInstruction, JumpMarks
 from app.domain.score.measure import Voice
 from app.domain.score.provenance import BoundingBox, ProvenanceOrigin
 from app.domain.score.repeats import RepeatMarks
 from app.domain.score.score import Part, Score
 from app.domain.score.signatures import Clef, KeySignature, StaffClef, TimeSignature
+from app.domain.score.views.playback_order import jump_marks_of_parts
 from app.domain.score.voice_type import VoiceLineType, VoiceType
 from app.domain.sheet.pages import (
     FailedPage,
@@ -472,6 +474,7 @@ def test_a_left_out_part_takes_over_the_repeat_signs_of_the_column() -> None:
         _measure(measure_id="pg1-m2", voice_numbers=(1,)),
         repeat_marks=RepeatMarks(ends_repeat=True, ending_numbers=(1,)),
         closing_bar_line=ClosingBarLine.DOUBLE,
+        jump_marks=JumpMarks(ends_at_fine=True),
     )
     assignment = PartAssignment(
         parts=_identities("P1", "P2"),
@@ -487,6 +490,7 @@ def test_a_left_out_part_takes_over_the_repeat_signs_of_the_column() -> None:
 
     assert rest_measure.repeat_marks == RepeatMarks(ends_repeat=True, ending_numbers=(1,))
     assert rest_measure.closing_bar_line is ClosingBarLine.DOUBLE
+    assert rest_measure.jump_marks == JumpMarks(ends_at_fine=True)
 
 
 @pytest.mark.parametrize(
@@ -503,7 +507,11 @@ def test_a_part_keeps_the_strongest_bar_line_of_its_staves(
     expected: ClosingBarLine | None,
 ) -> None:
     upper = replace(_measure(measure_id="pg1-m1", voice_numbers=(1,)), closing_bar_line=upper_line)
-    lower = replace(_measure_in_part_two(upper), closing_bar_line=lower_line)
+    lower = replace(
+        _measure_in_part_two(upper),
+        closing_bar_line=lower_line,
+        jump_marks=JumpMarks(jump=JumpInstruction.DA_CAPO),
+    )
     assignment = PartAssignment(
         parts=_identities("P1"),
         staff_assignments=tuple(
@@ -525,3 +533,15 @@ def test_a_part_keeps_the_strongest_bar_line_of_its_staves(
     score = _assemble(page=_page((upper, lower)), assignment=assignment)
 
     assert score.parts[0].measures[0].closing_bar_line is expected
+    assert score.parts[0].measures[0].jump_marks.jump is JumpInstruction.DA_CAPO
+
+
+def test_jump_marks_of_any_part_count_for_the_playing() -> None:
+    first = _measure(measure_id="pg1-m1", voice_numbers=(1, 2))
+    score = _assemble(page=_page((first,)), assignment=_split_assignment())
+    soprano, alto = score.parts
+    marked = replace(alto.measures[0], jump_marks=JumpMarks(has_segno=True))
+
+    jumps = jump_marks_of_parts((soprano, replace(alto, measures=(marked,))))
+
+    assert jumps == (JumpMarks(has_segno=True),)
