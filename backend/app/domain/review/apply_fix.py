@@ -146,8 +146,9 @@ def _all_events(score: Score) -> Iterator[Event]:
 def _element_from_reading(*, old_element: Note | Rest, reading: EventReading) -> Note | Rest:
     """Keep the old id, page and box; the user confirmed it, so confidence is 1."""
     confirmed_provenance = _confirmed_provenance(old_element.provenance)
-    # A reading holds no marks, so a note that stays a note keeps its own.
+    # A reading holds no marks, so a note that stays a note keeps its own, and a rest its fermata.
     articulations = old_element.articulations if isinstance(old_element, Note) else ()
+    has_fermata = isinstance(old_element, Rest) and old_element.has_fermata
     match reading:
         case NoteReading():
             return Note(
@@ -163,6 +164,7 @@ def _element_from_reading(*, old_element: Note | Rest, reading: EventReading) ->
                 element_id=old_element.element_id,
                 duration=reading.duration,
                 is_full_measure=reading.is_full_measure,
+                has_fermata=has_fermata,
                 provenance=confirmed_provenance,
             )
         case _:

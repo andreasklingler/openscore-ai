@@ -61,6 +61,7 @@ flowchart TD
 | `tied_to_next` | tie start on this note, tie stop on the next (`continue` on a note in the middle of a chain). Only a tie into a note of the same pitch is written; a tie into a rest, another pitch or nothing is left out and reported by rule checks |
 | full-measure rest | a whole-bar rest (`measure="yes"`) |
 | `Note.articulations` | `articulations` (marcato as `strong-accent`), `fermata` upright; a chord gets the marks of all its notes, each once |
+| `Rest.has_fermata` | `fermata` upright on the rest |
 | `Measure.directions` | `dynamics`, `words` (above the staff), `rehearsal` and a clef at the offset, on their staff |
 | `Measure.closing_bar_line` | right `barline` with style `light-light` (double) or `light-heavy` (final); a repeat sign takes its place |
 | `Measure.repeat_marks` | repeat bar lines and `ending` brackets. MIDI plays them out in the same order for all parts; a tie does not lead across a jump. Dynamics keep their written order, so one inside a first ending still holds in the second. No D.C., D.S. or coda |
