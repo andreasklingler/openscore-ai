@@ -1,6 +1,6 @@
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import type { PartSheetResponse } from '../../api/apiClient.ts'
 import { stubFetchWithResponses } from '../../testing/fakeFetch.ts'
@@ -86,5 +86,27 @@ describe('PartSheets', () => {
     await openPanel()
 
     expect(await screen.findByRole('alert')).toHaveTextContent(message)
+  })
+
+  it('keeps showing an upload as running while a sheet is removed', async () => {
+    const neverAnswered = new Promise<Response>(() => {})
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (request: Request) =>
+        request.method === 'POST'
+          ? neverAnswered
+          : Response.json({ part_sheets: [samplePartSheet()] }, { status: 200 }),
+      ),
+    )
+    renderWithQueryClient(<PartSheets jobId={JOB_ID} />)
+    const user = await openPanel()
+    await user.upload(
+      screen.getByLabelText('PDF of a part sheet'),
+      new File(['%PDF-'], 'tenor.pdf', { type: 'application/pdf' }),
+    )
+
+    await user.click(await screen.findByRole('button', { name: 'Remove soprano.pdf' }))
+
+    expect(screen.getByRole('button', { name: 'Uploading…' })).toBeDisabled()
   })
 })

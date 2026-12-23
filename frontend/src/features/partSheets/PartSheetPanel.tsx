@@ -21,7 +21,10 @@ export function PartSheetPanel({ jobId }: PartSheetPanelProps) {
   function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
     const pickedFile = event.target.files?.item(0)
     if (pickedFile) {
-      remove.reset()
+      // Only a finished one is reset: resetting a running change would hide its outcome.
+      if (!remove.isPending) {
+        remove.reset()
+      }
       upload.mutate(pickedFile)
     }
     // Cleared so that picking the same file again uploads it again.
@@ -29,7 +32,9 @@ export function PartSheetPanel({ jobId }: PartSheetPanelProps) {
   }
 
   function removeSheet(sourceNumber: number) {
-    upload.reset()
+    if (!upload.isPending) {
+      upload.reset()
+    }
     remove.mutate(sourceNumber)
   }
 

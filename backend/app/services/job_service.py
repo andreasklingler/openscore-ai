@@ -10,6 +10,7 @@ from app.domain.jobs.ai_usage import ModelTokenUsage
 from app.domain.jobs.content_hash import content_hash_of_bytes
 from app.domain.jobs.job import Job, JobId, JobPage
 from app.services.unused_files import UnusedFilesContext, remove_unused_files
+# Re-exported: the fallback name is part of what this module promises about upload names.
 from app.services.upload_checks import (
     FALLBACK_UPLOAD_FILE_NAME as FALLBACK_UPLOAD_FILE_NAME,
 )
