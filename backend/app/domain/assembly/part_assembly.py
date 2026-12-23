@@ -20,6 +20,7 @@ from app.domain.score.events import Chord, Event, Note, Rest
 from app.domain.score.instrument import Instrument
 from app.domain.score.measure import FIRST_MEASURE_INDEX, Measure, Voice
 from app.domain.score.score import Part
+from app.domain.score.transposition import Transposition
 from app.domain.score.voice_type import VoiceLineType, VoiceType
 from app.domain.sheet.pages import FailedPage, PageMeasure, TranscribedPage
 from app.domain.validation import InvalidDomainValueError, require_unique
@@ -44,6 +45,7 @@ class PartIdentity:
             element ids, e.g. `P1`.
         name: The part name shown to the user and written to exports.
         instrument: The instrument that plays the part, if known.
+        transposition: How the instrument transposes, if it does.
         voice_type: The choir voice that sings the part, if known.
         voice_line_types: Who sings each voice line of a part shared by two singers.
         shares_staff_with: The other part on the same staff, for a split shared staff.
@@ -52,6 +54,7 @@ class PartIdentity:
     element_id: ElementId
     name: str
     instrument: Instrument | None = None
+    transposition: Transposition | None = None
     voice_type: VoiceType | None = None
     voice_line_types: tuple[VoiceLineType, ...] = ()
     shares_staff_with: ElementId | None = None
@@ -109,6 +112,7 @@ def assemble_part_from_pages(
         element_id=part_identity.element_id,
         name=part_identity.name,
         instrument=part_identity.instrument,
+        transposition=part_identity.transposition,
         voice_type=part_identity.voice_type,
         voice_line_types=part_identity.voice_line_types,
         shares_staff_with=part_identity.shares_staff_with,

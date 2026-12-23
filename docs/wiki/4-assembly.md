@@ -53,6 +53,10 @@ braces decide, and a confirmed choice that does not fit is not replaced by the s
 other single player's instrument listed twice on one staff counts once, and an unread title,
 composer or date leaves the page's own.
 
+A transposing instrument gets its transposition from the key on the staff's label ("Trompete
+in B"), or from the key confirmed on the confirm screen
+([instrument_transposition.py](../../backend/app/domain/score/instrument_transposition.py)).
+
 ## Pages to score (step 5)
 
 - Each part takes its voices out of every system. On a split staff, a measure with one voice is

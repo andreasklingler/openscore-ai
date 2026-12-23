@@ -8,6 +8,7 @@ from typing import Final, Literal
 
 from app.domain.parts.staff_layout_choice import StaffSharing
 from app.domain.score.instrument import Instrument
+from app.domain.score.instrument_transposition import InstrumentKey
 from app.domain.score.voice_type import VoiceType
 from app.domain.sheet.pages import PageMetadata
 from app.domain.sheet.reading_choice import PerformerChoice, ReadingChoice, ReadingStaffChoice
@@ -23,6 +24,8 @@ class StoredPerformerChoice(StoredModel):
     name: str
     voice_type: VoiceType | None
     instrument: Instrument | None
+    instrument_key: InstrumentKey | None = None
+    """Missing in choices stored before transposing instruments."""
 
 
 class StoredReadingStaffChoice(StoredModel):
@@ -80,6 +83,7 @@ def _stored_staff(staff: ReadingStaffChoice) -> StoredReadingStaffChoice:
                 name=performer.name,
                 voice_type=performer.voice_type,
                 instrument=performer.instrument,
+                instrument_key=performer.instrument_key,
             )
             for performer in staff.performers
         ),
@@ -97,6 +101,7 @@ def _staff(stored: StoredReadingStaffChoice) -> ReadingStaffChoice:
                 name=performer.name,
                 voice_type=performer.voice_type,
                 instrument=performer.instrument,
+                instrument_key=performer.instrument_key,
             )
             for performer in stored.performers
         ),

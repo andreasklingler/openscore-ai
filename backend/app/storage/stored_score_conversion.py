@@ -114,7 +114,7 @@ def _stored_part_from_part(part: Part) -> StoredPart:
         name=part.name,
         voice_type=part.voice_type,
         instrument=part.instrument,
-        transposition=_stored_transposition_from_transposition(part.transposition),
+        transposition=stored_transposition_from_transposition(part.transposition),
         voice_line_types=stored_voice_line_types,
         shares_staff_with=part.shares_staff_with,
         measures=stored_measures,
@@ -123,9 +123,10 @@ def _stored_part_from_part(part: Part) -> StoredPart:
     )
 
 
-def _stored_transposition_from_transposition(
+def stored_transposition_from_transposition(
     transposition: Transposition | None,
 ) -> StoredTransposition | None:
+    """Turn a transposition into its stored form; None stays None."""
     if transposition is None:
         return None
     return StoredTransposition(
@@ -133,9 +134,10 @@ def _stored_transposition_from_transposition(
     )
 
 
-def _transposition_from_stored_transposition(
+def transposition_from_stored_transposition(
     stored: StoredTransposition | None,
 ) -> Transposition | None:
+    """Read a stored transposition; None stays None."""
     if stored is None:
         return None
     return Transposition(diatonic_steps=stored.diatonic_steps, semitones=stored.semitones)
@@ -351,7 +353,7 @@ def _part_from_stored_part(stored_part: StoredPart) -> Part:
         name=stored_part.name,
         voice_type=stored_part.voice_type,
         instrument=stored_part.instrument,
-        transposition=_transposition_from_stored_transposition(stored_part.transposition),
+        transposition=transposition_from_stored_transposition(stored_part.transposition),
         voice_line_types=voice_line_types,
         shares_staff_with=None
         if stored_part.shares_staff_with is None

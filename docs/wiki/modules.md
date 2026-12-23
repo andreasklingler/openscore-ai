@@ -116,6 +116,10 @@ Checking the score against part sheets.
 | Module | What it does |
 |---|---|
 | [matching.py](../../backend/app/domain/part_sheets/matching.py) | Suggest which part of the score a part sheet is, by its notes and names. |
+| [comparison.py](../../backend/app/domain/part_sheets/comparison.py) | Find where a part sheet and its part of the score differ, bar by bar and note by note. |
+| [event_content.py](../../backend/app/domain/part_sheets/event_content.py) | What a note or rest says, to compare two sources, and how unlike two bars are. |
+| [disagreements.py](../../backend/app/domain/part_sheets/disagreements.py) | What one difference between score and part sheet holds. |
+| [gap_alignment.py](../../backend/app/domain/part_sheets/gap_alignment.py) | Align two sequences keeping the items without a counterpart. |
 
 ## [app/domain/jobs](../../backend/app/domain/jobs)
 
@@ -193,6 +197,7 @@ The score model: our own typed model of a piece of music, from `Score` down to `
 | [events.py](../../backend/app/domain/score/events.py) | The events of a voice: notes, rests and chords. |
 | [instrument.py](../../backend/app/domain/score/instrument.py) | The instruments a staff or a part can be written for. |
 | [instrument_names.py](../../backend/app/domain/score/instrument_names.py) | Recognise an instrument from the name printed at a staff, in English or German. |
+| [instrument_transposition.py](../../backend/app/domain/score/instrument_transposition.py) | Which transposition an instrument has in the key the sheet names, such as "Horn in F". |
 | [measure.py](../../backend/app/domain/score/measure.py) | Measures and the voices inside them. |
 | [part_voice_types.py](../../backend/app/domain/score/part_voice_types.py) | Who sings the voice lines of a part, as far as it is known. |
 | [pitch.py](../../backend/app/domain/score/pitch.py) | Pitch as step, alteration and octave, like MusicXML, so the spelling survives. |
