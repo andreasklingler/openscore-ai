@@ -46,7 +46,10 @@ class _Entry:
 
 
 class MusicXmlCache:
-    """The last MusicXML of each of the most recently shown jobs. Safe to use from threads."""
+    """The last MusicXML of each of the most recently shown jobs. Safe to use from threads.
+
+    A deleted job's entry stays in memory until newer ones push it out.
+    """
 
     def __init__(self, *, capacity: int = DEFAULT_CACHED_JOB_COUNT) -> None:
         """Keep the files of at most `capacity` jobs."""
@@ -58,10 +61,10 @@ class MusicXmlCache:
         """The job's kept file if it was made from equal inputs, else a new one, which is kept."""
         with self._lock:
             entry = self._entries.get(job_id)
-            if entry is not None and entry.inputs == inputs:
-                self._entries.move_to_end(job_id)
-                return entry.musicxml
-        # Written outside the lock, so other jobs are served meanwhile.
+        # Compared and written outside the lock, so other jobs are served meanwhile. Entries
+        # are immutable, and one that no longer fits is simply replaced.
+        if entry is not None and entry.inputs == inputs:
+            return entry.musicxml
         musicxml = musicxml_from_score(corrected_score_with_words(inputs))
         with self._lock:
             self._entries[job_id] = _Entry(inputs=inputs, musicxml=musicxml)

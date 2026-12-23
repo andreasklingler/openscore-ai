@@ -70,13 +70,13 @@ class ExportService:
         *,
         session_factory: sessionmaker[Session],
         midi_settings: MidiSettings,
-        musicxml_cache: MusicXmlCache | None = None,
+        musicxml_cache: MusicXmlCache,
     ) -> None:
         """Use `session_factory` for the database and `midi_settings` for tempo and sound.
 
         Pass the review's `musicxml_cache`, so a file it has shown is not written again.
         """
-        self._musicxml_cache = MusicXmlCache() if musicxml_cache is None else musicxml_cache
+        self._musicxml_cache = musicxml_cache
         self._session_factory = session_factory
         self._midi_settings = midi_settings
 
