@@ -81,6 +81,20 @@ def test_a_staff_with_a_second_performer_is_not_pre_joined() -> None:
     assert staff_numbers_joined_to_staff_above(survey=survey) == frozenset()
 
 
+@pytest.mark.parametrize(
+    "instrument", [Instrument.HARMONIUM, Instrument.CELESTA, Instrument.ACCORDION]
+)
+def test_braced_staves_of_a_keyboard_instrument_listed_twice_are_pre_joined(
+    instrument: Instrument,
+) -> None:
+    performer = SurveyPerformer(performer_kind=PerformerKind.INSTRUMENT, instrument=instrument)
+    survey = _survey((performer, 1), (performer, 1))
+    doubled = replace(survey.staves[0], performers=(performer, performer))
+    survey = replace(survey, staves=(doubled, survey.staves[1]))
+
+    assert staff_numbers_joined_to_staff_above(survey=survey) == frozenset({2})
+
+
 def _staff_choice(*, staff_number: int, is_joined: bool | None) -> ReadingStaffChoice:
     organ = PerformerChoice(name="Organ", instrument=Instrument.ORGAN)
     return ReadingStaffChoice(

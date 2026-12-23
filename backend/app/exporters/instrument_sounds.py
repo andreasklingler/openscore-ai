@@ -62,6 +62,10 @@ INSTRUMENT_SOUNDS = MappingProxyType(
         ),
         # The church organ.
         Instrument.ORGAN: InstrumentSound(instrument_name="Organ", general_midi_program=19),
+        # General MIDI's reed organ.
+        Instrument.HARMONIUM: InstrumentSound(instrument_name="Harmonium", general_midi_program=20),
+        Instrument.CELESTA: InstrumentSound(instrument_name="Celesta", general_midi_program=8),
+        Instrument.ACCORDION: InstrumentSound(instrument_name="Accordion", general_midi_program=21),
         Instrument.VIOLIN: InstrumentSound(instrument_name="Violin", general_midi_program=40),
         Instrument.VIOLA: InstrumentSound(instrument_name="Viola", general_midi_program=41),
         Instrument.CELLO: InstrumentSound(instrument_name="Cello", general_midi_program=42),

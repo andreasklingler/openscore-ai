@@ -24,7 +24,7 @@ from app.domain.validation import require_counted_from_one
 from app.llm.client import JsonSchema
 from app.llm.output_model import OutputModel
 
-SURVEY_SCHEMA_VERSION = 3
+SURVEY_SCHEMA_VERSION = 4
 """Version of this schema. Attached when storing, part of the stored-result key, never asked
 from the AI. Any change to the models below, or to the enums they use, needs a new version."""
 

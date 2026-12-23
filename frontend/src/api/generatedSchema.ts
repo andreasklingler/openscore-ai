@@ -343,7 +343,7 @@ export interface components {
          *     is not an instrument of its own; the printed label keeps the exact name.
          * @enum {string}
          */
-        Instrument: "piccolo" | "flute" | "recorder" | "oboe" | "english_horn" | "clarinet" | "bass_clarinet" | "bassoon" | "contrabassoon" | "saxophone" | "horn" | "trumpet" | "flugelhorn" | "trombone" | "euphonium" | "tuba" | "timpani" | "percussion" | "harp" | "guitar" | "piano" | "harpsichord" | "organ" | "violin" | "viola" | "cello" | "double_bass" | "other";
+        Instrument: "piccolo" | "flute" | "recorder" | "oboe" | "english_horn" | "clarinet" | "bass_clarinet" | "bassoon" | "contrabassoon" | "saxophone" | "horn" | "trumpet" | "flugelhorn" | "trombone" | "euphonium" | "tuba" | "timpani" | "percussion" | "harp" | "guitar" | "piano" | "harpsichord" | "organ" | "harmonium" | "celesta" | "accordion" | "violin" | "viola" | "cello" | "double_bass" | "other";
         /**
          * IssueLevel
          * @description What an issue is about: a page, one element (note, rest), a measure, a part or the score.
