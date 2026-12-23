@@ -54,7 +54,7 @@ class Variant:
 
 VARIANTS = (
     Variant(
-        name="sol-full-boxes", model="gpt-6.2-sol", box_style=BoxStyle.FULL, max_output_tokens=14000
+        name="sol-full-boxes", model="gpt-6.2-sol", box_style=BoxStyle.FULL, max_output_tokens=18000
     ),
     Variant(
         name="luna-full-boxes", model="gpt-6-luna", box_style=BoxStyle.FULL, max_output_tokens=40000
