@@ -242,3 +242,27 @@ def test_a_sheet_going_on_past_the_score_keeps_its_surplus_at_the_end() -> None:
         DisagreementKind.DIFFERENT_EVENT,
         DisagreementKind.MEASURE_MISSING_IN_SCORE,
     ]
+
+
+def test_a_longer_score_keeps_its_surplus_at_the_end() -> None:
+    score = one_part("CDEF", "GABC", "DDDD", "EEEE", "EEEE", "EEEE", "BCCC")
+
+    found = differences(score=score, sheet=one_part("CDEF", "GABC", "BAGF"))
+
+    assert [difference.kind for difference in found] == [
+        DisagreementKind.DIFFERENT_EVENT,
+        DisagreementKind.DIFFERENT_EVENT,
+        DisagreementKind.DIFFERENT_EVENT,
+        DisagreementKind.DIFFERENT_EVENT,
+        DisagreementKind.MEASURE_MISSING_IN_SHEET,
+    ]
+
+
+def test_a_longer_score_keeps_its_surplus_at_the_start() -> None:
+    score = one_part("BCCC", "EEEE", "EEEE", "EEEE", "DDDD", "CDEF", "GABC")
+
+    found = differences(score=score, sheet=one_part("BAGF", "CDEF", "GABC"))
+
+    assert found[0].kind is DisagreementKind.MEASURE_MISSING_IN_SHEET
+    assert found[0].measure_id == "P1-pg1-m1"
+    assert {difference.measure_id for difference in found[1:]} == {"P1-pg1-m5"}

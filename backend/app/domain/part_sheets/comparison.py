@@ -301,19 +301,21 @@ def _anchors(marks: _Marks) -> tuple[tuple[int, int], ...]:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class _BarCounts:
-    score: int
-    sheet: int
+class _SectionEnds:
+    """Whether a section between two marks starts or ends the piece."""
+
+    is_start_of_piece: bool
+    is_end_of_piece: bool
 
 
-def _surplus_gaps(*, is_longer: bool, is_first_section: bool, is_last_section: bool) -> GapCosts:
+def _surplus_gaps(*, is_longer: bool, section_ends: _SectionEnds) -> GapCosts:
     """Cheap gaps at the piece's ends for the side that has more bars, and only for that one.
 
     Cheap gaps for both sides would make leaving bars unpaired cheaper than comparing them.
     """
     return GapCosts(
-        leading=SURPLUS_BAR_COST if is_longer and is_first_section else GAP_COST,
-        trailing=SURPLUS_BAR_COST if is_longer and is_last_section else GAP_COST,
+        leading=SURPLUS_BAR_COST if is_longer and section_ends.is_start_of_piece else GAP_COST,
+        trailing=SURPLUS_BAR_COST if is_longer and section_ends.is_end_of_piece else GAP_COST,
     )
 
 
@@ -327,22 +329,19 @@ def _aligned_measures(*, problem: _MeasureProblem, context: _Context) -> tuple[A
     )
     borders = [(0, 0), *_anchors(problem.marks), (len(score_bars), len(sheet_bars))]
     steps: list[AlignmentStep] = []
-    bar_counts = _BarCounts(score=len(score_bars), sheet=len(sheet_bars))
+    is_score_longer = len(score_bars) > len(sheet_bars)
+    is_sheet_longer = len(sheet_bars) > len(score_bars)
     for (score_start, sheet_start), (score_end, sheet_end) in pairwise(borders):
+        ends = _SectionEnds(
+            is_start_of_piece=score_start == 0 and sheet_start == 0,
+            is_end_of_piece=score_end == len(score_bars),
+        )
         section = AlignmentProblem(
             first=score_bars[score_start:score_end],
             second=sheet_bars[sheet_start:sheet_end],
             difference=share_of_differences,
-            first_gaps=_surplus_gaps(
-                is_longer=bar_counts.score > bar_counts.sheet,
-                is_first_section=score_start == 0 and sheet_start == 0,
-                is_last_section=score_end == bar_counts.score,
-            ),
-            second_gaps=_surplus_gaps(
-                is_longer=bar_counts.sheet > bar_counts.score,
-                is_first_section=score_start == 0 and sheet_start == 0,
-                is_last_section=score_end == bar_counts.score,
-            ),
+            first_gaps=_surplus_gaps(is_longer=is_score_longer, section_ends=ends),
+            second_gaps=_surplus_gaps(is_longer=is_sheet_longer, section_ends=ends),
         )
         steps.extend(
             AlignmentStep(

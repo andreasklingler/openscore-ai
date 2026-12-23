@@ -26,8 +26,8 @@ All three layers follow the [`ReviewLayer`](../../backend/app/domain/review/revi
 protocol, so a later AI review can be added the same way. Comparing part sheets runs in a worker
 thread. It offers a fix only if every voice of the bar still fits it afterwards
 ([fix_safety.py](../../backend/app/domain/part_sheets/fix_safety.py)). Sheet and score need not
-cover the same stretch: the bars one of them has before or after the other are kept together at
-that end and are one issue. The order comes from
+cover the same stretch: the surplus bars of the longer one tend to stay at its ends, where a run of
+them is one issue. The order comes from
 [`open_issues_in_review_order`](../../backend/app/domain/review/issue_order.py).
 
 ### The rule checks
