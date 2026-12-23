@@ -51,6 +51,7 @@ from app.services.sheet_transcription import (
     StoredTranscriptionMissingError,
     sheet_readability_of_pages,
 )
+from app.services.system_reading import joined_provenance
 from app.storage.database import create_database_engine, create_session_factory
 from app.storage.stored_transcription_repository import StoredTranscriptionRepository
 from app.storage.tables import StoredTranscriptionRow
@@ -959,7 +960,9 @@ async def test_a_page_is_read_whole_when_an_answer_is_not_its_system(
     (read_page,) = result.pages
     assert isinstance(read_page, ReadSheetPage)
     assert len(read_page.output.staves) == 2
-    assert result.page_costs[0].input_tokens == 3 * SCRIPTED_USAGE.input_tokens
+    (cost,) = result.page_costs
+    assert cost.input_tokens == 3 * SCRIPTED_USAGE.input_tokens
+    assert cost.call_duration_seconds is not None
 
 
 async def test_a_system_that_fails_fails_the_page_and_keeps_the_other_answer(
@@ -974,3 +977,15 @@ async def test_a_system_that_fails_fails_the_page_and_keeps_the_other_answer(
 
     assert result.pages == (FailedPage(page_number=1, reason=PageFailureReason.REFUSED),)
     assert stored_transcription_count(session_factory) == 1
+
+
+def test_calls_made_at_once_sum_their_tokens_and_take_the_longest_time() -> None:
+    first = earlier_result().provenance
+    calls = (
+        replace(first, call_duration_seconds=10.0),
+        replace(first, call_duration_seconds=30.0),
+    )
+
+    joined = joined_provenance(calls)
+
+    assert (joined.input_tokens, joined.call_duration_seconds) == (2 * first.input_tokens, 30.0)

@@ -17,20 +17,31 @@ def shows_the_system_asked_for(*, output: VoicedPageOutput, system: SystemToRead
     The reading of the last system may also hold further systems below it, which the layout
     missed. Which system was read is told by where its measure boxes are on the page.
     """
-    system_count = len({staff.system_number for staff in output.staves})
-    if system_count == 0 or (system_count > 1 and not system.is_last):
+    numbers = sorted({staff.system_number for staff in output.staves})
+    if not numbers or (len(numbers) > 1 and not system.is_last):
         return False
+    centers = [_center_of_system(output=output, number=number) for number in numbers]
+    main_center, *extra_centers = centers
+    if main_center is None:
+        return False
+    nearest = min(
+        system.page_systems, key=lambda other: _distance(system=other, height=main_center)
+    )
+    lowest_listed = system.page_systems[-1].box.y1
+    return nearest.system_number == system.system_number and all(
+        center is not None and center > lowest_listed for center in extra_centers
+    )
+
+
+def _center_of_system(*, output: VoicedPageOutput, number: int) -> float | None:
+    """The height in the middle of a system's measure boxes, or None if it has no measure."""
     centers = [
         (measure.box.y0 + measure.box.y1) / 2
         for staff in output.staves
-        if staff.system_number == 1
+        if staff.system_number == number
         for measure in staff.measures
     ]
-    if not centers:
-        return True
-    center = statistics.median(centers)
-    nearest = min(system.page_systems, key=lambda other: _distance(system=other, height=center))
-    return nearest.system_number == system.system_number
+    return statistics.median(centers) if centers else None
 
 
 def merged_page_output(outputs: tuple[VoicedPageOutput, ...]) -> VoicedPageOutput:

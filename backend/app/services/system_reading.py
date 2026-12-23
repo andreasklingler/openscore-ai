@@ -10,11 +10,11 @@ def joined_transcription(results: tuple[StoredTranscription, ...]) -> StoredTran
     return StoredTranscription(
         output=merged_page_output(tuple(result.output for result in results)),
         schema_version=results[0].schema_version,
-        provenance=_joined_provenance(tuple(result.provenance for result in results)),
+        provenance=joined_provenance(tuple(result.provenance for result in results)),
     )
 
 
-def _joined_provenance(calls: tuple[LlmCallProvenance, ...]) -> LlmCallProvenance:
+def joined_provenance(calls: tuple[LlmCallProvenance, ...]) -> LlmCallProvenance:
     """Sum the tokens; the calls ran at once, so the longest one is the time they took."""
     durations = [
         call.call_duration_seconds for call in calls if call.call_duration_seconds is not None

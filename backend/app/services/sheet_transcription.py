@@ -72,7 +72,7 @@ from app.services.page_lyrics import PageLyricsReader
 from app.services.page_marks import PageMarksReader
 from app.services.parallel_page_reading import PageReadingTurns, results_of_parallel_readings
 from app.services.sheet_arrangement import ReadSheetPage, fitting_reading_choice
-from app.services.system_reading import joined_transcription
+from app.services.system_reading import joined_provenance, joined_transcription
 from app.storage.file_store import FileStore
 from app.storage.stored_transcription_repository import StoredTranscriptionRepository
 
@@ -609,8 +609,13 @@ class SheetTranscriptionService:
             result=stored_result,
             from_stored_result=from_stored_result,
         )
-        for unused_call in notes_answer.unused_calls:
-            cost = _cost_with_call(cost=cost, provenance=unused_call, from_stored_result=False)
+        if notes_answer.unused_calls:
+            # They ran at once, so together they took as long as the longest of them.
+            cost = _cost_with_call(
+                cost=cost,
+                provenance=joined_provenance(notes_answer.unused_calls),
+                from_stored_result=False,
+            )
         notes_reading = _NotesReading(page=read_page, cost=cost, notes=stored_result.output)
         if page_to_read.settings.read_marks:
             notes_reading = await self._with_marks_read(
