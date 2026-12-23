@@ -131,8 +131,9 @@ classDiagram
   the worker decides where the count lives (tokens used per job in the
   database). `InMemorySheetBudget(token_limit, tokens_already_used)` counts in
   memory. An attempt may start while any token is left, so every call running
-  when the limit is reached can overshoot it: up to one call per page read at
-  once. The limit stops runaway costs, it is no exact cap.
+  when the limit is reached can overshoot it: for each page read at once, one
+  notes call (one per system when read by system), or its marks and lyrics
+  calls together. The limit stops runaway costs, it is no exact cap.
 - `StoredTranscription`: output, schema version, `LlmCallProvenance` (in
   `llm/call_provenance.py`, shared by all stages). Its tokens and
   `call_duration_seconds` (from sending the request to the answer, measured by
@@ -515,7 +516,8 @@ A page retry also finds results stored before the choice was sent.
 ### Reading lyrics
 
 With `OPENSCORE_TRANSCRIPTION_READ_LYRICS=true` (off by default) a page gets one more call,
-prompt `lyrics/v1`, after its notes and at the same time as its marks call. The notes and marks calls are unchanged.
+prompt `lyrics/v1`, after its notes and at the same time as its marks
+call. The notes and marks calls are unchanged.
 
 - **Input:** the page image, the language of the words if known (the confirmed
   choice, or else the survey) and the note list of the marks call.

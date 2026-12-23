@@ -411,9 +411,9 @@ class SheetTranscriptionService:
 
         Once the budget is used up, every later page that has no stored result fails with
         `budget_exceeded` without a call, while stored results are still used for free. The
-        calls running at that moment finish, so the sheet can go over its budget by up to
-        `request.parallel_pages` calls, or that many times the systems of a page when pages
-        are read one system at a time.
+        calls running at that moment finish, so the sheet can go over its budget by them: for
+        each page read at once, one notes call (one per system when read by system), or its
+        marks and lyrics calls.
 
         A stored result that no longer matches the page schema fails its page with
         `invalid_output`.
@@ -719,25 +719,28 @@ class SheetTranscriptionService:
         except ExceptionGroup as error_group:
             # As in `results_of_parallel_readings`: raise the error itself, not the group.
             raise error_group.exceptions[0] from None
-        page, cost = notes_reading.page, notes_reading.cost
-        marks_reading = marks_task.result()
+        marks_reading, lyrics_reading = marks_task.result(), lyrics_task.result()
+        page = notes_reading.page
+        calls: list[LlmCallProvenance] = []
+        stored: list[bool] = []
         if marks_reading is not None:
             page = replace(
                 page, output=_with_marks(notes=notes_reading.notes, marks=marks_reading.marks)
             )
-            cost = _cost_with_call(
-                cost=cost,
-                provenance=marks_reading.marks.provenance,
-                from_stored_result=marks_reading.from_stored_result,
-            )
-        lyrics_reading = lyrics_task.result()
+            calls.append(marks_reading.marks.provenance)
+            stored.append(marks_reading.from_stored_result)
         if lyrics_reading is not None:
             page = replace(page, lyrics=lyrics_reading.lyrics.output)
-            cost = _cost_with_call(
-                cost=cost,
-                provenance=lyrics_reading.lyrics.provenance,
-                from_stored_result=lyrics_reading.from_stored_result,
-            )
+            calls.append(lyrics_reading.lyrics.provenance)
+            stored.append(lyrics_reading.from_stored_result)
+        if not calls:
+            return notes_reading
+        # The calls ran at once, so together they took as long as the longer one.
+        cost = _cost_with_call(
+            cost=notes_reading.cost,
+            provenance=joined_provenance(tuple(calls)),
+            from_stored_result=all(stored),
+        )
         return replace(notes_reading, page=page, cost=cost)
 
     async def _marks_of_page(
