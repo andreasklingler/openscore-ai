@@ -37,8 +37,10 @@ flowchart LR
 - In: the PDF bytes, the file name and the "check parts first" flag
   ([`create_jobs_router`](../../backend/app/api/jobs.py)).
 - [`JobService.create_job_from_upload`](../../backend/app/services/job_service.py) checks the
-  limits (50 MB and 50 pages by default) and uses [`count_pdf_pages`](../../backend/app/services/page_preparation.py),
-  which also rejects files that are not PDFs and pages that are too large to render.
+  limits (50 MB and 50 pages by default) with
+  [`check_uploaded_pdf`](../../backend/app/services/upload_checks.py), which also rejects files
+  that are not PDFs and pages that are too large to render. Part sheets
+  ([`PartSheetService`](../../backend/app/services/part_sheet_service.py)) pass the same check.
 - Out: a [`Job`](../../backend/app/domain/jobs/job.py) in state `uploaded`, and the PDF in the
   [`FileStore`](../../backend/app/storage/file_store.py), named by its SHA-256.
 

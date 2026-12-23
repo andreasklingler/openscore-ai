@@ -2,6 +2,7 @@ import type { JobResponse, JobState } from '../../api/apiClient.ts'
 import { ButtonLink } from '../../components/ButtonLink.tsx'
 import { confirmPathOfJob } from '../confirm/confirmPath.ts'
 import { ExportLinks } from '../export/ExportLinks.tsx'
+import { PartSheets } from '../partSheets/PartSheets.tsx'
 import { reviewPathOfJob } from '../review/reviewPath.ts'
 import { isJobInProgress } from './jobProgress.ts'
 import { JobProgress } from './JobProgress.tsx'
@@ -33,6 +34,7 @@ export function JobDetails({ job }: JobDetailsProps) {
           </ButtonLink>
         </div>
       )}
+      {REVIEWABLE_JOB_STATES.has(job.state) && <PartSheets jobId={job.id} />}
       {job.state === 'reviewed' && <ExportLinks jobId={job.id} />}
     </>
   )

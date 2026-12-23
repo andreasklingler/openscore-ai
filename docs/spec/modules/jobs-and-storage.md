@@ -196,6 +196,9 @@ flowchart TD
 | `GET /api/v1/jobs` | list jobs, newest first | `JobListResponse` |
 | `GET /api/v1/jobs/{job_id}` | state, failure reason and status per page | `JobResponse` |
 | `DELETE /api/v1/jobs/{job_id}` | delete a job | 204, no body |
+| `POST /api/v1/jobs/{job_id}/part-sheets` | upload a part sheet (multipart), at most 30 per job, not for `reviewed` or `failed` jobs | `PartSheetResponse` |
+| `GET /api/v1/jobs/{job_id}/part-sheets` | the job's part sheets | `PartSheetListResponse` |
+| `DELETE /api/v1/jobs/{job_id}/part-sheets/{source_number}` | remove one, not while it is read | 204, no body |
 | `GET /api/v1/jobs/{job_id}/survey` | what the sheet survey found, 404 without one | `SurveyResponse` |
 | `POST /api/v1/jobs/{job_id}/reading-choice` | store the [confirmed choice](survey.md#reading-choice) | `JobResponse` |
 

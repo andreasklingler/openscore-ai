@@ -168,6 +168,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs/{job_id}/part-sheets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Part Sheets
+         * @description List a job's part sheets.
+         */
+        get: operations["list_part_sheets_api_v1_jobs__job_id__part_sheets_get"];
+        put?: never;
+        /**
+         * Upload Part Sheet
+         * @description Upload one singer's or instrument's music to check the score against.
+         */
+        post: operations["upload_part_sheet_api_v1_jobs__job_id__part_sheets_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/{job_id}/part-sheets/{source_number}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Part Sheet
+         * @description Remove a part sheet, its file and what was read from it.
+         */
+        delete: operations["delete_part_sheet_api_v1_jobs__job_id__part_sheets__source_number__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs/{job_id}/reading-choice": {
         parameters: {
             query?: never;
@@ -298,6 +342,14 @@ export interface components {
              * @default false
              */
             check_parts_first: boolean;
+            /**
+             * File
+             * Format: binary
+             */
+            file: Blob;
+        };
+        /** Body_upload_part_sheet_api_v1_jobs__job_id__part_sheets_post */
+        Body_upload_part_sheet_api_v1_jobs__job_id__part_sheets_post: {
             /**
              * File
              * Format: binary
@@ -435,6 +487,34 @@ export interface components {
          * @enum {string}
          */
         PageStatus: "pending" | "reading" | "ok" | "failed" | "retry_queued";
+        /**
+         * PartSheetListResponse
+         * @description A job's part sheets in upload order.
+         */
+        PartSheetListResponse: {
+            /** Part Sheets */
+            part_sheets: components["schemas"]["PartSheetResponse"][];
+        };
+        /**
+         * PartSheetResponse
+         * @description One part sheet of a job and how far reading it got.
+         */
+        PartSheetResponse: {
+            failure_reason: components["schemas"]["JobFailureReason"] | null;
+            /** Page Count */
+            page_count: number | null;
+            /** Source Number */
+            source_number: number;
+            state: components["schemas"]["PartSheetState"];
+            /** Upload File Name */
+            upload_file_name: string;
+        };
+        /**
+         * PartSheetState
+         * @description How far reading a part sheet got: `uploaded -> reading -> read` or `failed`.
+         * @enum {string}
+         */
+        PartSheetState: "uploaded" | "reading" | "read" | "failed";
         /**
          * PerformerChoiceRequest
          * @description Who sings or plays a staff: a part name with its voice or instrument.
@@ -905,6 +985,102 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["JobResponse"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_part_sheets_api_v1_jobs__job_id__part_sheets_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartSheetListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_part_sheet_api_v1_jobs__job_id__part_sheets_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_part_sheet_api_v1_jobs__job_id__part_sheets_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartSheetResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_part_sheet_api_v1_jobs__job_id__part_sheets__source_number__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+                source_number: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
