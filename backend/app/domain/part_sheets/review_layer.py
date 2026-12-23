@@ -10,6 +10,7 @@ from typing import assert_never
 
 from app.domain.part_sheets.comparison import PartComparison, source_disagreements_from_scores
 from app.domain.part_sheets.disagreements import DisagreementKind, SourceDisagreement
+from app.domain.part_sheets.fix_safety import is_safe_fix
 from app.domain.review.edits import InsertEvent, RemoveEvent, ReplaceEvent
 from app.domain.review.issue_id import issue_id_for_element
 from app.domain.review.issues import IssueLevel, ReviewIssue, SuggestedFix
@@ -63,6 +64,10 @@ class PartSheetComparisonLayer:
 
     async def run(self, score: Score) -> tuple[ReviewIssue, ...]:
         """The issues of every sheet, in no particular order."""
+        return self.find_issues(score)
+
+    def find_issues(self, score: Score) -> tuple[ReviewIssue, ...]:
+        """As `run`; comparing long pieces takes a while, so call it in a worker thread."""
         return tuple(
             issue for sheet in self._sheets for issue in _issues_of_sheet(score=score, sheet=sheet)
         )
@@ -92,6 +97,7 @@ def _run_key(disagreement: SourceDisagreement) -> tuple[object, ...]:
 
 class _IssueBuilder:
     def __init__(self, *, score: Score, sheet: ConfirmedPartSheet) -> None:
+        self._score = score
         self._sheet = sheet
         self._places = _places(score=score, part_id=sheet.part_id)
         self._used_ids = _element_ids_of_part(score=score, part_id=sheet.part_id)
@@ -108,6 +114,9 @@ class _IssueBuilder:
                 return self._missed_notes(run)
             case DisagreementKind.MEASURE_MISSING_IN_SCORE:
                 message = f"Part sheet '{self._sheet.name}' has one or more bars after this one."
+                return self._bar_issue(disagreement=first, message=message)
+            case DisagreementKind.MEASURE_MISSING_AT_START:
+                message = f"Part sheet '{self._sheet.name}' has one or more bars before this one."
                 return self._bar_issue(disagreement=first, message=message)
             case DisagreementKind.MEASURE_MISSING_IN_SHEET:
                 message = f"Part sheet '{self._sheet.name}' lacks this bar or some bars from here."
@@ -147,6 +156,7 @@ class _IssueBuilder:
         target_id = first.previous_element_id or first.measure_id
         level = IssueLevel.MEASURE if first.previous_element_id is None else IssueLevel.ELEMENT
         place = self._places[target_id]
+        fix = self._only_if_safe(fix=fix, measure_id=first.measure_id)
         return ReviewIssue(
             issue_id=issue_id_for_element(
                 check_name=NOTE_CHECK_NAME,
@@ -161,6 +171,13 @@ class _IssueBuilder:
             message=message,
             suggested_action=fix,
         )
+
+    def _only_if_safe(
+        self, *, fix: SuggestedFix | None, measure_id: ElementId
+    ) -> SuggestedFix | None:
+        if fix is None or not is_safe_fix(score=self._score, fix=fix, measure_id=measure_id):
+            return None
+        return fix
 
     def _insert_edits(self, run: tuple[SourceDisagreement, ...]) -> tuple[InsertEvent, ...]:
         edits: list[InsertEvent] = []
@@ -186,19 +203,20 @@ class _IssueBuilder:
             f"{disagreement.measure_id}-v{disagreement.voice_number}"
             f"-s{disagreement.sheet_source_number}x"
         )
-        for number in count(1):
-            candidate = element_id_from_text(f"{stem}{number}")
-            if candidate not in self._used_ids:
-                self._used_ids.add(candidate)
-                return candidate
-        message = "count() never ends"
-        raise AssertionError(message)
+        candidate = next(
+            candidate
+            for candidate in (element_id_from_text(f"{stem}{number}") for number in count(1))
+            if candidate not in self._used_ids
+        )
+        self._used_ids.add(candidate)
+        return candidate
 
     def _note_issue(
         self, *, disagreement: SourceDisagreement, message: str, fix: SuggestedFix | None
     ) -> ReviewIssue:
         target_id = disagreement.score_element_id
         place = self._places[target_id]
+        fix = self._only_if_safe(fix=fix, measure_id=disagreement.measure_id)
         return ReviewIssue(
             issue_id=issue_id_for_element(
                 check_name=NOTE_CHECK_NAME,
@@ -217,12 +235,11 @@ class _IssueBuilder:
     def _bar_issue(self, *, disagreement: SourceDisagreement, message: str) -> ReviewIssue:
         target_id = disagreement.score_element_id
         place = self._places[target_id]
-        kind = "after" if disagreement.kind is DisagreementKind.MEASURE_MISSING_IN_SCORE else "here"
         return ReviewIssue(
             issue_id=issue_id_for_element(
                 check_name=BAR_CHECK_NAME,
                 target_id=target_id,
-                finding_key=f"s{disagreement.sheet_source_number}-{kind}",
+                finding_key=f"s{disagreement.sheet_source_number}-{_bar_key(disagreement.kind)}",
             ),
             check_name=BAR_CHECK_NAME,
             level=IssueLevel.MEASURE,
@@ -231,6 +248,15 @@ class _IssueBuilder:
             position=place.position,
             message=message,
         )
+
+
+def _bar_key(kind: DisagreementKind) -> str:
+    """Tells the bar findings of one bar apart."""
+    if kind is DisagreementKind.MEASURE_MISSING_AT_START:
+        return "before"
+    if kind is DisagreementKind.MEASURE_MISSING_IN_SCORE:
+        return "after"
+    return "here"
 
 
 def _places(*, score: Score, part_id: ElementId) -> dict[ElementId, _Place]:

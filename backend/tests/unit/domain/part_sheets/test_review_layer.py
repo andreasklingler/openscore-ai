@@ -1,10 +1,13 @@
 import asyncio
 
+import pytest
+
 from app.domain.part_sheets.review_layer import ConfirmedPartSheet, PartSheetComparisonLayer
 from app.domain.review.apply_fix import apply_suggested_fix
 from app.domain.review.issues import IssueLevel, ReviewIssue, SuggestedFix
 from app.domain.score.element_id import ElementId
 from app.domain.score.score import Score
+from app.exporters.music21_export import musicxml_from_score
 from tests.sample_part_scores import PartNotes, score_of_parts
 
 
@@ -76,3 +79,42 @@ def test_issue_ids_stay_the_same_between_runs() -> None:
     again = issues_of(score=one_part("CDEF"), sheet=one_part("CDAF"))
 
     assert [issue.issue_id for issue in first] == [issue.issue_id for issue in again]
+
+
+@pytest.mark.parametrize(
+    ("score_measure", "sheet_measure"),
+    [("CDEFG", "CDEFGA"), ("CDEF", "CDEFG")],
+)
+def test_no_fix_is_offered_that_would_overfill_the_bar(
+    score_measure: str, sheet_measure: str
+) -> None:
+    (issue,) = issues_of(score=one_part(score_measure), sheet=one_part(sheet_measure))
+
+    assert issue.suggested_action is None
+
+
+def test_bars_before_the_first_and_after_it_are_two_issues() -> None:
+    issues = issues_of(
+        score=one_part("CDEF", "EEFF"), sheet=one_part("GGGG", "CDEF", "AAAA", "EEFF")
+    )
+
+    assert len({issue.issue_id for issue in issues}) == 2
+    assert sorted(issue.message.split(" bars ")[1] for issue in issues) == [
+        "after this one.",
+        "before this one.",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("score_measure", "sheet_measure"),
+    [("CF", "CDEF"), ("CDEF", "CDF"), ("CDEF", "CDGF"), ("DEF", "CDEF")],
+)
+def test_a_score_with_an_accepted_fix_can_be_exported(
+    score_measure: str, sheet_measure: str
+) -> None:
+    score = one_part(score_measure)
+    (issue,) = issues_of(score=score, sheet=one_part(sheet_measure))
+
+    fixed = apply_suggested_fix(score=score, fix=fix_of(issue))
+
+    assert musicxml_from_score(fixed)

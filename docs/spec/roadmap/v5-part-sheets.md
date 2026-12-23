@@ -60,6 +60,9 @@ flowchart TD
 
 ## Known limits
 
+- The comparison is computed again on every review from the stored sheet scores; it is not
+  stored.
+- A fix that would make a voice longer than its bar is not offered until the bar has room.
 - Cue notes are not told apart from the part's own notes, so they show as differences.
 - Only one voice of a sheet is compared: the second voice of a divisi bar is not checked.
 - "Agreement raises confidence" (see [review](#review)) is not built: a sheet only adds issues.

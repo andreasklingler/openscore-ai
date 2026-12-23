@@ -380,7 +380,7 @@ class ReviewService:
             score=score, page_image_hashes=stored_input.page_image_hashes
         )
         part_sheet_layer = PartSheetComparisonLayer(sheets=stored_input.part_sheets)
-        part_sheet_issues = await part_sheet_layer.run(score)
+        part_sheet_issues = await anyio.to_thread.run_sync(part_sheet_layer.find_issues, score)
         page_issues = (
             *transcription_failed_issues(stored_input.missing_page_numbers),
             *guessed_part_issues(stored_input.guessed_positions),
