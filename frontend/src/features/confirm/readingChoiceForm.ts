@@ -1,4 +1,5 @@
 import type {
+  InstrumentKey,
   LyricsLanguage,
   ReadingChoiceRequest,
   SurveyResponse,
@@ -12,6 +13,8 @@ export const MAXIMUM_PERFORMERS = 2
 export type PerformerFields = {
   name: string
   performerKind: PerformerKind
+  /** The key of a transposing instrument, as the sheet names it. */
+  instrumentKey?: InstrumentKey | null
   /** The numbered name the form gave; a name the user typed differs from it. */
   numberedName?: string
 }
@@ -104,7 +107,7 @@ function staffFieldsOfSurvey(staff: SurveyStaffResponse): StaffFields {
     const performerKind = performerKindOfSurvey(performer)
     const printedName = staff.printed_label?.slice(0, MAXIMUM_NAME_LENGTH)
     const name = defaultNameOfKind(performerKind) ?? printedName ?? `Part ${staff.staff_number}`
-    return { name, performerKind }
+    return { name, performerKind, instrumentKey: performer.instrument_key }
   })
   return {
     staffNumber: staff.staff_number,
@@ -222,12 +225,13 @@ export function formProblem(form: ChoiceForm): string | null {
   return hasBlankName ? 'Every part needs a name.' : null
 }
 
-function performerRequest({ name, performerKind }: PerformerFields) {
+function performerRequest({ name, performerKind, instrumentKey }: PerformerFields) {
   return {
     // A skipped staff is left out, so its name only has to be there.
     name: name.trim() === '' ? 'Skipped' : name,
     voice_type: performerKind.kind === 'voice' ? performerKind.voiceType : null,
     instrument: performerKind.kind === 'instrument' ? performerKind.instrument : null,
+    instrument_key: performerKind.kind === 'instrument' ? (instrumentKey ?? null) : null,
   }
 }
 

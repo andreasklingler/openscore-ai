@@ -2,6 +2,8 @@
 
 from dataclasses import replace
 
+import pytest
+
 from app.domain.assembly.part_assembly import PartIdentity
 from app.domain.parts.part_assignment import (
     AssignedVoice,
@@ -11,14 +13,18 @@ from app.domain.parts.part_assignment import (
     SurveyNotice,
 )
 from app.domain.parts.sheet_description import (
+    description_from_reading_choice,
     description_from_survey,
     part_assignment_with_description,
 )
 from app.domain.parts.staff_layout_choice import StaffLayoutChoice, StaffSharing
 from app.domain.score.element_id import ElementId
 from app.domain.score.instrument import Instrument
+from app.domain.score.instrument_transposition import InstrumentKey
+from app.domain.score.transposition import Transposition
 from app.domain.score.voice_type import VoiceType
 from app.domain.sheet.pages import PageMetadata
+from app.domain.sheet.reading_choice import PerformerChoice, ReadingChoice, ReadingStaffChoice
 from app.domain.sheet.sheet_survey import (
     PerformerKind,
     SheetSurvey,
@@ -213,3 +219,64 @@ def test_a_survey_becomes_an_unconfirmed_description_with_unnamed_performers_as_
     assert soprano is not None
     assert soprano.name == "Soprano"
     assert unnamed is None
+
+
+B_FLAT_DOWN = Transposition(diatonic_steps=-1, semitones=-2)
+HORN_IN_F = Transposition(diatonic_steps=-4, semitones=-7)
+
+
+def labelled_survey(*, performer: SurveyPerformer, printed_label: str) -> SheetSurvey:
+    survey = survey_of((performer,))
+    (staff,) = survey.staves
+    return replace(survey, staves=(replace(staff, printed_label=printed_label),))
+
+
+def transposing_assignment(transposition: Transposition | None) -> PartAssignment:
+    assignment = assignment_of((1,))
+    (part,) = assignment.parts
+    horn = replace(part, instrument=Instrument.HORN, transposition=transposition)
+    return replace(assignment, parts=(horn,))
+
+
+def test_a_guess_takes_the_key_from_the_staff_label() -> None:
+    survey = labelled_survey(performer=HORN, printed_label="Horn in F")
+
+    named = part_assignment_with_survey(part_assignment=assignment_of((1,)), survey=survey)
+
+    assert named.parts[0].transposition == HORN_IN_F
+
+
+def test_a_guess_without_a_key_keeps_the_one_the_reading_found() -> None:
+    named = part_assignment_with_survey(
+        part_assignment=transposing_assignment(HORN_IN_F), survey=survey_of((HORN,))
+    )
+
+    assert named.parts[0].transposition == HORN_IN_F
+
+
+@pytest.mark.parametrize(
+    ("key", "transposition"), [(InstrumentKey.B_FLAT, B_FLAT_DOWN), (None, None)]
+)
+def test_the_confirmed_key_replaces_the_one_read(
+    key: InstrumentKey | None, transposition: Transposition | None
+) -> None:
+    performer = PerformerChoice(name="Horn", instrument=Instrument.HORN, instrument_key=key)
+    choice = ReadingChoice(
+        staves=(ReadingStaffChoice(staff_number=1, performers=(performer,)),),
+        metadata=PageMetadata(),
+    )
+
+    named = part_assignment_with_description(
+        part_assignment=transposing_assignment(HORN_IN_F),
+        description=description_from_reading_choice(choice=choice),
+    )
+
+    assert named.parts[0].transposition == transposition
+
+
+def test_the_transposition_is_stored_with_the_assignment() -> None:
+    assignment = transposing_assignment(HORN_IN_F)
+
+    stored_json = stored_json_from_part_assignment(assignment)
+
+    assert part_assignment_from_stored_json(stored_json) == assignment

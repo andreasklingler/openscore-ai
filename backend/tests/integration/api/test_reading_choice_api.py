@@ -11,6 +11,7 @@ from app.api.reading_choice import SurveyResponse
 from app.core.config import AppSettings
 from app.domain.errors import ErrorCode
 from app.domain.jobs.job import JobId, JobState
+from app.domain.score.instrument_transposition import InstrumentKey
 from app.domain.score.voice_type import VoiceType
 from app.domain.sheet.layout import PageLayout
 from app.main import create_app
@@ -88,6 +89,7 @@ def test_a_job_that_is_not_waiting_takes_no_choice(
             **STAFF_CHOICE,
             "performers": [{"name": "x", "voice_type": "alto", "instrument": "piano"}],
         },
+        {**STAFF_CHOICE, "performers": [{"name": "x", "instrument_key": "f"}]},
     ],
 )
 def test_answers_that_do_not_fit_together_are_refused(
@@ -166,3 +168,19 @@ def test_the_survey_names_the_first_page_that_has_staves(
     response = client.get(f"{JOBS_URL}/{job.id}/survey")
 
     assert SurveyResponse.model_validate_json(response.content).page_number == 2
+
+
+def test_the_key_of_a_transposing_instrument_is_stored(
+    client: TestClient, stored_jobs: StoredJobs
+) -> None:
+    job = stored_jobs.create_job_with_pages(state=JobState.AWAITING_CHOICE)
+    horn = {"name": "Horn", "instrument": "horn", "instrument_key": "e_flat"}
+    staff = {"staff_number": 1, "performers": [horn]}
+
+    response = client.post(f"{JOBS_URL}/{job.id}/reading-choice", json={"staves": [staff]})
+
+    assert response.status_code == HTTPStatus.OK
+    with stored_jobs.session_factory() as session:
+        choice = ReadingChoiceRepository(session=session).find_choice(job.id)
+    assert choice is not None
+    assert choice.staves[0].performers[0].instrument_key is InstrumentKey.E_FLAT

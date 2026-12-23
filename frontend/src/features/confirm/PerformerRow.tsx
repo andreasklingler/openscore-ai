@@ -1,6 +1,9 @@
+import type { InstrumentKey } from '../../api/readingChoice.ts'
 import styles from './ConfirmPage.module.css'
 import {
+  INSTRUMENT_KEY_LABELS,
   INSTRUMENT_OPTIONS,
+  KEYS_OF_INSTRUMENT,
   NO_KIND_OPTION,
   performerKindOfValue,
   performerKindValue,
@@ -18,6 +21,15 @@ type PerformerRowProps = {
 export function PerformerRow({ label, performer, onChange }: PerformerRowProps) {
   function changeKind(value: string) {
     onChange(performerWithKind({ performer, performerKind: performerKindOfValue(value) }))
+  }
+
+  const { performerKind } = performer
+  const instrumentKeys =
+    performerKind.kind === 'instrument' ? KEYS_OF_INSTRUMENT[performerKind.instrument] : undefined
+
+  function changeInstrumentKey(value: string) {
+    const instrumentKey = instrumentKeys?.find((key: InstrumentKey) => key === value) ?? null
+    onChange({ ...performer, instrumentKey })
   }
 
   return (
@@ -58,6 +70,24 @@ export function PerformerRow({ label, performer, onChange }: PerformerRowProps) 
           </optgroup>
         </select>
       </label>
+      {instrumentKeys !== undefined && (
+        <label className={styles.field}>
+          {label} instrument key
+          <select
+            value={performer.instrumentKey ?? ''}
+            onChange={(event) => {
+              changeInstrumentKey(event.target.value)
+            }}
+          >
+            <option value="">Not given</option>
+            {instrumentKeys.map((key) => (
+              <option key={key} value={key}>
+                {INSTRUMENT_KEY_LABELS[key]}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
     </div>
   )
 }

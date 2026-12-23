@@ -1,4 +1,9 @@
-import type { Instrument, LyricsLanguage, VoiceType } from '../../api/readingChoice.ts'
+import type {
+  Instrument,
+  InstrumentKey,
+  LyricsLanguage,
+  VoiceType,
+} from '../../api/readingChoice.ts'
 
 // Records keyed by the generated union types: a new backend value fails `tsc` until it has a label.
 
@@ -43,6 +48,27 @@ export const INSTRUMENT_LABELS: Record<Instrument, string> = {
   other: 'Other instrument',
 }
 
+export const INSTRUMENT_KEY_LABELS: Record<InstrumentKey, string> = {
+  c: 'In C',
+  d: 'In D',
+  e_flat: 'In E♭ (Es)',
+  e: 'In E',
+  f: 'In F',
+  g: 'In G',
+  a: 'In A',
+  b_flat: 'In B♭ (B)',
+}
+
+/** The keys the instruments that transpose by key come in, as the backend knows them. */
+export const KEYS_OF_INSTRUMENT: Partial<Record<Instrument, readonly InstrumentKey[]>> = {
+  clarinet: ['b_flat', 'a', 'c', 'd', 'e_flat'],
+  bass_clarinet: ['b_flat', 'a'],
+  trumpet: ['b_flat', 'c', 'd', 'e_flat', 'e', 'f', 'g', 'a'],
+  horn: ['f', 'e_flat', 'd', 'e', 'c', 'g', 'a', 'b_flat'],
+  flugelhorn: ['b_flat'],
+  saxophone: ['e_flat', 'b_flat'],
+}
+
 export const LYRICS_LANGUAGE_LABELS: Record<LyricsLanguage, string> = {
   german: 'German',
   latin: 'Latin',
@@ -79,7 +105,7 @@ function option(performerKind: PerformerKind, label: string): PerformerKindOptio
   return { value: performerKindValue(performerKind), label, performerKind }
 }
 
-function keysOf<Key extends string>(labels: Record<Key, string>): Key[] {
+export function keysOf<Key extends string>(labels: Record<Key, string>): Key[] {
   // Object.keys types its result as string[]; the guard narrows it back without a cast.
   return Object.keys(labels).filter((key): key is Key => key in labels)
 }

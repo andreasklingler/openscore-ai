@@ -1,13 +1,16 @@
 """Recognise an instrument from the name printed at a staff, in English or German.
 
 Choir sheets write their accompaniment as `Klavier`, `Pno.`, `Orgel` and the like. Only a
-whole label counts, so `Bass clarinet` is a clarinet and never a bass.
+whole label counts, so `Bass clarinet` is a clarinet and never a bass. The key of a
+transposing instrument is written with it: `Trompete in B`, `Es-Klarinette`, `Cl. Bb`.
 """
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from types import MappingProxyType
 
 from app.domain.score.instrument import Instrument
+from app.domain.score.instrument_transposition import InstrumentKey
 
 _NAMES_BY_INSTRUMENT: Mapping[Instrument, tuple[str, ...]] = MappingProxyType(
     {
@@ -61,14 +64,85 @@ _INSTRUMENTS_BY_NAME: Mapping[str, Instrument] = MappingProxyType(
 _PART_NUMBER_WORDS = frozenset({"1", "2", "3", "4", "i", "ii", "iii", "iv"})
 
 
+# German names: `B` is B flat and `Es` is E flat.
+_KEYS_BY_WORD: Mapping[str, InstrumentKey] = MappingProxyType(
+    {
+        "c": InstrumentKey.C,
+        "d": InstrumentKey.D,
+        "es": InstrumentKey.E_FLAT,
+        "eb": InstrumentKey.E_FLAT,
+        "e": InstrumentKey.E,
+        "f": InstrumentKey.F,
+        "g": InstrumentKey.G,
+        "a": InstrumentKey.A,
+        "b": InstrumentKey.B_FLAT,
+        "bb": InstrumentKey.B_FLAT,
+    }
+)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _LabelWords:
+    """The words of a label that name the instrument, and the key written with them."""
+
+    name: str
+    key: InstrumentKey | None
+
+
 def instrument_from_label(label: str) -> Instrument | None:
     """Return the instrument a printed label names, or None.
 
-    Dots and a number of the part are ignored, so `Vl. II` is a violin.
+    Dots, a number of the part and a key are ignored, so `Vl. II` is a violin and
+    `Horn in F` a horn.
 
     Args:
         label: The label as printed, e.g. `Pno.` or `Violine 1`.
     """
-    words = label.lower().replace(".", " ").split()
-    name_words = [word for word in words if word not in _PART_NUMBER_WORDS]
-    return _INSTRUMENTS_BY_NAME.get(" ".join(name_words))
+    return _INSTRUMENTS_BY_NAME.get(_label_words(label).name)
+
+
+def instrument_key_from_label(label: str) -> InstrumentKey | None:
+    """Return the key written with an instrument's name, or None.
+
+    Args:
+        label: The label as printed, e.g. `Trompete in B`.
+
+    Returns:
+        The key, also for an instrument that does not transpose; None when the label names no
+        key or no instrument.
+    """
+    words = _label_words(label)
+    return words.key if words.name in _INSTRUMENTS_BY_NAME else None
+
+
+def _label_words(label: str) -> _LabelWords:
+    """Split a label into the instrument's name and its key."""
+    text = label.lower().replace("\u266d", "b").replace(".", " ")
+    words = [word for word in text.split() if word not in _PART_NUMBER_WORDS]
+    words = _without_flat_words(words)
+    if "in" in words[:-1]:
+        position = words.index("in")
+        key = _KEYS_BY_WORD.get(words[position + 1])
+        if key is not None:
+            return _LabelWords(name=" ".join(words[:position] + words[position + 2 :]), key=key)
+    if words:
+        # `B-Trompete`
+        first_word, hyphen, rest = words[0].partition("-")
+        if hyphen and first_word in _KEYS_BY_WORD:
+            name = " ".join([rest, *words[1:]])
+            return _LabelWords(name=name, key=_KEYS_BY_WORD[first_word])
+    if len(words) > 1 and words[-1] in _KEYS_BY_WORD:
+        # `Horn F`
+        return _LabelWords(name=" ".join(words[:-1]), key=_KEYS_BY_WORD[words[-1]])
+    return _LabelWords(name=" ".join(words), key=None)
+
+
+def _without_flat_words(words: Sequence[str]) -> list[str]:
+    """Write `b flat` as the one word `bb`."""
+    joined: list[str] = []
+    for word in words:
+        if word == "flat" and joined:
+            joined[-1] += "b"
+        else:
+            joined.append(word)
+    return joined
