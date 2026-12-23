@@ -25,6 +25,13 @@ from app.domain.comparison.score_comparison import EventCounts, PartComparison, 
 from app.domain.jobs.job import JobFailureReason
 from app.evaluation.reading_cost import ReadingCostSummary, reading_cost_summary
 from app.evaluation.sheet_evaluation import ComparedSheet, FailedSheet, SheetOutcome, SkippedSheet
+from app.evaluation.survey_report import (
+    SurveyReport,
+    SurveyTotals,
+    survey_lines,
+    survey_report,
+    survey_totals,
+)
 from app.llm.client import LlmProvider, ReasoningEffort
 
 CHARACTERS_REPLACED_IN_FILE_NAMES = ("/", ":", " ")
@@ -65,6 +72,8 @@ class EvaluationRunInfo(_ReportModel):
         model_price: The model's price from the settings that the costs were figured with, or
             None when the settings have none for the model.
         read_number: Which read of a repeated run this is, counted from 1.
+        survey_model: The model that surveyed the sheets.
+        survey_reasoning_effort: The reasoning effort sent with the survey, if any.
     """
 
     started_at: datetime
@@ -76,6 +85,8 @@ class EvaluationRunInfo(_ReportModel):
     temperature: float | None = None
     model_price: ModelPrice | None = None
     read_number: int = 1
+    survey_model: str | None = None
+    survey_reasoning_effort: str | None = None
 
 
 class MarkReport(_ReportModel):
@@ -176,6 +187,7 @@ class ComparedSheetReport(_ReportModel):
     part_mapping: PartMappingReport
     marks: tuple[MarkReport, ...] = ()
     flag_score: FlagScoreReport = FlagScoreReport()
+    survey: SurveyReport | None = None
 
 
 class PartTotals(_ReportModel):
@@ -238,6 +250,7 @@ class EvaluationTotals(_ReportModel):
     parts: tuple[PartTotals, ...]
     marks: tuple[MarkReport, ...] = ()
     flag_score: FlagScoreReport = FlagScoreReport()
+    survey: SurveyTotals = SurveyTotals()
 
 
 class EvaluationReport(_ReportModel):
@@ -251,7 +264,10 @@ class EvaluationReport(_ReportModel):
 
 
 def evaluation_report_from_outcomes(
-    *, run: EvaluationRunInfo, outcomes: Sequence[SheetOutcome]
+    *,
+    run: EvaluationRunInfo,
+    outcomes: Sequence[SheetOutcome],
+    survey_price: ModelPrice | None = None,
 ) -> EvaluationReport:
     """Turn the outcome of every sheet into the report, with the totals."""
     compared_sheets: list[ComparedSheet] = []
@@ -279,6 +295,12 @@ def evaluation_report_from_outcomes(
         skipped_sheet_names=tuple(sheet.sheet_name for sheet in skipped_sheets),
         totals=evaluation_totals(
             compared_sheets=compared_sheets, failed_sheets=failed_sheets, price=price
+        ).model_copy(
+            update={
+                "survey": survey_totals(
+                    sheets=[sheet.survey for sheet in compared_sheets], price=survey_price
+                )
+            }
         ),
     )
 
@@ -400,6 +422,7 @@ def report_table_text(report: EvaluationReport) -> str:
     lines.append(_part_mapping_line(report.totals))
     lines.extend(_flag_lines(report.totals.flag_score))
     lines.extend(_mark_lines(report.totals.marks))
+    lines.extend(survey_lines(report.totals.survey))
     if report.totals.corrected_bar_count > 0:
         lines.append(f"Bars corrected automatically: {report.totals.corrected_bar_count}")
     lines.append("")
@@ -491,6 +514,7 @@ def _compared_sheet_report(
         part_mapping=_part_mapping_report(sheet.part_mapping),
         marks=_mark_reports(comparison.mark_counts()),
         flag_score=_flag_score_report(comparison.flag_score()),
+        survey=survey_report(sheet.survey),
     )
 
 

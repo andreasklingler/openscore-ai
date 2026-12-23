@@ -50,12 +50,14 @@ from app.evaluation.repeated_reads import (
     reads_summary_text,
 )
 from app.evaluation.sheet_evaluation import SheetEvaluator, SheetOutcome, SkippedSheet
+from app.evaluation.survey_evaluation import SurveyEvaluator
 from app.llm.client import LlmClient, ReasoningEffort
 from app.llm.providers.unconfigured_client import create_llm_client_or_stand_in
 from app.llm.reasoning_effort import reasoning_effort_from_setting
 from app.llm.transcription.marks_request import prompt_version_with_marks
 from app.llm.transcription.voiced_output_schema import VOICED_SCHEMA_VERSION
 from app.llm.transcription.voiced_request import VOICED_PROMPT_VERSION
+from app.services.sheet_survey import SheetSurveyService
 from app.services.sheet_transcription import SheetTranscriptionService
 from app.storage.database import (
     create_database_engine,
@@ -162,6 +164,12 @@ async def run_evaluation(
             client=dependencies.llm_client, session_factory=dependencies.session_factory
         ),
         settings=dependencies.settings,
+        survey_evaluator=SurveyEvaluator(
+            sheet_survey=SheetSurveyService(
+                client=dependencies.llm_client, session_factory=dependencies.session_factory
+            ),
+            settings=dependencies.settings,
+        ),
     )
     outcomes: list[SheetOutcome] = []
     for sheet in find_evaluation_sheets(evaluation_directory):
@@ -187,8 +195,14 @@ async def run_evaluation(
         temperature=settings.transcription_temperature,
         model_price=settings.llm_model_prices.get(settings.transcription_model),
         read_number=dependencies.read_number,
+        survey_model=settings.survey_model,
+        survey_reasoning_effort=settings.survey_reasoning_effort,
     )
-    report = evaluation_report_from_outcomes(run=run_info, outcomes=outcomes)
+    report = evaluation_report_from_outcomes(
+        run=run_info,
+        outcomes=outcomes,
+        survey_price=settings.llm_model_prices.get(settings.survey_model),
+    )
     report_path = _write_report(report=report, evaluation_directory=evaluation_directory)
     return EvaluationRunResult(report=report, report_path=report_path)
 
