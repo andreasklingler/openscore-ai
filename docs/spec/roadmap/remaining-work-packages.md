@@ -113,7 +113,7 @@ choir page). Andreas's long-term target is under 5 US cents per page
 
 | # | Package | Needs |
 |---|---|---|
-| 102 | **Several PDFs per job**: `SourceDocument`, source in provenance and ids, migration | none |
+| 102 | **Several PDFs per job**: `PartSheet`, source in provenance and ids, migration | none |
 | 125 | **Upload part sheets**: upload API and screen for further PDFs | 102 |
 | 103 | **Read a part sheet** with the existing pipeline | 102 |
 | 104 | **Match sheet to part**: a suggestion from instrument name, key, rests and first notes; the user confirms it | 103, 125 |

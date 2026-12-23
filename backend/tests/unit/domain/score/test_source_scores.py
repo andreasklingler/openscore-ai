@@ -1,5 +1,6 @@
 import pytest
 
+from app.domain.score.element_id import ElementId, element_id_in_part, event_id_on_voice_line
 from app.domain.score.score import element_ids_in_parts
 from app.domain.score.source_scores import score_as_source
 from app.domain.validation import InvalidDomainValueError
@@ -25,3 +26,17 @@ def test_provenance_names_the_source_and_keeps_the_page() -> None:
 def test_the_full_score_is_not_a_part_sheet() -> None:
     with pytest.raises(InvalidDomainValueError):
         score_as_source(score=score_with_every_field(), source_number=1)
+
+
+def test_a_part_sheet_measure_moves_to_another_part_of_the_sheet() -> None:
+    moved_id = element_id_in_part(element_id=ElementId("S2-P1-pg3-m5"), part_id=ElementId("S2-P2"))
+
+    assert moved_id == "S2-P2-pg3-m5"
+
+
+def test_a_part_sheet_event_moves_to_another_voice_line() -> None:
+    moved_id = event_id_on_voice_line(
+        event_id=ElementId("S2-P1-pg3-m5-v1-e4"), part_id=ElementId("S2-P2"), voice_number=2
+    )
+
+    assert moved_id == "S2-P2-pg3-m5-v2-e4"

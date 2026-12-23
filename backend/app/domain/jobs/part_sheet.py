@@ -19,14 +19,12 @@ from app.domain.jobs.job import (
     require_sha256_hex,
 )
 from app.domain.score.element_id import ElementId, require_valid_element_id
-from app.domain.score.provenance import MAIN_SOURCE_NUMBER
+from app.domain.score.provenance import FIRST_PART_SHEET_SOURCE_NUMBER
 from app.domain.validation import (
     InvalidDomainValueError,
     require_at_least,
     require_int_in_range,
 )
-
-FIRST_PART_SHEET_SOURCE_NUMBER = MAIN_SOURCE_NUMBER + 1
 
 
 class PartSheetState(StrEnum):

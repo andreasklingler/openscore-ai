@@ -7,6 +7,7 @@ from app.domain.jobs.job import JobId, JobNotFoundError, JobStateConflictError
 from app.domain.jobs.part_sheet import PartSheetNotFoundError, PartSheetState
 from app.domain.score.element_id import ElementId
 from app.domain.score.source_scores import score_as_source
+from app.domain.validation import InvalidDomainValueError
 from app.storage.job_deletion import JobDeletionRepository
 from app.storage.job_repository import JobRepository, NewJob
 from app.storage.part_sheet_repository import NewPartSheet, PartSheetKey, PartSheetRepository
@@ -85,6 +86,15 @@ def test_the_read_score_comes_back_as_it_was_saved(session: Session) -> None:
 
     assert part_sheet.state is PartSheetState.READ
     assert repository.get_read_score(key) == score
+
+
+def test_an_unmarked_score_is_not_stored_for_a_sheet(session: Session) -> None:
+    key = add_sheet(session=session, job_id=new_job_id(session))
+
+    with pytest.raises(InvalidDomainValueError):
+        PartSheetRepository(session=session).save_read_score(
+            key=key, score=score_with_every_field()
+        )
 
 
 def test_the_confirmed_part_is_kept(session: Session) -> None:

@@ -10,6 +10,7 @@ from app.domain.jobs.job import JobId, JobNotFoundError, require_sha256_hex
 from app.domain.jobs.part_sheet import PartSheet, PartSheetNotFoundError, PartSheetState
 from app.domain.score.element_id import ElementId
 from app.domain.score.score import Score
+from app.domain.validation import InvalidDomainValueError
 from app.storage.job_repository import Clock, utc_now
 from app.storage.stored_score import stored_score_from_json
 from app.storage.stored_score_conversion import score_from_stored_score, stored_score_from_score
@@ -112,8 +113,14 @@ class PartSheetRepository:
         return tuple(self._session.scalars(query))
 
     def save_read_score(self, *, key: PartSheetKey, score: Score) -> PartSheet:
-        """Store what was read from the sheet and move it to `read`."""
+        """Store what was read from the sheet and move it to `read`.
+
+        Raises:
+            InvalidDomainValueError: If the score is not marked as this source's, see
+                `app.domain.score.source_scores.score_as_source`.
+        """
         row = self._load_row(key)
+        _require_score_of_source(score=score, source_number=key.source_number)
         row.stored_score_json = stored_score_from_score(score).model_dump_json()
         row.state = PartSheetState.READ
         row.failure_reason = None
@@ -169,6 +176,16 @@ class PartSheetRepository:
             message = f"Job {key.job_id} has no part sheet {key.source_number}."
             raise PartSheetNotFoundError(message=message)
         return row
+
+
+def _require_score_of_source(*, score: Score, source_number: int) -> None:
+    """An unmarked score would share ids with the full score and nothing would notice."""
+    sources = {
+        measure.provenance.source_number for part in score.parts for measure in part.measures
+    }
+    if sources != {source_number}:
+        message = f"expected a score of source {source_number}, got {sorted(sources)}"
+        raise InvalidDomainValueError(message)
 
 
 def _part_sheet_from_row(row: PartSheetRow) -> PartSheet:

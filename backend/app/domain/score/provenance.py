@@ -18,7 +18,8 @@ from app.domain.validation import (
 FIRST_PAGE_NUMBER = 1
 FIRST_SYSTEM_NUMBER = 1
 MAIN_SOURCE_NUMBER = 1
-"""The source number of the job's own sheet, the full score. Part sheets count from 2."""
+"""The source number of the job's own sheet, the full score."""
+FIRST_PART_SHEET_SOURCE_NUMBER = MAIN_SOURCE_NUMBER + 1
 
 
 class ProvenanceOrigin(StrEnum):
