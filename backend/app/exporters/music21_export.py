@@ -51,6 +51,7 @@ from app.domain.score.views.effective_signatures import (
     effective_signatures,
     signatures_after_measure,
 )
+from app.domain.score.views.playback_order import playback_order, repeat_marks_of_parts
 from app.exporters.element_id_check import require_element_ids_written_once
 from app.exporters.instrument_sounds import INSTRUMENT_SOUNDS, InstrumentSound
 from app.exporters.midi_settings import MidiSettings
@@ -61,6 +62,7 @@ from app.exporters.music21_marks import (
     insert_directions,
     music21_clef_of,
 )
+from app.exporters.music21_repeats import add_repeats
 from app.exporters.music21_tuplets import MUSIC21_TYPE_BY_NOTE_VALUE, mark_tuplet_groups
 from app.exporters.part_staves import (
     directions_on_staff,
@@ -189,6 +191,8 @@ def midi_from_score(*, score: Score, settings: MidiSettings) -> bytes:
     A track of a part with an instrument plays with that instrument's sound, every other track
     with the configured one.
 
+    Repeats and endings are played out, in the same order in every track.
+
     Each track plays on its own MIDI channel, as far as there are enough channels.
 
     Args:
@@ -201,8 +205,9 @@ def midi_from_score(*, score: Score, settings: MidiSettings) -> bytes:
     music21_score = _music21_score_with_metadata(score)
     tempo_mark = music21_tempo.MetronomeMark(number=settings.tempo_in_quarter_notes_per_minute)
     music21_score.insert(0, tempo_mark)
+    measure_order = playback_order(repeat_marks_of_parts(score.parts))
     for part in score.parts:
-        for midi_track in midi_tracks_of_part(part):
+        for midi_track in midi_tracks_of_part(part, measure_order=measure_order):
             playback_part = _playback_part(midi_track=midi_track, settings=settings)
             music21_score.insert(0, playback_part)
     midi_file = music21ObjectToMidiFile(music21_score)
@@ -263,6 +268,7 @@ def _insert_notation_part(*, music21_score: music21_stream.Score, part: Part) ->
         music21_part = music21_stream.Part()
         music21_part.id = part.element_id
         _fill_notation_staff(music21_staff=music21_part, part=part, staff_number=staff_numbers[0])
+        add_repeats(music21_staff=music21_part, measures=part.measures)
         add_spanners(music21_staves=(music21_part,), spanners=part.spanners)
         music21_score.insert(0, music21_part)
         return
@@ -271,6 +277,7 @@ def _insert_notation_part(*, music21_score: music21_stream.Score, part: Part) ->
         music21_staff = music21_stream.PartStaff()
         music21_staff.id = f"{part.element_id}-staff{staff_number}"
         _fill_notation_staff(music21_staff=music21_staff, part=part, staff_number=staff_number)
+        add_repeats(music21_staff=music21_staff, measures=part.measures)
         music21_score.insert(0, music21_staff)
         music21_staves.append(music21_staff)
     add_spanners(music21_staves=music21_staves, spanners=part.spanners)
