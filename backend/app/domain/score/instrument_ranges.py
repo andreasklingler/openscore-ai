@@ -2,7 +2,8 @@
 
 The ranges are generous: they are only meant to catch a misread octave, clef or key of a
 transposing instrument. Instruments without an entry, such as keyboards, percussion and
-instruments of unknown kind, are not checked.
+instruments of unknown kind, are not checked. Nor is a part that may be written transposed
+while its transposition is not known.
 """
 
 from collections.abc import Mapping
@@ -11,6 +12,23 @@ from types import MappingProxyType
 from app.domain.score.instrument import Instrument
 from app.domain.score.pitch import Pitch, Step
 from app.domain.score.voice_type import VoiceRange
+from app.domain.validation import InvalidDomainValueError
+
+
+MAY_BE_WRITTEN_TRANSPOSED = frozenset(
+    {
+        Instrument.CLARINET,
+        Instrument.BASS_CLARINET,
+        Instrument.SAXOPHONE,
+        Instrument.HORN,
+        Instrument.TRUMPET,
+        Instrument.FLUGELHORN,
+        Instrument.TROMBONE,
+        Instrument.EUPHONIUM,
+        Instrument.TUBA,
+    }
+)
+"""Instruments whose written notes can lie far from what sounds, such as brass in treble clef."""
 
 
 def _range(*, lowest: str, highest: str) -> VoiceRange:
@@ -19,7 +37,11 @@ def _range(*, lowest: str, highest: str) -> VoiceRange:
 
 def _pitch(name: str) -> Pitch:
     """Read a pitch written as `Bb3`: letter, optional flat, octave."""
-    alteration = -1 if name[1] == "b" else 0
+    flat = name[1:-1]
+    if flat not in ("", "b"):
+        message = f"only natural and flat pitches can be read, got {name}"
+        raise InvalidDomainValueError(message)
+    alteration = -1 if flat else 0
     return Pitch(step=Step(name[0]), alteration=alteration, octave=int(name[-1]))
 
 

@@ -102,6 +102,8 @@ def transposing_part(*, key: int, instrument: Instrument = Instrument.CLARINET) 
         # Six sharps sound like the six flats of the singers.
         (-6, -4, Instrument.CLARINET),
         (6, -4, Instrument.CLARINET),
+        # Written 6 flats sound like 8, that is 4 sharps.
+        (4, -6, Instrument.CLARINET),
         # A trumpet part is often written without a key.
         (3, 0, Instrument.TRUMPET),
     ],

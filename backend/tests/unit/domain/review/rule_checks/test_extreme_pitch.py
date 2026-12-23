@@ -309,3 +309,23 @@ def test_a_playable_note_or_an_instrument_without_a_range_has_no_issue(
     score = _score_of_instrument(instrument=instrument, pitch=G_4)
 
     assert check_extreme_pitch(context_of(score)) == ()
+
+
+@pytest.mark.parametrize(
+    "instrument", [Instrument.HORN, Instrument.BASS_CLARINET, Instrument.EUPHONIUM]
+)
+def test_a_part_that_may_transpose_unnoticed_has_no_range_check(instrument: Instrument) -> None:
+    high_note = Pitch(step=Step.A, alteration=0, octave=5)
+    score = _score_of_instrument(instrument=instrument, pitch=high_note)
+
+    assert check_extreme_pitch(context_of(score)) == ()
+
+
+def test_note_above_the_range_of_a_transposing_instrument_is_reported() -> None:
+    horn_in_f = Transposition(diatonic_steps=-4, semitones=-7)
+    written = Pitch(step=Step.E, alteration=0, octave=6)
+    score = _score_of_instrument(instrument=Instrument.HORN, pitch=written, transposition=horn_in_f)
+
+    (issue,) = check_extreme_pitch(context_of(score))
+
+    assert "sounds as A5, which is above what a horn can play" in issue.message

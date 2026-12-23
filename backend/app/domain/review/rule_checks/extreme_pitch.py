@@ -15,7 +15,7 @@ from app.domain.review.rule_checks.check_context import CheckContext, PartViews
 from app.domain.review.rule_checks.descriptions import describe_pitch
 from app.domain.review.rule_checks.settings import RuleCheckSettings
 from app.domain.score.events import Note, notes_of_event
-from app.domain.score.instrument_ranges import INSTRUMENT_RANGES
+from app.domain.score.instrument_ranges import INSTRUMENT_RANGES, MAY_BE_WRITTEN_TRANSPOSED
 from app.domain.score.measure import FIRST_STAFF_NUMBER
 from app.domain.score.part_voice_types import voice_type_of_voice_line
 from app.domain.score.score import Part
@@ -203,10 +203,12 @@ def _instrument_range_findings(*, note: Note, part: Part) -> tuple[str, ...]:
 
     Returns:
         One finding when the sounding pitch lies outside the range; none otherwise, or for a
-        part without an instrument that has one.
+        part without an instrument that has one, or whose transposition may be unknown.
     """
     instrument = part.instrument
     if instrument is None:
+        return ()
+    if part.transposition is None and instrument in MAY_BE_WRITTEN_TRANSPOSED:
         return ()
     instrument_range = INSTRUMENT_RANGES.get(instrument)
     if instrument_range is None:

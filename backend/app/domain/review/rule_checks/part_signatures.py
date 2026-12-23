@@ -25,9 +25,7 @@ PART_SIGNATURES_CHECK_NAME = "part_signatures"
 TIME_FINDING_KEY = "time"
 KEY_FINDING_KEY = "key"
 
-INSTRUMENTS_WRITTEN_WITHOUT_A_KEY = frozenset(
-    {Instrument.HORN, Instrument.TRUMPET, Instrument.TIMPANI}
-)
+INSTRUMENTS_WRITTEN_WITHOUT_A_KEY = frozenset({Instrument.HORN, Instrument.TRUMPET})
 """Often written with no key signature at all, whatever key sounds."""
 
 _FIFTHS_IN_A_CIRCLE = 12
@@ -148,24 +146,31 @@ def _key_disagreements(parts: Sequence[PartViews]) -> list[_Disagreement]:
 def _sounding_keys(parts: Sequence[PartViews]) -> list[list[KeySignature | None]]:
     """The key each part sounds in at each measure; None where there is nothing to compare.
 
-    A key that is the same sound as that of the first part that does not transpose, such as
-    6 sharps for 6 flats, is taken as that one.
+    Keys that sound the same, such as 6 sharps and 6 flats, are taken as one: that of the
+    first part with a key, parts that do not transpose first.
     """
     keys_per_part = [
-        [_sounding_key(views=views, key=s.key_signature) for s in views.signatures_per_measure]
+        [
+            _sounding_key(views=views, key=signatures.key_signature)
+            for signatures in views.signatures_per_measure
+        ]
         for views in parts
     ]
-    untransposed_keys = [
+    keys_of_untransposed_parts_first = [
         keys
-        for views, keys in zip(parts, keys_per_part, strict=True)
-        if views.part.transposition is None
+        for _, keys in sorted(
+            zip(parts, keys_per_part, strict=True),
+            key=lambda entry: entry[0].part.transposition is not None,
+        )
     ]
-    if not untransposed_keys:
-        return keys_per_part
+    reference_keys = [
+        next((key for key in keys_at_measure if key is not None), None)
+        for keys_at_measure in zip(*keys_of_untransposed_parts_first, strict=True)
+    ]
     return [
         [
             _spelled_like(key=key, reference=reference)
-            for key, reference in zip(keys, untransposed_keys[0], strict=True)
+            for key, reference in zip(keys, reference_keys, strict=True)
         ]
         for keys in keys_per_part
     ]
