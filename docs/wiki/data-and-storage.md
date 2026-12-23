@@ -27,7 +27,7 @@ Also on the score: [`Pitch`](../../backend/app/domain/score/pitch.py),
 readings, origin and source (the full score or a part sheet). Score objects are immutable; a change makes a new one.
 
 The score can also hold marks: [`Articulation`](../../backend/app/domain/score/articulation.py)s
-on a note, [`Direction`](../../backend/app/domain/score/directions.py)s in a measure (dynamics,
+on a note, a fermata over a rest (which the AI reading does not fill yet), [`Direction`](../../backend/app/domain/score/directions.py)s in a measure (dynamics,
 words, rehearsal marks, clef changes) and a part's
 [`Spanner`](../../backend/app/domain/score/spanners.py)s (slurs, hairpins). The AI reading fills
 them only with `OPENSCORE_TRANSCRIPTION_READ_MARKS=true`, in a second call. The export writes them, and dynamics and hairpins set the MIDI loudness.

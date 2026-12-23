@@ -68,6 +68,7 @@ classDiagram
         element_id
         duration
         is_full_measure
+        has_fermata
         provenance
     }
     class Pitch {
@@ -223,9 +224,9 @@ optional and empty by default; nothing reads or exports them yet.
   `signatures_after_measure` gives the clef where a measure ends.
 - The extreme pitch check follows clef changes inside a measure; the voice clef
   check judges the clef at the start of each measure. The note head check still
-  judges a whole measure by its starting clef (to be closed in package 99). A
-  `Rest` has no fermata yet.
-- Replacing a note with another reading keeps its articulations.
+  judges a whole measure by its starting clef (to be closed in package 99).
+- Replacing a note with another reading keeps its articulations. A fermata also stays when
+  a note becomes a rest or a rest becomes a note.
 - Removing a note or rest drops the spanners and unpaired ends on it
   (`part_with_measures`). A bar correction keeps them, because the events as
   read still hold their ends; undoing it brings them back. Readers of
