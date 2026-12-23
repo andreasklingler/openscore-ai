@@ -125,7 +125,7 @@ title, because Verovio would let long texts overlap or leave the page.
   user has not decided on are drawn in orange. A decision, Keep included,
   removes the colour. The MusicXML and MIDI downloads are not marked.
 - The PDF shows what the score holds: title, composer, date, part names, notes
-  and rests, and the marks. There are no lyrics, because the score has none.
+  and rests, the marks, and the words under their notes.
   Letters the font lacks (e.g. Chinese or Japanese) print as empty boxes.
 - The two packages add about 100 MB to the backend image.
 

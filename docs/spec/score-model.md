@@ -5,7 +5,7 @@
 Our own typed model of a piece of music. It sits between the AI output and the
 export formats. v1 uses one part with one voice. The levels already allow
 several parts and voices, so a vocal score adds data, not a new structure.
-Lyrics, chords and other features are planned as additive extensions; see the
+Chords, lyrics and other features are additive extensions; see the
 [score model module](modules/score-model.md).
 
 ## Levels
@@ -43,6 +43,7 @@ classDiagram
         pitch
         duration
         tied_to_next
+        lyrics
         provenance
     }
     class Rest {
@@ -91,8 +92,8 @@ classDiagram
   is several parts with the same measure numbers.
 - **Immutable.** Applying a fix creates a new `Score`; nothing is changed in
   place.
-- **Planned extensions:** `Note.lyrics` for vocal parts, chords and slurs as
-  new fields or event types, staves per part for piano-like parts.
+- **Words.** `Note.lyrics` holds the syllable sung on a note, one per verse.
+- **Planned extensions:** staves per part for piano-like parts.
 
 ## Models and conversions per abstraction level
 

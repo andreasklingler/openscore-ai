@@ -10,6 +10,7 @@ from typing import assert_never
 from app.domain.score.articulation import Articulation
 from app.domain.score.duration import Duration
 from app.domain.score.element_id import ElementId, require_valid_element_id
+from app.domain.score.lyrics import Lyric
 from app.domain.score.pitch import Pitch
 from app.domain.score.provenance import AlternativeReading, Provenance, RestReading
 from app.domain.validation import require_at_least, require_one_value, require_unique
@@ -28,6 +29,7 @@ class Note:
         tied_to_next: Whether a tie leads to the next event of the same voice line, also across
             bar lines and page breaks.
         articulations: The marks on the note, each at most once.
+        lyrics: The syllables sung on the note, at most one per verse.
         provenance: Where the note was read and how sure the AI was.
     """
 
@@ -36,12 +38,15 @@ class Note:
     duration: Duration
     tied_to_next: bool = False
     articulations: tuple[Articulation, ...] = ()
+    lyrics: tuple[Lyric, ...] = ()
     provenance: Provenance
 
     def __post_init__(self) -> None:
-        """Check the element id format and that no mark is listed twice."""
+        """Check the element id format and that no mark or verse is listed twice."""
         require_valid_element_id(self.element_id)
         require_unique(field_name="articulations", values=self.articulations)
+        verse_numbers = [lyric.verse_number for lyric in self.lyrics]
+        require_unique(field_name="verse numbers of lyrics", values=verse_numbers)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

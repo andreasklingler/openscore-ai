@@ -159,8 +159,8 @@ def _marks_to_keep(old_element: Note | Rest) -> tuple[tuple[Articulation, ...], 
 def _element_from_reading(*, old_element: Note | Rest, reading: EventReading) -> Note | Rest:
     """Keep the old id, page and box; the user confirmed it, so confidence is 1."""
     confirmed_provenance = _confirmed_provenance(old_element.provenance)
-    # A reading holds no marks, so a note that stays a note keeps its own. A fermata can stand
-    # over a note or a rest, so it also stays when the one becomes the other.
+    # A reading holds no marks and no words, so a note that stays a note keeps its own. A
+    # fermata can stand over a note or a rest, so it also stays when the one becomes the other.
     articulations, has_fermata = _marks_to_keep(old_element)
     match reading:
         case NoteReading():
@@ -170,6 +170,7 @@ def _element_from_reading(*, old_element: Note | Rest, reading: EventReading) ->
                 duration=reading.duration,
                 tied_to_next=reading.tied_to_next,
                 articulations=articulations,
+                lyrics=old_element.lyrics if isinstance(old_element, Note) else (),
                 provenance=confirmed_provenance,
             )
         case RestReading():

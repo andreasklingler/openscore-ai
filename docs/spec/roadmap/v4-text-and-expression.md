@@ -2,8 +2,8 @@
 
 [Back to roadmap](README.md) · Previous: [v3 shared choir staves](v3-shared-staves.md) · Next: [v5 part sheets](v5-part-sheets.md)
 
-**Lyrics are postponed** (Andreas, 2026-12-22); see the
-[remaining work packages](remaining-work-packages.md#step-1-dynamics-slurs-and-other-marks).
+**Lyrics** were postponed and are built now (Andreas, 2026-12-23); see the
+[remaining work packages](remaining-work-packages.md#lyrics).
 
 ## Goal
 
@@ -16,7 +16,7 @@ rests moved to v1).
 
 | Feature | Model change (all additive) |
 |---|---|
-| Lyrics | `Note.lyrics`: a tuple of `Lyric(verse_number, text, syllabic, has_extender)`, `syllabic` a StrEnum (single, begin, middle, end) like MusicXML; a tuple because of verses (replaces the planned single `Note.lyric`) |
+| Lyrics | `Note.lyrics`: a tuple of `Lyric(verse_number, text, syllabic)` (extender lines are not kept yet), `syllabic` a StrEnum (single, begin, middle, end) like MusicXML; a tuple because of verses (replaces the planned single `Note.lyric`) |
 | One lyric line for two staves or two voices | the layout says which parts a lyric line belongs to; each part gets its own copy |
 | Articulations (accent, staccato, tenuto, marcato, fermata, breath mark) | `Note.articulations`, a tuple of a StrEnum |
 | Dynamics (p, mf, f, sf, fp), expression words ("Marcato") and clef changes inside a measure | `Measure.directions`, each placed by offset and staff number (already planned) |
@@ -31,7 +31,7 @@ rests moved to v1).
 - A new output schema version adds these fields. Each new field is a separate,
   measurable addition, so if one makes reading worse (a longer answer can
   lower note accuracy), it can be read in its own pass instead.
-- **Lyrics pass (proposal).** Lyrics are read in a separate call per system
+- **Lyrics pass (proposal).** Lyrics are read in a separate call per page
   with the notes already known, so the AI only places syllables. If
   hand-written German text is hard to read ([A7](assumptions.md)), the user
   pastes the text once and we only align it.
