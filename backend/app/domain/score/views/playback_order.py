@@ -4,6 +4,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from app.domain.score.jumps import (
+    AL_CODA_INSTRUCTIONS,
+    AL_FINE_INSTRUCTIONS,
     DAL_SEGNO_INSTRUCTIONS,
     NO_JUMP_MARKS,
     JumpInstruction,
@@ -39,13 +41,19 @@ def jump_marks_of_parts(parts: Sequence[Part]) -> tuple[JumpMarks, ...]:
 
 @dataclass(kw_only=True)
 class _Playback:
-    """Where the playing is: the measure, the current repeat and whether D.C. or D.S. was taken."""
+    """Where the playing is: the measure, the current repeat and the D.C. or D.S. taken.
+
+    Attributes:
+        active_instruction: The D.C. or D.S. taken last, None before the first.
+        taken_jumps: The measures whose instruction was taken; each is taken once.
+    """
 
     index: int = 0
     repeat_start_index: int = 0
     pass_number: int = FIRST_ENDING_NUMBER
     in_ending: bool = False
-    has_jumped: bool = False
+    active_instruction: JumpInstruction | None = None
+    taken_jumps: frozenset[int] = frozenset()
 
 
 def playback_order(
@@ -56,10 +64,11 @@ def playback_order(
     A repeat goes back to its start sign, or to the end of the repeat before. A plain repeat is
     played twice. With endings, the music is repeated once for every ending number.
 
-    A D.C. or D.S. is taken once, after the repeats of its measure. From then on repeats are not
-    taken again, endings that lead back are left out, "To Coda" goes to the coda and "Fine"
-    ends the piece. A D.S. without a segno and a coda that does not lie ahead are ignored, so
-    that no marking can loop.
+    Each D.C. or D.S. is taken once, after the repeats of its measure; one in an ending that
+    leads back is never reached. A D.S. goes to the segno before it. After a jump repeats are
+    not taken again, endings that lead back are left out, "To Coda" goes to the coda (not after
+    "al Fine") and "Fine" ends the piece (not after "al Coda"). A D.S. without a segno and a
+    coda that does not lie ahead are ignored, so that no marking can loop.
 
     Args:
         repeat_marks: The repeat marks of each measure, in written order.
@@ -70,14 +79,15 @@ def playback_order(
     playback = _Playback()
     order: list[int] = []
     while playback.index < len(repeat_marks):
-        if playback.has_jumped:
+        if playback.active_instruction is not None:
             if playback.index in returning_endings:
                 playback.index += 1
                 continue
             order.append(playback.index)
-            if jumps[playback.index].ends_at_fine:
+            if _ends_the_piece(playback=playback, marks=jumps[playback.index]):
                 break
-            _go_on_after_jump(playback=playback, jumps=jumps)
+            if not _take_jump(playback=playback, jumps=jumps):
+                _go_on_after_jump(playback=playback, jumps=jumps)
             continue
         marks = repeat_marks[playback.index]
         if _leaves_the_endings(playback=playback, marks=marks):
@@ -95,7 +105,10 @@ def playback_order(
 
 
 def _returning_ending_indexes(repeat_marks: Sequence[RepeatMarks]) -> frozenset[int]:
-    """The measures of endings that end with a repeat sign, so are not played after a jump."""
+    """The measures of endings that lead back to another ending, so are not played after a jump.
+
+    A lone ending with a repeat sign, likely a misread, is played, so that no music is lost.
+    """
     returning: set[int] = set()
     bracket: list[int] = []
     for index, marks in enumerate(repeat_marks):
@@ -105,7 +118,8 @@ def _returning_ending_indexes(repeat_marks: Sequence[RepeatMarks]) -> frozenset[
         if bracket and repeat_marks[bracket[-1]].ending_numbers != marks.ending_numbers:
             bracket = []
         bracket.append(index)
-        if marks.ends_repeat:
+        next_marks = repeat_marks[index + 1] if index + 1 < len(repeat_marks) else None
+        if marks.ends_repeat and next_marks is not None and next_marks.ending_numbers:
             returning.update(bracket)
     return frozenset(returning)
 
@@ -116,24 +130,46 @@ def _move_on_or_jump(
     """Take the repeat if one is due, otherwise the D.C. or D.S. of the measure."""
     index = playback.index
     _move_on(playback=playback, marks=marks)
+    if playback.index > index:
+        playback.index = index
+        if not _take_jump(playback=playback, jumps=jumps):
+            playback.index = index + 1
+
+
+def _take_jump(*, playback: _Playback, jumps: Sequence[JumpMarks]) -> bool:
+    """Go where the D.C. or D.S. of the current measure says, unless it was taken before."""
+    index = playback.index
     instruction = jumps[index].jump
-    if playback.index <= index or instruction is None:
-        return
-    target = _jump_target(instruction=instruction, jumps=jumps[: index + 1])
-    if target is not None:
-        playback.index = target
-        playback.has_jumped = True
+    if instruction is None or index in playback.taken_jumps:
+        return False
+    target = jump_target(instruction=instruction, jumps=jumps[: index + 1])
+    if target is None:
+        return False
+    playback.index = target
+    playback.active_instruction = instruction
+    playback.taken_jumps = playback.taken_jumps | {index}
+    return True
 
 
-def _jump_target(*, instruction: JumpInstruction, jumps: Sequence[JumpMarks]) -> int | None:
-    """Where the instruction goes back to; None for a D.S. without a segno before it."""
+def jump_target(*, instruction: JumpInstruction, jumps: Sequence[JumpMarks]) -> int | None:
+    """Where an instruction goes back to; None for a D.S. without a segno before it.
+
+    Args:
+        instruction: The D.C. or D.S.
+        jumps: The jump marks up to and including the measure of the instruction.
+    """
     if instruction not in DAL_SEGNO_INSTRUCTIONS:
         return 0
-    return next((index for index, marks in enumerate(jumps) if marks.has_segno), None)
+    return next((index for index in reversed(range(len(jumps))) if jumps[index].has_segno), None)
+
+
+def _ends_the_piece(*, playback: _Playback, marks: JumpMarks) -> bool:
+    return marks.ends_at_fine and playback.active_instruction not in AL_CODA_INSTRUCTIONS
 
 
 def _go_on_after_jump(*, playback: _Playback, jumps: Sequence[JumpMarks]) -> None:
-    if jumps[playback.index].leaves_for_coda:
+    leaves = jumps[playback.index].leaves_for_coda
+    if leaves and playback.active_instruction not in AL_FINE_INSTRUCTIONS:
         coda_index = next(
             (index for index in range(playback.index + 1, len(jumps)) if jumps[index].starts_coda),
             None,

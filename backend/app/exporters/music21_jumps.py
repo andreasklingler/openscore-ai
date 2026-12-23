@@ -10,7 +10,7 @@ from music21 import expressions as music21_expressions
 from music21 import repeat as music21_repeat
 from music21 import stream as music21_stream
 
-from app.domain.score.jumps import JumpInstruction
+from app.domain.score.jumps import JumpInstruction, JumpMarks
 from app.domain.score.measure import Measure
 
 
@@ -30,21 +30,24 @@ def add_jumps(*, music21_staff: music21_stream.Part, measures: Sequence[Measure]
             music21_measure.insert(0, music21_repeat.Segno())
         if marks.starts_coda:
             music21_measure.insert(0, music21_repeat.Coda())
-        texts = [
-            text
-            for is_written, text in (
-                (marks.leaves_for_coda, "To Coda"),
-                (marks.ends_at_fine, "Fine"),
-                (marks.jump is not None, "" if marks.jump is None else _text_of(marks.jump)),
-            )
-            if is_written
-        ]
         end_offset = music21_measure.highestTime
-        for text in texts:
+        for text in _end_texts(marks):
             words = music21_expressions.TextExpression(text)
             # As for tempo words in `music21_marks.py`: music21 types the attribute as `None`.
             words.placement = "above"  # pyright: ignore[reportAttributeAccessIssue]
             music21_measure.insert(end_offset, words)
+
+
+def _end_texts(marks: JumpMarks) -> list[str]:
+    """The words above the end of a measure."""
+    texts: list[str] = []
+    if marks.leaves_for_coda:
+        texts.append("To Coda")
+    if marks.ends_at_fine:
+        texts.append("Fine")
+    if marks.jump is not None:
+        texts.append(_text_of(marks.jump))
+    return texts
 
 
 def _text_of(instruction: JumpInstruction) -> str:

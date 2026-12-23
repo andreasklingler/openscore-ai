@@ -17,6 +17,11 @@ from tests.sample_scores import score_with_a_short_middle_measure
         (JumpMarks(), JumpMarks(jump=JumpInstruction.DA_CAPO), 0),
         (JumpMarks(), JumpMarks(jump=JumpInstruction.DAL_SEGNO), 1),
         (JumpMarks(has_segno=True), JumpMarks(jump=JumpInstruction.DAL_SEGNO), 0),
+        (
+            JumpMarks(ends_at_fine=True),
+            JumpMarks(has_segno=True, jump=JumpInstruction.DAL_SEGNO_AL_FINE),
+            1,
+        ),
         (JumpMarks(), JumpMarks(jump=JumpInstruction.DA_CAPO_AL_FINE), 1),
         (JumpMarks(leaves_for_coda=True), JumpMarks(jump=JumpInstruction.DA_CAPO_AL_CODA), 2),
         (JumpMarks(leaves_for_coda=True), JumpMarks(starts_coda=True), 0),

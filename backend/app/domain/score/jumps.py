@@ -25,6 +25,16 @@ DAL_SEGNO_INSTRUCTIONS = frozenset(
 )
 """They go back to the segno; the others go back to the beginning."""
 
+AL_CODA_INSTRUCTIONS = frozenset(
+    {JumpInstruction.DA_CAPO_AL_CODA, JumpInstruction.DAL_SEGNO_AL_CODA}
+)
+"""They end in the coda, so a "Fine" does not stop them."""
+
+AL_FINE_INSTRUCTIONS = frozenset(
+    {JumpInstruction.DA_CAPO_AL_FINE, JumpInstruction.DAL_SEGNO_AL_FINE}
+)
+"""They end at "Fine", so a "To Coda" does not lead them away."""
+
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class JumpMarks:

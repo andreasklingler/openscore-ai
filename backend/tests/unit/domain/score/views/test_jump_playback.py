@@ -28,6 +28,16 @@ def jump(instruction: JumpInstruction) -> JumpMarks:
             [PLAIN, TO_CODA, jump(JumpInstruction.DA_CAPO_AL_CODA), CODA],
             (0, 1, 2, 0, 1, 3),
         ),
+        # Every instruction is taken once.
+        (
+            [PLAIN, jump(JumpInstruction.DA_CAPO), PLAIN, jump(JumpInstruction.DA_CAPO)],
+            (0, 1, 0, 1, 2, 3, 0, 1, 2, 3),
+        ),
+        # A D.S. goes back to the segno nearest before it.
+        ([SEGNO, SEGNO, jump(JumpInstruction.DAL_SEGNO)], (0, 1, 2, 1, 2)),
+        # A stray "To Coda" does not lead "al Fine" away, nor does "Fine" stop "al Coda".
+        ([TO_CODA, FINE, jump(JumpInstruction.DA_CAPO_AL_FINE), CODA], (0, 1, 2, 0, 1)),
+        ([FINE, TO_CODA, jump(JumpInstruction.DA_CAPO_AL_CODA), CODA], (0, 1, 2, 0, 1, 3)),
         # Without its segno the D.S. is ignored.
         ([PLAIN, jump(JumpInstruction.DAL_SEGNO)], (0, 1)),
         # A coda behind the "To Coda" is ignored, so nothing loops.
@@ -58,3 +68,10 @@ def test_after_the_jump_only_the_last_ending_is_played() -> None:
     jumps = [PLAIN, PLAIN, PLAIN, jump(JumpInstruction.DA_CAPO)]
 
     assert playback_order(repeats, jump_marks=jumps) == (0, 1, 0, 2, 3, 0, 2, 3)
+
+
+def test_a_lone_ending_with_a_repeat_sign_is_still_played_after_the_jump() -> None:
+    repeats = [NO_REPEAT, RepeatMarks(ending_numbers=(1,), ends_repeat=True), NO_REPEAT]
+    jumps = [PLAIN, PLAIN, jump(JumpInstruction.DA_CAPO)]
+
+    assert playback_order(repeats, jump_marks=jumps)[-3:] == (0, 1, 2)

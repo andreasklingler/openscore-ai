@@ -9,18 +9,11 @@ from app.domain.review.issue_id import issue_id_for_element
 from app.domain.review.issues import IssueLevel, ReviewIssue
 from app.domain.review.rule_checks.check_context import CheckContext
 from app.domain.score.directions import MEASURE_START
-from app.domain.score.jumps import DAL_SEGNO_INSTRUCTIONS, JumpInstruction, JumpMarks
+from app.domain.score.jumps import AL_CODA_INSTRUCTIONS, AL_FINE_INSTRUCTIONS, JumpMarks
 from app.domain.score.score_position import ScorePosition
-from app.domain.score.views.playback_order import jump_marks_of_parts
+from app.domain.score.views.playback_order import jump_marks_of_parts, jump_target
 
 JUMP_TARGETS_CHECK_NAME = "jump_targets"
-
-_AL_CODA_INSTRUCTIONS = frozenset(
-    {JumpInstruction.DA_CAPO_AL_CODA, JumpInstruction.DAL_SEGNO_AL_CODA}
-)
-_AL_FINE_INSTRUCTIONS = frozenset(
-    {JumpInstruction.DA_CAPO_AL_FINE, JumpInstruction.DAL_SEGNO_AL_FINE}
-)
 
 
 def check_jump_targets(context: CheckContext) -> tuple[ReviewIssue, ...]:
@@ -63,12 +56,16 @@ def _missing_sign_messages(*, jumps: Sequence[JumpMarks], measure_index: int) ->
         messages.append('"To Coda" has no coda after it.')
     if marks.jump is None:
         return messages
-    if marks.jump in DAL_SEGNO_INSTRUCTIONS and not any(
-        earlier.has_segno for earlier in jumps[: measure_index + 1]
-    ):
+    target = jump_target(instruction=marks.jump, jumps=jumps[: measure_index + 1])
+    if target is None:
         messages.append("D.S. has no segno before it.")
-    if marks.jump in _AL_CODA_INSTRUCTIONS and not any(other.starts_coda for other in jumps):
-        messages.append("The instruction names a coda, but none is marked.")
-    if marks.jump in _AL_FINE_INSTRUCTIONS and not any(other.ends_at_fine for other in jumps):
-        messages.append('The instruction names "Fine", but none is marked.')
+        return messages
+    played_again = jumps[target:]
+    if marks.jump in AL_CODA_INSTRUCTIONS and not (
+        any(other.starts_coda for other in jumps)
+        and any(other.leaves_for_coda for other in played_again)
+    ):
+        messages.append('The instruction names a coda, but no "To Coda" and coda lead there.')
+    if marks.jump in AL_FINE_INSTRUCTIONS and not any(other.ends_at_fine for other in played_again):
+        messages.append('The instruction names "Fine", but none is marked where it plays.')
     return messages

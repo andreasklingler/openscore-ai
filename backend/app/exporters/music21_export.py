@@ -294,7 +294,9 @@ def _insert_notation_part(*, music21_score: music21_stream.Score, part: Part) ->
         # Before the repeats, as above.
         add_closing_bar_lines(music21_staff=music21_staff, measures=part.measures)
         add_repeats(music21_staff=music21_staff, measures=part.measures)
-        add_jumps(music21_staff=music21_staff, measures=part.measures)
+        # Jump signs are printed once, above the top staff.
+        if staff_number == staff_numbers[0]:
+            add_jumps(music21_staff=music21_staff, measures=part.measures)
         music21_score.insert(0, music21_staff)
         music21_staves.append(music21_staff)
     add_spanners(music21_staves=music21_staves, spanners=part.spanners)
