@@ -176,6 +176,7 @@ Rule checks: deterministic checks that find doubtful places in a score.
 | [measure_duration.py](../../backend/app/domain/review/rule_checks/measure_duration.py) | Check: the notes and rests of each voice must fill the measure exactly. |
 | [missing_start_signatures.py](../../backend/app/domain/review/rule_checks/missing_start_signatures.py) | Check: the first measure of each part must print a time signature and a clef. |
 | [part_signatures.py](../../backend/app/domain/review/rule_checks/part_signatures.py) | Check: all parts must be in the same time signature, and all sung parts in the same key. |
+| [note_alignment.py](../../backend/app/domain/review/rule_checks/note_alignment.py) | Flag notes that sound together but are not printed under each other (off unless set). |
 | [rehearsal_order.py](../../backend/app/domain/review/rule_checks/rehearsal_order.py) | Check: rehearsal marks count upwards, such as A, B, C or 1, 2, 3. |
 | [page_break_signatures.py](../../backend/app/domain/review/rule_checks/page_break_signatures.py) | Check: a page must not start in a different key or clef than the previous page ended in. |
 | [rule_check_layer.py](../../backend/app/domain/review/rule_checks/rule_check_layer.py) | The review layer that runs every rule check on a score. |
@@ -198,7 +199,9 @@ The score model: our own typed model of a piece of music, from `Score` down to `
 | [element_provenance.py](../../backend/app/domain/score/element_provenance.py) | Find where an element of a score was read, by its element id. |
 | [events.py](../../backend/app/domain/score/events.py) | The events of a voice: notes, rests and chords. |
 | [instrument.py](../../backend/app/domain/score/instrument.py) | The instruments a staff or a part can be written for. |
+| [instrument_ranges.py](../../backend/app/domain/score/instrument_ranges.py) | The sounding pitches each instrument can usually play. |
 | [instrument_names.py](../../backend/app/domain/score/instrument_names.py) | Recognise an instrument from the name printed at a staff, in English or German. |
+| [instrument_transposition.py](../../backend/app/domain/score/instrument_transposition.py) | Which transposition an instrument has in the key the sheet names, such as "Horn in F". |
 | [measure.py](../../backend/app/domain/score/measure.py) | Measures and the voices inside them. |
 | [part_voice_types.py](../../backend/app/domain/score/part_voice_types.py) | Who sings the voice lines of a part, as far as it is known. |
 | [pitch.py](../../backend/app/domain/score/pitch.py) | Pitch as step, alteration and octave, like MusicXML, so the spelling survives. |
@@ -210,6 +213,7 @@ The score model: our own typed model of a piece of music, from `Score` down to `
 | [source_scores.py](../../backend/app/domain/score/source_scores.py) | Mark a score as read from a part sheet, so it never gets mixed up with the full score. |
 | [spanners.py](../../backend/app/domain/score/spanners.py) | Marks that reach from one element to another: slurs and hairpins. |
 | [staff_position.py](../../backend/app/domain/score/staff_position.py) | Where a pitch sits on a five-line staff, and how many ledger lines it needs. |
+| [transposition.py](../../backend/app/domain/score/transposition.py) | Transposing instruments: how far what is played lies from what is written. |
 | [voice_type.py](../../backend/app/domain/score/voice_type.py) | Choir voice types, recognised from a part's name, and the usual sounding range of each. |
 
 ## [app/domain/score/views](../../backend/app/domain/score/views)
@@ -261,7 +265,7 @@ Exporters: turn a `Score` into files.
 | [part_staves.py](../../backend/app/exporters/part_staves.py) | The staves of a part: how many a file needs, and which voices each one holds. |
 | [pdf_export.py](../../backend/app/exporters/pdf_export.py) | PDF export: a MusicXML score engraved on A4 pages. |
 | [signatures_for_export.py](../../backend/app/exporters/signatures_for_export.py) | The signatures an exported measure is written with, filling in defaults where none is printed. |
-| [sounding_notes.py](../../backend/app/exporters/sounding_notes.py) | The notes of a part as they sound: pitch, start and length in time, ties joined. |
+| [sounding_notes.py](../../backend/app/exporters/sounding_notes.py) | The notes of a part as they sound: concert pitch, start and length in time, ties joined. |
 | [tie_marks.py](../../backend/app/exporters/tie_marks.py) | Where each tie starts and stops, as files write ties. |
 | [title_credits.py](../../backend/app/exporters/title_credits.py) | The texts printed above the music on the first page: title, composer and date. |
 
@@ -326,11 +330,11 @@ The transcription stage: one page image in, validated AI output for that page ou
 | Module | What it does |
 |---|---|
 | [marked_page_conversion.py](../../backend/app/llm/transcription/marked_page_conversion.py) | Turn the AI output with marks into a page. |
-| [marked_output_schema.py](../../backend/app/llm/transcription/marked_output_schema.py) | A page of notes with its marks: schema version 5, put together from two AI answers. |
+| [marked_output_schema.py](../../backend/app/llm/transcription/marked_output_schema.py) | A page of notes with its marks: schema version 6, put together from two AI answers. |
 | [measure_column_layout.py](../../backend/app/llm/transcription/measure_column_layout.py) | Lay out the staves of one page in measure columns: the part every output schema shares. |
 | [marks_merge.py](../../backend/app/llm/transcription/marks_merge.py) | Put the marks of the second call on the notes of the first. |
 | [marks_output_schema.py](../../backend/app/llm/transcription/marks_output_schema.py) | What the AI returns when it adds the marks to read notes. |
-| [marks_request.py](../../backend/app/llm/transcription/marks_request.py) | Build the marks call: prompt marks/v1 and the list of notes. |
+| [marks_request.py](../../backend/app/llm/transcription/marks_request.py) | Build the marks call: prompt marks/v2 and the list of notes. |
 | [marks_stage.py](../../backend/app/llm/transcription/marks_stage.py) | The marks call of one page, with retries and the token budget. |
 | [marks_stored_results.py](../../backend/app/llm/transcription/marks_stored_results.py) | Store marks answers and find them again. |
 | [output_schema.py](../../backend/app/llm/transcription/output_schema.py) | What the AI returns for one measure: its signatures, clef, notes and rests. |
@@ -343,6 +347,7 @@ The transcription stage: one page image in, validated AI output for that page ou
 | [staff_output_schema.py](../../backend/app/llm/transcription/staff_output_schema.py) | The parts of the page schema about staves: where each stands and what is printed with it. |
 | [stage.py](../../backend/app/llm/transcription/stage.py) | The transcription stage: read one page image with the AI, with retries and a token budget. |
 | [stored_results.py](../../backend/app/llm/transcription/stored_results.py) | Conversions between the stage's `StoredTranscription` and the stored `TranscriptionRecord`. |
+| [tuplet_conversion.py](../../backend/app/llm/transcription/tuplet_conversion.py) | Put the tuplets the AI read on the durations of a voice. |
 | [voiced_output_schema.py](../../backend/app/llm/transcription/voiced_output_schema.py) | What the AI returns for one page with up to two voices per staff and chords: schema version 4. |
 | [voiced_page_conversion.py](../../backend/app/llm/transcription/voiced_page_conversion.py) | Turn the validated AI output with voices and chords (schema 4) into a `MultiStaffPage`. |
 | [voiced_request.py](../../backend/app/llm/transcription/voiced_request.py) | Build the AI call that reads a page with two voices per staff: prompt v4 and schema 4. |

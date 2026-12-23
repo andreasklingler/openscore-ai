@@ -437,6 +437,12 @@ export interface components {
          */
         Instrument: "piccolo" | "flute" | "recorder" | "oboe" | "english_horn" | "clarinet" | "bass_clarinet" | "bassoon" | "contrabassoon" | "saxophone" | "horn" | "trumpet" | "flugelhorn" | "trombone" | "euphonium" | "tuba" | "timpani" | "percussion" | "harp" | "guitar" | "piano" | "harpsichord" | "organ" | "harmonium" | "celesta" | "accordion" | "violin" | "viola" | "cello" | "double_bass" | "other";
         /**
+         * InstrumentKey
+         * @description The key an instrument is in: the note that sounds when it reads a C.
+         * @enum {string}
+         */
+        InstrumentKey: "c" | "d" | "e_flat" | "e" | "f" | "g" | "a" | "b_flat";
+        /**
          * IssueLevel
          * @description What an issue is about: a page, one element (note, rest), a measure, a part or the score.
          * @enum {string}
@@ -588,6 +594,7 @@ export interface components {
          */
         PerformerChoiceRequest: {
             instrument?: components["schemas"]["Instrument"] | null;
+            instrument_key?: components["schemas"]["InstrumentKey"] | null;
             /** Name */
             name: string;
             voice_type?: components["schemas"]["VoiceType"] | null;
@@ -741,6 +748,7 @@ export interface components {
          */
         SurveyPerformerResponse: {
             instrument: components["schemas"]["Instrument"] | null;
+            instrument_key?: components["schemas"]["InstrumentKey"] | null;
             performer_kind: components["schemas"]["PerformerKind"];
             voice_type: components["schemas"]["VoiceType"] | null;
         };

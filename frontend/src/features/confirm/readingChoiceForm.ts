@@ -1,10 +1,16 @@
 import type {
+  InstrumentKey,
   LyricsLanguage,
   ReadingChoiceRequest,
   SurveyResponse,
   SurveyStaffResponse,
 } from '../../api/readingChoice.ts'
-import { INSTRUMENT_LABELS, type PerformerKind, VOICE_LABELS } from './performerKinds.ts'
+import {
+  INSTRUMENT_LABELS,
+  KEYS_OF_INSTRUMENT,
+  type PerformerKind,
+  VOICE_LABELS,
+} from './performerKinds.ts'
 
 /** A staff holds one performer, or two that share it. */
 export const MAXIMUM_PERFORMERS = 2
@@ -12,6 +18,8 @@ export const MAXIMUM_PERFORMERS = 2
 export type PerformerFields = {
   name: string
   performerKind: PerformerKind
+  /** The key of a transposing instrument, as the sheet names it. */
+  instrumentKey?: InstrumentKey | null
   /** The numbered name the form gave; a name the user typed differs from it. */
   numberedName?: string
 }
@@ -37,8 +45,9 @@ export type ChoiceForm = {
 
 type SurveyPerformer = SurveyStaffResponse['performers'][number]
 
-/** One player reads several staves of these, and is listed once also where the survey says twice. */
-const GRAND_STAFF_INSTRUMENTS = new Set<string>([
+/** One player plays everything on their staff, also where the survey lists the instrument twice. */
+const SINGLE_PLAYER_INSTRUMENTS = new Set<string>([
+  'guitar',
   'piano',
   'harpsichord',
   'organ',
@@ -53,7 +62,7 @@ function withoutRepeatedPlayer(performers: SurveyPerformer[]): SurveyPerformer[]
   const isOnePlayer =
     upper?.instrument != null &&
     upper.instrument === lower?.instrument &&
-    GRAND_STAFF_INSTRUMENTS.has(upper.instrument)
+    SINGLE_PLAYER_INSTRUMENTS.has(upper.instrument)
   return isOnePlayer ? [upper] : performers
 }
 
@@ -99,18 +108,31 @@ export function performerWithKind({ performer, performerKind }: KindChange): Per
   return { name: takesDefault ? defaultName : performer.name, performerKind }
 }
 
+/** The surveyed key, if the screen offers it for this instrument: what is sent is what shows. */
+function offeredKey({ instrument, instrument_key }: SurveyPerformer): InstrumentKey | null {
+  const keys = instrument === null ? undefined : KEYS_OF_INSTRUMENT[instrument]
+  return keys?.find((key) => key === instrument_key) ?? null
+}
+
+/** Two players of one instrument, such as two horns, start as one part. */
+function areOneInstrument([upper, lower]: SurveyPerformer[]): boolean {
+  const instrument = upper?.instrument
+  return instrument != null && instrument !== 'other' && instrument === lower?.instrument
+}
+
 function staffFieldsOfSurvey(staff: SurveyStaffResponse): StaffFields {
-  const performers = withoutRepeatedPlayer(staff.performers).map((performer) => {
+  const surveyedPerformers = withoutRepeatedPlayer(staff.performers)
+  const performers = surveyedPerformers.map((performer) => {
     const performerKind = performerKindOfSurvey(performer)
     const printedName = staff.printed_label?.slice(0, MAXIMUM_NAME_LENGTH)
     const name = defaultNameOfKind(performerKind) ?? printedName ?? `Part ${staff.staff_number}`
-    return { name, performerKind }
+    return { name, performerKind, instrumentKey: offeredKey(performer) }
   })
   return {
     staffNumber: staff.staff_number,
     printedLabel: staff.printed_label,
     performers,
-    isJoined: false,
+    isJoined: areOneInstrument(surveyedPerformers),
     isSkipped: false,
     isJoinedToStaffAbove: staff.is_joined_to_staff_above,
   }
@@ -222,12 +244,13 @@ export function formProblem(form: ChoiceForm): string | null {
   return hasBlankName ? 'Every part needs a name.' : null
 }
 
-function performerRequest({ name, performerKind }: PerformerFields) {
+function performerRequest({ name, performerKind, instrumentKey }: PerformerFields) {
   return {
     // A skipped staff is left out, so its name only has to be there.
     name: name.trim() === '' ? 'Skipped' : name,
     voice_type: performerKind.kind === 'voice' ? performerKind.voiceType : null,
     instrument: performerKind.kind === 'instrument' ? performerKind.instrument : null,
+    instrument_key: performerKind.kind === 'instrument' ? (instrumentKey ?? null) : null,
   }
 }
 

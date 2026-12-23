@@ -20,8 +20,9 @@ from app.domain.parts.first_system import (
 )
 from app.domain.parts.part_assignment import PartAssignment, SurveyNotice
 from app.domain.parts.staff_layout_choice import StaffChoice, StaffLayoutChoice, StaffSharing
-from app.domain.score.instrument import Instrument
-from app.domain.score.instrument_names import instrument_from_label
+from app.domain.score.instrument import GRAND_STAFF_INSTRUMENTS, Instrument
+from app.domain.score.instrument_names import instrument_from_label, instrument_key_of_performer
+from app.domain.score.instrument_transposition import transposition_of_instrument
 from app.domain.score.score import Score
 from app.domain.score.voice_type import VoiceLineType
 from app.domain.sheet.pages import PageMetadata
@@ -39,21 +40,6 @@ SINGLE_PLAYER_INSTRUMENTS = frozenset(
         Instrument.ACCORDION,
         Instrument.HARP,
         Instrument.GUITAR,
-    }
-)
-
-
-# One player reads several staves of these, so braced staves of one of them are one part.
-# Other braced pairs, such as Violin I and II, are separate players.
-GRAND_STAFF_INSTRUMENTS = frozenset(
-    {
-        Instrument.PIANO,
-        Instrument.HARPSICHORD,
-        Instrument.ORGAN,
-        Instrument.HARMONIUM,
-        Instrument.CELESTA,
-        Instrument.ACCORDION,
-        Instrument.HARP,
     }
 )
 
@@ -78,11 +64,12 @@ class SheetDescription:
 
 
 def description_from_survey(*, survey: SheetSurvey) -> SheetDescription:
-    """Split every staff the survey names two performers for into two parts.
+    """Split every staff the survey names two singers for into two parts.
 
-    A piano or another single player's instrument listed twice does not split its staff: a
-    chosen split would also keep the staff out of its keyboard part. Other staves are left
-    to the reading. Staff numbers the sheet's first system lacks are ignored by part assignment.
+    Two players of one instrument, such as two horns, stay one part. A piano or another single
+    player's instrument listed twice does not split its staff either: a chosen split would
+    also keep the staff out of its keyboard part. Other staves are left to the reading. Staff
+    numbers the sheet's first system lacks are ignored by part assignment.
     """
     joined_staff_numbers = staff_numbers_joined_to_staff_above(survey=survey)
     group_numbers = _group_numbers(
@@ -93,7 +80,7 @@ def description_from_survey(*, survey: SheetSurvey) -> SheetDescription:
         staves=tuple(
             StaffChoice(
                 staff_number=staff.staff_number,
-                sharing=StaffSharing.SPLIT if _is_shared_by_two(staff) else None,
+                sharing=_surveyed_sharing(staff),
                 keyboard_group=group_numbers.get(staff.staff_number),
             )
             for staff in survey.staves
@@ -104,7 +91,8 @@ def description_from_survey(*, survey: SheetSurvey) -> SheetDescription:
         layout_choice=layout_choice,
         performers_by_staff_number={
             staff.staff_number: tuple(
-                _surveyed_performer(performer) for performer in staff.performers
+                _surveyed_performer(performer=performer, printed_label=staff.printed_label)
+                for performer in staff.performers
             )
             for staff in survey.staves
         },
@@ -253,8 +241,21 @@ def _is_one_player_or_alone(staff: SurveyStaff) -> bool:
     )
 
 
+def _surveyed_sharing(staff: SurveyStaff) -> StaffSharing | None:
+    """How the survey's performers share the staff, None where they make no shared staff."""
+    if not _is_shared_by_two(staff):
+        return None
+    instruments = [performer.instrument for performer in staff.performers]
+    return StaffSharing.JOINT if _is_one_instrument(instruments) else StaffSharing.SPLIT
+
+
+def _is_one_instrument(instruments: Sequence[Instrument | None]) -> bool:
+    """Whether all the performers play the same instrument, one that is in the list."""
+    return len(set(instruments)) == 1 and instruments[0] not in (None, Instrument.OTHER)
+
+
 def _is_shared_by_two(staff: SurveyStaff) -> bool:
-    """Whether two performers who make two parts share the staff."""
+    """Whether two performers share the staff, other than one player listed twice."""
     if len(staff.performers) != PERFORMERS_ON_A_SHARED_STAFF:
         return False
     instruments = [performer.instrument for performer in staff.performers]
@@ -274,7 +275,9 @@ def _sharing_of(staff: ReadingStaffChoice) -> StaffSharing:
     return staff.sharing or StaffSharing.SPLIT
 
 
-def _surveyed_performer(performer: SurveyPerformer) -> PerformerChoice | None:
+def _surveyed_performer(
+    *, performer: SurveyPerformer, printed_label: str | None
+) -> PerformerChoice | None:
     """`Soprano` or `Piano`; None when the survey does not say who it is."""
     if performer.voice_type is not None:
         name = performer.voice_type.value.capitalize()
@@ -283,7 +286,12 @@ def _surveyed_performer(performer: SurveyPerformer) -> PerformerChoice | None:
     else:
         return None
     return PerformerChoice(
-        name=name, voice_type=performer.voice_type, instrument=performer.instrument
+        name=name,
+        voice_type=performer.voice_type,
+        instrument=performer.instrument,
+        instrument_key=instrument_key_of_performer(
+            performer.instrument, printed_label=printed_label
+        ),
     )
 
 
@@ -294,18 +302,44 @@ def _described_part(
     named = [performer for performer in performers if performer is not None]
     if not named or len(named) != len(performers):
         return part
-    if not is_confirmed and _is_one_player([performer.instrument for performer in named]):
+    # A guess lists two horns as two performers of one name; the part is named once.
+    if not is_confirmed and _is_one_instrument([performer.instrument for performer in named]):
         named = named[:1]
     name = "/".join(performer.name for performer in named)
     if len(named) > 1:
-        return replace(part, name=name, instrument=None, voice_line_types=_voice_line_types(named))
+        return _joint_part(part=part, name=name, performers=named)
     (performer,) = named
+    transposition = transposition_of_instrument(performer.instrument, key=performer.instrument_key)
+    # A guess without a key leaves the one the reading found on the staff's label.
+    if transposition is None and not is_confirmed and performer.instrument is part.instrument:
+        transposition = part.transposition
     return replace(
         part,
         name=name,
         voice_type=performer.voice_type,
         instrument=performer.instrument,
+        transposition=transposition,
         voice_line_types=(),
+    )
+
+
+def _joint_part(
+    *, part: PartIdentity, name: str, performers: Sequence[PerformerChoice]
+) -> PartIdentity:
+    """Make a part that two performers share.
+
+    Two of one instrument in one key, such as two horns in F, keep both; otherwise the part
+    has neither and sounds as written.
+    """
+    shared = {(performer.instrument, performer.instrument_key) for performer in performers}
+    instrument, key = next(iter(shared)) if len(shared) == 1 else (None, None)
+    return replace(
+        part,
+        name=name,
+        voice_type=None,
+        instrument=instrument,
+        transposition=transposition_of_instrument(instrument, key=key),
+        voice_line_types=_voice_line_types(performers),
     )
 
 

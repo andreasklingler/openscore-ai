@@ -166,6 +166,21 @@
         "title": "Instrument",
         "type": "string"
       },
+      "InstrumentKey": {
+        "description": "The key an instrument is in: the note that sounds when it reads a C.",
+        "enum": [
+          "c",
+          "d",
+          "e_flat",
+          "e",
+          "f",
+          "g",
+          "a",
+          "b_flat"
+        ],
+        "title": "InstrumentKey",
+        "type": "string"
+      },
       "IssueLevel": {
         "description": "What an issue is about: a page, one element (note, rest), a measure, a part or the score.",
         "enum": [
@@ -538,6 +553,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/Instrument"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "instrument_key": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InstrumentKey"
               },
               {
                 "type": "null"
@@ -1039,6 +1064,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/Instrument"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "instrument_key": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InstrumentKey"
               },
               {
                 "type": "null"

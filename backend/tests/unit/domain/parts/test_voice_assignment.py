@@ -10,6 +10,7 @@ from app.domain.parts.staff_readings import StaffReading
 from app.domain.parts.voice_assignment import part_assignment_from_mapping
 from app.domain.score.element_id import ElementId
 from app.domain.score.instrument import Instrument
+from app.domain.score.transposition import Transposition
 from app.domain.score.voice_type import VoiceLineType, VoiceType
 from app.domain.sheet.layout import BraceGroup
 from app.domain.validation import InvalidDomainValueError
@@ -229,3 +230,43 @@ def test_assigned_voice_numbers_start_at_one(
             read_voice_number=read_voice_number,
             voice_number_in_part=voice_number_in_part,
         )
+
+
+@pytest.mark.parametrize(
+    ("label", "transposition"),
+    [
+        ("Trompete in B", Transposition(diatonic_steps=-1, semitones=-2)),
+        ("Horn in F", Transposition(diatonic_steps=-4, semitones=-7)),
+        ("Kontrabass", Transposition(diatonic_steps=-7, semitones=-12)),
+        ("Trompete", None),
+        ("Violine", None),
+    ],
+)
+def test_the_key_on_the_label_gives_the_part_its_transposition(
+    label: str, transposition: Transposition | None
+) -> None:
+    assignment = _assignment([_Staff(label=label)])
+
+    assert [part.transposition for part in assignment.parts] == [transposition]
+
+
+@pytest.mark.parametrize(
+    ("label", "expected_names"),
+    [("Hörner 1.2 in F", ["Hörner 1.2 in F"]), ("Chor", ["Chor 1", "Chor 2"])],
+)
+def test_two_voices_on_an_instrument_staff_stay_one_part(
+    label: str, expected_names: list[str]
+) -> None:
+    assignment = _assignment([_Staff(label=label, two_voices=4)])
+
+    assert _names(assignment) == expected_names
+
+
+@pytest.mark.parametrize("sharing", [None, StaffSharing.JOINT])
+def test_braced_horn_pairs_stay_two_parts(sharing: StaffSharing | None) -> None:
+    horns = [_Staff(label=label, two_voices=4, braced=(1, 2)) for label in ("Horn 1.2", "Horn 3.4")]
+    choice = StaffLayoutChoice(
+        staves=tuple(StaffChoice(staff_number=number, sharing=sharing) for number in (1, 2))
+    )
+
+    assert _names(_assignment(horns, choice=choice)) == ["Horn 1.2", "Horn 3.4"]

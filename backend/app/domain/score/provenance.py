@@ -89,7 +89,7 @@ class NoteReading:
     """Another way to read an event: as this note.
 
     Attributes:
-        pitch: The sounding pitch of this reading.
+        pitch: The written pitch of this reading.
         duration: The written duration of this reading.
         tied_to_next: Whether this reading has a tie to the next event of its voice line.
     """

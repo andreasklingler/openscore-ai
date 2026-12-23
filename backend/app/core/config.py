@@ -209,6 +209,9 @@ class AppSettings(BaseSettings):
     )
     # Notes needing more ledger lines than this are reported; instruments may use twice as many.
     review_max_ledger_lines: int = Field(default=DEFAULT_REVIEW_MAX_LEDGER_LINES, ge=0)
+    # Flag notes that sound together but are printed further apart than this share of the
+    # page width, e.g. 0.02. Empty switches the check off, until the AI's boxes are measured.
+    review_alignment_tolerance: float | None = Field(default=None, gt=0, le=1)
     # Measure each note head on the page image and flag notes whose head sits elsewhere.
     review_note_head_check_enabled: bool = DEFAULT_REVIEW_NOTE_HEAD_CHECK_ENABLED
     # A head this many staff positions (lines and spaces) from its pitch's position is unclear.
@@ -227,6 +230,7 @@ class AppSettings(BaseSettings):
         "survey_temperature",
         "survey_reasoning_effort",
         "evaluation_directory",
+        "review_alignment_tolerance",
         mode="before",
     )
     @classmethod

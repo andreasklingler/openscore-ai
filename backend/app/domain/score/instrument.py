@@ -42,3 +42,18 @@ class Instrument(StrEnum):
     DOUBLE_BASS = "double_bass"
     OTHER = "other"
     """An instrument that is recognised as one but is not in this list."""
+
+
+# One player reads several staves of these, so braced staves of one of them are one part.
+# Other braced pairs, such as Violin I and II, are separate players.
+GRAND_STAFF_INSTRUMENTS = frozenset(
+    {
+        Instrument.PIANO,
+        Instrument.HARPSICHORD,
+        Instrument.ORGAN,
+        Instrument.HARMONIUM,
+        Instrument.CELESTA,
+        Instrument.ACCORDION,
+        Instrument.HARP,
+    }
+)

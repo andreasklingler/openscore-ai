@@ -1,9 +1,10 @@
-"""Check: notes far above or below the staff, or outside their voice's range, are probably misread.
+"""Check: notes far off the staff, or outside their voice's or instrument's range, are suspicious.
 
 Handwritten music rarely needs many ledger lines, while a misread octave or clef easily puts a
 note far off the staff. In a choir part, a note outside its voice's usual range is just as
 suspicious, even on the staff. The voice is the voice line's type in a shared part, else the
-part's voice type, or else the one its name stands for (`Soprano`, `Alt`, `T.`).
+part's voice type, or else the one its name stands for (`Soprano`, `Alt`, `T.`). An instrument
+part's notes are compared with the instrument's range by the pitch that sounds.
 """
 
 from dataclasses import dataclass
@@ -14,6 +15,7 @@ from app.domain.review.rule_checks.check_context import CheckContext, PartViews
 from app.domain.review.rule_checks.descriptions import describe_pitch
 from app.domain.review.rule_checks.settings import RuleCheckSettings
 from app.domain.score.events import Note, notes_of_event
+from app.domain.score.instrument_ranges import INSTRUMENT_RANGES, MAY_BE_WRITTEN_TRANSPOSED
 from app.domain.score.measure import FIRST_STAFF_NUMBER
 from app.domain.score.part_voice_types import voice_type_of_voice_line
 from app.domain.score.score import Part
@@ -23,6 +25,7 @@ from app.domain.score.staff_position import (
     ledger_lines_outside_staff,
     staff_position,
 )
+from app.domain.score.transposition import concert_pitch
 from app.domain.score.views.clef_in_force import measure_clefs
 from app.domain.score.views.timed_events import TimedEvent
 from app.domain.score.voice_type import (
@@ -100,6 +103,7 @@ def check_extreme_pitch(context: CheckContext) -> tuple[ReviewIssue, ...]:
                 *_voice_range_findings(
                     note=note_on_staff.note, usual_voice_range=usual_voice_range
                 ),
+                *_instrument_range_findings(note=note_on_staff.note, part=part_views.part),
             )
             if findings:
                 issue = _out_of_range_issue(note_on_staff=note_on_staff, findings=findings)
@@ -192,6 +196,38 @@ def _voice_range_findings(
         return ()
     range_text = f"{describe_pitch(voice_range.lowest)} to {describe_pitch(voice_range.highest)}"
     return (f"is {direction} the usual {usual_voice_range.voice_type} range ({range_text})",)
+
+
+def _instrument_range_findings(*, note: Note, part: Part) -> tuple[str, ...]:
+    """Describe where a note leaves what its part's instrument can play.
+
+    Returns:
+        One finding when the sounding pitch lies outside the range; none otherwise, or for a
+        part without an instrument that has one, or whose transposition may be unknown.
+    """
+    instrument = part.instrument
+    if instrument is None:
+        return ()
+    if part.transposition is None and instrument in MAY_BE_WRITTEN_TRANSPOSED:
+        return ()
+    instrument_range = INSTRUMENT_RANGES.get(instrument)
+    if instrument_range is None:
+        return ()
+    sounding = concert_pitch(note.pitch, transposition=part.transposition)
+    if instrument_range.is_below(sounding):
+        direction = "below"
+    elif instrument_range.is_above(sounding):
+        direction = "above"
+    else:
+        return ()
+    name = instrument.value.replace("_", " ")
+    range_text = (
+        f"{describe_pitch(instrument_range.lowest)} to {describe_pitch(instrument_range.highest)}"
+    )
+    finding = f"is {direction} what a {name} can play ({range_text})"
+    if part.transposition is not None:
+        finding = f"sounds as {describe_pitch(sounding)}, which {finding}"
+    return (finding,)
 
 
 def _out_of_range_issue(*, note_on_staff: _NoteOnStaff, findings: tuple[str, ...]) -> ReviewIssue:

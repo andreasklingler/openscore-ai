@@ -26,9 +26,10 @@ class Step(StrEnum):
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Pitch:
-    """A sounding pitch: key signature and earlier accidentals in the measure already applied.
+    """A written pitch: key signature and earlier accidentals in the measure already applied.
 
-    F sharp and G flat are different pitches here, even though they sound the same.
+    F sharp and G flat are different pitches here, even though they sound the same. On a part
+    of a transposing instrument it is not what sounds: see `concert_pitch`.
 
     Attributes:
         step: The letter name.
@@ -64,7 +65,7 @@ def semitones_above_c0(pitch: Pitch) -> int:
     """Count the semitones from C0 up to a pitch, so pitches can be compared by height.
 
     Args:
-        pitch: The sounding pitch.
+        pitch: The written pitch.
 
     Returns:
         Semitones above C0; Cb4 counts as B3 and B#3 as C4.

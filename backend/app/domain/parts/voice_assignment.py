@@ -1,7 +1,8 @@
 """Decide which parts the score lines become, and which voice of each staff goes where.
 
 A shared staff becomes two parts, or one joint part when the user chooses that. Braced staves
-become one instrument part when a label names the instrument. Part ids follow the score order.
+become one instrument part when a label names an instrument that a single player reads on
+several staves. Part ids follow the score order.
 See part assignment in docs/spec/modules/layout.md. Pure domain code without I/O.
 """
 
@@ -20,10 +21,12 @@ from app.domain.parts.part_labels import LabelSinger
 from app.domain.parts.staff_layout_choice import StaffChoice, StaffLayoutChoice, StaffSharing
 from app.domain.parts.staff_mapping import ScoreLine, StaffMapping
 from app.domain.score.element_id import ElementId, element_id_from_text
-from app.domain.score.instrument import Instrument
-from app.domain.score.instrument_names import instrument_from_label
+from app.domain.score.instrument import GRAND_STAFF_INSTRUMENTS, Instrument
+from app.domain.score.instrument_names import instrument_from_label, instrument_key_from_label
+from app.domain.score.instrument_transposition import transposition_of_instrument
 from app.domain.score.measure import FIRST_VOICE_NUMBER
 from app.domain.score.signatures import FIRST_STAFF_NUMBER
+from app.domain.score.transposition import Transposition
 from app.domain.score.voice_type import VoiceLineType
 from app.domain.sheet.layout import BraceGroup
 
@@ -74,6 +77,7 @@ class _PartPlan:
         name: The part name.
         voices: The voices read on the part's staves that go to the part.
         instrument: The instrument, if a label names one.
+        printed_label: The label of the part's staves, which may name the instrument's key.
         voice_line_types: The singers of a joint part.
     """
 
@@ -81,6 +85,7 @@ class _PartPlan:
     name: str
     voices: tuple[_VoiceOnStaff, ...]
     instrument: Instrument | None = None
+    printed_label: str | None = None
     voice_line_types: tuple[VoiceLineType, ...] = ()
 
 
@@ -170,7 +175,8 @@ def _keyboard_groups(lines: Sequence[_LineWithChoice]) -> list[_KeyboardGroup]:
         # staff as one part is no such choice: a piano's staves are each one singer's.
         is_free = not any(i in taken_indexes or _is_taken_by_choice(lines[i]) for i in indexes)
         instrument = _instrument_of_lines([lines[index] for index in indexes])
-        if is_free and instrument is not None:
+        # Braced staves of other instruments, such as two pairs of horns, are separate players.
+        if is_free and instrument in GRAND_STAFF_INSTRUMENTS:
             groups.append(_KeyboardGroup(line_indexes=indexes, instrument=instrument))
             taken_indexes.update(indexes)
     return groups
@@ -245,6 +251,7 @@ def _keyboard_plan(
         name=labels[0] if labels else _fallback_name(number),
         voices=tuple(voices),
         instrument=group.instrument,
+        printed_label=labels[0] if labels else None,
     )
 
 
@@ -266,7 +273,8 @@ def _sharing_of(line: _LineWithChoice) -> StaffSharing | None:
     """Return how a line is shared, None for a line of one singer.
 
     The user's choice wins. Else a staff is shared when its label names two singers, or when
-    most of its measures with notes hold two voices; the parts are then split.
+    most of its measures with notes hold two voices; the parts are then split. Two players of
+    an instrument, such as `Hörner 1.2`, stay one part.
     """
     if line.choice is not None and line.choice.sharing is not None:
         return line.choice.sharing
@@ -274,7 +282,9 @@ def _sharing_of(line: _LineWithChoice) -> StaffSharing | None:
         return StaffSharing.SPLIT
     with_notes = sum(staff.measures_with_notes_count for staff in line.line.staves)
     with_two_voices = sum(staff.two_voice_measure_count for staff in line.line.staves)
-    return StaffSharing.SPLIT if with_two_voices * 2 > with_notes else None
+    if with_two_voices * 2 <= with_notes:
+        return None
+    return StaffSharing.SPLIT if _instrument_of_line(line.line) is None else StaffSharing.JOINT
 
 
 def _singers_of(line: ScoreLine) -> tuple[LabelSinger, ...]:
@@ -306,6 +316,7 @@ def _plain_plan(*, line: ScoreLine, number: int) -> _PartPlan:
         name=label or _fallback_name(number),
         voices=_voices_of_line(line=line, part_number=number, routes=routes),
         instrument=_instrument_of_line(line),
+        printed_label=label,
     )
 
 
@@ -325,6 +336,7 @@ def _joint_plan(*, line: ScoreLine, number: int) -> _PartPlan:
         name=name,
         voices=_voices_of_line(line=line, part_number=number, routes=routes),
         instrument=None if voice_line_types else _instrument_of_line(line),
+        printed_label=_printed_label(line),
         voice_line_types=voice_line_types,
     )
 
@@ -350,6 +362,7 @@ def _split_plans(*, line: ScoreLine, number: int) -> list[_PartPlan]:
             name=name,
             voices=_voices_of_line(line=line, part_number=part_number, routes=(route,)),
             instrument=_instrument_of_line(line),
+            printed_label=label,
         )
         plans.append(plan)
     return plans
@@ -394,6 +407,7 @@ def _assignment_from_plans(
                 element_id=_part_id(plan.number),
                 name=plan.name,
                 instrument=plan.instrument,
+                transposition=_transposition_of_plan(plan),
                 voice_line_types=plan.voice_line_types,
             )
             for plan in plans
@@ -405,6 +419,12 @@ def _assignment_from_plans(
         skipped_positions=skipped_positions,
         guessed_positions=guessed_positions,
     )
+
+
+def _transposition_of_plan(plan: _PartPlan) -> Transposition | None:
+    label = plan.printed_label
+    key = None if label is None else instrument_key_from_label(label)
+    return transposition_of_instrument(plan.instrument, key=key)
 
 
 def _reading_order(position: StaffPosition) -> tuple[int, int, int]:

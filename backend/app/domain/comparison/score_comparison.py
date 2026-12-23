@@ -61,10 +61,10 @@ class ComparedEvent:
 
     Attributes:
         kind: Note, rest or chord.
-        pitch: The sounding pitch of a note; `None` for a rest or chord.
+        pitch: The written pitch of a note; `None` for a rest or chord.
         length: How long the event lasts, as a fraction of a whole note. A full-measure rest
             lasts the measure's length.
-        chord_pitches: The set of sounding pitches of a chord; empty for a note or rest.
+        chord_pitches: The set of written pitches of a chord; empty for a note or rest.
         flagged_by: The parts of the review that flag the event; not compared.
     """
 
