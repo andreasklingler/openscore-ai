@@ -9,6 +9,7 @@ scans.
 import io
 import math
 import threading
+from dataclasses import replace
 
 import pypdfium2
 from PIL import Image
@@ -83,6 +84,16 @@ def page_images_from_pdf(*, pdf_bytes: bytes, settings: AppSettings) -> list[Pag
                 page_image = _page_image_from_rendered_page(
                     page_number=page_index + FIRST_PAGE_NUMBER, rendered_page=rendered_page
                 )
+                if render_dpi > settings.page_render_dpi:
+                    usual_page = _render_page_in_grayscale(
+                        document=document,
+                        page_index=page_index,
+                        render_scale=settings.page_render_dpi / POINTS_PER_INCH,
+                    )
+                    page_image = replace(
+                        page_image,
+                        usual_size_png_bytes=_png_bytes_of(crop_white_margins(usual_page)),
+                    )
                 page_images.append(page_image)
         finally:
             document.close()

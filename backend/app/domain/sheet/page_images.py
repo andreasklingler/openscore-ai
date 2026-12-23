@@ -21,12 +21,15 @@ class PageImage:
         png_bytes: The image, PNG encoded.
         width_pixels: Width of the image.
         height_pixels: Height of the image.
+        usual_size_png_bytes: The same page at the usual resolution, where `png_bytes` is
+            larger. Layout finding is tuned to that size; it is not stored.
     """
 
     page_number: int
     png_bytes: bytes
     width_pixels: int
     height_pixels: int
+    usual_size_png_bytes: bytes | None = None
 
     def __post_init__(self) -> None:
         """Check the page number, the image size and that there is an image at all."""

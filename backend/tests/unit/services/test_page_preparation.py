@@ -145,6 +145,13 @@ def test_full_size_images_follow_the_resolution_of_the_scan(
     (page_image,) = page_images_from_pdf(pdf_bytes=pdf_bytes, settings=settings)
 
     assert page_image.width_pixels == pytest.approx(rendered_width, abs=2)
+    usual_png_bytes = page_image.usual_size_png_bytes or page_image.png_bytes
+    usual_settings = AppSettings(page_render_dpi=SAMPLE_PDF_DPI)
+    (usual_image,) = page_images_from_pdf(pdf_bytes=pdf_bytes, settings=usual_settings)
+    if full_size and scan_dpi > SAMPLE_PDF_DPI:
+        assert usual_png_bytes == usual_image.png_bytes
+    else:
+        assert page_image.usual_size_png_bytes is None
 
 
 def test_a_scan_placed_a_quarter_turn_round_keeps_its_resolution() -> None:

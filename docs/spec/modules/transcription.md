@@ -262,7 +262,8 @@ Two switches make low and high notes read better. Both are off in the code and o
 - `OPENSCORE_TRANSCRIPTION_FULL_SIZE_IMAGES` renders a scanned page at the scan's own
   resolution (at most 400 DPI and 6000 pixels a side, never below
   `OPENSCORE_PAGE_RENDER_DPI`) and sends the image of the notes call with detail `original`,
-  so the provider does not shrink it. The model must accept that detail.
+  so the provider does not shrink it. The model must accept that detail. Layout finding
+  runs on a second rendering at the usual resolution, which it is tuned to.
 
 Both are part of the recorded prompt version, so a new reading does not reuse stored readings
 made without them; a page retry of an existing job still finds them. A page retry of a job
