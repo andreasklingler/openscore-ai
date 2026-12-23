@@ -159,3 +159,42 @@ def test_an_octave_is_a_usual_leap() -> None:
     part = _part("P1", ("C4", HALF), ("C5", HALF))
 
     assert _suspects(part, kind=HarmonyFindingKind.UNUSUAL_LEAP) == []
+
+
+def test_a_chord_in_a_doubled_part_does_not_decide_by_its_note_order() -> None:
+    upper = _part("P1", ("C5", QUARTER), ("D5", QUARTER), ("E5", QUARTER), ("F5", QUARTER))
+    lower = _part("P2", ("C4", QUARTER), ("D4", QUARTER), ("E4", QUARTER), ("F4", QUARTER))
+
+    assert _suspects(upper, lower, kind=HarmonyFindingKind.DOUBLING_DIFFERS) == []
+
+
+def test_parts_that_differ_twice_are_not_taken_as_doubled() -> None:
+    upper = _part("P1", ("C5", QUARTER), ("D5", QUARTER), ("E5", QUARTER), ("F5", QUARTER))
+    lower = _part("P2", ("C4", QUARTER), ("E4", QUARTER), ("F4", QUARTER), ("F4", QUARTER))
+
+    assert _suspects(upper, lower, kind=HarmonyFindingKind.DOUBLING_DIFFERS) == []
+
+
+def test_a_suspension_tied_before_it_steps_down_is_not_reported() -> None:
+    suspension = _part("P1", ("F4", QUARTER), ("F4", QUARTER), ("E4", HALF))
+    moving = _part("P2", ("A3", QUARTER), ("G3", QUARTER), ("G3", HALF))
+    bass = _part("P3", ("D3", QUARTER), ("C3", QUARTER), ("C3", HALF))
+
+    assert "P1-m1-e2" not in _suspects(suspension, moving, bass)
+
+
+def test_a_leap_is_not_counted_across_a_bar_without_the_voice() -> None:
+    part = _part("P1", ("C4", WHOLE))
+    first = part.measures[0]
+    other_voice = replace(first.voices[0], voice_number=2)
+    empty_middle = replace(
+        first,
+        element_id=element_id_from_text("P1-m2"),
+        index=1,
+        voices=(replace(other_voice, events=()),),
+    )
+    high_note = _part("P9", ("B5", WHOLE)).measures[0].voices[0]
+    last = replace(first, element_id=element_id_from_text("P1-m3"), index=2, voices=(high_note,))
+    gapped = replace(part, measures=(first, empty_middle, last))
+
+    assert _suspects(gapped, kind=HarmonyFindingKind.UNUSUAL_LEAP) == []

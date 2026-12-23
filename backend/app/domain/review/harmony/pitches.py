@@ -11,7 +11,7 @@ def pitch_class(pitch: Pitch) -> int:
     return semitones_above_c0(pitch) % PITCH_CLASSES_PER_OCTAVE
 
 
-def is_step(first: Pitch, second: Pitch) -> bool:
+def is_step(*, first: Pitch, second: Pitch) -> bool:
     """Whether the two pitches are neighbouring letter names."""
     return abs(_letter_position(first) - _letter_position(second)) == 1
 

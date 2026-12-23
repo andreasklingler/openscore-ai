@@ -2,11 +2,10 @@
 
 from dataclasses import dataclass
 from fractions import Fraction
-from itertools import pairwise
 
 from app.domain.score.element_id import ElementId
 from app.domain.score.events import notes_of_event
-from app.domain.score.instrument import Instrument
+from app.domain.score.instrument_transposition import INSTRUMENTS_THAT_TRANSPOSE_BY_KEY
 from app.domain.score.pitch import Pitch
 from app.domain.score.score import Part, Score
 from app.domain.score.score_position import MEASURE_START
@@ -14,18 +13,6 @@ from app.domain.score.signatures import KeySignature
 from app.domain.score.transposition import concert_pitch, fifths_shift
 from app.domain.score.views.effective_signatures import effective_signatures
 from app.domain.score.views.timed_events import TimedEvent, timed_events
-
-INSTRUMENTS_THAT_MAY_TRANSPOSE = frozenset(
-    {
-        Instrument.BASS_CLARINET,
-        Instrument.CLARINET,
-        Instrument.FLUGELHORN,
-        Instrument.HORN,
-        Instrument.SAXOPHONE,
-        Instrument.TRUMPET,
-    }
-)
-"""Without a known transposition, what these sound like is unknown."""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True, order=True)
@@ -76,14 +63,17 @@ def sounding_notes(score: Score) -> tuple[SoundingNote, ...]:
 
 
 def _sound_is_unknown(part: Part) -> bool:
-    return part.transposition is None and part.instrument in INSTRUMENTS_THAT_MAY_TRANSPOSE
+    return part.transposition is None and part.instrument in INSTRUMENTS_THAT_TRANSPOSE_BY_KEY
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class _LineEvent:
-    """One event of a voice line, its sounding key and whether its bar adds up."""
+    """One event of a voice line, its sounding key and whether its bar adds up.
 
-    timed_event: TimedEvent
+    `None` as the event marks a bar the voice line is missing from.
+    """
+
+    timed_event: TimedEvent | None
     key_fifths: int | None
     is_placed_reliably: bool
 
@@ -93,7 +83,13 @@ def _notes_of_part(part: Part) -> list[SoundingNote]:
     notes: list[SoundingNote] = []
     for voice_line in timed_events(part):
         line_events: list[_LineEvent] = []
+        previous_measure_index: int | None = None
         for voice in voice_line.measures:
+            if previous_measure_index not in (None, voice.measure_index - 1):
+                line_events.append(
+                    _LineEvent(timed_event=None, key_fifths=None, is_placed_reliably=False)
+                )
+            previous_measure_index = voice.measure_index
             signatures = signatures_per_measure[voice.measure_index]
             time_signature = signatures.time_signature
             key_fifths = _sounding_key_fifths(part=part, key_signature=signatures.key_signature)
@@ -120,14 +116,11 @@ def _notes_of_line(
     *, part: Part, line: VoiceLineId, line_events: list[_LineEvent]
 ) -> list[SoundingNote]:
     pitches_per_event = [_concert_pitches(part=part, line_event=event) for event in line_events]
-    previous_pitches = [(), *pitches_per_event]
-    next_pitches = [pitches for _, pitches in pairwise([*pitches_per_event, ()])]
-    next_pitches.append(())
     notes: list[SoundingNote] = []
     for index, line_event in enumerate(line_events):
-        if not line_event.is_placed_reliably:
-            continue
         timed_event = line_event.timed_event
+        if timed_event is None or not line_event.is_placed_reliably:
+            continue
         start = timed_event.position.offset
         for note, pitch in zip(
             notes_of_event(timed_event.event), pitches_per_event[index], strict=True
@@ -141,18 +134,37 @@ def _notes_of_line(
                     start=start,
                     end=start + timed_event.length,
                     pitch=pitch,
-                    previous_pitch=_only_pitch(previous_pitches[index]),
-                    next_pitch=_only_pitch(next_pitches[index]),
+                    previous_pitch=_pitch_before(pitches_per_event, index=index),
+                    next_pitch=_pitch_after(pitches_per_event, index=index, pitch=pitch),
                 )
             )
     return notes
 
 
 def _concert_pitches(*, part: Part, line_event: _LineEvent) -> tuple[Pitch, ...]:
+    if line_event.timed_event is None:
+        return ()
     return tuple(
         concert_pitch(note.pitch, transposition=part.transposition)
         for note in notes_of_event(line_event.timed_event.event)
     )
+
+
+def _pitch_before(pitches_per_event: list[tuple[Pitch, ...]], *, index: int) -> Pitch | None:
+    if index == 0:
+        return None
+    return _only_pitch(pitches_per_event[index - 1])
+
+
+def _pitch_after(
+    pitches_per_event: list[tuple[Pitch, ...]], *, index: int, pitch: Pitch
+) -> Pitch | None:
+    """The next pitch that differs: the same pitch again, as after a tie, is no move yet."""
+    for later_pitches in pitches_per_event[index + 1 :]:
+        later_pitch = _only_pitch(later_pitches)
+        if later_pitch != pitch:
+            return later_pitch
+    return None
 
 
 def _only_pitch(pitches: tuple[Pitch, ...]) -> Pitch | None:

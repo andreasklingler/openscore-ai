@@ -17,9 +17,7 @@ def find_doubling_differences(notes: list[SoundingNote]) -> list[HarmonyFinding]
 
     Both notes are reported, because which part was misread is not known.
     """
-    lines: defaultdict[VoiceLineId, dict[Fraction, SoundingNote]] = defaultdict(dict)
-    for note in notes:
-        lines[note.line][note.start] = note
+    lines = _single_notes_by_line(notes)
     findings: list[HarmonyFinding] = []
     for first_line, second_line in combinations(sorted(lines), 2):
         first, second = lines[first_line], lines[second_line]
@@ -42,3 +40,18 @@ def find_doubling_differences(notes: list[SoundingNote]) -> list[HarmonyFinding]
             for note in (first[differing[0]], second[differing[0]])
         )
     return findings
+
+
+def _single_notes_by_line(
+    notes: list[SoundingNote],
+) -> dict[VoiceLineId, dict[Fraction, SoundingNote]]:
+    """The notes of each line by their start; starts with a chord are left out."""
+    starting: defaultdict[VoiceLineId, defaultdict[Fraction, list[SoundingNote]]] = defaultdict(
+        lambda: defaultdict(list)
+    )
+    for note in notes:
+        starting[note.line][note.start].append(note)
+    return {
+        line: {start: at_start[0] for start, at_start in starts.items() if len(at_start) == 1}
+        for line, starts in starting.items()
+    }

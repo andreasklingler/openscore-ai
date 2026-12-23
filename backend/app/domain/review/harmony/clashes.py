@@ -69,10 +69,10 @@ def _removable(pitch_classes: frozenset[int]) -> list[int]:
 
 
 def _is_usual_outside_a_chord(*, note: SoundingNote, offset: Fraction) -> bool:
-    if note.next_pitch is None or not is_step(note.pitch, note.next_pitch):
+    if note.next_pitch is None or not is_step(first=note.pitch, second=note.next_pitch):
         return False
     is_held_over = note.start < offset
     if is_held_over or note.previous_pitch is None:
         return is_held_over
     is_prepared = semitones_above_c0(note.previous_pitch) == semitones_above_c0(note.pitch)
-    return is_prepared or is_step(note.previous_pitch, note.pitch)
+    return is_prepared or is_step(first=note.previous_pitch, second=note.pitch)
