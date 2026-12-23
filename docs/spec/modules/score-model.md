@@ -188,6 +188,11 @@ keeper for WP06 (2026-12-20):
   while empty) were added this way, and so were `articulations`,
   `directions`, `spanners` and `unpaired_spanner_ends`.
 
+`Provenance.source_number` names the PDF of the job an element was read from: 1
+for the full score (the default, left out of the stored JSON), 2 and up for a
+[part sheet](jobs-and-storage.md#part-sheets). Elements of a part sheet have
+their ids prefixed with it (`score_as_source`).
+
 ### Marks (v4)
 
 Added by package 93 ([remaining work packages](../roadmap/README.md)). All are

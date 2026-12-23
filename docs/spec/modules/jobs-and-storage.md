@@ -55,6 +55,8 @@ the image hashes, which would make stored AI results miss and cost new calls.
 | `job_ai_usage` | job id, model (unique together), input tokens, output tokens, see [reading cost](#reading-cost) |
 | `stored_transcriptions` | cache key (unique), AI output JSON text, schema version, provenance |
 | `stored_surveys` | survey key (unique), AI output JSON text, schema version, provenance, see [sheet survey](survey.md#what-is-stored) |
+| `part_sheets` | job id and source number (unique together), upload file name, PDF hash, state, failure reason, page count, matched part id, recovery count, the read score as stored score JSON, created and updated times, see [part sheets](#part-sheets) |
+| `part_sheet_pages` | job id, source number, page number, image hash |
 | `reading_choices` | job id (unique), the confirmed [reading choice](survey.md#reading-choice) as JSON |
 | `score_versions` | job id, version, score format version, stored score JSON, created time |
 | `review_decisions` | job id, issue id, kind, version seen by the user, version produced (if accepted), accepted edits as JSON, order |
@@ -99,6 +101,21 @@ The start page shows what reading each sheet cost.
   (jobs read before this); the page then shows no cost line.
 - A read sheet that needed no call shows "no new cost", a job without a call
   yet shows nothing, and a cost below a cent shows as "less than $0.01".
+
+## Part sheets
+
+A job's own PDF is the full score, **source 1**, and stays in `jobs` and `pages`.
+Further PDFs of one singer or instrument ([v5](../roadmap/v5-part-sheets.md))
+are **part sheets**, sources 2 and up, in tables of their own, so job states,
+page retry and the review of the score don't depend on them.
+
+- A source number is never used again in its job (`jobs.last_source_number`),
+  so a decision taken on a removed sheet never applies to a new one.
+- A part sheet has its own states: `uploaded`, `reading`, `read`, `failed`.
+  Its failure reasons are the job's.
+- What was read is a score of its own in the [stored score](score-model.md#storage)
+  format. Its element ids are prefixed with the source (`S2-P1-pg1-m1`) and its
+  provenance names the source.
 
 ## Worker
 
@@ -199,10 +216,11 @@ flowchart TD
 The start page deletes an upload after the user confirms it.
 
 - Only a job the worker is not busy with: `uploaded`, `awaiting_choice`,
-  `ready_for_review`, `reviewed` or `failed`. Any other state answers 409 `job_state_conflict`.
+  `ready_for_review`, `reviewed` or `failed`, with no part sheet being read.
+  Anything else answers 409 `job_state_conflict`.
 - The job, its pages, score versions, review decisions, reading choice and AI
-  usage are deleted in one transaction. Its PDF and page images are removed too, unless
-  another job uses the same file.
+  usage and part sheets are deleted in one transaction. Its PDFs and page images are removed
+  too, unless another job uses the same file.
 - Stored AI results (`stored_transcriptions`, `stored_surveys`) are kept: they
   belong to a page image, not to a job, so uploading the same sheet again costs
   nothing.

@@ -1,0 +1,189 @@
+"""Load and save the part sheets of jobs, their page images and what was read from them."""
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+
+from sqlalchemy import delete, select, update
+from sqlalchemy.orm import Session
+
+from app.domain.jobs.job import JobId, JobNotFoundError, require_sha256_hex
+from app.domain.jobs.part_sheet import PartSheet, PartSheetNotFoundError, PartSheetState
+from app.domain.score.element_id import ElementId
+from app.domain.score.score import Score
+from app.storage.job_repository import Clock, utc_now
+from app.storage.stored_score import stored_score_from_json
+from app.storage.stored_score_conversion import score_from_stored_score, stored_score_from_score
+from app.storage.tables import JobRow, PartSheetPageRow, PartSheetRow
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class NewPartSheet:
+    """What is known about a part sheet when its PDF is uploaded."""
+
+    job_id: JobId
+    upload_file_name: str
+    pdf_sha256: str
+
+    def __post_init__(self) -> None:
+        """Check the PDF hash, so no invalid part sheet reaches the database."""
+        require_sha256_hex(field_name="pdf_sha256", value=self.pdf_sha256)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class PartSheetKey:
+    """Names one part sheet of one job."""
+
+    job_id: JobId
+    source_number: int
+
+
+class PartSheetRepository:
+    """Creates, reads and changes part sheets. Flushes, but never commits: the caller does."""
+
+    def __init__(self, *, session: Session, clock: Clock = utc_now) -> None:
+        """Use `session` for every query and `clock` for created and updated times."""
+        self._session = session
+        self._clock = clock
+
+    def add_part_sheet(self, new_part_sheet: NewPartSheet) -> PartSheet:
+        """Save a part sheet in state `uploaded` under the job's next source number.
+
+        Raises:
+            JobNotFoundError: If there is no job with the sheet's `job_id`.
+        """
+        now = self._clock()
+        row = PartSheetRow(
+            job_id=new_part_sheet.job_id,
+            source_number=self._take_source_number(new_part_sheet.job_id),
+            upload_file_name=new_part_sheet.upload_file_name,
+            pdf_sha256=new_part_sheet.pdf_sha256,
+            state=PartSheetState.UPLOADED,
+            failure_reason=None,
+            page_count=None,
+            matched_part_id=None,
+            recovery_count=0,
+            created_at=now,
+            updated_at=now,
+        )
+        self._session.add(row)
+        self._session.flush()
+        return _part_sheet_from_row(row)
+
+    def list_part_sheets(self, job_id: JobId) -> tuple[PartSheet, ...]:
+        """The job's part sheets in upload order."""
+        query = (
+            select(PartSheetRow)
+            .where(PartSheetRow.job_id == job_id)
+            .order_by(PartSheetRow.source_number)
+        )
+        return tuple(_part_sheet_from_row(row) for row in self._session.scalars(query))
+
+    def get_part_sheet(self, key: PartSheetKey) -> PartSheet:
+        """Return the part sheet, or raise `PartSheetNotFoundError`."""
+        return _part_sheet_from_row(self._load_row(key))
+
+    def save_page_images(self, *, key: PartSheetKey, image_hashes: Sequence[str]) -> None:
+        """Store the images of the sheet's pages, in page order, replacing earlier ones."""
+        row = self._load_row(key)
+        self._delete_page_rows(key)
+        for page_number, image_sha256 in enumerate(image_hashes, start=1):
+            require_sha256_hex(field_name="image_sha256", value=image_sha256)
+            page_row = PartSheetPageRow(
+                job_id=key.job_id,
+                source_number=key.source_number,
+                page_number=page_number,
+                image_sha256=image_sha256,
+            )
+            self._session.add(page_row)
+        row.page_count = len(image_hashes)
+        row.updated_at = self._clock()
+        self._session.flush()
+
+    def list_page_image_hashes(self, key: PartSheetKey) -> tuple[str, ...]:
+        """The image hashes of the sheet's prepared pages, in page order."""
+        query = (
+            select(PartSheetPageRow.image_sha256)
+            .where(
+                PartSheetPageRow.job_id == key.job_id,
+                PartSheetPageRow.source_number == key.source_number,
+            )
+            .order_by(PartSheetPageRow.page_number)
+        )
+        return tuple(self._session.scalars(query))
+
+    def save_read_score(self, *, key: PartSheetKey, score: Score) -> PartSheet:
+        """Store what was read from the sheet and move it to `read`."""
+        row = self._load_row(key)
+        row.stored_score_json = stored_score_from_score(score).model_dump_json()
+        row.state = PartSheetState.READ
+        row.failure_reason = None
+        row.updated_at = self._clock()
+        self._session.flush()
+        return _part_sheet_from_row(row)
+
+    def get_read_score(self, key: PartSheetKey) -> Score | None:
+        """What was read from the sheet, or None if it was not read."""
+        stored_json = self._load_row(key).stored_score_json
+        if stored_json is None:
+            return None
+        return score_from_stored_score(stored_score_from_json(stored_json))
+
+    def set_matched_part(self, *, key: PartSheetKey, part_id: ElementId | None) -> PartSheet:
+        """Store which part of the score the sheet is, or None for not confirmed."""
+        row = self._load_row(key)
+        row.matched_part_id = part_id
+        row.updated_at = self._clock()
+        self._session.flush()
+        return _part_sheet_from_row(row)
+
+    def delete_part_sheet(self, key: PartSheetKey) -> None:
+        """Remove the part sheet and its page rows; files are the caller's business."""
+        row = self._load_row(key)
+        self._delete_page_rows(key)
+        self._session.delete(row)
+        self._session.flush()
+
+    def _delete_page_rows(self, key: PartSheetKey) -> None:
+        delete_statement = delete(PartSheetPageRow).where(
+            PartSheetPageRow.job_id == key.job_id,
+            PartSheetPageRow.source_number == key.source_number,
+        )
+        self._session.execute(delete_statement)
+
+    def _take_source_number(self, job_id: JobId) -> int:
+        """Count the job's source number up in the database itself, so two uploads differ."""
+        statement = (
+            update(JobRow)
+            .where(JobRow.id == job_id)
+            .values(last_source_number=JobRow.last_source_number + 1)
+            .returning(JobRow.last_source_number)
+        )
+        source_number = self._session.scalars(statement).one_or_none()
+        if source_number is None:
+            raise JobNotFoundError(message=f"No job with id {job_id}.")
+        return source_number
+
+    def _load_row(self, key: PartSheetKey) -> PartSheetRow:
+        row = self._session.get(PartSheetRow, (key.job_id, key.source_number))
+        if row is None:
+            message = f"Job {key.job_id} has no part sheet {key.source_number}."
+            raise PartSheetNotFoundError(message=message)
+        return row
+
+
+def _part_sheet_from_row(row: PartSheetRow) -> PartSheet:
+    """Turn a `part_sheets` row into a `PartSheet`, checking its invariants on the way."""
+    matched_part_id = row.matched_part_id
+    return PartSheet(
+        job_id=JobId(row.job_id),
+        source_number=row.source_number,
+        upload_file_name=row.upload_file_name,
+        pdf_sha256=row.pdf_sha256,
+        state=row.state,
+        failure_reason=row.failure_reason,
+        page_count=row.page_count,
+        matched_part_id=None if matched_part_id is None else ElementId(matched_part_id),
+        recovery_count=row.recovery_count,
+        created_at=row.created_at,
+        updated_at=row.updated_at,
+    )
