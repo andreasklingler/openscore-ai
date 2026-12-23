@@ -1,3 +1,4 @@
+import asyncio
 import json
 import logging
 from collections.abc import Iterator
@@ -22,7 +23,7 @@ from app.domain.sheet.pages import FailedPage, MultiStaffPage, PageMeasure, Page
 from app.domain.sheet.reading_choice import PerformerChoice, ReadingChoice, ReadingStaffChoice
 from app.llm.call_provenance import LlmCallProvenance
 from app.llm.client import LlmProvider, LlmRequest, LlmResponse
-from app.llm.errors import LlmRefusalError, TransientLlmError
+from app.llm.errors import LlmCallError, LlmRefusalError, TransientLlmError
 from app.llm.sheet_budget import InMemorySheetBudget
 from app.llm.transcription.output_schema import BoundingBoxOutput
 from app.llm.transcription.settings import TranscriptionSettings
@@ -825,6 +826,71 @@ async def test_a_failed_lyrics_call_keeps_the_notes_and_is_asked_again(
     assert first_page.lyrics is None
     assert_first_note_is_sung(second_run.pages)
     assert len(client.requests) == 3
+
+
+class ClientThatWaitsForBothExtraCalls:
+    """Answers the notes at once; the marks and lyrics calls only when both have arrived."""
+
+    def __init__(self, *, marks: LlmResponse | LlmCallError, lyrics: LlmResponse) -> None:
+        self.answers = {"page_marks": marks, "page_lyrics": lyrics}
+        self.arrived: list[str] = []
+        self.both_arrived = asyncio.Event()
+
+    @property
+    def provider(self) -> LlmProvider:
+        return LlmProvider.OPENAI
+
+    async def complete(self, *, request: LlmRequest) -> LlmResponse:
+        answer = self.answers.get(request.output_schema_name)
+        if answer is None:
+            return one_note_page_response()
+        self.arrived.append(request.output_schema_name)
+        if len(self.arrived) == len(self.answers):
+            self.both_arrived.set()
+        async with asyncio.timeout(5):
+            await self.both_arrived.wait()
+        if isinstance(answer, LlmCallError):
+            raise answer
+        return answer
+
+
+SETTINGS_WITH_BOTH = replace(SETTINGS, read_marks=True, read_lyrics=True)
+
+
+async def test_marks_and_words_are_read_at_once_and_both_reach_the_score(
+    session_factory: sessionmaker[Session],
+) -> None:
+    client = ClientThatWaitsForBothExtraCalls(marks=marks_response(), lyrics=lyrics_response())
+    service = SheetTranscriptionService(client=client, session_factory=session_factory)
+    page = sheet_page(page_number=1)
+    request = replace(sheet_request(pages=(page,)), settings=SETTINGS_WITH_BOTH)
+
+    result = await service.transcribe_sheet_pages(request=request)
+    stored_pages = service.transcribed_pages_from_stored_results(
+        pages=(stored_image_of(page),), settings=SETTINGS_WITH_BOTH
+    )
+
+    assert_first_note_has_the_marks(result.pages)
+    assert_first_note_is_sung(result.pages)
+    assert stored_pages == result.pages
+    assert result.tokens_used == 3 * SCRIPTED_TOKENS_PER_CALL
+    assert result.page_costs[0].input_tokens == 3 * SCRIPTED_USAGE.input_tokens
+    assert not result.page_costs[0].from_stored_result
+
+
+async def test_a_failed_marks_call_keeps_the_words_read_at_the_same_time(
+    session_factory: sessionmaker[Session],
+) -> None:
+    refusal = LlmRefusalError(message="no", usage=SCRIPTED_USAGE)
+    client = ClientThatWaitsForBothExtraCalls(marks=refusal, lyrics=lyrics_response())
+    service = SheetTranscriptionService(client=client, session_factory=session_factory)
+    request = replace(
+        sheet_request(pages=(sheet_page(page_number=1),)), settings=SETTINGS_WITH_BOTH
+    )
+
+    result = await service.transcribe_sheet_pages(request=request)
+
+    assert_first_note_is_sung(result.pages)
 
 
 def short_answer_response() -> LlmResponse:
