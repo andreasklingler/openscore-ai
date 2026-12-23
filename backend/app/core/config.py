@@ -47,10 +47,10 @@ HIGHEST_TEMPERATURE = 2.0
 # names; core cannot import llm, so the setting spells them out here.
 type ReasoningEffortName = Literal["none", "minimal", "low", "medium", "high"]
 # A dense page is a few hundred events at about 60 tokens each, plus the reasoning tokens a
-# reasoning model counts as output.
-DEFAULT_TRANSCRIPTION_MAX_OUTPUT_TOKENS = 32_000
-# Reading one page with reasoning can take minutes.
-DEFAULT_TRANSCRIPTION_TIMEOUT_SECONDS = 300.0
+# reasoning model counts as output. An orchestra page with 14 staves needed about 41,000.
+DEFAULT_TRANSCRIPTION_MAX_OUTPUT_TOKENS = 100_000
+# Reading one page with reasoning can take minutes; that orchestra page took 7.5.
+DEFAULT_TRANSCRIPTION_TIMEOUT_SECONDS = 900.0
 DEFAULT_TRANSCRIPTION_MAX_ATTEMPTS = 3
 DEFAULT_TRANSCRIPTION_RETRY_BASE_DELAY_SECONDS = 2.0
 # Three calls at once cut most of the waiting time of a sheet (docs/spec/roadmap/sheet-survey.md,
@@ -68,11 +68,12 @@ DEFAULT_SURVEY_MAX_OUTPUT_TOKENS = 8_000
 DEFAULT_SURVEY_TIMEOUT_SECONDS = 120.0
 DEFAULT_SURVEY_MAX_ATTEMPTS = 3
 DEFAULT_SURVEY_RETRY_BASE_DELAY_SECONDS = 2.0
-# About 25 pages at the reading limits above; roughly $5 at $10 per million output tokens.
+# About 16 orchestra pages of 50,000 tokens each, or more of smaller pages; roughly $8 at
+# $10 per million output tokens. A longer sheet needs a higher limit.
 DEFAULT_SHEET_TOKEN_LIMIT = 800_000
-# Enough for every attempt of reading one page at the limits above (3 x 32,000 output tokens
+# Enough for every attempt of reading one page at the limits above (3 x 100,000 output tokens
 # plus the image and prompt), so a retry is not cut short; it keeps one retry's cost bounded.
-DEFAULT_PAGE_RETRY_TOKEN_LIMIT = 120_000
+DEFAULT_PAGE_RETRY_TOKEN_LIMIT = 330_000
 
 # The rule check thresholds are first guesses, to be tuned on the evaluation set. They match the
 # defaults of `RuleCheckSettings` in the domain, which the review service builds from these.

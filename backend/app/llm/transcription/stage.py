@@ -19,6 +19,7 @@ from app.llm.stage_call import (
     run_stage_call,
     validated_output_from_text,
 )
+from app.llm.transcription.box_repair import output_text_with_repaired_boxes
 from app.llm.transcription.page_conversion import UnconvertibleAiOutputError
 from app.llm.transcription.page_request import PageTranscriptionRequest
 from app.llm.transcription.voiced_output_schema import VOICED_SCHEMA_VERSION, VoicedPageOutput
@@ -91,7 +92,9 @@ def page_output_from_text(output_text: str) -> VoicedPageOutput:
         InvalidLlmOutputError: The text is not JSON, does not match the schema, or does not
             convert into a page of the score model.
     """
-    output = validated_output_from_text(output_text=output_text, output_model=VoicedPageOutput)
+    output = validated_output_from_text(
+        output_text=output_text_with_repaired_boxes(output_text), output_model=VoicedPageOutput
+    )
     try:
         require_voiced_output_converts(output)
     except UnconvertibleAiOutputError as error:
