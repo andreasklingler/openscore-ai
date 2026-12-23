@@ -20,6 +20,18 @@ from tests.unit.llm.transcription.sample_voiced_outputs import (
 )
 
 
+def sample_signs_output() -> JsonObject:
+    """No special bar line and no jump sign."""
+    return {
+        "closing_bar_line": None,
+        "has_segno": False,
+        "starts_coda": False,
+        "leaves_for_coda": False,
+        "ends_at_fine": False,
+        "jump": None,
+    }
+
+
 def sample_marked_voice_output(*, events: list[JsonObject], marks: list[JsonObject]) -> JsonObject:
     """Voice 1 with its events and the marks on them."""
     voice = sample_voice_output(voice_number=1, events=events)
@@ -38,6 +50,7 @@ def sample_marked_measure_output(
     measure = sample_voiced_measure_output(voices=[voice])
     measure["directions"] = [*directions]
     measure["repeat"] = {"starts_repeat": False, "ends_repeat": False, "ending_numbers": []}
+    measure["signs"] = sample_signs_output()
     measure["multi_measure_rest_count"] = multi_measure_rest_count
     return measure
 

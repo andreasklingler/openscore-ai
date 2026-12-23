@@ -336,11 +336,11 @@ The transcription stage: one page image in, validated AI output for that page ou
 | Module | What it does |
 |---|---|
 | [marked_page_conversion.py](../../backend/app/llm/transcription/marked_page_conversion.py) | Turn the AI output with marks into a page. |
-| [marked_output_schema.py](../../backend/app/llm/transcription/marked_output_schema.py) | A page of notes with its marks: schema version 6, put together from two AI answers. |
+| [marked_output_schema.py](../../backend/app/llm/transcription/marked_output_schema.py) | A page of notes with its marks: schema version 7, put together from two AI answers. |
 | [measure_column_layout.py](../../backend/app/llm/transcription/measure_column_layout.py) | Lay out the staves of one page in measure columns: the part every output schema shares. |
 | [marks_merge.py](../../backend/app/llm/transcription/marks_merge.py) | Put the marks of the second call on the notes of the first. |
 | [marks_output_schema.py](../../backend/app/llm/transcription/marks_output_schema.py) | What the AI returns when it adds the marks to read notes. |
-| [marks_request.py](../../backend/app/llm/transcription/marks_request.py) | Build the marks call: prompt marks/v2 and the list of notes. |
+| [marks_request.py](../../backend/app/llm/transcription/marks_request.py) | Build the marks call: prompt marks/v3 and the list of notes. |
 | [marks_stage.py](../../backend/app/llm/transcription/marks_stage.py) | The marks call of one page, with retries and the token budget. |
 | [marks_stored_results.py](../../backend/app/llm/transcription/marks_stored_results.py) | Store marks answers and find them again. |
 | [output_schema.py](../../backend/app/llm/transcription/output_schema.py) | What the AI returns for one measure: its signatures, clef, notes and rests. |

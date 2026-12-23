@@ -61,6 +61,7 @@ from tests.scripted_llm_client import (
 )
 from tests.unit.llm.survey.sample_outputs import JsonObject
 from tests.unit.llm.transcription.sample_layouts import page_layout_with_staff_counts
+from tests.unit.llm.transcription.sample_marked_outputs import sample_signs_output
 from tests.unit.llm.transcription.sample_voiced_outputs import (
     sample_voiced_page_output,
     validated_voiced,
@@ -679,6 +680,7 @@ def marks_response() -> LlmResponse:
         ],
         "directions": [{"kind": "dynamic", "event_number": 1, "dynamic": "mf"}],
         "repeat": {"starts_repeat": False, "ends_repeat": False, "ending_numbers": []},
+        "signs": sample_signs_output(),
     }
     return LlmResponse(output_text=json.dumps({"measures": [measure]}), usage=SCRIPTED_USAGE)
 
