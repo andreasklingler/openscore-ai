@@ -32,6 +32,7 @@ from app.domain.score.element_id import (
 )
 from app.domain.score.measure import Voice
 from app.domain.score.provenance import Provenance, ProvenanceOrigin, bounding_box_around
+from app.domain.score.repeats import combined_repeat_marks
 from app.domain.score.score import Part, Score
 from app.domain.score.signatures import KeySignature, StaffClef, TimeSignature
 from app.domain.sheet.pages import (
@@ -230,7 +231,8 @@ def _part_measures_in_system(
 def _left_out_measure(*, column: Sequence[PageMeasure], part: _PartInAssignment) -> PageMeasure:
     """A rest where the system shows no staff of the part, boxed around the whole column.
 
-    It takes over the signatures printed in the column, which hold for the resting part too.
+    It takes over the signatures and repeat signs of the column, which hold for the resting part
+    too.
     """
     first_provenance = column[0].provenance
     provenance = Provenance(
@@ -248,6 +250,7 @@ def _left_out_measure(*, column: Sequence[PageMeasure], part: _PartInAssignment)
         provenance=provenance,
         printed_time_signature=_first_time_signature(column),
         printed_key_signature=_first_key_signature(column),
+        repeat_marks=combined_repeat_marks([measure.repeat_marks for measure in column]),
     )
     return resting_page_measure(
         resting_measure=resting_measure, voices_by_staff=part.rest_voices_by_staff
@@ -309,6 +312,7 @@ def _merged_measure(
         voices=tuple(voices),
         directions=tuple(directions),
         spanner_ends=tuple(spanner_ends),
+        repeat_marks=combined_repeat_marks([measure.repeat_marks for measure in measures]),
         provenance=_merged_provenance([measure.provenance for measure in measures]),
     )
 
