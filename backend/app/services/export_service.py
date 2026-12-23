@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.domain.jobs.export_files import ExportFormat, export_file_name
 from app.domain.jobs.job import JobId, JobState, require_job_state_in
+from app.domain.part_sheets.review_layer import score_with_sheet_words
 from app.domain.review.pre_correction import unconfirmed_corrected_element_ids
 from app.domain.score.element_id import ElementId
 from app.domain.score.score import Score
@@ -20,6 +21,7 @@ from app.exporters.music21_export import (
     musicxml_from_score,
 )
 from app.exporters.pdf_export import pdf_from_musicxml
+from app.services.confirmed_part_sheets import load_confirmed_part_sheets
 from app.storage.job_repository import JobRepository
 from app.storage.review_decision_repository import ReviewDecisionRepository
 from app.storage.score_version_repository import ScoreVersionRepository
@@ -83,9 +85,10 @@ class ExportService:
             require_job_state_in(job=job, allowed_states=EXPORTABLE_JOB_STATES)
             last_version = ScoreVersionRepository(session=session).get_current_version(job_id)
             decisions = ReviewDecisionRepository(session=session).list_decisions(job_id)
+            part_sheets = load_confirmed_part_sheets(session=session, job_id=job_id)
         return _ReviewedScore(
             upload_file_name=job.upload_file_name,
-            score=last_version.score,
+            score=score_with_sheet_words(score=last_version.score, sheets=part_sheets),
             marked_element_ids=unconfirmed_corrected_element_ids(
                 score=last_version.score, decisions=decisions
             ),

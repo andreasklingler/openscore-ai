@@ -18,6 +18,7 @@ from app.domain.review.edits import (
     ReplaceEvent,
     RestoreReadEvents,
     ScoreEdit,
+    SetLyrics,
     SetPrintedClef,
     SetPrintedKeySignature,
 )
@@ -30,6 +31,7 @@ from app.storage.stored_score import (
     StoredDuration,
     StoredEventReading,
     StoredKeySignature,
+    StoredLyric,
     StoredModel,
     UnsupportedScoreFormatError,
 )
@@ -37,9 +39,11 @@ from app.storage.stored_score_conversion import (
     duration_from_stored_duration,
     event_reading_from_stored_event_reading,
     key_signature_from_stored_key_signature,
+    lyrics_from_stored_lyrics,
     stored_duration_from_duration,
     stored_event_reading_from_event_reading,
     stored_key_signature_from_key_signature,
+    stored_lyrics_from_lyrics,
 )
 
 
@@ -49,6 +53,14 @@ class StoredReplaceEvent(StoredModel):
     kind: Literal["replace_event"] = "replace_event"
     element_id: str
     replacement: StoredEventReading
+
+
+class StoredSetLyrics(StoredModel):
+    """A stored `SetLyrics`."""
+
+    kind: Literal["set_lyrics"] = "set_lyrics"
+    element_id: str
+    lyrics: tuple[StoredLyric, ...]
 
 
 class StoredRemoveTie(StoredModel):
@@ -114,6 +126,7 @@ class StoredRestoreReadEvents(StoredModel):
 type StoredScoreEditMember = (
     StoredReplaceEvent
     | StoredRemoveTie
+    | StoredSetLyrics
     | StoredSetPrintedKeySignature
     | StoredSetPrintedClef
     | StoredAppendRest
@@ -193,6 +206,9 @@ def stored_score_edit_from_score_edit(
         case ReplaceEvent():
             stored_replacement = stored_event_reading_from_event_reading(edit.replacement)
             return StoredReplaceEvent(element_id=edit.element_id, replacement=stored_replacement)
+        case SetLyrics():
+            stored_lyrics = stored_lyrics_from_lyrics(edit.lyrics)
+            return StoredSetLyrics(element_id=edit.element_id, lyrics=stored_lyrics)
         case RemoveTie():
             return StoredRemoveTie(element_id=edit.element_id)
         case SetPrintedKeySignature():
@@ -238,6 +254,9 @@ def score_edit_from_stored_score_edit(
         case StoredReplaceEvent():
             replacement = event_reading_from_stored_event_reading(stored_edit.replacement)
             return ReplaceEvent(element_id=element_id, replacement=replacement)
+        case StoredSetLyrics():
+            lyrics = lyrics_from_stored_lyrics(stored_edit.lyrics)
+            return SetLyrics(element_id=element_id, lyrics=lyrics)
         case StoredRemoveTie():
             return RemoveTie(element_id=element_id)
         case StoredSetPrintedKeySignature():

@@ -119,6 +119,7 @@ Checking the score against part sheets.
 | [comparison.py](../../backend/app/domain/part_sheets/comparison.py) | Find where a part sheet and its part of the score differ, bar by bar and note by note. |
 | [event_content.py](../../backend/app/domain/part_sheets/event_content.py) | What a note or rest says, to compare two sources, and how unlike two bars are. |
 | [review_layer.py](../../backend/app/domain/part_sheets/review_layer.py) | Turn the differences between score and part sheets into review issues with fixes. |
+| [words.py](../../backend/app/domain/part_sheets/words.py) | Fill and compare the words of the score with the part sheets. |
 | [fix_safety.py](../../backend/app/domain/part_sheets/fix_safety.py) | Offer a sheet's reading as a fix only if the bar can still be written out afterwards. |
 | [disagreements.py](../../backend/app/domain/part_sheets/disagreements.py) | What one difference between score and part sheet holds. |
 | [gap_alignment.py](../../backend/app/domain/part_sheets/gap_alignment.py) | Align two sequences keeping the items without a counterpart. |
@@ -379,6 +380,7 @@ Use cases: orchestrate domain logic, storage and other adapters.
 | [page_layout_finding.py](../../backend/app/services/page_layout_finding.py) | Finds the layout of a prepared page image, so the page can be read with a layout hint. |
 | [page_preparation.py](../../backend/app/services/page_preparation.py) | Page preparation: turn an uploaded PDF into one grayscale page image per page. |
 | [page_retry.py](../../backend/app/services/page_retry.py) | Page retry in the worker: read one failed page again and save the score as a new version. |
+| [confirmed_part_sheets.py](../../backend/app/services/confirmed_part_sheets.py) | Load the part sheets matched to a part, with their reading. |
 | [page_lyrics.py](../../backend/app/services/page_lyrics.py) | Read and keep the sung words of pages whose notes were read. |
 | [page_marks.py](../../backend/app/services/page_marks.py) | Read and keep the marks of pages whose notes were read. |
 | [parallel_page_reading.py](../../backend/app/services/parallel_page_reading.py) | Reading several pages of one sheet at once: who may read when, and what ends the reading. |
