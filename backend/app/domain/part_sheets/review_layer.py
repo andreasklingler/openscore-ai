@@ -11,6 +11,11 @@ from typing import assert_never
 from app.domain.part_sheets.comparison import PartComparison, source_disagreements_from_scores
 from app.domain.part_sheets.disagreements import DisagreementKind, SourceDisagreement
 from app.domain.part_sheets.fix_safety import is_safe_fix
+from app.domain.part_sheets.words import (
+    WordDifference,
+    score_with_words_from_sheets,
+    word_differences,
+)
 from app.domain.review.edits import InsertEvent, RemoveEvent, ReplaceEvent
 from app.domain.review.issue_id import issue_id_for_element
 from app.domain.review.issues import IssueLevel, PartSheetPlace, ReviewIssue, SuggestedFix
@@ -22,6 +27,7 @@ from app.domain.score.score_position import MEASURE_START, ScorePosition
 from app.domain.score.views.timed_events import timed_events
 
 NOTE_CHECK_NAME = "part_sheet_note"
+WORDS_CHECK_NAME = "part_sheet_words"
 BAR_CHECK_NAME = "part_sheet_bar"
 
 
@@ -50,6 +56,14 @@ class _Place:
     position: ScorePosition
 
 
+def score_with_sheet_words(*, score: Score, sheets: tuple[ConfirmedPartSheet, ...]) -> Score:
+    """The score with the sheets' words in every bar that has none of its own."""
+    if not sheets:
+        return score
+    comparisons = tuple(_comparison_of_sheet(score=score, sheet=sheet) for sheet in sheets)
+    return score_with_words_from_sheets(comparisons=comparisons)
+
+
 class PartSheetComparisonLayer:
     """Raises an issue wherever a part sheet and the score differ."""
 
@@ -73,19 +87,24 @@ class PartSheetComparisonLayer:
         )
 
 
-def _issues_of_sheet(*, score: Score, sheet: ConfirmedPartSheet) -> list[ReviewIssue]:
-    comparison = PartComparison(
+def _comparison_of_sheet(*, score: Score, sheet: ConfirmedPartSheet) -> PartComparison:
+    return PartComparison(
         score=score,
         part_id=sheet.part_id,
         sheet_score=sheet.sheet_score,
         sheet_source_number=sheet.source_number,
     )
+
+
+def _issues_of_sheet(*, score: Score, sheet: ConfirmedPartSheet) -> list[ReviewIssue]:
+    comparison = _comparison_of_sheet(score=score, sheet=sheet)
     disagreements = source_disagreements_from_scores(comparison)
     builder = _IssueBuilder(score=score, sheet=sheet)
     issues: list[ReviewIssue] = []
     # Several notes missed in a row are one issue, so they are inserted in their order.
     for _, run in groupby(disagreements, key=_run_key):
         issues.append(builder.issue(tuple(run)))
+    issues.extend(builder.words_issue(difference) for difference in word_differences(comparison))
     return issues
 
 
@@ -123,6 +142,40 @@ class _IssueBuilder:
                 return self._bar_issue(disagreement=first, message=message)
             case _:
                 assert_never(first.kind)
+
+    def words_issue(self, difference: WordDifference) -> ReviewIssue:
+        """The issue of a bar whose words differ."""
+        target_id = difference.bar.measure_id
+        place = self._places[target_id]
+        message = (
+            f"Part sheet '{self._sheet.name}' sings '{difference.sheet_text}' here, "
+            f"the score '{difference.score_text}'."
+        )
+        fix = None
+        if difference.edits:
+            fix = SuggestedFix(
+                description=f"Take the words '{difference.sheet_text}'", edits=difference.edits
+            )
+        return ReviewIssue(
+            issue_id=issue_id_for_element(
+                check_name=WORDS_CHECK_NAME,
+                target_id=target_id,
+                finding_key=f"s{self._sheet.source_number}",
+            ),
+            check_name=WORDS_CHECK_NAME,
+            level=IssueLevel.MEASURE,
+            target_id=target_id,
+            page_number=place.page_number,
+            position=place.position,
+            message=message,
+            suggested_action=fix,
+            part_sheet_place=PartSheetPlace(
+                source_number=self._sheet.source_number,
+                file_name=self._sheet.name,
+                page_number=difference.bar.sheet_provenance.page_number,
+                bounding_box=difference.bar.sheet_provenance.bounding_box,
+            ),
+        )
 
     def _different_event(self, disagreement: SourceDisagreement) -> ReviewIssue:
         reading = disagreement.sheet_reading

@@ -23,14 +23,17 @@ from app.domain.jobs.job import (
     page_numbers_missing_from_score,
     require_job_state_in,
 )
-from app.domain.jobs.part_sheet import PartSheetKey
 from app.domain.jobs.score_versions import (
     SavedScoreVersion,
     ScoreVersion,
     ScoreVersionConflictError,
     next_score_version,
 )
-from app.domain.part_sheets.review_layer import ConfirmedPartSheet, PartSheetComparisonLayer
+from app.domain.part_sheets.review_layer import (
+    ConfirmedPartSheet,
+    PartSheetComparisonLayer,
+    score_with_sheet_words,
+)
 from app.domain.parts.part_assignment import StaffPosition, SurveyNotice
 from app.domain.review.apply_fix import StaleEditError, apply_suggested_fix
 from app.domain.review.deciding import (
@@ -57,13 +60,13 @@ from app.exporters.music21_export import musicxml_from_score
 from app.imaging.note_head_check import NoteHeadCheckSettings, NoteHeadPositionLayer
 from app.imaging.page_analysis import AnalyzedPage
 from app.imaging.page_pixels import UnreadablePageImageError
+from app.services.confirmed_part_sheets import load_confirmed_part_sheets
 from app.services.job_service import JobWithPages
 from app.services.page_analysis_cache import PageAnalysisCache
 from app.storage.ai_usage_repository import AiUsageRepository
 from app.storage.file_store import FileStore, StoredFileMissingError
 from app.storage.job_repository import JobRepository
 from app.storage.page_repository import PageKey, PageRepository, page_key_of
-from app.storage.part_sheet_repository import PartSheetRepository
 from app.storage.review_decision_repository import ReviewDecisionRepository
 from app.storage.score_version_repository import ScoreVersionRepository
 
@@ -366,7 +369,9 @@ class ReviewService:
             saved_version = ScoreVersionRepository(session=session).get_version(
                 job_id=job_id, version=score_version_key.version
             )
-        return musicxml_from_score(saved_version.score)
+            part_sheets = load_confirmed_part_sheets(session=session, job_id=job_id)
+        score = score_with_sheet_words(score=saved_version.score, sheets=part_sheets)
+        return musicxml_from_score(score)
 
     async def _find_open_issues(self, stored_input: _StoredReviewInput) -> tuple[ReviewIssue, ...]:
         """Run the checks, add the page issues, hide decided issues and sort them."""
@@ -433,7 +438,7 @@ class ReviewService:
             page_layouts = _stored_page_layouts(session=session, pages=pages)
             decisions = ReviewDecisionRepository(session=session).list_decisions(job_id)
             part_assignment = JobRepository(session=session).get_part_assignment(job_id)
-            part_sheets = _confirmed_part_sheets(session=session, job_id=job_id)
+            part_sheets = load_confirmed_part_sheets(session=session, job_id=job_id)
         guessed_positions: frozenset[StaffPosition] = (
             frozenset() if part_assignment is None else part_assignment.guessed_positions
         )
@@ -544,26 +549,6 @@ def _require_seen_version_is_current(
             f"{current_version}; reload the review."
         )
         raise ScoreVersionConflictError(message=message)
-
-
-def _confirmed_part_sheets(*, session: Session, job_id: JobId) -> tuple[ConfirmedPartSheet, ...]:
-    repository = PartSheetRepository(session=session)
-    confirmed: list[ConfirmedPartSheet] = []
-    for part_sheet in repository.list_part_sheets(job_id):
-        if part_sheet.matched_part_id is None:
-            continue
-        key = PartSheetKey(job_id=job_id, source_number=part_sheet.source_number)
-        sheet_score = repository.get_read_score(key)
-        if sheet_score is not None:
-            confirmed.append(
-                ConfirmedPartSheet(
-                    source_number=part_sheet.source_number,
-                    name=part_sheet.upload_file_name,
-                    part_id=part_sheet.matched_part_id,
-                    sheet_score=sheet_score,
-                )
-            )
-    return tuple(confirmed)
 
 
 def _stored_page_layouts(*, session: Session, pages: list[JobPage]) -> dict[int, PageLayout]:

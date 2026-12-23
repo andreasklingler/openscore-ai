@@ -22,6 +22,11 @@ checks again. Of the review itself, only score versions and decisions are stored
 | Differences to confirmed part sheets | [`PartSheetComparisonLayer`](../../backend/app/domain/part_sheets/review_layer.py) |
 | Failed pages, guessed parts, unused survey | [page_issues.py](../../backend/app/domain/review/page_issues.py) |
 
+Words are treated differently from notes ([words.py](../../backend/app/domain/part_sheets/words.py)).
+A bar of the score without any words takes those of the matched sheet, in the review's rendered
+score and in the export; this is not stored. Where both have words and they differ, it is an issue
+like any other.
+
 All three layers follow the [`ReviewLayer`](../../backend/app/domain/review/review_layer.py)
 protocol, so a later AI review can be added the same way. Comparing part sheets runs in a worker
 thread. It offers a fix only if every voice of the bar still fits it afterwards

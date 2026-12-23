@@ -18,6 +18,7 @@ from app.domain.review.edits import (
     ReplaceEvent,
     RestoreReadEvents,
     ScoreEdit,
+    SetLyrics,
     SetPrintedClef,
     SetPrintedKeySignature,
 )
@@ -78,6 +79,10 @@ def apply_score_edit(*, score: Score, edit: ScoreEdit) -> Score:
         case ReplaceEvent():
             old_element = _find_note_or_rest(score=score, element_id=edit.element_id)
             new_element = _element_from_reading(old_element=old_element, reading=edit.replacement)
+            return _score_with_element_replaced(score=score, new_element=new_element)
+        case SetLyrics():
+            old_element = _find_note_or_rest(score=score, element_id=edit.element_id)
+            new_element = _element_with_lyrics(element=old_element, edit=edit)
             return _score_with_element_replaced(score=score, new_element=new_element)
         case RemoveTie():
             old_element = _find_note_or_rest(score=score, element_id=edit.element_id)
@@ -191,6 +196,17 @@ def _confirmed_provenance(old_provenance: Provenance) -> Provenance:
     `replace` on purpose: page, box, system number and origin (also `padded`) carry over.
     """
     return replace(old_provenance, confidence=CONFIRMED_CONFIDENCE, alternative_readings=())
+
+
+def _element_with_lyrics(*, element: Note | Rest, edit: SetLyrics) -> Note:
+    match element:
+        case Note():
+            return replace(element, lyrics=edit.lyrics)
+        case Rest():
+            message = f"cannot put words on rest {element.element_id!r}"
+            raise StaleEditError(message)
+        case _:
+            assert_never(element)
 
 
 def _element_without_tie(element: Note | Rest) -> Note:

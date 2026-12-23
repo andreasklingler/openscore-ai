@@ -7,6 +7,7 @@ import {
   fetchPartSheets,
   uploadPartSheet,
 } from '../../api/partSheets.ts'
+import { jobQueryKey } from '../review/reviewQueryKeys.ts'
 
 /** How often the list is fetched again while a sheet still waits or is being read. */
 export const PART_SHEET_POLL_INTERVAL_MILLISECONDS = 2000
@@ -40,18 +41,21 @@ export function usePartSheets(jobId: string) {
 export function usePartSheetChanges(jobId: string) {
   const queryClient = useQueryClient()
   const refetchList = () => queryClient.invalidateQueries({ queryKey: partSheetsQueryKey(jobId) })
+  // Words a matched sheet has can fill the score, so the review and its drawing are stale too.
+  const refetchListAndReview = () =>
+    Promise.all([refetchList(), queryClient.invalidateQueries({ queryKey: jobQueryKey(jobId) })])
   const upload = useMutation({
     mutationFn: (pdfFile: File) => uploadPartSheet({ jobId, pdfFile }),
     onSettled: refetchList,
   })
   const remove = useMutation({
     mutationFn: (sourceNumber: number) => deletePartSheet({ jobId, sourceNumber }),
-    onSettled: refetchList,
+    onSettled: refetchListAndReview,
   })
   const choosePart = useMutation({
     mutationFn: ({ sourceNumber, partId }: PartChoice) =>
       choosePartOfSheet({ jobId, sourceNumber, partId }),
-    onSettled: refetchList,
+    onSettled: refetchListAndReview,
   })
   return { upload, remove, choosePart }
 }

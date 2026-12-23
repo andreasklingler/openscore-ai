@@ -58,6 +58,22 @@ flowchart TD
   doubtful. This can cut review work, not only add issues.
 - The result is always the full score. Part sheets only serve as a check.
 
+## Words
+
+Decided by Andreas (2026-12-23): if the score has no readable words for a
+voice, the app takes them from the part sheet; if both have words and they
+differ, the user decides in the review. Notes are never taken over without
+asking.
+
+- Built bar by bar: a bar of the compared voice without a single syllable takes
+  the sheet's words. They are added when the score is shown or exported, so
+  removing the sheet removes them again.
+- A difference is one issue per bar (`part_sheet_words`), ignoring punctuation,
+  capitals and hyphens. Only the verses the sheet has are compared and changed.
+  Its fix is a `SetLyrics` edit per note; there is none when a syllable of the
+  sheet has no note in the score to go on.
+- With two sheets for one part, the first one fills an empty bar.
+
 ## Known limits
 
 - The comparison is computed again on every review from the stored sheet scores; it is not

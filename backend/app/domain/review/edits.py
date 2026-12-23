@@ -9,6 +9,7 @@ from dataclasses import dataclass
 
 from app.domain.score.duration import Duration
 from app.domain.score.element_id import ElementId, require_valid_element_id
+from app.domain.score.lyrics import Lyric
 from app.domain.score.measure import FIRST_VOICE_NUMBER
 from app.domain.score.provenance import EventReading
 from app.domain.score.signatures import FIRST_STAFF_NUMBER, Clef, KeySignature
@@ -29,6 +30,23 @@ class ReplaceEvent:
 
     element_id: ElementId
     replacement: EventReading
+
+    def __post_init__(self) -> None:
+        """Check the element id format."""
+        require_valid_element_id(self.element_id)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class SetLyrics:
+    """Put these words on a note, in place of the ones it has; none removes them.
+
+    Attributes:
+        element_id: The note.
+        lyrics: The syllables of the note, at most one per verse.
+    """
+
+    element_id: ElementId
+    lyrics: tuple[Lyric, ...]
 
     def __post_init__(self) -> None:
         """Check the element id format."""
@@ -187,6 +205,7 @@ class RestoreReadEvents:
 type ScoreEdit = (
     ReplaceEvent
     | RemoveTie
+    | SetLyrics
     | SetPrintedKeySignature
     | SetPrintedClef
     | AppendRest

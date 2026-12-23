@@ -86,6 +86,34 @@ class _MeasurePair:
     sheet_measure: Measure
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class EventPair:
+    """A note or rest of the score and the one of the sheet that stands opposite it."""
+
+    score_event: Event
+    sheet_event: Event
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class PairedBar:
+    """A bar both have: its events on each side, and those that stand opposite each other."""
+
+    measure_id: ElementId
+    score_events: tuple[Event, ...]
+    sheet_events: tuple[Event, ...]
+    pairs: tuple[EventPair, ...]
+    sheet_provenance: Provenance
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _Alignment:
+    """The aligned bars of a sheet and its part."""
+
+    steps: tuple[AlignmentStep, ...]
+    problem: "_MeasureProblem"
+    context: _Context
+
+
 def source_disagreements_from_scores(comparison: PartComparison) -> tuple[SourceDisagreement, ...]:
     """Every place where the sheet differs from its part, in the order of the score.
 
@@ -97,11 +125,67 @@ def source_disagreements_from_scores(comparison: PartComparison) -> tuple[Source
     Returns:
         The differences; empty when the score no longer has the part.
     """
+    alignment = _alignment_of(comparison)
+    if alignment is None:
+        return ()
+    return tuple(
+        _differences_of_steps(
+            steps=alignment.steps, problem=alignment.problem, context=alignment.context
+        )
+    )
+
+
+def paired_bars_from_scores(comparison: PartComparison) -> tuple[PairedBar, ...]:
+    """Every bar both have, in the order of the score, with its events paired up.
+
+    A sheet bar that was only padded says nothing and is left out.
+    """
+    alignment = _alignment_of(comparison)
+    if alignment is None:
+        return ()
+    bars: list[PairedBar] = []
+    for step in alignment.steps:
+        if step.first_index is None or step.second_index is None:
+            continue
+        pair = _MeasurePair(
+            score_measure=alignment.problem.part.measures[step.first_index],
+            sheet_measure=alignment.problem.sheet_part.measures[step.second_index],
+        )
+        if pair.sheet_measure.provenance.origin is not ProvenanceOrigin.PADDED:
+            bars.append(_paired_bar(pair=pair, context=alignment.context))
+    return tuple(bars)
+
+
+def _paired_bar(*, pair: _MeasurePair, context: _Context) -> PairedBar:
+    score_events = _voice_of(measure=pair.score_measure, context=context).events
+    sheet_events = _voice(measure=pair.sheet_measure, voice_number=FIRST_VOICE_NUMBER).events
+    problem = event_alignment_problem(
+        score_bar=_score_contents(measure=pair.score_measure, context=context),
+        sheet_bar=_sheet_contents(measure=pair.sheet_measure, context=context),
+    )
+    pairs = tuple(
+        EventPair(
+            score_event=score_events[step.first_index], sheet_event=sheet_events[step.second_index]
+        )
+        for step in align_with_gaps(problem)
+        if step.first_index is not None and step.second_index is not None
+    )
+    return PairedBar(
+        measure_id=pair.score_measure.element_id,
+        score_events=score_events,
+        sheet_events=sheet_events,
+        pairs=pairs,
+        sheet_provenance=pair.sheet_measure.provenance,
+    )
+
+
+def _alignment_of(comparison: PartComparison) -> _Alignment | None:
+    """Align the bars of the sheet with its part; None when the score no longer has it."""
     part = next(
         (part for part in comparison.score.parts if part.element_id == comparison.part_id), None
     )
     if part is None:
-        return ()
+        return None
     sheet_part = main_part_of_sheet(comparison.sheet_score)
     context = _Context(
         sheet_source_number=comparison.sheet_source_number,
@@ -113,7 +197,7 @@ def source_disagreements_from_scores(comparison: PartComparison) -> tuple[Source
     )
     problem = _MeasureProblem(part=part, sheet_part=sheet_part, marks=marks)
     steps = _aligned_measures(problem=problem, context=context)
-    return tuple(_differences_of_steps(steps=steps, problem=problem, context=context))
+    return _Alignment(steps=steps, problem=problem, context=context)
 
 
 def _differences_of_steps(

@@ -9,11 +9,18 @@ from fastapi.testclient import TestClient
 from app.core.config import AppSettings
 from app.domain.errors import ErrorCode
 from app.domain.jobs.job import Job, JobState
+from app.domain.jobs.part_sheet import PartSheetKey
 from app.domain.review.pre_correction import pre_correct_bars
+from app.domain.score.element_id import ElementId
+from app.domain.score.events import notes_of_event
+from app.domain.score.lyrics import Lyric, Syllabic
 from app.domain.score.score import Score
+from app.domain.score.source_scores import score_as_source
 from app.main import create_app
 from app.services import export_service
+from app.storage.part_sheet_repository import NewPartSheet, PartSheetRepository
 from tests.integration.api.stored_jobs import StoredJobs, read_error_code
+from tests.sample_part_scores import PartNotes, score_of_parts
 from tests.sample_scores import (
     score_with_a_short_middle_measure,
     score_with_a_tie_into_a_rest,
@@ -36,6 +43,19 @@ def create_reviewed_job(*, stored_jobs: StoredJobs, score: Score) -> Job:
     job = stored_jobs.create_job_ready_for_review(score=score)
     stored_jobs.set_job_state(job=job, state=JobState.REVIEWED)
     return job
+
+
+def with_a_word_on_every_note(score: Score) -> Score:
+    word = Lyric(text="Herr", syllabic=Syllabic.SINGLE)
+    part = score.parts[0]
+    measure = part.measures[0]
+    events = tuple(
+        replace(note, lyrics=(word,))
+        for event in measure.voices[0].events
+        for note in notes_of_event(event)
+    )
+    new_measure = replace(measure, voices=(replace(measure.voices[0], events=events),))
+    return replace(score, parts=(replace(part, measures=(new_measure,)),))
 
 
 def score_with_a_voice_on_a_second_staff() -> Score:
@@ -173,3 +193,24 @@ def test_midi_export_plays_at_the_configured_tempo_and_sound(
     read_back = read_back_midi(response.content)
     assert read_back.tempos == (60.0,)
     assert set(read_back.midi_programs) == {40}
+
+
+def test_the_export_takes_words_the_score_lacks_from_a_matched_part_sheet(
+    client: TestClient, stored_jobs: StoredJobs
+) -> None:
+    score = score_of_parts(PartNotes(part_id="P1", name="Bass", measures=("CD",)))
+    sheet_score = score_as_source(score=with_a_word_on_every_note(score), source_number=2)
+    job = create_reviewed_job(stored_jobs=stored_jobs, score=score)
+    with stored_jobs.session_factory() as session:
+        repository = PartSheetRepository(session=session)
+        part_sheet = repository.add_part_sheet(
+            NewPartSheet(job_id=job.id, upload_file_name="bass.pdf", pdf_sha256="b" * 64)
+        )
+        key = PartSheetKey(job_id=job.id, source_number=part_sheet.source_number)
+        repository.save_read_score(key=key, score=sheet_score)
+        repository.set_matched_part(key=key, part_id=ElementId("P1"))
+        session.commit()
+
+    response = client.get(f"{JOBS_URL}/{job.id}/export/musicxml")
+
+    assert response.content.count(b"<text>Herr</text>") == 2
