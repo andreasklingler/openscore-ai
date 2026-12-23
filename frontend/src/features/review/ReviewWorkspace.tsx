@@ -1,4 +1,4 @@
-import { useId, useMemo } from 'react'
+import { useId, useMemo, useState } from 'react'
 
 import type { DecisionKind, JobResponse, ReviewStateResponse } from '../../api/apiClient.ts'
 import { Notice } from '../../components/Notice.tsx'
@@ -10,6 +10,7 @@ import { pageHighlightOfIssue, scoreHighlightIdsOfIssue } from './issueHighlight
 import { IssuePanel } from './IssuePanel.tsx'
 import { PageButtons } from './PageButtons.tsx'
 import { PageImageView } from './PageImageView.tsx'
+import { issuesOfPart, partNamesOfIssues } from './partFilter.ts'
 import { describePagesBeingReadAgain, pageNumbersBeingReadAgain } from './pagesBeingReadAgain.ts'
 import { RenderedScorePane } from './RenderedScorePane.tsx'
 import { ReviewPane } from './ReviewPane.tsx'
@@ -30,7 +31,16 @@ type ReviewWorkspaceProps = {
  */
 export function ReviewWorkspace({ job, reviewState }: ReviewWorkspaceProps) {
   const issuesHeadingId = useId()
-  const openIssues = reviewState.open_issues
+  const [chosenPartName, setChosenPartName] = useState<string | null>(null)
+  const partNames = partNamesOfIssues(reviewState.open_issues)
+  // A part whose last issue is gone is forgotten, so a later one does not narrow the list again.
+  if (chosenPartName !== null && !partNames.includes(chosenPartName)) {
+    setChosenPartName(null)
+  }
+  const openIssues = issuesOfPart({
+    openIssues: reviewState.open_issues,
+    partName: chosenPartName,
+  })
   const correctedElementIds = useMemo(
     () => reviewState.corrected_element_ids ?? [],
     [reviewState.corrected_element_ids],
@@ -62,10 +72,21 @@ export function ReviewWorkspace({ job, reviewState }: ReviewWorkspaceProps) {
         onSuccess: (reviewStateAfter) =>
           selection.selectIssueAfterDecision({
             decidedIssueId,
-            openIssuesAfter: reviewStateAfter.open_issues,
+            openIssuesAfter: issuesOfPart({
+              openIssues: reviewStateAfter.open_issues,
+              partName: chosenPartName,
+            }),
           }),
       },
     )
+  }
+
+  /** Choosing a part selects an issue again, so that both views show what the list selects. */
+  function choosePart(partName: string | null): void {
+    const issuesShown = issuesOfPart({ openIssues: reviewState.open_issues, partName })
+    const issueStillShown = issuesShown.find((issue) => issue.issue_id === selectedIssue?.issue_id)
+    setChosenPartName(partName)
+    selection.selectIssue((issueStillShown ?? issuesShown[0])?.issue_id ?? null)
   }
 
   function retryPage(pageNumber: number): void {
@@ -114,6 +135,10 @@ export function ReviewWorkspace({ job, reviewState }: ReviewWorkspaceProps) {
           </h2>
           <IssuePanel
             openIssues={openIssues}
+            openIssueCount={reviewState.open_issues.length}
+            partNames={partNames}
+            chosenPartName={chosenPartName}
+            onChoosePart={choosePart}
             selectedIssue={selectedIssue}
             onSelectIssue={selection.selectIssue}
           />

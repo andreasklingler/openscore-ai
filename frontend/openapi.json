@@ -624,6 +624,17 @@
             ],
             "title": "Part Label"
           },
+          "part_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Part Name"
+          },
           "suggested_action": {
             "anyOf": [
               {
@@ -655,6 +666,7 @@
           "measure_index",
           "message",
           "part_label",
+          "part_name",
           "box",
           "suggested_action",
           "fix_description"
