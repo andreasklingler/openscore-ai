@@ -515,7 +515,7 @@ A page retry also finds results stored before the choice was sent.
 ### Reading lyrics
 
 With `OPENSCORE_TRANSCRIPTION_READ_LYRICS=true` (off by default) a page gets one more call,
-prompt `lyrics/v1`, after its notes (and marks). The notes and marks calls are unchanged.
+prompt `lyrics/v1`, after its notes and at the same time as its marks call. The notes and marks calls are unchanged.
 
 - **Input:** the page image, the language of the words if known (the confirmed
   choice, or else the survey) and the note list of the marks call.

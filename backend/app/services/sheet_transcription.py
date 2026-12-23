@@ -12,6 +12,7 @@ The service only reads. The caller finds each page's layout before
 (`app.services.sheet_arrangement`).
 """
 
+import asyncio
 import logging
 from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
@@ -69,8 +70,8 @@ from app.llm.transcription.stored_results import (
 )
 from app.llm.transcription.system_merge import holds_one_system
 from app.llm.transcription.voiced_output_schema import VoicedPageOutput
-from app.services.page_lyrics import PageLyricsReader
-from app.services.page_marks import PageMarksReader
+from app.services.page_lyrics import PageLyricsReader, ReadLyrics
+from app.services.page_marks import PageMarksReader, ReadMarks
 from app.services.parallel_page_reading import PageReadingTurns, results_of_parallel_readings
 from app.services.sheet_arrangement import ReadSheetPage, fitting_reading_choice
 from app.services.system_reading import band_image_hash, joined_transcription
@@ -605,14 +606,9 @@ class SheetTranscriptionService:
             from_stored_result=from_stored_result,
         )
         notes_reading = _NotesReading(page=read_page, cost=cost, notes=stored_result.output)
-        if page_to_read.settings.read_marks:
-            notes_reading = await self._with_marks_read(
-                page_to_read=page_to_read, notes_reading=notes_reading
-            )
-        if page_to_read.settings.read_lyrics:
-            notes_reading = await self._with_lyrics_read(
-                page_to_read=page_to_read, notes_reading=notes_reading
-            )
+        notes_reading = await self._with_marks_and_lyrics_read(
+            page_to_read=page_to_read, notes_reading=notes_reading
+        )
         return _PageReading(page=notes_reading.page, cost=notes_reading.cost)
 
     async def _notes_of_page(self, page_to_read: _PageToRead) -> _NotesAnswer:
@@ -671,50 +667,66 @@ class SheetTranscriptionService:
         self._store_result(cache_key=cache_key, result=stored_result)
         return _NotesAnswer(result=stored_result, from_stored_result=False)
 
-    async def _with_marks_read(
+    async def _with_marks_and_lyrics_read(
         self, *, page_to_read: _PageToRead, notes_reading: _NotesReading
     ) -> _NotesReading:
-        """Add the marks to a page's notes; a page whose marks call fails keeps its notes."""
-        marks_reading = await self._marks_reader.read_marks(
-            page=NotesOfPage(image_hash=page_to_read.image_hash, notes=notes_reading.notes),
-            request=_page_request(page_to_read),
-        )
+        """Add the marks and the sung words; both need only the notes, so they are read at once."""
+        try:
+            async with asyncio.TaskGroup() as task_group:
+                marks_task = task_group.create_task(
+                    self._marks_of_page(page_to_read=page_to_read, notes_reading=notes_reading)
+                )
+                lyrics_task = task_group.create_task(
+                    self._lyrics_of_page(page_to_read=page_to_read, notes_reading=notes_reading)
+                )
+        except ExceptionGroup as error_group:
+            # As in `results_of_parallel_readings`: raise the error itself, not the group.
+            raise error_group.exceptions[0] from None
         page, cost = notes_reading.page, notes_reading.cost
-        if marks_reading is None:
-            return notes_reading
-        output = _with_marks(notes=notes_reading.notes, marks=marks_reading.marks)
-        return replace(
-            notes_reading,
-            page=replace(page, output=output),
-            cost=_cost_with_call(
+        marks_reading = marks_task.result()
+        if marks_reading is not None:
+            page = replace(
+                page, output=_with_marks(notes=notes_reading.notes, marks=marks_reading.marks)
+            )
+            cost = _cost_with_call(
                 cost=cost,
                 provenance=marks_reading.marks.provenance,
                 from_stored_result=marks_reading.from_stored_result,
-            ),
+            )
+        lyrics_reading = lyrics_task.result()
+        if lyrics_reading is not None:
+            page = replace(page, lyrics=lyrics_reading.lyrics.output)
+            cost = _cost_with_call(
+                cost=cost,
+                provenance=lyrics_reading.lyrics.provenance,
+                from_stored_result=lyrics_reading.from_stored_result,
+            )
+        return replace(notes_reading, page=page, cost=cost)
+
+    async def _marks_of_page(
+        self, *, page_to_read: _PageToRead, notes_reading: _NotesReading
+    ) -> ReadMarks | None:
+        """Read the marks if they are wanted; a page whose marks call fails keeps its notes."""
+        if not page_to_read.settings.read_marks:
+            return None
+        return await self._marks_reader.read_marks(
+            page=NotesOfPage(image_hash=page_to_read.image_hash, notes=notes_reading.notes),
+            request=_page_request(page_to_read),
         )
 
-    async def _with_lyrics_read(
+    async def _lyrics_of_page(
         self, *, page_to_read: _PageToRead, notes_reading: _NotesReading
-    ) -> _NotesReading:
-        """Add the sung words to a page; a page whose lyrics call fails keeps its notes."""
+    ) -> ReadLyrics | None:
+        """Read the sung words if wanted; a page whose lyrics call fails keeps its notes."""
+        if not page_to_read.settings.read_lyrics:
+            return None
         sung_page = SungPage(
             image_hash=page_to_read.image_hash,
             notes=notes_reading.notes,
             lyrics_language=page_to_read.lyrics_language,
         )
-        lyrics_reading = await self._lyrics_reader.read_lyrics(
+        return await self._lyrics_reader.read_lyrics(
             page=sung_page, request=_page_request(page_to_read)
-        )
-        if lyrics_reading is None:
-            return notes_reading
-        return replace(
-            notes_reading,
-            page=replace(notes_reading.page, lyrics=lyrics_reading.lyrics.output),
-            cost=_cost_with_call(
-                cost=notes_reading.cost,
-                provenance=lyrics_reading.lyrics.provenance,
-                from_stored_result=lyrics_reading.from_stored_result,
-            ),
         )
 
     async def _run_stage(self, page_to_read: _PageToRead) -> StoredTranscription:
