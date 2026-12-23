@@ -33,7 +33,9 @@ CI fails when the two differ.
 - [`JobDetails`](../../frontend/src/features/jobs/JobDetails.tsx) shows the next action.
 
 A reviewable job's card also has the part sheets behind a button: upload, state, removal, and
-for a read sheet the confirmation of which part it is
+for a read sheet the confirmation of which part it is. In the review, an issue that comes from a
+part sheet shows that sheet's page beside the score's page
+([`PartSheetPane`](../../frontend/src/features/review/PartSheetPane.tsx))
 ([`PartSheets`](../../frontend/src/features/partSheets/PartSheets.tsx), [`usePartSheets`](../../frontend/src/features/partSheets/usePartSheets.ts)).
 
 ## Confirm page

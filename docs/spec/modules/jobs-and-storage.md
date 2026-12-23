@@ -217,6 +217,7 @@ flowchart TD
 | `POST /api/v1/jobs/{job_id}/part-sheets` | upload a part sheet (multipart), at most 30 per job, not for `reviewed` or `failed` jobs | `PartSheetResponse` |
 | `GET /api/v1/jobs/{job_id}/part-sheets` | the job's part sheets and the score's parts | `PartSheetListResponse` |
 | `PUT /api/v1/jobs/{job_id}/part-sheets/{source_number}/part` | say which part of the score a read sheet is (`part_id`, or null) | `PartSheetResponse` |
+| `GET /api/v1/jobs/{job_id}/part-sheets/{source_number}/pages/{page_number}/image` | one page image of a part sheet | PNG |
 | `DELETE /api/v1/jobs/{job_id}/part-sheets/{source_number}` | remove one, not while it is read | 204, no body |
 | `GET /api/v1/jobs/{job_id}/survey` | what the sheet survey found, 404 without one | `SurveyResponse` |
 | `POST /api/v1/jobs/{job_id}/reading-choice` | store the [confirmed choice](survey.md#reading-choice) | `JobResponse` |

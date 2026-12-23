@@ -11,6 +11,7 @@ told apart from the part's own notes.
 from dataclasses import dataclass, replace
 from difflib import SequenceMatcher
 from itertools import pairwise, product
+from typing import assert_never
 
 from app.domain.part_sheets.disagreements import DisagreementKind, SourceDisagreement
 from app.domain.part_sheets.event_content import (
@@ -27,10 +28,11 @@ from app.domain.part_sheets.gap_alignment import AlignmentProblem, AlignmentStep
 from app.domain.part_sheets.matching import main_part_of_sheet
 from app.domain.score.directions import RehearsalMark
 from app.domain.score.element_id import ElementId
-from app.domain.score.events import notes_of_event
+from app.domain.score.events import Chord, Event, Note, Rest, notes_of_event
 from app.domain.score.measure import FIRST_VOICE_NUMBER, Measure, Voice
 from app.domain.score.pitch import Pitch
 from app.domain.score.provenance import (
+    Provenance,
     ProvenanceOrigin,
 )
 from app.domain.score.score import Part, Score
@@ -166,6 +168,7 @@ def _bar_only_in_sheet(
         score_element_id=place.element_id,
         sheet_source_number=context.sheet_source_number,
         sheet_element_id=sheet_measure.element_id,
+        sheet_provenance=sheet_measure.provenance,
     )
 
 
@@ -333,6 +336,7 @@ def _differences_in_measure(*, pair: _MeasurePair, context: _Context) -> list[So
         voice_number=voice.voice_number,
         score_element_id=pair.score_measure.element_id,
         sheet_source_number=context.sheet_source_number,
+        sheet_provenance=pair.sheet_measure.provenance,
     )
     differences: list[SourceDisagreement] = []
     previous_element_id: ElementId | None = None
@@ -347,6 +351,7 @@ def _differences_in_measure(*, pair: _MeasurePair, context: _Context) -> list[So
                         base,
                         score_element_id=first_element_id(voice.events[step.first_index]),
                         sheet_element_id=first_element_id(sheet_events[step.second_index]),
+                        sheet_provenance=_provenance_of(sheet_events[step.second_index]),
                         score_reading=first.readings[0] if is_single else None,
                         sheet_reading=second.readings[0] if is_single else None,
                     )
@@ -368,9 +373,21 @@ def _differences_in_measure(*, pair: _MeasurePair, context: _Context) -> list[So
                     kind=DisagreementKind.EVENT_MISSING_IN_SCORE,
                     previous_element_id=previous_element_id,
                     sheet_element_id=first_element_id(sheet_events[step.second_index]),
+                    sheet_provenance=_provenance_of(sheet_events[step.second_index]),
                     sheet_reading=single_reading(sheet_bar[step.second_index]),
                 )
             )
         if step.first_index is not None:
             previous_element_id = first_element_id(voice.events[step.first_index])
     return differences
+
+
+def _provenance_of(event: Event) -> Provenance:
+    """Where a note or rest was read; of a chord, where its first note was."""
+    match event:
+        case Note() | Rest():
+            return event.provenance
+        case Chord():
+            return event.notes[0].provenance
+        case _:
+            assert_never(event)

@@ -19,6 +19,7 @@ from app.domain.review.issue_id import IssueId
 from app.domain.review.issue_place import part_and_voice_of_issue, part_name_of_issue
 from app.domain.review.issues import (
     IssueLevel,
+    PartSheetPlace,
     RetryPage,
     ReviewIssue,
     SuggestedAction,
@@ -66,6 +67,17 @@ class BoxResponse(BaseModel):
     y1: float
 
 
+class PartSheetPlaceResponse(BaseModel):
+    """Where a part sheet has the passage of an issue."""
+
+    model_config = ConfigDict(frozen=True)
+
+    source_number: int
+    file_name: str
+    page_number: int
+    box: BoxResponse
+
+
 class ReviewIssueResponse(BaseModel):
     """One open issue, with what the review screen needs to show it.
 
@@ -95,6 +107,8 @@ class ReviewIssueResponse(BaseModel):
     highlight_element_ids: list[str] | None = None
     """What to highlight in the drawn score instead of the target: the notes and rests of a
     measure issue where the score has several parts, because a drawn measure spans all parts."""
+    part_sheet_place: PartSheetPlaceResponse | None = None
+    """For a difference to a part sheet: the sheet's page to show beside the score's."""
 
 
 class ReviewStateResponse(BaseModel):
@@ -160,6 +174,17 @@ def box_response_from_bounding_box(bounding_box: BoundingBox) -> BoxResponse:
     )
 
 
+def _part_sheet_place_response(place: PartSheetPlace | None) -> PartSheetPlaceResponse | None:
+    if place is None:
+        return None
+    return PartSheetPlaceResponse(
+        source_number=place.source_number,
+        file_name=place.file_name,
+        page_number=place.page_number,
+        box=box_response_from_bounding_box(place.bounding_box),
+    )
+
+
 def review_issue_response_from_issue(*, issue: ReviewIssue, score: Score) -> ReviewIssueResponse:
     """Describe an issue for the review screen.
 
@@ -191,6 +216,7 @@ def review_issue_response_from_issue(*, issue: ReviewIssue, score: Score) -> Rev
         other_fix_descriptions=[fix.description for fix in issue.other_fixes],
         is_pre_corrected=issue.is_pre_corrected,
         highlight_element_ids=_highlight_element_ids(issue=issue, score=score),
+        part_sheet_place=_part_sheet_place_response(issue.part_sheet_place),
     )
 
 

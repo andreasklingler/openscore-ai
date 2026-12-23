@@ -1,11 +1,11 @@
 import { type CSSProperties, useEffect, useRef } from 'react'
 
-import { pageImageUrl } from '../../api/review.ts'
 import type { PageHighlight } from './issueHighlights.ts'
 import styles from './PageImageView.module.css'
 
 type PageImageViewProps = {
-  jobId: string
+  imageUrl: string
+  imageDescription: string
   pageNumber: number
   highlight: PageHighlight | null
 }
@@ -42,8 +42,13 @@ function highlightPlaceKey(highlight: PageHighlight | null): string | null {
   return `page ${highlight.pageNumber} box ${x0} ${y0} ${x1} ${y1}`
 }
 
-/** One page image of the uploaded sheet, with the highlight of the issue. */
-export function PageImageView({ jobId, pageNumber, highlight }: PageImageViewProps) {
+/** One page image of an uploaded PDF, with the highlight of the issue. */
+export function PageImageView({
+  imageUrl,
+  imageDescription,
+  pageNumber,
+  highlight,
+}: PageImageViewProps) {
   const highlightRef = useRef<HTMLDivElement>(null)
   const highlightOnThisPage = highlight?.pageNumber === pageNumber ? highlight : null
   const highlightPlace = highlightPlaceKey(highlightOnThisPage)
@@ -64,8 +69,8 @@ export function PageImageView({ jobId, pageNumber, highlight }: PageImageViewPro
       <div className={styles.imageFrame}>
         <img
           className={styles.image}
-          src={pageImageUrl({ jobId, pageNumber })}
-          alt={`Page ${pageNumber} of the uploaded sheet`}
+          src={imageUrl}
+          alt={imageDescription}
           onLoad={scrollHighlightIntoView}
         />
         {highlightOnThisPage !== null && (

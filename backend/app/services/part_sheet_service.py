@@ -6,8 +6,8 @@ from dataclasses import dataclass
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import AppSettings
-from app.domain.jobs.content_hash import content_hash_of_bytes
-from app.domain.jobs.job import JobId, JobState, require_job_state_in
+from app.domain.jobs.content_hash import ContentHash, content_hash_of_bytes
+from app.domain.jobs.job import JobId, JobPageNotFoundError, JobState, require_job_state_in
 from app.domain.jobs.part_sheet import (
     PartSheet,
     PartSheetKey,
@@ -147,6 +147,23 @@ class PartSheetService:
                 ScorePartName(part_id=part.element_id, name=part.name) for part in score_parts
             ),
         )
+
+    def load_page_image(self, *, key: PartSheetKey, page_number: int) -> bytes:
+        """Return the PNG of one page of a part sheet.
+
+        Raises:
+            PartSheetNotFoundError: If the job has no such part sheet.
+            JobPageNotFoundError: If the sheet has no page with that number.
+        """
+        with self._session_factory() as session:
+            repository = PartSheetRepository(session=session)
+            repository.get_part_sheet(key)
+            image_hashes = repository.list_page_image_hashes(key)
+        if not 1 <= page_number <= len(image_hashes):
+            message = f"The part sheet has no page {page_number}."
+            raise JobPageNotFoundError(message=message)
+        image_hash = ContentHash(sha256_hex=image_hashes[page_number - 1])
+        return self._file_store.load_page_image(image_hash=image_hash)
 
     def choose_part(self, choice: PartChoice) -> PartSheet:
         """Store which part of the score a sheet is, as the user confirmed it.

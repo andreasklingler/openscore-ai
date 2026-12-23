@@ -4,7 +4,7 @@ from http import HTTPStatus
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, File, UploadFile
+from fastapi import APIRouter, File, Response, UploadFile
 from pydantic import BaseModel, ConfigDict
 
 from app.api.jobs import BYTES_READ_PAST_THE_LIMIT
@@ -18,6 +18,10 @@ from app.services.part_sheet_service import (
     PartSheetUpload,
 )
 
+PNG_MEDIA_TYPE = "image/png"
+PART_SHEET_PAGE_IMAGE_PATH = (
+    "/api/v1/jobs/{job_id}/part-sheets/{source_number}/pages/{page_number}/image"
+)
 PART_SHEETS_PATH = "/api/v1/jobs/{job_id}/part-sheets"
 PART_SHEET_PATH = "/api/v1/jobs/{job_id}/part-sheets/{source_number}"
 PART_CHOICE_PATH = "/api/v1/jobs/{job_id}/part-sheets/{source_number}/part"
@@ -129,11 +133,24 @@ def create_part_sheets_router(
         )
         return part_sheet_response_from_part_sheet(part_sheet_service.choose_part(choice))
 
+    def get_page_image(job_id: UUID, source_number: int, page_number: int) -> Response:
+        """Return one page image of a part sheet as PNG."""
+        key = PartSheetKey(job_id=JobId(job_id), source_number=source_number)
+        png_bytes = part_sheet_service.load_page_image(key=key, page_number=page_number)
+        return Response(content=png_bytes, media_type=PNG_MEDIA_TYPE)
+
     def delete_part_sheet(job_id: UUID, source_number: int) -> None:
         """Remove a part sheet, its file and what was read from it."""
         key = PartSheetKey(job_id=JobId(job_id), source_number=source_number)
         part_sheet_service.delete_part_sheet(key)
 
+    router.add_api_route(
+        path=PART_SHEET_PAGE_IMAGE_PATH,
+        endpoint=get_page_image,
+        methods=["GET"],
+        response_class=Response,
+        responses={HTTPStatus.OK: {"content": {PNG_MEDIA_TYPE: {}}}},
+    )
     router.add_api_route(
         path=PART_SHEETS_PATH,
         endpoint=upload_part_sheet,
