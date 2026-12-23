@@ -5,9 +5,9 @@ Steps per sheet (docs/spec/modules/evaluation.md#flow):
 1. Read the answer key. A missing or rejected key skips the sheet, before any AI call.
 2. Prepare the pages from `sheet.pdf`, as the worker does.
 3. Read the pages with `transcribe_whole_sheet`, reusing stored AI results.
-4. Assemble the score, run the rule checks and the note head check, compare it with its part
-   sheets if it has any, compare the score with
-   the answer key part by part, with what each check flags, and check the part mapping.
+4. Assemble the score, run the rule checks and the note head check and compare it with its
+   part sheets, if it has any. Compare the score with the answer key part by part, with what
+   each check flags, and check the part mapping.
 
 A sheet the app could not read fails with the job failure reason the worker would give it.
 """
