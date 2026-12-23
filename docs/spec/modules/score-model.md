@@ -289,7 +289,7 @@ need them anyway.
 
 | Feature | Where it goes | Kind of change |
 |---|---|---|
-| Lyrics | optional field on `Note`, default empty | new optional field |
+| Lyrics | `Note.lyrics`, `Lyric(verse_number, text, syllabic)` per verse, default empty. A syllable held over several notes stands on the first one only | new optional field |
 | Chords in one voice | `Chord` holding `Note`s, each with its own id, provenance and tie | new union member |
 | Grace notes | `GraceNote` | new union member |
 | Fermata over a rest | `Rest.has_fermata` | new optional field |

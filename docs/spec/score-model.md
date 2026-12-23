@@ -91,8 +91,8 @@ classDiagram
   is several parts with the same measure numbers.
 - **Immutable.** Applying a fix creates a new `Score`; nothing is changed in
   place.
-- **Planned extensions:** `Note.lyrics` for vocal parts, chords and slurs as
-  new fields or event types, staves per part for piano-like parts.
+- **Words.** `Note.lyrics` holds the syllable sung on a note, one per verse.
+- **Planned extensions:** staves per part for piano-like parts.
 
 ## Models and conversions per abstraction level
 

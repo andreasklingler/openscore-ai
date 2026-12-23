@@ -20,6 +20,7 @@ from app.domain.score.directions import (
 from app.domain.score.duration import Duration, TupletRatio
 from app.domain.score.element_id import element_id_from_text
 from app.domain.score.events import Chord, Event, Note, Rest
+from app.domain.score.lyrics import Lyric
 from app.domain.score.measure import Measure, Voice
 from app.domain.score.pitch import Pitch
 from app.domain.score.provenance import (
@@ -47,6 +48,7 @@ from app.storage.stored_score import (
     StoredDuration,
     StoredDynamicMark,
     StoredKeySignature,
+    StoredLyric,
     StoredMeasure,
     StoredNote,
     StoredNoteReading,
@@ -233,6 +235,10 @@ def _stored_note_from_note(note: Note) -> StoredNote:
         duration=stored_duration_from_duration(note.duration),
         tied_to_next=note.tied_to_next,
         articulations=note.articulations,
+        lyrics=tuple(
+            StoredLyric(verse_number=lyric.verse_number, text=lyric.text, syllabic=lyric.syllabic)
+            for lyric in note.lyrics
+        ),
         provenance=_stored_provenance_from_provenance(note.provenance),
     )
 
@@ -459,6 +465,10 @@ def _note_from_stored_note(stored_note: StoredNote) -> Note:
         duration=duration_from_stored_duration(stored_note.duration),
         tied_to_next=stored_note.tied_to_next,
         articulations=stored_note.articulations,
+        lyrics=tuple(
+            Lyric(verse_number=stored.verse_number, text=stored.text, syllabic=stored.syllabic)
+            for stored in stored_note.lyrics
+        ),
         provenance=_provenance_from_stored_provenance(stored_note.provenance),
     )
 

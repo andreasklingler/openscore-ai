@@ -30,8 +30,7 @@ moved the marks before piano and organ (2026-12-22).
 in assembly, 3 one path from read pages to the score, 4 the survey as an
 unconfirmed choice, 5 version-history names, 6 typed id parsing.
 
-**Lyrics are postponed** (Andreas, 2026-12-22: probably too hard to read).
-No package below reads them.
+**Lyrics** are read by their own packages ([below](#lyrics)).
 
 ## Rules for every step
 
@@ -156,8 +155,18 @@ the advice is documented and none of 110 to 114 is built.
 | 121 | **Instrument checks**: keys agree after transposition, notes in range | 115 |
 | 122 | **Evaluation with instruments** | 115 |
 
+## Lyrics
+
+Added by Andreas on 2026-12-23, to be built before the next hard test.
+
+| # | Package | Needs |
+|---|---|---|
+| 130 | **Lyrics in the model and export**: `Note.lyrics`, storage, MusicXML and PDF | none |
+| 131 | **Reading lyrics** (**run**): a third AI call per page with the notes already read and the confirmed lyrics language, behind a setting that is off by default | 130 |
+| 132 | **Words compared with part sheets**: a difference is a review issue, like a note difference | 131 |
+
 ## Not planned
 
-Lyrics; the AI review layers of v6; reading presets and the extra credit fields
+The AI review layers of v6; reading presets and the extra credit fields
 of the [sheet survey](sheet-survey.md); the layout-fix review and double
 reading.
