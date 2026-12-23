@@ -8,9 +8,11 @@ from app.domain.assembly.voice_assembly import assemble_score_from_voiced_pages
 from app.domain.jobs.job import PageFailureReason
 from app.domain.parts.part_assignment import PartAssignment
 from app.domain.score.articulation import Articulation
+from app.domain.score.closing_bar_line import ClosingBarLine
 from app.domain.score.directions import ClefChange, DynamicMark, WordsMark
 from app.domain.score.duration import TupletRatio
-from app.domain.score.events import notes_of_event
+from app.domain.score.events import Rest, notes_of_event
+from app.domain.score.jumps import JumpInstruction, JumpMarks
 from app.domain.score.repeats import RepeatMarks
 from app.domain.score.score import Part
 from app.domain.score.signatures import Clef
@@ -23,6 +25,7 @@ from tests.unit.llm.transcription.sample_marked_outputs import (
     sample_marked_measure_output,
     sample_marked_staff_page_output,
     sample_marked_voice_output,
+    sample_signs_output,
     sample_two_staff_page_output,
     split_staff_assignment,
     whole_staff_assignment,
@@ -401,3 +404,43 @@ def test_of_two_overlapping_tuplets_only_the_first_counts() -> None:
     events = _parts(pages=[[measure]])[0].measures[0].voices[0].events
 
     assert [event.duration.tuplet is None for event in events] == [False, False, True]
+
+
+def test_bar_lines_jump_signs_and_a_rest_fermata_reach_the_score() -> None:
+    voice = sample_marked_voice_output(
+        events=[sample_rest_output()], marks=[{"event_number": 1, "mark": "fermata"}]
+    )
+    measure = sample_marked_measure_output(voice=voice, directions=[])
+    measure["signs"] = sample_signs_output() | {
+        "closing_bar_line": "final",
+        "has_segno": True,
+        "jump": "dal_segno_al_fine",
+    }
+
+    read = _parts(pages=[[measure]])[0].measures[0]
+
+    assert read.closing_bar_line is ClosingBarLine.FINAL
+    assert read.jump_marks == JumpMarks(has_segno=True, jump=JumpInstruction.DAL_SEGNO_AL_FINE)
+    [rest] = read.voices[0].events
+    assert isinstance(rest, Rest)
+    assert rest.has_fermata
+
+
+def test_a_repeated_rest_takes_its_end_signs_on_its_last_measure() -> None:
+    voice = sample_marked_voice_output(
+        events=[sample_rest_output() | {"is_full_measure": True}], marks=[]
+    )
+    measure = sample_marked_measure_output(voice=voice, directions=[], multi_measure_rest_count=2)
+    measure["signs"] = sample_signs_output() | {
+        "closing_bar_line": "double",
+        "starts_coda": True,
+        "ends_at_fine": True,
+    }
+
+    first, last = _parts(pages=[[measure]])[0].measures
+
+    assert (first.closing_bar_line, first.jump_marks) == (None, JumpMarks(starts_coda=True))
+    assert (last.closing_bar_line, last.jump_marks) == (
+        ClosingBarLine.DOUBLE,
+        JumpMarks(ends_at_fine=True),
+    )

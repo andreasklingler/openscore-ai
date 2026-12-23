@@ -1,4 +1,4 @@
-"""Build the AI call that adds the marks to a page's notes: prompt marks/v2.
+"""Build the AI call that adds the marks to a page's notes: prompt marks/v3.
 
 The call gets the page image and a list of the notes already read, so it only has to say where
 the marks are.
@@ -18,7 +18,7 @@ from app.llm.transcription.voiced_output_schema import (
 )
 from app.llm.transcription.voiced_request import voiced_prompt_version
 
-MARKS_PROMPT_VERSION = PromptVersion("marks/v2")
+MARKS_PROMPT_VERSION = PromptVersion("marks/v3")
 NOTES_HEADING = "## Notes read on this page"
 
 
