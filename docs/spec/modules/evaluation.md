@@ -249,6 +249,29 @@ share of wrong events flagged and the share of false flags are printed
 image, model and setup, prompt, schema, layout hint) is read anew in every
 database when it changes; check thresholds are not part of it.
 
+## Sheet survey
+
+Each compared sheet is also surveyed, as in the app: one call on the first page
+with staves, with the app's survey settings, a stored answer reused
+(`evaluation/survey_evaluation.py`). This checks assumption A15.
+
+- From the answer key (`evaluation/survey_answer_key.py`): title (else the
+  movement title), composer and performers, from the score properties;
+  MuseScore's placeholders count as empty. A part name that names an instrument
+  (its key left aside) is that instrument; a name of singers is one voice per
+  singer; else the instrument set in the file; else unknown.
+- From the survey: title, composer and the performers of its staves from the
+  top; the braced staves of one keyboard instrument or harp count once. A
+  voice, an instrument and unknown never match each other; voice types are not
+  compared.
+- Numbers (`domain/comparison/survey_comparison.py`): title and composer right
+  or not (not counted without one in the key; letters and digits compared,
+  case ignored), performers found in order and extra ones, the calls' tokens,
+  mean time, and the cost with the survey model's price. They are in the report
+  and in one line under the quality table, apart from the reading's tokens.
+- A failed survey is logged and left out; the sheet is still compared. Sheets
+  that fail to be read are not surveyed.
+
 ## Marks
 
 Dynamics, slurs and the other marks are counted apart from the events

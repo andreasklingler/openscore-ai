@@ -93,6 +93,19 @@ def compared_score_from_answer_key(musicxml_bytes: bytes) -> ComparedScore:
     return ComparedScore(measure_count=measure_count, parts=compared_parts)
 
 
+def first_staves_of_answer_key(
+    musicxml_bytes: bytes,
+) -> tuple[music21_stream.Score, tuple[music21_stream.Part, ...]]:
+    """The parsed file and the top staff of each of its parts.
+
+    Raises:
+        InvalidAnswerKeyError: If the file is not readable MusicXML or has no parts.
+    """
+    parsed_score = _parse_musicxml(musicxml_bytes)
+    first_staves = tuple(part.staves[0].music21_part for part in _answer_key_parts(parsed_score))
+    return parsed_score, first_staves
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class _AnswerKeyPart:
     """One part of the file, with its staves from the top."""
