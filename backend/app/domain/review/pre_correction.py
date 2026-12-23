@@ -13,6 +13,7 @@ from app.domain.review.apply_fix import apply_suggested_fix
 from app.domain.review.edits import (
     AppendRest,
     InsertEvent,
+    KeepAsRead,
     RemoveEvent,
     RemoveTie,
     ReplaceEvent,
@@ -176,7 +177,7 @@ def _edit_changes_voice(*, edit: ScoreEdit, decided_voice: DurationIssueTarget) 
                 measure_id=decided_voice.measure_id,
                 voice_number=decided_voice.voice_number,
             )
-        case SetPrintedKeySignature() | SetPrintedClef():
+        case SetPrintedKeySignature() | SetPrintedClef() | KeepAsRead():
             return False
         case _:
             assert_never(edit)

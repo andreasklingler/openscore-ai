@@ -26,14 +26,25 @@ from app.domain.jobs.content_hash import ContentHash
 from app.domain.jobs.job import Job, JobFailureReason, JobId, JobPage, JobState
 from app.domain.jobs.uploads import PdfUnreadableError
 from app.domain.parts.part_assignment import SurveyNotice
+from app.domain.review.ai_solving.resolutions import Resolution
 from app.llm.client import LlmClient
 from app.llm.transcription.settings import transcription_settings_from_app_settings
+from app.services.ai_solving import (
+    AiSolver,
+    SolvingRequest,
+    ai_solving_settings_from_app_settings,
+)
 from app.services.job_survey import load_sheet_knowledge
 from app.services.job_transcription_progress import JobPageProgress, JobTokenBudget, ModelTokenLimit
 from app.services.page_layout_finding import find_page_layout
 from app.services.page_preparation import page_images_from_pdf
 from app.services.page_retry import PageRetryDependencies, PageRetryRunner
 from app.services.part_sheet_reading import PartSheetReader, PartSheetReaderDependencies
+from app.services.review_service import (
+    ReviewService,
+    UnsavedReading,
+    review_check_settings_from_app_settings,
+)
 from app.services.sheet_arrangement import (
     SheetKnowledge,
     converted_pages,
@@ -51,6 +62,7 @@ from app.services.sheet_transcription import (
     load_sheet_page,
     sheet_readability_of_pages,
 )
+from app.storage.ai_resolution_repository import AiResolutionRepository
 from app.storage.file_store import FileStore
 from app.storage.job_repository import JobRepository
 from app.storage.page_repository import PageKey, PageRepository, PreparedPage, page_key_of
@@ -96,6 +108,7 @@ class JobWorker:
         self._file_store = dependencies.file_store
         self._settings = dependencies.settings
         self._event_loop_runner = dependencies.event_loop_runner
+        self._llm_client = dependencies.llm_client
         self._sheet_transcription = SheetTranscriptionService(
             client=dependencies.llm_client, session_factory=dependencies.session_factory
         )
@@ -478,7 +491,13 @@ class JobWorker:
         if knowledge.survey is None and knowledge.choice is None:
             part_assignment = replace(part_assignment, survey_notice=SurveyNotice.NO_SURVEY)
         score = pre_correction.score
+        resolutions = self._solve_doubts(
+            UnsavedReading(job_id=job_id, score=score, part_assignment=part_assignment)
+        )
         with self._session_factory() as session:
+            AiResolutionRepository(session=session).save_resolutions(
+                job_id=job_id, resolutions=resolutions
+            )
             ScoreVersionRepository(session=session).save_first_version(job_id=job_id, score=score)
             job_repository = JobRepository(session=session)
             job_repository.save_part_assignment(job_id=job_id, part_assignment=part_assignment)
@@ -489,6 +508,51 @@ class JobWorker:
             job_id,
             pre_correction.corrected_voice_count,
         )
+
+    def _solve_doubts(self, reading: UnsavedReading) -> tuple[Resolution, ...]:
+        """Let the AI settle the reading's doubts, if it is switched on.
+
+        Solving is an extra: when it fails, the review simply has all its cases.
+        """
+        if not self._settings.review_ai_solving_enabled:
+            return ()
+        try:
+            return self._event_loop_runner.run(self._checked_and_solved(reading))
+        # Any error here is a bug or a broken file; the reading must not be lost to it. Only the
+        # error type is logged: messages and tracebacks may contain sheet contents.
+        except Exception as error:  # noqa: BLE001 - see the comment above
+            logger.error("Job %s not solved: %s", reading.job_id, type(error).__name__)
+            return ()
+
+    async def _checked_and_solved(self, reading: UnsavedReading) -> tuple[Resolution, ...]:
+        review_service = ReviewService(
+            session_factory=self._session_factory,
+            file_store=self._file_store,
+            check_settings=review_check_settings_from_app_settings(self._settings),
+        )
+        checked = await review_service.find_issues_before_review(reading)
+        request = SolvingRequest(
+            job_id=reading.job_id,
+            score=checked.score,
+            open_issues=checked.open_issues,
+            page_images={
+                page_number: self._file_store.load_page_image(image_hash=image_hash)
+                for page_number, image_hash in checked.page_image_hashes.items()
+            },
+            budget=JobTokenBudget(
+                job=self._load_job(reading.job_id),
+                session_factory=self._session_factory,
+                model_limit=ModelTokenLimit(
+                    model=self._settings.transcription_model,
+                    token_limit=self._settings.sheet_token_limit,
+                ),
+            ),
+        )
+        solver = AiSolver(
+            client=self._llm_client,
+            settings=ai_solving_settings_from_app_settings(settings=self._settings),
+        )
+        return await solver.solve(request)
 
     def _mark_job_failed(self, *, job_id: JobId, failure_reason: JobFailureReason) -> None:
         """Fail the job with `failure_reason` in a fresh transaction."""

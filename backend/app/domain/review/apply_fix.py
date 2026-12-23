@@ -13,6 +13,7 @@ from typing import assert_never
 from app.domain.review.edits import (
     AppendRest,
     InsertEvent,
+    KeepAsRead,
     RemoveEvent,
     RemoveTie,
     ReplaceEvent,
@@ -76,6 +77,8 @@ def apply_score_edit(*, score: Score, edit: ScoreEdit) -> Score:
         StaleEditError: If the edit's target no longer exists or no longer fits the edit.
     """
     match edit:
+        case KeepAsRead():
+            return score
         case ReplaceEvent():
             old_element = _find_note_or_rest(score=score, element_id=edit.element_id)
             new_element = _element_from_reading(old_element=old_element, reading=edit.replacement)

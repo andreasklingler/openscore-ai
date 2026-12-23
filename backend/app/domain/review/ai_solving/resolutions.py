@@ -1,0 +1,86 @@
+"""A doubt put to the AI, its verdict and what becomes of it."""
+
+from dataclasses import dataclass
+from enum import StrEnum
+
+from app.domain.review.edits import ScoreEdit
+from app.domain.review.issue_id import IssueId
+from app.domain.review.issues import ReviewIssue, SuggestedFix
+from app.domain.score.element_id import ElementId
+from app.domain.score.pitch import Pitch
+
+
+class Certainty(StrEnum):
+    """How sure the AI is of a verdict."""
+
+    SURE = "sure"
+    LIKELY = "likely"
+    UNSURE = "unsure"
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Doubt:
+    """One thing the AI is asked about.
+
+    Attributes:
+        number: Names the doubt within its bar, from 1.
+        element_id: The note, rest or measure in doubt.
+        description: What looks wrong.
+        issue: The review issue behind the doubt; None for a harmony finding, which is no case.
+        fixes: The fixes the AI may choose from.
+        neighbour_pitches: The written pitches one step up and down, the most common misreading.
+    """
+
+    number: int
+    element_id: ElementId
+    description: str
+    issue: ReviewIssue | None = None
+    fixes: tuple[SuggestedFix, ...] = ()
+    neighbour_pitches: tuple[Pitch, ...] = ()
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class DoubtfulBar:
+    """The doubts of one bar, across all parts.
+
+    Attributes:
+        measure_index: The bar.
+        doubts: At least one.
+    """
+
+    measure_index: int
+    doubts: tuple[Doubt, ...]
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Verdict:
+    """The AI's answer to one doubt.
+
+    Attributes:
+        doubt: The doubt answered.
+        edits: What to change; empty keeps the score as read.
+        certainty: How sure the AI is.
+    """
+
+    doubt: Doubt
+    edits: tuple[ScoreEdit, ...]
+    certainty: Certainty
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Resolution:
+    """What the review does with one judged doubt. It is stored with the job.
+
+    Attributes:
+        element_id: The element in doubt.
+        issue_id: The review issue settled; None for a harmony finding.
+        edits: The AI's change; empty keeps the score as read.
+        certainty: How sure the AI is.
+        is_left_to_user: The issue stays an open case, with the AI's change suggested first.
+    """
+
+    element_id: ElementId
+    issue_id: IssueId | None
+    edits: tuple[ScoreEdit, ...]
+    certainty: Certainty
+    is_left_to_user: bool = False

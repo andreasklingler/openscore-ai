@@ -773,6 +773,17 @@
             ],
             "title": "Is Pre Corrected"
           },
+          "is_unsure": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Unsure"
+          },
           "issue_id": {
             "title": "Issue Id",
             "type": "string"

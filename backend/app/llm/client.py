@@ -99,6 +99,8 @@ class LlmRequest:
     timeout_seconds: float
     # None leaves the effort out of the call, so the model's default applies.
     reasoning_effort: ReasoningEffort | None = None
+    # Text sent beside the image, for stages whose question is more than the image.
+    input_text: str | None = field(default=None, repr=False)
 
     def __post_init__(self) -> None:
         """Reject requests every provider would refuse, before they are sent."""

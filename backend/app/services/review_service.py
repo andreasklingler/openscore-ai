@@ -8,6 +8,7 @@ hides the issues that have a decision. Only score versions and decisions are sto
 import logging
 from collections.abc import Mapping
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import assert_never
 
 import anyio.to_thread
@@ -24,6 +25,7 @@ from app.domain.jobs.job import (
     require_job_state_in,
 )
 from app.domain.jobs.score_versions import (
+    FIRST_SCORE_VERSION,
     SavedScoreVersion,
     ScoreVersion,
     ScoreVersionConflictError,
@@ -34,7 +36,9 @@ from app.domain.part_sheets.review_layer import (
     PartSheetComparisonLayer,
     score_with_sheet_words,
 )
-from app.domain.parts.part_assignment import StaffPosition, SurveyNotice
+from app.domain.parts.part_assignment import PartAssignment, StaffPosition, SurveyNotice
+from app.domain.review.ai_solving.applying import resolved_issues
+from app.domain.review.ai_solving.resolutions import Resolution
 from app.domain.review.apply_fix import StaleEditError, apply_suggested_fix
 from app.domain.review.automatic_corrections import apply_automatic_corrections
 from app.domain.review.confirmed_doubts import without_confirmed_doubts
@@ -55,7 +59,6 @@ from app.domain.review.page_issues import (
 from app.domain.review.pre_correction import unconfirmed_corrected_element_ids
 from app.domain.review.recorded_decisions import (
     RecordedDecision,
-    accepted_issue_ids,
     decided_issue_ids,
 )
 from app.domain.review.rule_checks.rule_check_layer import RuleCheckLayer
@@ -70,6 +73,7 @@ from app.imaging.page_pixels import UnreadablePageImageError
 from app.services.confirmed_part_sheets import load_confirmed_part_sheets
 from app.services.job_service import JobWithPages
 from app.services.page_analysis_cache import PageAnalysisCache
+from app.storage.ai_resolution_repository import AiResolutionRepository
 from app.storage.ai_usage_repository import AiUsageRepository
 from app.storage.file_store import FileStore, StoredFileMissingError
 from app.storage.job_repository import JobRepository
@@ -152,6 +156,36 @@ class _StoredReviewInput:
     """What image analysis found on each page that has a stored layout."""
     part_sheets: tuple[ConfirmedPartSheet, ...]
     """The read part sheets the user matched to a part."""
+    resolutions: tuple[Resolution, ...] = ()
+    """What the AI settled when the sheet was read."""
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class UnsavedReading:
+    """A first reading before it is saved as version 1."""
+
+    job_id: JobId
+    score: Score
+    part_assignment: PartAssignment
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class CheckedReading:
+    """What the checks say about an unsaved reading."""
+
+    score: Score
+    """The reading with the automatic corrections."""
+    open_issues: tuple[ReviewIssue, ...]
+    page_image_hashes: Mapping[int, ContentHash]
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _CheckedVersion:
+    """A job's score version and part assignment, as far as the checks need them."""
+
+    job: Job
+    version: SavedScoreVersion
+    part_assignment: PartAssignment | None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -261,6 +295,20 @@ class ReviewService:
             corrected_element_ids=unconfirmed_corrected_element_ids(
                 score=stored_input.current_version.score, decisions=stored_input.decisions
             ),
+        )
+
+    async def find_issues_before_review(self, reading: UnsavedReading) -> CheckedReading:
+        """Check a score that is not saved yet, so it can be solved before the user sees it.
+
+        Raises:
+            JobNotFoundError: If there is no job with the reading's job id.
+        """
+        stored_input = await anyio.to_thread.run_sync(self._load_unsaved_input, reading)
+        open_issues = await self._find_open_issues(stored_input)
+        return CheckedReading(
+            score=_automatic_corrections(stored_input).score,
+            open_issues=open_issues,
+            page_image_hashes=stored_input.page_image_hashes,
         )
 
     async def decide_issue(self, issue_decision: IssueDecision) -> ReviewState:
@@ -378,8 +426,9 @@ class ReviewService:
             )
             part_sheets = load_confirmed_part_sheets(session=session, job_id=job_id)
             decisions = ReviewDecisionRepository(session=session).list_decisions(job_id)
+            resolutions = AiResolutionRepository(session=session).list_resolutions(job_id)
         corrected_score = apply_automatic_corrections(
-            score=saved_version.score, undone_issue_ids=accepted_issue_ids(decisions)
+            score=saved_version.score, decisions=decisions, resolutions=resolutions
         ).score
         score = score_with_sheet_words(score=corrected_score, sheets=part_sheets)
         return musicxml_from_score(score)
@@ -404,8 +453,11 @@ class ReviewService:
             *guessed_part_issues(stored_input.guessed_positions),
             *survey_issues(stored_input.survey_notice),
         )
-        found_issues = without_confirmed_doubts(
-            issues=(*rule_check_issues, *note_head_issues, *part_sheet_issues), score=score
+        found_issues = resolved_issues(
+            issues=without_confirmed_doubts(
+                issues=(*rule_check_issues, *note_head_issues, *part_sheet_issues), score=score
+            ),
+            resolutions=stored_input.resolutions,
         )
         return open_issues_in_review_order(
             issues=(*page_issues, *corrections.issues, *found_issues),
@@ -449,11 +501,40 @@ class ReviewService:
             job = JobRepository(session=session).get_job(job_id)
             require_job_state_in(job=job, allowed_states=REVIEWABLE_JOB_STATES)
             current_version = ScoreVersionRepository(session=session).get_current_version(job_id)
-            pages = PageRepository(session=session).list_pages(job_id)
-            page_layouts = _stored_page_layouts(session=session, pages=pages)
-            decisions = ReviewDecisionRepository(session=session).list_decisions(job_id)
             part_assignment = JobRepository(session=session).get_part_assignment(job_id)
-            part_sheets = load_confirmed_part_sheets(session=session, job_id=job_id)
+            return self._input_of_version(
+                session=session,
+                checked=_CheckedVersion(
+                    job=job, version=current_version, part_assignment=part_assignment
+                ),
+            )
+
+    def _load_unsaved_input(self, reading: UnsavedReading) -> _StoredReviewInput:
+        with self._session_factory() as session:
+            job = JobRepository(session=session).get_job(reading.job_id)
+            version = SavedScoreVersion(
+                job_id=reading.job_id,
+                version=FIRST_SCORE_VERSION,
+                score=reading.score,
+                created_at=datetime.now(tz=UTC),
+            )
+            return self._input_of_version(
+                session=session,
+                checked=_CheckedVersion(
+                    job=job, version=version, part_assignment=reading.part_assignment
+                ),
+            )
+
+    def _input_of_version(
+        self, *, session: Session, checked: _CheckedVersion
+    ) -> _StoredReviewInput:
+        job_id = checked.job.id
+        part_assignment = checked.part_assignment
+        pages = PageRepository(session=session).list_pages(job_id)
+        page_layouts = _stored_page_layouts(session=session, pages=pages)
+        decisions = ReviewDecisionRepository(session=session).list_decisions(job_id)
+        resolutions = AiResolutionRepository(session=session).list_resolutions(job_id)
+        part_sheets = load_confirmed_part_sheets(session=session, job_id=job_id)
         guessed_positions: frozenset[StaffPosition] = (
             frozenset() if part_assignment is None else part_assignment.guessed_positions
         )
@@ -464,8 +545,8 @@ class ReviewService:
             if page.page_number not in missing_page_numbers
         }
         return _StoredReviewInput(
-            job=job,
-            current_version=current_version,
+            job=checked.job,
+            current_version=checked.version,
             missing_page_numbers=missing_page_numbers,
             decisions=decisions,
             page_image_hashes=page_image_hashes,
@@ -473,6 +554,7 @@ class ReviewService:
             survey_notice=None if part_assignment is None else part_assignment.survey_notice,
             page_layouts=page_layouts,
             part_sheets=part_sheets,
+            resolutions=resolutions,
         )
 
     def _save_decision(self, decision_to_save: _DecisionToSave) -> None:
@@ -569,7 +651,8 @@ def _require_seen_version_is_current(
 def _automatic_corrections(stored_input: _StoredReviewInput) -> AutomaticCorrections:
     return apply_automatic_corrections(
         score=stored_input.current_version.score,
-        undone_issue_ids=accepted_issue_ids(stored_input.decisions),
+        decisions=stored_input.decisions,
+        resolutions=stored_input.resolutions,
     )
 
 

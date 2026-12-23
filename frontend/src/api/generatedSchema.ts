@@ -659,6 +659,8 @@ export interface components {
             is_handled_automatically?: boolean | null;
             /** Is Pre Corrected */
             is_pre_corrected?: boolean | null;
+            /** Is Unsure */
+            is_unsure?: boolean | null;
             /** Issue Id */
             issue_id: string;
             level: components["schemas"]["IssueLevel"];

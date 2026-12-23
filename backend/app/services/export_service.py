@@ -13,7 +13,6 @@ from app.domain.jobs.job import JobId, JobState, require_job_state_in
 from app.domain.part_sheets.review_layer import score_with_sheet_words
 from app.domain.review.automatic_corrections import apply_automatic_corrections
 from app.domain.review.pre_correction import unconfirmed_corrected_element_ids
-from app.domain.review.recorded_decisions import accepted_issue_ids
 from app.domain.score.element_id import ElementId
 from app.domain.score.score import Score
 from app.exporters.midi_settings import MidiSettings
@@ -24,6 +23,7 @@ from app.exporters.music21_export import (
 )
 from app.exporters.pdf_export import pdf_from_musicxml
 from app.services.confirmed_part_sheets import load_confirmed_part_sheets
+from app.storage.ai_resolution_repository import AiResolutionRepository
 from app.storage.job_repository import JobRepository
 from app.storage.review_decision_repository import ReviewDecisionRepository
 from app.storage.score_version_repository import ScoreVersionRepository
@@ -88,8 +88,9 @@ class ExportService:
             last_version = ScoreVersionRepository(session=session).get_current_version(job_id)
             decisions = ReviewDecisionRepository(session=session).list_decisions(job_id)
             part_sheets = load_confirmed_part_sheets(session=session, job_id=job_id)
+            resolutions = AiResolutionRepository(session=session).list_resolutions(job_id)
         corrected_score = apply_automatic_corrections(
-            score=last_version.score, undone_issue_ids=accepted_issue_ids(decisions)
+            score=last_version.score, decisions=decisions, resolutions=resolutions
         ).score
         return _ReviewedScore(
             upload_file_name=job.upload_file_name,

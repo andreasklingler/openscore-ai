@@ -213,6 +213,15 @@ class JobAiUsageRow(TableBase):
     output_tokens: Mapped[int]
 
 
+class JobAiResolutionsRow(TableBase):
+    """A row of `job_ai_resolutions`: what the AI settled when the job's sheet was read."""
+
+    __tablename__ = "job_ai_resolutions"
+
+    job_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("jobs.id"), primary_key=True)
+    resolutions_json: Mapped[str] = mapped_column(Text)
+
+
 class ScoreVersionRow(TableBase):
     """A row of `score_versions`, see `app.domain.jobs.score_versions.SavedScoreVersion`.
 

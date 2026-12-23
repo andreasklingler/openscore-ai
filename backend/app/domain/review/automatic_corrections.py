@@ -4,19 +4,48 @@ The stored score keeps what was read. Review, rendering and export all call this
 they see the same corrected score, and a correction the user undid is left out everywhere.
 """
 
+from app.domain.review.ai_solving.applying import UserChanges, apply_ai_resolutions
+from app.domain.review.ai_solving.resolutions import Resolution
 from app.domain.review.corrected_score import AutomaticCorrections
-from app.domain.review.issue_id import IssueId
+from app.domain.review.edits import KeepAsRead
 from app.domain.review.page_key_slip import correct_page_key_slips
+from app.domain.review.recorded_decisions import RecordedDecision, accepted_issue_ids
 from app.domain.score.score import Score
 
 
 def apply_automatic_corrections(
-    *, score: Score, undone_issue_ids: frozenset[IssueId]
+    *,
+    score: Score,
+    decisions: tuple[RecordedDecision, ...],
+    resolutions: tuple[Resolution, ...] = (),
 ) -> AutomaticCorrections:
-    """Correct what cannot be right in a stored score version.
+    """Correct what cannot be right in a stored score version, then make the AI's changes.
 
     Args:
         score: The stored version. It is not modified.
-        undone_issue_ids: The corrections the user has undone, which are left out.
+        decisions: The user's decisions; what they undid or changed themselves stays.
+        resolutions: What the AI settled when the sheet was read.
     """
-    return correct_page_key_slips(score=score, undone_issue_ids=undone_issue_ids)
+    user_changes = _user_changes(decisions)
+    key_corrections = correct_page_key_slips(
+        score=score, undone_issue_ids=user_changes.undone_issue_ids
+    )
+    ai_corrections = apply_ai_resolutions(
+        score=key_corrections.score, resolutions=resolutions, user_changes=user_changes
+    )
+    return AutomaticCorrections(
+        score=ai_corrections.score,
+        issues=(*key_corrections.issues, *ai_corrections.issues),
+    )
+
+
+def _user_changes(decisions: tuple[RecordedDecision, ...]) -> UserChanges:
+    return UserChanges(
+        undone_issue_ids=accepted_issue_ids(decisions),
+        edited_element_ids=frozenset(
+            edit.element_id
+            for decision in decisions
+            for edit in decision.accepted_edits
+            if not isinstance(edit, KeepAsRead)
+        ),
+    )

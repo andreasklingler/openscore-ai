@@ -1,0 +1,33 @@
+# AI solving of review cases
+
+[Back to the spec](../README.md) · Input: the [rule checks](rule-checks.md), the other review
+checks and the [harmony check](harmony-check.md)
+
+Added by Andreas on 2026-12-23: the review of a three-page piece for choir and instruments
+should leave at most 3 to 5 cases.
+
+```mermaid
+flowchart LR
+    read[Reading] --> checks[Checks and harmony check]
+    checks --> ask[AI judges each doubtful bar]
+    ask --> few[At most 5 cases]
+    ask --> settled[The rest settled, undoable]
+```
+
+- Off by default (`OPENSCORE_REVIEW_AI_SOLVING_ENABLED`), because it costs tokens and time. It
+  uses the reading model, low reasoning effort by default, and the sheet's token budget.
+- One call per bar with doubts: the written notes of all parts in the bar and its neighbours,
+  the doubts with their fixes and the notes one step off, and the picture of the bar.
+- For each doubt the AI answers: as read, one of the offered fixes, or another written pitch,
+  with `sure`, `likely` or `unsure`. It cannot report anything else or invent other changes.
+- Only doubts about one note, rest or bar are judged. Page problems and findings about a whole
+  part or score stay cases.
+- **Cases.** Among doubts that are not `sure`, the least certain ones stay with the user, up to
+  `OPENSCORE_REVIEW_AI_MAX_CASES` (5), cases the AI did not judge included. The AI's choice is
+  offered first.
+- **Settled.** A change is applied on top of the stored score (review, export) with an entry that
+  undoes it. "As read" closes the case and keeps its fixes on offer. Both are marked unsure
+  when the AI was.
+- A doubt only the harmony check raised never becomes a case: its change is applied unless the
+  AI is unsure.
+- A failed call leaves that bar's cases as they are. A page read again later is not solved.

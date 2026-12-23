@@ -59,6 +59,17 @@ Checks read derived views of the score:
 [`ReviewIssue`](../../backend/app/domain/review/issues.py) with a stable
 [id](../../backend/app/domain/review/issue_id.py) built from check, element and finding.
 
+## The AI settles the doubts
+
+Off unless `OPENSCORE_REVIEW_AI_SOLVING_ENABLED=true`. After reading and before the job is ready
+for review, the worker runs the checks and the free
+[harmony check](../../backend/app/domain/review/harmony/harmony_check.py), then asks the AI about
+each doubtful bar ([ai_solving.py](../../backend/app/services/ai_solving.py)): all parts of the bar
+and its neighbours as text, plus the picture of the bar. At most five cases stay
+([choosing.py](../../backend/app/domain/review/ai_solving/choosing.py)). The rest are stored with
+the job and applied when the score is shown or exported, never written into the stored score, so
+each change can be undone. A bar the AI can't answer keeps its cases.
+
 ## Decisions
 
 ```mermaid

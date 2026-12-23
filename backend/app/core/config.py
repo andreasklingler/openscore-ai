@@ -186,6 +186,12 @@ class AppSettings(BaseSettings):
     # takes about half as long and costs a little more. Each page then makes one call per system,
     # so more calls run at once than the number of parallel pages.
     transcription_read_by_system: bool = False
+    # After reading, let the AI judge every doubtful bar and leave only the most important
+    # cases to the user. Off by default, because it costs extra tokens and time.
+    review_ai_solving_enabled: bool = False
+    review_ai_max_cases: int = Field(default=5, ge=0)
+    review_ai_reasoning_effort: ReasoningEffortName | None = "low"
+    review_ai_parallel_bars: int = Field(default=5, ge=1)
     # Pages of one sheet read at once. The sheet token limit can be exceeded by this many calls.
     transcription_parallel_pages: int = Field(default=DEFAULT_TRANSCRIPTION_PARALLEL_PAGES, ge=1)
 

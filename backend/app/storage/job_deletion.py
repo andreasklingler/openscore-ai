@@ -17,6 +17,7 @@ from app.domain.jobs.job import (
 )
 from app.domain.jobs.part_sheet import PartSheetState
 from app.storage.tables import (
+    JobAiResolutionsRow,
     JobAiUsageRow,
     JobRow,
     PageRow,
@@ -33,6 +34,7 @@ JOB_DATA_ROW_TYPES = (
     ScoreVersionRow,
     ReviewDecisionRow,
     JobAiUsageRow,
+    JobAiResolutionsRow,
     ReadingChoiceRow,
     # Pages before their sheets, which they refer to.
     PartSheetPageRow,

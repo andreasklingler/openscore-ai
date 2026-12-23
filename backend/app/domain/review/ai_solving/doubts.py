@@ -1,0 +1,186 @@
+"""Collect what to ask the AI: the open review issues and harmony findings, bar by bar."""
+
+from collections import defaultdict
+from dataclasses import dataclass
+
+from app.domain.review.ai_solving.resolutions import Doubt, DoubtfulBar
+from app.domain.review.harmony.findings import HarmonyFinding, HarmonyFindingKind
+from app.domain.review.issues import IssueLevel, ReviewIssue, SuggestedFix
+from app.domain.score.element_id import ElementId
+from app.domain.score.events import Note, notes_and_rests_of_event
+from app.domain.score.pitch import ALLOWED_OCTAVES, Pitch, Step
+from app.domain.score.score import Score
+from app.domain.score.views.effective_signatures import effective_signatures
+
+_STEPS = tuple(Step)
+_STEPS_IN_ORDER_OF_SHARPS = (Step.F, Step.C, Step.G, Step.D, Step.A, Step.E, Step.B)
+
+_FINDING_DESCRIPTIONS = {
+    HarmonyFindingKind.OUTSIDE_CHORD: "does not fit the chord of the other parts",
+    HarmonyFindingKind.DOUBLING_DIFFERS: "differs from a part it otherwise doubles",
+    HarmonyFindingKind.OUTSIDE_KEY: "is outside the key and no other part has it",
+    HarmonyFindingKind.UNUSUAL_LEAP: "is reached by an unusual leap",
+}
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _ElementPlace:
+    """Where an element is, and what its neighbours would be."""
+
+    measure_index: int
+    neighbour_pitches: tuple[Pitch, ...] = ()
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _LocatedDoubt:
+    """A doubt before it is numbered within its bar."""
+
+    measure_index: int
+    element_id: ElementId
+    description: str
+    issue: ReviewIssue | None
+    fixes: tuple[SuggestedFix, ...]
+    neighbour_pitches: tuple[Pitch, ...]
+
+
+def doubtful_bars(
+    *, score: Score, issues: tuple[ReviewIssue, ...], findings: tuple[HarmonyFinding, ...]
+) -> tuple[DoubtfulBar, ...]:
+    """Group the doubts by bar, in bar order.
+
+    Args:
+        score: The score the issues and findings are about.
+        issues: The open issues. Only those about one note, rest or bar can be judged, and
+            only fixes that stay within that bar are offered.
+        findings: The harmony findings. One about a note that has an issue adds nothing.
+    """
+    places = _element_places(score)
+    located = [
+        *_issue_doubts(issues=issues, places=places),
+        *_harmony_doubts(issues=issues, findings=findings, places=places),
+    ]
+    doubts_by_bar: defaultdict[int, list[_LocatedDoubt]] = defaultdict(list)
+    for doubt in located:
+        doubts_by_bar[doubt.measure_index].append(doubt)
+    return tuple(
+        DoubtfulBar(
+            measure_index=measure_index,
+            doubts=tuple(
+                Doubt(
+                    number=number,
+                    element_id=doubt.element_id,
+                    description=doubt.description,
+                    issue=doubt.issue,
+                    fixes=doubt.fixes,
+                    neighbour_pitches=doubt.neighbour_pitches,
+                )
+                for number, doubt in enumerate(doubts_by_bar[measure_index], start=1)
+            ),
+        )
+        for measure_index in sorted(doubts_by_bar)
+    )
+
+
+def can_be_judged(issue: ReviewIssue) -> bool:
+    """Whether the issue is an open case about one note, rest or bar."""
+    is_about_an_element = issue.level in (IssueLevel.ELEMENT, IssueLevel.MEASURE)
+    return is_about_an_element and not issue.is_handled_automatically
+
+
+def _issue_doubts(
+    *, issues: tuple[ReviewIssue, ...], places: dict[ElementId, _ElementPlace]
+) -> list[_LocatedDoubt]:
+    doubts: list[_LocatedDoubt] = []
+    for issue in issues:
+        if not can_be_judged(issue) or issue.target_id is None or issue.target_id not in places:
+            continue
+        place = places[issue.target_id]
+        fixes = tuple(
+            fix
+            for fix in issue.offered_fixes()
+            if _stays_in_bar(fix=fix, measure_index=place.measure_index, places=places)
+        )
+        doubts.append(
+            _LocatedDoubt(
+                measure_index=place.measure_index,
+                element_id=issue.target_id,
+                description=issue.message,
+                issue=issue,
+                fixes=fixes,
+                neighbour_pitches=place.neighbour_pitches,
+            )
+        )
+    return doubts
+
+
+def _harmony_doubts(
+    *,
+    issues: tuple[ReviewIssue, ...],
+    findings: tuple[HarmonyFinding, ...],
+    places: dict[ElementId, _ElementPlace],
+) -> list[_LocatedDoubt]:
+    described_by_element: defaultdict[ElementId, list[str]] = defaultdict(list)
+    for finding in findings:
+        described_by_element[finding.element_id].append(_FINDING_DESCRIPTIONS[finding.kind])
+    element_ids_with_issue = {issue.target_id for issue in issues if can_be_judged(issue)}
+    return [
+        _LocatedDoubt(
+            measure_index=places[element_id].measure_index,
+            element_id=element_id,
+            description=f"The note {' and '.join(descriptions)}.",
+            issue=None,
+            fixes=(),
+            neighbour_pitches=places[element_id].neighbour_pitches,
+        )
+        for element_id, descriptions in described_by_element.items()
+        if element_id not in element_ids_with_issue and element_id in places
+    ]
+
+
+def _stays_in_bar(
+    *, fix: SuggestedFix, measure_index: int, places: dict[ElementId, _ElementPlace]
+) -> bool:
+    return all(
+        edit.element_id in places and places[edit.element_id].measure_index == measure_index
+        for edit in fix.edits
+    )
+
+
+def _element_places(score: Score) -> dict[ElementId, _ElementPlace]:
+    places: dict[ElementId, _ElementPlace] = {}
+    for part in score.parts:
+        for measure, signatures in zip(part.measures, effective_signatures(part), strict=True):
+            places[measure.element_id] = _ElementPlace(measure_index=measure.index)
+            key_signature = signatures.key_signature
+            fifths = 0 if key_signature is None else key_signature.fifths
+            for voice in measure.voices:
+                for event in voice.events:
+                    for element in notes_and_rests_of_event(event):
+                        neighbours = (
+                            _neighbour_pitches(pitch=element.pitch, fifths=fifths)
+                            if isinstance(element, Note)
+                            else ()
+                        )
+                        places[element.element_id] = _ElementPlace(
+                            measure_index=measure.index, neighbour_pitches=neighbours
+                        )
+    return places
+
+
+def _neighbour_pitches(*, pitch: Pitch, fifths: int) -> tuple[Pitch, ...]:
+    """The notes one step up and down, as the key signature has them."""
+    position = pitch.octave * len(_STEPS) + _STEPS.index(pitch.step)
+    neighbours: list[Pitch] = []
+    for neighbour_position in (position + 1, position - 1):
+        octave, step_index = divmod(neighbour_position, len(_STEPS))
+        if octave not in ALLOWED_OCTAVES:
+            continue
+        step = _STEPS[step_index]
+        alteration = _alteration_in_key(step=step, fifths=fifths)
+        neighbours.append(Pitch(step=step, alteration=alteration, octave=octave))
+    return tuple(neighbours)
+
+
+def _alteration_in_key(*, step: Step, fifths: int) -> int:
+    place_in_order = _STEPS_IN_ORDER_OF_SHARPS.index(step)
+    return (fifths - place_in_order + len(_STEPS) - 1) // len(_STEPS)
