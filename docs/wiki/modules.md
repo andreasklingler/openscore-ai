@@ -205,6 +205,7 @@ The score model: our own typed model of a piece of music, from `Score` down to `
 | [source_scores.py](../../backend/app/domain/score/source_scores.py) | Mark a score as read from a part sheet, so it never gets mixed up with the full score. |
 | [spanners.py](../../backend/app/domain/score/spanners.py) | Marks that reach from one element to another: slurs and hairpins. |
 | [staff_position.py](../../backend/app/domain/score/staff_position.py) | Where a pitch sits on a five-line staff, and how many ledger lines it needs. |
+| [transposition.py](../../backend/app/domain/score/transposition.py) | Transposing instruments: how far what is played lies from what is written. |
 | [voice_type.py](../../backend/app/domain/score/voice_type.py) | Choir voice types, recognised from a part's name, and the usual sounding range of each. |
 
 ## [app/domain/score/views](../../backend/app/domain/score/views)
@@ -255,7 +256,7 @@ Exporters: turn a `Score` into files.
 | [part_staves.py](../../backend/app/exporters/part_staves.py) | The staves of a part: how many a file needs, and which voices each one holds. |
 | [pdf_export.py](../../backend/app/exporters/pdf_export.py) | PDF export: a MusicXML score engraved on A4 pages. |
 | [signatures_for_export.py](../../backend/app/exporters/signatures_for_export.py) | The signatures an exported measure is written with, filling in defaults where none is printed. |
-| [sounding_notes.py](../../backend/app/exporters/sounding_notes.py) | The notes of a part as they sound: pitch, start and length in time, ties joined. |
+| [sounding_notes.py](../../backend/app/exporters/sounding_notes.py) | The notes of a part as they sound: concert pitch, start and length in time, ties joined. |
 | [tie_marks.py](../../backend/app/exporters/tie_marks.py) | Where each tie starts and stops, as files write ties. |
 | [title_credits.py](../../backend/app/exporters/title_credits.py) | The texts printed above the music on the first page: title, composer and date. |
 

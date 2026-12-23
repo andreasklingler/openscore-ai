@@ -132,6 +132,39 @@ class RemoveEvent:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class InsertEvent:
+    """Add a note or rest inside one voice of a measure, e.g. one the reader missed.
+
+    The new event gets confidence 1.0, because the user confirmed it, and takes the measure's
+    page and box, as it has no place of its own.
+
+    Attributes:
+        element_id: The measure.
+        voice_number: The voice of the measure, counted from 1.
+        event_id: The new event's id, not used by any element yet.
+        previous_element_id: The note or rest of the voice the new event follows, or `None` to
+            put it first.
+        content: The new note or rest.
+    """
+
+    element_id: ElementId
+    voice_number: int
+    event_id: ElementId
+    previous_element_id: ElementId | None
+    content: EventReading
+
+    def __post_init__(self) -> None:
+        """Check the element id formats and the voice number."""
+        require_valid_element_id(self.element_id)
+        require_valid_element_id(self.event_id)
+        if self.previous_element_id is not None:
+            require_valid_element_id(self.previous_element_id)
+        require_at_least(
+            field_name="voice_number", value=self.voice_number, minimum=FIRST_VOICE_NUMBER
+        )
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class RestoreReadEvents:
     """Undo the automatic correction of one voice: put back the notes and rests as read.
 
@@ -158,6 +191,7 @@ type ScoreEdit = (
     | SetPrintedClef
     | AppendRest
     | RemoveEvent
+    | InsertEvent
     | RestoreReadEvents
 )
 """One change to a score. New fix kinds join this union."""

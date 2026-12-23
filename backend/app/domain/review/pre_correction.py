@@ -12,6 +12,7 @@ from typing import assert_never
 from app.domain.review.apply_fix import apply_suggested_fix
 from app.domain.review.edits import (
     AppendRest,
+    InsertEvent,
     RemoveEvent,
     RemoveTie,
     ReplaceEvent,
@@ -163,7 +164,7 @@ def unconfirmed_corrected_element_ids(
 def _edit_changes_voice(*, edit: ScoreEdit, decided_voice: DurationIssueTarget) -> bool:
     """Whether the edit changes this voice; signs printed in the measure are not in it."""
     match edit:
-        case AppendRest() | RestoreReadEvents():
+        case AppendRest() | InsertEvent() | RestoreReadEvents():
             return (edit.element_id, edit.voice_number) == (
                 decided_voice.measure_id,
                 decided_voice.voice_number,
