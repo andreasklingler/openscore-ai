@@ -6,6 +6,7 @@ from app.domain.score.directions import Direction
 from app.domain.score.element_id import ElementId, require_valid_element_id
 from app.domain.score.events import Event
 from app.domain.score.provenance import Provenance
+from app.domain.score.repeats import NO_REPEAT_MARKS, RepeatMarks
 from app.domain.score.signatures import (
     FIRST_STAFF_NUMBER,
     KeySignature,
@@ -98,6 +99,7 @@ class Measure:
         printed_clefs: The clefs printed in this measure, at most one per staff.
         voices: The voices of this measure, at least one.
         directions: Dynamics, words, rehearsal marks and clef changes placed in this measure.
+        repeat_marks: Repeat signs at its bar lines and the ending it belongs to.
         provenance: Where the measure was read and how sure the AI was.
     """
 
@@ -109,6 +111,7 @@ class Measure:
     printed_clefs: tuple[StaffClef, ...] = ()
     voices: tuple[Voice, ...]
     directions: tuple[Direction, ...] = ()
+    repeat_marks: RepeatMarks = NO_REPEAT_MARKS
     provenance: Provenance
 
     def __post_init__(self) -> None:

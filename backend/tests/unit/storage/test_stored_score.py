@@ -9,6 +9,7 @@ from app.domain.score.duration import Duration, NoteValue, TupletRatio
 from app.domain.score.element_id import ElementId
 from app.domain.score.measure import Voice
 from app.domain.score.provenance import ProvenanceOrigin
+from app.domain.score.repeats import RepeatMarks
 from app.domain.validation import InvalidDomainValueError
 from app.storage.stored_score import (
     CURRENT_SCORE_FORMAT_VERSION,
@@ -303,3 +304,16 @@ def test_a_tuplet_is_stored_only_when_set() -> None:
 
     assert duration_from_stored_duration(stored_duration) == duration
     assert "tuplet" not in plain_duration.model_dump_json()
+
+
+def test_repeat_marks_are_stored_only_when_set() -> None:
+    score = smallest_score()
+    [part] = score.parts
+    marks = RepeatMarks(starts_repeat=True, ending_numbers=(1, 2))
+    measure = replace(part.measures[0], repeat_marks=marks)
+    marked_score = replace(score, parts=(replace(part, measures=(measure, *part.measures[1:])),))
+
+    stored = stored_score_from_score(marked_score)
+
+    assert score_from_stored_score(stored) == marked_score
+    assert "repeat_marks" not in stored_score_from_score(score).model_dump_json()
