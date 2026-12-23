@@ -7,6 +7,7 @@ scans.
 """
 
 import io
+import math
 import threading
 
 import pypdfium2
@@ -151,8 +152,10 @@ def _render_dpi(
         width_points, height_points = page.get_size()
         scan_dpi = max(
             (
-                image.get_metadata().horizontal_dpi
-                for image in page.get_objects(filter=[FPDF_PAGEOBJ_IMAGE])
+                _resolution_of(image)
+                # Only images placed on the page itself: one inside a form reports its size
+                # without the form's scaling.
+                for image in page.get_objects(filter=[FPDF_PAGEOBJ_IMAGE], max_depth=1)
                 if isinstance(image, pypdfium2.PdfImage)
                 and _width_of(image) >= SCAN_IMAGE_MINIMUM_WIDTH_SHARE * width_points
             ),
@@ -163,6 +166,16 @@ def _render_dpi(
     longest_side_inches = max(width_points, height_points) / POINTS_PER_INCH
     limit_dpi = min(MAXIMUM_SCAN_RENDER_DPI, MAXIMUM_SCAN_RENDER_SIDE_PIXELS / longest_side_inches)
     return max(settings.page_render_dpi, min(scan_dpi, limit_dpi))
+
+
+def _resolution_of(image: pypdfium2.PdfImage) -> float:
+    """The image's pixels per inch as drawn, along its own width, however it is turned."""
+    pixel_width, _ = image.get_px_size()
+    matrix = image.get_matrix()
+    drawn_width_points = math.hypot(matrix.a, matrix.b)
+    if drawn_width_points == 0:
+        return 0.0
+    return pixel_width / drawn_width_points * POINTS_PER_INCH
 
 
 def _width_of(image: pypdfium2.PdfImage) -> float:

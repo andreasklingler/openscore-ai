@@ -43,7 +43,7 @@ LEDGER_LINE_PROMPT_VERSION = PromptVersion("transcription/ledger-lines-v1")
 ANSWER_FORMAT_HEADING = "## How to write the answer"
 """The rules added to a prompt go before this section, which closes the short prompt."""
 
-LEDGER_LINE_SUFFIX = "+ledger-lines-v1"
+LEDGER_LINE_SUFFIX = "+" + LEDGER_LINE_PROMPT_VERSION.removeprefix("transcription/")
 FULL_SIZE_SUFFIX = "+full-size"
 """Not a prompt file: a reading of the full-size image must not be taken for one of a smaller
 image, and the version is what tells stored readings apart."""

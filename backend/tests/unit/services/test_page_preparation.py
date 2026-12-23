@@ -15,6 +15,7 @@ from tests.sample_pdfs import (
     blank_page,
     page_with_ink_box,
     pdf_from_pages,
+    pdf_with_a_turned_scan,
     pdf_with_an_oversized_page,
     pdf_with_ink_pages,
     pdf_without_pages,
@@ -144,3 +145,14 @@ def test_full_size_images_follow_the_resolution_of_the_scan(
     (page_image,) = page_images_from_pdf(pdf_bytes=pdf_bytes, settings=settings)
 
     assert page_image.width_pixels == pytest.approx(rendered_width, abs=2)
+
+
+def test_a_scan_placed_a_quarter_turn_round_keeps_its_resolution() -> None:
+    settings = AppSettings(page_render_dpi=SAMPLE_PDF_DPI, transcription_full_size_images=True)
+
+    (page_image,) = page_images_from_pdf(
+        pdf_bytes=pdf_with_a_turned_scan(scan_dpi=200), settings=settings
+    )
+
+    # A letter page, 8.5 inches wide, at the scan's 200 DPI.
+    assert page_image.width_pixels == pytest.approx(1700, abs=2)

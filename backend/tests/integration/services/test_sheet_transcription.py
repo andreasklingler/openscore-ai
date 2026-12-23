@@ -933,6 +933,27 @@ async def test_switching_the_answer_format_reads_anew_but_retries_still_find_the
         assert StoredTranscriptionRepository(session=session).find_transcription(short_key) is None
 
 
+@pytest.mark.parametrize("read_with_switches_on", [True, False])
+async def test_a_retry_finds_a_page_read_with_the_reading_switches_the_other_way(
+    session_factory: sessionmaker[Session], *, read_with_switches_on: bool
+) -> None:
+    client = ScriptedLlmClient()
+    service = SheetTranscriptionService(client=client, session_factory=session_factory)
+    page = sheet_page(page_number=1)
+    switched = replace(SETTINGS, ledger_line_rule=True, full_size_images=True)
+    read_settings, retry_settings = (
+        (switched, SETTINGS) if read_with_switches_on else (SETTINGS, switched)
+    )
+    request = sheet_request(pages=(page,))
+    await service.transcribe_sheet_pages(request=replace(request, settings=read_settings))
+
+    stored_pages = service.transcribed_pages_from_stored_results(
+        pages=(stored_image_of(page),), settings=retry_settings
+    )
+
+    assert [stored_page.page_number for stored_page in stored_pages] == [1]
+
+
 async def test_a_page_read_in_the_short_format_is_stored_as_the_ai_gave_it(
     session_factory: sessionmaker[Session],
 ) -> None:

@@ -340,6 +340,27 @@ class _PageToRead:
     only_system: SystemToRead | None = None
 
 
+def _settings_read_before(settings: TranscriptionSettings) -> tuple[TranscriptionSettings, ...]:
+    """The settings a stored page may have been read with: the current ones first.
+
+    Every switch that changes what is stored can have been the other way when the job was read.
+    """
+    switches = product(
+        (settings.short_answers, not settings.short_answers),
+        (settings.ledger_line_rule, not settings.ledger_line_rule),
+        (settings.full_size_images, not settings.full_size_images),
+    )
+    return tuple(
+        replace(
+            settings,
+            short_answers=short_answers,
+            ledger_line_rule=ledger_line_rule,
+            full_size_images=full_size_images,
+        )
+        for short_answers, ledger_line_rule, full_size_images in switches
+    )
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class _SheetReading:
     """What the pages of one sheet share while they are read."""
@@ -520,17 +541,16 @@ class SheetTranscriptionService:
     ) -> StoredTranscription | None:
         """Return the result of a page that was read before, or None if there is none.
 
-        A job may have been read in the other answer format, or whole instead of one system at
+        A job may have been read with other reading switches, or whole instead of one system at
         a time or the other way round, so those are looked up too.
         """
-        other_format = replace(settings, short_answers=not settings.short_answers)
-        for format_settings, read_by_system in product(
-            (settings, other_format), (settings.read_by_system, not settings.read_by_system)
+        for tried_settings, read_by_system in product(
+            _settings_read_before(settings), (settings.read_by_system, not settings.read_by_system)
         ):
             stored_result = (
-                self._find_system_results(page=page, settings=format_settings)
+                self._find_system_results(page=page, settings=tried_settings)
                 if read_by_system
-                else self._find_image_result(page=page, settings=format_settings)
+                else self._find_image_result(page=page, settings=tried_settings)
             )
             if stored_result is not None:
                 return stored_result
@@ -561,12 +581,11 @@ class SheetTranscriptionService:
         """Find the stored result of one image.
 
         Jobs read before the choice was part of the prompt have their results stored without
-        it, and a job may have been read in the other answer format, so those are looked up
+        it, and a job may have been read with other reading switches, so those are looked up
         too.
         """
-        other_format = replace(settings, short_answers=not settings.short_answers)
         for tried_settings, reading_choice in product(
-            (settings, other_format), dict.fromkeys((page.reading_choice, None))
+            _settings_read_before(settings), dict.fromkeys((page.reading_choice, None))
         ):
             cache_key = multi_staff_cache_key(
                 page=replace(page, reading_choice=reading_choice),

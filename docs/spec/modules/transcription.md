@@ -264,8 +264,10 @@ Two switches make low and high notes read better. Both are off in the code and o
   `OPENSCORE_PAGE_RENDER_DPI`) and sends the image of the notes call with detail `original`,
   so the provider does not shrink it. The model must accept that detail.
 
-Both are part of the recorded prompt version, so stored readings made without them are not
-reused. In one test on three pages of one piece, 41 doubtful notes outside the staff were right
+Both are part of the recorded prompt version, so a new reading does not reuse stored readings
+made without them; a page retry of an existing job still finds them. A page retry of a job
+stored before the switch keeps its smaller page images. With reading one system at a time,
+every system call sends the full-size page, so the extra cost is per system. In one test on three pages of one piece, 41 doubtful notes outside the staff were right
 12 times as stored, 20 read again unchanged, 21 with the rule and 35 with the rule and full-size
 images (judged by Claude). Notes inside the staff did not get better. The full-size read cost
 about 17 instead of 14 US cents a page.

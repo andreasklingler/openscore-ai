@@ -248,9 +248,19 @@ def test_the_ledger_line_rule_and_full_size_image_are_asked_for_when_switched_on
 
     assert request.prompt_version.endswith("+ledger-lines-v1+full-size")
     assert request.page_image.detail is ImageDetail.ORIGINAL
-    rule_start = request.instructions.index("## Notes above and below the staff")
-    if short_answers:
-        assert rule_start < request.instructions.index("## How to write the answer")
+    assert "## Notes above and below the staff" in request.instructions
+
+
+def test_the_ledger_line_rule_comes_before_the_short_answer_format() -> None:
+    plain_request = page_request(page_layout=None)
+    settings = replace(plain_request.settings, short_answers=True, ledger_line_rule=True)
+
+    request = voiced_llm_request_for_page(page_request=replace(plain_request, settings=settings))
+
+    instructions = request.instructions
+    assert instructions.index("## Notes above and below the staff") < instructions.index(
+        "## How to write the answer"
+    )
 
 
 def test_neither_the_rule_nor_the_full_size_image_is_asked_for_by_default() -> None:
