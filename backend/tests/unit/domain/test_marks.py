@@ -113,7 +113,9 @@ def test_a_note_replaced_by_a_rest_keeps_the_spanner_end() -> None:
     "reading",
     [
         RestReading(duration=QUARTER, is_full_measure=False),
-        NoteReading(pitch=Pitch(step=Step.D, octave=4), duration=QUARTER, tied_to_next=False),
+        NoteReading(
+            pitch=Pitch(step=Step.D, alteration=0, octave=4), duration=QUARTER, tied_to_next=False
+        ),
     ],
 )
 def test_a_fermata_stays_when_a_rest_is_replaced(reading: RestReading | NoteReading) -> None:
@@ -122,7 +124,7 @@ def test_a_fermata_stays_when_a_rest_is_replaced(reading: RestReading | NoteRead
         replacement=RestReading(duration=QUARTER, is_full_measure=False),
     )
     # The marked note carries a fermata, so it first becomes a rest with one.
-    with_rest = apply_score_edit(score=marked_score(), edit=first_edit)
+    with_rest = apply_score_edit(score=_score_with_every_mark(), edit=first_edit)
 
     score = apply_score_edit(
         score=with_rest, edit=ReplaceEvent(element_id=FIRST_NOTE_ID, replacement=reading)
