@@ -1,10 +1,16 @@
 import type {
+  InstrumentKey,
   LyricsLanguage,
   ReadingChoiceRequest,
   SurveyResponse,
   SurveyStaffResponse,
 } from '../../api/readingChoice.ts'
-import { INSTRUMENT_LABELS, type PerformerKind, VOICE_LABELS } from './performerKinds.ts'
+import {
+  INSTRUMENT_LABELS,
+  KEYS_OF_INSTRUMENT,
+  type PerformerKind,
+  VOICE_LABELS,
+} from './performerKinds.ts'
 
 /** A staff holds one performer, or two that share it. */
 export const MAXIMUM_PERFORMERS = 2
@@ -12,6 +18,8 @@ export const MAXIMUM_PERFORMERS = 2
 export type PerformerFields = {
   name: string
   performerKind: PerformerKind
+  /** The key of a transposing instrument, as the sheet names it. */
+  instrumentKey?: InstrumentKey | null
   /** The numbered name the form gave; a name the user typed differs from it. */
   numberedName?: string
 }
@@ -99,12 +107,18 @@ export function performerWithKind({ performer, performerKind }: KindChange): Per
   return { name: takesDefault ? defaultName : performer.name, performerKind }
 }
 
+/** The surveyed key, if the screen offers it for this instrument: what is sent is what shows. */
+function offeredKey({ instrument, instrument_key }: SurveyPerformer): InstrumentKey | null {
+  const keys = instrument === null ? undefined : KEYS_OF_INSTRUMENT[instrument]
+  return keys?.find((key) => key === instrument_key) ?? null
+}
+
 function staffFieldsOfSurvey(staff: SurveyStaffResponse): StaffFields {
   const performers = withoutRepeatedPlayer(staff.performers).map((performer) => {
     const performerKind = performerKindOfSurvey(performer)
     const printedName = staff.printed_label?.slice(0, MAXIMUM_NAME_LENGTH)
     const name = defaultNameOfKind(performerKind) ?? printedName ?? `Part ${staff.staff_number}`
-    return { name, performerKind }
+    return { name, performerKind, instrumentKey: offeredKey(performer) }
   })
   return {
     staffNumber: staff.staff_number,
@@ -222,12 +236,13 @@ export function formProblem(form: ChoiceForm): string | null {
   return hasBlankName ? 'Every part needs a name.' : null
 }
 
-function performerRequest({ name, performerKind }: PerformerFields) {
+function performerRequest({ name, performerKind, instrumentKey }: PerformerFields) {
   return {
     // A skipped staff is left out, so its name only has to be there.
     name: name.trim() === '' ? 'Skipped' : name,
     voice_type: performerKind.kind === 'voice' ? performerKind.voiceType : null,
     instrument: performerKind.kind === 'instrument' ? performerKind.instrument : null,
+    instrument_key: performerKind.kind === 'instrument' ? (instrumentKey ?? null) : null,
   }
 }
 

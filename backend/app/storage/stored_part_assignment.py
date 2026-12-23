@@ -18,7 +18,11 @@ from app.domain.parts.part_assignment import (
 from app.domain.score.element_id import element_id_from_text
 from app.domain.score.instrument import Instrument
 from app.domain.score.voice_type import VoiceLineType, VoiceType
-from app.storage.stored_score import StoredModel, StoredVoiceLineType
+from app.storage.stored_score import StoredModel, StoredTransposition, StoredVoiceLineType
+from app.storage.stored_score_conversion import (
+    stored_transposition_from_transposition,
+    transposition_from_stored_transposition,
+)
 
 CURRENT_PART_ASSIGNMENT_FORMAT_VERSION: Final = 1
 
@@ -29,6 +33,7 @@ class StoredPartIdentity(StoredModel):
     element_id: str
     name: str
     instrument: Instrument | None
+    transposition: StoredTransposition | None = None
     voice_type: VoiceType | None = None
     voice_line_types: tuple[StoredVoiceLineType, ...]
     shares_staff_with: str | None
@@ -111,6 +116,7 @@ def _stored_part(part: PartIdentity) -> StoredPartIdentity:
         element_id=part.element_id,
         name=part.name,
         instrument=part.instrument,
+        transposition=stored_transposition_from_transposition(part.transposition),
         voice_type=part.voice_type,
         voice_line_types=tuple(
             StoredVoiceLineType(
@@ -129,6 +135,7 @@ def _part(stored: StoredPartIdentity) -> PartIdentity:
         element_id=element_id_from_text(stored.element_id),
         name=stored.name,
         instrument=stored.instrument,
+        transposition=transposition_from_stored_transposition(stored.transposition),
         voice_type=stored.voice_type,
         voice_line_types=tuple(
             VoiceLineType(voice_number=line.voice_number, voice_type=line.voice_type)
