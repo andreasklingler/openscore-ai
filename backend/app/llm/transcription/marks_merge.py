@@ -88,11 +88,12 @@ def _signs_of_system_measures(marks: MarksPageOutput) -> dict[SystemMeasure, Sig
     signs: dict[SystemMeasure, SignsOutput] = {}
     for measure in marks.measures:
         place = (measure.system_number, measure.measure_number)
-        signs[place] = _combined_signs(signs.get(place, NO_SIGNS_OUTPUT), measure.signs)
+        known = signs.get(place, NO_SIGNS_OUTPUT)
+        signs[place] = _combined_signs(known=known, read=measure.signs)
     return signs
 
 
-def _combined_signs(known: SignsOutput, read: SignsOutput) -> SignsOutput:
+def _combined_signs(*, known: SignsOutput, read: SignsOutput) -> SignsOutput:
     """A sign either of them has counts, as the score model combines parts."""
     jumps = combined_jump_marks([jump_marks_of_signs(known), jump_marks_of_signs(read)])
     return SignsOutput(
