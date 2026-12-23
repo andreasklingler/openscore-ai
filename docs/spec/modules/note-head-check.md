@@ -118,6 +118,9 @@ rule check settings in `ReviewCheckSettings`.
   a line through it could have been missed. A narrow head whose line was not
   seen would read one position off.
 - A short line that barely sticks out beside its head is not seen.
+- A box that holds both a head on the staff and one outside it (two chord
+  notes with slightly different boxes) is read as the outside head, so the
+  note on the staff can be flagged wrongly.
 - Half and whole notes are not counted (a hollow head's rim looks like a
   short line); they are measured by distance as before.
 - The counting rules were checked on 42 judged notes of one three-page sheet.
