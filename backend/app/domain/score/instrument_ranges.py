@@ -14,7 +14,6 @@ from app.domain.score.pitch import Pitch, Step
 from app.domain.score.voice_type import VoiceRange
 from app.domain.validation import InvalidDomainValueError
 
-
 MAY_BE_WRITTEN_TRANSPOSED = frozenset(
     {
         Instrument.CLARINET,
