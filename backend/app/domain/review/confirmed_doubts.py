@@ -108,6 +108,13 @@ def _is_confirmed(*, issue: ReviewIssue, sounding_notes: _SoundingNotes) -> bool
                 return False
             if edit.replacement.duration != sounding.note.duration:
                 return False
+            replacement = edit.replacement.pitch
+            is_other_octave = replacement != sounding.note.pitch and sounding.pitch_class(
+                replacement
+            ) == sounding.pitch_class(sounding.note.pitch)
+            if is_other_octave:
+                # The other parts say nothing about the octave.
+                return False
             other_places = sounding_notes.confirming_places(
                 sounding=sounding, pitch=edit.replacement.pitch
             )

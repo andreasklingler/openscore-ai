@@ -1,7 +1,7 @@
 from dataclasses import replace
 
 from app.domain.review.edits import RemoveTie
-from app.domain.review.issues import IssueLevel, SuggestedFix
+from app.domain.review.issues import IssueLevel, ReviewIssue, SuggestedFix
 from app.domain.review.rule_checks.tie_target import check_tie_target
 from app.domain.score.element_id import ElementId
 from app.domain.score.events import Event, Note
@@ -131,3 +131,19 @@ def test_tie_from_a_page_with_a_failed_page_elsewhere_is_still_checked() -> None
     issues = check_tie_target(context)
 
     assert len(issues) == 1
+
+
+def _tie_issue_into(target_pitch: Pitch) -> ReviewIssue:
+    target = replace(quarter_note("P1-pg1-m2-v1-e1"), pitch=target_pitch)
+    (issue,) = check_tie_target(context_of(_tie_into(target)))
+    return issue
+
+
+def test_a_tie_to_another_line_or_space_is_settled() -> None:
+    assert _tie_issue_into(D_4).is_settled
+
+
+def test_a_tie_to_a_note_with_another_accidental_stays_a_case() -> None:
+    c_sharp = Pitch(step=Step.C, alteration=1, octave=4)
+
+    assert not _tie_issue_into(c_sharp).is_settled

@@ -27,9 +27,7 @@ def apply_automatic_corrections(
         resolutions: What the AI settled when the sheet was read.
     """
     user_changes = _user_changes(decisions)
-    key_corrections = correct_page_key_slips(
-        score=score, undone_issue_ids=user_changes.undone_issue_ids
-    )
+    key_corrections = correct_page_key_slips(score=score, decisions=decisions)
     ai_corrections = apply_ai_resolutions(
         score=key_corrections.score, resolutions=resolutions, user_changes=user_changes
     )

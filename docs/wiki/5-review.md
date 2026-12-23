@@ -59,6 +59,10 @@ Checks read derived views of the score:
 [`ReviewIssue`](../../backend/app/domain/review/issues.py) with a stable
 [id](../../backend/app/domain/review/issue_id.py) built from check, element and finding.
 
+## Fewer cases
+
+Before sorting, `apply_automatic_corrections` corrects the stored score (also for rendering and export), `without_confirmed_doubts` drops doubts other parts answer, and part sheet lines that differ much become one issue. Handled issues are shown apart with an undo. Rules: [the review spec](../spec/modules/review.md#fewer-cases).
+
 ## The AI settles the doubts
 
 Off unless `OPENSCORE_REVIEW_AI_SOLVING_ENABLED=true`. After reading and before the job is ready

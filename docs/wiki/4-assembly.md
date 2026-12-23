@@ -77,6 +77,10 @@ in B"), or from the key confirmed on the confirm screen
   ones included. Without a choice, the survey replaces only the ones it read
   ([`score_from_read_pages`](../../backend/app/services/sheet_arrangement.py)).
 
+## Bars over a line break
+
+A one-part sheet may end a line in the middle of a bar. Before bars are corrected, `join_split_bars` joins two such halves when they stand on two lines, no sign separates them and each voice adds up to exactly one bar.
+
 ## Bars that do not add up (step 6)
 
 A voice whose notes and rests do not fill the time signature gets the best-ranked fix applied

@@ -64,7 +64,7 @@ export function IssueActions({
             disabled={isDisabled}
             onClick={() => (fixIndex === 0 ? onAccept() : onAcceptOtherFix(fixIndex))}
           >
-            Instead: {description}
+            {fixIndex === issue.undo_fix_index ? 'Undo' : `Instead: ${description}`}
           </Button>
         ))}
       {canKeep && (
