@@ -20,6 +20,7 @@ from app.domain.score.directions import (
 from app.domain.score.duration import Duration, TupletRatio
 from app.domain.score.element_id import element_id_from_text
 from app.domain.score.events import Chord, Event, Note, Rest
+from app.domain.score.jumps import NO_JUMP_MARKS, JumpMarks
 from app.domain.score.measure import Measure, Voice
 from app.domain.score.pitch import Pitch
 from app.domain.score.provenance import (
@@ -46,6 +47,7 @@ from app.storage.stored_score import (
     StoredDirectionPlace,
     StoredDuration,
     StoredDynamicMark,
+    StoredJumpMarks,
     StoredKeySignature,
     StoredMeasure,
     StoredNote,
@@ -170,6 +172,7 @@ def _stored_measure_from_measure(measure: Measure) -> StoredMeasure:
         directions=stored_directions,
         repeat_marks=_stored_repeat_marks_from_repeat_marks(measure.repeat_marks),
         closing_bar_line=measure.closing_bar_line,
+        jump_marks=_stored_jump_marks_from_jump_marks(measure.jump_marks),
         provenance=_stored_provenance_from_provenance(measure.provenance),
     )
 
@@ -394,6 +397,7 @@ def _measure_from_stored_measure(stored_measure: StoredMeasure) -> Measure:
         directions=directions,
         repeat_marks=_repeat_marks_from_stored(stored_measure.repeat_marks),
         closing_bar_line=stored_measure.closing_bar_line,
+        jump_marks=_jump_marks_from_stored(stored_measure.jump_marks),
         provenance=_provenance_from_stored_provenance(stored_measure.provenance),
     )
 
@@ -576,3 +580,27 @@ def bounding_box_from_stored_bounding_box(stored_box: StoredBoundingBox) -> Boun
         InvalidDomainValueError: If the box is empty or lies outside the page.
     """
     return BoundingBox(x0=stored_box.x0, y0=stored_box.y0, x1=stored_box.x1, y1=stored_box.y1)
+
+
+def _stored_jump_marks_from_jump_marks(jump_marks: JumpMarks) -> StoredJumpMarks | None:
+    if jump_marks == NO_JUMP_MARKS:
+        return None
+    return StoredJumpMarks(
+        has_segno=jump_marks.has_segno,
+        starts_coda=jump_marks.starts_coda,
+        leaves_for_coda=jump_marks.leaves_for_coda,
+        ends_at_fine=jump_marks.ends_at_fine,
+        jump=jump_marks.jump,
+    )
+
+
+def _jump_marks_from_stored(stored_marks: StoredJumpMarks | None) -> JumpMarks:
+    if stored_marks is None:
+        return NO_JUMP_MARKS
+    return JumpMarks(
+        has_segno=stored_marks.has_segno,
+        starts_coda=stored_marks.starts_coda,
+        leaves_for_coda=stored_marks.leaves_for_coda,
+        ends_at_fine=stored_marks.ends_at_fine,
+        jump=stored_marks.jump,
+    )

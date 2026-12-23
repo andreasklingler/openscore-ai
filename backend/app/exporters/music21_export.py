@@ -54,12 +54,17 @@ from app.domain.score.views.effective_signatures import (
     effective_signatures,
     signatures_after_measure,
 )
-from app.domain.score.views.playback_order import playback_order, repeat_marks_of_parts
+from app.domain.score.views.playback_order import (
+    jump_marks_of_parts,
+    playback_order,
+    repeat_marks_of_parts,
+)
 from app.exporters.element_id_check import require_element_ids_written_once
 from app.exporters.instrument_sounds import INSTRUMENT_SOUNDS, InstrumentSound
 from app.exporters.midi_settings import MidiSettings
 from app.exporters.midi_tracks import MidiTrack, channel_of_track, midi_tracks_of_part
 from app.exporters.music21_bar_lines import add_closing_bar_lines
+from app.exporters.music21_jumps import add_jumps
 from app.exporters.music21_marks import (
     add_articulations,
     add_spanners,
@@ -195,7 +200,7 @@ def midi_from_score(*, score: Score, settings: MidiSettings) -> bytes:
     A track of a part with an instrument plays with that instrument's sound, every other track
     with the configured one.
 
-    Repeats and endings are played out, in the same order in every track.
+    Repeats, endings and jumps are played out, in the same order in every track.
 
     Each track plays on its own MIDI channel, as far as there are enough channels.
 
@@ -209,7 +214,9 @@ def midi_from_score(*, score: Score, settings: MidiSettings) -> bytes:
     music21_score = _music21_score_with_metadata(score)
     tempo_mark = music21_tempo.MetronomeMark(number=settings.tempo_in_quarter_notes_per_minute)
     music21_score.insert(0, tempo_mark)
-    measure_order = playback_order(repeat_marks_of_parts(score.parts))
+    measure_order = playback_order(
+        repeat_marks_of_parts(score.parts), jump_marks=jump_marks_of_parts(score.parts)
+    )
     for part in score.parts:
         for midi_track in midi_tracks_of_part(part, measure_order=measure_order):
             playback_part = _playback_part(midi_track=midi_track, settings=settings)
@@ -275,6 +282,7 @@ def _insert_notation_part(*, music21_score: music21_stream.Score, part: Part) ->
         # Before the repeats: a repeat sign takes the place of a double or final bar line.
         add_closing_bar_lines(music21_staff=music21_part, measures=part.measures)
         add_repeats(music21_staff=music21_part, measures=part.measures)
+        add_jumps(music21_staff=music21_part, measures=part.measures)
         add_spanners(music21_staves=(music21_part,), spanners=part.spanners)
         music21_score.insert(0, music21_part)
         return
@@ -286,6 +294,9 @@ def _insert_notation_part(*, music21_score: music21_stream.Score, part: Part) ->
         # Before the repeats, as above.
         add_closing_bar_lines(music21_staff=music21_staff, measures=part.measures)
         add_repeats(music21_staff=music21_staff, measures=part.measures)
+        # Jump signs are printed once, above the top staff.
+        if staff_number == staff_numbers[0]:
+            add_jumps(music21_staff=music21_staff, measures=part.measures)
         music21_score.insert(0, music21_staff)
         music21_staves.append(music21_staff)
     add_spanners(music21_staves=music21_staves, spanners=part.spanners)

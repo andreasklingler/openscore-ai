@@ -294,7 +294,8 @@ need them anyway.
 | Grace notes | `GraceNote` | new union member |
 | Fermata over a rest | `Rest.has_fermata` | new optional field |
 | Double and final bar lines | `Measure.closing_bar_line` (`ClosingBarLine`), None for a single line | new optional field |
-| Repeats, endings | `Measure.repeat_marks` (`RepeatMarks`); `views/playback_order.py` expands them for MIDI, the same order for all parts. No D.C., D.S. or coda | new optional field |
+| Repeats, endings | `Measure.repeat_marks` (`RepeatMarks`); `views/playback_order.py` expands them for MIDI, the same order for all parts | new optional field |
+| D.C., D.S., Fine, segno, coda | `Measure.jump_marks` (`JumpMarks`: segno, coda start, "To Coda", Fine, and a `JumpInstruction`); `views/playback_order.py` takes each jump once | new optional field |
 | Several staves per part | `staff_number` on `Voice`, `printed_clefs` per staff | none, already in v1 |
 | Transposing instruments | `Part.transposition`, see [transposing parts](#transposing-parts) | new optional field |
 | Harmony analysis | an AI review layer reading vertical slices | none |

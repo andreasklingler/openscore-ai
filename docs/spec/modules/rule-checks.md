@@ -103,6 +103,7 @@ classDiagram
 | `check_measure_count` (WP48) | measure (the part's first of the system) | `bars` | a part with another number of bars in a system than the stored page layout shows. Only where bar lines were searched, the system has at least two staves that agree on the count, a much narrower first or last stretch may be read as a bar or not, as many systems were read as found and the system has no padded measure; the measures of a multi-measure rest share a box and count once | none |
 | `check_spanner_ends` (v4, WP97) | element (a note that is there) | kind and both end ids, or the kind of an unpaired end | a slur or hairpin whose start or end was not read (not reported where the partner may be on a failed page) or whose note was removed, or that ends before it starts; one that lost both notes is not reported | none |
 | `check_rehearsal_order` (v4, WP97) | measure | mark text | a rehearsal mark (a number, or one letter, also doubled) that does not come after the one before it in the same part; gaps are fine; reported once when several parts share it | none |
+| `jump_targets` | measure | a D.C., D.S. or "To Coda" whose segno, coda or Fine is marked nowhere it could be | none |
 | `transcription_failed` (from the service) | page | page number | a page that could not be read | `RetryPage` |
 
 With chords (v3): a chord counts its one duration; a tie into a chord leads to
