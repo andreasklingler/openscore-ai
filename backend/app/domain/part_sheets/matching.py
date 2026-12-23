@@ -24,7 +24,7 @@ EXACT_NAME_BONUS = 0.35
 MINIMUM_SUGGESTION_SCORE = 0.3
 """Below this nothing is suggested: the sheet is probably music the score does not hold."""
 _PLACEHOLDER_NAME = re.compile(r"Part \d+")
-_PART_NUMBER = re.compile(r"\d+\.?|I{1,3}|IV")
+_PART_NUMBER = re.compile(r"\d+\.?|I{1,3}|IV", re.IGNORECASE)
 
 
 def main_part_of_sheet(sheet_score: Score) -> Part:
