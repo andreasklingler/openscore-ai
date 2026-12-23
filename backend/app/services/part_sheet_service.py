@@ -1,4 +1,4 @@
-"""Part sheet use cases of the API: upload a further PDF for a job, list and remove them."""
+"""Part sheet use cases of the API: upload further PDFs for a job, list, match and remove them."""
 
 import logging
 from dataclasses import dataclass
@@ -127,7 +127,7 @@ class PartSheetService:
         return part_sheet
 
     def overview(self, job_id: JobId) -> PartSheetOverview:
-        """The job's part sheets in upload order, each with its suggested part.
+        """The job's part sheets in upload order; unconfirmed ones with their suggested part.
 
         Raises:
             JobNotFoundError: If there is no job with `job_id`.
@@ -206,7 +206,7 @@ def _with_suggestion(
 ) -> SuggestedPartSheet:
     key = PartSheetKey(job_id=part_sheet.job_id, source_number=part_sheet.source_number)
     sheet_score = repository.get_read_score(key)
-    if score is None or sheet_score is None:
+    if part_sheet.matched_part_id is not None or score is None or sheet_score is None:
         return SuggestedPartSheet(part_sheet=part_sheet, suggested_part_id=None)
     suggested_part_id = suggested_part_of_sheet(
         score=score, sheet_score=sheet_score, upload_file_name=part_sheet.upload_file_name

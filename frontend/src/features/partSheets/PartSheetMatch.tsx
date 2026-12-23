@@ -13,7 +13,16 @@ type PartSheetMatchProps = {
   onChoosePart: (choice: PartChoice) => void
 }
 
-function matchStatusText(partSheet: PartSheetResponse): string {
+function matchStatusText({
+  partSheet,
+  hasUnsavedChange,
+}: {
+  partSheet: PartSheetResponse
+  hasUnsavedChange: boolean
+}): string {
+  if (hasUnsavedChange) {
+    return 'Not saved yet. Confirm to keep it.'
+  }
   if (partSheet.matched_part_id !== null) {
     return 'Confirmed.'
   }
@@ -62,7 +71,9 @@ export function PartSheetMatch({ partSheet, scoreParts, onChoosePart }: PartShee
       >
         Confirm
       </Button>
-      <span className={styles.hint}>{matchStatusText(partSheet)}</span>
+      <span className={styles.hint}>
+        {matchStatusText({ partSheet, hasUnsavedChange: selectedPartId !== storedPartId })}
+      </span>
     </div>
   )
 }

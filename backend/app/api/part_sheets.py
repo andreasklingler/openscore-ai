@@ -36,6 +36,7 @@ class PartSheetResponse(BaseModel):
     matched_part_id: str | None
     """The part of the score the user said the sheet is."""
     suggested_part_id: str | None
+    """Only the list suggests, and only for a sheet without a confirmed part."""
     """The part the sheet most likely is, to confirm."""
 
 

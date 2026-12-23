@@ -166,3 +166,25 @@ def test_an_unread_sheet_cannot_be_matched(client: TestClient, app_settings: App
     response = choose_part(client=client, job_id=job_id, part_id="P1")
 
     assert response.status_code == 409
+
+
+def test_a_confirmed_part_can_be_taken_back(client: TestClient, app_settings: AppSettings) -> None:
+    job_id = job_with_a_read_part_sheet(client=client, app_settings=app_settings)
+    choose_part(client=client, job_id=job_id, part_id="P1")
+
+    response = choose_part(client=client, job_id=job_id, part_id=None)
+
+    listed = client.get(f"/api/v1/jobs/{job_id}/part-sheets").json()["part_sheets"]
+    assert response.json()["matched_part_id"] is None
+    assert listed[0]["suggested_part_id"] == "P1"
+
+
+def test_no_part_is_chosen_once_the_review_is_finished(
+    client: TestClient, app_settings: AppSettings
+) -> None:
+    job_id = job_with_a_read_part_sheet(client=client, app_settings=app_settings)
+    set_job_state(app_settings=app_settings, job_id=job_id, state=JobState.REVIEWED)
+
+    response = choose_part(client=client, job_id=job_id, part_id="P1")
+
+    assert response.status_code == 409

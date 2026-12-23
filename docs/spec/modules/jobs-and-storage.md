@@ -125,9 +125,12 @@ page retry and the review of the score don't depend on them.
 - **Matching.** Which part a read sheet is, the user confirms (`matched_part_id`); only a
   confirmed sheet is compared with the score. Until then the list carries a suggestion
   (`suggested_part_id`): the part whose pitches agree best, in order, with the sheet's, with a
-  bonus when the name read on the sheet or the file name agrees. Nothing is suggested below a
+  bonus when the name read on the sheet or the file name agrees (more for the exact part name). Nothing is suggested below a
   minimum or on a tie. The suggestion is computed when asked, not stored. A part can be chosen
-  while the job is `ready_for_review` or `retrying_page`; "not chosen" clears it.
+  while the job is `ready_for_review` or `retrying_page`; "not chosen" clears it. Matching and
+  comparison assume sheet and score are written in the same key: a part sheet transposed
+  differently from the score (a horn sheet in F against a concert-pitch score) has to be
+  revisited with transposing instruments (roadmap step 6).
 
 ## Worker
 

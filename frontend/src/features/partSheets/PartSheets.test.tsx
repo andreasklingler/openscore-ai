@@ -125,6 +125,19 @@ describe('PartSheets', () => {
 
     const sent = fakeFetch.mock.calls.map(([request]) => `${request.method} ${request.url}`)
     expect(sent).toContain(`PUT ${window.location.origin}/api/v1/jobs/${JOB_ID}/part-sheets/2/part`)
+    const put = fakeFetch.mock.calls.find(([request]) => request.method === 'PUT')
+    await expect(put?.[0].json()).resolves.toEqual({ part_id: 'P1' })
+  })
+
+  it('says a changed choice is not saved yet', async () => {
+    const confirmed = samplePartSheet({ matched_part_id: 'P1' })
+    stubFetchWithResponses([{ status: 200, body: listBody([confirmed]) }])
+    renderWithQueryClient(<PartSheets jobId={JOB_ID} />)
+    const user = await openPanel()
+
+    await user.selectOptions(await screen.findByLabelText('Which part is soprano.pdf?'), '')
+
+    expect(screen.getByText('Not saved yet. Confirm to keep it.')).toBeInTheDocument()
   })
 
   it('has nothing to confirm once the shown part is confirmed', async () => {

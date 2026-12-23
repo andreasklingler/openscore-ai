@@ -1,4 +1,9 @@
-from app.domain.part_sheets.matching import suggested_part_of_sheet
+from dataclasses import replace
+
+import pytest
+
+from app.domain.part_sheets.matching import main_part_of_sheet, suggested_part_of_sheet
+from app.domain.score.instrument import Instrument
 from tests.sample_part_scores import PartNotes, score_of_parts
 
 FULL_SCORE = score_of_parts(
@@ -46,3 +51,48 @@ def test_nothing_is_suggested_for_other_music() -> None:
     suggestion = suggestion_for(steps=("BBBB",), name="Part 1", file_name="scan.pdf")
 
     assert suggestion is None
+
+
+def test_a_sheet_without_notes_is_not_matched_to_a_part_without_notes() -> None:
+    score = score_of_parts(PartNotes(part_id="P1", name="Soprano", measures=("",)))
+    sheet = score_of_parts(PartNotes(part_id="P1", name="Part 1", measures=("",)))
+
+    assert suggested_part_of_sheet(score=score, sheet_score=sheet, upload_file_name="x.pdf") is None
+
+
+@pytest.mark.parametrize(
+    ("file_name", "expected"),
+    [
+        ("alto.pdf", "P2"),
+        ("alto_2.pdf", "P2"),
+        ("alto flute.pdf", None),
+        ("Cello.pdf", "P3"),
+        ("soprano 2.pdf", "P4"),
+        ("Part 1.pdf", None),
+    ],
+)
+def test_names_decide_between_parts_with_the_same_notes(
+    file_name: str, expected: str | None
+) -> None:
+    score = score_of_parts(
+        PartNotes(part_id="P1", name="Part 1", measures=("CDEF",)),
+        PartNotes(part_id="P2", name="Alto", measures=("CDEF",)),
+        PartNotes(part_id="P3", name="Violoncello", measures=("CDEF",)),
+        PartNotes(part_id="P4", name="Soprano 2", measures=("CDEF",)),
+    )
+    cello = replace(score.parts[2], instrument=Instrument.CELLO)
+    score = replace(score, parts=(*score.parts[:2], cello, score.parts[3]))
+    sheet = score_of_parts(PartNotes(part_id="P1", name="Part 1", measures=("CDEF",)))
+
+    suggestion = suggested_part_of_sheet(score=score, sheet_score=sheet, upload_file_name=file_name)
+
+    assert suggestion == expected
+
+
+def test_the_part_with_the_most_notes_stands_for_the_sheet() -> None:
+    sheet = score_of_parts(
+        PartNotes(part_id="P1", name="Cue", measures=("C",)),
+        PartNotes(part_id="P2", name="Alto", measures=("CDEF",)),
+    )
+
+    assert main_part_of_sheet(sheet).element_id == "P2"
