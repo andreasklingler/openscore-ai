@@ -57,7 +57,11 @@ def test_an_interval_of_nothing_is_rejected() -> None:
         Transposition(diatonic_steps=0, semitones=0)
 
 
-@pytest.mark.parametrize(("diatonic_steps", "semitones"), [(15, 0), (1, 25)])
-def test_an_interval_beyond_two_octaves_is_rejected(diatonic_steps: int, semitones: int) -> None:
+@pytest.mark.parametrize(
+    ("diatonic_steps", "semitones"), [(15, 26), (0, -1), (6, 12), (7, 11), (1, -2), (-4, -6)]
+)
+def test_only_perfect_major_and_minor_intervals_up_to_two_octaves_are_accepted(
+    diatonic_steps: int, semitones: int
+) -> None:
     with pytest.raises(InvalidDomainValueError):
         Transposition(diatonic_steps=diatonic_steps, semitones=semitones)

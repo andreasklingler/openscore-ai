@@ -114,18 +114,31 @@ def _stored_part_from_part(part: Part) -> StoredPart:
         name=part.name,
         voice_type=part.voice_type,
         instrument=part.instrument,
-        transposition=None
-        if part.transposition is None
-        else StoredTransposition(
-            diatonic_steps=part.transposition.diatonic_steps,
-            semitones=part.transposition.semitones,
-        ),
+        transposition=_stored_transposition_from_transposition(part.transposition),
         voice_line_types=stored_voice_line_types,
         shares_staff_with=part.shares_staff_with,
         measures=stored_measures,
         spanners=stored_spanners,
         unpaired_spanner_ends=stored_unpaired_ends,
     )
+
+
+def _stored_transposition_from_transposition(
+    transposition: Transposition | None,
+) -> StoredTransposition | None:
+    if transposition is None:
+        return None
+    return StoredTransposition(
+        diatonic_steps=transposition.diatonic_steps, semitones=transposition.semitones
+    )
+
+
+def _transposition_from_stored_transposition(
+    stored: StoredTransposition | None,
+) -> Transposition | None:
+    if stored is None:
+        return None
+    return Transposition(diatonic_steps=stored.diatonic_steps, semitones=stored.semitones)
 
 
 def _stored_measure_from_measure(measure: Measure) -> StoredMeasure:
@@ -338,12 +351,7 @@ def _part_from_stored_part(stored_part: StoredPart) -> Part:
         name=stored_part.name,
         voice_type=stored_part.voice_type,
         instrument=stored_part.instrument,
-        transposition=None
-        if stored_part.transposition is None
-        else Transposition(
-            diatonic_steps=stored_part.transposition.diatonic_steps,
-            semitones=stored_part.transposition.semitones,
-        ),
+        transposition=_transposition_from_stored_transposition(stored_part.transposition),
         voice_line_types=voice_line_types,
         shares_staff_with=None
         if stored_part.shares_staff_with is None

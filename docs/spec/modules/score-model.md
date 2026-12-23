@@ -128,7 +128,9 @@ composer and date.
 `Part.transposition` (WP115) is a `Transposition(diatonic_steps, semitones)`, the
 interval from written to concert pitch, or `None` for a part that sounds as
 written. Both numbers are needed to spell a note: a clarinet in B flat is -1
-step and -2 semitones. It is never (0, 0), and at most two octaves either way.
+step and -2 semitones. It is a perfect, major or minor interval of at most two
+octaves either way, never (0, 0); other intervals are no instrument's, and
+MusicXML could not hold all of them.
 
 `Pitch` stays as written. `concert_pitch(pitch, transposition=)` in
 `domain/score/transposition.py` gives what sounds; a spelling beyond a double

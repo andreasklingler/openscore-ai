@@ -18,8 +18,11 @@ from app.domain.validation import InvalidDomainValueError, require_int_in_range
 ALLOWED_DIATONIC_STEPS = range(-14, 15)
 """Up to two octaves either way, counted in letter names."""
 
-ALLOWED_SEMITONES = range(-24, 25)
-"""Up to two octaves either way."""
+_MAJOR_OR_PERFECT_SEMITONES = (0, 2, 4, 5, 7, 9, 11)
+"""The size of the unison, second, third, ... seventh that is major or perfect."""
+
+_PERFECT_STEPS = frozenset({0, 3, 4})
+"""Unison, fourth and fifth, which have no minor form."""
 
 _STEPS = tuple(Step)
 _STEPS_PER_OCTAVE = len(_STEPS)
@@ -34,25 +37,38 @@ class Transposition:
 
     Attributes:
         diatonic_steps: Letter names up (positive) or down (negative), -14 to 14.
-        semitones: Semitones up or down, -24 to 24.
+        semitones: Semitones up or down. Together with the steps a perfect, major or minor
+            interval, as every instrument's is; MusicXML export relies on that.
     """
 
     diatonic_steps: int
     semitones: int
 
     def __post_init__(self) -> None:
-        """Check the ranges and that the interval changes something."""
+        """Check that the interval is a usual one and changes something."""
         require_int_in_range(
             field_name="diatonic_steps",
             value=self.diatonic_steps,
             allowed_values=ALLOWED_DIATONIC_STEPS,
         )
-        require_int_in_range(
-            field_name="semitones", value=self.semitones, allowed_values=ALLOWED_SEMITONES
-        )
+        if self.semitones not in _usual_semitones(self.diatonic_steps):
+            message = (
+                "a transposition must be a perfect, major or minor interval, "
+                f"got {self.diatonic_steps} steps and {self.semitones} semitones"
+            )
+            raise InvalidDomainValueError(message)
         if self.diatonic_steps == 0 and self.semitones == 0:
             message = "a part that does not transpose has no transposition"
             raise InvalidDomainValueError(message)
+
+
+def _usual_semitones(diatonic_steps: int) -> tuple[int, ...]:
+    """The semitones an interval of so many letter names has when perfect, major or minor."""
+    octaves, steps_above_octave = divmod(abs(diatonic_steps), _STEPS_PER_OCTAVE)
+    largest = octaves * _SEMITONES_PER_OCTAVE + _MAJOR_OR_PERFECT_SEMITONES[steps_above_octave]
+    sizes = (largest,) if steps_above_octave in _PERFECT_STEPS else (largest - 1, largest)
+    direction = -1 if diatonic_steps < 0 else 1
+    return tuple(direction * size for size in sizes)
 
 
 def concert_pitch(pitch: Pitch, *, transposition: Transposition | None) -> Pitch:

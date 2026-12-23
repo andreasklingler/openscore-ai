@@ -30,10 +30,10 @@ FLATS_IN_KEY_ORDER: tuple[Step, ...] = tuple(reversed(SHARPS_IN_KEY_ORDER))
 
 
 def staff_position(*, pitch: Pitch, clef: Clef) -> int:
-    """Return the staff position of a sounding pitch under a clef.
+    """Return the staff position of a written pitch under a clef.
 
     Args:
-        pitch: The sounding pitch.
+        pitch: The written pitch.
         clef: The clef in force on the staff.
 
     Returns:
@@ -60,7 +60,7 @@ def pitch_at_staff_position(
         key_signature: The key signature in force, or None for none (C major).
 
     Returns:
-        The sounding pitch.
+        The written pitch.
     """
     bottom_line_steps = _diatonic_steps_from_c0(_bottom_line_pitch(clef))
     pitch_steps = bottom_line_steps + position
@@ -110,7 +110,7 @@ def ledger_lines_outside_staff(position: int) -> int:
 
 
 def _bottom_line_pitch(clef: Clef) -> Pitch:
-    """The sounding pitch on the bottom staff line of a clef.
+    """The written pitch on the bottom staff line of a clef.
 
     A treble clef with an 8 below sounds an octave lower than written, so its bottom line sounds
     E3 instead of E4.

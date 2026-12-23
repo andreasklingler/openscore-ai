@@ -65,7 +65,7 @@ def semitones_above_c0(pitch: Pitch) -> int:
     """Count the semitones from C0 up to a pitch, so pitches can be compared by height.
 
     Args:
-        pitch: The sounding pitch.
+        pitch: The written pitch.
 
     Returns:
         Semitones above C0; Cb4 counts as B3 and B#3 as C4.

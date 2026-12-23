@@ -1,3 +1,5 @@
+from collections.abc import Iterator
+from contextlib import suppress
 from dataclasses import replace
 from xml.etree import ElementTree
 
@@ -6,7 +8,9 @@ import pytest
 from app.domain.score.instrument import Instrument
 from app.domain.score.pitch import Pitch, Step
 from app.domain.score.score import Score
-from app.domain.score.transposition import Transposition
+from app.domain.score.signatures import Clef, StaffClef
+from app.domain.score.transposition import ALLOWED_DIATONIC_STEPS, Transposition
+from app.domain.validation import InvalidDomainValueError
 from app.exporters.midi_settings import MidiSettings
 from app.exporters.music21_export import midi_from_score, musicxml_from_score
 from app.exporters.sounding_notes import sounding_voice_lines
@@ -16,6 +20,7 @@ from app.storage.stored_score_conversion import (
     stored_score_from_score,
 )
 from tests.sample_scores import score_with_voice_and_instrument
+from tests.unit.exporters.music21_reader import read_back_midi
 
 B_FLAT_DOWN = Transposition(diatonic_steps=-1, semitones=-2)
 
@@ -26,6 +31,13 @@ def transposing_score(*, instrument: Instrument | None = Instrument.CLARINET) ->
         score.parts[-1], voice_type=None, instrument=instrument, transposition=B_FLAT_DOWN
     )
     return replace(score, parts=(*score.parts[:-1], last_part))
+
+
+def every_accepted_transposition() -> Iterator[Transposition]:
+    for diatonic_steps in ALLOWED_DIATONIC_STEPS:
+        for semitones in range(-24, 25):
+            with suppress(InvalidDomainValueError):
+                yield Transposition(diatonic_steps=diatonic_steps, semitones=semitones)
 
 
 def written_transposes(musicxml: bytes) -> list[tuple[str | None, str | None]]:
@@ -66,15 +78,46 @@ def test_playback_has_the_concert_pitches() -> None:
     assert sounding_pitches[0] == Pitch(step=Step.E, alteration=0, octave=4)
 
 
-def test_midi_of_a_transposing_part_differs_from_the_written_one() -> None:
+def test_midi_has_the_concert_pitches() -> None:
     settings = MidiSettings(tempo_in_quarter_notes_per_minute=100, general_midi_program=0)
-    transposed = transposing_score()
-    part = replace(transposed.parts[-1], transposition=None)
-    untransposed = replace(transposed, parts=(*transposed.parts[:-1], part))
 
-    assert midi_from_score(score=transposed, settings=settings) != midi_from_score(
-        score=untransposed, settings=settings
+    midi = midi_from_score(score=transposing_score(), settings=settings)
+
+    # The written F#4 of the soprano and of the clarinet, which sounds as E4.
+    pitch_names = [notes[0].pitch_name for notes in read_back_midi(midi).notes_per_track]
+    assert pitch_names == ["F#4", "E4"]
+
+
+@pytest.mark.parametrize("transposition", list(every_accepted_transposition()), ids=str)
+def test_musicxml_numbers_add_up_to_the_stored_transposition(
+    transposition: Transposition,
+) -> None:
+    part = replace(transposing_score().parts[-1], transposition=transposition)
+
+    root = ElementTree.fromstring(  # noqa: S314 - our own exporter's output
+        musicxml_from_score(Score(parts=(part,)))
     )
+
+    [element] = root.iter("transpose")
+    octaves = int(element.findtext("octave-change", default="0"))
+    assert int(element.findtext("diatonic", default="0")) + 7 * octaves == (
+        transposition.diatonic_steps
+    )
+    assert int(element.findtext("chromatic", default="0")) + 12 * octaves == (
+        transposition.semitones
+    )
+
+
+def test_a_part_over_two_staves_names_its_transposition_once() -> None:
+    part = transposing_score().parts[-1]
+    first, second = part.measures
+    lower_staff = StaffClef(staff_number=2, clef=Clef.BASS)
+    two_staves = replace(first, printed_clefs=(*first.printed_clefs, lower_staff))
+    transposed = replace(part, measures=(two_staves, second))
+
+    musicxml = musicxml_from_score(Score(parts=(transposed,)))
+
+    assert written_transposes(musicxml) == [("-1", "-2")]
 
 
 def test_the_transposition_is_stored_with_the_score() -> None:

@@ -23,7 +23,7 @@ class Note:
 
     Attributes:
         element_id: Stable id, unique within the score.
-        pitch: The sounding pitch.
+        pitch: The written pitch.
         duration: The written duration.
         tied_to_next: Whether a tie leads to the next event of the same voice line, also across
             bar lines and page breaks.
