@@ -12,12 +12,31 @@ GAP_COST = 1.0
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class GapCosts:
+    """What an item of one side without a counterpart costs, by where it stands.
+
+    Attributes:
+        leading: Before the other side's first item.
+        trailing: After the other side's last item.
+    """
+
+    leading: float = GAP_COST
+    trailing: float = GAP_COST
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class AlignmentProblem[T]:
-    """The two sequences to align and how unlike two of their items are (0 to 1)."""
+    """The two sequences to align and how unlike two of their items are (0 to 1).
+
+    The gap costs of one side are lowered where that side may run past the other, so its
+    surplus stays at that end instead of being scattered between items that belong together.
+    """
 
     first: tuple[T, ...]
     second: tuple[T, ...]
     difference: Callable[[T, T], float]
+    first_gaps: GapCosts = GapCosts()
+    second_gaps: GapCosts = GapCosts()
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -40,7 +59,9 @@ def align_with_gaps[T](problem: AlignmentProblem[T]) -> tuple[AlignmentStep, ...
         ):
             row, column = row - 1, column - 1
             steps_from_the_end.append(AlignmentStep(first_index=row, second_index=column))
-        elif row > 0 and costs[row][column] == costs[row - 1][column] + GAP_COST:
+        elif row > 0 and costs[row][column] == costs[row - 1][column] + _cost_of_gap(
+            gaps=problem.first_gaps, position=column, length=len(problem.second)
+        ):
             row -= 1
             steps_from_the_end.append(AlignmentStep(first_index=row, second_index=None))
         else:
@@ -52,15 +73,32 @@ def align_with_gaps[T](problem: AlignmentProblem[T]) -> tuple[AlignmentStep, ...
 def _cost_table[T](problem: AlignmentProblem[T]) -> list[list[float]]:
     """`costs[i][j]`: the cost of aligning the first i and the first j items."""
     costs = [[0.0] * (len(problem.second) + 1) for _ in range(len(problem.first) + 1)]
-    for row in range(len(problem.first) + 1):
-        costs[row][0] = row * GAP_COST
-    for column in range(len(problem.second) + 1):
-        costs[0][column] = column * GAP_COST
+    for row in range(1, len(problem.first) + 1):
+        costs[row][0] = costs[row - 1][0] + _cost_of_gap(
+            gaps=problem.first_gaps, position=0, length=len(problem.second)
+        )
+    for column in range(1, len(problem.second) + 1):
+        costs[0][column] = costs[0][column - 1] + _cost_of_gap(
+            gaps=problem.second_gaps, position=0, length=len(problem.first)
+        )
     for row, first_item in enumerate(problem.first, start=1):
         for column, second_item in enumerate(problem.second, start=1):
             costs[row][column] = min(
                 costs[row - 1][column - 1] + problem.difference(first_item, second_item),
-                costs[row - 1][column] + GAP_COST,
-                costs[row][column - 1] + GAP_COST,
+                costs[row - 1][column]
+                + _cost_of_gap(
+                    gaps=problem.first_gaps, position=column, length=len(problem.second)
+                ),
+                costs[row][column - 1]
+                + _cost_of_gap(gaps=problem.second_gaps, position=row, length=len(problem.first)),
             )
     return costs
+
+
+def _cost_of_gap(*, gaps: GapCosts, position: int, length: int) -> float:
+    """What a gap costs after `position` of the other side's `length` items."""
+    if position == 0:
+        return gaps.leading
+    if position == length:
+        return gaps.trailing
+    return GAP_COST
