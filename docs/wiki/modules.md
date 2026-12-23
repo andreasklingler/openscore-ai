@@ -176,6 +176,7 @@ Rule checks: deterministic checks that find doubtful places in a score.
 | [measure_duration.py](../../backend/app/domain/review/rule_checks/measure_duration.py) | Check: the notes and rests of each voice must fill the measure exactly. |
 | [missing_start_signatures.py](../../backend/app/domain/review/rule_checks/missing_start_signatures.py) | Check: the first measure of each part must print a time signature and a clef. |
 | [part_signatures.py](../../backend/app/domain/review/rule_checks/part_signatures.py) | Check: all parts must be in the same time signature, and all sung parts in the same key. |
+| [note_alignment.py](../../backend/app/domain/review/rule_checks/note_alignment.py) | Flag notes that sound together but are not printed under each other (off unless set). |
 | [rehearsal_order.py](../../backend/app/domain/review/rule_checks/rehearsal_order.py) | Check: rehearsal marks count upwards, such as A, B, C or 1, 2, 3. |
 | [page_break_signatures.py](../../backend/app/domain/review/rule_checks/page_break_signatures.py) | Check: a page must not start in a different key or clef than the previous page ended in. |
 | [rule_check_layer.py](../../backend/app/domain/review/rule_checks/rule_check_layer.py) | The review layer that runs every rule check on a score. |
