@@ -175,3 +175,15 @@ def test_an_issue_names_the_place_of_the_passage_on_the_sheet(
     issues = issues_of(score=one_part(*score_measures), sheet=sheet)
 
     assert [place_kind(issue) for issue in issues] == expected_places
+
+
+def test_a_line_that_differs_all_through_is_one_issue() -> None:
+    score = one_part("CDEF", "GABC")
+    sheet = one_part("AAAA", "GABC")
+
+    (issue,) = issues_of(score=score, sheet=sheet)
+
+    assert issue.issue_id == "part_sheet_note:P1-pg1-m1:s2-line"
+    assert "differs from the score in 4 places on this line (bars 1 to 2)" in issue.message
+    assert fix_of(issue).description == "Take the sheet's reading in 4 places"
+    assert issues_of(score=apply_suggested_fix(score=score, fix=fix_of(issue)), sheet=sheet) == ()

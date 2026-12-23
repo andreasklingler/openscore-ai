@@ -2,6 +2,7 @@ import { useId } from 'react'
 
 import type { ReviewIssueResponse } from '../../api/apiClient.ts'
 import { Kbd } from '../../components/Kbd.tsx'
+import { splitByHandling } from './handledIssues.ts'
 import { describeIssueLocation } from './issueDescriptions.ts'
 import styles from './IssuePanel.module.css'
 
@@ -31,6 +32,36 @@ function describeOpenIssueCount({ shownCount, openIssueCount }: IssueCounts): st
   return `${shownCount} of ${openIssueCount} ${noun}`
 }
 
+type IssueButtonsProps = {
+  label: string
+  issues: readonly ReviewIssueResponse[]
+  selectedIssue: ReviewIssueResponse
+  onSelectIssue: (issueId: string) => void
+}
+
+function IssueButtons({ label, issues, selectedIssue, onSelectIssue }: IssueButtonsProps) {
+  return (
+    <ol className={styles.issueList} aria-label={label}>
+      {issues.map((issue) => {
+        const isSelected = issue.issue_id === selectedIssue.issue_id
+        return (
+          <li key={issue.issue_id}>
+            <button
+              type="button"
+              className={styles.issueButton}
+              aria-current={isSelected ? 'true' : undefined}
+              onClick={() => onSelectIssue(issue.issue_id)}
+            >
+              <span className={styles.issueLocation}>{describeIssueLocation(issue)}</span>
+              <span>{issue.message}</span>
+            </button>
+          </li>
+        )
+      })}
+    </ol>
+  )
+}
+
 /** The list of all open issues in the sidebar; selecting one shows it in both views. */
 export function IssuePanel({
   openIssues,
@@ -42,6 +73,7 @@ export function IssuePanel({
   onSelectIssue,
 }: IssuePanelProps) {
   const issueListHeadingId = useId()
+  const { cases, handled } = splitByHandling(openIssues)
   if (selectedIssue === null) {
     return (
       <p className={styles.empty}>No open issues left. Finish the review to export the score.</p>
@@ -50,7 +82,7 @@ export function IssuePanel({
   return (
     <section className={styles.panel} aria-labelledby={issueListHeadingId}>
       <h3 id={issueListHeadingId} className={styles.count}>
-        {describeOpenIssueCount({ shownCount: openIssues.length, openIssueCount })}
+        {describeOpenIssueCount({ shownCount: cases.length, openIssueCount })}
       </h3>
       {partNames.length > 1 && (
         <label className={styles.partFilter}>
@@ -70,24 +102,23 @@ export function IssuePanel({
           </select>
         </label>
       )}
-      <ol className={styles.issueList} aria-label="Open issues">
-        {openIssues.map((issue) => {
-          const isSelected = issue.issue_id === selectedIssue.issue_id
-          return (
-            <li key={issue.issue_id}>
-              <button
-                type="button"
-                className={styles.issueButton}
-                aria-current={isSelected ? 'true' : undefined}
-                onClick={() => onSelectIssue(issue.issue_id)}
-              >
-                <span className={styles.issueLocation}>{describeIssueLocation(issue)}</span>
-                <span>{issue.message}</span>
-              </button>
-            </li>
-          )
-        })}
-      </ol>
+      <IssueButtons
+        label="Open issues"
+        issues={cases}
+        selectedIssue={selectedIssue}
+        onSelectIssue={onSelectIssue}
+      />
+      {handled.length > 0 && (
+        <details className={styles.handled}>
+          <summary>Handled automatically ({handled.length})</summary>
+          <IssueButtons
+            label="Handled automatically"
+            issues={handled}
+            selectedIssue={selectedIssue}
+            onSelectIssue={onSelectIssue}
+          />
+        </details>
+      )}
       <p className={styles.keyHint}>
         <Kbd>N</Kbd> and <Kbd>P</Kbd> go to the next and previous issue.
       </p>

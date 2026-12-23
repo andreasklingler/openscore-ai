@@ -149,6 +149,15 @@ and the frontend types are generated from the OpenAPI schema
   `ScoreVersionConflictError` (an `OpenScoreError`); the domain never imports
   `core/`.
 
+## Fewer cases
+
+The review should ask only what the user has to decide. Before the issues are sorted:
+
+- **Automatic corrections** (`domain/review/automatic_corrections.py`) are worked out from the stored score on every review, rendering and export; the stored version keeps what was read. Today: a key read wrong at a page start, where a transposing instrument shows that the key did not change (`page_key_slip`). Undoing it is accepting its fix.
+- **Handled issues** (`is_pre_corrected` or `is_settled`) are listed apart under "Handled automatically" and are not counted: corrected bars, the page key, and ties between two pitches, which no export contains.
+- **Confirmed doubts** are dropped (`confirmed_doubts.py`): a "hard to read" or note head issue whose pitch is read in two other places at the same moment, unless a fix changes the note value or sounds in more places. A real mistake can be hidden this way when the other parts double the wrong pitch.
+- **Part sheet lines** that differ in at least 4 places and 30 % of their notes and rests are one issue (`part_sheets/line_grouping.py`).
+
 ## Applying a decision
 
 ```mermaid

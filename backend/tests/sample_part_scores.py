@@ -22,14 +22,23 @@ class PartNotes:
     measures: tuple[str, ...]
 
 
-def score_of_parts(*parts: PartNotes) -> Score:
-    """A score with the given parts, all notes quarters in octave 4."""
-    return Score(parts=tuple(_part(part_notes) for part_notes in parts))
+def score_of_parts(*parts: PartNotes, separate_places: bool = False) -> Score:
+    """A score with the given parts, all notes quarters in octave 4.
+
+    With `separate_places` every part is read at its own height of the page; else all parts
+    share one box, as a unison copied from one staff does.
+    """
+    return Score(
+        parts=tuple(
+            _part(part_notes=part_notes, top=0.1 * (row if separate_places else 1))
+            for row, part_notes in enumerate(parts, start=1)
+        )
+    )
 
 
-def _part(part_notes: PartNotes) -> Part:
+def _part(*, part_notes: PartNotes, top: float) -> Part:
     measures = tuple(
-        _measure(part_id=part_notes.part_id, index=index, steps=steps)
+        _measure(element_id=f"{part_notes.part_id}-pg1-m{index + 1}", steps=steps, top=top)
         for index, steps in enumerate(part_notes.measures)
     )
     return Part(
@@ -39,10 +48,12 @@ def _part(part_notes: PartNotes) -> Part:
     )
 
 
-def _measure(*, part_id: str, index: int, steps: str) -> Measure:
-    measure_id = f"{part_id}-pg1-m{index + 1}"
+def _measure(*, element_id: str, steps: str, top: float) -> Measure:
+    measure_id = element_id
     provenance = Provenance(
-        page_number=1, bounding_box=BoundingBox(x0=0.1, y0=0.1, x1=0.2, y1=0.2), confidence=0.9
+        page_number=1,
+        bounding_box=BoundingBox(x0=0.1, y0=top, x1=0.2, y1=top + 0.05),
+        confidence=0.9,
     )
     notes = tuple(
         Note(
@@ -55,7 +66,7 @@ def _measure(*, part_id: str, index: int, steps: str) -> Measure:
     )
     return Measure(
         element_id=element_id_from_text(measure_id),
-        index=index,
+        index=int(measure_id.rsplit("-m", 1)[1]) - 1,
         voices=(Voice(voice_number=1, events=notes),),
         provenance=provenance,
     )
