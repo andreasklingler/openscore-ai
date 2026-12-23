@@ -361,6 +361,7 @@ Use cases: orchestrate domain logic, storage and other adapters.
 | [part_sheet_service.py](../../backend/app/services/part_sheet_service.py) | Part sheet use cases: upload a further PDF for a job, list and remove them. |
 | [unused_files.py](../../backend/app/services/unused_files.py) | Remove the files of something just deleted that nothing else uses. |
 | [upload_checks.py](../../backend/app/services/upload_checks.py) | The checks every uploaded PDF passes before it is stored. |
+| [part_sheet_reading.py](../../backend/app/services/part_sheet_reading.py) | Read a part sheet in the worker: the same pipeline as for the score, into a score of its own. |
 
 ## [app/storage](../../backend/app/storage)
 
