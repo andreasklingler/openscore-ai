@@ -226,7 +226,7 @@ lines into a `PartAssignment`. It is stored with the job.
 
 - **Keyboard groups** first: the groups the user or the survey chose (staves the
   user left apart are never grouped), then braced lines
-  where the labels name one instrument (`domain/score/instrument_names.py`).
+  where the labels name one instrument that a single player reads on several staves (`domain/score/instrument_names.py`).
   A brace alone leaves the staves apart, and a staff the user chose anything
   for is never grouped on the brace. Staff n of the group is staff n of
   the part and holds its voices 2n-1 and 2n.
@@ -234,7 +234,8 @@ lines into a `PartAssignment`. It is stored with the job.
   names two singers, or when more than half of its measures with notes hold
   two voices. The two-singer label wins over the measure count. It is split
   into an upper part (voice 1) and a lower part (voice 2) unless the user
-  chose a joint part, which keeps voices 1 and 2 and names both (`S/A`).
+  chose a joint part, which keeps voices 1 and 2 and names both (`S/A`), or
+  its label names an instrument: two players of one stay one part.
 - **Ids and names.** `Pk` is the k-th part in score order. A part is named by
   the printed singer or label, else `Part k`.
 - `StaffLayoutChoice` (`domain/parts/staff_layout_choice.py`) holds the user's

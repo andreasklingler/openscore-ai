@@ -248,3 +248,25 @@ def test_the_key_on_the_label_gives_the_part_its_transposition(
     assignment = _assignment([_Staff(label=label)])
 
     assert [part.transposition for part in assignment.parts] == [transposition]
+
+
+@pytest.mark.parametrize(
+    ("label", "expected_names"),
+    [("Hörner 1.2 in F", ["Hörner 1.2 in F"]), ("Chor", ["Chor 1", "Chor 2"])],
+)
+def test_two_voices_on_an_instrument_staff_stay_one_part(
+    label: str, expected_names: list[str]
+) -> None:
+    assignment = _assignment([_Staff(label=label, two_voices=4)])
+
+    assert _names(assignment) == expected_names
+
+
+@pytest.mark.parametrize("sharing", [None, StaffSharing.JOINT])
+def test_braced_horn_pairs_stay_two_parts(sharing: StaffSharing | None) -> None:
+    horns = [_Staff(label=label, two_voices=4, braced=(1, 2)) for label in ("Horn 1.2", "Horn 3.4")]
+    choice = StaffLayoutChoice(
+        staves=tuple(StaffChoice(staff_number=number, sharing=sharing) for number in (1, 2))
+    )
+
+    assert _names(_assignment(horns, choice=choice)) == ["Horn 1.2", "Horn 3.4"]

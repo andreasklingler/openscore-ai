@@ -42,6 +42,7 @@ guess is remembered and becomes a review issue.
 ## Lines to parts (step 3)
 
 A shared staff (for example S/A) becomes two parts, or one joint part if the user chose that.
+Two players of one instrument (two horns) stay one joint part unless the user splits them.
 Staves of one instrument (piano, organ) become one part: those the user joined on the confirm
 screen, or else braced staves the survey or a printed label shows to be one instrument.
 
