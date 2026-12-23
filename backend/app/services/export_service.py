@@ -1,4 +1,4 @@
-"""Export use case of the API: a reviewed job as a MusicXML, MIDI or PDF file to download.
+"""Export use case of the API: a job's score as a MusicXML, MIDI or PDF file to download.
 
 Files are made on demand from the job's last score version and not stored; making them is fast.
 """
@@ -28,8 +28,11 @@ from app.storage.job_repository import JobRepository
 from app.storage.review_decision_repository import ReviewDecisionRepository
 from app.storage.score_version_repository import ScoreVersionRepository
 
-EXPORTABLE_JOB_STATES = frozenset({JobState.REVIEWED})
-"""States in which a job can be downloaded: only after the review is finished."""
+EXPORTABLE_JOB_STATES = frozenset({JobState.READY_FOR_REVIEW, JobState.REVIEWED})
+"""States in which a job can be downloaded: once it is read, also before the review is finished.
+
+Not while a page is read again, because the score is about to change.
+"""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -48,7 +51,7 @@ class ExportedFile:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class _ReviewedScore:
+class _ExportSource:
     """What an export is made from, as loaded from the database."""
 
     upload_file_name: str
@@ -57,7 +60,7 @@ class _ReviewedScore:
 
 
 class ExportService:
-    """Makes the files a reviewed job can be downloaded as."""
+    """Makes the files a job can be downloaded as."""
 
     def __init__(
         self, *, session_factory: sessionmaker[Session], midi_settings: MidiSettings
@@ -71,17 +74,17 @@ class ExportService:
 
         Raises:
             JobNotFoundError: If there is no job with `job_id`.
-            JobStateConflictError: If the job is not `reviewed`.
+            JobStateConflictError: If the job is not `ready_for_review` or `reviewed`.
         """
-        reviewed_score = self._load_reviewed_score(job_id)
-        content = self._file_content(reviewed_score=reviewed_score, export_format=export_format)
+        export_source = self._load_export_source(job_id)
+        content = self._file_content(export_source=export_source, export_format=export_format)
         file_name = export_file_name(
-            upload_file_name=reviewed_score.upload_file_name, export_format=export_format
+            upload_file_name=export_source.upload_file_name, export_format=export_format
         )
         return ExportedFile(export_format=export_format, file_name=file_name, content=content)
 
-    def _load_reviewed_score(self, job_id: JobId) -> _ReviewedScore:
-        """Load the job's upload name and last score version; the job must be `reviewed`."""
+    def _load_export_source(self, job_id: JobId) -> _ExportSource:
+        """Load the job's upload name and last score version; the job must be exportable."""
         with self._session_factory() as session:
             job = JobRepository(session=session).get_job(job_id)
             require_job_state_in(job=job, allowed_states=EXPORTABLE_JOB_STATES)
@@ -92,7 +95,7 @@ class ExportService:
         corrected_score = apply_automatic_corrections(
             score=last_version.score, decisions=decisions, resolutions=resolutions
         ).score
-        return _ReviewedScore(
+        return _ExportSource(
             upload_file_name=job.upload_file_name,
             score=score_with_sheet_words(score=corrected_score, sheets=part_sheets),
             marked_element_ids=unconfirmed_corrected_element_ids(
@@ -100,11 +103,9 @@ class ExportService:
             ),
         )
 
-    def _file_content(
-        self, *, reviewed_score: _ReviewedScore, export_format: ExportFormat
-    ) -> bytes:
+    def _file_content(self, *, export_source: _ExportSource, export_format: ExportFormat) -> bytes:
         """Write the score in `export_format`; only the PDF marks corrected bars."""
-        score = reviewed_score.score
+        score = export_source.score
         match export_format:
             case ExportFormat.MUSICXML:
                 return musicxml_from_score(score)
@@ -112,7 +113,7 @@ class ExportService:
                 return midi_from_score(score=score, settings=self._midi_settings)
             case ExportFormat.PDF:
                 engraving_musicxml = musicxml_for_engraving_from_score(
-                    score, marked_element_ids=reviewed_score.marked_element_ids
+                    score, marked_element_ids=export_source.marked_element_ids
                 )
                 return pdf_from_musicxml(engraving_musicxml)
             case _:

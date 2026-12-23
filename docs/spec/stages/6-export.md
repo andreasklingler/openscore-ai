@@ -2,11 +2,12 @@
 
 [Back to overview](../README.md) · Previous: [Human review](5-human-review.md) · Details: [export module](../modules/export.md)
 
-The reviewed `Score` is converted to files the user can download.
+The `Score` is converted to files the user can download, during the review or after
+it.
 
 ```mermaid
 flowchart LR
-    score[/Reviewed Score/]
+    score[/Score/]
     to_xml[Convert to MusicXML]
     to_midi[Convert to MIDI]
     engrave[Engrave as PDF]

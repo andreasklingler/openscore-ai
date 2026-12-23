@@ -114,7 +114,8 @@ export interface paths {
          * Export Job
          * @description Download the job's last score version as MusicXML, MIDI or PDF.
          *
-         *     Answers 409 `job_state_conflict` unless the job is `reviewed`.
+         *     Answers 409 `job_state_conflict` unless the job is `ready_for_review` or `reviewed`.
+         *     Open issues are exported as transcribed; downloading does not finish the review.
          */
         get: operations["export_job_api_v1_jobs__job_id__export__export_format__get"];
         put?: never;
@@ -418,7 +419,7 @@ export interface components {
         DecisionKind: "accept" | "keep";
         /**
          * ExportFormat
-         * @description A file format a reviewed job can be downloaded in.
+         * @description A file format a job can be downloaded in.
          * @enum {string}
          */
         ExportFormat: "musicxml" | "midi" | "pdf";

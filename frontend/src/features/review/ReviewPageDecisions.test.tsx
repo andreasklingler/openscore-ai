@@ -332,6 +332,33 @@ describe('ReviewPage decisions', () => {
     expect(requestCountTo({ fakeFetch, path: FINISH_PATH })).toBe(1)
   })
 
+  it('offers the downloads before the review is finished, naming a failed page', async () => {
+    renderReviewPage({
+      job: JOB_WITH_A_FAILED_PAGE,
+      reviewState: sampleReviewState({ open_issues: [PAGE_ISSUE], failed_page_numbers: [2] }),
+    })
+
+    const download = await screen.findByRole('region', { name: 'Download without finishing' })
+    expect(within(download).getByRole('link', { name: 'Download MusicXML' })).toHaveAttribute(
+      'href',
+      `/api/v1/jobs/${JOB.id}/export/musicxml`,
+    )
+    expect(download).toHaveTextContent(
+      'Page 2 could not be read and will be missing from the export.',
+    )
+    expect(screen.getByRole('button', { name: 'Finish review' })).toBeInTheDocument()
+  })
+
+  it('offers no downloads while a page is being read again', async () => {
+    renderReviewPage({
+      job: sampleJob({ ...JOB_WITH_A_FAILED_PAGE, state: 'retrying_page' }),
+      reviewState: sampleReviewState({ job_state: 'retrying_page', open_issues: [PAGE_ISSUE] }),
+    })
+
+    expect(await screen.findByRole('button', { name: 'Finish review' })).toBeDisabled()
+    expect(screen.queryByRole('list', { name: 'Downloads' })).not.toBeInTheDocument()
+  })
+
   it('warns that a failed page will be missing before finishing', async () => {
     const user = userEvent.setup()
     const { fakeFetch } = renderReviewPage({

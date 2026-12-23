@@ -124,7 +124,7 @@ describe('ReviewPage layout', () => {
 
     expect(await screen.findByText('2 of 2 issues decided')).toBeInTheDocument()
     expect(
-      screen.getByText('No open issues left. Finish the review to export the score.'),
+      screen.getByText('No open issues left. Finish the review to make it final.'),
     ).toBeInTheDocument()
     expect(screen.queryByText(/go to the next and previous issue/)).toBeNull()
     expect(screen.queryByRole('button', { name: 'Accept' })).toBeNull()

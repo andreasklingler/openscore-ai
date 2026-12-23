@@ -15,7 +15,7 @@ type ExportLinksProps = {
   jobId: string
 }
 
-/** Download links for a reviewed job, one per file format, shown as secondary buttons. */
+/** Download links for a job that is read, one per file format, shown as secondary buttons. */
 export function ExportLinks({ jobId }: ExportLinksProps) {
   return (
     <ul className={styles.links} aria-label="Downloads">

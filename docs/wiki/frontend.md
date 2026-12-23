@@ -67,7 +67,7 @@ flowchart TD
 | Drawing the score in the browser | [`renderMusicXmlAsSvgPages`](../../frontend/src/features/review/verovioScoreRenderer.ts) |
 | Accept, keep, retry, finish | [`useReviewActions`](../../frontend/src/features/review/useReviewActions.ts), [api/review.ts](../../frontend/src/api/review.ts) |
 | Keyboard shortcuts | [reviewShortcuts.ts](../../frontend/src/features/review/reviewShortcuts.ts) |
-| Download links after finishing | [`ExportLinks`](../../frontend/src/features/export/ExportLinks.tsx) |
+| Download links, during and after the review | [`ExportLinks`](../../frontend/src/features/export/ExportLinks.tsx) |
 
 The element ids in the MusicXML survive Verovio's drawing, which is how an issue finds its note
 in the drawn score.

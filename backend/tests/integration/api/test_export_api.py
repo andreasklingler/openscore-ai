@@ -125,10 +125,21 @@ def test_only_the_pdf_download_marks_a_corrected_bar_nobody_decided_on(
     assert b'color="#C2410C"' not in musicxml_response.content
 
 
-@pytest.mark.parametrize(
-    "state", [JobState.READY_FOR_REVIEW, JobState.RETRYING_PAGE, JobState.TRANSCRIBING]
-)
-def test_export_before_the_review_is_finished_answers_conflict(
+def test_export_before_the_review_is_finished_downloads_and_keeps_the_review_open(
+    client: TestClient, stored_jobs: StoredJobs
+) -> None:
+    job = stored_jobs.create_job_ready_for_review(score=smallest_score())
+
+    response = client.get(f"{JOBS_URL}/{job.id}/export/musicxml")
+
+    assert response.status_code == HTTPStatus.OK
+    assert b"<score-partwise" in response.content
+    job_response = client.get(f"{JOBS_URL}/{job.id}")
+    assert job_response.json()["state"] == JobState.READY_FOR_REVIEW
+
+
+@pytest.mark.parametrize("state", [JobState.RETRYING_PAGE, JobState.TRANSCRIBING])
+def test_export_of_a_job_still_being_read_answers_conflict(
     client: TestClient, stored_jobs: StoredJobs, state: JobState
 ) -> None:
     job = stored_jobs.create_job_ready_for_review(score=smallest_score())
