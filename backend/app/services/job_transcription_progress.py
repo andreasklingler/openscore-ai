@@ -73,23 +73,23 @@ class JobTokenBudget:
         )
 
 
-class PageRetryTokenBudget:
-    """A `SheetBudget` of one page retry that still adds every attempt's tokens to the job.
+class OwnLimitTokenBudget:
+    """A `SheetBudget` with a limit of its own that still adds every attempt's tokens to the job.
 
-    A retry starts from 0 with its own limit, `page_retry_token_limit`, so a page that failed
-    because the sheet budget ran out can be read again. The job's `tokens_used` keeps counting
-    everything the job spent.
+    Used for a page retry (`page_retry_token_limit`) and for reading a part sheet. It starts
+    from 0, so a page that failed because the sheet budget ran out can be read again. The job's
+    `tokens_used` keeps counting everything the job spent.
     """
 
     def __init__(
         self, *, job_id: JobId, session_factory: sessionmaker[Session], model_limit: ModelTokenLimit
     ) -> None:
-        """Create the budget of one retry of a page of `job_id`.
+        """Create a budget for one page retry or part sheet of `job_id`.
 
         Args:
             job_id: The job whose `tokens_used` the attempts are added to.
             session_factory: Opens the sessions that store the token count.
-            model_limit: The model called, and the tokens this retry may use, failed attempts
+            model_limit: The model called, and the tokens this reading may use, failed attempts
                 included.
         """
         self._job_id = job_id
@@ -100,7 +100,7 @@ class PageRetryTokenBudget:
         )
 
     def has_tokens_left(self) -> bool:
-        """Whether this retry used fewer tokens than its limit."""
+        """Whether this reading used fewer tokens than its limit."""
         return self._budget_in_memory.has_tokens_left()
 
     def record_usage(self, *, usage: LlmTokenUsage) -> None:
