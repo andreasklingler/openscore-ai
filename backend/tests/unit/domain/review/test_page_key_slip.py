@@ -156,3 +156,20 @@ def test_a_change_one_transposing_part_shows_too_is_kept() -> None:
     horn = replace(on_pages(part=horn, keys=(sharp, natural)), transposition=IN_B)
 
     assert corrected(replace(score, parts=(soprano, trumpet, horn))).issues == ()
+
+
+def test_a_real_change_after_a_slip_page_stays() -> None:
+    score = score_of_parts(
+        PartNotes(part_id="P1", name="Soprano", measures=("C", "E", "F")),
+        PartNotes(part_id="P2", name="Trumpet", measures=("C", "C", "C")),
+    )
+    soprano, trumpet = score.parts
+    sharp, two_sharps = KeySignature(fifths=1), KeySignature(fifths=2)
+    soprano = on_pages(part=soprano, keys=(ONE_FLAT, TWO_FLATS, TWO_FLATS))
+    trumpet = on_pages(part=trumpet, keys=(sharp, sharp, two_sharps))
+    trumpet = replace(trumpet, transposition=IN_B)
+
+    result = corrected(replace(score, parts=(soprano, trumpet)))
+
+    third = result.score.parts[0].measures[2]
+    assert third.printed_key_signature == TWO_FLATS

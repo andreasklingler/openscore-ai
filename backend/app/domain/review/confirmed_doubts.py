@@ -13,6 +13,7 @@ from app.domain.review.edits import ReplaceEvent
 from app.domain.review.issues import IssueLevel, ReviewIssue
 from app.domain.score.element_id import ElementId
 from app.domain.score.events import Note, notes_and_rests_of_event
+from app.domain.score.instrument_transposition import INSTRUMENTS_THAT_TRANSPOSE_BY_KEY
 from app.domain.score.pitch import Pitch, semitones_above_c0
 from app.domain.score.provenance import BoundingBox, NoteReading
 from app.domain.score.score import Part, Score
@@ -127,6 +128,11 @@ def _sounding_notes(score: Score) -> _SoundingNotes:
     by_id: dict[ElementId, _SoundingNote] = {}
     by_measure: defaultdict[int, list[_SoundingNote]] = defaultdict(list)
     for part in score.parts:
+        is_sound_unknown = (
+            part.transposition is None and part.instrument in INSTRUMENTS_THAT_TRANSPOSE_BY_KEY
+        )
+        if is_sound_unknown:
+            continue
         for voice_line in timed_events(part):
             for voice_in_measure in voice_line.measures:
                 for timed_event in voice_in_measure.events:

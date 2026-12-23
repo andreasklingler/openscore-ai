@@ -6,7 +6,9 @@ the same place is unchanged. The correction is worked out from the stored score 
 and export, so the user can undo it with a decision. Pure domain code.
 """
 
+from collections.abc import Iterator
 from dataclasses import dataclass, replace
+from itertools import pairwise
 
 from app.domain.review.corrected_score import AutomaticCorrections
 from app.domain.review.edits import InsertEvent, ReplaceEvent, SetPrintedKeySignature
@@ -49,11 +51,19 @@ class _Slip:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class _KeyChange:
-    """The alteration a step was read with, the one it has, and the notes to leave alone."""
+    """How the notes of a slip are corrected.
+
+    Attributes:
+        wrong_alterations: The alteration each step has in the key that was read.
+        right_alterations: The alteration each step has in the key in force.
+        confirmed_ids: The notes to leave alone.
+        end_index: The first measure the slip no longer reaches, or None for the score's end.
+    """
 
     wrong_alterations: dict[Step, int]
     right_alterations: dict[Step, int]
     confirmed_ids: frozenset[ElementId]
+    end_index: int | None
 
 
 def correct_page_key_slips(
@@ -80,8 +90,15 @@ def correct_page_key_slips(
         )
         if slip is None or issue_id in undone_issue_ids:
             continue
+        end_index = _end_of_slip(score=corrected_score, slip=slip)
+        key_change = _KeyChange(
+            wrong_alterations=_alterations(slip.wrong_key),
+            right_alterations=_alterations(slip.right_key),
+            confirmed_ids=confirmed_ids,
+            end_index=end_index,
+        )
         fixed_parts = tuple(
-            _corrected_part(part=part, slip=slip, confirmed_ids=confirmed_ids)
+            _corrected_part(part=part, slip=slip, key_change=key_change)
             for part in corrected_score.parts
         )
         changed_note_count = sum(
@@ -155,19 +172,50 @@ def _alterations(key: KeySignature) -> dict[Step, int]:
     return alterations
 
 
-def _corrected_part(*, part: Part, slip: _Slip, confirmed_ids: frozenset[ElementId]) -> Part:
-    """Remove the wrong key and correct the notes up to the next printed key."""
+def _end_of_slip(*, score: Score, slip: _Slip) -> int | None:
+    """The first measure after the slip that may be in another key for real.
+
+    That is where a transposing part prints a new key, or where a page is missing.
+    """
+    first_index = next(iter(slip.page_breaks.values())).first_measure.index
+    ends = [
+        index
+        for part in score.parts
+        for index in (*_key_changes(part), *_page_gaps(part))
+        if index > first_index
+    ]
+    return min(ends, default=None)
+
+
+def _key_changes(part: Part) -> Iterator[int]:
+    """Where a transposing part prints another key than the one it had."""
+    if part.transposition is None:
+        return
+    key_in_force: KeySignature | None = None
+    for measure in part.measures:
+        printed_key = measure.printed_key_signature
+        if printed_key is None:
+            continue
+        if key_in_force is not None and printed_key != key_in_force:
+            yield measure.index
+        key_in_force = printed_key
+
+
+def _page_gaps(part: Part) -> Iterator[int]:
+    """The first measure after each page missing from a part."""
+    for before, after in pairwise(part.measures):
+        if after.provenance.page_number > before.provenance.page_number + 1:
+            yield after.index
+
+
+def _corrected_part(*, part: Part, slip: _Slip, key_change: _KeyChange) -> Part:
+    """Remove the wrong key and correct the notes up to the next key that may be real."""
     page_break = slip.page_breaks.get(part.element_id)
     if page_break is None:
         return part
-    key_change = _KeyChange(
-        wrong_alterations=_alterations(slip.wrong_key),
-        right_alterations=_alterations(slip.right_key),
-        confirmed_ids=confirmed_ids,
-    )
     first_index = page_break.first_measure.index
     measures = list(part.measures)
-    for index in range(first_index, len(measures)):
+    for index in range(first_index, key_change.end_index or len(measures)):
         measure = measures[index]
         if index > first_index and measure.printed_key_signature not in (None, slip.wrong_key):
             break
