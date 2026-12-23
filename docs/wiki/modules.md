@@ -236,6 +236,7 @@ Evaluation: measure how well the AI reads sheets whose correct transcription is 
 |---|---|
 | [answer_key.py](../../backend/app/evaluation/answer_key.py) | Read an answer key, the correct transcription of a sheet made by hand in MuseScore. |
 | [answer_key_marks.py](../../backend/app/evaluation/answer_key_marks.py) | Read the marks of an answer-key part. |
+| [part_sheet_evaluation.py](../../backend/app/evaluation/part_sheet_evaluation.py) | Read the part sheets of an evaluation sheet and raise the issues they would raise. |
 | [evaluation_report.py](../../backend/app/evaluation/evaluation_report.py) | The evaluation report: numbers per sheet and in total, as a JSON file and a printed table. |
 | [evaluation_set.py](../../backend/app/evaluation/evaluation_set.py) | The evaluation set on disk: one folder per sheet, plus the folder the reports go to. |
 | [reading_cost.py](../../backend/app/evaluation/reading_cost.py) | Reading time and cost per page, from the AI answers a sheet was read with. |

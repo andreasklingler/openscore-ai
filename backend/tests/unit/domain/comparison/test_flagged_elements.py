@@ -38,6 +38,7 @@ def test_an_element_issue_flags_its_note_and_names_every_source() -> None:
         issues_by_source=(
             SourcedIssues(source=FlagSource.RULE_CHECK, issues=(issue,)),
             SourcedIssues(source=FlagSource.NOTE_HEAD_CHECK, issues=(issue,)),
+            SourcedIssues(source=FlagSource.PART_SHEET, issues=(issue,)),
         ),
     )
 

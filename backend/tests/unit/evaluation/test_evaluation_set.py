@@ -21,3 +21,14 @@ def test_a_sheet_names_its_scan_and_answer_key(tmp_path: Path) -> None:
 
     assert sheet.sheet_path == tmp_path / "waltz" / "sheet.pdf"
     assert sheet.answer_key_path == tmp_path / "waltz" / "answer.musicxml"
+
+
+def test_a_sheet_names_its_part_sheets_in_name_order(tmp_path: Path) -> None:
+    sheet = EvaluationSheet(name="choir", folder=tmp_path)
+    assert sheet.part_sheet_paths == ()
+
+    (tmp_path / "parts").mkdir()
+    for file_name in ("tenor.pdf", "alto.pdf", "notes.txt"):
+        (tmp_path / "parts" / file_name).write_bytes(b"")
+
+    assert [path.name for path in sheet.part_sheet_paths] == ["alto.pdf", "tenor.pdf"]

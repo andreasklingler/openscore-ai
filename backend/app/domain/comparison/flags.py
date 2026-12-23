@@ -14,6 +14,7 @@ class FlagSource(StrEnum):
 
     RULE_CHECK = "rule_check"
     NOTE_HEAD_CHECK = "note_head_check"
+    PART_SHEET = "part_sheet"
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -55,15 +56,17 @@ class FlagCounts:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class FlagScore:
-    """The flag counts of the whole review, and of the note head check alone.
+    """The flag counts of the whole review, and of single checks alone.
 
     Attributes:
         all_checks: Counting an event as flagged if any check flagged it.
         note_head_check: Counting only the flags of the note head check.
+        part_sheet_check: Counting only the flags from comparing with part sheets.
     """
 
     all_checks: FlagCounts = FlagCounts()
     note_head_check: FlagCounts = FlagCounts()
+    part_sheet_check: FlagCounts = FlagCounts()
 
 
 NO_FLAG_SCORE = FlagScore()
@@ -86,9 +89,10 @@ def sum_flag_counts(flag_counts: Iterable[FlagCounts]) -> FlagCounts:
 
 
 def sum_flag_scores(flag_scores: Iterable[FlagScore]) -> FlagScore:
-    """Pool flag scores, the whole review and the note head check each on their own."""
+    """Pool flag scores, the whole review and each single check on its own."""
     scores = tuple(flag_scores)
     return FlagScore(
         all_checks=sum_flag_counts(score.all_checks for score in scores),
         note_head_check=sum_flag_counts(score.note_head_check for score in scores),
+        part_sheet_check=sum_flag_counts(score.part_sheet_check for score in scores),
     )
