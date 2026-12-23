@@ -205,7 +205,7 @@ def test_a_third_voice_is_left_out_and_makes_the_measure_doubtful() -> None:
     assert measure.confidence == 0.0
 
 
-@pytest.mark.parametrize("voice", ["D4:4@-1,2,3,4|E4", "D4:4@1,2,3?|E4"])
+@pytest.mark.parametrize("voice", ["D4:4@-1,2,3,4|E4", "D4:4@1,2,3?|E4", "D4:4@--1,2,3,4|E4"])
 def test_a_bad_box_or_other_reading_does_not_lose_the_note(voice: str) -> None:
     (note,) = events_of(voice)
 

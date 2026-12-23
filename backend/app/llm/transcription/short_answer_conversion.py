@@ -62,6 +62,7 @@ NOTE_VALUES_BY_CODE = {
 }
 _EVENT = re.compile(r"^([^:@]+):([0-9]+)(\.*)(?:@([0-9,-]+))?$")
 TIME_SIGNATURE_SIGNS = {"C": "4/4", "¢": "2/2", "C|": "2/2"}
+_BOX_NUMBER = re.compile(r"-?[0-9]+")
 # The model sometimes writes a natural sign as `n`, which the plain letter already says.
 _HEAD = re.compile(r"^([A-G])(##|#|bb|b|n)?([0-9])(~?)$")
 
@@ -285,7 +286,7 @@ def _written_reading(text: str) -> _WrittenReading:
         dots=len(dots),
     )
     box_numbers = tuple(
-        int(number) for number in (box_text or "").split(",") if number.lstrip("-").isdigit()
+        int(number) for number in (box_text or "").split(",") if _BOX_NUMBER.fullmatch(number)
     )
     return _WrittenReading(reading=reading, box_numbers=box_numbers)
 
