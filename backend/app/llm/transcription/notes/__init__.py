@@ -1,1 +1,1 @@
-"""The notes call: one page image in, the validated reading of its notes out."""
+"""The notes call, which reads one page image, and the page request the later calls share."""

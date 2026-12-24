@@ -576,7 +576,7 @@ The second call that adds marks to notes that were already read.
 
 ## [app/llm/transcription/notes](../../backend/app/llm/transcription/notes)
 
-The notes call: one page image in, the validated reading of its notes out.
+The notes call, which reads one page image, and the page request the later calls share.
 
 | Module | What it does |
 |---|---|

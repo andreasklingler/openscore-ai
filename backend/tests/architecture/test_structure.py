@@ -10,6 +10,8 @@ from tests.architecture.code_tree import (
     BACKEND_DIRECTORY,
     folder_name,
     folders,
+    has_relative_import,
+    holds_only_a_docstring,
     modules_of,
     source_files,
     subfolders_of,
@@ -89,10 +91,18 @@ def test_the_app_has_no_relative_imports() -> None:
     files_with_relative_imports = [
         source_file.relative_to(APP_DIRECTORY)
         for source_file in source_files()
-        if any(
-            line.lstrip().startswith("from .")
-            for line in source_file.read_text(encoding="utf-8").splitlines()
-        )
+        if has_relative_import(source_file)
     ]
 
     assert files_with_relative_imports == []
+
+
+def test_the_package_files_hold_no_code() -> None:
+    """Code in an `__init__.py` would escape the dependency, mixing and size rules."""
+    package_files_with_code = [
+        source_file.relative_to(APP_DIRECTORY)
+        for source_file in source_files()
+        if source_file.name == "__init__.py" and not holds_only_a_docstring(source_file)
+    ]
+
+    assert package_files_with_code == []

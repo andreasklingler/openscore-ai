@@ -46,6 +46,23 @@ def folder_name(folder: Path) -> str:
     return folder.relative_to(BACKEND_DIRECTORY).as_posix()
 
 
+def has_relative_import(source_file: Path) -> bool:
+    """Whether a file imports by a relative name, also inside functions."""
+    return any(
+        isinstance(node, ast.ImportFrom) and node.level > 0
+        for node in ast.walk(ast.parse(source_file.read_text(encoding="utf-8")))
+    )
+
+
+def holds_only_a_docstring(source_file: Path) -> bool:
+    """Whether a file has no code: nothing but, at most, its docstring."""
+    statements = ast.parse(source_file.read_text(encoding="utf-8")).body
+    return all(
+        isinstance(statement, ast.Expr) and isinstance(statement.value, ast.Constant)
+        for statement in statements
+    )
+
+
 @cache
 def imported_names(source_file: Path) -> tuple[str, ...]:
     """The dotted name of everything from `app` a file imports, also inside functions."""
