@@ -58,9 +58,10 @@ def second_round(*, score: Score, resolutions: tuple[Resolution, ...]) -> Second
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class RoundAnswers:
-    """The answers of both rounds, and the score as it was read, before any of their changes."""
+    """The answers of both rounds, and the score before and after the first round's changes."""
 
     score_as_read: Score
+    score_after_first: Score
     first: tuple[Verdict, ...]
     second: tuple[Verdict, ...]
 
@@ -68,8 +69,9 @@ class RoundAnswers:
 def verdicts_of_both_rounds(answers: RoundAnswers) -> tuple[Verdict, ...]:
     """Take the second answer about a note over the first only where it surely changes it.
 
-    Only the changes of that note are replaced; a first answer keeps its changes of other
-    notes. A second answer that brings a note back to how it was read leaves no change.
+    A first answer is revised if it is about that note or its change of it was made; only the
+    changes of that note are replaced. A first answer whose change was not made stays as it is.
+    A second answer that brings a note back to how it was read leaves no change.
     """
     sure_edits = {
         event_id_of_element(edit.element_id): edit
@@ -77,16 +79,20 @@ def verdicts_of_both_rounds(answers: RoundAnswers) -> tuple[Verdict, ...]:
         if answer.certainty is Certainty.SURE
         for edit in answer.edits
     }
-    revised = tuple(_revised(answer=answer, sure_edits=sure_edits) for answer in answers.first)
-    first_events = {
-        event_id_of_element(element_id)
+    notes_after_first = _notes_as_read(answers.score_after_first)
+    events_of_first = [
+        _events_answered(answer=answer, notes_after_first=notes_after_first)
         for answer in answers.first
-        for element_id in (answer.doubt.element_id, *(edit.element_id for edit in answer.edits))
-    }
+    ]
+    revised = tuple(
+        _revised(answer=answer, events=events, sure_edits=sure_edits)
+        for answer, events in zip(answers.first, events_of_first, strict=True)
+    )
+    answered_events = frozenset[ElementId]().union(*events_of_first)
     new = tuple(
         answer
         for answer in answers.second
-        if event_id_of_element(answer.doubt.element_id) not in first_events
+        if event_id_of_element(answer.doubt.element_id) not in answered_events
     )
     notes_as_read = _notes_as_read(answers.score_as_read)
     return tuple(
@@ -94,12 +100,23 @@ def verdicts_of_both_rounds(answers: RoundAnswers) -> tuple[Verdict, ...]:
     )
 
 
-def _revised(*, answer: Verdict, sure_edits: dict[ElementId, ScoreEdit]) -> Verdict:
-    """The answer with the second round's changes for the notes it is about."""
-    events = {
-        event_id_of_element(element_id)
-        for element_id in (answer.doubt.element_id, *(edit.element_id for edit in answer.edits))
+def _events_answered(
+    *, answer: Verdict, notes_after_first: dict[ElementId, NoteReading]
+) -> frozenset[ElementId]:
+    """The note the answer is about, and the notes whose change by it was made."""
+    changed = {
+        event_id_of_element(edit.element_id)
+        for edit in answer.edits
+        if isinstance(edit, ReplaceEvent)
+        and edit.replacement == notes_after_first.get(edit.element_id)
     }
+    return frozenset({event_id_of_element(answer.doubt.element_id), *changed})
+
+
+def _revised(
+    *, answer: Verdict, events: frozenset[ElementId], sure_edits: dict[ElementId, ScoreEdit]
+) -> Verdict:
+    """The answer with the second round's changes for the notes it is about."""
     replaced = events & sure_edits.keys()
     if not replaced:
         return answer
@@ -107,7 +124,9 @@ def _revised(*, answer: Verdict, sure_edits: dict[ElementId, ScoreEdit]) -> Verd
         edit for edit in answer.edits if event_id_of_element(edit.element_id) not in replaced
     )
     changes = tuple(sure_edits[event] for event in sorted(replaced))
-    return replace(answer, edits=(*kept, *changes), certainty=Certainty.SURE)
+    # Changes the second round did not look at stay as sure as they were.
+    certainty = answer.certainty if kept else Certainty.SURE
+    return replace(answer, edits=(*kept, *changes), certainty=certainty)
 
 
 def _without_reverts(*, answer: Verdict, notes_as_read: dict[ElementId, NoteReading]) -> Verdict:

@@ -183,6 +183,7 @@ class AiSolver:
         verdicts = verdicts_of_both_rounds(
             RoundAnswers(
                 score_as_read=request.score,
+                score_after_first=again.score,
                 first=first_verdicts,
                 second=tuple(verdict for judged in second for verdict in judged.verdicts),
             )

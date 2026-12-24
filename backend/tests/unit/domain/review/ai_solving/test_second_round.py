@@ -5,7 +5,7 @@ from app.domain.review.ai_solving.second_round import (
     second_round,
     verdicts_of_both_rounds,
 )
-from app.domain.review.edits import ReplaceEvent
+from app.domain.review.edits import ReplaceEvent, ScoreEdit
 from app.domain.score.element_id import ElementId
 from app.domain.score.pitch import Pitch, Step
 from app.domain.score.provenance import NoteReading
@@ -30,8 +30,19 @@ def _c_major_chords() -> Score:
 
 
 def _merged(*, first: Verdict, second: Verdict) -> tuple[Verdict, ...]:
-    answers = RoundAnswers(score_as_read=_c_major_chords(), first=(first,), second=(second,))
+    score = _c_major_chords()
+    after_first = second_round(
+        score=score, resolutions=tuple(_change_of(edit) for edit in first.edits)
+    ).score
+    answers = RoundAnswers(
+        score_as_read=score, score_after_first=after_first, first=(first,), second=(second,)
+    )
     return verdicts_of_both_rounds(answers)
+
+
+def _change_of(edit: ScoreEdit) -> Resolution:
+    assert isinstance(edit, ReplaceEvent)
+    return _change(edit)
 
 
 def _change(edit: ReplaceEvent) -> Resolution:
@@ -111,3 +122,15 @@ def _reading_of(*, element_id: ElementId, step: Step) -> ReplaceEvent:
     pitch = Pitch(step=step, alteration=0, octave=4)
     reading = NoteReading(pitch=pitch, duration=QUARTER)
     return ReplaceEvent(element_id=element_id, replacement=reading)
+
+
+def test_a_change_that_was_not_made_is_not_replaced_by_the_second_round() -> None:
+    bar_fix = _reading_of(element_id=SOPRANO_NOTE, step=Step.A)
+    about_the_bar = verdict("P1-pg1-m1", certainty=Certainty.UNSURE, edits=(bar_fix,))
+    second = harmony_verdict(SOPRANO_NOTE, certainty=Certainty.SURE, edits=(change_to_d(),))
+    score = _c_major_chords()
+    answers = RoundAnswers(
+        score_as_read=score, score_after_first=score, first=(about_the_bar,), second=(second,)
+    )
+
+    assert verdicts_of_both_rounds(answers) == (about_the_bar, second)
