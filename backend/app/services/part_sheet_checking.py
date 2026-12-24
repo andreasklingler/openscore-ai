@@ -166,18 +166,22 @@ class PartSheetChecker:
         issues = () if doubts is None else doubts.open_issues
         open_ids = {issue.issue_id for issue in issues}
         decisions = ReviewDecisionRepository(session=session).list_decisions(part_sheet.job_id)
-        # A note asked about again has no difference of its own; it follows the difference
-        # that led to it, and any decision about the note itself.
-        taken_back_element_ids = {
+        decided_subjects = {
             parts_of_issue_id(issue_id).subject for issue_id in decided_issue_ids(decisions)
-        } | {
-            resolution.element_id
-            for resolution in solving.resolutions
-            if resolution.issue_id is not None and resolution.issue_id not in open_ids
         }
+        # A note asked about again has no difference of its own. It was changed to fit the
+        # other changes, so it goes when the user rejected one of them.
+        is_one_taken_back = any(
+            resolution.issue_id is not None and resolution.issue_id not in open_ids
+            for resolution in solving.resolutions
+        )
         return tuple(
             resolution
             for resolution in solving.resolutions
             if resolution.issue_id in open_ids
-            or (resolution.issue_id is None and resolution.element_id not in taken_back_element_ids)
+            or (
+                resolution.issue_id is None
+                and not is_one_taken_back
+                and resolution.element_id not in decided_subjects
+            )
         )

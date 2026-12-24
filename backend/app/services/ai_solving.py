@@ -19,7 +19,11 @@ from app.domain.review.ai_solving.resolutions import (
     Resolution,
     Verdict,
 )
-from app.domain.review.ai_solving.second_round import second_round, verdicts_of_both_rounds
+from app.domain.review.ai_solving.second_round import (
+    RoundAnswers,
+    second_round,
+    verdicts_of_both_rounds,
+)
 from app.domain.review.harmony.harmony_check import find_harmony_findings
 from app.domain.review.issues import PartSheetPlace, ReviewIssue
 from app.domain.score.provenance import BoundingBox, bounding_box_around
@@ -177,8 +181,11 @@ class AiSolver:
             sheet_places=sheet_places,
         )
         verdicts = verdicts_of_both_rounds(
-            first=first_verdicts,
-            second=tuple(verdict for judged in second for verdict in judged.verdicts),
+            RoundAnswers(
+                score_as_read=request.score,
+                first=first_verdicts,
+                second=tuple(verdict for judged in second for verdict in judged.verdicts),
+            )
         )
         logger.info(
             "Job %s: the AI judged %d bars, and %d of them again",

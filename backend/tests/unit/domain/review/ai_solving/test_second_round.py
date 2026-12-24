@@ -1,9 +1,16 @@
 from app.domain.review.ai_solving.choosing import resolutions_from_sheet_verdicts
 from app.domain.review.ai_solving.resolutions import Certainty, Resolution, Verdict
-from app.domain.review.ai_solving.second_round import second_round, verdicts_of_both_rounds
+from app.domain.review.ai_solving.second_round import (
+    RoundAnswers,
+    second_round,
+    verdicts_of_both_rounds,
+)
 from app.domain.review.edits import ReplaceEvent
+from app.domain.score.element_id import ElementId
+from app.domain.score.pitch import Pitch, Step
+from app.domain.score.provenance import NoteReading
 from app.domain.score.score import Score
-from tests.sample_part_scores import PartNotes, score_of_parts
+from tests.sample_part_scores import QUARTER, PartNotes, score_of_parts
 from tests.unit.domain.review.ai_solving.builders import (
     ALTO_NOTE,
     SOPRANO_NOTE,
@@ -20,6 +27,11 @@ def _c_major_chords() -> Score:
         PartNotes(part_id="P2", name="Alto", measures=("EEEE",)),
         PartNotes(part_id="P3", name="Bass", measures=("CCCC",)),
     )
+
+
+def _merged(*, first: Verdict, second: Verdict) -> tuple[Verdict, ...]:
+    answers = RoundAnswers(score_as_read=_c_major_chords(), first=(first,), second=(second,))
+    return verdicts_of_both_rounds(answers)
 
 
 def _change(edit: ReplaceEvent) -> Resolution:
@@ -43,7 +55,7 @@ def test_a_sure_second_answer_replaces_the_first_change() -> None:
     first = verdict(SOPRANO_NOTE, certainty=Certainty.LIKELY, edits=(change_to_d(),))
     second = harmony_verdict(SOPRANO_NOTE, certainty=Certainty.SURE, edits=(change_to_e(),))
 
-    (revised,) = verdicts_of_both_rounds(first=(first,), second=(second,))
+    (revised,) = _merged(first=first, second=second)
 
     assert (revised.doubt, revised.edits) == (first.doubt, second.edits)
 
@@ -52,14 +64,14 @@ def test_an_unsure_second_answer_leaves_the_first_one() -> None:
     first = verdict(SOPRANO_NOTE, certainty=Certainty.SURE, edits=(change_to_d(),))
     second = harmony_verdict(SOPRANO_NOTE, certainty=Certainty.LIKELY, edits=(change_to_e(),))
 
-    assert verdicts_of_both_rounds(first=(first,), second=(second,)) == (first,)
+    assert _merged(first=first, second=second) == (first,)
 
 
 def test_a_note_first_asked_about_in_the_second_round_is_added() -> None:
     first = verdict(SOPRANO_NOTE, certainty=Certainty.SURE)
     second = harmony_verdict(ALTO_NOTE, certainty=Certainty.SURE, edits=(change_to_d(ALTO_NOTE),))
 
-    assert verdicts_of_both_rounds(first=(first,), second=(second,)) == (first, second)
+    assert _merged(first=first, second=second) == (first, second)
 
 
 def test_a_part_sheet_check_changes_a_newly_doubted_note_only_when_sure() -> None:
@@ -71,3 +83,31 @@ def test_a_part_sheet_check_changes_a_newly_doubted_note_only_when_sure() -> Non
     resolutions = resolutions_from_sheet_verdicts(verdicts=answers, sheet_source_number=2)
 
     assert [resolution.element_id for resolution in resolutions] == [ALTO_NOTE]
+
+
+def test_a_second_answer_back_to_what_was_read_leaves_no_change() -> None:
+    first = verdict(SOPRANO_NOTE, certainty=Certainty.SURE, edits=(change_to_d(),))
+    back = _reading_of(element_id=SOPRANO_NOTE, step=Step.C)
+    second = harmony_verdict(SOPRANO_NOTE, certainty=Certainty.SURE, edits=(back,))
+
+    (revised,) = _merged(first=first, second=second)
+
+    assert (revised.edits, revised.certainty) == ((), Certainty.SURE)
+
+
+def test_a_second_answer_keeps_the_first_ones_changes_of_other_notes() -> None:
+    first = verdict(
+        SOPRANO_NOTE, certainty=Certainty.SURE, edits=(change_to_d(), change_to_d(ALTO_NOTE))
+    )
+    alto_to_g = _reading_of(element_id=ALTO_NOTE, step=Step.G)
+    second = harmony_verdict(ALTO_NOTE, certainty=Certainty.SURE, edits=(alto_to_g,))
+
+    (revised,) = _merged(first=first, second=second)
+
+    assert revised.edits == (change_to_d(), alto_to_g)
+
+
+def _reading_of(*, element_id: ElementId, step: Step) -> ReplaceEvent:
+    pitch = Pitch(step=step, alteration=0, octave=4)
+    reading = NoteReading(pitch=pitch, duration=QUARTER)
+    return ReplaceEvent(element_id=element_id, replacement=reading)

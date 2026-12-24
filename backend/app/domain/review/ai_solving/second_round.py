@@ -8,9 +8,11 @@ from dataclasses import dataclass, replace
 from app.domain.review.ai_solving.applying import UserChanges, apply_ai_resolutions
 from app.domain.review.ai_solving.doubts import doubtful_bars
 from app.domain.review.ai_solving.resolutions import Certainty, DoubtfulBar, Resolution, Verdict
+from app.domain.review.edits import ReplaceEvent, ScoreEdit
 from app.domain.review.harmony.harmony_check import find_harmony_findings
 from app.domain.score.element_id import ElementId, event_id_of_element
-from app.domain.score.events import notes_and_rests_of_event
+from app.domain.score.events import Note, notes_and_rests_of_event
+from app.domain.score.provenance import NoteReading
 from app.domain.score.score import Score
 
 
@@ -54,26 +56,83 @@ def second_round(*, score: Score, resolutions: tuple[Resolution, ...]) -> Second
     )
 
 
-def verdicts_of_both_rounds(
-    *, first: tuple[Verdict, ...], second: tuple[Verdict, ...]
-) -> tuple[Verdict, ...]:
-    """Take the second answer about a note over the first only where it surely changes it."""
-    sure_changes = {
-        answer.doubt.element_id: answer
-        for answer in second
-        if answer.certainty is Certainty.SURE and answer.edits
+@dataclass(frozen=True, slots=True, kw_only=True)
+class RoundAnswers:
+    """The answers of both rounds, and the score as it was read, before any of their changes."""
+
+    score_as_read: Score
+    first: tuple[Verdict, ...]
+    second: tuple[Verdict, ...]
+
+
+def verdicts_of_both_rounds(answers: RoundAnswers) -> tuple[Verdict, ...]:
+    """Take the second answer about a note over the first only where it surely changes it.
+
+    Only the changes of that note are replaced; a first answer keeps its changes of other
+    notes. A second answer that brings a note back to how it was read leaves no change.
+    """
+    sure_edits = {
+        event_id_of_element(edit.element_id): edit
+        for answer in answers.second
+        if answer.certainty is Certainty.SURE
+        for edit in answer.edits
     }
-    revised = tuple(
+    revised = tuple(_revised(answer=answer, sure_edits=sure_edits) for answer in answers.first)
+    first_events = {
+        event_id_of_element(element_id)
+        for answer in answers.first
+        for element_id in (answer.doubt.element_id, *(edit.element_id for edit in answer.edits))
+    }
+    new = tuple(
         answer
-        if answer.doubt.element_id not in sure_changes
-        else replace(
-            answer, edits=sure_changes[answer.doubt.element_id].edits, certainty=Certainty.SURE
-        )
-        for answer in first
+        for answer in answers.second
+        if event_id_of_element(answer.doubt.element_id) not in first_events
     )
-    first_element_ids = {answer.doubt.element_id for answer in first}
-    new = tuple(answer for answer in second if answer.doubt.element_id not in first_element_ids)
-    return (*revised, *new)
+    notes_as_read = _notes_as_read(answers.score_as_read)
+    return tuple(
+        _without_reverts(answer=answer, notes_as_read=notes_as_read) for answer in (*revised, *new)
+    )
+
+
+def _revised(*, answer: Verdict, sure_edits: dict[ElementId, ScoreEdit]) -> Verdict:
+    """The answer with the second round's changes for the notes it is about."""
+    events = {
+        event_id_of_element(element_id)
+        for element_id in (answer.doubt.element_id, *(edit.element_id for edit in answer.edits))
+    }
+    replaced = events & sure_edits.keys()
+    if not replaced:
+        return answer
+    kept = tuple(
+        edit for edit in answer.edits if event_id_of_element(edit.element_id) not in replaced
+    )
+    changes = tuple(sure_edits[event] for event in sorted(replaced))
+    return replace(answer, edits=(*kept, *changes), certainty=Certainty.SURE)
+
+
+def _without_reverts(*, answer: Verdict, notes_as_read: dict[ElementId, NoteReading]) -> Verdict:
+    """Leave out changes that only write down again what was read."""
+    edits = tuple(
+        edit
+        for edit in answer.edits
+        if not isinstance(edit, ReplaceEvent)
+        or edit.replacement != notes_as_read.get(edit.element_id)
+    )
+    return replace(answer, edits=edits)
+
+
+def _notes_as_read(score: Score) -> dict[ElementId, NoteReading]:
+    return {
+        element.element_id: NoteReading(
+            pitch=element.pitch, duration=element.duration, tied_to_next=element.tied_to_next
+        )
+        for part in score.parts
+        for measure in part.measures
+        for voice in measure.voices
+        for event in voice.events
+        for element in notes_and_rests_of_event(event)
+        if isinstance(element, Note)
+    }
 
 
 def _measure_indexes(*, score: Score, event_ids: frozenset[ElementId]) -> frozenset[int]:
