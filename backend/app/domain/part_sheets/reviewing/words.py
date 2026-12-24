@@ -51,22 +51,16 @@ class _SungSyllable:
     bare_text: str
 
 
-def score_with_words_from_sheets(*, comparisons: tuple[PartComparison, ...]) -> Score:
+def score_with_words_from_sheets(*, score: Score, comparisons: tuple[PartComparison, ...]) -> Score:
     """Fill every bar without words from the first matched sheet that has words for it.
 
     Args:
-        comparisons: One per confirmed sheet, all with the same score.
+        score: The score to fill.
+        comparisons: One per confirmed sheet, each with this score.
 
     Returns:
         The score with the filled bars; the score itself is not changed.
-
-    Raises:
-        ValueError: If there is no comparison, so there is no score to fill.
     """
-    if not comparisons:
-        message = "at least one comparison is needed"
-        raise ValueError(message)
-    score = comparisons[0].score
     for comparison in comparisons:
         lyrics_by_note_id: dict[ElementId, tuple[Lyric, ...]] = {}
         for bar in paired_bars_from_scores(replace(comparison, score=score)):
@@ -169,8 +163,6 @@ def _edits_taking_the_sheet_words(
 
 def _score_with_lyrics(*, score: Score, lyrics_by_note_id: LyricsByNoteId) -> Score:
     """The score with these words on these notes, rebuilt once."""
-    if not lyrics_by_note_id:
-        return score
     parts = tuple(
         part_with_measures(
             part=part,

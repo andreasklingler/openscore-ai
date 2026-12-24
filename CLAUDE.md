@@ -13,6 +13,7 @@ Full text: [docs/conventions.md](docs/conventions.md). When in doubt, the full t
 ## Must-follow rules
 
 - **Readable over short.** Descriptive class and function names. Split work into named, explicit steps instead of compact one-liners.
+- **No code for cases that cannot happen.** Check outside input once, at the boundary; after that trust types and models. Keep types as narrow as the callers allow: no `| None` and no optional field unless a value can really be missing. Full rule: [docs/conventions.md](docs/conventions.md), section 1b.
 - **Few arguments.** At most 3 parameters per function (excluding `self`/`cls`); group more into a dataclass.
 - **Keyword arguments at call sites.** Call functions with named arguments (`f(variable=variable)`), except simple single-argument ones. Variables at the call site should have the same name as the parameter, unless another name is clearly more readable.
 - **Structure.** A folder holds modules or subfolders, not both, at most 10 modules of at most 400 lines (functions at most 40), and imports only downwards in the import-linter layers in `backend/pyproject.toml`. The frontend has the same kind of rules in `frontend/.dependency-cruiser.cjs`. Full rules: [docs/conventions.md](docs/conventions.md), section 2.

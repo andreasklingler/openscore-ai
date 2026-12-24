@@ -46,7 +46,7 @@ export function ReviewWorkspace({ job, reviewState }: ReviewWorkspaceProps) {
     issuesOfPart({ openIssues: reviewState.open_issues, partName: chosenPartName }),
   )
   const correctedElementIds = useMemo(
-    () => reviewState.corrected_element_ids ?? [],
+    () => reviewState.corrected_element_ids,
     [reviewState.corrected_element_ids],
   )
   // All of them, so that choosing a part in the list does not hide doubts in the score.
@@ -134,7 +134,7 @@ export function ReviewWorkspace({ job, reviewState }: ReviewWorkspaceProps) {
           {describePagesBeingReadAgain(retriedPageNumbers)}
         </Notice>
       )}
-      {reviewState.is_checking_part_sheets === true && (
+      {reviewState.is_checking_part_sheets && (
         <Notice tone="info" role="status">
           The AI is checking a part sheet against the score. Some issues may still disappear.
         </Notice>
@@ -204,7 +204,7 @@ export function ReviewWorkspace({ job, reviewState }: ReviewWorkspaceProps) {
               <RenderedScorePane
                 jobId={job.id}
                 scoreVersion={reviewState.score_version}
-                aiRevision={reviewState.ai_revision ?? ''}
+                aiRevision={reviewState.ai_revision}
                 highlightedElementIds={highlightedElementIds}
                 doubtfulElements={doubtfulElements}
                 correctedElementIds={correctedElementIds}

@@ -91,13 +91,13 @@ class _PlayedMeasure:
 
 
 def sounding_voice_lines(
-    part: Part, *, measure_order: tuple[int, ...] | None = None
+    part: Part, *, measure_order: tuple[int, ...] = ()
 ) -> tuple[SoundingVoiceLine, ...]:
     """Return the sounding notes of every voice line of a part.
 
     Args:
         part: The part to read.
-        measure_order: The measure indexes in the order they are played, or None for the
+        measure_order: The measure indexes in the order they are played, empty for the
             written order.
 
     Returns:
@@ -138,11 +138,9 @@ def _at_concert_pitch(
     return replace(voice_line, notes=notes)
 
 
-def _played_measures(
-    *, part: Part, measure_order: tuple[int, ...] | None
-) -> tuple[_PlayedMeasure, ...]:
+def _played_measures(*, part: Part, measure_order: tuple[int, ...]) -> tuple[_PlayedMeasure, ...]:
     """Place the measures one after the other in the order they are played."""
-    order = tuple(range(len(part.measures))) if measure_order is None else measure_order
+    order = measure_order or tuple(range(len(part.measures)))
     measure_lengths = _measure_lengths(part)
     played_measures: list[_PlayedMeasure] = []
     played_start = SCORE_START

@@ -13,7 +13,12 @@ from app.domain.score.instruments.transposition import Transposition
 from app.domain.score.instruments.voice_type import VoiceLineType, VoiceType
 from app.domain.shared.validation import InvalidDomainValueError
 from app.domain.sheet.layout import BraceGroup
-from app.domain.sheet.staff_layout_choice import StaffChoice, StaffLayoutChoice, StaffSharing
+from app.domain.sheet.staff_layout_choice import (
+    NO_STAFF_CHOICE,
+    StaffChoice,
+    StaffLayoutChoice,
+    StaffSharing,
+)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -41,7 +46,7 @@ def _system(staves: Sequence[_Staff]) -> list[StaffReading]:
 
 
 def _assignment(
-    staves: Sequence[_Staff], *, choice: StaffLayoutChoice | None = None
+    staves: Sequence[_Staff], *, choice: StaffLayoutChoice = NO_STAFF_CHOICE
 ) -> PartAssignment:
     mapping = staff_mapping_from_readings(_system(staves))
     return part_assignment_from_mapping(mapping=mapping, choice=choice)

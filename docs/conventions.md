@@ -42,6 +42,19 @@ Data models are the backbone of the project: music sheets are reviewed at severa
 - Data models get their own unit tests (validation rules, conversions, invariants).
 - **No `Any`, `cast()`, or `# type: ignore` unless truly unavoidable** (e.g. an untyped third-party API at a boundary). Each one needs a comment explaining why, and is wrapped so the untyped value does not spread.
 
+## 1b. No code for cases that cannot happen
+
+A check, fallback or `None` tells the reader that the case can occur. When it cannot, they look for a case that does not exist.
+
+- **Check outside input once, where it comes in:** uploads, AI answers, files, the database, API requests and writes by another process. After that, trust the types and models; do not check the same thing again further in.
+- **Narrow types.** A parameter, return value or field is `X | None` only if the value can really be missing. If every caller has a value, ask for `X`. A function that never returns `None` does not declare it.
+- **A default that is a value, not `None`,** where one exists: an empty tuple or mapping, or a named constant such as `NO_STAFF_CHOICE`.
+- **API responses** declare every field the server always sends as required (no `= None` default), so the frontend needs no fallback for it.
+- **No shortcut the code below already handles,** such as an early return for an empty list before a loop over it. A shortcut stays if it changes the result or saves real work.
+- **A new guard handles a real case:** say which, in a test or a comment.
+
+Data-model invariants (section 1a) and guards that stop a coding mistake from silently corrupting stored data stay.
+
 ## 2. Repository layout and structure rules
 
 ```

@@ -59,8 +59,6 @@ def _part_with_joined_bars(part: Part) -> Part:
         halves = _Halves(first=first, second=second, signatures=signatures_per_measure[index])
         if index not in joined_into_previous and _is_one_bar(halves):
             joined_into_previous.add(index + 1)
-    if not joined_into_previous:
-        return part
     measures: list[Measure] = []
     for index, measure in enumerate(part.measures):
         if index in joined_into_previous:

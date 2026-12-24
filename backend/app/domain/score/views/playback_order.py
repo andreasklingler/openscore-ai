@@ -57,7 +57,7 @@ class _Playback:
 
 
 def playback_order(
-    repeat_marks: Sequence[RepeatMarks], *, jump_marks: Sequence[JumpMarks] | None = None
+    repeat_marks: Sequence[RepeatMarks], *, jump_marks: Sequence[JumpMarks] = ()
 ) -> tuple[int, ...]:
     """Return the measure indexes in the order they are played.
 
@@ -72,7 +72,7 @@ def playback_order(
 
     Args:
         repeat_marks: The repeat marks of each measure, in written order.
-        jump_marks: The jump marks of each measure, or None if there are none.
+        jump_marks: The jump marks of each measure, empty if there are none.
     """
     jumps = jump_marks or (NO_JUMP_MARKS,) * len(repeat_marks)
     returning_endings = _returning_ending_indexes(repeat_marks)

@@ -39,7 +39,7 @@ class PartSheetResponse(BaseModel):
     page_count: int | None
     matched_part_id: str | None
     """The part of the score the user said the sheet is."""
-    check_state: PartSheetCheckState | None = None
+    check_state: PartSheetCheckState | None
     """Set while the AI still checks the sheet against the score."""
     suggested_part_id: str | None
     """The part the sheet most likely is, to confirm.

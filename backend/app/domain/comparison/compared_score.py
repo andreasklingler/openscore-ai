@@ -5,7 +5,7 @@ from enum import StrEnum
 from fractions import Fraction
 from typing import assert_never
 
-from app.domain.comparison.flagged_elements import FlaggedElements
+from app.domain.comparison.flagged_elements import NOTHING_FLAGGED, FlaggedElements
 from app.domain.comparison.flags import FlagSource
 from app.domain.comparison.mark_comparison import ComparedMark, compared_marks_of_part
 from app.domain.score.basics.pitch import Pitch
@@ -187,7 +187,7 @@ class ComparedScore:
 
 
 def compared_score_from_score(
-    score: Score, *, flagged: FlaggedElements | None = None
+    score: Score, *, flagged: FlaggedElements = NOTHING_FLAGGED
 ) -> ComparedScore:
     """Reduce a transcribed score to its compared parts and voice lines.
 
@@ -195,14 +195,13 @@ def compared_score_from_score(
 
     Args:
         score: The assembled score, with any number of parts.
-        flagged: The notes and rests the review flags; none if left out.
+        flagged: The notes and rests the review flags; nothing if left out.
 
     Returns:
         The measure count and the compared parts, in score order.
     """
-    elements_flagged: FlaggedElements = {} if flagged is None else flagged
     compared_parts = tuple(
-        _compared_part_from_part(part=part, flagged=elements_flagged) for part in score.parts
+        _compared_part_from_part(part=part, flagged=flagged) for part in score.parts
     )
     measure_count = len(score.parts[0].measures)
     return ComparedScore(measure_count=measure_count, parts=compared_parts)

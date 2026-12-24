@@ -5,6 +5,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from pydantic import BaseModel
 
+from app.core.config import load_settings
 from app.domain.shared.errors import ErrorCode, OpenScoreError
 from app.main import create_app
 
@@ -44,7 +45,7 @@ def _raise_server_side_error() -> None:
 
 
 def _app_with_test_routes() -> FastAPI:
-    application = create_app()
+    application = create_app(settings=load_settings())
     application.add_api_route(path="/own-status", endpoint=_raise_error_with_own_status)
     application.add_api_route(path="/unexpected", endpoint=_raise_unexpected_error)
     application.add_api_route(path="/pages", endpoint=_count_pages)

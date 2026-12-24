@@ -23,8 +23,7 @@ function emptyBarStavesOf(issue: ReviewIssueResponse): StaffOfBar[] {
   if (measureIndex === null) {
     return []
   }
-  const staffIndexes = issue.empty_bar_staff_indexes ?? []
-  return staffIndexes.map((staffIndex) => ({ measureIndex, staffIndex }))
+  return issue.empty_bar_staff_indexes.map((staffIndex) => ({ measureIndex, staffIndex }))
 }
 
 export function doubtfulElementsOfIssues(

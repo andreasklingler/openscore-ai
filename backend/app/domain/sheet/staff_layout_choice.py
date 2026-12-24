@@ -60,3 +60,6 @@ class StaffLayoutChoice:
             field_name="chosen staff numbers",
             values=[choice.staff_number for choice in self.staves],
         )
+
+
+NO_STAFF_CHOICE = StaffLayoutChoice(staves=())

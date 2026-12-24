@@ -119,8 +119,6 @@ def add_spanners(
 
     A spanner with an end that is not written, because a bar correction removed it, is left out.
     """
-    if not spanners:
-        return
     elements_by_id = _elements_by_id(music21_staves)
     for spanner in spanners:
         start = elements_by_id.get(spanner.start_element_id)
