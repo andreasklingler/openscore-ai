@@ -271,6 +271,16 @@ def _first_key_signature(measures: Sequence[PageMeasure]) -> KeySignature | None
     )
 
 
+def _empty_first_voice(part_staff: PartStaff) -> Voice:
+    """Return the voice a measure gets when no staff of the part holds one."""
+    first_voice = part_staff.voices[0]
+    return Voice(
+        voice_number=first_voice.voice_number_in_part,
+        staff_number=first_voice.staff_number_in_part,
+        events=(),
+    )
+
+
 def _merged_measure(
     *, part_staves: Sequence[PartStaff], column_index: int, part: _PartInAssignment
 ) -> PageMeasure:
@@ -293,14 +303,7 @@ def _merged_measure(
             for direction in measure.directions
         )
     if not voices:
-        first_voice = part_staves[0].voices[0]
-        voices.append(
-            Voice(
-                voice_number=first_voice.voice_number_in_part,
-                staff_number=first_voice.staff_number_in_part,
-                events=(),
-            )
-        )
+        voices.append(_empty_first_voice(part_staves[0]))
     return PageMeasure(
         element_id=element_id_in_part(element_id=measures[0].element_id, part_id=part_id),
         printed_number=next(

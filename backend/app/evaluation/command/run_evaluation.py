@@ -147,6 +147,26 @@ class EvaluationRunResult:
     report_path: Path
 
 
+def _run_info(*, dependencies: EvaluationDependencies, started_at: datetime) -> EvaluationRunInfo:
+    """Describe the setup of a run, as the report names it."""
+    settings = dependencies.settings
+    return EvaluationRunInfo(
+        started_at=started_at,
+        provider=dependencies.llm_client.provider,
+        model=settings.transcription_model,
+        prompt_version=_prompt_version_of_run(settings),
+        schema_version=_schema_version_of_run(settings),
+        reasoning_effort=reasoning_effort_from_setting(
+            setting=settings.transcription_reasoning_effort
+        ),
+        temperature=settings.transcription_temperature,
+        model_price=settings.llm_model_prices.get(settings.transcription_model),
+        read_number=dependencies.read_number,
+        survey_model=settings.survey_model,
+        survey_reasoning_effort=settings.survey_reasoning_effort,
+    )
+
+
 async def run_evaluation(
     *, dependencies: EvaluationDependencies, evaluation_directory: Path, started_at: datetime
 ) -> EvaluationRunResult:
@@ -180,21 +200,7 @@ async def run_evaluation(
             logger.error("Sheet %s skipped: %s", outcome.sheet_name, outcome.problem)
         outcomes.append(outcome)
     settings = dependencies.settings
-    run_info = EvaluationRunInfo(
-        started_at=started_at,
-        provider=dependencies.llm_client.provider,
-        model=settings.transcription_model,
-        prompt_version=_prompt_version_of_run(settings),
-        schema_version=_schema_version_of_run(settings),
-        reasoning_effort=reasoning_effort_from_setting(
-            setting=settings.transcription_reasoning_effort
-        ),
-        temperature=settings.transcription_temperature,
-        model_price=settings.llm_model_prices.get(settings.transcription_model),
-        read_number=dependencies.read_number,
-        survey_model=settings.survey_model,
-        survey_reasoning_effort=settings.survey_reasoning_effort,
-    )
+    run_info = _run_info(dependencies=dependencies, started_at=started_at)
     report = evaluation_report_from_outcomes(
         run=run_info,
         outcomes=outcomes,

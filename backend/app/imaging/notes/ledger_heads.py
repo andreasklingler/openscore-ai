@@ -180,6 +180,16 @@ def _blob_of(shape: InkMask) -> Head:
     )
 
 
+def _neighbouring_columns(*, start: int, columns: set[int]) -> list[int]:
+    """Return the unbroken run of columns around `start`, in order."""
+    run = [start]
+    while run[0] - 1 in columns:
+        run.insert(0, run[0] - 1)
+    while run[-1] + 1 in columns:
+        run.append(run[-1] + 1)
+    return run
+
+
 def _stem_of(window: Window) -> _Stem | None:
     """The longest vertical stroke through the box that is not as long as a bar line."""
     margin = round(BOX_MARGIN_IN_SPACES * window.line_gap)
@@ -215,11 +225,7 @@ def _stem_of(window: Window) -> _Stem | None:
         and stroke.bottom > longest.top
         and stroke.bottom - stroke.top >= STEM_COLUMN_MINIMUM_SHARE * (longest.bottom - longest.top)
     }
-    columns = [longest.left]
-    while columns[0] - 1 in long_columns:
-        columns.insert(0, columns[0] - 1)
-    while columns[-1] + 1 in long_columns:
-        columns.append(columns[-1] + 1)
+    columns = _neighbouring_columns(start=longest.left, columns=long_columns)
     # Widening added a column on each side.
     left = columns[0] + 1
     return _Stem(

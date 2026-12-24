@@ -7,6 +7,8 @@ voice number; an edit distance per voice line pair, plus counts the evaluation r
 rates (docs/spec/modules/evaluation.md).
 """
 
+from collections.abc import Sequence
+
 from app.domain.comparison.compared_score import (
     ComparedEvent,
     ComparedEventKind,
@@ -79,6 +81,27 @@ def _compare_parts(
         aligned_note_pair_count=len(aligned_note_pairs),
         equal_pitch_count=sum(1 for pair in aligned_note_pairs if _have_equal_pitches(pair)),
     )
+    flag_score = _flag_score_of_pairs(
+        voice_line_pairs=voice_line_pairs, aligned_pairs=aligned_pairs
+    )
+    return PartComparison(
+        flag_score=flag_score,
+        part_number=part_number,
+        transcribed_part_name=None if transcribed is None else transcribed.name,
+        answer_key_part_name=None if answer_key is None else answer_key.name,
+        event_counts=event_counts,
+        mark_counts=count_marks(
+            transcribed=_marks_or_none(transcribed), answer_key=_marks_or_none(answer_key)
+        ),
+    )
+
+
+def _flag_score_of_pairs(
+    *,
+    voice_line_pairs: Sequence[SequencePair[ComparedEvent]],
+    aligned_pairs: Sequence[AlignedPair[ComparedEvent]],
+) -> FlagScore:
+    """Count which wrong notes each kind of review check flagged."""
     read_events = tuple(event for pair in voice_line_pairs for event in pair.transcribed)
     right_events = tuple(
         pair.transcribed for pair in aligned_pairs if pair.transcribed == pair.answer_key
@@ -87,7 +110,7 @@ def _compare_parts(
     right_pitch_events = tuple(
         pair.transcribed for pair in aligned_pairs if _have_equal_heads(pair)
     )
-    flag_score = FlagScore(
+    return FlagScore(
         all_checks=_flag_counts(
             read_events=read_events, right_events=right_events, sources=frozenset(FlagSource)
         ),
@@ -100,16 +123,6 @@ def _compare_parts(
             read_events=read_events,
             right_events=right_events,
             sources=frozenset({FlagSource.PART_SHEET}),
-        ),
-    )
-    return PartComparison(
-        flag_score=flag_score,
-        part_number=part_number,
-        transcribed_part_name=None if transcribed is None else transcribed.name,
-        answer_key_part_name=None if answer_key is None else answer_key.name,
-        event_counts=event_counts,
-        mark_counts=count_marks(
-            transcribed=_marks_or_none(transcribed), answer_key=_marks_or_none(answer_key)
         ),
     )
 

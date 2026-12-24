@@ -38,7 +38,7 @@ from app.domain.sheet.pages import FailedPage
 from app.evaluation.answers.answer_key import InvalidAnswerKeyError, compared_score_from_answer_key
 from app.evaluation.answers.evaluation_set import EvaluationSheet
 from app.evaluation.answers.survey_answer_key import survey_expectation_from_answer_key
-from app.evaluation.runs.part_sheet_evaluation import PartSheetEvaluator
+from app.evaluation.runs.part_sheet_evaluation import PartSheetEvaluator, PartSheetFindings
 from app.evaluation.runs.survey_evaluation import SurveyedSheet, SurveyEvaluator
 from app.llm.calls.sheet_budget import InMemorySheetBudget
 from app.llm.transcription.notes.settings import transcription_settings_from_app_settings
@@ -147,6 +147,15 @@ class _ReadSheet:
     result: SheetTranscriptionResult
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _IssuesFound:
+    """The issues every kind of check found on one sheet."""
+
+    rule_check_issues: tuple[ReviewIssue, ...]
+    part_sheets: PartSheetFindings
+    by_source: tuple[SourcedIssues, ...]
+
+
 class SheetEvaluator:
     """Evaluates sheets with the same settings and reading code as the app."""
 
@@ -246,6 +255,20 @@ class SheetEvaluator:
             page_costs=result.page_costs,
         )
 
+    async def _issues_found(self, *, score: Score, read_sheet: _ReadSheet) -> _IssuesFound:
+        """Run every kind of check the app runs on the assembled score."""
+        rule_check_issues = await self._rule_check_issues(score=score, read_sheet=read_sheet)
+        note_head_issues = await self._note_head_issues(score=score, pages=read_sheet.pages)
+        part_sheets = await self._part_sheet_evaluator.findings(sheet=read_sheet.sheet, score=score)
+        by_source = (
+            SourcedIssues(source=FlagSource.RULE_CHECK, issues=rule_check_issues),
+            SourcedIssues(source=FlagSource.NOTE_HEAD_CHECK, issues=note_head_issues),
+            SourcedIssues(source=FlagSource.PART_SHEET, issues=part_sheets.issues),
+        )
+        return _IssuesFound(
+            rule_check_issues=rule_check_issues, part_sheets=part_sheets, by_source=by_source
+        )
+
     async def _compared_sheet(
         self, *, read_sheet: _ReadSheet, answer_key: ComparedScore
     ) -> ComparedSheet:
@@ -258,19 +281,9 @@ class SheetEvaluator:
             knowledge=SheetKnowledge(),
         )
         score = pre_correction.score
-        rule_check_issues = await self._rule_check_issues(score=score, read_sheet=read_sheet)
-        issues_by_source = (
-            SourcedIssues(source=FlagSource.RULE_CHECK, issues=rule_check_issues),
-            SourcedIssues(
-                source=FlagSource.NOTE_HEAD_CHECK,
-                issues=await self._note_head_issues(score=score, pages=read_sheet.pages),
-            ),
-        )
-        part_sheets = await self._part_sheet_evaluator.findings(sheet=sheet, score=score)
-        issues_by_source = (
-            *issues_by_source,
-            SourcedIssues(source=FlagSource.PART_SHEET, issues=part_sheets.issues),
-        )
+        found = await self._issues_found(score=score, read_sheet=read_sheet)
+        rule_check_issues, part_sheets = found.rule_check_issues, found.part_sheets
+        issues_by_source = found.by_source
         flagged = flagged_elements(score=score, issues_by_source=issues_by_source)
         pair = compared_scores_per_singer(
             transcribed=compared_score_from_score(score, flagged=flagged), answer_key=answer_key

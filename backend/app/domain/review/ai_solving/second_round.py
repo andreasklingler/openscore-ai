@@ -49,6 +49,17 @@ class RoundResults:
     sheet_source_number: int | None = None
 
 
+def _new_resolution(*, answer: Verdict, sheet_source_number: int | None) -> Resolution:
+    """Settle a note the first round did not change by a sure answer of the second."""
+    return Resolution(
+        element_id=answer.doubt.element_id,
+        issue_id=None,
+        edits=answer.edits,
+        certainty=Certainty.SURE,
+        sheet_source_number=sheet_source_number,
+    )
+
+
 def second_round(*, score: Score, resolutions: tuple[Resolution, ...]) -> SecondRound:
     """Make the first round's changes and find what looks wrong in the changed bars.
 
@@ -76,6 +87,17 @@ def second_round(*, score: Score, resolutions: tuple[Resolution, ...]) -> Second
     )
 
 
+def _reverted_events(*, first: tuple[Resolution, ...], changes: "_SureChanges") -> set[ElementId]:
+    """Return the notes whose change from the first round the second one takes back."""
+    return {
+        event_id_of_element(edit.element_id)
+        for resolution in first
+        if not resolution.is_left_to_user
+        for edit in resolution.edits
+        if edit.element_id in changes.back_to_read and changes.was_made(edit)
+    }
+
+
 def resolutions_after_second_round(results: RoundResults) -> tuple[Resolution, ...]:
     """Take the sure answers of the second round into what the first one settled.
 
@@ -99,13 +121,7 @@ def resolutions_after_second_round(results: RoundResults) -> tuple[Resolution, .
             if _is_as_read(edit=edit, notes=notes_as_read)
         ),
     )
-    reverted_events = {
-        event_id_of_element(edit.element_id)
-        for resolution in results.first
-        if not resolution.is_left_to_user
-        for edit in resolution.edits
-        if edit.element_id in changes.back_to_read and changes.was_made(edit)
-    }
+    reverted_events = _reverted_events(first=results.first, changes=changes)
     covered_events: set[ElementId] = set(reverted_events)
     resolutions: list[Resolution] = []
     for resolution in results.first:
@@ -122,13 +138,7 @@ def resolutions_after_second_round(results: RoundResults) -> tuple[Resolution, .
             _revised(resolution=resolution, changes=changes, reverted_events=reverted_events)
         )
     resolutions.extend(
-        Resolution(
-            element_id=answer.doubt.element_id,
-            issue_id=None,
-            edits=answer.edits,
-            certainty=Certainty.SURE,
-            sheet_source_number=results.sheet_source_number,
-        )
+        _new_resolution(answer=answer, sheet_source_number=results.sheet_source_number)
         for answer in sure_answers
         if event_id_of_element(answer.doubt.element_id) not in covered_events
     )

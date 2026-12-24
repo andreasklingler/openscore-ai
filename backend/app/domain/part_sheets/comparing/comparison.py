@@ -23,6 +23,7 @@ from app.domain.part_sheets.comparing.bar_alignment import (
 )
 from app.domain.part_sheets.comparing.disagreements import DisagreementKind, SourceDisagreement
 from app.domain.part_sheets.comparing.event_content import (
+    EventContent,
     event_alignment_problem,
     first_element_id,
     is_same_content,
@@ -32,7 +33,7 @@ from app.domain.part_sheets.comparing.gap_alignment import AlignmentStep, align_
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.basics.provenance import Provenance, ProvenanceOrigin, bounding_box_around
 from app.domain.score.model.events import Chord, Event, Note, Rest, notes_of_event
-from app.domain.score.model.measure import FIRST_VOICE_NUMBER, Measure
+from app.domain.score.model.measure import FIRST_VOICE_NUMBER, Measure, Voice
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -213,16 +214,43 @@ def _bar_only_in_score(*, measure: Measure, context: Context) -> list[SourceDisa
     return [missing]
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _ComparedBar:
+    """The two bars of a pair, as events and as what those say."""
+
+    voice: Voice
+    sheet_events: tuple[Event, ...]
+    score_bar: tuple[EventContent, ...]
+    sheet_bar: tuple[EventContent, ...]
+    base: SourceDisagreement
+
+
 def _differences_in_measure(*, pair: _MeasurePair, context: Context) -> list[SourceDisagreement]:
     """Compare two bars note by note; a sheet bar that was only padded says nothing."""
     if pair.sheet_measure.provenance.origin is ProvenanceOrigin.PADDED:
         return []
+    bar = _compared_bar(pair=pair, context=context)
+    differences: list[SourceDisagreement] = []
+    previous_element_id: ElementId | None = None
+    problem = event_alignment_problem(score_bar=bar.score_bar, sheet_bar=bar.sheet_bar)
+    for step in align_with_gaps(problem):
+        if step.first_index is not None and step.second_index is not None:
+            differences.extend(
+                _changed_event(bar=bar, score_index=step.first_index, sheet_index=step.second_index)
+            )
+        elif step.first_index is not None:
+            differences.append(_missing_in_sheet(bar=bar, score_index=step.first_index))
+        elif step.second_index is not None:
+            # Several missed notes in a row share the previous element, in the sheet's order.
+            missing = _missing_in_score(bar=bar, sheet_index=step.second_index)
+            differences.append(replace(missing, previous_element_id=previous_element_id))
+        if step.first_index is not None:
+            previous_element_id = first_element_id(bar.voice.events[step.first_index])
+    return differences
+
+
+def _compared_bar(*, pair: _MeasurePair, context: Context) -> _ComparedBar:
     voice = voice_of(measure=pair.score_measure, context=context)
-    sheet_events = voice_numbered(
-        measure=pair.sheet_measure, voice_number=FIRST_VOICE_NUMBER
-    ).events
-    score_bar = score_contents(measure=pair.score_measure, context=context)
-    sheet_bar = sheet_contents(measure=pair.sheet_measure, context=context)
     base = SourceDisagreement(
         kind=DisagreementKind.DIFFERENT_EVENT,
         measure_id=pair.score_measure.element_id,
@@ -231,48 +259,53 @@ def _differences_in_measure(*, pair: _MeasurePair, context: Context) -> list[Sou
         sheet_source_number=context.sheet_source_number,
         sheet_provenance=pair.sheet_measure.provenance,
     )
-    differences: list[SourceDisagreement] = []
-    previous_element_id: ElementId | None = None
-    for step in align_with_gaps(event_alignment_problem(score_bar=score_bar, sheet_bar=sheet_bar)):
-        if step.first_index is not None and step.second_index is not None:
-            first, second = score_bar[step.first_index], sheet_bar[step.second_index]
-            if not is_same_content(first=first, second=second):
-                # A fix needs one note or rest on both sides; a chord gets none.
-                is_single = len(first.readings) == 1 and len(second.readings) == 1
-                differences.append(
-                    replace(
-                        base,
-                        score_element_id=first_element_id(voice.events[step.first_index]),
-                        sheet_element_id=first_element_id(sheet_events[step.second_index]),
-                        sheet_provenance=_provenance_of(sheet_events[step.second_index]),
-                        score_reading=first.readings[0] if is_single else None,
-                        sheet_reading=second.readings[0] if is_single else None,
-                    )
-                )
-        elif step.first_index is not None:
-            differences.append(
-                replace(
-                    base,
-                    kind=DisagreementKind.EVENT_MISSING_IN_SHEET,
-                    score_element_id=first_element_id(voice.events[step.first_index]),
-                    score_reading=single_reading(score_bar[step.first_index]),
-                )
-            )
-        elif step.second_index is not None:
-            # Several missed notes in a row share the previous element, in the sheet's order.
-            differences.append(
-                replace(
-                    base,
-                    kind=DisagreementKind.EVENT_MISSING_IN_SCORE,
-                    previous_element_id=previous_element_id,
-                    sheet_element_id=first_element_id(sheet_events[step.second_index]),
-                    sheet_provenance=_provenance_of(sheet_events[step.second_index]),
-                    sheet_reading=single_reading(sheet_bar[step.second_index]),
-                )
-            )
-        if step.first_index is not None:
-            previous_element_id = first_element_id(voice.events[step.first_index])
-    return differences
+    sheet_voice = voice_numbered(measure=pair.sheet_measure, voice_number=FIRST_VOICE_NUMBER)
+    return _ComparedBar(
+        voice=voice,
+        sheet_events=sheet_voice.events,
+        score_bar=score_contents(measure=pair.score_measure, context=context),
+        sheet_bar=sheet_contents(measure=pair.sheet_measure, context=context),
+        base=base,
+    )
+
+
+def _changed_event(
+    *, bar: _ComparedBar, score_index: int, sheet_index: int
+) -> list[SourceDisagreement]:
+    """Return the difference of two aligned events, or nothing where they say the same."""
+    first, second = bar.score_bar[score_index], bar.sheet_bar[sheet_index]
+    if is_same_content(first=first, second=second):
+        return []
+    # A fix needs one note or rest on both sides; a chord gets none.
+    is_single = len(first.readings) == 1 and len(second.readings) == 1
+    difference = replace(
+        bar.base,
+        score_element_id=first_element_id(bar.voice.events[score_index]),
+        sheet_element_id=first_element_id(bar.sheet_events[sheet_index]),
+        sheet_provenance=_provenance_of(bar.sheet_events[sheet_index]),
+        score_reading=first.readings[0] if is_single else None,
+        sheet_reading=second.readings[0] if is_single else None,
+    )
+    return [difference]
+
+
+def _missing_in_sheet(*, bar: _ComparedBar, score_index: int) -> SourceDisagreement:
+    return replace(
+        bar.base,
+        kind=DisagreementKind.EVENT_MISSING_IN_SHEET,
+        score_element_id=first_element_id(bar.voice.events[score_index]),
+        score_reading=single_reading(bar.score_bar[score_index]),
+    )
+
+
+def _missing_in_score(*, bar: _ComparedBar, sheet_index: int) -> SourceDisagreement:
+    return replace(
+        bar.base,
+        kind=DisagreementKind.EVENT_MISSING_IN_SCORE,
+        sheet_element_id=first_element_id(bar.sheet_events[sheet_index]),
+        sheet_provenance=_provenance_of(bar.sheet_events[sheet_index]),
+        sheet_reading=single_reading(bar.sheet_bar[sheet_index]),
+    )
 
 
 def _provenance_of(event: Event) -> Provenance:
