@@ -5,6 +5,7 @@ import { useRenderedScore } from './useReviewData.ts'
 type RenderedScorePaneProps = {
   jobId: string
   scoreVersion: number
+  aiRevision: string
   highlightedElementIds: readonly string[]
   correctedElementIds: readonly string[]
 }
@@ -13,10 +14,11 @@ type RenderedScorePaneProps = {
 export function RenderedScorePane({
   jobId,
   scoreVersion,
+  aiRevision,
   highlightedElementIds,
   correctedElementIds,
 }: RenderedScorePaneProps) {
-  const renderedScoreQuery = useRenderedScore({ jobId, scoreVersion })
+  const renderedScoreQuery = useRenderedScore({ jobId, scoreVersion, aiRevision })
   if (renderedScoreQuery.isError) {
     return <p role="alert">The score could not be drawn.</p>
   }

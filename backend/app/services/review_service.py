@@ -16,7 +16,7 @@ import anyio.to_thread
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import AppSettings
-from app.domain.jobs.content_hash import ContentHash
+from app.domain.jobs.content_hash import ContentHash, content_hash_of_bytes
 from app.domain.jobs.job import (
     Job,
     JobId,
@@ -36,7 +36,7 @@ from app.domain.jobs.score_versions import (
 from app.domain.part_sheets.review_layer import (
     ConfirmedPartSheet,
     PartSheetComparisonLayer,
-    note_differences,
+    differences_to_judge,
 )
 from app.domain.parts.part_assignment import PartAssignment, StaffPosition, SurveyNotice
 from app.domain.review.ai_solving.applying import resolved_issues
@@ -87,6 +87,8 @@ from app.storage.score_version_repository import ScoreVersionRepository
 
 logger = logging.getLogger(__name__)
 
+REVISION_LENGTH = 16
+
 REVIEWABLE_JOB_STATES = frozenset({JobState.READY_FOR_REVIEW, JobState.RETRYING_PAGE})
 """States in which the review screen can show a job."""
 
@@ -117,6 +119,8 @@ class ReviewState:
         corrected_element_ids: Notes and rests corrected automatically and not decided on,
             which the screen marks.
         is_checking_part_sheets: Whether the AI still checks a part sheet against the score.
+        ai_revision: Changes when the AI's answers do, which can change the score drawn for
+            the same score version.
     """
 
     job_state: JobState
@@ -127,6 +131,7 @@ class ReviewState:
     missing_page_numbers: frozenset[int]
     corrected_element_ids: frozenset[ElementId] = frozenset()
     is_checking_part_sheets: bool = False
+    ai_revision: str = ""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -261,6 +266,11 @@ class ScoreVersionKey:
     version: ScoreVersion
 
 
+def _revision_of(resolutions: tuple[Resolution, ...]) -> str:
+    """A short fingerprint of the AI's answers."""
+    return content_hash_of_bytes(repr(resolutions).encode()).sha256_hex[:REVISION_LENGTH]
+
+
 def rule_check_settings_from_app_settings(settings: AppSettings) -> RuleCheckSettings:
     """Take the rule check thresholds from the app config."""
     return RuleCheckSettings(
@@ -342,14 +352,16 @@ class ReviewService:
             page_image_hashes=stored_input.page_image_hashes,
         )
 
-    async def find_part_sheet_doubts(self, key: PartSheetKey) -> PartSheetDoubts | None:
+    def part_sheet_doubts(self, *, session: Session, key: PartSheetKey) -> PartSheetDoubts | None:
         """What a matched sheet says differently from the score; None if it is not matched.
+
+        Reads through the caller's session, so it can be asked again under its write lock.
 
         Raises:
             JobNotFoundError: If there is no job with the key's job id.
             JobStateConflictError: If the job is not under review.
         """
-        stored_input = await anyio.to_thread.run_sync(self._load_review_input, key.job_id)
+        stored_input = self._review_input_in(session=session, job_id=key.job_id)
         sheet = next(
             (
                 sheet
@@ -365,18 +377,14 @@ class ReviewService:
             decisions=accepted_decisions_of(stored_input.decisions),
             resolutions=stored_input.resolutions,
         ).score
-        differences = await anyio.to_thread.run_sync(
-            lambda: note_differences(score=score, sheet=sheet)
-        )
-        decided_ids = decided_issue_ids(stored_input.decisions)
-        open_issues = tuple(
-            issue
-            for issue in without_confirmed_doubts(issues=differences, score=score)
-            if issue.issue_id not in decided_ids
+        differences = differences_to_judge(
+            score=score,
+            sheet=sheet,
+            decided_issue_ids=decided_issue_ids(stored_input.decisions),
         )
         return PartSheetDoubts(
             score=score,
-            open_issues=open_issues,
+            open_issues=without_confirmed_doubts(issues=differences, score=score),
             page_image_hashes=stored_input.page_image_hashes,
             sheet=sheet,
         )
@@ -595,6 +603,7 @@ class ReviewService:
                 score=stored_input.current_version.score, decisions=stored_input.decisions
             ),
             is_checking_part_sheets=stored_input.is_checking_part_sheets,
+            ai_revision=_revision_of(stored_input.resolutions),
         )
 
     def _within_case_limit(
@@ -651,16 +660,19 @@ class ReviewService:
     def _load_review_input(self, job_id: JobId) -> _StoredReviewInput:
         """Load the job, its current score version, missing pages and decisions in one session."""
         with self._session_factory() as session:
-            job = JobRepository(session=session).get_job(job_id)
-            require_job_state_in(job=job, allowed_states=REVIEWABLE_JOB_STATES)
-            current_version = ScoreVersionRepository(session=session).get_current_version(job_id)
-            part_assignment = JobRepository(session=session).get_part_assignment(job_id)
-            return self._input_of_version(
-                session=session,
-                checked=_CheckedVersion(
-                    job=job, version=current_version, part_assignment=part_assignment
-                ),
-            )
+            return self._review_input_in(session=session, job_id=job_id)
+
+    def _review_input_in(self, *, session: Session, job_id: JobId) -> _StoredReviewInput:
+        job = JobRepository(session=session).get_job(job_id)
+        require_job_state_in(job=job, allowed_states=REVIEWABLE_JOB_STATES)
+        current_version = ScoreVersionRepository(session=session).get_current_version(job_id)
+        part_assignment = JobRepository(session=session).get_part_assignment(job_id)
+        return self._input_of_version(
+            session=session,
+            checked=_CheckedVersion(
+                job=job, version=current_version, part_assignment=part_assignment
+            ),
+        )
 
     def _load_unsaved_input(self, reading: UnsavedReading) -> _StoredReviewInput:
         with self._session_factory() as session:

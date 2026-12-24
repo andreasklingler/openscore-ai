@@ -45,8 +45,10 @@ is really unsure about. So a part sheet may now correct the score, through the A
 - Matching a part sheet to a part (also changing the match) asks for a check, if solving is on.
   The worker runs it after reading part sheets; the review says that it is running.
 - The differences in notes and rests of that sheet are judged bar by bar. The AI sees the bar of
-  the score and the bar of the sheet, one above the other. Differences that add or remove notes,
-  missing bars and words are not judged.
+  the score and the bar of the sheet, one above the other. Only differences whose reading fits in
+  place are judged: not added or removed notes, missing bars or words.
+- What the user decided stays: a kept note or line is not judged, also when decided while the
+  check ran, and an undone correction is not made again.
 - Only a `sure` answer is applied or closes the difference. Anything else stays a case, within
   the case limit. If score and sheet clearly print different notes, the AI answers `unsure`.
 - A judged difference is not grouped into a line issue. Its change comes before earlier changes

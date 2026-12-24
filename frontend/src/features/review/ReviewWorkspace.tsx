@@ -198,6 +198,7 @@ export function ReviewWorkspace({ job, reviewState }: ReviewWorkspaceProps) {
               <RenderedScorePane
                 jobId={job.id}
                 scoreVersion={reviewState.score_version}
+                aiRevision={reviewState.ai_revision ?? ''}
                 highlightedElementIds={highlightedElementIds}
                 correctedElementIds={correctedElementIds}
               />

@@ -13,11 +13,14 @@ from app.core.config import AppSettings
 from app.domain.jobs.job import Job, JobState
 from app.domain.jobs.part_sheet import PartSheetCheckState, PartSheetKey
 from app.domain.review.ai_solving.applying import AI_SOLVED_CHECK_NAME
+from app.domain.review.decisions import DecisionKind, ReviewDecision
 from app.domain.score.element_id import ElementId
+from app.domain.score.events import Note
 from app.llm.client import LlmResponse
 from app.llm.errors import LlmRefusalError
 from app.services.part_sheet_service import PartChoice, PartSheetService, PartSheetUpload
 from app.services.review_service import (
+    IssueDecision,
     ReviewService,
     ReviewState,
     review_check_settings_from_app_settings,
@@ -304,3 +307,59 @@ def test_the_latest_judgement_of_a_note_counts_first(app: _App) -> None:
         repository.add_resolutions(job_id=matched.job.id, resolutions=(later,), calls=())
 
         assert repository.list_resolutions(matched.job.id) == (later, first)
+
+
+def _keep_or_undo(*, app: _App, matched: _MatchedSheet, check_name: str) -> ReviewState:
+    """Keep a difference to the sheet; take back a correction."""
+    state = _state(app=app, matched=matched)
+    issue = next(issue for issue in state.open_issues if issue.check_name == check_name)
+    fix_index = issue.undo_fix_index()
+    kind = DecisionKind.KEEP if fix_index is None else DecisionKind.ACCEPT
+    decision = ReviewDecision(issue_id=issue.issue_id, kind=kind, fix_index=fix_index or 0)
+    issue_decision = IssueDecision(
+        job_id=matched.job.id, decision=decision, seen_score_version=state.score_version
+    )
+    return asyncio.run(app.review.decide_issue(issue_decision))
+
+
+def test_a_difference_the_user_kept_is_not_judged(app: _App) -> None:
+    matched = _matched_sheet(app)
+    _keep_or_undo(app=app, matched=matched, check_name=NOTE_CHECK)
+    calls_before = len(app.client.requests)
+
+    _check(app=app, answer=_verdict(choice="fix", certainty="sure"))
+
+    assert len(app.client.requests) == calls_before
+
+
+def test_a_correction_the_user_undid_is_not_made_again(app: _App) -> None:
+    matched = _matched_sheet(app)
+    before = _state(app=app, matched=matched)
+    _check(app=app, answer=_verdict(choice="fix", certainty="sure"))
+    _keep_or_undo(app=app, matched=matched, check_name=AI_SOLVED_CHECK_NAME)
+    app.part_sheets.choose_part(PartChoice(key=matched.key, part_id=None))
+    app.part_sheets.choose_part(PartChoice(key=matched.key, part_id=matched.part_id))
+
+    _check(app=app, answer=_verdict(choice="fix", certainty="sure"))
+
+    after = _state(app=app, matched=matched)
+    assert [note.pitch for note in _notes(after)] == [note.pitch for note in _notes(before)]
+
+
+def _notes(state: ReviewState) -> list[Note]:
+    return [
+        event
+        for measure in state.score.parts[0].measures
+        for voice in measure.voices
+        for event in voice.events
+        if isinstance(event, Note)
+    ]
+
+
+def test_the_answers_change_the_revision_of_the_drawing(app: _App) -> None:
+    matched = _matched_sheet(app)
+    before = _state(app=app, matched=matched)
+
+    _check(app=app, answer=_verdict(choice="fix", certainty="sure"))
+
+    assert _state(app=app, matched=matched).ai_revision != before.ai_revision

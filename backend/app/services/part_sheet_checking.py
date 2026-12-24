@@ -15,6 +15,7 @@ from app.core.config import AppSettings
 from app.domain.jobs.content_hash import ContentHash
 from app.domain.jobs.job import JobState
 from app.domain.jobs.part_sheet import PartSheet, PartSheetKey
+from app.domain.review.ai_solving.resolutions import Resolution
 from app.llm.client import LlmClient
 from app.services.ai_solving import (
     AiSolver,
@@ -89,15 +90,10 @@ class PartSheetChecker:
 
     async def _solved(self, part_sheet: PartSheet) -> SolvingResult:
         key = PartSheetKey(job_id=part_sheet.job_id, source_number=part_sheet.source_number)
-        review_service = ReviewService(
-            session_factory=self._session_factory,
-            file_store=self._file_store,
-            check_settings=review_check_settings_from_app_settings(self._settings),
-        )
-        doubts = await review_service.find_part_sheet_doubts(key)
-        if doubts is None or not doubts.open_issues:
-            return SolvingResult()
         with self._session_factory() as session:
+            doubts = self._review_service().part_sheet_doubts(session=session, key=key)
+            if doubts is None or not doubts.open_issues:
+                return SolvingResult()
             sheet_image_hashes = PartSheetRepository(session=session).list_page_image_hashes(key)
         request = SolvingRequest(
             job_id=key.job_id,
@@ -131,6 +127,13 @@ class PartSheetChecker:
         )
         return await solver.solve(request)
 
+    def _review_service(self) -> ReviewService:
+        return ReviewService(
+            session_factory=self._session_factory,
+            file_store=self._file_store,
+            check_settings=review_check_settings_from_app_settings(self._settings),
+        )
+
     def _load_image(self, image_hash: ContentHash) -> bytes:
         return self._file_store.load_page_image(image_hash=image_hash)
 
@@ -144,7 +147,21 @@ class PartSheetChecker:
                 if job.state in JOB_STATES_KEEPING_A_CHECK:
                     AiResolutionRepository(session=session).add_resolutions(
                         job_id=part_sheet.job_id,
-                        resolutions=solving.resolutions,
+                        resolutions=self._still_open(
+                            session=session, part_sheet=part_sheet, solving=solving
+                        ),
                         calls=solving.calls,
                     )
             session.commit()
+
+    def _still_open(
+        self, *, session: Session, part_sheet: PartSheet, solving: SolvingResult
+    ) -> tuple[Resolution, ...]:
+        """Leave out what the user decided on while the AI was asked."""
+        key = PartSheetKey(job_id=part_sheet.job_id, source_number=part_sheet.source_number)
+        doubts = self._review_service().part_sheet_doubts(session=session, key=key)
+        issues = () if doubts is None else doubts.open_issues
+        open_ids = {issue.issue_id for issue in issues}
+        return tuple(
+            resolution for resolution in solving.resolutions if resolution.issue_id in open_ids
+        )

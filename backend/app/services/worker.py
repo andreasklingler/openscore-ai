@@ -274,6 +274,8 @@ class JobWorker:
 
     def run_next_part_sheet_check(self) -> bool:
         """Claim the oldest waiting part sheet check and run it. Return whether there was one."""
+        if not self._settings.review_ai_solving_enabled:
+            return False
         with self._session_factory() as session:
             part_sheet = PartSheetRepository(session=session).claim_oldest_waiting_check()
             session.commit()

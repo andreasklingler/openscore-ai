@@ -1,4 +1,4 @@
-import { type QueryClient, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 
 import { fetchJob } from '../../api/jobs.ts'
 import { fetchReviewState, fetchScoreMusicXml, type ScoreVersionOfJob } from '../../api/review.ts'
@@ -24,34 +24,11 @@ export type ReviewStateQueryInput = {
   isEnabled: boolean
 }
 
-/**
- * Fetch the review, and draw the score again once a part sheet check has ended: the check can
- * change notes without a new score version.
- */
-async function fetchReviewStateAndDropOldDrawings({
-  jobId,
-  queryClient,
-}: {
-  jobId: string
-  queryClient: QueryClient
-}) {
-  const queryKey = reviewStateQueryKey(jobId)
-  const previous = queryClient.getQueryData<Awaited<ReturnType<typeof fetchReviewState>>>(queryKey)
-  const reviewState = await fetchReviewState(jobId)
-  const hasCheckEnded =
-    previous?.is_checking_part_sheets === true && reviewState.is_checking_part_sheets !== true
-  if (hasCheckEnded) {
-    await queryClient.invalidateQueries({ queryKey: [...jobQueryKey(jobId), 'score'] })
-  }
-  return reviewState
-}
-
 /** The open issues and current score version, fetched again while the worker changes them. */
 export function useReviewState({ jobId, isEnabled }: ReviewStateQueryInput) {
-  const queryClient = useQueryClient()
   return useQuery({
     queryKey: reviewStateQueryKey(jobId),
-    queryFn: () => fetchReviewStateAndDropOldDrawings({ jobId, queryClient }),
+    queryFn: () => fetchReviewState(jobId),
     enabled: isEnabled,
     refetchInterval: (query) => {
       const reviewState = query.state.data
@@ -67,8 +44,13 @@ async function fetchAndRenderScore({ jobId, scoreVersion }: ScoreVersionOfJob): 
   return renderMusicXmlAsSvgPages(musicXml)
 }
 
-/** One score version drawn as SVG pages. A score version never changes, so it is drawn once. */
-export function useRenderedScore(scoreVersionOfJob: ScoreVersionOfJob) {
+export type RenderedScoreInput = ScoreVersionOfJob & {
+  /** The AI's answers change what one score version looks like. */
+  aiRevision: string
+}
+
+/** One score version drawn as SVG pages, drawn again only when the AI's answers change. */
+export function useRenderedScore(scoreVersionOfJob: RenderedScoreInput) {
   return useQuery({
     queryKey: renderedScoreQueryKey(scoreVersionOfJob),
     queryFn: () => fetchAndRenderScore(scoreVersionOfJob),

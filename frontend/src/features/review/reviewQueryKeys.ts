@@ -8,6 +8,10 @@ export function reviewStateQueryKey(jobId: string) {
   return ['jobs', jobId, 'review'] as const
 }
 
-export function renderedScoreQueryKey({ jobId, scoreVersion }: ScoreVersionOfJob) {
-  return ['jobs', jobId, 'score', scoreVersion, 'svg'] as const
+export function renderedScoreQueryKey({
+  jobId,
+  scoreVersion,
+  aiRevision,
+}: ScoreVersionOfJob & { aiRevision: string }) {
+  return ['jobs', jobId, 'score', scoreVersion, aiRevision, 'svg'] as const
 }

@@ -135,6 +135,8 @@ class ReviewStateResponse(BaseModel):
     """Notes and rests corrected automatically and not decided on, to mark in the score."""
     is_checking_part_sheets: bool | None = None
     """The AI still checks a part sheet against the score, so the issues will change."""
+    ai_revision: str | None = None
+    """Changes with the AI's answers, which can change the drawing of one score version."""
 
 
 class ReviewDecisionRequest(BaseModel):
@@ -247,6 +249,7 @@ def review_state_response_from_review_state(review_state: ReviewState) -> Review
         failed_page_numbers=sorted(review_state.missing_page_numbers),
         corrected_element_ids=sorted(review_state.corrected_element_ids),
         is_checking_part_sheets=review_state.is_checking_part_sheets,
+        ai_revision=review_state.ai_revision,
     )
 
 

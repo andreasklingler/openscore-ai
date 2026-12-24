@@ -7,7 +7,6 @@ they see the same corrected score, and a correction the user undid is left out e
 from app.domain.review.ai_solving.applying import UserChanges, apply_ai_resolutions
 from app.domain.review.ai_solving.resolutions import Resolution
 from app.domain.review.corrected_score import AutomaticCorrections
-from app.domain.review.edits import KeepAsRead
 from app.domain.review.page_key_slip import correct_page_key_slips
 from app.domain.review.recorded_decisions import RecordedDecision, accepted_issue_ids
 from app.domain.score.score import Score
@@ -42,10 +41,8 @@ def apply_automatic_corrections(
 def _user_changes(decisions: tuple[RecordedDecision, ...]) -> UserChanges:
     return UserChanges(
         undone_issue_ids=accepted_issue_ids(decisions),
+        # An undone correction counts too: the user said what the note is.
         edited_element_ids=frozenset(
-            edit.element_id
-            for decision in decisions
-            for edit in decision.accepted_edits
-            if not isinstance(edit, KeepAsRead)
+            edit.element_id for decision in decisions for edit in decision.accepted_edits
         ),
     )

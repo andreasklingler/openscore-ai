@@ -183,6 +183,8 @@ class PartSheetRepository:
         """Ask for the AI's check of the sheet with `WAITING`, or drop it with None."""
         row = self._load_row(key)
         row.check_state = check_state
+        # Reading is over by now; a new check gets its own tries after a crash.
+        row.recovery_count = 0
         row.updated_at = self._clock()
         self._session.flush()
 

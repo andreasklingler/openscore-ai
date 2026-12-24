@@ -924,6 +924,17 @@
       "ReviewStateResponse": {
         "description": "The review of a job: its current score version and the open issues, in review order.\n\n`title`, `composer` and `date_text` are the current score version's, `None` where not known.",
         "properties": {
+          "ai_revision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Revision"
+          },
           "composer": {
             "anyOf": [
               {

@@ -696,6 +696,8 @@ export interface components {
          *     `title`, `composer` and `date_text` are the current score version's, `None` where not known.
          */
         ReviewStateResponse: {
+            /** Ai Revision */
+            ai_revision?: string | null;
             /** Composer */
             composer: string | null;
             /** Corrected Element Ids */
