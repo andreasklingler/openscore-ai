@@ -2,19 +2,10 @@ from uuid import UUID
 
 import pytest
 
-from app.domain.jobs.job import (
-    JobId,
-)
-from app.domain.score.model.score import (
-    Score,
-)
-from app.services.common import (
-    musicxml_cache,
-)
-from app.services.common.musicxml_cache import (
-    MusicXmlCache,
-    MusicXmlInputs,
-)
+from app.domain.jobs.job import JobId
+from app.domain.score.model.score import Score
+from app.services.common import musicxml_cache
+from app.services.common.musicxml_cache import MusicXmlCache, MusicXmlInputs
 from tests.support.sample_scores import score_with_a_tie_into_a_rest, smallest_score
 
 JOB_ID = JobId(UUID("00000000-0000-4000-8000-000000000001"))

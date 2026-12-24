@@ -10,30 +10,13 @@ from dataclasses import dataclass
 from itertools import groupby, pairwise
 from statistics import median
 
-from app.domain.review.model.issue_id import (
-    issue_id_for_element,
-)
-from app.domain.review.model.issues import (
-    IssueLevel,
-    ReviewIssue,
-)
-from app.domain.review.rule_checks.basics.check_context import (
-    CheckContext,
-)
-from app.domain.score.basics.provenance import (
-    ProvenanceOrigin,
-)
-from app.domain.score.basics.score_position import (
-    MEASURE_START,
-    ScorePosition,
-)
-from app.domain.score.model.measure import (
-    Measure,
-)
-from app.domain.sheet.layout import (
-    PageLayout,
-    StaffLayout,
-)
+from app.domain.review.model.issue_id import issue_id_for_element
+from app.domain.review.model.issues import IssueLevel, ReviewIssue
+from app.domain.review.rule_checks.basics.check_context import CheckContext
+from app.domain.score.basics.provenance import ProvenanceOrigin
+from app.domain.score.basics.score_position import MEASURE_START, ScorePosition
+from app.domain.score.model.measure import Measure
+from app.domain.sheet.layout import PageLayout, StaffLayout
 
 MEASURE_COUNT_CHECK_NAME = "measure_count"
 MEASURE_COUNT_FINDING_KEY = "bars"

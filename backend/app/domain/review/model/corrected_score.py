@@ -2,18 +2,10 @@
 
 from dataclasses import dataclass
 
-from app.domain.review.model.issue_id import (
-    IssueId,
-)
-from app.domain.review.model.issues import (
-    ReviewIssue,
-)
-from app.domain.score.basics.element_id import (
-    ElementId,
-)
-from app.domain.score.model.score import (
-    Score,
-)
+from app.domain.review.model.issue_id import IssueId
+from app.domain.review.model.issues import ReviewIssue
+from app.domain.score.basics.element_id import ElementId
+from app.domain.score.model.score import Score
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

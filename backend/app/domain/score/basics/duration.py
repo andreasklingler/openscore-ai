@@ -4,10 +4,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from fractions import Fraction
 
-from app.domain.shared.validation import (
-    InvalidDomainValueError,
-    require_int_in_range,
-)
+from app.domain.shared.validation import InvalidDomainValueError, require_int_in_range
 
 ALLOWED_DOTS = range(3)
 """No dot, one dot or two dots."""

@@ -10,9 +10,7 @@ from music21 import bar as music21_bar
 from music21 import spanner as music21_spanner
 from music21 import stream as music21_stream
 
-from app.domain.score.model.measure import (
-    Measure,
-)
+from app.domain.score.model.measure import Measure
 
 
 def add_repeats(*, music21_staff: music21_stream.Part, measures: Sequence[Measure]) -> None:

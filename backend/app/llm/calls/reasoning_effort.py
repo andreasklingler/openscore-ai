@@ -1,11 +1,7 @@
 """The reasoning effort of a call, as the stages read it from config and store it."""
 
-from app.core.config import (
-    ReasoningEffortName,
-)
-from app.llm.calls.client import (
-    ReasoningEffort,
-)
+from app.core.config import ReasoningEffortName
+from app.llm.calls.client import ReasoningEffort
 
 
 def reasoning_effort_from_setting(*, setting: ReasoningEffortName | None) -> ReasoningEffort | None:

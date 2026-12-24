@@ -8,32 +8,14 @@ import re
 from difflib import SequenceMatcher
 from pathlib import PurePath
 
-from app.domain.score.basics.element_id import (
-    ElementId,
-)
-from app.domain.score.basics.instrument import (
-    Instrument,
-)
-from app.domain.score.basics.pitch import (
-    Pitch,
-)
-from app.domain.score.instruments.instrument_names import (
-    instrument_from_label,
-)
-from app.domain.score.instruments.voice_type import (
-    VoiceType,
-    voice_type_from_part_name,
-)
-from app.domain.score.model.events import (
-    notes_of_event,
-)
-from app.domain.score.model.part_voice_types import (
-    voice_types_of_part,
-)
-from app.domain.score.model.score import (
-    Part,
-    Score,
-)
+from app.domain.score.basics.element_id import ElementId
+from app.domain.score.basics.instrument import Instrument
+from app.domain.score.basics.pitch import Pitch
+from app.domain.score.instruments.instrument_names import instrument_from_label
+from app.domain.score.instruments.voice_type import VoiceType, voice_type_from_part_name
+from app.domain.score.model.events import notes_of_event
+from app.domain.score.model.part_voice_types import voice_types_of_part
+from app.domain.score.model.score import Part, Score
 
 NAME_AGREEMENT_BONUS = 0.25
 """Added to the note similarity (0 to 1) when a name or instrument agrees."""

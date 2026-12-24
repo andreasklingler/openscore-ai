@@ -2,20 +2,9 @@
 
 from xml.etree import ElementTree
 
-from app.domain.score.model.events import (
-    Chord,
-)
-from app.exporters.notation.music21_export import (
-    musicxml_from_score,
-)
-from tests.unit.exporters.score_builders import (
-    C4,
-    E4,
-    HALF,
-    measure_of,
-    note_of,
-    score_of,
-)
+from app.domain.score.model.events import Chord
+from app.exporters.notation.music21_export import musicxml_from_score
+from tests.unit.exporters.score_builders import C4, E4, HALF, measure_of, note_of, score_of
 
 
 def test_chord_is_written_with_one_id_per_note() -> None:

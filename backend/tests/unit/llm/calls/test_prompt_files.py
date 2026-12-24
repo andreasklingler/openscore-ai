@@ -1,11 +1,7 @@
 import pytest
 
-from app.llm.calls.client import (
-    PromptVersion,
-)
-from app.llm.calls.prompt_files import (
-    load_prompt_instructions,
-)
+from app.llm.calls.client import PromptVersion
+from app.llm.calls.prompt_files import load_prompt_instructions
 
 
 def test_transcription_prompt_v1_is_loaded() -> None:

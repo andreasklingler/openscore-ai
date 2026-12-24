@@ -6,15 +6,9 @@ numbers are moved to the system's place here.
 
 import statistics
 
-from app.domain.sheet.layout import (
-    SystemLayout,
-)
-from app.domain.sheet.system_selection import (
-    SystemToRead,
-)
-from app.llm.transcription.schemas.voiced_output_schema import (
-    VoicedPageOutput,
-)
+from app.domain.sheet.layout import SystemLayout
+from app.domain.sheet.system_selection import SystemToRead
+from app.llm.transcription.schemas.voiced_output_schema import VoicedPageOutput
 
 
 def shows_the_system_asked_for(*, output: VoicedPageOutput, system: SystemToRead) -> bool:

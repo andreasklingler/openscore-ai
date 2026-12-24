@@ -6,15 +6,9 @@ from app.domain.parts.part_assignment import (
     StaffAssignment,
     StaffPosition,
 )
-from app.domain.parts.part_identity import (
-    PartIdentity,
-)
-from app.domain.score.basics.element_id import (
-    ElementId,
-)
-from app.domain.shared.validation import (
-    InvalidDomainValueError,
-)
+from app.domain.parts.part_identity import PartIdentity
+from app.domain.score.basics.element_id import ElementId
+from app.domain.shared.validation import InvalidDomainValueError
 
 
 def _assignment(*, position: StaffPosition, part_id: str) -> StaffAssignment:

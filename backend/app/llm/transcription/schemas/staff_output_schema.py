@@ -12,18 +12,10 @@ from typing import Annotated
 
 from pydantic import Field
 
-from app.domain.score.basics.provenance import (
-    FIRST_SYSTEM_NUMBER,
-)
-from app.domain.score.basics.signatures import (
-    FIRST_STAFF_NUMBER,
-)
-from app.domain.shared.validation import (
-    require_counted_from_one,
-)
-from app.llm.calls.output_model import (
-    OutputModel,
-)
+from app.domain.score.basics.provenance import FIRST_SYSTEM_NUMBER
+from app.domain.score.basics.signatures import FIRST_STAFF_NUMBER
+from app.domain.shared.validation import require_counted_from_one
+from app.llm.calls.output_model import OutputModel
 
 SystemNumber = Annotated[
     int,

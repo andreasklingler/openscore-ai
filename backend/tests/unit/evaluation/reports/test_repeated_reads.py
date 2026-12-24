@@ -1,9 +1,5 @@
-from app.evaluation.reports.evaluation_report import (
-    evaluation_totals,
-)
-from app.evaluation.reports.repeated_reads import (
-    reads_summary_text,
-)
+from app.evaluation.reports.evaluation_report import evaluation_totals
+from app.evaluation.reports.repeated_reads import reads_summary_text
 
 
 def test_the_summary_gives_mean_and_range_of_each_rate() -> None:

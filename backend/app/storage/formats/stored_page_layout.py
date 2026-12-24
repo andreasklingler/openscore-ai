@@ -17,10 +17,7 @@ from app.domain.sheet.layout import (
     StaffLayout,
     SystemLayout,
 )
-from app.storage.formats.stored_score import (
-    StoredBoundingBox,
-    StoredModel,
-)
+from app.storage.formats.stored_score import StoredBoundingBox, StoredModel
 from app.storage.formats.stored_score_conversion import (
     bounding_box_from_stored_bounding_box,
     stored_bounding_box_from_bounding_box,

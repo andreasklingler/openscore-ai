@@ -5,12 +5,8 @@ from xml.etree import ElementTree
 
 import pytest
 
-from app.domain.score.model.events import (
-    Rest,
-)
-from app.exporters.notation.music21_export import (
-    musicxml_from_score,
-)
+from app.domain.score.model.events import Rest
+from app.exporters.notation.music21_export import musicxml_from_score
 from tests.unit.exporters.score_builders import full_measure_rest_of, measure_of, rest_of, score_of
 
 

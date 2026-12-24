@@ -4,16 +4,9 @@ See "Reading choice" in docs/spec/modules/survey.md. What the choice says about 
 `app.domain.parts.sheet_description`. Pure domain code without I/O.
 """
 
-from app.domain.parts.part_assignment import (
-    PartAssignment,
-    SurveyNotice,
-)
-from app.domain.sheet.layout import (
-    PageLayout,
-)
-from app.domain.sheet.reading_choice import (
-    ReadingChoice,
-)
+from app.domain.parts.part_assignment import PartAssignment, SurveyNotice
+from app.domain.sheet.layout import PageLayout
+from app.domain.sheet.reading_choice import ReadingChoice
 
 
 def choice_to_send(*, choice: ReadingChoice | None) -> ReadingChoice | None:

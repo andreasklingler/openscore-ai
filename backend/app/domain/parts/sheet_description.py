@@ -17,48 +17,20 @@ from app.domain.parts.first_system import (
     first_system_positions,
     performers_by_part,
 )
-from app.domain.parts.part_assignment import (
-    PartAssignment,
-    SurveyNotice,
-)
-from app.domain.parts.part_identity import (
-    PartIdentity,
-)
-from app.domain.score.basics.instrument import (
-    GRAND_STAFF_INSTRUMENTS,
-    Instrument,
-)
+from app.domain.parts.part_assignment import PartAssignment, SurveyNotice
+from app.domain.parts.part_identity import PartIdentity
+from app.domain.score.basics.instrument import GRAND_STAFF_INSTRUMENTS, Instrument
 from app.domain.score.instruments.instrument_names import (
     instrument_from_label,
     instrument_key_of_performer,
 )
-from app.domain.score.instruments.instrument_transposition import (
-    transposition_of_instrument,
-)
-from app.domain.score.instruments.voice_type import (
-    VoiceLineType,
-)
-from app.domain.score.model.score import (
-    Score,
-)
-from app.domain.sheet.pages import (
-    PageMetadata,
-)
-from app.domain.sheet.reading_choice import (
-    PerformerChoice,
-    ReadingChoice,
-    ReadingStaffChoice,
-)
-from app.domain.sheet.sheet_survey import (
-    SheetSurvey,
-    SurveyPerformer,
-    SurveyStaff,
-)
-from app.domain.sheet.staff_layout_choice import (
-    StaffChoice,
-    StaffLayoutChoice,
-    StaffSharing,
-)
+from app.domain.score.instruments.instrument_transposition import transposition_of_instrument
+from app.domain.score.instruments.voice_type import VoiceLineType
+from app.domain.score.model.score import Score
+from app.domain.sheet.pages import PageMetadata
+from app.domain.sheet.reading_choice import PerformerChoice, ReadingChoice, ReadingStaffChoice
+from app.domain.sheet.sheet_survey import SheetSurvey, SurveyPerformer, SurveyStaff
+from app.domain.sheet.staff_layout_choice import StaffChoice, StaffLayoutChoice, StaffSharing
 
 # One player plays everything on their staff, also where the survey lists the instrument twice.
 SINGLE_PLAYER_INSTRUMENTS = frozenset(

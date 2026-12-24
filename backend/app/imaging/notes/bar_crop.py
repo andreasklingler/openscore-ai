@@ -5,9 +5,7 @@ from collections.abc import Sequence
 
 from PIL import Image
 
-from app.domain.score.basics.provenance import (
-    BoundingBox,
-)
+from app.domain.score.basics.provenance import BoundingBox
 
 HORIZONTAL_MARGIN = 0.02
 """Added left and right, as a share of the page width, so notes at a bar line are whole."""

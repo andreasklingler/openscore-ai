@@ -8,25 +8,12 @@ import re
 
 from music21 import stream as music21_stream
 
-from app.domain.comparison.survey_comparison import (
-    Performer,
-    SurveyExpectation,
-)
-from app.domain.parts.part_labels import (
-    singers_in_label,
-)
-from app.domain.score.basics.instrument import (
-    Instrument,
-)
-from app.domain.score.instruments.instrument_names import (
-    instrument_from_label,
-)
-from app.domain.sheet.sheet_survey import (
-    PerformerKind,
-)
-from app.evaluation.answers.answer_key import (
-    first_staves_of_answer_key,
-)
+from app.domain.comparison.survey_comparison import Performer, SurveyExpectation
+from app.domain.parts.part_labels import singers_in_label
+from app.domain.score.basics.instrument import Instrument
+from app.domain.score.instruments.instrument_names import instrument_from_label
+from app.domain.sheet.sheet_survey import PerformerKind
+from app.evaluation.answers.answer_key import first_staves_of_answer_key
 
 _PLACEHOLDER_TEXTS = frozenset(
     {

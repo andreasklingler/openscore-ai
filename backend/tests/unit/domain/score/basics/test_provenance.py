@@ -8,9 +8,7 @@ from app.domain.score.basics.provenance import (
     ProvenanceOrigin,
     RestReading,
 )
-from app.domain.shared.validation import (
-    InvalidDomainValueError,
-)
+from app.domain.shared.validation import InvalidDomainValueError
 from tests.unit.domain.sample_elements import MIDDLE_C, QUARTER
 
 PAGE_BOX = BoundingBox(x0=0.1, y0=0.2, x1=0.3, y1=0.4)

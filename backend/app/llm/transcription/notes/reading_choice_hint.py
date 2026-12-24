@@ -7,16 +7,9 @@ loading the prompt file.
 
 import json
 
-from app.domain.sheet.reading_choice import (
-    ReadingChoice,
-    ReadingStaffChoice,
-)
-from app.llm.calls.client import (
-    PromptVersion,
-)
-from app.llm.calls.prompt_files import (
-    load_prompt_instructions,
-)
+from app.domain.sheet.reading_choice import ReadingChoice, ReadingStaffChoice
+from app.llm.calls.client import PromptVersion
+from app.llm.calls.prompt_files import load_prompt_instructions
 
 READING_CHOICE_PROMPT_VERSION = PromptVersion("transcription/choice-v1")
 """The rules added to the reading prompt when the user checked the sheet first."""

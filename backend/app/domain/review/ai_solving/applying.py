@@ -2,40 +2,15 @@
 
 from dataclasses import dataclass, replace
 
-from app.domain.review.ai_solving.bar_lengths import (
-    BarLengths,
-)
-from app.domain.review.ai_solving.resolutions import (
-    Certainty,
-    Resolution,
-)
-from app.domain.review.handling.apply_fix import (
-    StaleEditError,
-    apply_suggested_fix,
-)
-from app.domain.review.model.corrected_score import (
-    AutomaticCorrections,
-)
-from app.domain.review.model.edits import (
-    KeepAsRead,
-    ScoreEdit,
-)
-from app.domain.review.model.issue_id import (
-    IssueId,
-    issue_id_for_element,
-)
-from app.domain.review.model.issues import (
-    IssueLevel,
-    ReviewIssue,
-    SuggestedFix,
-)
-from app.domain.score.basics.element_id import (
-    ElementId,
-    event_id_of_element,
-)
-from app.domain.score.model.score import (
-    Score,
-)
+from app.domain.review.ai_solving.bar_lengths import BarLengths
+from app.domain.review.ai_solving.resolutions import Certainty, Resolution
+from app.domain.review.handling.apply_fix import StaleEditError, apply_suggested_fix
+from app.domain.review.model.corrected_score import AutomaticCorrections
+from app.domain.review.model.edits import KeepAsRead, ScoreEdit
+from app.domain.review.model.issue_id import IssueId, issue_id_for_element
+from app.domain.review.model.issues import IssueLevel, ReviewIssue, SuggestedFix
+from app.domain.score.basics.element_id import ElementId, event_id_of_element
+from app.domain.score.model.score import Score
 
 AI_SOLVED_CHECK_NAME = "ai_solved"
 UNSURE_PREFIX = "Unsure: "

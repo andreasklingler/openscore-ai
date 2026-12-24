@@ -1,9 +1,7 @@
 import pytest
 from pydantic import JsonValue, ValidationError
 
-from app.llm.transcription.schemas.voiced_output_schema import (
-    voiced_page_json_schema,
-)
+from app.llm.transcription.schemas.voiced_output_schema import voiced_page_json_schema
 from tests.unit.llm.transcription.sample_outputs import (
     JsonObject,
     sample_note_output,

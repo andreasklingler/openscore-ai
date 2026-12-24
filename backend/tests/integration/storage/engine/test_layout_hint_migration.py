@@ -7,10 +7,7 @@ from alembic.config import Config
 from sqlalchemy import Engine, text
 from sqlalchemy.orm import Session
 
-from app.storage.engine.database import (
-    MIGRATIONS_DIRECTORY,
-    create_database_engine,
-)
+from app.storage.engine.database import MIGRATIONS_DIRECTORY, create_database_engine
 from app.storage.repositories.stored_transcription_repository import (
     StoredTranscriptionRepository,
     cache_key_text,

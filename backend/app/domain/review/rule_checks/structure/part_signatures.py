@@ -9,35 +9,17 @@ from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 
-from app.domain.review.model.issue_id import (
-    issue_id_for_element,
-)
-from app.domain.review.model.issues import (
-    IssueLevel,
-    ReviewIssue,
-)
-from app.domain.review.rule_checks.basics.check_context import (
-    CheckContext,
-    PartViews,
-)
+from app.domain.review.model.issue_id import issue_id_for_element
+from app.domain.review.model.issues import IssueLevel, ReviewIssue
+from app.domain.review.rule_checks.basics.check_context import CheckContext, PartViews
 from app.domain.review.rule_checks.basics.descriptions import (
     describe_key_signature,
     describe_time_signature,
 )
-from app.domain.score.basics.instrument import (
-    Instrument,
-)
-from app.domain.score.basics.score_position import (
-    MEASURE_START,
-    ScorePosition,
-)
-from app.domain.score.basics.signatures import (
-    KeySignature,
-    TimeSignature,
-)
-from app.domain.score.instruments.transposition import (
-    fifths_shift,
-)
+from app.domain.score.basics.instrument import Instrument
+from app.domain.score.basics.score_position import MEASURE_START, ScorePosition
+from app.domain.score.basics.signatures import KeySignature, TimeSignature
+from app.domain.score.instruments.transposition import fifths_shift
 
 PART_SIGNATURES_CHECK_NAME = "part_signatures"
 TIME_FINDING_KEY = "time"

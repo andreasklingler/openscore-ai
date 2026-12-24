@@ -8,27 +8,12 @@ from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from typing import assert_never
 
-from app.domain.review.handling.apply_fix import (
-    apply_suggested_fix,
-)
-from app.domain.review.model.duration_issue_target import (
-    MEASURE_DURATION_CHECK_NAME,
-)
-from app.domain.review.model.edits import (
-    RestoreReadEvents,
-)
-from app.domain.review.model.issue_id import (
-    issue_id_for_element,
-)
-from app.domain.review.model.issues import (
-    IssueLevel,
-    ReviewIssue,
-    SuggestedFix,
-)
-from app.domain.review.rule_checks.basics.check_context import (
-    CheckContext,
-    PartViews,
-)
+from app.domain.review.handling.apply_fix import apply_suggested_fix
+from app.domain.review.model.duration_issue_target import MEASURE_DURATION_CHECK_NAME
+from app.domain.review.model.edits import RestoreReadEvents
+from app.domain.review.model.issue_id import issue_id_for_element
+from app.domain.review.model.issues import IssueLevel, ReviewIssue, SuggestedFix
+from app.domain.review.rule_checks.basics.check_context import CheckContext, PartViews
 from app.domain.review.rule_checks.basics.descriptions import (
     describe_beat_count,
     describe_time_signature,
@@ -50,35 +35,14 @@ from app.domain.review.rule_checks.rhythm.voice_fit import (
     mismatch_of_event_fits,
     total_length,
 )
-from app.domain.score.basics.element_id import (
-    ElementId,
-)
-from app.domain.score.basics.provenance import (
-    ProvenanceOrigin,
-)
-from app.domain.score.basics.score_position import (
-    MEASURE_START,
-    ScorePosition,
-)
-from app.domain.score.basics.signatures import (
-    TimeSignature,
-)
-from app.domain.score.model.events import (
-    Event,
-    Note,
-    notes_and_rests_of_event,
-)
-from app.domain.score.model.measure import (
-    Measure,
-    Voice,
-)
-from app.domain.score.model.score import (
-    Score,
-)
-from app.domain.score.views.timed_events import (
-    TimedVoiceInMeasure,
-    timed_voice_events,
-)
+from app.domain.score.basics.element_id import ElementId
+from app.domain.score.basics.provenance import ProvenanceOrigin
+from app.domain.score.basics.score_position import MEASURE_START, ScorePosition
+from app.domain.score.basics.signatures import TimeSignature
+from app.domain.score.model.events import Event, Note, notes_and_rests_of_event
+from app.domain.score.model.measure import Measure, Voice
+from app.domain.score.model.score import Score
+from app.domain.score.views.timed_events import TimedVoiceInMeasure, timed_voice_events
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

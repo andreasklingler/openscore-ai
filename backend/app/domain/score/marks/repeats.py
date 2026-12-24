@@ -3,10 +3,7 @@
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from app.domain.shared.validation import (
-    require_int_in_range,
-    require_unique,
-)
+from app.domain.shared.validation import require_int_in_range, require_unique
 
 FIRST_ENDING_NUMBER = 1
 ALLOWED_ENDING_NUMBERS = range(FIRST_ENDING_NUMBER, 9)

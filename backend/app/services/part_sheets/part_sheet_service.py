@@ -5,19 +5,9 @@ from dataclasses import dataclass
 
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.core.config import (
-    AppSettings,
-)
-from app.domain.jobs.content_hash import (
-    ContentHash,
-    content_hash_of_bytes,
-)
-from app.domain.jobs.job import (
-    JobId,
-    JobPageNotFoundError,
-    JobState,
-    require_job_state_in,
-)
+from app.core.config import AppSettings
+from app.domain.jobs.content_hash import ContentHash, content_hash_of_bytes
+from app.domain.jobs.job import JobId, JobPageNotFoundError, JobState, require_job_state_in
 from app.domain.jobs.part_sheet import (
     PartSheet,
     PartSheetCheckState,
@@ -27,39 +17,16 @@ from app.domain.jobs.part_sheet import (
     TooManyPartSheetsError,
     UnknownScorePartError,
 )
-from app.domain.part_sheets.matching import (
-    suggested_part_of_sheet,
-)
-from app.domain.score.basics.element_id import (
-    ElementId,
-)
-from app.domain.score.model.score import (
-    Score,
-)
-from app.services.common.unused_files import (
-    UnusedFilesContext,
-    remove_unused_files,
-)
-from app.services.common.upload_checks import (
-    check_uploaded_pdf,
-    display_file_name,
-)
-from app.storage.engine.file_store import (
-    FileStore,
-)
-from app.storage.repositories.ai_resolution_repository import (
-    AiResolutionRepository,
-)
-from app.storage.repositories.job_repository import (
-    JobRepository,
-)
-from app.storage.repositories.part_sheet_repository import (
-    NewPartSheet,
-    PartSheetRepository,
-)
-from app.storage.repositories.score_version_repository import (
-    ScoreVersionRepository,
-)
+from app.domain.part_sheets.matching import suggested_part_of_sheet
+from app.domain.score.basics.element_id import ElementId
+from app.domain.score.model.score import Score
+from app.services.common.unused_files import UnusedFilesContext, remove_unused_files
+from app.services.common.upload_checks import check_uploaded_pdf, display_file_name
+from app.storage.engine.file_store import FileStore
+from app.storage.repositories.ai_resolution_repository import AiResolutionRepository
+from app.storage.repositories.job_repository import JobRepository
+from app.storage.repositories.part_sheet_repository import NewPartSheet, PartSheetRepository
+from app.storage.repositories.score_version_repository import ScoreVersionRepository
 
 # A choir and a small orchestra fit; it only stops runaway uploads, each of which costs money.
 MAXIMUM_PART_SHEETS_PER_JOB = 30

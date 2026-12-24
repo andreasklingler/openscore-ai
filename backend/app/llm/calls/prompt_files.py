@@ -8,9 +8,7 @@ stored results.
 from functools import cache
 from pathlib import Path
 
-from app.llm.calls.client import (
-    PromptVersion,
-)
+from app.llm.calls.client import PromptVersion
 
 PROMPTS_DIRECTORY = Path(__file__).parents[1] / "prompts"
 PROMPT_FILE_SUFFIX = ".md"

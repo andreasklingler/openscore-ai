@@ -2,9 +2,7 @@
 
 from dataclasses import dataclass, field
 
-from app.domain.jobs.job import (
-    JobId,
-)
+from app.domain.jobs.job import JobId
 from app.llm.calls.client import (
     ImageMediaType,
     LlmClient,
@@ -13,12 +11,8 @@ from app.llm.calls.client import (
     PromptVersion,
     ReasoningEffort,
 )
-from app.llm.calls.prompt_files import (
-    load_prompt_instructions,
-)
-from app.llm.calls.sheet_budget import (
-    SheetBudget,
-)
+from app.llm.calls.prompt_files import load_prompt_instructions
+from app.llm.calls.sheet_budget import SheetBudget
 from app.llm.calls.stage_call import (
     RetryLimits,
     StageAnswer,
@@ -27,11 +21,7 @@ from app.llm.calls.stage_call import (
     run_stage_call,
     validated_output_from_text,
 )
-from app.llm.review.output_schema import (
-    REVIEW_SCHEMA_NAME,
-    BarReviewOutput,
-    bar_review_json_schema,
-)
+from app.llm.review.output_schema import REVIEW_SCHEMA_NAME, BarReviewOutput, bar_review_json_schema
 
 REVIEW_STAGE_NAME = "review"
 REVIEW_PROMPT_VERSION = PromptVersion("review/v1")

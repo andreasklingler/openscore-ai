@@ -1,33 +1,12 @@
 from dataclasses import replace
 
-from app.domain.review.handling.issue_place import (
-    part_and_voice_of_issue,
-    part_name_of_issue,
-)
-from app.domain.review.model.issue_id import (
-    issue_id_for_element,
-    issue_id_for_page,
-)
-from app.domain.review.model.issues import (
-    IssueLevel,
-    ReviewIssue,
-)
-from app.domain.score.basics.element_id import (
-    ElementId,
-)
-from app.domain.score.model.measure import (
-    Measure,
-    Voice,
-)
-from app.domain.score.model.score import (
-    Part,
-    Score,
-)
-from tests.unit.domain.review.rule_checks.score_builders import (
-    full_measure,
-    quarter_note,
-    score_of,
-)
+from app.domain.review.handling.issue_place import part_and_voice_of_issue, part_name_of_issue
+from app.domain.review.model.issue_id import issue_id_for_element, issue_id_for_page
+from app.domain.review.model.issues import IssueLevel, ReviewIssue
+from app.domain.score.basics.element_id import ElementId
+from app.domain.score.model.measure import Measure, Voice
+from app.domain.score.model.score import Part, Score
+from tests.unit.domain.review.rule_checks.score_builders import full_measure, quarter_note, score_of
 
 SECOND_VOICE_NOTE_ID = ElementId("P1-pg1-m1-v3-e1")
 

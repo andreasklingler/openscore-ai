@@ -1,30 +1,12 @@
 """Check: notes, rests and measures the AI was unsure about."""
 
-from app.domain.review.model.edits import (
-    ReplaceEvent,
-)
-from app.domain.review.model.issue_id import (
-    issue_id_for_element,
-)
-from app.domain.review.model.issues import (
-    IssueLevel,
-    ReviewIssue,
-    SuggestedFix,
-)
-from app.domain.review.rule_checks.basics.check_context import (
-    CheckContext,
-    PartViews,
-)
-from app.domain.review.rule_checks.basics.descriptions import (
-    describe_reading,
-)
-from app.domain.score.basics.provenance import (
-    AlternativeReading,
-)
-from app.domain.score.basics.score_position import (
-    MEASURE_START,
-    ScorePosition,
-)
+from app.domain.review.model.edits import ReplaceEvent
+from app.domain.review.model.issue_id import issue_id_for_element
+from app.domain.review.model.issues import IssueLevel, ReviewIssue, SuggestedFix
+from app.domain.review.rule_checks.basics.check_context import CheckContext, PartViews
+from app.domain.review.rule_checks.basics.descriptions import describe_reading
+from app.domain.score.basics.provenance import AlternativeReading
+from app.domain.score.basics.score_position import MEASURE_START, ScorePosition
 from app.domain.score.model.events import (
     Event,
     Note,
@@ -32,12 +14,8 @@ from app.domain.score.model.events import (
     alternatives_that_can_replace,
     notes_and_rests_of_event,
 )
-from app.domain.score.model.measure import (
-    Measure,
-)
-from app.domain.score.views.timed_events import (
-    TimedEvent,
-)
+from app.domain.score.model.measure import Measure
+from app.domain.score.views.timed_events import TimedEvent
 
 LOW_CONFIDENCE_CHECK_NAME = "low_confidence"
 LOW_CONFIDENCE_FINDING_KEY = "confidence"

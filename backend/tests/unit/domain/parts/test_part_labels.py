@@ -1,12 +1,7 @@
 import pytest
 
-from app.domain.parts.part_labels import (
-    LabelSinger,
-    singers_in_label,
-)
-from app.domain.score.instruments.voice_type import (
-    VoiceType,
-)
+from app.domain.parts.part_labels import LabelSinger, singers_in_label
+from app.domain.score.instruments.voice_type import VoiceType
 
 
 @pytest.mark.parametrize("label", ["S. A.", "S.A.", "S/A", "SA", "Sopran Alt", "Sopran und Alt"])

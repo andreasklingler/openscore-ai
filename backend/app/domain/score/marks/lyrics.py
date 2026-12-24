@@ -3,10 +3,7 @@
 from dataclasses import dataclass
 from enum import StrEnum
 
-from app.domain.shared.validation import (
-    InvalidDomainValueError,
-    require_at_least,
-)
+from app.domain.shared.validation import InvalidDomainValueError, require_at_least
 
 FIRST_VERSE_NUMBER = 1
 

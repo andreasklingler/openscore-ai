@@ -9,11 +9,7 @@ from app.imaging.layout.page_layout import (
     staff_extent,
     staff_gap,
 )
-from app.imaging.pixels.staff_lines import (
-    LINES_PER_STAFF,
-    Staff,
-    find_staves,
-)
+from app.imaging.pixels.staff_lines import LINES_PER_STAFF, Staff, find_staves
 from tests.unit.imaging.synthetic_pages import (
     LINE_GAP,
     PEN,

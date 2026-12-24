@@ -4,35 +4,17 @@ The call gets the page image and a list of the notes already read, so it only ha
 the marks are.
 """
 
-from app.domain.sheet.reading_choice import (
-    ReadingChoice,
-)
-from app.llm.calls.client import (
-    ImageMediaType,
-    LlmImage,
-    LlmRequest,
-    PromptVersion,
-)
-from app.llm.calls.prompt_files import (
-    load_prompt_instructions,
-)
+from app.domain.sheet.reading_choice import ReadingChoice
+from app.llm.calls.client import ImageMediaType, LlmImage, LlmRequest, PromptVersion
+from app.llm.calls.prompt_files import load_prompt_instructions
 from app.llm.transcription.marks.marks_output_schema import (
     MARKS_SCHEMA_NAME,
     marks_page_json_schema,
 )
-from app.llm.transcription.notes.page_request import (
-    PageTranscriptionRequest,
-)
-from app.llm.transcription.notes.settings import (
-    TranscriptionSettings,
-)
-from app.llm.transcription.notes.voiced_request import (
-    voiced_prompt_version,
-)
-from app.llm.transcription.schemas.output_schema import (
-    NoteOutput,
-    RestOutput,
-)
+from app.llm.transcription.notes.page_request import PageTranscriptionRequest
+from app.llm.transcription.notes.settings import TranscriptionSettings
+from app.llm.transcription.notes.voiced_request import voiced_prompt_version
+from app.llm.transcription.schemas.output_schema import NoteOutput, RestOutput
 from app.llm.transcription.schemas.voiced_output_schema import (
     ChordOutput,
     VoicedEventOutput,

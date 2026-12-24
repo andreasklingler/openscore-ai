@@ -1,17 +1,9 @@
 import pytest
 
-from app.domain.score.basics.instrument import (
-    Instrument,
-)
-from app.domain.score.instruments.voice_type import (
-    VoiceType,
-)
-from app.domain.shared.validation import (
-    InvalidDomainValueError,
-)
-from app.domain.sheet.pages import (
-    PageMetadata,
-)
+from app.domain.score.basics.instrument import Instrument
+from app.domain.score.instruments.voice_type import VoiceType
+from app.domain.shared.validation import InvalidDomainValueError
+from app.domain.sheet.pages import PageMetadata
 from app.domain.sheet.sheet_survey import (
     LyricsLanguage,
     PerformerKind,

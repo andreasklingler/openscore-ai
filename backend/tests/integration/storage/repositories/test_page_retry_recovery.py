@@ -9,15 +9,8 @@ from app.domain.jobs.job import (
     PageFailureReason,
     PageStatus,
 )
-from app.storage.repositories.job_repository import (
-    JobRepository,
-    NewJob,
-)
-from app.storage.repositories.page_repository import (
-    PageKey,
-    PageRepository,
-    PreparedPage,
-)
+from app.storage.repositories.job_repository import JobRepository, NewJob
+from app.storage.repositories.page_repository import PageKey, PageRepository, PreparedPage
 
 NEW_JOB = NewJob(upload_file_name="etude.pdf", pdf_sha256="a" * 64)
 IMAGE_SHA256 = "1" * 64

@@ -8,10 +8,7 @@ from alembic import command
 from alembic.config import Config
 from sqlalchemy import Engine, text
 
-from app.storage.engine.database import (
-    MIGRATIONS_DIRECTORY,
-    create_database_engine,
-)
+from app.storage.engine.database import MIGRATIONS_DIRECTORY, create_database_engine
 
 REVISION_BEFORE_SURVEY = "0013"
 REVISION_WITH_SURVEY = "0014"

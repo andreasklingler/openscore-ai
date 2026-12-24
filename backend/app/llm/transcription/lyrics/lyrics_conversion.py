@@ -7,37 +7,14 @@ misplaced syllable never loses a page. Pure, without I/O.
 from dataclasses import replace
 from typing import assert_never
 
-from app.domain.score.marks.lyrics import (
-    Lyric,
-    Syllabic,
-)
-from app.domain.score.model.events import (
-    Chord,
-    Event,
-    Note,
-    Rest,
-)
-from app.domain.score.model.measure import (
-    Voice,
-)
-from app.domain.sheet.pages import (
-    MultiStaffPage,
-    PageMeasure,
-    PageStaff,
-)
-from app.llm.transcription.conversion.page_conversion import (
-    measures_standing_for,
-)
-from app.llm.transcription.lyrics.lyrics_output_schema import (
-    LyricsPageOutput,
-)
-from app.llm.transcription.schemas.staff_output_schema import (
-    staff_outputs_by_system,
-)
-from app.llm.transcription.schemas.voiced_output_schema import (
-    VoicedPageOutput,
-    VoicedStaffOutput,
-)
+from app.domain.score.marks.lyrics import Lyric, Syllabic
+from app.domain.score.model.events import Chord, Event, Note, Rest
+from app.domain.score.model.measure import Voice
+from app.domain.sheet.pages import MultiStaffPage, PageMeasure, PageStaff
+from app.llm.transcription.conversion.page_conversion import measures_standing_for
+from app.llm.transcription.lyrics.lyrics_output_schema import LyricsPageOutput
+from app.llm.transcription.schemas.staff_output_schema import staff_outputs_by_system
+from app.llm.transcription.schemas.voiced_output_schema import VoicedPageOutput, VoicedStaffOutput
 
 type NotePlace = tuple[int, int]
 """Voice number and event number, both from 1, within one measure."""

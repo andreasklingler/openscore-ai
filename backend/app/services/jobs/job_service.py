@@ -5,52 +5,21 @@ from dataclasses import dataclass
 
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.core.config import (
-    AppSettings,
-)
-from app.domain.jobs.ai_usage import (
-    ModelTokenUsage,
-)
-from app.domain.jobs.content_hash import (
-    content_hash_of_bytes,
-)
-from app.domain.jobs.job import (
-    Job,
-    JobId,
-    JobPage,
-)
-from app.services.common.unused_files import (
-    UnusedFilesContext,
-    remove_unused_files,
-)
+from app.core.config import AppSettings
+from app.domain.jobs.ai_usage import ModelTokenUsage
+from app.domain.jobs.content_hash import content_hash_of_bytes
+from app.domain.jobs.job import Job, JobId, JobPage
+from app.services.common.unused_files import UnusedFilesContext, remove_unused_files
 
 # Re-exported: the fallback name is part of what this module promises about upload names.
-from app.services.common.upload_checks import (
-    FALLBACK_UPLOAD_FILE_NAME as FALLBACK_UPLOAD_FILE_NAME,
-)
-from app.services.common.upload_checks import (
-    check_uploaded_pdf,
-    display_file_name,
-)
-from app.storage.engine.file_store import (
-    FileStore,
-)
-from app.storage.engine.job_deletion import (
-    JobDeletionRepository,
-)
-from app.storage.repositories.ai_usage_repository import (
-    AiUsageRepository,
-)
-from app.storage.repositories.job_repository import (
-    JobRepository,
-    NewJob,
-)
-from app.storage.repositories.page_repository import (
-    PageRepository,
-)
-from app.storage.repositories.reading_choice_repository import (
-    ReadingChoiceRepository,
-)
+from app.services.common.upload_checks import FALLBACK_UPLOAD_FILE_NAME as FALLBACK_UPLOAD_FILE_NAME
+from app.services.common.upload_checks import check_uploaded_pdf, display_file_name
+from app.storage.engine.file_store import FileStore
+from app.storage.engine.job_deletion import JobDeletionRepository
+from app.storage.repositories.ai_usage_repository import AiUsageRepository
+from app.storage.repositories.job_repository import JobRepository, NewJob
+from app.storage.repositories.page_repository import PageRepository
+from app.storage.repositories.reading_choice_repository import ReadingChoiceRepository
 
 logger = logging.getLogger(__name__)
 

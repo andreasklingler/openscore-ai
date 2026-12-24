@@ -6,12 +6,8 @@ from app.domain.parts.part_assignment import (
     StaffAssignment,
     StaffPosition,
 )
-from app.domain.parts.part_identity import (
-    PartIdentity,
-)
-from app.domain.score.basics.element_id import (
-    element_id_from_text,
-)
+from app.domain.parts.part_identity import PartIdentity
+from app.domain.score.basics.element_id import element_id_from_text
 from tests.unit.llm.transcription.sample_outputs import (
     JsonObject,
     sample_multi_staff_page_output,

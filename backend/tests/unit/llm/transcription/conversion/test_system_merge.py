@@ -2,27 +2,15 @@
 
 import pytest
 
-from app.domain.score.basics.provenance import (
-    BoundingBox,
-)
-from app.domain.sheet.layout import (
-    PageLayout,
-    StaffLayout,
-    SystemLayout,
-)
-from app.domain.sheet.system_selection import (
-    systems_to_read,
-)
+from app.domain.score.basics.provenance import BoundingBox
+from app.domain.sheet.layout import PageLayout, StaffLayout, SystemLayout
+from app.domain.sheet.system_selection import systems_to_read
 from app.llm.transcription.conversion.system_merge import (
     merged_page_output,
     shows_the_system_asked_for,
 )
-from app.llm.transcription.schemas.output_schema import (
-    BoundingBoxOutput,
-)
-from app.llm.transcription.schemas.voiced_output_schema import (
-    VoicedPageOutput,
-)
+from app.llm.transcription.schemas.output_schema import BoundingBoxOutput
+from app.llm.transcription.schemas.voiced_output_schema import VoicedPageOutput
 from tests.unit.llm.transcription.sample_voiced_outputs import (
     sample_one_note_voiced_page,
     validated_voiced,

@@ -4,26 +4,12 @@ from typing import Literal
 
 from sqlalchemy.orm import Session
 
-from app.domain.jobs.job import (
-    JobId,
-)
-from app.domain.review.ai_solving.resolutions import (
-    AiCall,
-    Certainty,
-    Resolution,
-)
-from app.domain.review.model.issue_id import (
-    IssueId,
-)
-from app.domain.score.basics.element_id import (
-    element_id_from_text,
-)
-from app.storage.engine.tables import (
-    JobAiResolutionsRow,
-)
-from app.storage.formats.stored_score import (
-    StoredModel,
-)
+from app.domain.jobs.job import JobId
+from app.domain.review.ai_solving.resolutions import AiCall, Certainty, Resolution
+from app.domain.review.model.issue_id import IssueId
+from app.domain.score.basics.element_id import element_id_from_text
+from app.storage.engine.tables import JobAiResolutionsRow
+from app.storage.formats.stored_score import StoredModel
 from app.storage.formats.stored_score_edit import (
     StoredScoreEdit,
     score_edit_from_stored_score_edit,

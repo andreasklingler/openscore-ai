@@ -10,10 +10,7 @@ import logging
 from datetime import UTC, datetime
 from typing import override
 
-from app.core.config import (
-    AppSettings,
-    LogFormat,
-)
+from app.core.config import AppSettings, LogFormat
 
 TEXT_LOG_FORMAT = "%(asctime)s %(levelname)s %(name)s: %(message)s"
 

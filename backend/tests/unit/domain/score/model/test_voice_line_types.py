@@ -4,26 +4,12 @@ from dataclasses import replace
 
 import pytest
 
-from app.domain.score.basics.element_id import (
-    ElementId,
-)
-from app.domain.score.basics.instrument import (
-    Instrument,
-)
-from app.domain.score.instruments.voice_type import (
-    VoiceLineType,
-    VoiceType,
-)
-from app.domain.score.model.part_voice_types import (
-    voice_type_of_voice_line,
-    voice_types_of_part,
-)
-from app.domain.score.model.score import (
-    Part,
-)
-from app.domain.shared.validation import (
-    InvalidDomainValueError,
-)
+from app.domain.score.basics.element_id import ElementId
+from app.domain.score.basics.instrument import Instrument
+from app.domain.score.instruments.voice_type import VoiceLineType, VoiceType
+from app.domain.score.model.part_voice_types import voice_type_of_voice_line, voice_types_of_part
+from app.domain.score.model.score import Part
+from app.domain.shared.validation import InvalidDomainValueError
 from tests.unit.domain.sample_elements import sample_measure
 
 SOPRANO_LINE = VoiceLineType(voice_number=1, voice_type=VoiceType.SOPRANO)

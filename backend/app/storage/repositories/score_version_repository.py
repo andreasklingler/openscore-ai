@@ -10,10 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.domain.jobs.job import (
-    JobId,
-    JobNotFoundError,
-)
+from app.domain.jobs.job import JobId, JobNotFoundError
 from app.domain.jobs.score_versions import (
     FIRST_SCORE_VERSION,
     SavedScoreVersion,
@@ -22,25 +19,14 @@ from app.domain.jobs.score_versions import (
     ScoreVersionNotFoundError,
     next_score_version,
 )
-from app.domain.score.model.score import (
-    Score,
-)
-from app.storage.engine.tables import (
-    JobRow,
-    ScoreVersionRow,
-)
-from app.storage.formats.stored_score import (
-    CURRENT_SCORE_FORMAT_VERSION,
-    stored_score_from_json,
-)
+from app.domain.score.model.score import Score
+from app.storage.engine.tables import JobRow, ScoreVersionRow
+from app.storage.formats.stored_score import CURRENT_SCORE_FORMAT_VERSION, stored_score_from_json
 from app.storage.formats.stored_score_conversion import (
     score_from_stored_score,
     stored_score_from_score,
 )
-from app.storage.repositories.job_repository import (
-    Clock,
-    utc_now,
-)
+from app.storage.repositories.job_repository import Clock, utc_now
 
 
 class ScoreVersionRepository:

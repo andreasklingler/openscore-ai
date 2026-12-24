@@ -10,12 +10,8 @@ from typing import Annotated
 
 from pydantic import Field
 
-from app.llm.calls.client import (
-    JsonSchema,
-)
-from app.llm.calls.output_model import (
-    OutputModel,
-)
+from app.llm.calls.client import JsonSchema
+from app.llm.calls.output_model import OutputModel
 
 LYRICS_SCHEMA_VERSION = 1
 """Version of this schema, part of the stored-result key."""

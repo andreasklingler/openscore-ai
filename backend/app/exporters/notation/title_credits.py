@@ -14,9 +14,7 @@ import textwrap
 from dataclasses import dataclass, replace
 from enum import StrEnum
 
-from app.domain.score.model.score import (
-    Score,
-)
+from app.domain.score.model.score import Score
 
 
 class CreditAlignment(StrEnum):

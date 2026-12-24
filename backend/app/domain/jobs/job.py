@@ -9,13 +9,8 @@ from http import HTTPStatus
 from typing import NewType
 from uuid import UUID
 
-from app.domain.score.basics.provenance import (
-    FIRST_PAGE_NUMBER,
-)
-from app.domain.shared.errors import (
-    ErrorCode,
-    OpenScoreError,
-)
+from app.domain.score.basics.provenance import FIRST_PAGE_NUMBER
+from app.domain.shared.errors import ErrorCode, OpenScoreError
 from app.domain.shared.validation import (
     InvalidDomainValueError,
     require_at_least,

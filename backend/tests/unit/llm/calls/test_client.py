@@ -2,13 +2,7 @@ from dataclasses import dataclass
 
 import pytest
 
-from app.llm.calls.client import (
-    ImageMediaType,
-    LlmImage,
-    LlmRequest,
-    LlmTokenUsage,
-    PromptVersion,
-)
+from app.llm.calls.client import ImageMediaType, LlmImage, LlmRequest, LlmTokenUsage, PromptVersion
 
 PAGE_IMAGE_BYTES = b"page image bytes"
 INSTRUCTIONS = "Read the page."

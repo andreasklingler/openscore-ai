@@ -5,27 +5,12 @@ from http import HTTPStatus
 import pytest
 from fastapi.testclient import TestClient
 
-from app.api.jobs import (
-    JobResponse,
-)
-from app.core.config import (
-    AppSettings,
-)
-from app.domain.jobs.job import (
-    Job,
-    JobState,
-    PageStatus,
-)
-from app.domain.shared.errors import (
-    ErrorCode,
-)
-from app.main import (
-    create_app,
-)
-from app.storage.repositories.page_repository import (
-    PageKey,
-    PageRepository,
-)
+from app.api.jobs import JobResponse
+from app.core.config import AppSettings
+from app.domain.jobs.job import Job, JobState, PageStatus
+from app.domain.shared.errors import ErrorCode
+from app.main import create_app
+from app.storage.repositories.page_repository import PageKey, PageRepository
 from tests.integration.api.stored_jobs import StoredJobs, read_error_code
 from tests.support.sample_scores import score_with_a_tie_into_a_rest
 

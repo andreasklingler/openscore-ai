@@ -2,43 +2,20 @@ from fractions import Fraction
 
 import pytest
 
-from app.domain.score.basics.duration import (
-    Duration,
-    NoteValue,
-)
-from app.domain.score.basics.element_id import (
-    element_id_from_text,
-)
-from app.domain.score.basics.score_position import (
-    ScorePosition,
-)
-from app.domain.score.basics.signatures import (
-    TimeSignature,
-)
-from app.domain.score.model.events import (
-    Event,
-    Note,
-    Rest,
-)
-from app.domain.score.model.measure import (
-    Measure,
-    Voice,
-)
-from app.domain.score.model.score import (
-    Part,
-)
+from app.domain.score.basics.duration import Duration, NoteValue
+from app.domain.score.basics.element_id import element_id_from_text
+from app.domain.score.basics.score_position import ScorePosition
+from app.domain.score.basics.signatures import TimeSignature
+from app.domain.score.model.events import Event, Note, Rest
+from app.domain.score.model.measure import Measure, Voice
+from app.domain.score.model.score import Part
 from app.domain.score.views.timed_events import (
     TimedEvent,
     TimedVoiceInMeasure,
     TimedVoiceLine,
     timed_events,
 )
-from tests.unit.domain.sample_elements import (
-    MIDDLE_C,
-    sample_note,
-    sample_provenance,
-    sample_rest,
-)
+from tests.unit.domain.sample_elements import MIDDLE_C, sample_note, sample_provenance, sample_rest
 
 THREE_FOUR = TimeSignature(beats=3, beat_unit=4)
 SIX_EIGHT = TimeSignature(beats=6, beat_unit=8)

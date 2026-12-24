@@ -6,13 +6,8 @@ A spanner names its two ends by element id, so it can cross bar lines, systems a
 from dataclasses import dataclass
 from enum import StrEnum
 
-from app.domain.score.basics.element_id import (
-    ElementId,
-    require_valid_element_id,
-)
-from app.domain.shared.validation import (
-    InvalidDomainValueError,
-)
+from app.domain.score.basics.element_id import ElementId, require_valid_element_id
+from app.domain.shared.validation import InvalidDomainValueError
 
 
 class SpannerKind(StrEnum):

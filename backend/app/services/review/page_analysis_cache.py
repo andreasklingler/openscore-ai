@@ -7,9 +7,7 @@ used page is dropped when the cache is full. Safe to use from several worker thr
 import threading
 from collections import OrderedDict
 
-from app.domain.jobs.content_hash import (
-    ContentHash,
-)
+from app.domain.jobs.content_hash import ContentHash
 from app.imaging.pixels.page_analysis import (
     AnalyzedPage,
     PackedAnalyzedPage,
@@ -17,9 +15,7 @@ from app.imaging.pixels.page_analysis import (
     packed_analyzed_page,
     unpacked_analyzed_page,
 )
-from app.storage.engine.file_store import (
-    FileStore,
-)
+from app.storage.engine.file_store import FileStore
 
 DEFAULT_CACHED_PAGE_COUNT = 64
 """Packed pages take well under a megabyte each at the default resolution."""

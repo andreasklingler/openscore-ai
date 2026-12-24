@@ -8,28 +8,13 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from enum import StrEnum
 
-from app.domain.review.model.issue_id import (
-    issue_id_for_element,
-)
-from app.domain.review.model.issues import (
-    IssueLevel,
-    ReviewIssue,
-)
-from app.domain.review.rule_checks.basics.check_context import (
-    CheckContext,
-)
-from app.domain.score.basics.score_position import (
-    ScorePosition,
-)
-from app.domain.score.marks.directions import (
-    RehearsalMark,
-)
-from app.domain.score.model.measure import (
-    Measure,
-)
-from app.domain.score.model.score import (
-    Part,
-)
+from app.domain.review.model.issue_id import issue_id_for_element
+from app.domain.review.model.issues import IssueLevel, ReviewIssue
+from app.domain.review.rule_checks.basics.check_context import CheckContext
+from app.domain.score.basics.score_position import ScorePosition
+from app.domain.score.marks.directions import RehearsalMark
+from app.domain.score.model.measure import Measure
+from app.domain.score.model.score import Part
 
 REHEARSAL_ORDER_CHECK_NAME = "rehearsal_order"
 

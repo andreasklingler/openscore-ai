@@ -5,53 +5,19 @@ from dataclasses import replace
 from fractions import Fraction
 from xml.etree import ElementTree
 
-from app.domain.comparison.score_comparison import (
-    compare_scores,
-    compared_score_from_score,
-)
-from app.domain.score.basics.duration import (
-    Duration,
-)
-from app.domain.score.basics.element_id import (
-    element_id_from_text,
-)
-from app.domain.score.basics.instrument import (
-    Instrument,
-)
-from app.domain.score.basics.pitch import (
-    Pitch,
-)
-from app.domain.score.basics.signatures import (
-    Clef,
-    KeySignature,
-    StaffClef,
-)
-from app.domain.score.model.events import (
-    Note,
-)
-from app.domain.score.model.measure import (
-    Measure,
-    Voice,
-)
-from app.domain.score.model.score import (
-    Part,
-    Score,
-)
-from app.evaluation.answers.answer_key import (
-    compared_score_from_answer_key,
-)
-from app.exporters.notation.music21_export import (
-    midi_from_score,
-    musicxml_from_score,
-)
-from app.exporters.sound.midi_settings import (
-    MidiSettings,
-)
-from tests.unit.exporters.music21_reader import (
-    ReadBackMeasure,
-    read_back_midi,
-    read_back_musicxml,
-)
+from app.domain.comparison.score_comparison import compare_scores, compared_score_from_score
+from app.domain.score.basics.duration import Duration
+from app.domain.score.basics.element_id import element_id_from_text
+from app.domain.score.basics.instrument import Instrument
+from app.domain.score.basics.pitch import Pitch
+from app.domain.score.basics.signatures import Clef, KeySignature, StaffClef
+from app.domain.score.model.events import Note
+from app.domain.score.model.measure import Measure, Voice
+from app.domain.score.model.score import Part, Score
+from app.evaluation.answers.answer_key import compared_score_from_answer_key
+from app.exporters.notation.music21_export import midi_from_score, musicxml_from_score
+from app.exporters.sound.midi_settings import MidiSettings
+from tests.unit.exporters.music21_reader import ReadBackMeasure, read_back_midi, read_back_musicxml
 from tests.unit.exporters.score_builders import (
     C4,
     D4,

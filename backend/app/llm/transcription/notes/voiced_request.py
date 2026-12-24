@@ -6,32 +6,13 @@ prompt v6 with schema 8, whose answer is several times smaller (`short_answer_sc
 See "Prompt" in docs/spec/modules/transcription.md.
 """
 
-from app.domain.sheet.layout import (
-    PageLayout,
-)
-from app.domain.sheet.reading_choice import (
-    ReadingChoice,
-)
-from app.llm.calls.client import (
-    ImageDetail,
-    ImageMediaType,
-    LlmImage,
-    LlmRequest,
-    PromptVersion,
-)
-from app.llm.calls.prompt_files import (
-    load_prompt_instructions,
-)
-from app.llm.transcription.notes.page_layout_hint import (
-    only_system_hint,
-    page_hint,
-)
-from app.llm.transcription.notes.page_request import (
-    PageTranscriptionRequest,
-)
-from app.llm.transcription.notes.settings import (
-    TranscriptionSettings,
-)
+from app.domain.sheet.layout import PageLayout
+from app.domain.sheet.reading_choice import ReadingChoice
+from app.llm.calls.client import ImageDetail, ImageMediaType, LlmImage, LlmRequest, PromptVersion
+from app.llm.calls.prompt_files import load_prompt_instructions
+from app.llm.transcription.notes.page_layout_hint import only_system_hint, page_hint
+from app.llm.transcription.notes.page_request import PageTranscriptionRequest
+from app.llm.transcription.notes.settings import TranscriptionSettings
 from app.llm.transcription.schemas.short_answer_schema import (
     SHORT_SCHEMA_NAME,
     SHORT_SCHEMA_VERSION,

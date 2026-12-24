@@ -1,34 +1,13 @@
 from dataclasses import replace
 
-from app.domain.review.model.edits import (
-    RemoveTie,
-)
-from app.domain.review.model.issues import (
-    IssueLevel,
-    ReviewIssue,
-    SuggestedFix,
-)
-from app.domain.review.rule_checks.pitch.tie_target import (
-    check_tie_target,
-)
-from app.domain.score.basics.element_id import (
-    ElementId,
-)
-from app.domain.score.basics.pitch import (
-    Pitch,
-    Step,
-)
-from app.domain.score.model.events import (
-    Event,
-    Note,
-)
-from app.domain.score.model.measure import (
-    Measure,
-    Voice,
-)
-from app.domain.score.model.score import (
-    Score,
-)
+from app.domain.review.model.edits import RemoveTie
+from app.domain.review.model.issues import IssueLevel, ReviewIssue, SuggestedFix
+from app.domain.review.rule_checks.pitch.tie_target import check_tie_target
+from app.domain.score.basics.element_id import ElementId
+from app.domain.score.basics.pitch import Pitch, Step
+from app.domain.score.model.events import Event, Note
+from app.domain.score.model.measure import Measure, Voice
+from app.domain.score.model.score import Score
 from tests.unit.domain.review.rule_checks.score_builders import (
     context_of,
     context_with_failed_pages,

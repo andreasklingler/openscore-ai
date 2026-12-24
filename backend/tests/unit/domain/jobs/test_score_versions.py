@@ -4,9 +4,7 @@ from uuid import uuid4
 
 import pytest
 
-from app.domain.jobs.job import (
-    JobId,
-)
+from app.domain.jobs.job import JobId
 from app.domain.jobs.score_versions import (
     FIRST_SCORE_VERSION,
     SavedScoreVersion,
@@ -15,12 +13,8 @@ from app.domain.jobs.score_versions import (
     ScoreVersionNotFoundError,
     next_score_version,
 )
-from app.domain.shared.errors import (
-    ErrorCode,
-)
-from app.domain.shared.validation import (
-    InvalidDomainValueError,
-)
+from app.domain.shared.errors import ErrorCode
+from app.domain.shared.validation import InvalidDomainValueError
 from tests.support.sample_scores import smallest_score
 
 

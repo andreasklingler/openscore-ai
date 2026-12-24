@@ -2,13 +2,8 @@ from datetime import UTC, datetime
 
 import pytest
 
-from app.llm.calls.call_provenance import (
-    LlmCallProvenance,
-)
-from app.llm.calls.client import (
-    LlmProvider,
-    PromptVersion,
-)
+from app.llm.calls.call_provenance import LlmCallProvenance
+from app.llm.calls.client import LlmProvider, PromptVersion
 
 
 def provenance_at(timestamp: datetime) -> LlmCallProvenance:

@@ -16,51 +16,22 @@ from app.domain.parts.part_assignment import (
     StaffAssignment,
     StaffPosition,
 )
-from app.domain.parts.part_identity import (
-    PartIdentity,
-)
-from app.domain.parts.part_labels import (
-    LabelSinger,
-)
-from app.domain.parts.staff_mapping import (
-    ScoreLine,
-    StaffMapping,
-)
-from app.domain.score.basics.element_id import (
-    ElementId,
-    element_id_from_text,
-)
-from app.domain.score.basics.instrument import (
-    GRAND_STAFF_INSTRUMENTS,
-    Instrument,
-)
-from app.domain.score.basics.signatures import (
-    FIRST_STAFF_NUMBER,
-)
+from app.domain.parts.part_identity import PartIdentity
+from app.domain.parts.part_labels import LabelSinger
+from app.domain.parts.staff_mapping import ScoreLine, StaffMapping
+from app.domain.score.basics.element_id import ElementId, element_id_from_text
+from app.domain.score.basics.instrument import GRAND_STAFF_INSTRUMENTS, Instrument
+from app.domain.score.basics.signatures import FIRST_STAFF_NUMBER
 from app.domain.score.instruments.instrument_names import (
     instrument_from_label,
     instrument_key_from_label,
 )
-from app.domain.score.instruments.instrument_transposition import (
-    transposition_of_instrument,
-)
-from app.domain.score.instruments.transposition import (
-    Transposition,
-)
-from app.domain.score.instruments.voice_type import (
-    VoiceLineType,
-)
-from app.domain.score.model.measure import (
-    FIRST_VOICE_NUMBER,
-)
-from app.domain.sheet.layout import (
-    BraceGroup,
-)
-from app.domain.sheet.staff_layout_choice import (
-    StaffChoice,
-    StaffLayoutChoice,
-    StaffSharing,
-)
+from app.domain.score.instruments.instrument_transposition import transposition_of_instrument
+from app.domain.score.instruments.transposition import Transposition
+from app.domain.score.instruments.voice_type import VoiceLineType
+from app.domain.score.model.measure import FIRST_VOICE_NUMBER
+from app.domain.sheet.layout import BraceGroup
+from app.domain.sheet.staff_layout_choice import StaffChoice, StaffLayoutChoice, StaffSharing
 
 SINGERS_ON_A_SHARED_STAFF = 2
 VOICES_READ_PER_STAFF = 2

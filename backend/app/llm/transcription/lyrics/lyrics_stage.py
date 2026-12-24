@@ -2,12 +2,8 @@
 
 from dataclasses import dataclass
 
-from app.llm.calls.call_provenance import (
-    LlmCallProvenance,
-)
-from app.llm.calls.client import (
-    LlmClient,
-)
+from app.llm.calls.call_provenance import LlmCallProvenance
+from app.llm.calls.client import LlmClient
 from app.llm.calls.stage_call import (
     RetryLimits,
     StageCall,
@@ -15,16 +11,9 @@ from app.llm.calls.stage_call import (
     run_stage_call,
     validated_output_from_text,
 )
-from app.llm.transcription.lyrics.lyrics_output_schema import (
-    LyricsPageOutput,
-)
-from app.llm.transcription.lyrics.lyrics_request import (
-    SungPage,
-    lyrics_llm_request_for_page,
-)
-from app.llm.transcription.notes.page_request import (
-    PageTranscriptionRequest,
-)
+from app.llm.transcription.lyrics.lyrics_output_schema import LyricsPageOutput
+from app.llm.transcription.lyrics.lyrics_request import SungPage, lyrics_llm_request_for_page
+from app.llm.transcription.notes.page_request import PageTranscriptionRequest
 
 LYRICS_STAGE_NAME = "lyrics"
 

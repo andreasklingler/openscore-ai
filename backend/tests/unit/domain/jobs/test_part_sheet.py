@@ -3,17 +3,9 @@ from uuid import UUID
 
 import pytest
 
-from app.domain.jobs.job import (
-    JobFailureReason,
-    JobId,
-)
-from app.domain.jobs.part_sheet import (
-    PartSheet,
-    PartSheetState,
-)
-from app.domain.shared.validation import (
-    InvalidDomainValueError,
-)
+from app.domain.jobs.job import JobFailureReason, JobId
+from app.domain.jobs.part_sheet import PartSheet, PartSheetState
+from app.domain.shared.validation import InvalidDomainValueError
 
 UPLOADED_AT = datetime(2026, 12, 23, 1, 0, tzinfo=UTC)
 

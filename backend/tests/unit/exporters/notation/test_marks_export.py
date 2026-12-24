@@ -7,26 +7,12 @@ from xml.etree import ElementTree
 
 from music21.midi import MidiFile
 
-from app.domain.comparison.mark_comparison import (
-    MarkCategory,
-    count_marks,
-)
-from app.domain.comparison.score_comparison import (
-    compared_score_from_score,
-)
-from app.domain.score.basics.element_id import (
-    element_id_from_text,
-)
-from app.domain.score.basics.pitch import (
-    Pitch,
-    Step,
-)
-from app.domain.score.basics.signatures import (
-    Clef,
-)
-from app.domain.score.marks.articulation import (
-    Articulation,
-)
+from app.domain.comparison.mark_comparison import MarkCategory, count_marks
+from app.domain.comparison.score_comparison import compared_score_from_score
+from app.domain.score.basics.element_id import element_id_from_text
+from app.domain.score.basics.pitch import Pitch, Step
+from app.domain.score.basics.signatures import Clef
+from app.domain.score.marks.articulation import Articulation
 from app.domain.score.marks.directions import (
     ClefChange,
     DirectionPlace,
@@ -35,34 +21,18 @@ from app.domain.score.marks.directions import (
     RehearsalMark,
     WordsMark,
 )
-from app.domain.score.marks.spanners import (
-    Spanner,
-    SpannerKind,
-)
-from app.domain.score.model.events import (
-    Chord,
-    Note,
-)
-from app.domain.score.model.score import (
-    Score,
-)
-from app.evaluation.answers.answer_key import (
-    compared_score_from_answer_key,
-)
+from app.domain.score.marks.spanners import Spanner, SpannerKind
+from app.domain.score.model.events import Chord, Note
+from app.domain.score.model.score import Score
+from app.evaluation.answers.answer_key import compared_score_from_answer_key
 from app.exporters.notation.music21_export import (
     midi_from_score,
     musicxml_for_engraving_from_score,
     musicxml_from_score,
 )
-from app.exporters.pdf.pdf_export import (
-    pdf_from_musicxml,
-)
-from app.exporters.sound.midi_settings import (
-    MidiSettings,
-)
-from app.exporters.sound.sounding_notes import (
-    sounding_voice_lines,
-)
+from app.exporters.pdf.pdf_export import pdf_from_musicxml
+from app.exporters.sound.midi_settings import MidiSettings
+from app.exporters.sound.sounding_notes import sounding_voice_lines
 from tests.support.sample_scores import score_with_a_short_middle_measure
 
 

@@ -5,17 +5,9 @@ from app.domain.review.corrections.case_limit import (
     CaseLimit,
     issues_within_case_limit,
 )
-from app.domain.review.model.issue_id import (
-    issue_id_for_element,
-    issue_id_for_page,
-)
-from app.domain.review.model.issues import (
-    IssueLevel,
-    ReviewIssue,
-)
-from app.domain.score.basics.element_id import (
-    element_id_from_text,
-)
+from app.domain.review.model.issue_id import issue_id_for_element, issue_id_for_page
+from app.domain.review.model.issues import IssueLevel, ReviewIssue
+from app.domain.score.basics.element_id import element_id_from_text
 
 
 def _issue(check_name: str, *, bar: int = 1) -> ReviewIssue:

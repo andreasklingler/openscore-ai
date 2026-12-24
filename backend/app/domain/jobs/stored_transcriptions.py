@@ -9,9 +9,7 @@ transcription stage turns a record into its own `StoredTranscription` and back.
 from dataclasses import dataclass, field
 from datetime import datetime
 
-from app.domain.jobs.content_hash import (
-    ContentHash,
-)
+from app.domain.jobs.content_hash import ContentHash
 from app.domain.shared.validation import (
     InvalidDomainValueError,
     require_at_least,

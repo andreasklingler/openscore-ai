@@ -30,13 +30,8 @@ from app.domain.jobs.job import (
     PageFailureReason,
     PageStatus,
 )
-from app.domain.jobs.part_sheet import (
-    PartSheetCheckState,
-    PartSheetState,
-)
-from app.domain.review.model.decisions import (
-    DecisionKind,
-)
+from app.domain.jobs.part_sheet import PartSheetCheckState, PartSheetState
+from app.domain.review.model.decisions import DecisionKind
 
 SHA256_HEX_LENGTH = 64
 PROVIDER_NAME_MAX_LENGTH = 50

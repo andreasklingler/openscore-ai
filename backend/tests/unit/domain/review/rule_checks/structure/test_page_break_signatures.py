@@ -1,30 +1,14 @@
 from dataclasses import replace
 
-from app.domain.review.model.edits import (
-    SetPrintedClef,
-    SetPrintedKeySignature,
-)
-from app.domain.review.model.issues import (
-    IssueLevel,
-    SuggestedFix,
-)
+from app.domain.review.model.edits import SetPrintedClef, SetPrintedKeySignature
+from app.domain.review.model.issues import IssueLevel, SuggestedFix
 from app.domain.review.rule_checks.structure.page_break_signatures import (
     check_page_break_signatures,
     clef_finding_key,
 )
-from app.domain.score.basics.element_id import (
-    ElementId,
-)
-from app.domain.score.basics.signatures import (
-    Clef,
-    KeySignature,
-    StaffClef,
-    TimeSignature,
-)
-from app.domain.score.model.measure import (
-    Measure,
-    Voice,
-)
+from app.domain.score.basics.element_id import ElementId
+from app.domain.score.basics.signatures import Clef, KeySignature, StaffClef, TimeSignature
+from app.domain.score.model.measure import Measure, Voice
 from tests.unit.domain.review.rule_checks.score_builders import (
     TREBLE_ON_STAFF_1,
     context_of,

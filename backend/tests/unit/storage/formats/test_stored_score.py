@@ -5,36 +5,15 @@ from typing import get_args
 import pytest
 from pydantic import ValidationError
 
-from app.domain.score.basics.duration import (
-    Duration,
-    NoteValue,
-    TupletRatio,
-)
-from app.domain.score.basics.element_id import (
-    ElementId,
-)
-from app.domain.score.basics.provenance import (
-    ProvenanceOrigin,
-)
-from app.domain.score.marks.closing_bar_line import (
-    ClosingBarLine,
-)
-from app.domain.score.marks.jumps import (
-    JumpInstruction,
-    JumpMarks,
-)
-from app.domain.score.marks.repeats import (
-    RepeatMarks,
-)
-from app.domain.score.model.events import (
-    Rest,
-)
-from app.domain.score.model.measure import (
-    Voice,
-)
-from app.domain.shared.validation import (
-    InvalidDomainValueError,
-)
+from app.domain.score.basics.duration import Duration, NoteValue, TupletRatio
+from app.domain.score.basics.element_id import ElementId
+from app.domain.score.basics.provenance import ProvenanceOrigin
+from app.domain.score.marks.closing_bar_line import ClosingBarLine
+from app.domain.score.marks.jumps import JumpInstruction, JumpMarks
+from app.domain.score.marks.repeats import RepeatMarks
+from app.domain.score.model.events import Rest
+from app.domain.score.model.measure import Voice
+from app.domain.shared.validation import InvalidDomainValueError
 from app.storage.formats.stored_score import (
     CURRENT_SCORE_FORMAT_VERSION,
     READABLE_SCORE_FORMAT_VERSIONS,

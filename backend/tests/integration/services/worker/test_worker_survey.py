@@ -9,77 +9,26 @@ import pytest
 from PIL import Image
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.core.config import (
-    AppSettings,
-)
-from app.domain.jobs.job import (
-    Job,
-    JobState,
-    PageStatus,
-)
-from app.domain.review.rule_checks.basics.settings import (
-    RuleCheckSettings,
-)
-from app.domain.score.instruments.voice_type import (
-    VoiceType,
-)
-from app.domain.sheet.layout import (
-    PageLayout,
-)
-from app.domain.sheet.pages import (
-    PageMetadata,
-)
-from app.domain.sheet.reading_choice import (
-    PerformerChoice,
-    ReadingChoice,
-    ReadingStaffChoice,
-)
-from app.llm.calls.client import (
-    LlmResponse,
-    LlmTokenUsage,
-)
-from app.llm.calls.errors import (
-    LlmRefusalError,
-)
-from app.services.reading.sheet_transcription import (
-    SheetPage,
-)
-from app.services.review.review_service import (
-    ReviewCheckSettings,
-    ReviewService,
-)
-from app.services.survey.sheet_survey_step import (
-    page_to_survey,
-)
-from app.services.worker.worker import (
-    JobWorker,
-    WorkerDependencies,
-)
-from app.storage.engine.database import (
-    create_database_engine,
-    create_session_factory,
-)
-from app.storage.engine.file_store import (
-    FileStore,
-)
-from app.storage.repositories.ai_usage_repository import (
-    AiUsageRepository,
-)
-from app.storage.repositories.job_repository import (
-    JobRepository,
-    NewJob,
-)
-from app.storage.repositories.page_repository import (
-    PageKey,
-    PageRepository,
-    page_key_of,
-)
-from app.storage.repositories.reading_choice_repository import (
-    ReadingChoiceRepository,
-)
-from app.storage.repositories.score_version_repository import (
-    ScoreVersionRepository,
-)
+from app.core.config import AppSettings
+from app.domain.jobs.job import Job, JobState, PageStatus
+from app.domain.review.rule_checks.basics.settings import RuleCheckSettings
+from app.domain.score.instruments.voice_type import VoiceType
+from app.domain.sheet.layout import PageLayout
+from app.domain.sheet.pages import PageMetadata
+from app.domain.sheet.reading_choice import PerformerChoice, ReadingChoice, ReadingStaffChoice
+from app.llm.calls.client import LlmResponse, LlmTokenUsage
+from app.llm.calls.errors import LlmRefusalError
+from app.services.reading.sheet_transcription import SheetPage
+from app.services.review.review_service import ReviewCheckSettings, ReviewService
+from app.services.survey.sheet_survey_step import page_to_survey
+from app.services.worker.worker import JobWorker, WorkerDependencies
+from app.storage.engine.database import create_database_engine, create_session_factory
+from app.storage.engine.file_store import FileStore
+from app.storage.repositories.ai_usage_repository import AiUsageRepository
+from app.storage.repositories.job_repository import JobRepository, NewJob
+from app.storage.repositories.page_repository import PageKey, PageRepository, page_key_of
+from app.storage.repositories.reading_choice_repository import ReadingChoiceRepository
+from app.storage.repositories.score_version_repository import ScoreVersionRepository
 from tests.support.sample_pdfs import (
     blank_page,
     page_with_ink_box,

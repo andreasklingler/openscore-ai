@@ -9,18 +9,9 @@ from dataclasses import dataclass
 import numpy as np
 from numpy.typing import NDArray
 
-from app.imaging.pixels.page_pixels import (
-    InkMask,
-)
-from app.imaging.pixels.staff_geometry import (
-    ColumnRange,
-    PlacedStaff,
-    line_gap,
-    line_rows_at,
-)
-from app.imaging.pixels.staff_lines import (
-    LINES_PER_STAFF,
-)
+from app.imaging.pixels.page_pixels import InkMask
+from app.imaging.pixels.staff_geometry import ColumnRange, PlacedStaff, line_gap, line_rows_at
+from app.imaging.pixels.staff_lines import LINES_PER_STAFF
 
 HEAD_LINE_SPARE_ROWS = 1
 """Rows beyond half a line's thickness skipped as the line when looking for a note head. Few, so

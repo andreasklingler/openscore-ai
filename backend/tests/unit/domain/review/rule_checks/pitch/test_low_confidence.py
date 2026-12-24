@@ -1,44 +1,17 @@
 from dataclasses import replace
 from fractions import Fraction
 
-from app.domain.review.model.edits import (
-    ReplaceEvent,
-)
-from app.domain.review.model.issues import (
-    IssueLevel,
-    SuggestedFix,
-)
-from app.domain.review.rule_checks.pitch.low_confidence import (
-    check_low_confidence,
-)
-from app.domain.score.basics.duration import (
-    Duration,
-    NoteValue,
-)
-from app.domain.score.basics.element_id import (
-    ElementId,
-)
-from app.domain.score.basics.pitch import (
-    Pitch,
-    Step,
-)
-from app.domain.score.basics.provenance import (
-    AlternativeReading,
-    NoteReading,
-    RestReading,
-)
-from app.domain.score.basics.score_position import (
-    ScorePosition,
-)
-from app.domain.score.model.events import (
-    Note,
-)
-from app.domain.score.model.measure import (
-    Measure,
-)
-from app.domain.score.model.score import (
-    Score,
-)
+from app.domain.review.model.edits import ReplaceEvent
+from app.domain.review.model.issues import IssueLevel, SuggestedFix
+from app.domain.review.rule_checks.pitch.low_confidence import check_low_confidence
+from app.domain.score.basics.duration import Duration, NoteValue
+from app.domain.score.basics.element_id import ElementId
+from app.domain.score.basics.pitch import Pitch, Step
+from app.domain.score.basics.provenance import AlternativeReading, NoteReading, RestReading
+from app.domain.score.basics.score_position import ScorePosition
+from app.domain.score.model.events import Note
+from app.domain.score.model.measure import Measure
+from app.domain.score.model.score import Score
 from tests.unit.domain.review.rule_checks.score_builders import (
     context_of,
     full_measure,

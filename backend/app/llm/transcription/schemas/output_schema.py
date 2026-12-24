@@ -16,18 +16,9 @@ from typing import Annotated, Literal, Self
 
 from pydantic import Field, model_validator
 
-from app.domain.score.basics.duration import (
-    ALLOWED_DOTS,
-    NoteValue,
-)
-from app.domain.score.basics.signatures import (
-    ALLOWED_FIFTHS,
-    MINIMUM_BEATS,
-    Clef,
-)
-from app.llm.calls.output_model import (
-    OutputModel,
-)
+from app.domain.score.basics.duration import ALLOWED_DOTS, NoteValue
+from app.domain.score.basics.signatures import ALLOWED_FIFTHS, MINIMUM_BEATS, Clef
+from app.llm.calls.output_model import OutputModel
 
 PITCH_TEXT_PATTERN = re.compile(r"^([A-G])(##|#|bb|b)?([0-9])$")
 """A sounding pitch like `F#4` or `Bb3`: letter, optional accidental, octave 0 to 9.

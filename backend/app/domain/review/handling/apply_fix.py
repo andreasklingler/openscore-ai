@@ -23,40 +23,14 @@ from app.domain.review.model.edits import (
     SetPrintedClef,
     SetPrintedKeySignature,
 )
-from app.domain.review.model.issues import (
-    SuggestedFix,
-)
-from app.domain.score.basics.element_id import (
-    ElementId,
-)
-from app.domain.score.basics.provenance import (
-    EventReading,
-    NoteReading,
-    Provenance,
-    RestReading,
-)
-from app.domain.score.basics.signatures import (
-    StaffClef,
-)
-from app.domain.score.marks.articulation import (
-    Articulation,
-)
-from app.domain.score.model.events import (
-    Chord,
-    Event,
-    Note,
-    Rest,
-    notes_and_rests_of_event,
-)
-from app.domain.score.model.measure import (
-    Measure,
-    Voice,
-)
-from app.domain.score.model.score import (
-    Part,
-    Score,
-    part_with_measures,
-)
+from app.domain.review.model.issues import SuggestedFix
+from app.domain.score.basics.element_id import ElementId
+from app.domain.score.basics.provenance import EventReading, NoteReading, Provenance, RestReading
+from app.domain.score.basics.signatures import StaffClef
+from app.domain.score.marks.articulation import Articulation
+from app.domain.score.model.events import Chord, Event, Note, Rest, notes_and_rests_of_event
+from app.domain.score.model.measure import Measure, Voice
+from app.domain.score.model.score import Part, Score, part_with_measures
 
 CONFIRMED_CONFIDENCE = 1.0
 """The confidence of an event the user confirmed by accepting a fix."""

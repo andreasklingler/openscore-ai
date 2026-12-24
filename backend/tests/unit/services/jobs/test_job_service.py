@@ -1,10 +1,5 @@
-from app.domain.jobs.job import (
-    UPLOAD_FILE_NAME_MAX_LENGTH,
-)
-from app.services.jobs.job_service import (
-    FALLBACK_UPLOAD_FILE_NAME,
-    display_file_name,
-)
+from app.domain.jobs.job import UPLOAD_FILE_NAME_MAX_LENGTH
+from app.services.jobs.job_service import FALLBACK_UPLOAD_FILE_NAME, display_file_name
 
 
 def test_display_file_name_keeps_a_plain_name() -> None:

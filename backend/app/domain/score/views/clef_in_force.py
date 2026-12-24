@@ -3,15 +3,9 @@
 from dataclasses import dataclass
 from fractions import Fraction
 
-from app.domain.score.basics.signatures import (
-    Clef,
-)
-from app.domain.score.marks.directions import (
-    ClefChange,
-)
-from app.domain.score.model.measure import (
-    Measure,
-)
+from app.domain.score.basics.signatures import Clef
+from app.domain.score.marks.directions import ClefChange
+from app.domain.score.model.measure import Measure
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

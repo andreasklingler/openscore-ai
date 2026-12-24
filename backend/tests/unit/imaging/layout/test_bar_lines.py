@@ -1,18 +1,9 @@
 import pytest
 
-from app.domain.sheet.layout import (
-    PageLayout,
-    StaffLayout,
-)
-from app.imaging.layout.page_layout import (
-    page_layout_from_staves,
-)
-from app.imaging.pixels.page_pixels import (
-    GrayPixels,
-)
-from app.imaging.pixels.staff_lines import (
-    find_staves,
-)
+from app.domain.sheet.layout import PageLayout, StaffLayout
+from app.imaging.layout.page_layout import page_layout_from_staves
+from app.imaging.pixels.page_pixels import GrayPixels
+from app.imaging.pixels.staff_lines import find_staves
 from tests.unit.imaging.synthetic_pages import (
     BAR_LINE_THICKNESS,
     HEAD_HALF_WIDTH,

@@ -1,13 +1,6 @@
-from app.domain.review.model.decisions import (
-    DecisionKind,
-    ReviewDecision,
-)
-from app.domain.review.model.issue_id import (
-    issue_id_for_element,
-)
-from app.domain.score.basics.element_id import (
-    ElementId,
-)
+from app.domain.review.model.decisions import DecisionKind, ReviewDecision
+from app.domain.review.model.issue_id import issue_id_for_element
+from app.domain.score.basics.element_id import ElementId
 
 
 def test_decision_kinds_serialise_as_lowercase_words() -> None:

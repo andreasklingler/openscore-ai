@@ -3,10 +3,7 @@ from fractions import Fraction
 
 import pytest
 
-from app.domain.comparison.flags import (
-    FlagCounts,
-    FlagSource,
-)
+from app.domain.comparison.flags import FlagCounts, FlagSource
 from app.domain.comparison.score_comparison import (
     ComparedEvent,
     ComparedEventKind,
@@ -21,37 +18,14 @@ from app.domain.comparison.score_comparison import (
     compared_score_from_score,
     sum_event_counts,
 )
-from app.domain.score.basics.duration import (
-    Duration,
-    NoteValue,
-)
-from app.domain.score.basics.element_id import (
-    element_id_from_text,
-)
-from app.domain.score.basics.pitch import (
-    Pitch,
-    Step,
-)
-from app.domain.score.basics.signatures import (
-    TimeSignature,
-)
-from app.domain.score.model.measure import (
-    Measure,
-    Voice,
-)
-from app.domain.score.model.score import (
-    Part,
-    Score,
-)
-from app.domain.shared.validation import (
-    InvalidDomainValueError,
-)
-from tests.unit.domain.sample_elements import (
-    MIDDLE_C,
-    sample_measure,
-    sample_note,
-    sample_rest,
-)
+from app.domain.score.basics.duration import Duration, NoteValue
+from app.domain.score.basics.element_id import element_id_from_text
+from app.domain.score.basics.pitch import Pitch, Step
+from app.domain.score.basics.signatures import TimeSignature
+from app.domain.score.model.measure import Measure, Voice
+from app.domain.score.model.score import Part, Score
+from app.domain.shared.validation import InvalidDomainValueError
+from tests.unit.domain.sample_elements import MIDDLE_C, sample_measure, sample_note, sample_rest
 
 QUARTER_LENGTH = Fraction(1, 4)
 HALF_LENGTH = Fraction(1, 2)

@@ -17,9 +17,7 @@ from dataclasses import dataclass
 import numpy as np
 from numpy.typing import NDArray
 
-from app.imaging.pixels.page_pixels import (
-    InkMask,
-)
+from app.imaging.pixels.page_pixels import InkMask
 from app.imaging.pixels.staff_geometry import (
     ColumnRange,
     PlacedStaff,
@@ -33,9 +31,7 @@ from app.imaging.pixels.staff_ink import (
     has_note_head_on_stroke,
     staff_ink_of,
 )
-from app.imaging.pixels.staff_lines import (
-    LINES_PER_STAFF,
-)
+from app.imaging.pixels.staff_lines import LINES_PER_STAFF
 
 STAFF_INK_SHARE = 0.9
 """A column is part of a bar line where at least this share of the staff's height is ink."""

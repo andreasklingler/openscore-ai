@@ -1,38 +1,15 @@
 from uuid import UUID
 
-from app.domain.jobs.job import (
-    JobId,
-)
-from app.domain.jobs.score_versions import (
-    ScoreVersion,
-    next_score_version,
-)
-from app.domain.review.handling.apply_fix import (
-    apply_score_edit,
-)
-from app.domain.review.handling.replay import (
-    replay_accepted_decisions,
-)
-from app.domain.review.model.decisions import (
-    DecisionKind,
-)
-from app.domain.review.model.edits import (
-    RemoveTie,
-    ScoreEdit,
-    SetPrintedKeySignature,
-)
-from app.domain.review.model.issue_id import (
-    IssueId,
-)
-from app.domain.review.model.recorded_decisions import (
-    RecordedDecision,
-)
-from app.domain.score.basics.element_id import (
-    ElementId,
-)
-from app.domain.score.basics.signatures import (
-    KeySignature,
-)
+from app.domain.jobs.job import JobId
+from app.domain.jobs.score_versions import ScoreVersion, next_score_version
+from app.domain.review.handling.apply_fix import apply_score_edit
+from app.domain.review.handling.replay import replay_accepted_decisions
+from app.domain.review.model.decisions import DecisionKind
+from app.domain.review.model.edits import RemoveTie, ScoreEdit, SetPrintedKeySignature
+from app.domain.review.model.issue_id import IssueId
+from app.domain.review.model.recorded_decisions import RecordedDecision
+from app.domain.score.basics.element_id import ElementId
+from app.domain.score.basics.signatures import KeySignature
 from tests.support.sample_scores import score_with_a_tie_into_a_rest
 
 JOB_ID = JobId(UUID("00000000-0000-4000-8000-000000000001"))

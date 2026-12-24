@@ -15,13 +15,8 @@ from typing import assert_never
 import anyio.to_thread
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.core.config import (
-    AppSettings,
-)
-from app.domain.jobs.content_hash import (
-    ContentHash,
-    content_hash_of_bytes,
-)
+from app.core.config import AppSettings
+from app.domain.jobs.content_hash import ContentHash, content_hash_of_bytes
 from app.domain.jobs.job import (
     Job,
     JobId,
@@ -30,9 +25,7 @@ from app.domain.jobs.job import (
     page_numbers_missing_from_score,
     require_job_state_in,
 )
-from app.domain.jobs.part_sheet import (
-    PartSheetKey,
-)
+from app.domain.jobs.part_sheet import PartSheetKey
 from app.domain.jobs.score_versions import (
     FIRST_SCORE_VERSION,
     SavedScoreVersion,
@@ -45,129 +38,49 @@ from app.domain.part_sheets.review_layer import (
     PartSheetComparisonLayer,
     differences_to_judge,
 )
-from app.domain.parts.part_assignment import (
-    PartAssignment,
-    StaffPosition,
-    SurveyNotice,
-)
-from app.domain.review.ai_solving.applying import (
-    resolved_issues,
-)
-from app.domain.review.ai_solving.resolutions import (
-    Resolution,
-)
-from app.domain.review.corrections.automatic_corrections import (
-    apply_automatic_corrections,
-)
-from app.domain.review.corrections.case_limit import (
-    CaseLimit,
-    issues_within_case_limit,
-)
-from app.domain.review.corrections.confirmed_doubts import (
-    without_confirmed_doubts,
-)
+from app.domain.parts.part_assignment import PartAssignment, StaffPosition, SurveyNotice
+from app.domain.review.ai_solving.applying import resolved_issues
+from app.domain.review.ai_solving.resolutions import Resolution
+from app.domain.review.corrections.automatic_corrections import apply_automatic_corrections
+from app.domain.review.corrections.case_limit import CaseLimit, issues_within_case_limit
+from app.domain.review.corrections.confirmed_doubts import without_confirmed_doubts
 from app.domain.review.corrections.page_issues import (
     guessed_part_issues,
     survey_issues,
     transcription_failed_issues,
 )
-from app.domain.review.corrections.pre_correction import (
-    unconfirmed_corrected_element_ids,
-)
-from app.domain.review.handling.apply_fix import (
-    StaleEditError,
-    apply_suggested_fix,
-)
+from app.domain.review.corrections.pre_correction import unconfirmed_corrected_element_ids
+from app.domain.review.handling.apply_fix import StaleEditError, apply_suggested_fix
 from app.domain.review.handling.deciding import (
     open_issue_with_id,
     require_not_a_page_issue,
     suggested_fix_to_accept,
 )
-from app.domain.review.model.decisions import (
-    DecisionKind,
-    ReviewDecision,
-)
-from app.domain.review.model.issue_order import (
-    open_issues_in_review_order,
-)
-from app.domain.review.model.issues import (
-    ReviewIssue,
-)
-from app.domain.review.model.recorded_decisions import (
-    RecordedDecision,
-    decided_issue_ids,
-)
-from app.domain.review.rule_checks.basics.settings import (
-    RuleCheckSettings,
-)
-from app.domain.review.rule_checks.layer.rule_check_layer import (
-    RuleCheckLayer,
-)
-from app.domain.score.basics.element_id import (
-    ElementId,
-)
-from app.domain.score.model.score import (
-    Score,
-)
-from app.domain.sheet.layout import (
-    PageLayout,
-)
-from app.imaging.notes.note_head_check import (
-    NoteHeadCheckSettings,
-    NoteHeadPositionLayer,
-)
-from app.imaging.pixels.page_analysis import (
-    AnalyzedPage,
-)
-from app.imaging.pixels.page_pixels import (
-    UnreadablePageImageError,
-)
-from app.services.common.confirmed_part_sheets import (
-    load_confirmed_part_sheets,
-)
-from app.services.common.musicxml_cache import (
-    MusicXmlCache,
-    MusicXmlInputs,
-    accepted_decisions_of,
-)
-from app.services.jobs.job_service import (
-    JobWithPages,
-)
-from app.services.review.page_analysis_cache import (
-    PageAnalysisCache,
-)
-from app.services.review.review_check_cache import (
-    CheckInputs,
-    CheckResult,
-    ReviewCheckCache,
-)
-from app.storage.engine.file_store import (
-    FileStore,
-    StoredFileMissingError,
-)
-from app.storage.repositories.ai_resolution_repository import (
-    AiResolutionRepository,
-)
-from app.storage.repositories.ai_usage_repository import (
-    AiUsageRepository,
-)
-from app.storage.repositories.job_repository import (
-    JobRepository,
-)
-from app.storage.repositories.page_repository import (
-    PageKey,
-    PageRepository,
-    page_key_of,
-)
-from app.storage.repositories.part_sheet_repository import (
-    PartSheetRepository,
-)
-from app.storage.repositories.review_decision_repository import (
-    ReviewDecisionRepository,
-)
-from app.storage.repositories.score_version_repository import (
-    ScoreVersionRepository,
-)
+from app.domain.review.model.decisions import DecisionKind, ReviewDecision
+from app.domain.review.model.issue_order import open_issues_in_review_order
+from app.domain.review.model.issues import ReviewIssue
+from app.domain.review.model.recorded_decisions import RecordedDecision, decided_issue_ids
+from app.domain.review.rule_checks.basics.settings import RuleCheckSettings
+from app.domain.review.rule_checks.layer.rule_check_layer import RuleCheckLayer
+from app.domain.score.basics.element_id import ElementId
+from app.domain.score.model.score import Score
+from app.domain.sheet.layout import PageLayout
+from app.imaging.notes.note_head_check import NoteHeadCheckSettings, NoteHeadPositionLayer
+from app.imaging.pixels.page_analysis import AnalyzedPage
+from app.imaging.pixels.page_pixels import UnreadablePageImageError
+from app.services.common.confirmed_part_sheets import load_confirmed_part_sheets
+from app.services.common.musicxml_cache import MusicXmlCache, MusicXmlInputs, accepted_decisions_of
+from app.services.jobs.job_service import JobWithPages
+from app.services.review.page_analysis_cache import PageAnalysisCache
+from app.services.review.review_check_cache import CheckInputs, CheckResult, ReviewCheckCache
+from app.storage.engine.file_store import FileStore, StoredFileMissingError
+from app.storage.repositories.ai_resolution_repository import AiResolutionRepository
+from app.storage.repositories.ai_usage_repository import AiUsageRepository
+from app.storage.repositories.job_repository import JobRepository
+from app.storage.repositories.page_repository import PageKey, PageRepository, page_key_of
+from app.storage.repositories.part_sheet_repository import PartSheetRepository
+from app.storage.repositories.review_decision_repository import ReviewDecisionRepository
+from app.storage.repositories.score_version_repository import ScoreVersionRepository
 
 logger = logging.getLogger(__name__)
 

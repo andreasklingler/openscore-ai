@@ -15,16 +15,9 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import assert_never
 
-from app.domain.score.basics.duration import (
-    Duration,
-)
-from app.domain.score.basics.element_id import (
-    ElementId,
-)
-from app.domain.score.basics.pitch import (
-    Pitch,
-    Step,
-)
+from app.domain.score.basics.duration import Duration
+from app.domain.score.basics.element_id import ElementId
+from app.domain.score.basics.pitch import Pitch, Step
 from app.domain.score.basics.provenance import (
     AlternativeReading,
     BoundingBox,
@@ -38,17 +31,9 @@ from app.domain.score.basics.signatures import (
     StaffClef,
     TimeSignature,
 )
-from app.domain.score.model.events import (
-    Event,
-    Note,
-    Rest,
-)
-from app.domain.score.model.measure import (
-    Voice,
-)
-from app.domain.sheet.pages import (
-    PageMeasure,
-)
+from app.domain.score.model.events import Event, Note, Rest
+from app.domain.score.model.measure import Voice
+from app.domain.sheet.pages import PageMeasure
 from app.llm.transcription.schemas.output_schema import (
     PITCH_TEXT_PATTERN,
     AlternativeOutput,
@@ -60,9 +45,7 @@ from app.llm.transcription.schemas.output_schema import (
     RestAlternativeOutput,
     RestOutput,
 )
-from app.llm.transcription.schemas.voiced_output_schema import (
-    ChordNoteOutput,
-)
+from app.llm.transcription.schemas.voiced_output_schema import ChordNoteOutput
 
 FIRST_NUMBER_ON_PAGE = 1
 """Measures on a page and events in a measure are counted from 1 in element ids."""

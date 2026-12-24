@@ -1,12 +1,7 @@
 from dataclasses import replace
 
-from app.domain.score.model.measure import (
-    Voice,
-)
-from app.exporters.sound.midi_tracks import (
-    channel_of_track,
-    midi_tracks_of_part,
-)
+from app.domain.score.model.measure import Voice
+from app.exporters.sound.midi_tracks import channel_of_track, midi_tracks_of_part
 from tests.unit.exporters.score_builders import C4, G4, measure_of, note_of, score_of
 
 

@@ -12,31 +12,13 @@ from app.domain.review.model.edits import (
     SetPrintedClef,
     SetPrintedKeySignature,
 )
-from app.domain.score.basics.duration import (
-    Duration,
-    NoteValue,
-)
-from app.domain.score.basics.element_id import (
-    ElementId,
-)
-from app.domain.score.basics.pitch import (
-    Pitch,
-    Step,
-)
-from app.domain.score.basics.provenance import (
-    NoteReading,
-    RestReading,
-)
-from app.domain.score.basics.signatures import (
-    Clef,
-    KeySignature,
-)
-from app.domain.shared.validation import (
-    InvalidDomainValueError,
-)
-from app.storage.formats.stored_score import (
-    UnsupportedScoreFormatError,
-)
+from app.domain.score.basics.duration import Duration, NoteValue
+from app.domain.score.basics.element_id import ElementId
+from app.domain.score.basics.pitch import Pitch, Step
+from app.domain.score.basics.provenance import NoteReading, RestReading
+from app.domain.score.basics.signatures import Clef, KeySignature
+from app.domain.shared.validation import InvalidDomainValueError
+from app.storage.formats.stored_score import UnsupportedScoreFormatError
 from app.storage.formats.stored_score_edit import (
     edits_from_stored_accepted_edits,
     stored_accepted_edits_from_edits,

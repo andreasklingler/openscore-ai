@@ -21,18 +21,9 @@ from functools import partial
 import numpy as np
 from numpy.lib.stride_tricks import sliding_window_view
 
-from app.imaging.notes.note_heads import (
-    HALF_SPACES_PER_SPACE,
-    PixelBox,
-    RowBand,
-    shapes_of,
-)
-from app.imaging.pixels.page_pixels import (
-    InkMask,
-)
-from app.imaging.pixels.staff_lines import (
-    Staff,
-)
+from app.imaging.notes.note_heads import HALF_SPACES_PER_SPACE, PixelBox, RowBand, shapes_of
+from app.imaging.pixels.page_pixels import InkMask
+from app.imaging.pixels.staff_lines import Staff
 
 HEAD_CORE_SIZE_IN_SPACES = 0.4
 """A head holds a solid square of ink this large; stems, lines and flags are thinner."""

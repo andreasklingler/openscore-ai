@@ -1,32 +1,13 @@
 from dataclasses import replace
 
-from app.domain.review.rule_checks.basics.check_context import (
-    build_check_context,
-)
-from app.domain.review.rule_checks.basics.settings import (
-    RuleCheckSettings,
-)
-from app.domain.review.rule_checks.pitch.note_alignment import (
-    check_note_alignment,
-)
-from app.domain.score.basics.element_id import (
-    ElementId,
-)
-from app.domain.score.basics.provenance import (
-    BoundingBox,
-    ProvenanceOrigin,
-)
-from app.domain.score.model.events import (
-    Note,
-)
-from app.domain.score.model.measure import (
-    Measure,
-    Voice,
-)
-from app.domain.score.model.score import (
-    Part,
-    Score,
-)
+from app.domain.review.rule_checks.basics.check_context import build_check_context
+from app.domain.review.rule_checks.basics.settings import RuleCheckSettings
+from app.domain.review.rule_checks.pitch.note_alignment import check_note_alignment
+from app.domain.score.basics.element_id import ElementId
+from app.domain.score.basics.provenance import BoundingBox, ProvenanceOrigin
+from app.domain.score.model.events import Note
+from app.domain.score.model.measure import Measure, Voice
+from app.domain.score.model.score import Part, Score
 from tests.unit.domain.review.rule_checks.score_builders import full_measure, quarter_note
 
 TOLERANCE = 0.02

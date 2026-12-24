@@ -2,44 +2,22 @@ from dataclasses import replace
 
 import pytest
 
-from app.domain.jobs.content_hash import (
-    ContentHash,
-)
-from app.domain.jobs.stored_transcriptions import (
-    TranscriptionCacheKey,
-)
-from app.llm.calls.call_provenance import (
-    LlmCallProvenance,
-)
-from app.llm.calls.client import (
-    LlmProvider,
-    ReasoningEffort,
-)
-from app.llm.calls.errors import (
-    InvalidLlmOutputError,
-    StoredResultMismatchError,
-)
-from app.llm.transcription.conversion.page_conversion import (
-    UnconvertibleAiOutputError,
-)
-from app.llm.transcription.notes.settings import (
-    TranscriptionSettings,
-)
-from app.llm.transcription.notes.stage import (
-    StoredTranscription,
-)
+from app.domain.jobs.content_hash import ContentHash
+from app.domain.jobs.stored_transcriptions import TranscriptionCacheKey
+from app.llm.calls.call_provenance import LlmCallProvenance
+from app.llm.calls.client import LlmProvider, ReasoningEffort
+from app.llm.calls.errors import InvalidLlmOutputError, StoredResultMismatchError
+from app.llm.transcription.conversion.page_conversion import UnconvertibleAiOutputError
+from app.llm.transcription.notes.settings import TranscriptionSettings
+from app.llm.transcription.notes.stage import StoredTranscription
 from app.llm.transcription.notes.stored_results import (
     PageImageWithLayout,
     multi_staff_cache_key,
     transcription_record_from_result,
     transcription_result_from_record,
 )
-from app.llm.transcription.notes.voiced_request import (
-    VOICED_PROMPT_VERSION,
-)
-from app.llm.transcription.schemas.voiced_output_schema import (
-    VOICED_SCHEMA_VERSION,
-)
+from app.llm.transcription.notes.voiced_request import VOICED_PROMPT_VERSION
+from app.llm.transcription.schemas.voiced_output_schema import VOICED_SCHEMA_VERSION
 from tests.support.sample_transcriptions import (
     CALLED_AT,
     SAMPLE_INPUT_TOKENS,

@@ -20,14 +20,8 @@ from http import HTTPStatus
 from pathlib import Path
 from typing import ClassVar
 
-from app.domain.jobs.content_hash import (
-    ContentHash,
-    content_hash_of_bytes,
-)
-from app.domain.shared.errors import (
-    ErrorCode,
-    OpenScoreError,
-)
+from app.domain.jobs.content_hash import ContentHash, content_hash_of_bytes
+from app.domain.shared.errors import ErrorCode, OpenScoreError
 
 TEMPORARY_FILE_SUFFIX = ".partial"
 

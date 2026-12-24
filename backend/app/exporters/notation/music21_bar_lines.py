@@ -6,12 +6,8 @@ from typing import assert_never
 from music21 import bar as music21_bar
 from music21 import stream as music21_stream
 
-from app.domain.score.marks.closing_bar_line import (
-    ClosingBarLine,
-)
-from app.domain.score.model.measure import (
-    Measure,
-)
+from app.domain.score.marks.closing_bar_line import ClosingBarLine
+from app.domain.score.model.measure import Measure
 
 
 def add_closing_bar_lines(

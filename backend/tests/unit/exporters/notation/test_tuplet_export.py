@@ -4,14 +4,8 @@ from xml.etree import ElementTree
 
 import pytest
 
-from app.domain.score.basics.duration import (
-    Duration,
-    NoteValue,
-    TupletRatio,
-)
-from app.exporters.notation.music21_export import (
-    musicxml_from_score,
-)
+from app.domain.score.basics.duration import Duration, NoteValue, TupletRatio
+from app.exporters.notation.music21_export import musicxml_from_score
 from tests.unit.exporters.score_builders import (
     C4,
     D4,

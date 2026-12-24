@@ -9,37 +9,16 @@ from collections import OrderedDict
 from collections.abc import Mapping
 from dataclasses import dataclass
 
-from app.domain.jobs.content_hash import (
-    ContentHash,
-)
-from app.domain.jobs.job import (
-    JobId,
-)
-from app.domain.part_sheets.review_layer import (
-    ConfirmedPartSheet,
-)
-from app.domain.parts.part_assignment import (
-    StaffPosition,
-    SurveyNotice,
-)
-from app.domain.review.ai_solving.resolutions import (
-    Resolution,
-)
-from app.domain.review.model.corrected_score import (
-    AutomaticCorrections,
-)
-from app.domain.review.model.issues import (
-    ReviewIssue,
-)
-from app.domain.review.model.recorded_decisions import (
-    RecordedDecision,
-)
-from app.domain.score.model.score import (
-    Score,
-)
-from app.domain.sheet.layout import (
-    PageLayout,
-)
+from app.domain.jobs.content_hash import ContentHash
+from app.domain.jobs.job import JobId
+from app.domain.part_sheets.review_layer import ConfirmedPartSheet
+from app.domain.parts.part_assignment import StaffPosition, SurveyNotice
+from app.domain.review.ai_solving.resolutions import Resolution
+from app.domain.review.model.corrected_score import AutomaticCorrections
+from app.domain.review.model.issues import ReviewIssue
+from app.domain.review.model.recorded_decisions import RecordedDecision
+from app.domain.score.model.score import Score
+from app.domain.sheet.layout import PageLayout
 
 DEFAULT_CACHED_JOB_COUNT = 4
 """One user reviews one piece at a time; a few more cover switching between pieces."""

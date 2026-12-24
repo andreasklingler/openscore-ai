@@ -10,14 +10,8 @@ from app.domain.comparison.score_comparison import (
     ComparedVoiceInMeasure,
     ComparedVoiceLine,
 )
-from app.domain.score.basics.pitch import (
-    Pitch,
-    Step,
-)
-from app.evaluation.answers.answer_key import (
-    InvalidAnswerKeyError,
-    compared_score_from_answer_key,
-)
+from app.domain.score.basics.pitch import Pitch, Step
+from app.evaluation.answers.answer_key import InvalidAnswerKeyError, compared_score_from_answer_key
 
 THREE_FOUR_ATTRIBUTES = """
 <attributes>

@@ -22,50 +22,25 @@ from typing import assert_never
 
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.core.config import (
-    AppSettings,
-)
-from app.domain.jobs.content_hash import (
-    ContentHash,
-)
-from app.domain.jobs.job import (
-    Job,
-    JobFailureReason,
-    JobId,
-    JobPage,
-    JobState,
-)
-from app.domain.jobs.uploads import (
-    PdfUnreadableError,
-)
-from app.domain.parts.part_assignment import (
-    SurveyNotice,
-)
-from app.llm.calls.client import (
-    LlmClient,
-)
-from app.llm.transcription.notes.settings import (
-    transcription_settings_from_app_settings,
-)
-from app.services.common.page_preparation import (
-    page_images_from_pdf,
-)
+from app.core.config import AppSettings
+from app.domain.jobs.content_hash import ContentHash
+from app.domain.jobs.job import Job, JobFailureReason, JobId, JobPage, JobState
+from app.domain.jobs.uploads import PdfUnreadableError
+from app.domain.parts.part_assignment import SurveyNotice
+from app.llm.calls.client import LlmClient
+from app.llm.transcription.notes.settings import transcription_settings_from_app_settings
+from app.services.common.page_preparation import page_images_from_pdf
 from app.services.part_sheets.part_sheet_checking import (
     PartSheetChecker,
     PartSheetCheckerDependencies,
 )
-from app.services.part_sheets.part_sheet_reading import (
-    PartSheetReader,
-    PartSheetReaderDependencies,
-)
+from app.services.part_sheets.part_sheet_reading import PartSheetReader, PartSheetReaderDependencies
 from app.services.reading.job_transcription_progress import (
     JobPageProgress,
     JobTokenBudget,
     ModelTokenLimit,
 )
-from app.services.reading.page_layout_finding import (
-    find_page_layout,
-)
+from app.services.reading.page_layout_finding import find_page_layout
 from app.services.reading.sheet_arrangement import (
     SheetKnowledge,
     converted_pages,
@@ -92,41 +67,21 @@ from app.services.review.review_service import (
     UnsavedReading,
     review_check_settings_from_app_settings,
 )
-from app.services.survey.job_survey import (
-    load_sheet_knowledge,
-)
-from app.services.survey.sheet_survey import (
-    SheetSurveyService,
-)
-from app.services.survey.sheet_survey_step import (
-    SheetSurveyStep,
-    SheetSurveyStepDependencies,
-)
-from app.services.worker.page_retry import (
-    PageRetryDependencies,
-    PageRetryRunner,
-)
-from app.storage.engine.file_store import (
-    FileStore,
-)
-from app.storage.repositories.ai_resolution_repository import (
-    AiResolutionRepository,
-)
-from app.storage.repositories.job_repository import (
-    JobRepository,
-)
+from app.services.survey.job_survey import load_sheet_knowledge
+from app.services.survey.sheet_survey import SheetSurveyService
+from app.services.survey.sheet_survey_step import SheetSurveyStep, SheetSurveyStepDependencies
+from app.services.worker.page_retry import PageRetryDependencies, PageRetryRunner
+from app.storage.engine.file_store import FileStore
+from app.storage.repositories.ai_resolution_repository import AiResolutionRepository
+from app.storage.repositories.job_repository import JobRepository
 from app.storage.repositories.page_repository import (
     PageKey,
     PageRepository,
     PreparedPage,
     page_key_of,
 )
-from app.storage.repositories.part_sheet_repository import (
-    PartSheetRepository,
-)
-from app.storage.repositories.score_version_repository import (
-    ScoreVersionRepository,
-)
+from app.storage.repositories.part_sheet_repository import PartSheetRepository
+from app.storage.repositories.score_version_repository import ScoreVersionRepository
 
 logger = logging.getLogger(__name__)
 

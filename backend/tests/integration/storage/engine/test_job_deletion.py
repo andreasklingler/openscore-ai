@@ -1,10 +1,5 @@
-from app.storage.engine.job_deletion import (
-    JOB_DATA_ROW_TYPES,
-)
-from app.storage.engine.tables import (
-    JobRow,
-    TableBase,
-)
+from app.storage.engine.job_deletion import JOB_DATA_ROW_TYPES
+from app.storage.engine.tables import JobRow, TableBase
 
 
 def test_job_deletion_covers_every_table_that_refers_to_a_job() -> None:

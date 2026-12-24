@@ -9,19 +9,10 @@ while its transposition is not known.
 from collections.abc import Mapping
 from types import MappingProxyType
 
-from app.domain.score.basics.instrument import (
-    Instrument,
-)
-from app.domain.score.basics.pitch import (
-    Pitch,
-    Step,
-)
-from app.domain.score.instruments.voice_type import (
-    VoiceRange,
-)
-from app.domain.shared.validation import (
-    InvalidDomainValueError,
-)
+from app.domain.score.basics.instrument import Instrument
+from app.domain.score.basics.pitch import Pitch, Step
+from app.domain.score.instruments.voice_type import VoiceRange
+from app.domain.shared.validation import InvalidDomainValueError
 
 MAY_BE_WRITTEN_TRANSPOSED = frozenset(
     {

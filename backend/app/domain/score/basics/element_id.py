@@ -6,9 +6,7 @@ An issue, a highlight on the page image and a fix all point at the same element 
 import re
 from typing import NewType
 
-from app.domain.shared.validation import (
-    InvalidDomainValueError,
-)
+from app.domain.shared.validation import InvalidDomainValueError
 
 ElementId = NewType("ElementId", str)
 """Id of a part, measure, note or rest, unique within a `Score`, e.g. `P1-pg3-m2-v1-e4`."""

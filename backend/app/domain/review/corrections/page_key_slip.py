@@ -10,69 +10,25 @@ from collections.abc import Iterator
 from dataclasses import dataclass, replace
 from itertools import pairwise
 
-from app.domain.review.model.corrected_score import (
-    AutomaticCorrections,
-)
-from app.domain.review.model.edits import (
-    InsertEvent,
-    ReplaceEvent,
-    SetPrintedKeySignature,
-)
-from app.domain.review.model.issue_id import (
-    IssueId,
-    issue_id_for_score,
-)
-from app.domain.review.model.issues import (
-    IssueLevel,
-    ReviewIssue,
-    SuggestedFix,
-)
-from app.domain.review.model.recorded_decisions import (
-    RecordedDecision,
-    accepted_issue_ids,
-)
-from app.domain.review.rule_checks.basics.check_context import (
-    part_views_of,
-)
-from app.domain.review.rule_checks.basics.descriptions import (
-    describe_key_signature,
-)
+from app.domain.review.model.corrected_score import AutomaticCorrections
+from app.domain.review.model.edits import InsertEvent, ReplaceEvent, SetPrintedKeySignature
+from app.domain.review.model.issue_id import IssueId, issue_id_for_score
+from app.domain.review.model.issues import IssueLevel, ReviewIssue, SuggestedFix
+from app.domain.review.model.recorded_decisions import RecordedDecision, accepted_issue_ids
+from app.domain.review.rule_checks.basics.check_context import part_views_of
+from app.domain.review.rule_checks.basics.descriptions import describe_key_signature
 from app.domain.review.rule_checks.structure.page_break_signatures import (
     PageBreak,
     page_breaks_of_part,
 )
-from app.domain.score.basics.element_id import (
-    ElementId,
-)
-from app.domain.score.basics.pitch import (
-    Pitch,
-    Step,
-)
-from app.domain.score.basics.provenance import (
-    NoteReading,
-)
-from app.domain.score.basics.score_position import (
-    MEASURE_START,
-    ScorePosition,
-)
-from app.domain.score.basics.signatures import (
-    KeySignature,
-)
-from app.domain.score.model.events import (
-    Chord,
-    Event,
-    Note,
-    Rest,
-    notes_of_event,
-)
-from app.domain.score.model.measure import (
-    Measure,
-    Voice,
-)
-from app.domain.score.model.score import (
-    Part,
-    Score,
-)
+from app.domain.score.basics.element_id import ElementId
+from app.domain.score.basics.pitch import Pitch, Step
+from app.domain.score.basics.provenance import NoteReading
+from app.domain.score.basics.score_position import MEASURE_START, ScorePosition
+from app.domain.score.basics.signatures import KeySignature
+from app.domain.score.model.events import Chord, Event, Note, Rest, notes_of_event
+from app.domain.score.model.measure import Measure, Voice
+from app.domain.score.model.score import Part, Score
 
 PAGE_KEY_SLIP_CHECK_NAME = "page_key_slip"
 

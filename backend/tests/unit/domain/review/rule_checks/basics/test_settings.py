@@ -1,11 +1,7 @@
 import pytest
 
-from app.domain.review.rule_checks.basics.settings import (
-    RuleCheckSettings,
-)
-from app.domain.shared.validation import (
-    InvalidDomainValueError,
-)
+from app.domain.review.rule_checks.basics.settings import RuleCheckSettings
+from app.domain.shared.validation import InvalidDomainValueError
 
 
 def test_default_settings_use_the_spec_thresholds() -> None:

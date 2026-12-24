@@ -13,35 +13,18 @@ from app.domain.jobs.stored_transcriptions import (
     TranscriptionAlreadyStoredError,
     TranscriptionCacheKey,
 )
-from app.llm.calls.client import (
-    LlmClient,
-)
-from app.llm.calls.errors import (
-    InvalidLlmOutputError,
-    LlmCallError,
-    SheetBudgetExceededError,
-)
-from app.llm.transcription.lyrics.lyrics_request import (
-    SungPage,
-)
-from app.llm.transcription.lyrics.lyrics_stage import (
-    PageLyrics,
-    run_lyrics_stage,
-)
+from app.llm.calls.client import LlmClient
+from app.llm.calls.errors import InvalidLlmOutputError, LlmCallError, SheetBudgetExceededError
+from app.llm.transcription.lyrics.lyrics_request import SungPage
+from app.llm.transcription.lyrics.lyrics_stage import PageLyrics, run_lyrics_stage
 from app.llm.transcription.lyrics.lyrics_stored_results import (
     lyrics_cache_key,
     lyrics_from_record,
     record_from_lyrics,
 )
-from app.llm.transcription.notes.page_request import (
-    PageTranscriptionRequest,
-)
-from app.llm.transcription.notes.settings import (
-    TranscriptionSettings,
-)
-from app.storage.repositories.stored_transcription_repository import (
-    StoredTranscriptionRepository,
-)
+from app.llm.transcription.notes.page_request import PageTranscriptionRequest
+from app.llm.transcription.notes.settings import TranscriptionSettings
+from app.storage.repositories.stored_transcription_repository import StoredTranscriptionRepository
 
 logger = logging.getLogger(__name__)
 

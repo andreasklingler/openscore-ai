@@ -9,16 +9,9 @@ bounding box conversions are public, because stored page layouts contain boxes.
 from fractions import Fraction
 from typing import assert_never
 
-from app.domain.score.basics.duration import (
-    Duration,
-    TupletRatio,
-)
-from app.domain.score.basics.element_id import (
-    element_id_from_text,
-)
-from app.domain.score.basics.pitch import (
-    Pitch,
-)
+from app.domain.score.basics.duration import Duration, TupletRatio
+from app.domain.score.basics.element_id import element_id_from_text
+from app.domain.score.basics.pitch import Pitch
 from app.domain.score.basics.provenance import (
     AlternativeReading,
     BoundingBox,
@@ -27,17 +20,9 @@ from app.domain.score.basics.provenance import (
     Provenance,
     RestReading,
 )
-from app.domain.score.basics.signatures import (
-    KeySignature,
-    StaffClef,
-    TimeSignature,
-)
-from app.domain.score.instruments.transposition import (
-    Transposition,
-)
-from app.domain.score.instruments.voice_type import (
-    VoiceLineType,
-)
+from app.domain.score.basics.signatures import KeySignature, StaffClef, TimeSignature
+from app.domain.score.instruments.transposition import Transposition
+from app.domain.score.instruments.voice_type import VoiceLineType
 from app.domain.score.marks.directions import (
     ClefChange,
     Direction,
@@ -46,35 +31,13 @@ from app.domain.score.marks.directions import (
     RehearsalMark,
     WordsMark,
 )
-from app.domain.score.marks.jumps import (
-    NO_JUMP_MARKS,
-    JumpMarks,
-)
-from app.domain.score.marks.lyrics import (
-    Lyric,
-)
-from app.domain.score.marks.repeats import (
-    NO_REPEAT_MARKS,
-    RepeatMarks,
-)
-from app.domain.score.marks.spanners import (
-    Spanner,
-    UnpairedSpannerEnd,
-)
-from app.domain.score.model.events import (
-    Chord,
-    Event,
-    Note,
-    Rest,
-)
-from app.domain.score.model.measure import (
-    Measure,
-    Voice,
-)
-from app.domain.score.model.score import (
-    Part,
-    Score,
-)
+from app.domain.score.marks.jumps import NO_JUMP_MARKS, JumpMarks
+from app.domain.score.marks.lyrics import Lyric
+from app.domain.score.marks.repeats import NO_REPEAT_MARKS, RepeatMarks
+from app.domain.score.marks.spanners import Spanner, UnpairedSpannerEnd
+from app.domain.score.model.events import Chord, Event, Note, Rest
+from app.domain.score.model.measure import Measure, Voice
+from app.domain.score.model.score import Part, Score
 from app.storage.formats.stored_score import (
     CURRENT_SCORE_FORMAT_VERSION,
     StoredAlternativeReading,

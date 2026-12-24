@@ -1,13 +1,7 @@
 import pytest
 
-from app.domain.score.basics.pitch import (
-    Pitch,
-    Step,
-    semitones_above_c0,
-)
-from app.domain.shared.validation import (
-    InvalidDomainValueError,
-)
+from app.domain.score.basics.pitch import Pitch, Step, semitones_above_c0
+from app.domain.shared.validation import InvalidDomainValueError
 
 
 @pytest.mark.parametrize("alteration", [-2, -1, 0, 1, 2])

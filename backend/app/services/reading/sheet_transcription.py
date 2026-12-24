@@ -22,55 +22,22 @@ from typing import Protocol, assert_never
 
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.domain.jobs.content_hash import (
-    ContentHash,
-    content_hash_of_bytes,
-)
-from app.domain.jobs.job import (
-    JobId,
-    JobPage,
-    PageFailureReason,
-)
+from app.domain.jobs.content_hash import ContentHash, content_hash_of_bytes
+from app.domain.jobs.job import JobId, JobPage, PageFailureReason
 from app.domain.jobs.stored_transcriptions import (
     TranscriptionAlreadyStoredError,
     TranscriptionCacheKey,
 )
-from app.domain.parts.reading_choice_application import (
-    choice_for_page,
-    choice_to_send,
-)
-from app.domain.score.basics.provenance import (
-    FIRST_PAGE_NUMBER,
-)
-from app.domain.shared.validation import (
-    InvalidDomainValueError,
-    require_at_least,
-    require_unique,
-)
-from app.domain.sheet.layout import (
-    PageLayout,
-)
-from app.domain.sheet.pages import (
-    FailedPage,
-    MultiStaffPage,
-)
-from app.domain.sheet.reading_choice import (
-    ReadingChoice,
-)
-from app.domain.sheet.sheet_survey import (
-    LyricsLanguage,
-)
-from app.domain.sheet.system_selection import (
-    SystemToRead,
-    systems_to_read,
-)
-from app.llm.calls.call_provenance import (
-    LlmCallProvenance,
-)
-from app.llm.calls.client import (
-    LlmClient,
-    LlmTokenUsage,
-)
+from app.domain.parts.reading_choice_application import choice_for_page, choice_to_send
+from app.domain.score.basics.provenance import FIRST_PAGE_NUMBER
+from app.domain.shared.validation import InvalidDomainValueError, require_at_least, require_unique
+from app.domain.sheet.layout import PageLayout
+from app.domain.sheet.pages import FailedPage, MultiStaffPage
+from app.domain.sheet.reading_choice import ReadingChoice
+from app.domain.sheet.sheet_survey import LyricsLanguage
+from app.domain.sheet.system_selection import SystemToRead, systems_to_read
+from app.llm.calls.call_provenance import LlmCallProvenance
+from app.llm.calls.client import LlmClient, LlmTokenUsage
 from app.llm.calls.errors import (
     InvalidLlmOutputError,
     LlmOutputTruncatedError,
@@ -79,30 +46,14 @@ from app.llm.calls.errors import (
     SheetBudgetExceededError,
     TransientLlmError,
 )
-from app.llm.calls.sheet_budget import (
-    SheetBudget,
-)
-from app.llm.transcription.conversion.reading_format import (
-    PageReading,
-)
-from app.llm.transcription.conversion.system_merge import (
-    shows_the_system_asked_for,
-)
-from app.llm.transcription.lyrics.lyrics_request import (
-    SungPage,
-)
-from app.llm.transcription.marks.marks_merge import (
-    marked_output_of_notes_and_marks,
-)
-from app.llm.transcription.marks.marks_stage import (
-    PageMarks,
-)
-from app.llm.transcription.marks.marks_stored_results import (
-    NotesOfPage,
-)
-from app.llm.transcription.notes.settings import (
-    TranscriptionSettings,
-)
+from app.llm.calls.sheet_budget import SheetBudget
+from app.llm.transcription.conversion.reading_format import PageReading
+from app.llm.transcription.conversion.system_merge import shows_the_system_asked_for
+from app.llm.transcription.lyrics.lyrics_request import SungPage
+from app.llm.transcription.marks.marks_merge import marked_output_of_notes_and_marks
+from app.llm.transcription.marks.marks_stage import PageMarks
+from app.llm.transcription.marks.marks_stored_results import NotesOfPage
+from app.llm.transcription.notes.settings import TranscriptionSettings
 from app.llm.transcription.notes.stage import (
     PageTranscriptionRequest,
     StoredTranscription,
@@ -114,35 +65,17 @@ from app.llm.transcription.notes.stored_results import (
     transcription_record_from_result,
     transcription_result_from_record,
 )
-from app.llm.transcription.schemas.voiced_output_schema import (
-    VoicedPageOutput,
-)
-from app.services.reading.page_lyrics import (
-    PageLyricsReader,
-    ReadLyrics,
-)
-from app.services.reading.page_marks import (
-    PageMarksReader,
-    ReadMarks,
-)
+from app.llm.transcription.schemas.voiced_output_schema import VoicedPageOutput
+from app.services.reading.page_lyrics import PageLyricsReader, ReadLyrics
+from app.services.reading.page_marks import PageMarksReader, ReadMarks
 from app.services.reading.parallel_page_reading import (
     PageReadingTurns,
     results_of_parallel_readings,
 )
-from app.services.reading.sheet_arrangement import (
-    ReadSheetPage,
-    fitting_reading_choice,
-)
-from app.services.reading.system_reading import (
-    joined_provenance,
-    joined_transcription,
-)
-from app.storage.engine.file_store import (
-    FileStore,
-)
-from app.storage.repositories.stored_transcription_repository import (
-    StoredTranscriptionRepository,
-)
+from app.services.reading.sheet_arrangement import ReadSheetPage, fitting_reading_choice
+from app.services.reading.system_reading import joined_provenance, joined_transcription
+from app.storage.engine.file_store import FileStore
+from app.storage.repositories.stored_transcription_repository import StoredTranscriptionRepository
 
 logger = logging.getLogger(__name__)
 

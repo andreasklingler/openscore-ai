@@ -11,35 +11,14 @@ from dataclasses import dataclass
 from fractions import Fraction
 from statistics import median
 
-from app.domain.review.model.issue_id import (
-    issue_id_for_element,
-)
-from app.domain.review.model.issues import (
-    IssueLevel,
-    ReviewIssue,
-)
-from app.domain.review.rule_checks.basics.check_context import (
-    CheckContext,
-    PartViews,
-)
-from app.domain.score.basics.element_id import (
-    ElementId,
-)
-from app.domain.score.basics.provenance import (
-    ProvenanceOrigin,
-)
-from app.domain.score.basics.score_position import (
-    MEASURE_START,
-    ScorePosition,
-)
-from app.domain.score.model.events import (
-    Event,
-    Note,
-    notes_and_rests_of_event,
-)
-from app.domain.score.model.measure import (
-    Measure,
-)
+from app.domain.review.model.issue_id import issue_id_for_element
+from app.domain.review.model.issues import IssueLevel, ReviewIssue
+from app.domain.review.rule_checks.basics.check_context import CheckContext, PartViews
+from app.domain.score.basics.element_id import ElementId
+from app.domain.score.basics.provenance import ProvenanceOrigin
+from app.domain.score.basics.score_position import MEASURE_START, ScorePosition
+from app.domain.score.model.events import Event, Note, notes_and_rests_of_event
+from app.domain.score.model.measure import Measure
 
 NOTE_ALIGNMENT_CHECK_NAME = "note_alignment"
 NOTE_ALIGNMENT_FINDING_KEY = "alignment"

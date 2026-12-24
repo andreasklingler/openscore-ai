@@ -7,42 +7,16 @@ them. Pure, without I/O. See conversion and assembly in docs/spec/modules/transc
 
 from typing import assert_never
 
-from app.domain.score.basics.duration import (
-    Duration,
-)
-from app.domain.score.basics.element_id import (
-    ElementId,
-    element_id_from_text,
-)
-from app.domain.score.basics.pitch import (
-    semitones_above_c0,
-)
-from app.domain.score.basics.provenance import (
-    FIRST_PAGE_NUMBER,
-)
-from app.domain.score.basics.signatures import (
-    FIRST_STAFF_NUMBER,
-)
-from app.domain.score.model.events import (
-    Chord,
-    Event,
-    Note,
-)
-from app.domain.score.model.measure import (
-    FIRST_VOICE_NUMBER,
-    Voice,
-)
-from app.domain.shared.validation import (
-    InvalidDomainValueError,
-)
-from app.domain.sheet.pages import (
-    MultiStaffPage,
-    PageMeasure,
-    PageMetadata,
-)
-from app.llm.calls.output_model import (
-    printed_text_or_none,
-)
+from app.domain.score.basics.duration import Duration
+from app.domain.score.basics.element_id import ElementId, element_id_from_text
+from app.domain.score.basics.pitch import semitones_above_c0
+from app.domain.score.basics.provenance import FIRST_PAGE_NUMBER
+from app.domain.score.basics.signatures import FIRST_STAFF_NUMBER
+from app.domain.score.model.events import Chord, Event, Note
+from app.domain.score.model.measure import FIRST_VOICE_NUMBER, Voice
+from app.domain.shared.validation import InvalidDomainValueError
+from app.domain.sheet.pages import MultiStaffPage, PageMeasure, PageMetadata
+from app.llm.calls.output_model import printed_text_or_none
 from app.llm.transcription.conversion.measure_column_layout import (
     ReadPage,
     page_systems_from_read_page,
@@ -58,10 +32,7 @@ from app.llm.transcription.conversion.page_conversion import (
     page_measure_with_voices,
     pitch_from_text,
 )
-from app.llm.transcription.schemas.output_schema import (
-    NoteOutput,
-    RestOutput,
-)
+from app.llm.transcription.schemas.output_schema import NoteOutput, RestOutput
 from app.llm.transcription.schemas.staff_output_schema import (
     PageMetadataOutput,
     staff_outputs_by_system,

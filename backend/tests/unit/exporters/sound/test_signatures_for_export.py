@@ -1,12 +1,5 @@
-from app.domain.score.basics.signatures import (
-    Clef,
-    KeySignature,
-    StaffClef,
-    TimeSignature,
-)
-from app.domain.score.views.effective_signatures import (
-    EffectiveSignatures,
-)
+from app.domain.score.basics.signatures import Clef, KeySignature, StaffClef, TimeSignature
+from app.domain.score.views.effective_signatures import EffectiveSignatures
 from app.exporters.sound.signatures_for_export import (
     DEFAULT_CLEF,
     DEFAULT_KEY_SIGNATURE,

@@ -9,26 +9,11 @@ page that was not read. Pure domain code without I/O.
 
 from dataclasses import dataclass, field
 
-from app.domain.score.basics.element_id import (
-    ElementId,
-)
-from app.domain.score.marks.spanners import (
-    Spanner,
-    SpannerEndKind,
-    SpannerKind,
-    UnpairedSpannerEnd,
-)
-from app.domain.score.model.events import (
-    Rest,
-    notes_and_rests_of_event,
-)
-from app.domain.score.model.measure import (
-    Voice,
-)
-from app.domain.sheet.pages import (
-    PageMeasure,
-    TranscribedPage,
-)
+from app.domain.score.basics.element_id import ElementId
+from app.domain.score.marks.spanners import Spanner, SpannerEndKind, SpannerKind, UnpairedSpannerEnd
+from app.domain.score.model.events import Rest, notes_and_rests_of_event
+from app.domain.score.model.measure import Voice
+from app.domain.sheet.pages import PageMeasure, TranscribedPage
 
 _HAIRPIN_KIND_BY_START = {
     SpannerEndKind.CRESCENDO_START: SpannerKind.CRESCENDO,

@@ -4,19 +4,9 @@ from uuid import UUID
 import pytest
 from sqlalchemy.orm import Session
 
-from app.domain.jobs.job import (
-    JobFailureReason,
-    JobId,
-    JobNotFoundError,
-    JobState,
-)
-from app.domain.shared.validation import (
-    InvalidDomainValueError,
-)
-from app.storage.repositories.job_repository import (
-    JobRepository,
-    NewJob,
-)
+from app.domain.jobs.job import JobFailureReason, JobId, JobNotFoundError, JobState
+from app.domain.shared.validation import InvalidDomainValueError
+from app.storage.repositories.job_repository import JobRepository, NewJob
 
 START_TIME = datetime(2026, 12, 20, 17, 0, tzinfo=UTC)
 UNKNOWN_JOB_ID = JobId(UUID("00000000-0000-4000-8000-000000000099"))

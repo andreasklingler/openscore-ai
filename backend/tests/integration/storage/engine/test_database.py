@@ -8,18 +8,9 @@ from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError, StatementError
 from sqlalchemy.orm import Session
 
-from app.domain.jobs.job import (
-    JobState,
-    PageStatus,
-)
-from app.storage.engine.database import (
-    create_database_engine,
-)
-from app.storage.engine.tables import (
-    JobRow,
-    PageRow,
-    TableBase,
-)
+from app.domain.jobs.job import JobState, PageStatus
+from app.storage.engine.database import create_database_engine
+from app.storage.engine.tables import JobRow, PageRow, TableBase
 
 VIENNA_WINTER_TIME = timezone(timedelta(hours=1))
 

@@ -7,24 +7,11 @@ as parts that disagree, read all the parts from it.
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
-from app.domain.review.rule_checks.basics.settings import (
-    RuleCheckSettings,
-)
-from app.domain.score.model.score import (
-    Part,
-    Score,
-)
-from app.domain.score.views.effective_signatures import (
-    EffectiveSignatures,
-    effective_signatures,
-)
-from app.domain.score.views.timed_events import (
-    TimedVoiceLine,
-    timed_events,
-)
-from app.domain.sheet.layout import (
-    PageLayout,
-)
+from app.domain.review.rule_checks.basics.settings import RuleCheckSettings
+from app.domain.score.model.score import Part, Score
+from app.domain.score.views.effective_signatures import EffectiveSignatures, effective_signatures
+from app.domain.score.views.timed_events import TimedVoiceLine, timed_events
+from app.domain.sheet.layout import PageLayout
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

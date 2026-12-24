@@ -1,16 +1,7 @@
-from app.core.config import (
-    ModelPrice,
-)
-from app.domain.comparison.survey_comparison import (
-    SurveyCounts,
-)
-from app.evaluation.reports.survey_report import (
-    survey_lines,
-    survey_totals,
-)
-from app.evaluation.runs.survey_evaluation import (
-    SurveyedSheet,
-)
+from app.core.config import ModelPrice
+from app.domain.comparison.survey_comparison import SurveyCounts
+from app.evaluation.reports.survey_report import survey_lines, survey_totals
+from app.evaluation.runs.survey_evaluation import SurveyedSheet
 
 
 def test_surveys_are_pooled_with_their_cost_and_time() -> None:

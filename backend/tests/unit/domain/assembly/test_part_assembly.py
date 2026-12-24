@@ -2,49 +2,17 @@ from dataclasses import replace
 
 import pytest
 
-from app.domain.assembly.part_assembly import (
-    NoMeasuresToAssembleError,
-    assemble_part_from_pages,
-)
-from app.domain.jobs.job import (
-    PageFailureReason,
-)
-from app.domain.parts.part_identity import (
-    PartIdentity,
-)
-from app.domain.score.basics.element_id import (
-    element_id_from_text,
-)
-from app.domain.score.basics.instrument import (
-    Instrument,
-)
-from app.domain.score.basics.signatures import (
-    Clef,
-    KeySignature,
-    StaffClef,
-    TimeSignature,
-)
-from app.domain.score.instruments.voice_type import (
-    VoiceLineType,
-    VoiceType,
-)
-from app.domain.score.model.events import (
-    Chord,
-    Event,
-    Note,
-)
-from app.domain.score.model.measure import (
-    Measure,
-    Voice,
-)
-from app.domain.shared.validation import (
-    InvalidDomainValueError,
-)
-from app.domain.sheet.pages import (
-    FailedPage,
-    PageMeasure,
-    TranscribedPage,
-)
+from app.domain.assembly.part_assembly import NoMeasuresToAssembleError, assemble_part_from_pages
+from app.domain.jobs.job import PageFailureReason
+from app.domain.parts.part_identity import PartIdentity
+from app.domain.score.basics.element_id import element_id_from_text
+from app.domain.score.basics.instrument import Instrument
+from app.domain.score.basics.signatures import Clef, KeySignature, StaffClef, TimeSignature
+from app.domain.score.instruments.voice_type import VoiceLineType, VoiceType
+from app.domain.score.model.events import Chord, Event, Note
+from app.domain.score.model.measure import Measure, Voice
+from app.domain.shared.validation import InvalidDomainValueError
+from app.domain.sheet.pages import FailedPage, PageMeasure, TranscribedPage
 from tests.unit.domain.sample_elements import (
     MIDDLE_C,
     QUARTER,

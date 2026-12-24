@@ -3,47 +3,17 @@ from fractions import Fraction
 
 import pytest
 
-from app.domain.review.handling.apply_fix import (
-    apply_suggested_fix,
-)
-from app.domain.review.model.edits import (
-    ReplaceEvent,
-)
-from app.domain.review.model.issue_order import (
-    open_issues_in_review_order,
-)
-from app.domain.review.model.issues import (
-    ReviewIssue,
-    SuggestedFix,
-)
-from app.domain.score.basics.element_id import (
-    element_id_from_text,
-)
-from app.domain.score.basics.pitch import (
-    Pitch,
-    Step,
-)
-from app.domain.score.basics.provenance import (
-    BoundingBox,
-    NoteReading,
-    Provenance,
-)
-from app.domain.score.basics.signatures import (
-    Clef,
-    KeySignature,
-    StaffClef,
-)
-from app.domain.score.marks.directions import (
-    ClefChange,
-    DirectionPlace,
-)
-from app.domain.score.model.events import (
-    Chord,
-    Note,
-)
-from app.domain.score.model.score import (
-    Score,
-)
+from app.domain.review.handling.apply_fix import apply_suggested_fix
+from app.domain.review.model.edits import ReplaceEvent
+from app.domain.review.model.issue_order import open_issues_in_review_order
+from app.domain.review.model.issues import ReviewIssue, SuggestedFix
+from app.domain.score.basics.element_id import element_id_from_text
+from app.domain.score.basics.pitch import Pitch, Step
+from app.domain.score.basics.provenance import BoundingBox, NoteReading, Provenance
+from app.domain.score.basics.signatures import Clef, KeySignature, StaffClef
+from app.domain.score.marks.directions import ClefChange, DirectionPlace
+from app.domain.score.model.events import Chord, Note
+from app.domain.score.model.score import Score
 from app.imaging.notes.note_head_check import (
     NOTE_HEAD_CHECK_NAME,
     NoteHeadCheckSettings,
@@ -52,15 +22,9 @@ from app.imaging.notes.note_head_check import (
     finding_of_measurement,
     pixel_box_on_page,
 )
-from app.imaging.notes.note_heads import (
-    PixelBox,
-)
-from app.imaging.pixels.page_analysis import (
-    AnalyzedPage,
-)
-from app.imaging.pixels.staff_lines import (
-    find_staves,
-)
+from app.imaging.notes.note_heads import PixelBox
+from app.imaging.pixels.page_analysis import AnalyzedPage
+from app.imaging.pixels.staff_lines import find_staves
 from tests.unit.domain.review.rule_checks.score_builders import (
     measure_with_events,
     quarter_rest,

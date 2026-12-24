@@ -22,34 +22,17 @@ from app.domain.jobs.part_sheet import (
     PartSheetNotFoundError,
     PartSheetState,
 )
-from app.domain.score.basics.element_id import (
-    ElementId,
-)
-from app.domain.score.model.score import (
-    Score,
-)
-from app.domain.shared.validation import (
-    InvalidDomainValueError,
-)
-from app.storage.engine.job_deletion import (
-    JobFiles,
-)
-from app.storage.engine.tables import (
-    JobRow,
-    PartSheetPageRow,
-    PartSheetRow,
-)
-from app.storage.formats.stored_score import (
-    stored_score_from_json,
-)
+from app.domain.score.basics.element_id import ElementId
+from app.domain.score.model.score import Score
+from app.domain.shared.validation import InvalidDomainValueError
+from app.storage.engine.job_deletion import JobFiles
+from app.storage.engine.tables import JobRow, PartSheetPageRow, PartSheetRow
+from app.storage.formats.stored_score import stored_score_from_json
 from app.storage.formats.stored_score_conversion import (
     score_from_stored_score,
     stored_score_from_score,
 )
-from app.storage.repositories.job_repository import (
-    Clock,
-    utc_now,
-)
+from app.storage.repositories.job_repository import Clock, utc_now
 
 JOB_STATES_WITH_A_SCORE = (JobState.READY_FOR_REVIEW, JobState.RETRYING_PAGE, JobState.REVIEWED)
 

@@ -1,8 +1,6 @@
 import pytest
 
-from app.domain.review.harmony.chords import (
-    fits_a_chord,
-)
+from app.domain.review.harmony.chords import fits_a_chord
 
 
 @pytest.mark.parametrize(

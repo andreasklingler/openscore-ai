@@ -5,44 +5,16 @@ from dataclasses import dataclass
 import pytest
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.core.config import (
-    AppSettings,
-)
-from app.domain.jobs.job import (
-    JobFailureReason,
-    JobId,
-    JobState,
-)
-from app.domain.jobs.part_sheet import (
-    PartSheet,
-    PartSheetKey,
-    PartSheetState,
-)
-from app.llm.calls.errors import (
-    LlmRefusalError,
-)
-from app.services.part_sheets import (
-    part_sheet_reading,
-)
-from app.services.worker.worker import (
-    JobWorker,
-    WorkerDependencies,
-)
-from app.storage.engine.database import (
-    create_database_engine,
-    create_session_factory,
-)
-from app.storage.engine.file_store import (
-    FileStore,
-)
-from app.storage.repositories.job_repository import (
-    JobRepository,
-    NewJob,
-)
-from app.storage.repositories.part_sheet_repository import (
-    NewPartSheet,
-    PartSheetRepository,
-)
+from app.core.config import AppSettings
+from app.domain.jobs.job import JobFailureReason, JobId, JobState
+from app.domain.jobs.part_sheet import PartSheet, PartSheetKey, PartSheetState
+from app.llm.calls.errors import LlmRefusalError
+from app.services.part_sheets import part_sheet_reading
+from app.services.worker.worker import JobWorker, WorkerDependencies
+from app.storage.engine.database import create_database_engine, create_session_factory
+from app.storage.engine.file_store import FileStore
+from app.storage.repositories.job_repository import JobRepository, NewJob
+from app.storage.repositories.part_sheet_repository import NewPartSheet, PartSheetRepository
 from tests.support.sample_pdfs import pdf_with_ink_pages
 from tests.support.scripted_llm_client import (
     SCRIPTED_TOKENS_PER_CALL,

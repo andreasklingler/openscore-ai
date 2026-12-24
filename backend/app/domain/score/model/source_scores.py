@@ -7,35 +7,13 @@ names the source.
 
 from dataclasses import replace
 
-from app.domain.score.basics.element_id import (
-    ElementId,
-    element_id_from_text,
-)
-from app.domain.score.basics.provenance import (
-    FIRST_PART_SHEET_SOURCE_NUMBER,
-    Provenance,
-)
-from app.domain.score.marks.spanners import (
-    Spanner,
-    UnpairedSpannerEnd,
-)
-from app.domain.score.model.events import (
-    Chord,
-    Event,
-    Note,
-    Rest,
-)
-from app.domain.score.model.measure import (
-    Measure,
-    Voice,
-)
-from app.domain.score.model.score import (
-    Part,
-    Score,
-)
-from app.domain.shared.validation import (
-    require_at_least,
-)
+from app.domain.score.basics.element_id import ElementId, element_id_from_text
+from app.domain.score.basics.provenance import FIRST_PART_SHEET_SOURCE_NUMBER, Provenance
+from app.domain.score.marks.spanners import Spanner, UnpairedSpannerEnd
+from app.domain.score.model.events import Chord, Event, Note, Rest
+from app.domain.score.model.measure import Measure, Voice
+from app.domain.score.model.score import Part, Score
+from app.domain.shared.validation import require_at_least
 
 
 def score_as_source(*, score: Score, source_number: int) -> Score:

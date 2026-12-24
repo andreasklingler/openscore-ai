@@ -2,22 +2,10 @@ import pytest
 from sqlalchemy import event
 from sqlalchemy.orm import ORMExecuteState, Session
 
-from app.domain.jobs.job import (
-    JobPageNotFoundError,
-    PageFailureReason,
-)
-from app.domain.sheet.layout import (
-    PageLayout,
-)
-from app.storage.repositories.job_repository import (
-    JobRepository,
-    NewJob,
-)
-from app.storage.repositories.page_repository import (
-    PageKey,
-    PageRepository,
-    PreparedPage,
-)
+from app.domain.jobs.job import JobPageNotFoundError, PageFailureReason
+from app.domain.sheet.layout import PageLayout
+from app.storage.repositories.job_repository import JobRepository, NewJob
+from app.storage.repositories.page_repository import PageKey, PageRepository, PreparedPage
 from tests.support.sample_page_layouts import smallest_page_layout_with_bar_line
 
 NEW_JOB = NewJob(upload_file_name="etude.pdf", pdf_sha256="a" * 64)

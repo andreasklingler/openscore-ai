@@ -7,9 +7,7 @@ from dataclasses import dataclass, replace
 import pytest
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.core.config import (
-    AppSettings,
-)
+from app.core.config import AppSettings
 from app.domain.jobs.job import (
     Job,
     JobFailureReason,
@@ -18,40 +16,16 @@ from app.domain.jobs.job import (
     PageFailureReason,
     PageStatus,
 )
-from app.domain.jobs.score_versions import (
-    FIRST_SCORE_VERSION,
-    SavedScoreVersion,
-)
-from app.llm.calls.client import (
-    LlmClient,
-)
-from app.llm.calls.errors import (
-    LlmRefusalError,
-)
-from app.llm.providers.unconfigured_client import (
-    UnconfiguredLlmClient,
-)
-from app.services.worker.worker import (
-    JobWorker,
-    WorkerDependencies,
-)
-from app.storage.engine.database import (
-    create_database_engine,
-    create_session_factory,
-)
-from app.storage.engine.file_store import (
-    FileStore,
-)
-from app.storage.repositories.job_repository import (
-    JobRepository,
-    NewJob,
-)
-from app.storage.repositories.page_repository import (
-    PageRepository,
-)
-from app.storage.repositories.score_version_repository import (
-    ScoreVersionRepository,
-)
+from app.domain.jobs.score_versions import FIRST_SCORE_VERSION, SavedScoreVersion
+from app.llm.calls.client import LlmClient
+from app.llm.calls.errors import LlmRefusalError
+from app.llm.providers.unconfigured_client import UnconfiguredLlmClient
+from app.services.worker.worker import JobWorker, WorkerDependencies
+from app.storage.engine.database import create_database_engine, create_session_factory
+from app.storage.engine.file_store import FileStore
+from app.storage.repositories.job_repository import JobRepository, NewJob
+from app.storage.repositories.page_repository import PageRepository
+from app.storage.repositories.score_version_repository import ScoreVersionRepository
 from tests.support.overlapping_llm_client import OverlappingLlmClient
 from tests.support.sample_pdfs import blank_page, page_with_ink_box, pdf_from_pages
 from tests.support.scripted_llm_client import (

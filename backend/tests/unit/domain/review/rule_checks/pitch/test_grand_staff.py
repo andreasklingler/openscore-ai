@@ -4,39 +4,16 @@ from dataclasses import replace
 
 import pytest
 
-from app.domain.review.rule_checks.basics.check_context import (
-    CheckContext,
-)
-from app.domain.review.rule_checks.pitch.extreme_pitch import (
-    check_extreme_pitch,
-)
-from app.domain.review.rule_checks.pitch.tie_target import (
-    check_tie_target,
-)
-from app.domain.review.rule_checks.rhythm.measure_duration import (
-    check_measure_duration,
-)
-from app.domain.score.basics.instrument import (
-    Instrument,
-)
-from app.domain.score.basics.pitch import (
-    Pitch,
-    Step,
-)
-from app.domain.score.basics.signatures import (
-    Clef,
-    StaffClef,
-)
-from app.domain.score.model.events import (
-    Event,
-)
-from app.domain.score.model.measure import (
-    Measure,
-    Voice,
-)
-from app.domain.score.model.score import (
-    Score,
-)
+from app.domain.review.rule_checks.basics.check_context import CheckContext
+from app.domain.review.rule_checks.pitch.extreme_pitch import check_extreme_pitch
+from app.domain.review.rule_checks.pitch.tie_target import check_tie_target
+from app.domain.review.rule_checks.rhythm.measure_duration import check_measure_duration
+from app.domain.score.basics.instrument import Instrument
+from app.domain.score.basics.pitch import Pitch, Step
+from app.domain.score.basics.signatures import Clef, StaffClef
+from app.domain.score.model.events import Event
+from app.domain.score.model.measure import Measure, Voice
+from app.domain.score.model.score import Score
 from tests.unit.domain.review.rule_checks.score_builders import (
     context_of,
     four_quarter_notes,

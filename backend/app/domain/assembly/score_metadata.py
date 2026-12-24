@@ -3,9 +3,7 @@
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from app.domain.sheet.pages import (
-    MultiStaffPage,
-)
+from app.domain.sheet.pages import MultiStaffPage
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

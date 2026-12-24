@@ -4,59 +4,24 @@ from fractions import Fraction
 
 import pytest
 
-from app.domain.assembly.voice_assembly import (
-    assemble_score_from_voiced_pages,
-)
-from app.domain.jobs.job import (
-    PageFailureReason,
-)
-from app.domain.parts.part_assignment import (
-    PartAssignment,
-)
-from app.domain.score.basics.duration import (
-    TupletRatio,
-)
-from app.domain.score.basics.signatures import (
-    Clef,
-)
-from app.domain.score.marks.articulation import (
-    Articulation,
-)
-from app.domain.score.marks.closing_bar_line import (
-    ClosingBarLine,
-)
-from app.domain.score.marks.directions import (
-    ClefChange,
-    DynamicMark,
-    WordsMark,
-)
-from app.domain.score.marks.jumps import (
-    JumpInstruction,
-    JumpMarks,
-)
-from app.domain.score.marks.repeats import (
-    RepeatMarks,
-)
-from app.domain.score.marks.spanners import (
-    SpannerKind,
-)
-from app.domain.score.model.events import (
-    Rest,
-    notes_of_event,
-)
-from app.domain.score.model.score import (
-    Part,
-)
-from app.domain.sheet.pages import (
-    FailedPage,
-    MultiStaffPage,
-)
+from app.domain.assembly.voice_assembly import assemble_score_from_voiced_pages
+from app.domain.jobs.job import PageFailureReason
+from app.domain.parts.part_assignment import PartAssignment
+from app.domain.score.basics.duration import TupletRatio
+from app.domain.score.basics.signatures import Clef
+from app.domain.score.marks.articulation import Articulation
+from app.domain.score.marks.closing_bar_line import ClosingBarLine
+from app.domain.score.marks.directions import ClefChange, DynamicMark, WordsMark
+from app.domain.score.marks.jumps import JumpInstruction, JumpMarks
+from app.domain.score.marks.repeats import RepeatMarks
+from app.domain.score.marks.spanners import SpannerKind
+from app.domain.score.model.events import Rest, notes_of_event
+from app.domain.score.model.score import Part
+from app.domain.sheet.pages import FailedPage, MultiStaffPage
 from app.llm.transcription.conversion.marked_page_conversion import (
     multi_staff_page_from_marked_output,
 )
-from app.llm.transcription.schemas.marked_output_schema import (
-    MarkedPageOutput,
-)
+from app.llm.transcription.schemas.marked_output_schema import MarkedPageOutput
 from tests.unit.llm.transcription.sample_marked_outputs import (
     keyboard_assignment,
     sample_marked_measure_output,

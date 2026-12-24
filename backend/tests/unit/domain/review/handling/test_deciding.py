@@ -8,23 +8,10 @@ from app.domain.review.handling.deciding import (
     require_not_a_page_issue,
     suggested_fix_to_accept,
 )
-from app.domain.review.model.edits import (
-    RemoveTie,
-)
-from app.domain.review.model.issue_id import (
-    IssueId,
-    issue_id_for_element,
-    issue_id_for_page,
-)
-from app.domain.review.model.issues import (
-    IssueLevel,
-    RetryPage,
-    ReviewIssue,
-    SuggestedFix,
-)
-from app.domain.score.basics.element_id import (
-    ElementId,
-)
+from app.domain.review.model.edits import RemoveTie
+from app.domain.review.model.issue_id import IssueId, issue_id_for_element, issue_id_for_page
+from app.domain.review.model.issues import IssueLevel, RetryPage, ReviewIssue, SuggestedFix
+from app.domain.score.basics.element_id import ElementId
 
 TIED_NOTE_ID = ElementId("P1-pg1-m1-v1-e1")
 REMOVE_TIE_FIX = SuggestedFix(

@@ -3,9 +3,7 @@
 from dataclasses import dataclass
 from enum import StrEnum
 
-from app.domain.review.model.issue_id import (
-    IssueId,
-)
+from app.domain.review.model.issue_id import IssueId
 
 
 class DecisionKind(StrEnum):

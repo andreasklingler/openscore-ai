@@ -4,9 +4,7 @@ from collections.abc import Sequence
 
 from pydantic import JsonValue
 
-from app.llm.survey.output_schema import (
-    SheetSurveyOutput,
-)
+from app.llm.survey.output_schema import SheetSurveyOutput
 
 type JsonObject = dict[str, JsonValue]
 

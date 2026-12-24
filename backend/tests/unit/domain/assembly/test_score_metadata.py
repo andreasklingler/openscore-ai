@@ -1,11 +1,5 @@
-from app.domain.assembly.score_metadata import (
-    ScoreMetadata,
-    score_metadata_from_page_output,
-)
-from app.domain.sheet.pages import (
-    MultiStaffPage,
-    PageMetadata,
-)
+from app.domain.assembly.score_metadata import ScoreMetadata, score_metadata_from_page_output
+from app.domain.sheet.pages import MultiStaffPage, PageMetadata
 
 
 def _page_with_metadata(*, page_number: int, metadata: PageMetadata) -> MultiStaffPage:

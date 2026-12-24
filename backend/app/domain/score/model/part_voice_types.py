@@ -1,12 +1,7 @@
 """Who sings the voice lines of a part, as far as it is known."""
 
-from app.domain.score.instruments.voice_type import (
-    VoiceType,
-    voice_type_from_part_name,
-)
-from app.domain.score.model.score import (
-    Part,
-)
+from app.domain.score.instruments.voice_type import VoiceType, voice_type_from_part_name
+from app.domain.score.model.score import Part
 
 
 def voice_type_of_voice_line(*, part: Part, voice_number: int) -> VoiceType | None:

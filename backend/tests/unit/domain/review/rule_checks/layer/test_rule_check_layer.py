@@ -1,22 +1,11 @@
 import asyncio
 from dataclasses import replace
 
-from app.domain.review.model.issues import (
-    ReviewIssue,
-)
-from app.domain.review.model.review_layer import (
-    ReviewLayer,
-)
-from app.domain.review.rule_checks.basics.settings import (
-    RuleCheckSettings,
-)
-from app.domain.review.rule_checks.layer.rule_check_layer import (
-    ALL_RULE_CHECKS,
-    RuleCheckLayer,
-)
-from app.domain.score.model.score import (
-    Score,
-)
+from app.domain.review.model.issues import ReviewIssue
+from app.domain.review.model.review_layer import ReviewLayer
+from app.domain.review.rule_checks.basics.settings import RuleCheckSettings
+from app.domain.review.rule_checks.layer.rule_check_layer import ALL_RULE_CHECKS, RuleCheckLayer
+from app.domain.score.model.score import Score
 from tests.unit.domain.review.rule_checks.score_builders import (
     full_measure,
     measure_with_events,

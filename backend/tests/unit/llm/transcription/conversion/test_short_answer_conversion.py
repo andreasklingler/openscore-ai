@@ -5,27 +5,12 @@ from dataclasses import replace
 
 import pytest
 
-from app.domain.score.basics.duration import (
-    NoteValue,
-)
-from app.llm.calls.call_provenance import (
-    LlmCallProvenance,
-)
-from app.llm.calls.client import (
-    ImageDetail,
-    LlmProvider,
-    PromptVersion,
-)
-from app.llm.calls.errors import (
-    InvalidLlmOutputError,
-)
-from app.llm.transcription.conversion.short_answer_conversion import (
-    voiced_output_from_short_answer,
-)
-from app.llm.transcription.notes.stage import (
-    StoredTranscription,
-    page_answer_from_text,
-)
+from app.domain.score.basics.duration import NoteValue
+from app.llm.calls.call_provenance import LlmCallProvenance
+from app.llm.calls.client import ImageDetail, LlmProvider, PromptVersion
+from app.llm.calls.errors import InvalidLlmOutputError
+from app.llm.transcription.conversion.short_answer_conversion import voiced_output_from_short_answer
+from app.llm.transcription.notes.stage import StoredTranscription, page_answer_from_text
 from app.llm.transcription.notes.stored_results import (
     transcription_record_from_result,
     transcription_result_from_record,
@@ -34,10 +19,7 @@ from app.llm.transcription.notes.voiced_request import (
     SHORT_PROMPT_VERSION,
     voiced_llm_request_for_page,
 )
-from app.llm.transcription.schemas.output_schema import (
-    NoteOutput,
-    RestOutput,
-)
+from app.llm.transcription.schemas.output_schema import NoteOutput, RestOutput
 from app.llm.transcription.schemas.short_answer_schema import (
     SHORT_SCHEMA_VERSION,
     ShortPageOutput,

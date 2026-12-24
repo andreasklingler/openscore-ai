@@ -1,12 +1,7 @@
 import pytest
 
-from app.domain.score.basics.element_id import (
-    element_id_from_text,
-)
-from app.domain.score.model.element_provenance import (
-    UnknownElementIdError,
-    provenance_of_element,
-)
+from app.domain.score.basics.element_id import element_id_from_text
+from app.domain.score.model.element_provenance import UnknownElementIdError, provenance_of_element
 from tests.support.sample_scores import score_with_every_field
 
 

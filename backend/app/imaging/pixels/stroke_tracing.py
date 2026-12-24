@@ -3,9 +3,7 @@
 import numpy as np
 from numpy.typing import NDArray
 
-from app.imaging.pixels.page_pixels import (
-    InkMask,
-)
+from app.imaging.pixels.page_pixels import InkMask
 
 
 def strokes_through_window(*, window_ink: InkMask, maximum_break: int) -> InkMask:

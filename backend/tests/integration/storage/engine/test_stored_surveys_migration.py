@@ -4,10 +4,7 @@ from alembic import command
 from alembic.config import Config
 from sqlalchemy import inspect
 
-from app.storage.engine.database import (
-    MIGRATIONS_DIRECTORY,
-    create_database_engine,
-)
+from app.storage.engine.database import MIGRATIONS_DIRECTORY, create_database_engine
 
 REVISION_BEFORE_STORED_SURVEYS = "0010"
 REVISION_WITH_STORED_SURVEYS = "0011"

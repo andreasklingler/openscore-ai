@@ -3,9 +3,7 @@ from datetime import datetime
 
 import pytest
 
-from app.domain.shared.validation import (
-    InvalidDomainValueError,
-)
+from app.domain.shared.validation import InvalidDomainValueError
 from tests.support.sample_transcriptions import sample_cache_key, sample_record
 
 

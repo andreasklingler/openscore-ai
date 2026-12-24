@@ -2,19 +2,10 @@
 
 from dataclasses import dataclass
 
-from app.domain.score.basics.element_id import (
-    ElementId,
-)
-from app.domain.score.basics.instrument import (
-    Instrument,
-)
-from app.domain.score.instruments.transposition import (
-    Transposition,
-)
-from app.domain.score.instruments.voice_type import (
-    VoiceLineType,
-    VoiceType,
-)
+from app.domain.score.basics.element_id import ElementId
+from app.domain.score.basics.instrument import Instrument
+from app.domain.score.instruments.transposition import Transposition
+from app.domain.score.instruments.voice_type import VoiceLineType, VoiceType
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

@@ -1,35 +1,15 @@
 import pytest
 from sqlalchemy.orm import Session
 
-from app.domain.jobs.job import (
-    JobId,
-)
-from app.domain.jobs.score_versions import (
-    ScoreVersion,
-    ScoreVersionConflictError,
-)
-from app.domain.review.model.decisions import (
-    DecisionKind,
-)
-from app.domain.review.model.edits import (
-    RemoveTie,
-)
-from app.domain.review.model.issue_id import (
-    IssueId,
-)
-from app.domain.review.model.recorded_decisions import (
-    RecordedDecision,
-)
-from app.domain.score.basics.element_id import (
-    ElementId,
-)
-from app.storage.repositories.job_repository import (
-    JobRepository,
-    NewJob,
-)
-from app.storage.repositories.review_decision_repository import (
-    ReviewDecisionRepository,
-)
+from app.domain.jobs.job import JobId
+from app.domain.jobs.score_versions import ScoreVersion, ScoreVersionConflictError
+from app.domain.review.model.decisions import DecisionKind
+from app.domain.review.model.edits import RemoveTie
+from app.domain.review.model.issue_id import IssueId
+from app.domain.review.model.recorded_decisions import RecordedDecision
+from app.domain.score.basics.element_id import ElementId
+from app.storage.repositories.job_repository import JobRepository, NewJob
+from app.storage.repositories.review_decision_repository import ReviewDecisionRepository
 
 NEW_JOB = NewJob(upload_file_name="etude.pdf", pdf_sha256="a" * 64)
 TIE_ISSUE_ID = IssueId("tie_target:P1-pg1-m1-v1-e1:tie")

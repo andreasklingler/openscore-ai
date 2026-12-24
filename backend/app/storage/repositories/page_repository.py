@@ -18,19 +18,10 @@ from app.domain.jobs.job import (
     PageStatus,
     require_sha256_hex,
 )
-from app.domain.score.basics.provenance import (
-    FIRST_PAGE_NUMBER,
-)
-from app.domain.shared.validation import (
-    require_at_least,
-)
-from app.domain.sheet.layout import (
-    PageLayout,
-)
-from app.storage.engine.tables import (
-    JobRow,
-    PageRow,
-)
+from app.domain.score.basics.provenance import FIRST_PAGE_NUMBER
+from app.domain.shared.validation import require_at_least
+from app.domain.sheet.layout import PageLayout
+from app.storage.engine.tables import JobRow, PageRow
 from app.storage.formats.stored_page_layout import (
     page_layout_from_stored_page_layout,
     stored_page_layout_from_json,

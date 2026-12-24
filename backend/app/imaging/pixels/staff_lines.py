@@ -14,9 +14,7 @@ from dataclasses import dataclass
 import numpy as np
 from numpy.typing import NDArray
 
-from app.imaging.pixels.page_pixels import (
-    InkMask,
-)
+from app.imaging.pixels.page_pixels import InkMask
 
 LINES_PER_STAFF = 5
 STRIP_COUNT = 12

@@ -24,54 +24,23 @@ from typing import assert_never
 
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.core.config import (
-    AppSettings,
-)
-from app.domain.jobs.content_hash import (
-    ContentHash,
-)
-from app.domain.jobs.job import (
-    JobId,
-    JobPage,
-    JobState,
-    PageFailureReason,
-    PageStatus,
-)
-from app.domain.parts.part_assignment import (
-    PartAssignment,
-)
-from app.domain.parts.part_assignment_extension import (
-    extended_part_assignment,
-)
-from app.domain.parts.reading_choice_application import (
-    choice_for_reading,
-)
-from app.domain.review.corrections.pre_correction import (
-    replay_keeping_decided_bars,
-)
-from app.domain.score.model.score import (
-    Score,
-)
-from app.domain.shared.validation import (
-    InvalidDomainValueError,
-)
-from app.domain.sheet.pages import (
-    FailedPage,
-)
-from app.domain.sheet.reading_choice import (
-    ReadingChoice,
-)
-from app.domain.sheet.sheet_survey import (
-    LyricsLanguage,
-)
+from app.core.config import AppSettings
+from app.domain.jobs.content_hash import ContentHash
+from app.domain.jobs.job import JobId, JobPage, JobState, PageFailureReason, PageStatus
+from app.domain.parts.part_assignment import PartAssignment
+from app.domain.parts.part_assignment_extension import extended_part_assignment
+from app.domain.parts.reading_choice_application import choice_for_reading
+from app.domain.review.corrections.pre_correction import replay_keeping_decided_bars
+from app.domain.score.model.score import Score
+from app.domain.shared.validation import InvalidDomainValueError
+from app.domain.sheet.pages import FailedPage
+from app.domain.sheet.reading_choice import ReadingChoice
+from app.domain.sheet.sheet_survey import LyricsLanguage
 from app.llm.transcription.notes.settings import (
     TranscriptionSettings,
     transcription_settings_from_app_settings,
 )
-from app.services.reading.job_transcription_progress import (
-    ModelTokenLimit,
-    OwnLimitTokenBudget,
-)
+from app.services.reading.job_transcription_progress import ModelTokenLimit, OwnLimitTokenBudget
 from app.services.reading.sheet_arrangement import (
     ReadSheetPage,
     score_from_read_pages,
@@ -84,26 +53,12 @@ from app.services.reading.sheet_transcription import (
     StoredPageImage,
     load_sheet_page,
 )
-from app.services.survey.job_survey import (
-    load_sheet_knowledge,
-)
-from app.storage.engine.file_store import (
-    FileStore,
-)
-from app.storage.repositories.job_repository import (
-    JobRepository,
-)
-from app.storage.repositories.page_repository import (
-    PageKey,
-    PageRepository,
-    page_key_of,
-)
-from app.storage.repositories.review_decision_repository import (
-    ReviewDecisionRepository,
-)
-from app.storage.repositories.score_version_repository import (
-    ScoreVersionRepository,
-)
+from app.services.survey.job_survey import load_sheet_knowledge
+from app.storage.engine.file_store import FileStore
+from app.storage.repositories.job_repository import JobRepository
+from app.storage.repositories.page_repository import PageKey, PageRepository, page_key_of
+from app.storage.repositories.review_decision_repository import ReviewDecisionRepository
+from app.storage.repositories.score_version_repository import ScoreVersionRepository
 
 logger = logging.getLogger(__name__)
 

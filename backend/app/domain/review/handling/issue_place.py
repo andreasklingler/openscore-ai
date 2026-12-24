@@ -6,26 +6,12 @@ code without I/O.
 
 from dataclasses import dataclass
 
-from app.domain.review.model.duration_issue_target import (
-    duration_issue_target,
-)
-from app.domain.review.model.issues import (
-    ReviewIssue,
-)
-from app.domain.score.basics.element_id import (
-    ElementId,
-)
-from app.domain.score.model.events import (
-    notes_and_rests_of_event,
-)
-from app.domain.score.model.measure import (
-    Measure,
-    Voice,
-)
-from app.domain.score.model.score import (
-    Part,
-    Score,
-)
+from app.domain.review.model.duration_issue_target import duration_issue_target
+from app.domain.review.model.issues import ReviewIssue
+from app.domain.score.basics.element_id import ElementId
+from app.domain.score.model.events import notes_and_rests_of_event
+from app.domain.score.model.measure import Measure, Voice
+from app.domain.score.model.score import Part, Score
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

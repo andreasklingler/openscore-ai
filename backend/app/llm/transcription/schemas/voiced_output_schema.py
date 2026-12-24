@@ -13,21 +13,11 @@ from typing import Annotated, Literal, Self
 
 from pydantic import Field, model_validator
 
-from app.domain.score.basics.duration import (
-    NoteValue,
-)
-from app.domain.score.model.events import (
-    MINIMUM_NOTES_IN_A_CHORD,
-)
-from app.domain.shared.validation import (
-    require_counted_from_one,
-)
-from app.llm.calls.client import (
-    JsonSchema,
-)
-from app.llm.calls.output_model import (
-    OutputModel,
-)
+from app.domain.score.basics.duration import NoteValue
+from app.domain.score.model.events import MINIMUM_NOTES_IN_A_CHORD
+from app.domain.shared.validation import require_counted_from_one
+from app.llm.calls.client import JsonSchema
+from app.llm.calls.output_model import OutputModel
 from app.llm.transcription.schemas.output_schema import (
     BoundingBoxOutput,
     Confidence,

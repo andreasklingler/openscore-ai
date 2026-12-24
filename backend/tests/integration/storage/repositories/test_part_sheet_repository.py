@@ -3,39 +3,15 @@ from uuid import UUID
 import pytest
 from sqlalchemy.orm import Session
 
-from app.domain.jobs.job import (
-    JobId,
-    JobNotFoundError,
-    JobStateConflictError,
-)
-from app.domain.jobs.part_sheet import (
-    PartSheetKey,
-    PartSheetNotFoundError,
-    PartSheetState,
-)
-from app.domain.score.basics.element_id import (
-    ElementId,
-)
-from app.domain.score.model.source_scores import (
-    score_as_source,
-)
-from app.domain.shared.validation import (
-    InvalidDomainValueError,
-)
-from app.storage.engine.job_deletion import (
-    JobDeletionRepository,
-)
-from app.storage.engine.tables import (
-    PartSheetRow,
-)
-from app.storage.repositories.job_repository import (
-    JobRepository,
-    NewJob,
-)
-from app.storage.repositories.part_sheet_repository import (
-    NewPartSheet,
-    PartSheetRepository,
-)
+from app.domain.jobs.job import JobId, JobNotFoundError, JobStateConflictError
+from app.domain.jobs.part_sheet import PartSheetKey, PartSheetNotFoundError, PartSheetState
+from app.domain.score.basics.element_id import ElementId
+from app.domain.score.model.source_scores import score_as_source
+from app.domain.shared.validation import InvalidDomainValueError
+from app.storage.engine.job_deletion import JobDeletionRepository
+from app.storage.engine.tables import PartSheetRow
+from app.storage.repositories.job_repository import JobRepository, NewJob
+from app.storage.repositories.part_sheet_repository import NewPartSheet, PartSheetRepository
 from tests.support.sample_scores import score_with_every_field
 
 SCORE_HASH = "a" * 64

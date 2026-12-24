@@ -1,12 +1,8 @@
 from dataclasses import replace
 from fractions import Fraction
 
-from app.domain.score.basics.signatures import (
-    TimeSignature,
-)
-from app.domain.score.model.measure import (
-    Voice,
-)
+from app.domain.score.basics.signatures import TimeSignature
+from app.domain.score.model.measure import Voice
 from app.exporters.sound.sounding_notes import (
     SoundingNote,
     SoundingVoiceLine,

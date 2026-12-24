@@ -1,14 +1,8 @@
 import pytest
 
-from app.domain.jobs.job import (
-    PageFailureReason,
-)
-from app.domain.score.basics.element_id import (
-    ElementId,
-)
-from app.domain.shared.validation import (
-    InvalidDomainValueError,
-)
+from app.domain.jobs.job import PageFailureReason
+from app.domain.score.basics.element_id import ElementId
+from app.domain.shared.validation import InvalidDomainValueError
 from app.domain.sheet.pages import (
     FailedPage,
     MultiStaffPage,

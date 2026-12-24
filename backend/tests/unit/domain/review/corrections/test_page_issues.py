@@ -1,15 +1,10 @@
-from app.domain.parts.part_assignment import (
-    StaffPosition,
-)
+from app.domain.parts.part_assignment import StaffPosition
 from app.domain.review.corrections.page_issues import (
     guessed_part_issues,
     transcription_failed_issue,
     transcription_failed_issues,
 )
-from app.domain.review.model.issues import (
-    IssueLevel,
-    RetryPage,
-)
+from app.domain.review.model.issues import IssueLevel, RetryPage
 
 
 def test_a_failed_page_gives_a_page_issue_offering_a_retry() -> None:

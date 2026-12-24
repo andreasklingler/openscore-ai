@@ -8,41 +8,16 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from fractions import Fraction
 
-from app.domain.review.model.issue_id import (
-    issue_id_for_element,
-)
-from app.domain.review.model.issues import (
-    IssueLevel,
-    ReviewIssue,
-)
-from app.domain.review.rule_checks.basics.check_context import (
-    CheckContext,
-    PartViews,
-)
-from app.domain.score.basics.element_id import (
-    ElementId,
-)
-from app.domain.score.basics.pitch import (
-    semitones_above_c0,
-)
-from app.domain.score.basics.score_position import (
-    MEASURE_START,
-    ScorePosition,
-)
-from app.domain.score.basics.signatures import (
-    TimeSignature,
-)
-from app.domain.score.model.events import (
-    Note,
-    notes_and_rests_of_event,
-)
-from app.domain.score.model.measure import (
-    Measure,
-)
-from app.domain.score.views.timed_events import (
-    TimedEvent,
-    TimedVoiceInMeasure,
-)
+from app.domain.review.model.issue_id import issue_id_for_element
+from app.domain.review.model.issues import IssueLevel, ReviewIssue
+from app.domain.review.rule_checks.basics.check_context import CheckContext, PartViews
+from app.domain.score.basics.element_id import ElementId
+from app.domain.score.basics.pitch import semitones_above_c0
+from app.domain.score.basics.score_position import MEASURE_START, ScorePosition
+from app.domain.score.basics.signatures import TimeSignature
+from app.domain.score.model.events import Note, notes_and_rests_of_event
+from app.domain.score.model.measure import Measure
+from app.domain.score.views.timed_events import TimedEvent, TimedVoiceInMeasure
 
 CROSSING_VOICES_CHECK_NAME = "crossing_voices"
 CROSSING_VOICES_FINDING_KEY = "crossing"

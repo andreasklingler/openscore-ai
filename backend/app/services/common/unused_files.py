@@ -8,19 +8,10 @@ from functools import partial
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.domain.jobs.content_hash import (
-    ContentHash,
-)
-from app.domain.jobs.job import (
-    JobId,
-)
-from app.storage.engine.file_store import (
-    FileStore,
-)
-from app.storage.engine.job_deletion import (
-    JobDeletionRepository,
-    JobFiles,
-)
+from app.domain.jobs.content_hash import ContentHash
+from app.domain.jobs.job import JobId
+from app.storage.engine.file_store import FileStore
+from app.storage.engine.job_deletion import JobDeletionRepository, JobFiles
 
 logger = logging.getLogger(__name__)
 

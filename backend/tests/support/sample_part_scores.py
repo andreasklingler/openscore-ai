@@ -2,32 +2,13 @@
 
 from dataclasses import dataclass
 
-from app.domain.score.basics.duration import (
-    Duration,
-    NoteValue,
-)
-from app.domain.score.basics.element_id import (
-    element_id_from_text,
-)
-from app.domain.score.basics.pitch import (
-    Pitch,
-    Step,
-)
-from app.domain.score.basics.provenance import (
-    BoundingBox,
-    Provenance,
-)
-from app.domain.score.model.events import (
-    Note,
-)
-from app.domain.score.model.measure import (
-    Measure,
-    Voice,
-)
-from app.domain.score.model.score import (
-    Part,
-    Score,
-)
+from app.domain.score.basics.duration import Duration, NoteValue
+from app.domain.score.basics.element_id import element_id_from_text
+from app.domain.score.basics.pitch import Pitch, Step
+from app.domain.score.basics.provenance import BoundingBox, Provenance
+from app.domain.score.model.events import Note
+from app.domain.score.model.measure import Measure, Voice
+from app.domain.score.model.score import Part, Score
 
 QUARTER = Duration(note_value=NoteValue.QUARTER)
 

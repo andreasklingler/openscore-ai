@@ -1,66 +1,27 @@
 from dataclasses import replace
 from uuid import uuid4
 
-from app.domain.jobs.job import (
-    JobId,
-)
-from app.domain.jobs.score_versions import (
-    ScoreVersion,
-)
+from app.domain.jobs.job import JobId
+from app.domain.jobs.score_versions import ScoreVersion
 from app.domain.review.corrections.pre_correction import (
     pre_correct_bars,
     replay_keeping_decided_bars,
     unconfirmed_corrected_element_ids,
 )
-from app.domain.review.handling.apply_fix import (
-    apply_score_edit,
-    apply_suggested_fix,
-)
-from app.domain.review.model.decisions import (
-    DecisionKind,
-)
-from app.domain.review.model.edits import (
-    AppendRest,
-    ReplaceEvent,
-    ScoreEdit,
-)
-from app.domain.review.model.issue_id import (
-    IssueId,
-)
-from app.domain.review.model.issues import (
-    ReviewIssue,
-)
-from app.domain.review.model.recorded_decisions import (
-    RecordedDecision,
-)
-from app.domain.review.rule_checks.rhythm.measure_duration import (
-    check_measure_duration,
-)
-from app.domain.score.basics.duration import (
-    Duration,
-    NoteValue,
-)
-from app.domain.score.basics.element_id import (
-    ElementId,
-)
-from app.domain.score.basics.pitch import (
-    Pitch,
-    Step,
-)
-from app.domain.score.basics.provenance import (
-    NoteReading,
-)
-from app.domain.score.model.events import (
-    Event,
-    Note,
-    Rest,
-)
-from app.domain.score.model.score import (
-    Score,
-)
-from app.storage.formats.stored_score import (
-    stored_score_from_json,
-)
+from app.domain.review.handling.apply_fix import apply_score_edit, apply_suggested_fix
+from app.domain.review.model.decisions import DecisionKind
+from app.domain.review.model.edits import AppendRest, ReplaceEvent, ScoreEdit
+from app.domain.review.model.issue_id import IssueId
+from app.domain.review.model.issues import ReviewIssue
+from app.domain.review.model.recorded_decisions import RecordedDecision
+from app.domain.review.rule_checks.rhythm.measure_duration import check_measure_duration
+from app.domain.score.basics.duration import Duration, NoteValue
+from app.domain.score.basics.element_id import ElementId
+from app.domain.score.basics.pitch import Pitch, Step
+from app.domain.score.basics.provenance import NoteReading
+from app.domain.score.model.events import Event, Note, Rest
+from app.domain.score.model.score import Score
+from app.storage.formats.stored_score import stored_score_from_json
 from app.storage.formats.stored_score_conversion import (
     score_from_stored_score,
     stored_score_from_score,

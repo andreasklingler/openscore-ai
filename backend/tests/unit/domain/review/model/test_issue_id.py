@@ -8,12 +8,8 @@ from app.domain.review.model.issue_id import (
     issue_id_for_score,
     parts_of_issue_id,
 )
-from app.domain.score.basics.element_id import (
-    ElementId,
-)
-from app.domain.shared.validation import (
-    InvalidDomainValueError,
-)
+from app.domain.score.basics.element_id import ElementId
+from app.domain.shared.validation import InvalidDomainValueError
 
 
 def test_element_issue_id_joins_check_name_target_and_finding_key() -> None:

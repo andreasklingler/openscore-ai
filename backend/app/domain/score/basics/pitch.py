@@ -3,9 +3,7 @@
 from dataclasses import dataclass
 from enum import StrEnum
 
-from app.domain.shared.validation import (
-    require_int_in_range,
-)
+from app.domain.shared.validation import require_int_in_range
 
 ALLOWED_ALTERATIONS = range(-2, 3)
 """From double flat (-2) to double sharp (2)."""

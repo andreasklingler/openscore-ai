@@ -1,64 +1,24 @@
 from dataclasses import replace
 from uuid import UUID
 
-from app.domain.jobs.job import (
-    JobId,
-)
-from app.domain.jobs.score_versions import (
-    ScoreVersion,
-)
-from app.domain.review.corrections.automatic_corrections import (
-    apply_automatic_corrections,
-)
-from app.domain.review.handling.apply_fix import (
-    apply_suggested_fix,
-)
-from app.domain.review.model.corrected_score import (
-    AutomaticCorrections,
-)
-from app.domain.review.model.decisions import (
-    DecisionKind,
-)
-from app.domain.review.model.edits import (
-    ReplaceEvent,
-    ScoreEdit,
-)
-from app.domain.review.model.issue_id import (
-    IssueId,
-)
-from app.domain.review.model.recorded_decisions import (
-    RecordedDecision,
-)
-from app.domain.score.basics.duration import (
-    Duration,
-    NoteValue,
-)
-from app.domain.score.basics.element_id import (
-    ElementId,
-)
-from app.domain.score.basics.pitch import (
-    Pitch,
-    Step,
-)
-from app.domain.score.basics.provenance import (
-    NoteReading,
-)
-from app.domain.score.basics.signatures import (
-    KeySignature,
-)
-from app.domain.score.instruments.transposition import (
-    Transposition,
-)
-from app.domain.score.model.events import (
-    Note,
-)
-from app.domain.score.model.measure import (
-    Measure,
-)
-from app.domain.score.model.score import (
-    Part,
-    Score,
-)
+from app.domain.jobs.job import JobId
+from app.domain.jobs.score_versions import ScoreVersion
+from app.domain.review.corrections.automatic_corrections import apply_automatic_corrections
+from app.domain.review.handling.apply_fix import apply_suggested_fix
+from app.domain.review.model.corrected_score import AutomaticCorrections
+from app.domain.review.model.decisions import DecisionKind
+from app.domain.review.model.edits import ReplaceEvent, ScoreEdit
+from app.domain.review.model.issue_id import IssueId
+from app.domain.review.model.recorded_decisions import RecordedDecision
+from app.domain.score.basics.duration import Duration, NoteValue
+from app.domain.score.basics.element_id import ElementId
+from app.domain.score.basics.pitch import Pitch, Step
+from app.domain.score.basics.provenance import NoteReading
+from app.domain.score.basics.signatures import KeySignature
+from app.domain.score.instruments.transposition import Transposition
+from app.domain.score.model.events import Note
+from app.domain.score.model.measure import Measure
+from app.domain.score.model.score import Part, Score
 from tests.support.sample_part_scores import PartNotes, score_of_parts
 
 ONE_FLAT = KeySignature(fifths=-1)

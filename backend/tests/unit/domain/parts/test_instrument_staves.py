@@ -4,40 +4,20 @@ from dataclasses import replace
 
 import pytest
 
-from app.domain.parts.part_assignment import (
-    StaffPosition,
-)
+from app.domain.parts.part_assignment import StaffPosition
 from app.domain.parts.sheet_description import (
     description_from_reading_choice,
     description_from_survey,
     staff_numbers_joined_to_staff_above,
 )
-from app.domain.parts.staff_mapping import (
-    staff_mapping_from_readings,
-)
-from app.domain.parts.staff_readings import (
-    StaffReading,
-)
-from app.domain.parts.voice_assignment import (
-    part_assignment_from_mapping,
-)
-from app.domain.score.basics.instrument import (
-    Instrument,
-)
-from app.domain.shared.validation import (
-    InvalidDomainValueError,
-)
-from app.domain.sheet.layout import (
-    BraceGroup,
-)
-from app.domain.sheet.pages import (
-    PageMetadata,
-)
-from app.domain.sheet.reading_choice import (
-    PerformerChoice,
-    ReadingChoice,
-    ReadingStaffChoice,
-)
+from app.domain.parts.staff_mapping import staff_mapping_from_readings
+from app.domain.parts.staff_readings import StaffReading
+from app.domain.parts.voice_assignment import part_assignment_from_mapping
+from app.domain.score.basics.instrument import Instrument
+from app.domain.shared.validation import InvalidDomainValueError
+from app.domain.sheet.layout import BraceGroup
+from app.domain.sheet.pages import PageMetadata
+from app.domain.sheet.reading_choice import PerformerChoice, ReadingChoice, ReadingStaffChoice
 from app.domain.sheet.sheet_survey import (
     PerformerKind,
     SheetSurvey,

@@ -13,15 +13,9 @@ from typing import Self
 
 from pydantic import model_validator
 
-from app.domain.score.basics.signatures import (
-    Clef,
-)
-from app.llm.calls.client import (
-    JsonSchema,
-)
-from app.llm.calls.output_model import (
-    OutputModel,
-)
+from app.domain.score.basics.signatures import Clef
+from app.llm.calls.client import JsonSchema
+from app.llm.calls.output_model import OutputModel
 from app.llm.transcription.schemas.staff_output_schema import (
     PageMetadataOutput,
     StaffHeaderOutput,

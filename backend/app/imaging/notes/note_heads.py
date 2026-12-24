@@ -12,12 +12,8 @@ from dataclasses import dataclass
 import numpy as np
 from numpy.typing import NDArray
 
-from app.imaging.pixels.page_pixels import (
-    InkMask,
-)
-from app.imaging.pixels.staff_lines import (
-    Staff,
-)
+from app.imaging.pixels.page_pixels import InkMask
+from app.imaging.pixels.staff_lines import Staff
 
 BOX_MARGIN_IN_SPACES = 0.25
 """The AI's boxes are rough; the box is widened by this share of a staff space on each side."""

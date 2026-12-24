@@ -6,18 +6,10 @@ from app.domain.review.model.edits import (
     SetPrintedClef,
     SetPrintedKeySignature,
 )
-from app.domain.score.basics.element_id import (
-    ElementId,
-)
-from app.domain.score.basics.provenance import (
-    RestReading,
-)
-from app.domain.score.basics.signatures import (
-    Clef,
-)
-from app.domain.shared.validation import (
-    InvalidDomainValueError,
-)
+from app.domain.score.basics.element_id import ElementId
+from app.domain.score.basics.provenance import RestReading
+from app.domain.score.basics.signatures import Clef
+from app.domain.shared.validation import InvalidDomainValueError
 from tests.unit.domain.sample_elements import QUARTER
 
 MALFORMED_ID = ElementId("1-not-an-id")

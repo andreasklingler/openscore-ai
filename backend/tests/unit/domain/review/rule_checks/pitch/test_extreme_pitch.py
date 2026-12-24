@@ -3,48 +3,19 @@ from fractions import Fraction
 
 import pytest
 
-from app.domain.review.model.issues import (
-    IssueLevel,
-)
-from app.domain.review.rule_checks.basics.check_context import (
-    build_check_context,
-)
-from app.domain.review.rule_checks.basics.settings import (
-    RuleCheckSettings,
-)
-from app.domain.review.rule_checks.pitch.extreme_pitch import (
-    check_extreme_pitch,
-)
-from app.domain.score.basics.element_id import (
-    ElementId,
-)
-from app.domain.score.basics.instrument import (
-    Instrument,
-)
-from app.domain.score.basics.pitch import (
-    Pitch,
-    Step,
-)
-from app.domain.score.basics.signatures import (
-    Clef,
-    StaffClef,
-)
-from app.domain.score.instruments.transposition import (
-    Transposition,
-)
-from app.domain.score.instruments.voice_type import (
-    VoiceType,
-)
-from app.domain.score.marks.directions import (
-    ClefChange,
-    DirectionPlace,
-)
-from app.domain.score.model.measure import (
-    Measure,
-)
-from app.domain.score.model.score import (
-    Score,
-)
+from app.domain.review.model.issues import IssueLevel
+from app.domain.review.rule_checks.basics.check_context import build_check_context
+from app.domain.review.rule_checks.basics.settings import RuleCheckSettings
+from app.domain.review.rule_checks.pitch.extreme_pitch import check_extreme_pitch
+from app.domain.score.basics.element_id import ElementId
+from app.domain.score.basics.instrument import Instrument
+from app.domain.score.basics.pitch import Pitch, Step
+from app.domain.score.basics.signatures import Clef, StaffClef
+from app.domain.score.instruments.transposition import Transposition
+from app.domain.score.instruments.voice_type import VoiceType
+from app.domain.score.marks.directions import ClefChange, DirectionPlace
+from app.domain.score.model.measure import Measure
+from app.domain.score.model.score import Score
 from tests.unit.domain.review.rule_checks.score_builders import (
     context_of,
     full_measure,

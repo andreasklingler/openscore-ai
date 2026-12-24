@@ -6,23 +6,11 @@ per system, but not the measure counts, so that comparing the measures read with
 found stays a meaningful check. See "Prompt" in docs/spec/modules/transcription.md.
 """
 
-from app.domain.jobs.content_hash import (
-    ContentHash,
-    content_hash_of_bytes,
-)
-from app.domain.sheet.layout import (
-    PageLayout,
-    SystemLayout,
-)
-from app.domain.sheet.reading_choice import (
-    ReadingChoice,
-)
-from app.domain.sheet.system_selection import (
-    SystemToRead,
-)
-from app.llm.transcription.notes.reading_choice_hint import (
-    reading_choice_hint,
-)
+from app.domain.jobs.content_hash import ContentHash, content_hash_of_bytes
+from app.domain.sheet.layout import PageLayout, SystemLayout
+from app.domain.sheet.reading_choice import ReadingChoice
+from app.domain.sheet.system_selection import SystemToRead
+from app.llm.transcription.notes.reading_choice_hint import reading_choice_hint
 
 LAYOUT_HINT_HEADING = "## Layout of this page"
 """The heading the prompt refers to by name; a test keeps the two in step."""

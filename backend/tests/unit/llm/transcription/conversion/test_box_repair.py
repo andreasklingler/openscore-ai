@@ -3,15 +3,9 @@ import json
 import pytest
 from pydantic import JsonValue
 
-from app.llm.transcription.conversion.box_repair import (
-    output_text_with_repaired_boxes,
-)
-from app.llm.transcription.notes.stage import (
-    page_output_from_text,
-)
-from app.llm.transcription.schemas.output_schema import (
-    NoteOutput,
-)
+from app.llm.transcription.conversion.box_repair import output_text_with_repaired_boxes
+from app.llm.transcription.notes.stage import page_output_from_text
+from app.llm.transcription.schemas.output_schema import NoteOutput
 from tests.unit.llm.transcription.sample_outputs import (
     sample_box,
     sample_measure_output,

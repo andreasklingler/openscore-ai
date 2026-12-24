@@ -6,13 +6,8 @@ from alembic import command
 from alembic.config import Config
 from sqlalchemy import Engine, text
 
-from app.storage.engine.database import (
-    MIGRATIONS_DIRECTORY,
-    create_database_engine,
-)
-from app.storage.repositories.stored_transcription_repository import (
-    cache_key_text,
-)
+from app.storage.engine.database import MIGRATIONS_DIRECTORY, create_database_engine
+from app.storage.repositories.stored_transcription_repository import cache_key_text
 from tests.support.sample_transcriptions import sample_cache_key
 
 REVISION_BEFORE_CALL_DURATION = "0008"

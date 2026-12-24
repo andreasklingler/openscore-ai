@@ -6,44 +6,17 @@ from http import HTTPStatus
 import pytest
 from fastapi.testclient import TestClient
 
-from app.api.review import (
-    ReviewStateResponse,
-    SuggestedActionKind,
-)
-from app.core.config import (
-    AppSettings,
-)
-from app.domain.jobs.job import (
-    JobState,
-)
-from app.domain.review.corrections.pre_correction import (
-    pre_correct_bars,
-)
-from app.domain.score.basics.provenance import (
-    BoundingBox,
-)
-from app.domain.score.model.measure import (
-    Measure,
-)
-from app.domain.score.model.score import (
-    Score,
-)
-from app.domain.shared.errors import (
-    ErrorCode,
-)
-from app.domain.sheet.layout import (
-    BarLinePosition,
-    PageLayout,
-    StaffLayout,
-    SystemLayout,
-)
-from app.main import (
-    create_app,
-)
-from app.storage.repositories.page_repository import (
-    PageKey,
-    PageRepository,
-)
+from app.api.review import ReviewStateResponse, SuggestedActionKind
+from app.core.config import AppSettings
+from app.domain.jobs.job import JobState
+from app.domain.review.corrections.pre_correction import pre_correct_bars
+from app.domain.score.basics.provenance import BoundingBox
+from app.domain.score.model.measure import Measure
+from app.domain.score.model.score import Score
+from app.domain.shared.errors import ErrorCode
+from app.domain.sheet.layout import BarLinePosition, PageLayout, StaffLayout, SystemLayout
+from app.main import create_app
+from app.storage.repositories.page_repository import PageKey, PageRepository
 from tests.integration.api.stored_jobs import (
     FIRST_PAGE_PNG,
     SECOND_PAGE_PNG,

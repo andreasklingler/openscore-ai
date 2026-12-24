@@ -1,7 +1,7 @@
 # Type stub for the part of pypdfium2 that OpenScore AI uses.
 #
 # pypdfium2 ships without complete type hints, so pyright strict sees its render API as
-# unknown. This stub declares only what app/services/page_preparation.py and the PDF export
+# unknown. This stub declares only what app/services/common/page_preparation.py and the PDF export
 # tests call, with the types the pypdfium2 documentation gives. Those tests exercise every
 # declaration against the real library. Upgrade it together with the pinned version.
 

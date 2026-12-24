@@ -1,25 +1,12 @@
 import pytest
 from pydantic import JsonValue
 
-from app.domain.assembly.measure_columns import (
-    PADDED_MEASURE_CONFIDENCE,
-)
-from app.domain.score.basics.provenance import (
-    BoundingBox,
-    ProvenanceOrigin,
-)
-from app.domain.score.model.events import (
-    Chord,
-)
-from app.llm.transcription.conversion.page_conversion import (
-    UnconvertibleAiOutputError,
-)
-from app.llm.transcription.conversion.voiced_page_conversion import (
-    require_voiced_output_converts,
-)
-from app.llm.transcription.schemas.output_schema import (
-    BoundingBoxOutput,
-)
+from app.domain.assembly.measure_columns import PADDED_MEASURE_CONFIDENCE
+from app.domain.score.basics.provenance import BoundingBox, ProvenanceOrigin
+from app.domain.score.model.events import Chord
+from app.llm.transcription.conversion.page_conversion import UnconvertibleAiOutputError
+from app.llm.transcription.conversion.voiced_page_conversion import require_voiced_output_converts
+from app.llm.transcription.schemas.output_schema import BoundingBoxOutput
 from tests.unit.llm.transcription.sample_outputs import (
     JsonObject,
     page_from_output,

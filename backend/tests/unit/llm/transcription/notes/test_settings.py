@@ -2,19 +2,10 @@ from typing import get_args
 
 import pytest
 
-from app.core.config import (
-    AppSettings,
-    ReasoningEffortName,
-)
-from app.domain.shared.validation import (
-    InvalidDomainValueError,
-)
-from app.llm.calls.client import (
-    ReasoningEffort,
-)
-from app.llm.calls.reasoning_effort import (
-    reasoning_effort_from_setting,
-)
+from app.core.config import AppSettings, ReasoningEffortName
+from app.domain.shared.validation import InvalidDomainValueError
+from app.llm.calls.client import ReasoningEffort
+from app.llm.calls.reasoning_effort import reasoning_effort_from_setting
 from app.llm.transcription.notes.settings import (
     TranscriptionSettings,
     transcription_settings_from_app_settings,

@@ -1,14 +1,8 @@
 """Join the results of a page read one system at a time."""
 
-from app.llm.calls.call_provenance import (
-    LlmCallProvenance,
-)
-from app.llm.transcription.conversion.system_merge import (
-    merged_page_output,
-)
-from app.llm.transcription.notes.stage import (
-    StoredTranscription,
-)
+from app.llm.calls.call_provenance import LlmCallProvenance
+from app.llm.transcription.conversion.system_merge import merged_page_output
+from app.llm.transcription.notes.stage import StoredTranscription
 
 
 def joined_transcription(results: tuple[StoredTranscription, ...]) -> StoredTranscription:

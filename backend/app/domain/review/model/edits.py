@@ -7,30 +7,13 @@ pyright then points at every `match` that has to handle them.
 
 from dataclasses import dataclass
 
-from app.domain.score.basics.duration import (
-    Duration,
-)
-from app.domain.score.basics.element_id import (
-    ElementId,
-    require_valid_element_id,
-)
-from app.domain.score.basics.provenance import (
-    EventReading,
-)
-from app.domain.score.basics.signatures import (
-    FIRST_STAFF_NUMBER,
-    Clef,
-    KeySignature,
-)
-from app.domain.score.marks.lyrics import (
-    Lyric,
-)
-from app.domain.score.model.measure import (
-    FIRST_VOICE_NUMBER,
-)
-from app.domain.shared.validation import (
-    require_at_least,
-)
+from app.domain.score.basics.duration import Duration
+from app.domain.score.basics.element_id import ElementId, require_valid_element_id
+from app.domain.score.basics.provenance import EventReading
+from app.domain.score.basics.signatures import FIRST_STAFF_NUMBER, Clef, KeySignature
+from app.domain.score.marks.lyrics import Lyric
+from app.domain.score.model.measure import FIRST_VOICE_NUMBER
+from app.domain.shared.validation import require_at_least
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

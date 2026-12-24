@@ -6,10 +6,7 @@ from alembic import command
 from alembic.config import Config
 from sqlalchemy import Engine, text
 
-from app.storage.engine.database import (
-    MIGRATIONS_DIRECTORY,
-    create_database_engine,
-)
+from app.storage.engine.database import MIGRATIONS_DIRECTORY, create_database_engine
 
 REVISION_BEFORE_RECOVERY_COUNTS = "0003"
 REVISION_WITH_RECOVERY_COUNTS = "0004"

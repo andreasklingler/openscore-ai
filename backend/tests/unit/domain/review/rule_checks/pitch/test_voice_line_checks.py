@@ -4,41 +4,16 @@ from dataclasses import replace
 
 import pytest
 
-from app.domain.review.model.issues import (
-    IssueLevel,
-)
-from app.domain.review.rule_checks.basics.check_context import (
-    CheckContext,
-)
-from app.domain.review.rule_checks.pitch.extreme_pitch import (
-    check_extreme_pitch,
-)
-from app.domain.review.rule_checks.pitch.voice_clef import (
-    check_voice_clef,
-)
-from app.domain.score.basics.instrument import (
-    Instrument,
-)
-from app.domain.score.basics.pitch import (
-    Pitch,
-    Step,
-)
-from app.domain.score.basics.signatures import (
-    Clef,
-    StaffClef,
-)
-from app.domain.score.instruments.voice_type import (
-    VoiceLineType,
-    VoiceType,
-)
-from app.domain.score.model.measure import (
-    Measure,
-    Voice,
-)
-from app.domain.score.model.score import (
-    Part,
-    Score,
-)
+from app.domain.review.model.issues import IssueLevel
+from app.domain.review.rule_checks.basics.check_context import CheckContext
+from app.domain.review.rule_checks.pitch.extreme_pitch import check_extreme_pitch
+from app.domain.review.rule_checks.pitch.voice_clef import check_voice_clef
+from app.domain.score.basics.instrument import Instrument
+from app.domain.score.basics.pitch import Pitch, Step
+from app.domain.score.basics.signatures import Clef, StaffClef
+from app.domain.score.instruments.voice_type import VoiceLineType, VoiceType
+from app.domain.score.model.measure import Measure, Voice
+from app.domain.score.model.score import Part, Score
 from tests.unit.domain.review.rule_checks.score_builders import (
     context_of,
     full_measure,

@@ -4,19 +4,10 @@ from app.domain.parts.part_assignment import (
     StaffAssignment,
     StaffPosition,
 )
-from app.domain.parts.part_identity import (
-    PartIdentity,
-)
-from app.domain.score.basics.element_id import (
-    ElementId,
-)
-from app.domain.score.basics.instrument import (
-    Instrument,
-)
-from app.domain.score.instruments.voice_type import (
-    VoiceLineType,
-    VoiceType,
-)
+from app.domain.parts.part_identity import PartIdentity
+from app.domain.score.basics.element_id import ElementId
+from app.domain.score.basics.instrument import Instrument
+from app.domain.score.instruments.voice_type import VoiceLineType, VoiceType
 from app.storage.formats.stored_part_assignment import (
     part_assignment_from_stored_json,
     stored_json_from_part_assignment,

@@ -9,22 +9,11 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from fractions import Fraction
 
-from app.domain.score.basics.provenance import (
-    ProvenanceOrigin,
-)
-from app.domain.score.basics.signatures import (
-    TimeSignature,
-)
-from app.domain.score.model.score import (
-    Score,
-)
-from app.domain.score.views.effective_signatures import (
-    effective_signatures,
-)
-from app.domain.score.views.timed_events import (
-    TimedVoiceInMeasure,
-    timed_events,
-)
+from app.domain.score.basics.provenance import ProvenanceOrigin
+from app.domain.score.basics.signatures import TimeSignature
+from app.domain.score.model.score import Score
+from app.domain.score.views.effective_signatures import effective_signatures
+from app.domain.score.views.timed_events import TimedVoiceInMeasure, timed_events
 
 MINIMUM_VOICES_TO_DOUBT_A_TIME_SIGNATURE = 4
 _MINIMUM_VOICES_OF_A_SPLIT_BAR = 2

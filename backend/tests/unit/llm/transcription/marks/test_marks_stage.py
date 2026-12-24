@@ -3,30 +3,14 @@ from uuid import UUID
 
 import pytest
 
-from app.domain.jobs.job import (
-    JobId,
-)
-from app.llm.calls.client import (
-    LlmResponse,
-)
-from app.llm.calls.errors import (
-    InvalidLlmOutputError,
-)
-from app.llm.calls.sheet_budget import (
-    InMemorySheetBudget,
-)
-from app.llm.transcription.conversion.page_conversion import (
-    UnconvertibleAiOutputError,
-)
-from app.llm.transcription.marks.marks_stage import (
-    run_marks_stage,
-)
-from app.llm.transcription.notes.page_request import (
-    PageTranscriptionRequest,
-)
-from app.llm.transcription.notes.settings import (
-    TranscriptionSettings,
-)
+from app.domain.jobs.job import JobId
+from app.llm.calls.client import LlmResponse
+from app.llm.calls.errors import InvalidLlmOutputError
+from app.llm.calls.sheet_budget import InMemorySheetBudget
+from app.llm.transcription.conversion.page_conversion import UnconvertibleAiOutputError
+from app.llm.transcription.marks.marks_stage import run_marks_stage
+from app.llm.transcription.notes.page_request import PageTranscriptionRequest
+from app.llm.transcription.notes.settings import TranscriptionSettings
 from tests.support.scripted_llm_client import SCRIPTED_USAGE, ScriptedLlmClient
 from tests.unit.llm.transcription.sample_voiced_outputs import (
     sample_one_note_voiced_page,

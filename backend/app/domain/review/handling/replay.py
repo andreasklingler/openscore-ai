@@ -7,22 +7,11 @@ that were not read again apply unchanged (see "Retrying a page" in docs/spec/mod
 
 from dataclasses import dataclass
 
-from app.domain.review.handling.apply_fix import (
-    StaleEditError,
-    apply_score_edit,
-)
-from app.domain.review.model.decisions import (
-    DecisionKind,
-)
-from app.domain.review.model.edits import (
-    ScoreEdit,
-)
-from app.domain.review.model.recorded_decisions import (
-    RecordedDecision,
-)
-from app.domain.score.model.score import (
-    Score,
-)
+from app.domain.review.handling.apply_fix import StaleEditError, apply_score_edit
+from app.domain.review.model.decisions import DecisionKind
+from app.domain.review.model.edits import ScoreEdit
+from app.domain.review.model.recorded_decisions import RecordedDecision
+from app.domain.score.model.score import Score
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

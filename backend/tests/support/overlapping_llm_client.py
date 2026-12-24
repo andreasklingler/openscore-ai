@@ -3,11 +3,7 @@
 import asyncio
 from dataclasses import dataclass, field
 
-from app.llm.calls.client import (
-    LlmProvider,
-    LlmRequest,
-    LlmResponse,
-)
+from app.llm.calls.client import LlmProvider, LlmRequest, LlmResponse
 from tests.support.scripted_llm_client import one_note_page_response
 
 EVENT_LOOP_ROUNDS_PER_CALL = 5

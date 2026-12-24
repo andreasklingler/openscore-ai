@@ -1,36 +1,15 @@
-from app.domain.review.ai_solving.applying import (
-    UserChanges,
-    apply_ai_resolutions,
-)
-from app.domain.review.ai_solving.resolutions import (
-    Certainty,
-    Resolution,
-    Verdict,
-)
+from app.domain.review.ai_solving.applying import UserChanges, apply_ai_resolutions
+from app.domain.review.ai_solving.resolutions import Certainty, Resolution, Verdict
 from app.domain.review.ai_solving.second_round import (
     RoundResults,
     resolutions_after_second_round,
     second_round,
 )
-from app.domain.review.model.edits import (
-    RemoveTie,
-    ReplaceEvent,
-    ScoreEdit,
-)
-from app.domain.score.basics.element_id import (
-    ElementId,
-    element_id_from_text,
-)
-from app.domain.score.basics.pitch import (
-    Pitch,
-    Step,
-)
-from app.domain.score.basics.provenance import (
-    NoteReading,
-)
-from app.domain.score.model.score import (
-    Score,
-)
+from app.domain.review.model.edits import RemoveTie, ReplaceEvent, ScoreEdit
+from app.domain.score.basics.element_id import ElementId, element_id_from_text
+from app.domain.score.basics.pitch import Pitch, Step
+from app.domain.score.basics.provenance import NoteReading
+from app.domain.score.model.score import Score
 from tests.support.sample_part_scores import QUARTER, PartNotes, score_of_parts
 from tests.unit.domain.review.ai_solving.builders import (
     ALTO_NOTE,

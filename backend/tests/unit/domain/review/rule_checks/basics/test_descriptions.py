@@ -11,24 +11,10 @@ from app.domain.review.rule_checks.basics.descriptions import (
     describe_reading,
     describe_time_signature,
 )
-from app.domain.score.basics.duration import (
-    Duration,
-    NoteValue,
-    TupletRatio,
-)
-from app.domain.score.basics.pitch import (
-    Pitch,
-    Step,
-)
-from app.domain.score.basics.provenance import (
-    NoteReading,
-    RestReading,
-)
-from app.domain.score.basics.signatures import (
-    Clef,
-    KeySignature,
-    TimeSignature,
-)
+from app.domain.score.basics.duration import Duration, NoteValue, TupletRatio
+from app.domain.score.basics.pitch import Pitch, Step
+from app.domain.score.basics.provenance import NoteReading, RestReading
+from app.domain.score.basics.signatures import Clef, KeySignature, TimeSignature
 
 F_SHARP_4 = Pitch(step=Step.F, alteration=1, octave=4)
 B_DOUBLE_FLAT_3 = Pitch(step=Step.B, alteration=-2, octave=3)

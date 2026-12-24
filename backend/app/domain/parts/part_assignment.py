@@ -8,22 +8,11 @@ docs/spec/modules/layout.md. Pure domain code without I/O.
 from dataclasses import dataclass
 from enum import StrEnum
 
-from app.domain.parts.part_identity import (
-    PartIdentity,
-)
-from app.domain.score.basics.element_id import (
-    ElementId,
-)
-from app.domain.score.basics.provenance import (
-    FIRST_PAGE_NUMBER,
-    FIRST_SYSTEM_NUMBER,
-)
-from app.domain.score.basics.signatures import (
-    FIRST_STAFF_NUMBER,
-)
-from app.domain.score.model.measure import (
-    FIRST_VOICE_NUMBER,
-)
+from app.domain.parts.part_identity import PartIdentity
+from app.domain.score.basics.element_id import ElementId
+from app.domain.score.basics.provenance import FIRST_PAGE_NUMBER, FIRST_SYSTEM_NUMBER
+from app.domain.score.basics.signatures import FIRST_STAFF_NUMBER
+from app.domain.score.model.measure import FIRST_VOICE_NUMBER
 from app.domain.shared.validation import (
     InvalidDomainValueError,
     require_at_least,

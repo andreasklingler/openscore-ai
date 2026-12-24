@@ -1,46 +1,16 @@
 from dataclasses import replace
 
-from app.domain.review.model.duration_issue_target import (
-    DurationIssueTarget,
-    duration_issue_target,
-)
-from app.domain.review.model.edits import (
-    ReplaceEvent,
-)
-from app.domain.review.model.issue_id import (
-    IssueId,
-)
-from app.domain.review.model.issues import (
-    IssueLevel,
-    SuggestedFix,
-)
-from app.domain.review.rule_checks.rhythm.measure_duration import (
-    check_measure_duration,
-)
-from app.domain.score.basics.duration import (
-    Duration,
-    NoteValue,
-)
-from app.domain.score.basics.element_id import (
-    ElementId,
-)
-from app.domain.score.basics.pitch import (
-    Pitch,
-    Step,
-)
-from app.domain.score.basics.provenance import (
-    AlternativeReading,
-    NoteReading,
-    RestReading,
-)
-from app.domain.score.model.events import (
-    Event,
-    Note,
-    Rest,
-)
-from app.domain.score.model.measure import (
-    Voice,
-)
+from app.domain.review.model.duration_issue_target import DurationIssueTarget, duration_issue_target
+from app.domain.review.model.edits import ReplaceEvent
+from app.domain.review.model.issue_id import IssueId
+from app.domain.review.model.issues import IssueLevel, SuggestedFix
+from app.domain.review.rule_checks.rhythm.measure_duration import check_measure_duration
+from app.domain.score.basics.duration import Duration, NoteValue
+from app.domain.score.basics.element_id import ElementId
+from app.domain.score.basics.pitch import Pitch, Step
+from app.domain.score.basics.provenance import AlternativeReading, NoteReading, RestReading
+from app.domain.score.model.events import Event, Note, Rest
+from app.domain.score.model.measure import Voice
 from tests.unit.domain.review.rule_checks.score_builders import (
     context_of,
     full_measure,

@@ -11,19 +11,10 @@ from typing import Annotated, Literal, Self
 
 from pydantic import Field, model_validator
 
-from app.domain.score.basics.instrument import (
-    Instrument,
-)
-from app.domain.score.basics.signatures import (
-    FIRST_STAFF_NUMBER,
-    Clef,
-)
-from app.domain.score.instruments.voice_type import (
-    VoiceType,
-)
-from app.domain.shared.validation import (
-    require_counted_from_one,
-)
+from app.domain.score.basics.instrument import Instrument
+from app.domain.score.basics.signatures import FIRST_STAFF_NUMBER, Clef
+from app.domain.score.instruments.voice_type import VoiceType
+from app.domain.shared.validation import require_counted_from_one
 from app.domain.sheet.sheet_survey import (
     ALLOWED_PERFORMERS_PER_STAFF,
     FIRST_BRACE_GROUP_NUMBER,
@@ -31,12 +22,8 @@ from app.domain.sheet.sheet_survey import (
     PerformerKind,
     require_adjacent_brace_groups,
 )
-from app.llm.calls.client import (
-    JsonSchema,
-)
-from app.llm.calls.output_model import (
-    OutputModel,
-)
+from app.llm.calls.client import JsonSchema
+from app.llm.calls.output_model import OutputModel
 
 SURVEY_SCHEMA_VERSION = 4
 """Version of this schema. Attached when storing, part of the stored-result key, never asked

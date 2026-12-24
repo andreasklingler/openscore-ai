@@ -3,19 +3,10 @@ import json
 import pytest
 from pydantic import ValidationError
 
-from app.domain.shared.validation import (
-    InvalidDomainValueError,
-)
-from app.domain.sheet.layout import (
-    BraceGroup,
-    PageLayout,
-)
-from app.imaging.layout.page_layout import (
-    page_layout_from_staves,
-)
-from app.imaging.pixels.staff_lines import (
-    find_staves,
-)
+from app.domain.shared.validation import InvalidDomainValueError
+from app.domain.sheet.layout import BraceGroup, PageLayout
+from app.imaging.layout.page_layout import page_layout_from_staves
+from app.imaging.pixels.staff_lines import find_staves
 from app.storage.formats.stored_page_layout import (
     UnsupportedPageLayoutFormatError,
     page_layout_from_stored_page_layout,

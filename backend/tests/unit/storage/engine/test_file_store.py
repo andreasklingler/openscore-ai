@@ -2,16 +2,9 @@ from pathlib import Path
 
 import pytest
 
-from app.domain.jobs.content_hash import (
-    content_hash_of_bytes,
-)
-from app.domain.shared.errors import (
-    ErrorCode,
-)
-from app.storage.engine.file_store import (
-    FileStore,
-    StoredFileMissingError,
-)
+from app.domain.jobs.content_hash import content_hash_of_bytes
+from app.domain.shared.errors import ErrorCode
+from app.storage.engine.file_store import FileStore, StoredFileMissingError
 
 PDF_BYTES = b"%PDF-1.7 test upload"
 PNG_BYTES = b"\x89PNG test page image"

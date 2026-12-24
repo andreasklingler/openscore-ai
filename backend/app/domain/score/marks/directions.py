@@ -7,10 +7,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from fractions import Fraction
 
-from app.domain.score.basics.signatures import (
-    FIRST_STAFF_NUMBER,
-    Clef,
-)
+from app.domain.score.basics.signatures import FIRST_STAFF_NUMBER, Clef
 from app.domain.shared.validation import (
     InvalidDomainValueError,
     require_at_least,

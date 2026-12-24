@@ -2,13 +2,8 @@ from fractions import Fraction
 
 import pytest
 
-from app.domain.score.basics.duration import (
-    Duration,
-    NoteValue,
-)
-from app.domain.shared.validation import (
-    InvalidDomainValueError,
-)
+from app.domain.score.basics.duration import Duration, NoteValue
+from app.domain.shared.validation import InvalidDomainValueError
 
 
 @pytest.mark.parametrize(

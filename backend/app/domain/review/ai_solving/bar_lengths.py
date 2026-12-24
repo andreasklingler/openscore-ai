@@ -7,32 +7,14 @@ with too many beats cannot be exported.
 from dataclasses import dataclass
 from fractions import Fraction
 
-from app.domain.review.model.edits import (
-    ScoreEdit,
-)
-from app.domain.review.rule_checks.rhythm.voice_fit import (
-    fit_of_timed_event,
-    total_length,
-)
-from app.domain.score.basics.element_id import (
-    ElementId,
-    event_id_of_element,
-)
-from app.domain.score.basics.signatures import (
-    TimeSignature,
-)
-from app.domain.score.model.events import (
-    notes_and_rests_of_event,
-)
-from app.domain.score.model.score import (
-    Score,
-)
-from app.domain.score.views.effective_signatures import (
-    effective_signatures,
-)
-from app.domain.score.views.timed_events import (
-    timed_voice_events,
-)
+from app.domain.review.model.edits import ScoreEdit
+from app.domain.review.rule_checks.rhythm.voice_fit import fit_of_timed_event, total_length
+from app.domain.score.basics.element_id import ElementId, event_id_of_element
+from app.domain.score.basics.signatures import TimeSignature
+from app.domain.score.model.events import notes_and_rests_of_event
+from app.domain.score.model.score import Score
+from app.domain.score.views.effective_signatures import effective_signatures
+from app.domain.score.views.timed_events import timed_voice_events
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

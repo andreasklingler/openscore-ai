@@ -7,32 +7,13 @@ so pyright points at each place to update when a new event type joins the `Event
 from dataclasses import dataclass
 from typing import assert_never
 
-from app.domain.score.basics.duration import (
-    Duration,
-)
-from app.domain.score.basics.element_id import (
-    ElementId,
-    require_valid_element_id,
-)
-from app.domain.score.basics.pitch import (
-    Pitch,
-)
-from app.domain.score.basics.provenance import (
-    AlternativeReading,
-    Provenance,
-    RestReading,
-)
-from app.domain.score.marks.articulation import (
-    Articulation,
-)
-from app.domain.score.marks.lyrics import (
-    Lyric,
-)
-from app.domain.shared.validation import (
-    require_at_least,
-    require_one_value,
-    require_unique,
-)
+from app.domain.score.basics.duration import Duration
+from app.domain.score.basics.element_id import ElementId, require_valid_element_id
+from app.domain.score.basics.pitch import Pitch
+from app.domain.score.basics.provenance import AlternativeReading, Provenance, RestReading
+from app.domain.score.marks.articulation import Articulation
+from app.domain.score.marks.lyrics import Lyric
+from app.domain.shared.validation import require_at_least, require_one_value, require_unique
 
 MINIMUM_NOTES_IN_A_CHORD = 2
 

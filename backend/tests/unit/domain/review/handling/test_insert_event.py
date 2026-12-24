@@ -2,32 +2,13 @@ from dataclasses import replace
 
 import pytest
 
-from app.domain.review.handling.apply_fix import (
-    StaleEditError,
-    apply_score_edit,
-)
-from app.domain.review.model.edits import (
-    InsertEvent,
-    RestoreReadEvents,
-)
-from app.domain.score.basics.element_id import (
-    ElementId,
-)
-from app.domain.score.basics.pitch import (
-    Pitch,
-    Step,
-)
-from app.domain.score.basics.provenance import (
-    NoteReading,
-    RestReading,
-)
-from app.domain.score.model.events import (
-    Rest,
-    notes_and_rests_of_event,
-)
-from app.domain.score.model.score import (
-    Score,
-)
+from app.domain.review.handling.apply_fix import StaleEditError, apply_score_edit
+from app.domain.review.model.edits import InsertEvent, RestoreReadEvents
+from app.domain.score.basics.element_id import ElementId
+from app.domain.score.basics.pitch import Pitch, Step
+from app.domain.score.basics.provenance import NoteReading, RestReading
+from app.domain.score.model.events import Rest, notes_and_rests_of_event
+from app.domain.score.model.score import Score
 from tests.support.sample_part_scores import QUARTER, PartNotes, score_of_parts
 
 MEASURE_ID = ElementId("P1-pg1-m1")

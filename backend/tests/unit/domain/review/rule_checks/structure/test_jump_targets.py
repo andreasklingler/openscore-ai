@@ -4,19 +4,10 @@ from dataclasses import replace
 
 import pytest
 
-from app.domain.review.rule_checks.basics.check_context import (
-    build_check_context,
-)
-from app.domain.review.rule_checks.basics.settings import (
-    RuleCheckSettings,
-)
-from app.domain.review.rule_checks.structure.jump_targets import (
-    check_jump_targets,
-)
-from app.domain.score.marks.jumps import (
-    JumpInstruction,
-    JumpMarks,
-)
+from app.domain.review.rule_checks.basics.check_context import build_check_context
+from app.domain.review.rule_checks.basics.settings import RuleCheckSettings
+from app.domain.review.rule_checks.structure.jump_targets import check_jump_targets
+from app.domain.score.marks.jumps import JumpInstruction, JumpMarks
 from tests.support.sample_scores import score_with_a_short_middle_measure
 
 

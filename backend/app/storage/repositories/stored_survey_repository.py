@@ -10,17 +10,9 @@ import json
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.domain.jobs.content_hash import (
-    ContentHash,
-)
-from app.domain.jobs.stored_surveys import (
-    SurveyAlreadyStoredError,
-    SurveyCacheKey,
-    SurveyRecord,
-)
-from app.storage.engine.tables import (
-    StoredSurveyRow,
-)
+from app.domain.jobs.content_hash import ContentHash
+from app.domain.jobs.stored_surveys import SurveyAlreadyStoredError, SurveyCacheKey, SurveyRecord
+from app.storage.engine.tables import StoredSurveyRow
 
 
 class StoredSurveyRepository:

@@ -11,12 +11,8 @@ from typing import Annotated
 
 from pydantic import Field
 
-from app.llm.calls.client import (
-    JsonSchema,
-)
-from app.llm.calls.output_model import (
-    OutputModel,
-)
+from app.llm.calls.client import JsonSchema
+from app.llm.calls.output_model import OutputModel
 from app.llm.transcription.schemas.marked_output_schema import (
     DirectionOutput,
     EventMarkOutput,

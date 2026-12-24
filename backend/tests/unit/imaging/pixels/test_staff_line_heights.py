@@ -1,9 +1,7 @@
 import numpy as np
 import pytest
 
-from app.imaging.pixels.staff_lines import (
-    Staff,
-)
+from app.imaging.pixels.staff_lines import Staff
 
 SLANTED_STAFF = Staff(
     sample_xs=(100.0, 200.0, 400.0),

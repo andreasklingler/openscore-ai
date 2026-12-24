@@ -1,10 +1,6 @@
 import pytest
 
-from app.domain.comparison.flags import (
-    FlagCounts,
-    FlagScore,
-    sum_flag_scores,
-)
+from app.domain.comparison.flags import FlagCounts, FlagScore, sum_flag_scores
 
 
 def test_flag_rates_relate_flags_to_wrong_events() -> None:

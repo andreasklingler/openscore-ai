@@ -7,17 +7,9 @@ from music21 import chord as music21_chord
 from music21 import duration as music21_duration
 from music21 import note as music21_note
 
-from app.domain.score.basics.duration import (
-    NoteValue,
-    TupletRatio,
-)
-from app.domain.score.model.events import (
-    Event,
-)
-from app.domain.score.views.tuplet_groups import (
-    TupletGroup,
-    tuplet_groups,
-)
+from app.domain.score.basics.duration import NoteValue, TupletRatio
+from app.domain.score.model.events import Event
+from app.domain.score.views.tuplet_groups import TupletGroup, tuplet_groups
 
 MUSIC21_TYPE_BY_NOTE_VALUE: dict[NoteValue, str] = {
     NoteValue.WHOLE: "whole",

@@ -3,12 +3,8 @@
 from alembic import context
 from sqlalchemy import create_engine
 
-from app.core.config import (
-    load_settings,
-)
-from app.storage.engine.tables import (
-    TableBase,
-)
+from app.core.config import load_settings
+from app.storage.engine.tables import TableBase
 
 
 def _database_url() -> str:

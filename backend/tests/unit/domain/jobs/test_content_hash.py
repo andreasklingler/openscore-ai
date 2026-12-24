@@ -1,9 +1,6 @@
 import pytest
 
-from app.domain.jobs.content_hash import (
-    ContentHash,
-    content_hash_of_bytes,
-)
+from app.domain.jobs.content_hash import ContentHash, content_hash_of_bytes
 
 # SHA-256 of the three bytes b"abc", from the FIPS 180-2 test vectors.
 SHA256_OF_ABC = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"

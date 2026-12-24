@@ -7,10 +7,7 @@ from alembic.config import Config
 from sqlalchemy import Engine, text
 from sqlalchemy.exc import IntegrityError
 
-from app.storage.engine.database import (
-    MIGRATIONS_DIRECTORY,
-    create_database_engine,
-)
+from app.storage.engine.database import MIGRATIONS_DIRECTORY, create_database_engine
 
 REVISION_BEFORE_INTERNAL_ERROR = "0005"
 REVISION_WITH_INTERNAL_ERROR = "0006"

@@ -6,9 +6,7 @@ looks only at notes and staves, or converts a page, takes either kind through th
 
 from typing import assert_never
 
-from app.domain.sheet.pages import (
-    MultiStaffPage,
-)
+from app.domain.sheet.pages import MultiStaffPage
 from app.llm.transcription.conversion.marked_page_conversion import (
     multi_staff_page_from_marked_output,
     voiced_output_of,
@@ -16,12 +14,8 @@ from app.llm.transcription.conversion.marked_page_conversion import (
 from app.llm.transcription.conversion.voiced_page_conversion import (
     multi_staff_page_from_voiced_output,
 )
-from app.llm.transcription.schemas.marked_output_schema import (
-    MarkedPageOutput,
-)
-from app.llm.transcription.schemas.voiced_output_schema import (
-    VoicedPageOutput,
-)
+from app.llm.transcription.schemas.marked_output_schema import MarkedPageOutput
+from app.llm.transcription.schemas.voiced_output_schema import VoicedPageOutput
 
 type PageReading = VoicedPageOutput | MarkedPageOutput
 """What was read on one page."""

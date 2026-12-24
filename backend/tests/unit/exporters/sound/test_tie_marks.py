@@ -1,12 +1,7 @@
 from dataclasses import replace
 
-from app.domain.score.model.measure import (
-    Voice,
-)
-from app.exporters.sound.tie_marks import (
-    TieMark,
-    tie_marks_of_part,
-)
+from app.domain.score.model.measure import Voice
+from app.exporters.sound.tie_marks import TieMark, tie_marks_of_part
 from tests.unit.exporters.score_builders import (
     C4,
     G4,

@@ -1,9 +1,6 @@
 import pytest
 
-from app.domain.shared.validation import (
-    InvalidDomainValueError,
-    require_counted_from_one,
-)
+from app.domain.shared.validation import InvalidDomainValueError, require_counted_from_one
 
 
 @pytest.mark.parametrize("numbers", [[], [1], [1, 2, 3]])

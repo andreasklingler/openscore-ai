@@ -3,10 +3,7 @@
 from dataclasses import dataclass
 from datetime import datetime
 
-from app.llm.calls.client import (
-    LlmProvider,
-    PromptVersion,
-)
+from app.llm.calls.client import LlmProvider, PromptVersion
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

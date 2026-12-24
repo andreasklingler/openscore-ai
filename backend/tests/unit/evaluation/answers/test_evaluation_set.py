@@ -1,9 +1,6 @@
 from pathlib import Path
 
-from app.evaluation.answers.evaluation_set import (
-    EvaluationSheet,
-    find_evaluation_sheets,
-)
+from app.evaluation.answers.evaluation_set import EvaluationSheet, find_evaluation_sheets
 
 
 def test_every_folder_but_results_and_hidden_ones_is_a_sheet_sorted_by_name(tmp_path: Path) -> None:

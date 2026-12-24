@@ -3,10 +3,7 @@
 from dataclasses import dataclass
 from fractions import Fraction
 
-from app.domain.shared.validation import (
-    InvalidDomainValueError,
-    require_at_least,
-)
+from app.domain.shared.validation import InvalidDomainValueError, require_at_least
 
 FIRST_MEASURE_INDEX = 0
 MEASURE_START = Fraction(0)

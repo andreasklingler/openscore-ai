@@ -2,10 +2,7 @@
 
 from dataclasses import dataclass
 
-from app.domain.shared.validation import (
-    require_at_least,
-    require_fraction_of_one,
-)
+from app.domain.shared.validation import require_at_least, require_fraction_of_one
 
 DEFAULT_LOW_CONFIDENCE_THRESHOLD = 0.6
 """First guess, to be tuned on the evaluation set."""

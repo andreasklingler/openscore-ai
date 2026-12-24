@@ -8,41 +8,20 @@ from dataclasses import replace
 import pytest
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.core.config import (
-    AppSettings,
-)
-from app.domain.jobs.job import (
-    Job,
-    JobState,
-)
-from app.domain.review.model.issues import (
-    IssueLevel,
-)
-from app.llm.calls.client import (
-    LlmResponse,
-)
-from app.llm.calls.errors import (
-    LlmRefusalError,
-)
+from app.core.config import AppSettings
+from app.domain.jobs.job import Job, JobState
+from app.domain.review.model.issues import IssueLevel
+from app.llm.calls.client import LlmResponse
+from app.llm.calls.errors import LlmRefusalError
 from app.services.review.review_service import (
     ReviewService,
     ReviewState,
     review_check_settings_from_app_settings,
 )
-from app.services.worker.worker import (
-    JobWorker,
-    WorkerDependencies,
-)
-from app.storage.engine.database import (
-    create_database_engine,
-    create_session_factory,
-)
-from app.storage.engine.file_store import (
-    FileStore,
-)
-from app.storage.repositories.ai_resolution_repository import (
-    AiResolutionRepository,
-)
+from app.services.worker.worker import JobWorker, WorkerDependencies
+from app.storage.engine.database import create_database_engine, create_session_factory
+from app.storage.engine.file_store import FileStore
+from app.storage.repositories.ai_resolution_repository import AiResolutionRepository
 from tests.integration.services.worker.test_worker import reload_job, upload_job
 from tests.support.sample_pdfs import pdf_with_ink_pages
 from tests.support.scripted_llm_client import (

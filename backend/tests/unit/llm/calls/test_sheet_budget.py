@@ -1,14 +1,8 @@
 import pytest
 
-from app.domain.shared.validation import (
-    InvalidDomainValueError,
-)
-from app.llm.calls.client import (
-    LlmTokenUsage,
-)
-from app.llm.calls.sheet_budget import (
-    InMemorySheetBudget,
-)
+from app.domain.shared.validation import InvalidDomainValueError
+from app.llm.calls.client import LlmTokenUsage
+from app.llm.calls.sheet_budget import InMemorySheetBudget
 
 
 def test_budget_with_tokens_below_the_limit_has_tokens_left() -> None:

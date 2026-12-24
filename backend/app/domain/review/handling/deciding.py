@@ -8,18 +8,9 @@ always comes from the issue the server found, never from the browser.
 from collections.abc import Iterable
 from http import HTTPStatus
 
-from app.domain.review.model.issue_id import (
-    IssueId,
-)
-from app.domain.review.model.issues import (
-    IssueLevel,
-    ReviewIssue,
-    SuggestedFix,
-)
-from app.domain.shared.errors import (
-    ErrorCode,
-    OpenScoreError,
-)
+from app.domain.review.model.issue_id import IssueId
+from app.domain.review.model.issues import IssueLevel, ReviewIssue, SuggestedFix
+from app.domain.shared.errors import ErrorCode, OpenScoreError
 
 
 class IssueNotOpenError(OpenScoreError):

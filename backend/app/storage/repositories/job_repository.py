@@ -20,16 +20,9 @@ from app.domain.jobs.job import (
     JobStateConflictError,
     require_sha256_hex,
 )
-from app.domain.parts.part_assignment import (
-    PartAssignment,
-)
-from app.domain.shared.validation import (
-    require_at_least,
-)
-from app.storage.engine.tables import (
-    JobRow,
-    ReadingChoiceRow,
-)
+from app.domain.parts.part_assignment import PartAssignment
+from app.domain.shared.validation import require_at_least
+from app.storage.engine.tables import JobRow, ReadingChoiceRow
 from app.storage.formats.stored_part_assignment import (
     part_assignment_from_stored_json,
     stored_json_from_part_assignment,

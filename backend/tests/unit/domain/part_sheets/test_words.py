@@ -5,26 +5,12 @@ from app.domain.part_sheets.review_layer import (
     PartSheetComparisonLayer,
     score_with_sheet_words,
 )
-from app.domain.review.handling.apply_fix import (
-    apply_suggested_fix,
-)
-from app.domain.review.model.issues import (
-    SuggestedFix,
-)
-from app.domain.score.basics.element_id import (
-    ElementId,
-)
-from app.domain.score.marks.lyrics import (
-    Lyric,
-    Syllabic,
-)
-from app.domain.score.model.events import (
-    Rest,
-    notes_of_event,
-)
-from app.domain.score.model.score import (
-    Score,
-)
+from app.domain.review.handling.apply_fix import apply_suggested_fix
+from app.domain.review.model.issues import SuggestedFix
+from app.domain.score.basics.element_id import ElementId
+from app.domain.score.marks.lyrics import Lyric, Syllabic
+from app.domain.score.model.events import Rest, notes_of_event
+from app.domain.score.model.score import Score
 from app.storage.formats.stored_score_edit import (
     edits_from_stored_accepted_edits,
     stored_accepted_edits_from_edits,

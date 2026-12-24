@@ -2,15 +2,8 @@ from fractions import Fraction
 
 import pytest
 
-from app.domain.score.basics.signatures import (
-    Clef,
-    KeySignature,
-    StaffClef,
-    TimeSignature,
-)
-from app.domain.shared.validation import (
-    InvalidDomainValueError,
-)
+from app.domain.score.basics.signatures import Clef, KeySignature, StaffClef, TimeSignature
+from app.domain.shared.validation import InvalidDomainValueError
 
 
 def test_time_signature_holds_beats_and_beat_unit() -> None:

@@ -1,14 +1,8 @@
 """Find the whole bar of a part sheet around the place an issue points at."""
 
-from app.domain.review.model.issues import (
-    PartSheetPlace,
-)
-from app.domain.score.basics.provenance import (
-    BoundingBox,
-)
-from app.domain.score.model.score import (
-    Score,
-)
+from app.domain.review.model.issues import PartSheetPlace
+from app.domain.score.basics.provenance import BoundingBox
+from app.domain.score.model.score import Score
 
 
 def sheet_bar_box(*, sheet_score: Score, place: PartSheetPlace) -> BoundingBox:

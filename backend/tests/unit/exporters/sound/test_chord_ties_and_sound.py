@@ -2,29 +2,13 @@
 
 from fractions import Fraction
 
-from app.domain.score.basics.element_id import (
-    ElementId,
-)
-from app.domain.score.model.events import (
-    Event,
-)
-from app.domain.score.model.score import (
-    Part,
-)
-from app.exporters.notation.music21_export import (
-    midi_from_score,
-    musicxml_from_score,
-)
-from app.exporters.sound.midi_settings import (
-    MidiSettings,
-)
-from app.exporters.sound.sounding_notes import (
-    sounding_voice_lines,
-)
-from app.exporters.sound.tie_marks import (
-    TieMark,
-    tie_marks_of_part,
-)
+from app.domain.score.basics.element_id import ElementId
+from app.domain.score.model.events import Event
+from app.domain.score.model.score import Part
+from app.exporters.notation.music21_export import midi_from_score, musicxml_from_score
+from app.exporters.sound.midi_settings import MidiSettings
+from app.exporters.sound.sounding_notes import sounding_voice_lines
+from app.exporters.sound.tie_marks import TieMark, tie_marks_of_part
 from tests.unit.chord_builders import E4, G4, chord, note
 from tests.unit.domain.review.rule_checks.score_builders import (
     measure_with_events,

@@ -4,18 +4,9 @@ import json
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 
-from app.llm.calls.client import (
-    LlmProvider,
-    LlmRequest,
-    LlmResponse,
-    LlmTokenUsage,
-)
-from app.llm.calls.errors import (
-    LlmCallError,
-)
-from app.llm.survey.output_schema import (
-    SURVEY_SCHEMA_NAME,
-)
+from app.llm.calls.client import LlmProvider, LlmRequest, LlmResponse, LlmTokenUsage
+from app.llm.calls.errors import LlmCallError
+from app.llm.survey.output_schema import SURVEY_SCHEMA_NAME
 from tests.unit.llm.survey.sample_outputs import sample_survey_output
 from tests.unit.llm.transcription.sample_voiced_outputs import (
     sample_one_note_voiced_page,

@@ -2,14 +2,8 @@ from fractions import Fraction
 
 import pytest
 
-from app.domain.score.basics.duration import (
-    Duration,
-    NoteValue,
-    TupletRatio,
-)
-from app.domain.shared.validation import (
-    InvalidDomainValueError,
-)
+from app.domain.score.basics.duration import Duration, NoteValue, TupletRatio
+from app.domain.shared.validation import InvalidDomainValueError
 
 TRIPLET = TupletRatio(actual_notes=3, normal_notes=2)
 

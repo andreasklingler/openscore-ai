@@ -21,27 +21,12 @@ from music21 import spanner as music21_spanner
 from music21 import stream as music21_stream
 from music21.base import Music21Object
 
-from app.domain.comparison.mark_comparison import (
-    ComparedMark,
-    MarkCategory,
-    words_value,
-)
-from app.domain.score.basics.duration import (
-    QUARTER_NOTES_PER_WHOLE_NOTE,
-)
-from app.domain.score.basics.score_position import (
-    ScorePosition,
-)
-from app.domain.score.basics.signatures import (
-    Clef,
-)
-from app.domain.score.marks.articulation import (
-    Articulation,
-)
-from app.domain.score.marks.directions import (
-    MEASURE_START,
-    Dynamic,
-)
+from app.domain.comparison.mark_comparison import ComparedMark, MarkCategory, words_value
+from app.domain.score.basics.duration import QUARTER_NOTES_PER_WHOLE_NOTE
+from app.domain.score.basics.score_position import ScorePosition
+from app.domain.score.basics.signatures import Clef
+from app.domain.score.marks.articulation import Articulation
+from app.domain.score.marks.directions import MEASURE_START, Dynamic
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

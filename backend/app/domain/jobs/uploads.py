@@ -3,10 +3,7 @@
 from http import HTTPStatus
 from typing import ClassVar
 
-from app.domain.shared.errors import (
-    ErrorCode,
-    OpenScoreError,
-)
+from app.domain.shared.errors import ErrorCode, OpenScoreError
 
 
 class InvalidUploadError(OpenScoreError):

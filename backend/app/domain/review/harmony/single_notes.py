@@ -2,23 +2,11 @@
 
 from collections import Counter
 
-from app.domain.review.harmony.chords import (
-    PITCH_CLASSES_PER_OCTAVE,
-)
-from app.domain.review.harmony.findings import (
-    HarmonyFinding,
-    HarmonyFindingKind,
-)
-from app.domain.review.harmony.note_lines import (
-    SoundingNote,
-)
-from app.domain.review.harmony.pitches import (
-    pitch_class,
-)
-from app.domain.score.basics.pitch import (
-    Step,
-    semitones_above_c0,
-)
+from app.domain.review.harmony.chords import PITCH_CLASSES_PER_OCTAVE
+from app.domain.review.harmony.findings import HarmonyFinding, HarmonyFindingKind
+from app.domain.review.harmony.note_lines import SoundingNote
+from app.domain.review.harmony.pitches import pitch_class
+from app.domain.score.basics.pitch import Step, semitones_above_c0
 
 _SEVENTH_LEAPS = frozenset({10, 11})
 _SHARPENED_IN_ORDER = (Step.F, Step.C, Step.G, Step.D, Step.A, Step.E, Step.B)

@@ -8,19 +8,10 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from fractions import Fraction
 
-from app.domain.score.basics.element_id import (
-    ElementId,
-)
-from app.domain.score.marks.directions import (
-    Dynamic,
-    DynamicMark,
-)
-from app.domain.score.marks.spanners import (
-    SpannerKind,
-)
-from app.domain.score.model.score import (
-    Part,
-)
+from app.domain.score.basics.element_id import ElementId
+from app.domain.score.marks.directions import Dynamic, DynamicMark
+from app.domain.score.marks.spanners import SpannerKind
+from app.domain.score.model.score import Part
 
 _TARGET_REACH = Fraction(1)
 """How long after its end a hairpin looks for the dynamic it leads to, in whole notes."""

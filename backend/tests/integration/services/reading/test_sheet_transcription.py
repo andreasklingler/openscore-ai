@@ -10,81 +10,30 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.core.config import (
-    AppSettings,
-)
-from app.domain.jobs.content_hash import (
-    content_hash_of_bytes,
-)
-from app.domain.jobs.job import (
-    JobId,
-    PageFailureReason,
-)
-from app.domain.parts.part_assignment import (
-    SurveyNotice,
-)
-from app.domain.score.basics.provenance import (
-    BoundingBox,
-)
-from app.domain.score.marks.articulation import (
-    Articulation,
-)
-from app.domain.score.marks.directions import (
-    DynamicMark,
-)
-from app.domain.score.model.events import (
-    notes_of_event,
-)
-from app.domain.sheet.layout import (
-    PageLayout,
-    StaffLayout,
-    SystemLayout,
-)
-from app.domain.sheet.pages import (
-    FailedPage,
-    MultiStaffPage,
-    PageMeasure,
-    PageMetadata,
-)
-from app.domain.sheet.reading_choice import (
-    PerformerChoice,
-    ReadingChoice,
-    ReadingStaffChoice,
-)
-from app.llm.calls.call_provenance import (
-    LlmCallProvenance,
-)
-from app.llm.calls.client import (
-    LlmProvider,
-    LlmRequest,
-    LlmResponse,
-)
-from app.llm.calls.errors import (
-    LlmCallError,
-    LlmRefusalError,
-    TransientLlmError,
-)
-from app.llm.calls.sheet_budget import (
-    InMemorySheetBudget,
-)
-from app.llm.transcription.notes.settings import (
-    TranscriptionSettings,
-)
-from app.llm.transcription.notes.stage import (
-    StoredTranscription,
-)
+from app.core.config import AppSettings
+from app.domain.jobs.content_hash import content_hash_of_bytes
+from app.domain.jobs.job import JobId, PageFailureReason
+from app.domain.parts.part_assignment import SurveyNotice
+from app.domain.score.basics.provenance import BoundingBox
+from app.domain.score.marks.articulation import Articulation
+from app.domain.score.marks.directions import DynamicMark
+from app.domain.score.model.events import notes_of_event
+from app.domain.sheet.layout import PageLayout, StaffLayout, SystemLayout
+from app.domain.sheet.pages import FailedPage, MultiStaffPage, PageMeasure, PageMetadata
+from app.domain.sheet.reading_choice import PerformerChoice, ReadingChoice, ReadingStaffChoice
+from app.llm.calls.call_provenance import LlmCallProvenance
+from app.llm.calls.client import LlmProvider, LlmRequest, LlmResponse
+from app.llm.calls.errors import LlmCallError, LlmRefusalError, TransientLlmError
+from app.llm.calls.sheet_budget import InMemorySheetBudget
+from app.llm.transcription.notes.settings import TranscriptionSettings
+from app.llm.transcription.notes.stage import StoredTranscription
 from app.llm.transcription.notes.stored_results import (
     PageImageWithLayout,
     multi_staff_cache_key,
     transcription_record_from_result,
 )
-from app.llm.transcription.notes.voiced_request import (
-    VOICED_PROMPT_VERSION,
-    voiced_instructions,
-)
-from app.llm.transcription.schemas.output_schema import (
-    BoundingBoxOutput,
-)
+from app.llm.transcription.notes.voiced_request import VOICED_PROMPT_VERSION, voiced_instructions
+from app.llm.transcription.schemas.output_schema import BoundingBoxOutput
 from app.llm.transcription.schemas.voiced_output_schema import (
     VOICED_SCHEMA_VERSION,
     VoicedPageOutput,
@@ -106,19 +55,10 @@ from app.services.reading.sheet_transcription import (
     StoredTranscriptionMissingError,
     sheet_readability_of_pages,
 )
-from app.services.reading.system_reading import (
-    joined_provenance,
-)
-from app.storage.engine.database import (
-    create_database_engine,
-    create_session_factory,
-)
-from app.storage.engine.tables import (
-    StoredTranscriptionRow,
-)
-from app.storage.repositories.stored_transcription_repository import (
-    StoredTranscriptionRepository,
-)
+from app.services.reading.system_reading import joined_provenance
+from app.storage.engine.database import create_database_engine, create_session_factory
+from app.storage.engine.tables import StoredTranscriptionRow
+from app.storage.repositories.stored_transcription_repository import StoredTranscriptionRepository
 from tests.support.scripted_llm_client import (
     SCRIPTED_TOKENS_PER_CALL,
     SCRIPTED_USAGE,

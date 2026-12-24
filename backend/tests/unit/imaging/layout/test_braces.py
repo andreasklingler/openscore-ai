@@ -2,24 +2,12 @@ from dataclasses import dataclass
 
 import pytest
 
-from app.domain.sheet.layout import (
-    BraceGroup,
-)
-from app.imaging.layout.braces import (
-    find_brace_groups,
-)
-from app.imaging.layout.page_layout import (
-    staff_extent,
-)
-from app.imaging.pixels.page_pixels import (
-    GrayPixels,
-)
-from app.imaging.pixels.staff_geometry import (
-    PlacedStaff,
-)
-from app.imaging.pixels.staff_lines import (
-    find_staves,
-)
+from app.domain.sheet.layout import BraceGroup
+from app.imaging.layout.braces import find_brace_groups
+from app.imaging.layout.page_layout import staff_extent
+from app.imaging.pixels.page_pixels import GrayPixels
+from app.imaging.pixels.staff_geometry import PlacedStaff
+from app.imaging.pixels.staff_lines import find_staves
 from tests.unit.imaging.synthetic_pages import (
     LINE_GAP,
     PEN,

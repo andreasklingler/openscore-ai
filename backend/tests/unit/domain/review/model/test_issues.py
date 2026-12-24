@@ -2,30 +2,17 @@ from fractions import Fraction
 
 import pytest
 
-from app.domain.review.model.edits import (
-    RemoveTie,
-)
+from app.domain.review.model.edits import RemoveTie
 from app.domain.review.model.issue_id import (
     IssueId,
     issue_id_for_element,
     issue_id_for_page,
     issue_id_for_score,
 )
-from app.domain.review.model.issues import (
-    IssueLevel,
-    RetryPage,
-    ReviewIssue,
-    SuggestedFix,
-)
-from app.domain.score.basics.element_id import (
-    ElementId,
-)
-from app.domain.score.basics.score_position import (
-    ScorePosition,
-)
-from app.domain.shared.validation import (
-    InvalidDomainValueError,
-)
+from app.domain.review.model.issues import IssueLevel, RetryPage, ReviewIssue, SuggestedFix
+from app.domain.score.basics.element_id import ElementId
+from app.domain.score.basics.score_position import ScorePosition
+from app.domain.shared.validation import InvalidDomainValueError
 
 TIED_NOTE_ID = ElementId("P1-pg1-m1-v1-e1")
 TIE_ISSUE_ID = issue_id_for_element(

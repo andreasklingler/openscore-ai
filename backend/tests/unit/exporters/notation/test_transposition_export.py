@@ -5,40 +5,16 @@ from xml.etree import ElementTree
 
 import pytest
 
-from app.domain.score.basics.instrument import (
-    Instrument,
-)
-from app.domain.score.basics.pitch import (
-    Pitch,
-    Step,
-)
-from app.domain.score.basics.signatures import (
-    Clef,
-    StaffClef,
-)
-from app.domain.score.instruments.transposition import (
-    ALLOWED_DIATONIC_STEPS,
-    Transposition,
-)
-from app.domain.score.model.score import (
-    Score,
-)
-from app.domain.shared.validation import (
-    InvalidDomainValueError,
-)
-from app.exporters.notation.music21_export import (
-    midi_from_score,
-    musicxml_from_score,
-)
-from app.exporters.sound.midi_settings import (
-    MidiSettings,
-)
-from app.exporters.sound.sounding_notes import (
-    sounding_voice_lines,
-)
-from app.storage.formats.stored_score import (
-    stored_score_from_json,
-)
+from app.domain.score.basics.instrument import Instrument
+from app.domain.score.basics.pitch import Pitch, Step
+from app.domain.score.basics.signatures import Clef, StaffClef
+from app.domain.score.instruments.transposition import ALLOWED_DIATONIC_STEPS, Transposition
+from app.domain.score.model.score import Score
+from app.domain.shared.validation import InvalidDomainValueError
+from app.exporters.notation.music21_export import midi_from_score, musicxml_from_score
+from app.exporters.sound.midi_settings import MidiSettings
+from app.exporters.sound.sounding_notes import sounding_voice_lines
+from app.storage.formats.stored_score import stored_score_from_json
 from app.storage.formats.stored_score_conversion import (
     score_from_stored_score,
     stored_score_from_score,

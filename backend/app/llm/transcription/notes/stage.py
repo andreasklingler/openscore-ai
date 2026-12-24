@@ -11,15 +11,9 @@ import logging
 from dataclasses import dataclass
 from functools import partial
 
-from app.llm.calls.call_provenance import (
-    LlmCallProvenance,
-)
-from app.llm.calls.client import (
-    LlmClient,
-)
-from app.llm.calls.errors import (
-    InvalidLlmOutputError,
-)
+from app.llm.calls.call_provenance import LlmCallProvenance
+from app.llm.calls.client import LlmClient
+from app.llm.calls.errors import InvalidLlmOutputError
 from app.llm.calls.stage_call import (
     RetryLimits,
     StageCall,
@@ -27,31 +21,17 @@ from app.llm.calls.stage_call import (
     run_stage_call,
     validated_output_from_text,
 )
-from app.llm.transcription.conversion.box_repair import (
-    output_text_with_repaired_boxes,
-)
-from app.llm.transcription.conversion.page_conversion import (
-    UnconvertibleAiOutputError,
-)
-from app.llm.transcription.conversion.short_answer_conversion import (
-    voiced_output_from_short_answer,
-)
-from app.llm.transcription.conversion.voiced_page_conversion import (
-    require_voiced_output_converts,
-)
-from app.llm.transcription.notes.page_request import (
-    PageTranscriptionRequest,
-)
+from app.llm.transcription.conversion.box_repair import output_text_with_repaired_boxes
+from app.llm.transcription.conversion.page_conversion import UnconvertibleAiOutputError
+from app.llm.transcription.conversion.short_answer_conversion import voiced_output_from_short_answer
+from app.llm.transcription.conversion.voiced_page_conversion import require_voiced_output_converts
+from app.llm.transcription.notes.page_request import PageTranscriptionRequest
 from app.llm.transcription.notes.voiced_request import (
     transcription_schema_version,
     voiced_llm_request_for_page,
 )
-from app.llm.transcription.schemas.short_answer_schema import (
-    ShortPageOutput,
-)
-from app.llm.transcription.schemas.voiced_output_schema import (
-    VoicedPageOutput,
-)
+from app.llm.transcription.schemas.short_answer_schema import ShortPageOutput
+from app.llm.transcription.schemas.voiced_output_schema import VoicedPageOutput
 
 logger = logging.getLogger(__name__)
 

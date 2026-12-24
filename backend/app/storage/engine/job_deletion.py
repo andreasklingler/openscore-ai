@@ -9,16 +9,8 @@ from dataclasses import dataclass
 from sqlalchemy import delete, exists, false, or_, select, union, update
 from sqlalchemy.orm import Session
 
-from app.domain.jobs.job import (
-    DELETABLE_JOB_STATES,
-    JobId,
-    JobNotFoundError,
-    JobStateConflictError,
-)
-from app.domain.jobs.part_sheet import (
-    PartSheetCheckState,
-    PartSheetState,
-)
+from app.domain.jobs.job import DELETABLE_JOB_STATES, JobId, JobNotFoundError, JobStateConflictError
+from app.domain.jobs.part_sheet import PartSheetCheckState, PartSheetState
 from app.storage.engine.tables import (
     JobAiResolutionsRow,
     JobAiUsageRow,

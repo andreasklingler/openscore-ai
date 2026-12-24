@@ -2,15 +2,8 @@
 
 from dataclasses import dataclass
 
-from app.domain.review.model.issue_id import (
-    IssueId,
-    is_issue_of_check,
-    parts_of_issue_id,
-)
-from app.domain.score.basics.element_id import (
-    ElementId,
-    element_id_from_text,
-)
+from app.domain.review.model.issue_id import IssueId, is_issue_of_check, parts_of_issue_id
+from app.domain.score.basics.element_id import ElementId, element_id_from_text
 
 MEASURE_DURATION_CHECK_NAME = "measure_duration"
 

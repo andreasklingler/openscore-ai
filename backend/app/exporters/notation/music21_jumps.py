@@ -10,13 +10,8 @@ from music21 import expressions as music21_expressions
 from music21 import repeat as music21_repeat
 from music21 import stream as music21_stream
 
-from app.domain.score.marks.jumps import (
-    JumpInstruction,
-    JumpMarks,
-)
-from app.domain.score.model.measure import (
-    Measure,
-)
+from app.domain.score.marks.jumps import JumpInstruction, JumpMarks
+from app.domain.score.model.measure import Measure
 
 
 def add_jumps(*, music21_staff: music21_stream.Part, measures: Sequence[Measure]) -> None:

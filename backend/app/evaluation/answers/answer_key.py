@@ -34,22 +34,11 @@ from app.domain.comparison.score_comparison import (
     ComparedVoiceInMeasure,
     ComparedVoiceLine,
 )
-from app.domain.parts.voice_assignment import (
-    VOICES_READ_PER_STAFF,
-)
-from app.domain.score.basics.duration import (
-    QUARTER_NOTES_PER_WHOLE_NOTE,
-)
-from app.domain.score.basics.pitch import (
-    Pitch,
-    Step,
-)
-from app.domain.score.model.measure import (
-    FIRST_VOICE_NUMBER,
-)
-from app.domain.shared.validation import (
-    InvalidDomainValueError,
-)
+from app.domain.parts.voice_assignment import VOICES_READ_PER_STAFF
+from app.domain.score.basics.duration import QUARTER_NOTES_PER_WHOLE_NOTE
+from app.domain.score.basics.pitch import Pitch, Step
+from app.domain.score.model.measure import FIRST_VOICE_NUMBER
+from app.domain.shared.validation import InvalidDomainValueError
 from app.evaluation.answers.answer_key_marks import (
     AnswerKeyStaff,
     compared_marks_of_answer_key_part,

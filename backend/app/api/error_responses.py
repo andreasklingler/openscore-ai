@@ -22,10 +22,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, TypeAdapter
 from starlette.exceptions import HTTPException
 
-from app.domain.shared.errors import (
-    ErrorCode,
-    OpenScoreError,
-)
+from app.domain.shared.errors import ErrorCode, OpenScoreError
 
 logger = logging.getLogger(__name__)
 

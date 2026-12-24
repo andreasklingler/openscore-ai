@@ -7,64 +7,29 @@ Adding a check means one new module with its `check_<name>` function and tests, 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
 
-from app.domain.review.model.issues import (
-    ReviewIssue,
-)
-from app.domain.review.rule_checks.basics.check_context import (
-    CheckContext,
-    build_check_context,
-)
-from app.domain.review.rule_checks.basics.settings import (
-    RuleCheckSettings,
-)
-from app.domain.review.rule_checks.pitch.crossing_voices import (
-    check_crossing_voices,
-)
-from app.domain.review.rule_checks.pitch.extreme_pitch import (
-    check_extreme_pitch,
-)
-from app.domain.review.rule_checks.pitch.low_confidence import (
-    check_low_confidence,
-)
-from app.domain.review.rule_checks.pitch.note_alignment import (
-    check_note_alignment,
-)
-from app.domain.review.rule_checks.pitch.tie_target import (
-    check_tie_target,
-)
-from app.domain.review.rule_checks.pitch.voice_clef import (
-    check_voice_clef,
-)
-from app.domain.review.rule_checks.rhythm.measure_count import (
-    check_measure_count,
-)
-from app.domain.review.rule_checks.rhythm.measure_duration import (
-    check_measure_duration,
-)
-from app.domain.review.rule_checks.structure.jump_targets import (
-    check_jump_targets,
-)
+from app.domain.review.model.issues import ReviewIssue
+from app.domain.review.rule_checks.basics.check_context import CheckContext, build_check_context
+from app.domain.review.rule_checks.basics.settings import RuleCheckSettings
+from app.domain.review.rule_checks.pitch.crossing_voices import check_crossing_voices
+from app.domain.review.rule_checks.pitch.extreme_pitch import check_extreme_pitch
+from app.domain.review.rule_checks.pitch.low_confidence import check_low_confidence
+from app.domain.review.rule_checks.pitch.note_alignment import check_note_alignment
+from app.domain.review.rule_checks.pitch.tie_target import check_tie_target
+from app.domain.review.rule_checks.pitch.voice_clef import check_voice_clef
+from app.domain.review.rule_checks.rhythm.measure_count import check_measure_count
+from app.domain.review.rule_checks.rhythm.measure_duration import check_measure_duration
+from app.domain.review.rule_checks.structure.jump_targets import check_jump_targets
 from app.domain.review.rule_checks.structure.missing_start_signatures import (
     check_missing_start_signatures,
 )
 from app.domain.review.rule_checks.structure.page_break_signatures import (
     check_page_break_signatures,
 )
-from app.domain.review.rule_checks.structure.part_signatures import (
-    check_part_signatures,
-)
-from app.domain.review.rule_checks.structure.rehearsal_order import (
-    check_rehearsal_order,
-)
-from app.domain.review.rule_checks.structure.spanner_ends import (
-    check_spanner_ends,
-)
-from app.domain.score.model.score import (
-    Score,
-)
-from app.domain.sheet.layout import (
-    PageLayout,
-)
+from app.domain.review.rule_checks.structure.part_signatures import check_part_signatures
+from app.domain.review.rule_checks.structure.rehearsal_order import check_rehearsal_order
+from app.domain.review.rule_checks.structure.spanner_ends import check_spanner_ends
+from app.domain.score.model.score import Score
+from app.domain.sheet.layout import PageLayout
 
 RULE_CHECK_LAYER_NAME = "rule_checks"
 

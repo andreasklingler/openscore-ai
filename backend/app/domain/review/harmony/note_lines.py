@@ -3,39 +3,16 @@
 from dataclasses import dataclass
 from fractions import Fraction
 
-from app.domain.score.basics.element_id import (
-    ElementId,
-)
-from app.domain.score.basics.pitch import (
-    Pitch,
-)
-from app.domain.score.basics.score_position import (
-    MEASURE_START,
-)
-from app.domain.score.basics.signatures import (
-    KeySignature,
-)
-from app.domain.score.instruments.instrument_transposition import (
-    INSTRUMENTS_THAT_TRANSPOSE_BY_KEY,
-)
-from app.domain.score.instruments.transposition import (
-    concert_pitch,
-    fifths_shift,
-)
-from app.domain.score.model.events import (
-    notes_of_event,
-)
-from app.domain.score.model.score import (
-    Part,
-    Score,
-)
-from app.domain.score.views.effective_signatures import (
-    effective_signatures,
-)
-from app.domain.score.views.timed_events import (
-    TimedEvent,
-    timed_events,
-)
+from app.domain.score.basics.element_id import ElementId
+from app.domain.score.basics.pitch import Pitch
+from app.domain.score.basics.score_position import MEASURE_START
+from app.domain.score.basics.signatures import KeySignature
+from app.domain.score.instruments.instrument_transposition import INSTRUMENTS_THAT_TRANSPOSE_BY_KEY
+from app.domain.score.instruments.transposition import concert_pitch, fifths_shift
+from app.domain.score.model.events import notes_of_event
+from app.domain.score.model.score import Part, Score
+from app.domain.score.views.effective_signatures import effective_signatures
+from app.domain.score.views.timed_events import TimedEvent, timed_events
 
 
 @dataclass(frozen=True, slots=True, kw_only=True, order=True)

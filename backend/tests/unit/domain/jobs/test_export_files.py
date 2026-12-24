@@ -1,9 +1,6 @@
 import pytest
 
-from app.domain.jobs.export_files import (
-    ExportFormat,
-    export_file_name,
-)
+from app.domain.jobs.export_files import ExportFormat, export_file_name
 
 
 @pytest.mark.parametrize(

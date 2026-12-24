@@ -2,13 +2,8 @@
 
 from datetime import UTC, datetime
 
-from app.domain.jobs.content_hash import (
-    ContentHash,
-)
-from app.domain.jobs.stored_transcriptions import (
-    TranscriptionCacheKey,
-    TranscriptionRecord,
-)
+from app.domain.jobs.content_hash import ContentHash
+from app.domain.jobs.stored_transcriptions import TranscriptionCacheKey, TranscriptionRecord
 
 CALLED_AT = datetime(2026, 12, 20, 21, 30, tzinfo=UTC)
 # A page with no staves: valid against the page schema, so tests can reach later checks.

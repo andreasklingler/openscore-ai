@@ -11,35 +11,15 @@ from dataclasses import dataclass
 
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.core.config import (
-    AppSettings,
-)
-from app.domain.jobs.content_hash import (
-    ContentHash,
-)
-from app.domain.jobs.job import (
-    JobState,
-)
-from app.domain.jobs.part_sheet import (
-    PartSheet,
-    PartSheetKey,
-)
-from app.domain.review.ai_solving.resolutions import (
-    Resolution,
-)
-from app.domain.review.model.issue_id import (
-    parts_of_issue_id,
-)
-from app.domain.review.model.recorded_decisions import (
-    decided_issue_ids,
-)
-from app.llm.calls.client import (
-    LlmClient,
-)
-from app.services.reading.job_transcription_progress import (
-    ModelTokenLimit,
-    OwnLimitTokenBudget,
-)
+from app.core.config import AppSettings
+from app.domain.jobs.content_hash import ContentHash
+from app.domain.jobs.job import JobState
+from app.domain.jobs.part_sheet import PartSheet, PartSheetKey
+from app.domain.review.ai_solving.resolutions import Resolution
+from app.domain.review.model.issue_id import parts_of_issue_id
+from app.domain.review.model.recorded_decisions import decided_issue_ids
+from app.llm.calls.client import LlmClient
+from app.services.reading.job_transcription_progress import ModelTokenLimit, OwnLimitTokenBudget
 from app.services.review.ai_solving import (
     AiSolver,
     SheetPictures,
@@ -51,21 +31,11 @@ from app.services.review.review_service import (
     ReviewService,
     review_check_settings_from_app_settings,
 )
-from app.storage.engine.file_store import (
-    FileStore,
-)
-from app.storage.repositories.ai_resolution_repository import (
-    AiResolutionRepository,
-)
-from app.storage.repositories.job_repository import (
-    JobRepository,
-)
-from app.storage.repositories.part_sheet_repository import (
-    PartSheetRepository,
-)
-from app.storage.repositories.review_decision_repository import (
-    ReviewDecisionRepository,
-)
+from app.storage.engine.file_store import FileStore
+from app.storage.repositories.ai_resolution_repository import AiResolutionRepository
+from app.storage.repositories.job_repository import JobRepository
+from app.storage.repositories.part_sheet_repository import PartSheetRepository
+from app.storage.repositories.review_decision_repository import ReviewDecisionRepository
 
 logger = logging.getLogger(__name__)
 

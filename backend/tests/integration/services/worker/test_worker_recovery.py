@@ -4,9 +4,7 @@ from collections.abc import Iterator
 import pytest
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.core.config import (
-    AppSettings,
-)
+from app.core.config import AppSettings
 from app.domain.jobs.job import (
     MAXIMUM_JOB_RECOVERIES,
     MAXIMUM_PAGE_RETRY_RECOVERIES,
@@ -18,26 +16,11 @@ from app.domain.jobs.job import (
     PageFailureReason,
     PageStatus,
 )
-from app.services.worker.worker import (
-    JobWorker,
-    WorkerDependencies,
-)
-from app.storage.engine.database import (
-    create_database_engine,
-    create_session_factory,
-)
-from app.storage.engine.file_store import (
-    FileStore,
-)
-from app.storage.repositories.job_repository import (
-    JobRepository,
-    NewJob,
-)
-from app.storage.repositories.page_repository import (
-    PageKey,
-    PageRepository,
-    PreparedPage,
-)
+from app.services.worker.worker import JobWorker, WorkerDependencies
+from app.storage.engine.database import create_database_engine, create_session_factory
+from app.storage.engine.file_store import FileStore
+from app.storage.repositories.job_repository import JobRepository, NewJob
+from app.storage.repositories.page_repository import PageKey, PageRepository, PreparedPage
 from tests.support.scripted_llm_client import ScriptedLlmClient
 
 # The file name stands in for sheet contents, which must never reach the log.

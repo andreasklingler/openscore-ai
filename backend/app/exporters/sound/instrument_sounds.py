@@ -3,9 +3,7 @@
 from dataclasses import dataclass
 from types import MappingProxyType
 
-from app.domain.score.basics.instrument import (
-    Instrument,
-)
+from app.domain.score.basics.instrument import Instrument
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

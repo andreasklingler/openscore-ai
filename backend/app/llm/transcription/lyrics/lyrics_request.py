@@ -6,34 +6,17 @@ it only has to say which syllable is sung where.
 
 from dataclasses import dataclass
 
-from app.domain.jobs.content_hash import (
-    ContentHash,
-)
-from app.domain.sheet.sheet_survey import (
-    LyricsLanguage,
-)
-from app.llm.calls.client import (
-    ImageMediaType,
-    LlmImage,
-    LlmRequest,
-    PromptVersion,
-)
-from app.llm.calls.prompt_files import (
-    load_prompt_instructions,
-)
+from app.domain.jobs.content_hash import ContentHash
+from app.domain.sheet.sheet_survey import LyricsLanguage
+from app.llm.calls.client import ImageMediaType, LlmImage, LlmRequest, PromptVersion
+from app.llm.calls.prompt_files import load_prompt_instructions
 from app.llm.transcription.lyrics.lyrics_output_schema import (
     LYRICS_SCHEMA_NAME,
     lyrics_page_json_schema,
 )
-from app.llm.transcription.marks.marks_request import (
-    notes_listing,
-)
-from app.llm.transcription.notes.page_request import (
-    PageTranscriptionRequest,
-)
-from app.llm.transcription.schemas.voiced_output_schema import (
-    VoicedPageOutput,
-)
+from app.llm.transcription.marks.marks_request import notes_listing
+from app.llm.transcription.notes.page_request import PageTranscriptionRequest
+from app.llm.transcription.schemas.voiced_output_schema import VoicedPageOutput
 
 LYRICS_PROMPT_VERSION = PromptVersion("lyrics/v1")
 

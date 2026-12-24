@@ -7,9 +7,7 @@ from uuid import UUID
 
 import pytest
 
-from app.domain.jobs.job import (
-    JobId,
-)
+from app.domain.jobs.job import JobId
 from app.llm.calls.client import (
     ImageMediaType,
     LlmProvider,
@@ -27,19 +25,10 @@ from app.llm.calls.errors import (
     SheetBudgetExceededError,
     TransientLlmError,
 )
-from app.llm.calls.sheet_budget import (
-    InMemorySheetBudget,
-)
-from app.llm.transcription.conversion.page_conversion import (
-    UnconvertibleAiOutputError,
-)
-from app.llm.transcription.notes.settings import (
-    TranscriptionSettings,
-)
-from app.llm.transcription.notes.stage import (
-    PageTranscriptionRequest,
-    run_transcription_stage,
-)
+from app.llm.calls.sheet_budget import InMemorySheetBudget
+from app.llm.transcription.conversion.page_conversion import UnconvertibleAiOutputError
+from app.llm.transcription.notes.settings import TranscriptionSettings
+from app.llm.transcription.notes.stage import PageTranscriptionRequest, run_transcription_stage
 from app.llm.transcription.schemas.voiced_output_schema import (
     VOICED_SCHEMA_NAME,
     VOICED_SCHEMA_VERSION,

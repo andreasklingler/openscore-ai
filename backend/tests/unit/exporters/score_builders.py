@@ -2,30 +2,12 @@
 
 from dataclasses import replace
 
-from app.domain.score.basics.duration import (
-    Duration,
-    NoteValue,
-)
-from app.domain.score.basics.element_id import (
-    element_id_from_text,
-)
-from app.domain.score.basics.pitch import (
-    Pitch,
-    Step,
-)
-from app.domain.score.model.events import (
-    Event,
-    Note,
-    Rest,
-)
-from app.domain.score.model.measure import (
-    Measure,
-    Voice,
-)
-from app.domain.score.model.score import (
-    Part,
-    Score,
-)
+from app.domain.score.basics.duration import Duration, NoteValue
+from app.domain.score.basics.element_id import element_id_from_text
+from app.domain.score.basics.pitch import Pitch, Step
+from app.domain.score.model.events import Event, Note, Rest
+from app.domain.score.model.measure import Measure, Voice
+from app.domain.score.model.score import Part, Score
 from tests.unit.domain.sample_elements import sample_measure, sample_note, sample_rest
 
 HALF = Duration(note_value=NoteValue.HALF)

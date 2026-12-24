@@ -3,21 +3,11 @@
 Review uses this to highlight the element an issue is about on the page image.
 """
 
-from app.domain.score.basics.element_id import (
-    ElementId,
-)
-from app.domain.score.basics.provenance import (
-    Provenance,
-)
-from app.domain.score.model.events import (
-    notes_and_rests_of_event,
-)
-from app.domain.score.model.measure import (
-    Measure,
-)
-from app.domain.score.model.score import (
-    Score,
-)
+from app.domain.score.basics.element_id import ElementId
+from app.domain.score.basics.provenance import Provenance
+from app.domain.score.model.events import notes_and_rests_of_event
+from app.domain.score.model.measure import Measure
+from app.domain.score.model.score import Score
 
 
 class UnknownElementIdError(ValueError):

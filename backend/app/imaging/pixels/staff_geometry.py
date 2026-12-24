@@ -9,12 +9,8 @@ from dataclasses import dataclass
 import numpy as np
 from numpy.typing import NDArray
 
-from app.imaging.pixels.page_pixels import (
-    InkMask,
-)
-from app.imaging.pixels.staff_lines import (
-    Staff,
-)
+from app.imaging.pixels.page_pixels import InkMask
+from app.imaging.pixels.staff_lines import Staff
 
 MINIMUM_SAMPLES_FOR_SLOPE = 2
 """Beyond its samples a staff keeps the slant of its samples; one sample gives no slant."""

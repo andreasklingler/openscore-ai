@@ -4,26 +4,12 @@ The key holds a hash of the note list and language the AI was given, so words ar
 other notes than the ones they were read for.
 """
 
-from app.domain.jobs.content_hash import (
-    content_hash_of_bytes,
-)
-from app.domain.jobs.stored_transcriptions import (
-    TranscriptionCacheKey,
-    TranscriptionRecord,
-)
-from app.llm.calls.call_provenance import (
-    LlmCallProvenance,
-)
-from app.llm.calls.client import (
-    LlmProvider,
-    PromptVersion,
-)
-from app.llm.calls.reasoning_effort import (
-    reasoning_effort_name,
-)
-from app.llm.calls.stage_call import (
-    validated_output_from_text,
-)
+from app.domain.jobs.content_hash import content_hash_of_bytes
+from app.domain.jobs.stored_transcriptions import TranscriptionCacheKey, TranscriptionRecord
+from app.llm.calls.call_provenance import LlmCallProvenance
+from app.llm.calls.client import LlmProvider, PromptVersion
+from app.llm.calls.reasoning_effort import reasoning_effort_name
+from app.llm.calls.stage_call import validated_output_from_text
 from app.llm.transcription.lyrics.lyrics_output_schema import (
     LYRICS_SCHEMA_VERSION,
     LyricsPageOutput,
@@ -33,12 +19,8 @@ from app.llm.transcription.lyrics.lyrics_request import (
     SungPage,
     lyrics_prompt_addition,
 )
-from app.llm.transcription.lyrics.lyrics_stage import (
-    PageLyrics,
-)
-from app.llm.transcription.notes.settings import (
-    TranscriptionSettings,
-)
+from app.llm.transcription.lyrics.lyrics_stage import PageLyrics
+from app.llm.transcription.notes.settings import TranscriptionSettings
 
 
 def lyrics_cache_key(

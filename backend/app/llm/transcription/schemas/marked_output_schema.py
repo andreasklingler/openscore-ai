@@ -16,24 +16,12 @@ from typing import Annotated, Literal, Self
 
 from pydantic import Field, model_validator
 
-from app.domain.score.basics.signatures import (
-    Clef,
-)
-from app.domain.score.marks.closing_bar_line import (
-    ClosingBarLine,
-)
-from app.domain.score.marks.directions import (
-    Dynamic,
-)
-from app.domain.score.marks.jumps import (
-    JumpInstruction,
-)
-from app.llm.calls.output_model import (
-    OutputModel,
-)
-from app.llm.transcription.schemas.output_schema import (
-    PrintedMeasureOutput,
-)
+from app.domain.score.basics.signatures import Clef
+from app.domain.score.marks.closing_bar_line import ClosingBarLine
+from app.domain.score.marks.directions import Dynamic
+from app.domain.score.marks.jumps import JumpInstruction
+from app.llm.calls.output_model import OutputModel
+from app.llm.transcription.schemas.output_schema import PrintedMeasureOutput
 from app.llm.transcription.schemas.staff_output_schema import (
     PageMetadataOutput,
     StaffHeaderOutput,

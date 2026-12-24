@@ -4,17 +4,9 @@ from collections import defaultdict
 from fractions import Fraction
 from itertools import combinations
 
-from app.domain.review.harmony.findings import (
-    HarmonyFinding,
-    HarmonyFindingKind,
-)
-from app.domain.review.harmony.note_lines import (
-    SoundingNote,
-    VoiceLineId,
-)
-from app.domain.review.harmony.pitches import (
-    pitch_class,
-)
+from app.domain.review.harmony.findings import HarmonyFinding, HarmonyFindingKind
+from app.domain.review.harmony.note_lines import SoundingNote, VoiceLineId
+from app.domain.review.harmony.pitches import pitch_class
 
 _FEWEST_SHARED_NOTES = 3
 """With fewer notes, two lines agreeing is no sign that they double each other."""

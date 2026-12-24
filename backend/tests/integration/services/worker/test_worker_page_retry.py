@@ -8,99 +8,32 @@ from dataclasses import dataclass, replace
 import pytest
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.core.config import (
-    AppSettings,
-)
-from app.domain.jobs.job import (
-    Job,
-    JobPage,
-    JobState,
-    PageFailureReason,
-    PageStatus,
-)
-from app.domain.jobs.score_versions import (
-    SavedScoreVersion,
-    ScoreVersion,
-    next_score_version,
-)
-from app.domain.review.corrections.pre_correction import (
-    PreCorrection,
-    pre_correct_bars,
-)
-from app.domain.review.handling.apply_fix import (
-    apply_score_edit,
-)
-from app.domain.review.model.decisions import (
-    DecisionKind,
-)
-from app.domain.review.model.edits import (
-    RemoveTie,
-    ScoreEdit,
-    SetPrintedKeySignature,
-)
-from app.domain.review.model.issue_id import (
-    IssueId,
-)
-from app.domain.review.model.recorded_decisions import (
-    RecordedDecision,
-)
-from app.domain.review.rule_checks.basics.settings import (
-    RuleCheckSettings,
-)
-from app.domain.score.basics.element_id import (
-    ElementId,
-)
-from app.domain.score.basics.signatures import (
-    KeySignature,
-)
-from app.domain.score.model.events import (
-    notes_of_event,
-)
-from app.domain.score.model.score import (
-    Score,
-)
-from app.domain.sheet.sheet_survey import (
-    LyricsLanguage,
-)
-from app.llm.calls.client import (
-    LlmClient,
-    LlmResponse,
-)
-from app.llm.calls.errors import (
-    LlmRefusalError,
-    TransientLlmError,
-)
-from app.services.reading.sheet_arrangement import (
-    SheetKnowledge,
-)
-from app.services.review.review_service import (
-    ReviewCheckSettings,
-    ReviewService,
-)
-from app.services.worker.worker import (
-    JobWorker,
-    WorkerDependencies,
-)
-from app.storage.engine.database import (
-    create_database_engine,
-    create_session_factory,
-)
-from app.storage.engine.file_store import (
-    FileStore,
-)
-from app.storage.repositories.job_repository import (
-    JobRepository,
-    NewJob,
-)
-from app.storage.repositories.page_repository import (
-    PageRepository,
-)
-from app.storage.repositories.review_decision_repository import (
-    ReviewDecisionRepository,
-)
-from app.storage.repositories.score_version_repository import (
-    ScoreVersionRepository,
-)
+from app.core.config import AppSettings
+from app.domain.jobs.job import Job, JobPage, JobState, PageFailureReason, PageStatus
+from app.domain.jobs.score_versions import SavedScoreVersion, ScoreVersion, next_score_version
+from app.domain.review.corrections.pre_correction import PreCorrection, pre_correct_bars
+from app.domain.review.handling.apply_fix import apply_score_edit
+from app.domain.review.model.decisions import DecisionKind
+from app.domain.review.model.edits import RemoveTie, ScoreEdit, SetPrintedKeySignature
+from app.domain.review.model.issue_id import IssueId
+from app.domain.review.model.recorded_decisions import RecordedDecision
+from app.domain.review.rule_checks.basics.settings import RuleCheckSettings
+from app.domain.score.basics.element_id import ElementId
+from app.domain.score.basics.signatures import KeySignature
+from app.domain.score.model.events import notes_of_event
+from app.domain.score.model.score import Score
+from app.domain.sheet.sheet_survey import LyricsLanguage
+from app.llm.calls.client import LlmClient, LlmResponse
+from app.llm.calls.errors import LlmRefusalError, TransientLlmError
+from app.services.reading.sheet_arrangement import SheetKnowledge
+from app.services.review.review_service import ReviewCheckSettings, ReviewService
+from app.services.worker.worker import JobWorker, WorkerDependencies
+from app.storage.engine.database import create_database_engine, create_session_factory
+from app.storage.engine.file_store import FileStore
+from app.storage.repositories.job_repository import JobRepository, NewJob
+from app.storage.repositories.page_repository import PageRepository
+from app.storage.repositories.review_decision_repository import ReviewDecisionRepository
+from app.storage.repositories.score_version_repository import ScoreVersionRepository
 from tests.support.sample_pdfs import blank_page, page_with_ink_box, pdf_from_pages
 from tests.support.scripted_llm_client import (
     SCRIPTED_TOKENS_PER_CALL,

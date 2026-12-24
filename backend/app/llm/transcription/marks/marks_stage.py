@@ -3,15 +3,9 @@
 import logging
 from dataclasses import dataclass
 
-from app.llm.calls.call_provenance import (
-    LlmCallProvenance,
-)
-from app.llm.calls.client import (
-    LlmClient,
-)
-from app.llm.calls.errors import (
-    InvalidLlmOutputError,
-)
+from app.llm.calls.call_provenance import LlmCallProvenance
+from app.llm.calls.client import LlmClient
+from app.llm.calls.errors import InvalidLlmOutputError
 from app.llm.calls.stage_call import (
     RetryLimits,
     StageCall,
@@ -19,27 +13,13 @@ from app.llm.calls.stage_call import (
     run_stage_call,
     validated_output_from_text,
 )
-from app.llm.transcription.conversion.marked_page_conversion import (
-    require_marked_output_converts,
-)
-from app.llm.transcription.conversion.page_conversion import (
-    UnconvertibleAiOutputError,
-)
-from app.llm.transcription.marks.marks_merge import (
-    marked_output_of_notes_and_marks,
-)
-from app.llm.transcription.marks.marks_output_schema import (
-    MarksPageOutput,
-)
-from app.llm.transcription.marks.marks_request import (
-    marks_llm_request_for_page,
-)
-from app.llm.transcription.notes.page_request import (
-    PageTranscriptionRequest,
-)
-from app.llm.transcription.schemas.voiced_output_schema import (
-    VoicedPageOutput,
-)
+from app.llm.transcription.conversion.marked_page_conversion import require_marked_output_converts
+from app.llm.transcription.conversion.page_conversion import UnconvertibleAiOutputError
+from app.llm.transcription.marks.marks_merge import marked_output_of_notes_and_marks
+from app.llm.transcription.marks.marks_output_schema import MarksPageOutput
+from app.llm.transcription.marks.marks_request import marks_llm_request_for_page
+from app.llm.transcription.notes.page_request import PageTranscriptionRequest
+from app.llm.transcription.schemas.voiced_output_schema import VoicedPageOutput
 
 logger = logging.getLogger(__name__)
 

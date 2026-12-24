@@ -40,44 +40,17 @@ from music21.midi import MidiFile
 from music21.midi.translate import music21ObjectToMidiFile
 from music21.musicxml.m21ToXml import GeneralObjectExporter
 
-from app.domain.score.basics.duration import (
-    QUARTER_NOTES_PER_WHOLE_NOTE,
-    Duration,
-)
-from app.domain.score.basics.element_id import (
-    ElementId,
-)
-from app.domain.score.basics.instrument import (
-    Instrument,
-)
-from app.domain.score.basics.pitch import (
-    Pitch,
-)
-from app.domain.score.basics.signatures import (
-    FIRST_STAFF_NUMBER,
-)
-from app.domain.score.instruments.transposition import (
-    Transposition,
-)
-from app.domain.score.marks.articulation import (
-    Articulation,
-)
-from app.domain.score.marks.lyrics import (
-    Lyric,
-)
-from app.domain.score.model.events import (
-    Chord,
-    Event,
-    Note,
-    Rest,
-)
-from app.domain.score.model.measure import (
-    Measure,
-)
-from app.domain.score.model.score import (
-    Part,
-    Score,
-)
+from app.domain.score.basics.duration import QUARTER_NOTES_PER_WHOLE_NOTE, Duration
+from app.domain.score.basics.element_id import ElementId
+from app.domain.score.basics.instrument import Instrument
+from app.domain.score.basics.pitch import Pitch
+from app.domain.score.basics.signatures import FIRST_STAFF_NUMBER
+from app.domain.score.instruments.transposition import Transposition
+from app.domain.score.marks.articulation import Articulation
+from app.domain.score.marks.lyrics import Lyric
+from app.domain.score.model.events import Chord, Event, Note, Rest
+from app.domain.score.model.measure import Measure
+from app.domain.score.model.score import Part, Score
 from app.domain.score.views.effective_signatures import (
     effective_signatures,
     signatures_after_measure,
@@ -87,31 +60,18 @@ from app.domain.score.views.playback_order import (
     playback_order,
     repeat_marks_of_parts,
 )
-from app.exporters.notation.element_id_check import (
-    require_element_ids_written_once,
-)
-from app.exporters.notation.music21_bar_lines import (
-    add_closing_bar_lines,
-)
-from app.exporters.notation.music21_jumps import (
-    add_jumps,
-)
+from app.exporters.notation.element_id_check import require_element_ids_written_once
+from app.exporters.notation.music21_bar_lines import add_closing_bar_lines
+from app.exporters.notation.music21_jumps import add_jumps
 from app.exporters.notation.music21_marks import (
     add_articulations,
     add_spanners,
     insert_directions,
     music21_clef_of,
 )
-from app.exporters.notation.music21_overfull_bars import (
-    bars_kept_as_read,
-)
-from app.exporters.notation.music21_repeats import (
-    add_repeats,
-)
-from app.exporters.notation.music21_tuplets import (
-    MUSIC21_TYPE_BY_NOTE_VALUE,
-    mark_tuplet_groups,
-)
+from app.exporters.notation.music21_overfull_bars import bars_kept_as_read
+from app.exporters.notation.music21_repeats import add_repeats
+from app.exporters.notation.music21_tuplets import MUSIC21_TYPE_BY_NOTE_VALUE, mark_tuplet_groups
 from app.exporters.notation.part_staves import (
     directions_on_staff,
     staff_numbers_of_part,
@@ -122,30 +82,16 @@ from app.exporters.notation.title_credits import (
     printed_title_credits_of_score,
     title_credits_of_score,
 )
-from app.exporters.sound.instrument_sounds import (
-    INSTRUMENT_SOUNDS,
-    InstrumentSound,
-)
-from app.exporters.sound.midi_settings import (
-    MidiSettings,
-)
-from app.exporters.sound.midi_tracks import (
-    MidiTrack,
-    channel_of_track,
-    midi_tracks_of_part,
-)
+from app.exporters.sound.instrument_sounds import INSTRUMENT_SOUNDS, InstrumentSound
+from app.exporters.sound.midi_settings import MidiSettings
+from app.exporters.sound.midi_tracks import MidiTrack, channel_of_track, midi_tracks_of_part
 from app.exporters.sound.signatures_for_export import (
     SignaturesForExport,
     signature_changes,
     signatures_for_export,
 )
-from app.exporters.sound.sounding_notes import (
-    SoundingNote,
-)
-from app.exporters.sound.tie_marks import (
-    TieMark,
-    tie_marks_of_part,
-)
+from app.exporters.sound.sounding_notes import SoundingNote
+from app.exporters.sound.tie_marks import TieMark, tie_marks_of_part
 
 UNKNOWN_TEXT = ""
 """Written for an unknown title or composer, so music21 does not invent "Music21 Fragment"."""

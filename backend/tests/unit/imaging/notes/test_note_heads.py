@@ -1,13 +1,7 @@
 import pytest
 
-from app.imaging.notes.note_heads import (
-    PixelBox,
-    measured_staff_position,
-    staff_of_box,
-)
-from app.imaging.pixels.staff_lines import (
-    find_staves,
-)
+from app.imaging.notes.note_heads import PixelBox, measured_staff_position, staff_of_box
+from app.imaging.pixels.staff_lines import find_staves
 from tests.unit.imaging.synthetic_pages import (
     DrawnNote,
     DrawnStaff,

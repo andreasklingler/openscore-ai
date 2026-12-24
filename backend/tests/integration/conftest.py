@@ -4,12 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from app.core.config import (
-    AppSettings,
-)
-from app.storage.engine.database import (
-    upgrade_database_to_latest,
-)
+from app.core.config import AppSettings
+from app.storage.engine.database import upgrade_database_to_latest
 from tests.support.sample_pdfs import SAMPLE_PDF_DPI
 
 

@@ -6,14 +6,8 @@ handled, where their fixes can still be taken.
 
 from dataclasses import dataclass, replace
 
-from app.domain.review.model.issue_id import (
-    IssueId,
-)
-from app.domain.review.model.issues import (
-    IssueLevel,
-    ReviewIssue,
-    SuggestedFix,
-)
+from app.domain.review.model.issue_id import IssueId
+from app.domain.review.model.issues import IssueLevel, ReviewIssue, SuggestedFix
 
 LEFT_AS_READ_PREFIX = "Left as read to keep the review short. "
 

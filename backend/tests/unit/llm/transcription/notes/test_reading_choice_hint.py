@@ -1,21 +1,8 @@
-from app.domain.sheet.pages import (
-    PageMetadata,
-)
-from app.domain.sheet.reading_choice import (
-    PerformerChoice,
-    ReadingChoice,
-    ReadingStaffChoice,
-)
-from app.llm.transcription.notes.page_layout_hint import (
-    page_hint,
-    voiced_layout_hint_hash,
-)
-from app.llm.transcription.notes.reading_choice_hint import (
-    reading_choice_hint,
-)
-from app.llm.transcription.notes.voiced_request import (
-    voiced_instructions,
-)
+from app.domain.sheet.pages import PageMetadata
+from app.domain.sheet.reading_choice import PerformerChoice, ReadingChoice, ReadingStaffChoice
+from app.llm.transcription.notes.page_layout_hint import page_hint, voiced_layout_hint_hash
+from app.llm.transcription.notes.reading_choice_hint import reading_choice_hint
+from app.llm.transcription.notes.voiced_request import voiced_instructions
 from tests.unit.llm.transcription.sample_layouts import page_layout_with_staff_counts
 
 

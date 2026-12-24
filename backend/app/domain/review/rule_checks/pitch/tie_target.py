@@ -7,24 +7,11 @@ pitch or into nothing is a misreading, and the exporter leaves it out.
 from dataclasses import dataclass
 from typing import assert_never
 
-from app.domain.review.model.edits import (
-    RemoveTie,
-)
-from app.domain.review.model.issue_id import (
-    issue_id_for_element,
-)
-from app.domain.review.model.issues import (
-    IssueLevel,
-    ReviewIssue,
-    SuggestedFix,
-)
-from app.domain.review.rule_checks.basics.check_context import (
-    CheckContext,
-    PartViews,
-)
-from app.domain.review.rule_checks.basics.descriptions import (
-    describe_pitch,
-)
+from app.domain.review.model.edits import RemoveTie
+from app.domain.review.model.issue_id import issue_id_for_element
+from app.domain.review.model.issues import IssueLevel, ReviewIssue, SuggestedFix
+from app.domain.review.rule_checks.basics.check_context import CheckContext, PartViews
+from app.domain.review.rule_checks.basics.descriptions import describe_pitch
 from app.domain.score.model.events import (
     Chord,
     Note,
@@ -32,10 +19,7 @@ from app.domain.score.model.events import (
     notes_and_rests_of_event,
     notes_of_event,
 )
-from app.domain.score.views.timed_events import (
-    TimedEvent,
-    TimedVoiceLine,
-)
+from app.domain.score.views.timed_events import TimedEvent, TimedVoiceLine
 
 TIE_TARGET_CHECK_NAME = "tie_target"
 TIE_TARGET_FINDING_KEY = "tie"

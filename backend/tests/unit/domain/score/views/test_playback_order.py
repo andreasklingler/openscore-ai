@@ -1,14 +1,8 @@
 import pytest
 
-from app.domain.score.marks.repeats import (
-    RepeatMarks,
-)
-from app.domain.score.views.playback_order import (
-    playback_order,
-)
-from app.domain.shared.validation import (
-    InvalidDomainValueError,
-)
+from app.domain.score.marks.repeats import RepeatMarks
+from app.domain.score.views.playback_order import playback_order
+from app.domain.shared.validation import InvalidDomainValueError
 
 PLAIN = RepeatMarks()
 START = RepeatMarks(starts_repeat=True)

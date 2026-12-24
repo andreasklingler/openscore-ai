@@ -1,8 +1,6 @@
 import pytest
 
-from app.domain.sheet.layout import (
-    PageLayout,
-)
+from app.domain.sheet.layout import PageLayout
 from app.llm.transcription.notes.page_layout_hint import (
     voiced_layout_hint_from_page_layout,
     voiced_layout_hint_hash,

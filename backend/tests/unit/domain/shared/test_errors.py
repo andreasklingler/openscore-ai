@@ -1,9 +1,6 @@
 from http import HTTPStatus
 
-from app.domain.shared.errors import (
-    ErrorCode,
-    OpenScoreError,
-)
+from app.domain.shared.errors import ErrorCode, OpenScoreError
 
 
 class _NoOverridesError(OpenScoreError):

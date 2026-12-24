@@ -9,36 +9,15 @@ import pytest
 from PIL import ImageDraw
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.core.config import (
-    AppSettings,
-)
-from app.domain.jobs.job import (
-    Job,
-    JobState,
-)
-from app.domain.jobs.part_sheet import (
-    PartSheetCheckState,
-    PartSheetKey,
-)
-from app.domain.review.ai_solving.applying import (
-    AI_SOLVED_CHECK_NAME,
-)
-from app.domain.review.model.decisions import (
-    DecisionKind,
-    ReviewDecision,
-)
-from app.domain.score.basics.element_id import (
-    ElementId,
-)
-from app.domain.score.model.events import (
-    Note,
-)
-from app.llm.calls.client import (
-    LlmResponse,
-)
-from app.llm.calls.errors import (
-    LlmRefusalError,
-)
+from app.core.config import AppSettings
+from app.domain.jobs.job import Job, JobState
+from app.domain.jobs.part_sheet import PartSheetCheckState, PartSheetKey
+from app.domain.review.ai_solving.applying import AI_SOLVED_CHECK_NAME
+from app.domain.review.model.decisions import DecisionKind, ReviewDecision
+from app.domain.score.basics.element_id import ElementId
+from app.domain.score.model.events import Note
+from app.llm.calls.client import LlmResponse
+from app.llm.calls.errors import LlmRefusalError
 from app.services.part_sheets.part_sheet_service import (
     PartChoice,
     PartSheetService,
@@ -50,30 +29,14 @@ from app.services.review.review_service import (
     ReviewState,
     review_check_settings_from_app_settings,
 )
-from app.services.worker.worker import (
-    JobWorker,
-    WorkerDependencies,
-)
-from app.storage.engine.database import (
-    create_database_engine,
-    create_session_factory,
-)
-from app.storage.engine.file_store import (
-    FileStore,
-)
-from app.storage.repositories.ai_resolution_repository import (
-    AiResolutionRepository,
-)
-from app.storage.repositories.part_sheet_repository import (
-    PartSheetRepository,
-)
+from app.services.worker.worker import JobWorker, WorkerDependencies
+from app.storage.engine.database import create_database_engine, create_session_factory
+from app.storage.engine.file_store import FileStore
+from app.storage.repositories.ai_resolution_repository import AiResolutionRepository
+from app.storage.repositories.part_sheet_repository import PartSheetRepository
 from tests.integration.services.worker.test_worker import reload_job, upload_job
 from tests.support.sample_pdfs import blank_page, pdf_from_pages, pdf_with_ink_pages
-from tests.support.scripted_llm_client import (
-    SCRIPTED_USAGE,
-    ScriptedLlmClient,
-    ScriptedOutcome,
-)
+from tests.support.scripted_llm_client import SCRIPTED_USAGE, ScriptedLlmClient, ScriptedOutcome
 from tests.unit.llm.transcription.sample_outputs import sample_note_output
 from tests.unit.llm.transcription.sample_voiced_outputs import (
     sample_one_voice_measure_output,

@@ -7,13 +7,8 @@ and neither music21 nor Verovio notices duplicates, so the exporter checks its o
 from collections import Counter
 from xml.etree import ElementTree
 
-from app.domain.score.basics.element_id import (
-    ElementId,
-)
-from app.domain.score.model.score import (
-    Score,
-    element_ids_in_parts,
-)
+from app.domain.score.basics.element_id import ElementId
+from app.domain.score.model.score import Score, element_ids_in_parts
 
 _ELEMENTS_WITH_OUR_IDS = ("measure", "note")
 """MusicXML elements that carry our ids. Rests are `note` elements too.

@@ -12,12 +12,8 @@ from dataclasses import dataclass
 
 from pydantic import ValidationError
 
-from app.domain.score.basics.duration import (
-    NoteValue,
-)
-from app.llm.calls.errors import (
-    InvalidLlmOutputError,
-)
+from app.domain.score.basics.duration import NoteValue
+from app.llm.calls.errors import InvalidLlmOutputError
 from app.llm.transcription.schemas.output_schema import (
     BoundingBoxOutput,
     KeySignatureOutput,

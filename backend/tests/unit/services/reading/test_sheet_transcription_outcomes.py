@@ -4,20 +4,10 @@ from uuid import UUID
 
 import pytest
 
-from app.domain.jobs.job import (
-    JobId,
-    PageFailureReason,
-)
-from app.domain.shared.validation import (
-    InvalidDomainValueError,
-)
-from app.domain.sheet.pages import (
-    FailedPage,
-    MultiStaffPage,
-)
-from app.llm.calls.client import (
-    NO_TOKENS_USED,
-)
+from app.domain.jobs.job import JobId, PageFailureReason
+from app.domain.shared.validation import InvalidDomainValueError
+from app.domain.sheet.pages import FailedPage, MultiStaffPage
+from app.llm.calls.client import NO_TOKENS_USED
 from app.llm.calls.errors import (
     InvalidLlmOutputError,
     LlmOutputTruncatedError,
@@ -26,12 +16,8 @@ from app.llm.calls.errors import (
     SheetBudgetExceededError,
     TransientLlmError,
 )
-from app.llm.calls.sheet_budget import (
-    InMemorySheetBudget,
-)
-from app.llm.transcription.notes.settings import (
-    TranscriptionSettings,
-)
+from app.llm.calls.sheet_budget import InMemorySheetBudget
+from app.llm.transcription.notes.settings import TranscriptionSettings
 from app.services.reading.sheet_transcription import (
     PAGE_READING_ERRORS,
     IgnorePageProgress,

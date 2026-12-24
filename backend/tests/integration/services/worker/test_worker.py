@@ -7,36 +7,14 @@ from typing import override
 import pytest
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.core.config import (
-    AppSettings,
-)
-from app.domain.jobs.content_hash import (
-    ContentHash,
-)
-from app.domain.jobs.job import (
-    Job,
-    JobFailureReason,
-    JobState,
-    PageStatus,
-)
-from app.services.worker.worker import (
-    JobWorker,
-    WorkerDependencies,
-)
-from app.storage.engine.database import (
-    create_database_engine,
-    create_session_factory,
-)
-from app.storage.engine.file_store import (
-    FileStore,
-)
-from app.storage.repositories.job_repository import (
-    JobRepository,
-    NewJob,
-)
-from app.storage.repositories.page_repository import (
-    PageRepository,
-)
+from app.core.config import AppSettings
+from app.domain.jobs.content_hash import ContentHash
+from app.domain.jobs.job import Job, JobFailureReason, JobState, PageStatus
+from app.services.worker.worker import JobWorker, WorkerDependencies
+from app.storage.engine.database import create_database_engine, create_session_factory
+from app.storage.engine.file_store import FileStore
+from app.storage.repositories.job_repository import JobRepository, NewJob
+from app.storage.repositories.page_repository import PageRepository
 from tests.support.sample_pdfs import pdf_with_an_oversized_page, pdf_with_ink_pages
 from tests.support.scripted_llm_client import ScriptedLlmClient
 

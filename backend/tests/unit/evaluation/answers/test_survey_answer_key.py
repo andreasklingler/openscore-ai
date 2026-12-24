@@ -1,14 +1,8 @@
 import pytest
 
-from app.domain.score.basics.instrument import (
-    Instrument,
-)
-from app.domain.sheet.sheet_survey import (
-    PerformerKind,
-)
-from app.evaluation.answers.survey_answer_key import (
-    survey_expectation_from_answer_key,
-)
+from app.domain.score.basics.instrument import Instrument
+from app.domain.sheet.sheet_survey import PerformerKind
+from app.evaluation.answers.survey_answer_key import survey_expectation_from_answer_key
 
 
 def _answer_key(*, header: str, part_names: tuple[str, ...]) -> bytes:

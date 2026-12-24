@@ -9,14 +9,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from fractions import Fraction
 
-from app.domain.score.basics.duration import (
-    Duration,
-    NoteValue,
-    TupletRatio,
-)
-from app.domain.score.model.events import (
-    Event,
-)
+from app.domain.score.basics.duration import Duration, NoteValue, TupletRatio
+from app.domain.score.model.events import Event
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

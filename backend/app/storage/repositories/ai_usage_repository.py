@@ -3,15 +3,9 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.domain.jobs.ai_usage import (
-    ModelTokenUsage,
-)
-from app.domain.jobs.job import (
-    JobId,
-)
-from app.storage.engine.tables import (
-    JobAiUsageRow,
-)
+from app.domain.jobs.ai_usage import ModelTokenUsage
+from app.domain.jobs.job import JobId
+from app.storage.engine.tables import JobAiUsageRow
 
 
 class AiUsageRepository:

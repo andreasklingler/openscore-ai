@@ -9,15 +9,8 @@ from dataclasses import dataclass
 import numpy as np
 from numpy.typing import NDArray
 
-from app.imaging.pixels.page_pixels import (
-    InkMask,
-    gray_pixels_from_png,
-    ink_mask_from_gray_pixels,
-)
-from app.imaging.pixels.staff_lines import (
-    Staff,
-    find_staves,
-)
+from app.imaging.pixels.page_pixels import InkMask, gray_pixels_from_png, ink_mask_from_gray_pixels
+from app.imaging.pixels.staff_lines import Staff, find_staves
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

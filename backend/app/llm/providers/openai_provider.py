@@ -22,9 +22,7 @@ from openai.types.responses import (
 )
 from openai.types.shared_params import Reasoning
 
-from app.core.config import (
-    AppSettings,
-)
+from app.core.config import AppSettings
 from app.llm.calls.client import (
     NO_TOKENS_USED,
     LlmImage,

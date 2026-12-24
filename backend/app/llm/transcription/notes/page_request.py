@@ -2,30 +2,14 @@
 
 from dataclasses import dataclass, field
 
-from app.domain.jobs.job import (
-    JobId,
-)
-from app.domain.score.basics.provenance import (
-    FIRST_PAGE_NUMBER,
-)
-from app.domain.shared.validation import (
-    require_at_least,
-)
-from app.domain.sheet.layout import (
-    PageLayout,
-)
-from app.domain.sheet.reading_choice import (
-    ReadingChoice,
-)
-from app.domain.sheet.system_selection import (
-    SystemToRead,
-)
-from app.llm.calls.sheet_budget import (
-    SheetBudget,
-)
-from app.llm.transcription.notes.settings import (
-    TranscriptionSettings,
-)
+from app.domain.jobs.job import JobId
+from app.domain.score.basics.provenance import FIRST_PAGE_NUMBER
+from app.domain.shared.validation import require_at_least
+from app.domain.sheet.layout import PageLayout
+from app.domain.sheet.reading_choice import ReadingChoice
+from app.domain.sheet.system_selection import SystemToRead
+from app.llm.calls.sheet_budget import SheetBudget
+from app.llm.transcription.notes.settings import TranscriptionSettings
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

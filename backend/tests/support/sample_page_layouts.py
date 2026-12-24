@@ -1,14 +1,7 @@
 """Page layouts shared by the storage tests."""
 
-from app.domain.score.basics.provenance import (
-    BoundingBox,
-)
-from app.domain.sheet.layout import (
-    BarLinePosition,
-    PageLayout,
-    StaffLayout,
-    SystemLayout,
-)
+from app.domain.score.basics.provenance import BoundingBox
+from app.domain.sheet.layout import BarLinePosition, PageLayout, StaffLayout, SystemLayout
 
 
 def smallest_page_layout_with_bar_line() -> PageLayout:

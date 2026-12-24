@@ -6,41 +6,15 @@ sure, and only touch changes that were made: what the first round left open stay
 
 from dataclasses import dataclass, replace
 
-from app.domain.review.ai_solving.applying import (
-    UserChanges,
-    apply_ai_resolutions,
-)
-from app.domain.review.ai_solving.doubts import (
-    doubtful_bars,
-)
-from app.domain.review.ai_solving.resolutions import (
-    Certainty,
-    DoubtfulBar,
-    Resolution,
-    Verdict,
-)
-from app.domain.review.harmony.harmony_check import (
-    find_harmony_findings,
-)
-from app.domain.review.model.edits import (
-    RemoveTie,
-    ReplaceEvent,
-    ScoreEdit,
-)
-from app.domain.score.basics.element_id import (
-    ElementId,
-    event_id_of_element,
-)
-from app.domain.score.basics.provenance import (
-    NoteReading,
-)
-from app.domain.score.model.events import (
-    Note,
-    notes_and_rests_of_event,
-)
-from app.domain.score.model.score import (
-    Score,
-)
+from app.domain.review.ai_solving.applying import UserChanges, apply_ai_resolutions
+from app.domain.review.ai_solving.doubts import doubtful_bars
+from app.domain.review.ai_solving.resolutions import Certainty, DoubtfulBar, Resolution, Verdict
+from app.domain.review.harmony.harmony_check import find_harmony_findings
+from app.domain.review.model.edits import RemoveTie, ReplaceEvent, ScoreEdit
+from app.domain.score.basics.element_id import ElementId, event_id_of_element
+from app.domain.score.basics.provenance import NoteReading
+from app.domain.score.model.events import Note, notes_and_rests_of_event
+from app.domain.score.model.score import Score
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

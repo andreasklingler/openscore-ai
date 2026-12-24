@@ -5,43 +5,16 @@ from fractions import Fraction
 
 import pytest
 
-from app.domain.review.model.issues import (
-    IssueLevel,
-    ReviewIssue,
-)
-from app.domain.review.rule_checks.basics.check_context import (
-    CheckContext,
-    build_check_context,
-)
-from app.domain.review.rule_checks.basics.settings import (
-    RuleCheckSettings,
-)
-from app.domain.review.rule_checks.structure.rehearsal_order import (
-    check_rehearsal_order,
-)
-from app.domain.review.rule_checks.structure.spanner_ends import (
-    check_spanner_ends,
-)
-from app.domain.score.basics.element_id import (
-    element_id_from_text,
-)
-from app.domain.score.marks.directions import (
-    DirectionPlace,
-    RehearsalMark,
-)
-from app.domain.score.marks.spanners import (
-    Spanner,
-    SpannerEndKind,
-    SpannerKind,
-    UnpairedSpannerEnd,
-)
-from app.domain.score.model.events import (
-    notes_and_rests_of_event,
-)
-from app.domain.score.model.score import (
-    Part,
-    Score,
-)
+from app.domain.review.model.issues import IssueLevel, ReviewIssue
+from app.domain.review.rule_checks.basics.check_context import CheckContext, build_check_context
+from app.domain.review.rule_checks.basics.settings import RuleCheckSettings
+from app.domain.review.rule_checks.structure.rehearsal_order import check_rehearsal_order
+from app.domain.review.rule_checks.structure.spanner_ends import check_spanner_ends
+from app.domain.score.basics.element_id import element_id_from_text
+from app.domain.score.marks.directions import DirectionPlace, RehearsalMark
+from app.domain.score.marks.spanners import Spanner, SpannerEndKind, SpannerKind, UnpairedSpannerEnd
+from app.domain.score.model.events import notes_and_rests_of_event
+from app.domain.score.model.score import Part, Score
 from tests.support.sample_scores import score_with_a_short_middle_measure, score_with_every_field
 
 FIRST_NOTE = "P1-pg1-m1-v1-e1"

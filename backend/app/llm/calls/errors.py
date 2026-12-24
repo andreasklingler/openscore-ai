@@ -9,13 +9,8 @@ never ends the job. `StoredResultMismatchError` is different: it marks a caller 
 from http import HTTPStatus
 from typing import ClassVar
 
-from app.domain.shared.errors import (
-    ErrorCode,
-    OpenScoreError,
-)
-from app.llm.calls.client import (
-    LlmTokenUsage,
-)
+from app.domain.shared.errors import ErrorCode, OpenScoreError
+from app.llm.calls.client import LlmTokenUsage
 
 
 class LlmNotConfiguredError(OpenScoreError):

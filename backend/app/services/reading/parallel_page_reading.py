@@ -10,9 +10,7 @@ from collections import defaultdict
 from collections.abc import AsyncGenerator, Coroutine, Sequence
 from contextlib import asynccontextmanager
 
-from app.domain.jobs.content_hash import (
-    ContentHash,
-)
+from app.domain.jobs.content_hash import ContentHash
 
 
 class PageReadingTurns:

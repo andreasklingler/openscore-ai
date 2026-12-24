@@ -4,12 +4,8 @@ from collections.abc import Sequence
 
 from pydantic import BaseModel, ConfigDict
 
-from app.core.config import (
-    ModelPrice,
-)
-from app.evaluation.runs.survey_evaluation import (
-    SurveyedSheet,
-)
+from app.core.config import ModelPrice
+from app.evaluation.runs.survey_evaluation import SurveyedSheet
 
 
 class SurveyReport(BaseModel):

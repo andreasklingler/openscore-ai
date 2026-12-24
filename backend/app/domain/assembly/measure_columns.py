@@ -9,14 +9,8 @@ system; both build the same kind of empty measure here. Pure domain code without
 from collections.abc import Mapping
 from dataclasses import dataclass
 
-from app.domain.score.basics.duration import (
-    Duration,
-    NoteValue,
-)
-from app.domain.score.basics.element_id import (
-    ElementId,
-    element_id_from_text,
-)
+from app.domain.score.basics.duration import Duration, NoteValue
+from app.domain.score.basics.element_id import ElementId, element_id_from_text
 from app.domain.score.basics.provenance import (
     FIRST_PAGE_NUMBER,
     FIRST_SYSTEM_NUMBER,
@@ -24,34 +18,14 @@ from app.domain.score.basics.provenance import (
     Provenance,
     ProvenanceOrigin,
 )
-from app.domain.score.basics.signatures import (
-    KeySignature,
-    TimeSignature,
-)
-from app.domain.score.marks.closing_bar_line import (
-    ClosingBarLine,
-)
-from app.domain.score.marks.jumps import (
-    NO_JUMP_MARKS,
-    JumpMarks,
-)
-from app.domain.score.marks.repeats import (
-    NO_REPEAT_MARKS,
-    RepeatMarks,
-)
-from app.domain.score.model.events import (
-    Rest,
-)
-from app.domain.score.model.measure import (
-    FIRST_VOICE_NUMBER,
-    Voice,
-)
-from app.domain.shared.validation import (
-    require_at_least,
-)
-from app.domain.sheet.pages import (
-    PageMeasure,
-)
+from app.domain.score.basics.signatures import KeySignature, TimeSignature
+from app.domain.score.marks.closing_bar_line import ClosingBarLine
+from app.domain.score.marks.jumps import NO_JUMP_MARKS, JumpMarks
+from app.domain.score.marks.repeats import NO_REPEAT_MARKS, RepeatMarks
+from app.domain.score.model.events import Rest
+from app.domain.score.model.measure import FIRST_VOICE_NUMBER, Voice
+from app.domain.shared.validation import require_at_least
+from app.domain.sheet.pages import PageMeasure
 
 FIRST_COLUMN_NUMBER = 1
 

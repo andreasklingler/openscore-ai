@@ -4,26 +4,12 @@ The stored score keeps what was read. Review, rendering and export all call this
 they see the same corrected score, and a correction the user undid is left out everywhere.
 """
 
-from app.domain.review.ai_solving.applying import (
-    UserChanges,
-    apply_ai_resolutions,
-)
-from app.domain.review.ai_solving.resolutions import (
-    Resolution,
-)
-from app.domain.review.corrections.page_key_slip import (
-    correct_page_key_slips,
-)
-from app.domain.review.model.corrected_score import (
-    AutomaticCorrections,
-)
-from app.domain.review.model.recorded_decisions import (
-    RecordedDecision,
-    accepted_issue_ids,
-)
-from app.domain.score.model.score import (
-    Score,
-)
+from app.domain.review.ai_solving.applying import UserChanges, apply_ai_resolutions
+from app.domain.review.ai_solving.resolutions import Resolution
+from app.domain.review.corrections.page_key_slip import correct_page_key_slips
+from app.domain.review.model.corrected_score import AutomaticCorrections
+from app.domain.review.model.recorded_decisions import RecordedDecision, accepted_issue_ids
+from app.domain.score.model.score import Score
 
 
 def apply_automatic_corrections(

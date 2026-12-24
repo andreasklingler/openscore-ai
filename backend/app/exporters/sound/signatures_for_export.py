@@ -9,15 +9,8 @@ change at every line.
 
 from dataclasses import dataclass
 
-from app.domain.score.basics.signatures import (
-    FIRST_STAFF_NUMBER,
-    Clef,
-    KeySignature,
-    TimeSignature,
-)
-from app.domain.score.views.effective_signatures import (
-    EffectiveSignatures,
-)
+from app.domain.score.basics.signatures import FIRST_STAFF_NUMBER, Clef, KeySignature, TimeSignature
+from app.domain.score.views.effective_signatures import EffectiveSignatures
 
 DEFAULT_TIME_SIGNATURE = TimeSignature(beats=4, beat_unit=4)
 DEFAULT_KEY_SIGNATURE = KeySignature(fifths=0)

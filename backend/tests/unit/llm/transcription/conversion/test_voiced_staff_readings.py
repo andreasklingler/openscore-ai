@@ -1,18 +1,7 @@
-from app.domain.score.basics.provenance import (
-    BoundingBox,
-)
-from app.domain.score.basics.signatures import (
-    Clef,
-)
-from app.domain.sheet.layout import (
-    BraceGroup,
-    PageLayout,
-    StaffLayout,
-    SystemLayout,
-)
-from app.llm.transcription.conversion.voiced_staff_readings import (
-    staff_readings_from_output,
-)
+from app.domain.score.basics.provenance import BoundingBox
+from app.domain.score.basics.signatures import Clef
+from app.domain.sheet.layout import BraceGroup, PageLayout, StaffLayout, SystemLayout
+from app.llm.transcription.conversion.voiced_staff_readings import staff_readings_from_output
 from tests.unit.llm.transcription.sample_outputs import (
     sample_multi_staff_page_output,
     sample_note_output,

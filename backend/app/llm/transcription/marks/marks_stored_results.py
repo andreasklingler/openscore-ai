@@ -6,44 +6,17 @@ than the ones they were read for.
 
 from dataclasses import dataclass
 
-from app.domain.jobs.content_hash import (
-    ContentHash,
-    content_hash_of_bytes,
-)
-from app.domain.jobs.stored_transcriptions import (
-    TranscriptionCacheKey,
-    TranscriptionRecord,
-)
-from app.llm.calls.call_provenance import (
-    LlmCallProvenance,
-)
-from app.llm.calls.client import (
-    LlmProvider,
-    PromptVersion,
-)
-from app.llm.calls.reasoning_effort import (
-    reasoning_effort_name,
-)
-from app.llm.calls.stage_call import (
-    validated_output_from_text,
-)
-from app.llm.transcription.marks.marks_output_schema import (
-    MARKS_SCHEMA_VERSION,
-    MarksPageOutput,
-)
-from app.llm.transcription.marks.marks_request import (
-    MARKS_PROMPT_VERSION,
-    notes_listing,
-)
-from app.llm.transcription.marks.marks_stage import (
-    PageMarks,
-)
-from app.llm.transcription.notes.settings import (
-    TranscriptionSettings,
-)
-from app.llm.transcription.schemas.voiced_output_schema import (
-    VoicedPageOutput,
-)
+from app.domain.jobs.content_hash import ContentHash, content_hash_of_bytes
+from app.domain.jobs.stored_transcriptions import TranscriptionCacheKey, TranscriptionRecord
+from app.llm.calls.call_provenance import LlmCallProvenance
+from app.llm.calls.client import LlmProvider, PromptVersion
+from app.llm.calls.reasoning_effort import reasoning_effort_name
+from app.llm.calls.stage_call import validated_output_from_text
+from app.llm.transcription.marks.marks_output_schema import MARKS_SCHEMA_VERSION, MarksPageOutput
+from app.llm.transcription.marks.marks_request import MARKS_PROMPT_VERSION, notes_listing
+from app.llm.transcription.marks.marks_stage import PageMarks
+from app.llm.transcription.notes.settings import TranscriptionSettings
+from app.llm.transcription.schemas.voiced_output_schema import VoicedPageOutput
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

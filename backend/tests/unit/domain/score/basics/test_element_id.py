@@ -6,9 +6,7 @@ from app.domain.score.basics.element_id import (
     event_id_on_voice_line,
     is_event_of_voice,
 )
-from app.domain.shared.validation import (
-    InvalidDomainValueError,
-)
+from app.domain.shared.validation import InvalidDomainValueError
 
 
 @pytest.mark.parametrize("text", ["P1", "P1-pg3-m2", "P1-pg3-m2-v1-e4", "a"])

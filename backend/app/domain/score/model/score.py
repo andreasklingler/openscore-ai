@@ -6,38 +6,15 @@ the same measure indexes.
 
 from dataclasses import dataclass, replace
 
-from app.domain.score.basics.element_id import (
-    ElementId,
-    require_valid_element_id,
-)
-from app.domain.score.basics.instrument import (
-    Instrument,
-)
-from app.domain.score.basics.score_position import (
-    FIRST_MEASURE_INDEX,
-)
-from app.domain.score.instruments.transposition import (
-    Transposition,
-)
-from app.domain.score.instruments.voice_type import (
-    VoiceLineType,
-    VoiceType,
-)
-from app.domain.score.marks.spanners import (
-    Spanner,
-    UnpairedSpannerEnd,
-)
-from app.domain.score.model.events import (
-    notes_and_rests_of_event,
-)
-from app.domain.score.model.measure import (
-    Measure,
-)
-from app.domain.shared.validation import (
-    InvalidDomainValueError,
-    require_not_empty,
-    require_unique,
-)
+from app.domain.score.basics.element_id import ElementId, require_valid_element_id
+from app.domain.score.basics.instrument import Instrument
+from app.domain.score.basics.score_position import FIRST_MEASURE_INDEX
+from app.domain.score.instruments.transposition import Transposition
+from app.domain.score.instruments.voice_type import VoiceLineType, VoiceType
+from app.domain.score.marks.spanners import Spanner, UnpairedSpannerEnd
+from app.domain.score.model.events import notes_and_rests_of_event
+from app.domain.score.model.measure import Measure
+from app.domain.shared.validation import InvalidDomainValueError, require_not_empty, require_unique
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

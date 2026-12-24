@@ -13,33 +13,18 @@ from app.domain.jobs.stored_transcriptions import (
     TranscriptionAlreadyStoredError,
     TranscriptionCacheKey,
 )
-from app.llm.calls.client import (
-    LlmClient,
-)
-from app.llm.calls.errors import (
-    InvalidLlmOutputError,
-    LlmCallError,
-    SheetBudgetExceededError,
-)
-from app.llm.transcription.marks.marks_stage import (
-    PageMarks,
-    run_marks_stage,
-)
+from app.llm.calls.client import LlmClient
+from app.llm.calls.errors import InvalidLlmOutputError, LlmCallError, SheetBudgetExceededError
+from app.llm.transcription.marks.marks_stage import PageMarks, run_marks_stage
 from app.llm.transcription.marks.marks_stored_results import (
     NotesOfPage,
     marks_cache_key,
     marks_from_record,
     record_from_marks,
 )
-from app.llm.transcription.notes.page_request import (
-    PageTranscriptionRequest,
-)
-from app.llm.transcription.notes.settings import (
-    TranscriptionSettings,
-)
-from app.storage.repositories.stored_transcription_repository import (
-    StoredTranscriptionRepository,
-)
+from app.llm.transcription.notes.page_request import PageTranscriptionRequest
+from app.llm.transcription.notes.settings import TranscriptionSettings
+from app.storage.repositories.stored_transcription_repository import StoredTranscriptionRepository
 
 logger = logging.getLogger(__name__)
 

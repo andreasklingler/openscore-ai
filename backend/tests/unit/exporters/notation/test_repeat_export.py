@@ -6,33 +6,14 @@ from xml.etree import ElementTree
 
 import pytest
 
-from app.domain.score.basics.pitch import (
-    Pitch,
-)
-from app.domain.score.marks.closing_bar_line import (
-    ClosingBarLine,
-)
-from app.domain.score.marks.repeats import (
-    RepeatMarks,
-)
-from app.domain.score.model.measure import (
-    Measure,
-)
-from app.domain.score.model.score import (
-    Score,
-)
-from app.domain.score.views.playback_order import (
-    playback_order,
-    repeat_marks_of_parts,
-)
-from app.exporters.notation.music21_export import (
-    MidiSettings,
-    midi_from_score,
-    musicxml_from_score,
-)
-from app.exporters.sound.sounding_notes import (
-    sounding_voice_lines,
-)
+from app.domain.score.basics.pitch import Pitch
+from app.domain.score.marks.closing_bar_line import ClosingBarLine
+from app.domain.score.marks.repeats import RepeatMarks
+from app.domain.score.model.measure import Measure
+from app.domain.score.model.score import Score
+from app.domain.score.views.playback_order import playback_order, repeat_marks_of_parts
+from app.exporters.notation.music21_export import MidiSettings, midi_from_score, musicxml_from_score
+from app.exporters.sound.sounding_notes import sounding_voice_lines
 from tests.unit.exporters.score_builders import (
     C4,
     D4,

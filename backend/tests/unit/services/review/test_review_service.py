@@ -1,12 +1,6 @@
-from app.core.config import (
-    AppSettings,
-)
-from app.domain.review.rule_checks.basics.settings import (
-    RuleCheckSettings,
-)
-from app.imaging.notes.note_head_check import (
-    NoteHeadCheckSettings,
-)
+from app.core.config import AppSettings
+from app.domain.review.rule_checks.basics.settings import RuleCheckSettings
+from app.imaging.notes.note_head_check import NoteHeadCheckSettings
 from app.services.review.review_service import (
     ReviewCheckSettings,
     review_check_settings_from_app_settings,

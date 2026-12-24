@@ -12,12 +12,8 @@ from typing import assert_never
 
 from pydantic import ValidationError
 
-from app.domain.score.basics.provenance import (
-    FIRST_PAGE_NUMBER,
-)
-from app.domain.score.marks.articulation import (
-    Articulation,
-)
+from app.domain.score.basics.provenance import FIRST_PAGE_NUMBER
+from app.domain.score.marks.articulation import Articulation
 from app.domain.score.marks.directions import (
     MEASURE_START,
     ClefChange,
@@ -27,45 +23,19 @@ from app.domain.score.marks.directions import (
     RehearsalMark,
     WordsMark,
 )
-from app.domain.score.marks.jumps import (
-    JumpMarks,
-)
-from app.domain.score.marks.repeats import (
-    ALLOWED_ENDING_NUMBERS,
-    RepeatMarks,
-)
-from app.domain.score.marks.spanners import (
-    SpannerEndKind,
-)
-from app.domain.score.model.events import (
-    Chord,
-    Event,
-    Note,
-    Rest,
-)
-from app.domain.score.model.measure import (
-    FIRST_VOICE_NUMBER,
-    Voice,
-)
-from app.domain.shared.validation import (
-    InvalidDomainValueError,
-)
-from app.domain.sheet.pages import (
-    MultiStaffPage,
-    PageMeasure,
-    PageStaff,
-    SpannerEnd,
-)
-from app.llm.calls.output_model import (
-    printed_text_or_none,
-)
+from app.domain.score.marks.jumps import JumpMarks
+from app.domain.score.marks.repeats import ALLOWED_ENDING_NUMBERS, RepeatMarks
+from app.domain.score.marks.spanners import SpannerEndKind
+from app.domain.score.model.events import Chord, Event, Note, Rest
+from app.domain.score.model.measure import FIRST_VOICE_NUMBER, Voice
+from app.domain.shared.validation import InvalidDomainValueError
+from app.domain.sheet.pages import MultiStaffPage, PageMeasure, PageStaff, SpannerEnd
+from app.llm.calls.output_model import printed_text_or_none
 from app.llm.transcription.conversion.page_conversion import (
     UnconvertibleAiOutputError,
     measures_standing_for,
 )
-from app.llm.transcription.conversion.tuplet_conversion import (
-    events_with_tuplets,
-)
+from app.llm.transcription.conversion.tuplet_conversion import events_with_tuplets
 from app.llm.transcription.conversion.voiced_page_conversion import (
     multi_staff_page_from_voiced_output,
 )
@@ -83,12 +53,8 @@ from app.llm.transcription.schemas.marked_output_schema import (
     SignsOutput,
     WordsOutput,
 )
-from app.llm.transcription.schemas.staff_output_schema import (
-    staff_outputs_by_system,
-)
-from app.llm.transcription.schemas.voiced_output_schema import (
-    VoicedPageOutput,
-)
+from app.llm.transcription.schemas.staff_output_schema import staff_outputs_by_system
+from app.llm.transcription.schemas.voiced_output_schema import VoicedPageOutput
 
 _SLUR_ENDS = frozenset({SpannerEndKind.SLUR_START, SpannerEndKind.SLUR_END})
 """A slur joins notes, so these are dropped on a rest; a hairpin may start or end on one."""

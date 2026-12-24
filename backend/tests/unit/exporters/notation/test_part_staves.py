@@ -1,16 +1,8 @@
 from dataclasses import replace
 
-from app.domain.score.basics.signatures import (
-    Clef,
-    StaffClef,
-)
-from app.domain.score.model.measure import (
-    Voice,
-)
-from app.exporters.notation.part_staves import (
-    staff_numbers_of_part,
-    voices_on_staff,
-)
+from app.domain.score.basics.signatures import Clef, StaffClef
+from app.domain.score.model.measure import Voice
+from app.exporters.notation.part_staves import staff_numbers_of_part, voices_on_staff
 from tests.unit.exporters.score_builders import C4, G4, measure_of, note_of, score_of
 
 UPPER_VOICE = Voice(voice_number=1, events=(note_of(element_id="P1-pg1-m1-v1-e1", pitch=G4),))

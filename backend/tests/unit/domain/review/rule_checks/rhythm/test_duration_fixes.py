@@ -1,46 +1,20 @@
 from dataclasses import replace
 
-from app.domain.review.handling.apply_fix import (
-    apply_suggested_fix,
-)
-from app.domain.review.model.edits import (
-    AppendRest,
-    RemoveEvent,
-    RemoveTie,
-    ReplaceEvent,
-)
-from app.domain.review.model.issues import (
-    ReviewIssue,
-)
-from app.domain.review.rule_checks.rhythm.measure_duration import (
-    check_measure_duration,
-)
-from app.domain.score.basics.duration import (
-    Duration,
-    NoteValue,
-    TupletRatio,
-)
-from app.domain.score.basics.element_id import (
-    ElementId,
-)
+from app.domain.review.handling.apply_fix import apply_suggested_fix
+from app.domain.review.model.edits import AppendRest, RemoveEvent, RemoveTie, ReplaceEvent
+from app.domain.review.model.issues import ReviewIssue
+from app.domain.review.rule_checks.rhythm.measure_duration import check_measure_duration
+from app.domain.score.basics.duration import Duration, NoteValue, TupletRatio
+from app.domain.score.basics.element_id import ElementId
 from app.domain.score.basics.provenance import (
     AlternativeReading,
     NoteReading,
     ProvenanceOrigin,
     RestReading,
 )
-from app.domain.score.model.events import (
-    Event,
-    Note,
-)
-from app.domain.score.model.measure import (
-    Measure,
-    Voice,
-)
-from app.domain.score.model.score import (
-    Part,
-    Score,
-)
+from app.domain.score.model.events import Event, Note
+from app.domain.score.model.measure import Measure, Voice
+from app.domain.score.model.score import Part, Score
 from tests.unit.domain.review.rule_checks.score_builders import (
     context_of,
     full_measure,

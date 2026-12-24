@@ -5,31 +5,13 @@ A missing sign is most likely one the reading missed. The playing ignores the in
 
 from collections.abc import Sequence
 
-from app.domain.review.model.issue_id import (
-    issue_id_for_element,
-)
-from app.domain.review.model.issues import (
-    IssueLevel,
-    ReviewIssue,
-)
-from app.domain.review.rule_checks.basics.check_context import (
-    CheckContext,
-)
-from app.domain.score.basics.score_position import (
-    ScorePosition,
-)
-from app.domain.score.marks.directions import (
-    MEASURE_START,
-)
-from app.domain.score.marks.jumps import (
-    AL_CODA_INSTRUCTIONS,
-    AL_FINE_INSTRUCTIONS,
-    JumpMarks,
-)
-from app.domain.score.views.playback_order import (
-    jump_marks_of_parts,
-    jump_target,
-)
+from app.domain.review.model.issue_id import issue_id_for_element
+from app.domain.review.model.issues import IssueLevel, ReviewIssue
+from app.domain.review.rule_checks.basics.check_context import CheckContext
+from app.domain.score.basics.score_position import ScorePosition
+from app.domain.score.marks.directions import MEASURE_START
+from app.domain.score.marks.jumps import AL_CODA_INSTRUCTIONS, AL_FINE_INSTRUCTIONS, JumpMarks
+from app.domain.score.views.playback_order import jump_marks_of_parts, jump_target
 
 JUMP_TARGETS_CHECK_NAME = "jump_targets"
 

@@ -1,8 +1,6 @@
 import pytest
 
-from app.llm.calls.output_model import (
-    printed_text_or_none,
-)
+from app.llm.calls.output_model import printed_text_or_none
 
 
 @pytest.mark.parametrize(

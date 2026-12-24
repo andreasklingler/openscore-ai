@@ -1,17 +1,8 @@
 import pytest
 
-from app.domain.score.basics.pitch import (
-    Pitch,
-    Step,
-)
-from app.domain.score.instruments.transposition import (
-    Transposition,
-    concert_pitch,
-    fifths_shift,
-)
-from app.domain.shared.validation import (
-    InvalidDomainValueError,
-)
+from app.domain.score.basics.pitch import Pitch, Step
+from app.domain.score.instruments.transposition import Transposition, concert_pitch, fifths_shift
+from app.domain.shared.validation import InvalidDomainValueError
 
 B_FLAT_DOWN = Transposition(diatonic_steps=-1, semitones=-2)
 HORN_IN_F = Transposition(diatonic_steps=-4, semitones=-7)

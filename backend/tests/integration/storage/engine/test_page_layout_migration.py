@@ -8,17 +8,9 @@ from alembic.config import Config
 from sqlalchemy import Engine, text
 from sqlalchemy.orm import Session
 
-from app.domain.jobs.job import (
-    JobId,
-)
-from app.storage.engine.database import (
-    MIGRATIONS_DIRECTORY,
-    create_database_engine,
-)
-from app.storage.repositories.page_repository import (
-    PageKey,
-    PageRepository,
-)
+from app.domain.jobs.job import JobId
+from app.storage.engine.database import MIGRATIONS_DIRECTORY, create_database_engine
+from app.storage.repositories.page_repository import PageKey, PageRepository
 
 REVISION_BEFORE_PAGE_LAYOUT = "0009"
 REVISION_WITH_PAGE_LAYOUT = "0010"

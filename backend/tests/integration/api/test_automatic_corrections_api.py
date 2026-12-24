@@ -5,22 +5,11 @@ from http import HTTPStatus
 import pytest
 from fastapi.testclient import TestClient
 
-from app.api.review import (
-    ReviewIssueResponse,
-    ReviewStateResponse,
-)
-from app.core.config import (
-    AppSettings,
-)
-from app.domain.jobs.job import (
-    Job,
-)
-from app.domain.score.basics.signatures import (
-    KeySignature,
-)
-from app.main import (
-    create_app,
-)
+from app.api.review import ReviewIssueResponse, ReviewStateResponse
+from app.core.config import AppSettings
+from app.domain.jobs.job import Job
+from app.domain.score.basics.signatures import KeySignature
+from app.main import create_app
 from tests.integration.api.stored_jobs import StoredJobs
 from tests.unit.domain.review.corrections.test_page_key_slip import two_pages
 

@@ -6,24 +6,12 @@ from uuid import uuid4
 
 from PIL import Image
 
-from app.core.config import (
-    AppSettings,
-)
-from app.domain.jobs.job import (
-    JobId,
-)
-from app.domain.review.ai_solving.resolutions import (
-    Certainty,
-)
-from app.llm.calls.client import (
-    LlmResponse,
-)
-from app.llm.calls.errors import (
-    LlmRefusalError,
-)
-from app.llm.calls.sheet_budget import (
-    InMemorySheetBudget,
-)
+from app.core.config import AppSettings
+from app.domain.jobs.job import JobId
+from app.domain.review.ai_solving.resolutions import Certainty
+from app.llm.calls.client import LlmResponse
+from app.llm.calls.errors import LlmRefusalError
+from app.llm.calls.sheet_budget import InMemorySheetBudget
 from app.services.review.ai_solving import (
     AiSolver,
     SolvingRequest,
@@ -31,11 +19,7 @@ from app.services.review.ai_solving import (
 )
 from tests.support.sample_part_scores import PartNotes, score_of_parts
 from tests.support.scripted_llm_client import SCRIPTED_USAGE, ScriptedLlmClient
-from tests.unit.domain.review.ai_solving.builders import (
-    SOPRANO_NOTE,
-    issue_about,
-    two_part_score,
-)
+from tests.unit.domain.review.ai_solving.builders import SOPRANO_NOTE, issue_about, two_part_score
 
 
 def _page_png() -> bytes:

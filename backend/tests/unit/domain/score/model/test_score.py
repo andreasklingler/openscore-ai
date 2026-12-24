@@ -1,26 +1,11 @@
 import pytest
 
-from app.domain.score.basics.element_id import (
-    ElementId,
-)
-from app.domain.score.basics.instrument import (
-    Instrument,
-)
-from app.domain.score.instruments.voice_type import (
-    VoiceType,
-)
-from app.domain.score.model.measure import (
-    Measure,
-    Voice,
-)
-from app.domain.score.model.score import (
-    Part,
-    Score,
-    element_ids_in_parts,
-)
-from app.domain.shared.validation import (
-    InvalidDomainValueError,
-)
+from app.domain.score.basics.element_id import ElementId
+from app.domain.score.basics.instrument import Instrument
+from app.domain.score.instruments.voice_type import VoiceType
+from app.domain.score.model.measure import Measure, Voice
+from app.domain.score.model.score import Part, Score, element_ids_in_parts
+from app.domain.shared.validation import InvalidDomainValueError
 from tests.unit.domain.sample_elements import (
     sample_measure,
     sample_note,

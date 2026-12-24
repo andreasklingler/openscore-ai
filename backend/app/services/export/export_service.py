@@ -8,52 +8,24 @@ from typing import assert_never
 
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.domain.jobs.export_files import (
-    ExportFormat,
-    export_file_name,
-)
-from app.domain.jobs.job import (
-    JobId,
-    JobState,
-    require_job_state_in,
-)
-from app.domain.review.corrections.pre_correction import (
-    unconfirmed_corrected_element_ids,
-)
-from app.domain.score.basics.element_id import (
-    ElementId,
-)
-from app.exporters.notation.music21_export import (
-    midi_from_score,
-    musicxml_for_engraving_from_score,
-)
-from app.exporters.pdf.pdf_export import (
-    pdf_from_musicxml,
-)
-from app.exporters.sound.midi_settings import (
-    MidiSettings,
-)
-from app.services.common.confirmed_part_sheets import (
-    load_confirmed_part_sheets,
-)
+from app.domain.jobs.export_files import ExportFormat, export_file_name
+from app.domain.jobs.job import JobId, JobState, require_job_state_in
+from app.domain.review.corrections.pre_correction import unconfirmed_corrected_element_ids
+from app.domain.score.basics.element_id import ElementId
+from app.exporters.notation.music21_export import midi_from_score, musicxml_for_engraving_from_score
+from app.exporters.pdf.pdf_export import pdf_from_musicxml
+from app.exporters.sound.midi_settings import MidiSettings
+from app.services.common.confirmed_part_sheets import load_confirmed_part_sheets
 from app.services.common.musicxml_cache import (
     MusicXmlCache,
     MusicXmlInputs,
     accepted_decisions_of,
     corrected_score_with_words,
 )
-from app.storage.repositories.ai_resolution_repository import (
-    AiResolutionRepository,
-)
-from app.storage.repositories.job_repository import (
-    JobRepository,
-)
-from app.storage.repositories.review_decision_repository import (
-    ReviewDecisionRepository,
-)
-from app.storage.repositories.score_version_repository import (
-    ScoreVersionRepository,
-)
+from app.storage.repositories.ai_resolution_repository import AiResolutionRepository
+from app.storage.repositories.job_repository import JobRepository
+from app.storage.repositories.review_decision_repository import ReviewDecisionRepository
+from app.storage.repositories.score_version_repository import ScoreVersionRepository
 
 EXPORTABLE_JOB_STATES = frozenset({JobState.READY_FOR_REVIEW, JobState.REVIEWED})
 """States in which a job can be downloaded: once it is read, also before the review is finished.

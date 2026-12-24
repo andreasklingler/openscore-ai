@@ -2,70 +2,28 @@ from dataclasses import replace
 
 import pytest
 
-from app.domain.assembly.part_assembly import (
-    NoMeasuresToAssembleError,
-)
-from app.domain.assembly.voice_assembly import (
-    assemble_score_from_voiced_pages,
-)
-from app.domain.jobs.job import (
-    PageFailureReason,
-)
+from app.domain.assembly.part_assembly import NoMeasuresToAssembleError
+from app.domain.assembly.voice_assembly import assemble_score_from_voiced_pages
+from app.domain.jobs.job import PageFailureReason
 from app.domain.parts.part_assignment import (
     AssignedVoice,
     PartAssignment,
     StaffAssignment,
     StaffPosition,
 )
-from app.domain.parts.part_identity import (
-    PartIdentity,
-)
-from app.domain.score.basics.element_id import (
-    ElementId,
-)
-from app.domain.score.basics.provenance import (
-    BoundingBox,
-    ProvenanceOrigin,
-)
-from app.domain.score.basics.signatures import (
-    Clef,
-    KeySignature,
-    StaffClef,
-    TimeSignature,
-)
-from app.domain.score.instruments.voice_type import (
-    VoiceLineType,
-    VoiceType,
-)
-from app.domain.score.marks.closing_bar_line import (
-    ClosingBarLine,
-)
-from app.domain.score.marks.jumps import (
-    JumpInstruction,
-    JumpMarks,
-)
-from app.domain.score.marks.repeats import (
-    RepeatMarks,
-)
-from app.domain.score.model.events import (
-    Chord,
-    Note,
-    Rest,
-    notes_and_rests_of_event,
-)
-from app.domain.score.model.measure import (
-    Voice,
-)
-from app.domain.score.model.score import (
-    Part,
-    Score,
-)
-from app.domain.score.views.playback_order import (
-    jump_marks_of_parts,
-)
-from app.domain.shared.validation import (
-    InvalidDomainValueError,
-)
+from app.domain.parts.part_identity import PartIdentity
+from app.domain.score.basics.element_id import ElementId
+from app.domain.score.basics.provenance import BoundingBox, ProvenanceOrigin
+from app.domain.score.basics.signatures import Clef, KeySignature, StaffClef, TimeSignature
+from app.domain.score.instruments.voice_type import VoiceLineType, VoiceType
+from app.domain.score.marks.closing_bar_line import ClosingBarLine
+from app.domain.score.marks.jumps import JumpInstruction, JumpMarks
+from app.domain.score.marks.repeats import RepeatMarks
+from app.domain.score.model.events import Chord, Note, Rest, notes_and_rests_of_event
+from app.domain.score.model.measure import Voice
+from app.domain.score.model.score import Part, Score
+from app.domain.score.views.playback_order import jump_marks_of_parts
+from app.domain.shared.validation import InvalidDomainValueError
 from app.domain.sheet.pages import (
     FailedPage,
     MultiStaffPage,

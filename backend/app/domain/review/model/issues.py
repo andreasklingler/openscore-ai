@@ -18,17 +18,9 @@ from app.domain.review.model.issue_id import (
     require_valid_check_name,
     require_valid_finding_key,
 )
-from app.domain.score.basics.element_id import (
-    ElementId,
-    require_valid_element_id,
-)
-from app.domain.score.basics.provenance import (
-    FIRST_PAGE_NUMBER,
-    BoundingBox,
-)
-from app.domain.score.basics.score_position import (
-    ScorePosition,
-)
+from app.domain.score.basics.element_id import ElementId, require_valid_element_id
+from app.domain.score.basics.provenance import FIRST_PAGE_NUMBER, BoundingBox
+from app.domain.score.basics.score_position import ScorePosition
 from app.domain.shared.validation import (
     InvalidDomainValueError,
     require_at_least,

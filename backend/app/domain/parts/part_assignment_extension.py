@@ -17,23 +17,11 @@ from app.domain.parts.part_assignment import (
     StaffAssignment,
     StaffPosition,
 )
-from app.domain.parts.part_identity import (
-    PartIdentity,
-)
-from app.domain.parts.staff_mapping import (
-    ScoreLine,
-    staff_mapping_from_readings,
-)
-from app.domain.parts.staff_readings import (
-    StaffReading,
-)
-from app.domain.parts.voice_assignment import (
-    part_assignment_from_mapping,
-)
-from app.domain.score.basics.element_id import (
-    ElementId,
-    element_id_from_text,
-)
+from app.domain.parts.part_identity import PartIdentity
+from app.domain.parts.staff_mapping import ScoreLine, staff_mapping_from_readings
+from app.domain.parts.staff_readings import StaffReading
+from app.domain.parts.voice_assignment import part_assignment_from_mapping
+from app.domain.score.basics.element_id import ElementId, element_id_from_text
 
 FALLBACK_NAME_PATTERN = re.compile(r"Part \d+")
 

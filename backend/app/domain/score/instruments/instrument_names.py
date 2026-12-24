@@ -10,12 +10,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
 
-from app.domain.score.basics.instrument import (
-    Instrument,
-)
-from app.domain.score.instruments.instrument_transposition import (
-    InstrumentKey,
-)
+from app.domain.score.basics.instrument import Instrument
+from app.domain.score.instruments.instrument_transposition import InstrumentKey
 
 _NAMES_BY_INSTRUMENT: Mapping[Instrument, tuple[str, ...]] = MappingProxyType(
     {

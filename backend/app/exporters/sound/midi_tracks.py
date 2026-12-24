@@ -5,16 +5,9 @@ A track per voice line lets a singer mute or solo one voice, also where a part h
 
 from dataclasses import dataclass
 
-from app.domain.score.basics.instrument import (
-    Instrument,
-)
-from app.domain.score.model.score import (
-    Part,
-)
-from app.exporters.sound.sounding_notes import (
-    SoundingNote,
-    sounding_voice_lines,
-)
+from app.domain.score.basics.instrument import Instrument
+from app.domain.score.model.score import Part
+from app.exporters.sound.sounding_notes import SoundingNote, sounding_voice_lines
 
 PERCUSSION_CHANNEL = 10
 """General MIDI plays drums on this channel, whatever sound a track asks for."""

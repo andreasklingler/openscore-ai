@@ -1,36 +1,17 @@
 from uuid import UUID
 
-from app.domain.jobs.job import (
-    JobId,
-)
-from app.domain.score.basics.provenance import (
-    BoundingBox,
-)
-from app.domain.sheet.layout import (
-    BraceGroup,
-    PageLayout,
-    StaffLayout,
-    SystemLayout,
-)
-from app.llm.calls.client import (
-    PromptVersion,
-)
-from app.llm.calls.prompt_files import (
-    load_prompt_instructions,
-)
-from app.llm.calls.sheet_budget import (
-    InMemorySheetBudget,
-)
+from app.domain.jobs.job import JobId
+from app.domain.score.basics.provenance import BoundingBox
+from app.domain.sheet.layout import BraceGroup, PageLayout, StaffLayout, SystemLayout
+from app.llm.calls.client import PromptVersion
+from app.llm.calls.prompt_files import load_prompt_instructions
+from app.llm.calls.sheet_budget import InMemorySheetBudget
 from app.llm.transcription.notes.page_layout_hint import (
     LAYOUT_HINT_HEADING,
     voiced_layout_hint_hash,
 )
-from app.llm.transcription.notes.settings import (
-    TranscriptionSettings,
-)
-from app.llm.transcription.notes.stage import (
-    PageTranscriptionRequest,
-)
+from app.llm.transcription.notes.settings import TranscriptionSettings
+from app.llm.transcription.notes.stage import PageTranscriptionRequest
 from app.llm.transcription.notes.voiced_request import (
     VOICED_PROMPT_VERSION,
     voiced_llm_request_for_page,

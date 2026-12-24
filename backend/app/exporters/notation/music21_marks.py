@@ -18,18 +18,10 @@ from music21 import note as music21_note
 from music21 import spanner as music21_spanner
 from music21 import stream as music21_stream
 
-from app.domain.score.basics.duration import (
-    QUARTER_NOTES_PER_WHOLE_NOTE,
-)
-from app.domain.score.basics.element_id import (
-    ElementId,
-)
-from app.domain.score.basics.signatures import (
-    Clef,
-)
-from app.domain.score.marks.articulation import (
-    Articulation,
-)
+from app.domain.score.basics.duration import QUARTER_NOTES_PER_WHOLE_NOTE
+from app.domain.score.basics.element_id import ElementId
+from app.domain.score.basics.signatures import Clef
+from app.domain.score.marks.articulation import Articulation
 from app.domain.score.marks.directions import (
     ClefChange,
     Direction,
@@ -37,10 +29,7 @@ from app.domain.score.marks.directions import (
     RehearsalMark,
     WordsMark,
 )
-from app.domain.score.marks.spanners import (
-    Spanner,
-    SpannerKind,
-)
+from app.domain.score.marks.spanners import Spanner, SpannerKind
 
 type _Music21Element = music21_note.Note | music21_note.Rest | music21_chord.Chord
 

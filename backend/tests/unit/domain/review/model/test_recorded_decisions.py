@@ -2,31 +2,14 @@ from uuid import UUID
 
 import pytest
 
-from app.domain.jobs.job import (
-    JobId,
-)
-from app.domain.jobs.score_versions import (
-    ScoreVersion,
-)
-from app.domain.review.model.decisions import (
-    DecisionKind,
-)
-from app.domain.review.model.edits import (
-    RemoveTie,
-)
-from app.domain.review.model.issue_id import (
-    IssueId,
-)
-from app.domain.review.model.recorded_decisions import (
-    RecordedDecision,
-    decided_issue_ids,
-)
-from app.domain.score.basics.element_id import (
-    ElementId,
-)
-from app.domain.shared.validation import (
-    InvalidDomainValueError,
-)
+from app.domain.jobs.job import JobId
+from app.domain.jobs.score_versions import ScoreVersion
+from app.domain.review.model.decisions import DecisionKind
+from app.domain.review.model.edits import RemoveTie
+from app.domain.review.model.issue_id import IssueId
+from app.domain.review.model.recorded_decisions import RecordedDecision, decided_issue_ids
+from app.domain.score.basics.element_id import ElementId
+from app.domain.shared.validation import InvalidDomainValueError
 
 JOB_ID = JobId(UUID("00000000-0000-4000-8000-000000000001"))
 TIE_ISSUE_ID = IssueId("tie_target:P1-pg1-m1-v1-e1:tie")

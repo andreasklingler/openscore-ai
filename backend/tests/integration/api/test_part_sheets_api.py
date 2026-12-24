@@ -7,48 +7,19 @@ import pytest
 from fastapi.testclient import TestClient
 from httpx2 import Response
 
-from app.api.review import (
-    ReviewStateResponse,
-)
-from app.core.config import (
-    AppSettings,
-)
-from app.domain.jobs.job import (
-    JobId,
-    JobState,
-)
-from app.domain.part_sheets.review_layer import (
-    NOTE_CHECK_NAME,
-)
-from app.domain.score.basics.pitch import (
-    Step,
-)
-from app.domain.score.model.events import (
-    Note,
-)
-from app.main import (
-    create_app,
-)
-from app.services.part_sheets import (
-    part_sheet_service,
-)
-from app.services.worker.worker import (
-    JobWorker,
-    WorkerDependencies,
-)
-from app.storage.engine.database import (
-    create_database_engine,
-    create_session_factory,
-)
-from app.storage.engine.file_store import (
-    FileStore,
-)
-from app.storage.repositories.job_repository import (
-    JobRepository,
-)
-from app.storage.repositories.score_version_repository import (
-    ScoreVersionRepository,
-)
+from app.api.review import ReviewStateResponse
+from app.core.config import AppSettings
+from app.domain.jobs.job import JobId, JobState
+from app.domain.part_sheets.review_layer import NOTE_CHECK_NAME
+from app.domain.score.basics.pitch import Step
+from app.domain.score.model.events import Note
+from app.main import create_app
+from app.services.part_sheets import part_sheet_service
+from app.services.worker.worker import JobWorker, WorkerDependencies
+from app.storage.engine.database import create_database_engine, create_session_factory
+from app.storage.engine.file_store import FileStore
+from app.storage.repositories.job_repository import JobRepository
+from app.storage.repositories.score_version_repository import ScoreVersionRepository
 from tests.support.sample_pdfs import pdf_with_ink_pages
 from tests.support.scripted_llm_client import ScriptedLlmClient
 

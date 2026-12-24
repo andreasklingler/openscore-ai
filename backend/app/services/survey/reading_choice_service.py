@@ -5,36 +5,15 @@ from http import HTTPStatus
 
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.domain.jobs.job import (
-    JobId,
-    JobState,
-)
-from app.domain.score.basics.provenance import (
-    FIRST_PAGE_NUMBER,
-)
-from app.domain.shared.errors import (
-    ErrorCode,
-    OpenScoreError,
-)
-from app.domain.sheet.reading_choice import (
-    ReadingChoice,
-)
-from app.domain.sheet.sheet_survey import (
-    SheetSurvey,
-)
-from app.services.survey.job_survey import (
-    load_job_survey,
-)
-from app.storage.repositories.job_repository import (
-    JobRepository,
-)
-from app.storage.repositories.page_repository import (
-    PageRepository,
-    page_key_of,
-)
-from app.storage.repositories.reading_choice_repository import (
-    ReadingChoiceRepository,
-)
+from app.domain.jobs.job import JobId, JobState
+from app.domain.score.basics.provenance import FIRST_PAGE_NUMBER
+from app.domain.shared.errors import ErrorCode, OpenScoreError
+from app.domain.sheet.reading_choice import ReadingChoice
+from app.domain.sheet.sheet_survey import SheetSurvey
+from app.services.survey.job_survey import load_job_survey
+from app.storage.repositories.job_repository import JobRepository
+from app.storage.repositories.page_repository import PageRepository, page_key_of
+from app.storage.repositories.reading_choice_repository import ReadingChoiceRepository
 
 
 class SurveyNotFoundError(OpenScoreError):

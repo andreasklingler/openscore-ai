@@ -1,11 +1,7 @@
 import pytest
 
-from app.domain.score.basics.provenance import (
-    BoundingBox,
-)
-from app.domain.shared.validation import (
-    InvalidDomainValueError,
-)
+from app.domain.score.basics.provenance import BoundingBox
+from app.domain.shared.validation import InvalidDomainValueError
 from app.domain.sheet.layout import (
     BarLinePosition,
     BraceGroup,

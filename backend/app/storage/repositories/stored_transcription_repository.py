@@ -10,17 +10,13 @@ import json
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.domain.jobs.content_hash import (
-    ContentHash,
-)
+from app.domain.jobs.content_hash import ContentHash
 from app.domain.jobs.stored_transcriptions import (
     TranscriptionAlreadyStoredError,
     TranscriptionCacheKey,
     TranscriptionRecord,
 )
-from app.storage.engine.tables import (
-    StoredTranscriptionRow,
-)
+from app.storage.engine.tables import StoredTranscriptionRow
 
 
 class StoredTranscriptionRepository:

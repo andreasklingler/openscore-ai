@@ -12,14 +12,8 @@ from app.domain.score.marks.jumps import (
     JumpMarks,
     combined_jump_marks,
 )
-from app.domain.score.marks.repeats import (
-    FIRST_ENDING_NUMBER,
-    RepeatMarks,
-    combined_repeat_marks,
-)
-from app.domain.score.model.score import (
-    Part,
-)
+from app.domain.score.marks.repeats import FIRST_ENDING_NUMBER, RepeatMarks, combined_repeat_marks
+from app.domain.score.model.score import Part
 
 PLAYS_OF_A_PLAIN_REPEAT = 2
 

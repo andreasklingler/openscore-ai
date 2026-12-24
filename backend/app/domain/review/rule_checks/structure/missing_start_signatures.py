@@ -4,23 +4,11 @@ Without them, note lengths and pitches cannot be checked until one is printed. O
 measures with nothing in force, so this check reports the gap once.
 """
 
-from app.domain.review.model.issue_id import (
-    issue_id_for_element,
-)
-from app.domain.review.model.issues import (
-    IssueLevel,
-    ReviewIssue,
-)
-from app.domain.review.rule_checks.basics.check_context import (
-    CheckContext,
-)
-from app.domain.score.basics.score_position import (
-    MEASURE_START,
-    ScorePosition,
-)
-from app.domain.score.model.measure import (
-    Measure,
-)
+from app.domain.review.model.issue_id import issue_id_for_element
+from app.domain.review.model.issues import IssueLevel, ReviewIssue
+from app.domain.review.rule_checks.basics.check_context import CheckContext
+from app.domain.score.basics.score_position import MEASURE_START, ScorePosition
+from app.domain.score.model.measure import Measure
 
 MISSING_START_SIGNATURES_CHECK_NAME = "missing_start_signatures"
 MISSING_TIME_FINDING_KEY = "time"

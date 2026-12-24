@@ -1,39 +1,18 @@
 import pytest
 
-from app.domain.score.basics.duration import (
-    Duration,
-    NoteValue,
-)
-from app.domain.score.basics.pitch import (
-    Pitch,
-    Step,
-)
+from app.domain.score.basics.duration import Duration, NoteValue
+from app.domain.score.basics.pitch import Pitch, Step
 from app.domain.score.basics.provenance import (
     AlternativeReading,
     BoundingBox,
     NoteReading,
     RestReading,
 )
-from app.domain.score.basics.signatures import (
-    Clef,
-    KeySignature,
-    StaffClef,
-    TimeSignature,
-)
-from app.domain.score.model.events import (
-    Chord,
-    Note,
-    Rest,
-)
-from app.domain.sheet.pages import (
-    PageStaff,
-)
-from app.llm.transcription.conversion.page_conversion import (
-    pitch_from_text,
-)
-from app.llm.transcription.schemas.voiced_output_schema import (
-    VoicedPageOutput,
-)
+from app.domain.score.basics.signatures import Clef, KeySignature, StaffClef, TimeSignature
+from app.domain.score.model.events import Chord, Note, Rest
+from app.domain.sheet.pages import PageStaff
+from app.llm.transcription.conversion.page_conversion import pitch_from_text
+from app.llm.transcription.schemas.voiced_output_schema import VoicedPageOutput
 from tests.unit.llm.transcription.sample_outputs import (
     JsonObject,
     page_from_output,

@@ -7,10 +7,7 @@ assignment in docs/spec/modules/layout.md. Pure domain code.
 from dataclasses import dataclass
 from enum import StrEnum
 
-from app.domain.shared.validation import (
-    require_at_least,
-    require_unique,
-)
+from app.domain.shared.validation import require_at_least, require_unique
 
 
 class StaffSharing(StrEnum):

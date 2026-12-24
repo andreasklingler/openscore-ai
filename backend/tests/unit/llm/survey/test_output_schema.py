@@ -1,9 +1,7 @@
 import pytest
 from pydantic import JsonValue, ValidationError
 
-from app.llm.survey.output_schema import (
-    sheet_survey_json_schema,
-)
+from app.llm.survey.output_schema import sheet_survey_json_schema
 from tests.unit.llm.survey.sample_outputs import (
     sample_instrument_performer,
     sample_organ_pedal_staff,

@@ -6,22 +6,10 @@ Examples: `F#4`, `dotted quarter`, `Bb3 half, tied`, `full-measure rest`, `2 sha
 from fractions import Fraction
 from typing import assert_never
 
-from app.domain.score.basics.duration import (
-    Duration,
-)
-from app.domain.score.basics.pitch import (
-    Pitch,
-)
-from app.domain.score.basics.provenance import (
-    EventReading,
-    NoteReading,
-    RestReading,
-)
-from app.domain.score.basics.signatures import (
-    Clef,
-    KeySignature,
-    TimeSignature,
-)
+from app.domain.score.basics.duration import Duration
+from app.domain.score.basics.pitch import Pitch
+from app.domain.score.basics.provenance import EventReading, NoteReading, RestReading
+from app.domain.score.basics.signatures import Clef, KeySignature, TimeSignature
 
 _ALTERATION_SIGNS: dict[int, str] = {-2: "bb", -1: "b", 0: "", 1: "#", 2: "##"}
 

@@ -1,17 +1,11 @@
 from dataclasses import replace
 
-from app.domain.review.model.issues import (
-    IssueLevel,
-)
+from app.domain.review.model.issues import IssueLevel
 from app.domain.review.rule_checks.structure.missing_start_signatures import (
     check_missing_start_signatures,
 )
-from app.domain.score.basics.element_id import (
-    ElementId,
-)
-from app.domain.score.model.measure import (
-    Voice,
-)
+from app.domain.score.basics.element_id import ElementId
+from app.domain.score.model.measure import Voice
 from tests.unit.domain.review.rule_checks.score_builders import (
     context_of,
     full_measure,

@@ -12,17 +12,9 @@ import re
 from dataclasses import dataclass
 from typing import NewType
 
-from app.domain.score.basics.element_id import (
-    ElementId,
-    require_valid_element_id,
-)
-from app.domain.score.basics.provenance import (
-    FIRST_PAGE_NUMBER,
-)
-from app.domain.shared.validation import (
-    InvalidDomainValueError,
-    require_at_least,
-)
+from app.domain.score.basics.element_id import ElementId, require_valid_element_id
+from app.domain.score.basics.provenance import FIRST_PAGE_NUMBER
+from app.domain.shared.validation import InvalidDomainValueError, require_at_least
 
 IssueId = NewType("IssueId", str)
 """Id of an issue: check name, subject and finding key, e.g. `tie_target:P1-pg1-m2-v1-e3:tie`."""

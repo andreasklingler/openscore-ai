@@ -13,10 +13,7 @@ from app.domain.score.basics.pitch import (
     Step,
     semitones_above_c0,
 )
-from app.domain.shared.validation import (
-    InvalidDomainValueError,
-    require_int_in_range,
-)
+from app.domain.shared.validation import InvalidDomainValueError, require_int_in_range
 
 ALLOWED_DIATONIC_STEPS = range(-14, 15)
 """Up to two octaves either way, counted in letter names."""

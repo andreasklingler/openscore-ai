@@ -5,30 +5,20 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.domain.jobs.job import (
-    JobId,
-    JobNotFoundError,
-)
+from app.domain.jobs.job import JobId, JobNotFoundError
 from app.domain.jobs.score_versions import (
     FIRST_SCORE_VERSION,
     ScoreVersion,
     ScoreVersionConflictError,
     ScoreVersionNotFoundError,
 )
-from app.storage.engine.tables import (
-    ScoreVersionRow,
-)
+from app.storage.engine.tables import ScoreVersionRow
 from app.storage.formats.stored_score import (
     CURRENT_SCORE_FORMAT_VERSION,
     UnsupportedScoreFormatError,
 )
-from app.storage.repositories.job_repository import (
-    JobRepository,
-    NewJob,
-)
-from app.storage.repositories.score_version_repository import (
-    ScoreVersionRepository,
-)
+from app.storage.repositories.job_repository import JobRepository, NewJob
+from app.storage.repositories.score_version_repository import ScoreVersionRepository
 from tests.support.sample_scores import score_with_every_field, smallest_score
 
 SAVED_AT = datetime(2026, 12, 20, 21, 0, tzinfo=UTC)

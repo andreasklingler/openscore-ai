@@ -2,19 +2,10 @@ from dataclasses import dataclass
 
 import pytest
 
-from app.imaging.notes.ledger_lines import (
-    OutsideNote,
-    read_outside_note,
-)
-from app.imaging.notes.note_heads import (
-    PixelBox,
-)
-from app.imaging.pixels.page_pixels import (
-    GrayPixels,
-)
-from app.imaging.pixels.staff_lines import (
-    find_staves,
-)
+from app.imaging.notes.ledger_lines import OutsideNote, read_outside_note
+from app.imaging.notes.note_heads import PixelBox
+from app.imaging.pixels.page_pixels import GrayPixels
+from app.imaging.pixels.staff_lines import find_staves
 from tests.unit.imaging.synthetic_pages import (
     LINE_GAP,
     PEN,

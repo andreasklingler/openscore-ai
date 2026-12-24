@@ -2,42 +2,16 @@
 
 from dataclasses import replace
 
-from app.domain.review.model.edits import (
-    RemoveTie,
-    ReplaceEvent,
-)
-from app.domain.review.model.issues import (
-    SuggestedFix,
-)
-from app.domain.review.rule_checks.pitch.extreme_pitch import (
-    check_extreme_pitch,
-)
-from app.domain.review.rule_checks.pitch.tie_target import (
-    check_tie_target,
-)
-from app.domain.review.rule_checks.rhythm.measure_duration import (
-    check_measure_duration,
-)
-from app.domain.score.basics.duration import (
-    Duration,
-    NoteValue,
-)
-from app.domain.score.basics.element_id import (
-    ElementId,
-)
-from app.domain.score.basics.pitch import (
-    Pitch,
-    Step,
-)
-from app.domain.score.basics.provenance import (
-    AlternativeReading,
-    NoteReading,
-)
-from app.domain.score.model.events import (
-    Chord,
-    Note,
-    notes_of_event,
-)
+from app.domain.review.model.edits import RemoveTie, ReplaceEvent
+from app.domain.review.model.issues import SuggestedFix
+from app.domain.review.rule_checks.pitch.extreme_pitch import check_extreme_pitch
+from app.domain.review.rule_checks.pitch.tie_target import check_tie_target
+from app.domain.review.rule_checks.rhythm.measure_duration import check_measure_duration
+from app.domain.score.basics.duration import Duration, NoteValue
+from app.domain.score.basics.element_id import ElementId
+from app.domain.score.basics.pitch import Pitch, Step
+from app.domain.score.basics.provenance import AlternativeReading, NoteReading
+from app.domain.score.model.events import Chord, Note, notes_of_event
 from tests.unit.chord_builders import E4, G4, chord, note
 from tests.unit.domain.review.rule_checks.score_builders import (
     context_of,

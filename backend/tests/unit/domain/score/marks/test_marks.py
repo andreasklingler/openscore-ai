@@ -5,45 +5,19 @@ from fractions import Fraction
 
 import pytest
 
-from app.domain.review.handling.apply_fix import (
-    apply_score_edit,
-)
-from app.domain.review.model.edits import (
-    RemoveEvent,
-    ReplaceEvent,
-    RestoreReadEvents,
-)
-from app.domain.review.rule_checks.basics.check_context import (
-    build_check_context,
-)
-from app.domain.review.rule_checks.basics.settings import (
-    RuleCheckSettings,
-)
+from app.domain.review.handling.apply_fix import apply_score_edit
+from app.domain.review.model.edits import RemoveEvent, ReplaceEvent, RestoreReadEvents
+from app.domain.review.rule_checks.basics.check_context import build_check_context
+from app.domain.review.rule_checks.basics.settings import RuleCheckSettings
 from app.domain.review.rule_checks.structure.page_break_signatures import (
     check_page_break_signatures,
 )
-from app.domain.score.basics.duration import (
-    Duration,
-    NoteValue,
-)
-from app.domain.score.basics.element_id import (
-    element_id_from_text,
-)
-from app.domain.score.basics.pitch import (
-    Pitch,
-    Step,
-)
-from app.domain.score.basics.provenance import (
-    NoteReading,
-    RestReading,
-)
-from app.domain.score.basics.signatures import (
-    Clef,
-    StaffClef,
-)
-from app.domain.score.marks.articulation import (
-    Articulation,
-)
+from app.domain.score.basics.duration import Duration, NoteValue
+from app.domain.score.basics.element_id import element_id_from_text
+from app.domain.score.basics.pitch import Pitch, Step
+from app.domain.score.basics.provenance import NoteReading, RestReading
+from app.domain.score.basics.signatures import Clef, StaffClef
+from app.domain.score.marks.articulation import Articulation
 from app.domain.score.marks.directions import (
     ClefChange,
     DirectionPlace,
@@ -52,32 +26,12 @@ from app.domain.score.marks.directions import (
     RehearsalMark,
     WordsMark,
 )
-from app.domain.score.marks.spanners import (
-    Spanner,
-    SpannerEndKind,
-    SpannerKind,
-    UnpairedSpannerEnd,
-)
-from app.domain.score.model.events import (
-    Note,
-    Rest,
-    notes_of_event,
-)
-from app.domain.score.model.score import (
-    Part,
-    Score,
-    part_with_measures,
-)
-from app.domain.score.views.effective_signatures import (
-    effective_signatures,
-)
-from app.domain.shared.validation import (
-    InvalidDomainValueError,
-)
-from app.storage.formats.stored_score import (
-    CURRENT_SCORE_FORMAT_VERSION,
-    stored_score_from_json,
-)
+from app.domain.score.marks.spanners import Spanner, SpannerEndKind, SpannerKind, UnpairedSpannerEnd
+from app.domain.score.model.events import Note, Rest, notes_of_event
+from app.domain.score.model.score import Part, Score, part_with_measures
+from app.domain.score.views.effective_signatures import effective_signatures
+from app.domain.shared.validation import InvalidDomainValueError
+from app.storage.formats.stored_score import CURRENT_SCORE_FORMAT_VERSION, stored_score_from_json
 from app.storage.formats.stored_score_conversion import (
     score_from_stored_score,
     stored_score_from_score,

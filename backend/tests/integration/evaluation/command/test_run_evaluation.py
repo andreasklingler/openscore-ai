@@ -5,13 +5,8 @@ from pathlib import Path
 import pytest
 from PIL import ImageDraw
 
-from app.core.config import (
-    AppSettings,
-    ModelPrice,
-)
-from app.domain.jobs.job import (
-    JobFailureReason,
-)
+from app.core.config import AppSettings, ModelPrice
+from app.domain.jobs.job import JobFailureReason
 from app.evaluation.command.run_evaluation import (
     OVERRIDDEN_SETTINGS,
     EvaluationDependencies,
@@ -23,22 +18,10 @@ from app.evaluation.command.run_evaluation import (
     settings_with_overrides,
     setup_overrides_from_arguments,
 )
-from app.evaluation.reports.evaluation_report import (
-    EvaluationReport,
-    report_table_text,
-)
-from app.llm.calls.client import (
-    LlmClient,
-    LlmResponse,
-    ReasoningEffort,
-)
-from app.llm.calls.errors import (
-    LlmRefusalError,
-)
-from app.storage.engine.database import (
-    create_database_engine,
-    create_session_factory,
-)
+from app.evaluation.reports.evaluation_report import EvaluationReport, report_table_text
+from app.llm.calls.client import LlmClient, LlmResponse, ReasoningEffort
+from app.llm.calls.errors import LlmRefusalError
+from app.storage.engine.database import create_database_engine, create_session_factory
 from tests.support.overlapping_llm_client import OverlappingLlmClient
 from tests.support.sample_pdfs import (
     BLACK,

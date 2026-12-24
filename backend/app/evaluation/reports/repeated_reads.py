@@ -10,12 +10,8 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from app.evaluation.answers.evaluation_set import (
-    RESULTS_FOLDER_NAME,
-)
-from app.evaluation.reports.evaluation_report import (
-    EvaluationTotals,
-)
+from app.evaluation.answers.evaluation_set import RESULTS_FOLDER_NAME
+from app.evaluation.reports.evaluation_report import EvaluationTotals
 
 FIRST_READ_NUMBER = 1
 """Reads are counted from 1."""

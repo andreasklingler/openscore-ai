@@ -2,38 +2,15 @@ from dataclasses import replace
 
 import pytest
 
-from app.domain.review.rule_checks.pitch.crossing_voices import (
-    check_crossing_voices,
-)
-from app.domain.score.basics.duration import (
-    Duration,
-    NoteValue,
-)
-from app.domain.score.basics.element_id import (
-    element_id_from_text,
-)
-from app.domain.score.basics.pitch import (
-    Pitch,
-    Step,
-)
-from app.domain.score.basics.signatures import (
-    TimeSignature,
-)
-from app.domain.score.instruments.voice_type import (
-    VoiceLineType,
-    VoiceType,
-)
-from app.domain.score.model.events import (
-    Note,
-)
-from app.domain.score.model.measure import (
-    Measure,
-    Voice,
-)
-from app.domain.score.model.score import (
-    Part,
-    Score,
-)
+from app.domain.review.rule_checks.pitch.crossing_voices import check_crossing_voices
+from app.domain.score.basics.duration import Duration, NoteValue
+from app.domain.score.basics.element_id import element_id_from_text
+from app.domain.score.basics.pitch import Pitch, Step
+from app.domain.score.basics.signatures import TimeSignature
+from app.domain.score.instruments.voice_type import VoiceLineType, VoiceType
+from app.domain.score.model.events import Note
+from app.domain.score.model.measure import Measure, Voice
+from app.domain.score.model.score import Part, Score
 from tests.unit.domain.review.rule_checks.score_builders import context_of, full_measure
 
 A_4 = Pitch(step=Step.A, alteration=0, octave=4)

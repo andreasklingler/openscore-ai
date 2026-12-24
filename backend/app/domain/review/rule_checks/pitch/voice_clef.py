@@ -4,37 +4,15 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
 
-from app.domain.review.model.issue_id import (
-    issue_id_for_element,
-)
-from app.domain.review.model.issues import (
-    IssueLevel,
-    ReviewIssue,
-)
-from app.domain.review.rule_checks.basics.check_context import (
-    CheckContext,
-    PartViews,
-)
-from app.domain.review.rule_checks.basics.descriptions import (
-    describe_clef,
-)
-from app.domain.score.basics.score_position import (
-    MEASURE_START,
-    ScorePosition,
-)
-from app.domain.score.basics.signatures import (
-    FIRST_STAFF_NUMBER,
-    Clef,
-)
-from app.domain.score.instruments.voice_type import (
-    VoiceType,
-)
-from app.domain.score.model.measure import (
-    Measure,
-)
-from app.domain.score.model.part_voice_types import (
-    voice_types_of_part,
-)
+from app.domain.review.model.issue_id import issue_id_for_element
+from app.domain.review.model.issues import IssueLevel, ReviewIssue
+from app.domain.review.rule_checks.basics.check_context import CheckContext, PartViews
+from app.domain.review.rule_checks.basics.descriptions import describe_clef
+from app.domain.score.basics.score_position import MEASURE_START, ScorePosition
+from app.domain.score.basics.signatures import FIRST_STAFF_NUMBER, Clef
+from app.domain.score.instruments.voice_type import VoiceType
+from app.domain.score.model.measure import Measure
+from app.domain.score.model.part_voice_types import voice_types_of_part
 
 VOICE_CLEF_CHECK_NAME = "voice_clef"
 VOICE_CLEF_FINDING_KEY = "clef"

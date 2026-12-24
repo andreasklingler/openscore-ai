@@ -7,48 +7,19 @@ from app.api.review import (
     review_issue_response_from_issue,
     review_state_response_from_review_state,
 )
-from app.domain.jobs.job import (
-    JobState,
-)
-from app.domain.jobs.score_versions import (
-    ScoreVersion,
-)
-from app.domain.review.corrections.page_issues import (
-    transcription_failed_issue,
-)
-from app.domain.review.model.edits import (
-    ReplaceEvent,
-)
-from app.domain.review.model.issue_id import (
-    issue_id_for_element,
-    issue_id_for_score,
-)
-from app.domain.review.model.issues import (
-    IssueLevel,
-    ReviewIssue,
-    SuggestedFix,
-)
-from app.domain.score.basics.element_id import (
-    element_id_from_text,
-)
-from app.domain.score.basics.provenance import (
-    RestReading,
-)
-from app.domain.score.basics.score_position import (
-    ScorePosition,
-)
-from app.domain.score.model.events import (
-    Note,
-)
-from app.domain.score.model.measure import (
-    Measure,
-)
-from app.domain.score.model.score import (
-    Score,
-)
-from app.services.review.review_service import (
-    ReviewState,
-)
+from app.domain.jobs.job import JobState
+from app.domain.jobs.score_versions import ScoreVersion
+from app.domain.review.corrections.page_issues import transcription_failed_issue
+from app.domain.review.model.edits import ReplaceEvent
+from app.domain.review.model.issue_id import issue_id_for_element, issue_id_for_score
+from app.domain.review.model.issues import IssueLevel, ReviewIssue, SuggestedFix
+from app.domain.score.basics.element_id import element_id_from_text
+from app.domain.score.basics.provenance import RestReading
+from app.domain.score.basics.score_position import ScorePosition
+from app.domain.score.model.events import Note
+from app.domain.score.model.measure import Measure
+from app.domain.score.model.score import Score
+from app.services.review.review_service import ReviewState
 from tests.support.sample_scores import WHOLE, score_with_every_field, score_with_v2_fields
 from tests.unit.domain.review.rule_checks.score_builders import full_measure, score_of
 

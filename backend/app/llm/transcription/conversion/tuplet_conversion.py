@@ -7,26 +7,10 @@ from collections.abc import Sequence
 from dataclasses import replace
 from typing import assert_never
 
-from app.domain.score.basics.duration import (
-    ALLOWED_TUPLET_NOTE_COUNTS,
-    Duration,
-    TupletRatio,
-)
-from app.domain.score.basics.provenance import (
-    EventReading,
-    NoteReading,
-    Provenance,
-    RestReading,
-)
-from app.domain.score.model.events import (
-    Chord,
-    Event,
-    Note,
-    Rest,
-)
-from app.llm.transcription.schemas.marked_output_schema import (
-    TupletOutput,
-)
+from app.domain.score.basics.duration import ALLOWED_TUPLET_NOTE_COUNTS, Duration, TupletRatio
+from app.domain.score.basics.provenance import EventReading, NoteReading, Provenance, RestReading
+from app.domain.score.model.events import Chord, Event, Note, Rest
+from app.llm.transcription.schemas.marked_output_schema import TupletOutput
 
 
 def events_with_tuplets(

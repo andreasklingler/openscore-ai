@@ -5,12 +5,8 @@ from uuid import UUID
 import pytest
 from pydantic import BaseModel
 
-from app.domain.jobs.job import (
-    JobId,
-)
-from app.domain.shared.validation import (
-    InvalidDomainValueError,
-)
+from app.domain.jobs.job import JobId
+from app.domain.shared.validation import InvalidDomainValueError
 from app.llm.calls.client import (
     ImageMediaType,
     LlmImage,
@@ -28,9 +24,7 @@ from app.llm.calls.errors import (
     SheetBudgetExceededError,
     TransientLlmError,
 )
-from app.llm.calls.sheet_budget import (
-    InMemorySheetBudget,
-)
+from app.llm.calls.sheet_budget import InMemorySheetBudget
 from app.llm.calls.stage_call import (
     RetryLimits,
     StageCall,

@@ -2,21 +2,10 @@ import dataclasses
 
 import pytest
 
-from app.domain.score.basics.duration import (
-    Duration,
-    NoteValue,
-)
-from app.domain.score.basics.element_id import (
-    ElementId,
-)
-from app.domain.score.model.events import (
-    Chord,
-    Note,
-    Rest,
-)
-from app.domain.shared.validation import (
-    InvalidDomainValueError,
-)
+from app.domain.score.basics.duration import Duration, NoteValue
+from app.domain.score.basics.element_id import ElementId
+from app.domain.score.model.events import Chord, Note, Rest
+from app.domain.shared.validation import InvalidDomainValueError
 from tests.unit.domain.sample_elements import MIDDLE_C, QUARTER, sample_note, sample_provenance
 
 

@@ -3,23 +3,11 @@
 import asyncio
 from dataclasses import dataclass
 
-from app.domain.review.model.issue_id import (
-    issue_id_for_element,
-)
-from app.domain.review.model.issues import (
-    IssueLevel,
-    ReviewIssue,
-)
-from app.domain.review.model.review_layer import (
-    ReviewLayer,
-)
-from app.domain.score.basics.element_id import (
-    ElementId,
-)
-from app.domain.score.model.score import (
-    Part,
-    Score,
-)
+from app.domain.review.model.issue_id import issue_id_for_element
+from app.domain.review.model.issues import IssueLevel, ReviewIssue
+from app.domain.review.model.review_layer import ReviewLayer
+from app.domain.score.basics.element_id import ElementId
+from app.domain.score.model.score import Part, Score
 from tests.unit.domain.sample_elements import sample_measure
 
 

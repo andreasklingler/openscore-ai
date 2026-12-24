@@ -1,18 +1,13 @@
 import pytest
 
-from app.domain.score.basics.pitch import (
-    Pitch,
-    Step,
-)
+from app.domain.score.basics.pitch import Pitch, Step
 from app.domain.score.instruments.voice_type import (
     USUAL_VOICE_RANGES,
     VoiceRange,
     VoiceType,
     voice_type_from_part_name,
 )
-from app.domain.shared.validation import (
-    InvalidDomainValueError,
-)
+from app.domain.shared.validation import InvalidDomainValueError
 
 C_4 = Pitch(step=Step.C, alteration=0, octave=4)
 G_3 = Pitch(step=Step.G, alteration=0, octave=3)

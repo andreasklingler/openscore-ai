@@ -23,12 +23,8 @@ from app.domain.review.model.edits import (
     SetPrintedClef,
     SetPrintedKeySignature,
 )
-from app.domain.score.basics.element_id import (
-    element_id_from_text,
-)
-from app.domain.score.basics.signatures import (
-    Clef,
-)
+from app.domain.score.basics.element_id import element_id_from_text
+from app.domain.score.basics.signatures import Clef
 from app.storage.formats.stored_score import (
     CURRENT_SCORE_FORMAT_VERSION,
     READABLE_SCORE_FORMAT_VERSIONS,

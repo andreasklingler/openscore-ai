@@ -10,88 +10,31 @@ from PIL import Image
 from pydantic import JsonValue
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.core.config import (
-    AppSettings,
-)
-from app.domain.jobs.job import (
-    Job,
-    JobState,
-    PageStatus,
-)
-from app.domain.review.handling.apply_fix import (
-    apply_score_edit,
-)
-from app.domain.review.model.decisions import (
-    DecisionKind,
-)
-from app.domain.review.model.edits import (
-    SetPrintedKeySignature,
-)
-from app.domain.review.model.issue_id import (
-    IssueId,
-)
-from app.domain.review.model.issues import (
-    IssueLevel,
-)
-from app.domain.review.model.recorded_decisions import (
-    RecordedDecision,
-)
-from app.domain.review.rule_checks.basics.settings import (
-    RuleCheckSettings,
-)
-from app.domain.score.basics.element_id import (
-    ElementId,
-)
-from app.domain.score.basics.provenance import (
-    ProvenanceOrigin,
-)
-from app.domain.score.basics.signatures import (
-    KeySignature,
-)
-from app.domain.score.model.score import (
-    Score,
-)
-from app.domain.sheet.layout import (
-    PageLayout,
-)
-from app.imaging.pixels.page_analysis import (
-    AnalyzedPage,
-)
-from app.llm.calls.client import (
-    LlmResponse,
-)
-from app.llm.calls.errors import (
-    LlmRefusalError,
-)
-from app.services.review.review_service import (
-    ReviewCheckSettings,
-    ReviewService,
-)
-from app.services.worker.worker import (
-    JobWorker,
-    WorkerDependencies,
-)
-from app.storage.engine.database import (
-    create_database_engine,
-    create_session_factory,
-)
-from app.storage.engine.file_store import (
-    FileStore,
-)
-from app.storage.repositories.job_repository import (
-    JobRepository,
-    NewJob,
-)
-from app.storage.repositories.page_repository import (
-    PageKey,
-    PageRepository,
-)
-from app.storage.repositories.review_decision_repository import (
-    ReviewDecisionRepository,
-)
-from app.storage.repositories.score_version_repository import (
-    ScoreVersionRepository,
-)
+from app.core.config import AppSettings
+from app.domain.jobs.job import Job, JobState, PageStatus
+from app.domain.review.handling.apply_fix import apply_score_edit
+from app.domain.review.model.decisions import DecisionKind
+from app.domain.review.model.edits import SetPrintedKeySignature
+from app.domain.review.model.issue_id import IssueId
+from app.domain.review.model.issues import IssueLevel
+from app.domain.review.model.recorded_decisions import RecordedDecision
+from app.domain.review.rule_checks.basics.settings import RuleCheckSettings
+from app.domain.score.basics.element_id import ElementId
+from app.domain.score.basics.provenance import ProvenanceOrigin
+from app.domain.score.basics.signatures import KeySignature
+from app.domain.score.model.score import Score
+from app.domain.sheet.layout import PageLayout
+from app.imaging.pixels.page_analysis import AnalyzedPage
+from app.llm.calls.client import LlmResponse
+from app.llm.calls.errors import LlmRefusalError
+from app.services.review.review_service import ReviewCheckSettings, ReviewService
+from app.services.worker.worker import JobWorker, WorkerDependencies
+from app.storage.engine.database import create_database_engine, create_session_factory
+from app.storage.engine.file_store import FileStore
+from app.storage.repositories.job_repository import JobRepository, NewJob
+from app.storage.repositories.page_repository import PageKey, PageRepository
+from app.storage.repositories.review_decision_repository import ReviewDecisionRepository
+from app.storage.repositories.score_version_repository import ScoreVersionRepository
 from tests.support.sample_pdfs import pdf_from_pages
 from tests.support.scripted_llm_client import SCRIPTED_USAGE, ScriptedLlmClient
 from tests.unit.imaging.synthetic_pages import (

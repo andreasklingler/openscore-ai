@@ -8,37 +8,14 @@ earlier one stays in force. A time signature at a page start is a real change an
 from dataclasses import dataclass
 from itertools import pairwise
 
-from app.domain.review.model.edits import (
-    SetPrintedClef,
-    SetPrintedKeySignature,
-)
-from app.domain.review.model.issue_id import (
-    issue_id_for_element,
-)
-from app.domain.review.model.issues import (
-    IssueLevel,
-    ReviewIssue,
-    SuggestedFix,
-)
-from app.domain.review.rule_checks.basics.check_context import (
-    CheckContext,
-    PartViews,
-)
-from app.domain.review.rule_checks.basics.descriptions import (
-    describe_clef,
-    describe_key_signature,
-)
-from app.domain.score.basics.score_position import (
-    MEASURE_START,
-    ScorePosition,
-)
-from app.domain.score.basics.signatures import (
-    FIRST_STAFF_NUMBER,
-    StaffClef,
-)
-from app.domain.score.model.measure import (
-    Measure,
-)
+from app.domain.review.model.edits import SetPrintedClef, SetPrintedKeySignature
+from app.domain.review.model.issue_id import issue_id_for_element
+from app.domain.review.model.issues import IssueLevel, ReviewIssue, SuggestedFix
+from app.domain.review.rule_checks.basics.check_context import CheckContext, PartViews
+from app.domain.review.rule_checks.basics.descriptions import describe_clef, describe_key_signature
+from app.domain.score.basics.score_position import MEASURE_START, ScorePosition
+from app.domain.score.basics.signatures import FIRST_STAFF_NUMBER, StaffClef
+from app.domain.score.model.measure import Measure
 from app.domain.score.views.effective_signatures import (
     EffectiveSignatures,
     signatures_after_measure,

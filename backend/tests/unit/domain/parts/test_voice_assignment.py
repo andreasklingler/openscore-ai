@@ -3,44 +3,17 @@ from dataclasses import dataclass, replace
 
 import pytest
 
-from app.domain.parts.part_assignment import (
-    AssignedVoice,
-    PartAssignment,
-    StaffPosition,
-)
-from app.domain.parts.staff_mapping import (
-    staff_mapping_from_readings,
-)
-from app.domain.parts.staff_readings import (
-    StaffReading,
-)
-from app.domain.parts.voice_assignment import (
-    part_assignment_from_mapping,
-)
-from app.domain.score.basics.element_id import (
-    ElementId,
-)
-from app.domain.score.basics.instrument import (
-    Instrument,
-)
-from app.domain.score.instruments.transposition import (
-    Transposition,
-)
-from app.domain.score.instruments.voice_type import (
-    VoiceLineType,
-    VoiceType,
-)
-from app.domain.shared.validation import (
-    InvalidDomainValueError,
-)
-from app.domain.sheet.layout import (
-    BraceGroup,
-)
-from app.domain.sheet.staff_layout_choice import (
-    StaffChoice,
-    StaffLayoutChoice,
-    StaffSharing,
-)
+from app.domain.parts.part_assignment import AssignedVoice, PartAssignment, StaffPosition
+from app.domain.parts.staff_mapping import staff_mapping_from_readings
+from app.domain.parts.staff_readings import StaffReading
+from app.domain.parts.voice_assignment import part_assignment_from_mapping
+from app.domain.score.basics.element_id import ElementId
+from app.domain.score.basics.instrument import Instrument
+from app.domain.score.instruments.transposition import Transposition
+from app.domain.score.instruments.voice_type import VoiceLineType, VoiceType
+from app.domain.shared.validation import InvalidDomainValueError
+from app.domain.sheet.layout import BraceGroup
+from app.domain.sheet.staff_layout_choice import StaffChoice, StaffLayoutChoice, StaffSharing
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

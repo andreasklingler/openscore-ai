@@ -16,9 +16,7 @@ from dataclasses import dataclass
 import numpy as np
 from numpy.typing import NDArray
 
-from app.domain.score.basics.provenance import (
-    BoundingBox,
-)
+from app.domain.score.basics.provenance import BoundingBox
 from app.domain.sheet.layout import (
     FIRST_NUMBER,
     BarLinePosition,
@@ -32,15 +30,9 @@ from app.imaging.layout.bar_lines import (
     StaffInSystem,
     find_staff_bar_lines,
 )
-from app.imaging.layout.braces import (
-    find_brace_groups,
-)
-from app.imaging.pixels.page_analysis import (
-    PageSize,
-)
-from app.imaging.pixels.page_pixels import (
-    InkMask,
-)
+from app.imaging.layout.braces import find_brace_groups
+from app.imaging.pixels.page_analysis import PageSize
+from app.imaging.pixels.page_pixels import InkMask
 from app.imaging.pixels.staff_geometry import (
     PlacedStaff,
     StaffExtent,
@@ -50,10 +42,7 @@ from app.imaging.pixels.staff_geometry import (
     line_ys_at,
     staff_space_between,
 )
-from app.imaging.pixels.staff_lines import (
-    LINES_PER_STAFF,
-    Staff,
-)
+from app.imaging.pixels.staff_lines import LINES_PER_STAFF, Staff
 
 MINIMUM_INKED_LINES = 4
 """A column belongs to a staff where at least this many of its five lines have ink."""

@@ -5,66 +5,30 @@ import logging
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 
-from app.core.config import (
-    AppSettings,
-)
-from app.domain.jobs.job import (
-    JobId,
-)
-from app.domain.part_sheets.bar_places import (
-    sheet_bar_box,
-)
+from app.core.config import AppSettings
+from app.domain.jobs.job import JobId
+from app.domain.part_sheets.bar_places import sheet_bar_box
 from app.domain.review.ai_solving.choosing import (
     resolutions_from_sheet_verdicts,
     resolutions_from_verdicts,
 )
-from app.domain.review.ai_solving.doubts import (
-    doubtful_bars,
-)
-from app.domain.review.ai_solving.resolutions import (
-    AiCall,
-    DoubtfulBar,
-    Resolution,
-    Verdict,
-)
+from app.domain.review.ai_solving.doubts import doubtful_bars
+from app.domain.review.ai_solving.resolutions import AiCall, DoubtfulBar, Resolution, Verdict
 from app.domain.review.ai_solving.second_round import (
     RoundResults,
     resolutions_after_second_round,
     second_round,
 )
-from app.domain.review.harmony.harmony_check import (
-    find_harmony_findings,
-)
-from app.domain.review.model.issues import (
-    PartSheetPlace,
-    ReviewIssue,
-)
-from app.domain.score.basics.provenance import (
-    BoundingBox,
-    bounding_box_around,
-)
-from app.domain.score.model.score import (
-    Score,
-)
-from app.imaging.notes.bar_crop import (
-    bar_image_png,
-    stacked_png,
-)
-from app.llm.calls.client import (
-    LlmClient,
-)
-from app.llm.calls.reasoning_effort import (
-    reasoning_effort_from_setting,
-)
-from app.llm.calls.sheet_budget import (
-    SheetBudget,
-)
-from app.llm.review.bar_text import (
-    bar_question_text,
-)
-from app.llm.review.conversion import (
-    verdicts_from_output,
-)
+from app.domain.review.harmony.harmony_check import find_harmony_findings
+from app.domain.review.model.issues import PartSheetPlace, ReviewIssue
+from app.domain.score.basics.provenance import BoundingBox, bounding_box_around
+from app.domain.score.model.score import Score
+from app.imaging.notes.bar_crop import bar_image_png, stacked_png
+from app.llm.calls.client import LlmClient
+from app.llm.calls.reasoning_effort import reasoning_effort_from_setting
+from app.llm.calls.sheet_budget import SheetBudget
+from app.llm.review.bar_text import bar_question_text
+from app.llm.review.conversion import verdicts_from_output
 from app.llm.review.stage import (
     PART_SHEET_REVIEW_PROMPT_VERSION,
     REVIEW_PROMPT_VERSION,

@@ -4,20 +4,10 @@ A choir line has one staff, where two singers may share it as two voices. A pian
 has two or three.
 """
 
-from app.domain.score.basics.signatures import (
-    FIRST_STAFF_NUMBER,
-)
-from app.domain.score.marks.directions import (
-    ClefChange,
-    Direction,
-)
-from app.domain.score.model.measure import (
-    Measure,
-    Voice,
-)
-from app.domain.score.model.score import (
-    Part,
-)
+from app.domain.score.basics.signatures import FIRST_STAFF_NUMBER
+from app.domain.score.marks.directions import ClefChange, Direction
+from app.domain.score.model.measure import Measure, Voice
+from app.domain.score.model.score import Part
 
 
 def staff_numbers_of_part(part: Part) -> tuple[int, ...]:

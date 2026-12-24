@@ -7,12 +7,8 @@ in the database, so the budget holds across crashes and page retries.
 
 from typing import Protocol
 
-from app.domain.shared.validation import (
-    require_at_least,
-)
-from app.llm.calls.client import (
-    LlmTokenUsage,
-)
+from app.domain.shared.validation import require_at_least
+from app.llm.calls.client import LlmTokenUsage
 
 MINIMUM_TOKEN_LIMIT = 1
 

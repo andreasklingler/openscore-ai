@@ -3,16 +3,9 @@
 import json
 from dataclasses import replace
 
-from app.domain.score.instruments.voice_type import (
-    VoiceLineType,
-    VoiceType,
-)
-from app.domain.score.model.score import (
-    Score,
-)
-from app.storage.formats.stored_score import (
-    stored_score_from_json,
-)
+from app.domain.score.instruments.voice_type import VoiceLineType, VoiceType
+from app.domain.score.model.score import Score
+from app.storage.formats.stored_score import stored_score_from_json
 from app.storage.formats.stored_score_conversion import (
     score_from_stored_score,
     stored_score_from_score,

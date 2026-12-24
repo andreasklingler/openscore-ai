@@ -1,16 +1,8 @@
 import pytest
 
-from app.llm.calls.client import (
-    PromptVersion,
-)
-from app.llm.calls.prompt_files import (
-    load_prompt_instructions,
-)
-from app.llm.survey.output_schema import (
-    SheetSurveyOutput,
-    SurveyFeaturesOutput,
-    SurveyStaffOutput,
-)
+from app.llm.calls.client import PromptVersion
+from app.llm.calls.prompt_files import load_prompt_instructions
+from app.llm.survey.output_schema import SheetSurveyOutput, SurveyFeaturesOutput, SurveyStaffOutput
 
 SURVEY_PROMPT_VERSION = PromptVersion("survey/v4")
 

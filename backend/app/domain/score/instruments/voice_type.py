@@ -10,15 +10,8 @@ from dataclasses import dataclass
 from enum import StrEnum
 from types import MappingProxyType
 
-from app.domain.score.basics.pitch import (
-    Pitch,
-    Step,
-    semitones_above_c0,
-)
-from app.domain.shared.validation import (
-    InvalidDomainValueError,
-    require_at_least,
-)
+from app.domain.score.basics.pitch import Pitch, Step, semitones_above_c0
+from app.domain.shared.validation import InvalidDomainValueError, require_at_least
 
 
 class VoiceType(StrEnum):

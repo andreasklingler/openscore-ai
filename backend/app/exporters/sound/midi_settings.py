@@ -2,14 +2,8 @@
 
 from dataclasses import dataclass
 
-from app.core.config import (
-    HIGHEST_MIDI_PROGRAM,
-    AppSettings,
-)
-from app.domain.shared.validation import (
-    require_at_least,
-    require_int_in_range,
-)
+from app.core.config import HIGHEST_MIDI_PROGRAM, AppSettings
+from app.domain.shared.validation import require_at_least, require_int_in_range
 
 MINIMUM_TEMPO = 1
 ALLOWED_MIDI_PROGRAMS = range(HIGHEST_MIDI_PROGRAM + 1)

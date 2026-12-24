@@ -1,12 +1,7 @@
 from http import HTTPStatus
 
-from app.domain.shared.errors import (
-    ErrorCode,
-    OpenScoreError,
-)
-from app.llm.calls.client import (
-    LlmTokenUsage,
-)
+from app.domain.shared.errors import ErrorCode, OpenScoreError
+from app.llm.calls.client import LlmTokenUsage
 from app.llm.calls.errors import (
     InvalidLlmOutputError,
     LlmNotConfiguredError,

@@ -1,26 +1,10 @@
-from app.domain.jobs.content_hash import (
-    ContentHash,
-)
-from app.domain.jobs.stored_transcriptions import (
-    TranscriptionCacheKey,
-)
-from app.domain.sheet.layout import (
-    PageLayout,
-)
-from app.llm.calls.client import (
-    LlmProvider,
-    ReasoningEffort,
-)
-from app.llm.transcription.notes.page_layout_hint import (
-    voiced_layout_hint_hash,
-)
-from app.llm.transcription.notes.settings import (
-    TranscriptionSettings,
-)
-from app.llm.transcription.notes.stored_results import (
-    PageImageWithLayout,
-    multi_staff_cache_key,
-)
+from app.domain.jobs.content_hash import ContentHash
+from app.domain.jobs.stored_transcriptions import TranscriptionCacheKey
+from app.domain.sheet.layout import PageLayout
+from app.llm.calls.client import LlmProvider, ReasoningEffort
+from app.llm.transcription.notes.page_layout_hint import voiced_layout_hint_hash
+from app.llm.transcription.notes.settings import TranscriptionSettings
+from app.llm.transcription.notes.stored_results import PageImageWithLayout, multi_staff_cache_key
 from tests.unit.llm.transcription.sample_layouts import page_layout_with_staff_counts
 
 IMAGE_HASH = ContentHash(sha256_hex="c" * 64)

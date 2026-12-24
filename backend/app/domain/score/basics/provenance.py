@@ -7,12 +7,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 
-from app.domain.score.basics.duration import (
-    Duration,
-)
-from app.domain.score.basics.pitch import (
-    Pitch,
-)
+from app.domain.score.basics.duration import Duration
+from app.domain.score.basics.pitch import Pitch
 from app.domain.shared.validation import (
     InvalidDomainValueError,
     require_at_least,

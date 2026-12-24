@@ -2,44 +2,21 @@
 
 from dataclasses import dataclass
 
-from app.domain.score.basics.element_id import (
-    ElementId,
-    require_valid_element_id,
-)
-from app.domain.score.basics.provenance import (
-    Provenance,
-)
-from app.domain.score.basics.score_position import (
-    FIRST_MEASURE_INDEX,
-)
+from app.domain.score.basics.element_id import ElementId, require_valid_element_id
+from app.domain.score.basics.provenance import Provenance
+from app.domain.score.basics.score_position import FIRST_MEASURE_INDEX
 from app.domain.score.basics.signatures import (
     FIRST_STAFF_NUMBER,
     KeySignature,
     StaffClef,
     TimeSignature,
 )
-from app.domain.score.marks.closing_bar_line import (
-    ClosingBarLine,
-)
-from app.domain.score.marks.directions import (
-    Direction,
-)
-from app.domain.score.marks.jumps import (
-    NO_JUMP_MARKS,
-    JumpMarks,
-)
-from app.domain.score.marks.repeats import (
-    NO_REPEAT_MARKS,
-    RepeatMarks,
-)
-from app.domain.score.model.events import (
-    Event,
-)
-from app.domain.shared.validation import (
-    require_at_least,
-    require_not_empty,
-    require_unique,
-)
+from app.domain.score.marks.closing_bar_line import ClosingBarLine
+from app.domain.score.marks.directions import Direction
+from app.domain.score.marks.jumps import NO_JUMP_MARKS, JumpMarks
+from app.domain.score.marks.repeats import NO_REPEAT_MARKS, RepeatMarks
+from app.domain.score.model.events import Event
+from app.domain.shared.validation import require_at_least, require_not_empty, require_unique
 
 FIRST_VOICE_NUMBER = 1
 

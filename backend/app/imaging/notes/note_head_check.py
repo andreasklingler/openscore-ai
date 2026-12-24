@@ -25,71 +25,23 @@ from dataclasses import dataclass
 
 import anyio.to_thread
 
-from app.domain.review.model.edits import (
-    ReplaceEvent,
-)
-from app.domain.review.model.issue_id import (
-    issue_id_for_element,
-)
-from app.domain.review.model.issues import (
-    IssueLevel,
-    ReviewIssue,
-    SuggestedFix,
-)
-from app.domain.review.rule_checks.basics.descriptions import (
-    describe_pitch,
-    describe_reading,
-)
-from app.domain.score.basics.duration import (
-    NoteValue,
-)
-from app.domain.score.basics.pitch import (
-    Pitch,
-)
-from app.domain.score.basics.provenance import (
-    BoundingBox,
-    NoteReading,
-)
-from app.domain.score.basics.signatures import (
-    Clef,
-    KeySignature,
-)
-from app.domain.score.instruments.staff_position import (
-    pitch_at_staff_position,
-    staff_position,
-)
-from app.domain.score.model.events import (
-    Chord,
-    Event,
-    Note,
-    notes_of_event,
-)
-from app.domain.score.model.score import (
-    Part,
-    Score,
-)
-from app.domain.score.views.clef_in_force import (
-    measure_clefs,
-)
-from app.domain.score.views.effective_signatures import (
-    effective_signatures,
-)
-from app.domain.score.views.timed_events import (
-    TimedEvent,
-    timed_events,
-)
-from app.imaging.notes.ledger_lines import (
-    read_outside_note,
-)
-from app.imaging.notes.note_heads import (
-    PixelBox,
-    measured_staff_position,
-    staff_of_box,
-)
-from app.imaging.pixels.page_analysis import (
-    AnalyzedPage,
-    PageSize,
-)
+from app.domain.review.model.edits import ReplaceEvent
+from app.domain.review.model.issue_id import issue_id_for_element
+from app.domain.review.model.issues import IssueLevel, ReviewIssue, SuggestedFix
+from app.domain.review.rule_checks.basics.descriptions import describe_pitch, describe_reading
+from app.domain.score.basics.duration import NoteValue
+from app.domain.score.basics.pitch import Pitch
+from app.domain.score.basics.provenance import BoundingBox, NoteReading
+from app.domain.score.basics.signatures import Clef, KeySignature
+from app.domain.score.instruments.staff_position import pitch_at_staff_position, staff_position
+from app.domain.score.model.events import Chord, Event, Note, notes_of_event
+from app.domain.score.model.score import Part, Score
+from app.domain.score.views.clef_in_force import measure_clefs
+from app.domain.score.views.effective_signatures import effective_signatures
+from app.domain.score.views.timed_events import TimedEvent, timed_events
+from app.imaging.notes.ledger_lines import read_outside_note
+from app.imaging.notes.note_heads import PixelBox, measured_staff_position, staff_of_box
+from app.imaging.pixels.page_analysis import AnalyzedPage, PageSize
 
 NOTE_HEAD_CHECK_NAME = "note_head_position"
 NOTE_HEAD_FINDING_KEY = "position"

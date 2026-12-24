@@ -9,30 +9,13 @@ from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from fractions import Fraction
 
-from app.domain.score.basics.element_id import (
-    ElementId,
-)
-from app.domain.score.basics.pitch import (
-    Pitch,
-)
-from app.domain.score.instruments.transposition import (
-    Transposition,
-    concert_pitch,
-)
-from app.domain.score.model.events import (
-    notes_and_rests_of_event,
-    notes_of_event,
-)
-from app.domain.score.model.score import (
-    Part,
-)
-from app.domain.score.views.effective_signatures import (
-    effective_signatures,
-)
-from app.domain.score.views.timed_events import (
-    TimedVoiceLine,
-    timed_events,
-)
+from app.domain.score.basics.element_id import ElementId
+from app.domain.score.basics.pitch import Pitch
+from app.domain.score.instruments.transposition import Transposition, concert_pitch
+from app.domain.score.model.events import notes_and_rests_of_event, notes_of_event
+from app.domain.score.model.score import Part
+from app.domain.score.views.effective_signatures import effective_signatures
+from app.domain.score.views.timed_events import TimedVoiceLine, timed_events
 from app.exporters.sound.loudness import (
     UNMARKED_VELOCITY,
     Loudness,
@@ -40,13 +23,8 @@ from app.exporters.sound.loudness import (
     TimeSpan,
     loudness_of_part,
 )
-from app.exporters.sound.signatures_for_export import (
-    signatures_for_export,
-)
-from app.exporters.sound.tie_marks import (
-    TieMark,
-    tie_marks_of_part,
-)
+from app.exporters.sound.signatures_for_export import signatures_for_export
+from app.exporters.sound.tie_marks import TieMark, tie_marks_of_part
 
 SCORE_START = Fraction(0)
 

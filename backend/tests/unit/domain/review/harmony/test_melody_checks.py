@@ -1,36 +1,14 @@
 import pytest
 
-from app.domain.review.harmony.findings import (
-    HarmonyFindingKind,
-)
-from app.domain.review.harmony.harmony_check import (
-    find_harmony_findings,
-)
-from app.domain.score.basics.duration import (
-    Duration,
-    NoteValue,
-)
-from app.domain.score.basics.element_id import (
-    element_id_from_text,
-)
-from app.domain.score.basics.pitch import (
-    Pitch,
-    Step,
-)
-from app.domain.score.basics.signatures import (
-    TimeSignature,
-)
-from app.domain.score.model.events import (
-    Note,
-)
-from app.domain.score.model.measure import (
-    Measure,
-    Voice,
-)
-from app.domain.score.model.score import (
-    Part,
-    Score,
-)
+from app.domain.review.harmony.findings import HarmonyFindingKind
+from app.domain.review.harmony.harmony_check import find_harmony_findings
+from app.domain.score.basics.duration import Duration, NoteValue
+from app.domain.score.basics.element_id import element_id_from_text
+from app.domain.score.basics.pitch import Pitch, Step
+from app.domain.score.basics.signatures import TimeSignature
+from app.domain.score.model.events import Note
+from app.domain.score.model.measure import Measure, Voice
+from app.domain.score.model.score import Part, Score
 from tests.unit.domain.sample_elements import sample_provenance
 
 QUARTER = Duration(note_value=NoteValue.QUARTER)

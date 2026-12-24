@@ -7,41 +7,17 @@ result into a record and saves it. See "What is stored" in docs/spec/modules/tra
 
 from dataclasses import dataclass
 
-from app.domain.jobs.content_hash import (
-    ContentHash,
-)
-from app.domain.jobs.stored_transcriptions import (
-    TranscriptionCacheKey,
-    TranscriptionRecord,
-)
-from app.domain.sheet.layout import (
-    PageLayout,
-)
-from app.domain.sheet.reading_choice import (
-    ReadingChoice,
-)
-from app.domain.sheet.system_selection import (
-    SystemToRead,
-)
-from app.llm.calls.call_provenance import (
-    LlmCallProvenance,
-)
-from app.llm.calls.client import (
-    LlmProvider,
-    PromptVersion,
-)
-from app.llm.calls.errors import (
-    StoredResultMismatchError,
-)
-from app.llm.calls.reasoning_effort import (
-    reasoning_effort_name,
-)
-from app.llm.transcription.notes.page_layout_hint import (
-    voiced_layout_hint_hash,
-)
-from app.llm.transcription.notes.settings import (
-    TranscriptionSettings,
-)
+from app.domain.jobs.content_hash import ContentHash
+from app.domain.jobs.stored_transcriptions import TranscriptionCacheKey, TranscriptionRecord
+from app.domain.sheet.layout import PageLayout
+from app.domain.sheet.reading_choice import ReadingChoice
+from app.domain.sheet.system_selection import SystemToRead
+from app.llm.calls.call_provenance import LlmCallProvenance
+from app.llm.calls.client import LlmProvider, PromptVersion
+from app.llm.calls.errors import StoredResultMismatchError
+from app.llm.calls.reasoning_effort import reasoning_effort_name
+from app.llm.transcription.notes.page_layout_hint import voiced_layout_hint_hash
+from app.llm.transcription.notes.settings import TranscriptionSettings
 from app.llm.transcription.notes.stage import (
     PageAnswer,
     StoredTranscription,
@@ -52,12 +28,8 @@ from app.llm.transcription.notes.voiced_request import (
     transcription_schema_version,
     voiced_prompt_version,
 )
-from app.llm.transcription.schemas.short_answer_schema import (
-    SHORT_SCHEMA_VERSION,
-)
-from app.llm.transcription.schemas.voiced_output_schema import (
-    VOICED_SCHEMA_VERSION,
-)
+from app.llm.transcription.schemas.short_answer_schema import SHORT_SCHEMA_VERSION
+from app.llm.transcription.schemas.voiced_output_schema import VOICED_SCHEMA_VERSION
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

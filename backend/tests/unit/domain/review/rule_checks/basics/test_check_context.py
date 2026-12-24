@@ -1,12 +1,6 @@
-from app.domain.review.rule_checks.basics.check_context import (
-    build_check_context,
-)
-from app.domain.review.rule_checks.basics.settings import (
-    RuleCheckSettings,
-)
-from app.domain.score.basics.signatures import (
-    Clef,
-)
+from app.domain.review.rule_checks.basics.check_context import build_check_context
+from app.domain.review.rule_checks.basics.settings import RuleCheckSettings
+from app.domain.score.basics.signatures import Clef
 from tests.unit.domain.review.rule_checks.score_builders import (
     FOUR_FOUR,
     context_with_failed_pages,

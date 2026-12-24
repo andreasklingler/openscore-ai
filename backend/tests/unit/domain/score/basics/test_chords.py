@@ -10,62 +10,22 @@ from app.domain.comparison.score_comparison import (
     compare_scores,
     compared_score_from_score,
 )
-from app.domain.review.handling.apply_fix import (
-    StaleEditError,
-    apply_score_edit,
-)
-from app.domain.review.model.edits import (
-    RemoveTie,
-    ReplaceEvent,
-)
-from app.domain.review.model.issues import (
-    SuggestedFix,
-)
-from app.domain.review.rule_checks.pitch.low_confidence import (
-    check_low_confidence,
-)
-from app.domain.review.rule_checks.pitch.tie_target import (
-    check_tie_target,
-)
-from app.domain.review.rule_checks.rhythm.measure_duration import (
-    check_measure_duration,
-)
-from app.domain.score.basics.duration import (
-    Duration,
-    NoteValue,
-)
-from app.domain.score.basics.element_id import (
-    ElementId,
-)
-from app.domain.score.basics.pitch import (
-    Pitch,
-    Step,
-)
-from app.domain.score.basics.provenance import (
-    AlternativeReading,
-    NoteReading,
-    RestReading,
-)
-from app.domain.score.model.element_provenance import (
-    provenance_of_element,
-)
-from app.domain.score.model.events import (
-    Chord,
-    Event,
-    Note,
-)
-from app.domain.score.model.score import (
-    Score,
-)
-from app.domain.score.views.timed_events import (
-    timed_events,
-)
-from app.domain.shared.validation import (
-    InvalidDomainValueError,
-)
-from app.storage.formats.stored_score import (
-    stored_score_from_json,
-)
+from app.domain.review.handling.apply_fix import StaleEditError, apply_score_edit
+from app.domain.review.model.edits import RemoveTie, ReplaceEvent
+from app.domain.review.model.issues import SuggestedFix
+from app.domain.review.rule_checks.pitch.low_confidence import check_low_confidence
+from app.domain.review.rule_checks.pitch.tie_target import check_tie_target
+from app.domain.review.rule_checks.rhythm.measure_duration import check_measure_duration
+from app.domain.score.basics.duration import Duration, NoteValue
+from app.domain.score.basics.element_id import ElementId
+from app.domain.score.basics.pitch import Pitch, Step
+from app.domain.score.basics.provenance import AlternativeReading, NoteReading, RestReading
+from app.domain.score.model.element_provenance import provenance_of_element
+from app.domain.score.model.events import Chord, Event, Note
+from app.domain.score.model.score import Score
+from app.domain.score.views.timed_events import timed_events
+from app.domain.shared.validation import InvalidDomainValueError
+from app.storage.formats.stored_score import stored_score_from_json
 from app.storage.formats.stored_score_conversion import (
     score_from_stored_score,
     stored_score_from_score,

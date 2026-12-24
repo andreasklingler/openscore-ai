@@ -10,9 +10,7 @@ import itertools
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from app.domain.score.basics.provenance import (
-    BoundingBox,
-)
+from app.domain.score.basics.provenance import BoundingBox
 from app.domain.shared.validation import (
     InvalidDomainValueError,
     require_at_least,

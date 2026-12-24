@@ -3,16 +3,9 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from app.core.config import (
-    AppSettings,
-)
-from app.domain.shared.validation import (
-    InvalidDomainValueError,
-)
-from app.exporters.sound.midi_settings import (
-    MidiSettings,
-    midi_settings_from_app_settings,
-)
+from app.core.config import AppSettings
+from app.domain.shared.validation import InvalidDomainValueError
+from app.exporters.sound.midi_settings import MidiSettings, midi_settings_from_app_settings
 
 
 def test_midi_settings_come_from_app_settings() -> None:

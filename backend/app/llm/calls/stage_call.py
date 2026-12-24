@@ -13,28 +13,17 @@ from time import perf_counter
 
 from pydantic import BaseModel, ValidationError
 
-from app.domain.jobs.job import (
-    JobId,
-)
-from app.domain.shared.validation import (
-    require_at_least,
-)
-from app.llm.calls.call_provenance import (
-    LlmCallProvenance,
-)
-from app.llm.calls.client import (
-    LlmClient,
-    LlmRequest,
-)
+from app.domain.jobs.job import JobId
+from app.domain.shared.validation import require_at_least
+from app.llm.calls.call_provenance import LlmCallProvenance
+from app.llm.calls.client import LlmClient, LlmRequest
 from app.llm.calls.errors import (
     InvalidLlmOutputError,
     LlmCallError,
     SheetBudgetExceededError,
     TransientLlmError,
 )
-from app.llm.calls.sheet_budget import (
-    SheetBudget,
-)
+from app.llm.calls.sheet_budget import SheetBudget
 
 logger = logging.getLogger(__name__)
 

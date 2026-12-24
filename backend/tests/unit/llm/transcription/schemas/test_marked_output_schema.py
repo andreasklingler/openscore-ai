@@ -3,22 +3,11 @@
 import pytest
 from pydantic import ValidationError
 
-from app.domain.score.marks.articulation import (
-    Articulation,
-)
-from app.domain.score.marks.directions import (
-    Dynamic,
-)
-from app.llm.calls.prompt_files import (
-    load_prompt_instructions,
-)
-from app.llm.transcription.marks.marks_request import (
-    MARKS_PROMPT_VERSION,
-)
-from app.llm.transcription.schemas.marked_output_schema import (
-    MarkedPageOutput,
-    MarkKind,
-)
+from app.domain.score.marks.articulation import Articulation
+from app.domain.score.marks.directions import Dynamic
+from app.llm.calls.prompt_files import load_prompt_instructions
+from app.llm.transcription.marks.marks_request import MARKS_PROMPT_VERSION
+from app.llm.transcription.schemas.marked_output_schema import MarkedPageOutput, MarkKind
 from tests.unit.llm.transcription.sample_marked_outputs import (
     sample_marked_page_output,
     sample_marked_voice_output,

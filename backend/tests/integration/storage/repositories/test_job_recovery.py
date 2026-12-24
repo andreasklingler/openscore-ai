@@ -1,16 +1,8 @@
 import pytest
 from sqlalchemy.orm import Session
 
-from app.domain.jobs.job import (
-    MAXIMUM_JOB_RECOVERIES,
-    Job,
-    JobFailureReason,
-    JobState,
-)
-from app.storage.repositories.job_repository import (
-    JobRepository,
-    NewJob,
-)
+from app.domain.jobs.job import MAXIMUM_JOB_RECOVERIES, Job, JobFailureReason, JobState
+from app.storage.repositories.job_repository import JobRepository, NewJob
 
 NEW_JOB = NewJob(upload_file_name="etude.pdf", pdf_sha256="a" * 64)
 ONLY_PREPARING = frozenset({JobState.PREPARING})

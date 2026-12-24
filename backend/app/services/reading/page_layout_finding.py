@@ -6,18 +6,10 @@ evaluation runner does it for the pages it prepares itself. See docs/spec/module
 
 import logging
 
-from app.domain.sheet.layout import (
-    PageLayout,
-)
-from app.domain.sheet.page_images import (
-    PageImage,
-)
-from app.imaging.layout.page_layout import (
-    page_layout_from_staves,
-)
-from app.imaging.pixels.page_analysis import (
-    analyzed_page_from_png,
-)
+from app.domain.sheet.layout import PageLayout
+from app.domain.sheet.page_images import PageImage
+from app.imaging.layout.page_layout import page_layout_from_staves
+from app.imaging.pixels.page_analysis import analyzed_page_from_png
 
 logger = logging.getLogger(__name__)
 

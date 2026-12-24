@@ -2,20 +2,10 @@
 
 from dataclasses import replace
 
-from app.domain.score.basics.duration import (
-    Duration,
-    NoteValue,
-)
-from app.domain.score.basics.element_id import (
-    element_id_from_text,
-)
-from app.domain.score.basics.instrument import (
-    Instrument,
-)
-from app.domain.score.basics.pitch import (
-    Pitch,
-    Step,
-)
+from app.domain.score.basics.duration import Duration, NoteValue
+from app.domain.score.basics.element_id import element_id_from_text
+from app.domain.score.basics.instrument import Instrument
+from app.domain.score.basics.pitch import Pitch, Step
 from app.domain.score.basics.provenance import (
     AlternativeReading,
     BoundingBox,
@@ -24,28 +14,11 @@ from app.domain.score.basics.provenance import (
     ProvenanceOrigin,
     RestReading,
 )
-from app.domain.score.basics.signatures import (
-    Clef,
-    KeySignature,
-    StaffClef,
-    TimeSignature,
-)
-from app.domain.score.instruments.voice_type import (
-    VoiceType,
-)
-from app.domain.score.model.events import (
-    Chord,
-    Note,
-    Rest,
-)
-from app.domain.score.model.measure import (
-    Measure,
-    Voice,
-)
-from app.domain.score.model.score import (
-    Part,
-    Score,
-)
+from app.domain.score.basics.signatures import Clef, KeySignature, StaffClef, TimeSignature
+from app.domain.score.instruments.voice_type import VoiceType
+from app.domain.score.model.events import Chord, Note, Rest
+from app.domain.score.model.measure import Measure, Voice
+from app.domain.score.model.score import Part, Score
 
 DOTTED_HALF = Duration(note_value=NoteValue.HALF, dots=1)
 WHOLE = Duration(note_value=NoteValue.WHOLE)

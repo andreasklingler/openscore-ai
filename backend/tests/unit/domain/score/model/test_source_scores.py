@@ -1,19 +1,9 @@
 import pytest
 
-from app.domain.score.basics.element_id import (
-    ElementId,
-    element_id_in_part,
-    event_id_on_voice_line,
-)
-from app.domain.score.model.score import (
-    element_ids_in_parts,
-)
-from app.domain.score.model.source_scores import (
-    score_as_source,
-)
-from app.domain.shared.validation import (
-    InvalidDomainValueError,
-)
+from app.domain.score.basics.element_id import ElementId, element_id_in_part, event_id_on_voice_line
+from app.domain.score.model.score import element_ids_in_parts
+from app.domain.score.model.source_scores import score_as_source
+from app.domain.shared.validation import InvalidDomainValueError
 from tests.support.sample_scores import score_with_every_field
 
 

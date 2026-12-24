@@ -1,24 +1,10 @@
 import pytest
 from sqlalchemy.orm import Session
 
-from app.domain.jobs.job import (
-    JobId,
-    JobPageNotFoundError,
-    PageFailureReason,
-    PageStatus,
-)
-from app.domain.shared.validation import (
-    InvalidDomainValueError,
-)
-from app.storage.repositories.job_repository import (
-    JobRepository,
-    NewJob,
-)
-from app.storage.repositories.page_repository import (
-    PageKey,
-    PageRepository,
-    PreparedPage,
-)
+from app.domain.jobs.job import JobId, JobPageNotFoundError, PageFailureReason, PageStatus
+from app.domain.shared.validation import InvalidDomainValueError
+from app.storage.repositories.job_repository import JobRepository, NewJob
+from app.storage.repositories.page_repository import PageKey, PageRepository, PreparedPage
 
 FIRST_IMAGE_SHA256 = "1" * 64
 SECOND_IMAGE_SHA256 = "2" * 64

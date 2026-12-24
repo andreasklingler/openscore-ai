@@ -1,8 +1,6 @@
 import numpy as np
 
-from app.imaging.pixels.page_pixels import (
-    InkMask,
-)
+from app.imaging.pixels.page_pixels import InkMask
 from app.imaging.pixels.stroke_tracing import (
     left_edge_of_stroke,
     strokes_through_window,

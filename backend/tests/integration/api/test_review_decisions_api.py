@@ -5,58 +5,23 @@ from http import HTTPStatus
 import pytest
 from fastapi.testclient import TestClient
 
-from app.api.jobs import (
-    JobResponse,
-)
-from app.api.review import (
-    ReviewStateResponse,
-)
-from app.core.config import (
-    AppSettings,
-)
-from app.domain.jobs.content_hash import (
-    ContentHash,
-)
-from app.domain.jobs.job import (
-    Job,
-    JobState,
-)
-from app.domain.review.corrections.pre_correction import (
-    pre_correct_bars,
-)
-from app.domain.review.model.issues import (
-    ReviewIssue,
-)
-from app.domain.review.rule_checks.layer.rule_check_layer import (
-    RuleCheckLayer,
-)
-from app.domain.score.basics.duration import (
-    NoteValue,
-)
-from app.domain.score.model.events import (
-    Note,
-)
-from app.domain.score.model.score import (
-    Score,
-)
-from app.domain.shared.errors import (
-    ErrorCode,
-)
-from app.imaging.pixels.page_analysis import (
-    AnalyzedPage,
-)
-from app.imaging.pixels.page_pixels import (
-    UnreadablePageImageError,
-)
-from app.main import (
-    create_app,
-)
-from app.services.review.page_analysis_cache import (
-    PageAnalysisCache,
-)
-from app.storage.repositories.score_version_repository import (
-    ScoreVersionRepository,
-)
+from app.api.jobs import JobResponse
+from app.api.review import ReviewStateResponse
+from app.core.config import AppSettings
+from app.domain.jobs.content_hash import ContentHash
+from app.domain.jobs.job import Job, JobState
+from app.domain.review.corrections.pre_correction import pre_correct_bars
+from app.domain.review.model.issues import ReviewIssue
+from app.domain.review.rule_checks.layer.rule_check_layer import RuleCheckLayer
+from app.domain.score.basics.duration import NoteValue
+from app.domain.score.model.events import Note
+from app.domain.score.model.score import Score
+from app.domain.shared.errors import ErrorCode
+from app.imaging.pixels.page_analysis import AnalyzedPage
+from app.imaging.pixels.page_pixels import UnreadablePageImageError
+from app.main import create_app
+from app.services.review.page_analysis_cache import PageAnalysisCache
+from app.storage.repositories.score_version_repository import ScoreVersionRepository
 from tests.integration.api.stored_jobs import StoredJobs, read_error_code
 from tests.support.sample_scores import (
     score_with_a_short_middle_measure,

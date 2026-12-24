@@ -2,28 +2,12 @@ from dataclasses import replace
 
 import pytest
 
-from app.domain.review.model.issues import (
-    ReviewIssue,
-)
-from app.domain.review.rule_checks.rhythm.measure_count import (
-    check_measure_count,
-)
-from app.domain.score.basics.provenance import (
-    BoundingBox,
-    ProvenanceOrigin,
-)
-from app.domain.score.model.measure import (
-    Measure,
-)
-from app.domain.score.model.score import (
-    Score,
-)
-from app.domain.sheet.layout import (
-    BarLinePosition,
-    PageLayout,
-    StaffLayout,
-    SystemLayout,
-)
+from app.domain.review.model.issues import ReviewIssue
+from app.domain.review.rule_checks.rhythm.measure_count import check_measure_count
+from app.domain.score.basics.provenance import BoundingBox, ProvenanceOrigin
+from app.domain.score.model.measure import Measure
+from app.domain.score.model.score import Score
+from app.domain.sheet.layout import BarLinePosition, PageLayout, StaffLayout, SystemLayout
 from tests.unit.domain.review.rule_checks.score_builders import context_of, full_measure, score_of
 
 

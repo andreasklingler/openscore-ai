@@ -1,15 +1,11 @@
 import pytest
 
-from app.domain.score.basics.instrument import (
-    Instrument,
-)
+from app.domain.score.basics.instrument import Instrument
 from app.domain.score.instruments.instrument_names import (
     instrument_from_label,
     instrument_key_from_label,
 )
-from app.domain.score.instruments.instrument_transposition import (
-    InstrumentKey,
-)
+from app.domain.score.instruments.instrument_transposition import InstrumentKey
 
 
 @pytest.mark.parametrize(

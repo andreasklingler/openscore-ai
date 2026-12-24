@@ -7,12 +7,8 @@ from collections.abc import Mapping
 from enum import StrEnum
 from types import MappingProxyType
 
-from app.domain.score.basics.instrument import (
-    Instrument,
-)
-from app.domain.score.instruments.transposition import (
-    Transposition,
-)
+from app.domain.score.basics.instrument import Instrument
+from app.domain.score.instruments.transposition import Transposition
 
 
 class InstrumentKey(StrEnum):

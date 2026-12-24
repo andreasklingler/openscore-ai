@@ -1,32 +1,15 @@
 import pytest
 
-from app.domain.jobs.content_hash import (
-    content_hash_of_bytes,
-)
-from app.domain.score.marks.lyrics import (
-    Lyric,
-    Syllabic,
-)
-from app.domain.score.model.events import (
-    notes_of_event,
-)
-from app.domain.sheet.sheet_survey import (
-    LyricsLanguage,
-)
+from app.domain.jobs.content_hash import content_hash_of_bytes
+from app.domain.score.marks.lyrics import Lyric, Syllabic
+from app.domain.score.model.events import notes_of_event
+from app.domain.sheet.sheet_survey import LyricsLanguage
 from app.llm.transcription.conversion.voiced_page_conversion import (
     multi_staff_page_from_voiced_output,
 )
-from app.llm.transcription.lyrics.lyrics_conversion import (
-    lyric_from_text,
-    page_with_lyrics,
-)
-from app.llm.transcription.lyrics.lyrics_output_schema import (
-    LyricsPageOutput,
-)
-from app.llm.transcription.lyrics.lyrics_request import (
-    SungPage,
-    lyrics_prompt_addition,
-)
+from app.llm.transcription.lyrics.lyrics_conversion import lyric_from_text, page_with_lyrics
+from app.llm.transcription.lyrics.lyrics_output_schema import LyricsPageOutput
+from app.llm.transcription.lyrics.lyrics_request import SungPage, lyrics_prompt_addition
 from tests.unit.llm.transcription.sample_outputs import sample_note_output, sample_rest_output
 from tests.unit.llm.transcription.sample_voiced_outputs import (
     sample_one_voice_measure_output,

@@ -7,14 +7,8 @@ staff, so the alteration is ignored.
 
 from typing import assert_never
 
-from app.domain.score.basics.pitch import (
-    Pitch,
-    Step,
-)
-from app.domain.score.basics.signatures import (
-    Clef,
-    KeySignature,
-)
+from app.domain.score.basics.pitch import Pitch, Step
+from app.domain.score.basics.signatures import Clef, KeySignature
 
 BOTTOM_LINE_POSITION = 0
 """The staff position of the bottom staff line."""

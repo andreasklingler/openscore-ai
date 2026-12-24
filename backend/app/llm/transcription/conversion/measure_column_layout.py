@@ -16,35 +16,18 @@ from app.domain.assembly.measure_columns import (
     measure_id_in_column,
     padded_page_measure,
 )
-from app.domain.score.basics.element_id import (
-    ElementId,
-    element_id_from_text,
-)
-from app.domain.score.basics.provenance import (
-    FIRST_SYSTEM_NUMBER,
-    BoundingBox,
-    bounding_box_around,
-)
-from app.domain.sheet.pages import (
-    PageMeasure,
-    PageStaff,
-    PageSystem,
-)
-from app.llm.calls.output_model import (
-    printed_text_or_none,
-)
+from app.domain.score.basics.element_id import ElementId, element_id_from_text
+from app.domain.score.basics.provenance import FIRST_SYSTEM_NUMBER, BoundingBox, bounding_box_around
+from app.domain.sheet.pages import PageMeasure, PageStaff, PageSystem
+from app.llm.calls.output_model import printed_text_or_none
 from app.llm.transcription.conversion.page_conversion import (
     FIRST_NUMBER_ON_PAGE,
     MeasureOnPage,
     bounding_box_from_output,
     measures_standing_for,
 )
-from app.llm.transcription.schemas.output_schema import (
-    PrintedMeasureOutput,
-)
-from app.llm.transcription.schemas.staff_output_schema import (
-    StaffHeaderOutput,
-)
+from app.llm.transcription.schemas.output_schema import PrintedMeasureOutput
+from app.llm.transcription.schemas.staff_output_schema import StaffHeaderOutput
 
 
 class MeasureConverter[MeasureT: PrintedMeasureOutput](Protocol):

@@ -8,31 +8,13 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import assert_never
 
-from app.domain.review.model.issue_id import (
-    issue_id_for_element,
-)
-from app.domain.review.model.issues import (
-    IssueLevel,
-    ReviewIssue,
-)
-from app.domain.review.rule_checks.basics.check_context import (
-    CheckContext,
-    PartViews,
-)
-from app.domain.score.basics.element_id import (
-    ElementId,
-)
-from app.domain.score.basics.score_position import (
-    ScorePosition,
-)
-from app.domain.score.marks.spanners import (
-    Spanner,
-    SpannerEndKind,
-    UnpairedSpannerEnd,
-)
-from app.domain.score.model.events import (
-    notes_and_rests_of_event,
-)
+from app.domain.review.model.issue_id import issue_id_for_element
+from app.domain.review.model.issues import IssueLevel, ReviewIssue
+from app.domain.review.rule_checks.basics.check_context import CheckContext, PartViews
+from app.domain.score.basics.element_id import ElementId
+from app.domain.score.basics.score_position import ScorePosition
+from app.domain.score.marks.spanners import Spanner, SpannerEndKind, UnpairedSpannerEnd
+from app.domain.score.model.events import notes_and_rests_of_event
 
 SPANNER_ENDS_CHECK_NAME = "spanner_ends"
 _START_KINDS = frozenset(

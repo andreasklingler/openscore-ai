@@ -4,18 +4,9 @@ from typing import get_args
 import pytest
 from pydantic import JsonValue, ValidationError
 
-from app.domain.score.basics.duration import (
-    NoteValue,
-)
-from app.domain.score.basics.signatures import (
-    ALLOWED_BEAT_UNITS,
-    Clef,
-)
-from app.llm.transcription.schemas.output_schema import (
-    BeatUnit,
-    NoteOutput,
-    RestOutput,
-)
+from app.domain.score.basics.duration import NoteValue
+from app.domain.score.basics.signatures import ALLOWED_BEAT_UNITS, Clef
+from app.llm.transcription.schemas.output_schema import BeatUnit, NoteOutput, RestOutput
 from app.llm.transcription.schemas.voiced_output_schema import (
     VoicedPageOutput,
     voiced_page_json_schema,

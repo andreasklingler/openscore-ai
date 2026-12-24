@@ -7,21 +7,10 @@ measure counts from the next measure on: the entry of its own measure holds the 
 
 from dataclasses import dataclass, replace
 
-from app.domain.score.basics.signatures import (
-    Clef,
-    KeySignature,
-    StaffClef,
-    TimeSignature,
-)
-from app.domain.score.marks.directions import (
-    ClefChange,
-)
-from app.domain.score.model.measure import (
-    Measure,
-)
-from app.domain.score.model.score import (
-    Part,
-)
+from app.domain.score.basics.signatures import Clef, KeySignature, StaffClef, TimeSignature
+from app.domain.score.marks.directions import ClefChange
+from app.domain.score.model.measure import Measure
+from app.domain.score.model.score import Part
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

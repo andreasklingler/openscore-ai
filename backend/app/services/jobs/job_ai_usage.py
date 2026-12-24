@@ -2,16 +2,9 @@
 
 from collections.abc import Mapping
 
-from app.core.config import (
-    ModelPrice,
-)
-from app.domain.jobs.ai_usage import (
-    JobAiUsage,
-    ModelTokenUsage,
-)
-from app.services.jobs.job_service import (
-    JobWithPages,
-)
+from app.core.config import ModelPrice
+from app.domain.jobs.ai_usage import JobAiUsage, ModelTokenUsage
+from app.services.jobs.job_service import JobWithPages
 
 
 def job_ai_usage(

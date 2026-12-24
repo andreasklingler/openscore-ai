@@ -9,43 +9,21 @@ from dataclasses import dataclass
 
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.domain.jobs.content_hash import (
-    content_hash_of_bytes,
-)
-from app.domain.jobs.stored_surveys import (
-    SurveyAlreadyStoredError,
-    SurveyCacheKey,
-)
-from app.domain.sheet.sheet_survey import (
-    SheetSurvey,
-)
-from app.llm.calls.call_provenance import (
-    LlmCallProvenance,
-)
-from app.llm.calls.client import (
-    LlmClient,
-)
-from app.llm.calls.stage_call import (
-    StageAnswer,
-)
-from app.llm.survey.output_schema import (
-    SheetSurveyOutput,
-)
-from app.llm.survey.stage import (
-    PageSurveyRequest,
-    run_survey_stage,
-)
+from app.domain.jobs.content_hash import content_hash_of_bytes
+from app.domain.jobs.stored_surveys import SurveyAlreadyStoredError, SurveyCacheKey
+from app.domain.sheet.sheet_survey import SheetSurvey
+from app.llm.calls.call_provenance import LlmCallProvenance
+from app.llm.calls.client import LlmClient
+from app.llm.calls.stage_call import StageAnswer
+from app.llm.survey.output_schema import SheetSurveyOutput
+from app.llm.survey.stage import PageSurveyRequest, run_survey_stage
 from app.llm.survey.stored_results import (
     survey_answer_from_record,
     survey_cache_key,
     survey_record_from_answer,
 )
-from app.llm.survey.survey_conversion import (
-    sheet_survey_from_output,
-)
-from app.storage.repositories.stored_survey_repository import (
-    StoredSurveyRepository,
-)
+from app.llm.survey.survey_conversion import sheet_survey_from_output
+from app.storage.repositories.stored_survey_repository import StoredSurveyRepository
 
 logger = logging.getLogger(__name__)
 

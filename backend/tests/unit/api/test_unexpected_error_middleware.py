@@ -1,12 +1,8 @@
 import pytest
 from starlette.types import Message, Receive, Scope, Send
 
-from app.api.unexpected_error_middleware import (
-    UnexpectedErrorMiddleware,
-)
-from app.main import (
-    create_app,
-)
+from app.api.unexpected_error_middleware import UnexpectedErrorMiddleware
+from app.main import create_app
 
 _HTTP_SCOPE: Scope = {
     "type": "http",

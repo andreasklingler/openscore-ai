@@ -3,24 +3,11 @@ from uuid import UUID
 
 import pytest
 
-from app.core.config import (
-    ModelPrice,
-)
-from app.domain.jobs.ai_usage import (
-    JobAiUsage,
-    ModelTokenUsage,
-)
-from app.domain.jobs.job import (
-    Job,
-    JobId,
-    JobState,
-)
-from app.services.jobs.job_ai_usage import (
-    job_ai_usage,
-)
-from app.services.jobs.job_service import (
-    JobWithPages,
-)
+from app.core.config import ModelPrice
+from app.domain.jobs.ai_usage import JobAiUsage, ModelTokenUsage
+from app.domain.jobs.job import Job, JobId, JobState
+from app.services.jobs.job_ai_usage import job_ai_usage
+from app.services.jobs.job_service import JobWithPages
 
 PRICES = {"reader": ModelPrice(input_usd_per_million_tokens=2, output_usd_per_million_tokens=10)}
 READER_USAGE = ModelTokenUsage(model="reader", input_tokens=8_000, output_tokens=21_000)

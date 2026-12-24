@@ -8,25 +8,12 @@ working the fix out again.
 from dataclasses import dataclass
 from typing import assert_never
 
-from app.domain.jobs.job import (
-    JobId,
-)
-from app.domain.jobs.score_versions import (
-    ScoreVersion,
-    next_score_version,
-)
-from app.domain.review.model.decisions import (
-    DecisionKind,
-)
-from app.domain.review.model.edits import (
-    ScoreEdit,
-)
-from app.domain.review.model.issue_id import (
-    IssueId,
-)
-from app.domain.shared.validation import (
-    InvalidDomainValueError,
-)
+from app.domain.jobs.job import JobId
+from app.domain.jobs.score_versions import ScoreVersion, next_score_version
+from app.domain.review.model.decisions import DecisionKind
+from app.domain.review.model.edits import ScoreEdit
+from app.domain.review.model.issue_id import IssueId
+from app.domain.shared.validation import InvalidDomainValueError
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

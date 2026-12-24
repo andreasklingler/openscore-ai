@@ -8,19 +8,10 @@ so one read at any staff is put on each of them. Pure, without I/O.
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from app.domain.score.marks.closing_bar_line import (
-    combined_closing_bar_line,
-)
-from app.domain.score.marks.jumps import (
-    combined_jump_marks,
-)
-from app.llm.transcription.conversion.marked_page_conversion import (
-    jump_marks_of_signs,
-)
-from app.llm.transcription.marks.marks_output_schema import (
-    MarksMeasureOutput,
-    MarksPageOutput,
-)
+from app.domain.score.marks.closing_bar_line import combined_closing_bar_line
+from app.domain.score.marks.jumps import combined_jump_marks
+from app.llm.transcription.conversion.marked_page_conversion import jump_marks_of_signs
+from app.llm.transcription.marks.marks_output_schema import MarksMeasureOutput, MarksPageOutput
 from app.llm.transcription.schemas.marked_output_schema import (
     NO_REPEAT_OUTPUT,
     NO_SIGNS_OUTPUT,

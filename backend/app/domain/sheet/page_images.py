@@ -6,13 +6,8 @@ the AI reports match what the user sees.
 
 from dataclasses import dataclass
 
-from app.domain.score.basics.provenance import (
-    FIRST_PAGE_NUMBER,
-)
-from app.domain.shared.validation import (
-    InvalidDomainValueError,
-    require_at_least,
-)
+from app.domain.score.basics.provenance import FIRST_PAGE_NUMBER
+from app.domain.shared.validation import InvalidDomainValueError, require_at_least
 
 MINIMUM_IMAGE_SIDE_PIXELS = 1
 

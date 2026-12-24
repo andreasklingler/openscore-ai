@@ -17,16 +17,9 @@ import uuid
 from dataclasses import dataclass
 from typing import assert_never
 
-from app.core.config import (
-    AppSettings,
-)
-from app.domain.comparison.flagged_elements import (
-    SourcedIssues,
-    flagged_elements,
-)
-from app.domain.comparison.flags import (
-    FlagSource,
-)
+from app.core.config import AppSettings
+from app.domain.comparison.flagged_elements import SourcedIssues, flagged_elements
+from app.domain.comparison.flags import FlagSource
 from app.domain.comparison.part_mapping_comparison import (
     PartMappingComparison,
     compare_part_mapping,
@@ -38,61 +31,23 @@ from app.domain.comparison.score_comparison import (
     compare_scores,
     compared_score_from_score,
 )
-from app.domain.comparison.singer_lines import (
-    compared_score_per_singer,
-    compared_scores_per_singer,
-)
-from app.domain.jobs.job import (
-    JobFailureReason,
-    JobId,
-)
-from app.domain.jobs.uploads import (
-    PdfUnreadableError,
-)
-from app.domain.review.model.issues import (
-    ReviewIssue,
-)
-from app.domain.review.rule_checks.layer.rule_check_layer import (
-    RuleCheckLayer,
-)
-from app.domain.score.model.score import (
-    Score,
-)
-from app.domain.sheet.pages import (
-    FailedPage,
-)
-from app.evaluation.answers.answer_key import (
-    InvalidAnswerKeyError,
-    compared_score_from_answer_key,
-)
-from app.evaluation.answers.evaluation_set import (
-    EvaluationSheet,
-)
-from app.evaluation.answers.survey_answer_key import (
-    survey_expectation_from_answer_key,
-)
-from app.evaluation.runs.part_sheet_evaluation import (
-    PartSheetEvaluator,
-)
-from app.evaluation.runs.survey_evaluation import (
-    SurveyedSheet,
-    SurveyEvaluator,
-)
-from app.llm.calls.sheet_budget import (
-    InMemorySheetBudget,
-)
-from app.llm.transcription.notes.settings import (
-    transcription_settings_from_app_settings,
-)
-from app.services.common.page_preparation import (
-    page_images_from_pdf,
-)
-from app.services.reading.page_layout_finding import (
-    find_page_layout,
-)
-from app.services.reading.page_note_head_check import (
-    PageNoteHeadCheck,
-)
+from app.domain.comparison.singer_lines import compared_score_per_singer, compared_scores_per_singer
+from app.domain.jobs.job import JobFailureReason, JobId
+from app.domain.jobs.uploads import PdfUnreadableError
+from app.domain.review.model.issues import ReviewIssue
+from app.domain.review.rule_checks.layer.rule_check_layer import RuleCheckLayer
+from app.domain.score.model.score import Score
+from app.domain.sheet.pages import FailedPage
+from app.evaluation.answers.answer_key import InvalidAnswerKeyError, compared_score_from_answer_key
+from app.evaluation.answers.evaluation_set import EvaluationSheet
+from app.evaluation.answers.survey_answer_key import survey_expectation_from_answer_key
+from app.evaluation.runs.part_sheet_evaluation import PartSheetEvaluator
+from app.evaluation.runs.survey_evaluation import SurveyedSheet, SurveyEvaluator
+from app.llm.calls.sheet_budget import InMemorySheetBudget
+from app.llm.transcription.notes.settings import transcription_settings_from_app_settings
+from app.services.common.page_preparation import page_images_from_pdf
+from app.services.reading.page_layout_finding import find_page_layout
+from app.services.reading.page_note_head_check import PageNoteHeadCheck
 from app.services.reading.sheet_arrangement import (
     SheetKnowledge,
     converted_pages,

@@ -8,21 +8,10 @@ of ties gets both.
 from collections.abc import Mapping
 from enum import StrEnum
 
-from app.domain.score.basics.element_id import (
-    ElementId,
-)
-from app.domain.score.model.events import (
-    Note,
-    notes_of_event,
-)
-from app.domain.score.model.score import (
-    Part,
-)
-from app.domain.score.views.timed_events import (
-    TimedEvent,
-    TimedVoiceLine,
-    timed_events,
-)
+from app.domain.score.basics.element_id import ElementId
+from app.domain.score.model.events import Note, notes_of_event
+from app.domain.score.model.score import Part
+from app.domain.score.views.timed_events import TimedEvent, TimedVoiceLine, timed_events
 
 
 class TieMark(StrEnum):

@@ -9,26 +9,12 @@ part's notes are compared with the instrument's range by the pitch that sounds.
 
 from dataclasses import dataclass
 
-from app.domain.review.model.issue_id import (
-    issue_id_for_element,
-)
-from app.domain.review.model.issues import (
-    IssueLevel,
-    ReviewIssue,
-)
-from app.domain.review.rule_checks.basics.check_context import (
-    CheckContext,
-    PartViews,
-)
-from app.domain.review.rule_checks.basics.descriptions import (
-    describe_pitch,
-)
-from app.domain.review.rule_checks.basics.settings import (
-    RuleCheckSettings,
-)
-from app.domain.score.basics.signatures import (
-    Clef,
-)
+from app.domain.review.model.issue_id import issue_id_for_element
+from app.domain.review.model.issues import IssueLevel, ReviewIssue
+from app.domain.review.rule_checks.basics.check_context import CheckContext, PartViews
+from app.domain.review.rule_checks.basics.descriptions import describe_pitch
+from app.domain.review.rule_checks.basics.settings import RuleCheckSettings
+from app.domain.score.basics.signatures import Clef
 from app.domain.score.instruments.instrument_ranges import (
     INSTRUMENT_RANGES,
     MAY_BE_WRITTEN_TRANSPOSED,
@@ -38,33 +24,14 @@ from app.domain.score.instruments.staff_position import (
     ledger_lines_outside_staff,
     staff_position,
 )
-from app.domain.score.instruments.transposition import (
-    concert_pitch,
-)
-from app.domain.score.instruments.voice_type import (
-    USUAL_VOICE_RANGES,
-    VoiceRange,
-    VoiceType,
-)
-from app.domain.score.model.events import (
-    Note,
-    notes_of_event,
-)
-from app.domain.score.model.measure import (
-    FIRST_STAFF_NUMBER,
-)
-from app.domain.score.model.part_voice_types import (
-    voice_type_of_voice_line,
-)
-from app.domain.score.model.score import (
-    Part,
-)
-from app.domain.score.views.clef_in_force import (
-    measure_clefs,
-)
-from app.domain.score.views.timed_events import (
-    TimedEvent,
-)
+from app.domain.score.instruments.transposition import concert_pitch
+from app.domain.score.instruments.voice_type import USUAL_VOICE_RANGES, VoiceRange, VoiceType
+from app.domain.score.model.events import Note, notes_of_event
+from app.domain.score.model.measure import FIRST_STAFF_NUMBER
+from app.domain.score.model.part_voice_types import voice_type_of_voice_line
+from app.domain.score.model.score import Part
+from app.domain.score.views.clef_in_force import measure_clefs
+from app.domain.score.views.timed_events import TimedEvent
 
 EXTREME_PITCH_CHECK_NAME = "extreme_pitch"
 EXTREME_PITCH_FINDING_KEY = "range"

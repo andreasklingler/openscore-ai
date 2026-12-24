@@ -21,13 +21,8 @@ from app.domain.review.model.edits import (
     ReplaceEvent,
     ScoreEdit,
 )
-from app.domain.review.model.issues import (
-    SuggestedFix,
-)
-from app.domain.review.rule_checks.basics.descriptions import (
-    describe_duration,
-    describe_reading,
-)
+from app.domain.review.model.issues import SuggestedFix
+from app.domain.review.rule_checks.basics.descriptions import describe_duration, describe_reading
 from app.domain.review.rule_checks.rhythm.voice_fit import (
     EventFit,
     fit_of_reading,
@@ -35,19 +30,9 @@ from app.domain.review.rule_checks.rhythm.voice_fit import (
     mismatch_of_event_fits,
     total_length,
 )
-from app.domain.score.basics.duration import (
-    Duration,
-    NoteValue,
-)
-from app.domain.score.basics.element_id import (
-    ElementId,
-    element_id_from_text,
-)
-from app.domain.score.basics.provenance import (
-    EventReading,
-    NoteReading,
-    RestReading,
-)
+from app.domain.score.basics.duration import Duration, NoteValue
+from app.domain.score.basics.element_id import ElementId, element_id_from_text
+from app.domain.score.basics.provenance import EventReading, NoteReading, RestReading
 from app.domain.score.model.events import (
     Chord,
     Note,
@@ -56,9 +41,7 @@ from app.domain.score.model.events import (
     notes_and_rests_of_event,
     notes_of_event,
 )
-from app.domain.score.views.timed_events import (
-    TimedEvent,
-)
+from app.domain.score.views.timed_events import TimedEvent
 
 MAXIMUM_OFFERED_FIXES = 3
 

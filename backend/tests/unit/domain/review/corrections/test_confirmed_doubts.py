@@ -1,34 +1,12 @@
-from app.domain.review.corrections.confirmed_doubts import (
-    without_confirmed_doubts,
-)
-from app.domain.review.model.edits import (
-    ReplaceEvent,
-)
-from app.domain.review.model.issue_id import (
-    issue_id_for_element,
-)
-from app.domain.review.model.issues import (
-    IssueLevel,
-    ReviewIssue,
-    SuggestedFix,
-)
-from app.domain.score.basics.duration import (
-    Duration,
-    NoteValue,
-)
-from app.domain.score.basics.element_id import (
-    ElementId,
-)
-from app.domain.score.basics.pitch import (
-    Pitch,
-    Step,
-)
-from app.domain.score.basics.provenance import (
-    NoteReading,
-)
-from app.domain.score.model.score import (
-    Score,
-)
+from app.domain.review.corrections.confirmed_doubts import without_confirmed_doubts
+from app.domain.review.model.edits import ReplaceEvent
+from app.domain.review.model.issue_id import issue_id_for_element
+from app.domain.review.model.issues import IssueLevel, ReviewIssue, SuggestedFix
+from app.domain.score.basics.duration import Duration, NoteValue
+from app.domain.score.basics.element_id import ElementId
+from app.domain.score.basics.pitch import Pitch, Step
+from app.domain.score.basics.provenance import NoteReading
+from app.domain.score.model.score import Score
 from tests.support.sample_part_scores import QUARTER, PartNotes, score_of_parts
 
 DOUBTED = ElementId("P1-pg1-m1-v1-e1")

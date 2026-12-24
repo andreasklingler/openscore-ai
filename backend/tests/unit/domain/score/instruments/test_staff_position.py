@@ -1,13 +1,7 @@
 import pytest
 
-from app.domain.score.basics.pitch import (
-    Pitch,
-    Step,
-)
-from app.domain.score.basics.signatures import (
-    Clef,
-    KeySignature,
-)
+from app.domain.score.basics.pitch import Pitch, Step
+from app.domain.score.basics.signatures import Clef, KeySignature
 from app.domain.score.instruments.staff_position import (
     alteration_in_key,
     ledger_lines_outside_staff,

@@ -23,44 +23,18 @@ from typing import Annotated, Final, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.domain.score.basics.duration import (
-    NoteValue,
-)
-from app.domain.score.basics.instrument import (
-    Instrument,
-)
-from app.domain.score.basics.pitch import (
-    Step,
-)
-from app.domain.score.basics.provenance import (
-    MAIN_SOURCE_NUMBER,
-    ProvenanceOrigin,
-)
-from app.domain.score.basics.signatures import (
-    Clef,
-)
-from app.domain.score.instruments.voice_type import (
-    VoiceType,
-)
-from app.domain.score.marks.articulation import (
-    Articulation,
-)
-from app.domain.score.marks.closing_bar_line import (
-    ClosingBarLine,
-)
-from app.domain.score.marks.directions import (
-    Dynamic,
-)
-from app.domain.score.marks.jumps import (
-    JumpInstruction,
-)
-from app.domain.score.marks.lyrics import (
-    Syllabic,
-)
-from app.domain.score.marks.spanners import (
-    SpannerEndKind,
-    SpannerKind,
-)
+from app.domain.score.basics.duration import NoteValue
+from app.domain.score.basics.instrument import Instrument
+from app.domain.score.basics.pitch import Step
+from app.domain.score.basics.provenance import MAIN_SOURCE_NUMBER, ProvenanceOrigin
+from app.domain.score.basics.signatures import Clef
+from app.domain.score.instruments.voice_type import VoiceType
+from app.domain.score.marks.articulation import Articulation
+from app.domain.score.marks.closing_bar_line import ClosingBarLine
+from app.domain.score.marks.directions import Dynamic
+from app.domain.score.marks.jumps import JumpInstruction
+from app.domain.score.marks.lyrics import Syllabic
+from app.domain.score.marks.spanners import SpannerEndKind, SpannerKind
 
 CURRENT_SCORE_FORMAT_VERSION: Final = 2
 """The format that `stored_score_from_score` writes."""

@@ -2,18 +2,10 @@
 
 from sqlalchemy.orm import Session
 
-from app.domain.jobs.job import (
-    JobId,
-)
-from app.domain.jobs.part_sheet import (
-    PartSheetKey,
-)
-from app.domain.part_sheets.review_layer import (
-    ConfirmedPartSheet,
-)
-from app.storage.repositories.part_sheet_repository import (
-    PartSheetRepository,
-)
+from app.domain.jobs.job import JobId
+from app.domain.jobs.part_sheet import PartSheetKey
+from app.domain.part_sheets.review_layer import ConfirmedPartSheet
+from app.storage.repositories.part_sheet_repository import PartSheetRepository
 
 
 def load_confirmed_part_sheets(

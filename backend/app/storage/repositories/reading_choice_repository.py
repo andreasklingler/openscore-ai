@@ -3,15 +3,9 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.domain.jobs.job import (
-    JobId,
-)
-from app.domain.sheet.reading_choice import (
-    ReadingChoice,
-)
-from app.storage.engine.tables import (
-    ReadingChoiceRow,
-)
+from app.domain.jobs.job import JobId
+from app.domain.sheet.reading_choice import ReadingChoice
+from app.storage.engine.tables import ReadingChoiceRow
 from app.storage.formats.stored_reading_choice import (
     reading_choice_from_stored_json,
     stored_json_from_reading_choice,

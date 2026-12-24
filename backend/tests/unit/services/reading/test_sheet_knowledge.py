@@ -1,14 +1,8 @@
 from dataclasses import replace
 
-from app.domain.sheet.sheet_survey import (
-    LyricsLanguage,
-)
-from app.llm.survey.survey_conversion import (
-    sheet_survey_from_output,
-)
-from app.services.reading.sheet_arrangement import (
-    SheetKnowledge,
-)
+from app.domain.sheet.sheet_survey import LyricsLanguage
+from app.llm.survey.survey_conversion import sheet_survey_from_output
+from app.services.reading.sheet_arrangement import SheetKnowledge
 from tests.unit.llm.survey.sample_outputs import sample_survey_output, validated_survey
 
 

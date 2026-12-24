@@ -8,45 +8,18 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import JsonValue
 
-from app.api.jobs import (
-    JobListResponse,
-    JobResponse,
-)
-from app.api.reading_choice import (
-    SurveyResponse,
-)
-from app.core.config import (
-    AppSettings,
-)
-from app.domain.jobs.job import (
-    JobId,
-    JobState,
-)
-from app.domain.score.instruments.instrument_transposition import (
-    InstrumentKey,
-)
-from app.domain.score.instruments.voice_type import (
-    VoiceType,
-)
-from app.domain.shared.errors import (
-    ErrorCode,
-)
-from app.domain.sheet.layout import (
-    PageLayout,
-)
-from app.main import (
-    create_app,
-)
-from app.storage.repositories.job_repository import (
-    JobRepository,
-)
-from app.storage.repositories.page_repository import (
-    PageKey,
-    PageRepository,
-)
-from app.storage.repositories.reading_choice_repository import (
-    ReadingChoiceRepository,
-)
+from app.api.jobs import JobListResponse, JobResponse
+from app.api.reading_choice import SurveyResponse
+from app.core.config import AppSettings
+from app.domain.jobs.job import JobId, JobState
+from app.domain.score.instruments.instrument_transposition import InstrumentKey
+from app.domain.score.instruments.voice_type import VoiceType
+from app.domain.shared.errors import ErrorCode
+from app.domain.sheet.layout import PageLayout
+from app.main import create_app
+from app.storage.repositories.job_repository import JobRepository
+from app.storage.repositories.page_repository import PageKey, PageRepository
+from app.storage.repositories.reading_choice_repository import ReadingChoiceRepository
 from app.storage.repositories.stored_survey_repository import (
     StoredSurveyRepository,
     survey_key_text,

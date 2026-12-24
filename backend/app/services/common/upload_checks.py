@@ -1,18 +1,9 @@
 """The checks every uploaded PDF passes before it is stored: a job's sheet or a part sheet."""
 
-from app.core.config import (
-    BYTES_PER_MEGABYTE,
-    AppSettings,
-)
-from app.domain.jobs.job import (
-    UPLOAD_FILE_NAME_MAX_LENGTH,
-)
-from app.domain.jobs.uploads import (
-    InvalidUploadError,
-)
-from app.services.common.page_preparation import (
-    count_pdf_pages,
-)
+from app.core.config import BYTES_PER_MEGABYTE, AppSettings
+from app.domain.jobs.job import UPLOAD_FILE_NAME_MAX_LENGTH
+from app.domain.jobs.uploads import InvalidUploadError
+from app.services.common.page_preparation import count_pdf_pages
 
 FALLBACK_UPLOAD_FILE_NAME = "upload.pdf"
 

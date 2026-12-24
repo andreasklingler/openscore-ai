@@ -2,13 +2,8 @@ from datetime import UTC, datetime, timedelta
 
 from sqlalchemy.orm import Session
 
-from app.domain.jobs.job import (
-    JobState,
-)
-from app.storage.repositories.job_repository import (
-    JobRepository,
-    NewJob,
-)
+from app.domain.jobs.job import JobState
+from app.storage.repositories.job_repository import JobRepository, NewJob
 
 START_TIME = datetime(2026, 12, 20, 17, 0, tzinfo=UTC)
 NEW_JOB = NewJob(upload_file_name="etude.pdf", pdf_sha256="a" * 64)

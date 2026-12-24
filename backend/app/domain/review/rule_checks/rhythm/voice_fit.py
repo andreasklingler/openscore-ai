@@ -6,19 +6,9 @@ from enum import StrEnum
 from fractions import Fraction
 from typing import assert_never
 
-from app.domain.score.basics.provenance import (
-    EventReading,
-    NoteReading,
-    RestReading,
-)
-from app.domain.score.model.events import (
-    Chord,
-    Note,
-    Rest,
-)
-from app.domain.score.views.timed_events import (
-    TimedEvent,
-)
+from app.domain.score.basics.provenance import EventReading, NoteReading, RestReading
+from app.domain.score.model.events import Chord, Note, Rest
+from app.domain.score.views.timed_events import TimedEvent
 
 
 class Mismatch(StrEnum):

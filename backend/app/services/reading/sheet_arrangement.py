@@ -12,18 +12,10 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import assert_never
 
-from app.domain.assembly.split_bars import (
-    join_split_bars,
-)
-from app.domain.assembly.voice_assembly import (
-    assemble_score_from_voiced_pages,
-)
-from app.domain.parts.part_assignment import (
-    PartAssignment,
-)
-from app.domain.parts.reading_choice_application import (
-    choice_for_reading,
-)
+from app.domain.assembly.split_bars import join_split_bars
+from app.domain.assembly.voice_assembly import assemble_score_from_voiced_pages
+from app.domain.parts.part_assignment import PartAssignment
+from app.domain.parts.reading_choice_application import choice_for_reading
 from app.domain.parts.sheet_description import (
     SheetDescription,
     description_fits_assignment,
@@ -32,50 +24,23 @@ from app.domain.parts.sheet_description import (
     part_assignment_with_description,
     score_with_description_metadata,
 )
-from app.domain.parts.staff_mapping import (
-    staff_mapping_from_readings,
-)
-from app.domain.parts.staff_readings import (
-    StaffReading,
-)
-from app.domain.parts.voice_assignment import (
-    part_assignment_from_mapping,
-)
-from app.domain.review.corrections.pre_correction import (
-    PreCorrection,
-    pre_correct_bars,
-)
-from app.domain.score.model.score import (
-    Score,
-)
-from app.domain.sheet.layout import (
-    PageLayout,
-)
-from app.domain.sheet.pages import (
-    FailedPage,
-    MultiStaffPage,
-)
-from app.domain.sheet.reading_choice import (
-    ReadingChoice,
-)
-from app.domain.sheet.sheet_survey import (
-    LyricsLanguage,
-    SheetSurvey,
-)
+from app.domain.parts.staff_mapping import staff_mapping_from_readings
+from app.domain.parts.staff_readings import StaffReading
+from app.domain.parts.voice_assignment import part_assignment_from_mapping
+from app.domain.review.corrections.pre_correction import PreCorrection, pre_correct_bars
+from app.domain.score.model.score import Score
+from app.domain.sheet.layout import PageLayout
+from app.domain.sheet.pages import FailedPage, MultiStaffPage
+from app.domain.sheet.reading_choice import ReadingChoice
+from app.domain.sheet.sheet_survey import LyricsLanguage, SheetSurvey
 from app.llm.transcription.conversion.reading_format import (
     PageReading,
     multi_staff_page_from_reading,
     notes_of_reading,
 )
-from app.llm.transcription.conversion.voiced_staff_readings import (
-    staff_readings_from_output,
-)
-from app.llm.transcription.lyrics.lyrics_conversion import (
-    page_with_lyrics,
-)
-from app.llm.transcription.lyrics.lyrics_output_schema import (
-    LyricsPageOutput,
-)
+from app.llm.transcription.conversion.voiced_staff_readings import staff_readings_from_output
+from app.llm.transcription.lyrics.lyrics_conversion import page_with_lyrics
+from app.llm.transcription.lyrics.lyrics_output_schema import LyricsPageOutput
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

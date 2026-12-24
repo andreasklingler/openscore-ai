@@ -5,32 +5,13 @@ from xml.etree import ElementTree
 
 import pytest
 
-from app.domain.score.basics.element_id import (
-    element_id_from_text,
-)
-from app.domain.score.basics.signatures import (
-    Clef,
-    KeySignature,
-    StaffClef,
-    TimeSignature,
-)
-from app.domain.score.model.measure import (
-    Voice,
-)
-from app.domain.score.model.score import (
-    Part,
-    Score,
-)
-from app.exporters.notation.music21_export import (
-    midi_from_score,
-    musicxml_from_score,
-)
-from app.exporters.notation.title_credits import (
-    COMPOSER_PLACEMENT,
-)
-from app.exporters.sound.midi_settings import (
-    MidiSettings,
-)
+from app.domain.score.basics.element_id import element_id_from_text
+from app.domain.score.basics.signatures import Clef, KeySignature, StaffClef, TimeSignature
+from app.domain.score.model.measure import Voice
+from app.domain.score.model.score import Part, Score
+from app.exporters.notation.music21_export import midi_from_score, musicxml_from_score
+from app.exporters.notation.title_credits import COMPOSER_PLACEMENT
+from app.exporters.sound.midi_settings import MidiSettings
 from tests.unit.exporters.music21_reader import (
     ReadBackEvent,
     ReadBackMidiNote,

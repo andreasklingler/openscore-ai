@@ -15,19 +15,10 @@ import pypdfium2
 from PIL import Image
 from pypdfium2.raw import FPDF_PAGEOBJ_IMAGE
 
-from app.core.config import (
-    AppSettings,
-)
-from app.domain.jobs.uploads import (
-    PdfPageTooLargeError,
-    PdfUnreadableError,
-)
-from app.domain.score.basics.provenance import (
-    FIRST_PAGE_NUMBER,
-)
-from app.domain.sheet.page_images import (
-    PageImage,
-)
+from app.core.config import AppSettings
+from app.domain.jobs.uploads import PdfPageTooLargeError, PdfUnreadableError
+from app.domain.score.basics.provenance import FIRST_PAGE_NUMBER
+from app.domain.sheet.page_images import PageImage
 
 POINTS_PER_INCH = 72
 # Full-size rendering follows the scan's resolution up to these limits; more only adds cost.

@@ -2,32 +2,14 @@ from dataclasses import replace
 
 import pytest
 
-from app.domain.review.handling.apply_fix import (
-    apply_score_edit,
-)
-from app.domain.review.model.edits import (
-    ReplaceEvent,
-)
-from app.domain.score.basics.provenance import (
-    NoteReading,
-)
-from app.domain.score.marks.lyrics import (
-    Lyric,
-    Syllabic,
-)
-from app.domain.score.model.events import (
-    Chord,
-    Note,
-)
-from app.domain.score.model.score import (
-    Score,
-)
-from app.domain.shared.validation import (
-    InvalidDomainValueError,
-)
-from app.exporters.notation.music21_export import (
-    musicxml_from_score,
-)
+from app.domain.review.handling.apply_fix import apply_score_edit
+from app.domain.review.model.edits import ReplaceEvent
+from app.domain.score.basics.provenance import NoteReading
+from app.domain.score.marks.lyrics import Lyric, Syllabic
+from app.domain.score.model.events import Chord, Note
+from app.domain.score.model.score import Score
+from app.domain.shared.validation import InvalidDomainValueError
+from app.exporters.notation.music21_export import musicxml_from_score
 from app.storage.formats.stored_score_conversion import (
     score_from_stored_score,
     stored_score_from_score,
