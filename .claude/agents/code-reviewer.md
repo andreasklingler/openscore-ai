@@ -53,8 +53,8 @@ This is the reading order, not severity: a correctness bug is always **must fix*
    that the spec doesn't ask for. A deviation is **must fix** unless the PR says it was agreed
    with the spec keeper.
 
-In a full review, run the checks (`ruff`, `pyright`, `pytest` in `backend/`; `npm run format:check`,
-`npm run lint`, `npm run build`, `npm run test:coverage` in `frontend/`) when dependencies are
+In a full review, run the checks (`ruff`, `pyright`, `lint-imports`, `pytest` in `backend/`; `npm run format:check`,
+`npm run lint`, `npm run lint:architecture`, `npm run build`, `npm run test:coverage` in `frontend/`) when dependencies are
 installed, and report failures.
 
 ## Output

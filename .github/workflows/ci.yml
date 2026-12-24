@@ -31,6 +31,8 @@ jobs:
         run: ruff check .
       - name: Type check
         run: pyright
+      - name: Architecture (import-linter)
+        run: lint-imports
       - name: Tests with coverage
         run: pytest --cov-fail-under=80
 
@@ -59,6 +61,8 @@ jobs:
         run: npm run format:check
       - name: Lint
         run: npm run lint
+      - name: Architecture (dependency-cruiser)
+        run: npm run lint:architecture
       - name: Type check and build
         run: npm run build
       - name: Tests with coverage

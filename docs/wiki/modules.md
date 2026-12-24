@@ -5,8 +5,8 @@
 Every backend module with the first line of its own description. Tests in
 `backend/tests/unit` follow the same folders.
 
-Which folder may use which is listed in
-[dependency_rules.py](../../backend/tests/architecture/dependency_rules.py); the structure rules
+Which folder may use which is listed in the import-linter contracts in
+[pyproject.toml](../../backend/pyproject.toml); the structure rules
 are in [the conventions](../conventions.md), section 2.
 
 ## [app](../../backend/app)

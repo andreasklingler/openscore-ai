@@ -78,20 +78,20 @@ openscore-ai/
         └── testing/     test helpers and the structure checks
 ```
 
-Structure rules of `backend/app`, checked by `backend/tests/architecture/` (rule 5's docstrings by ruff):
+Which code may import which is checked by [import-linter](https://import-linter.readthedocs.io/) (`lint-imports` in `backend/`), the other structure rules of `backend/app` by `backend/tests/architecture/` (rule 5's docstrings by ruff). Both run in CI.
 
-1. **Declared dependencies, at every level.** [`dependency_rules.py`](../backend/tests/architecture/dependency_rules.py) lists, for every folder with subfolders, which siblings each child imports from. The check fails on any difference. A new dependency is a design decision: add it there and say why in the pull request.
-2. **No circles** between the children listed there.
+1. **Layers, at every level.** The contracts in [`pyproject.toml`](../backend/pyproject.toml) order the children of every folder with subfolders: a child imports only from lines below its own, and children split by `|` do not import each other. The API also may not import storage, AI calls, imaging or exporters directly. A new folder must take a place in a contract, and moving one is a design decision: say why in the pull request.
+2. **No circles** between folders, which the layers rule out.
 3. **Modules or subfolders, never both.** A folder holds code files or subfolders. The only exception is `app/` itself with its entry points. `migrations/` follows Alembic and is not checked.
 4. **At most 10 modules per folder** (without `__init__.py`, which holds only its docstring). A folder that grows past it is split by topic.
 5. **Every folder says what belongs in it**, in the first line of its `__init__.py` docstring; the [module index](wiki/modules.md) shows it.
 6. **Tests sit where the code sits:** a test file's folder matches a folder of `app/`.
 7. **At most 400 lines per module and 40 lines per function** (signature and docstring not counted). Code the [workspace-per-piece redesign](https://claude.ai/artifact/RfuAngVhqoQfoPY7Jb4inp) rewrites is listed in [`size_exceptions.py`](../backend/tests/architecture/size_exceptions.py); that list only gets shorter.
 
-Structure rules of `frontend/src`, checked by `src/testing/architecture.node.test.ts`:
+Which code of `frontend/src` may import which is checked by [dependency-cruiser](https://github.com/sverweij/dependency-cruiser) (`npm run lint:architecture`), the other structure rules by `src/testing/architecture.node.test.ts`. Both run in CI.
 
-1. **Declared dependencies.** [`structureRules.ts`](../frontend/src/testing/structureRules.ts) lists what each area (each feature, `app`, `components`, `lib`, `api`) imports from. The check fails on any difference; tests follow the same list and may also use `testing`. `components`, `lib` and `api` know nothing about features.
-2. **No circles** between areas.
+1. **Declared dependencies.** [`.dependency-cruiser.cjs`](../frontend/.dependency-cruiser.cjs) lists what each area (each feature, `app`, `components`, `lib`, `api`) may import from; tests follow the same list and may also use `testing`. `components`, `lib` and `api` know nothing about features. A new dependency is a design decision: add it there and say why in the pull request.
+2. **No circles** between files or folders.
 3. **Files or folders, never both;** only `main.tsx` and `testSetup.ts` lie directly in `src`.
 4. **At most 10 files per folder and 200 lines per file** (tests and styles not counted). The exceptions, code the workspace redesign replaces, are listed in `structureRules.ts`; that list only gets shorter.
 
@@ -195,7 +195,7 @@ Architecture decisions that are hard to reverse get a short ADR in `docs/adr/`.
 - PRs: small and focused (aim < 400 changed lines), description says *what* and *why*, links the issue/spec section. Feature work follows the [work packages](spec/work-packages.md): one package per PR.
 - **Spec keeper:** one agent owns `docs/spec/` and keeps the design consistent. When implementation shows the spec is wrong or unclear, the developer discusses it with the keeper first. The agreed change then goes into the spec, either in the feature PR or in a small `docs:` PR by the keeper. Changes to what the product does go to Andreas first. Spec PRs follow the same merge rule as other PRs.
 - Merge strategy: **squash merge** (one commit per PR on `main`; the PR title becomes the commit message, so it follows Conventional Commits).
-- CI (GitHub Actions, `.github/workflows/ci.yml`) on every PR. Backend: `ruff format --check`, `ruff check`, `pyright`, `pytest` with an 80% coverage gate. Frontend: Prettier check, generated API types up to date, oxlint, `tsc` + build, Vitest with an 80% coverage gate. Merge only when every check is green.
+- CI (GitHub Actions, `.github/workflows/ci.yml`) on every PR. Backend: `ruff format --check`, `ruff check`, `pyright`, `lint-imports`, `pytest` with an 80% coverage gate. Frontend: Prettier check, generated API types up to date, oxlint, dependency-cruiser, `tsc` + build, Vitest with an 80% coverage gate. Merge only when every check is green.
 - Pre-commit hooks (ruff, formatter) to catch issues locally.
 - No secrets committed; `.env` is git-ignored, `.env.example` documents every variable.
 
