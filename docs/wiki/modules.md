@@ -193,8 +193,10 @@ Finds notes that clash with what sounds at the same moment, without any AI call.
 | [doubled_lines.py](../../backend/app/domain/review/harmony/doubled_lines.py) | Find the one note where two parts that double each other go apart. |
 | [findings.py](../../backend/app/domain/review/harmony/findings.py) | What the harmony checks report: a note worth a closer look, and why. |
 | [harmony_check.py](../../backend/app/domain/review/harmony/harmony_check.py) | Run every harmony check on a score. They need no AI call. |
+| [melody.py](../../backend/app/domain/review/harmony/melody.py) | Find notes that make their own line awkward to sing. |
 | [note_lines.py](../../backend/app/domain/review/harmony/note_lines.py) | Every note of a score as it sounds, at its place in time. |
 | [pitches.py](../../backend/app/domain/review/harmony/pitches.py) | Small questions about pitches that the harmony checks share. |
+| [repeated_figures.py](../../backend/app/domain/review/harmony/repeated_figures.py) | Find the one note by which a bar differs from a repetition of it in the same line. |
 | [single_notes.py](../../backend/app/domain/review/harmony/single_notes.py) | Find notes doubtful for their own key or line: a lone accidental or a wild leap. |
 
 ## [app/domain/review/rule_checks](../../backend/app/domain/review/rule_checks)

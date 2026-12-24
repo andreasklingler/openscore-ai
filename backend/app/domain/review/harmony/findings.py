@@ -17,6 +17,12 @@ class HarmonyFindingKind(StrEnum):
     """It is not in the key and no other part has it in that bar."""
     UNUSUAL_LEAP = "unusual_leap"
     """It is reached by a seventh or by more than an octave."""
+    AUGMENTED_INTERVAL = "augmented_interval"
+    """It is reached by an augmented second, fourth or fifth, which is hard to sing."""
+    STICKS_OUT = "sticks_out"
+    """It jumps away from its line and back, and a note one step nearer fits the chord too."""
+    FIGURE_DIFFERS = "figure_differs"
+    """Its bar repeats another bar of the same line except for this note."""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
