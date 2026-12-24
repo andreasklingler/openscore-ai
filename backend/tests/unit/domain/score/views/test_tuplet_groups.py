@@ -1,6 +1,6 @@
 import pytest
 
-from app.domain.score.duration import Duration, NoteValue, TupletRatio
+from app.domain.score.basics.duration import Duration, NoteValue, TupletRatio
 from app.domain.score.views.tuplet_groups import tuplet_groups
 from tests.unit.exporters.score_builders import rest_of
 

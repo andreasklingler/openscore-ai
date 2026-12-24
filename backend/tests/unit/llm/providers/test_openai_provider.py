@@ -10,7 +10,7 @@ from openai import AsyncOpenAI
 from pydantic import JsonValue, SecretStr
 
 from app.core.config import AppSettings
-from app.llm.client import (
+from app.llm.calls.client import (
     ImageMediaType,
     LlmImage,
     LlmProvider,
@@ -20,7 +20,7 @@ from app.llm.client import (
     PromptVersion,
     ReasoningEffort,
 )
-from app.llm.errors import (
+from app.llm.calls.errors import (
     LlmNotConfiguredError,
     LlmOutputTruncatedError,
     LlmRefusalError,

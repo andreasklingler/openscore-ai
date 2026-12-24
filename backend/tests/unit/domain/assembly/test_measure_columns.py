@@ -6,10 +6,10 @@ from app.domain.assembly.measure_columns import (
     measure_id_in_column,
     padded_page_measure,
 )
-from app.domain.score.element_id import element_id_from_text
-from app.domain.score.measure import Voice
-from app.domain.score.provenance import BoundingBox, Provenance, ProvenanceOrigin
-from app.domain.validation import InvalidDomainValueError
+from app.domain.score.basics.element_id import element_id_from_text
+from app.domain.score.basics.provenance import BoundingBox, Provenance, ProvenanceOrigin
+from app.domain.score.model.measure import Voice
+from app.domain.shared.validation import InvalidDomainValueError
 
 SECOND_PART_ID = element_id_from_text("P2")
 FIFTH_COLUMN = MeasureColumn(page_number=3, system_number=2, column_number=5)

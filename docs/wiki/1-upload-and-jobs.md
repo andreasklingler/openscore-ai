@@ -20,7 +20,7 @@ serves the frontend).
 | Process | Entry point | Wires together |
 |---|---|---|
 | API | [`create_app`](../../backend/app/main.py) | [`create_services`](../../backend/app/main.py) builds the services; routers live in [app/api](../../backend/app/api) |
-| Worker | [`run_worker`](../../backend/app/worker_main.py) | [`JobWorker`](../../backend/app/services/worker.py) with its dependencies |
+| Worker | [`run_worker`](../../backend/app/worker_main.py) | [`JobWorker`](../../backend/app/services/worker/worker.py) with its dependencies |
 
 Settings for both come from [`AppSettings`](../../backend/app/core/config.py) (environment
 variables with the prefix `OPENSCORE_`, or `.env`).
@@ -36,13 +36,13 @@ flowchart LR
 
 - In: the PDF bytes, the file name and the "check parts first" flag
   ([`create_jobs_router`](../../backend/app/api/jobs.py)).
-- [`JobService.create_job_from_upload`](../../backend/app/services/job_service.py) checks the
+- [`JobService.create_job_from_upload`](../../backend/app/services/jobs/job_service.py) checks the
   limits (50 MB and 50 pages by default) with
-  [`check_uploaded_pdf`](../../backend/app/services/upload_checks.py), which also rejects files
+  [`check_uploaded_pdf`](../../backend/app/services/common/upload_checks.py), which also rejects files
   that are not PDFs and pages that are too large to render. Part sheets
-  ([`PartSheetService`](../../backend/app/services/part_sheet_service.py)) pass the same check.
+  ([`PartSheetService`](../../backend/app/services/part_sheets/part_sheet_service.py)) pass the same check.
 - Out: a [`Job`](../../backend/app/domain/jobs/job.py) in state `uploaded`, and the PDF in the
-  [`FileStore`](../../backend/app/storage/file_store.py), named by its SHA-256.
+  [`FileStore`](../../backend/app/storage/engine/file_store.py), named by its SHA-256.
 
 ## Job states
 
@@ -68,24 +68,24 @@ the job; it gets a [`PageStatus`](../../backend/app/domain/jobs/job.py) of `fail
 
 ## How the worker picks work
 
-[`JobWorker.run_next_work`](../../backend/app/services/worker.py) takes one piece of work at a
+[`JobWorker.run_next_work`](../../backend/app/services/worker/worker.py) takes one piece of work at a
 time, in this order:
 
 1. A queued page retry ([page 5](5-review.md#page-retry)), because the user is waiting.
 2. A job whose parts the user just confirmed: read it.
-3. A waiting part sheet of a job that has its score: read it with [`PartSheetReader`](../../backend/app/services/part_sheet_reading.py).
-4. A matched part sheet to check against the score ([page 5](5-review.md#part-sheets-matched-later)): [`PartSheetChecker`](../../backend/app/services/part_sheet_checking.py).
+3. A waiting part sheet of a job that has its score: read it with [`PartSheetReader`](../../backend/app/services/part_sheets/part_sheet_reading.py).
+4. A matched part sheet to check against the score ([page 5](5-review.md#part-sheets-matched-later)): [`PartSheetChecker`](../../backend/app/services/part_sheets/part_sheet_checking.py).
 5. The oldest uploaded job: prepare, survey, then read or wait.
 
 Claiming is a database update in
-[`JobRepository`](../../backend/app/storage/job_repository.py) (part sheets:
-[`PartSheetRepository`](../../backend/app/storage/part_sheet_repository.py)), so work is claimed once.
+[`JobRepository`](../../backend/app/storage/repositories/job_repository.py) (part sheets:
+[`PartSheetRepository`](../../backend/app/storage/repositories/part_sheet_repository.py)), so work is claimed once.
 
 **Errors.** An unreadable PDF fails the job with `pdf_unreadable`; any other unexpected error
 with `internal_error`. Only the error type is logged, never the message, because it could
 contain sheet contents.
 
-**Crashes.** At start, [`JobWorker.recover_interrupted_jobs`](../../backend/app/services/worker.py)
+**Crashes.** At start, [`JobWorker.recover_interrupted_jobs`](../../backend/app/services/worker/worker.py)
 puts half-done jobs back to `uploaded`, half-done retries back into the queue and half-read part
 sheets back to `uploaded`. After two
 recoveries the job or page fails instead. What the AI answered before the crash is stored and not paid again.

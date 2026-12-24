@@ -2,16 +2,19 @@ from dataclasses import replace
 
 import pytest
 
-from app.domain.review.apply_fix import apply_score_edit
-from app.domain.review.edits import ReplaceEvent
-from app.domain.score.events import Chord, Note
-from app.domain.score.lyrics import Lyric, Syllabic
-from app.domain.score.provenance import NoteReading
-from app.domain.score.score import Score
-from app.domain.validation import InvalidDomainValueError
-from app.exporters.music21_export import musicxml_from_score
-from app.storage.stored_score_conversion import score_from_stored_score, stored_score_from_score
-from tests.sample_scores import score_with_every_field, two_note_chord
+from app.domain.review.handling.apply_fix import apply_score_edit
+from app.domain.review.model.edits import ReplaceEvent
+from app.domain.score.basics.provenance import NoteReading
+from app.domain.score.marks.lyrics import Lyric, Syllabic
+from app.domain.score.model.events import Chord, Note
+from app.domain.score.model.score import Score
+from app.domain.shared.validation import InvalidDomainValueError
+from app.exporters.notation.music21_export import musicxml_from_score
+from app.storage.formats.stored_score_conversion import (
+    score_from_stored_score,
+    stored_score_from_score,
+)
+from tests.support.sample_scores import score_with_every_field, two_note_chord
 
 SUNG_SYLLABLE = Lyric(text="ew", syllabic=Syllabic.BEGIN)
 

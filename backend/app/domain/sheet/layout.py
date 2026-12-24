@@ -10,8 +10,12 @@ import itertools
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from app.domain.score.provenance import BoundingBox
-from app.domain.validation import InvalidDomainValueError, require_at_least, require_not_empty
+from app.domain.score.basics.provenance import BoundingBox
+from app.domain.shared.validation import (
+    InvalidDomainValueError,
+    require_at_least,
+    require_not_empty,
+)
 
 FIRST_NUMBER = 1
 """Systems on a page and staves in a system are counted from 1, top to bottom."""

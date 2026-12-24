@@ -7,21 +7,21 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.core.config import AppSettings
-from app.domain.errors import ErrorCode
 from app.domain.jobs.job import Job, JobState
 from app.domain.jobs.part_sheet import PartSheetKey
-from app.domain.review.pre_correction import pre_correct_bars
-from app.domain.score.element_id import ElementId
-from app.domain.score.events import notes_of_event
-from app.domain.score.lyrics import Lyric, Syllabic
-from app.domain.score.score import Score
-from app.domain.score.source_scores import score_as_source
+from app.domain.review.corrections.pre_correction import pre_correct_bars
+from app.domain.score.basics.element_id import ElementId
+from app.domain.score.marks.lyrics import Lyric, Syllabic
+from app.domain.score.model.events import notes_of_event
+from app.domain.score.model.score import Score
+from app.domain.score.model.source_scores import score_as_source
+from app.domain.shared.errors import ErrorCode
 from app.main import create_app
-from app.services import export_service
-from app.storage.part_sheet_repository import NewPartSheet, PartSheetRepository
+from app.services.export import export_service
+from app.storage.repositories.part_sheet_repository import NewPartSheet, PartSheetRepository
 from tests.integration.api.stored_jobs import StoredJobs, read_error_code
-from tests.sample_part_scores import PartNotes, score_of_parts
-from tests.sample_scores import (
+from tests.support.sample_part_scores import PartNotes, score_of_parts
+from tests.support.sample_scores import (
     score_with_a_short_middle_measure,
     score_with_a_tie_into_a_rest,
     smallest_score,

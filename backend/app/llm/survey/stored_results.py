@@ -5,11 +5,11 @@ See "What is stored" in docs/spec/modules/survey.md.
 
 from app.domain.jobs.content_hash import ContentHash
 from app.domain.jobs.stored_surveys import SurveyCacheKey, SurveyRecord
-from app.llm.call_provenance import LlmCallProvenance
-from app.llm.client import LlmProvider, PromptVersion
-from app.llm.errors import StoredResultMismatchError
-from app.llm.reasoning_effort import reasoning_effort_name
-from app.llm.stage_call import StageAnswer
+from app.llm.calls.call_provenance import LlmCallProvenance
+from app.llm.calls.client import LlmProvider, PromptVersion
+from app.llm.calls.errors import StoredResultMismatchError
+from app.llm.calls.reasoning_effort import reasoning_effort_name
+from app.llm.calls.stage_call import StageAnswer
 from app.llm.survey.output_schema import SURVEY_SCHEMA_VERSION, SheetSurveyOutput
 from app.llm.survey.settings import SurveySettings
 from app.llm.survey.stage import SURVEY_PROMPT_VERSION, survey_output_from_text

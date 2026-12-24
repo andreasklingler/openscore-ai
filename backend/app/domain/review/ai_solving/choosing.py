@@ -1,7 +1,7 @@
 """Decide which judged doubts the app settles and which few stay cases for the user."""
 
 from app.domain.review.ai_solving.resolutions import Certainty, Resolution, Verdict
-from app.domain.score.element_id import event_id_of_element
+from app.domain.score.basics.element_id import event_id_of_element
 
 _MOST_DOUBTFUL_FIRST = (Certainty.UNSURE, Certainty.LIKELY)
 

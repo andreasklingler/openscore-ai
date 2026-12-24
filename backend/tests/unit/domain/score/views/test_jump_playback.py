@@ -2,8 +2,8 @@
 
 import pytest
 
-from app.domain.score.jumps import JumpInstruction, JumpMarks
-from app.domain.score.repeats import RepeatMarks
+from app.domain.score.marks.jumps import JumpInstruction, JumpMarks
+from app.domain.score.marks.repeats import RepeatMarks
 from app.domain.score.views.playback_order import playback_order
 
 PLAIN = JumpMarks()

@@ -95,7 +95,7 @@ classDiagram
 | `check_tie_target` | element | `tie` | a tie whose next event is a rest, a different pitch, or missing at the end of the voice line | remove the tie |
 | `check_missing_start_signatures` | measure | `time` or `clef` | the first measure prints no time signature or no clef | none |
 | `check_page_break_signatures` | part (target: the page's first measure) | `key`, `clef` (staff 1) or `clef-staffN` | a page's first measure prints a key or clef different from what was in force at the previous page's last measure; nothing is flagged where nothing was in force yet | remove the printed sign, so the earlier one stays in force |
-| `check_extreme_pitch` | element | `range` | a note more than `max_ledger_lines` (5) outside the staff (twice that for an instrument part, meaning one with `Part.instrument` or several staves), via `staff_position(pitch, clef)` in `domain/score/staff_position.py` (diatonic steps above the bottom line), which handles `treble_octave_down`; or, on a voice line with a voice type (see [voice ranges](#voice-ranges)), a note outside that voice type's usual range; or, in an instrument part, a note whose [concert pitch](score-model.md#transposing-parts) lies outside what the instrument plays (`domain/score/instrument_ranges.py`, generous ranges; none for keyboards, harp, percussion and unknown instruments, and none while the transposition of an instrument that may be written transposed, such as a horn or a euphonium, is unknown) (WP121). A note with several findings gets one issue naming them all | none |
+| `check_extreme_pitch` | element | `range` | a note more than `max_ledger_lines` (5) outside the staff (twice that for an instrument part, meaning one with `Part.instrument` or several staves), via `staff_position(pitch, clef)` in `domain/score/instruments/staff_position.py` (diatonic steps above the bottom line), which handles `treble_octave_down`; or, on a voice line with a voice type (see [voice ranges](#voice-ranges)), a note outside that voice type's usual range; or, in an instrument part, a note whose [concert pitch](score-model.md#transposing-parts) lies outside what the instrument plays (`domain/score/instruments/instrument_ranges.py`, generous ranges; none for keyboards, harp, percussion and unknown instruments, and none while the transposition of an instrument that may be written transposed, such as a horn or a euphonium, is unknown) (WP121). A note with several findings gets one issue naming them all | none |
 | `check_voice_clef` (v3, WP65) | measure | `clef` | where a clef comes into force on staff 1 that suits none of the part's voice types (soprano: treble; alto: treble, alto; tenor: treble octave down, treble, tenor, bass; bass: bass); a staff shared by voices needs to suit only one (so a treble clef on a T/B staff passes, because tenors may read it); reported once, not at repeats | none |
 | `check_crossing_voices` (v3, WP77) | measure (the upper voice's) | `crossing` | voices 1 and 2 of a joint part, or the two parts of a split shared staff (the first in the score is the upper one), where a note of the lower voice is higher than one of the upper voice for longer than a beat (a dotted quarter in 6/8, 9/8 and 12/8) without a break, within the measure; instrument parts, and shared staves whose singers were not recognised as choir voices, are not checked | none |
 | `check_note_alignment` (v2, WP39; off unless `review_alignment_tolerance` is set, as the boxes' precision (A4) is not measured) | measure | `alignment` | the first measure of a system where notes that start together on different staves (of one part or several) have box middles further apart than the tolerance (a share of the page width). A staff counts with its leftmost note head; the parts of a split shared staff are one staff. The staff furthest off names the part, with two staves the upper one. Padded notes and notes without a system are left out | none |
@@ -139,11 +139,11 @@ Skips, to avoid false findings:
   flagged.
 
 Thresholds live in `RuleCheckSettings`; the usual voice ranges are domain
-constants in `domain/score/voice_type.py`, not settings.
+constants in `domain/score/instruments/voice_type.py`, not settings.
 
 ### Voice ranges
 
-Added in v2 (WP40), in `domain/score/voice_type.py`:
+Added in v2 (WP40), in `domain/score/instruments/voice_type.py`:
 
 - `VoiceType` (StrEnum: soprano, alto, tenor, bass) and
   `voice_type_from_part_name(part_name) -> VoiceType | None`. The first word
@@ -152,14 +152,14 @@ Added in v2 (WP40), in `domain/score/voice_type.py`:
   `b`. Numbers after it are ignored (`Soprano 2`, `Tenor I`). Any other name
   (`Melody`, `Part 1`, `Bariton`) has no voice type, and its notes get only
   the ledger-line check.
-- Which voice type a voice line has (`domain/score/part_voice_types.py`): in
+- Which voice type a voice line has (`domain/score/model/part_voice_types.py`): in
   a part with `Part.voice_line_types` (a joint S/A part, WP65) the entry for
   its voice number, and none without an entry; else `Part.voice_type` when it
   is set; none when `Part.instrument` is set, so a "Bass clarinet" never gets
   a choir range; the name decides only when none of these is set.
 - `VoiceRange(lowest, highest)` with `is_below(pitch)` and `is_above(pitch)`,
   both ends included, compared by `semitones_above_c0(pitch)` in
-  `domain/score/pitch.py` (sounding pitch, so `Cb4` counts as `B3`).
+  `domain/score/basics/pitch.py` (sounding pitch, so `Cb4` counts as `B3`).
 - `USUAL_VOICE_RANGES`, sounding pitches: soprano G3 to C6, alto D3 to F5,
   tenor A2 to C5, bass C2 to F4. They widen the common choir ranges
   (soprano C4 to A5, alto F3 to D5, tenor C3 to A4, bass E2 to E4) by a few
@@ -210,7 +210,7 @@ Added with WP81, at Andreas's request (2026-12-22). It is the one exception to
 "the app never changes a note on its own": a bar that does not add up is never
 valid, so showing it as read helps nobody.
 
-- `pre_correct_bars(score)` (`domain/review/pre_correction.py`) runs after
+- `pre_correct_bars(score)` (`domain/review/corrections/pre_correction.py`) runs after
   assembly, on the first reading and on every page retry. It applies the best
   [duration fix](#duration-fixes) to each voice that has one and cannot be
   right as read. Changed notes keep their confidence: nobody confirmed them.

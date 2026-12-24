@@ -3,14 +3,14 @@
 from dataclasses import replace
 
 from app.domain.review.ai_solving.resolutions import Certainty, Doubt, Verdict
-from app.domain.review.edits import ReplaceEvent, ScoreEdit
-from app.domain.review.issue_id import issue_id_for_element
-from app.domain.review.issues import IssueLevel, ReviewIssue, SuggestedFix
-from app.domain.score.element_id import element_id_from_text
-from app.domain.score.pitch import Pitch, Step
-from app.domain.score.provenance import NoteReading
-from app.domain.score.score import Score
-from tests.sample_part_scores import QUARTER, PartNotes, score_of_parts
+from app.domain.review.model.edits import ReplaceEvent, ScoreEdit
+from app.domain.review.model.issue_id import issue_id_for_element
+from app.domain.review.model.issues import IssueLevel, ReviewIssue, SuggestedFix
+from app.domain.score.basics.element_id import element_id_from_text
+from app.domain.score.basics.pitch import Pitch, Step
+from app.domain.score.basics.provenance import NoteReading
+from app.domain.score.model.score import Score
+from tests.support.sample_part_scores import QUARTER, PartNotes, score_of_parts
 
 SOPRANO_NOTE = element_id_from_text("P1-pg1-m1-v1-e1")
 ALTO_NOTE = element_id_from_text("P2-pg1-m1-v1-e1")

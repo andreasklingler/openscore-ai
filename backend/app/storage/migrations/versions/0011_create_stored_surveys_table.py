@@ -3,7 +3,7 @@
 Revision ID: 0011
 Revises: 0010
 
-Column types are spelled out instead of imported from `app.storage.tables`, as in 0001.
+Column types are spelled out instead of imported from `app.storage.engine.tables`, as in 0001.
 """
 
 import sqlalchemy as sa

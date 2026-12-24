@@ -7,16 +7,16 @@ from httpx2 import Response
 from app.api.error_responses import ErrorResponse
 from app.api.jobs import JobListResponse, JobResponse
 from app.core.config import AppSettings, ModelPrice
-from app.domain.errors import ErrorCode
 from app.domain.jobs.ai_usage import ModelTokenUsage
 from app.domain.jobs.content_hash import content_hash_of_bytes
 from app.domain.jobs.job import JobId, JobState
+from app.domain.shared.errors import ErrorCode
 from app.main import create_app
-from app.storage.ai_usage_repository import AiUsageRepository
-from app.storage.database import create_database_engine, create_session_factory
-from app.storage.file_store import FileStore
-from app.storage.job_repository import JobRepository
-from tests.sample_pdfs import pdf_with_an_oversized_page, pdf_with_ink_pages
+from app.storage.engine.database import create_database_engine, create_session_factory
+from app.storage.engine.file_store import FileStore
+from app.storage.repositories.ai_usage_repository import AiUsageRepository
+from app.storage.repositories.job_repository import JobRepository
+from tests.support.sample_pdfs import pdf_with_an_oversized_page, pdf_with_ink_pages
 
 JOBS_URL = "/api/v1/jobs"
 UNKNOWN_JOB_ID = "00000000-0000-4000-8000-000000000099"

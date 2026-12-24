@@ -5,13 +5,13 @@ from dataclasses import dataclass
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.api.error_responses import ErrorResponse
-from app.domain.errors import ErrorCode
 from app.domain.jobs.job import Job, JobFailureReason, JobState, PageFailureReason, PageStatus
-from app.domain.score.score import Score
-from app.storage.file_store import FileStore
-from app.storage.job_repository import JobRepository, NewJob
-from app.storage.page_repository import PageKey, PageRepository, PreparedPage
-from app.storage.score_version_repository import ScoreVersionRepository
+from app.domain.score.model.score import Score
+from app.domain.shared.errors import ErrorCode
+from app.storage.engine.file_store import FileStore
+from app.storage.repositories.job_repository import JobRepository, NewJob
+from app.storage.repositories.page_repository import PageKey, PageRepository, PreparedPage
+from app.storage.repositories.score_version_repository import ScoreVersionRepository
 
 # Stand-ins for rendered pages: the route returns the stored bytes unchanged.
 FIRST_PAGE_PNG = b"\x89PNG first page"

@@ -3,7 +3,7 @@
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from app.domain.score.jumps import (
+from app.domain.score.marks.jumps import (
     AL_CODA_INSTRUCTIONS,
     AL_FINE_INSTRUCTIONS,
     DAL_SEGNO_INSTRUCTIONS,
@@ -12,8 +12,8 @@ from app.domain.score.jumps import (
     JumpMarks,
     combined_jump_marks,
 )
-from app.domain.score.repeats import FIRST_ENDING_NUMBER, RepeatMarks, combined_repeat_marks
-from app.domain.score.score import Part
+from app.domain.score.marks.repeats import FIRST_ENDING_NUMBER, RepeatMarks, combined_repeat_marks
+from app.domain.score.model.score import Part
 
 PLAYS_OF_A_PLAIN_REPEAT = 2
 

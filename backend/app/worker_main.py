@@ -14,9 +14,9 @@ from types import FrameType
 from app.core.config import AppSettings, load_settings
 from app.core.logging_setup import configure_logging
 from app.llm.providers.unconfigured_client import create_llm_client_or_stand_in
-from app.services.worker import JobWorker, WorkerDependencies
-from app.storage.database import create_database_engine, create_session_factory
-from app.storage.file_store import FileStore
+from app.services.worker.worker import JobWorker, WorkerDependencies
+from app.storage.engine.database import create_database_engine, create_session_factory
+from app.storage.engine.file_store import FileStore
 
 logger = logging.getLogger(__name__)
 

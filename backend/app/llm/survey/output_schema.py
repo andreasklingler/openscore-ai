@@ -1,6 +1,7 @@
 """What the AI returns for the sheet survey: who is on which staff, validated by Pydantic.
 
-See docs/spec/modules/survey.md. It follows the strict-mode rules in `app/llm/output_model.py`.
+See docs/spec/modules/survey.md. It follows the strict-mode rules in
+`app/llm/calls/output_model.py`.
 
 Class docstrings and field descriptions end up in the JSON schema the model reads.
 """
@@ -10,9 +11,10 @@ from typing import Annotated, Literal, Self
 
 from pydantic import Field, model_validator
 
-from app.domain.score.instrument import Instrument
-from app.domain.score.signatures import FIRST_STAFF_NUMBER, Clef
-from app.domain.score.voice_type import VoiceType
+from app.domain.score.basics.instrument import Instrument
+from app.domain.score.basics.signatures import FIRST_STAFF_NUMBER, Clef
+from app.domain.score.instruments.voice_type import VoiceType
+from app.domain.shared.validation import require_counted_from_one
 from app.domain.sheet.sheet_survey import (
     ALLOWED_PERFORMERS_PER_STAFF,
     FIRST_BRACE_GROUP_NUMBER,
@@ -20,9 +22,8 @@ from app.domain.sheet.sheet_survey import (
     PerformerKind,
     require_adjacent_brace_groups,
 )
-from app.domain.validation import require_counted_from_one
-from app.llm.client import JsonSchema
-from app.llm.output_model import OutputModel
+from app.llm.calls.client import JsonSchema
+from app.llm.calls.output_model import OutputModel
 
 SURVEY_SCHEMA_VERSION = 4
 """Version of this schema. Attached when storing, part of the stored-result key, never asked

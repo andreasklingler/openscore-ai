@@ -4,14 +4,14 @@ import pytest
 
 from app.domain.part_sheets.comparison import PartComparison, source_disagreements_from_scores
 from app.domain.part_sheets.disagreements import DisagreementKind, SourceDisagreement
-from app.domain.score.directions import DirectionPlace, RehearsalMark
-from app.domain.score.element_id import ElementId
-from app.domain.score.events import Note
-from app.domain.score.measure import Voice
-from app.domain.score.pitch import Step
-from app.domain.score.provenance import NoteReading, ProvenanceOrigin
-from app.domain.score.score import Score
-from tests.sample_part_scores import PartNotes, score_of_parts
+from app.domain.score.basics.element_id import ElementId
+from app.domain.score.basics.pitch import Step
+from app.domain.score.basics.provenance import NoteReading, ProvenanceOrigin
+from app.domain.score.marks.directions import DirectionPlace, RehearsalMark
+from app.domain.score.model.events import Note
+from app.domain.score.model.measure import Voice
+from app.domain.score.model.score import Score
+from tests.support.sample_part_scores import PartNotes, score_of_parts
 
 
 def one_part(*measures: str) -> Score:

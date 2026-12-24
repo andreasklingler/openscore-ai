@@ -8,16 +8,16 @@ from app.domain.part_sheets.review_layer import (
     PartSheetComparisonLayer,
     differences_to_judge,
 )
-from app.domain.review.apply_fix import apply_suggested_fix
-from app.domain.review.issue_id import IssueId
-from app.domain.review.issues import IssueLevel, ReviewIssue, SuggestedFix
-from app.domain.score.element_id import ElementId
-from app.domain.score.events import Note
-from app.domain.score.measure import Measure
-from app.domain.score.provenance import BoundingBox
-from app.domain.score.score import Score
-from app.exporters.music21_export import musicxml_from_score
-from tests.sample_part_scores import PartNotes, score_of_parts
+from app.domain.review.handling.apply_fix import apply_suggested_fix
+from app.domain.review.model.issue_id import IssueId
+from app.domain.review.model.issues import IssueLevel, ReviewIssue, SuggestedFix
+from app.domain.score.basics.element_id import ElementId
+from app.domain.score.basics.provenance import BoundingBox
+from app.domain.score.model.events import Note
+from app.domain.score.model.measure import Measure
+from app.domain.score.model.score import Score
+from app.exporters.notation.music21_export import musicxml_from_score
+from tests.support.sample_part_scores import PartNotes, score_of_parts
 
 NOTE_BOX = BoundingBox(x0=0.1, y0=0.1, x1=0.2, y1=0.2)
 BAR_BOX = BoundingBox(x0=0.1, y0=0.1, x1=0.9, y1=0.2)

@@ -1,7 +1,8 @@
 import pytest
 
 from app.domain.jobs.job import PageFailureReason
-from app.domain.score.element_id import ElementId
+from app.domain.score.basics.element_id import ElementId
+from app.domain.shared.validation import InvalidDomainValueError
 from app.domain.sheet.pages import (
     FailedPage,
     MultiStaffPage,
@@ -11,7 +12,6 @@ from app.domain.sheet.pages import (
     PageSystem,
     TranscribedPage,
 )
-from app.domain.validation import InvalidDomainValueError
 from tests.unit.domain.sample_elements import sample_provenance, sample_voice
 
 

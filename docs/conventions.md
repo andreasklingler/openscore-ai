@@ -42,27 +42,30 @@ Data models are the backbone of the project: music sheets are reviewed at severa
 - Data models get their own unit tests (validation rules, conversions, invariants).
 - **No `Any`, `cast()`, or `# type: ignore` unless truly unavoidable** (e.g. an untyped third-party API at a boundary). Each one needs a comment explaining why, and is wrapped so the untyped value does not spread.
 
-## 2. Repository layout
+## 2. Repository layout and structure rules
 
 ```
 openscore-ai/
 ├── CLAUDE.md            short rules summary for humans and AI assistants
-├── docs/                spec, conventions, architecture decisions (docs/adr/NNNN-title.md)
+├── docs/                spec, conventions, architecture decisions (docs/adr/NNNN-title.md), code wiki
 ├── backend/
 │   ├── app/
-│   │   ├── main.py      app factory, router registration only
+│   │   ├── main.py, worker_main.py, openapi_schema_export.py   entry points, wiring only
 │   │   ├── core/        config (pydantic-settings), logging setup
 │   │   ├── api/         FastAPI routers + request/response schemas (thin)
 │   │   ├── domain/      pure models, business rules and error types (no I/O)
-│   │   ├── services/    use cases: orchestrate domain + adapters
-│   │   ├── llm/         provider clients, prompts, review stages
-│   │   ├── exporters/   one module per export format
-│   │   ├── imaging/     image analysis on page images (numpy, pure, no I/O)
-│   │   ├── storage/     repositories: database and files
-│   │   └── evaluation/  accuracy runs on the evaluation set (command line only)
+│   │   │                shared, score, sheet, parts, assembly, review, part_sheets, comparison, jobs
+│   │   ├── services/    use cases: common, jobs, survey, reading, review, part_sheets, export, worker
+│   │   ├── llm/         calls, providers, survey, transcription, review, prompts
+│   │   ├── storage/     engine, formats, repositories, migrations
+│   │   ├── exporters/   notation, sound, pdf
+│   │   ├── imaging/     pixels, layout, notes (numpy, pure, no I/O)
+│   │   └── evaluation/  accuracy runs (command line only): answers, runs, reports, command
 │   └── tests/
-│       ├── unit/        mirrors app/ (tests/unit/domain/..., tests/unit/services/...)
-│       └── integration/ API and cross-layer tests
+│       ├── architecture/  the structure checks
+│       ├── unit/          mirrors app/ (tests/unit/domain/score/model/...)
+│       ├── integration/   API and cross-layer tests, mirrors app/ too
+│       └── support/       shared sample data and fake clients
 └── frontend/
     └── src/
         ├── app/         root component, routing, providers
@@ -72,7 +75,14 @@ openscore-ai/
         └── lib/         framework-free helpers
 ```
 
-Dependency direction (backend): `api -> services -> domain`; `services -> llm, exporters, storage, imaging`; `llm, exporters, storage, imaging -> domain`; `imaging` imports nothing from `llm`, `storage` or `api`; `evaluation -> services, llm, storage, domain`, and nothing imports `evaluation`. `domain` and `core` (settings) import nothing from the other layers. `backend/tests/unit/test_folder_imports.py` lists the exact imports of every folder and entry point and fails on a difference. (layered, lightweight; not full hexagonal)
+Structure rules of `backend/app`, checked by `backend/tests/architecture/` (rule 5's docstrings by ruff):
+
+1. **Declared dependencies, at every level.** [`dependency_rules.py`](../backend/tests/architecture/dependency_rules.py) lists, for every folder with subfolders, which siblings each child imports from. The check fails on any difference. A new dependency is a design decision: add it there and say why in the pull request.
+2. **No circles** between the children listed there.
+3. **Modules or subfolders, never both.** A folder holds code files or subfolders. The only exception is `app/` itself with its entry points. `migrations/` follows Alembic and is not checked.
+4. **At most 10 modules per folder** (without `__init__.py`, which holds only its docstring). A folder that grows past it is split by topic.
+5. **Every folder says what belongs in it**, in the first line of its `__init__.py` docstring; the [module index](wiki/modules.md) shows it.
+6. **Tests sit where the code sits:** a test file's folder matches a folder of `app/`.
 
 Architecture decisions that are hard to reverse get a short ADR in `docs/adr/`.
 
@@ -98,7 +108,7 @@ Architecture decisions that are hard to reverse get a short ADR in `docs/adr/`.
 - Routers are thin: parse input, call one service, map the result. No business logic in routes.
 - All routes under `/api/v1/...` (see [deployment](spec/deployment.md)). Explicit `response_model` on every route, except file downloads, which use an explicit `response_class`.
 - Errors: every error answer uses one JSON shape: `{"error": {"code": "...", "message": "..."}}` (handlers in `api/error_responses.py`).
-  - Domain code and services raise domain exceptions, which subclass `OpenScoreError` from `domain/errors.py` (it imports nothing, so every layer can use it); each subclass sets its code and HTTP status. Invariant violations in domain constructors stay plain `ValueError`s and answer 500 `internal_error`.
+  - Domain code and services raise domain exceptions, which subclass `OpenScoreError` from `domain/shared/errors.py` (it imports nothing, so every layer can use it); each subclass sets its code and HTTP status. Invariant violations in domain constructors stay plain `ValueError`s and answer 500 `internal_error`.
   - Request validation errors answer 422 `invalid_request`, with an optional `error.details` list of `{location, message}` items. Input values are never echoed.
   - Framework HTTP errors keep their status: unknown route 404 `not_found`, wrong method 405 `method_not_allowed`.
   - Unexpected exceptions answer 500 `internal_error` with a generic message. Only the exception type and request path are logged, never request bodies.
@@ -149,7 +159,7 @@ Architecture decisions that are hard to reverse get a short ADR in `docs/adr/`.
 
 ## 6. LLM-call conventions
 
-- All providers sit behind one interface (`llm/client.py`, `LlmClient.complete(request) -> LlmResponse`, see the [transcription module](spec/modules/transcription.md)). Services never import a vendor SDK directly.
+- All providers sit behind one interface (`llm/calls/client.py`, `LlmClient.complete(request) -> LlmResponse`, see the [transcription module](spec/modules/transcription.md)). Services never import a vendor SDK directly.
 - Each review stage is its own module with: input model, output model, prompt, and a run function named after the stage (e.g. `run_transcription_stage()`). Stages are composable and individually testable.
 - Prompts live in versioned files (`llm/prompts/<stage>/v1.md`), not inline strings. Changing a prompt = new version.
 - LLM output is always requested as structured JSON (tool/JSON schema mode where available) and validated with Pydantic. Invalid output is retried a bounded number of times, then surfaced as an error, never silently accepted.

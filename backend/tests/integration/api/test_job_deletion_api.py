@@ -7,17 +7,17 @@ from sqlalchemy.exc import OperationalError
 
 from app.api.jobs import JobListResponse, JobResponse
 from app.core.config import AppSettings
-from app.domain.errors import ErrorCode
 from app.domain.jobs.ai_usage import ModelTokenUsage
 from app.domain.jobs.content_hash import ContentHash
 from app.domain.jobs.job import DELETABLE_JOB_STATES, JobState
+from app.domain.shared.errors import ErrorCode
 from app.main import create_app
-from app.storage.ai_usage_repository import AiUsageRepository
-from app.storage.file_store import FileStore
-from app.storage.job_deletion import JobDeletionRepository, JobFiles
+from app.storage.engine.file_store import FileStore
+from app.storage.engine.job_deletion import JobDeletionRepository, JobFiles
+from app.storage.repositories.ai_usage_repository import AiUsageRepository
 from tests.integration.api.stored_jobs import StoredJobs, read_error_code
-from tests.sample_pdfs import pdf_with_ink_pages
-from tests.sample_scores import smallest_score
+from tests.support.sample_pdfs import pdf_with_ink_pages
+from tests.support.sample_scores import smallest_score
 
 JOBS_URL = "/api/v1/jobs"
 UNKNOWN_JOB_ID = "00000000-0000-4000-8000-000000000099"

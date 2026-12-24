@@ -12,19 +12,19 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import assert_never
 
-from app.domain.score.articulation import Articulation
-from app.domain.score.directions import (
+from app.domain.score.basics.element_id import ElementId
+from app.domain.score.basics.score_position import ScorePosition
+from app.domain.score.marks.articulation import Articulation
+from app.domain.score.marks.directions import (
     ClefChange,
     Direction,
     DynamicMark,
     RehearsalMark,
     WordsMark,
 )
-from app.domain.score.element_id import ElementId
-from app.domain.score.events import Chord, Event, Note, Rest
-from app.domain.score.score import Part
-from app.domain.score.score_position import ScorePosition
-from app.domain.score.spanners import SpannerKind
+from app.domain.score.marks.spanners import SpannerKind
+from app.domain.score.model.events import Chord, Event, Note, Rest
+from app.domain.score.model.score import Part
 from app.domain.score.views.timed_events import TimedEvent, timed_events
 
 

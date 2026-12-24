@@ -3,8 +3,8 @@ from collections.abc import Iterator
 import pytest
 
 from app.core.config import AppSettings
-from app.storage.database import create_database_engine, create_session_factory
-from app.storage.file_store import FileStore
+from app.storage.engine.database import create_database_engine, create_session_factory
+from app.storage.engine.file_store import FileStore
 from tests.integration.api.stored_jobs import StoredJobs
 
 

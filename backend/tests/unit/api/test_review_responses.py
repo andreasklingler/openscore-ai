@@ -9,18 +9,18 @@ from app.api.review import (
 )
 from app.domain.jobs.job import JobState
 from app.domain.jobs.score_versions import ScoreVersion
-from app.domain.review.edits import ReplaceEvent
-from app.domain.review.issue_id import issue_id_for_element, issue_id_for_score
-from app.domain.review.issues import IssueLevel, ReviewIssue, SuggestedFix
-from app.domain.review.page_issues import transcription_failed_issue
-from app.domain.score.element_id import element_id_from_text
-from app.domain.score.events import Note
-from app.domain.score.measure import Measure
-from app.domain.score.provenance import RestReading
-from app.domain.score.score import Score
-from app.domain.score.score_position import ScorePosition
-from app.services.review_service import ReviewState
-from tests.sample_scores import WHOLE, score_with_every_field, score_with_v2_fields
+from app.domain.review.corrections.page_issues import transcription_failed_issue
+from app.domain.review.model.edits import ReplaceEvent
+from app.domain.review.model.issue_id import issue_id_for_element, issue_id_for_score
+from app.domain.review.model.issues import IssueLevel, ReviewIssue, SuggestedFix
+from app.domain.score.basics.element_id import element_id_from_text
+from app.domain.score.basics.provenance import RestReading
+from app.domain.score.basics.score_position import ScorePosition
+from app.domain.score.model.events import Note
+from app.domain.score.model.measure import Measure
+from app.domain.score.model.score import Score
+from app.services.review.review_service import ReviewState
+from tests.support.sample_scores import WHOLE, score_with_every_field, score_with_v2_fields
 from tests.unit.domain.review.rule_checks.score_builders import full_measure, score_of
 
 UNSURE_NOTE_ID = element_id_from_text("P1-pg1-m1-v1-e1")

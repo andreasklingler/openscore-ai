@@ -14,8 +14,8 @@ flowchart TD
     service[Transcription service<br/>services/]
     store[Stored results<br/>storage]
     stage[Transcription stage<br/>llm/transcription/]
-    stagecall[Stage call: retries and budget<br/>llm/stage_call.py]
-    client[LLM client interface<br/>llm/client.py]
+    stagecall[Stage call: retries and budget<br/>llm/calls/stage_call.py]
+    client[LLM client interface<br/>llm/calls/client.py]
     openai[OpenAI provider<br/>llm/providers/]
     assembly[Page assembly<br/>domain/assembly/voice_assembly.py,<br/>part_assembly.py]
 
@@ -111,9 +111,9 @@ classDiagram
 - Input: `PageTranscriptionRequest` (job id and page number for the logs, page
   PNG, page layout or none, `TranscriptionSettings`, `SheetBudget`).
 - `run_transcription_stage(request, client) -> StoredTranscription`, in
-  `llm/transcription/stage.py`. The prompt is `transcription/v4`, or `v6` for
+  `llm/transcription/notes/stage.py`. The prompt is `transcription/v4`, or `v6` for
   [short answers](#short-answer-format).
-- The retry loop is `run_stage_call` in `llm/stage_call.py`, shared with the
+- The retry loop is `run_stage_call` in `llm/calls/stage_call.py`, shared with the
   sheet survey. Before each attempt it asks the `SheetBudget`; after each
   attempt, successful or not, it records the tokens used. Retries happen on
   `TransientLlmError` and invalid output, with exponential backoff (the base
@@ -135,7 +135,7 @@ classDiagram
   notes call (one per system when read by system), or its marks and lyrics
   calls together. The limit stops runaway costs, it is no exact cap.
 - `StoredTranscription`: output, schema version, `LlmCallProvenance` (in
-  `llm/call_provenance.py`, shared by all stages). Its tokens and
+  `llm/calls/call_provenance.py`, shared by all stages). Its tokens and
   `call_duration_seconds` (from sending the request to the answer, measured by
   the stage) are those of the successful attempt; failed attempts count in the
   budget. The duration is `None` only for answers stored before it was recorded.
@@ -182,8 +182,8 @@ flowchart LR
   fewer calls, not more.
 - A page that can't be read fails alone. An unexpected error cancels the pages
   still being read and fails the job; answers already received are stored.
-- Code: `services/parallel_page_reading.py`, called by
-  `services/sheet_transcription.py`.
+- Code: `services/reading/parallel_page_reading.py`, called by
+  `services/reading/sheet_transcription.py`.
 
 ## Output schema
 
@@ -192,7 +192,7 @@ What the AI returns for one page: compact JSON, validated by Pydantic
 The measures are grouped by staff. The schema version is a constant in our code,
 attached when storing, never asked from the AI. Versions 1 to 3 held one voice
 per staff. The staff and page fields are in
-`llm/transcription/staff_output_schema.py`:
+`llm/transcription/schemas/staff_output_schema.py`:
 
 | Page and staff field | Type and rule |
 |---|---|
@@ -202,7 +202,7 @@ per staff. The staff and page fields are in
 | `part_label` | the part name printed at the staff's start (`Sopran`, `S.`), null if none |
 | `measures` | the staff's measures left to right |
 
-The measures, notes and rests (`llm/transcription/output_schema.py`):
+The measures, notes and rests (`llm/transcription/schemas/output_schema.py`):
 
 | Field | Type and rule |
 |---|---|
@@ -288,7 +288,7 @@ the system asked for. The page is
 read whole when the layout has one system or the systems differ in staff count, and after the
 fact when an answer is not the system asked for. A call that fails does not stop the others.
 
-The answers are joined into one page (`llm/transcription/system_merge.py`). Each has its own
+The answers are joined into one page (`llm/transcription/conversion/system_merge.py`). Each has its own
 stored result. The marks and lyrics calls get the whole page and the joined notes, as before.
 A page makes one call per system, so more calls run at once than `parallel_pages`.
 
@@ -296,7 +296,7 @@ A page makes one call per system, so more calls run at once than `parallel_pages
 
 The app reads with this version since the v3 switch (WP72). Stored answers and the
 stored-result key (`multi_staff_cache_key`) use it.
-`VoicedPageOutput` (`llm/transcription/voiced_output_schema.py`,
+`VoicedPageOutput` (`llm/transcription/schemas/voiced_output_schema.py`,
 `VOICED_SCHEMA_VERSION = 4`) has the page and staff fields above. A
 measure holds `voices`, each with its events:
 
@@ -379,7 +379,7 @@ accuracy, so v5 is no longer used.
 
 ### Output schema version 7: marks, tuplets, repeats and jumps
 
-`MarkedPageOutput` (`llm/transcription/marked_output_schema.py`) is version 4
+`MarkedPageOutput` (`llm/transcription/schemas/marked_output_schema.py`) is version 4
 plus the marks, tuplets, repeat signs, bar lines and jump signs. No call asks for it as a whole; it is put together from the
 notes and the marks ([Reading marks](#reading-marks)).
 
@@ -481,7 +481,7 @@ model must fill exactly these:
 ```
 
 - The rules for using the hint are in the prompt file; the code only adds the
-  page's numbers (`llm/transcription/page_layout_hint.py`).
+  page's numbers (`llm/transcription/notes/page_layout_hint.py`).
 - The hint leaves out measure counts, so the check "measures read = bar lines
   found" stays meaningful.
 - Without a layout, or with one that has no system, there is no hint and the
@@ -489,7 +489,7 @@ model must fill exactly these:
 
 ### Two voices per staff
 
-`voiced_llm_request_for_page` (`llm/transcription/voiced_request.py`) builds the
+`voiced_llm_request_for_page` (`llm/transcription/notes/voiced_request.py`) builds the
 call with schema version 4. The prompt also asks:
 
 - for both voices of a staff, told apart by stem direction (up: voice 1, down:
@@ -522,7 +522,7 @@ signatures, but without voices, so staff numbers and part mapping stay as they
 are and only the notes are saved. A choice that was sent and turns out not
 to fit what was read is dropped: the pages are read again without it, because
 its skipped staves are parts of the score then. The rules are in `llm/prompts/transcription/choice-v1.md`, the staff
-lines in `llm/transcription/reading_choice_hint.py`. Title, composer and lyrics
+lines in `llm/transcription/notes/reading_choice_hint.py`. Title, composer and lyrics
 language are not sent; title and composer are applied to the score.
 
 Without a skipped staff nothing is added: the part names are applied to the
@@ -582,7 +582,7 @@ service reads it back with `VoicedPageOutput.model_validate_json`, so
   retry alike, from the layout stored with the page.
 - The call duration (column `call_duration_seconds`, migration 0009) is not
   part of the key; it is NULL for answers stored before it.
-- `llm/transcription/stored_results.py` builds the key from the settings and
+- `llm/transcription/notes/stored_results.py` builds the key from the settings and
   converts between `StoredTranscription` and `TranscriptionRecord`.
 
 ## Conversion and assembly
@@ -630,7 +630,7 @@ flowchart TD
     measures (WP48). Until then, the low-confidence check flags them;
   - sets `Provenance.system_number` on every measure and event.
 - The worker, the page retry and the evaluation runner build the score with
-  `score_from_read_pages` (`services/sheet_arrangement.py`), see
+  `score_from_read_pages` (`services/reading/sheet_arrangement.py`), see
   [assembly of voices into parts](#assembly-of-voices-into-parts-v3).
 - The service turns every `FailedPage` into a page-level `ReviewIssue` that
   points at the page number. Retrying the page re-runs assembly and replays
@@ -640,7 +640,7 @@ flowchart TD
 ### Conversion of read pages (v3)
 
 `multi_staff_page_from_voiced_output`
-(`llm/transcription/voiced_page_conversion.py`) converts one page on its own,
+(`llm/transcription/conversion/voiced_page_conversion.py`) converts one page on its own,
 without knowing the parts.
 
 - The k-th staff of a system gets the ids of part `Pk`, with its voice numbers
@@ -683,7 +683,7 @@ caller bug.
 the pages of the conversion above and the sheet's
 [part assignment](layout.md#parts-from-the-lines-v3). Pages are converted once
 all of them are read, because a staff's clef and label can come from another
-page (`services/sheet_arrangement.py`). The worker, the page
+page (`services/reading/sheet_arrangement.py`). The worker, the page
 retry and the evaluation runner reach it through `score_from_read_pages`.
 
 - This is the only place that gives ids their part. A voice's event ids name

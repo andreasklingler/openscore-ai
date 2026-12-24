@@ -4,7 +4,7 @@ from collections.abc import Sequence
 
 from pydantic import JsonValue
 
-from app.llm.transcription.voiced_output_schema import VoicedPageOutput
+from app.llm.transcription.schemas.voiced_output_schema import VoicedPageOutput
 from tests.unit.llm.transcription.sample_outputs import (
     JsonObject,
     sample_box,

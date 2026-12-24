@@ -8,22 +8,22 @@ from fastapi.testclient import TestClient
 
 from app.api.review import ReviewStateResponse, SuggestedActionKind
 from app.core.config import AppSettings
-from app.domain.errors import ErrorCode
 from app.domain.jobs.job import JobState
-from app.domain.review.pre_correction import pre_correct_bars
-from app.domain.score.measure import Measure
-from app.domain.score.provenance import BoundingBox
-from app.domain.score.score import Score
+from app.domain.review.corrections.pre_correction import pre_correct_bars
+from app.domain.score.basics.provenance import BoundingBox
+from app.domain.score.model.measure import Measure
+from app.domain.score.model.score import Score
+from app.domain.shared.errors import ErrorCode
 from app.domain.sheet.layout import BarLinePosition, PageLayout, StaffLayout, SystemLayout
 from app.main import create_app
-from app.storage.page_repository import PageKey, PageRepository
+from app.storage.repositories.page_repository import PageKey, PageRepository
 from tests.integration.api.stored_jobs import (
     FIRST_PAGE_PNG,
     SECOND_PAGE_PNG,
     StoredJobs,
     read_error_code,
 )
-from tests.sample_scores import score_with_a_short_middle_measure, smallest_score
+from tests.support.sample_scores import score_with_a_short_middle_measure, smallest_score
 from tests.unit.domain.review.rule_checks.score_builders import full_measure, score_of
 
 JOBS_URL = "/api/v1/jobs"

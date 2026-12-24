@@ -10,8 +10,8 @@ from dataclasses import dataclass
 import numpy as np
 from PIL import Image
 
-from app.imaging.note_heads import PixelBox
-from app.imaging.page_pixels import GrayPixels, InkMask
+from app.imaging.notes.note_heads import PixelBox
+from app.imaging.pixels.page_pixels import GrayPixels, InkMask
 
 PAPER = 255
 PEN = 20

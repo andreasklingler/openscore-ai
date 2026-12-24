@@ -32,17 +32,13 @@ from app.domain.part_sheets.gap_alignment import (
     align_with_gaps,
 )
 from app.domain.part_sheets.matching import main_part_of_sheet
-from app.domain.score.directions import RehearsalMark
-from app.domain.score.element_id import ElementId
-from app.domain.score.events import Chord, Event, Note, Rest, notes_of_event
-from app.domain.score.measure import FIRST_VOICE_NUMBER, Measure, Voice
-from app.domain.score.pitch import Pitch
-from app.domain.score.provenance import (
-    Provenance,
-    ProvenanceOrigin,
-    bounding_box_around,
-)
-from app.domain.score.score import Part, Score
+from app.domain.score.basics.element_id import ElementId
+from app.domain.score.basics.pitch import Pitch
+from app.domain.score.basics.provenance import Provenance, ProvenanceOrigin, bounding_box_around
+from app.domain.score.marks.directions import RehearsalMark
+from app.domain.score.model.events import Chord, Event, Note, Rest, notes_of_event
+from app.domain.score.model.measure import FIRST_VOICE_NUMBER, Measure, Voice
+from app.domain.score.model.score import Part, Score
 
 SURPLUS_BAR_COST = 0.9
 """The cost of a bar the longer side has before or after the other one, against 1 elsewhere.

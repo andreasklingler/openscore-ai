@@ -14,9 +14,9 @@ from itertools import groupby
 from app.domain.parts.part_assignment import StaffPosition
 from app.domain.parts.part_labels import ComparableLabel, LabelMatch, comparable_label, label_match
 from app.domain.parts.staff_readings import StaffReading
-from app.domain.score.signatures import Clef
-from app.domain.score.voice_type import VoiceType
-from app.domain.validation import require_not_empty, require_unique
+from app.domain.score.basics.signatures import Clef
+from app.domain.score.instruments.voice_type import VoiceType
+from app.domain.shared.validation import require_not_empty, require_unique
 
 _PLACED_SCORE = 1000
 """Outweighs everything else, so as many staves as possible get an existing line."""

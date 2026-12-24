@@ -11,19 +11,22 @@ from pydantic import JsonValue
 from app.api.jobs import JobListResponse, JobResponse
 from app.api.reading_choice import SurveyResponse
 from app.core.config import AppSettings
-from app.domain.errors import ErrorCode
 from app.domain.jobs.job import JobId, JobState
-from app.domain.score.instrument_transposition import InstrumentKey
-from app.domain.score.voice_type import VoiceType
+from app.domain.score.instruments.instrument_transposition import InstrumentKey
+from app.domain.score.instruments.voice_type import VoiceType
+from app.domain.shared.errors import ErrorCode
 from app.domain.sheet.layout import PageLayout
 from app.main import create_app
-from app.storage.job_repository import JobRepository
-from app.storage.page_repository import PageKey, PageRepository
-from app.storage.reading_choice_repository import ReadingChoiceRepository
-from app.storage.stored_survey_repository import StoredSurveyRepository, survey_key_text
+from app.storage.repositories.job_repository import JobRepository
+from app.storage.repositories.page_repository import PageKey, PageRepository
+from app.storage.repositories.reading_choice_repository import ReadingChoiceRepository
+from app.storage.repositories.stored_survey_repository import (
+    StoredSurveyRepository,
+    survey_key_text,
+)
 from tests.integration.api.stored_jobs import StoredJobs, read_error_code
-from tests.sample_pdfs import pdf_with_ink_pages
-from tests.sample_surveys import sample_survey_record
+from tests.support.sample_pdfs import pdf_with_ink_pages
+from tests.support.sample_surveys import sample_survey_record
 from tests.unit.llm.survey.sample_outputs import (
     sample_instrument_performer,
     sample_survey_output,

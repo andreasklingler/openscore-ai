@@ -8,16 +8,21 @@ measures out of the read pages, one `TranscribedPage` per part and page, and joi
 from dataclasses import dataclass, field
 
 from app.domain.jobs.job import PageFailureReason
-from app.domain.score.closing_bar_line import ClosingBarLine
-from app.domain.score.directions import Direction
-from app.domain.score.element_id import ElementId
-from app.domain.score.jumps import NO_JUMP_MARKS, JumpMarks
-from app.domain.score.measure import MeasureContentsToCheck, Voice, check_measure_contents
-from app.domain.score.provenance import FIRST_PAGE_NUMBER, FIRST_SYSTEM_NUMBER, Provenance
-from app.domain.score.repeats import NO_REPEAT_MARKS, RepeatMarks
-from app.domain.score.signatures import FIRST_STAFF_NUMBER, KeySignature, StaffClef, TimeSignature
-from app.domain.score.spanners import SpannerEndKind
-from app.domain.validation import (
+from app.domain.score.basics.element_id import ElementId
+from app.domain.score.basics.provenance import FIRST_PAGE_NUMBER, FIRST_SYSTEM_NUMBER, Provenance
+from app.domain.score.basics.signatures import (
+    FIRST_STAFF_NUMBER,
+    KeySignature,
+    StaffClef,
+    TimeSignature,
+)
+from app.domain.score.marks.closing_bar_line import ClosingBarLine
+from app.domain.score.marks.directions import Direction
+from app.domain.score.marks.jumps import NO_JUMP_MARKS, JumpMarks
+from app.domain.score.marks.repeats import NO_REPEAT_MARKS, RepeatMarks
+from app.domain.score.marks.spanners import SpannerEndKind
+from app.domain.score.model.measure import MeasureContentsToCheck, Voice, check_measure_contents
+from app.domain.shared.validation import (
     InvalidDomainValueError,
     require_at_least,
     require_counted_from_one,

@@ -2,8 +2,8 @@
 
 from dataclasses import replace
 
-from app.domain.score.events import Chord, Note
-from app.domain.score.pitch import Pitch, Step
+from app.domain.score.basics.pitch import Pitch, Step
+from app.domain.score.model.events import Chord, Note
 from tests.unit.domain.review.rule_checks.score_builders import quarter_note
 
 E4 = Pitch(step=Step.E, alteration=0, octave=4)

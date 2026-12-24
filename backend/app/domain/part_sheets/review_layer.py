@@ -22,15 +22,15 @@ from app.domain.part_sheets.words import (
     score_with_words_from_sheets,
     word_differences,
 )
-from app.domain.review.edits import InsertEvent, RemoveEvent, ReplaceEvent
-from app.domain.review.issue_id import IssueId, issue_id_for_element, parts_of_issue_id
-from app.domain.review.issues import IssueLevel, PartSheetPlace, ReviewIssue, SuggestedFix
-from app.domain.review.rule_checks.descriptions import describe_reading
-from app.domain.score.element_id import ElementId, element_id_from_text
-from app.domain.score.events import notes_and_rests_of_event
-from app.domain.score.measure import Measure
-from app.domain.score.score import Part, Score
-from app.domain.score.score_position import MEASURE_START, ScorePosition
+from app.domain.review.model.edits import InsertEvent, RemoveEvent, ReplaceEvent
+from app.domain.review.model.issue_id import IssueId, issue_id_for_element, parts_of_issue_id
+from app.domain.review.model.issues import IssueLevel, PartSheetPlace, ReviewIssue, SuggestedFix
+from app.domain.review.rule_checks.basics.descriptions import describe_reading
+from app.domain.score.basics.element_id import ElementId, element_id_from_text
+from app.domain.score.basics.score_position import MEASURE_START, ScorePosition
+from app.domain.score.model.events import notes_and_rests_of_event
+from app.domain.score.model.measure import Measure
+from app.domain.score.model.score import Part, Score
 from app.domain.score.views.timed_events import timed_events
 
 NOTE_CHECK_NAME = "part_sheet_note"

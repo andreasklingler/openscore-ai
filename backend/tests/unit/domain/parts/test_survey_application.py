@@ -4,7 +4,6 @@ from dataclasses import replace
 
 import pytest
 
-from app.domain.assembly.part_assembly import PartIdentity
 from app.domain.parts.part_assignment import (
     AssignedVoice,
     PartAssignment,
@@ -12,17 +11,17 @@ from app.domain.parts.part_assignment import (
     StaffPosition,
     SurveyNotice,
 )
+from app.domain.parts.part_identity import PartIdentity
 from app.domain.parts.sheet_description import (
     description_from_reading_choice,
     description_from_survey,
     part_assignment_with_description,
 )
-from app.domain.parts.staff_layout_choice import StaffLayoutChoice, StaffSharing
-from app.domain.score.element_id import ElementId
-from app.domain.score.instrument import Instrument
-from app.domain.score.instrument_transposition import InstrumentKey
-from app.domain.score.transposition import Transposition
-from app.domain.score.voice_type import VoiceType
+from app.domain.score.basics.element_id import ElementId
+from app.domain.score.basics.instrument import Instrument
+from app.domain.score.instruments.instrument_transposition import InstrumentKey
+from app.domain.score.instruments.transposition import Transposition
+from app.domain.score.instruments.voice_type import VoiceType
 from app.domain.sheet.pages import PageMetadata
 from app.domain.sheet.reading_choice import PerformerChoice, ReadingChoice, ReadingStaffChoice
 from app.domain.sheet.sheet_survey import (
@@ -32,7 +31,8 @@ from app.domain.sheet.sheet_survey import (
     SurveyPerformer,
     SurveyStaff,
 )
-from app.storage.stored_part_assignment import (
+from app.domain.sheet.staff_layout_choice import StaffLayoutChoice, StaffSharing
+from app.storage.formats.stored_part_assignment import (
     part_assignment_from_stored_json,
     stored_json_from_part_assignment,
 )

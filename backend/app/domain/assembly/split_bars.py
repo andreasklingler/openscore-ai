@@ -10,11 +10,11 @@ from dataclasses import dataclass, replace
 from fractions import Fraction
 from itertools import pairwise
 
-from app.domain.score.directions import Direction
-from app.domain.score.events import Chord, Event, Rest
-from app.domain.score.measure import Measure, Voice
-from app.domain.score.repeats import combined_repeat_marks
-from app.domain.score.score import Part, Score
+from app.domain.score.marks.directions import Direction
+from app.domain.score.marks.repeats import combined_repeat_marks
+from app.domain.score.model.events import Chord, Event, Rest
+from app.domain.score.model.measure import Measure, Voice
+from app.domain.score.model.score import Part, Score
 from app.domain.score.views.effective_signatures import EffectiveSignatures, effective_signatures
 
 

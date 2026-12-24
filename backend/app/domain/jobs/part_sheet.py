@@ -10,7 +10,6 @@ from datetime import datetime
 from enum import StrEnum
 from http import HTTPStatus
 
-from app.domain.errors import ErrorCode, OpenScoreError
 from app.domain.jobs.job import (
     MAXIMUM_JOB_RECOVERIES,
     MINIMUM_PAGE_COUNT,
@@ -18,9 +17,10 @@ from app.domain.jobs.job import (
     JobId,
     require_sha256_hex,
 )
-from app.domain.score.element_id import ElementId, require_valid_element_id
-from app.domain.score.provenance import FIRST_PART_SHEET_SOURCE_NUMBER
-from app.domain.validation import (
+from app.domain.score.basics.element_id import ElementId, require_valid_element_id
+from app.domain.score.basics.provenance import FIRST_PART_SHEET_SOURCE_NUMBER
+from app.domain.shared.errors import ErrorCode, OpenScoreError
+from app.domain.shared.validation import (
     InvalidDomainValueError,
     require_at_least,
     require_int_in_range,

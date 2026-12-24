@@ -61,7 +61,7 @@ flowchart TD
   - `note_head_check.py`: the layer. For each note with a clef in force
     (effective signatures, so `treble_octave_down` counts), it compares the
     measured position with `staff_position(pitch, clef)`.
-- `services/page_analysis_cache.py`: analyzed pages by image hash, in memory,
+- `services/review/page_analysis_cache.py`: analyzed pages by image hash, in memory,
   least recently used dropped after 64 pages; the ink is kept bit-packed. Only
   pages in the score are analyzed. A
   page image never changes for its hash, so entries never go stale. Loading
@@ -80,7 +80,7 @@ flowchart TD
   the pitch changes: after an accept or a keep, the decision hides it for good.
 - The suggested pitch takes letter and octave from the position and the clef,
   and the alteration from the key signature in force
-  (`pitch_at_staff_position` in `domain/score/staff_position.py`). Accidentals
+  (`pitch_at_staff_position` in `domain/score/instruments/staff_position.py`). Accidentals
   written in the measure are not measured (v1).
 - Skipped rather than guessed: notes without a clef in force, notes on a page
   whose image is missing or unreadable (logged as a warning), notes outside

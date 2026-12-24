@@ -6,9 +6,9 @@ See the v3 design decisions in docs/spec/roadmap/v3-work-packages.md. Pure domai
 from dataclasses import dataclass
 
 from app.domain.parts.part_assignment import StaffPosition
-from app.domain.score.signatures import Clef
+from app.domain.score.basics.signatures import Clef
+from app.domain.shared.validation import require_at_least, require_int_in_range
 from app.domain.sheet.layout import BraceGroup
-from app.domain.validation import require_at_least, require_int_in_range
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

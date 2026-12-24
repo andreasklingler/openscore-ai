@@ -2,15 +2,15 @@ from dataclasses import replace
 from fractions import Fraction
 
 from app.domain.assembly.split_bars import join_split_bars
-from app.domain.score.closing_bar_line import ClosingBarLine
-from app.domain.score.directions import DirectionPlace, Dynamic, DynamicMark
-from app.domain.score.duration import Duration, NoteValue
-from app.domain.score.element_id import ElementId
-from app.domain.score.events import Rest
-from app.domain.score.measure import Measure
-from app.domain.score.score import Score
-from app.domain.score.signatures import TimeSignature
-from tests.sample_part_scores import PartNotes, score_of_parts
+from app.domain.score.basics.duration import Duration, NoteValue
+from app.domain.score.basics.element_id import ElementId
+from app.domain.score.basics.signatures import TimeSignature
+from app.domain.score.marks.closing_bar_line import ClosingBarLine
+from app.domain.score.marks.directions import DirectionPlace, Dynamic, DynamicMark
+from app.domain.score.model.events import Rest
+from app.domain.score.model.measure import Measure
+from app.domain.score.model.score import Score
+from tests.support.sample_part_scores import PartNotes, score_of_parts
 
 
 def one_part(*measures: str) -> Score:

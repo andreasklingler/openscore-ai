@@ -1,14 +1,14 @@
 import pytest
 
-from app.domain.assembly.part_assembly import PartIdentity
 from app.domain.parts.part_assignment import (
     AssignedVoice,
     PartAssignment,
     StaffAssignment,
     StaffPosition,
 )
-from app.domain.score.element_id import ElementId
-from app.domain.validation import InvalidDomainValueError
+from app.domain.parts.part_identity import PartIdentity
+from app.domain.score.basics.element_id import ElementId
+from app.domain.shared.validation import InvalidDomainValueError
 
 
 def _assignment(*, position: StaffPosition, part_id: str) -> StaffAssignment:

@@ -3,8 +3,8 @@ from datetime import datetime
 
 import pytest
 
-from app.domain.validation import InvalidDomainValueError
-from tests.sample_transcriptions import sample_cache_key, sample_record
+from app.domain.shared.validation import InvalidDomainValueError
+from tests.support.sample_transcriptions import sample_cache_key, sample_record
 
 
 @pytest.mark.parametrize("field_name", ["provider", "model", "prompt_version"])

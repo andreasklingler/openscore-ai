@@ -1,7 +1,7 @@
 """Small questions about pitches that the harmony checks share."""
 
 from app.domain.review.harmony.chords import PITCH_CLASSES_PER_OCTAVE
-from app.domain.score.pitch import Pitch, Step, semitones_above_c0
+from app.domain.score.basics.pitch import Pitch, Step, semitones_above_c0
 
 _STEPS = tuple(Step)
 

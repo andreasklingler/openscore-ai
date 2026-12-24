@@ -1,9 +1,9 @@
 from dataclasses import replace
 
-from app.domain.score.element_id import element_id_from_text
-from app.domain.score.measure import Measure
-from app.domain.score.score import Part
-from app.domain.score.signatures import Clef, KeySignature, StaffClef, TimeSignature
+from app.domain.score.basics.element_id import element_id_from_text
+from app.domain.score.basics.signatures import Clef, KeySignature, StaffClef, TimeSignature
+from app.domain.score.model.measure import Measure
+from app.domain.score.model.score import Part
 from app.domain.score.views.effective_signatures import EffectiveSignatures, effective_signatures
 from tests.unit.domain.sample_elements import sample_measure
 

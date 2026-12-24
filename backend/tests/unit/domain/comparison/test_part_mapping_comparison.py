@@ -17,11 +17,11 @@ from app.domain.comparison.score_comparison import (
     ComparedVoiceInMeasure,
     ComparedVoiceLine,
 )
-from app.domain.score.element_id import element_id_from_text
-from app.domain.score.measure import Measure
-from app.domain.score.pitch import Pitch, Step
-from app.domain.score.score import Part, Score
-from app.domain.validation import InvalidDomainValueError
+from app.domain.score.basics.element_id import element_id_from_text
+from app.domain.score.basics.pitch import Pitch, Step
+from app.domain.score.model.measure import Measure
+from app.domain.score.model.score import Part, Score
+from app.domain.shared.validation import InvalidDomainValueError
 from tests.unit.domain.sample_elements import sample_measure
 
 QUARTER_LENGTH = Fraction(1, 4)

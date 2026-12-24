@@ -112,7 +112,7 @@ Added for [v2](../roadmap/v2-several-parts.md) (WP43) and the
 |---|---|---|
 | `Score.date_text` | `str \| None` | the date or year as written on the sheet ("Ostern 1891"), not parsed |
 | `Part.voice_type` | `VoiceType \| None`: soprano, alto, tenor, bass | who sings the part; `None` when unknown, for two voices sharing one part and for a voice that is none of the four (baritone) |
-| `Part.instrument` | `Instrument \| None` | what plays the part (list in `domain/score/instrument.py`, with `other`); `None` when unknown |
+| `Part.instrument` | `Instrument \| None` | what plays the part (list in `domain/score/basics/instrument.py`, with `other`); `None` when unknown |
 | `Part.voice_line_types` | `VoiceLineType`s (voice number, `VoiceType`), empty by default | who sings each voice line of a joint part such as S/A (v3, WP65); such a part has no `voice_type` and no `instrument` |
 | `Part.shares_staff_with` | `ElementId \| None` | the other part of a shared staff that was split in two (v3, WP71); `Score` rejects an id that names no other part |
 | `Provenance.system_number` | `int \| None`, from 1 | the system on the page, counted from the top; `None` in scores read before sheets were read by staff (before WP37) |
@@ -135,7 +135,7 @@ octaves either way, never (0, 0); other intervals are no instrument's, and
 MusicXML could not hold all of them.
 
 `Pitch` stays as written. `concert_pitch(pitch, transposition=)` in
-`domain/score/transposition.py` gives what sounds; a spelling beyond a double
+`domain/score/instruments/transposition.py` gives what sounds; a spelling beyond a double
 sharp or flat takes the next letter. Playback and checks that compare parts use
 it. Views, review edits and notation export work on written pitches.
 
@@ -167,17 +167,17 @@ Pydantic model `StoredScore`, with the named conversions
 keeper for WP06 (2026-12-20):
 
 - **Where it lives.** `StoredScore` and its nested models are in
-  `app/storage/stored_score.py`, both conversions in
-  `app/storage/stored_score_conversion.py` (storage imports domain, never the
+  `app/storage/formats/stored_score.py`, both conversions in
+  `app/storage/formats/stored_score_conversion.py` (storage imports domain, never the
   other way). WP20's `StoredScoreEdit` is in its own module beside it
-  (`app/storage/stored_score_edit.py`).
+  (`app/storage/formats/stored_score_edit.py`).
 - **Version types.** `ScoreVersion` (NewType of int), `FIRST_SCORE_VERSION`,
   `SavedScoreVersion` (job id, version, score, created time),
   `ScoreVersionNotFoundError` (404 `not_found`) and
   `ScoreVersionConflictError` (409 `score_version_conflict`) are in
   `app/domain/jobs/score_versions.py`.
 - **Repository.** `ScoreVersionRepository` in
-  `app/storage/score_version_repository.py`: `save_first_version`,
+  `app/storage/repositories/score_version_repository.py`: `save_first_version`,
   `save_next_version(job_id, score, based_on_version)`,
   `get_current_version`, `get_version`. A save is conditional on the current
   version and raises `ScoreVersionConflictError` if it is not

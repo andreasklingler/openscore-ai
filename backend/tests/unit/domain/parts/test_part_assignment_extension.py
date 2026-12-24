@@ -7,7 +7,7 @@ from app.domain.parts.part_assignment_extension import extended_part_assignment
 from app.domain.parts.staff_mapping import staff_mapping_from_readings
 from app.domain.parts.staff_readings import StaffReading
 from app.domain.parts.voice_assignment import part_assignment_from_mapping
-from app.domain.score.signatures import Clef
+from app.domain.score.basics.signatures import Clef
 
 
 def reading(*, page: int, staff: int, label: str | None = None) -> StaffReading:

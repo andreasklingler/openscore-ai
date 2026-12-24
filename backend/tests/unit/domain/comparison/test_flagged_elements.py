@@ -1,9 +1,9 @@
 from app.domain.comparison.flagged_elements import SourcedIssues, flagged_elements
 from app.domain.comparison.flags import FlagSource
-from app.domain.review.issue_id import issue_id_for_element, issue_id_for_score
-from app.domain.review.issues import IssueLevel, ReviewIssue
-from app.domain.score.element_id import element_id_from_text
-from app.domain.score.score import Part, Score
+from app.domain.review.model.issue_id import issue_id_for_element, issue_id_for_score
+from app.domain.review.model.issues import IssueLevel, ReviewIssue
+from app.domain.score.basics.element_id import element_id_from_text
+from app.domain.score.model.score import Part, Score
 from tests.unit.domain.sample_elements import sample_measure
 
 MEASURE_ID = element_id_from_text("P1-m1")

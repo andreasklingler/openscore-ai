@@ -5,12 +5,12 @@ from app.domain.review.ai_solving.second_round import (
     resolutions_after_second_round,
     second_round,
 )
-from app.domain.review.edits import RemoveTie, ReplaceEvent, ScoreEdit
-from app.domain.score.element_id import ElementId, element_id_from_text
-from app.domain.score.pitch import Pitch, Step
-from app.domain.score.provenance import NoteReading
-from app.domain.score.score import Score
-from tests.sample_part_scores import QUARTER, PartNotes, score_of_parts
+from app.domain.review.model.edits import RemoveTie, ReplaceEvent, ScoreEdit
+from app.domain.score.basics.element_id import ElementId, element_id_from_text
+from app.domain.score.basics.pitch import Pitch, Step
+from app.domain.score.basics.provenance import NoteReading
+from app.domain.score.model.score import Score
+from tests.support.sample_part_scores import QUARTER, PartNotes, score_of_parts
 from tests.unit.domain.review.ai_solving.builders import (
     ALTO_NOTE,
     SOPRANO_NOTE,

@@ -5,8 +5,10 @@ from collections.abc import Sequence
 from pydantic import JsonValue
 
 from app.domain.sheet.pages import MultiStaffPage
-from app.llm.transcription.voiced_output_schema import VoicedPageOutput
-from app.llm.transcription.voiced_page_conversion import multi_staff_page_from_voiced_output
+from app.llm.transcription.conversion.voiced_page_conversion import (
+    multi_staff_page_from_voiced_output,
+)
+from app.llm.transcription.schemas.voiced_output_schema import VoicedPageOutput
 
 type JsonObject = dict[str, JsonValue]
 

@@ -7,11 +7,11 @@ from fastapi.testclient import TestClient
 
 from app.core.config import AppSettings
 from app.domain.jobs.job import Job
-from app.domain.score.score import Score
+from app.domain.score.model.score import Score
 from app.main import create_app
-from app.services import musicxml_cache
+from app.services.common import musicxml_cache
 from tests.integration.api.stored_jobs import StoredJobs
-from tests.sample_scores import score_with_a_tie_into_a_rest
+from tests.support.sample_scores import score_with_a_tie_into_a_rest
 
 TIE_ISSUE_ID = "tie_target:P1-pg1-m1-v1-e1:tie"
 

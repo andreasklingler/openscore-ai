@@ -3,15 +3,15 @@ from uuid import UUID
 import pytest
 
 from app.domain.jobs.job import JobId
-from app.domain.validation import InvalidDomainValueError
-from app.llm.client import ImageMediaType, LlmResponse, ReasoningEffort
-from app.llm.errors import InvalidLlmOutputError
-from app.llm.prompt_files import load_prompt_instructions
-from app.llm.sheet_budget import InMemorySheetBudget
+from app.domain.shared.validation import InvalidDomainValueError
+from app.llm.calls.client import ImageMediaType, LlmResponse, ReasoningEffort
+from app.llm.calls.errors import InvalidLlmOutputError
+from app.llm.calls.prompt_files import load_prompt_instructions
+from app.llm.calls.sheet_budget import InMemorySheetBudget
 from app.llm.survey.output_schema import SURVEY_SCHEMA_NAME, sheet_survey_json_schema
 from app.llm.survey.stage import SURVEY_PROMPT_VERSION, PageSurveyRequest, run_survey_stage
-from tests.sample_surveys import sample_survey_settings, survey_response
-from tests.scripted_llm_client import SCRIPTED_USAGE, ScriptedLlmClient
+from tests.support.sample_surveys import sample_survey_settings, survey_response
+from tests.support.scripted_llm_client import SCRIPTED_USAGE, ScriptedLlmClient
 
 pytestmark = pytest.mark.anyio
 

@@ -19,7 +19,7 @@ from app.domain.comparison.score_comparison import (
 )
 from app.domain.parts.part_labels import singers_in_label
 from app.domain.parts.voice_assignment import SINGERS_ON_A_SHARED_STAFF
-from app.domain.score.measure import FIRST_VOICE_NUMBER
+from app.domain.score.model.measure import FIRST_VOICE_NUMBER
 
 SINGER_VOICE_NUMBERS = (FIRST_VOICE_NUMBER, FIRST_VOICE_NUMBER + 1)
 """The voice numbers of the upper and the lower singer on a shared staff."""

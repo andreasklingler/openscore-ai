@@ -4,13 +4,13 @@ from collections import defaultdict
 from dataclasses import dataclass
 
 from app.domain.review.ai_solving.resolutions import Doubt, DoubtfulBar
-from app.domain.review.edits import RemoveTie, ReplaceEvent
 from app.domain.review.harmony.findings import HarmonyFinding, HarmonyFindingKind
-from app.domain.review.issues import IssueLevel, ReviewIssue, SuggestedFix
-from app.domain.score.element_id import ElementId
-from app.domain.score.events import Note, notes_and_rests_of_event
-from app.domain.score.pitch import ALLOWED_OCTAVES, Pitch, Step
-from app.domain.score.score import Score
+from app.domain.review.model.edits import RemoveTie, ReplaceEvent
+from app.domain.review.model.issues import IssueLevel, ReviewIssue, SuggestedFix
+from app.domain.score.basics.element_id import ElementId
+from app.domain.score.basics.pitch import ALLOWED_OCTAVES, Pitch, Step
+from app.domain.score.model.events import Note, notes_and_rests_of_event
+from app.domain.score.model.score import Score
 from app.domain.score.views.effective_signatures import effective_signatures
 
 _STEPS = tuple(Step)

@@ -43,8 +43,8 @@ DEFAULT_TRANSCRIPTION_MODEL = "gpt-6.2-sol"
 # that accepts it, set 0 so extraction is repeatable (docs/conventions.md, LLM calls).
 DEFAULT_TRANSCRIPTION_TEMPERATURE: float | None = None
 HIGHEST_TEMPERATURE = 2.0
-# The reasoning efforts the reader may be given. `app.llm.client.ReasoningEffort` holds the same
-# names; core cannot import llm, so the setting spells them out here.
+# The reasoning efforts the reader may be given. `app.llm.calls.client.ReasoningEffort` holds
+# the same names; core cannot import llm, so the setting spells them out here.
 type ReasoningEffortName = Literal["none", "minimal", "low", "medium", "high"]
 # A dense page is a few hundred events at about 60 tokens each, plus the reasoning tokens a
 # reasoning model counts as output. An orchestra page with 14 staves needed about 41,000.

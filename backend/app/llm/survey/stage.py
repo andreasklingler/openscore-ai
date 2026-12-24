@@ -1,19 +1,20 @@
 """The survey stage: ask a small model what is on one page, before any music is read.
 
 See docs/spec/modules/survey.md. The stage builds the request from the versioned prompt and
-validates the output; `app.llm.stage_call` owns the retries and the budget checks. Looking up and
+validates the output; `app.llm.calls.stage_call` owns the retries and the budget checks.
+Looking up and
 storing answers is the sheet survey service's job.
 """
 
 from dataclasses import dataclass, field
 
 from app.domain.jobs.job import JobId
-from app.domain.score.provenance import FIRST_PAGE_NUMBER
-from app.domain.validation import require_at_least
-from app.llm.client import ImageMediaType, LlmClient, LlmImage, LlmRequest, PromptVersion
-from app.llm.prompt_files import load_prompt_instructions
-from app.llm.sheet_budget import SheetBudget
-from app.llm.stage_call import (
+from app.domain.score.basics.provenance import FIRST_PAGE_NUMBER
+from app.domain.shared.validation import require_at_least
+from app.llm.calls.client import ImageMediaType, LlmClient, LlmImage, LlmRequest, PromptVersion
+from app.llm.calls.prompt_files import load_prompt_instructions
+from app.llm.calls.sheet_budget import SheetBudget
+from app.llm.calls.stage_call import (
     StageAnswer,
     StageCall,
     StageCallLogContext,
