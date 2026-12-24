@@ -1,15 +1,15 @@
 from fractions import Fraction
 
-from app.domain.comparison.mark_comparison import ComparedMark, MarkCategory
-from app.domain.comparison.score_comparison import (
+from app.domain.comparison.compared_score import (
     ComparedEvent,
     ComparedEventKind,
     ComparedPart,
     ComparedScore,
     ComparedVoiceInMeasure,
     ComparedVoiceLine,
-    compare_scores,
 )
+from app.domain.comparison.mark_comparison import ComparedMark, MarkCategory
+from app.domain.comparison.score_comparison import compare_scores
 from app.domain.comparison.singer_lines import compared_score_per_singer, compared_scores_per_singer
 from app.domain.score.basics.pitch import Pitch, Step
 from app.domain.score.basics.score_position import ScorePosition

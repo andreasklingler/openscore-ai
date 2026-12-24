@@ -4,17 +4,16 @@ from datetime import UTC, datetime
 import pytest
 
 from app.core.config import ModelPrice
+from app.domain.comparison.event_counts import EventCounts, PartComparison, ScoreComparison
 from app.domain.comparison.mark_comparison import MarkCategory, MarkCounts
 from app.domain.comparison.part_mapping_comparison import ComparedSystem, PartMappingComparison
-from app.domain.comparison.score_comparison import EventCounts, PartComparison, ScoreComparison
 from app.domain.jobs.job import JobFailureReason
 from app.evaluation.reports.evaluation_report import (
-    EvaluationRunInfo,
-    MarkReport,
     evaluation_report_from_outcomes,
     report_file_name,
-    report_table_text,
 )
+from app.evaluation.reports.report_models import EvaluationRunInfo, MarkReport
+from app.evaluation.reports.report_table import report_table_text
 from app.evaluation.runs.sheet_evaluation import ComparedSheet, FailedSheet, SkippedSheet
 from app.llm.calls.client import LlmProvider, ReasoningEffort
 from app.services.reading.sheet_transcription import PageReadingCost

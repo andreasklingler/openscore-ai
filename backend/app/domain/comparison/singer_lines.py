@@ -9,14 +9,14 @@ staff into one compared part per singer makes both spellings equal
 from collections import Counter
 from dataclasses import dataclass, replace
 
-from app.domain.comparison.mark_comparison import ComparedMark
-from app.domain.comparison.score_comparison import (
+from app.domain.comparison.compared_score import (
     ComparedEventKind,
     ComparedPart,
     ComparedScore,
     ComparedVoiceInMeasure,
     ComparedVoiceLine,
 )
+from app.domain.comparison.mark_comparison import ComparedMark
 from app.domain.parts.part_labels import singers_in_label
 from app.domain.parts.voice_assignment import SINGERS_ON_A_SHARED_STAFF
 from app.domain.score.model.measure import FIRST_VOICE_NUMBER

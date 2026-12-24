@@ -14,7 +14,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from itertools import groupby, permutations
 
-from app.domain.comparison.score_comparison import ComparedEvent, ComparedScore
+from app.domain.comparison.compared_score import ComparedEvent, ComparedScore
 from app.domain.comparison.sequence_alignment import SequencePair, edit_distance_of_sequences
 from app.domain.score.basics.provenance import FIRST_PAGE_NUMBER
 from app.domain.score.basics.score_position import FIRST_MEASURE_INDEX

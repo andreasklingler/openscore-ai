@@ -2,11 +2,8 @@ from dataclasses import replace
 
 import pytest
 
-from app.domain.review.handling.apply_fix import (
-    StaleEditError,
-    apply_score_edit,
-    apply_suggested_fix,
-)
+from app.domain.review.handling.apply_fix import apply_score_edit, apply_suggested_fix
+from app.domain.review.handling.score_replacement import StaleEditError
 from app.domain.review.model.edits import (
     RemoveTie,
     ReplaceEvent,

@@ -25,26 +25,30 @@ from app.domain.review.model.edits import (
 )
 from app.domain.score.basics.element_id import element_id_from_text
 from app.domain.score.basics.signatures import Clef
+from app.storage.formats.stored_elements import (
+    StoredDuration,
+    StoredEventReading,
+    StoredLyric,
+    StoredModel,
+)
 from app.storage.formats.stored_score import (
     CURRENT_SCORE_FORMAT_VERSION,
     READABLE_SCORE_FORMAT_VERSIONS,
     ReadableScoreFormatVersion,
-    StoredDuration,
-    StoredEventReading,
     StoredKeySignature,
-    StoredLyric,
-    StoredModel,
     UnsupportedScoreFormatError,
 )
 from app.storage.formats.stored_score_conversion import (
-    duration_from_stored_duration,
-    event_reading_from_stored_event_reading,
-    key_signature_from_stored_key_signature,
-    lyrics_from_stored_lyrics,
     stored_duration_from_duration,
     stored_event_reading_from_event_reading,
     stored_key_signature_from_key_signature,
     stored_lyrics_from_lyrics,
+)
+from app.storage.formats.stored_score_loading import (
+    duration_from_stored_duration,
+    event_reading_from_stored_event_reading,
+    key_signature_from_stored_key_signature,
+    lyrics_from_stored_lyrics,
 )
 
 

@@ -26,7 +26,7 @@ from music21 import stream as music21_stream
 from music21.base import Music21Object
 from music21.exceptions21 import Music21Exception
 
-from app.domain.comparison.score_comparison import (
+from app.domain.comparison.compared_score import (
     ComparedEvent,
     ComparedEventKind,
     ComparedPart,

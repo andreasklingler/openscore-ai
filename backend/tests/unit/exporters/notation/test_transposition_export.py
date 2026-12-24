@@ -15,10 +15,8 @@ from app.exporters.notation.music21_export import midi_from_score, musicxml_from
 from app.exporters.sound.midi_settings import MidiSettings
 from app.exporters.sound.sounding_notes import sounding_voice_lines
 from app.storage.formats.stored_score import stored_score_from_json
-from app.storage.formats.stored_score_conversion import (
-    score_from_stored_score,
-    stored_score_from_score,
-)
+from app.storage.formats.stored_score_conversion import stored_score_from_score
+from app.storage.formats.stored_score_loading import score_from_stored_score
 from tests.support.sample_scores import score_with_voice_and_instrument
 from tests.unit.exporters.music21_reader import read_back_midi
 

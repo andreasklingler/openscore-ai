@@ -14,21 +14,23 @@ from app.domain.score.marks.repeats import RepeatMarks
 from app.domain.score.model.events import Rest
 from app.domain.score.model.measure import Voice
 from app.domain.shared.validation import InvalidDomainValueError
+from app.storage.formats.stored_elements import StoredChord
 from app.storage.formats.stored_score import (
     CURRENT_SCORE_FORMAT_VERSION,
     READABLE_SCORE_FORMAT_VERSIONS,
     ReadableScoreFormatVersion,
-    StoredChord,
     UnsupportedScoreFormatError,
     stored_score_from_json,
 )
 from app.storage.formats.stored_score_conversion import (
-    chord_from_stored_chord,
-    duration_from_stored_duration,
-    score_from_stored_score,
     stored_chord_from_chord,
     stored_duration_from_duration,
     stored_score_from_score,
+)
+from app.storage.formats.stored_score_loading import (
+    chord_from_stored_chord,
+    duration_from_stored_duration,
+    score_from_stored_score,
 )
 from tests.support.sample_scores import (
     score_with_every_field,

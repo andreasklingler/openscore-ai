@@ -32,18 +32,20 @@ from app.core.config import HIGHEST_TEMPERATURE, AppSettings, ReasoningEffortNam
 from app.core.logging_setup import configure_logging
 from app.evaluation.answers.evaluation_set import RESULTS_FOLDER_NAME, find_evaluation_sheets
 from app.evaluation.reports.evaluation_report import (
-    EvaluationReport,
-    EvaluationRunInfo,
-    EvaluationTotals,
     evaluation_report_from_outcomes,
     report_file_name,
-    report_table_text,
 )
 from app.evaluation.reports.repeated_reads import (
     FIRST_READ_NUMBER,
     read_database_url,
     reads_summary_text,
 )
+from app.evaluation.reports.report_models import (
+    EvaluationReport,
+    EvaluationRunInfo,
+    EvaluationTotals,
+)
+from app.evaluation.reports.report_table import report_table_text
 from app.evaluation.runs.sheet_evaluation import SheetEvaluator, SheetOutcome, SkippedSheet
 from app.evaluation.runs.survey_evaluation import SurveyEvaluator
 from app.llm.calls.client import LlmClient, PromptVersion, ReasoningEffort

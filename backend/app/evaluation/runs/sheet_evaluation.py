@@ -18,6 +18,8 @@ from dataclasses import dataclass
 from typing import assert_never
 
 from app.core.config import AppSettings
+from app.domain.comparison.compared_score import ComparedScore, compared_score_from_score
+from app.domain.comparison.event_counts import ScoreComparison
 from app.domain.comparison.flagged_elements import SourcedIssues, flagged_elements
 from app.domain.comparison.flags import FlagSource
 from app.domain.comparison.part_mapping_comparison import (
@@ -25,12 +27,7 @@ from app.domain.comparison.part_mapping_comparison import (
     compare_part_mapping,
     compared_systems_from_score,
 )
-from app.domain.comparison.score_comparison import (
-    ComparedScore,
-    ScoreComparison,
-    compare_scores,
-    compared_score_from_score,
-)
+from app.domain.comparison.score_comparison import compare_scores
 from app.domain.comparison.singer_lines import compared_score_per_singer, compared_scores_per_singer
 from app.domain.jobs.job import JobFailureReason, JobId
 from app.domain.jobs.uploads import PdfUnreadableError

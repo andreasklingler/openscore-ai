@@ -10,6 +10,12 @@ from dataclasses import replace
 from itertools import chain
 from typing import assert_never
 
+from app.domain.review.handling.score_replacement import (
+    StaleEditError,
+    score_with_element_replaced,
+    score_with_measure_replaced,
+    score_without_event,
+)
 from app.domain.review.model.edits import (
     AppendRest,
     InsertEvent,
@@ -28,20 +34,12 @@ from app.domain.score.basics.element_id import ElementId
 from app.domain.score.basics.provenance import EventReading, NoteReading, Provenance, RestReading
 from app.domain.score.basics.signatures import StaffClef
 from app.domain.score.marks.articulation import Articulation
-from app.domain.score.model.events import Chord, Event, Note, Rest, notes_and_rests_of_event
+from app.domain.score.model.events import Event, Note, Rest, notes_and_rests_of_event
 from app.domain.score.model.measure import Measure, Voice
-from app.domain.score.model.score import Part, Score, part_with_measures
+from app.domain.score.model.score import Score
 
 CONFIRMED_CONFIDENCE = 1.0
 """The confidence of an event the user confirmed by accepting a fix."""
-
-
-class StaleEditError(Exception):
-    """An edit no longer fits the score: its target is gone or is a different kind of element.
-
-    Happens when an accepted edit is applied again after a page was read again. The review
-    service maps it to its own version conflict error; the domain does not know about HTTP.
-    """
 
 
 def apply_suggested_fix(*, score: Score, fix: SuggestedFix) -> Score:
@@ -82,38 +80,38 @@ def apply_score_edit(*, score: Score, edit: ScoreEdit) -> Score:
         case ReplaceEvent():
             old_element = _find_note_or_rest(score=score, element_id=edit.element_id)
             new_element = _element_from_reading(old_element=old_element, reading=edit.replacement)
-            return _score_with_element_replaced(score=score, new_element=new_element)
+            return score_with_element_replaced(score=score, new_element=new_element)
         case SetLyrics():
             old_element = _find_note_or_rest(score=score, element_id=edit.element_id)
             new_element = _element_with_lyrics(element=old_element, edit=edit)
-            return _score_with_element_replaced(score=score, new_element=new_element)
+            return score_with_element_replaced(score=score, new_element=new_element)
         case RemoveTie():
             old_element = _find_note_or_rest(score=score, element_id=edit.element_id)
             new_element = _element_without_tie(old_element)
-            return _score_with_element_replaced(score=score, new_element=new_element)
+            return score_with_element_replaced(score=score, new_element=new_element)
         case SetPrintedKeySignature():
             old_measure = _find_measure(score=score, element_id=edit.element_id)
             new_measure = replace(old_measure, printed_key_signature=edit.key_signature)
-            return _score_with_measure_replaced(score=score, new_measure=new_measure)
+            return score_with_measure_replaced(score=score, new_measure=new_measure)
         case SetPrintedClef():
             old_measure = _find_measure(score=score, element_id=edit.element_id)
             new_measure = _measure_with_printed_clef_set(measure=old_measure, edit=edit)
-            return _score_with_measure_replaced(score=score, new_measure=new_measure)
+            return score_with_measure_replaced(score=score, new_measure=new_measure)
         case AppendRest():
             old_measure = _find_measure(score=score, element_id=edit.element_id)
             new_measure = _measure_with_rest_appended(score=score, measure=old_measure, edit=edit)
-            return _score_with_measure_replaced(score=score, new_measure=new_measure)
+            return score_with_measure_replaced(score=score, new_measure=new_measure)
         case RemoveEvent():
             _find_note_or_rest(score=score, element_id=edit.element_id)
-            return _score_without_event(score=score, element_id=edit.element_id)
+            return score_without_event(score=score, element_id=edit.element_id)
         case InsertEvent():
             old_measure = _find_measure(score=score, element_id=edit.element_id)
             new_measure = _measure_with_event_inserted(score=score, measure=old_measure, edit=edit)
-            return _score_with_measure_replaced(score=score, new_measure=new_measure)
+            return score_with_measure_replaced(score=score, new_measure=new_measure)
         case RestoreReadEvents():
             old_measure = _find_measure(score=score, element_id=edit.element_id)
             new_measure = _measure_with_read_events(measure=old_measure, edit=edit)
-            return _score_with_measure_replaced(score=score, new_measure=new_measure)
+            return score_with_measure_replaced(score=score, new_measure=new_measure)
         case _:
             assert_never(edit)
 
@@ -369,172 +367,6 @@ def _measure_with_read_events(*, measure: Measure, edit: RestoreReadEvents) -> M
     return replace(measure, voices=tuple(new_voices))
 
 
-def _score_without_event(*, score: Score, element_id: ElementId) -> Score:
-    new_parts = tuple(_part_without_event(part=part, element_id=element_id) for part in score.parts)
-    return replace(score, parts=new_parts)
-
-
-def _part_without_event(*, part: Part, element_id: ElementId) -> Part:
-    new_measures = tuple(
-        _measure_without_event(measure=measure, element_id=element_id) for measure in part.measures
-    )
-    return _part_with_new_measures(part=part, measures=new_measures)
-
-
-def _measure_without_event(*, measure: Measure, element_id: ElementId) -> Measure:
-    new_voices = tuple(
-        _voice_without_event(voice=voice, element_id=element_id) for voice in measure.voices
-    )
-    return _measure_with_voices(measure=measure, voices=new_voices)
-
-
-def _voice_without_event(*, voice: Voice, element_id: ElementId) -> Voice:
-    remaining_events = tuple(
-        event
-        for event in voice.events
-        if element_id not in [element.element_id for element in notes_and_rests_of_event(event)]
-    )
-    if len(remaining_events) == len(voice.events):
-        return voice
-    return replace(voice, events=remaining_events)
-
-
 # Step 3: rebuild the score with the changed element. Ids are unique, so at most one matches.
 # Parts, measures and voices without a change are reused: rebuilding them all makes each edit
 # of a long score slow.
-
-
-def _score_with_element_replaced(*, score: Score, new_element: Note | Rest) -> Score:
-    new_parts = tuple(
-        _part_with_element_replaced(part=part, new_element=new_element) for part in score.parts
-    )
-    return replace(score, parts=new_parts)
-
-
-def _part_with_element_replaced(*, part: Part, new_element: Note | Rest) -> Part:
-    new_measures = tuple(
-        _measure_with_element_replaced(measure=measure, new_element=new_element)
-        for measure in part.measures
-    )
-    return _part_with_new_measures(part=part, measures=new_measures)
-
-
-def _measure_with_element_replaced(*, measure: Measure, new_element: Note | Rest) -> Measure:
-    new_voices = tuple(
-        _voice_with_element_replaced(voice=voice, new_element=new_element)
-        for voice in measure.voices
-    )
-    return _measure_with_voices(measure=measure, voices=new_voices)
-
-
-def _voice_with_element_replaced(*, voice: Voice, new_element: Note | Rest) -> Voice:
-    new_events = tuple(
-        _event_with_element_replaced(event=event, new_element=new_element) for event in voice.events
-    )
-    if all(new is old for new, old in zip(new_events, voice.events, strict=True)):
-        return voice
-    new_events_as_read = None
-    if voice.events_as_read is not None:
-        # The change holds also after the automatic correction of the bar is undone.
-        new_events_as_read = _events_as_read_with_change(voice=voice, new_element=new_element)
-    return replace(voice, events=new_events, events_as_read=new_events_as_read)
-
-
-def _events_as_read_with_change(*, voice: Voice, new_element: Note | Rest) -> tuple[Event, ...]:
-    """What was read, with the same change: only what differs from the current element.
-
-    The current element may hold a corrected duration, which restoring must not bring back.
-    """
-    events_as_read = voice.events_as_read or ()
-    current_elements = {
-        element.element_id: element
-        for event in voice.events
-        for element in notes_and_rests_of_event(event)
-    }
-    current = current_elements.get(new_element.element_id)
-    new_events: list[Event] = []
-    for event in events_as_read:
-        for read in notes_and_rests_of_event(event):
-            if read.element_id == new_element.element_id and current is not None:
-                changed_element = _only_the_change(read=read, current=current, new=new_element)
-                event = _event_with_element_replaced(event=event, new_element=changed_element)
-        new_events.append(event)
-    return tuple(new_events)
-
-
-def _only_the_change(*, read: Note | Rest, current: Note | Rest, new: Note | Rest) -> Note | Rest:
-    """The new element, with the duration and tie as read where the change leaves them alone."""
-    changed = new
-    if new.duration == current.duration:
-        changed = replace(changed, duration=read.duration)
-    if (
-        isinstance(changed, Note)
-        and isinstance(current, Note)
-        and isinstance(read, Note)
-        and changed.tied_to_next == current.tied_to_next
-    ):
-        changed = replace(changed, tied_to_next=read.tied_to_next)
-    return changed
-
-
-def _event_with_element_replaced(*, event: Event, new_element: Note | Rest) -> Event:
-    element_ids = [element.element_id for element in notes_and_rests_of_event(event)]
-    if new_element.element_id not in element_ids:
-        return event
-    match event:
-        case Note() | Rest():
-            return new_element
-        case Chord():
-            return _chord_with_element_replaced(chord=event, new_element=new_element)
-        case _:
-            assert_never(event)
-
-
-def _chord_with_element_replaced(*, chord: Chord, new_element: Note | Rest) -> Chord:
-    """A chord has one duration, so the new note gives its duration to the other notes.
-
-    A rest is rejected: replacing the whole chord would delete notes the fix does not name.
-    """
-    match new_element:
-        case Rest():
-            message = f"a rest cannot replace {new_element.element_id!r}, one note of a chord"
-            raise StaleEditError(message)
-        case Note():
-            notes = tuple(
-                new_element
-                if note.element_id == new_element.element_id
-                else replace(note, duration=new_element.duration)
-                for note in chord.notes
-            )
-            return Chord(notes=notes)
-        case _:
-            assert_never(new_element)
-
-
-def _score_with_measure_replaced(*, score: Score, new_measure: Measure) -> Score:
-    new_parts = tuple(
-        _part_with_measure_replaced(part=part, new_measure=new_measure) for part in score.parts
-    )
-    return replace(score, parts=new_parts)
-
-
-def _part_with_measure_replaced(*, part: Part, new_measure: Measure) -> Part:
-    new_measures = tuple(
-        new_measure if measure.element_id == new_measure.element_id else measure
-        for measure in part.measures
-    )
-    return _part_with_new_measures(part=part, measures=new_measures)
-
-
-def _part_with_new_measures(*, part: Part, measures: tuple[Measure, ...]) -> Part:
-    """The part with these measures, or the part itself if each of them is the old one."""
-    if all(new is old for new, old in zip(measures, part.measures, strict=True)):
-        return part
-    return part_with_measures(part=part, measures=measures)
-
-
-def _measure_with_voices(*, measure: Measure, voices: tuple[Voice, ...]) -> Measure:
-    """The measure with these voices, or the measure itself if each of them is the old one."""
-    if all(new is old for new, old in zip(voices, measure.voices, strict=True)):
-        return measure
-    return replace(measure, voices=voices)

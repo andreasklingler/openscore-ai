@@ -7,8 +7,8 @@ from xml.etree import ElementTree
 
 from music21.midi import MidiFile
 
+from app.domain.comparison.compared_score import compared_score_from_score
 from app.domain.comparison.mark_comparison import MarkCategory, count_marks
-from app.domain.comparison.score_comparison import compared_score_from_score
 from app.domain.score.basics.element_id import element_id_from_text
 from app.domain.score.basics.pitch import Pitch, Step
 from app.domain.score.basics.signatures import Clef

@@ -19,10 +19,10 @@ from app.domain.review.rule_checks.basics.descriptions import (
     describe_time_signature,
 )
 from app.domain.review.rule_checks.rhythm.duration_fixes import (
-    VoiceToFix,
     fixes_from_alternative_readings,
     ranked_fixes,
 )
+from app.domain.review.rule_checks.rhythm.fix_candidates import VoiceToFix
 from app.domain.review.rule_checks.rhythm.fix_exemptions import (
     ScoreLengths,
     VoiceLength,

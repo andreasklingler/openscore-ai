@@ -18,11 +18,10 @@ from app.domain.parts.part_identity import PartIdentity
 from app.domain.score.basics.element_id import element_id_from_text
 from app.domain.score.basics.instrument import Instrument
 from app.domain.score.instruments.voice_type import VoiceLineType, VoiceType
-from app.storage.formats.stored_score import StoredModel, StoredTransposition, StoredVoiceLineType
-from app.storage.formats.stored_score_conversion import (
-    stored_transposition_from_transposition,
-    transposition_from_stored_transposition,
-)
+from app.storage.formats.stored_elements import StoredModel
+from app.storage.formats.stored_score import StoredTransposition, StoredVoiceLineType
+from app.storage.formats.stored_score_conversion import stored_transposition_from_transposition
+from app.storage.formats.stored_score_loading import transposition_from_stored_transposition
 
 CURRENT_PART_ASSIGNMENT_FORMAT_VERSION: Final = 1
 

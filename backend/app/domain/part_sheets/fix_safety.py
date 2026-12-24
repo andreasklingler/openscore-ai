@@ -9,7 +9,8 @@ from dataclasses import replace
 from fractions import Fraction
 from typing import assert_never
 
-from app.domain.review.handling.apply_fix import StaleEditError, apply_suggested_fix
+from app.domain.review.handling.apply_fix import apply_suggested_fix
+from app.domain.review.handling.score_replacement import StaleEditError
 from app.domain.review.model.issues import SuggestedFix
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.basics.score_position import FIRST_MEASURE_INDEX

@@ -18,7 +18,8 @@ from app.evaluation.command.run_evaluation import (
     settings_with_overrides,
     setup_overrides_from_arguments,
 )
-from app.evaluation.reports.evaluation_report import EvaluationReport, report_table_text
+from app.evaluation.reports.report_models import EvaluationReport
+from app.evaluation.reports.report_table import report_table_text
 from app.llm.calls.client import LlmClient, LlmResponse, ReasoningEffort
 from app.llm.calls.errors import LlmRefusalError
 from app.storage.engine.database import create_database_engine, create_session_factory

@@ -3,19 +3,19 @@ from fractions import Fraction
 
 import pytest
 
-from app.domain.comparison.part_mapping_comparison import (
-    ComparedSystem,
-    PartMappingComparison,
-    compare_part_mapping,
-    compared_systems_from_score,
-)
-from app.domain.comparison.score_comparison import (
+from app.domain.comparison.compared_score import (
     ComparedEvent,
     ComparedEventKind,
     ComparedPart,
     ComparedScore,
     ComparedVoiceInMeasure,
     ComparedVoiceLine,
+)
+from app.domain.comparison.part_mapping_comparison import (
+    ComparedSystem,
+    PartMappingComparison,
+    compare_part_mapping,
+    compared_systems_from_score,
 )
 from app.domain.score.basics.element_id import element_id_from_text
 from app.domain.score.basics.pitch import Pitch, Step

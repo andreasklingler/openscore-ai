@@ -4,7 +4,8 @@ from dataclasses import dataclass, replace
 
 from app.domain.review.ai_solving.bar_lengths import BarLengths
 from app.domain.review.ai_solving.resolutions import Certainty, Resolution
-from app.domain.review.handling.apply_fix import StaleEditError, apply_suggested_fix
+from app.domain.review.handling.apply_fix import apply_suggested_fix
+from app.domain.review.handling.score_replacement import StaleEditError
 from app.domain.review.model.corrected_score import AutomaticCorrections
 from app.domain.review.model.edits import KeepAsRead, ScoreEdit
 from app.domain.review.model.issue_id import IssueId, issue_id_for_element

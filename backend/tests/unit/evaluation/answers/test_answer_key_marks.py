@@ -4,8 +4,9 @@ from dataclasses import replace
 
 import pytest
 
+from app.domain.comparison.compared_score import compared_score_from_score
 from app.domain.comparison.mark_comparison import MarkCategory
-from app.domain.comparison.score_comparison import compare_scores, compared_score_from_score
+from app.domain.comparison.score_comparison import compare_scores
 from app.domain.score.marks.directions import DirectionPlace, Dynamic, DynamicMark
 from app.domain.score.model.score import Score
 from app.evaluation.answers.answer_key import compared_score_from_answer_key

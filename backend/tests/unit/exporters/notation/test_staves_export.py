@@ -5,7 +5,8 @@ from dataclasses import replace
 from fractions import Fraction
 from xml.etree import ElementTree
 
-from app.domain.comparison.score_comparison import compare_scores, compared_score_from_score
+from app.domain.comparison.compared_score import compared_score_from_score
+from app.domain.comparison.score_comparison import compare_scores
 from app.domain.score.basics.duration import Duration
 from app.domain.score.basics.element_id import element_id_from_text
 from app.domain.score.basics.instrument import Instrument
