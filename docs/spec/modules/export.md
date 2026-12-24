@@ -19,8 +19,8 @@ flowchart TD
     service --> pdf
 ```
 
-- The music21 adapter, `music21_export.py` with `music21_marks.py` for the
-  marks, is the only app code that imports music21 (the
+- The music21 adapter, `music21_export.py` with `music21_notes.py` for the
+  notes and `music21_marks.py` for the marks, is the only app code that imports music21 (the
   [evaluation](evaluation.md)'s answer-key reader is the one other). Its public
   functions take our types and return bytes, so no music21 object leaves it:
   - `musicxml_from_score(score) -> bytes`

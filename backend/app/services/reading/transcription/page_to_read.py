@@ -11,14 +11,6 @@ from app.domain.sheet.reading_choice import ReadingChoice
 from app.domain.sheet.sheet_survey import LyricsLanguage
 from app.domain.sheet.system_selection import SystemToRead
 from app.llm.calls.call_provenance import LlmCallProvenance
-from app.llm.calls.errors import (
-    InvalidLlmOutputError,
-    LlmOutputTruncatedError,
-    LlmRefusalError,
-    LlmRequestRejectedError,
-    SheetBudgetExceededError,
-    TransientLlmError,
-)
 from app.llm.calls.sheet_budget import SheetBudget
 from app.llm.transcription.conversion.reading_format import PageReading
 from app.llm.transcription.marks.marks_merge import marked_output_of_notes_and_marks
@@ -36,17 +28,6 @@ from app.services.reading.transcription.transcription_types import (
 )
 
 logger = logging.getLogger(__name__)
-
-
-# The same classes as `PageReadingError`, as a tuple for `except`; a unit test keeps them equal.
-PAGE_READING_ERRORS = (
-    TransientLlmError,
-    LlmRefusalError,
-    LlmRequestRejectedError,
-    LlmOutputTruncatedError,
-    InvalidLlmOutputError,
-    SheetBudgetExceededError,
-)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

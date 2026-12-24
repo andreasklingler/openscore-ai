@@ -11,14 +11,17 @@ from app.llm.transcription.notes.stored_results import PageImageWithLayout, mult
 from app.services.reading.pages.parallel_page_reading import results_of_parallel_readings
 from app.services.reading.pages.system_reading import joined_transcription
 from app.services.reading.transcription.page_to_read import (
-    PAGE_READING_ERRORS,
     NotesAnswer,
     PageToRead,
     log_page_outcome,
     page_request,
 )
 from app.services.reading.transcription.stored_page_results import StoredPageResults
-from app.services.reading.transcription.transcription_types import PageOutcome, PageReadingError
+from app.services.reading.transcription.transcription_types import (
+    PAGE_READING_ERRORS,
+    PageOutcome,
+    PageReadingError,
+)
 
 logger = logging.getLogger(__name__)
 

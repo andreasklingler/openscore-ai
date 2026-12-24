@@ -129,7 +129,7 @@ confidence or element ids, and the `Score` must not get fake ones.
 Measures are kept on the voice lines so the [part mapping](#part-mapping) can
 look at the events of one system.
 
-- `compared_score_from_score(score)` in `domain/comparison/score_comparison.py`: every
+- `compared_score_from_score(score)` in `domain/comparison/compared_score.py`: every
   part with its name, in score order; uses the timed events, so a
   full-measure rest gets the measure's real length.
 - `compared_score_from_answer_key(musicxml_bytes)` in `evaluation/answers/answer_key.py`:
@@ -350,14 +350,18 @@ goes on.
 
 | Part | Where |
 |---|---|
-| Comparison types, `compared_score_from_score`, `compare_scores` | `domain/comparison/score_comparison.py` (pure) |
+| Compared score types and `compared_score_from_score` | `domain/comparison/compared_score.py` (pure) |
+| Event counts and comparison results | `domain/comparison/event_counts.py` (pure) |
+| `compare_scores` | `domain/comparison/score_comparison.py` (pure) |
 | One part per singer on shared staves | `domain/comparison/singer_lines.py` (pure) |
 | Edit distance and alignment of any two sequences (`align_sequences`, `edit_distance_of_sequences`) | `domain/comparison/sequence_alignment.py` (pure) |
 | Systems of the transcription, part mapping check | `domain/comparison/part_mapping_comparison.py` (pure) |
 | Answer key reader | `evaluation/answers/answer_key.py`, the one other module allowed to import music21 (same file-level suppression; WP18 updates the notes in `backend/pyproject.toml` and `app/exporters/__init__.py`) |
 | Evaluation set on disk (sheet folders, file names) | `evaluation/answers/evaluation_set.py` |
 | One sheet: read, compare, count issues; `ComparedSheet`, `FailedSheet`, `SkippedSheet` | `evaluation/runs/sheet_evaluation.py` |
-| Report models (Pydantic, the JSON file), totals, file name, table | `evaluation/reports/evaluation_report.py` |
+| Report models (Pydantic, the JSON file) | `evaluation/reports/report_models.py` |
+| Totals and file name | `evaluation/reports/evaluation_report.py` |
+| Printed table | `evaluation/reports/report_table.py` |
 | Reading time, tokens and cost per page | `evaluation/runs/reading_cost.py` |
 | Runner, command line and its setup overrides | `evaluation/command/run_evaluation.py` |
 | Databases of further reads, and the summary over reads | `evaluation/reports/repeated_reads.py` |

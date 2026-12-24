@@ -18,14 +18,14 @@ from app.domain.review.model.issues import SuggestedFix
 from app.domain.review.rule_checks.basics.descriptions import describe_duration, describe_reading
 from app.domain.review.rule_checks.rhythm.fix_candidates import (
     Candidate,
-    EventContent,
     ReadingAt,
+    VoiceContent,
     VoiceToFix,
     current_content,
     current_fits,
     describe_element,
     fills_measure,
-    lengths,
+    lengths_of_fits,
     reading_of,
     with_article,
     with_duration,
@@ -78,7 +78,7 @@ def ranked_fixes(voice: VoiceToFix) -> tuple[SuggestedFix, ...]:
     if len(candidates) == 0:
         candidates = cut_end_candidates(voice)
     candidates.sort(key=lambda candidate: candidate.rank(voice.reference_rhythms))
-    distinct_candidates: dict[tuple[EventContent, ...], Candidate] = {}
+    distinct_candidates: dict[tuple[VoiceContent, ...], Candidate] = {}
     for candidate in candidates:
         distinct_candidates.setdefault(candidate.resulting_events, candidate)
     offered_candidates = list(distinct_candidates.values())[:MAXIMUM_OFFERED_FIXES]
@@ -101,7 +101,7 @@ def _fixes_with_distinct_descriptions(
     return tuple(fixes)
 
 
-def _content_with_reading(*, timed_event: TimedEvent, reading_at: ReadingAt) -> EventContent:
+def _content_with_reading(*, timed_event: TimedEvent, reading_at: ReadingAt) -> VoiceContent:
     """The event after one of its elements is read differently; a chord shares its duration."""
     contents: list[EventReading] = []
     for element in notes_and_rests_of_event(timed_event.event):
@@ -135,7 +135,7 @@ def _candidate_for_reading(
         fix=SuggestedFix(description=description, edits=(edit,)),
         resulting_events=tuple(content),
         changed_position=reading_at.event_position + 1,
-        resulting_lengths=lengths(fits),
+        resulting_lengths=lengths_of_fits(fits),
         changed_confidence=reading_at.element.provenance.confidence,
         change_size=abs(new_fit.length - old_length),
     )

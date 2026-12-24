@@ -46,6 +46,7 @@ class StoredPageResults:
     def __init__(self, *, client: LlmClient, session_factory: sessionmaker[Session]) -> None:
         """Find and store results of `client`'s provider through `session_factory`."""
         self._provider = client.provider
+        # Its own readers: they are only asked for stored answers here and hold no state.
         self._session_factory = session_factory
         self._marks_reader = PageMarksReader(client=client, session_factory=session_factory)
         self._lyrics_reader = PageLyricsReader(client=client, session_factory=session_factory)

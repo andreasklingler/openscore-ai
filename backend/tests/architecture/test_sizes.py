@@ -1,6 +1,7 @@
 """The size limits of modules and functions, see docs/conventions.md, section 2."""
 
 import ast
+from collections.abc import Iterator
 from pathlib import Path
 
 from tests.architecture.code_tree import BACKEND_DIRECTORY, source_files
@@ -22,13 +23,29 @@ def _body_line_count(function: ast.FunctionDef | ast.AsyncFunctionDef) -> int:
     return function.end_lineno - statements[0].lineno + 1
 
 
+def _functions_by_qualified_name(
+    *, node: ast.AST, scope: str = ""
+) -> Iterator[tuple[str, ast.FunctionDef | ast.AsyncFunctionDef]]:
+    """Yield every function with its classes and outer functions, such as `JobWorker.__init__`.
+
+    A bare name would let an exception for one function also excuse a namesake in the file.
+    """
+    for child in ast.iter_child_nodes(node):
+        if isinstance(child, ast.ClassDef):
+            yield from _functions_by_qualified_name(node=child, scope=f"{scope}{child.name}.")
+        elif isinstance(child, ast.FunctionDef | ast.AsyncFunctionDef):
+            yield f"{scope}{child.name}", child
+            yield from _functions_by_qualified_name(node=child, scope=f"{scope}{child.name}.")
+        else:
+            yield from _functions_by_qualified_name(node=child, scope=scope)
+
+
 def _long_functions(source_file: Path) -> set[str]:
     tree = ast.parse(source_file.read_text(encoding="utf-8"))
     return {
-        f"{_module_name(source_file)}::{node.name}"
-        for node in ast.walk(tree)
-        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef)
-        and _body_line_count(node) > MOST_LINES_PER_FUNCTION
+        f"{_module_name(source_file)}::{name}"
+        for name, function in _functions_by_qualified_name(node=tree)
+        if _body_line_count(function) > MOST_LINES_PER_FUNCTION
     }
 
 

@@ -9,14 +9,14 @@ from app.domain.review.model.issues import SuggestedFix
 from app.domain.review.rule_checks.basics.descriptions import describe_duration
 from app.domain.review.rule_checks.rhythm.fix_candidates import (
     Candidate,
-    EventContent,
+    VoiceContent,
     VoiceToFix,
     content_with_last_tie_removed,
     current_content,
     current_fits,
     describe_element,
     fills_measure,
-    lengths,
+    lengths_of_fits,
     ties_to_remove_at_end,
     with_article,
 )
@@ -58,7 +58,7 @@ def append_rest_candidates(voice: VoiceToFix) -> list[Candidate]:
     if not fills_measure(fits=new_fits, voice=voice):
         return []
     rest_words = " and ".join(_describe_new_rest(duration) for duration in rest_durations)
-    added_events: list[EventContent] = [
+    added_events: list[VoiceContent] = [
         (RestReading(duration=duration),) for duration in rest_durations
     ]
     return [
@@ -68,7 +68,7 @@ def append_rest_candidates(voice: VoiceToFix) -> list[Candidate]:
                 *content_with_last_tie_removed(current_content(voice)),
                 *added_events,
             ),
-            resulting_lengths=lengths(new_fits),
+            resulting_lengths=lengths_of_fits(new_fits),
             changed_confidence=_CONFIDENCE_WHEN_NOTHING_IS_CHANGED,
             change_size=missing_length,
         )
@@ -137,7 +137,7 @@ def remove_one_rest_candidates(voice: VoiceToFix) -> list[Candidate]:
                 fix=SuggestedFix(description=description, edits=edits),
                 resulting_events=tuple(content),
                 changed_position=event_position + 1,
-                resulting_lengths=lengths(fits),
+                resulting_lengths=lengths_of_fits(fits),
                 changed_confidence=event.provenance.confidence,
                 change_size=removed_fit.length,
             )
@@ -178,7 +178,7 @@ def cut_end_candidates(voice: VoiceToFix) -> list[Candidate]:
                 resulting_events=tuple(
                     content_with_last_tie_removed(current_content(shorter_voice))
                 ),
-                resulting_lengths=lengths(current_fits(shorter_voice)),
+                resulting_lengths=lengths_of_fits(current_fits(shorter_voice)),
                 changed_confidence=_CONFIDENCE_WHEN_NOTHING_IS_CHANGED,
                 change_size=changed_length,
             )

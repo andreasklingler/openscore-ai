@@ -39,6 +39,16 @@ type PageReadingError = (
 )
 """The errors that fail one page instead of the whole sheet (the errors table of the spec)."""
 
+# The same classes as `PageReadingError`, as a tuple for `except`; a unit test keeps them equal.
+PAGE_READING_ERRORS = (
+    TransientLlmError,
+    LlmRefusalError,
+    LlmRequestRejectedError,
+    LlmOutputTruncatedError,
+    InvalidLlmOutputError,
+    SheetBudgetExceededError,
+)
+
 
 class PageOutcome(StrEnum):
     """How a page that was read got its AI output, as logged. Failed pages log their reason."""

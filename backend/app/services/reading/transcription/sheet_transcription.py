@@ -38,7 +38,6 @@ from app.services.reading.pages.parallel_page_reading import (
 from app.services.reading.pages.system_reading import joined_provenance
 from app.services.reading.transcription.page_notes import PageNotesReader
 from app.services.reading.transcription.page_to_read import (
-    PAGE_READING_ERRORS,
     NotesReading,
     PageToRead,
     PageWithCost,
@@ -50,6 +49,7 @@ from app.services.reading.transcription.page_to_read import (
 )
 from app.services.reading.transcription.stored_page_results import StoredPageResults
 from app.services.reading.transcription.transcription_types import (
+    PAGE_READING_ERRORS,
     PageProgressListener,
     SheetTranscriptionRequest,
     SheetTranscriptionResult,

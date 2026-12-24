@@ -49,17 +49,6 @@ class RoundResults:
     sheet_source_number: int | None = None
 
 
-def _new_resolution(*, answer: Verdict, sheet_source_number: int | None) -> Resolution:
-    """Settle a note the first round did not change by a sure answer of the second."""
-    return Resolution(
-        element_id=answer.doubt.element_id,
-        issue_id=None,
-        edits=answer.edits,
-        certainty=Certainty.SURE,
-        sheet_source_number=sheet_source_number,
-    )
-
-
 def second_round(*, score: Score, resolutions: tuple[Resolution, ...]) -> SecondRound:
     """Make the first round's changes and find what looks wrong in the changed bars.
 
@@ -85,17 +74,6 @@ def second_round(*, score: Score, resolutions: tuple[Resolution, ...]) -> Second
         score=corrections.score,
         bars=doubtful_bars(score=corrections.score, issues=(), findings=findings),
     )
-
-
-def _reverted_events(*, first: tuple[Resolution, ...], changes: "_SureChanges") -> set[ElementId]:
-    """Return the notes whose change from the first round the second one takes back."""
-    return {
-        event_id_of_element(edit.element_id)
-        for resolution in first
-        if not resolution.is_left_to_user
-        for edit in resolution.edits
-        if edit.element_id in changes.back_to_read and changes.was_made(edit)
-    }
 
 
 def resolutions_after_second_round(results: RoundResults) -> tuple[Resolution, ...]:
@@ -224,3 +202,25 @@ def _measure_indexes(*, score: Score, event_ids: frozenset[ElementId]) -> frozen
         for event in voice.events
         if event_id_of_element(notes_and_rests_of_event(event)[0].element_id) in event_ids
     )
+
+
+def _new_resolution(*, answer: Verdict, sheet_source_number: int | None) -> Resolution:
+    """Settle a note the first round did not change by a sure answer of the second."""
+    return Resolution(
+        element_id=answer.doubt.element_id,
+        issue_id=None,
+        edits=answer.edits,
+        certainty=Certainty.SURE,
+        sheet_source_number=sheet_source_number,
+    )
+
+
+def _reverted_events(*, first: tuple[Resolution, ...], changes: _SureChanges) -> set[ElementId]:
+    """Return the notes whose change from the first round the second one takes back."""
+    return {
+        event_id_of_element(edit.element_id)
+        for resolution in first
+        if not resolution.is_left_to_user
+        for edit in resolution.edits
+        if edit.element_id in changes.back_to_read and changes.was_made(edit)
+    }

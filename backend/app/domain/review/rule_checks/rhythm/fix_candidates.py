@@ -40,7 +40,7 @@ class VoiceToFix:
     reference_rhythms: frozenset[tuple[Fraction, ...]]
 
 
-type EventContent = tuple[EventReading, ...]
+type VoiceContent = tuple[EventReading, ...]
 """What one event holds: one reading per note of a chord, else one."""
 
 
@@ -49,7 +49,7 @@ class Candidate:
     """A fix with what it is ranked by."""
 
     fix: SuggestedFix
-    resulting_events: tuple[EventContent, ...]
+    resulting_events: tuple[VoiceContent, ...]
     """What the voice holds after the fix: fixes with equal results are one choice."""
     resulting_lengths: tuple[Fraction, ...]
     changed_position: int | None = None
@@ -80,12 +80,12 @@ class ReadingAt:
     reading: EventReading
 
 
-def current_content(voice: VoiceToFix) -> list[EventContent]:
+def current_content(voice: VoiceToFix) -> list[VoiceContent]:
     """Return what the voice's events hold now, one reading per note or rest."""
     return [_content_of(timed_event) for timed_event in voice.events]
 
 
-def content_with_last_tie_removed(contents: Sequence[EventContent]) -> list[EventContent]:
+def content_with_last_tie_removed(contents: Sequence[VoiceContent]) -> list[VoiceContent]:
     """The contents after `ties_to_remove_at_end` has been applied to them."""
     if len(contents) == 0:
         return []
@@ -96,7 +96,7 @@ def content_with_last_tie_removed(contents: Sequence[EventContent]) -> list[Even
     return [*contents[:-1], untied_readings]
 
 
-def _content_of(timed_event: TimedEvent) -> EventContent:
+def _content_of(timed_event: TimedEvent) -> VoiceContent:
     return tuple(reading_of(element) for element in notes_and_rests_of_event(timed_event.event))
 
 
@@ -126,7 +126,7 @@ def fills_measure(*, fits: Sequence[EventFit], voice: VoiceToFix) -> bool:
     return mismatch is None
 
 
-def lengths(fits: Sequence[EventFit]) -> tuple[Fraction, ...]:
+def lengths_of_fits(fits: Sequence[EventFit]) -> tuple[Fraction, ...]:
     """Return the length of each event, in order."""
     return tuple(fit.length for fit in fits)
 

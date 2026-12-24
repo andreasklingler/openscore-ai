@@ -83,7 +83,7 @@ Structure rules of `backend/app`, checked by `backend/tests/architecture/` (rule
 4. **At most 10 modules per folder** (without `__init__.py`, which holds only its docstring). A folder that grows past it is split by topic.
 5. **Every folder says what belongs in it**, in the first line of its `__init__.py` docstring; the [module index](wiki/modules.md) shows it.
 6. **Tests sit where the code sits:** a test file's folder matches a folder of `app/`.
-7. **At most 400 lines per module and 40 lines per function** (signature and docstring not counted). Code the workspace redesign rewrites is listed in [`size_exceptions.py`](../backend/tests/architecture/size_exceptions.py); that list only gets shorter.
+7. **At most 400 lines per module and 40 lines per function** (signature and docstring not counted). Code the [workspace-per-piece redesign](https://claude.ai/artifact/RfuAngVhqoQfoPY7Jb4inp) rewrites is listed in [`size_exceptions.py`](../backend/tests/architecture/size_exceptions.py); that list only gets shorter.
 
 Architecture decisions that are hard to reverse get a short ADR in `docs/adr/`.
 
