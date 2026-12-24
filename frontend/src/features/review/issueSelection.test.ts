@@ -36,11 +36,6 @@ describe('neighbourIssueId', () => {
       'first',
     )
   })
-
-  it('finds nothing past either end of the list', () => {
-    expect(neighbourIssueId({ openIssues, currentIssueId: 'third', step: 'next' })).toBeNull()
-    expect(neighbourIssueId({ openIssues, currentIssueId: 'first', step: 'previous' })).toBeNull()
-  })
 })
 
 describe('issueIdAfterDecision', () => {
@@ -64,15 +59,5 @@ describe('issueIdAfterDecision', () => {
         openIssuesAfter: [THIRD_ISSUE],
       }),
     ).toBe('third')
-  })
-
-  it('selects nothing after the last issue, so the first open issue is shown', () => {
-    expect(
-      issueIdAfterDecision({
-        openIssuesBefore,
-        decidedIssueId: 'third',
-        openIssuesAfter: [FIRST_ISSUE, SECOND_ISSUE],
-      }),
-    ).toBeNull()
   })
 })

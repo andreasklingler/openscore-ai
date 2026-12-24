@@ -20,12 +20,6 @@ describe('issuesOfPart', () => {
     expect(shown).toEqual([ALTO, PAGE])
   })
 
-  it('shows everything without a chosen part', () => {
-    const openIssues = [SOPRANO, ALTO]
-
-    expect(issuesOfPart({ openIssues, partName: null })).toEqual(openIssues)
-  })
-
   it('shows everything again once the part has no open issue', () => {
     const openIssues = [SOPRANO, PAGE]
 

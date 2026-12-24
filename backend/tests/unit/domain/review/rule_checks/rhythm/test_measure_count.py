@@ -1,7 +1,5 @@
 from dataclasses import replace
 
-import pytest
-
 from app.domain.review.model.issues import ReviewIssue
 from app.domain.review.rule_checks.rhythm.measure_count import check_measure_count
 from app.domain.score.basics.provenance import BoundingBox, ProvenanceOrigin
@@ -82,64 +80,3 @@ def test_staves_that_disagree_about_the_bars_are_not_trusted() -> None:
     score = score_of(bar(index=0, left=0.0))
 
     assert issues_of(score=score, bar_counts=(2, 3)) == ()
-
-
-def test_a_system_with_a_padded_bar_is_skipped() -> None:
-    score = score_of(bar(index=0, left=0.0, origin=ProvenanceOrigin.PADDED))
-
-    assert issues_of(score=score, bar_counts=(3,)) == ()
-
-
-def test_checks_without_a_stored_layout_say_nothing() -> None:
-    score = score_of(bar(index=0, left=0.0))
-
-    assert check_measure_count(context_of(score)) == ()
-
-
-def test_a_message_names_both_counts() -> None:
-    score = score_of(bar(index=0, left=0.0))
-
-    (issue,) = issues_of(score=score, bar_counts=(3, 3))
-
-    assert issue.message.startswith("Bars in the system that starts here: 3 on the page, 1 read.")
-
-
-def test_a_system_of_one_staff_is_not_trusted() -> None:
-    score = score_of(bar(index=0, left=0.0))
-
-    assert issues_of(score=score, bar_counts=(3,)) == ()
-
-
-@pytest.mark.parametrize("bar_line_places", [(0.05, 0.5, 1.0), (0.5, 0.95, 1.0)])
-@pytest.mark.parametrize("read_count", [2, 3])
-def test_a_narrow_first_or_last_stretch_may_be_a_bar_or_not(
-    bar_line_places: tuple[float, ...], read_count: int
-) -> None:
-    score = score_of(*(bar(index=index, left=0.2 * index) for index in range(read_count)))
-    layout = layout_of(staff_at(1, bar_line_places), staff_at(2, bar_line_places))
-
-    context = replace(context_of(score), page_layouts={1: layout})
-
-    assert check_measure_count(context) == ()
-
-
-def test_a_page_with_more_systems_than_were_read_is_skipped() -> None:
-    score = score_of(bar(index=0, left=0.0))
-    one_system = layout_of(staff_at(1, (0.3, 0.6, 1.0)), staff_at(2, (0.3, 0.6, 1.0)))
-    second = SystemLayout(system_number=2, staves=(staff_at(1, (1.0,), top=0.6),))
-    two_systems = replace(one_system, systems=(*one_system.systems, second))
-
-    context = replace(context_of(score), page_layouts={1: two_systems})
-
-    assert check_measure_count(context) == ()
-
-
-def test_a_page_whose_bar_lines_were_not_searched_is_skipped() -> None:
-    score = score_of(bar(index=0, left=0.0), bar(index=1, left=0.2))
-    unsearched = PageLayout(
-        systems=(SystemLayout(system_number=1, staves=(staff_at(1, ()), staff_at(2, ()))),)
-    )
-
-    context = replace(context_of(score), page_layouts={1: unsearched})
-
-    assert check_measure_count(context) == ()

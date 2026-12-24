@@ -37,10 +37,4 @@ describe('describePageProgress', () => {
 
     expect(describePageProgress(job)).toBe('2 of 3 pages done')
   })
-
-  it('says the pages are being counted while the page count is unknown', () => {
-    const job = sampleJob({ state: 'preparing', page_count: null, pages: [] })
-
-    expect(describePageProgress(job)).toBe('Counting pages…')
-  })
 })

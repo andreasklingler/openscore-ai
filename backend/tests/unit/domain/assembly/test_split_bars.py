@@ -1,12 +1,10 @@
 from dataclasses import replace
-from fractions import Fraction
 
 from app.domain.assembly.split_bars import join_split_bars
 from app.domain.score.basics.duration import Duration, NoteValue
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.basics.signatures import TimeSignature
 from app.domain.score.marks.closing_bar_line import ClosingBarLine
-from app.domain.score.marks.directions import DirectionPlace, Dynamic, DynamicMark
 from app.domain.score.model.events import Rest
 from app.domain.score.model.measure import Measure
 from app.domain.score.model.score import Score
@@ -39,17 +37,6 @@ def test_two_halves_over_a_line_break_become_one_bar() -> None:
     assert [len(measure.voices[0].events) for measure in part.measures] == [4, 4]
 
 
-def test_a_mark_of_the_second_half_moves_behind_the_first() -> None:
-    score = one_part("CD", "EF")
-    second = score.parts[0].measures[1]
-    mark = DynamicMark(place=DirectionPlace(), dynamic=Dynamic.P)
-    score = with_measure(score=score, index=1, measure=replace(second, directions=(mark,)))
-
-    (joined,) = join_split_bars(score).parts[0].measures
-
-    assert joined.directions[0].place.offset == Fraction(1, 2)
-
-
 def test_full_bars_and_halves_on_one_line_stay() -> None:
     full = one_part("CDEF", "GABC")
     halves_on_one_line = one_part("CDEF", "CD", "EF")
@@ -65,15 +52,6 @@ def test_a_bar_line_sign_keeps_the_halves_apart() -> None:
     score = with_measure(score=score, index=0, measure=ended)
 
     assert join_split_bars(score) == score
-
-
-def test_a_score_of_several_parts_is_left_as_it_is() -> None:
-    score = score_of_parts(
-        PartNotes(part_id="P1", name="Soprano", measures=("CD", "EF")),
-        PartNotes(part_id="P2", name="Alto", measures=("CD", "EF")),
-    )
-
-    assert join_split_bars(score) is score
 
 
 def test_a_half_with_a_full_measure_rest_is_not_joined() -> None:

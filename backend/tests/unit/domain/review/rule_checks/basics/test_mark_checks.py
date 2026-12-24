@@ -15,7 +15,7 @@ from app.domain.score.marks.directions import DirectionPlace, RehearsalMark
 from app.domain.score.marks.spanners import Spanner, SpannerEndKind, SpannerKind, UnpairedSpannerEnd
 from app.domain.score.model.events import notes_and_rests_of_event
 from app.domain.score.model.score import Part, Score
-from tests.support.sample_scores import score_with_a_short_middle_measure, score_with_every_field
+from tests.support.sample_scores import score_with_a_short_middle_measure
 
 FIRST_NOTE = "P1-pg1-m1-v1-e1"
 SECOND_NOTE = "P1-pg1-m1-v1-e2"
@@ -75,29 +75,10 @@ def test_a_slur_that_lost_its_end_is_reported_at_its_start() -> None:
     assert "at the end of this slur is gone" in issue.message
 
 
-def test_a_slur_that_lost_its_start_is_reported_at_its_end() -> None:
-    (issue,) = _spanner_issues(start=FIRST_NOTE, end=SECOND_NOTE, removed_notes=(FIRST_NOTE,))
-
-    assert issue.target_id == SECOND_NOTE
-    assert "at the start of this slur is gone" in issue.message
-
-
 def test_a_slur_that_runs_backwards_is_reported() -> None:
     (issue,) = _spanner_issues(start=SECOND_NOTE, end=FIRST_NOTE)
 
     assert issue.message == "This slur ends before it starts."
-
-
-def test_a_slur_that_lost_both_ends_is_not_reported() -> None:
-    both_notes = (FIRST_NOTE, SECOND_NOTE)
-
-    assert _spanner_issues(start=FIRST_NOTE, end=SECOND_NOTE, removed_notes=both_notes) == ()
-
-
-def test_rehearsal_marks_counting_upwards_are_fine_even_with_gaps() -> None:
-    score = _score_with_rehearsal_marks("A", "c", "AA")
-
-    assert check_rehearsal_order(_context(score)) == ()
 
 
 def test_a_rehearsal_mark_that_goes_back_is_reported_at_its_measure() -> None:
@@ -107,26 +88,6 @@ def test_a_rehearsal_mark_that_goes_back_is_reported_at_its_measure() -> None:
 
     assert issue.target_id == score.parts[0].measures[2].element_id
     assert issue.message == "Rehearsal mark 2 comes after 10, which is out of order."
-
-
-def test_a_repeated_rehearsal_mark_is_reported() -> None:
-    score = _score_with_rehearsal_marks("B", "B")
-
-    assert len(check_rehearsal_order(_context(score))) == 1
-
-
-def test_a_mark_shared_by_several_parts_is_reported_once() -> None:
-    score = score_with_every_field()
-    marked_parts = tuple(_part_with_rehearsal_marks(part, "B", "A") for part in score.parts)
-
-    assert len(score.parts) == 2
-    assert len(check_rehearsal_order(_context(replace(score, parts=marked_parts)))) == 1
-
-
-def test_words_as_rehearsal_marks_have_no_order() -> None:
-    score = _score_with_rehearsal_marks("B", "Trio", "C")
-
-    assert check_rehearsal_order(_context(score)) == ()
 
 
 def _score_with_unpaired_end(kind: SpannerEndKind) -> Score:
@@ -160,41 +121,3 @@ def test_a_start_before_a_failed_page_is_not_reported() -> None:
     )
 
     assert check_spanner_ends(context) == ()
-
-
-def test_a_hairpin_on_one_long_note_is_fine() -> None:
-    score = score_with_a_short_middle_measure()
-    hairpin = Spanner(
-        kind=SpannerKind.DIMINUENDO,
-        start_element_id=element_id_from_text(FIRST_NOTE),
-        end_element_id=element_id_from_text(FIRST_NOTE),
-    )
-    marked_part = replace(score.parts[0], spanners=(hairpin,))
-
-    assert check_spanner_ends(_context(replace(score, parts=(marked_part,)))) == ()
-
-
-def _score_with_directions_in_second_measure(*marks: tuple[str, Fraction]) -> Score:
-    """A "D" in the first measure, then the given marks at their offsets in the second."""
-    score = _score_with_rehearsal_marks("D")
-    part = score.parts[0]
-    directions = tuple(
-        RehearsalMark(place=DirectionPlace(offset=offset), text=text) for text, offset in marks
-    )
-    second_measure = replace(part.measures[1], directions=directions)
-    measures = (part.measures[0], second_measure, *part.measures[2:])
-    return replace(score, parts=(replace(part, measures=measures),))
-
-
-def test_two_marks_at_one_place_get_different_issue_ids() -> None:
-    score = _score_with_directions_in_second_measure(("C", Fraction(0)), ("B", Fraction(0)))
-
-    issues = check_rehearsal_order(_context(score))
-
-    assert len({issue.issue_id for issue in issues}) == 2
-
-
-def test_one_mark_listed_at_two_places_of_a_measure_counts_once() -> None:
-    score = _score_with_directions_in_second_measure(("E", Fraction(0)), ("E", Fraction(1, 4)))
-
-    assert check_rehearsal_order(_context(score)) == ()

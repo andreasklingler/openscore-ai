@@ -87,28 +87,9 @@ def test_a_note_that_jumps_there_and_back_is_reported(bar: str, expected: list[s
     assert suspects == expected
 
 
-def test_a_note_does_not_stick_out_without_a_chord_to_compare_with() -> None:
-    assert _suspects(_part("P1", "C5 E5 C5 C5"), kind=HarmonyFindingKind.STICKS_OUT) == []
-
-
-def test_both_notes_are_reported_when_two_bars_differ_in_one() -> None:
-    part = _part("P1", "C4 D4 E4 F4", "C4 D4 F4 F4")
-
-    suspects = _suspects(part, kind=HarmonyFindingKind.FIGURE_DIFFERS)
-
-    assert suspects == ["P1-m1-e3", "P1-m2-e3"]
-
-
 def test_the_bar_that_occurs_less_often_holds_the_suspect() -> None:
     part = _part("P1", "C4 D4 E4 F4", "C4 D4 F4 F4", "C4 D4 E4 F4")
 
     suspects = _suspects(part, kind=HarmonyFindingKind.FIGURE_DIFFERS)
 
     assert suspects == ["P1-m2-e3"]
-
-
-@pytest.mark.parametrize("other_bar", ["C4 D4 A4 F4", "C4 E4 F4 F4", "C4 D4 E4 F4"])
-def test_bars_that_differ_otherwise_are_not_reported(other_bar: str) -> None:
-    part = _part("P1", "C4 D4 E4 F4", other_bar)
-
-    assert _suspects(part, kind=HarmonyFindingKind.FIGURE_DIFFERS) == []

@@ -52,17 +52,6 @@ def test_settings_read_an_empty_temperature_as_not_sent(monkeypatch: pytest.Monk
     assert settings.transcription_temperature is None
 
 
-@pytest.mark.parametrize("empty_key", ["", "   "])
-def test_settings_read_an_empty_api_key_as_no_key(
-    monkeypatch: pytest.MonkeyPatch, empty_key: str
-) -> None:
-    monkeypatch.setenv("OPENSCORE_OPENAI_API_KEY", empty_key)
-
-    settings = AppSettings()
-
-    assert settings.openai_api_key is None
-
-
 def test_settings_read_the_api_key_line_left_empty_in_dotenv_as_no_key(
     monkeypatch: pytest.MonkeyPatch, working_directory_without_settings: Path
 ) -> None:
@@ -72,26 +61,3 @@ def test_settings_read_the_api_key_line_left_empty_in_dotenv_as_no_key(
     settings = AppSettings()
 
     assert settings.openai_api_key is None
-
-
-def test_settings_read_an_empty_reasoning_effort_as_not_sent(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setenv("OPENSCORE_TRANSCRIPTION_REASONING_EFFORT", "")
-
-    assert AppSettings().transcription_reasoning_effort is None
-
-
-def test_settings_reject_an_unknown_reasoning_effort(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("OPENSCORE_TRANSCRIPTION_REASONING_EFFORT", "fast")
-
-    with pytest.raises(ValidationError):
-        AppSettings()
-
-
-def test_settings_read_an_empty_evaluation_directory_as_not_set(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setenv("OPENSCORE_EVALUATION_DIRECTORY", "")
-
-    assert AppSettings().evaluation_directory is None

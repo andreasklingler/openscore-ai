@@ -23,6 +23,10 @@ describe('CSS modules', () => {
     expect(moduleStylePaths.length).toBeGreaterThan(0)
   })
 
+  it('would not let a colour written into a module pass', () => {
+    expect(findColorLiterals('.a { color: #fff; fill: red; }')).toEqual(['#fff', 'red'])
+  })
+
   it.each(moduleStylePaths)('%s takes colours only from design tokens', (moduleStylePath) => {
     const css = readFileSync(join(SOURCE_DIRECTORY, moduleStylePath), 'utf8')
 

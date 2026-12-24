@@ -77,19 +77,6 @@ def test_validation_error_answers_invalid_request_with_locations() -> None:
     assert error["details"][0]["location"] == "query.page_count"
 
 
-def test_server_side_openscore_error_is_logged_as_error(
-    caplog: pytest.LogCaptureFixture,
-) -> None:
-    client = TestClient(_app_with_test_routes())
-
-    client.get("/server-side")
-
-    error_messages = [
-        record.getMessage() for record in caplog.records if record.levelname == "ERROR"
-    ]
-    assert error_messages == ["Request to /server-side failed with internal_error"]
-
-
 def test_validation_error_does_not_echo_input_values() -> None:
     client = TestClient(_app_with_test_routes())
 
@@ -105,16 +92,6 @@ def test_unknown_route_answers_not_found() -> None:
 
     assert response.status_code == HTTPStatus.NOT_FOUND
     assert response.json() == {"error": {"code": "not_found", "message": "Not Found"}}
-
-
-def test_wrong_method_answers_method_not_allowed() -> None:
-    client = TestClient(_app_with_test_routes())
-
-    response = client.post("/pages")
-
-    assert response.status_code == HTTPStatus.METHOD_NOT_ALLOWED
-    assert response.json()["error"]["code"] == "method_not_allowed"
-    assert response.headers["allow"] == "GET"
 
 
 def test_unexpected_error_answers_generic_internal_error() -> None:

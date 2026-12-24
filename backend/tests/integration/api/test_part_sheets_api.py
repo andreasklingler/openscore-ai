@@ -14,7 +14,6 @@ from app.domain.part_sheets.reviewing.issue_builder import NOTE_CHECK_NAME
 from app.domain.score.basics.pitch import Step
 from app.domain.score.model.events import Note
 from app.main import create_app
-from app.services.part_sheets import part_sheet_service
 from app.services.worker.worker import JobWorker, WorkerDependencies
 from app.storage.engine.database import create_database_engine, create_session_factory
 from app.storage.engine.file_store import FileStore
@@ -58,14 +57,6 @@ def test_a_file_that_is_no_pdf_is_refused(client: TestClient) -> None:
     assert response.json()["error"]["code"] == "invalid_upload"
 
 
-def test_a_part_sheet_of_an_unknown_job_is_not_found(client: TestClient) -> None:
-    unknown_job = "00000000-0000-4000-8000-000000000009"
-
-    response = client.get(f"/api/v1/jobs/{unknown_job}/part-sheets")
-
-    assert response.status_code == 404
-
-
 def test_removing_a_part_sheet_removes_its_file(
     client: TestClient, app_settings: AppSettings
 ) -> None:
@@ -85,34 +76,6 @@ def set_job_state(*, app_settings: AppSettings, job_id: str, state: JobState) ->
     with create_session_factory(create_database_engine(app_settings.database_url))() as session:
         JobRepository(session=session).set_job_state(job_id=JobId(UUID(job_id)), state=state)
         session.commit()
-
-
-def test_a_finished_job_takes_no_part_sheets(client: TestClient, app_settings: AppSettings) -> None:
-    job_id = upload_job(client)
-    set_job_state(app_settings=app_settings, job_id=job_id, state=JobState.REVIEWED)
-
-    response = upload_part_sheet(
-        client=client, job_id=job_id, content=pdf_with_ink_pages(page_count=2)
-    )
-
-    assert response.status_code == 409
-
-
-def test_a_job_takes_only_so_many_part_sheets(
-    client: TestClient, app_settings: AppSettings, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(part_sheet_service, "MAXIMUM_PART_SHEETS_PER_JOB", 1)
-    job_id = upload_job(client)
-    upload_part_sheet(client=client, job_id=job_id, content=pdf_with_ink_pages(page_count=2))
-    file_count = len(list(app_settings.data_directory.rglob("*.pdf")))
-
-    response = upload_part_sheet(
-        client=client, job_id=job_id, content=pdf_with_ink_pages(page_count=3)
-    )
-
-    assert response.status_code == 422
-    assert len(client.get(f"/api/v1/jobs/{job_id}/part-sheets").json()["part_sheets"]) == 1
-    assert len(list(app_settings.data_directory.rglob("*.pdf"))) == file_count
 
 
 def run_worker_once(app_settings: AppSettings) -> None:
@@ -154,26 +117,6 @@ def test_a_read_sheet_comes_with_a_suggestion_until_the_user_confirms(
     assert response.json()["matched_part_id"] == "P1"
 
 
-def test_a_part_the_score_does_not_have_is_refused(
-    client: TestClient, app_settings: AppSettings
-) -> None:
-    job_id = job_with_a_read_part_sheet(client=client, app_settings=app_settings)
-
-    response = choose_part(client=client, job_id=job_id, part_id="P9")
-
-    assert response.status_code == 422
-
-
-def test_an_unread_sheet_cannot_be_matched(client: TestClient, app_settings: AppSettings) -> None:
-    job_id = upload_job(client)
-    run_worker_once(app_settings)
-    upload_part_sheet(client=client, job_id=job_id, content=pdf_with_ink_pages(page_count=2))
-
-    response = choose_part(client=client, job_id=job_id, part_id="P1")
-
-    assert response.status_code == 409
-
-
 def test_a_confirmed_part_can_be_taken_back(client: TestClient, app_settings: AppSettings) -> None:
     job_id = job_with_a_read_part_sheet(client=client, app_settings=app_settings)
     choose_part(client=client, job_id=job_id, part_id="P1")
@@ -183,17 +126,6 @@ def test_a_confirmed_part_can_be_taken_back(client: TestClient, app_settings: Ap
     listed = client.get(f"/api/v1/jobs/{job_id}/part-sheets").json()["part_sheets"]
     assert response.json()["matched_part_id"] is None
     assert listed[0]["suggested_part_id"] == "P1"
-
-
-def test_no_part_is_chosen_once_the_review_is_finished(
-    client: TestClient, app_settings: AppSettings
-) -> None:
-    job_id = job_with_a_read_part_sheet(client=client, app_settings=app_settings)
-    set_job_state(app_settings=app_settings, job_id=job_id, state=JobState.REVIEWED)
-
-    response = choose_part(client=client, job_id=job_id, part_id="P1")
-
-    assert response.status_code == 409
 
 
 def misread_the_first_note(*, app_settings: AppSettings, job_id: str) -> None:

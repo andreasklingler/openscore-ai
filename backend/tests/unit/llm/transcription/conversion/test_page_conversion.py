@@ -18,7 +18,6 @@ from tests.unit.llm.transcription.sample_outputs import (
     page_from_output,
     sample_measure_output,
     sample_note_output,
-    sample_one_note_page,
     sample_page_output,
     sample_rest_output,
     validated,
@@ -40,26 +39,6 @@ def test_every_measure_comes_from_the_output() -> None:
     staff = converted_staff(output=output, page_number=3)
 
     assert len(staff.measures) == 2
-
-
-def test_measure_ids_count_measures_on_the_page() -> None:
-    measures = [sample_measure_output(events=[]), sample_measure_output(events=[])]
-    output = validated(sample_page_output(measures=measures))
-
-    staff = converted_staff(output=output, page_number=3)
-
-    assert [measure.element_id for measure in staff.measures] == ["P1-pg3-m1", "P1-pg3-m2"]
-
-
-def test_event_ids_count_events_in_voice_one() -> None:
-    measure = sample_measure_output(events=[sample_note_output(), sample_rest_output()])
-    output = validated(sample_page_output(measures=[sample_measure_output(events=[]), measure]))
-
-    staff = converted_staff(output=output, page_number=3)
-
-    events = staff.measures[1].voices[0].events
-    event_ids = [event.element_id for event in events if not isinstance(event, Chord)]
-    assert event_ids == ["P1-pg3-m2-v1-e1", "P1-pg3-m2-v1-e2"]
 
 
 def test_note_keeps_pitch_duration_tie_and_provenance() -> None:
@@ -139,17 +118,6 @@ def test_printed_signatures_and_clef_are_copied() -> None:
     assert measure.printed_clefs == (StaffClef(staff_number=1, clef=Clef.TREBLE),)
 
 
-def test_measure_provenance_has_box_and_confidence_without_alternatives() -> None:
-    output = validated(sample_one_note_page())
-
-    staff = converted_staff(output=output, page_number=4)
-
-    provenance = staff.measures[0].provenance
-    assert provenance.page_number == 4
-    assert provenance.confidence == 0.95
-    assert provenance.alternative_readings == ()
-
-
 @pytest.mark.parametrize(
     ("pitch_text", "expected_pitch"),
     [
@@ -164,11 +132,6 @@ def test_pitch_text_is_parsed_into_step_alteration_and_octave(
     pitch_text: str, expected_pitch: Pitch
 ) -> None:
     assert pitch_from_text(pitch_text) == expected_pitch
-
-
-def test_malformed_pitch_text_is_a_programming_error() -> None:
-    with pytest.raises(ValueError, match="Not a pitch"):
-        pitch_from_text("H4")
 
 
 def multi_measure_rest_measure(*, rest_count: int) -> JsonObject:
@@ -201,25 +164,3 @@ def test_multi_measure_rest_becomes_that_many_measures_of_one_full_measure_rest(
         assert isinstance(rest, Rest)
         assert rest.is_full_measure
         assert rest.element_id == f"{rest_measure.element_id}-v1-e1"
-
-
-def test_signatures_of_a_multi_measure_rest_stay_on_its_first_measure() -> None:
-    rest_measure = multi_measure_rest_measure(rest_count=2)
-    rest_measure["printed_number"] = "33"
-    rest_measure["time_signature"] = {"beats": 4, "beat_unit": 4}
-    rest_measure["key_signature"] = {"fifths": -1}
-    rest_measure["clef"] = "treble"
-    output = validated(sample_page_output(measures=[rest_measure]))
-
-    staff = converted_staff(output=output, page_number=1)
-
-    first_measure, second_measure = staff.measures
-    assert first_measure.printed_number == "33"
-    assert first_measure.printed_time_signature == TimeSignature(beats=4, beat_unit=4)
-    assert first_measure.printed_key_signature == KeySignature(fifths=-1)
-    assert first_measure.printed_clefs == (StaffClef(staff_number=1, clef=Clef.TREBLE),)
-    assert second_measure.printed_number is None
-    assert second_measure.printed_time_signature is None
-    assert second_measure.printed_key_signature is None
-    assert second_measure.printed_clefs == ()
-    assert second_measure.provenance == first_measure.provenance

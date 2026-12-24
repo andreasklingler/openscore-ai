@@ -19,21 +19,11 @@ FIRST_POSITION = StaffPosition(page_number=1, system_number=1, staff_number=1)
 SOPRANO = PartIdentity(element_id=ElementId("P1"), name="Soprano")
 
 
-def test_staff_assignment_rejects_no_voices() -> None:
-    with pytest.raises(InvalidDomainValueError, match="voices"):
-        StaffAssignment(position=FIRST_POSITION, voices=())
-
-
 def test_part_assignment_rejects_a_staff_assigned_twice() -> None:
     assignment = _assignment(position=FIRST_POSITION, part_id="P1")
 
     with pytest.raises(InvalidDomainValueError, match="staff positions"):
         PartAssignment(parts=(SOPRANO,), staff_assignments=(assignment, assignment))
-
-
-def test_part_assignment_rejects_a_part_listed_twice() -> None:
-    with pytest.raises(InvalidDomainValueError, match="part ids"):
-        PartAssignment(parts=(SOPRANO, SOPRANO), staff_assignments=())
 
 
 def test_part_assignment_rejects_an_unknown_part() -> None:

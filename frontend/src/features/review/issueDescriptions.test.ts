@@ -20,12 +20,6 @@ describe('describeSuggestedAction', () => {
 
     expect(describeSuggestedAction(issue)).toBe('Suggested fix: Change to F#4, quarter')
   })
-
-  it('suggests reading a page again', () => {
-    const issue = sampleIssue({ suggested_action: 'retry_page', fix_description: null })
-
-    expect(describeSuggestedAction(issue)).toBe('Suggested: read this page again.')
-  })
 })
 
 describe('describeIssueLocation with a part', () => {

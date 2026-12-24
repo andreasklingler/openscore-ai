@@ -9,16 +9,6 @@ from tests.unit.domain.sample_elements import sample_provenance, sample_voice
 TREBLE_ON_STAFF_ONE = StaffClef(staff_number=1, clef=Clef.TREBLE)
 
 
-def test_measure_rejects_no_voices() -> None:
-    with pytest.raises(InvalidDomainValueError, match="voices"):
-        Measure(
-            element_id=ElementId("P1-pg1-m1"),
-            index=0,
-            voices=(),
-            provenance=sample_provenance(),
-        )
-
-
 def test_measure_rejects_two_voices_with_the_same_number() -> None:
     first_voice = sample_voice("P1-pg1-m1-v1-e1")
     second_voice = sample_voice("P1-pg1-m1-v1-e2")

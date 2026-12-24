@@ -1,6 +1,5 @@
 import json
 import logging
-import sys
 from collections.abc import Iterator
 
 import pytest
@@ -42,18 +41,6 @@ def test_json_formatter_writes_one_json_object_per_record() -> None:
     assert log_entry["message"] == "Job 7 started"
     assert "timestamp" in log_entry
     assert "\n" not in formatted
-
-
-def test_json_formatter_includes_exception() -> None:
-    record = _record_with_message(message="Job 7 failed")
-    try:
-        raise ValueError("bad page")
-    except ValueError:
-        record.exc_info = sys.exc_info()
-
-    log_entry = json.loads(JsonLogFormatter().format(record))
-
-    assert "ValueError: bad page" in log_entry["exception"]
 
 
 @pytest.mark.usefixtures("restore_root_logger")

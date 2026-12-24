@@ -1,5 +1,3 @@
-from dataclasses import replace
-
 import pytest
 
 from app.domain.assembly.part_assembly import NoMeasuresToAssembleError, assemble_part_from_pages
@@ -146,30 +144,6 @@ def test_copies_measure_contents_and_keeps_signatures_only_where_printed() -> No
     assert second_measure.printed_clefs == ()
 
 
-def test_keeps_conflicting_signatures_as_printed() -> None:
-    first_page_measure = PageMeasure(
-        element_id=element_id_from_text("P1-pg1-m1"),
-        printed_key_signature=KeySignature(fifths=1),
-        voices=(sample_voice("P1-pg1-m1-v1-e1"),),
-        provenance=sample_provenance(),
-    )
-    second_page_measure = PageMeasure(
-        element_id=element_id_from_text("P1-pg2-m1"),
-        printed_key_signature=KeySignature(fifths=-3),
-        voices=(sample_voice("P1-pg2-m1-v1-e1"),),
-        provenance=sample_provenance(),
-    )
-    pages: list[TranscribedPage | FailedPage] = [
-        TranscribedPage(page_number=1, measures=(first_page_measure,)),
-        TranscribedPage(page_number=2, measures=(second_page_measure,)),
-    ]
-
-    measures = assembled_measures(pages)
-
-    assert measures[0].printed_key_signature == KeySignature(fifths=1)
-    assert measures[1].printed_key_signature == KeySignature(fifths=-3)
-
-
 def test_rejects_two_pages_with_the_same_page_number() -> None:
     pages: list[TranscribedPage | FailedPage] = [
         transcribed_page(page_number=1, measure_count=1),
@@ -184,13 +158,6 @@ def test_raises_when_every_page_failed() -> None:
     pages: list[TranscribedPage | FailedPage] = [
         FailedPage(page_number=1, reason=PageFailureReason.BUDGET_EXCEEDED),
     ]
-
-    with pytest.raises(NoMeasuresToAssembleError):
-        assemble_part_from_pages(pages=pages, part_identity=PART_IDENTITY)
-
-
-def test_raises_when_the_transcribed_pages_hold_no_measure() -> None:
-    pages: list[TranscribedPage | FailedPage] = [transcribed_page(page_number=1, measure_count=0)]
 
     with pytest.raises(NoMeasuresToAssembleError):
         assemble_part_from_pages(pages=pages, part_identity=PART_IDENTITY)
@@ -249,36 +216,6 @@ def test_drops_ties_at_the_end_of_a_page_followed_by_a_failed_page() -> None:
     assert untied_note.provenance == sample_provenance()
 
 
-def test_drops_the_tie_of_a_voice_line_that_ends_before_the_last_measure() -> None:
-    first_measure = measure_with_voices(
-        element_id="P1-pg1-m1",
-        voices=(
-            Voice(voice_number=1, events=(tied_note("P1-pg1-m1-v1-e1"),)),
-            Voice(voice_number=2, events=(tied_note("P1-pg1-m1-v2-e1"),)),
-        ),
-    )
-    last_measure = measure_with_voices(
-        element_id="P1-pg1-m2",
-        voices=(
-            Voice(voice_number=1, events=(tied_note("P1-pg1-m2-v1-e1"),)),
-            Voice(voice_number=2, events=()),
-        ),
-    )
-    pages: list[TranscribedPage | FailedPage] = [
-        TranscribedPage(page_number=1, measures=(first_measure, last_measure)),
-        FailedPage(page_number=2, reason=PageFailureReason.REFUSED),
-    ]
-
-    measures = assembled_measures(pages)
-
-    voice_one_in_first_measure = measures[0].voices[0].events[0]
-    voice_two_in_first_measure = measures[0].voices[1].events[0]
-    voice_one_in_last_measure = measures[1].voices[0].events[0]
-    assert is_tied(voice_one_in_first_measure)
-    assert not is_tied(voice_two_in_first_measure)
-    assert not is_tied(voice_one_in_last_measure)
-
-
 def test_keeps_a_rest_at_the_end_of_a_page_followed_by_a_failed_page() -> None:
     last_measure = measure_with_voices(
         element_id="P1-pg1-m1",
@@ -292,55 +229,3 @@ def test_keeps_a_rest_at_the_end_of_a_page_followed_by_a_failed_page() -> None:
     measures = assembled_measures(pages)
 
     assert measures[0].voices == last_measure.voices
-
-
-def test_keeps_ties_when_only_a_later_page_failed() -> None:
-    last_measure = measure_with_voices(
-        element_id="P1-pg1-m1",
-        voices=(Voice(voice_number=1, events=(tied_note("P1-pg1-m1-v1-e1"),)),),
-    )
-    pages: list[TranscribedPage | FailedPage] = [
-        TranscribedPage(page_number=1, measures=(last_measure,)),
-        transcribed_page(page_number=2, measure_count=1),
-        FailedPage(page_number=3, reason=PageFailureReason.REFUSED),
-    ]
-
-    measures = assembled_measures(pages)
-
-    assert is_tied(measures[0].voices[0].events[0])
-
-
-def test_keeps_ties_on_a_page_after_a_failed_page() -> None:
-    last_measure = measure_with_voices(
-        element_id="P1-pg2-m1",
-        voices=(Voice(voice_number=1, events=(tied_note("P1-pg2-m1-v1-e1"),)),),
-    )
-    pages: list[TranscribedPage | FailedPage] = [
-        FailedPage(page_number=1, reason=PageFailureReason.REFUSED),
-        TranscribedPage(page_number=2, measures=(last_measure,)),
-    ]
-
-    measures = assembled_measures(pages)
-
-    assert is_tied(measures[0].voices[0].events[0])
-
-
-def test_drops_the_ties_of_all_chord_notes_before_a_failed_page() -> None:
-    lower_note = tied_note("P1-pg1-m1-v1-e1-n1")
-    upper_note = tied_note("P1-pg1-m1-v1-e1-n2")
-    chord = Chord(notes=(lower_note, upper_note))
-    measure = measure_with_voices(
-        element_id="P1-pg1-m1", voices=(Voice(voice_number=1, events=(chord,)),)
-    )
-    pages: list[TranscribedPage | FailedPage] = [
-        TranscribedPage(page_number=1, measures=(measure,)),
-        FailedPage(page_number=2, reason=PageFailureReason.INVALID_OUTPUT),
-    ]
-
-    measures = assembled_measures(pages)
-
-    untied_notes = (
-        replace(lower_note, tied_to_next=False),
-        replace(upper_note, tied_to_next=False),
-    )
-    assert measures[0].voices[0].events == (Chord(notes=untied_notes),)

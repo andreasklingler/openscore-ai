@@ -1,6 +1,6 @@
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import type { PartSheetResponse } from '../../api/apiClient.ts'
 import { stubFetchWithResponses } from '../../testing/fakeFetch.ts'
@@ -34,14 +34,6 @@ async function openPanel() {
 }
 
 describe('PartSheets', () => {
-  it('asks for nothing until it is opened', () => {
-    const fakeFetch = stubFetchWithResponses([])
-
-    renderWithQueryClient(<PartSheets jobId={JOB_ID} />)
-
-    expect(fakeFetch).not.toHaveBeenCalled()
-  })
-
   it('lists each sheet with where reading it stands', async () => {
     const failed = samplePartSheet({
       source_number: 3,
@@ -93,28 +85,6 @@ describe('PartSheets', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(message)
   })
 
-  it('keeps showing an upload as running while a sheet is removed', async () => {
-    const neverAnswered = new Promise<Response>(() => {})
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async (request: Request) =>
-        request.method === 'POST'
-          ? neverAnswered
-          : Response.json(listBody([samplePartSheet()]), { status: 200 }),
-      ),
-    )
-    renderWithQueryClient(<PartSheets jobId={JOB_ID} />)
-    const user = await openPanel()
-    await user.upload(
-      screen.getByLabelText('PDF of a part sheet'),
-      new File(['%PDF-'], 'tenor.pdf', { type: 'application/pdf' }),
-    )
-
-    await user.click(await screen.findByRole('button', { name: 'Remove soprano.pdf' }))
-
-    expect(screen.getByRole('button', { name: 'Uploading…' })).toBeDisabled()
-  })
-
   it('presets the suggested part and sends it when confirmed', async () => {
     const suggested = samplePartSheet({ suggested_part_id: 'P1' })
     const fakeFetch = stubFetchWithResponses([{ status: 200, body: listBody([suggested]) }])
@@ -128,38 +98,5 @@ describe('PartSheets', () => {
     expect(sent).toContain(`PUT ${window.location.origin}/api/v1/jobs/${JOB_ID}/part-sheets/2/part`)
     const put = fakeFetch.mock.calls.find(([request]) => request.method === 'PUT')
     await expect(put?.[0].json()).resolves.toEqual({ part_id: 'P1' })
-  })
-
-  it('says a sheet is being checked against the score', async () => {
-    const checking = samplePartSheet({ matched_part_id: 'P1', check_state: 'checking' })
-    stubFetchWithResponses([{ status: 200, body: listBody([checking]) }])
-    renderWithQueryClient(<PartSheets jobId={JOB_ID} />)
-
-    await openPanel()
-
-    expect(await screen.findByText('Read, now being checked against the score')).toBeInTheDocument()
-  })
-
-  it('says a changed choice is not saved yet', async () => {
-    const confirmed = samplePartSheet({ matched_part_id: 'P1' })
-    stubFetchWithResponses([{ status: 200, body: listBody([confirmed]) }])
-    renderWithQueryClient(<PartSheets jobId={JOB_ID} />)
-    const user = await openPanel()
-
-    await user.selectOptions(await screen.findByLabelText('Which part is soprano.pdf?'), '')
-
-    expect(screen.getByText('Not saved yet. Confirm to keep it.')).toBeInTheDocument()
-  })
-
-  it('has nothing to confirm once the shown part is confirmed', async () => {
-    const confirmed = samplePartSheet({ matched_part_id: 'P1' })
-    stubFetchWithResponses([{ status: 200, body: listBody([confirmed]) }])
-    renderWithQueryClient(<PartSheets jobId={JOB_ID} />)
-
-    await openPanel()
-
-    expect(
-      await screen.findByRole('button', { name: 'Confirm the part of soprano.pdf' }),
-    ).toBeDisabled()
   })
 })

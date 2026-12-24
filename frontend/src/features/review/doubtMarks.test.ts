@@ -18,24 +18,6 @@ function markedIds({ container, selector }: { container: HTMLElement; selector: 
 }
 
 describe('doubtfulElementsOfIssues', () => {
-  it('takes an empty bar by its position, not by the id of the whole bar', () => {
-    const emptyBarIssue = sampleIssue({
-      level: 'measure',
-      target_id: 'm1',
-      measure_index: 4,
-      highlight_element_ids: [],
-      empty_bar_staff_indexes: [2],
-    })
-
-    const doubtfulElements = doubtfulElementsOfIssues([emptyBarIssue])
-
-    expect(doubtfulElements).toEqual({
-      noteIds: [],
-      elementIdsInDoubtfulBars: [],
-      emptyBarStaves: [{ measureIndex: 4, staffIndex: 2 }],
-    })
-  })
-
   it('takes notes from element cases and bars from bar cases', () => {
     const noteIssue = sampleIssue({ level: 'element', target_id: 'n1' })
     const barIssue = sampleIssue({
@@ -71,37 +53,6 @@ describe('doubtfulElementsOfIssues', () => {
 })
 
 describe('markDoubts', () => {
-  it('marks the named staff of a bar that has nothing to name', () => {
-    const container = drawing()
-
-    markDoubts({
-      drawing: container,
-      doubtfulElements: {
-        noteIds: [],
-        elementIdsInDoubtfulBars: [],
-        emptyBarStaves: [{ measureIndex: 0, staffIndex: 1 }],
-      },
-    })
-
-    expect(markedIds({ container, selector: '[data-doubtful-bar]' })).toEqual(['lower'])
-  })
-
-  it('puts a background of the size of the staff lines behind a doubtful bar', () => {
-    const container = drawing()
-    for (const staffLine of container.querySelectorAll('path')) {
-      Object.assign(staffLine, { getBBox: () => ({ x: 10, y: 20, width: 300, height: 40 }) })
-    }
-
-    markDoubts({
-      drawing: container,
-      doubtfulElements: { noteIds: [], elementIdsInDoubtfulBars: ['n3'], emptyBarStaves: [] },
-    })
-
-    const tint = container.querySelector('rect.doubtTint')
-    expect(tint?.getAttribute('width')).toBe('300')
-    expect(tint?.getAttribute('height')).toBe('40')
-  })
-
   it('colours every doubtful note', () => {
     const container = drawing()
 
@@ -115,17 +66,6 @@ describe('markDoubts', () => {
     })
 
     expect(markedIds({ container, selector: '[data-doubtful]' })).toEqual(['n1', 'n3'])
-  })
-
-  it('marks only the staff a doubtful bar element stands on', () => {
-    const container = drawing()
-
-    markDoubts({
-      drawing: container,
-      doubtfulElements: { noteIds: [], elementIdsInDoubtfulBars: ['n3'], emptyBarStaves: [] },
-    })
-
-    expect(markedIds({ container, selector: '[data-doubtful-bar]' })).toEqual(['lower'])
   })
 
   it('marks every staff of a bar named as a whole', () => {

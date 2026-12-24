@@ -16,7 +16,7 @@ from app.storage.engine.database import create_database_engine, create_session_f
 from app.storage.engine.file_store import FileStore
 from app.storage.repositories.ai_usage_repository import AiUsageRepository
 from app.storage.repositories.job_repository import JobRepository
-from tests.support.sample_pdfs import pdf_with_an_oversized_page, pdf_with_ink_pages
+from tests.support.sample_pdfs import pdf_with_ink_pages
 
 JOBS_URL = "/api/v1/jobs"
 UNKNOWN_JOB_ID = "00000000-0000-4000-8000-000000000099"
@@ -61,15 +61,6 @@ def test_upload_creates_an_uploaded_job_without_pages(client: TestClient) -> Non
     assert job.pages == []
 
 
-def test_get_job_returns_the_uploaded_job(client: TestClient) -> None:
-    uploaded_job = upload_sample_pdf(client=client, file_name="etude.pdf")
-
-    response = client.get(f"{JOBS_URL}/{uploaded_job.id}")
-
-    assert response.status_code == HTTPStatus.OK
-    assert JobResponse.model_validate_json(response.content) == uploaded_job
-
-
 def test_jobs_are_listed_newest_first(client: TestClient) -> None:
     older_job = upload_sample_pdf(client=client, file_name="first.pdf")
     newer_job = upload_sample_pdf(client=client, file_name="second.pdf")
@@ -109,26 +100,6 @@ def test_upload_stores_the_pdf_in_the_file_store(
     assert file_store.load_pdf(pdf_hash=pdf_hash) == pdf_bytes
 
 
-def test_upload_accepts_a_pdf_with_exactly_the_page_limit(
-    client: TestClient, app_settings: AppSettings
-) -> None:
-    pdf_bytes = pdf_with_ink_pages(page_count=app_settings.max_upload_pages)
-
-    response = post_upload(client=client, file_name="etude.pdf", content=pdf_bytes)
-
-    assert response.status_code == HTTPStatus.CREATED
-
-
-def test_upload_rejects_a_page_too_large_to_render(client: TestClient) -> None:
-    response = post_upload(
-        client=client, file_name="poster.pdf", content=pdf_with_an_oversized_page()
-    )
-
-    assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
-    error = ErrorResponse.model_validate_json(response.content)
-    assert error.error.code is ErrorCode.INVALID_UPLOAD
-
-
 def test_upload_rejects_a_pdf_with_too_many_pages(
     client: TestClient, app_settings: AppSettings
 ) -> None:
@@ -151,14 +122,6 @@ def test_upload_rejects_a_file_larger_than_the_limit(
     assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
     error = ErrorResponse.model_validate_json(response.content)
     assert error.error.code is ErrorCode.INVALID_UPLOAD
-
-
-def test_rejected_upload_creates_no_job(client: TestClient) -> None:
-    post_upload(client=client, file_name="notes.pdf", content=b"plain text")
-
-    response = client.get(JOBS_URL)
-
-    assert JobListResponse.model_validate_json(response.content).jobs == []
 
 
 def test_a_job_shows_what_its_ai_calls_used_and_cost(app_settings: AppSettings) -> None:

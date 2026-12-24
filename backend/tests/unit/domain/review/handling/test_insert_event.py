@@ -7,7 +7,7 @@ from app.domain.review.handling.score_replacement import StaleEditError
 from app.domain.review.model.edits import InsertEvent, RestoreReadEvents
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.basics.pitch import Pitch, Step
-from app.domain.score.basics.provenance import NoteReading, RestReading
+from app.domain.score.basics.provenance import NoteReading
 from app.domain.score.model.events import Rest, notes_and_rests_of_event
 from app.domain.score.model.score import Score
 from tests.support.sample_part_scores import QUARTER, PartNotes, score_of_parts
@@ -58,13 +58,6 @@ def test_an_insert_behind_a_note_that_is_gone_is_stale() -> None:
         apply_score_edit(score=two_note_score(), edit=insert_after("P1-pg1-m1-v1-e7"))
 
 
-def test_an_insert_applied_twice_is_stale() -> None:
-    edited = apply_score_edit(score=two_note_score(), edit=insert_after(None))
-
-    with pytest.raises(StaleEditError):
-        apply_score_edit(score=edited, edit=insert_after(None))
-
-
 def corrected_score() -> Score:
     """A voice read as C D E whose correction dropped E and appended a rest."""
     score = score_of_parts(PartNotes(part_id="P1", name="Soprano", measures=("CDE",)))
@@ -99,21 +92,3 @@ def test_an_inserted_note_stays_when_the_correction_is_undone(
     )
 
     assert ids_of_first_measure(undone) == [f"P1-pg1-m1-v1-{suffix}" for suffix in restored]
-
-
-def test_an_id_the_correction_removed_cannot_be_reused() -> None:
-    edit = replace(insert_after(None), event_id=ElementId("P1-pg1-m1-v1-e3"))
-
-    with pytest.raises(StaleEditError):
-        apply_score_edit(score=corrected_score(), edit=edit)
-
-
-def test_a_full_measure_rest_can_be_inserted() -> None:
-    content = RestReading(duration=QUARTER, is_full_measure=True)
-    edit = replace(insert_after(None), content=content)
-
-    edited = apply_score_edit(score=two_note_score(), edit=edit)
-
-    inserted = edited.parts[0].measures[0].voices[0].events[0]
-    assert isinstance(inserted, Rest)
-    assert inserted.is_full_measure

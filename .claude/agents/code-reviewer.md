@@ -42,7 +42,7 @@ This is the reading order, not severity: a correctness bug is always **must fix*
    boundaries, frozen dataclasses internally? Are conversions between levels explicit, named and
    tested? Any in-place mutation that should produce a new object?
 4. **Tests.** Is new behaviour tested? Are the tests few and easy to understand (conventions,
-   section 5)? Flag tests that only repeat a model's declaration, copy a field, repeat another
+   section 5)? Flag variants of one case, and tests that only repeat a model's declaration, copy a field, repeat another
    test or exist to raise coverage. Does a bug fix come with a failing-first test? **Were
    existing tests changed or deleted?** If so, is there a convincing reason in the PR description?
    Flag every changed existing test.

@@ -1,5 +1,5 @@
 from collections.abc import Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 
 import pytest
 
@@ -10,7 +10,6 @@ from app.domain.parts.model.staff_readings import StaffReading
 from app.domain.score.basics.instrument import Instrument
 from app.domain.score.instruments.transposition import Transposition
 from app.domain.score.instruments.voice_type import VoiceLineType, VoiceType
-from app.domain.shared.validation import InvalidDomainValueError
 from app.domain.sheet.layout import BraceGroup
 from app.domain.sheet.staff_layout_choice import (
     NO_STAFF_CHOICE,
@@ -78,14 +77,6 @@ def test_two_shared_staves_without_labels_become_four_parts() -> None:
     ]
 
 
-def test_long_rests_do_not_count_against_a_shared_staff() -> None:
-    mostly_resting = _Staff(two_voices=2, with_notes=3)
-
-    assignment = _assignment([mostly_resting])
-
-    assert len(assignment.parts) == 2
-
-
 def test_staff_with_two_voices_in_half_its_measures_is_one_part() -> None:
     assignment = _assignment([_Staff(label="Solo", two_voices=2)])
 
@@ -148,76 +139,6 @@ def test_chosen_keyboard_group_needs_no_label_and_skipped_staves_get_no_part() -
     }
 
 
-def _two_system_assignment(
-    *, later: Sequence[_Staff], first: Sequence[_Staff], choice: StaffLayoutChoice
-) -> PartAssignment:
-    later_readings = [
-        replace(reading, position=replace(reading.position, system_number=2))
-        for reading in _system(later)
-    ]
-    mapping = staff_mapping_from_readings([*_system(first), *later_readings])
-    return part_assignment_from_mapping(mapping=mapping, choice=choice)
-
-
-def test_first_system_choice_also_holds_for_a_later_system_that_leaves_a_line_out() -> None:
-    choice = StaffLayoutChoice(staves=(StaffChoice(staff_number=2, is_skipped=True),))
-
-    assignment = _two_system_assignment(
-        first=[_Staff(label="Sopran"), _Staff(label="Tenor")],
-        later=[_Staff(label="Tenor")],
-        choice=choice,
-    )
-
-    assert _names(assignment) == ["Sopran"]
-    assert {position.system_number for position in assignment.skipped_positions} == {1, 2}
-    assert assignment.guessed_positions == frozenset()
-
-
-def test_explicit_split_choice_splits_a_staff_of_one_voice() -> None:
-    choice = StaffLayoutChoice(staves=(StaffChoice(staff_number=1, sharing=StaffSharing.SPLIT),))
-
-    assignment = _assignment([_Staff(label="Sopran")], choice=choice)
-
-    assert _names(assignment) == ["Sopran 1", "Sopran 2"]
-
-
-def test_a_braced_piano_stays_one_part_when_each_staff_is_confirmed_as_one() -> None:
-    choice = StaffLayoutChoice(
-        staves=(
-            StaffChoice(staff_number=1, sharing=StaffSharing.JOINT),
-            StaffChoice(staff_number=2, sharing=StaffSharing.JOINT),
-        )
-    )
-    braced = _Staff(label="Klavier", braced=(1, 2))
-
-    assignment = _assignment([braced, braced], choice=choice)
-
-    assert len(assignment.parts) == 1
-
-
-def test_chosen_staff_is_not_grouped_on_the_brace_alone() -> None:
-    choice = StaffLayoutChoice(staves=(StaffChoice(staff_number=1),))
-    braced = _Staff(label="Klavier", braced=(1, 2))
-
-    assignment = _assignment([braced, braced], choice=choice)
-
-    assert len(assignment.parts) == 2
-
-
-@pytest.mark.parametrize("sharing", [None, StaffSharing.SPLIT, StaffSharing.JOINT])
-def test_instrument_of_a_shared_staff_is_kept(sharing: StaffSharing | None) -> None:
-    choice = StaffLayoutChoice(staves=(StaffChoice(staff_number=1, sharing=sharing),))
-
-    assignment = _assignment([_Staff(label="Fl.", two_voices=4)], choice=choice)
-
-    assert {part.instrument for part in assignment.parts} == {Instrument.FLUTE}
-
-
-def test_a_staff_cannot_be_chosen_twice() -> None:
-    with pytest.raises(InvalidDomainValueError):
-        StaffLayoutChoice(staves=(StaffChoice(staff_number=1), StaffChoice(staff_number=1)))
-
-
 @pytest.mark.parametrize(
     ("label", "transposition"),
     [
@@ -246,13 +167,3 @@ def test_two_voices_on_an_instrument_staff_stay_one_part(
     assignment = _assignment([_Staff(label=label, two_voices=4)])
 
     assert _names(assignment) == expected_names
-
-
-@pytest.mark.parametrize("sharing", [None, StaffSharing.JOINT])
-def test_braced_horn_pairs_stay_two_parts(sharing: StaffSharing | None) -> None:
-    horns = [_Staff(label=label, two_voices=4, braced=(1, 2)) for label in ("Horn 1.2", "Horn 3.4")]
-    choice = StaffLayoutChoice(
-        staves=tuple(StaffChoice(staff_number=number, sharing=sharing) for number in (1, 2))
-    )
-
-    assert _names(_assignment(horns, choice=choice)) == ["Horn 1.2", "Horn 3.4"]

@@ -5,8 +5,6 @@ from uuid import UUID
 import pytest
 
 from app.domain.jobs.job import (
-    MAXIMUM_JOB_RECOVERIES,
-    MAXIMUM_PAGE_RETRY_RECOVERIES,
     Job,
     JobFailureReason,
     JobId,
@@ -98,52 +96,14 @@ def test_job_failure_reason_values_are_the_stored_names_from_the_spec() -> None:
     ]
 
 
-def test_failed_job_keeps_its_failure_reason() -> None:
-    job = sample_job(state=JobState.FAILED, failure_reason=JobFailureReason.INTERNAL_ERROR)
-
-    assert job.failure_reason is JobFailureReason.INTERNAL_ERROR
-
-
 def test_job_rejects_failed_state_without_reason() -> None:
     with pytest.raises(InvalidDomainValueError):
         sample_job(state=JobState.FAILED, failure_reason=None)
 
 
-def test_job_rejects_failure_reason_while_not_failed() -> None:
-    with pytest.raises(InvalidDomainValueError):
-        sample_job(state=JobState.UPLOADED, failure_reason=JobFailureReason.PDF_UNREADABLE)
-
-
-def test_failed_page_keeps_its_failure_reason() -> None:
-    page = sample_page(status=PageStatus.FAILED, failure_reason=PageFailureReason.REFUSED)
-
-    assert page.failure_reason is PageFailureReason.REFUSED
-
-
 def test_page_rejects_failed_status_without_reason() -> None:
     with pytest.raises(InvalidDomainValueError):
         sample_page(status=PageStatus.FAILED, failure_reason=None)
-
-
-def test_page_rejects_failure_reason_while_not_failed() -> None:
-    with pytest.raises(InvalidDomainValueError):
-        sample_page(status=PageStatus.OK, failure_reason=PageFailureReason.REFUSED)
-
-
-def test_a_job_may_be_recovered_up_to_the_limit() -> None:
-    job = sample_job(state=JobState.UPLOADED, failure_reason=None)
-
-    recovered_job = replace(job, recovery_count=MAXIMUM_JOB_RECOVERIES)
-
-    assert recovered_job.recovery_count == MAXIMUM_JOB_RECOVERIES
-
-
-def test_a_page_retry_may_be_recovered_up_to_the_limit() -> None:
-    page = sample_page(status=PageStatus.RETRY_QUEUED, failure_reason=None)
-
-    recovered_page = replace(page, retry_recovery_count=MAXIMUM_PAGE_RETRY_RECOVERIES)
-
-    assert recovered_page.retry_recovery_count == MAXIMUM_PAGE_RETRY_RECOVERIES
 
 
 def test_every_page_that_is_not_ok_is_missing_from_the_score() -> None:

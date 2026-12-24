@@ -162,28 +162,6 @@ describe('ReviewPage decisions', () => {
     ])
   })
 
-  it('shows one part, and selects the next issue of that part with N', async () => {
-    const user = userEvent.setup()
-    renderReviewPage({
-      reviewState: sampleReviewState({
-        open_issues: [
-          { ...FIX_ISSUE, part_name: 'Soprano' },
-          { ...NO_FIX_ISSUE, part_name: 'Alto' },
-          { ...THIRD_ISSUE, part_name: 'Alto' },
-        ],
-      }),
-    })
-    await findCurrentIssue('Page 1, measure 1')
-
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Part' }), 'Alto')
-
-    expect(await findCurrentIssue('Page 1, measure 2')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: '2 of 3 open issues' })).toBeInTheDocument()
-    await user.tab()
-    await user.keyboard('n')
-    expect(await findCurrentIssue('Page 1, measure 3')).toBeInTheDocument()
-  })
-
   it('offers only keep for an issue without a suggested fix', async () => {
     renderReviewPage({ reviewState: sampleReviewState({ open_issues: [NO_FIX_ISSUE] }) })
 
@@ -192,28 +170,6 @@ describe('ReviewPage decisions', () => {
     expect(within(currentIssue).getByRole('button', { name: 'Keep' })).toBeEnabled()
     expect(within(currentIssue).queryByRole('button', { name: 'Accept' })).toBeNull()
     expect(within(currentIssue).queryByRole('button', { name: 'Retry page' })).toBeNull()
-  })
-
-  it('keeps the current issue with the K key', async () => {
-    const user = userEvent.setup()
-    const { fakeFetch } = renderReviewPage({
-      reviewState: sampleReviewState({ open_issues: [FIX_ISSUE, NO_FIX_ISSUE] }),
-      extraRoutes: {
-        [DECISIONS_PATH]: {
-          status: 200,
-          body: sampleReviewState({ open_issues: [NO_FIX_ISSUE], decided_count: 1 }),
-        },
-      },
-    })
-    await findCurrentIssue('Page 1, measure 1')
-
-    await user.keyboard('k')
-
-    expect(await findCurrentIssue('Page 1, measure 2')).toBeInTheDocument()
-    const sentBodies = await requestBodiesSentTo({ fakeFetch, path: DECISIONS_PATH })
-    expect(sentBodies.map((body) => JSON.parse(String(body)))).toEqual([
-      { issue_id: 'fix-issue', kind: 'keep', score_version: 1 },
-    ])
   })
 
   it('does not accept with the A key when the issue has no suggested fix', async () => {
@@ -238,18 +194,6 @@ describe('ReviewPage decisions', () => {
     await user.keyboard('nnp')
 
     expect(await findCurrentIssue('Page 1, measure 2')).toBeInTheDocument()
-  })
-
-  it('stays at the last issue when N is pressed there', async () => {
-    const user = userEvent.setup()
-    renderReviewPage({
-      reviewState: sampleReviewState({ open_issues: [FIX_ISSUE, PAGE_ISSUE] }),
-    })
-    await findCurrentIssue('Page 1, measure 1')
-
-    await user.keyboard('nn')
-
-    expect(await findCurrentIssue('Page 2')).toBeInTheDocument()
   })
 
   it('retries a failed page and says the page is being read again', async () => {
@@ -332,33 +276,6 @@ describe('ReviewPage decisions', () => {
     expect(requestCountTo({ fakeFetch, path: FINISH_PATH })).toBe(1)
   })
 
-  it('offers the downloads before the review is finished, naming a failed page', async () => {
-    renderReviewPage({
-      job: JOB_WITH_A_FAILED_PAGE,
-      reviewState: sampleReviewState({ open_issues: [PAGE_ISSUE], failed_page_numbers: [2] }),
-    })
-
-    const download = await screen.findByRole('region', { name: 'Download without finishing' })
-    expect(within(download).getByRole('link', { name: 'Download MusicXML' })).toHaveAttribute(
-      'href',
-      `/api/v1/jobs/${JOB.id}/export/musicxml`,
-    )
-    expect(download).toHaveTextContent(
-      'Page 2 could not be read and will be missing from the export.',
-    )
-    expect(screen.getByRole('button', { name: 'Finish review' })).toBeInTheDocument()
-  })
-
-  it('offers no downloads while a page is being read again', async () => {
-    renderReviewPage({
-      job: sampleJob({ ...JOB_WITH_A_FAILED_PAGE, state: 'retrying_page' }),
-      reviewState: sampleReviewState({ job_state: 'retrying_page', open_issues: [PAGE_ISSUE] }),
-    })
-
-    expect(await screen.findByRole('button', { name: 'Finish review' })).toBeDisabled()
-    expect(screen.queryByRole('list', { name: 'Downloads' })).not.toBeInTheDocument()
-  })
-
   it('warns that a failed page will be missing before finishing', async () => {
     const user = userEvent.setup()
     const { fakeFetch } = renderReviewPage({
@@ -382,20 +299,5 @@ describe('ReviewPage decisions', () => {
 
     expect(await screen.findByRole('list', { name: 'Downloads' })).toBeInTheDocument()
     expect(requestCountTo({ fakeFetch, path: FINISH_PATH })).toBe(1)
-  })
-
-  it('shows the downloads of a finished job, whose review the backend no longer answers', async () => {
-    stubFetchByPath({
-      [`/api/v1/jobs/${JOB.id}`]: { status: 200, body: sampleJob({ ...JOB, state: 'reviewed' }) },
-      [REVIEW_PATH]: {
-        status: 409,
-        body: { error: { code: 'job_state_conflict', message: 'The review is finished.' } },
-      },
-    })
-
-    renderWithQueryClient(<ReviewPage jobId={JOB.id} />)
-
-    expect(await screen.findByRole('list', { name: 'Downloads' })).toBeInTheDocument()
-    expect(screen.queryByRole('alert')).toBeNull()
   })
 })

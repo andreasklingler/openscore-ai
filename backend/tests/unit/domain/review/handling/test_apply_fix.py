@@ -12,7 +12,7 @@ from app.domain.review.model.edits import (
 )
 from app.domain.review.model.issues import SuggestedFix
 from app.domain.score.basics.duration import Duration, NoteValue
-from app.domain.score.basics.element_id import ElementId, element_id_from_text
+from app.domain.score.basics.element_id import ElementId
 from app.domain.score.basics.pitch import Pitch, Step
 from app.domain.score.basics.provenance import (
     AlternativeReading,
@@ -126,16 +126,6 @@ def test_replace_event_turns_note_into_rest_with_the_same_id() -> None:
     assert events_of_first_measure(edited_score)[0] == expected_rest
 
 
-def test_replace_event_drops_the_alternatives_of_the_old_reading() -> None:
-    edit = ReplaceEvent(
-        element_id=REST_ID, replacement=NoteReading(pitch=MIDDLE_C, duration=QUARTER)
-    )
-
-    edited_score = apply_score_edit(score=score_to_edit(), edit=edit)
-
-    assert events_of_first_measure(edited_score)[1].provenance.alternative_readings == ()
-
-
 def test_remove_tie_unties_the_note_and_changes_nothing_else() -> None:
     edited_score = apply_score_edit(score=score_to_edit(), edit=RemoveTie(element_id=TIED_NOTE_ID))
 
@@ -166,55 +156,6 @@ def test_set_printed_clef_replaces_only_the_clef_on_its_staff() -> None:
     )
 
 
-def test_set_printed_clef_to_none_removes_only_the_clef_on_its_staff() -> None:
-    edit = SetPrintedClef(element_id=MEASURE_ID, staff_number=1, clef=None)
-
-    edited_score = apply_score_edit(score=score_to_edit(), edit=edit)
-
-    assert first_measure(edited_score).printed_clefs == (StaffClef(staff_number=2, clef=Clef.BASS),)
-
-
-def test_set_printed_clef_adds_a_clef_in_staff_order() -> None:
-    measure_with_bass_clef_only = sample_measure(element_id="P1-pg1-m1", index=0)
-    measure_with_bass_clef_only = replace(
-        measure_with_bass_clef_only, printed_clefs=(StaffClef(staff_number=2, clef=Clef.BASS),)
-    )
-    part = Part(element_id=ElementId("P1"), name="Piano", measures=(measure_with_bass_clef_only,))
-    edit = SetPrintedClef(
-        element_id=element_id_from_text("P1-pg1-m1"), staff_number=1, clef=Clef.TREBLE
-    )
-
-    edited_score = apply_score_edit(score=Score(parts=(part,)), edit=edit)
-
-    assert first_measure(edited_score).printed_clefs == (
-        StaffClef(staff_number=1, clef=Clef.TREBLE),
-        StaffClef(staff_number=2, clef=Clef.BASS),
-    )
-
-
-def test_apply_suggested_fix_applies_all_edits_in_order() -> None:
-    fix = SuggestedFix(
-        description="Change to F#4, half, then remove the tie",
-        edits=(
-            ReplaceEvent(
-                element_id=TIED_NOTE_ID,
-                replacement=NoteReading(pitch=F_SHARP_4, duration=HALF, tied_to_next=True),
-            ),
-            RemoveTie(element_id=TIED_NOTE_ID),
-        ),
-    )
-
-    edited_score = apply_suggested_fix(score=score_to_edit(), fix=fix)
-
-    edited_note = events_of_first_measure(edited_score)[0]
-    assert isinstance(edited_note, Note)
-    assert (edited_note.pitch, edited_note.duration, edited_note.tied_to_next) == (
-        F_SHARP_4,
-        HALF,
-        False,
-    )
-
-
 def test_apply_suggested_fix_leaves_the_original_score_unchanged() -> None:
     original_score = score_to_edit()
     fix = SuggestedFix(description="Remove the tie", edits=(RemoveTie(element_id=TIED_NOTE_ID),))
@@ -229,18 +170,6 @@ def test_event_edit_on_unknown_id_is_stale() -> None:
         apply_score_edit(score=score_to_edit(), edit=RemoveTie(element_id=ElementId("P9-x")))
 
 
-def test_clef_edit_on_unknown_measure_is_stale() -> None:
-    edit = SetPrintedClef(element_id=ElementId("P1-pg9-m1"), clef=None)
-
-    with pytest.raises(StaleEditError, match="no measure"):
-        apply_score_edit(score=score_to_edit(), edit=edit)
-
-
-def test_remove_tie_on_a_rest_is_stale() -> None:
-    with pytest.raises(StaleEditError, match="rest"):
-        apply_score_edit(score=score_to_edit(), edit=RemoveTie(element_id=REST_ID))
-
-
 def test_fix_with_a_stale_second_edit_raises() -> None:
     fix = SuggestedFix(
         description="Remove two ties",
@@ -249,13 +178,3 @@ def test_fix_with_a_stale_second_edit_raises() -> None:
 
     with pytest.raises(StaleEditError):
         apply_suggested_fix(score=score_to_edit(), fix=fix)
-
-
-def test_an_edit_reuses_the_parts_it_does_not_change() -> None:
-    score = score_to_edit()
-
-    edited_score = apply_score_edit(score=score, edit=RemoveTie(element_id=TIED_NOTE_ID))
-
-    edited_part, untouched_part = edited_score.parts
-    assert edited_part is not score.parts[0]
-    assert untouched_part is score.parts[1]

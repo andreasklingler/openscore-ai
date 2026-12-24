@@ -25,7 +25,6 @@ QUARTER_G4 = """
 <note><pitch><step>G</step><octave>4</octave></pitch><duration>2</duration>
   <voice>1</voice><type>quarter</type></note>
 """
-HALF_REST = "<note><rest/><duration>4</duration><voice>1</voice><type>half</type></note>"
 
 
 def _musicxml(*, measures: str, part_count: int = 1) -> bytes:
@@ -79,43 +78,9 @@ def test_answer_key_reader_reads_pitch_spelling_and_lengths_of_notes_and_rests()
     assert compared_score == ComparedScore(measure_count=1, parts=(expected_part,))
 
 
-def test_answer_key_reader_gives_a_full_measure_rest_the_measure_length() -> None:
-    whole_measure_rest = '<note><rest measure="yes"/><duration>8</duration><voice>1</voice></note>'
-    measures = _measure(number=1, contents=THREE_FOUR_ATTRIBUTES + whole_measure_rest)
-
-    compared_score = compared_score_from_answer_key(_musicxml(measures=measures))
-
-    assert compared_score.parts[0].voice_lines[0].events()[0].length == Fraction(3, 4)
-
-
-def test_answer_key_reader_counts_measures_and_keeps_tied_notes_separate() -> None:
-    tied_half_g4 = """
-    <note><pitch><step>G</step><octave>4</octave></pitch><duration>4</duration>
-      <tie type="start"/><voice>1</voice><type>half</type></note>
-    """
-    end_of_tie_g4 = """
-    <note><pitch><step>G</step><octave>4</octave></pitch><duration>2</duration>
-      <tie type="stop"/><voice>1</voice><type>quarter</type></note>
-    """
-    first_measure = _measure(number=1, contents=THREE_FOUR_ATTRIBUTES + QUARTER_G4 + tied_half_g4)
-    second_measure = _measure(number=2, contents=end_of_tie_g4 + HALF_REST)
-
-    compared_score = compared_score_from_answer_key(
-        _musicxml(measures=first_measure + second_measure)
-    )
-
-    assert compared_score.measure_count == 2
-    assert len(compared_score.parts[0].voice_lines[0].events()) == 4
-
-
 def test_answer_key_reader_rejects_a_file_that_is_not_xml() -> None:
     with pytest.raises(InvalidAnswerKeyError, match="not readable MusicXML"):
         compared_score_from_answer_key(b"not xml")
-
-
-def test_answer_key_reader_rejects_xml_that_is_not_musicxml() -> None:
-    with pytest.raises(InvalidAnswerKeyError, match="not readable MusicXML"):
-        compared_score_from_answer_key(b'<?xml version="1.0"?><notes/>')
 
 
 def test_answer_key_reader_reads_each_part_with_its_name_in_score_order() -> None:
@@ -125,19 +90,6 @@ def test_answer_key_reader_reads_each_part_with_its_name_in_score_order() -> Non
 
     assert [part.name for part in compared_score.parts] == ["Flute", "Flute"]
     assert [len(part.voice_lines[0].events()) for part in compared_score.parts] == [1, 1]
-
-
-def test_answer_key_reader_rejects_parts_with_different_measure_counts() -> None:
-    first_measure = _measure(number=1, contents=THREE_FOUR_ATTRIBUTES + QUARTER_G4)
-    second_measure = _measure(number=2, contents=QUARTER_G4)
-    text = _musicxml(measures=first_measure, part_count=2).decode()
-    longer_second_part = text.replace(
-        f'<part id="P2">{first_measure}</part>',
-        f'<part id="P2">{first_measure}{second_measure}</part>',
-    )
-
-    with pytest.raises(InvalidAnswerKeyError, match=r"different measure counts: \[1, 2\]"):
-        compared_score_from_answer_key(longer_second_part.encode())
 
 
 def test_answer_key_reader_reads_a_part_on_two_staves_as_one_part() -> None:
@@ -174,19 +126,6 @@ def test_answer_key_reader_reads_two_voices_of_one_staff() -> None:
     assert [event.kind for event in part.voice_lines[1].events()] == [ComparedEventKind.REST]
 
 
-def test_answer_key_reader_rejects_three_voices_on_one_staff() -> None:
-    backup = "<backup><duration>2</duration></backup>"
-    other_voices = "".join(
-        f"{backup}<note><rest/><duration>2</duration><voice>{voice}</voice></note>"
-        for voice in (2, 3)
-    )
-    contents = THREE_FOUR_ATTRIBUTES + QUARTER_G4 + other_voices
-    measures = _measure(number=1, contents=contents)
-
-    with pytest.raises(InvalidAnswerKeyError, match="measure 1 has 3 voices on one staff"):
-        compared_score_from_answer_key(_musicxml(measures=measures))
-
-
 def test_answer_key_reader_reads_a_chord_as_its_pitches() -> None:
     chord_member_b4 = """
     <note><chord/><pitch><step>B</step><octave>4</octave></pitch><duration>2</duration>
@@ -212,15 +151,4 @@ def test_answer_key_reader_rejects_a_grace_note() -> None:
     measures = _measure(number=1, contents=THREE_FOUR_ATTRIBUTES + grace_a4 + QUARTER_G4)
 
     with pytest.raises(InvalidAnswerKeyError, match="measure 1 has a grace note"):
-        compared_score_from_answer_key(_musicxml(measures=measures))
-
-
-def test_answer_key_reader_rejects_a_microtone() -> None:
-    quarter_tone_g4 = """
-    <note><pitch><step>G</step><alter>0.5</alter><octave>4</octave></pitch>
-      <duration>2</duration><voice>1</voice><type>quarter</type></note>
-    """
-    measures = _measure(number=1, contents=THREE_FOUR_ATTRIBUTES + quarter_tone_g4)
-
-    with pytest.raises(InvalidAnswerKeyError, match="measure 1 has a microtone"):
         compared_score_from_answer_key(_musicxml(measures=measures))

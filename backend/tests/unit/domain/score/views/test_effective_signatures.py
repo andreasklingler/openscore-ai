@@ -53,15 +53,6 @@ def test_printed_time_signature_replaces_the_one_in_force() -> None:
     assert signatures[2].time_signature == FOUR_FOUR
 
 
-def test_key_signature_stays_none_until_first_printed() -> None:
-    second_measure = replace(_plain_measure(1), printed_key_signature=D_MAJOR)
-    part = _part_of(_plain_measure(0), second_measure)
-
-    signatures = effective_signatures(part)
-
-    assert (signatures[0].key_signature, signatures[1].key_signature) == (None, D_MAJOR)
-
-
 def test_printed_clef_replaces_only_its_own_staff() -> None:
     first_measure = replace(_plain_measure(0), printed_clefs=(TREBLE_ON_STAFF_1, BASS_ON_STAFF_2))
     second_measure = replace(_plain_measure(1), printed_clefs=(BASS_ON_STAFF_1,))

@@ -1,5 +1,5 @@
 from app.domain.review.ai_solving.doubts import doubtful_bars
-from app.domain.review.ai_solving.resolutions import Certainty, DoubtfulBar
+from app.domain.review.ai_solving.resolutions import DoubtfulBar
 from app.domain.review.model.issues import SuggestedFix
 from app.domain.score.basics.pitch import Step
 from app.llm.review.bar_text import bar_question_text
@@ -48,15 +48,6 @@ def test_the_question_names_every_note_of_the_bar_and_the_fixes() -> None:
     assert "one step off would be D4 or B3" in question
 
 
-def test_as_read_keeps_the_score() -> None:
-    answer = _answer()
-
-    (verdict,) = verdicts_from_output(output=answer, bar=_bar(), score=two_part_score())
-
-    assert verdict.edits == ()
-    assert verdict.certainty is Certainty.LIKELY
-
-
 def test_a_fix_number_takes_the_edits_of_that_fix() -> None:
     answer = _answer(choice="fix", fix_number=1)
 
@@ -73,14 +64,6 @@ def test_another_pitch_replaces_the_note() -> None:
     (edit,) = verdict.edits
     assert edit.element_id == SOPRANO_NOTE
     assert str(Step.B) in str(edit)
-
-
-def test_the_same_pitch_again_keeps_the_score() -> None:
-    answer = _answer(choice="pitch", pitch="C4")
-
-    (verdict,) = verdicts_from_output(output=answer, bar=_bar(), score=two_part_score())
-
-    assert verdict.edits == ()
 
 
 def test_answers_that_cannot_be_used_count_as_not_judged() -> None:

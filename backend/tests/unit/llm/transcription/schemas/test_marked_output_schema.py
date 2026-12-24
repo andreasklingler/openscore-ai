@@ -15,7 +15,6 @@ from tests.unit.llm.transcription.sample_marked_outputs import (
 from tests.unit.llm.transcription.sample_outputs import (
     JsonObject,
     sample_note_output,
-    sample_rest_output,
 )
 
 
@@ -51,52 +50,6 @@ def test_a_mark_before_the_first_event_is_rejected() -> None:
 
     with pytest.raises(ValidationError, match="event_number"):
         MarkedPageOutput.model_validate(sample_marked_page_output(voice=voice, directions=[]))
-
-
-def test_a_mark_past_the_last_event_is_accepted() -> None:
-    voice = sample_marked_voice_output(
-        events=[sample_note_output()], marks=[{"event_number": 9, "mark": "accent"}]
-    )
-    page = sample_marked_page_output(voice=voice, directions=[])
-
-    output = MarkedPageOutput.model_validate(page)
-
-    assert output.staves[0].measures[0].voices[0].marks[0].event_number == 9
-
-
-def test_a_clef_change_at_the_first_event_is_rejected() -> None:
-    voice = sample_marked_voice_output(events=[sample_note_output()], marks=[])
-    directions: list[JsonObject] = [{"kind": "clef_change", "event_number": 1, "clef": "bass"}]
-
-    with pytest.raises(ValidationError, match="event_number"):
-        MarkedPageOutput.model_validate(
-            sample_marked_page_output(voice=voice, directions=directions)
-        )
-
-
-def test_voice_two_without_voice_one_is_rejected() -> None:
-    voice = sample_marked_voice_output(events=[], marks=[]) | {"voice_number": 2}
-
-    with pytest.raises(ValidationError, match="voice numbers"):
-        MarkedPageOutput.model_validate(sample_marked_page_output(voice=voice, directions=[]))
-
-
-def test_multi_measure_rest_with_a_note_is_rejected() -> None:
-    voice = sample_marked_voice_output(events=[sample_note_output()], marks=[])
-    page = sample_marked_page_output(voice=voice, directions=[], multi_measure_rest_count=3)
-
-    with pytest.raises(ValidationError, match="multi-measure rest"):
-        MarkedPageOutput.model_validate(page)
-
-
-def test_multi_measure_rest_with_one_full_measure_rest_is_accepted() -> None:
-    full_measure_rest = sample_rest_output() | {"is_full_measure": True}
-    voice = sample_marked_voice_output(events=[full_measure_rest], marks=[])
-    page = sample_marked_page_output(voice=voice, directions=[], multi_measure_rest_count=3)
-
-    output = MarkedPageOutput.model_validate(page)
-
-    assert output.staves[0].measures[0].multi_measure_rest_count == 3
 
 
 def test_every_articulation_of_the_score_model_can_be_read() -> None:

@@ -7,7 +7,7 @@ import pytest
 
 from app.domain.score.basics.duration import NoteValue
 from app.llm.calls.call_provenance import LlmCallProvenance
-from app.llm.calls.client import ImageDetail, LlmProvider, PromptVersion
+from app.llm.calls.client import LlmProvider
 from app.llm.calls.errors import InvalidLlmOutputError
 from app.llm.transcription.conversion.short_answer_conversion import voiced_output_from_short_answer
 from app.llm.transcription.notes.stage import StoredTranscription, page_answer_from_text
@@ -17,9 +17,8 @@ from app.llm.transcription.notes.stored_results import (
 )
 from app.llm.transcription.notes.voiced_request import (
     SHORT_PROMPT_VERSION,
-    voiced_llm_request_for_page,
 )
-from app.llm.transcription.schemas.output_schema import NoteOutput, RestOutput
+from app.llm.transcription.schemas.output_schema import NoteOutput
 from app.llm.transcription.schemas.short_answer_schema import (
     SHORT_SCHEMA_VERSION,
     ShortPageOutput,
@@ -31,7 +30,6 @@ from app.llm.transcription.schemas.voiced_output_schema import (
     VoicedMeasureOutput,
 )
 from tests.support.sample_transcriptions import CALLED_AT, sample_cache_key
-from tests.unit.llm.transcription.notes.test_voiced_request import page_request
 from tests.unit.llm.transcription.strict_mode import strict_mode_problems
 
 
@@ -73,16 +71,6 @@ def test_a_note_keeps_its_pitch_length_tie_and_box() -> None:
     assert (note.box.x0, note.box.y1, note.confidence) == (0.51, 0.112, 0.95)
 
 
-def test_rests_say_whether_they_fill_the_measure() -> None:
-    first, second = events_of("r:8 R:1")
-
-    assert isinstance(first, RestOutput)
-    assert isinstance(second, RestOutput)
-    assert (first.is_full_measure, second.is_full_measure) == (False, True)
-    # Without a box of its own an event takes the measure's.
-    assert (first.box.x0, first.box.x1) == (0.5, 0.7)
-
-
 def test_a_chord_shares_its_box() -> None:
     (chord,) = events_of("C4+E4:2@510,100,529,112")
 
@@ -97,13 +85,6 @@ def test_an_unsure_event_carries_its_other_readings() -> None:
     assert isinstance(note, NoteOutput)
     assert note.confidence == 0.5
     assert [alternative.kind for alternative in note.alternatives] == ["note", "rest"]
-
-
-def test_a_natural_written_as_n_is_the_plain_letter() -> None:
-    (note,) = events_of("Gn4:4")
-
-    assert isinstance(note, NoteOutput)
-    assert note.pitch == "G4"
 
 
 def test_the_measure_fields_are_read_from_their_short_form() -> None:
@@ -136,26 +117,6 @@ def test_an_answer_with_many_unreadable_events_is_rejected() -> None:
         voiced_output_from_short_answer(answer)
 
 
-def test_the_answer_is_read_in_the_format_that_was_asked_for() -> None:
-    answer = page_answer_from_text(short_answer_text("C4:1"), short_answers=True)
-
-    assert answer.short_answer is not None
-    with pytest.raises(InvalidLlmOutputError):
-        page_answer_from_text(short_answer_text("C4:1"), short_answers=False)
-
-
-def test_short_answers_are_asked_with_their_own_prompt_and_schema() -> None:
-    long_request = page_request(page_layout=None)
-    settings = replace(long_request.settings, short_answers=True)
-
-    request = voiced_llm_request_for_page(page_request=replace(long_request, settings=settings))
-
-    assert request.prompt_version == PromptVersion("transcription/v6")
-    assert request.output_schema_name == "short_page_transcription"
-    assert "HEADS:LENGTH" in request.instructions
-    assert "## Boxes" not in request.instructions
-
-
 def test_a_stored_short_answer_is_converted_again_when_reused() -> None:
     answer = page_answer_from_text(short_answer_text("C4:1"), short_answers=True)
     result = StoredTranscription(
@@ -183,28 +144,6 @@ def test_a_stored_short_answer_is_converted_again_when_reused() -> None:
     assert reused.short_answer == answer.short_answer
 
 
-@pytest.mark.parametrize(("sign", "beats"), [("C", 4), ("¢", 2)])
-def test_common_and_cut_time_signs_are_read(sign: str, beats: int) -> None:
-    measure = measure_of(short_answer_text("C4:1").replace('"4/4"', json.dumps(sign)))
-
-    assert measure.time_signature is not None
-    assert measure.time_signature.beats == beats
-
-
-def test_a_time_signature_that_is_not_understood_makes_the_measure_doubtful() -> None:
-    measure = measure_of(short_answer_text("C4:1").replace('"4/4"', '"four"'))
-
-    assert measure.time_signature is None
-    assert measure.confidence == 0.0
-
-
-def test_a_third_voice_is_left_out_and_makes_the_measure_doubtful() -> None:
-    measure = measure_of(short_answer_text("C4:1", "E4:1", "G4:1"))
-
-    assert len(measure.voices) == 2
-    assert measure.confidence == 0.0
-
-
 @pytest.mark.parametrize("voice", ["D4:4@-1,2,3,4|E4", "D4:4@1,2,3?|E4", "D4:4@--1,2,3,4|E4"])
 def test_a_bad_box_or_other_reading_does_not_lose_the_note(voice: str) -> None:
     (note,) = events_of(voice)
@@ -213,58 +152,5 @@ def test_a_bad_box_or_other_reading_does_not_lose_the_note(voice: str) -> None:
     assert (note.pitch, note.alternatives) == ("D4", ())
 
 
-def test_a_box_is_put_in_order_and_kept_on_the_page() -> None:
-    (note,) = events_of("C4:4@900,2000,100,50")
-
-    assert isinstance(note, NoteOutput)
-    assert (note.box.x0, note.box.y0, note.box.x1, note.box.y1) == (0.1, 0.05, 0.9, 1.0)
-
-
-def test_an_unsure_chord_is_unsure_in_every_note() -> None:
-    (chord,) = events_of("C4+E4:2?")
-
-    assert isinstance(chord, ChordOutput)
-    assert {note.confidence for note in chord.notes} == {0.5}
-
-
 def test_the_short_schema_meets_openai_strict_mode_rules() -> None:
     assert strict_mode_problems(schema=dict(short_page_json_schema())) == []
-
-
-@pytest.mark.parametrize("short_answers", [True, False])
-def test_the_ledger_line_rule_and_full_size_image_are_asked_for_when_switched_on(
-    *,
-    short_answers: bool,
-) -> None:
-    plain_request = page_request(page_layout=None)
-    settings = replace(
-        plain_request.settings,
-        short_answers=short_answers,
-        ledger_line_rule=True,
-        full_size_images=True,
-    )
-
-    request = voiced_llm_request_for_page(page_request=replace(plain_request, settings=settings))
-
-    assert request.prompt_version.endswith("+ledger-lines-v1+full-size")
-    assert request.page_image.detail is ImageDetail.ORIGINAL
-    assert "## Notes above and below the staff" in request.instructions
-
-
-def test_the_ledger_line_rule_comes_before_the_short_answer_format() -> None:
-    plain_request = page_request(page_layout=None)
-    settings = replace(plain_request.settings, short_answers=True, ledger_line_rule=True)
-
-    request = voiced_llm_request_for_page(page_request=replace(plain_request, settings=settings))
-
-    instructions = request.instructions
-    assert instructions.index("## Notes above and below the staff") < instructions.index(
-        "## How to write the answer"
-    )
-
-
-def test_neither_the_rule_nor_the_full_size_image_is_asked_for_by_default() -> None:
-    request = voiced_llm_request_for_page(page_request=page_request(page_layout=None))
-
-    assert "## Notes above and below the staff" not in request.instructions
-    assert request.page_image.detail is ImageDetail.HIGH

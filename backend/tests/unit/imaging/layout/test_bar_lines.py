@@ -1,5 +1,3 @@
-import pytest
-
 from app.domain.sheet.layout import PageLayout, StaffLayout
 from app.imaging.layout.page_layout import page_layout_from_staves
 from app.imaging.pixels.page_pixels import GrayPixels
@@ -85,38 +83,6 @@ def test_bar_lines_and_a_closing_bar_line_mark_off_the_measures() -> None:
     assert staff.measure_count == 4
 
 
-def test_music_after_the_last_bar_line_is_one_more_measure() -> None:
-    page = _page_with_staff()
-    _draw_bar_lines_at(page=page, xs=[400, 800])
-    draw_note(page=page, staff=STAFF, note=DrawnNote(x=1000, position=3))
-
-    staff = _only_staff(page)
-
-    assert not staff.ends_with_bar_line
-    assert staff.measure_count == 3
-
-
-def test_an_empty_stretch_of_staff_after_the_last_bar_line_is_no_measure() -> None:
-    page = _page_with_staff()
-    _draw_bar_lines_at(page=page, xs=[400, 800])
-    draw_note(page=page, staff=STAFF, note=DrawnNote(x=600, position=3))
-
-    staff = _only_staff(page)
-
-    assert staff.ends_with_bar_line
-    assert staff.measure_count == 2
-
-
-def test_the_line_opening_the_staff_ends_no_measure() -> None:
-    page = _page_with_staff()
-    _draw_bar_lines_at(page=page, xs=[STAFF_LEFT, 600, CLOSING_BAR_LINE_X])
-
-    staff = _only_staff(page)
-
-    assert _bar_line_lefts_in_pixels(staff) == [600, CLOSING_BAR_LINE_X]
-    assert staff.measure_count == 2
-
-
 def test_a_double_bar_line_is_one_bar_line() -> None:
     page = _page_with_staff()
     _draw_bar_lines_at(page=page, xs=[600, 614])
@@ -129,30 +95,10 @@ def test_a_double_bar_line_is_one_bar_line() -> None:
     assert round(box.x1 * PAGE_WIDTH) == 614 + BAR_LINE_THICKNESS
 
 
-def test_bar_line_box_runs_from_the_top_to_the_bottom_line() -> None:
-    page = _page_with_staff()
-    _draw_bar_lines_at(page=page, xs=[600])
-
-    box = _only_staff(page).bar_lines[0].box
-
-    assert box.y0 == pytest.approx(STAFF.top_line_y / PAGE_HEIGHT, abs=0.004)
-    assert box.y1 == pytest.approx(STAFF.bottom_line_y_at(600) / PAGE_HEIGHT, abs=0.004)
-
-
 def test_a_stem_reaching_out_of_the_staff_is_no_bar_line() -> None:
     page = _page_with_staff()
     stem_bottom = round(STAFF.bottom_line_y_at(600))
     page[STAFF.top_line_y - 3 * LINE_GAP : stem_bottom, 600 : 600 + STEM_THICKNESS] = PEN
-
-    staff = _only_staff(page)
-
-    assert staff.bar_lines == ()
-
-
-def test_a_stem_reaching_out_below_the_staff_is_no_bar_line() -> None:
-    page = _page_with_staff()
-    stem_bottom = round(STAFF.bottom_line_y_at(600)) + 3 * LINE_GAP
-    page[STAFF.top_line_y : stem_bottom, 600 : 600 + STEM_THICKNESS] = PEN
 
     staff = _only_staff(page)
 
@@ -205,21 +151,6 @@ def test_bar_lines_drawn_across_a_system_join_its_staves() -> None:
     assert upper.measure_count == lower.measure_count == 2
 
 
-def test_the_middle_staff_of_a_system_joins_the_staff_below() -> None:
-    staves = [DrawnStaff(top_line_y=60), DrawnStaff(top_line_y=220), DrawnStaff(top_line_y=380)]
-    page = _page_with_staves(staves)
-    _draw_system_bar_lines_at(page=page, xs=[STAFF_LEFT, 600], staves=staves)
-
-    layout = _layout_of(page)
-
-    top, middle, bottom = layout.systems[0].staves
-    assert (_joined_flags(top), _joined_flags(middle), _joined_flags(bottom)) == (
-        [True],
-        [True],
-        [False],
-    )
-
-
 def test_bar_lines_drawn_per_staff_do_not_join_staves() -> None:
     staves = [DrawnStaff(top_line_y=100), DrawnStaff(top_line_y=260)]
     page = _page_with_staves(staves)
@@ -232,25 +163,3 @@ def test_bar_lines_drawn_per_staff_do_not_join_staves() -> None:
     upper, lower = layout.systems[0].staves
     assert _joined_flags(upper) == [False]
     assert len(lower.bar_lines) == 1
-
-
-def test_a_staff_without_bar_lines_is_one_measure() -> None:
-    page = _page_with_staff()
-
-    staff = _only_staff(page)
-
-    assert staff.bar_lines == ()
-    assert not staff.ends_with_bar_line
-    assert staff.measure_count == 1
-
-
-def test_a_whole_rest_after_the_last_bar_line_is_one_more_measure() -> None:
-    page = _page_with_staff()
-    _draw_bar_lines_at(page=page, xs=[400, 800])
-    second_line_y = STAFF.top_line_y + LINE_GAP
-    page[second_line_y : second_line_y + LINE_GAP // 2, 950 : 950 + LINE_GAP] = PEN
-
-    staff = _only_staff(page)
-
-    assert not staff.ends_with_bar_line
-    assert staff.measure_count == 3

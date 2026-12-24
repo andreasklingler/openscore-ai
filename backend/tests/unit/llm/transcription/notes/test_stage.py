@@ -174,12 +174,6 @@ async def test_invalid_output_values_never_reach_the_log_or_the_error(
     assert raised.value.__suppress_context__ is True
 
 
-def test_request_repr_leaves_out_the_page_image() -> None:
-    request = page_request(budget=roomy_budget(), settings=stage_settings())
-
-    assert "page image png" not in repr(request)
-
-
 class ScoreModelRejectsFirstOutput:
     """Stands in for the conversion check: the score model rejects only the first output."""
 

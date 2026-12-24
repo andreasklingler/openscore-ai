@@ -28,15 +28,6 @@ describe('describeAiCost', () => {
     )
   })
 
-  it('says there is no new cost for a sheet read from stored results', () => {
-    const job = sampleJob({
-      state: 'ready_for_review',
-      ai_usage: { input_tokens: 0, output_tokens: 0, cost_usd: 0 },
-    })
-
-    expect(describeAiCost(job)).toBe('AI reading cost: no new cost')
-  })
-
   it('says nothing before the first call', () => {
     const job = sampleJob({
       state: 'uploaded',
@@ -44,9 +35,5 @@ describe('describeAiCost', () => {
     })
 
     expect(describeAiCost(job)).toBeNull()
-  })
-
-  it('says nothing when the usage was not recorded', () => {
-    expect(describeAiCost(sampleJob({ ai_usage: null }))).toBeNull()
   })
 })

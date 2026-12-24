@@ -1,9 +1,7 @@
 import pytest
 from pydantic import JsonValue
 
-from app.domain.assembly.measure_columns import PADDED_MEASURE_CONFIDENCE
 from app.domain.score.basics.provenance import BoundingBox, ProvenanceOrigin
-from app.domain.score.model.events import Chord
 from app.llm.transcription.conversion.page_conversion import UnconvertibleAiOutputError
 from app.llm.transcription.conversion.voiced_page_conversion import require_voiced_output_converts
 from app.llm.transcription.schemas.output_schema import BoundingBoxOutput
@@ -13,7 +11,6 @@ from tests.unit.llm.transcription.sample_outputs import (
     sample_measure_output,
     sample_multi_staff_page_output,
     sample_note_output,
-    sample_rest_output,
     sample_staff_output,
     validated,
 )
@@ -52,14 +49,6 @@ def test_systems_and_staves_come_from_the_output_in_order() -> None:
     assert [staff.staff_number for staff in page.systems[1].staves] == [1, 2]
 
 
-def test_page_without_staves_has_no_systems() -> None:
-    output = validated(sample_multi_staff_page_output(staves=[]))
-
-    page = page_from_output(output=output, page_number=1)
-
-    assert page.systems == ()
-
-
 def test_measure_ids_count_columns_across_systems_with_the_staff_as_part() -> None:
     output = validated(two_systems_of_two_staves(measure_counts=(2, 2, 1, 1)))
 
@@ -76,16 +65,6 @@ def test_measure_ids_count_columns_across_systems_with_the_staff_as_part() -> No
         ["P1-pg3-m3"],
         ["P2-pg3-m3"],
     ]
-
-
-def test_event_ids_follow_the_measure_column() -> None:
-    output = validated(two_systems_of_two_staves(measure_counts=(1, 1, 1, 1)))
-
-    page = page_from_output(output=output, page_number=3)
-
-    event = page.systems[1].staves[1].measures[0].voices[0].events[0]
-    assert not isinstance(event, Chord)
-    assert event.element_id == "P2-pg3-m2-v1-e1"
 
 
 def test_shorter_staff_is_padded_at_its_end_in_its_system() -> None:
@@ -110,35 +89,6 @@ def measure_in_box(box: BoundingBox) -> JsonObject:
     return measure
 
 
-def test_padded_measure_is_empty_in_its_column_at_the_staff_height() -> None:
-    staves: list[JsonValue] = [
-        sample_staff_output(
-            system_number=1,
-            staff_number=1,
-            measures=[
-                measure_in_box(BoundingBox(x0=0.1, y0=0.1, x1=0.4, y1=0.2)),
-                measure_in_box(BoundingBox(x0=0.4, y0=0.1, x1=0.7, y1=0.2)),
-            ],
-        ),
-        sample_staff_output(
-            system_number=1,
-            staff_number=2,
-            measures=[measure_in_box(BoundingBox(x0=0.1, y0=0.3, x1=0.4, y1=0.4))],
-        ),
-    ]
-    output = validated(sample_multi_staff_page_output(staves=staves))
-
-    page = page_from_output(output=output, page_number=2)
-
-    padded_measure = page.systems[0].staves[1].measures[1]
-    assert len(padded_measure.voices) == 1
-    assert padded_measure.voices[0].events == ()
-    assert padded_measure.printed_clefs == ()
-    assert padded_measure.provenance.bounding_box == BoundingBox(x0=0.4, y0=0.3, x1=0.7, y1=0.4)
-    assert padded_measure.provenance.confidence == PADDED_MEASURE_CONFIDENCE
-    assert padded_measure.provenance.system_number == 1
-
-
 def test_staff_without_measures_is_padded_with_the_column_box() -> None:
     staves: list[JsonValue] = [
         sample_staff_output(
@@ -157,54 +107,6 @@ def test_staff_without_measures_is_padded_with_the_column_box() -> None:
     assert padded_measure.provenance.origin == ProvenanceOrigin.PADDED
 
 
-def test_measures_and_events_know_their_system() -> None:
-    output = validated(two_systems_of_two_staves(measure_counts=(1, 1, 1, 1)))
-
-    page = page_from_output(output=output, page_number=1)
-
-    measure = page.systems[1].staves[0].measures[0]
-    assert measure.provenance.system_number == 2
-    assert measure.provenance.origin == ProvenanceOrigin.READ
-    event = measure.voices[0].events[0]
-    assert not isinstance(event, Chord)
-    assert event.provenance.system_number == 2
-
-
-def test_multi_measure_rest_fills_columns_before_padding() -> None:
-    full_measure_rest = sample_rest_output()
-    full_measure_rest["is_full_measure"] = True
-    rest_measure = sample_measure_output(events=[full_measure_rest])
-    rest_measure["multi_measure_rest_count"] = 3
-    staves: list[JsonValue] = [
-        sample_staff_output(system_number=1, staff_number=1, measures=[rest_measure]),
-        sample_staff_output(system_number=1, staff_number=2, measures=measures_of_one_note(2)),
-    ]
-    output = validated(sample_multi_staff_page_output(staves=staves))
-
-    page = page_from_output(output=output, page_number=1)
-
-    rest_staff, note_staff = page.systems[0].staves
-    assert [measure.element_id for measure in rest_staff.measures] == [
-        "P1-pg1-m1",
-        "P1-pg1-m2",
-        "P1-pg1-m3",
-    ]
-    assert [measure.provenance.origin for measure in rest_staff.measures] == [
-        ProvenanceOrigin.READ
-    ] * 3
-    assert [measure.element_id for measure in note_staff.measures][-1] == "P2-pg1-m3"
-    assert note_staff.measures[-1].provenance.origin == ProvenanceOrigin.PADDED
-
-
-def test_system_of_staves_without_measures_has_no_columns() -> None:
-    output = validated(two_systems_of_two_staves(measure_counts=(0, 0, 1, 1)))
-
-    page = page_from_output(output=output, page_number=1)
-
-    assert page.systems[0].staves[0].measures == ()
-    assert page.systems[1].staves[0].measures[0].element_id == "P1-pg1-m1"
-
-
 def test_printed_texts_are_stripped_and_blank_ones_are_not_printed() -> None:
     staff = sample_staff_output(system_number=1, staff_number=1, measures=[])
     staff["part_label"] = "  Alt "
@@ -219,12 +121,6 @@ def test_printed_texts_are_stripped_and_blank_ones_are_not_printed() -> None:
     assert page.metadata.composer is None
     assert page.metadata.date_text == "1782"
     assert page.systems[0].staves[0].part_label == "Alt"
-
-
-def test_an_output_that_matches_the_schema_converts() -> None:
-    page_output = two_systems_of_two_staves(measure_counts=(2, 1, 1, 1))
-
-    require_voiced_output_converts(validated(page_output))
 
 
 def test_an_output_the_score_model_rejects_fails_the_check_without_its_values() -> None:

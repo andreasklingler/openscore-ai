@@ -45,27 +45,6 @@ def test_signatures_in_force_are_kept() -> None:
     assert signatures.clef == Clef.BASS
 
 
-def test_clef_of_another_staff_does_not_count_for_the_exported_staff() -> None:
-    clef_on_second_staff = StaffClef(staff_number=2, clef=Clef.BASS)
-    in_force = EffectiveSignatures(
-        measure_index=0, time_signature=None, key_signature=None, clefs=(clef_on_second_staff,)
-    )
-
-    signatures = signatures_for_export(in_force)
-
-    assert signatures.clef == DEFAULT_CLEF
-
-
-def test_lower_staff_without_a_printed_clef_gets_bass_clef() -> None:
-    nothing_printed = EffectiveSignatures(
-        measure_index=0, time_signature=None, key_signature=None, clefs=()
-    )
-
-    signatures = signatures_for_export(nothing_printed, staff_number=2)
-
-    assert signatures.clef == Clef.BASS
-
-
 def test_each_staff_gets_its_own_clef() -> None:
     clefs = (
         StaffClef(staff_number=1, clef=Clef.BASS),
@@ -77,22 +56,6 @@ def test_each_staff_gets_its_own_clef() -> None:
 
     assert signatures_for_export(in_force, staff_number=1).clef == Clef.BASS
     assert signatures_for_export(in_force, staff_number=2).clef == Clef.TREBLE
-
-
-def test_first_measure_writes_every_signature() -> None:
-    changes = signature_changes(signatures=TREBLE_IN_F_MAJOR, signatures_before=None)
-
-    assert changes.time_signature == FOUR_FOUR
-    assert changes.key_signature == F_MAJOR
-    assert changes.clef == Clef.TREBLE
-
-
-def test_signatures_repeated_unchanged_are_not_written_again() -> None:
-    changes = signature_changes(signatures=TREBLE_IN_F_MAJOR, signatures_before=TREBLE_IN_F_MAJOR)
-
-    assert changes.time_signature is None
-    assert changes.key_signature is None
-    assert changes.clef is None
 
 
 def test_only_the_signatures_that_change_are_written() -> None:

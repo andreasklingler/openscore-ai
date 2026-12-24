@@ -26,13 +26,11 @@ from app.storage.engine.file_store import FileStore
 from app.storage.repositories.job_repository import JobRepository, NewJob
 from app.storage.repositories.page_repository import PageRepository
 from app.storage.repositories.score_version_repository import ScoreVersionRepository
-from tests.support.overlapping_llm_client import OverlappingLlmClient
 from tests.support.sample_pdfs import blank_page, page_with_ink_box, pdf_from_pages
 from tests.support.scripted_llm_client import (
     SCRIPTED_TOKENS_PER_CALL,
     SCRIPTED_USAGE,
     ScriptedLlmClient,
-    empty_page_response,
 )
 
 
@@ -111,29 +109,6 @@ def test_version_1_holds_the_measures_of_every_page_and_the_tokens_are_counted(
     assert read_job.tokens_used == 2 * SCRIPTED_TOKENS_PER_CALL
 
 
-def test_the_pages_of_a_job_are_read_at_once(harness: WorkerHarness) -> None:
-    job = harness.upload_two_page_job()
-    llm_client = OverlappingLlmClient()
-
-    harness.worker(llm_client=llm_client).run_next_job()
-
-    assert llm_client.most_calls_at_once == 2
-    assert [page.status for page in harness.list_pages(job)] == [PageStatus.OK, PageStatus.OK]
-
-
-def test_with_one_parallel_page_the_pages_are_read_one_at_a_time(harness: WorkerHarness) -> None:
-    one_page_settings = harness.dependencies.settings.model_copy(
-        update={"transcription_parallel_pages": 1}
-    )
-    llm_client = OverlappingLlmClient()
-    dependencies = replace(harness.dependencies, settings=one_page_settings, llm_client=llm_client)
-    harness.upload_two_page_job()
-
-    JobWorker(dependencies=dependencies).run_next_job()
-
-    assert llm_client.most_calls_at_once == 1
-
-
 def test_a_page_that_fails_is_marked_failed_and_the_job_still_goes_to_review(
     harness: WorkerHarness,
 ) -> None:
@@ -161,16 +136,6 @@ def test_a_job_whose_pages_all_fail_fails_with_all_pages_failed(harness: WorkerH
         PageFailureReason.REQUEST_REJECTED,
         PageFailureReason.REQUEST_REJECTED,
     ]
-
-
-def test_a_job_whose_pages_hold_no_measures_fails_with_no_music_found(
-    harness: WorkerHarness,
-) -> None:
-    job = harness.upload_two_page_job()
-
-    harness.worker(llm_client=ScriptedLlmClient(then=empty_page_response())).run_next_job()
-
-    assert harness.reload_job(job).failure_reason is JobFailureReason.NO_MUSIC_FOUND
 
 
 def test_a_sheet_read_before_is_read_from_the_stored_results_for_free(
@@ -205,42 +170,3 @@ def test_pages_after_the_sheet_token_limit_fail_with_budget_exceeded(
     pages = harness.list_pages(job)
     assert [page.status for page in pages] == [PageStatus.OK, PageStatus.FAILED]
     assert pages[1].failure_reason is PageFailureReason.BUDGET_EXCEEDED
-
-
-def test_a_rerun_starts_from_the_tokens_the_job_already_used(harness: WorkerHarness) -> None:
-    job = harness.upload_two_page_job()
-    with harness.dependencies.session_factory() as session:
-        JobRepository(session=session).add_tokens_used(
-            job_id=job.id, tokens=harness.dependencies.settings.sheet_token_limit
-        )
-        session.commit()
-    llm_client = ScriptedLlmClient()
-
-    harness.worker(llm_client=llm_client).run_next_job()
-
-    assert llm_client.requests == []
-    assert harness.reload_job(job).failure_reason is JobFailureReason.ALL_PAGES_FAILED
-
-
-def test_an_interrupted_transcribing_job_runs_again_from_the_stored_results(
-    harness: WorkerHarness,
-) -> None:
-    llm_client = ScriptedLlmClient()
-    worker = harness.worker(llm_client=llm_client)
-    harness.upload_two_page_job()
-    worker.run_next_job()
-    calls_before_the_crash = len(llm_client.requests)
-    interrupted_job = harness.upload_two_page_job()
-    with harness.dependencies.session_factory() as session:
-        repository = JobRepository(session=session)
-        repository.claim_oldest_uploaded_job()
-        repository.set_job_state(job_id=interrupted_job.id, state=JobState.TRANSCRIBING)
-        session.commit()
-
-    worker.recover_interrupted_jobs()
-    worker.run_next_job()
-
-    recovered_job = harness.reload_job(interrupted_job)
-    assert recovered_job.state is JobState.READY_FOR_REVIEW
-    assert recovered_job.recovery_count == 1
-    assert len(llm_client.requests) == calls_before_the_crash

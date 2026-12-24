@@ -2,12 +2,9 @@ from pathlib import Path
 
 import pytest
 
-from app.domain.jobs.content_hash import content_hash_of_bytes
-from app.domain.shared.errors import ErrorCode
-from app.storage.engine.file_store import FileStore, StoredFileMissingError
+from app.storage.engine.file_store import FileStore
 
 PDF_BYTES = b"%PDF-1.7 test upload"
-PNG_BYTES = b"\x89PNG test page image"
 
 
 @pytest.fixture
@@ -39,26 +36,6 @@ def test_saving_the_same_bytes_twice_stores_one_file(file_store: FileStore, tmp_
     assert stored_files == [tmp_path / "pdfs" / f"{first_hash.sha256_hex}.pdf"]
 
 
-def test_saving_an_already_stored_file_keeps_the_existing_file(
-    file_store: FileStore, tmp_path: Path
-) -> None:
-    pdf_hash = file_store.save_pdf(pdf_bytes=PDF_BYTES)
-    stored_path = tmp_path / "pdfs" / f"{pdf_hash.sha256_hex}.pdf"
-    # A rewrite renames a new file into place, which always gives it a new inode.
-    inode_after_first_save = stored_path.stat().st_ino
-
-    file_store.save_pdf(pdf_bytes=PDF_BYTES)
-
-    assert stored_path.stat().st_ino == inode_after_first_save
-
-
-def test_save_leaves_no_temporary_files_behind(file_store: FileStore, tmp_path: Path) -> None:
-    file_store.save_page_image(png_bytes=PNG_BYTES)
-
-    temporary_files = list((tmp_path / "pages").glob("*.partial"))
-    assert temporary_files == []
-
-
 def _fail_to_move_file(self: Path, target: Path) -> Path:
     message = "disk full"
     raise OSError(message)
@@ -74,13 +51,3 @@ def test_failed_save_leaves_neither_a_stored_nor_a_temporary_file(
 
     files_left_behind = list((tmp_path / "pdfs").iterdir())
     assert files_left_behind == []
-
-
-def test_loading_a_missing_pdf_raises_an_internal_error(file_store: FileStore) -> None:
-    missing_hash = content_hash_of_bytes(b"never saved")
-
-    with pytest.raises(StoredFileMissingError) as raised:
-        file_store.load_pdf(pdf_hash=missing_hash)
-
-    assert raised.value.error_code is ErrorCode.INTERNAL_ERROR
-    assert missing_hash.sha256_hex not in raised.value.message

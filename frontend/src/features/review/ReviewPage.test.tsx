@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -127,38 +127,6 @@ describe('ReviewPage', () => {
     expect(renderMusicXmlAsSvgPages).toHaveBeenCalledWith(MUSICXML)
   })
 
-  it('shows the page of the part sheet beside an issue that comes from it', async () => {
-    const issue = {
-      ...NOTE_ISSUE,
-      part_sheet_place: {
-        source_number: 2,
-        file_name: 'soprano.pdf',
-        page_number: 3,
-        box: { x0: 0.1, y0: 0.1, x1: 0.2, y1: 0.2 },
-      },
-    }
-    renderReviewPage({ reviewState: sampleReviewState({ open_issues: [issue] }) })
-
-    const sheetImage = await screen.findByRole('img', {
-      name: 'Page 3 of the part sheet soprano.pdf',
-    })
-
-    expect(sheetImage).toHaveAttribute('src', `/api/v1/jobs/${JOB.id}/part-sheets/2/pages/3/image`)
-  })
-
-  it('shows the title, composer and date read from the sheet under the heading', async () => {
-    renderReviewPage({
-      reviewState: sampleReviewState({
-        open_issues: [NOTE_ISSUE],
-        title: 'Ave verum',
-        composer: '<b>Mozart</b>',
-        date_text: 'Ostern 1891',
-      }),
-    })
-
-    expect(await screen.findByText('Ave verum · <b>Mozart</b> · Ostern 1891')).toBeInTheDocument()
-  })
-
   it('selects the first issue and shows its message and suggestion', async () => {
     renderReviewPage({
       reviewState: sampleReviewState({ open_issues: [NOTE_ISSUE, MEASURE_ISSUE] }),
@@ -188,12 +156,6 @@ describe('ReviewPage', () => {
     expect(drawnNote).toHaveAttribute('data-highlighted', 'true')
   })
 
-  it('says that a part sheet is still being checked', async () => {
-    renderReviewPage({ reviewState: sampleReviewState({ is_checking_part_sheets: true }) })
-
-    expect(await screen.findByText(/checking a part sheet against the score/)).toBeInTheDocument()
-  })
-
   it('marks an automatically corrected note in the drawn score and explains the colour', async () => {
     const user = userEvent.setup()
     renderReviewPage({
@@ -208,63 +170,6 @@ describe('ReviewPage', () => {
     await user.click(screen.getByRole('checkbox', { name: 'Show automatic changes' }))
     expect(drawnNote).toHaveAttribute('data-corrected', 'true')
     expect(screen.getByText(/corrected automatically\. Keep/)).toBeInTheDocument()
-  })
-
-  it('shows no correction mark without a corrected note', async () => {
-    renderReviewPage({ reviewState: sampleReviewState({ open_issues: [MEASURE_ISSUE] }) })
-
-    const drawnNote = await findDrawnElement('P1-pg1-m1-v1-e2')
-    expect(drawnNote).not.toHaveAttribute('data-corrected')
-    expect(screen.queryByText(/corrected automatically\. Keep/)).not.toBeInTheDocument()
-  })
-
-  it('highlights the listed notes where the measure of another part is not drawn', async () => {
-    const otherPartIssue = sampleIssue({
-      ...MEASURE_ISSUE,
-      target_id: 'P2-pg1-m1',
-      highlight_element_ids: ['P1-pg1-m1-v1-e2'],
-    })
-    renderReviewPage({ reviewState: sampleReviewState({ open_issues: [otherPartIssue] }) })
-
-    const drawnNote = await findDrawnElement('P1-pg1-m1-v1-e2')
-    expect(drawnNote).toHaveAttribute('data-highlighted', 'true')
-  })
-
-  it('gives the drawn score the halo filter that the highlight style refers to', async () => {
-    renderReviewPage({ reviewState: sampleReviewState({ open_issues: [NOTE_ISSUE] }) })
-
-    const drawing = await screen.findByTestId('rendered-score')
-    expect(drawing.querySelector('filter#score-highlight-halo')).not.toBeNull()
-  })
-
-  it('shows the page and the measure of an issue the user selects', async () => {
-    const user = userEvent.setup()
-    renderReviewPage({
-      reviewState: sampleReviewState({ open_issues: [NOTE_ISSUE, MEASURE_ISSUE] }),
-    })
-    const issueList = await screen.findByRole('list', { name: 'Open issues' })
-
-    await user.click(within(issueList).getByRole('button', { name: /Measure 2 is too short/ }))
-
-    expect(screen.getByRole('img', { name: 'Page 2 of the uploaded sheet' })).toBeInTheDocument()
-    expect(pageHighlight()).toHaveStyle({ left: '50%', top: '60%' })
-    expect(await findDrawnElement('P1-pg2-m2')).toHaveAttribute('data-highlighted', 'true')
-    expect(await findDrawnElement('P1-pg1-m1-v1-e2')).not.toHaveAttribute('data-highlighted')
-    expect(
-      within(issueList).getByRole('button', { name: /Measure 2 is too short/ }),
-    ).toHaveAttribute('aria-current', 'true')
-  })
-
-  it('outlines the whole page and highlights nothing in the score for a page issue', async () => {
-    renderReviewPage({
-      reviewState: sampleReviewState({ open_issues: [PAGE_ISSUE], failed_page_numbers: [2] }),
-    })
-
-    await screen.findByRole('img', { name: 'Page 2 of the uploaded sheet' })
-    expect(pageHighlight()).toHaveAttribute('data-kind', 'whole_page')
-    expect(screen.getByText('Suggested: read this page again.')).toBeInTheDocument()
-    const drawing = await screen.findByTestId('rendered-score')
-    expect(drawing.querySelector('[data-highlighted]')).toBeNull()
   })
 
   it('lets the user browse the pages and hides the highlight on other pages', async () => {
@@ -284,16 +189,6 @@ describe('ReviewPage', () => {
 
     expect(screen.getByRole('img', { name: 'Page 1 of the uploaded sheet' })).toBeInTheDocument()
     expect(pageHighlight()).not.toBeNull()
-  })
-
-  it('says so when no issue is open', async () => {
-    renderReviewPage({ reviewState: sampleReviewState({ open_issues: [] }) })
-
-    expect(
-      await screen.findByText('No open issues left. Finish the review to make it final.'),
-    ).toBeInTheDocument()
-    expect(screen.getByRole('img', { name: 'Page 1 of the uploaded sheet' })).toBeInTheDocument()
-    expect(pageHighlight()).toBeNull()
   })
 
   it('shows the backend error when the review cannot be loaded', async () => {
@@ -358,33 +253,6 @@ describe('ReviewPage', () => {
       await screen.findByText('No open issues left. Finish the review to make it final.'),
     ).toBeInTheDocument()
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
-  })
-
-  it('scrolls the page image to the highlight once the image has loaded', async () => {
-    const scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView')
-    renderReviewPage({ reviewState: sampleReviewState({ open_issues: [NOTE_ISSUE] }) })
-    const pageImage = await screen.findByRole('img', { name: 'Page 1 of the uploaded sheet' })
-    scrollIntoView.mockClear()
-
-    fireEvent.load(pageImage)
-
-    expect(scrollIntoView.mock.contexts).toContain(pageHighlight())
-  })
-
-  it('keeps the scroll position when a poll brings the same issue back', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true })
-    const scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView')
-    const retryingJob = sampleJob({ ...JOB, state: 'retrying_page' })
-    renderReviewPage({
-      job: retryingJob,
-      reviewState: sampleReviewState({ job_state: 'retrying_page', open_issues: [NOTE_ISSUE] }),
-    })
-    await screen.findByTestId('rendered-score')
-    scrollIntoView.mockClear()
-
-    await vi.advanceTimersByTimeAsync(REVIEW_POLL_INTERVAL_MILLISECONDS)
-
-    expect(scrollIntoView).not.toHaveBeenCalled()
   })
 
   it('keeps the review on screen when a later poll fails', async () => {

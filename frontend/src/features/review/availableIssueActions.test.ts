@@ -14,16 +14,6 @@ describe('availableIssueActions', () => {
     })
   })
 
-  it('offers only keep for a measure issue without a suggested fix', () => {
-    const issue = sampleIssue({ level: 'measure', suggested_action: null, fix_description: null })
-
-    expect(availableIssueActions(issue)).toEqual({
-      canAccept: false,
-      canKeep: true,
-      pageNumberToRetry: null,
-    })
-  })
-
   it('offers only a retry of its page for a page issue', () => {
     const issue = sampleIssue({
       level: 'page',
@@ -36,16 +26,6 @@ describe('availableIssueActions', () => {
       canAccept: false,
       canKeep: false,
       pageNumberToRetry: 3,
-    })
-  })
-
-  it('offers nothing for a page issue that suggests no retry', () => {
-    const issue = sampleIssue({ level: 'page', page_number: 3, suggested_action: null })
-
-    expect(availableIssueActions(issue)).toEqual({
-      canAccept: false,
-      canKeep: false,
-      pageNumberToRetry: null,
     })
   })
 

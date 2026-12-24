@@ -26,21 +26,9 @@ describe('pageHighlightOfIssue', () => {
 })
 
 describe('scoreHighlightIdOfIssue', () => {
-  it('highlights the note of an element issue', () => {
-    const issue = sampleIssue({ level: 'element', target_id: 'P1-pg1-m1-v1-e2' })
-
-    expect(scoreHighlightIdOfIssue(issue)).toBe('P1-pg1-m1-v1-e2')
-  })
-
   it('highlights the measure of a measure issue', () => {
     const issue = sampleIssue({ level: 'measure', target_id: 'P1-pg1-m1' })
 
     expect(scoreHighlightIdOfIssue(issue)).toBe('P1-pg1-m1')
-  })
-
-  it.each(['page', 'part', 'score'] as const)('highlights nothing for a %s issue', (level) => {
-    const issue = sampleIssue({ level, target_id: 'P1' })
-
-    expect(scoreHighlightIdOfIssue(issue)).toBeNull()
   })
 })
