@@ -37,6 +37,7 @@
   --color-score-paper: #ffffff;
   --color-score-ink: #000000;
   /* Magenta stands apart from the black notes and the ink-blue interface. */
+  --opacity-doubt-tint: 0.14;
   --color-highlight: #d6336c;
   --color-highlight-border: color-mix(in srgb, var(--color-highlight) 80%, transparent);
   --color-highlight-fill: color-mix(in srgb, var(--color-highlight) 22%, transparent);

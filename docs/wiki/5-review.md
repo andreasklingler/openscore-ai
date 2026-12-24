@@ -64,7 +64,7 @@ Checks read derived views of the score:
 
 ## Colours in the drawn score
 
-The browser colours every open case, not only the selected one
+The browser colours every open note and bar case, not only the selected one
 ([doubtMarks.ts](../../frontend/src/features/review/doubtMarks.ts)): the notes of an element case,
 and the bar of a measure case. Automatic corrections are orange only while "Show automatic
 changes" is ticked. See the [workspace spec](../spec/workspace.md#colours).

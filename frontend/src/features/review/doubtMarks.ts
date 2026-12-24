@@ -1,4 +1,5 @@
 import type { ReviewIssueResponse } from '../../api/apiClient.ts'
+import { findDrawnElement, removeAttributeFromAll } from './drawnElements.ts'
 import { splitByHandling } from './handledIssues.ts'
 import { scoreHighlightIdsOfIssue } from './issueHighlights.ts'
 
@@ -6,8 +7,24 @@ import { scoreHighlightIdsOfIssue } from './issueHighlights.ts'
 export type DoubtfulElements = {
   /** Notes and rests the app is unsure about; drawn in the doubt colour. */
   noteIds: string[]
-  /** Notes, rests or bars of a doubtful bar; their bar gets the doubt background. */
-  barIds: string[]
+  /** Notes, rests or bars of a doubtful bar; their staff gets the doubt background. */
+  elementIdsInDoubtfulBars: string[]
+  /** Doubtful bars with nothing drawn to name, by position in the drawing. */
+  emptyBarStaves: StaffOfBar[]
+}
+
+export type StaffOfBar = {
+  measureIndex: number
+  staffIndex: number
+}
+
+function emptyBarStavesOf(issue: ReviewIssueResponse): StaffOfBar[] {
+  const measureIndex = issue.measure_index
+  if (measureIndex === null) {
+    return []
+  }
+  const staffIndexes = issue.empty_bar_staff_indexes ?? []
+  return staffIndexes.map((staffIndex) => ({ measureIndex, staffIndex }))
 }
 
 export function doubtfulElementsOfIssues(
@@ -16,9 +33,13 @@ export function doubtfulElementsOfIssues(
   const { cases } = splitByHandling(openIssues)
   const noteCases = cases.filter((issue) => issue.level === 'element')
   const barCases = cases.filter((issue) => issue.level === 'measure')
+  const emptyBarCases = barCases.filter((issue) => emptyBarStavesOf(issue).length > 0)
+  // An empty bar has only the id of the whole bar, which would colour every part.
+  const otherBarCases = barCases.filter((issue) => !emptyBarCases.includes(issue))
   return {
     noteIds: noteCases.flatMap((issue) => scoreHighlightIdsOfIssue(issue)),
-    barIds: barCases.flatMap((issue) => scoreHighlightIdsOfIssue(issue)),
+    elementIdsInDoubtfulBars: otherBarCases.flatMap((issue) => scoreHighlightIdsOfIssue(issue)),
+    emptyBarStaves: emptyBarCases.flatMap(emptyBarStavesOf),
   }
 }
 
@@ -37,7 +58,7 @@ function stavesOf(drawnElement: Element): Element[] {
 }
 
 /** Put a background behind the five lines of one staff in one bar. */
-function addTint(staff: Element): void {
+function markStaffAsDoubtful(staff: Element): void {
   staff.setAttribute(STAFF_ATTRIBUTE, 'true')
   const staffLines = [...staff.querySelectorAll<SVGGraphicsElement>(':scope > path')]
   // Elements have a size only where the browser lays the drawing out, so not in tests.
@@ -58,25 +79,24 @@ function addTint(staff: Element): void {
   staff.prepend(tint)
 }
 
-export function removeDoubtMarks(drawing: HTMLElement): void {
+function removeDoubtMarks(drawing: HTMLElement): void {
   for (const tint of drawing.querySelectorAll(`.${TINT_CLASS}`)) {
     tint.remove()
   }
-  for (const attribute of [NOTE_ATTRIBUTE, STAFF_ATTRIBUTE]) {
-    for (const markedElement of drawing.querySelectorAll(`[${attribute}]`)) {
-      markedElement.removeAttribute(attribute)
-    }
-  }
+  removeAttributeFromAll({ drawing, attribute: NOTE_ATTRIBUTE })
+  removeAttributeFromAll({ drawing, attribute: STAFF_ATTRIBUTE })
 }
 
-function findByElementId({
+/** The drawn staff at a position, counting bars in the order they are drawn. */
+function findStaffOfBar({
   drawing,
-  elementId,
+  staffOfBar,
 }: {
   drawing: HTMLElement
-  elementId: string
+  staffOfBar: StaffOfBar
 }): Element | null {
-  return drawing.querySelector(`[data-id="${CSS.escape(elementId)}"]`)
+  const drawnBar = drawing.querySelectorAll('g.measure')[staffOfBar.measureIndex]
+  return drawnBar?.querySelectorAll(':scope > g.staff')[staffOfBar.staffIndex] ?? null
 }
 
 /** Colour the doubtful notes and bars of the drawn score, replacing any earlier colouring. */
@@ -89,13 +109,15 @@ export function markDoubts({
 }): void {
   removeDoubtMarks(drawing)
   for (const elementId of doubtfulElements.noteIds) {
-    findByElementId({ drawing, elementId })?.setAttribute(NOTE_ATTRIBUTE, 'true')
+    findDrawnElement({ drawing, elementId })?.setAttribute(NOTE_ATTRIBUTE, 'true')
   }
-  const doubtfulStaves = new Set(
-    doubtfulElements.barIds.flatMap((elementId) => {
-      const drawnElement = findByElementId({ drawing, elementId })
-      return drawnElement === null ? [] : stavesOf(drawnElement)
-    }),
+  const stavesOfElements = doubtfulElements.elementIdsInDoubtfulBars.flatMap((elementId) => {
+    const drawnElement = findDrawnElement({ drawing, elementId })
+    return drawnElement === null ? [] : stavesOf(drawnElement)
+  })
+  const emptyStaves = doubtfulElements.emptyBarStaves.flatMap(
+    (staffOfBar) => findStaffOfBar({ drawing, staffOfBar }) ?? [],
   )
-  doubtfulStaves.forEach(addTint)
+  const doubtfulStaves = new Set([...stavesOfElements, ...emptyStaves])
+  doubtfulStaves.forEach(markStaffAsDoubtful)
 }

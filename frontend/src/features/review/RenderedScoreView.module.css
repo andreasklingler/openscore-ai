@@ -48,7 +48,7 @@
 
 .drawing :global(rect.doubtTint) {
   fill: var(--color-highlight);
-  fill-opacity: 0.14;
+  fill-opacity: var(--opacity-doubt-tint);
   stroke: none;
 }
 

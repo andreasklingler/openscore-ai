@@ -365,6 +365,7 @@ Views derived from a score: computed on demand, never stored, so they cannot dis
 | [clef_in_force.py](../../backend/app/domain/score/views/clef_in_force.py) | The clef at a time within a measure, after the clef changes inside it. |
 | [effective_signatures.py](../../backend/app/domain/score/views/effective_signatures.py) | The time signature, key signature and clefs in force at each measure of a part. |
 | [playback_order.py](../../backend/app/domain/score/views/playback_order.py) | The order in which the measures are played, with repeats, endings and jumps taken. |
+| [staff_numbers.py](../../backend/app/domain/score/views/staff_numbers.py) | Which staves a part is written on. |
 | [timed_events.py](../../backend/app/domain/score/views/timed_events.py) | Every event of a part placed in time, grouped by voice line and measure. |
 | [tuplet_groups.py](../../backend/app/domain/score/views/tuplet_groups.py) | Which notes of a voice belong to one tuplet. |
 

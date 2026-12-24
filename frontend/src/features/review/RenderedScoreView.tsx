@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 
 import { type DoubtfulElements, markDoubts } from './doubtMarks.ts'
+import { findDrawnElement, removeAttributeFromAll } from './drawnElements.ts'
 
 import styles from './RenderedScoreView.module.css'
 
@@ -12,33 +13,10 @@ type RenderedScoreViewProps = {
   correctedElementIds: readonly string[]
 }
 
-/** Find a drawn note, rest or measure by our element id, which Verovio keeps as `data-id`. */
-function findDrawnElement({
-  drawing,
-  elementId,
-}: {
-  drawing: HTMLElement
-  elementId: string
-}): Element | null {
-  return drawing.querySelector(`[data-id="${CSS.escape(elementId)}"]`)
-}
-
 // A data attribute instead of a CSS module class: the class names of CSS modules are typed as
 // possibly missing, and the drawing's elements come from Verovio, not from React.
 const HIGHLIGHT_ATTRIBUTE = 'data-highlighted'
 const CORRECTED_ATTRIBUTE = 'data-corrected'
-
-function removeAttributeFromAll({
-  drawing,
-  attribute,
-}: {
-  drawing: HTMLElement
-  attribute: string
-}): void {
-  for (const markedElement of drawing.querySelectorAll(`[${attribute}]`)) {
-    markedElement.removeAttribute(attribute)
-  }
-}
 
 /**
  * An SVG filter that puts a soft coloured halo behind the highlighted element, so a small note

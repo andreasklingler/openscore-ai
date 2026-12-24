@@ -659,6 +659,8 @@ export interface components {
             box: components["schemas"]["BoxResponse"] | null;
             /** Check Name */
             check_name: string;
+            /** Empty Bar Staff Indexes */
+            empty_bar_staff_indexes?: number[] | null;
             /** Fix Description */
             fix_description: string | null;
             /** Highlight Element Ids */

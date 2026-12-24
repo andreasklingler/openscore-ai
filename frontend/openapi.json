@@ -745,6 +745,20 @@
             "title": "Check Name",
             "type": "string"
           },
+          "empty_bar_staff_indexes": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Empty Bar Staff Indexes"
+          },
           "fix_description": {
             "anyOf": [
               {

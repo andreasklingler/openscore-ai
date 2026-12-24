@@ -33,7 +33,7 @@ export function RenderedScorePane({
   if (renderedScoreQuery.data === undefined) {
     return <p>Drawing the score…</p>
   }
-  const hasDoubts = doubtfulElements.noteIds.length > 0 || doubtfulElements.barIds.length > 0
+  const hasDoubts = Object.values(doubtfulElements).some((elements) => elements.length > 0)
   return (
     <>
       <RenderedScoreView
