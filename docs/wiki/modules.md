@@ -98,35 +98,68 @@ Uploads, jobs and what is stored: score versions, paid AI answers, usage and exp
 
 Part sheets as a second source: which part a sheet is, and where it disagrees.
 
+## [app/domain/part_sheets/comparing](../../backend/app/domain/part_sheets/comparing)
+
+Finding where a part sheet and the score differ: matching the part and lining up bars.
+
 | Module | What it does |
 |---|---|
-| [bar_places.py](../../backend/app/domain/part_sheets/bar_places.py) | Find the whole bar of a part sheet around the place an issue points at. |
-| [comparison.py](../../backend/app/domain/part_sheets/comparison.py) | Compare a part sheet with its part of the score, bar by bar and note by note. |
-| [disagreements.py](../../backend/app/domain/part_sheets/disagreements.py) | One place where the score and a part sheet do not say the same. |
-| [event_content.py](../../backend/app/domain/part_sheets/event_content.py) | What a note, rest or chord says, without id and place, so two sources can be compared. |
-| [fix_safety.py](../../backend/app/domain/part_sheets/fix_safety.py) | Whether a fix from a part sheet leaves bars that can still be written out. |
-| [gap_alignment.py](../../backend/app/domain/part_sheets/gap_alignment.py) | Align two sequences and keep what has no counterpart, e.g. a missed note or bar. |
-| [line_grouping.py](../../backend/app/domain/part_sheets/line_grouping.py) | One issue for a whole line where a part sheet and the score differ all the way through. |
-| [matching.py](../../backend/app/domain/part_sheets/matching.py) | Suggest which part of the score a part sheet is; the user confirms it. |
-| [review_layer.py](../../backend/app/domain/part_sheets/review_layer.py) | The review layer that turns differences between score and part sheets into issues. |
-| [words.py](../../backend/app/domain/part_sheets/words.py) | Check the words of the score against the part sheets, bar by bar. |
+| [bar_alignment.py](../../backend/app/domain/part_sheets/comparing/bar_alignment.py) | Line up the bars of a part sheet with the bars of its part of the score. |
+| [comparison.py](../../backend/app/domain/part_sheets/comparing/comparison.py) | Compare a part sheet with its part of the score, bar by bar and note by note. |
+| [disagreements.py](../../backend/app/domain/part_sheets/comparing/disagreements.py) | One place where the score and a part sheet do not say the same. |
+| [event_content.py](../../backend/app/domain/part_sheets/comparing/event_content.py) | What a note, rest or chord says, without id and place, so two sources can be compared. |
+| [gap_alignment.py](../../backend/app/domain/part_sheets/comparing/gap_alignment.py) | Align two sequences and keep what has no counterpart, e.g. a missed note or bar. |
+| [matching.py](../../backend/app/domain/part_sheets/comparing/matching.py) | Suggest which part of the score a part sheet is; the user confirms it. |
+
+## [app/domain/part_sheets/reviewing](../../backend/app/domain/part_sheets/reviewing)
+
+Turning the differences into review issues and fixes.
+
+| Module | What it does |
+|---|---|
+| [bar_places.py](../../backend/app/domain/part_sheets/reviewing/bar_places.py) | Find the whole bar of a part sheet around the place an issue points at. |
+| [fix_safety.py](../../backend/app/domain/part_sheets/reviewing/fix_safety.py) | Whether a fix from a part sheet leaves bars that can still be written out. |
+| [issue_builder.py](../../backend/app/domain/part_sheets/reviewing/issue_builder.py) | Word one difference between the score and a part sheet as a review issue with its fixes. |
+| [line_grouping.py](../../backend/app/domain/part_sheets/reviewing/line_grouping.py) | One issue for a whole line where a part sheet and the score differ all the way through. |
+| [review_layer.py](../../backend/app/domain/part_sheets/reviewing/review_layer.py) | The review layer that turns differences between score and part sheets into issues. |
+| [words.py](../../backend/app/domain/part_sheets/reviewing/words.py) | Check the words of the score against the part sheets, bar by bar. |
 
 ## [app/domain/parts](../../backend/app/domain/parts)
 
 Which staff belongs to which part: staff readings, mapping and voice assignment.
 
+## [app/domain/parts/assignment](../../backend/app/domain/parts/assignment)
+
+Deciding which parts the lines become, from the reading, the survey and the user.
+
 | Module | What it does |
 |---|---|
-| [first_system.py](../../backend/app/domain/parts/first_system.py) | Match what is known per staff of the sheet's first system to the parts read from them. |
-| [part_assignment.py](../../backend/app/domain/parts/part_assignment.py) | Part assignment: which part or parts each staff of the sheet belongs to. |
-| [part_assignment_extension.py](../../backend/app/domain/parts/part_assignment_extension.py) | Extend the part assignment of a sheet by the staves of a page that was read again. |
-| [part_identity.py](../../backend/app/domain/parts/part_identity.py) | A part's id, name and what plays or sings it, as part assignment decides it. |
-| [part_labels.py](../../backend/app/domain/parts/part_labels.py) | Read the part name printed at a staff's start: which singers it names. |
-| [reading_choice_application.py](../../backend/app/domain/parts/reading_choice_application.py) | Decide whether the user's confirmed reading choice is sent to the AI with a page. |
-| [sheet_description.py](../../backend/app/domain/parts/sheet_description.py) | What is said to be on a sheet, and how that names and splits its parts. |
-| [staff_mapping.py](../../backend/app/domain/parts/staff_mapping.py) | Map the staves of every system to the lines of the score. |
-| [staff_readings.py](../../backend/app/domain/parts/staff_readings.py) | What one read staff tells about the parts on it, the input of mapping staves to parts. |
-| [voice_assignment.py](../../backend/app/domain/parts/voice_assignment.py) | Decide which parts the score lines become, and which voice of each staff goes where. |
+| [first_system.py](../../backend/app/domain/parts/assignment/first_system.py) | Match what is known per staff of the sheet's first system to the parts read from them. |
+| [part_assignment_extension.py](../../backend/app/domain/parts/assignment/part_assignment_extension.py) | Extend the part assignment of a sheet by the staves of a page that was read again. |
+| [part_plans.py](../../backend/app/domain/parts/assignment/part_plans.py) | Plan the parts that the score lines become and which voice of each staff goes into them. |
+| [reading_choice_application.py](../../backend/app/domain/parts/assignment/reading_choice_application.py) | Decide whether the user's confirmed reading choice is sent to the AI with a page. |
+| [sheet_description.py](../../backend/app/domain/parts/assignment/sheet_description.py) | What is said to be on a sheet, and how that names and splits its parts. |
+| [voice_assignment.py](../../backend/app/domain/parts/assignment/voice_assignment.py) | Decide which parts the score lines become, and which voice of each staff goes where. |
+
+## [app/domain/parts/mapping](../../backend/app/domain/parts/mapping)
+
+Which staves of which system continue which line of the score.
+
+| Module | What it does |
+|---|---|
+| [staff_mapping.py](../../backend/app/domain/parts/mapping/staff_mapping.py) | Map the staves of every system to the lines of the score. |
+| [system_placement.py](../../backend/app/domain/parts/mapping/system_placement.py) | Find which lines of the score the staves of one system continue, by their scores. |
+
+## [app/domain/parts/model](../../backend/app/domain/parts/model)
+
+What is known about parts: identity, assignment, printed labels and what a staff shows.
+
+| Module | What it does |
+|---|---|
+| [part_assignment.py](../../backend/app/domain/parts/model/part_assignment.py) | Part assignment: which part or parts each staff of the sheet belongs to. |
+| [part_identity.py](../../backend/app/domain/parts/model/part_identity.py) | A part's id, name and what plays or sings it, as part assignment decides it. |
+| [part_labels.py](../../backend/app/domain/parts/model/part_labels.py) | Read the part name printed at a staff's start: which singers it names. |
+| [staff_readings.py](../../backend/app/domain/parts/model/staff_readings.py) | What one read staff tells about the parts on it, the input of mapping staves to parts. |
 
 ## [app/domain/review](../../backend/app/domain/review)
 
@@ -408,22 +441,30 @@ Running one evaluation step on one sheet and measuring it.
 
 Exporters: turn a `Score` into files.
 
-## [app/exporters/notation](../../backend/app/exporters/notation)
+## [app/exporters/musicxml](../../backend/app/exporters/musicxml)
 
-Writing a score as MusicXML with music21.
+Writing a score as a MusicXML or MIDI file.
 
 | Module | What it does |
 |---|---|
-| [element_id_check.py](../../backend/app/exporters/notation/element_id_check.py) | Check that a written MusicXML file carries every element id exactly once. |
+| [element_id_check.py](../../backend/app/exporters/musicxml/element_id_check.py) | Check that a written MusicXML file carries every element id exactly once. |
+| [music21_export.py](../../backend/app/exporters/musicxml/music21_export.py) | Write a `Score` as MusicXML or MIDI with music21. |
+| [music21_notes.py](../../backend/app/exporters/musicxml/music21_notes.py) | The music21 objects of one part: its measures, notes, rests and chords. |
+| [part_staves.py](../../backend/app/exporters/musicxml/part_staves.py) | The staves of a part: how many a file needs, and which voices each one holds. |
+| [title_credits.py](../../backend/app/exporters/musicxml/title_credits.py) | The texts printed above the music on the first page: title, composer and date. |
+
+## [app/exporters/notation](../../backend/app/exporters/notation)
+
+The music21 objects for marks, repeats, jumps, bar lines, tuplets and overfull bars.
+
+| Module | What it does |
+|---|---|
 | [music21_bar_lines.py](../../backend/app/exporters/notation/music21_bar_lines.py) | Double and final bar lines in the MusicXML export. |
-| [music21_export.py](../../backend/app/exporters/notation/music21_export.py) | Write a `Score` as MusicXML or MIDI with music21. |
 | [music21_jumps.py](../../backend/app/exporters/notation/music21_jumps.py) | D.C., D.S., Fine, segno and coda in the MusicXML export. |
 | [music21_marks.py](../../backend/app/exporters/notation/music21_marks.py) | The music21 objects for marks: directions, articulations, slurs and hairpins. |
 | [music21_overfull_bars.py](../../backend/app/exporters/notation/music21_overfull_bars.py) | Keep music21 from moving what overfills a bar into the next bar. |
 | [music21_repeats.py](../../backend/app/exporters/notation/music21_repeats.py) | Repeat signs and ending brackets in the MusicXML export. |
 | [music21_tuplets.py](../../backend/app/exporters/notation/music21_tuplets.py) | Tell music21 where each tuplet starts and stops, so it draws one bracket per group. |
-| [part_staves.py](../../backend/app/exporters/notation/part_staves.py) | The staves of a part: how many a file needs, and which voices each one holds. |
-| [title_credits.py](../../backend/app/exporters/notation/title_credits.py) | The texts printed above the music on the first page: title, composer and date. |
 
 ## [app/exporters/pdf](../../backend/app/exporters/pdf)
 

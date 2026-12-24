@@ -17,7 +17,7 @@ from app.domain.jobs.part_sheet import (
     TooManyPartSheetsError,
     UnknownScorePartError,
 )
-from app.domain.part_sheets.matching import suggested_part_of_sheet
+from app.domain.part_sheets.comparing.matching import suggested_part_of_sheet
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.model.score import Score
 from app.services.common.unused_files import UnusedFilesContext, remove_unused_files

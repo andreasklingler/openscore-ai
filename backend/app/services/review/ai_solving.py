@@ -7,7 +7,7 @@ from dataclasses import dataclass, field, replace
 
 from app.core.config import AppSettings
 from app.domain.jobs.job import JobId
-from app.domain.part_sheets.bar_places import sheet_bar_box
+from app.domain.part_sheets.reviewing.bar_places import sheet_bar_box
 from app.domain.review.ai_solving.choosing import (
     resolutions_from_sheet_verdicts,
     resolutions_from_verdicts,

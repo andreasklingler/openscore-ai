@@ -12,8 +12,9 @@ from dataclasses import dataclass
 from app.core.config import AppSettings
 from app.domain.jobs.job import JobId
 from app.domain.jobs.uploads import PdfUnreadableError
-from app.domain.part_sheets.matching import suggested_part_of_sheet
-from app.domain.part_sheets.review_layer import ConfirmedPartSheet, PartSheetComparisonLayer
+from app.domain.part_sheets.comparing.matching import suggested_part_of_sheet
+from app.domain.part_sheets.reviewing.issue_builder import ConfirmedPartSheet
+from app.domain.part_sheets.reviewing.review_layer import PartSheetComparisonLayer
 from app.domain.review.model.issues import ReviewIssue
 from app.domain.score.basics.provenance import FIRST_PART_SHEET_SOURCE_NUMBER
 from app.domain.score.model.score import Score

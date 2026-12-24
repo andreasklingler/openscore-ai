@@ -25,9 +25,9 @@ first reading's assignment and adds the new staves.
 
 | # | In → out | Code |
 |---|---|---|
-| 1 | page outputs → [`StaffReading`](../../backend/app/domain/parts/staff_readings.py) (label, clef, brace of each staff) | [`staff_readings_of_pages`](../../backend/app/services/reading/arrangement/sheet_arrangement.py), [voiced_staff_readings.py](../../backend/app/llm/transcription/conversion/voiced_staff_readings.py) |
-| 2 | readings → [`StaffMapping`](../../backend/app/domain/parts/staff_mapping.py) | [`staff_mapping_from_readings`](../../backend/app/domain/parts/staff_mapping.py) |
-| 3 | mapping → [`PartAssignment`](../../backend/app/domain/parts/part_assignment.py) | [`part_assignment_from_mapping`](../../backend/app/domain/parts/voice_assignment.py), [`part_assignment_for_pages`](../../backend/app/services/reading/arrangement/sheet_arrangement.py) |
+| 1 | page outputs → [`StaffReading`](../../backend/app/domain/parts/model/staff_readings.py) (label, clef, brace of each staff) | [`staff_readings_of_pages`](../../backend/app/services/reading/arrangement/sheet_arrangement.py), [voiced_staff_readings.py](../../backend/app/llm/transcription/conversion/voiced_staff_readings.py) |
+| 2 | readings → [`StaffMapping`](../../backend/app/domain/parts/mapping/staff_mapping.py) | [`staff_mapping_from_readings`](../../backend/app/domain/parts/mapping/staff_mapping.py) |
+| 3 | mapping → [`PartAssignment`](../../backend/app/domain/parts/model/part_assignment.py) | [`part_assignment_from_mapping`](../../backend/app/domain/parts/assignment/voice_assignment.py), [`part_assignment_for_pages`](../../backend/app/services/reading/arrangement/sheet_arrangement.py) |
 | 4 | page outputs → [`MultiStaffPage`](../../backend/app/domain/sheet/pages.py), ids numbered by staff | [`converted_pages`](../../backend/app/services/reading/arrangement/sheet_arrangement.py), [voiced_page_conversion.py](../../backend/app/llm/transcription/conversion/voiced_page_conversion.py) |
 | 5 | pages + assignment → `Score`, ids now naming part and voice line | [`assemble_score_from_voiced_pages`](../../backend/app/domain/assembly/voice_assembly.py) |
 | 6 | `Score` → corrected `Score` | [`pre_correct_bars`](../../backend/app/domain/review/corrections/pre_correction.py) |
@@ -47,7 +47,7 @@ Staves of one instrument (piano, organ) become one part: those the user joined o
 screen, or else braced staves the survey or a printed label shows to be one instrument.
 
 Who splits, skips and names parts: the confirmed choice, or else the survey. Both become a
-`SheetDescription` ([sheet_description.py](../../backend/app/domain/parts/sheet_description.py)) and are
+`SheetDescription` ([sheet_description.py](../../backend/app/domain/parts/assignment/sheet_description.py)) and are
 applied the same way, if they name as many staves as the first system has. Otherwise labels and
 braces decide, and a confirmed choice that does not fit is not replaced by the survey. A guess
 (the survey) differs from a confirmed choice in that repeated names are numbered, a piano or

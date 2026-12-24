@@ -9,7 +9,7 @@ problem.
 
 # music21's streams, iterators and pitch attributes are partly untyped, so pyright strict
 # reports every access to them and every value read from them. As in
-# app/exporters/notation/music21_export.py, Andreas accepted music21's typing gaps in its
+# app/exporters/musicxml/music21_export.py, Andreas accepted music21's typing gaps in its
 # adapter modules (docs/spec/modules/evaluation.md). Only the rules for unknown types are
 # switched off, only here, and only our own typed comparison objects leave the module.
 # pyright: reportUnknownMemberType=false, reportUnknownVariableType=false, reportUnknownArgumentType=false
@@ -34,7 +34,7 @@ from app.domain.comparison.compared_score import (
     ComparedVoiceInMeasure,
     ComparedVoiceLine,
 )
-from app.domain.parts.voice_assignment import VOICES_READ_PER_STAFF
+from app.domain.parts.assignment.part_plans import VOICES_READ_PER_STAFF
 from app.domain.score.basics.duration import QUARTER_NOTES_PER_WHOLE_NOTE
 from app.domain.score.basics.pitch import Pitch, Step
 from app.domain.score.model.measure import FIRST_VOICE_NUMBER

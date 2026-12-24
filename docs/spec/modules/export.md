@@ -11,7 +11,7 @@ How a `Score` becomes a MusicXML, MIDI or PDF file. The same MusicXML feeds the
 flowchart TD
     route[Export route<br/>api/]
     service[Export service<br/>services/]
-    export[music21 export<br/>exporters/notation/music21_export.py]
+    export[music21 export<br/>exporters/musicxml/music21_export.py]
 
     pdf[PDF export<br/>exporters/pdf/pdf_export.py]
 

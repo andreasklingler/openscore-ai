@@ -4,7 +4,7 @@ import pytest
 
 from app.domain.assembly.part_assembly import NoMeasuresToAssembleError, assemble_part_from_pages
 from app.domain.jobs.job import PageFailureReason
-from app.domain.parts.part_identity import PartIdentity
+from app.domain.parts.model.part_identity import PartIdentity
 from app.domain.score.basics.element_id import element_id_from_text
 from app.domain.score.basics.instrument import Instrument
 from app.domain.score.basics.signatures import Clef, KeySignature, StaffClef, TimeSignature

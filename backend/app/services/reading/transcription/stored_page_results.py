@@ -10,7 +10,7 @@ from app.domain.jobs.stored_transcriptions import (
     TranscriptionAlreadyStoredError,
     TranscriptionCacheKey,
 )
-from app.domain.parts.reading_choice_application import choice_for_page
+from app.domain.parts.assignment.reading_choice_application import choice_for_page
 from app.domain.sheet.reading_choice import ReadingChoice
 from app.domain.sheet.system_selection import systems_to_read
 from app.llm.calls.client import LlmClient

@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.core.config import AppSettings
 from app.domain.jobs.content_hash import content_hash_of_bytes
 from app.domain.jobs.job import JobId, PageFailureReason
-from app.domain.parts.part_assignment import SurveyNotice
+from app.domain.parts.model.part_assignment import SurveyNotice
 from app.domain.score.basics.provenance import BoundingBox
 from app.domain.score.marks.articulation import Articulation
 from app.domain.score.marks.directions import DynamicMark

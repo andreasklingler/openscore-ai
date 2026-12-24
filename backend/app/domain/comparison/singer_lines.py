@@ -17,8 +17,8 @@ from app.domain.comparison.compared_score import (
     ComparedVoiceLine,
 )
 from app.domain.comparison.mark_comparison import ComparedMark
-from app.domain.parts.part_labels import singers_in_label
-from app.domain.parts.voice_assignment import SINGERS_ON_A_SHARED_STAFF
+from app.domain.parts.assignment.part_plans import SINGERS_ON_A_SHARED_STAFF
+from app.domain.parts.model.part_labels import singers_in_label
 from app.domain.score.model.measure import FIRST_VOICE_NUMBER
 
 SINGER_VOICE_NUMBERS = (FIRST_VOICE_NUMBER, FIRST_VOICE_NUMBER + 1)

@@ -8,13 +8,14 @@ from collections import OrderedDict
 from dataclasses import dataclass
 
 from app.domain.jobs.job import JobId
-from app.domain.part_sheets.review_layer import ConfirmedPartSheet, score_with_sheet_words
+from app.domain.part_sheets.reviewing.issue_builder import ConfirmedPartSheet
+from app.domain.part_sheets.reviewing.review_layer import score_with_sheet_words
 from app.domain.review.ai_solving.resolutions import Resolution
 from app.domain.review.corrections.automatic_corrections import apply_automatic_corrections
 from app.domain.review.model.decisions import DecisionKind
 from app.domain.review.model.recorded_decisions import RecordedDecision
 from app.domain.score.model.score import Score
-from app.exporters.notation.music21_export import musicxml_from_score
+from app.exporters.musicxml.music21_export import musicxml_from_score
 
 DEFAULT_CACHED_JOB_COUNT = 4
 """As many as the checks are kept for, see `review_check_cache.py`."""

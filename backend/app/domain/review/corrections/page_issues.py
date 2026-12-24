@@ -8,7 +8,7 @@ user to check the parts; it is a score issue, so the user can keep it.
 from collections.abc import Iterable
 from itertools import groupby
 
-from app.domain.parts.part_assignment import StaffPosition, SurveyNotice
+from app.domain.parts.model.part_assignment import StaffPosition, SurveyNotice
 from app.domain.review.model.issue_id import issue_id_for_page, issue_id_for_score
 from app.domain.review.model.issues import IssueLevel, RetryPage, ReviewIssue
 

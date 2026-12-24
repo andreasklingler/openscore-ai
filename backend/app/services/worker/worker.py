@@ -26,7 +26,7 @@ from app.core.config import AppSettings
 from app.domain.jobs.content_hash import ContentHash
 from app.domain.jobs.job import Job, JobFailureReason, JobId, JobPage, JobState
 from app.domain.jobs.uploads import PdfUnreadableError
-from app.domain.parts.part_assignment import SurveyNotice
+from app.domain.parts.model.part_assignment import SurveyNotice
 from app.llm.calls.client import LlmClient
 from app.llm.transcription.notes.settings import transcription_settings_from_app_settings
 from app.services.common.page_preparation import page_images_from_pdf

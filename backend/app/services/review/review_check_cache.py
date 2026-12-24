@@ -11,8 +11,8 @@ from dataclasses import dataclass
 
 from app.domain.jobs.content_hash import ContentHash
 from app.domain.jobs.job import JobId
-from app.domain.part_sheets.review_layer import ConfirmedPartSheet
-from app.domain.parts.part_assignment import StaffPosition, SurveyNotice
+from app.domain.part_sheets.reviewing.issue_builder import ConfirmedPartSheet
+from app.domain.parts.model.part_assignment import StaffPosition, SurveyNotice
 from app.domain.review.ai_solving.resolutions import Resolution
 from app.domain.review.model.corrected_score import AutomaticCorrections
 from app.domain.review.model.issues import ReviewIssue

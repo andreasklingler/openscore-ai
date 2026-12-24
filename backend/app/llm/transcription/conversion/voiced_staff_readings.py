@@ -3,8 +3,8 @@
 Pure, without I/O. The brace groups come from the page layout, not from the AI.
 """
 
-from app.domain.parts.part_assignment import StaffPosition
-from app.domain.parts.staff_readings import StaffReading
+from app.domain.parts.model.part_assignment import StaffPosition
+from app.domain.parts.model.staff_readings import StaffReading
 from app.domain.sheet.layout import BraceGroup, PageLayout
 from app.llm.transcription.conversion.measure_column_layout import ReadStaff, read_staff_from_output
 from app.llm.transcription.schemas.output_schema import RestOutput

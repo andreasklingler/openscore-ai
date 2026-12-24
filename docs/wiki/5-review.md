@@ -22,10 +22,10 @@ versions and decisions are stored.
 |---|---|
 | Rule checks | [`RuleCheckLayer`](../../backend/app/domain/review/rule_checks/layer/rule_check_layer.py) |
 | Note head position on the page image | [`NoteHeadPositionLayer`](../../backend/app/imaging/notes/note_head_check.py) |
-| Differences to confirmed part sheets | [`PartSheetComparisonLayer`](../../backend/app/domain/part_sheets/review_layer.py) |
+| Differences to confirmed part sheets | [`PartSheetComparisonLayer`](../../backend/app/domain/part_sheets/reviewing/review_layer.py) |
 | Failed pages, guessed parts, unused survey | [page_issues.py](../../backend/app/domain/review/corrections/page_issues.py) |
 
-Words are treated differently from notes ([words.py](../../backend/app/domain/part_sheets/words.py)).
+Words are treated differently from notes ([words.py](../../backend/app/domain/part_sheets/reviewing/words.py)).
 A bar of the score without any words takes those of the matched sheet, in the review's rendered
 score and in the export; this is not stored. Where both have words and they differ, it is an issue
 like any other.
@@ -33,7 +33,7 @@ like any other.
 All three layers follow the [`ReviewLayer`](../../backend/app/domain/review/model/review_layer.py)
 protocol, so a later AI review can be added the same way. Comparing part sheets runs in a worker
 thread. It offers a fix only if every voice of the bar still fits it afterwards
-([fix_safety.py](../../backend/app/domain/part_sheets/fix_safety.py)). Sheet and score need not
+([fix_safety.py](../../backend/app/domain/part_sheets/reviewing/fix_safety.py)). Sheet and score need not
 cover the same stretch: the surplus bars of the longer one tend to stay at its ends, where a run of
 them is one issue. The order comes from
 [`open_issues_in_review_order`](../../backend/app/domain/review/model/issue_order.py).
@@ -141,7 +141,7 @@ flowchart TD
   to `retrying_page`.
 - [`PageRetryRunner`](../../backend/app/services/worker/page_retry.py) reads only that page, with its
   own budget of 330,000 tokens. The other pages come from their stored answers, so they are free.
-- [`extended_part_assignment`](../../backend/app/domain/parts/part_assignment_extension.py) keeps the
+- [`extended_part_assignment`](../../backend/app/domain/parts/assignment/part_assignment_extension.py) keeps the
   parts of the first reading and only adds the new staves.
 - [`replay_keeping_decided_bars`](../../backend/app/domain/review/corrections/pre_correction.py) applies
   accepted fixes again ([replay.py](../../backend/app/domain/review/handling/replay.py)). Decisions that

@@ -33,12 +33,12 @@ from app.domain.jobs.score_versions import (
     ScoreVersionConflictError,
     next_score_version,
 )
-from app.domain.part_sheets.review_layer import (
-    ConfirmedPartSheet,
+from app.domain.part_sheets.reviewing.issue_builder import ConfirmedPartSheet
+from app.domain.part_sheets.reviewing.review_layer import (
     PartSheetComparisonLayer,
     differences_to_judge,
 )
-from app.domain.parts.part_assignment import PartAssignment, StaffPosition, SurveyNotice
+from app.domain.parts.model.part_assignment import PartAssignment, StaffPosition, SurveyNotice
 from app.domain.review.ai_solving.applying import resolved_issues
 from app.domain.review.ai_solving.resolutions import Resolution
 from app.domain.review.corrections.automatic_corrections import apply_automatic_corrections

@@ -14,9 +14,8 @@ from typing import assert_never
 
 from app.domain.assembly.split_bars import join_split_bars
 from app.domain.assembly.voice_assembly import assemble_score_from_voiced_pages
-from app.domain.parts.part_assignment import PartAssignment
-from app.domain.parts.reading_choice_application import choice_for_reading
-from app.domain.parts.sheet_description import (
+from app.domain.parts.assignment.reading_choice_application import choice_for_reading
+from app.domain.parts.assignment.sheet_description import (
     SheetDescription,
     description_fits_assignment,
     description_from_reading_choice,
@@ -24,9 +23,10 @@ from app.domain.parts.sheet_description import (
     part_assignment_with_description,
     score_with_description_metadata,
 )
-from app.domain.parts.staff_mapping import staff_mapping_from_readings
-from app.domain.parts.staff_readings import StaffReading
-from app.domain.parts.voice_assignment import part_assignment_from_mapping
+from app.domain.parts.assignment.voice_assignment import part_assignment_from_mapping
+from app.domain.parts.mapping.staff_mapping import staff_mapping_from_readings
+from app.domain.parts.model.part_assignment import PartAssignment
+from app.domain.parts.model.staff_readings import StaffReading
 from app.domain.review.corrections.pre_correction import PreCorrection, pre_correct_bars
 from app.domain.score.model.score import Score
 from app.domain.sheet.layout import PageLayout
@@ -112,7 +112,7 @@ def part_assignment_for_pages(
     """Decide the parts of a sheet from the staves of all its read pages.
 
     A confirmed choice, or else the survey, splits, joins or skips staves and names the parts,
-    if it fits the sheet. See `app.domain.parts.sheet_description`.
+    if it fits the sheet. See `app.domain.parts.assignment.sheet_description`.
     """
     mapping = staff_mapping_from_readings(staff_readings_of_pages(pages))
     part_assignment = part_assignment_from_mapping(mapping=mapping)

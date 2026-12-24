@@ -343,7 +343,7 @@ classDiagram
   lowest up (`P1-pg3-m2-v1-e1-n1`). A measure without voices gets an empty
   voice 1. Measure columns and padding are in `measure_column_layout.py`.
 - `staff_readings_from_output` (`voiced_staff_readings.py`) gives one
-  `StaffReading` (`domain/parts/staff_readings.py`) per staff of a page: position,
+  `StaffReading` (`domain/parts/model/staff_readings.py`) per staff of a page: position,
   printed part label, first clef printed on the staff, `measure_count` (rests and
   empty measures count, a multi-measure rest in full),
   `two_voice_measure_count` (measures in which both voices hold events) and

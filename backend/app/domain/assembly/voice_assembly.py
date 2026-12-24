@@ -20,8 +20,8 @@ from app.domain.assembly.part_staff_voices import (
     part_voices_of_staff,
 )
 from app.domain.assembly.score_metadata import score_metadata_from_page_output
-from app.domain.parts.part_assignment import AssignedVoice, PartAssignment, StaffPosition
-from app.domain.parts.part_identity import PartIdentity
+from app.domain.parts.model.part_assignment import AssignedVoice, PartAssignment, StaffPosition
+from app.domain.parts.model.part_identity import PartIdentity
 from app.domain.score.basics.element_id import ElementId, element_id_in_part
 from app.domain.score.basics.provenance import Provenance, ProvenanceOrigin, bounding_box_around
 from app.domain.score.basics.signatures import KeySignature, StaffClef, TimeSignature

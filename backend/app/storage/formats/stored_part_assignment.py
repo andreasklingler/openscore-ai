@@ -7,14 +7,14 @@ A page retry adds to the first reading's assignment, so it is kept. The JSON car
 
 from typing import Final, Literal
 
-from app.domain.parts.part_assignment import (
+from app.domain.parts.model.part_assignment import (
     AssignedVoice,
     PartAssignment,
     StaffAssignment,
     StaffPosition,
     SurveyNotice,
 )
-from app.domain.parts.part_identity import PartIdentity
+from app.domain.parts.model.part_identity import PartIdentity
 from app.domain.score.basics.element_id import element_id_from_text
 from app.domain.score.basics.instrument import Instrument
 from app.domain.score.instruments.voice_type import VoiceLineType, VoiceType

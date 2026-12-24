@@ -20,7 +20,7 @@ from dataclasses import dataclass, replace
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.domain.jobs.content_hash import content_hash_of_bytes
-from app.domain.parts.reading_choice_application import choice_for_page, choice_to_send
+from app.domain.parts.assignment.reading_choice_application import choice_for_page, choice_to_send
 from app.domain.sheet.reading_choice import ReadingChoice
 from app.llm.calls.call_provenance import LlmCallProvenance
 from app.llm.calls.client import LlmClient, LlmTokenUsage

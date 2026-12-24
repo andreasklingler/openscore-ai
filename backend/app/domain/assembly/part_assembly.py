@@ -15,7 +15,7 @@ from dataclasses import replace
 from typing import assert_never
 
 from app.domain.assembly.spanner_pairing import pair_spanner_ends
-from app.domain.parts.part_identity import PartIdentity
+from app.domain.parts.model.part_identity import PartIdentity
 from app.domain.score.basics.score_position import FIRST_MEASURE_INDEX
 from app.domain.score.model.events import Chord, Event, Note, Rest
 from app.domain.score.model.measure import Measure, Voice

@@ -4,19 +4,19 @@ from dataclasses import replace
 
 import pytest
 
-from app.domain.parts.part_assignment import (
+from app.domain.parts.assignment.sheet_description import (
+    description_from_reading_choice,
+    description_from_survey,
+    part_assignment_with_description,
+)
+from app.domain.parts.model.part_assignment import (
     AssignedVoice,
     PartAssignment,
     StaffAssignment,
     StaffPosition,
     SurveyNotice,
 )
-from app.domain.parts.part_identity import PartIdentity
-from app.domain.parts.sheet_description import (
-    description_from_reading_choice,
-    description_from_survey,
-    part_assignment_with_description,
-)
+from app.domain.parts.model.part_identity import PartIdentity
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.basics.instrument import Instrument
 from app.domain.score.instruments.instrument_transposition import InstrumentKey
