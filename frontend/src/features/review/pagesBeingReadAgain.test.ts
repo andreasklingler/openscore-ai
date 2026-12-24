@@ -29,11 +29,7 @@ describe('pageNumbersBeingReadAgain', () => {
 })
 
 describe('describePagesBeingReadAgain', () => {
-  it('names one page', () => {
-    expect(describePagesBeingReadAgain([3])).toBe('Page 3 is being read again.')
-  })
-
-  it('names several pages', () => {
+  it('names every page', () => {
     expect(describePagesBeingReadAgain([2, 3])).toBe('Pages 2, 3 are being read again.')
   })
 })

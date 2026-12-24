@@ -1,8 +1,6 @@
 from dataclasses import replace
 from fractions import Fraction
 
-import pytest
-
 from app.domain.comparison.compared_score import (
     ComparedEvent,
     ComparedEventKind,
@@ -16,7 +14,6 @@ from app.domain.comparison.event_counts import (
     EventCounts,
     PartComparison,
     ScoreComparison,
-    sum_event_counts,
 )
 from app.domain.comparison.flags import FlagCounts, FlagSource
 from app.domain.comparison.score_comparison import compare_scores
@@ -26,7 +23,6 @@ from app.domain.score.basics.pitch import Pitch, Step
 from app.domain.score.basics.signatures import TimeSignature
 from app.domain.score.model.measure import Measure, Voice
 from app.domain.score.model.score import Part, Score
-from app.domain.shared.validation import InvalidDomainValueError
 from tests.unit.domain.sample_elements import MIDDLE_C, sample_measure, sample_note, sample_rest
 
 QUARTER_LENGTH = Fraction(1, 4)
@@ -65,55 +61,6 @@ def _score_of_parts(*parts: ComparedPart) -> ComparedScore:
 # ComparedEvent, ComparedVoiceLine, ComparedPart, ComparedScore
 
 
-def test_compared_event_rejects_a_note_without_pitch() -> None:
-    with pytest.raises(InvalidDomainValueError, match="note must have a pitch"):
-        ComparedEvent(kind=ComparedEventKind.NOTE, pitch=None, length=QUARTER_LENGTH)
-
-
-def test_compared_event_rejects_a_rest_with_pitch() -> None:
-    with pytest.raises(InvalidDomainValueError, match="rest must not have a pitch"):
-        ComparedEvent(kind=ComparedEventKind.REST, pitch=C4, length=QUARTER_LENGTH)
-
-
-def test_compared_event_rejects_a_length_of_zero() -> None:
-    with pytest.raises(InvalidDomainValueError, match="length must be positive"):
-        ComparedEvent(kind=ComparedEventKind.REST, pitch=None, length=Fraction(0))
-
-
-def test_compared_voice_line_rejects_voice_number_zero() -> None:
-    with pytest.raises(InvalidDomainValueError, match="voice_number"):
-        ComparedVoiceLine(voice_number=0, measures=())
-
-
-def test_compared_voice_line_rejects_measures_out_of_order() -> None:
-    second_measure = ComparedVoiceInMeasure(measure_index=1, events=())
-    first_measure = ComparedVoiceInMeasure(measure_index=0, events=())
-
-    with pytest.raises(InvalidDomainValueError, match="measure indexes must be increasing"):
-        ComparedVoiceLine(voice_number=1, measures=(second_measure, first_measure))
-
-
-def test_compared_voice_in_measure_rejects_a_negative_measure_index() -> None:
-    with pytest.raises(InvalidDomainValueError, match="measure_index"):
-        ComparedVoiceInMeasure(measure_index=-1, events=())
-
-
-def test_compared_voice_line_gives_the_events_of_chosen_measures() -> None:
-    first_measure = ComparedVoiceInMeasure(measure_index=0, events=(QUARTER_C4,))
-    third_measure = ComparedVoiceInMeasure(measure_index=2, events=(QUARTER_D4, QUARTER_E4))
-    voice_line = ComparedVoiceLine(voice_number=1, measures=(first_measure, third_measure))
-
-    assert voice_line.events() == (QUARTER_C4, QUARTER_D4, QUARTER_E4)
-    assert voice_line.events_in_measures(frozenset({1, 2})) == (QUARTER_D4, QUARTER_E4)
-
-
-def test_compared_part_rejects_a_voice_number_used_twice() -> None:
-    voice_line = ComparedVoiceLine(voice_number=1, measures=())
-
-    with pytest.raises(InvalidDomainValueError, match="voice numbers"):
-        ComparedPart(name="Melody", voice_lines=(voice_line, voice_line))
-
-
 def test_compared_part_gives_events_of_chosen_measures_voice_line_after_voice_line() -> None:
     first_voice = _voice_line(voice_number=1, events=(QUARTER_C4,))
     second_voice = _voice_line(voice_number=2, events=(QUARTER_D4,))
@@ -121,11 +68,6 @@ def test_compared_part_gives_events_of_chosen_measures_voice_line_after_voice_li
 
     assert part.events_in_measures(frozenset({0})) == (QUARTER_C4, QUARTER_D4)
     assert part.events_in_measures(frozenset({1})) == ()
-
-
-def test_compared_score_rejects_a_negative_measure_count() -> None:
-    with pytest.raises(InvalidDomainValueError, match="measure_count"):
-        ComparedScore(measure_count=-1, parts=())
 
 
 # compared_score_from_score
@@ -392,24 +334,6 @@ def test_compare_scores_counts_a_transcribed_part_without_partner_as_insertions(
     assert extra_part.event_counts.event_error_rate() is None
 
 
-def test_sum_event_counts_adds_every_count() -> None:
-    counts = compare_scores(
-        transcribed=_one_line_score(QUARTER_C4, QUARTER_E4),
-        answer_key=_one_line_score(QUARTER_C4, QUARTER_D4),
-    ).event_counts()
-
-    total = sum_event_counts([counts, counts])
-
-    assert total == EventCounts(
-        edit_distance=2,
-        answer_key_event_count=4,
-        aligned_pair_count=4,
-        equal_length_count=4,
-        aligned_note_pair_count=4,
-        equal_pitch_count=2,
-    )
-
-
 # Flag score
 
 
@@ -437,26 +361,6 @@ def test_compare_scores_counts_flags_against_wrong_events_per_check() -> None:
         flagged_event_count=1,
         flagged_wrong_event_count=1,
     )
-
-
-def test_compared_score_from_score_keeps_who_flags_an_event() -> None:
-    score = Score(
-        title=None,
-        composer=None,
-        parts=(
-            Part(
-                element_id=element_id_from_text("P1"),
-                name="Melody",
-                measures=(sample_measure(element_id="P1-m1", index=0),),
-            ),
-        ),
-    )
-    flagged = {element_id_from_text("P1-m1-v1-e1"): frozenset({FlagSource.RULE_CHECK})}
-
-    compared_score = compared_score_from_score(score, flagged=flagged)
-
-    (event,) = compared_score.parts[0].voice_lines[0].events()
-    assert event.flagged_by == frozenset({FlagSource.RULE_CHECK})
 
 
 def test_a_wrong_length_is_no_miss_of_the_note_head_check() -> None:

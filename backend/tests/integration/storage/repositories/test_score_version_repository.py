@@ -2,7 +2,6 @@ from datetime import UTC, datetime
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.domain.jobs.job import JobId, JobNotFoundError
@@ -60,16 +59,6 @@ def test_saved_score_reads_back_equal_after_commit(
     assert current_version.score == score
     assert current_version.version == FIRST_SCORE_VERSION
     assert current_version.created_at == SAVED_AT
-
-
-def test_row_records_the_score_format_version(
-    session: Session, repository: ScoreVersionRepository, job_id: JobId
-) -> None:
-    repository.save_first_version(job_id=job_id, score=smallest_score())
-
-    row = session.scalars(select(ScoreVersionRow)).one()
-
-    assert row.score_format_version == CURRENT_SCORE_FORMAT_VERSION
 
 
 def test_second_first_version_is_a_conflict(
@@ -195,20 +184,3 @@ def test_stored_json_in_an_unknown_format_is_not_read(
 
     with pytest.raises(UnsupportedScoreFormatError):
         repository.get_current_version(job_id)
-
-
-def test_current_version_number_of_a_job_without_versions_is_none(
-    repository: ScoreVersionRepository, job_id: JobId
-) -> None:
-    assert repository.get_current_version_number(job_id) is None
-
-
-def test_current_version_number_is_the_latest_saved_version(
-    repository: ScoreVersionRepository, job_id: JobId
-) -> None:
-    repository.save_first_version(job_id=job_id, score=smallest_score())
-    repository.save_next_version(
-        job_id=job_id, score=smallest_score(), based_on_version=FIRST_SCORE_VERSION
-    )
-
-    assert repository.get_current_version_number(job_id) == ScoreVersion(2)

@@ -12,12 +12,6 @@ describe('pageHighlightOfIssue', () => {
     expect(pageHighlightOfIssue(issue)).toEqual({ kind: 'box', pageNumber: 2, box: BOX })
   })
 
-  it('highlights the box of a measure issue on its page', () => {
-    const issue = sampleIssue({ level: 'measure', page_number: 1, box: BOX })
-
-    expect(pageHighlightOfIssue(issue)).toEqual({ kind: 'box', pageNumber: 1, box: BOX })
-  })
-
   it('outlines the whole page for a page issue', () => {
     const issue = sampleIssue({ level: 'page', page_number: 3, target_id: null, box: null })
 
@@ -26,18 +20,6 @@ describe('pageHighlightOfIssue', () => {
 
   it('highlights nothing for a score issue', () => {
     const issue = sampleIssue({ level: 'score', page_number: null, target_id: null, box: null })
-
-    expect(pageHighlightOfIssue(issue)).toBeNull()
-  })
-
-  it('highlights nothing for a part issue', () => {
-    const issue = sampleIssue({ level: 'part', page_number: 1, target_id: 'P1', box: BOX })
-
-    expect(pageHighlightOfIssue(issue)).toBeNull()
-  })
-
-  it('highlights nothing for an element issue without a box', () => {
-    const issue = sampleIssue({ level: 'element', page_number: 1, box: null })
 
     expect(pageHighlightOfIssue(issue)).toBeNull()
   })

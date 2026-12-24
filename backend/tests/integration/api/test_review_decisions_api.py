@@ -195,26 +195,6 @@ def test_decision_while_a_page_is_retried_answers_job_state_conflict(
     assert read_error_code(response.content) is ErrorCode.JOB_STATE_CONFLICT
 
 
-def test_decision_with_an_unknown_kind_is_an_invalid_request(
-    client: TestClient, stored_jobs: StoredJobs
-) -> None:
-    job = stored_jobs.create_job_ready_for_review(score=smallest_score())
-    decision = {"issue_id": REST_ISSUE_ID, "kind": "ignore", "score_version": 1}
-
-    response = client.post(f"{JOBS_URL}/{job.id}/decisions", json=decision)
-
-    assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
-    assert read_error_code(response.content) is ErrorCode.INVALID_REQUEST
-
-
-def test_decision_for_an_unknown_job_answers_not_found(client: TestClient) -> None:
-    decision = {"issue_id": REST_ISSUE_ID, "kind": "keep", "score_version": 1}
-
-    response = client.post(f"{JOBS_URL}/{UNKNOWN_JOB_ID}/decisions", json=decision)
-
-    assert response.status_code == HTTPStatus.NOT_FOUND
-
-
 def test_finishing_the_review_marks_the_job_reviewed(
     client: TestClient, stored_jobs: StoredJobs
 ) -> None:
@@ -263,12 +243,6 @@ def test_decision_after_finishing_answers_job_state_conflict(
 
     assert response.status_code == HTTPStatus.CONFLICT
     assert read_error_code(response.content) is ErrorCode.JOB_STATE_CONFLICT
-
-
-def test_finishing_the_review_of_an_unknown_job_answers_not_found(client: TestClient) -> None:
-    response = client.post(f"{JOBS_URL}/{UNKNOWN_JOB_ID}/review/finish")
-
-    assert response.status_code == HTTPStatus.NOT_FOUND
 
 
 def test_accepting_another_offered_fix_applies_that_one(

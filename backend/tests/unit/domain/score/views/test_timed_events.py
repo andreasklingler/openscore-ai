@@ -1,7 +1,5 @@
 from fractions import Fraction
 
-import pytest
-
 from app.domain.score.basics.duration import Duration, NoteValue
 from app.domain.score.basics.element_id import element_id_from_text
 from app.domain.score.basics.score_position import ScorePosition
@@ -11,8 +9,6 @@ from app.domain.score.model.measure import Measure, Voice
 from app.domain.score.model.score import Part
 from app.domain.score.views.timed_events import (
     TimedEvent,
-    TimedVoiceInMeasure,
-    TimedVoiceLine,
     timed_events,
 )
 from tests.unit.domain.sample_elements import MIDDLE_C, sample_note, sample_provenance, sample_rest
@@ -102,15 +98,6 @@ def test_each_measure_starts_again_at_offset_zero() -> None:
     assert second_measure.events[0].position == expected_position
 
 
-def test_voice_in_measure_keeps_its_staff_and_measure_index() -> None:
-    voice = Voice(voice_number=1, staff_number=2, events=(sample_note("n1"),))
-    part = _part_of(_measure_with_voices(index=0, voices=(voice,)))
-
-    voice_in_measure = timed_events(part)[0].measures[0]
-
-    assert (voice_in_measure.measure_index, voice_in_measure.staff_number) == (0, 2)
-
-
 def test_voice_lines_are_ordered_by_voice_number() -> None:
     second_voice = _voice(voice_number=2, events=(sample_note("n2"),))
     first_voice = _voice(voice_number=1, events=(sample_note("n1"),))
@@ -134,31 +121,6 @@ def test_voice_line_has_no_entry_for_a_measure_without_that_voice() -> None:
 
     measure_indexes = [entry.measure_index for entry in second_voice_line.measures]
     assert measure_indexes == [0]
-
-
-def test_empty_voice_keeps_an_entry_without_events() -> None:
-    part = _single_measure_part()
-
-    voice_in_measure = timed_events(part)[0].measures[0]
-
-    assert voice_in_measure.events == ()
-
-
-def test_note_length_is_its_written_length() -> None:
-    part = _single_measure_part(_note_with_duration(element_id="n1", duration=DOTTED_HALF))
-
-    events = _events_of_first_measure(part)
-
-    assert events[0].length == Fraction(3, 4)
-
-
-def test_rest_that_is_not_full_measure_keeps_its_written_length() -> None:
-    voice = _voice(voice_number=1, events=(sample_rest("r1"),))
-    measure = _measure_with_voices(index=0, voices=(voice,), time_signature=THREE_FOUR)
-
-    events = _events_of_first_measure(_part_of(measure))
-
-    assert events[0].length == Fraction(1, 4)
 
 
 def test_full_measure_rest_lasts_the_measure_length_in_force() -> None:
@@ -258,24 +220,3 @@ def test_next_event_after_is_none_when_the_next_measure_lacks_the_voice() -> Non
     next_event = second_voice_line.next_event_after(second_voice_line.measures[0].events[0])
 
     assert next_event is None
-
-
-def test_next_event_after_is_none_when_the_next_voice_is_empty() -> None:
-    part = _two_measure_part(
-        first_measure_voices=(_voice(voice_number=1, events=(sample_note("n1"),)),),
-        second_measure_voices=(_voice(voice_number=1, events=()),),
-    )
-    voice_line = timed_events(part)[0]
-
-    assert voice_line.next_event_after(voice_line.measures[0].events[0]) is None
-
-
-def test_next_event_after_rejects_an_event_from_another_line() -> None:
-    voice_line = TimedVoiceLine(
-        voice_number=1,
-        measures=(TimedVoiceInMeasure(measure_index=0, staff_number=1, events=()),),
-    )
-    foreign_event = _events_of_first_measure(_single_measure_part(sample_note("n9")))[0]
-
-    with pytest.raises(ValueError, match="not in voice line"):
-        voice_line.next_event_after(foreign_event)

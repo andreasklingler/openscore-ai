@@ -6,9 +6,22 @@
     "react/only-export-components": ["warn", { "allowConstantExport": true }],
     "typescript/no-explicit-any": "error",
     "typescript/no-non-null-assertion": "error",
-    "import/no-default-export": "error"
+    "import/no-default-export": "error",
+    "eslint/max-lines": ["error", { "max": 200 }]
   },
   "overrides": [
+    {
+      "files": ["**/*.test.ts", "**/*.test.tsx", "src/api/generatedSchema.ts"],
+      "rules": { "eslint/max-lines": "off" }
+    },
+    {
+      // Over the limit because the workspace redesign replaces them. This list only gets shorter.
+      "files": [
+        "src/features/confirm/readingChoiceForm.ts",
+        "src/features/review/ReviewWorkspace.tsx"
+      ],
+      "rules": { "eslint/max-lines": "off" }
+    },
     {
       "files": ["vite.config.ts"],
       "rules": { "import/no-default-export": "off" }

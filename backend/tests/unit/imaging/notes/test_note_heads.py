@@ -79,15 +79,6 @@ def test_box_belongs_to_the_nearest_staff() -> None:
     assert staff_of_box(staves=staves, box=box) == staves[1]
 
 
-def test_box_far_from_every_staff_has_no_staff() -> None:
-    page = blank_page()
-    draw_staff(page=page, staff=STAFF)
-    staves = find_staves(ink_of(page))
-    box_in_the_title = PixelBox(left=100, top=5, right=140, bottom=30)
-
-    assert staff_of_box(staves=staves, box=box_in_the_title) is None
-
-
 def test_box_between_two_close_staves_has_no_staff() -> None:
     page = blank_page()
     lower_staff = DrawnStaff(top_line_y=360)

@@ -19,7 +19,6 @@ from app.domain.score.basics.provenance import (
     BoundingBox,
     NoteReading,
     Provenance,
-    ProvenanceOrigin,
     RestReading,
 )
 from app.domain.score.basics.signatures import Clef, KeySignature, StaffClef
@@ -137,31 +136,6 @@ def test_replace_event_drops_the_alternatives_of_the_old_reading() -> None:
     assert events_of_first_measure(edited_score)[1].provenance.alternative_readings == ()
 
 
-def test_replace_event_keeps_the_system_and_origin_of_the_old_reading() -> None:
-    padded_rest = Rest(
-        element_id=REST_ID,
-        duration=QUARTER,
-        provenance=Provenance(
-            page_number=2,
-            bounding_box=NOTE_BOX,
-            confidence=1.0,
-            system_number=2,
-            origin=ProvenanceOrigin.PADDED,
-        ),
-    )
-    measure = replace(measure_to_edit(), voices=(Voice(voice_number=1, events=(padded_rest,)),))
-    part = Part(element_id=ElementId("P1"), name="Soprano", measures=(measure,))
-    edit = ReplaceEvent(
-        element_id=REST_ID, replacement=NoteReading(pitch=MIDDLE_C, duration=QUARTER)
-    )
-
-    edited_score = apply_score_edit(score=Score(parts=(part,)), edit=edit)
-
-    new_provenance = events_of_first_measure(edited_score)[0].provenance
-    assert new_provenance.system_number == 2
-    assert new_provenance.origin == ProvenanceOrigin.PADDED
-
-
 def test_remove_tie_unties_the_note_and_changes_nothing_else() -> None:
     edited_score = apply_score_edit(score=score_to_edit(), edit=RemoveTie(element_id=TIED_NOTE_ID))
 
@@ -179,14 +153,6 @@ def test_set_printed_key_signature_replaces_the_printed_one() -> None:
     edited_score = apply_score_edit(score=score_to_edit(), edit=edit)
 
     assert first_measure(edited_score).printed_key_signature == KeySignature(fifths=-2)
-
-
-def test_set_printed_key_signature_to_none_removes_it() -> None:
-    edit = SetPrintedKeySignature(element_id=MEASURE_ID, key_signature=None)
-
-    edited_score = apply_score_edit(score=score_to_edit(), edit=edit)
-
-    assert first_measure(edited_score).printed_key_signature is None
 
 
 def test_set_printed_clef_replaces_only_the_clef_on_its_staff() -> None:
@@ -258,38 +224,9 @@ def test_apply_suggested_fix_leaves_the_original_score_unchanged() -> None:
     assert original_score == score_to_edit()
 
 
-def test_apply_suggested_fix_keeps_title_and_composer() -> None:
-    fix = SuggestedFix(description="Remove the tie", edits=(RemoveTie(element_id=TIED_NOTE_ID),))
-
-    edited_score = apply_suggested_fix(score=score_to_edit(), fix=fix)
-
-    assert edited_score.title == "Song"
-
-
-def test_apply_suggested_fix_keeps_the_date() -> None:
-    dated_score = replace(score_to_edit(), date_text="Ostern 1891")
-    fix = SuggestedFix(description="Remove the tie", edits=(RemoveTie(element_id=TIED_NOTE_ID),))
-
-    edited_score = apply_suggested_fix(score=dated_score, fix=fix)
-
-    assert edited_score.date_text == "Ostern 1891"
-
-
 def test_event_edit_on_unknown_id_is_stale() -> None:
     with pytest.raises(StaleEditError, match="no note or rest"):
         apply_score_edit(score=score_to_edit(), edit=RemoveTie(element_id=ElementId("P9-x")))
-
-
-def test_event_edit_on_a_measure_id_is_stale() -> None:
-    with pytest.raises(StaleEditError, match="no note or rest"):
-        apply_score_edit(score=score_to_edit(), edit=RemoveTie(element_id=MEASURE_ID))
-
-
-def test_measure_edit_on_an_event_id_is_stale() -> None:
-    edit = SetPrintedKeySignature(element_id=TIED_NOTE_ID, key_signature=None)
-
-    with pytest.raises(StaleEditError, match="no measure"):
-        apply_score_edit(score=score_to_edit(), edit=edit)
 
 
 def test_clef_edit_on_unknown_measure_is_stale() -> None:

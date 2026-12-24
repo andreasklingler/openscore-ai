@@ -97,11 +97,6 @@ def test_a_blank_page_keeps_its_full_size() -> None:
     assert blank_page_image.height_pixels == PAGE_HEIGHT_PIXELS
 
 
-def test_page_images_from_pdf_rejects_bytes_that_are_not_a_pdf() -> None:
-    with pytest.raises(PdfUnreadableError):
-        page_images_from_pdf(pdf_bytes=NOT_A_PDF, settings=SAMPLE_SETTINGS)
-
-
 def test_crop_white_margins_ignores_light_scanner_noise() -> None:
     page = page_with_ink_box()
     page.putpixel(xy=(5, 5), value=230)
@@ -114,11 +109,6 @@ def test_crop_white_margins_ignores_light_scanner_noise() -> None:
 def test_count_pdf_pages_rejects_a_page_too_large_to_render() -> None:
     with pytest.raises(PdfPageTooLargeError, match="Page 1"):
         count_pdf_pages(pdf_bytes=pdf_with_an_oversized_page(), settings=SAMPLE_SETTINGS)
-
-
-def test_page_images_from_pdf_rejects_a_page_too_large_to_render() -> None:
-    with pytest.raises(PdfPageTooLargeError):
-        page_images_from_pdf(pdf_bytes=pdf_with_an_oversized_page(), settings=SAMPLE_SETTINGS)
 
 
 def test_the_page_size_limit_follows_its_setting() -> None:

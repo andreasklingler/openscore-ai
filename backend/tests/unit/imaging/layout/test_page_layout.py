@@ -94,14 +94,6 @@ def test_a_bar_line_joins_staves_across_a_wide_gap() -> None:
     assert staff_counts == (4,)
 
 
-def test_a_page_without_staves_has_no_systems() -> None:
-    page = blank_page(width=PAGE_WIDTH, height=PAGE_HEIGHT)
-
-    layout = page_layout_from_staves(ink=ink_of(page), staves=())
-
-    assert layout.systems == ()
-
-
 def test_staff_box_runs_from_the_staff_ends_and_lines_relative_to_the_page() -> None:
     page = blank_page(width=PAGE_WIDTH, height=PAGE_HEIGHT)
     drawn_staff = DrawnStaff(top_line_y=200)
@@ -224,10 +216,6 @@ def test_even_gaps_follow_the_joining_strokes() -> None:
     ]
 
     assert new_system_flags_from_gaps(gaps) == (False, True, False)
-
-
-def test_a_single_staff_has_no_gaps_to_decide() -> None:
-    assert new_system_flags_from_gaps([]) == ()
 
 
 def _staff_sampled_at(*, drawn_staff: DrawnStaff, sample_xs: tuple[float, ...]) -> Staff:

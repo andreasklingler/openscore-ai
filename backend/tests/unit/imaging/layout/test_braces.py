@@ -2,7 +2,6 @@ from dataclasses import dataclass
 
 import pytest
 
-from app.domain.sheet.layout import BraceGroup
 from app.imaging.layout.braces import find_brace_groups
 from app.imaging.layout.page_layout import staff_extent
 from app.imaging.pixels.page_pixels import GrayPixels
@@ -317,25 +316,6 @@ def test_unjoined_staves_have_no_brace_group() -> None:
     system = _system_of(staff_count=2)
 
     assert system.brace_groups() == []
-
-
-def test_a_single_staff_has_no_brace_group() -> None:
-    system = _system_of(staff_count=1)
-
-    assert system.brace_groups() == []
-
-
-def test_overlapping_staves_have_no_brace_group() -> None:
-    system = _system_of(staff_count=1)
-    ink = ink_of(system.page)
-    staff = find_staves(ink)[0]
-    placed_staff = PlacedStaff(staff=staff, extent=staff_extent(ink=ink, staff=staff))
-
-    brace_groups: list[BraceGroup] = find_brace_groups(
-        ink=ink, placed_staves=[placed_staff, placed_staff]
-    )
-
-    assert brace_groups == []
 
 
 def test_a_stroke_only_in_the_gap_is_no_brace() -> None:

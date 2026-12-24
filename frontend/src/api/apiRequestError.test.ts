@@ -18,22 +18,4 @@ describe('apiRequestErrorFromResponseBody', () => {
 
     expect(error.code).toBe('unknown_error')
   })
-
-  it('uses a generic error for a body without an error object', () => {
-    const error = apiRequestErrorFromResponseBody({ detail: [] })
-
-    expect(error.code).toBe('unknown_error')
-  })
-
-  it('uses a generic error when the error object lacks a message', () => {
-    const error = apiRequestErrorFromResponseBody({ error: { code: 'not_found' } })
-
-    expect(error.code).toBe('unknown_error')
-  })
-
-  it('uses a generic error when the code is not a string', () => {
-    const error = apiRequestErrorFromResponseBody({ error: { code: 404, message: 'Missing.' } })
-
-    expect(error.code).toBe('unknown_error')
-  })
 })

@@ -46,9 +46,3 @@ def test_printed_credits_wrap_long_texts_and_keep_the_composer_below_the_title()
     assert texts[2:4] == [BLANK_PRINTED_LINE, BLANK_PRINTED_LINE]
     assert credits[4].text == "J. S. Bach"
     assert credits[4].placement.y_in_tenths < credits[1].placement.y_in_tenths
-
-
-def test_printed_credits_without_composer_or_date_have_no_blank_lines() -> None:
-    score = replace(UNTITLED_SCORE, title="Ave", composer=None, date_text=None)
-
-    assert [credit.text for credit in printed_title_credits_of_score(score)] == ["Ave"]

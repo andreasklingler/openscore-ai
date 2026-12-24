@@ -255,19 +255,6 @@ def test_note_outside_every_staff_is_skipped() -> None:
     assert NoteHeadPositionLayer(settings=SETTINGS, pages={1: page}).issues_of_score(score) == ()
 
 
-@pytest.mark.parametrize(
-    ("unclear_distance", "wrong_position_distance"),
-    [(0.0, 0.75), (0.8, 0.75), (0.3, 0.5)],
-)
-def test_settings_reject_thresholds_that_make_no_sense(
-    unclear_distance: float, wrong_position_distance: float
-) -> None:
-    with pytest.raises(ValueError, match="distance"):
-        NoteHeadCheckSettings(
-            unclear_distance=unclear_distance, wrong_position_distance=wrong_position_distance
-        )
-
-
 @pytest.mark.parametrize("measured_position", [0.45, -0.7])
 def test_default_settings_do_not_flag_a_head_between_two_positions(
     measured_position: float,

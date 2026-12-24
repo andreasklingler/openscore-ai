@@ -6,7 +6,6 @@ import pytest
 from pydantic import BaseModel
 
 from app.domain.jobs.job import JobId
-from app.domain.shared.validation import InvalidDomainValueError
 from app.llm.calls.client import (
     ImageMediaType,
     LlmImage,
@@ -245,8 +244,3 @@ async def test_answer_repr_leaves_out_the_output() -> None:
     answer = await run_stage_call(stage_call=stage_call(), client=client)
 
     assert "staff_count" not in repr(answer)
-
-
-def test_retry_limits_reject_zero_attempts() -> None:
-    with pytest.raises(InvalidDomainValueError, match="max_attempts"):
-        RetryLimits(max_attempts=0, base_delay_seconds=0)

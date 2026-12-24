@@ -96,11 +96,3 @@ def test_queued_retries_that_did_not_start_are_left_alone(
 
     assert page_recovery.requeued_pages == ()
     assert only_page(repository=repository, job_id=page.job_id).retry_recovery_count == 0
-
-
-def test_prepared_pages_start_without_retry_recoveries(
-    session: Session, repository: PageRepository
-) -> None:
-    page = prepared_job(session=session, job_state=JobState.TRANSCRIBING)
-
-    assert only_page(repository=repository, job_id=page.job_id).retry_recovery_count == 0

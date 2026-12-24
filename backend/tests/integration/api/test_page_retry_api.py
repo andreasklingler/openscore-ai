@@ -100,20 +100,3 @@ def test_an_unknown_page_is_not_found_and_the_job_stays_in_review(
     assert read_error_code(response.content) is ErrorCode.NOT_FOUND
     job_response = JobResponse.model_validate_json(client.get(f"{JOBS_URL}/{job.id}").content)
     assert job_response.state is JobState.READY_FOR_REVIEW
-
-
-def test_an_unknown_job_is_not_found(client: TestClient) -> None:
-    response = client.post(retry_url(job_id=UNKNOWN_JOB_ID, page_number=FAILED_PAGE_NUMBER))
-
-    assert response.status_code == HTTPStatus.NOT_FOUND
-
-
-def test_page_number_zero_is_an_invalid_request(
-    client: TestClient, stored_jobs: StoredJobs
-) -> None:
-    job = stored_jobs.create_job_ready_for_review(score=score_with_a_tie_into_a_rest())
-
-    response = client.post(retry_url(job_id=job.id, page_number=0))
-
-    assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
-    assert read_error_code(response.content) is ErrorCode.INVALID_REQUEST

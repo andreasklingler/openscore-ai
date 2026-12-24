@@ -19,26 +19,6 @@ FIRST_POSITION = StaffPosition(page_number=1, system_number=1, staff_number=1)
 SOPRANO = PartIdentity(element_id=ElementId("P1"), name="Soprano")
 
 
-def test_staff_position_rejects_page_number_below_one() -> None:
-    with pytest.raises(InvalidDomainValueError, match="page_number"):
-        StaffPosition(page_number=0, system_number=1, staff_number=1)
-
-
-def test_staff_position_rejects_system_number_below_one() -> None:
-    with pytest.raises(InvalidDomainValueError, match="system_number"):
-        StaffPosition(page_number=1, system_number=0, staff_number=1)
-
-
-def test_staff_position_rejects_staff_number_below_one() -> None:
-    with pytest.raises(InvalidDomainValueError, match="staff_number"):
-        StaffPosition(page_number=1, system_number=1, staff_number=0)
-
-
-def test_assigned_voice_rejects_staff_number_below_one() -> None:
-    with pytest.raises(InvalidDomainValueError, match="staff_number_in_part"):
-        AssignedVoice(part_id=ElementId("P1"), staff_number_in_part=0)
-
-
 def test_staff_assignment_rejects_no_voices() -> None:
     with pytest.raises(InvalidDomainValueError, match="voices"):
         StaffAssignment(position=FIRST_POSITION, voices=())

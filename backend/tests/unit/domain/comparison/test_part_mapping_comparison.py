@@ -1,8 +1,6 @@
 from dataclasses import replace
 from fractions import Fraction
 
-import pytest
-
 from app.domain.comparison.compared_score import (
     ComparedEvent,
     ComparedEventKind,
@@ -21,7 +19,6 @@ from app.domain.score.basics.element_id import element_id_from_text
 from app.domain.score.basics.pitch import Pitch, Step
 from app.domain.score.model.measure import Measure
 from app.domain.score.model.score import Part, Score
-from app.domain.shared.validation import InvalidDomainValueError
 from tests.unit.domain.sample_elements import sample_measure
 
 QUARTER_LENGTH = Fraction(1, 4)
@@ -60,26 +57,6 @@ ANSWER_KEY = _score(SOPRANO, BASS)
 
 
 # ComparedSystem
-
-
-def test_compared_system_rejects_a_system_without_measures() -> None:
-    with pytest.raises(InvalidDomainValueError, match="at least one measure"):
-        ComparedSystem(page_number=1, system_number=1, measure_indexes=())
-
-
-def test_compared_system_rejects_measures_out_of_order() -> None:
-    with pytest.raises(InvalidDomainValueError, match="measure indexes must be increasing"):
-        ComparedSystem(page_number=1, system_number=1, measure_indexes=(2, 1))
-
-
-def test_compared_system_rejects_a_negative_measure_index() -> None:
-    with pytest.raises(InvalidDomainValueError, match="measure_indexes"):
-        ComparedSystem(page_number=1, system_number=1, measure_indexes=(-1, 0))
-
-
-def test_compared_system_rejects_page_number_zero() -> None:
-    with pytest.raises(InvalidDomainValueError, match="page_number"):
-        ComparedSystem(page_number=0, system_number=1, measure_indexes=(0,))
 
 
 # compared_systems_from_score

@@ -4,7 +4,7 @@ from dataclasses import replace
 from app.domain.review.model.issues import ReviewIssue
 from app.domain.review.model.review_layer import ReviewLayer
 from app.domain.review.rule_checks.basics.settings import RuleCheckSettings
-from app.domain.review.rule_checks.layer.rule_check_layer import ALL_RULE_CHECKS, RuleCheckLayer
+from app.domain.review.rule_checks.layer.rule_check_layer import RuleCheckLayer
 from app.domain.score.model.score import Score
 from tests.unit.domain.review.rule_checks.score_builders import (
     full_measure,
@@ -24,19 +24,6 @@ def _score_with_two_findings() -> Score:
     tied_last_note = replace(quarter_note("P1-pg1-m2-v1-e1"), tied_to_next=True)
     last_measure = measure_with_events(index=1, events=(tied_last_note,))
     return score_of(first_measure, last_measure)
-
-
-def test_layer_is_named_rule_checks() -> None:
-    # Typed as the protocol, so pyright checks that the layer implements it.
-    layer: ReviewLayer = RuleCheckLayer(
-        settings=RuleCheckSettings(), failed_page_numbers=frozenset()
-    )
-
-    assert layer.name == "rule_checks"
-
-
-def test_layer_runs_all_fourteen_checks() -> None:
-    assert len(ALL_RULE_CHECKS) == 14
 
 
 def test_clean_score_has_no_issues() -> None:

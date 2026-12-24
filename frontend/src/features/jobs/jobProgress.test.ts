@@ -13,16 +13,8 @@ describe('isJobInProgress', () => {
     expect(isJobInProgress(sampleJob({ state: 'transcribing' }))).toBe(true)
   })
 
-  it('is true while a page is retried', () => {
-    expect(isJobInProgress(sampleJob({ state: 'retrying_page' }))).toBe(true)
-  })
-
   it('is false once the job is ready for review', () => {
     expect(isJobInProgress(sampleJob({ state: 'ready_for_review' }))).toBe(false)
-  })
-
-  it('is false for a failed job', () => {
-    expect(isJobInProgress(sampleJob({ state: 'failed' }))).toBe(false)
   })
 })
 
@@ -31,16 +23,6 @@ describe('isAnyJobInProgress', () => {
     const jobs = [sampleJob({ state: 'reviewed' }), sampleJob({ state: 'preparing' })]
 
     expect(isAnyJobInProgress(jobs)).toBe(true)
-  })
-
-  it('is false when no job is in progress', () => {
-    const jobs = [sampleJob({ state: 'reviewed' }), sampleJob({ state: 'failed' })]
-
-    expect(isAnyJobInProgress(jobs)).toBe(false)
-  })
-
-  it('is false without jobs', () => {
-    expect(isAnyJobInProgress([])).toBe(false)
   })
 })
 

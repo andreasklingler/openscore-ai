@@ -102,29 +102,6 @@ def test_issue_rejects_empty_message() -> None:
         )
 
 
-def test_issue_rejects_page_zero() -> None:
-    with pytest.raises(InvalidDomainValueError, match="page_number"):
-        ReviewIssue(
-            issue_id=TIE_ISSUE_ID,
-            check_name="tie_target",
-            level=IssueLevel.ELEMENT,
-            target_id=TIED_NOTE_ID,
-            page_number=0,
-            message="The tie leads to a rest.",
-        )
-
-
-def test_issue_rejects_malformed_target_id() -> None:
-    with pytest.raises(InvalidDomainValueError, match="element id"):
-        ReviewIssue(
-            issue_id=TIE_ISSUE_ID,
-            check_name="tie_target",
-            level=IssueLevel.ELEMENT,
-            target_id=ElementId("P1 m1"),
-            message="The tie leads to a rest.",
-        )
-
-
 @pytest.mark.parametrize("level", [IssueLevel.ELEMENT, IssueLevel.MEASURE, IssueLevel.PART])
 def test_issue_about_an_element_rejects_missing_target(level: IssueLevel) -> None:
     with pytest.raises(InvalidDomainValueError, match="needs a target id"):
@@ -171,53 +148,9 @@ def test_page_issue_rejects_missing_page_number() -> None:
         )
 
 
-def test_page_issue_rejects_suggested_fix() -> None:
-    with pytest.raises(InvalidDomainValueError, match="only offer a page retry"):
-        ReviewIssue(
-            issue_id=PAGE_ISSUE_ID,
-            check_name="transcription_failed",
-            level=IssueLevel.PAGE,
-            page_number=2,
-            message="Page 2 could not be read.",
-            suggested_action=REMOVE_TIE_FIX,
-        )
-
-
-def test_score_issue_rejects_target() -> None:
-    with pytest.raises(InvalidDomainValueError, match="has no target id"):
-        ReviewIssue(
-            issue_id=SCORE_ISSUE_ID,
-            check_name="part_lengths",
-            level=IssueLevel.SCORE,
-            target_id=ElementId("P1"),
-            message="The parts have different lengths.",
-        )
-
-
-def test_score_issue_rejects_page_retry() -> None:
-    with pytest.raises(InvalidDomainValueError, match="only page issues"):
-        ReviewIssue(
-            issue_id=SCORE_ISSUE_ID,
-            check_name="part_lengths",
-            level=IssueLevel.SCORE,
-            message="The parts have different lengths.",
-            suggested_action=RetryPage(page_number=1),
-        )
-
-
 def test_suggested_fix_rejects_no_edits() -> None:
     with pytest.raises(InvalidDomainValueError, match="edits"):
         SuggestedFix(description="Do nothing", edits=())
-
-
-def test_suggested_fix_rejects_empty_description() -> None:
-    with pytest.raises(InvalidDomainValueError, match="description"):
-        SuggestedFix(description="", edits=(RemoveTie(element_id=TIED_NOTE_ID),))
-
-
-def test_retry_page_rejects_page_zero() -> None:
-    with pytest.raises(InvalidDomainValueError, match="page_number"):
-        RetryPage(page_number=0)
 
 
 def test_issue_rejects_id_built_for_another_element() -> None:
@@ -262,16 +195,6 @@ def test_issue_rejects_id_without_finding_key() -> None:
         ReviewIssue(
             issue_id=IssueId("part_lengths:whole score:"),
             check_name="part_lengths",
-            level=IssueLevel.SCORE,
-            message="The parts have different lengths.",
-        )
-
-
-def test_issue_rejects_check_name_not_in_lower_snake_case() -> None:
-    with pytest.raises(InvalidDomainValueError, match="check name"):
-        ReviewIssue(
-            issue_id=IssueId("PartLengths:whole score:measures"),
-            check_name="PartLengths",
             level=IssueLevel.SCORE,
             message="The parts have different lengths.",
         )

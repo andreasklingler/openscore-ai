@@ -1,7 +1,5 @@
 import pytest
 
-from app.domain.score.basics.instrument import Instrument
-from app.domain.score.instruments.voice_type import VoiceType
 from app.domain.shared.validation import InvalidDomainValueError
 from app.domain.sheet.pages import PageMetadata
 from app.domain.sheet.sheet_survey import (
@@ -39,18 +37,6 @@ def test_voice_without_a_choir_voice_type_is_allowed() -> None:
     assert baritone.voice_type is None
 
 
-@pytest.mark.parametrize("performer_kind", [PerformerKind.INSTRUMENT, PerformerKind.UNKNOWN])
-def test_voice_type_is_rejected_for_other_kinds(performer_kind: PerformerKind) -> None:
-    with pytest.raises(InvalidDomainValueError, match="voice_type"):
-        SurveyPerformer(performer_kind=performer_kind, voice_type=VoiceType.ALTO)
-
-
-@pytest.mark.parametrize("performer_kind", [PerformerKind.VOICE, PerformerKind.UNKNOWN])
-def test_instrument_is_rejected_for_other_kinds(performer_kind: PerformerKind) -> None:
-    with pytest.raises(InvalidDomainValueError, match="instrument"):
-        SurveyPerformer(performer_kind=performer_kind, instrument=Instrument.FLUTE)
-
-
 def test_instrument_performer_needs_its_instrument() -> None:
     with pytest.raises(InvalidDomainValueError, match="instrument"):
         SurveyPerformer(performer_kind=PerformerKind.INSTRUMENT)
@@ -64,24 +50,9 @@ def test_staff_holds_one_or_two_performers(performer_count: int) -> None:
         SurveyStaff(staff_number=1, performers=performers, confidence=0.5)
 
 
-def test_staff_number_below_one_is_rejected() -> None:
-    with pytest.raises(InvalidDomainValueError, match="staff_number"):
-        survey_staff(staff_number=0)
-
-
-def test_brace_group_below_one_is_rejected() -> None:
-    with pytest.raises(InvalidDomainValueError, match="brace_group"):
-        survey_staff(staff_number=1, brace_group=0)
-
-
 def test_pedal_staff_outside_a_brace_group_is_rejected() -> None:
     with pytest.raises(InvalidDomainValueError, match="pedal staff 1"):
         SurveyStaff(staff_number=1, performers=(UNKNOWN_PERFORMER,), is_pedal=True, confidence=0.5)
-
-
-def test_confidence_above_one_is_rejected() -> None:
-    with pytest.raises(InvalidDomainValueError, match="confidence"):
-        SurveyStaff(staff_number=1, performers=(UNKNOWN_PERFORMER,), confidence=1.1)
 
 
 def test_survey_with_a_skipped_staff_is_rejected() -> None:

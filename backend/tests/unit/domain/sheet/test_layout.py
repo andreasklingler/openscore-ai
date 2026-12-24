@@ -48,12 +48,6 @@ def test_page_layout_gives_the_staff_count_of_each_system() -> None:
     assert layout.staff_counts == (4, 3)
 
 
-def test_page_layout_without_systems_is_allowed() -> None:
-    layout = PageLayout(systems=())
-
-    assert layout.staff_counts == ()
-
-
 def test_system_without_staves_is_rejected() -> None:
     with pytest.raises(InvalidDomainValueError, match="staves must not be empty"):
         SystemLayout(system_number=1, staves=())
@@ -71,36 +65,6 @@ def test_staves_must_be_ordered_from_top_to_bottom() -> None:
 
     with pytest.raises(InvalidDomainValueError, match="top to bottom"):
         SystemLayout(system_number=1, staves=staves)
-
-
-def test_system_numbers_must_count_from_one() -> None:
-    systems = (
-        _system(system_number=1, top=0.05, staff_count=1),
-        _system(system_number=3, top=0.5, staff_count=1),
-    )
-
-    with pytest.raises(InvalidDomainValueError, match="system numbers"):
-        PageLayout(systems=systems)
-
-
-def test_systems_must_be_ordered_from_top_to_bottom() -> None:
-    systems = (
-        _system(system_number=1, top=0.5, staff_count=1),
-        _system(system_number=2, top=0.05, staff_count=1),
-    )
-
-    with pytest.raises(InvalidDomainValueError, match="top to bottom"):
-        PageLayout(systems=systems)
-
-
-def test_staff_number_below_one_is_rejected() -> None:
-    with pytest.raises(InvalidDomainValueError, match="staff_number"):
-        _staff(staff_number=0, top=0.1)
-
-
-def test_system_number_below_one_is_rejected() -> None:
-    with pytest.raises(InvalidDomainValueError, match="system_number"):
-        _system(system_number=0, top=0.1, staff_count=1)
 
 
 def _bar_line_at(*, x: float, is_joined_to_staff_below: bool = False) -> BarLinePosition:
@@ -205,11 +169,6 @@ def test_a_brace_group_counts_its_staves() -> None:
 def test_a_brace_group_of_one_staff_is_rejected() -> None:
     with pytest.raises(InvalidDomainValueError, match="last_staff_number"):
         BraceGroup(first_staff_number=2, last_staff_number=2)
-
-
-def test_a_brace_group_starts_at_staff_one_or_later() -> None:
-    with pytest.raises(InvalidDomainValueError, match="first_staff_number"):
-        BraceGroup(first_staff_number=0, last_staff_number=2)
 
 
 def test_brace_groups_sharing_a_staff_are_rejected() -> None:

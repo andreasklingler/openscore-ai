@@ -7,7 +7,7 @@ from app.domain.jobs.score_versions import ScoreVersion
 from app.domain.review.model.decisions import DecisionKind
 from app.domain.review.model.edits import RemoveTie
 from app.domain.review.model.issue_id import IssueId
-from app.domain.review.model.recorded_decisions import RecordedDecision, decided_issue_ids
+from app.domain.review.model.recorded_decisions import RecordedDecision
 from app.domain.score.basics.element_id import ElementId
 from app.domain.shared.validation import InvalidDomainValueError
 
@@ -72,12 +72,3 @@ def test_keep_with_edits_is_rejected() -> None:
             produced_score_version=None,
             accepted_edits=(REMOVE_TIE,),
         )
-
-
-def test_decided_issue_ids_name_every_decided_issue() -> None:
-    decisions = (
-        accept_on_version_one(produced_score_version=ScoreVersion(2)),
-        keep_of_rest_issue(),
-    )
-
-    assert decided_issue_ids(decisions) == {TIE_ISSUE_ID, REST_ISSUE_ID}

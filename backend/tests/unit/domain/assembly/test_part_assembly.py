@@ -6,9 +6,7 @@ from app.domain.assembly.part_assembly import NoMeasuresToAssembleError, assembl
 from app.domain.jobs.job import PageFailureReason
 from app.domain.parts.model.part_identity import PartIdentity
 from app.domain.score.basics.element_id import element_id_from_text
-from app.domain.score.basics.instrument import Instrument
 from app.domain.score.basics.signatures import Clef, KeySignature, StaffClef, TimeSignature
-from app.domain.score.instruments.voice_type import VoiceLineType, VoiceType
 from app.domain.score.model.events import Chord, Event, Note
 from app.domain.score.model.measure import Measure, Voice
 from app.domain.shared.validation import InvalidDomainValueError
@@ -46,15 +44,6 @@ def assembled_measures(pages: list[TranscribedPage | FailedPage]) -> tuple[Measu
 
 def ids_and_indexes(measures: tuple[Measure, ...]) -> list[tuple[str, int]]:
     return [(measure.element_id, measure.index) for measure in measures]
-
-
-def test_builds_the_part_from_the_part_identity() -> None:
-    pages: list[TranscribedPage | FailedPage] = [transcribed_page(page_number=1, measure_count=1)]
-
-    part = assemble_part_from_pages(pages=pages, part_identity=PART_IDENTITY)
-
-    assert part.element_id == "P1"
-    assert part.name == "Part 1"
 
 
 def test_gives_measures_a_running_index_across_pages() -> None:
@@ -207,15 +196,6 @@ def test_raises_when_the_transcribed_pages_hold_no_measure() -> None:
         assemble_part_from_pages(pages=pages, part_identity=PART_IDENTITY)
 
 
-def test_raises_when_there_are_no_pages() -> None:
-    with pytest.raises(NoMeasuresToAssembleError):
-        assemble_part_from_pages(pages=[], part_identity=PART_IDENTITY)
-
-
-def test_no_measures_error_is_an_invalid_domain_value_error() -> None:
-    assert issubclass(NoMeasuresToAssembleError, InvalidDomainValueError)
-
-
 def tied_note(element_id: str) -> Note:
     return Note(
         element_id=element_id_from_text(element_id),
@@ -364,16 +344,3 @@ def test_drops_the_ties_of_all_chord_notes_before_a_failed_page() -> None:
         replace(upper_note, tied_to_next=False),
     )
     assert measures[0].voices[0].events == (Chord(notes=untied_notes),)
-
-
-def test_copies_the_instrument_and_voice_line_types_of_the_part_identity() -> None:
-    pages: list[TranscribedPage | FailedPage] = [transcribed_page(page_number=1, measure_count=1)]
-    line_type = VoiceLineType(voice_number=1, voice_type=VoiceType.SOPRANO)
-    singers = replace(PART_IDENTITY, voice_line_types=(line_type,))
-    pianist = replace(PART_IDENTITY, instrument=Instrument.PIANO)
-
-    singers_part = assemble_part_from_pages(pages=pages, part_identity=singers)
-    piano_part = assemble_part_from_pages(pages=pages, part_identity=pianist)
-
-    assert singers_part.voice_line_types == (line_type,)
-    assert piano_part.instrument is Instrument.PIANO

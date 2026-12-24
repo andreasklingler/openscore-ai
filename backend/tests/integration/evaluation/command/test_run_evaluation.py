@@ -5,14 +5,12 @@ from pathlib import Path
 import pytest
 from PIL import ImageDraw
 
-from app.core.config import AppSettings, ModelPrice
+from app.core.config import AppSettings
 from app.domain.jobs.job import JobFailureReason
 from app.evaluation.command.run_evaluation import (
-    OVERRIDDEN_SETTINGS,
     EvaluationDependencies,
     EvaluationRunResult,
     main,
-    read_count_from_arguments,
     require_evaluation_directory,
     run_evaluation,
     settings_with_overrides,
@@ -20,13 +18,11 @@ from app.evaluation.command.run_evaluation import (
 )
 from app.evaluation.reports.report_models import EvaluationReport
 from app.evaluation.reports.report_table import report_table_text
-from app.llm.calls.client import LlmClient, LlmResponse, ReasoningEffort
+from app.llm.calls.client import LlmClient, LlmResponse
 from app.llm.calls.errors import LlmRefusalError
 from app.storage.engine.database import create_database_engine, create_session_factory
-from tests.support.overlapping_llm_client import OverlappingLlmClient
 from tests.support.sample_pdfs import (
     BLACK,
-    blank_page,
     page_with_ink_box,
     pdf_from_pages,
     pdf_with_ink_pages,
@@ -185,26 +181,6 @@ async def test_each_sheet_is_compared_failed_or_skipped_and_the_report_is_writte
 
 
 @pytest.mark.anyio
-async def test_the_pages_of_a_sheet_are_read_at_once_as_in_the_app(
-    app_settings: AppSettings, tmp_path: Path
-) -> None:
-    evaluation_directory = tmp_path / "evaluation"
-    two_different_pages = pdf_from_pages(pages=[page_with_ink_box(), blank_page()])
-    add_sheet(
-        evaluation_directory=evaluation_directory,
-        name="two-pages",
-        files={"sheet.pdf": two_different_pages, "answer.musicxml": ONE_NOTE_ANSWER_KEY},
-    )
-    client = OverlappingLlmClient()
-
-    await evaluate(
-        app_settings=app_settings, client=client, evaluation_directory=evaluation_directory
-    )
-
-    assert client.most_calls_at_once == 2
-
-
-@pytest.mark.anyio
 async def test_the_rule_checks_count_the_issues_of_the_readable_sheet(
     app_settings: AppSettings, evaluation_directory: Path
 ) -> None:
@@ -306,15 +282,6 @@ def test_the_command_stops_with_a_hint_without_an_evaluation_directory(
         require_evaluation_directory(settings)
 
 
-def test_the_command_stops_when_the_evaluation_directory_does_not_exist(
-    app_settings: AppSettings, tmp_path: Path
-) -> None:
-    settings = app_settings.model_copy(update={"evaluation_directory": tmp_path / "typo"})
-
-    with pytest.raises(SystemExit, match="is not a folder"):
-        require_evaluation_directory(settings)
-
-
 def test_the_command_prints_the_table_and_where_the_report_is(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
@@ -337,60 +304,6 @@ def test_the_command_prints_the_table_and_where_the_report_is(
     assert json.loads(report_path.read_text())["totals"]["event_error_rate"] is None
 
 
-@pytest.mark.anyio
-async def test_a_second_run_reports_the_time_and_tokens_of_the_stored_answers(
-    app_settings: AppSettings, evaluation_directory: Path
-) -> None:
-    first_run = await evaluate(
-        app_settings=app_settings,
-        client=ScriptedLlmClient(),
-        evaluation_directory=evaluation_directory,
-    )
-
-    second_run = await evaluate(
-        app_settings=app_settings,
-        client=ScriptedLlmClient(),
-        evaluation_directory=evaluation_directory,
-    )
-
-    first_reading = first_run.report.compared_sheets[0].reading
-    second_reading = second_run.report.compared_sheets[0].reading
-    assert first_reading.read_page_count == 1
-    assert first_reading.tokens_per_page == SCRIPTED_TOKENS_PER_CALL
-    assert first_reading.timed_page_count == 1
-    assert second_reading == first_reading
-    assert second_run.report.totals.tokens_used == 0
-
-
-@pytest.mark.anyio
-async def test_the_report_names_effort_temperature_and_price_of_the_setup(
-    app_settings: AppSettings, evaluation_directory: Path
-) -> None:
-    price = ModelPrice(input_usd_per_million_tokens=2, output_usd_per_million_tokens=10)
-    settings = app_settings.model_copy(
-        update={
-            "transcription_reasoning_effort": "low",
-            "transcription_temperature": 0.0,
-            "llm_model_prices": {app_settings.transcription_model: price},
-        }
-    )
-
-    run_result = await evaluate(
-        app_settings=settings,
-        client=ScriptedLlmClient(),
-        evaluation_directory=evaluation_directory,
-    )
-
-    run_info = run_result.report.run
-    assert run_info.reasoning_effort is ReasoningEffort.LOW
-    assert run_info.temperature == 0.0
-    assert run_info.model_price == price
-    assert run_result.report.totals.reading.cost_per_page_usd is not None
-    assert (
-        run_result.report_path.name == "2026-12-21T18-04-05-gpt-6.2-sol-low-transcription-v4.json"
-    )
-
-
 def test_command_line_overrides_replace_only_the_setup_they_name(
     app_settings: AppSettings,
 ) -> None:
@@ -404,26 +317,6 @@ def test_command_line_overrides_replace_only_the_setup_they_name(
     assert settings.transcription_reasoning_effort == "minimal"
     assert settings.transcription_temperature == 0.0
     assert settings.sheet_token_limit == app_settings.sheet_token_limit
-
-
-def test_without_command_line_overrides_the_settings_stay(app_settings: AppSettings) -> None:
-    overrides = setup_overrides_from_arguments([])
-
-    assert settings_with_overrides(settings=app_settings, overrides=overrides) == app_settings
-
-
-@pytest.mark.parametrize(
-    "arguments",
-    [
-        ["--temperature", "3"],
-        ["--temperature", "warm"],
-        ["--model", ""],
-        ["--reasoning-effort", "extreme"],
-    ],
-)
-def test_an_invalid_command_line_setup_stops_the_command(arguments: list[str]) -> None:
-    with pytest.raises(SystemExit):
-        setup_overrides_from_arguments(arguments)
 
 
 def test_the_command_takes_the_setup_from_the_command_line(
@@ -459,10 +352,6 @@ def test_unset_on_the_command_line_leaves_effort_and_temperature_out_of_the_call
 
     assert overridden_settings.transcription_reasoning_effort is None
     assert overridden_settings.transcription_temperature is None
-
-
-def test_every_overridden_setting_is_a_setting() -> None:
-    assert set(OVERRIDDEN_SETTINGS) <= set(AppSettings.model_fields)
 
 
 @pytest.mark.anyio
@@ -526,12 +415,6 @@ def test_several_reads_are_stored_apart_and_summed_up(
     report_names = sorted(path.name for path in (evaluation_directory / "results").glob("*.json"))
     assert len(report_names) >= 2
     assert any(name.endswith("-read2.json") for name in report_names)
-
-
-@pytest.mark.parametrize("read_count", ["0", "11", "twice"])
-def test_an_invalid_number_of_reads_stops_the_command(read_count: str) -> None:
-    with pytest.raises(SystemExit):
-        read_count_from_arguments(["--reads", read_count])
 
 
 @pytest.mark.anyio

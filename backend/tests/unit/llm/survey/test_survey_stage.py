@@ -3,7 +3,6 @@ from uuid import UUID
 import pytest
 
 from app.domain.jobs.job import JobId
-from app.domain.shared.validation import InvalidDomainValueError
 from app.llm.calls.client import ImageMediaType, LlmResponse, ReasoningEffort
 from app.llm.calls.errors import InvalidLlmOutputError
 from app.llm.calls.prompt_files import load_prompt_instructions
@@ -80,8 +79,3 @@ async def test_attempts_are_limited_by_the_survey_settings() -> None:
 
 def test_request_repr_leaves_out_the_page_image() -> None:
     assert "page image png" not in repr(survey_request())
-
-
-def test_page_number_zero_is_rejected() -> None:
-    with pytest.raises(InvalidDomainValueError, match="page_number"):
-        survey_request(page_number=0)

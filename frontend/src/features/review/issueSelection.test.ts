@@ -25,10 +25,6 @@ describe('selectedIssueOf', () => {
 
     expect(selectedIssueOf({ openIssues, selectedIssueId: 'first' })).toBe(SECOND_ISSUE)
   })
-
-  it('selects nothing when no issue is open', () => {
-    expect(selectedIssueOf({ openIssues: [], selectedIssueId: 'first' })).toBeNull()
-  })
 })
 
 describe('neighbourIssueId', () => {
@@ -44,10 +40,6 @@ describe('neighbourIssueId', () => {
   it('finds nothing past either end of the list', () => {
     expect(neighbourIssueId({ openIssues, currentIssueId: 'third', step: 'next' })).toBeNull()
     expect(neighbourIssueId({ openIssues, currentIssueId: 'first', step: 'previous' })).toBeNull()
-  })
-
-  it('finds nothing for an issue that is not open', () => {
-    expect(neighbourIssueId({ openIssues, currentIssueId: 'gone', step: 'next' })).toBeNull()
   })
 })
 

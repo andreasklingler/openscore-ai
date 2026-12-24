@@ -47,18 +47,6 @@ def test_score_issue_id_uses_a_subject_no_element_id_can_have() -> None:
     assert score_issue_id != element_issue_id
 
 
-def test_page_issue_id_rejects_page_zero() -> None:
-    with pytest.raises(InvalidDomainValueError, match="page_number"):
-        issue_id_for_page(check_name="transcription_failed", page_number=0, finding_key="0")
-
-
-def test_element_issue_id_rejects_malformed_target_id() -> None:
-    with pytest.raises(InvalidDomainValueError, match="element id"):
-        issue_id_for_element(
-            check_name="tie_target", target_id=ElementId("P1:m1"), finding_key="tie"
-        )
-
-
 @pytest.mark.parametrize("check_name", ["", "TieTarget", "tie-target", "1_check", "tie:target"])
 def test_issue_id_rejects_check_name_not_in_lower_snake_case(check_name: str) -> None:
     with pytest.raises(InvalidDomainValueError, match="check name"):

@@ -42,14 +42,6 @@ def test_every_measure_comes_from_the_output() -> None:
     assert len(staff.measures) == 2
 
 
-def test_staff_without_measures_stays_empty() -> None:
-    output = validated(sample_page_output(measures=[]))
-
-    staff = converted_staff(output=output, page_number=1)
-
-    assert staff.measures == ()
-
-
 def test_measure_ids_count_measures_on_the_page() -> None:
     measures = [sample_measure_output(events=[]), sample_measure_output(events=[])]
     output = validated(sample_page_output(measures=measures))
@@ -70,18 +62,6 @@ def test_event_ids_count_events_in_voice_one() -> None:
     assert event_ids == ["P1-pg3-m2-v1-e1", "P1-pg3-m2-v1-e2"]
 
 
-def test_all_events_go_into_voice_one_on_staff_one() -> None:
-    measure = sample_measure_output(events=[sample_note_output(), sample_rest_output()])
-    output = validated(sample_page_output(measures=[measure]))
-
-    staff = converted_staff(output=output, page_number=1)
-
-    voices = staff.measures[0].voices
-    assert len(voices) == 1
-    assert voices[0].voice_number == 1
-    assert voices[0].staff_number == 1
-
-
 def test_note_keeps_pitch_duration_tie_and_provenance() -> None:
     note_output = sample_note_output()
     note_output["dots"] = 1
@@ -98,19 +78,6 @@ def test_note_keeps_pitch_duration_tie_and_provenance() -> None:
     assert note.provenance.page_number == 2
     assert note.provenance.bounding_box == BoundingBox(x0=0.1, y0=0.2, x1=0.3, y1=0.4)
     assert note.provenance.confidence == 0.9
-
-
-def test_rest_keeps_duration_and_full_measure_flag() -> None:
-    rest_output = sample_rest_output()
-    rest_output["is_full_measure"] = True
-    output = validated(sample_page_output(measures=[sample_measure_output(events=[rest_output])]))
-
-    staff = converted_staff(output=output, page_number=1)
-
-    rest = staff.measures[0].voices[0].events[0]
-    assert isinstance(rest, Rest)
-    assert rest.duration == Duration(note_value=NoteValue.HALF, dots=1)
-    assert rest.is_full_measure is True
 
 
 def test_alternatives_become_alternative_readings() -> None:
@@ -170,18 +137,6 @@ def test_printed_signatures_and_clef_are_copied() -> None:
     assert measure.printed_time_signature == TimeSignature(beats=3, beat_unit=4)
     assert measure.printed_key_signature == KeySignature(fifths=2)
     assert measure.printed_clefs == (StaffClef(staff_number=1, clef=Clef.TREBLE),)
-
-
-def test_measure_without_printed_signatures_has_none() -> None:
-    output = validated(sample_one_note_page())
-
-    staff = converted_staff(output=output, page_number=1)
-
-    measure = staff.measures[0]
-    assert measure.printed_number is None
-    assert measure.printed_time_signature is None
-    assert measure.printed_key_signature is None
-    assert measure.printed_clefs == ()
 
 
 def test_measure_provenance_has_box_and_confidence_without_alternatives() -> None:

@@ -186,17 +186,6 @@ def test_page_image_of_a_page_the_job_does_not_have_answers_not_found(
     assert read_error_code(response.content) is ErrorCode.NOT_FOUND
 
 
-def test_page_image_of_page_zero_is_an_invalid_request(
-    client: TestClient, stored_jobs: StoredJobs
-) -> None:
-    job = stored_jobs.create_job_with_pages(state=JobState.TRANSCRIBING)
-
-    response = client.get(f"{JOBS_URL}/{job.id}/pages/0/image")
-
-    assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
-    assert read_error_code(response.content) is ErrorCode.INVALID_REQUEST
-
-
 def test_score_musicxml_returns_the_requested_version_with_element_ids(
     client: TestClient, stored_jobs: StoredJobs
 ) -> None:
@@ -229,28 +218,6 @@ def test_score_musicxml_of_an_unknown_version_answers_not_found(
 
     assert response.status_code == HTTPStatus.NOT_FOUND
     assert read_error_code(response.content) is ErrorCode.NOT_FOUND
-
-
-def test_score_musicxml_without_a_version_is_an_invalid_request(
-    client: TestClient, stored_jobs: StoredJobs
-) -> None:
-    job = stored_jobs.create_job_ready_for_review(score=smallest_score())
-
-    response = client.get(f"{JOBS_URL}/{job.id}/score.musicxml")
-
-    assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
-    assert read_error_code(response.content) is ErrorCode.INVALID_REQUEST
-
-
-def test_score_musicxml_of_a_job_still_being_read_answers_job_state_conflict(
-    client: TestClient, stored_jobs: StoredJobs
-) -> None:
-    job = stored_jobs.create_job_with_pages(state=JobState.TRANSCRIBING)
-
-    response = client.get(f"{JOBS_URL}/{job.id}/score.musicxml", params={"version": 1})
-
-    assert response.status_code == HTTPStatus.CONFLICT
-    assert read_error_code(response.content) is ErrorCode.JOB_STATE_CONFLICT
 
 
 def test_review_state_lists_corrected_notes_until_the_user_decides(

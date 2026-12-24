@@ -41,10 +41,14 @@ This is the reading order, not severity: a correctness bug is always **must fix*
 3. **Data model design.** Is each abstraction level modelled with its own types? Pydantic at
    boundaries, frozen dataclasses internally? Are conversions between levels explicit, named and
    tested? Any in-place mutation that should produce a new object?
-4. **Tests.** Is new behaviour tested? Does a bug fix come with a failing-first test? **Were
+4. **Tests.** Is new behaviour tested? Are the tests few and easy to understand (conventions,
+   section 5)? Flag tests that only repeat a model's declaration, copy a field, repeat another
+   test or exist to raise coverage. Does a bug fix come with a failing-first test? **Were
    existing tests changed or deleted?** If so, is there a convincing reason in the PR description?
    Flag every changed existing test.
-5. **Architecture and conventions.** Layer direction (`api -> services -> domain`), thin routers,
+5. **Architecture and conventions.** Structure rules no tool checks (conventions, section 2): at
+   most 10 modules or files per folder (tests and styles not counted), test folders mirror
+   `app/`, an `__init__.py` holds only its docstring. Layer direction (`api -> services -> domain`), thin routers,
    error handling (no broad or silent excepts), LLM-call rules, no secrets or sheet contents in
    logs, Conventional Commit titles.
 6. **Correctness.** Bugs, edge cases, missing validation. Also the opposite (conventions,

@@ -5,9 +5,8 @@ import pytest
 
 from app.domain.parts.assignment.voice_assignment import part_assignment_from_mapping
 from app.domain.parts.mapping.staff_mapping import staff_mapping_from_readings
-from app.domain.parts.model.part_assignment import AssignedVoice, PartAssignment, StaffPosition
+from app.domain.parts.model.part_assignment import PartAssignment, StaffPosition
 from app.domain.parts.model.staff_readings import StaffReading
-from app.domain.score.basics.element_id import ElementId
 from app.domain.score.basics.instrument import Instrument
 from app.domain.score.instruments.transposition import Transposition
 from app.domain.score.instruments.voice_type import VoiceLineType, VoiceType
@@ -214,27 +213,9 @@ def test_instrument_of_a_shared_staff_is_kept(sharing: StaffSharing | None) -> N
     assert {part.instrument for part in assignment.parts} == {Instrument.FLUTE}
 
 
-@pytest.mark.parametrize(("staff_number", "keyboard_group"), [(0, None), (1, 0)])
-def test_choice_numbers_start_at_one(staff_number: int, keyboard_group: int | None) -> None:
-    with pytest.raises(InvalidDomainValueError):
-        StaffChoice(staff_number=staff_number, keyboard_group=keyboard_group)
-
-
 def test_a_staff_cannot_be_chosen_twice() -> None:
     with pytest.raises(InvalidDomainValueError):
         StaffLayoutChoice(staves=(StaffChoice(staff_number=1), StaffChoice(staff_number=1)))
-
-
-@pytest.mark.parametrize(("read_voice_number", "voice_number_in_part"), [(0, 1), (1, 0)])
-def test_assigned_voice_numbers_start_at_one(
-    read_voice_number: int, voice_number_in_part: int
-) -> None:
-    with pytest.raises(InvalidDomainValueError):
-        AssignedVoice(
-            part_id=ElementId("P1"),
-            read_voice_number=read_voice_number,
-            voice_number_in_part=voice_number_in_part,
-        )
 
 
 @pytest.mark.parametrize(

@@ -97,10 +97,6 @@ def test_staff_needs_five_lines_per_sample() -> None:
         Staff(sample_xs=(), line_ys=())
 
 
-def test_page_without_staves_has_none() -> None:
-    assert find_staves(ink_of(blank_page())) == ()
-
-
 def test_rows_with_extra_lines_still_group_into_staves() -> None:
     rows = [100.0, 120.0, 130.0, 140.0, 160.0, 180.0, 300.0, 320.0, 340.0, 360.0, 380.0]
 

@@ -197,10 +197,6 @@ def test_largest_system_sets_the_lines_also_when_it_comes_later() -> None:
     assert _places_of_lines(mapping) == [[(2, 1)], [(1, 1), (2, 2)]]
 
 
-def test_sheet_without_staves_has_no_lines() -> None:
-    assert staff_mapping_from_readings([]) == StaffMapping(lines=())
-
-
 def test_a_staff_listed_twice_is_rejected() -> None:
     readings = [*_system(1, labels=["S."]), *_system(1, labels=["S."])]
 

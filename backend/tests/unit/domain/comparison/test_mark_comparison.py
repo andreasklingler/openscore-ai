@@ -43,10 +43,6 @@ def test_count_marks_matches_a_repeated_mark_as_often_as_both_sides_hold_it() ->
     assert (counts.matched_count, counts.transcribed_count) == (1, 2)
 
 
-def test_count_marks_gives_nothing_without_marks() -> None:
-    assert count_marks(transcribed=(), answer_key=()) == ()
-
-
 def test_sum_mark_counts_pools_each_kind() -> None:
     counts = count_marks(transcribed=(_dynamic(value="p"),), answer_key=(_dynamic(value="p"),))
 

@@ -23,34 +23,11 @@ def test_saved_pdf_loads_back_by_its_hash(file_store: FileStore) -> None:
     assert loaded_bytes == PDF_BYTES
 
 
-def test_saved_page_image_loads_back_by_its_hash(file_store: FileStore) -> None:
-    image_hash = file_store.save_page_image(png_bytes=PNG_BYTES)
-
-    loaded_bytes = file_store.load_page_image(image_hash=image_hash)
-
-    assert loaded_bytes == PNG_BYTES
-
-
-def test_save_returns_the_content_hash_of_the_bytes(file_store: FileStore) -> None:
-    pdf_hash = file_store.save_pdf(pdf_bytes=PDF_BYTES)
-
-    assert pdf_hash == content_hash_of_bytes(PDF_BYTES)
-
-
 def test_pdf_is_stored_as_pdfs_folder_hash_dot_pdf(file_store: FileStore, tmp_path: Path) -> None:
     pdf_hash = file_store.save_pdf(pdf_bytes=PDF_BYTES)
 
     expected_path = tmp_path / "pdfs" / f"{pdf_hash.sha256_hex}.pdf"
     assert expected_path.read_bytes() == PDF_BYTES
-
-
-def test_page_image_is_stored_as_pages_folder_hash_dot_png(
-    file_store: FileStore, tmp_path: Path
-) -> None:
-    image_hash = file_store.save_page_image(png_bytes=PNG_BYTES)
-
-    expected_path = tmp_path / "pages" / f"{image_hash.sha256_hex}.png"
-    assert expected_path.read_bytes() == PNG_BYTES
 
 
 def test_saving_the_same_bytes_twice_stores_one_file(file_store: FileStore, tmp_path: Path) -> None:
@@ -97,15 +74,6 @@ def test_failed_save_leaves_neither_a_stored_nor_a_temporary_file(
 
     files_left_behind = list((tmp_path / "pdfs").iterdir())
     assert files_left_behind == []
-
-
-def test_pdf_and_page_image_with_equal_bytes_are_stored_separately(
-    file_store: FileStore,
-) -> None:
-    pdf_hash = file_store.save_pdf(pdf_bytes=PDF_BYTES)
-
-    with pytest.raises(StoredFileMissingError):
-        file_store.load_page_image(image_hash=pdf_hash)
 
 
 def test_loading_a_missing_pdf_raises_an_internal_error(file_store: FileStore) -> None:

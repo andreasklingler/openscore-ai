@@ -20,11 +20,6 @@ def plain_part(name: str) -> Part:
     return Part(element_id=ElementId("P1"), name=name, measures=(measure,))
 
 
-def test_voice_line_type_rejects_a_voice_number_below_one() -> None:
-    with pytest.raises(InvalidDomainValueError, match="voice_number"):
-        VoiceLineType(voice_number=0, voice_type=VoiceType.ALTO)
-
-
 def test_part_rejects_voice_line_types_together_with_a_voice_type_or_instrument() -> None:
     shared_part = replace(plain_part("S/A"), voice_line_types=(SOPRANO_LINE,))
 

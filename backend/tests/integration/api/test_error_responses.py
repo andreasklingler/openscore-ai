@@ -77,14 +77,6 @@ def test_validation_error_answers_invalid_request_with_locations() -> None:
     assert error["details"][0]["location"] == "query.page_count"
 
 
-def test_body_validation_error_names_body_location() -> None:
-    client = TestClient(_app_with_test_routes())
-
-    response = client.post("/body", json={"page_count": "many"})
-
-    assert response.json()["error"]["details"][0]["location"] == "body.page_count"
-
-
 def test_server_side_openscore_error_is_logged_as_error(
     caplog: pytest.LogCaptureFixture,
 ) -> None:

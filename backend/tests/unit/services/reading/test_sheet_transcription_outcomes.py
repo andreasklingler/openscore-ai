@@ -1,5 +1,3 @@
-from dataclasses import replace
-from typing import get_args
 from uuid import UUID
 
 import pytest
@@ -19,8 +17,6 @@ from app.llm.calls.errors import (
 from app.llm.calls.sheet_budget import InMemorySheetBudget
 from app.llm.transcription.notes.settings import TranscriptionSettings
 from app.services.reading.transcription.transcription_types import (
-    PAGE_READING_ERRORS,
-    IgnorePageProgress,
     PageReadingError,
     SheetPage,
     SheetReadability,
@@ -109,38 +105,7 @@ def sheet_request(*, pages: tuple[SheetPage, ...]) -> SheetTranscriptionRequest:
     )
 
 
-def test_a_sheet_request_needs_a_page() -> None:
-    with pytest.raises(InvalidDomainValueError, match="at least one page"):
-        sheet_request(pages=())
-
-
-def test_a_sheet_request_rejects_a_page_number_twice() -> None:
-    page = SheetPage(page_number=1, png_bytes=b"png", page_layout=None)
-
-    with pytest.raises(InvalidDomainValueError, match="page numbers must be unique"):
-        sheet_request(pages=(page, page))
-
-
-def test_a_sheet_request_reads_at_least_one_page_at_once() -> None:
-    request = sheet_request(pages=(SheetPage(page_number=1, png_bytes=b"png", page_layout=None),))
-
-    with pytest.raises(InvalidDomainValueError, match="parallel_pages must be at least 1"):
-        replace(request, parallel_pages=0)
-
-
-def test_a_sheet_request_ignores_progress_unless_told_otherwise() -> None:
-    request = sheet_request(pages=(SheetPage(page_number=1, png_bytes=b"png", page_layout=None),))
-
-    assert isinstance(request.progress, IgnorePageProgress)
-    request.progress.page_started(page_number=1)
-    request.progress.page_finished(page=failed_page(page_number=1))
-
-
 def test_a_sheet_page_is_counted_from_1_and_keeps_its_image_out_of_repr() -> None:
     with pytest.raises(InvalidDomainValueError):
         SheetPage(page_number=0, png_bytes=b"png", page_layout=None)
     assert "secret" not in repr(SheetPage(page_number=1, png_bytes=b"secret", page_layout=None))
-
-
-def test_the_caught_page_reading_errors_are_the_classes_of_the_type_alias() -> None:
-    assert set(PAGE_READING_ERRORS) == set(get_args(PageReadingError.__value__))
