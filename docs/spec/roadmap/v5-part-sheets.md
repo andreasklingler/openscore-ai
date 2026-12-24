@@ -62,8 +62,9 @@ flowchart TD
 
 Decided by Andreas (2026-12-23): if the score has no readable words for a
 voice, the app takes them from the part sheet; if both have words and they
-differ, the user decides in the review. Notes are never taken over without
-asking.
+differ, the user decides in the review. Notes are only taken over without
+asking when the AI, seeing both pictures, is sure
+(decided by Andreas on 2026-12-24, see [AI solving](../modules/ai-solving.md#part-sheets)).
 
 - Built bar by bar: a bar of the compared voice without a single syllable takes
   the sheet's words. They are added when the score is shown or exported, so

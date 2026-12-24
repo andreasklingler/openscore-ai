@@ -36,8 +36,27 @@ flowchart LR
 - A change that would make a bar add up less well than before, or too long, is not made; its
   case stays.
 - A failed call leaves that bar's cases as they are. A page read again later is not solved.
+
+## Part sheets
+
+Added by Andreas on 2026-12-24: where the AI is sure, do not tell me again; show me only what it
+is really unsure about. So a part sheet may now correct the score, through the AI.
+
+- Matching a part sheet to a part (also changing the match) asks for a check, if solving is on.
+  The worker runs it after reading part sheets; the review says that it is running.
+- The differences in notes and rests of that sheet are judged bar by bar. The AI sees the bar of
+  the score and the bar of the sheet, one above the other. Only differences whose reading fits in
+  place are judged: not added or removed notes, missing bars or words.
+- What the user decided stays: a kept note or line is not judged, also when decided while the
+  check ran, and an undone correction is not made again.
+- Only a `sure` answer is applied or closes the difference. Anything else stays a case, within
+  the case limit. If score and sheet clearly print different notes, the AI answers `unsure`.
+- A judged difference is not grouped into a line issue. Its change comes before earlier changes
+  of the same note.
+- Removing the sheet or changing its part forgets what was settled with it. A check that ends
+  after the review was finished is dropped. Each check may use one sheet's token limit.
 - **Case limit.** The review asks at most `OPENSCORE_REVIEW_AI_MAX_CASES` times, also for issues
-  the AI never judged, such as those of a part sheet added after the reading. Every decision
+  the AI never judged, such as missed notes a part sheet shows. Every decision
   counts. Unsure ones are asked first, then bars that do not add up, part sheet differences in
   notes, other doubts, and sung words last. The rest are left as read and listed with what the
   app handled, fixes included. Only a missing page is always a case, even over the limit.

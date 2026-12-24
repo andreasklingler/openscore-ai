@@ -36,6 +36,13 @@ class PartSheetState(StrEnum):
     FAILED = "failed"
 
 
+class PartSheetCheckState(StrEnum):
+    """Where the AI's check of a matched sheet against the score stands: `waiting -> checking`."""
+
+    WAITING = "waiting"
+    CHECKING = "checking"
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class PartSheet:
     """One further PDF of a job and how far reading it got.
@@ -52,6 +59,7 @@ class PartSheet:
         recovery_count: How often the worker started reading it again after a crash.
         created_at: When it was uploaded, in UTC.
         updated_at: When it last changed, in UTC.
+        check_state: Set while the AI's check against the score is still to be done.
     """
 
     job_id: JobId
@@ -65,6 +73,7 @@ class PartSheet:
     recovery_count: int
     created_at: datetime
     updated_at: datetime
+    check_state: PartSheetCheckState | None = None
 
     def __post_init__(self) -> None:
         """Check the source number, hash, failure reason, page count and recovery count."""

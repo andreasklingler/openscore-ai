@@ -46,13 +46,20 @@ def apply_ai_resolutions(
     handled_issue_ids: set[IssueId] = set()
     applied_edits: set[ScoreEdit] = set()
     claimed_events = {event_id_of_element(element) for element in user_changes.edited_element_ids}
+    # Claimed before anything is applied: a later judgement, which comes first, must not
+    # change a note the user took back.
+    claimed_events |= {
+        event_id_of_element(edit.element_id)
+        for resolution in resolutions
+        if _correction_issue_id(resolution) in user_changes.undone_issue_ids
+        for edit in resolution.edits
+    }
     for resolution in resolutions:
         if resolution.is_left_to_user or not resolution.edits:
             continue
         issue_id = _correction_issue_id(resolution)
         events = {event_id_of_element(edit.element_id) for edit in resolution.edits}
         if issue_id in user_changes.undone_issue_ids:
-            claimed_events |= events
             handled_issue_ids.update(_answered_issue_ids(resolution))
             continue
         if set(resolution.edits) <= applied_edits:
@@ -152,12 +159,14 @@ def _correction_issue(*, resolution: Resolution, issue_id: IssueId) -> ReviewIss
     is_unsure = resolution.certainty is Certainty.UNSURE
     prefix = UNSURE_PREFIX if is_unsure else ""
     undo = KeepAsRead(element_id=resolution.element_id)
+    is_from_sheet = resolution.sheet_source_number is not None
+    compared_with = "the page and the part sheet" if is_from_sheet else "the page"
     return ReviewIssue(
         issue_id=issue_id,
         check_name=AI_SOLVED_CHECK_NAME,
         level=IssueLevel.ELEMENT,
         target_id=resolution.element_id,
-        message=f"{prefix}The AI changed this after comparing it with the page.",
+        message=f"{prefix}The AI changed this after comparing it with {compared_with}.",
         suggested_action=SuggestedFix(description="Undo: keep what was read", edits=(undo,)),
         is_pre_corrected=True,
     )

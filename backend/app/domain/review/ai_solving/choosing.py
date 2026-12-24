@@ -53,6 +53,28 @@ def resolutions_from_verdicts(
     return tuple(resolutions)
 
 
+def resolutions_from_sheet_verdicts(
+    *, verdicts: tuple[Verdict, ...], sheet_source_number: int
+) -> tuple[Resolution, ...]:
+    """Settle what the AI is sure of, and leave every other difference to a part sheet open.
+
+    A difference to a part sheet is changed only when the AI is sure. The review's case limit
+    later picks how many of the open ones the user is asked.
+    """
+    return tuple(
+        Resolution(
+            element_id=verdict.doubt.element_id,
+            issue_id=verdict.doubt.issue.issue_id,
+            edits=verdict.edits,
+            certainty=verdict.certainty,
+            is_left_to_user=verdict.certainty is not Certainty.SURE,
+            sheet_source_number=sheet_source_number,
+        )
+        for verdict in verdicts
+        if verdict.doubt.issue is not None
+    )
+
+
 def _is_applied(verdict: Verdict) -> bool:
     """Whether a verdict not left to the user changes the score."""
     is_harmony_guess = verdict.doubt.issue is None and verdict.certainty is Certainty.UNSURE

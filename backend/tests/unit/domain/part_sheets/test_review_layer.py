@@ -3,8 +3,13 @@ from dataclasses import replace
 
 import pytest
 
-from app.domain.part_sheets.review_layer import ConfirmedPartSheet, PartSheetComparisonLayer
+from app.domain.part_sheets.review_layer import (
+    ConfirmedPartSheet,
+    PartSheetComparisonLayer,
+    differences_to_judge,
+)
 from app.domain.review.apply_fix import apply_suggested_fix
+from app.domain.review.issue_id import IssueId
 from app.domain.review.issues import IssueLevel, ReviewIssue, SuggestedFix
 from app.domain.score.element_id import ElementId
 from app.domain.score.events import Note
@@ -187,3 +192,51 @@ def test_a_line_that_differs_all_through_is_one_issue() -> None:
     assert "differs from the score in 4 places on this line (bars 1 to 2)" in issue.message
     assert fix_of(issue).description == "Take the sheet's reading in 4 places"
     assert issues_of(score=apply_suggested_fix(score=score, fix=fix_of(issue)), sheet=sheet) == ()
+
+
+def test_a_difference_the_ai_judged_is_not_grouped_into_its_line() -> None:
+    score = one_part("CDEF", "GABC")
+    sheet = one_part("AAAA", "GABC")
+    confirmed = ConfirmedPartSheet(
+        source_number=2, name="soprano.pdf", part_id=ElementId("P1"), sheet_score=sheet
+    )
+    judged = differences_to_judge(score=score, sheet=confirmed, decided_issue_ids=frozenset())[0]
+    layer = PartSheetComparisonLayer(
+        sheets=(confirmed,), judged_issue_ids=frozenset({judged.issue_id})
+    )
+
+    issues = layer.find_issues(score)
+
+    assert len(issues) == 4
+    assert judged.issue_id in {issue.issue_id for issue in issues}
+
+
+def judged(*, score: Score, sheet: Score, decided: tuple[str, ...] = ()) -> list[str | None]:
+    confirmed = ConfirmedPartSheet(
+        source_number=2, name="soprano.pdf", part_id=ElementId("P1"), sheet_score=sheet
+    )
+    issues = differences_to_judge(
+        score=score,
+        sheet=confirmed,
+        decided_issue_ids=frozenset(IssueId(issue_id) for issue_id in decided),
+    )
+    return [issue.target_id for issue in issues]
+
+
+@pytest.mark.parametrize(
+    ("score_measure", "sheet_measure"),
+    [("CDEF", "CDEFG"), ("CDEF", "CDGEF"), ("CDEF", "CDF")],
+)
+def test_added_and_removed_notes_are_not_given_to_the_ai(
+    score_measure: str, sheet_measure: str
+) -> None:
+    assert judged(score=one_part(score_measure), sheet=one_part(sheet_measure)) == []
+
+
+def test_a_line_the_user_decided_on_is_not_given_to_the_ai() -> None:
+    score = one_part("CDEF", "GABC")
+    sheet = one_part("AAAA", "GABC")
+
+    decided = ("part_sheet_note:P1-pg1-m1:s2-line4",)
+
+    assert judged(score=score, sheet=sheet, decided=decided) == []

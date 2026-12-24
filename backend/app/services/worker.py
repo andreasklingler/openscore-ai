@@ -3,8 +3,9 @@
 One worker process runs next to the API (docs/adr/0002-job-queue-in-the-database.md). It
 polls the database and runs one piece of work at a time: a queued page retry first, because
 the user waits for it on the review screen, then a job whose parts the user just confirmed,
-then a waiting part sheet, otherwise the oldest uploaded job. For a job it prepares the
-pages, surveys the sheet, reads the pages with the AI, several at once, assembles the score
+then a waiting part sheet, then a matched sheet to check against the score, otherwise the
+oldest uploaded job. For a job it prepares the pages, surveys the sheet, reads the pages with
+the AI, several at once, assembles the score
 and saves it as version 1 (see the worker in docs/spec/modules/jobs-and-storage.md). A job
 the user wants to check first pauses after the survey.
 Page retries run in `app.services.page_retry`, part sheets in
@@ -39,6 +40,7 @@ from app.services.job_transcription_progress import JobPageProgress, JobTokenBud
 from app.services.page_layout_finding import find_page_layout
 from app.services.page_preparation import page_images_from_pdf
 from app.services.page_retry import PageRetryDependencies, PageRetryRunner
+from app.services.part_sheet_checking import PartSheetChecker, PartSheetCheckerDependencies
 from app.services.part_sheet_reading import PartSheetReader, PartSheetReaderDependencies
 from app.services.review_service import (
     ReviewService,
@@ -142,6 +144,16 @@ class JobWorker:
             )
         )
 
+        self._part_sheet_checker = PartSheetChecker(
+            dependencies=PartSheetCheckerDependencies(
+                session_factory=dependencies.session_factory,
+                file_store=dependencies.file_store,
+                settings=dependencies.settings,
+                llm_client=dependencies.llm_client,
+                event_loop_runner=dependencies.event_loop_runner,
+            )
+        )
+
     def recover_interrupted_jobs(self) -> None:
         """Restart jobs, page retries and part sheets a crash interrupted, up to the limits.
 
@@ -205,7 +217,9 @@ class JobWorker:
     def _recover_interrupted_part_sheets(self) -> None:
         """Queue interrupted part sheets again, or fail those at the recovery limit."""
         with self._session_factory() as session:
-            recovery = PartSheetRepository(session=session).recover_interrupted()
+            repository = PartSheetRepository(session=session)
+            recovery = repository.recover_interrupted()
+            repository.recover_interrupted_checks()
             session.commit()
         for sheet in recovery.requeued:
             logger.warning(
@@ -231,7 +245,7 @@ class JobWorker:
                 stop_event.wait(timeout=poll_interval_seconds)
 
     def run_next_work(self) -> bool:
-        """Run the oldest page retry, confirmed job, part sheet or uploaded job, in this order.
+        """Run the oldest page retry, confirmed job, part sheet, check or uploaded job, in order.
 
         Page retries go first: the user waits for them on the review screen, and one retry
         reads a single page. Confirmed jobs go before new ones, because the user just asked
@@ -244,6 +258,8 @@ class JobWorker:
             return True
         if self.run_next_part_sheet():
             return True
+        if self.run_next_part_sheet_check():
+            return True
         return self.run_next_job()
 
     def run_next_part_sheet(self) -> bool:
@@ -254,6 +270,18 @@ class JobWorker:
         if part_sheet is None:
             return False
         self._part_sheet_reader.read_claimed_part_sheet(part_sheet)
+        return True
+
+    def run_next_part_sheet_check(self) -> bool:
+        """Claim the oldest waiting part sheet check and run it. Return whether there was one."""
+        if not self._settings.review_ai_solving_enabled:
+            return False
+        with self._session_factory() as session:
+            part_sheet = PartSheetRepository(session=session).claim_oldest_waiting_check()
+            session.commit()
+        if part_sheet is None:
+            return False
+        self._part_sheet_checker.run_claimed_check(part_sheet)
         return True
 
     def run_next_page_retry(self) -> bool:

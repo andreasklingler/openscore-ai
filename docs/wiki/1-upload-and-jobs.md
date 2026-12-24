@@ -74,7 +74,8 @@ time, in this order:
 1. A queued page retry ([page 5](5-review.md#page-retry)), because the user is waiting.
 2. A job whose parts the user just confirmed: read it.
 3. A waiting part sheet of a job that has its score: read it with [`PartSheetReader`](../../backend/app/services/part_sheet_reading.py).
-4. The oldest uploaded job: prepare, survey, then read or wait.
+4. A matched part sheet to check against the score ([page 5](5-review.md#part-sheets-matched-later)): [`PartSheetChecker`](../../backend/app/services/part_sheet_checking.py).
+5. The oldest uploaded job: prepare, survey, then read or wait.
 
 Claiming is a database update in
 [`JobRepository`](../../backend/app/storage/job_repository.py) (part sheets:

@@ -46,6 +46,7 @@ services do.
 | `reading_choices` | the confirmed choice | [`ReadingChoiceRepository`](../../backend/app/storage/reading_choice_repository.py) |
 | `score_versions` | every version of a score | [`ScoreVersionRepository`](../../backend/app/storage/score_version_repository.py) |
 | `review_decisions` | decisions and accepted edits | [`ReviewDecisionRepository`](../../backend/app/storage/review_decision_repository.py) |
+| `job_ai_resolutions` | what the AI settled, from the first reading and from part sheets | [`AiResolutionRepository`](../../backend/app/storage/ai_resolution_repository.py) |
 | `job_ai_usage` | tokens per model, for the cost shown | [`AiUsageRepository`](../../backend/app/storage/ai_usage_repository.py) |
 | `stored_transcriptions` | paid page readings | [`StoredTranscriptionRepository`](../../backend/app/storage/stored_transcription_repository.py) |
 | `stored_surveys` | paid survey answers | [`StoredSurveyRepository`](../../backend/app/storage/stored_survey_repository.py) |

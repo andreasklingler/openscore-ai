@@ -30,7 +30,7 @@ from app.domain.jobs.job import (
     PageFailureReason,
     PageStatus,
 )
-from app.domain.jobs.part_sheet import PartSheetState
+from app.domain.jobs.part_sheet import PartSheetCheckState, PartSheetState
 from app.domain.review.decisions import DecisionKind
 
 SHA256_HEX_LENGTH = 64
@@ -147,6 +147,9 @@ class PartSheetRow(TableBase):
     stored_score_json: Mapped[str | None] = mapped_column(Text, deferred=True)
     created_at: Mapped[datetime] = mapped_column(UtcDateTime)
     updated_at: Mapped[datetime] = mapped_column(UtcDateTime)
+    check_state: Mapped[PartSheetCheckState | None] = mapped_column(
+        _stored_as_value(PartSheetCheckState)
+    )
 
 
 class PartSheetPageRow(TableBase):

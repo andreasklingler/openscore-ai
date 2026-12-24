@@ -6,7 +6,7 @@ again costs nothing.
 
 from dataclasses import dataclass
 
-from sqlalchemy import delete, exists, false, select, union, update
+from sqlalchemy import delete, exists, false, or_, select, union, update
 from sqlalchemy.orm import Session
 
 from app.domain.jobs.job import (
@@ -15,7 +15,7 @@ from app.domain.jobs.job import (
     JobNotFoundError,
     JobStateConflictError,
 )
-from app.domain.jobs.part_sheet import PartSheetState
+from app.domain.jobs.part_sheet import PartSheetCheckState, PartSheetState
 from app.storage.tables import (
     JobAiResolutionsRow,
     JobAiUsageRow,
@@ -123,7 +123,11 @@ class JobDeletionRepository:
     def _lock_deletable_job(self, job_id: JobId) -> None:
         """Check the job's state with a write, so the worker cannot claim it meanwhile."""
         is_reading_part_sheet = exists().where(
-            PartSheetRow.job_id == job_id, PartSheetRow.state == PartSheetState.READING
+            PartSheetRow.job_id == job_id,
+            or_(
+                PartSheetRow.state == PartSheetState.READING,
+                PartSheetRow.check_state == PartSheetCheckState.CHECKING,
+            ),
         )
         lock_statement = (
             update(JobRow)

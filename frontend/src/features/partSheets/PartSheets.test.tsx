@@ -129,6 +129,16 @@ describe('PartSheets', () => {
     await expect(put?.[0].json()).resolves.toEqual({ part_id: 'P1' })
   })
 
+  it('says a sheet is being checked against the score', async () => {
+    const checking = samplePartSheet({ matched_part_id: 'P1', check_state: 'checking' })
+    stubFetchWithResponses([{ status: 200, body: listBody([checking]) }])
+    renderWithQueryClient(<PartSheets jobId={JOB_ID} />)
+
+    await openPanel()
+
+    expect(await screen.findByText('Read, now being checked against the score')).toBeInTheDocument()
+  })
+
   it('says a changed choice is not saved yet', async () => {
     const confirmed = samplePartSheet({ matched_part_id: 'P1' })
     stubFetchWithResponses([{ status: 200, body: listBody([confirmed]) }])

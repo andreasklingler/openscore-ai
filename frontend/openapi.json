@@ -411,6 +411,15 @@
         "title": "PartChoiceRequest",
         "type": "object"
       },
+      "PartSheetCheckState": {
+        "description": "Where the AI's check of a matched sheet against the score stands: `waiting -> checking`.",
+        "enum": [
+          "waiting",
+          "checking"
+        ],
+        "title": "PartSheetCheckState",
+        "type": "string"
+      },
       "PartSheetListResponse": {
         "description": "A job's part sheets in upload order, with the parts of its score.",
         "properties": {
@@ -467,6 +476,16 @@
       "PartSheetResponse": {
         "description": "One part sheet of a job and how far reading it got.",
         "properties": {
+          "check_state": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PartSheetCheckState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "failure_reason": {
             "anyOf": [
               {
@@ -905,6 +924,17 @@
       "ReviewStateResponse": {
         "description": "The review of a job: its current score version and the open issues, in review order.\n\n`title`, `composer` and `date_text` are the current score version's, `None` where not known.",
         "properties": {
+          "ai_revision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Revision"
+          },
           "composer": {
             "anyOf": [
               {
@@ -951,6 +981,17 @@
             },
             "title": "Failed Page Numbers",
             "type": "array"
+          },
+          "is_checking_part_sheets": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Checking Part Sheets"
           },
           "job_state": {
             "$ref": "#/components/schemas/JobState"

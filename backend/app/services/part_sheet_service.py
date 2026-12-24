@@ -10,6 +10,7 @@ from app.domain.jobs.content_hash import ContentHash, content_hash_of_bytes
 from app.domain.jobs.job import JobId, JobPageNotFoundError, JobState, require_job_state_in
 from app.domain.jobs.part_sheet import (
     PartSheet,
+    PartSheetCheckState,
     PartSheetKey,
     PartSheetNotReadError,
     PartSheetState,
@@ -21,6 +22,7 @@ from app.domain.score.element_id import ElementId
 from app.domain.score.score import Score
 from app.services.unused_files import UnusedFilesContext, remove_unused_files
 from app.services.upload_checks import check_uploaded_pdf, display_file_name
+from app.storage.ai_resolution_repository import AiResolutionRepository
 from app.storage.file_store import FileStore
 from app.storage.job_repository import JobRepository
 from app.storage.part_sheet_repository import NewPartSheet, PartSheetRepository
@@ -187,9 +189,22 @@ class PartSheetService:
             part_ids = () if score is None else tuple(part.element_id for part in score.parts)
             if choice.part_id is not None and choice.part_id not in part_ids:
                 raise UnknownScorePartError(message="The score has no such part.")
-            part_sheet = repository.set_matched_part(key=choice.key, part_id=choice.part_id)
+            if repository.get_part_sheet(choice.key).matched_part_id != choice.part_id:
+                self._match_anew(session=session, choice=choice)
+            part_sheet = repository.get_part_sheet(choice.key)
             session.commit()
         return part_sheet
+
+    def _match_anew(self, *, session: Session, choice: PartChoice) -> None:
+        """Store the new part, drop what the AI settled for the old one and ask for a check."""
+        repository = PartSheetRepository(session=session)
+        repository.set_matched_part(key=choice.key, part_id=choice.part_id)
+        AiResolutionRepository(session=session).remove_sheet_resolutions(
+            job_id=choice.key.job_id, sheet_source_number=choice.key.source_number
+        )
+        is_to_check = choice.part_id is not None and self._settings.review_ai_solving_enabled
+        check_state = PartSheetCheckState.WAITING if is_to_check else None
+        repository.set_check_state(key=choice.key, check_state=check_state)
 
     def delete_part_sheet(self, key: PartSheetKey) -> None:
         """Remove a part sheet with its files, unless another upload uses them.
@@ -200,6 +215,9 @@ class PartSheetService:
         """
         with self._session_factory() as session:
             job_files = PartSheetRepository(session=session).delete_part_sheet(key)
+            AiResolutionRepository(session=session).remove_sheet_resolutions(
+                job_id=key.job_id, sheet_source_number=key.source_number
+            )
             session.commit()
         logger.info("Job %s part sheet %d deleted", key.job_id, key.source_number)
         context = UnusedFilesContext(

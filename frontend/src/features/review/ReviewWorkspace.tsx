@@ -128,6 +128,11 @@ export function ReviewWorkspace({ job, reviewState }: ReviewWorkspaceProps) {
           {describePagesBeingReadAgain(retriedPageNumbers)}
         </Notice>
       )}
+      {reviewState.is_checking_part_sheets === true && (
+        <Notice tone="info" role="status">
+          The AI is checking a part sheet against the score. Some issues may still disappear.
+        </Notice>
+      )}
       {reviewActions.actionError !== null && (
         <Notice tone="error" role="alert">
           {reviewActions.actionError}
@@ -193,6 +198,7 @@ export function ReviewWorkspace({ job, reviewState }: ReviewWorkspaceProps) {
               <RenderedScorePane
                 jobId={job.id}
                 scoreVersion={reviewState.score_version}
+                aiRevision={reviewState.ai_revision ?? ''}
                 highlightedElementIds={highlightedElementIds}
                 correctedElementIds={correctedElementIds}
               />

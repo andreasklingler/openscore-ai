@@ -12,6 +12,7 @@ from app.domain.part_sheets.comparison import PartComparison, source_disagreemen
 from app.domain.part_sheets.disagreements import DisagreementKind, SourceDisagreement
 from app.domain.part_sheets.fix_safety import is_safe_fix
 from app.domain.part_sheets.line_grouping import (
+    LINE_FINDING_KEY,
     NoteDifference,
     SheetOnScore,
     grouped_by_line,
@@ -22,12 +23,13 @@ from app.domain.part_sheets.words import (
     word_differences,
 )
 from app.domain.review.edits import InsertEvent, RemoveEvent, ReplaceEvent
-from app.domain.review.issue_id import issue_id_for_element
+from app.domain.review.issue_id import IssueId, issue_id_for_element, parts_of_issue_id
 from app.domain.review.issues import IssueLevel, PartSheetPlace, ReviewIssue, SuggestedFix
 from app.domain.review.rule_checks.descriptions import describe_reading
 from app.domain.score.element_id import ElementId, element_id_from_text
 from app.domain.score.events import notes_and_rests_of_event
-from app.domain.score.score import Score
+from app.domain.score.measure import Measure
+from app.domain.score.score import Part, Score
 from app.domain.score.score_position import MEASURE_START, ScorePosition
 from app.domain.score.views.timed_events import timed_events
 
@@ -72,9 +74,19 @@ def score_with_sheet_words(*, score: Score, sheets: tuple[ConfirmedPartSheet, ..
 class PartSheetComparisonLayer:
     """Raises an issue wherever a part sheet and the score differ."""
 
-    def __init__(self, *, sheets: tuple[ConfirmedPartSheet, ...]) -> None:
-        """Compare with these sheets."""
+    def __init__(
+        self,
+        *,
+        sheets: tuple[ConfirmedPartSheet, ...],
+        judged_issue_ids: frozenset[IssueId] = frozenset(),
+    ) -> None:
+        """Compare with these sheets.
+
+        A difference the AI already judged stays on its own: grouped into a line, its answer
+        would be lost.
+        """
         self._sheets = sheets
+        self._judged_issue_ids = judged_issue_ids
 
     @property
     def name(self) -> str:
@@ -88,7 +100,11 @@ class PartSheetComparisonLayer:
     def find_issues(self, score: Score) -> tuple[ReviewIssue, ...]:
         """As `run`; comparing long pieces takes a while, so call it in a worker thread."""
         return tuple(
-            issue for sheet in self._sheets for issue in _issues_of_sheet(score=score, sheet=sheet)
+            issue
+            for sheet in self._sheets
+            for issue in _issues_of_sheet(
+                score=score, sheet=sheet, judged_issue_ids=self._judged_issue_ids
+            )
         )
 
 
@@ -101,18 +117,91 @@ def _comparison_of_sheet(*, score: Score, sheet: ConfirmedPartSheet) -> PartComp
     )
 
 
-def _issues_of_sheet(*, score: Score, sheet: ConfirmedPartSheet) -> list[ReviewIssue]:
-    comparison = _comparison_of_sheet(score=score, sheet=sheet)
-    disagreements = source_disagreements_from_scores(comparison)
+def differences_to_judge(
+    *, score: Score, sheet: ConfirmedPartSheet, decided_issue_ids: frozenset[IssueId]
+) -> tuple[ReviewIssue, ...]:
+    """The notes and rests the sheet reads differently and the user has not decided on.
+
+    Only differences with a note or rest on both sides, whose reading can be taken in place:
+    those the AI can fully answer. One issue each, never grouped into lines. A decision about
+    a note, or about a whole line of this sheet, leaves it with the user.
+    """
+    differences = _differences_of_sheet(score=score, sheet=sheet)
+    decided_subjects = {parts_of_issue_id(issue_id).subject for issue_id in decided_issue_ids}
+    decided_line_measure_ids = _measure_ids_of_decided_lines(
+        score=score, sheet=sheet, decided_issue_ids=decided_issue_ids
+    )
+    return tuple(
+        difference.issue
+        for difference in differences
+        if _is_replaceable(difference.issue)
+        and difference.issue.issue_id not in decided_issue_ids
+        and difference.issue.target_id not in decided_subjects
+        and difference.measure_id not in decided_line_measure_ids
+    )
+
+
+def _is_replaceable(issue: ReviewIssue) -> bool:
+    fix = issue.suggested_action
+    return (
+        issue.check_name == NOTE_CHECK_NAME
+        and isinstance(fix, SuggestedFix)
+        and all(isinstance(edit, ReplaceEvent) for edit in fix.edits)
+    )
+
+
+def _measure_ids_of_decided_lines(
+    *, score: Score, sheet: ConfirmedPartSheet, decided_issue_ids: frozenset[IssueId]
+) -> frozenset[ElementId]:
+    """The bars on every line of the sheet's part that the user decided on as a whole."""
+    line_key_start = f"s{sheet.source_number}-{LINE_FINDING_KEY}"
+    decided_measure_ids = {
+        parts.subject
+        for parts in map(parts_of_issue_id, decided_issue_ids)
+        if parts.finding_key.startswith(line_key_start)
+    }
+    return frozenset(
+        measure.element_id
+        for part in score.parts
+        if part.element_id == sheet.part_id
+        for line in _line_measures(part)
+        if any(measure.element_id in decided_measure_ids for measure in line)
+        for measure in line
+    )
+
+
+def _line_measures(part: Part) -> list[tuple[Measure, ...]]:
+    lines = groupby(
+        part.measures,
+        key=lambda measure: (measure.provenance.page_number, measure.provenance.system_number),
+    )
+    return [tuple(measures) for _, measures in lines]
+
+
+def _differences_of_sheet(*, score: Score, sheet: ConfirmedPartSheet) -> list[NoteDifference]:
+    """Every difference in notes and bars, with the score bar it is in."""
+    disagreements = source_disagreements_from_scores(_comparison_of_sheet(score=score, sheet=sheet))
     builder = _IssueBuilder(score=score, sheet=sheet)
     differences: list[NoteDifference] = []
-    issues: list[ReviewIssue] = []
     # Several notes missed in a row are one issue, so they are inserted in their order.
     for _, run in groupby(disagreements, key=_run_key):
         first, *others = run
         issue = builder.issue((first, *others))
-        if issue.check_name == NOTE_CHECK_NAME:
-            differences.append(NoteDifference(issue=issue, measure_id=first.measure_id))
+        differences.append(NoteDifference(issue=issue, measure_id=first.measure_id))
+    return differences
+
+
+def _issues_of_sheet(
+    *, score: Score, sheet: ConfirmedPartSheet, judged_issue_ids: frozenset[IssueId]
+) -> list[ReviewIssue]:
+    comparison = _comparison_of_sheet(score=score, sheet=sheet)
+    builder = _IssueBuilder(score=score, sheet=sheet)
+    differences: list[NoteDifference] = []
+    issues: list[ReviewIssue] = []
+    for difference in _differences_of_sheet(score=score, sheet=sheet):
+        issue = difference.issue
+        if issue.check_name == NOTE_CHECK_NAME and issue.issue_id not in judged_issue_ids:
+            differences.append(difference)
         else:
             issues.append(issue)
     sheet_on_score = SheetOnScore(

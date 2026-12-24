@@ -5,7 +5,7 @@ import { fetchReviewState, fetchScoreMusicXml, type ScoreVersionOfJob } from '..
 import { jobQueryKey, renderedScoreQueryKey, reviewStateQueryKey } from './reviewQueryKeys.ts'
 import { renderMusicXmlAsSvgPages } from './verovioScoreRenderer.ts'
 
-/** How often the job and its review are fetched again while a page is being read again. */
+/** How often the job and its review are fetched again while the worker still changes them. */
 export const REVIEW_POLL_INTERVAL_MILLISECONDS = 2000
 
 /** The reviewed job, for its file name, page count and pages; fetched again while a page is retried. */
@@ -24,14 +24,18 @@ export type ReviewStateQueryInput = {
   isEnabled: boolean
 }
 
-/** The open issues and current score version, fetched again while a page is retried. */
+/** The open issues and current score version, fetched again while the worker changes them. */
 export function useReviewState({ jobId, isEnabled }: ReviewStateQueryInput) {
   return useQuery({
     queryKey: reviewStateQueryKey(jobId),
     queryFn: () => fetchReviewState(jobId),
     enabled: isEnabled,
-    refetchInterval: (query) =>
-      query.state.data?.job_state === 'retrying_page' ? REVIEW_POLL_INTERVAL_MILLISECONDS : false,
+    refetchInterval: (query) => {
+      const reviewState = query.state.data
+      const isChanging =
+        reviewState?.job_state === 'retrying_page' || reviewState?.is_checking_part_sheets === true
+      return isChanging ? REVIEW_POLL_INTERVAL_MILLISECONDS : false
+    },
   })
 }
 
@@ -40,8 +44,13 @@ async function fetchAndRenderScore({ jobId, scoreVersion }: ScoreVersionOfJob): 
   return renderMusicXmlAsSvgPages(musicXml)
 }
 
-/** One score version drawn as SVG pages. A score version never changes, so it is drawn once. */
-export function useRenderedScore(scoreVersionOfJob: ScoreVersionOfJob) {
+export type RenderedScoreInput = ScoreVersionOfJob & {
+  /** The AI's answers change what one score version looks like. */
+  aiRevision: string
+}
+
+/** One score version drawn as SVG pages, drawn again only when the AI's answers change. */
+export function useRenderedScore(scoreVersionOfJob: RenderedScoreInput) {
   return useQuery({
     queryKey: renderedScoreQueryKey(scoreVersionOfJob),
     queryFn: () => fetchAndRenderScore(scoreVersionOfJob),
