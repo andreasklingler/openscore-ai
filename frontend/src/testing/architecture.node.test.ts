@@ -1,24 +1,25 @@
 // @vitest-environment node
-// The structure rules of the frontend, see docs/conventions.md, section 2.
+// The folder and size rules of the frontend, see docs/conventions.md, section 2.
+// Which code may import which is checked by dependency-cruiser, see .dependency-cruiser.cjs.
+import { execFileSync } from 'node:child_process'
 import { readdirSync, readFileSync } from 'node:fs'
 import { posix } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { describe, expect, it } from 'vitest'
 
-import { ALLOWED_DEPENDENCIES, CROWDED_FOLDERS, LONG_FILES } from './structureRules.ts'
+import { CROWDED_FOLDERS, LONG_FILES } from './structureRules.ts'
 
 const MOST_FILES_PER_FOLDER = 10
 const MOST_LINES_PER_FILE = 200
 const SOURCE_DIRECTORY = fileURLToPath(new URL('..', import.meta.url))
 // Written by the API type generator.
 const GENERATED_FILES = ['api/generatedSchema.ts']
+const DEPENDENCY_CRUISER = fileURLToPath(
+  new URL('../../node_modules/dependency-cruiser/bin/dependency-cruiser.mjs', import.meta.url),
+)
 const SCRIPT_FILE = /\.[cm]?[jt]sx?$/
 const TEST_FILE = /\.test\.[cm]?[jt]sx?$/
-// Reads `import` and `export ... from` paths. Other ways to reach a file (`import.meta.glob`,
-// `new URL(...)`, CSS `@import`) are not seen; leave those to review.
-const IMPORT_PATTERN = /(?:from\s+|import\s+|import\(\s*)['"](\.[^'"]*)['"]/g
-
 /** Every file of `src`, relative to `src`. */
 function findFiles(): string[] {
   return readdirSync(SOURCE_DIRECTORY, { recursive: true, withFileTypes: true })
@@ -28,55 +29,24 @@ function findFiles(): string[] {
     .sort()
 }
 
+function cruisedSources(report: unknown): string[] {
+  const isObject = (value: unknown): value is object => typeof value === 'object' && value !== null
+  if (!isObject(report) || !('modules' in report) || !Array.isArray(report.modules)) {
+    return []
+  }
+  return report.modules.flatMap((module: unknown) =>
+    isObject(module) && 'source' in module && typeof module.source === 'string'
+      ? [module.source]
+      : [],
+  )
+}
+
 function isTest(path: string): boolean {
   return TEST_FILE.test(path) || path === 'testSetup.ts'
 }
 
 function readSource(path: string): string {
   return readFileSync(posix.join(SOURCE_DIRECTORY.replaceAll('\\', '/'), path), 'utf8')
-}
-
-/** The area of a file: its top folder, its feature, or `main`. */
-function areaOf(path: string): string {
-  const [top = '', second = ''] = path.split('/')
-  if (!path.includes('/')) {
-    return 'main'
-  }
-  return top === 'features' ? `features/${second}` : top
-}
-
-function importedAreas(path: string): string[] {
-  return [...readSource(path).matchAll(IMPORT_PATTERN)].map((match) =>
-    areaOf(posix.join(posix.dirname(path), match[1] ?? '')),
-  )
-}
-
-function usedDependencies(sourceFiles: string[]): Record<string, string[]> {
-  const used: Record<string, Set<string>> = {}
-  for (const path of sourceFiles) {
-    const area = areaOf(path)
-    const areas = (used[area] ??= new Set())
-    importedAreas(path)
-      .filter((imported) => imported !== area)
-      .forEach((imported) => areas.add(imported))
-  }
-  return Object.fromEntries(Object.entries(used).map(([area, areas]) => [area, [...areas].sort()]))
-}
-
-/** The areas that lie on a circle of dependencies: what is left after peeling off leaves. */
-function areasOnCircles(dependencies: Record<string, string[]>): string[] {
-  const remaining = new Set(Object.keys(dependencies))
-  let removedOne = true
-  while (removedOne) {
-    removedOne = false
-    for (const area of remaining) {
-      if (!(dependencies[area] ?? []).some((used) => remaining.has(used))) {
-        remaining.delete(area)
-        removedOne = true
-      }
-    }
-  }
-  return [...remaining]
 }
 
 function fileCountByFolder(sourceFiles: string[]): [string, number][] {
@@ -91,36 +61,23 @@ function fileCountByFolder(sourceFiles: string[]): [string, number][] {
 const allFiles = findFiles()
 const scriptFiles = allFiles.filter((path) => SCRIPT_FILE.test(path))
 const sourceFiles = scriptFiles.filter((path) => !isTest(path))
-const testFiles = scriptFiles.filter((path) => TEST_FILE.test(path))
 
-/** What a test imports beyond what its area allows; every test may also use `testing`. */
-function forbiddenTestImports(path: string): string[] {
-  const area = areaOf(path)
-  const allowed = [area, 'testing', ...(ALLOWED_DEPENDENCIES[area] ?? [])]
-  return importedAreas(path)
-    .filter((imported) => !allowed.includes(imported))
-    .map((imported) => `${path} imports ${imported}`)
+/** The files dependency-cruiser read, relative to `src`. */
+function filesSeenByDependencyCheck(): string[] {
+  const output = execFileSync(
+    process.execPath,
+    [DEPENDENCY_CRUISER, 'src', '--config', '.dependency-cruiser.cjs', '--output-type', 'json'],
+    { cwd: posix.join(SOURCE_DIRECTORY, '..'), encoding: 'utf8', maxBuffer: 2 ** 25 },
+  )
+  const report: unknown = JSON.parse(output)
+  return cruisedSources(report).map((source) => source.replace(/^src\//, ''))
 }
 
 describe('the frontend structure', () => {
-  it('has each area import exactly the areas listed for it', () => {
-    expect(usedDependencies(sourceFiles)).toEqual(ALLOWED_DEPENDENCIES)
-  })
+  it('has its dependencies checked for every source file', () => {
+    const seenFiles = new Set(filesSeenByDependencyCheck())
 
-  it('holds tests to the same list, plus testing', () => {
-    expect(testFiles.flatMap(forbiddenTestImports)).toEqual([])
-  })
-
-  it('keeps the shared areas free of features', () => {
-    const sharedImports = ['components', 'lib', 'api'].flatMap(
-      (area) => ALLOWED_DEPENDENCIES[area] ?? [],
-    )
-
-    expect(sharedImports.filter((area) => area.startsWith('features/'))).toEqual([])
-  })
-
-  it('has no circle of dependencies', () => {
-    expect(areasOnCircles(ALLOWED_DEPENDENCIES)).toEqual([])
+    expect(sourceFiles.filter((path) => !seenFiles.has(path))).toEqual([])
   })
 
   it('has only the entry points loose in src, and only features in features', () => {

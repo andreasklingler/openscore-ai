@@ -44,6 +44,7 @@ dev = [
     "pytest-cov>=7",
     "ruff>=0.17",
     "pyright>=1.1.414",
+    "import-linter>=2.18",
 ]
 
 [build-system]
@@ -103,3 +104,193 @@ reportImplicitOverride = "error"
 testpaths = ["tests"]
 # The 80% coverage gate is applied in CI (and in CLAUDE.md commands), so partial runs still work.
 addopts = "--cov=app --cov-report=term-missing"
+
+[tool.importlinter]
+root_package = "app"
+
+# The structure of `app`, see docs/conventions.md, section 2. In `layers`, a module may import
+# only from the lines below its own; names split by `|` may not import each other. `exhaustive`
+# makes every new folder or module take a place here.
+
+[[tool.importlinter.contracts]]
+name = "Layers of app"
+type = "layers"
+containers = ["app"]
+layers = [
+    "openapi_schema_export",
+    "main",
+    "api | evaluation | worker_main",
+    "services",
+    "exporters | imaging | llm | storage",
+    "core | domain",
+]
+exhaustive = true
+
+[[tool.importlinter.contracts]]
+name = "Layers of app.domain"
+type = "layers"
+containers = ["app.domain"]
+layers = [
+    "comparison | part_sheets",
+    "assembly | review",
+    "parts",
+    "sheet",
+    "jobs",
+    "score",
+    "shared",
+]
+exhaustive = true
+
+[[tool.importlinter.contracts]]
+name = "Layers of app.domain.part_sheets"
+type = "layers"
+containers = ["app.domain.part_sheets"]
+layers = [
+    "reviewing",
+    "comparing",
+]
+exhaustive = true
+
+[[tool.importlinter.contracts]]
+name = "Layers of app.domain.parts"
+type = "layers"
+containers = ["app.domain.parts"]
+layers = [
+    "assignment",
+    "mapping",
+    "model",
+]
+exhaustive = true
+
+[[tool.importlinter.contracts]]
+name = "Layers of app.domain.review"
+type = "layers"
+containers = ["app.domain.review"]
+layers = [
+    "corrections",
+    "ai_solving",
+    "rule_checks",
+    "handling",
+    "harmony | model",
+]
+exhaustive = true
+
+[[tool.importlinter.contracts]]
+name = "Layers of app.domain.review.rule_checks"
+type = "layers"
+containers = ["app.domain.review.rule_checks"]
+layers = [
+    "layer",
+    "pitch | rhythm | structure",
+    "basics",
+]
+exhaustive = true
+
+[[tool.importlinter.contracts]]
+name = "Layers of app.domain.score"
+type = "layers"
+containers = ["app.domain.score"]
+layers = [
+    "views",
+    "model",
+    "instruments | marks",
+    "basics",
+]
+exhaustive = true
+
+[[tool.importlinter.contracts]]
+name = "Layers of app.evaluation"
+type = "layers"
+containers = ["app.evaluation"]
+layers = [
+    "command",
+    "reports",
+    "runs",
+    "answers",
+]
+exhaustive = true
+
+[[tool.importlinter.contracts]]
+name = "Layers of app.exporters"
+type = "layers"
+containers = ["app.exporters"]
+layers = [
+    "musicxml",
+    "notation | pdf | sound",
+]
+exhaustive = true
+
+[[tool.importlinter.contracts]]
+name = "Layers of app.imaging"
+type = "layers"
+containers = ["app.imaging"]
+layers = [
+    "layout | notes",
+    "pixels",
+]
+exhaustive = true
+
+[[tool.importlinter.contracts]]
+name = "Layers of app.llm"
+type = "layers"
+containers = ["app.llm"]
+layers = [
+    "review",
+    "providers | survey | transcription",
+    "calls",
+]
+exhaustive = true
+
+[[tool.importlinter.contracts]]
+name = "Layers of app.llm.transcription"
+type = "layers"
+containers = ["app.llm.transcription"]
+layers = [
+    "lyrics",
+    "marks",
+    "notes",
+    "conversion",
+    "schemas",
+]
+exhaustive = true
+
+[[tool.importlinter.contracts]]
+name = "Layers of app.services"
+type = "layers"
+containers = ["app.services"]
+layers = [
+    "worker",
+    "part_sheets",
+    "review",
+    "export | jobs | survey",
+    "common | reading",
+]
+exhaustive = true
+
+[[tool.importlinter.contracts]]
+name = "Layers of app.services.reading"
+type = "layers"
+containers = ["app.services.reading"]
+layers = [
+    "transcription",
+    "arrangement | pages",
+]
+exhaustive = true
+
+[[tool.importlinter.contracts]]
+name = "Layers of app.storage"
+type = "layers"
+containers = ["app.storage"]
+layers = [
+    "repositories",
+    "engine | formats",
+]
+exhaustive = true
+exhaustive_ignores = ["migrations"]
+
+[[tool.importlinter.contracts]]
+name = "The API goes through the services"
+type = "forbidden"
+source_modules = ["app.api"]
+forbidden_modules = ["app.exporters", "app.imaging", "app.llm", "app.storage"]
+allow_indirect_imports = true
