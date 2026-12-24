@@ -6,7 +6,7 @@ import type { SurveyResponse } from '../../api/readingChoice.ts'
 import { stubFetchByPath } from '../../testing/fakeFetch.ts'
 import { renderWithQueryClient } from '../../testing/renderWithQueryClient.tsx'
 import { sampleJob } from '../../testing/sampleJobs.ts'
-import { confirmPathOfJob, jobIdFromConfirmPath } from './confirmPath.ts'
+import { confirmPathOfJob, jobIdFromConfirmPath } from '../../lib/confirmPath.ts'
 import { ConfirmPage } from './ConfirmPage.tsx'
 
 const JOB_PATH = '/api/v1/jobs/job-1'

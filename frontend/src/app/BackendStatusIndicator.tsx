@@ -1,4 +1,4 @@
-import type { BackendStatus } from './api/health.ts'
+import type { BackendStatus } from '../api/health.ts'
 import styles from './BackendStatusIndicator.module.css'
 
 type BackendStatusIndicatorProps = {

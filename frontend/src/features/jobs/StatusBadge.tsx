@@ -1,5 +1,5 @@
 import type { JobState } from '../../api/apiClient.ts'
-import { JOB_STATE_LABELS } from './jobLabels.ts'
+import { JOB_STATE_LABELS } from '../../lib/jobLabels.ts'
 import { JOB_STATUS_TONES } from './jobStatusTones.ts'
 import styles from './StatusBadge.module.css'
 

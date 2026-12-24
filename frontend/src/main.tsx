@@ -5,7 +5,7 @@ import { createRoot } from 'react-dom/client'
 import './styles/tokens.css'
 import './styles/base.css'
 import { shouldRetryQuery } from './api/queryRetry.ts'
-import { App } from './App.tsx'
+import { App } from './app/App.tsx'
 
 const rootElement = document.getElementById('root')
 if (rootElement === null) {

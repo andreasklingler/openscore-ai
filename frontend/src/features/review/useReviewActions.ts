@@ -3,7 +3,7 @@ import { useState } from 'react'
 
 import type { DecisionKind } from '../../api/apiClient.ts'
 import { decideIssue, finishReview, retryPage } from '../../api/review.ts'
-import { jobQueryKey, reviewStateQueryKey } from './reviewQueryKeys.ts'
+import { jobQueryKey, reviewStateQueryKey } from '../../lib/reviewQueryKeys.ts'
 
 type FailedAction = {
   failedAction: string

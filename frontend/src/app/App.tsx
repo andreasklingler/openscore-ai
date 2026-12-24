@@ -1,7 +1,7 @@
-import { ConfirmPage } from './features/confirm/ConfirmPage.tsx'
-import { jobIdFromConfirmPath } from './features/confirm/confirmPath.ts'
-import { jobIdFromReviewPath } from './features/review/reviewPath.ts'
-import { ReviewPage } from './features/review/ReviewPage.tsx'
+import { ConfirmPage } from '../features/confirm/ConfirmPage.tsx'
+import { jobIdFromConfirmPath } from '../lib/confirmPath.ts'
+import { jobIdFromReviewPath } from '../lib/reviewPath.ts'
+import { ReviewPage } from '../features/review/ReviewPage.tsx'
 import { StartPage } from './StartPage.tsx'
 
 /**

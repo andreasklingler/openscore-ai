@@ -1,5 +1,5 @@
 import type { PageResponse } from '../../api/apiClient.ts'
-import { PAGE_FAILURE_REASON_LABELS, PAGE_STATUS_LABELS } from './jobLabels.ts'
+import { PAGE_FAILURE_REASON_LABELS, PAGE_STATUS_LABELS } from '../../lib/jobLabels.ts'
 import { PAGE_CHIP_TONES } from './jobStatusTones.ts'
 import styles from './PageChip.module.css'
 

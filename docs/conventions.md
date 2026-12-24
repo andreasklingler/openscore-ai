@@ -68,11 +68,14 @@ openscore-ai/
 │       └── support/       shared sample data and fake clients
 └── frontend/
     └── src/
-        ├── app/         root component, routing, providers
-        ├── features/    one folder per feature (upload/, review/, export/)
+        ├── main.tsx     starts the app (with testSetup.ts, the only loose files)
+        ├── app/         root component, routing, start page
+        ├── features/    one folder per screen or task (jobs, confirm, review, partSheets, export)
         ├── components/  shared, presentational UI components
+        ├── lib/         framework-free helpers that several areas share
         ├── api/         typed API client and DTO types
-        └── lib/         framework-free helpers
+        ├── styles/      design tokens and base styles
+        └── testing/     test helpers and the structure checks
 ```
 
 Structure rules of `backend/app`, checked by `backend/tests/architecture/` (rule 5's docstrings by ruff):
@@ -84,6 +87,13 @@ Structure rules of `backend/app`, checked by `backend/tests/architecture/` (rule
 5. **Every folder says what belongs in it**, in the first line of its `__init__.py` docstring; the [module index](wiki/modules.md) shows it.
 6. **Tests sit where the code sits:** a test file's folder matches a folder of `app/`.
 7. **At most 400 lines per module and 40 lines per function** (signature and docstring not counted). Code the [workspace-per-piece redesign](https://claude.ai/artifact/RfuAngVhqoQfoPY7Jb4inp) rewrites is listed in [`size_exceptions.py`](../backend/tests/architecture/size_exceptions.py); that list only gets shorter.
+
+Structure rules of `frontend/src`, checked by `src/testing/architecture.node.test.ts`:
+
+1. **Declared dependencies.** [`structureRules.ts`](../frontend/src/testing/structureRules.ts) lists what each area (each feature, `app`, `components`, `lib`, `api`) imports from. The check fails on any difference. `components`, `lib` and `api` know nothing about features.
+2. **No circles** between areas.
+3. **Files or folders, never both;** only `main.tsx` and `testSetup.ts` lie directly in `src`.
+4. **At most 10 files per folder and 200 lines per file** (tests and styles not counted). The exceptions, code the workspace redesign replaces, are listed in `structureRules.ts`; that list only gets shorter.
 
 Architecture decisions that are hard to reverse get a short ADR in `docs/adr/`.
 

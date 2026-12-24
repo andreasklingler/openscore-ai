@@ -2,11 +2,11 @@ import { screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { App } from './App.tsx'
-import { reviewPathOfJob } from './features/review/reviewPath.ts'
-import { stubFetchByPath, stubFetchWithResponses } from './testing/fakeFetch.ts'
-import { renderWithQueryClient } from './testing/renderWithQueryClient.tsx'
-import { sampleJob } from './testing/sampleJobs.ts'
-import { sampleReviewState } from './testing/sampleReview.ts'
+import { reviewPathOfJob } from '../lib/reviewPath.ts'
+import { stubFetchByPath, stubFetchWithResponses } from '../testing/fakeFetch.ts'
+import { renderWithQueryClient } from '../testing/renderWithQueryClient.tsx'
+import { sampleJob } from '../testing/sampleJobs.ts'
+import { sampleReviewState } from '../testing/sampleReview.ts'
 
 describe('App', () => {
   it('shows the backend status, the upload form and the uploads', async () => {
