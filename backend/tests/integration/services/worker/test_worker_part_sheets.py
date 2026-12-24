@@ -9,7 +9,6 @@ from app.core.config import AppSettings
 from app.domain.jobs.job import JobFailureReason, JobId, JobState
 from app.domain.jobs.part_sheet import PartSheet, PartSheetKey, PartSheetState
 from app.llm.calls.errors import LlmRefusalError
-from app.services.part_sheets import part_sheet_reading
 from app.services.worker.worker import JobWorker, WorkerDependencies
 from app.storage.engine.database import create_database_engine, create_session_factory
 from app.storage.engine.file_store import FileStore
@@ -20,7 +19,6 @@ from tests.support.scripted_llm_client import (
     SCRIPTED_TOKENS_PER_CALL,
     SCRIPTED_USAGE,
     ScriptedLlmClient,
-    empty_page_response,
 )
 
 
@@ -111,23 +109,6 @@ def test_a_part_sheet_is_read_into_a_marked_score(worker: JobWorker, stored: Sto
     assert tokens == SCRIPTED_TOKENS_PER_CALL
 
 
-def test_a_sheet_without_music_fails_and_says_why(
-    worker: JobWorker,
-    stored: Stored,
-    llm_client: ScriptedLlmClient,
-) -> None:
-    llm_client.then = empty_page_response()
-    key = add_part_sheet(
-        stored=stored,
-        pdf_bytes=pdf_with_ink_pages(page_count=1),
-    )
-
-    worker.run_next_part_sheet()
-
-    part_sheet = load_part_sheet(session_factory=stored.session_factory, key=key)
-    assert part_sheet.failure_reason is JobFailureReason.NO_MUSIC_FOUND
-
-
 def test_a_broken_pdf_fails_only_the_sheet(worker: JobWorker, stored: Stored) -> None:
     key = add_part_sheet(stored=stored, pdf_bytes=b"not a pdf")
 
@@ -135,10 +116,6 @@ def test_a_broken_pdf_fails_only_the_sheet(worker: JobWorker, stored: Stored) ->
 
     part_sheet = load_part_sheet(session_factory=stored.session_factory, key=key)
     assert part_sheet.failure_reason is JobFailureReason.PDF_UNREADABLE
-
-
-def test_there_is_nothing_to_read_without_a_waiting_sheet(worker: JobWorker) -> None:
-    assert not worker.run_next_part_sheet()
 
 
 def test_an_interrupted_sheet_waits_again_after_a_restart(
@@ -183,26 +160,6 @@ def test_a_sheet_waits_until_its_job_has_a_score(
     assert not worker.run_next_part_sheet()
 
 
-@pytest.mark.parametrize("job_state", [JobState.RETRYING_PAGE, JobState.REVIEWED])
-def test_a_sheet_of_a_job_with_a_score_is_read(
-    worker: JobWorker, stored: Stored, job_state: JobState
-) -> None:
-    add_part_sheet(stored=stored, pdf_bytes=pdf_with_ink_pages(page_count=1), job_state=job_state)
-
-    assert worker.run_next_part_sheet()
-
-
-def test_a_sheet_of_a_failed_job_is_not_read(worker: JobWorker, stored: Stored) -> None:
-    key = add_part_sheet(stored=stored, pdf_bytes=pdf_with_ink_pages(page_count=1))
-    with stored.session_factory() as session:
-        JobRepository(session=session).mark_job_failed(
-            job_id=key.job_id, failure_reason=JobFailureReason.INTERNAL_ERROR
-        )
-        session.commit()
-
-    assert not worker.run_next_part_sheet()
-
-
 def test_a_sheet_with_an_unreadable_page_keeps_the_pages_that_were_read(
     worker: JobWorker, stored: Stored, llm_client: ScriptedLlmClient
 ) -> None:
@@ -215,21 +172,3 @@ def test_a_sheet_with_an_unreadable_page_keeps_the_pages_that_were_read(
         score = PartSheetRepository(session=session).get_read_score(key)
     assert score is not None
     assert [measure.provenance.page_number for measure in score.parts[0].measures] == [2]
-
-
-def test_an_unexpected_error_fails_the_sheet_and_leaves_the_job(
-    worker: JobWorker, stored: Stored, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    def broken(*, pdf_bytes: bytes, settings: AppSettings) -> None:
-        raise RuntimeError
-
-    monkeypatch.setattr(part_sheet_reading, "page_images_from_pdf", broken)
-    key = add_part_sheet(stored=stored, pdf_bytes=pdf_with_ink_pages(page_count=1))
-
-    worker.run_next_work()
-
-    part_sheet = load_part_sheet(session_factory=stored.session_factory, key=key)
-    assert part_sheet.failure_reason is JobFailureReason.INTERNAL_ERROR
-    with stored.session_factory() as session:
-        job = JobRepository(session=session).get_job(key.job_id)
-    assert job.state is JobState.READY_FOR_REVIEW

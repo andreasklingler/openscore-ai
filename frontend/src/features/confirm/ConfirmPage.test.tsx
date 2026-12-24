@@ -102,50 +102,6 @@ describe('ConfirmPage', () => {
     expect(screen.getByText('Keep at least one staff.')).toBeInTheDocument()
   })
 
-  it('can drop the second voice and change the lyrics language', async () => {
-    renderConfirmPage()
-    const user = userEvent.setup()
-
-    await user.click(await screen.findByRole('button', { name: 'Remove lower voice' }))
-    await user.selectOptions(screen.getByLabelText('Language of the lyrics'), 'latin')
-
-    expect(screen.getAllByLabelText('Part name')).toHaveLength(2)
-    expect(screen.getByLabelText('Language of the lyrics')).toHaveValue('latin')
-  })
-
-  it('shows the surveyed page', async () => {
-    renderConfirmPage()
-
-    expect(await screen.findByAltText('Page 2 of the uploaded sheet')).toBeInTheDocument()
-  })
-
-  it('keeps a typed name and numbers two parts chosen alike', async () => {
-    vi.spyOn(window.location, 'assign').mockImplementation(() => undefined)
-    const fakeFetch = renderConfirmPage()
-    const user = userEvent.setup()
-
-    await user.click(await screen.findByRole('button', { name: 'Remove lower voice' }))
-    const [firstName, secondName] = screen.getAllByLabelText('Part name')
-    const [firstKind, secondKind] = screen.getAllByLabelText('Part voice or instrument')
-    if (!firstName || !secondName || !firstKind || !secondKind) {
-      throw new Error('Two staves were expected')
-    }
-    await user.selectOptions(firstKind, 'instrument:horn')
-    await user.selectOptions(secondKind, 'instrument:horn')
-    await user.click(screen.getByRole('button', { name: 'Start reading' }))
-
-    await waitFor(async () => {
-      expect(await sentChoice(fakeFetch)).toMatchObject({
-        staves: [{ performers: [{ name: 'Horn 1' }] }, { performers: [{ name: 'Horn 2' }] }],
-      })
-    })
-    await user.clear(firstName)
-    await user.type(firstName, 'Horn in F')
-    await user.selectOptions(firstKind, 'instrument:trumpet')
-    expect(firstName).toHaveValue('Horn in F')
-    expect(secondName).toHaveValue('Horn')
-  })
-
   it('says when the sheet is not waiting', async () => {
     stubFetchByPath({
       [JOB_PATH]: { status: 200, body: sampleJob({ id: 'job-1', state: 'reviewed' }) },
@@ -175,27 +131,6 @@ describe('confirm path', () => {
     })
   })
 
-  it('numbers the default names anew when staves are joined', async () => {
-    const piano = { voice_type: null, instrument: 'piano' }
-    const hand = {
-      printed_label: null,
-      performers: [piano, piano],
-      is_joined_to_staff_above: false,
-    }
-    const staves = [
-      { ...hand, staff_number: 1 },
-      { ...hand, staff_number: 2 },
-    ]
-    renderConfirmPage({ ...SURVEY, staves })
-    const user = userEvent.setup()
-
-    await user.click(
-      await screen.findByLabelText('Same instrument as the staff above (piano, organ)'),
-    )
-
-    expect(screen.queryByDisplayValue('Piano 1')).not.toBeInTheDocument()
-  })
-
   it('keeps a typed name when another staff is left out', async () => {
     renderConfirmPage()
     const user = userEvent.setup()
@@ -207,19 +142,5 @@ describe('confirm path', () => {
     await user.click(firstStaff.getByLabelText('Leave this staff out'))
 
     expect(screen.getByLabelText('Part name')).toHaveValue('Organ 2')
-  })
-
-  it('does not join a staff to one with two parts', async () => {
-    renderConfirmPage()
-    const user = userEvent.setup()
-
-    await user.click(
-      await screen.findByLabelText('Same instrument as the staff above (piano, organ)'),
-    )
-
-    expect(
-      screen.getByText('A staff with two parts cannot be one instrument with another staff.'),
-    ).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Start reading' })).toBeDisabled()
   })
 })

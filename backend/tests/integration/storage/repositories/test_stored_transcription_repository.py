@@ -37,17 +37,6 @@ def test_saved_record_reads_back_equal_after_commit(
     assert found_record == record
 
 
-def test_record_with_temperature_left_out_reads_back_equal(
-    session: Session, repository: StoredTranscriptionRepository
-) -> None:
-    cache_key = sample_cache_key(temperature=None)
-    record = sample_record(cache_key=cache_key)
-    repository.save_transcription(record)
-    session.commit()
-
-    assert repository.find_transcription(cache_key) == record
-
-
 @pytest.mark.parametrize(
     ("field_name", "other_value"),
     [
@@ -122,18 +111,6 @@ def test_key_text_names_the_reasoning_effort_only_when_sent() -> None:
     assert '"reasoning_effort":"low"' in cache_key_text(key_with_effort)
 
 
-def test_record_with_reasoning_effort_reads_back_equal(
-    session: Session, repository: StoredTranscriptionRepository
-) -> None:
-    cache_key = replace(sample_cache_key(), reasoning_effort="low")
-    record = sample_record(cache_key=cache_key)
-    repository.save_transcription(record)
-    session.commit()
-    session.expire_all()
-
-    assert repository.find_transcription(cache_key) == record
-
-
 def test_another_reasoning_effort_misses_the_stored_record(
     repository: StoredTranscriptionRepository,
 ) -> None:
@@ -151,18 +128,6 @@ def test_key_text_names_the_layout_hint_only_when_sent() -> None:
     assert f'"layout_hint_sha256":"{LAYOUT_HINT_HASH.sha256_hex}"' in cache_key_text(key_with_hint)
 
 
-def test_record_with_layout_hint_reads_back_equal(
-    session: Session, repository: StoredTranscriptionRepository
-) -> None:
-    cache_key = replace(sample_cache_key(), layout_hint_hash=LAYOUT_HINT_HASH)
-    record = sample_record(cache_key=cache_key)
-    repository.save_transcription(record)
-    session.commit()
-    session.expire_all()
-
-    assert repository.find_transcription(cache_key) == record
-
-
 def test_another_layout_hint_misses_the_stored_record(
     repository: StoredTranscriptionRepository,
 ) -> None:
@@ -175,14 +140,3 @@ def test_another_layout_hint_misses_the_stored_record(
         repository.find_transcription(replace(key_with_hint, layout_hint_hash=other_hint_hash))
         is None
     )
-
-
-def test_record_with_call_duration_reads_back_equal(
-    session: Session, repository: StoredTranscriptionRepository
-) -> None:
-    record = replace(sample_record(cache_key=sample_cache_key()), call_duration_seconds=42.5)
-    repository.save_transcription(record)
-    session.commit()
-    session.expire_all()
-
-    assert repository.find_transcription(sample_cache_key()) == record

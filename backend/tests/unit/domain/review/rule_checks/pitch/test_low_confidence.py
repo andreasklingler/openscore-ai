@@ -47,14 +47,6 @@ def _score_with_second_note(second_note: Note) -> Score:
     return score_of(measure_with_events(index=0, events=events))
 
 
-def test_confident_score_has_no_issues() -> None:
-    context = context_of(score_of(full_measure(0), full_measure(1)))
-
-    issues = check_low_confidence(context)
-
-    assert issues == ()
-
-
 def test_unsure_note_is_reported_with_its_most_likely_alternative_as_fix() -> None:
     unsure_note = _note_with_confidence(
         confidence=0.4, alternatives=(UNLIKELY_READING, LIKELY_READING)

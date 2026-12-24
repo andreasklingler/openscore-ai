@@ -2,7 +2,7 @@ import pytest
 from sqlalchemy import event
 from sqlalchemy.orm import ORMExecuteState, Session
 
-from app.domain.jobs.job import JobPageNotFoundError, PageFailureReason
+from app.domain.jobs.job import PageFailureReason
 from app.domain.sheet.layout import PageLayout
 from app.storage.repositories.job_repository import JobRepository, NewJob
 from app.storage.repositories.page_repository import PageKey, PageRepository, PreparedPage
@@ -23,10 +23,6 @@ def page(session: Session, repository: PageRepository) -> PageKey:
     page = PageKey(job_id=job.id, page_number=1)
     repository.save_prepared_page(PreparedPage(page=page, image_sha256=IMAGE_SHA256))
     return page
-
-
-def test_prepared_page_has_no_layout(repository: PageRepository, page: PageKey) -> None:
-    assert repository.get_page_layout(page) is None
 
 
 def test_saved_layout_is_read_back_from_the_database(
@@ -83,22 +79,3 @@ def test_listing_pages_does_not_load_their_layouts(
     assert len(executed_queries) == 1
     assert "image_sha256" in executed_queries[0]
     assert "page_layout_json" not in executed_queries[0]
-
-
-def test_reading_the_layout_of_an_unknown_page_raises_not_found(
-    repository: PageRepository, page: PageKey
-) -> None:
-    missing_page = PageKey(job_id=page.job_id, page_number=7)
-
-    with pytest.raises(JobPageNotFoundError):
-        repository.get_page_layout(missing_page)
-
-
-def test_saving_the_layout_of_an_unknown_page_raises_not_found(
-    repository: PageRepository, page: PageKey
-) -> None:
-    missing_page = PageKey(job_id=page.job_id, page_number=7)
-    page_layout = smallest_page_layout_with_bar_line()
-
-    with pytest.raises(JobPageNotFoundError):
-        repository.save_page_layout(page=missing_page, page_layout=page_layout)

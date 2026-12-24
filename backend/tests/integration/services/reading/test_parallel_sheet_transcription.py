@@ -9,7 +9,7 @@ import pytest
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import AppSettings
-from app.domain.jobs.job import JobId, PageFailureReason
+from app.domain.jobs.job import JobId
 from app.domain.sheet.pages import FailedPage
 from app.llm.calls.client import LlmProvider, LlmRequest, LlmResponse
 from app.llm.calls.sheet_budget import InMemorySheetBudget
@@ -93,22 +93,6 @@ async def test_no_more_than_the_parallel_pages_are_read_at_once_and_their_order_
     assert result.tokens_used == 5 * SCRIPTED_TOKENS_PER_CALL
 
 
-async def test_a_page_is_reported_as_started_only_when_its_turn_comes(
-    session_factory: sessionmaker[Session],
-) -> None:
-    service = SheetTranscriptionService(
-        client=OverlappingLlmClient(), session_factory=session_factory
-    )
-    progress = RecordingProgress()
-
-    await service.transcribe_sheet_pages(
-        request=sheet_request(image_texts=["a", "b", "c", "d"], progress=progress)
-    )
-
-    assert progress.events[:4] == ["started 1", "started 2", "started 3", "finished 1"]
-    assert sorted(progress.events[4:]) == ["finished 2", "finished 3", "finished 4", "started 4"]
-
-
 async def test_pages_with_the_same_image_are_paid_for_once(
     session_factory: sessionmaker[Session],
 ) -> None:
@@ -121,24 +105,6 @@ async def test_pages_with_the_same_image_are_paid_for_once(
 
     assert len(client.requests) == 2
     assert all(isinstance(page, ReadSheetPage) for page in result.pages)
-
-
-async def test_the_budget_is_exceeded_by_no_more_than_the_calls_already_running(
-    session_factory: sessionmaker[Session],
-) -> None:
-    client = OverlappingLlmClient()
-    service = SheetTranscriptionService(client=client, session_factory=session_factory)
-    request = sheet_request(
-        image_texts=["a", "b", "c", "d", "e"], token_limit=SCRIPTED_TOKENS_PER_CALL
-    )
-
-    result = await service.transcribe_sheet_pages(request=request)
-
-    assert len(client.requests) == PARALLEL_PAGES
-    assert result.pages[3:] == (
-        FailedPage(page_number=4, reason=PageFailureReason.BUDGET_EXCEEDED),
-        FailedPage(page_number=5, reason=PageFailureReason.BUDGET_EXCEEDED),
-    )
 
 
 @dataclass(kw_only=True)

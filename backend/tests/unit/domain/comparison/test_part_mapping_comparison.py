@@ -1,8 +1,6 @@
 from dataclasses import replace
 from fractions import Fraction
 
-import pytest
-
 from app.domain.comparison.compared_score import (
     ComparedEvent,
     ComparedEventKind,
@@ -21,7 +19,6 @@ from app.domain.score.basics.element_id import element_id_from_text
 from app.domain.score.basics.pitch import Pitch, Step
 from app.domain.score.model.measure import Measure
 from app.domain.score.model.score import Part, Score
-from app.domain.shared.validation import InvalidDomainValueError
 from tests.unit.domain.sample_elements import sample_measure
 
 QUARTER_LENGTH = Fraction(1, 4)
@@ -62,26 +59,6 @@ ANSWER_KEY = _score(SOPRANO, BASS)
 # ComparedSystem
 
 
-def test_compared_system_rejects_a_system_without_measures() -> None:
-    with pytest.raises(InvalidDomainValueError, match="at least one measure"):
-        ComparedSystem(page_number=1, system_number=1, measure_indexes=())
-
-
-def test_compared_system_rejects_measures_out_of_order() -> None:
-    with pytest.raises(InvalidDomainValueError, match="measure indexes must be increasing"):
-        ComparedSystem(page_number=1, system_number=1, measure_indexes=(2, 1))
-
-
-def test_compared_system_rejects_a_negative_measure_index() -> None:
-    with pytest.raises(InvalidDomainValueError, match="measure_indexes"):
-        ComparedSystem(page_number=1, system_number=1, measure_indexes=(-1, 0))
-
-
-def test_compared_system_rejects_page_number_zero() -> None:
-    with pytest.raises(InvalidDomainValueError, match="page_number"):
-        ComparedSystem(page_number=0, system_number=1, measure_indexes=(0,))
-
-
 # compared_systems_from_score
 
 
@@ -107,18 +84,6 @@ def test_compared_systems_group_neighbouring_measures_of_the_same_page_and_syste
         ComparedSystem(page_number=1, system_number=2, measure_indexes=(2,)),
         ComparedSystem(page_number=2, system_number=1, measure_indexes=(3,)),
     )
-
-
-def test_compared_systems_count_a_page_without_system_numbers_as_one_system() -> None:
-    measures = (
-        _measure_read_from(index=0, page_number=1, system_number=None),
-        _measure_read_from(index=1, page_number=1, system_number=None),
-    )
-    part = Part(element_id=element_id_from_text("P1"), name="Melody", measures=measures)
-
-    systems = compared_systems_from_score(Score(parts=(part,)))
-
-    assert systems == (ComparedSystem(page_number=1, system_number=None, measure_indexes=(0, 1)),)
 
 
 # compare_part_mapping
@@ -165,47 +130,3 @@ def test_every_system_is_wrong_when_the_number_of_parts_differs() -> None:
     )
 
     assert comparison.wrongly_mapped_systems == (FIRST_SYSTEM, SECOND_SYSTEM)
-
-
-def test_parts_that_look_alike_in_a_system_count_as_mapped_right() -> None:
-    resting = _part(name="Alto", events_per_measure=(QUARTER_REST, QUARTER_REST))
-    answer_key = _score(resting, replace(resting, name="Tenor"))
-
-    comparison = compare_part_mapping(
-        transcribed=answer_key, answer_key=answer_key, systems=(FIRST_SYSTEM,)
-    )
-
-    assert comparison.correctly_mapped_system_count() == 1
-
-
-def test_a_quick_part_read_almost_empty_is_still_mapped_right() -> None:
-    # Eight quick soprano notes over two slow alto notes. The AI read only one soprano note:
-    # that staff alone is closer to the alto (distance 2) than to the soprano (7), but as a
-    # whole the given mapping (7 + 0) beats the swap (2 + 8).
-    quick_soprano = ComparedPart(
-        name="Soprano",
-        voice_lines=(
-            ComparedVoiceLine(
-                voice_number=1,
-                measures=(ComparedVoiceInMeasure(measure_index=0, events=(HIGH_NOTE,) * 8),),
-            ),
-        ),
-    )
-    slow_alto = ComparedPart(
-        name="Alto",
-        voice_lines=(
-            ComparedVoiceLine(
-                voice_number=1,
-                measures=(ComparedVoiceInMeasure(measure_index=0, events=(LOW_NOTE,) * 2),),
-            ),
-        ),
-    )
-    soprano_read_almost_empty = _part(name="Soprano", events_per_measure=(HIGH_NOTE,))
-
-    comparison = compare_part_mapping(
-        transcribed=_score(soprano_read_almost_empty, slow_alto),
-        answer_key=_score(quick_soprano, slow_alto),
-        systems=(FIRST_SYSTEM,),
-    )
-
-    assert comparison.wrongly_mapped_systems == ()

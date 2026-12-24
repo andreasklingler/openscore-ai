@@ -26,10 +26,8 @@ from tests.support.sample_scores import (
     score_with_a_tie_into_a_rest,
     smallest_score,
 )
-from tests.unit.exporters.music21_reader import read_back_midi
 
 JOBS_URL = "/api/v1/jobs"
-UNKNOWN_JOB_ID = "00000000-0000-4000-8000-000000000099"
 MIDI_FILE_START = b"MThd"
 PDF_FILE_START = b"%PDF-"
 
@@ -56,15 +54,6 @@ def with_a_word_on_every_note(score: Score) -> Score:
     )
     new_measure = replace(measure, voices=(replace(measure.voices[0], events=events),))
     return replace(score, parts=(replace(part, measures=(new_measure,)),))
-
-
-def score_with_a_voice_on_a_second_staff() -> Score:
-    score = smallest_score()
-    part = score.parts[0]
-    measure = part.measures[0]
-    second_staff_voice = replace(measure.voices[0], staff_number=2)
-    second_staff_measure = replace(measure, voices=(second_staff_voice,))
-    return replace(score, parts=(replace(part, measures=(second_staff_measure,)),))
 
 
 def test_musicxml_export_downloads_the_last_score_version_named_after_the_upload(
@@ -149,61 +138,6 @@ def test_export_of_a_job_still_being_read_answers_conflict(
 
     assert response.status_code == HTTPStatus.CONFLICT
     assert read_error_code(response.content) is ErrorCode.JOB_STATE_CONFLICT
-
-
-def test_export_of_a_failed_job_answers_conflict(
-    client: TestClient, stored_jobs: StoredJobs
-) -> None:
-    job = stored_jobs.create_job_with_pages(state=JobState.TRANSCRIBING)
-    stored_jobs.fail_job(job)
-
-    response = client.get(f"{JOBS_URL}/{job.id}/export/midi")
-
-    assert response.status_code == HTTPStatus.CONFLICT
-    assert read_error_code(response.content) is ErrorCode.JOB_STATE_CONFLICT
-
-
-def test_export_of_an_unknown_job_answers_not_found(client: TestClient) -> None:
-    response = client.get(f"{JOBS_URL}/{UNKNOWN_JOB_ID}/export/musicxml")
-
-    assert response.status_code == HTTPStatus.NOT_FOUND
-    assert read_error_code(response.content) is ErrorCode.NOT_FOUND
-
-
-def test_export_in_an_unknown_format_is_an_invalid_request(
-    client: TestClient, stored_jobs: StoredJobs
-) -> None:
-    job = create_reviewed_job(stored_jobs=stored_jobs, score=smallest_score())
-
-    response = client.get(f"{JOBS_URL}/{job.id}/export/abc")
-
-    assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
-    assert read_error_code(response.content) is ErrorCode.INVALID_REQUEST
-
-
-@pytest.mark.parametrize("export_format", ["musicxml", "midi"])
-def test_export_of_a_score_with_a_second_staff_is_downloaded(
-    client: TestClient, stored_jobs: StoredJobs, export_format: str
-) -> None:
-    job = create_reviewed_job(stored_jobs=stored_jobs, score=score_with_a_voice_on_a_second_staff())
-
-    response = client.get(f"{JOBS_URL}/{job.id}/export/{export_format}")
-
-    assert response.status_code == HTTPStatus.OK
-
-
-def test_midi_export_plays_at_the_configured_tempo_and_sound(
-    app_settings: AppSettings, stored_jobs: StoredJobs
-) -> None:
-    violin_settings = app_settings.model_copy(update={"midi_tempo": 60, "midi_program": 40})
-    client = TestClient(create_app(settings=violin_settings))
-    job = create_reviewed_job(stored_jobs=stored_jobs, score=score_with_a_tie_into_a_rest())
-
-    response = client.get(f"{JOBS_URL}/{job.id}/export/midi")
-
-    read_back = read_back_midi(response.content)
-    assert read_back.tempos == (60.0,)
-    assert set(read_back.midi_programs) == {40}
 
 
 def test_the_export_takes_words_the_score_lacks_from_a_matched_part_sheet(

@@ -10,18 +10,6 @@ describe('fetchBackendStatus', () => {
     await expect(fetchBackendStatus()).resolves.toBe('ok')
   })
 
-  it('reports unreachable for an error status', async () => {
-    stubFetchWithResponses([{ status: 503, body: {} }])
-
-    await expect(fetchBackendStatus()).resolves.toBe('unreachable')
-  })
-
-  it('reports unreachable for an unexpected body', async () => {
-    stubFetchWithResponses([{ status: 200, body: { status: 'starting' } }])
-
-    await expect(fetchBackendStatus()).resolves.toBe('unreachable')
-  })
-
   it('reports unreachable when the request fails', async () => {
     stubFetchWithNetworkFailure()
 

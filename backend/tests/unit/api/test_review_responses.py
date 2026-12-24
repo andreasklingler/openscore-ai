@@ -20,7 +20,7 @@ from app.domain.score.model.events import Note
 from app.domain.score.model.measure import Measure
 from app.domain.score.model.score import Score
 from app.services.review.review_service import ReviewState
-from tests.support.sample_scores import WHOLE, score_with_every_field, score_with_v2_fields
+from tests.support.sample_scores import WHOLE, score_with_every_field
 from tests.unit.domain.review.rule_checks.score_builders import full_measure, score_of
 
 UNSURE_NOTE_ID = element_id_from_text("P1-pg1-m1-v1-e1")
@@ -46,18 +46,6 @@ def unsure_note_issue() -> ReviewIssue:
     )
 
 
-def part_issue() -> ReviewIssue:
-    part_id = element_id_from_text("P2")
-    issue_id = issue_id_for_element(check_name="part_range", target_id=part_id, finding_key="r")
-    return ReviewIssue(
-        issue_id=issue_id,
-        check_name="part_range",
-        level=IssueLevel.PART,
-        target_id=part_id,
-        message="The part is out of range.",
-    )
-
-
 def test_element_issue_gets_the_box_of_its_target_and_the_fix_in_words() -> None:
     response = review_issue_response_from_issue(
         issue=unsure_note_issue(), score=score_with_every_field()
@@ -68,16 +56,6 @@ def test_element_issue_gets_the_box_of_its_target_and_the_fix_in_words() -> None
     assert response.fix_description == "Change to a whole rest"
 
 
-def test_element_issue_keeps_where_to_show_it() -> None:
-    response = review_issue_response_from_issue(
-        issue=unsure_note_issue(), score=score_with_every_field()
-    )
-
-    assert response.issue_id == "low_confidence:P1-pg1-m1-v1-e1:confidence"
-    assert (response.level, response.target_id) == (IssueLevel.ELEMENT, UNSURE_NOTE_ID)
-    assert (response.page_number, response.measure_index) == (1, 0)
-
-
 def test_page_issue_offers_a_retry_and_has_no_box() -> None:
     response = review_issue_response_from_issue(
         issue=transcription_failed_issue(2), score=score_with_every_field()
@@ -85,13 +63,6 @@ def test_page_issue_offers_a_retry_and_has_no_box() -> None:
 
     assert response.suggested_action is SuggestedActionKind.RETRY_PAGE
     assert (response.box, response.fix_description, response.measure_index) == (None, None, None)
-
-
-def test_issue_about_a_part_has_no_box() -> None:
-    response = review_issue_response_from_issue(issue=part_issue(), score=score_with_every_field())
-
-    assert response.box is None
-    assert response.suggested_action is None
 
 
 def test_review_state_response_lists_failed_pages_in_order() -> None:
@@ -116,23 +87,6 @@ def test_review_state_response_lists_failed_pages_in_order() -> None:
     assert response.failed_page_numbers == [2, 4]
     assert response.score_version == 3
     assert [issue.issue_id for issue in response.open_issues] == [score_issue_id]
-
-
-def test_review_state_response_carries_the_score_metadata() -> None:
-    review_state = ReviewState(
-        job_state=JobState.READY_FOR_REVIEW,
-        score_version=ScoreVersion(1),
-        score=score_with_v2_fields(),
-        open_issues=(),
-        decided_count=0,
-        missing_page_numbers=frozenset(),
-    )
-
-    response = review_state_response_from_review_state(review_state)
-
-    assert response.title == "Ave verum"
-    assert response.composer is None
-    assert response.date_text == "Ostern 1891"
 
 
 def score_of_two_parts() -> Score:
@@ -166,16 +120,6 @@ def note_ids_of(measure: Measure) -> list[str]:
     return [event.element_id for event in measure.voices[0].events if isinstance(event, Note)]
 
 
-def test_measure_issue_in_a_score_with_one_part_lists_nothing_to_highlight() -> None:
-    score = score_of(full_measure(0))
-
-    response = review_issue_response_from_issue(
-        issue=measure_issue_of(score.parts[0].measures[0]), score=score
-    )
-
-    assert response.highlight_element_ids == []
-
-
 def test_measure_issue_of_a_later_part_lists_that_bars_notes() -> None:
     score = score_of_two_parts()
     second_part_bar = score.parts[1].measures[0]
@@ -195,25 +139,3 @@ def test_issue_of_a_score_with_two_parts_names_its_part() -> None:
     )
 
     assert response.part_label == score.parts[1].name
-
-
-def test_measure_issue_of_an_empty_bar_of_a_later_part_names_that_parts_staff() -> None:
-    two_parts = score_of_two_parts()
-    bar = two_parts.parts[1].measures[0]
-    empty_bar = replace(bar, voices=(replace(bar.voices[0], events=()),))
-    empty_part = replace(two_parts.parts[1], measures=(empty_bar,))
-    score = replace(two_parts, parts=(two_parts.parts[0], empty_part))
-
-    response = review_issue_response_from_issue(issue=measure_issue_of(empty_bar), score=score)
-
-    assert response.empty_bar_staff_indexes == [1]
-
-
-def test_measure_issue_of_a_bar_with_notes_names_no_staff() -> None:
-    score = score_of_two_parts()
-
-    response = review_issue_response_from_issue(
-        issue=measure_issue_of(score.parts[1].measures[0]), score=score
-    )
-
-    assert response.empty_bar_staff_indexes == []

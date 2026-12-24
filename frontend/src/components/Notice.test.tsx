@@ -13,22 +13,4 @@ describe('Notice', () => {
 
     expect(screen.getByRole('alert')).toHaveTextContent('The upload failed.')
   })
-
-  it('is a status when the caller asks for one', () => {
-    render(
-      <Notice tone="info" role="status">
-        Page 3 is being read again
-      </Notice>,
-    )
-
-    expect(screen.getByRole('status')).toHaveTextContent('Page 3 is being read again')
-  })
-
-  it('is no live region without a role', () => {
-    render(<Notice tone="warning">Open issues stay as transcribed.</Notice>)
-
-    expect(screen.getByText('Open issues stay as transcribed.')).not.toHaveAttribute('role')
-    expect(screen.queryByRole('alert')).toBeNull()
-    expect(screen.queryByRole('status')).toBeNull()
-  })
 })

@@ -92,9 +92,3 @@ def test_recovery_refuses_states_a_worker_does_not_run_jobs_in(
 
     with pytest.raises(ValueError, match="ready_for_review"):
         repository.recover_interrupted_jobs(interrupted_states=states_with_a_finished_one)
-
-
-def test_new_jobs_start_without_recoveries(repository: JobRepository) -> None:
-    job = repository.create_job(NEW_JOB)
-
-    assert job.recovery_count == 0

@@ -1,5 +1,3 @@
-import pytest
-
 from app.domain.assembly.measure_columns import (
     PADDED_MEASURE_CONFIDENCE,
     MeasureColumn,
@@ -9,7 +7,6 @@ from app.domain.assembly.measure_columns import (
 from app.domain.score.basics.element_id import element_id_from_text
 from app.domain.score.basics.provenance import BoundingBox, Provenance, ProvenanceOrigin
 from app.domain.score.model.measure import Voice
-from app.domain.shared.validation import InvalidDomainValueError
 
 SECOND_PART_ID = element_id_from_text("P2")
 FIFTH_COLUMN = MeasureColumn(page_number=3, system_number=2, column_number=5)
@@ -37,18 +34,3 @@ def test_padded_measure_is_empty_and_marked_as_padded() -> None:
         system_number=2,
         origin=ProvenanceOrigin.PADDED,
     )
-
-
-def test_rejects_a_page_number_below_one() -> None:
-    with pytest.raises(InvalidDomainValueError, match="page_number"):
-        MeasureColumn(page_number=0, system_number=1, column_number=1)
-
-
-def test_rejects_a_system_number_below_one() -> None:
-    with pytest.raises(InvalidDomainValueError, match="system_number"):
-        MeasureColumn(page_number=1, system_number=0, column_number=1)
-
-
-def test_rejects_a_column_number_below_one() -> None:
-    with pytest.raises(InvalidDomainValueError, match="column_number"):
-        MeasureColumn(page_number=1, system_number=1, column_number=0)

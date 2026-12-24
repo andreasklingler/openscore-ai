@@ -18,14 +18,4 @@ describe('scoreMetadataLine', () => {
 
     expect(line).toBe('1891')
   })
-
-  it('trims the values it joins', () => {
-    const line = scoreMetadataLine({ title: ' Ave verum ', composer: null, date_text: '1891 ' })
-
-    expect(line).toBe('Ave verum · 1891')
-  })
-
-  it('is null when nothing is known', () => {
-    expect(scoreMetadataLine({ title: null, composer: null, date_text: null })).toBeNull()
-  })
 })

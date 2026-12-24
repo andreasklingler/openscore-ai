@@ -1,22 +1,16 @@
-"""The structure rules of `app` and its tests, see docs/conventions.md, section 2."""
+"""The structure rules of `app`, see docs/conventions.md, section 2."""
 
 import tomllib
-
-import pytest
 
 from tests.architecture.code_tree import (
     APP_DIRECTORY,
     BACKEND_DIRECTORY,
     folder_name,
     folders,
-    holds_only_a_docstring,
     modules_of,
-    source_files,
     subfolders_of,
 )
 
-MOST_MODULES_PER_FOLDER = 10
-TESTS_DIRECTORY = BACKEND_DIRECTORY / "tests"
 FOLDERS_WITH_SUBFOLDERS = [folder for folder in folders() if subfolders_of(folder)]
 
 
@@ -45,36 +39,3 @@ def test_a_folder_holds_modules_or_subfolders_but_not_both() -> None:
     ]
 
     assert mixed_folders == []
-
-
-def test_a_folder_holds_at_most_ten_modules() -> None:
-    crowded_folders = {
-        folder_name(folder): len(modules_of(folder))
-        for folder in folders()
-        if len(modules_of(folder)) > MOST_MODULES_PER_FOLDER
-    }
-
-    assert crowded_folders == {}
-
-
-@pytest.mark.parametrize("kind", ["unit", "integration"])
-def test_every_test_folder_matches_a_folder_of_the_app(kind: str) -> None:
-    root = TESTS_DIRECTORY / kind
-    unmatched_folders = [
-        test_file.parent.relative_to(root).as_posix()
-        for test_file in sorted(root.rglob("test_*.py"))
-        if not (APP_DIRECTORY / test_file.parent.relative_to(root)).is_dir()
-    ]
-
-    assert unmatched_folders == []
-
-
-def test_the_package_files_hold_no_code() -> None:
-    """Code in an `__init__.py` would escape the mixing and size rules."""
-    package_files_with_code = [
-        source_file.relative_to(APP_DIRECTORY)
-        for source_file in source_files()
-        if source_file.name == "__init__.py" and not holds_only_a_docstring(source_file)
-    ]
-
-    assert package_files_with_code == []

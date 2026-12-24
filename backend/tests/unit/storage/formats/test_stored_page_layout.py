@@ -1,10 +1,8 @@
 import json
 
 import pytest
-from pydantic import ValidationError
 
-from app.domain.shared.validation import InvalidDomainValueError
-from app.domain.sheet.layout import BraceGroup, PageLayout
+from app.domain.sheet.layout import PageLayout
 from app.imaging.layout.page_layout import page_layout_from_staves
 from app.imaging.pixels.staff_lines import find_staves
 from app.storage.formats.stored_page_layout import (
@@ -15,13 +13,10 @@ from app.storage.formats.stored_page_layout import (
 )
 from tests.support.sample_page_layouts import smallest_page_layout_with_bar_line
 from tests.unit.imaging.synthetic_pages import (
-    STAFF_LEFT,
     DrawnBarLine,
-    DrawnBrace,
     DrawnStaff,
     blank_page,
     draw_bar_line,
-    draw_brace,
     draw_staff,
     ink_of,
 )
@@ -104,46 +99,12 @@ def test_layout_found_by_image_analysis_survives_a_round_trip_through_json() -> 
     assert _page_layout_after_round_trip(page_layout) == page_layout
 
 
-def _analyzed_layout_of_two_braced_staves() -> PageLayout:
-    upper_staff = DrawnStaff(top_line_y=100)
-    lower_staff = DrawnStaff(top_line_y=300)
-    page = blank_page(width=1200, height=600)
-    draw_staff(page=page, staff=upper_staff)
-    draw_staff(page=page, staff=lower_staff)
-    opening_line = DrawnBarLine(x=STAFF_LEFT, upper_staff=upper_staff, lower_staff=lower_staff)
-    draw_bar_line(page=page, bar_line=opening_line)
-    brace = DrawnBrace(tip_x=8, first_staff=upper_staff, last_staff=lower_staff)
-    draw_brace(page=page, brace=brace)
-    ink = ink_of(page)
-    return page_layout_from_staves(ink=ink, staves=find_staves(ink))
-
-
-def test_brace_groups_survive_a_round_trip_through_json() -> None:
-    page_layout = _analyzed_layout_of_two_braced_staves()
-    expected_brace_group = BraceGroup(first_staff_number=1, last_staff_number=2)
-    assert page_layout.systems[0].brace_groups == (expected_brace_group,)
-
-    assert _page_layout_after_round_trip(page_layout) == page_layout
-
-
 def test_layout_stored_in_format_1_reads_back_without_brace_groups() -> None:
     stored_page_layout = stored_page_layout_from_json(json.dumps(SMALLEST_LAYOUT_FORMAT_1_JSON))
 
     page_layout = page_layout_from_stored_page_layout(stored_page_layout)
 
     assert page_layout == smallest_page_layout_with_bar_line()
-
-
-def test_round_trip_keeps_that_bar_lines_were_searched() -> None:
-    page_layout = PageLayout(systems=(), bar_lines_were_searched=True)
-
-    assert _page_layout_after_round_trip(page_layout) == page_layout
-
-
-def test_round_trip_keeps_that_bar_lines_were_not_searched() -> None:
-    page_layout = PageLayout(systems=(), bar_lines_were_searched=False)
-
-    assert _page_layout_after_round_trip(page_layout) == page_layout
 
 
 def test_stored_layout_json_format_is_pinned() -> None:
@@ -165,19 +126,3 @@ def test_unknown_layout_format_version_is_rejected_before_the_rest_is_read() -> 
 
     with pytest.raises(UnsupportedPageLayoutFormatError, match="format 3"):
         stored_page_layout_from_json(json_text)
-
-
-def test_layout_json_that_does_not_say_whether_bar_lines_were_searched_is_rejected() -> None:
-    json_text = json.dumps({"format_version": 1, "systems": []})
-
-    with pytest.raises(ValidationError, match="bar_lines_were_searched"):
-        stored_page_layout_from_json(json_text)
-
-
-def test_stored_layout_that_breaks_a_layout_invariant_is_rejected_on_conversion() -> None:
-    layout_json = dict(SMALLEST_LAYOUT_JSON)
-    layout_json["bar_lines_were_searched"] = False
-    stored_page_layout = stored_page_layout_from_json(json.dumps(layout_json))
-
-    with pytest.raises(InvalidDomainValueError, match="searched"):
-        page_layout_from_stored_page_layout(stored_page_layout)

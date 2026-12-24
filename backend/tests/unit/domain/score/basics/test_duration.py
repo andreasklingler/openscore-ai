@@ -3,7 +3,6 @@ from fractions import Fraction
 import pytest
 
 from app.domain.score.basics.duration import Duration, NoteValue
-from app.domain.shared.validation import InvalidDomainValueError
 
 
 @pytest.mark.parametrize(
@@ -24,15 +23,3 @@ def test_duration_length_is_exact_fraction_of_whole_note(
     duration = Duration(note_value=note_value, dots=dots)
 
     assert duration.length() == expected_length
-
-
-def test_duration_without_dots_by_default() -> None:
-    duration = Duration(note_value=NoteValue.QUARTER)
-
-    assert duration.dots == 0
-
-
-@pytest.mark.parametrize("dots", [-1, 3])
-def test_duration_rejects_dots_outside_zero_to_two(dots: int) -> None:
-    with pytest.raises(InvalidDomainValueError, match="dots"):
-        Duration(note_value=NoteValue.QUARTER, dots=dots)

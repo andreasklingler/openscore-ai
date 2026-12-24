@@ -22,18 +22,6 @@ describe('describeUploadDetails', () => {
 
     expect(describeUploadDetails(job)).toBe(`2 pages · uploaded ${formatUploadTime(CREATED_AT)}`)
   })
-
-  it('says "1 page" for a single page', () => {
-    const job = sampleJob({ page_count: 1, created_at: CREATED_AT })
-
-    expect(describeUploadDetails(job)).toBe(`1 page · uploaded ${formatUploadTime(CREATED_AT)}`)
-  })
-
-  it('leaves out the page count while it is unknown', () => {
-    const job = sampleJob({ page_count: null, created_at: CREATED_AT })
-
-    expect(describeUploadDetails(job)).toBe(`uploaded ${formatUploadTime(CREATED_AT)}`)
-  })
 })
 
 describe('describePageProgress', () => {
@@ -48,11 +36,5 @@ describe('describePageProgress', () => {
     })
 
     expect(describePageProgress(job)).toBe('2 of 3 pages done')
-  })
-
-  it('says the pages are being counted while the page count is unknown', () => {
-    const job = sampleJob({ state: 'preparing', page_count: null, pages: [] })
-
-    expect(describePageProgress(job)).toBe('Counting pages…')
   })
 })

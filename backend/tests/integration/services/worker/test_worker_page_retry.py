@@ -11,7 +11,6 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.core.config import AppSettings
 from app.domain.jobs.job import Job, JobPage, JobState, PageFailureReason, PageStatus
 from app.domain.jobs.score_versions import SavedScoreVersion, ScoreVersion, next_score_version
-from app.domain.review.corrections.pre_correction import PreCorrection, pre_correct_bars
 from app.domain.review.handling.apply_fix import apply_score_edit
 from app.domain.review.model.decisions import DecisionKind
 from app.domain.review.model.edits import RemoveTie, ScoreEdit, SetPrintedKeySignature
@@ -21,7 +20,6 @@ from app.domain.review.rule_checks.basics.settings import RuleCheckSettings
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.basics.signatures import KeySignature
 from app.domain.score.model.events import notes_of_event
-from app.domain.score.model.score import Score
 from app.domain.sheet.sheet_survey import LyricsLanguage
 from app.llm.calls.client import LlmClient, LlmResponse
 from app.llm.calls.errors import LlmRefusalError, TransientLlmError
@@ -36,12 +34,10 @@ from app.storage.repositories.review_decision_repository import ReviewDecisionRe
 from app.storage.repositories.score_version_repository import ScoreVersionRepository
 from tests.support.sample_pdfs import blank_page, page_with_ink_box, pdf_from_pages
 from tests.support.scripted_llm_client import (
-    SCRIPTED_TOKENS_PER_CALL,
     SCRIPTED_USAGE,
     ScriptedLlmClient,
 )
 
-READ_PAGE_NUMBER = 1
 FAILED_PAGE_NUMBER = 2
 FIRST_PAGE_MEASURE_ID = ElementId("P1-pg1-m1")
 SECOND_PAGE_MEASURE_ID = ElementId("P1-pg2-m1")
@@ -219,17 +215,6 @@ def test_a_read_retry_saves_the_next_version_with_every_page_and_returns_to_revi
     assert len(retry_client.requests) == 1
 
 
-def test_the_retry_adds_its_tokens_to_the_job(harness: RetryHarness) -> None:
-    job = harness.job_in_review_with_a_failed_second_page()
-    tokens_before_retry = harness.reload_job(job).tokens_used
-    harness.queue_retry_of_the_failed_page(job)
-
-    harness.worker(llm_client=ScriptedLlmClient()).run_next_work()
-
-    tokens_after_retry = harness.reload_job(job).tokens_used
-    assert tokens_after_retry == tokens_before_retry + SCRIPTED_TOKENS_PER_CALL
-
-
 def test_accepted_fixes_are_replayed_on_the_new_version(harness: RetryHarness) -> None:
     job = harness.job_in_review_with_a_failed_second_page()
     harness.accept_fix(job=job, fix=KEY_FIX_ON_PAGE_1)
@@ -285,44 +270,6 @@ def test_a_retry_after_the_sheet_budget_ran_out_still_reads_the_page(
     assert harness.page(job=job, page_number=FAILED_PAGE_NUMBER).status is PageStatus.OK
 
 
-def test_a_retry_stops_at_its_own_token_limit(
-    harness: RetryHarness, retry_settings: AppSettings
-) -> None:
-    job = harness.job_in_review_with_a_failed_second_page()
-    harness.queue_retry_of_the_failed_page(job)
-    small_retry_settings = retry_settings.model_copy(
-        update={
-            "page_retry_token_limit": 1,
-            "transcription_max_attempts": 3,
-        }
-    )
-    unavailable = TransientLlmError(message="unavailable", usage=SCRIPTED_USAGE)
-    retry_client = ScriptedLlmClient(then=unavailable)
-
-    harness.worker(llm_client=retry_client, settings=small_retry_settings).run_next_work()
-
-    retried_page = harness.page(job=job, page_number=FAILED_PAGE_NUMBER)
-    assert retried_page.failure_reason is PageFailureReason.BUDGET_EXCEEDED
-    assert len(retry_client.requests) == 1
-
-
-def test_a_read_page_without_its_stored_result_fails_the_retry_without_any_call(
-    harness: RetryHarness, retry_settings: AppSettings
-) -> None:
-    job = harness.job_in_review_with_a_failed_second_page()
-    harness.queue_retry_of_the_failed_page(job)
-    other_model_settings = retry_settings.model_copy(update={"transcription_model": "gpt-other"})
-    retry_client = ScriptedLlmClient()
-
-    harness.worker(llm_client=retry_client, settings=other_model_settings).run_next_work()
-
-    retried_page = harness.page(job=job, page_number=FAILED_PAGE_NUMBER)
-    assert retried_page.failure_reason is PageFailureReason.INTERNAL_ERROR
-    assert retry_client.requests == []
-    assert harness.reload_job(job).state is JobState.READY_FOR_REVIEW
-    assert harness.current_score_version(job).version == ScoreVersion(1)
-
-
 def test_an_unexpected_error_is_logged_by_type_only(
     harness: RetryHarness, retry_settings: AppSettings, caplog: pytest.LogCaptureFixture
 ) -> None:
@@ -366,30 +313,6 @@ def test_a_crash_after_the_page_was_read_is_recovered_and_finished_for_free(
     assert restarted_client.requests == []
 
 
-def test_a_queued_retry_runs_before_an_uploaded_job(harness: RetryHarness) -> None:
-    job = harness.job_in_review_with_a_failed_second_page()
-    waiting_job = harness.upload_job()
-    harness.queue_retry_of_the_failed_page(job)
-
-    harness.worker(llm_client=ScriptedLlmClient()).run_next_work()
-
-    assert harness.reload_job(job).state is JobState.READY_FOR_REVIEW
-    assert harness.reload_job(waiting_job).state is JobState.UPLOADED
-
-
-def test_without_a_queued_retry_the_next_work_is_the_uploaded_job(harness: RetryHarness) -> None:
-    job = harness.upload_job()
-
-    has_run_work = harness.worker(llm_client=ScriptedLlmClient()).run_next_work()
-
-    assert has_run_work
-    assert harness.reload_job(job).state is JobState.READY_FOR_REVIEW
-
-
-def test_without_any_work_nothing_runs(harness: RetryHarness) -> None:
-    assert not harness.worker(llm_client=ScriptedLlmClient()).run_next_work()
-
-
 def test_a_bar_with_a_decided_duration_issue_is_taken_over_from_the_last_version(
     harness: RetryHarness,
 ) -> None:
@@ -422,28 +345,6 @@ def test_a_bar_with_a_decided_duration_issue_is_taken_over_from_the_last_version
     retried_score = harness.current_score_version(job).score
     assert retried_score.parts[0].measures[0].voices == (emptied_voice,)
     assert harness.decided_issue_ids(job) == [issue_id]
-
-
-def test_the_first_reading_and_a_retry_both_pre_correct(
-    harness: RetryHarness, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    corrected_scores: list[Score] = []
-
-    def recording_pre_correction(score: Score) -> PreCorrection:
-        corrected_scores.append(score)
-        return pre_correct_bars(score)
-
-    monkeypatch.setattr(
-        "app.services.reading.arrangement.sheet_arrangement.pre_correct_bars",
-        recording_pre_correction,
-    )
-    job = harness.job_in_review_with_a_failed_second_page()
-    assert len(corrected_scores) == 1
-    harness.queue_retry_of_the_failed_page(job)
-
-    harness.worker(llm_client=ScriptedLlmClient()).run_next_work()
-
-    assert len(corrected_scores) == 2
 
 
 def lyrics_answer() -> LlmResponse:

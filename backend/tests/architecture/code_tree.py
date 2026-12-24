@@ -1,6 +1,5 @@
 """Reads the folders and modules of `app`, for the structure checks."""
 
-import ast
 from pathlib import Path
 
 BACKEND_DIRECTORY = Path(__file__).parents[2]
@@ -42,12 +41,3 @@ def folders() -> list[Path]:
 def folder_name(folder: Path) -> str:
     """Name a folder as the rules do, such as `app/domain/score`."""
     return folder.relative_to(BACKEND_DIRECTORY).as_posix()
-
-
-def holds_only_a_docstring(source_file: Path) -> bool:
-    """Whether a file has no code: nothing but, at most, its docstring."""
-    statements = ast.parse(source_file.read_text(encoding="utf-8")).body
-    return all(
-        isinstance(statement, ast.Expr) and isinstance(statement.value, ast.Constant)
-        for statement in statements
-    )

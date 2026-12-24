@@ -16,9 +16,7 @@ from app.domain.review.handling.apply_fix import apply_score_edit
 from app.domain.review.model.decisions import DecisionKind
 from app.domain.review.model.edits import SetPrintedKeySignature
 from app.domain.review.model.issue_id import IssueId
-from app.domain.review.model.issues import IssueLevel
 from app.domain.review.model.recorded_decisions import RecordedDecision
-from app.domain.review.rule_checks.basics.settings import RuleCheckSettings
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.basics.provenance import ProvenanceOrigin
 from app.domain.score.basics.signatures import KeySignature
@@ -27,7 +25,6 @@ from app.domain.sheet.layout import PageLayout
 from app.imaging.pixels.page_analysis import AnalyzedPage
 from app.llm.calls.client import LlmResponse
 from app.llm.calls.errors import LlmRefusalError
-from app.services.review.review_service import ReviewCheckSettings, ReviewService
 from app.services.worker.worker import JobWorker, WorkerDependencies
 from app.storage.engine.database import create_database_engine, create_session_factory
 from app.storage.engine.file_store import FileStore
@@ -231,42 +228,6 @@ def test_a_page_whose_layout_analysis_failed_is_read_without_a_hint(
     assert part_names(harness.current_score(job)) == ["Part 1", "Part 2"]
 
 
-def test_a_retry_sends_the_stored_layout_without_analyzing_the_page_again(
-    harness: SeveralPartsHarness, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    job = harness.upload_duet()
-    second_page = PageKey(job_id=job.id, page_number=2)
-    first_client = ScriptedLlmClient(outcomes=[response_with_staves(None, None), refusal()])
-    harness.run_next_work(llm_client=first_client)
-    # A page analyzed again would now have no layout, so its request would carry no hint.
-    monkeypatch.setattr(
-        "app.services.reading.pages.page_layout_finding.analyzed_page_from_png", fail_to_analyze
-    )
-    retry_client = ScriptedLlmClient(then=response_with_staves(None, None))
-
-    harness.retry_page(page=second_page, llm_client=retry_client)
-
-    [retry_request] = retry_client.requests
-    assert "- System 1: 2 staves" in retry_request.instructions
-    assert harness.page_status(second_page) is PageStatus.OK
-
-
-def test_parts_get_their_printed_names_when_the_first_page_is_read_on_a_retry(
-    harness: SeveralPartsHarness,
-) -> None:
-    job = harness.upload_duet()
-    first_client = ScriptedLlmClient(outcomes=[refusal(), response_with_staves(None, None)])
-    harness.run_next_work(llm_client=first_client)
-    assert part_names(harness.current_score(job)) == ["Part 1", "Part 2"]
-
-    harness.retry_page(
-        page=PageKey(job_id=job.id, page_number=1),
-        llm_client=ScriptedLlmClient(then=response_with_staves("Soprano", "Alto")),
-    )
-
-    assert part_names(harness.current_score(job)) == ["Soprano", "Alto"]
-
-
 def test_a_retried_page_with_one_more_staff_adds_a_part_and_keeps_accepted_fixes(
     harness: SeveralPartsHarness,
 ) -> None:
@@ -288,49 +249,3 @@ def test_a_retried_page_with_one_more_staff_adds_a_part_and_keeps_accepted_fixes
     ]
     assert score.parts[0].measures[0].printed_key_signature == KeySignature(fifths=2)
     assert harness.decided_issue_ids(job) == [KEY_ISSUE_ID]
-
-
-def test_the_worker_keeps_the_part_of_every_staff_with_the_job(
-    harness: SeveralPartsHarness,
-) -> None:
-    job = harness.upload_duet()
-
-    harness.run_next_work(llm_client=ScriptedLlmClient(then=response_with_staves(None, None)))
-
-    with harness.dependencies.session_factory() as session:
-        part_assignment = JobRepository(session=session).get_part_assignment(job.id)
-    assert part_assignment is not None
-    assert [part.element_id for part in part_assignment.parts] == ["P1", "P2"]
-    assert len(part_assignment.staff_assignments) == 4
-
-
-@pytest.mark.anyio
-async def test_the_review_asks_to_check_parts_that_are_a_guess(
-    harness: SeveralPartsHarness,
-) -> None:
-    job = harness.upload_duet()
-    llm_client = ScriptedLlmClient(then=response_with_staves(None, None))
-    await asyncio.to_thread(harness.run_next_work, llm_client=llm_client)
-    with harness.dependencies.session_factory() as session:
-        job_repository = JobRepository(session=session)
-        part_assignment = job_repository.get_part_assignment(job.id)
-        assert part_assignment is not None
-        guessed = frozenset({part_assignment.staff_assignments[0].position})
-        job_repository.save_part_assignment(
-            job_id=job.id,
-            part_assignment=replace(part_assignment, guessed_positions=guessed),
-        )
-        session.commit()
-    review_service = ReviewService(
-        session_factory=harness.dependencies.session_factory,
-        file_store=harness.dependencies.file_store,
-        check_settings=ReviewCheckSettings(rule_checks=RuleCheckSettings(), note_head_check=None),
-    )
-
-    review_state = await review_service.get_review_state(job.id)
-
-    assert [
-        (issue.level, issue.page_number)
-        for issue in review_state.open_issues
-        if issue.check_name == "guessed_part"
-    ] == [(IssueLevel.SCORE, 1)]

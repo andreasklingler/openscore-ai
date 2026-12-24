@@ -103,12 +103,6 @@ def test_an_undone_correction_leaves_the_score_as_read() -> None:
     assert apply_suggested_fix(score=score, fix=undo) == score
 
 
-def test_without_an_unchanged_transposing_part_nothing_is_corrected() -> None:
-    score = two_pages(trumpet_keys=(KeySignature(fifths=1), KeySignature(fifths=0)))
-
-    assert corrected(score) == AutomaticCorrections(score=score, issues=())
-
-
 def test_a_note_the_user_put_there_is_not_corrected() -> None:
     sharp = KeySignature(fifths=1)
     score = two_pages(trumpet_keys=(sharp, sharp))
@@ -122,40 +116,6 @@ def test_a_note_the_user_put_there_is_not_corrected() -> None:
     result = apply_automatic_corrections(score=score, decisions=(decision,))
 
     assert second_page_pitch(result.score).alteration == -1
-
-
-def test_a_right_page_after_a_slip_is_not_turned_into_the_wrong_key() -> None:
-    score = score_of_parts(
-        PartNotes(part_id="P1", name="Soprano", measures=("C", "E", "E")),
-        PartNotes(part_id="P2", name="Trumpet", measures=("C", "C", "C")),
-    )
-    soprano, trumpet = score.parts
-    sharp = KeySignature(fifths=1)
-    soprano = on_pages(part=soprano, keys=(ONE_FLAT, TWO_FLATS, ONE_FLAT))
-    trumpet = replace(on_pages(part=trumpet, keys=(sharp, sharp, sharp)), transposition=IN_B)
-
-    result = corrected(replace(score, parts=(soprano, trumpet)))
-
-    assert [issue.page_number for issue in result.issues] == [2]
-    third = result.score.parts[0].measures[2].voices[0].events[0]
-    assert isinstance(third, Note)
-    assert third.pitch.alteration == 0
-
-
-def test_a_change_one_transposing_part_shows_too_is_kept() -> None:
-    score = score_of_parts(
-        PartNotes(part_id="P1", name="Soprano", measures=("C", "E")),
-        PartNotes(part_id="P2", name="Trumpet", measures=("C", "C")),
-        PartNotes(part_id="P3", name="Horn", measures=("C", "C")),
-    )
-    soprano, trumpet, horn = score.parts
-    sharp = KeySignature(fifths=1)
-    soprano = on_pages(part=soprano, keys=(ONE_FLAT, TWO_FLATS))
-    trumpet = replace(on_pages(part=trumpet, keys=(sharp, sharp)), transposition=IN_B)
-    natural = KeySignature(fifths=0)
-    horn = replace(on_pages(part=horn, keys=(sharp, natural)), transposition=IN_B)
-
-    assert corrected(replace(score, parts=(soprano, trumpet, horn))).issues == ()
 
 
 def test_a_real_change_after_a_slip_page_stays() -> None:

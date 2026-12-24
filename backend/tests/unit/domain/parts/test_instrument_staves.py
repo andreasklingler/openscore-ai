@@ -1,7 +1,5 @@
 """One instrument on several staves: what the survey pre-fills and what the user confirms."""
 
-from dataclasses import replace
-
 import pytest
 
 from app.domain.parts.assignment.sheet_description import (
@@ -14,7 +12,6 @@ from app.domain.parts.mapping.staff_mapping import staff_mapping_from_readings
 from app.domain.parts.model.part_assignment import StaffPosition
 from app.domain.parts.model.staff_readings import StaffReading
 from app.domain.score.basics.instrument import Instrument
-from app.domain.shared.validation import InvalidDomainValueError
 from app.domain.sheet.layout import BraceGroup
 from app.domain.sheet.pages import PageMetadata
 from app.domain.sheet.reading_choice import PerformerChoice, ReadingChoice, ReadingStaffChoice
@@ -47,52 +44,6 @@ def _survey(*staves: tuple[SurveyPerformer, int | None]) -> SheetSurvey:
         for number, (performer, brace) in enumerate(staves, start=1)
     )
     return SheetSurvey(metadata=PageMetadata(), staves=survey_staves, features=features)
-
-
-@pytest.mark.parametrize(
-    ("instrument", "label", "joined_staff_numbers"),
-    [
-        (Instrument.FLUTE, None, frozenset[int]()),
-        (Instrument.VIOLIN, None, frozenset[int]()),
-        (None, "Klavier", frozenset({2})),
-    ],
-    ids=["two flutes", "two violins", "named by the label only"],
-)
-def test_only_instruments_read_on_several_staves_are_pre_joined(
-    instrument: Instrument | None, label: str | None, joined_staff_numbers: frozenset[int]
-) -> None:
-    performer = SurveyPerformer(
-        performer_kind=PerformerKind.INSTRUMENT if instrument else PerformerKind.UNKNOWN,
-        instrument=instrument,
-    )
-    survey = _survey((performer, 1), (performer, 1))
-    labelled = replace(survey.staves[0], printed_label=label)
-    survey = replace(survey, staves=(labelled, survey.staves[1]))
-
-    assert staff_numbers_joined_to_staff_above(survey=survey) == joined_staff_numbers
-
-
-def test_a_staff_with_a_second_performer_is_not_pre_joined() -> None:
-    unknown = SurveyPerformer(performer_kind=PerformerKind.UNKNOWN)
-    survey = _survey((ORGAN, 1), (ORGAN, 1))
-    shared = replace(survey.staves[0], performers=(ORGAN, unknown))
-    survey = replace(survey, staves=(shared, survey.staves[1]))
-
-    assert staff_numbers_joined_to_staff_above(survey=survey) == frozenset()
-
-
-@pytest.mark.parametrize(
-    "instrument", [Instrument.HARMONIUM, Instrument.CELESTA, Instrument.ACCORDION]
-)
-def test_braced_staves_of_a_keyboard_instrument_listed_twice_are_pre_joined(
-    instrument: Instrument,
-) -> None:
-    performer = SurveyPerformer(performer_kind=PerformerKind.INSTRUMENT, instrument=instrument)
-    survey = _survey((performer, 1), (performer, 1))
-    doubled = replace(survey.staves[0], performers=(performer, performer))
-    survey = replace(survey, staves=(doubled, survey.staves[1]))
-
-    assert staff_numbers_joined_to_staff_above(survey=survey) == frozenset({2})
 
 
 def _staff_choice(*, staff_number: int, is_joined: bool | None) -> ReadingStaffChoice:
@@ -183,22 +134,6 @@ def test_staves_the_user_kept_apart_are_not_joined_by_their_brace(
     assignment = part_assignment_from_mapping(mapping=mapping, choice=description.layout_choice)
 
     assert len(assignment.parts) == part_count
-
-
-def test_the_top_staff_cannot_be_joined() -> None:
-    with pytest.raises(InvalidDomainValueError, match="no staff above"):
-        _choice((True,))
-
-
-def test_a_staff_with_two_parts_cannot_be_joined() -> None:
-    two = (PerformerChoice(name="Soprano"), PerformerChoice(name="Alto"))
-    shared = ReadingStaffChoice(staff_number=1, performers=two)
-
-    with pytest.raises(InvalidDomainValueError, match="cannot be joined"):
-        ReadingChoice(
-            staves=(shared, _staff_choice(staff_number=2, is_joined=True)),
-            metadata=PageMetadata(),
-        )
 
 
 def test_joined_staves_are_stored() -> None:

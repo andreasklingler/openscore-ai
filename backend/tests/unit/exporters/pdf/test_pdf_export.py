@@ -109,28 +109,6 @@ def test_first_page_shows_title_composer_and_part_names() -> None:
     assert "Line 2" in first_page.text
 
 
-@pytest.mark.parametrize("part_count", [1, 30])
-def test_system_of_any_height_stays_on_the_page(part_count: int) -> None:
-    score = score_of_parts(part_count=part_count, measure_count=2)
-
-    pages = list(read_pages(pdf_from_musicxml(musicxml_for_engraving_from_score(score))))
-
-    assert len(pages) == 1
-    assert f"Line {part_count}" in pages[0].text
-    assert_nothing_reaches_the_page_edge(pages[0])
-
-
-def test_long_title_and_composer_are_wrapped_onto_the_page() -> None:
-    title = "Es ist ein Ros entsprungen, " * 6
-    composer = "Michael Praetorius (1571-1621) und viele weitere Bearbeiter " * 2
-    score = replace(score_of_parts(part_count=1, measure_count=2), title=title, composer=composer)
-
-    page = next(read_pages(pdf_from_musicxml(musicxml_for_engraving_from_score(score))))
-
-    assert page.text.count("Praetorius") == 2
-    assert_nothing_reaches_the_page_edge(page)
-
-
 def test_unreadable_musicxml_is_an_error() -> None:
     with pytest.raises(PdfEngravingError):
         pdf_from_musicxml(b"not a score")

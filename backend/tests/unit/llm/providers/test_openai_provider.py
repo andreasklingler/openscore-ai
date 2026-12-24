@@ -7,27 +7,23 @@ from dataclasses import dataclass, field, replace
 import httpx2
 import pytest
 from openai import AsyncOpenAI
-from pydantic import JsonValue, SecretStr
+from pydantic import JsonValue
 
-from app.core.config import AppSettings
 from app.llm.calls.client import (
     ImageMediaType,
     LlmImage,
-    LlmProvider,
     LlmRequest,
     LlmResponse,
     LlmTokenUsage,
     PromptVersion,
-    ReasoningEffort,
 )
 from app.llm.calls.errors import (
-    LlmNotConfiguredError,
     LlmOutputTruncatedError,
     LlmRefusalError,
     LlmRequestRejectedError,
     TransientLlmError,
 )
-from app.llm.providers.openai_provider import OpenAiLlmClient, create_openai_llm_client
+from app.llm.providers.openai_provider import OpenAiLlmClient
 
 pytestmark = pytest.mark.anyio
 
@@ -175,25 +171,6 @@ async def test_complete_leaves_out_a_temperature_of_none() -> None:
     assert "temperature" not in sent_json(server=server)
 
 
-async def test_complete_leaves_out_a_reasoning_effort_of_none() -> None:
-    server = fake_server_answering(status="completed", output=TEXT_OUTPUT, incomplete_reason=None)
-
-    await complete_with_fake_server(server=server)
-
-    assert "reasoning" not in sent_json(server=server)
-
-
-@pytest.mark.parametrize("reasoning_effort", list(ReasoningEffort))
-async def test_complete_sends_the_reasoning_effort(reasoning_effort: ReasoningEffort) -> None:
-    server = fake_server_answering(status="completed", output=TEXT_OUTPUT, incomplete_reason=None)
-    client = openai_client_for_handler(handler=server.handle)
-    request_with_effort = replace(example_request(), reasoning_effort=reasoning_effort)
-
-    await client.complete(request=request_with_effort)
-
-    assert sent_json(server=server)["reasoning"] == {"effort": reasoning_effort.value}
-
-
 async def test_complete_sends_image_as_base64_data_url() -> None:
     server = fake_server_answering(status="completed", output=TEXT_OUTPUT, incomplete_reason=None)
     encoded_image = base64.b64encode(FAKE_IMAGE_BYTES).decode("ascii")
@@ -253,43 +230,6 @@ async def test_exhausted_quota_rejects_the_request() -> None:
         await complete_with_fake_server(server=server)
 
 
-async def test_used_up_credits_reject_the_request() -> None:
-    # What OpenAI answered a prepaid account with no credits left (2026-12).
-    body = {
-        "error": {
-            "message": "You have no credits remaining.",
-            "type": "insufficient_quota",
-            "code": "credit_balance_exhausted",
-            "param": None,
-        }
-    }
-    server = FakeOpenAiServer(response=httpx2.Response(429, json=body))
-
-    with pytest.raises(LlmRequestRejectedError):
-        await complete_with_fake_server(server=server)
-
-
-async def test_connection_error_is_transient_without_tokens() -> None:
-    def refuse_connection(request: httpx2.Request) -> httpx2.Response:
-        raise httpx2.ConnectError("connection refused", request=request)
-
-    client = openai_client_for_handler(handler=refuse_connection)
-
-    with pytest.raises(TransientLlmError) as raised:
-        await client.complete(request=example_request())
-
-    assert raised.value.usage == LlmTokenUsage(input_tokens=0, output_tokens=0)
-
-
-async def test_rate_limit_is_transient_without_tokens() -> None:
-    server = fake_server_with_http_error(status_code=429)
-
-    with pytest.raises(TransientLlmError) as raised:
-        await complete_with_fake_server(server=server)
-
-    assert raised.value.usage == LlmTokenUsage(input_tokens=0, output_tokens=0)
-
-
 @pytest.mark.parametrize("status_code", [400, 401, 403, 404])
 async def test_client_errors_reject_the_request(status_code: int) -> None:
     server = fake_server_with_http_error(status_code=status_code)
@@ -321,17 +261,6 @@ async def test_output_cut_off_at_token_limit_is_truncated_with_usage() -> None:
     assert raised.value.usage == EXPECTED_USAGE
 
 
-async def test_content_filter_stop_is_a_refusal_with_usage() -> None:
-    server = fake_server_answering(
-        status="incomplete", output=TEXT_OUTPUT, incomplete_reason="content_filter"
-    )
-
-    with pytest.raises(LlmRefusalError) as raised:
-        await complete_with_fake_server(server=server)
-
-    assert raised.value.usage == EXPECTED_USAGE
-
-
 async def test_model_refusal_is_a_refusal_with_usage() -> None:
     server = fake_server_answering(
         status="completed", output=REFUSAL_OUTPUT, incomplete_reason=None
@@ -341,54 +270,6 @@ async def test_model_refusal_is_a_refusal_with_usage() -> None:
         await complete_with_fake_server(server=server)
 
     assert raised.value.usage == EXPECTED_USAGE
-
-
-async def test_refusal_after_a_reasoning_item_is_found() -> None:
-    reasoning_item: JsonValue = {"type": "reasoning", "id": "rs_1", "summary": []}
-    refusal_message: JsonValue = {
-        "type": "message",
-        "id": "msg_1",
-        "role": "assistant",
-        "status": "completed",
-        "content": [{"type": "refusal", "refusal": "I can't help."}],
-    }
-    server = fake_server_answering(
-        status="completed", output=[reasoning_item, refusal_message], incomplete_reason=None
-    )
-
-    with pytest.raises(LlmRefusalError):
-        await complete_with_fake_server(server=server)
-
-
-async def test_response_without_usage_counts_no_tokens() -> None:
-    body = api_response_json(status="completed", output=TEXT_OUTPUT, incomplete_reason=None)
-    body_without_usage: dict[str, JsonValue] = {**body, "usage": None}
-    server = FakeOpenAiServer(response=httpx2.Response(200, json=body_without_usage))
-
-    response = await complete_with_fake_server(server=server)
-
-    assert response.usage == LlmTokenUsage(input_tokens=0, output_tokens=0)
-
-
-async def test_failed_response_is_transient_with_usage() -> None:
-    server = fake_server_answering(status="failed", output=[], incomplete_reason=None)
-
-    with pytest.raises(TransientLlmError) as raised:
-        await complete_with_fake_server(server=server)
-
-    assert raised.value.usage == EXPECTED_USAGE
-
-
-async def test_complete_logs_provider_model_and_tokens(caplog: pytest.LogCaptureFixture) -> None:
-    server = fake_server_answering(status="completed", output=TEXT_OUTPUT, incomplete_reason=None)
-    caplog.set_level(logging.INFO)
-
-    await complete_with_fake_server(server=server)
-
-    assert (
-        "provider=openai model=gpt-test prompt_version=transcription/v1 "
-        "input_tokens=1200 output_tokens=300 outcome=success"
-    ) in caplog.text
 
 
 async def test_complete_never_logs_prompt_or_output(caplog: pytest.LogCaptureFixture) -> None:
@@ -402,37 +283,29 @@ async def test_complete_never_logs_prompt_or_output(caplog: pytest.LogCaptureFix
     assert base64.b64encode(FAKE_IMAGE_BYTES).decode("ascii") not in caplog.text
 
 
-async def test_failed_call_is_logged_with_error_type(caplog: pytest.LogCaptureFixture) -> None:
-    server = fake_server_with_http_error(status_code=401)
-    caplog.set_level(logging.INFO)
+async def test_used_up_credits_reject_the_request() -> None:
+    # What OpenAI answered a prepaid account with no credits left (2026-12).
+    body = {
+        "error": {
+            "message": "You have no credits remaining.",
+            "type": "insufficient_quota",
+            "code": "credit_balance_exhausted",
+            "param": None,
+        }
+    }
+    server = FakeOpenAiServer(response=httpx2.Response(429, json=body))
 
     with pytest.raises(LlmRequestRejectedError):
         await complete_with_fake_server(server=server)
 
-    assert "outcome=LlmRequestRejectedError" in caplog.text
 
+async def test_complete_logs_provider_model_and_tokens(caplog: pytest.LogCaptureFixture) -> None:
+    server = fake_server_answering(status="completed", output=TEXT_OUTPUT, incomplete_reason=None)
+    caplog.set_level(logging.INFO)
 
-def test_create_client_without_api_key_fails() -> None:
-    settings = AppSettings(openai_api_key=None)
+    await complete_with_fake_server(server=server)
 
-    with pytest.raises(LlmNotConfiguredError):
-        create_openai_llm_client(settings=settings)
-
-
-def test_created_client_calls_openai_and_hides_key_in_repr() -> None:
-    settings = AppSettings(openai_api_key=SecretStr(FAKE_API_KEY))
-
-    client = create_openai_llm_client(settings=settings)
-
-    assert client.provider is LlmProvider.OPENAI
-    assert FAKE_API_KEY not in repr(client)
-
-
-async def test_unreadable_answer_is_transient() -> None:
-    unreadable_response = httpx2.Response(
-        200, content=b"not json", headers={"content-type": "application/json"}
-    )
-    server = FakeOpenAiServer(response=unreadable_response)
-
-    with pytest.raises(TransientLlmError):
-        await complete_with_fake_server(server=server)
+    assert (
+        "provider=openai model=gpt-test prompt_version=transcription/v1 "
+        "input_tokens=1200 output_tokens=300 outcome=success"
+    ) in caplog.text

@@ -39,7 +39,7 @@ Data models are the backbone of the project: music sheets are reviewed at severa
 - **`@dataclass(frozen=True, slots=True, kw_only=True)`** for internal domain models; correctness is enforced by the static type checker.
 - Prefer immutable models; produce new objects instead of mutating.
 - Use precise types: `StrEnum` for closed value sets, `NewType` or small value classes for IDs and units (e.g. `MeasureNumber`), `Literal` only for small local flags or discriminator fields. Value sets that belong to the domain, are reused or are serialised use `StrEnum`. No bare `dict`/`tuple` as ad-hoc records.
-- Data models get their own unit tests (validation rules, conversions, invariants).
+- Data models get unit tests for their conversions and for the rules that take logic (section 5).
 - **No `Any`, `cast()`, or `# type: ignore` unless truly unavoidable** (e.g. an untyped third-party API at a boundary). Each one needs a comment explaining why, and is wrapped so the untyped value does not spread.
 
 ## 1b. No code for cases that cannot happen
@@ -96,17 +96,18 @@ Which code may import which is checked by [import-linter](https://import-linter.
 1. **Layers, at every level.** The contracts in [`pyproject.toml`](../backend/pyproject.toml) order the children of every folder with subfolders: a child imports only from lines below its own, and children split by `|` do not import each other. The API also may not import storage, AI calls, imaging or exporters directly. A new folder must take a place in a contract, and moving one is a design decision: say why in the pull request.
 2. **No circles** between folders, which the layers rule out.
 3. **Modules or subfolders, never both.** A folder holds code files or subfolders. The only exception is `app/` itself with its entry points. `migrations/` follows Alembic and is not checked.
-4. **At most 10 modules per folder** (without `__init__.py`, which holds only its docstring). A folder that grows past it is split by topic.
-5. **Every folder says what belongs in it**, in the first line of its `__init__.py` docstring; the [module index](wiki/modules.md) shows it.
-6. **Tests sit where the code sits:** a test file's folder matches a folder of `app/`.
+4. **At most 10 modules per folder** (without `__init__.py`). A folder that grows past it is split by topic. No test checks this; the review agent does.
+5. **Every folder says what belongs in it**, in the first line of its `__init__.py` docstring; the [module index](wiki/modules.md) shows it. An `__init__.py` holds nothing else (review agent).
+6. **Tests sit where the code sits:** a test file's folder matches a folder of `app/` (review agent).
 7. **At most 400 lines per module and 40 lines per function** (signature and docstring not counted). Code the [workspace-per-piece redesign](https://claude.ai/artifact/RfuAngVhqoQfoPY7Jb4inp) rewrites is listed in [`size_exceptions.py`](../backend/tests/architecture/size_exceptions.py); that list only gets shorter.
 
-Which code of `frontend/src` may import which is checked by [dependency-cruiser](https://github.com/sverweij/dependency-cruiser) (`npm run lint:architecture`), the other structure rules by `src/testing/architecture.node.test.ts`. Both run in CI.
+Which code of `frontend/src` may import which is checked by [dependency-cruiser](https://github.com/sverweij/dependency-cruiser) (`npm run lint:architecture`), the file length by oxlint and the other structure rules by `src/testing/architecture.node.test.ts`. All run in CI.
 
 1. **Declared dependencies.** [`.dependency-cruiser.cjs`](../frontend/.dependency-cruiser.cjs) lists what each area (each feature, `app`, `components`, `lib`, `api`) may import from; tests follow the same list and may also use `testing`. `components`, `lib` and `api` know nothing about features. A new dependency is a design decision: add it there and say why in the pull request.
 2. **No circles** between files or folders.
 3. **Files or folders, never both;** only `main.tsx` and `testSetup.ts` lie directly in `src`.
-4. **At most 10 files per folder and 200 lines per file** (tests and styles not counted). The exceptions, code the workspace redesign replaces, are listed in `structureRules.ts`; that list only gets shorter.
+4. **At most 200 lines per file** (tests and styles not counted), checked by oxlint's `max-lines`. The exceptions, code the workspace redesign replaces, are listed in [`.oxlintrc.json`](../frontend/.oxlintrc.json); that list only gets shorter.
+5. **At most 10 files per folder** (tests and styles not counted). No test checks this; the review agent does.
 
 Architecture decisions that are hard to reverse get a short ADR in `docs/adr/`.
 
@@ -173,6 +174,8 @@ Architecture decisions that are hard to reverse get a short ADR in `docs/adr/`.
 ## 5. Testing
 
 - Backend: **pytest**. Frontend: **Vitest + React Testing Library** (added with the first frontend feature). E2E later with Playwright, once flows exist.
+- **Test behaviour, not everything.** Per feature or function, test the basic behaviour and only the few edge cases that matter most: usually a handful of tests, not one per branch or message. A small set of tests that is easy to understand beats full coverage; do not write a test only to raise the number.
+- **What needs no test of its own:** a limit or default that a model's declaration already states, copying a field from one object to another, a library's behaviour, and behaviour another test already shows. Do keep tests for errors seen on real sheets, stored data formats and migrations, and the rules on logs and secrets.
 - **Existing tests are a contract.** Changing or deleting an existing test needs an explicit justification in the PR description (what behaviour changed and why). Never adapt a test just to make it pass.
 - Every bug fix comes with a test that fails without the fix. New features come with tests in the same PR.
 - Unit tests never hit the network or real LLM APIs. LLM calls are faked via the provider interface or recorded fixtures.

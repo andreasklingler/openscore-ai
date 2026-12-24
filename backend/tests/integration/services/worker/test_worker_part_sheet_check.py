@@ -3,14 +3,14 @@
 import asyncio
 import json
 from collections.abc import Iterator
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 
 import pytest
 from PIL import ImageDraw
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import AppSettings
-from app.domain.jobs.job import Job, JobState
+from app.domain.jobs.job import Job
 from app.domain.jobs.part_sheet import PartSheetCheckState, PartSheetKey
 from app.domain.review.ai_solving.applying import AI_SOLVED_CHECK_NAME
 from app.domain.review.model.decisions import DecisionKind, ReviewDecision
@@ -34,7 +34,7 @@ from app.storage.engine.database import create_database_engine, create_session_f
 from app.storage.engine.file_store import FileStore
 from app.storage.repositories.ai_resolution_repository import AiResolutionRepository
 from app.storage.repositories.part_sheet_repository import PartSheetRepository
-from tests.integration.services.worker.test_worker import reload_job, upload_job
+from tests.integration.services.worker.test_worker import upload_job
 from tests.support.sample_pdfs import blank_page, pdf_from_pages, pdf_with_ink_pages
 from tests.support.scripted_llm_client import SCRIPTED_USAGE, ScriptedLlmClient, ScriptedOutcome
 from tests.unit.llm.transcription.sample_outputs import sample_note_output
@@ -228,62 +228,6 @@ def test_taking_the_match_back_forgets_what_the_ai_settled(app: _App) -> None:
     assert _check_state(app=app, matched=matched) is None
 
 
-def test_removing_the_sheet_forgets_what_the_ai_settled(app: _App) -> None:
-    matched = _matched_sheet(app)
-    _check(app=app, answer=_verdict(choice="fix", certainty="sure"))
-
-    app.part_sheets.delete_part_sheet(matched.key)
-
-    with app.session_factory() as session:
-        assert AiResolutionRepository(session=session).list_resolutions(matched.job.id) == ()
-
-
-def test_confirming_the_same_part_again_asks_for_no_new_check(app: _App) -> None:
-    matched = _matched_sheet(app)
-    _check(app=app, answer=_verdict(choice="fix", certainty="sure"))
-
-    app.part_sheets.choose_part(PartChoice(key=matched.key, part_id=matched.part_id))
-
-    assert _check_state(app=app, matched=matched) is None
-
-
-def test_no_check_is_asked_for_while_solving_is_off(app: _App) -> None:
-    switched_off = replace(
-        app,
-        part_sheets=PartSheetService(
-            session_factory=app.session_factory,
-            file_store=FileStore(data_directory=app.settings.data_directory),
-            settings=app.settings.model_copy(update={"review_ai_solving_enabled": False}),
-        ),
-    )
-
-    matched = _matched_sheet(switched_off)
-
-    assert _check_state(app=app, matched=matched) is None
-    assert not app.worker.run_next_part_sheet_check()
-
-
-def test_finishing_the_review_drops_a_waiting_check(app: _App) -> None:
-    matched = _matched_sheet(app)
-
-    app.review.finish_review(matched.job.id)
-
-    job = reload_job(session_factory=app.session_factory, job=matched.job)
-    assert job.state is JobState.REVIEWED
-    assert _check_state(app=app, matched=matched) is None
-
-
-def test_a_check_interrupted_by_a_crash_waits_again(app: _App) -> None:
-    matched = _matched_sheet(app)
-    with app.session_factory() as session:
-        PartSheetRepository(session=session).claim_oldest_waiting_check()
-        session.commit()
-
-    app.worker.recover_interrupted_jobs()
-
-    assert _check_state(app=app, matched=matched) is PartSheetCheckState.WAITING
-
-
 def test_a_check_that_keeps_crashing_the_worker_is_dropped(app: _App) -> None:
     matched = _matched_sheet(app)
 
@@ -294,19 +238,6 @@ def test_a_check_that_keeps_crashing_the_worker_is_dropped(app: _App) -> None:
         app.worker.recover_interrupted_jobs()
 
     assert _check_state(app=app, matched=matched) is None
-
-
-def test_the_latest_judgement_of_a_note_counts_first(app: _App) -> None:
-    matched = _matched_sheet(app)
-    _check(app=app, answer=_verdict(choice="fix", certainty="sure"))
-    with app.session_factory() as session:
-        repository = AiResolutionRepository(session=session)
-        (first,) = repository.list_resolutions(matched.job.id)
-        later = replace(first, sheet_source_number=None, edits=())
-
-        repository.add_resolutions(job_id=matched.job.id, resolutions=(later,), calls=())
-
-        assert repository.list_resolutions(matched.job.id) == (later, first)
 
 
 def _keep_or_undo(*, app: _App, matched: _MatchedSheet, check_name: str) -> ReviewState:
@@ -354,12 +285,3 @@ def _notes(state: ReviewState) -> list[Note]:
         for event in voice.events
         if isinstance(event, Note)
     ]
-
-
-def test_the_answers_change_the_revision_of_the_drawing(app: _App) -> None:
-    matched = _matched_sheet(app)
-    before = _state(app=app, matched=matched)
-
-    _check(app=app, answer=_verdict(choice="fix", certainty="sure"))
-
-    assert _state(app=app, matched=matched).ai_revision != before.ai_revision

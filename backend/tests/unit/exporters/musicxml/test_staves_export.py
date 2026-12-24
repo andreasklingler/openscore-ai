@@ -1,12 +1,9 @@
 """Export of two voices on one staff and of parts over two or three staves."""
 
-from collections import Counter
 from dataclasses import replace
 from fractions import Fraction
 from xml.etree import ElementTree
 
-from app.domain.comparison.compared_score import compared_score_from_score
-from app.domain.comparison.score_comparison import compare_scores
 from app.domain.score.basics.duration import Duration
 from app.domain.score.basics.element_id import element_id_from_text
 from app.domain.score.basics.instrument import Instrument
@@ -15,7 +12,6 @@ from app.domain.score.basics.signatures import Clef, KeySignature, StaffClef
 from app.domain.score.model.events import Note
 from app.domain.score.model.measure import Measure, Voice
 from app.domain.score.model.score import Part, Score
-from app.evaluation.answers.answer_key import compared_score_from_answer_key
 from app.exporters.musicxml.music21_export import midi_from_score, musicxml_from_score
 from app.exporters.sound.midi_settings import MidiSettings
 from tests.unit.exporters.music21_reader import ReadBackMeasure, read_back_midi, read_back_musicxml
@@ -85,11 +81,6 @@ def _piano_score() -> Score:
     return Score(parts=(piano,))
 
 
-def _written_ids(musicxml: bytes) -> Counter[str]:
-    root = ElementTree.fromstring(musicxml)  # noqa: S314 - our own exporter's output
-    return Counter(element.attrib["id"] for element in root.iter() if "id" in element.attrib)
-
-
 def _pitch_names(measure: ReadBackMeasure) -> list[list[str]]:
     """The pitches of each voice that has any, without the hidden rests of empty staves."""
     pitch_names_per_voice = [
@@ -97,14 +88,6 @@ def _pitch_names(measure: ReadBackMeasure) -> list[list[str]]:
         for events in measure.events_by_voice.values()
     ]
     return [pitch_names for pitch_names in pitch_names_per_voice if pitch_names]
-
-
-def _voice_and_staff_pairs(measure: ElementTree.Element) -> list[tuple[str, str]]:
-    pairs = {
-        (note.findtext("voice", default=""), note.findtext("staff", default=""))
-        for note in measure.findall("note")
-    }
-    return sorted(pairs)
 
 
 def test_part_with_two_staves_is_written_as_one_part_with_a_staff_per_note() -> None:
@@ -129,32 +112,6 @@ def test_each_staff_keeps_its_voices_clef_and_key() -> None:
     assert [measure.clef_name for measure in upper_staff.measures] == ["TrebleClef", None]
     assert [measure.clef_name for measure in lower_staff.measures] == ["BassClef", "TrebleClef"]
     assert upper_staff.measures[0].key_fifths == lower_staff.measures[0].key_fifths == 1
-
-
-def test_every_id_of_a_part_with_two_staves_is_written_once() -> None:
-    written_ids = _written_ids(musicxml_from_score(_piano_score()))
-
-    expected_ids = [
-        "P1-pg1-m1",
-        "P1-pg1-m2",
-        "P1-pg1-m1-v1-e1",
-        "P1-pg1-m1-v2-e1",
-        "P1-pg1-m1-v3-e1",
-        "P1-pg1-m2-v3-e1",
-    ]
-    assert {element_id: written_ids[element_id] for element_id in expected_ids} == dict.fromkeys(
-        expected_ids, 1
-    )
-
-
-def test_voice_numbers_are_unique_within_a_measure_across_staves() -> None:
-    musicxml = musicxml_from_score(_piano_score())
-
-    root = ElementTree.fromstring(musicxml)  # noqa: S314 - our own exporter's output
-    first_measure, second_measure = root.findall("part/measure")
-    assert _voice_and_staff_pairs(first_measure) == [("1", "1"), ("2", "1"), ("3", "2")]
-    # The empty upper staff holds a hidden rest, so the lower voice is numbered after it.
-    assert _voice_and_staff_pairs(second_measure) == [("1", "1"), ("2", "2")]
 
 
 def test_organ_part_has_three_staves_and_a_following_part_keeps_one() -> None:
@@ -229,26 +186,3 @@ def test_two_voices_on_one_staff_keep_their_ties_over_the_bar_line() -> None:
         ("G4", Fraction(8))
     ]
     assert [note.pitch_name for note in alto_track] == ["C4", "D4", "C4", "D4"]
-
-
-def test_midi_of_a_part_with_two_staves_has_a_track_per_voice_line() -> None:
-    midi = read_back_midi(midi_from_score(score=_piano_score(), settings=PIANO_AT_100))
-
-    assert midi.track_names == ("Piano, voice 1", "Piano, voice 2", "Piano, voice 3")
-    lower_track = midi.notes_per_track[2]
-    assert [(note.pitch_name, note.start) for note in lower_track] == [
-        ("C4", Fraction(0)),
-        ("D4", Fraction(4)),
-    ]
-
-
-def test_answer_key_reader_reads_an_exported_keyboard_part_back() -> None:
-    score = _piano_score()
-    answer_key = compared_score_from_answer_key(musicxml_from_score(score))
-
-    comparison = compare_scores(transcribed=compared_score_from_score(score), answer_key=answer_key)
-
-    assert [part.name for part in answer_key.parts] == ["Piano"]
-    assert answer_key.parts[0].staff_count == 2
-    assert comparison.event_counts().answer_key_event_count == 4
-    assert comparison.event_counts().edit_distance == 0

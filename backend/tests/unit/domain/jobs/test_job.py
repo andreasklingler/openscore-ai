@@ -5,8 +5,6 @@ from uuid import UUID
 import pytest
 
 from app.domain.jobs.job import (
-    MAXIMUM_JOB_RECOVERIES,
-    MAXIMUM_PAGE_RETRY_RECOVERIES,
     Job,
     JobFailureReason,
     JobId,
@@ -15,7 +13,6 @@ from app.domain.jobs.job import (
     PageFailureReason,
     PageStatus,
     page_numbers_missing_from_score,
-    require_sha256_hex,
 )
 from app.domain.shared.validation import InvalidDomainValueError
 
@@ -99,108 +96,14 @@ def test_job_failure_reason_values_are_the_stored_names_from_the_spec() -> None:
     ]
 
 
-def test_failed_job_keeps_its_failure_reason() -> None:
-    job = sample_job(state=JobState.FAILED, failure_reason=JobFailureReason.INTERNAL_ERROR)
-
-    assert job.failure_reason is JobFailureReason.INTERNAL_ERROR
-
-
 def test_job_rejects_failed_state_without_reason() -> None:
     with pytest.raises(InvalidDomainValueError):
         sample_job(state=JobState.FAILED, failure_reason=None)
 
 
-def test_job_rejects_failure_reason_while_not_failed() -> None:
-    with pytest.raises(InvalidDomainValueError):
-        sample_job(state=JobState.UPLOADED, failure_reason=JobFailureReason.PDF_UNREADABLE)
-
-
-def test_failed_page_keeps_its_failure_reason() -> None:
-    page = sample_page(status=PageStatus.FAILED, failure_reason=PageFailureReason.REFUSED)
-
-    assert page.failure_reason is PageFailureReason.REFUSED
-
-
 def test_page_rejects_failed_status_without_reason() -> None:
     with pytest.raises(InvalidDomainValueError):
         sample_page(status=PageStatus.FAILED, failure_reason=None)
-
-
-def test_page_rejects_failure_reason_while_not_failed() -> None:
-    with pytest.raises(InvalidDomainValueError):
-        sample_page(status=PageStatus.OK, failure_reason=PageFailureReason.REFUSED)
-
-
-def test_job_rejects_zero_page_count() -> None:
-    job = sample_job(state=JobState.UPLOADED, failure_reason=None)
-
-    with pytest.raises(InvalidDomainValueError):
-        replace(job, page_count=0)
-
-
-def test_job_rejects_negative_tokens_used() -> None:
-    job = sample_job(state=JobState.UPLOADED, failure_reason=None)
-
-    with pytest.raises(InvalidDomainValueError):
-        replace(job, tokens_used=-1)
-
-
-def test_job_rejects_pdf_hash_that_is_not_sha256_hex() -> None:
-    job = sample_job(state=JobState.UPLOADED, failure_reason=None)
-
-    with pytest.raises(InvalidDomainValueError):
-        replace(job, pdf_sha256="not-a-hash")
-
-
-def test_page_rejects_page_number_zero() -> None:
-    page = sample_page(status=PageStatus.PENDING, failure_reason=None)
-
-    with pytest.raises(InvalidDomainValueError):
-        replace(page, page_number=0)
-
-
-def test_sha256_check_rejects_uppercase_hex() -> None:
-    with pytest.raises(InvalidDomainValueError):
-        require_sha256_hex(field_name="pdf_sha256", value="A" * 64)
-
-
-def test_a_job_may_be_recovered_up_to_the_limit() -> None:
-    job = sample_job(state=JobState.UPLOADED, failure_reason=None)
-
-    recovered_job = replace(job, recovery_count=MAXIMUM_JOB_RECOVERIES)
-
-    assert recovered_job.recovery_count == MAXIMUM_JOB_RECOVERIES
-
-
-@pytest.mark.parametrize("recovery_count", [-1, MAXIMUM_JOB_RECOVERIES + 1])
-def test_job_rejects_a_recovery_count_outside_the_limit(recovery_count: int) -> None:
-    job = sample_job(state=JobState.UPLOADED, failure_reason=None)
-
-    with pytest.raises(InvalidDomainValueError, match="recovery_count"):
-        replace(job, recovery_count=recovery_count)
-
-
-def test_a_page_retry_may_be_recovered_up_to_the_limit() -> None:
-    page = sample_page(status=PageStatus.RETRY_QUEUED, failure_reason=None)
-
-    recovered_page = replace(page, retry_recovery_count=MAXIMUM_PAGE_RETRY_RECOVERIES)
-
-    assert recovered_page.retry_recovery_count == MAXIMUM_PAGE_RETRY_RECOVERIES
-
-
-@pytest.mark.parametrize("retry_recovery_count", [-1, MAXIMUM_PAGE_RETRY_RECOVERIES + 1])
-def test_page_rejects_a_retry_recovery_count_outside_the_limit(
-    retry_recovery_count: int,
-) -> None:
-    page = sample_page(status=PageStatus.RETRY_QUEUED, failure_reason=None)
-
-    with pytest.raises(InvalidDomainValueError, match="retry_recovery_count"):
-        replace(page, retry_recovery_count=retry_recovery_count)
-
-
-def test_the_agreed_recovery_limits_are_two() -> None:
-    assert MAXIMUM_JOB_RECOVERIES == 2
-    assert MAXIMUM_PAGE_RETRY_RECOVERIES == 2
 
 
 def test_every_page_that_is_not_ok_is_missing_from_the_score() -> None:

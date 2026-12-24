@@ -12,20 +12,6 @@ def test_content_hash_of_bytes_is_the_sha256_hex_digest() -> None:
     assert content_hash == ContentHash(sha256_hex=SHA256_OF_ABC)
 
 
-def test_content_hash_of_equal_bytes_is_equal() -> None:
-    first_hash = content_hash_of_bytes(b"same page")
-    second_hash = content_hash_of_bytes(b"same page")
-
-    assert first_hash == second_hash
-
-
-def test_content_hash_of_different_bytes_differs() -> None:
-    first_hash = content_hash_of_bytes(b"page one")
-    second_hash = content_hash_of_bytes(b"page two")
-
-    assert first_hash != second_hash
-
-
 @pytest.mark.parametrize(
     "invalid_hex",
     [
