@@ -45,10 +45,6 @@ export function ReviewWorkspace({ job, reviewState }: ReviewWorkspaceProps) {
   const openIssues = casesFirst(
     issuesOfPart({ openIssues: reviewState.open_issues, partName: chosenPartName }),
   )
-  const correctedElementIds = useMemo(
-    () => reviewState.corrected_element_ids,
-    [reviewState.corrected_element_ids],
-  )
   // All of them, so that choosing a part in the list does not hide doubts in the score.
   const doubtfulElements = useMemo(
     () => doubtfulElementsOfIssues(reviewState.open_issues),
@@ -207,7 +203,7 @@ export function ReviewWorkspace({ job, reviewState }: ReviewWorkspaceProps) {
                 aiRevision={reviewState.ai_revision}
                 highlightedElementIds={highlightedElementIds}
                 doubtfulElements={doubtfulElements}
-                correctedElementIds={correctedElementIds}
+                correctedElementIds={reviewState.corrected_element_ids}
               />
             </ReviewPane>
           </div>

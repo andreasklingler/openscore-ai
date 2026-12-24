@@ -50,7 +50,7 @@ class SurveyPerformerResponse(BaseModel):
     performer_kind: PerformerKind
     voice_type: VoiceType | None
     instrument: Instrument | None
-    instrument_key: InstrumentKey | None = None
+    instrument_key: InstrumentKey | None
     """The key the staff's printed label names, for an instrument."""
 
 

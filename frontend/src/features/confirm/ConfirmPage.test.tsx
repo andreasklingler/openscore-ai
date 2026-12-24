@@ -22,8 +22,8 @@ const SURVEY: SurveyResponse = {
       staff_number: 1,
       printed_label: 'S.A.',
       performers: [
-        { performer_kind: 'voice', voice_type: 'soprano', instrument: null },
-        { performer_kind: 'voice', voice_type: 'alto', instrument: null },
+        { performer_kind: 'voice', voice_type: 'soprano', instrument: null, instrument_key: null },
+        { performer_kind: 'voice', voice_type: 'alto', instrument: null, instrument_key: null },
       ],
       confidence: 0.9,
       is_joined_to_staff_above: false,
@@ -31,7 +31,9 @@ const SURVEY: SurveyResponse = {
     {
       staff_number: 2,
       printed_label: null,
-      performers: [{ performer_kind: 'unknown', voice_type: null, instrument: null }],
+      performers: [
+        { performer_kind: 'unknown', voice_type: null, instrument: null, instrument_key: null },
+      ],
       confidence: 0.2,
       is_joined_to_staff_above: false,
     },

@@ -1129,7 +1129,8 @@
         "required": [
           "performer_kind",
           "voice_type",
-          "instrument"
+          "instrument",
+          "instrument_key"
         ],
         "title": "SurveyPerformerResponse",
         "type": "object"

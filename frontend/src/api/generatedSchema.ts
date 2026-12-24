@@ -766,7 +766,7 @@ export interface components {
          */
         SurveyPerformerResponse: {
             instrument: components["schemas"]["Instrument"] | null;
-            instrument_key?: components["schemas"]["InstrumentKey"] | null;
+            instrument_key: components["schemas"]["InstrumentKey"] | null;
             performer_kind: components["schemas"]["PerformerKind"];
             voice_type: components["schemas"]["VoiceType"] | null;
         };

@@ -11,9 +11,9 @@ from app.domain.score.model.events import notes_and_rests_of_event
 from app.domain.score.model.score import Score
 
 type FlaggedElements = Mapping[ElementId, frozenset[FlagSource]]
+"""The sources that flagged each flagged note or rest."""
 
 NOTHING_FLAGGED: FlaggedElements = MappingProxyType({})
-"""The sources that flagged each flagged note or rest."""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
