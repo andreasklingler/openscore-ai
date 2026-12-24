@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.core.config import AppSettings
 from app.domain.jobs.content_hash import content_hash_of_bytes
 from app.domain.jobs.job import JobId, PageFailureReason
+from app.domain.parts.model.part_assignment import SurveyNotice
 from app.domain.score.basics.provenance import BoundingBox
 from app.domain.score.marks.articulation import Articulation
 from app.domain.score.marks.directions import DynamicMark
@@ -573,3 +574,55 @@ async def test_a_system_that_fails_fails_the_page_and_keeps_the_other_answer(
 
     assert result.pages == (FailedPage(page_number=1, reason=PageFailureReason.REFUSED),)
     assert stored_transcription_count(session_factory) == 1
+
+
+def choice_skipping_a_staff(*, staff_count: int) -> ReadingChoice:
+    performers = (PerformerChoice(name="Soprano"),)
+    return ReadingChoice(
+        staves=tuple(
+            ReadingStaffChoice(
+                staff_number=number, performers=performers, is_skipped=number == staff_count
+            )
+            for number in range(1, staff_count + 1)
+        ),
+        metadata=PageMetadata(),
+    )
+
+
+async def test_a_skipping_choice_that_does_not_fit_is_dropped_and_the_page_read_again(
+    session_factory: sessionmaker[Session],
+) -> None:
+    client = ScriptedLlmClient()
+    service = SheetTranscriptionService(client=client, session_factory=session_factory)
+    request = sheet_request(pages=(two_staff_sheet_page(),))
+    knowledge = SheetKnowledge(choice=choice_skipping_a_staff(staff_count=2))
+
+    result = await service.transcribe_whole_sheet(
+        request=replace(request, reading_choice=knowledge.choice)
+    )
+
+    first_call, second_call = client.requests
+    assert "do not read" in first_call.instructions
+    assert "do not read" not in second_call.instructions
+    assert result.tokens_used == 2 * SCRIPTED_TOKENS_PER_CALL
+    assert len(result.page_costs) == 2
+    assert (
+        part_assignment_for_pages(result.pages, knowledge=knowledge).survey_notice
+        is SurveyNotice.CHOICE_STAFF_COUNT_DIFFERS
+    )
+
+
+async def test_a_page_with_a_system_that_leaves_staves_out_is_read_in_full(
+    session_factory: sessionmaker[Session],
+) -> None:
+    client = ScriptedLlmClient()
+    service = SheetTranscriptionService(client=client, session_factory=session_factory)
+    page = sheet_page(page_number=1, page_layout=page_layout_with_staff_counts(2, 1))
+    knowledge = SheetKnowledge(choice=skipping_soprano_choice())
+
+    await service.transcribe_whole_sheet(
+        request=replace(sheet_request(pages=(page,)), reading_choice=knowledge.choice)
+    )
+
+    (call,) = client.requests
+    assert "do not read" not in call.instructions

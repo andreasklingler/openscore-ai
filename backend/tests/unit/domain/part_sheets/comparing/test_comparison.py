@@ -145,3 +145,19 @@ def test_a_score_going_on_past_the_sheet_is_one_difference_despite_rest_bars() -
 
     assert difference.kind is DisagreementKind.MEASURE_MISSING_IN_SHEET
     assert difference.measure_id == "P1-pg1-m3"
+
+
+def test_a_sheet_going_on_past_the_score_keeps_its_surplus_at_the_end() -> None:
+    # The last score bar is misread; a bar far down the sheet happens to share one note with it.
+    score = one_part("CDEF", "GABC", "BAGF")
+    sheet = one_part("CDEF", "GABC", "DDDD", "EEEE", "EEEE", "EEEE", "BCCC")
+
+    found = differences(score=score, sheet=sheet)
+
+    assert [difference.kind for difference in found] == [
+        DisagreementKind.DIFFERENT_EVENT,
+        DisagreementKind.DIFFERENT_EVENT,
+        DisagreementKind.DIFFERENT_EVENT,
+        DisagreementKind.DIFFERENT_EVENT,
+        DisagreementKind.MEASURE_MISSING_IN_SCORE,
+    ]

@@ -3,6 +3,7 @@ from typing import get_args
 import pytest
 
 from app.domain.jobs.job import PageFailureReason
+from app.domain.shared.validation import InvalidDomainValueError
 from app.domain.sheet.pages import FailedPage, MultiStaffPage
 from app.llm.calls.client import NO_TOKENS_USED
 from app.llm.calls.errors import (
@@ -16,6 +17,7 @@ from app.llm.calls.errors import (
 from app.services.reading.transcription.transcription_types import (
     PAGE_READING_ERRORS,
     PageReadingError,
+    SheetPage,
     SheetReadability,
     page_failure_reason_for_error,
     sheet_readability_of_pages,
@@ -84,3 +86,9 @@ def test_a_sheet_whose_read_pages_hold_no_measures_has_no_music() -> None:
 
 def test_the_caught_page_reading_errors_are_the_classes_of_the_type_alias() -> None:
     assert set(PAGE_READING_ERRORS) == set(get_args(PageReadingError.__value__))
+
+
+def test_a_sheet_page_is_counted_from_1_and_keeps_its_image_out_of_repr() -> None:
+    with pytest.raises(InvalidDomainValueError):
+        SheetPage(page_number=0, png_bytes=b"png", page_layout=None)
+    assert "secret" not in repr(SheetPage(page_number=1, png_bytes=b"secret", page_layout=None))
