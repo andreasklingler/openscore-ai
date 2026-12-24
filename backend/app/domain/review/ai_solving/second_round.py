@@ -103,14 +103,20 @@ def verdicts_of_both_rounds(answers: RoundAnswers) -> tuple[Verdict, ...]:
 def _events_answered(
     *, answer: Verdict, notes_after_first: dict[ElementId, NoteReading]
 ) -> frozenset[ElementId]:
-    """The note the answer is about, and the notes whose change by it was made."""
-    changed = {
-        event_id_of_element(edit.element_id)
-        for edit in answer.edits
-        if isinstance(edit, ReplaceEvent)
-        and edit.replacement == notes_after_first.get(edit.element_id)
-    }
-    return frozenset({event_id_of_element(answer.doubt.element_id), *changed})
+    """The notes a second answer may revise this one for.
+
+    Those whose change by it was made, and the note it is about, unless its change of that note
+    was not made: such a suggestion is still open and stays as it is.
+    """
+    made: set[ElementId] = set()
+    not_made: set[ElementId] = set()
+    for edit in answer.edits:
+        is_made = isinstance(edit, ReplaceEvent) and edit.replacement == notes_after_first.get(
+            edit.element_id
+        )
+        (made if is_made else not_made).add(event_id_of_element(edit.element_id))
+    doubted = event_id_of_element(answer.doubt.element_id)
+    return frozenset(made if doubted in not_made else {doubted, *made})
 
 
 def _revised(

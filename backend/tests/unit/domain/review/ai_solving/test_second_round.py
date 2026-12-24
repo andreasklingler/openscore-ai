@@ -134,3 +134,22 @@ def test_a_change_that_was_not_made_is_not_replaced_by_the_second_round() -> Non
     )
 
     assert verdicts_of_both_rounds(answers) == (about_the_bar, second)
+
+
+def test_an_open_suggestion_about_the_same_note_stays_as_it_is() -> None:
+    made = verdict(SOPRANO_NOTE, certainty=Certainty.SURE, edits=(change_to_d(),))
+    open_change = _reading_of(element_id=SOPRANO_NOTE, step=Step.A)
+    open_suggestion = verdict(SOPRANO_NOTE, certainty=Certainty.UNSURE, edits=(open_change,))
+    second = harmony_verdict(SOPRANO_NOTE, certainty=Certainty.SURE, edits=(change_to_e(),))
+    score = _c_major_chords()
+    after_first = second_round(score=score, resolutions=(_change(change_to_d()),)).score
+    answers = RoundAnswers(
+        score_as_read=score,
+        score_after_first=after_first,
+        first=(made, open_suggestion),
+        second=(second,),
+    )
+
+    revised, unchanged = verdicts_of_both_rounds(answers)
+
+    assert (revised.edits, unchanged) == ((change_to_e(),), open_suggestion)
