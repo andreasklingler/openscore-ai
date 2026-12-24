@@ -18,7 +18,7 @@ from app.llm.calls.errors import (
 )
 from app.llm.calls.sheet_budget import InMemorySheetBudget
 from app.llm.transcription.notes.settings import TranscriptionSettings
-from app.services.reading.sheet_transcription import (
+from app.services.reading.transcription.transcription_types import (
     PAGE_READING_ERRORS,
     IgnorePageProgress,
     PageReadingError,

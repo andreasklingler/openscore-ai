@@ -33,12 +33,12 @@ from app.domain.jobs.score_versions import (
     ScoreVersionConflictError,
     next_score_version,
 )
-from app.domain.part_sheets.review_layer import (
-    ConfirmedPartSheet,
+from app.domain.part_sheets.reviewing.issue_builder import ConfirmedPartSheet
+from app.domain.part_sheets.reviewing.review_layer import (
     PartSheetComparisonLayer,
     differences_to_judge,
 )
-from app.domain.parts.part_assignment import PartAssignment, StaffPosition, SurveyNotice
+from app.domain.parts.model.part_assignment import PartAssignment, StaffPosition, SurveyNotice
 from app.domain.review.ai_solving.applying import resolved_issues
 from app.domain.review.ai_solving.resolutions import Resolution
 from app.domain.review.corrections.automatic_corrections import apply_automatic_corrections
@@ -50,12 +50,13 @@ from app.domain.review.corrections.page_issues import (
     transcription_failed_issues,
 )
 from app.domain.review.corrections.pre_correction import unconfirmed_corrected_element_ids
-from app.domain.review.handling.apply_fix import StaleEditError, apply_suggested_fix
+from app.domain.review.handling.apply_fix import apply_suggested_fix
 from app.domain.review.handling.deciding import (
     open_issue_with_id,
     require_not_a_page_issue,
     suggested_fix_to_accept,
 )
+from app.domain.review.handling.score_replacement import StaleEditError
 from app.domain.review.model.decisions import DecisionKind, ReviewDecision
 from app.domain.review.model.issue_order import open_issues_in_review_order
 from app.domain.review.model.issues import ReviewIssue

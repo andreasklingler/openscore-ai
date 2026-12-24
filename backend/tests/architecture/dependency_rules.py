@@ -36,6 +36,15 @@ ALLOWED_DEPENDENCIES: dict[str, dict[str, frozenset[str]]] = {
         "shared": frozenset(),
         "sheet": frozenset({"jobs", "score", "shared"}),
     },
+    "app/domain/part_sheets": {
+        "comparing": frozenset(),
+        "reviewing": frozenset({"comparing"}),
+    },
+    "app/domain/parts": {
+        "assignment": frozenset({"mapping", "model"}),
+        "mapping": frozenset({"model"}),
+        "model": frozenset(),
+    },
     "app/domain/review": {
         "ai_solving": frozenset({"handling", "harmony", "model", "rule_checks"}),
         "corrections": frozenset({"ai_solving", "handling", "model", "rule_checks"}),
@@ -65,7 +74,8 @@ ALLOWED_DEPENDENCIES: dict[str, dict[str, frozenset[str]]] = {
         "runs": frozenset({"answers"}),
     },
     "app/exporters": {
-        "notation": frozenset({"sound"}),
+        "musicxml": frozenset({"notation", "sound"}),
+        "notation": frozenset(),
         "pdf": frozenset(),
         "sound": frozenset(),
     },
@@ -99,6 +109,11 @@ ALLOWED_DEPENDENCIES: dict[str, dict[str, frozenset[str]]] = {
         "review": frozenset({"common", "jobs"}),
         "survey": frozenset({"reading"}),
         "worker": frozenset({"common", "part_sheets", "reading", "review", "survey"}),
+    },
+    "app/services/reading": {
+        "arrangement": frozenset(),
+        "pages": frozenset(),
+        "transcription": frozenset({"arrangement", "pages"}),
     },
     "app/storage": {
         "engine": frozenset(),

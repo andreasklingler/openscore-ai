@@ -14,11 +14,11 @@ from app.domain.sheet.pages import FailedPage
 from app.llm.calls.client import LlmProvider, LlmRequest, LlmResponse
 from app.llm.calls.sheet_budget import InMemorySheetBudget
 from app.llm.transcription.notes.settings import TranscriptionSettings
-from app.services.reading.sheet_arrangement import ReadSheetPage
-from app.services.reading.sheet_transcription import (
+from app.services.reading.arrangement.sheet_arrangement import ReadSheetPage
+from app.services.reading.transcription.sheet_transcription import SheetTranscriptionService
+from app.services.reading.transcription.transcription_types import (
     SheetPage,
     SheetTranscriptionRequest,
-    SheetTranscriptionService,
 )
 from app.storage.engine.database import create_database_engine, create_session_factory
 from tests.support.overlapping_llm_client import OverlappingLlmClient

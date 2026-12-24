@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.api.jobs import JobResponse, job_response_from_job_with_pages
 from app.core.config import ModelPrice
 from app.domain.jobs.job import JobId
-from app.domain.parts.sheet_description import staff_numbers_joined_to_staff_above
+from app.domain.parts.assignment.sheet_description import staff_numbers_joined_to_staff_above
 from app.domain.score.basics.instrument import Instrument
 from app.domain.score.instruments.instrument_names import instrument_key_of_performer
 from app.domain.score.instruments.instrument_transposition import InstrumentKey

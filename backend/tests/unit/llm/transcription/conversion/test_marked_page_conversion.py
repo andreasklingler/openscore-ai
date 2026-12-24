@@ -6,7 +6,7 @@ import pytest
 
 from app.domain.assembly.voice_assembly import assemble_score_from_voiced_pages
 from app.domain.jobs.job import PageFailureReason
-from app.domain.parts.part_assignment import PartAssignment
+from app.domain.parts.model.part_assignment import PartAssignment
 from app.domain.score.basics.duration import TupletRatio
 from app.domain.score.basics.signatures import Clef
 from app.domain.score.marks.articulation import Articulation

@@ -22,10 +22,8 @@ from app.domain.score.basics.provenance import NoteReading
 from app.domain.score.model.events import Event, Note, Rest
 from app.domain.score.model.score import Score
 from app.storage.formats.stored_score import stored_score_from_json
-from app.storage.formats.stored_score_conversion import (
-    score_from_stored_score,
-    stored_score_from_score,
-)
+from app.storage.formats.stored_score_conversion import stored_score_from_score
+from app.storage.formats.stored_score_loading import score_from_stored_score
 from tests.support.sample_scores import score_with_a_short_middle_measure
 from tests.unit.domain.review.rule_checks.score_builders import context_of, full_measure, score_of
 

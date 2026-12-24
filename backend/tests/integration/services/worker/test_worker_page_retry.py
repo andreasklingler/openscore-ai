@@ -25,7 +25,7 @@ from app.domain.score.model.score import Score
 from app.domain.sheet.sheet_survey import LyricsLanguage
 from app.llm.calls.client import LlmClient, LlmResponse
 from app.llm.calls.errors import LlmRefusalError, TransientLlmError
-from app.services.reading.sheet_arrangement import SheetKnowledge
+from app.services.reading.arrangement.sheet_arrangement import SheetKnowledge
 from app.services.review.review_service import ReviewCheckSettings, ReviewService
 from app.services.worker.worker import JobWorker, WorkerDependencies
 from app.storage.engine.database import create_database_engine, create_session_factory
@@ -347,7 +347,7 @@ def test_a_crash_after_the_page_was_read_is_recovered_and_finished_for_free(
 
     with monkeypatch.context() as patch:
         patch.setattr(
-            "app.services.reading.sheet_arrangement.assemble_score_from_voiced_pages",
+            "app.services.reading.arrangement.sheet_arrangement.assemble_score_from_voiced_pages",
             crash_while_assembling,
         )
         with pytest.raises(SimulatedCrash):
@@ -434,7 +434,8 @@ def test_the_first_reading_and_a_retry_both_pre_correct(
         return pre_correct_bars(score)
 
     monkeypatch.setattr(
-        "app.services.reading.sheet_arrangement.pre_correct_bars", recording_pre_correction
+        "app.services.reading.arrangement.sheet_arrangement.pre_correct_bars",
+        recording_pre_correction,
     )
     job = harness.job_in_review_with_a_failed_second_page()
     assert len(corrected_scores) == 1

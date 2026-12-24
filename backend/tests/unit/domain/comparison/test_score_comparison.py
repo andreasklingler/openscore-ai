@@ -3,21 +3,23 @@ from fractions import Fraction
 
 import pytest
 
-from app.domain.comparison.flags import FlagCounts, FlagSource
-from app.domain.comparison.score_comparison import (
+from app.domain.comparison.compared_score import (
     ComparedEvent,
     ComparedEventKind,
     ComparedPart,
     ComparedScore,
     ComparedVoiceInMeasure,
     ComparedVoiceLine,
+    compared_score_from_score,
+)
+from app.domain.comparison.event_counts import (
     EventCounts,
     PartComparison,
     ScoreComparison,
-    compare_scores,
-    compared_score_from_score,
     sum_event_counts,
 )
+from app.domain.comparison.flags import FlagCounts, FlagSource
+from app.domain.comparison.score_comparison import compare_scores
 from app.domain.score.basics.duration import Duration, NoteValue
 from app.domain.score.basics.element_id import element_id_from_text
 from app.domain.score.basics.pitch import Pitch, Step

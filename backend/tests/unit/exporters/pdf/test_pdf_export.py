@@ -10,7 +10,7 @@ from PIL import ImageOps
 from app.domain.score.basics.element_id import element_id_from_text
 from app.domain.score.model.measure import Measure, Voice
 from app.domain.score.model.score import Part, Score
-from app.exporters.notation.music21_export import musicxml_for_engraving_from_score
+from app.exporters.musicxml.music21_export import musicxml_for_engraving_from_score
 from app.exporters.pdf.pdf_export import PdfEngravingError, pdf_from_musicxml
 from tests.unit.exporters.score_builders import C4, E4, measure_of, note_of
 

@@ -25,7 +25,7 @@ After the pages are prepared, the job is `surveying`
 
 ## Applied to the score
 
-When all pages are read, `domain/parts/sheet_description.py` applies the survey:
+When all pages are read, `domain/parts/assignment/sheet_description.py` applies the survey:
 
 - **Metadata:** title, composer and date from the survey win over those read
   with the pages. A page retry applies them again.

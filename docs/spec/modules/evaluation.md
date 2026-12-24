@@ -77,7 +77,7 @@ flowchart TD
   reads: it returns each page as read (or a `FailedPage`) and the tokens used.
   The worker and the runner then share the sheet-level check
   (`all_pages_failed`, `no_music_found` or readable) and
-  `score_from_read_pages` (`app/services/reading/sheet_arrangement.py`).
+  `score_from_read_pages` (`app/services/reading/arrangement/sheet_arrangement.py`).
   - Request: `job_id`, `pages` (each a `SheetPage(page_number, png_bytes,
     page_layout)`, at least one, page numbers unique), `settings`
     (`TranscriptionSettings`), `budget` (`SheetBudget`), `parallel_pages`
@@ -92,7 +92,7 @@ flowchart TD
   - Result: `SheetTranscriptionResult(pages, tokens_used, page_costs)`. The
     caller converts the pages, checks `sheet_readability_of_pages` and builds
     the score of a readable sheet with `score_from_read_pages`.
-  - Code: `app/services/reading/sheet_transcription.py`.
+  - Code: `app/services/reading/transcription/sheet_transcription.py`.
 
   The worker wraps it with job state; the runner calls it directly. The runner
   creates a fresh `JobId` per sheet run only to tag log lines; no job rows are
@@ -104,7 +104,7 @@ flowchart TD
 - Rule checks run with the same `RuleCheckSettings` as the app, from config,
   and with the stored page layouts. The note head check runs on the page images
   as in the review, unless the app has it switched off
-  (`services/reading/page_note_head_check.py`). Their issues feed the
+  (`services/reading/transcription/page_note_head_check.py`). Their issues feed the
   [flag score](#flag-score).
 - Pages are prepared with the worker's `page_images_from_pdf`, `find_page_layout`
   and settings, so page image hashes and layout hints, and with them stored AI
@@ -129,7 +129,7 @@ confidence or element ids, and the `Score` must not get fake ones.
 Measures are kept on the voice lines so the [part mapping](#part-mapping) can
 look at the events of one system.
 
-- `compared_score_from_score(score)` in `domain/comparison/score_comparison.py`: every
+- `compared_score_from_score(score)` in `domain/comparison/compared_score.py`: every
   part with its name, in score order; uses the timed events, so a
   full-measure rest gets the measure's real length.
 - `compared_score_from_answer_key(musicxml_bytes)` in `evaluation/answers/answer_key.py`:
@@ -350,14 +350,18 @@ goes on.
 
 | Part | Where |
 |---|---|
-| Comparison types, `compared_score_from_score`, `compare_scores` | `domain/comparison/score_comparison.py` (pure) |
+| Compared score types and `compared_score_from_score` | `domain/comparison/compared_score.py` (pure) |
+| Event counts and comparison results | `domain/comparison/event_counts.py` (pure) |
+| `compare_scores` | `domain/comparison/score_comparison.py` (pure) |
 | One part per singer on shared staves | `domain/comparison/singer_lines.py` (pure) |
 | Edit distance and alignment of any two sequences (`align_sequences`, `edit_distance_of_sequences`) | `domain/comparison/sequence_alignment.py` (pure) |
 | Systems of the transcription, part mapping check | `domain/comparison/part_mapping_comparison.py` (pure) |
 | Answer key reader | `evaluation/answers/answer_key.py`, the one other module allowed to import music21 (same file-level suppression; WP18 updates the notes in `backend/pyproject.toml` and `app/exporters/__init__.py`) |
 | Evaluation set on disk (sheet folders, file names) | `evaluation/answers/evaluation_set.py` |
 | One sheet: read, compare, count issues; `ComparedSheet`, `FailedSheet`, `SkippedSheet` | `evaluation/runs/sheet_evaluation.py` |
-| Report models (Pydantic, the JSON file), totals, file name, table | `evaluation/reports/evaluation_report.py` |
+| Report models (Pydantic, the JSON file) | `evaluation/reports/report_models.py` |
+| Totals and file name | `evaluation/reports/evaluation_report.py` |
+| Printed table | `evaluation/reports/report_table.py` |
 | Reading time, tokens and cost per page | `evaluation/runs/reading_cost.py` |
 | Runner, command line and its setup overrides | `evaluation/command/run_evaluation.py` |
 | Databases of further reads, and the summary over reads | `evaluation/reports/repeated_reads.py` |

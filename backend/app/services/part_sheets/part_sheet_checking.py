@@ -19,7 +19,10 @@ from app.domain.review.ai_solving.resolutions import Resolution
 from app.domain.review.model.issue_id import parts_of_issue_id
 from app.domain.review.model.recorded_decisions import decided_issue_ids
 from app.llm.calls.client import LlmClient
-from app.services.reading.job_transcription_progress import ModelTokenLimit, OwnLimitTokenBudget
+from app.services.reading.arrangement.job_transcription_progress import (
+    ModelTokenLimit,
+    OwnLimitTokenBudget,
+)
 from app.services.review.ai_solving import (
     AiSolver,
     SheetPictures,

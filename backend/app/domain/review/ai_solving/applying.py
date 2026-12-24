@@ -4,7 +4,8 @@ from dataclasses import dataclass, replace
 
 from app.domain.review.ai_solving.bar_lengths import BarLengths
 from app.domain.review.ai_solving.resolutions import Certainty, Resolution
-from app.domain.review.handling.apply_fix import StaleEditError, apply_suggested_fix
+from app.domain.review.handling.apply_fix import apply_suggested_fix
+from app.domain.review.handling.score_replacement import StaleEditError
 from app.domain.review.model.corrected_score import AutomaticCorrections
 from app.domain.review.model.edits import KeepAsRead, ScoreEdit
 from app.domain.review.model.issue_id import IssueId, issue_id_for_element
@@ -29,6 +30,24 @@ class UserChanges:
     edited_element_ids: frozenset[ElementId] = frozenset()
 
 
+def _events_claimed_by_user(
+    *, resolutions: tuple[Resolution, ...], user_changes: UserChanges
+) -> set[ElementId]:
+    """Return the notes the user edited or took a change of back.
+
+    They are claimed before anything is applied: a later judgement, which comes first, must
+    not change a note the user took back.
+    """
+    claimed_events = {event_id_of_element(element) for element in user_changes.edited_element_ids}
+    claimed_events |= {
+        event_id_of_element(edit.element_id)
+        for resolution in resolutions
+        if _correction_issue_id(resolution) in user_changes.undone_issue_ids
+        for edit in resolution.edits
+    }
+    return claimed_events
+
+
 def apply_ai_resolutions(
     *, score: Score, resolutions: tuple[Resolution, ...], user_changes: UserChanges
 ) -> AutomaticCorrections:
@@ -45,15 +64,7 @@ def apply_ai_resolutions(
     issues: list[ReviewIssue] = []
     handled_issue_ids: set[IssueId] = set()
     applied_edits: set[ScoreEdit] = set()
-    claimed_events = {event_id_of_element(element) for element in user_changes.edited_element_ids}
-    # Claimed before anything is applied: a later judgement, which comes first, must not
-    # change a note the user took back.
-    claimed_events |= {
-        event_id_of_element(edit.element_id)
-        for resolution in resolutions
-        if _correction_issue_id(resolution) in user_changes.undone_issue_ids
-        for edit in resolution.edits
-    }
+    claimed_events = _events_claimed_by_user(resolutions=resolutions, user_changes=user_changes)
     for resolution in resolutions:
         if resolution.is_left_to_user or not resolution.edits:
             continue

@@ -8,7 +8,7 @@ bar lines of each staff. The prompt then says how many systems and staves to fil
 shows. Plain image analysis, no AI and no cost ([A2](../roadmap/assumptions.md)).
 
 The worker finds the layout while it prepares a page (`find_page_layout` in
-`services/reading/page_layout_finding.py`) and stores it with the page
+`services/reading/pages/page_layout_finding.py`) and stores it with the page
 ([below](#stored-layout)); the evaluation runner finds it for the pages it
 prepares. If the analysis of a page fails, the page has no layout and is read
 without a hint. After the reading, staves are
@@ -188,7 +188,7 @@ shape; photos come in [v6](../roadmap/v6-photos-and-ai-review.md).
 
 ## Part assignment
 
-A `PartAssignment` (`domain/parts/part_assignment.py`, pure) says which part each
+A `PartAssignment` (`domain/parts/model/part_assignment.py`, pure) says which part each
 staff of the sheet belongs to: the parts (id and name), one `StaffAssignment`
 per staff (its `position` and the `voices`, each naming a part), the skipped
 and guessed staves, and why the sheet survey does not name the parts, if it
@@ -197,7 +197,7 @@ does not. How it is decided is described below.
 ### Mapping per system (v3)
 
 Used since the [v3](../roadmap/v3-shared-staves.md) switch (package 72).
-`staff_mapping_from_readings` (`domain/parts/staff_mapping.py`, pure) maps each
+`staff_mapping_from_readings` (`domain/parts/mapping/staff_mapping.py`, pure) maps each
 system's staves to the **lines** of the score, one line per staff the sheet
 has, in score order. It takes one `StaffReading` per staff of the sheet.
 
@@ -206,7 +206,7 @@ has, in score order. It takes one `StaffReading` per staff of the sheet.
   out is skipped. A staff goes where, in this order of weight, the printed
   label names the same singers, the clef matches the line's last printed
   clef, the brace matches, and the previous system also showed the line.
-- Labels are compared by the singers they name (`domain/parts/part_labels.py`):
+- Labels are compared by the singers they name (`domain/parts/model/part_labels.py`):
   `S.` and `Sopran` are the same, `S. A.`, `S/A` and `SA` name two. A number
   that is not printed fits any (`S.` fits `Sopran 1`). Staves
   whose labels name different singers never share a line. Other text can
@@ -221,7 +221,7 @@ has, in score order. It takes one `StaffReading` per staff of the sheet.
 
 ### Parts from the lines (v3)
 
-`part_assignment_from_mapping` (`domain/parts/voice_assignment.py`, pure) turns the
+`part_assignment_from_mapping` (`domain/parts/assignment/voice_assignment.py`, pure) turns the
 lines into a `PartAssignment`. It is stored with the job.
 
 - **Keyboard groups** first: the groups the user or the survey chose (staves the
@@ -245,7 +245,7 @@ lines into a `PartAssignment`. It is stored with the job.
   the part's staff and the voice number in the part.
 
 **After a page retry** (`extended_part_assignment`,
-`domain/parts/part_assignment_extension.py`) every staff read before keeps its parts, as
+`domain/parts/assignment/part_assignment_extension.py`) every staff read before keeps its parts, as
 stored at the first reading, so ids stay. A staff of the retried page takes the
 parts of an earlier staff on the same line, unless its system already uses them;
 otherwise it gets new parts,

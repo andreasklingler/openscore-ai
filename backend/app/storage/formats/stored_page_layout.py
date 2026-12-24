@@ -17,11 +17,9 @@ from app.domain.sheet.layout import (
     StaffLayout,
     SystemLayout,
 )
-from app.storage.formats.stored_score import StoredBoundingBox, StoredModel
-from app.storage.formats.stored_score_conversion import (
-    bounding_box_from_stored_bounding_box,
-    stored_bounding_box_from_bounding_box,
-)
+from app.storage.formats.stored_elements import StoredBoundingBox, StoredModel
+from app.storage.formats.stored_score_conversion import stored_bounding_box_from_bounding_box
+from app.storage.formats.stored_score_loading import bounding_box_from_stored_bounding_box
 
 CURRENT_PAGE_LAYOUT_FORMAT_VERSION: Final = 2
 """The format that `stored_page_layout_from_page_layout` writes.

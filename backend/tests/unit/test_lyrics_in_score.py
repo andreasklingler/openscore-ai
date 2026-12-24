@@ -9,11 +9,9 @@ from app.domain.score.marks.lyrics import Lyric, Syllabic
 from app.domain.score.model.events import Chord, Note
 from app.domain.score.model.score import Score
 from app.domain.shared.validation import InvalidDomainValueError
-from app.exporters.notation.music21_export import musicxml_from_score
-from app.storage.formats.stored_score_conversion import (
-    score_from_stored_score,
-    stored_score_from_score,
-)
+from app.exporters.musicxml.music21_export import musicxml_from_score
+from app.storage.formats.stored_score_conversion import stored_score_from_score
+from app.storage.formats.stored_score_loading import score_from_stored_score
 from tests.support.sample_scores import score_with_every_field, two_note_chord
 
 SUNG_SYLLABLE = Lyric(text="ew", syllabic=Syllabic.BEGIN)

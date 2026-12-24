@@ -25,26 +25,30 @@ from app.domain.review.model.edits import (
 )
 from app.domain.score.basics.element_id import element_id_from_text
 from app.domain.score.basics.signatures import Clef
+from app.storage.formats.stored_elements import (
+    StoredDuration,
+    StoredEventReading,
+    StoredLyric,
+    StoredModel,
+)
 from app.storage.formats.stored_score import (
     CURRENT_SCORE_FORMAT_VERSION,
     READABLE_SCORE_FORMAT_VERSIONS,
     ReadableScoreFormatVersion,
-    StoredDuration,
-    StoredEventReading,
     StoredKeySignature,
-    StoredLyric,
-    StoredModel,
     UnsupportedScoreFormatError,
 )
 from app.storage.formats.stored_score_conversion import (
-    duration_from_stored_duration,
-    event_reading_from_stored_event_reading,
-    key_signature_from_stored_key_signature,
-    lyrics_from_stored_lyrics,
     stored_duration_from_duration,
     stored_event_reading_from_event_reading,
     stored_key_signature_from_key_signature,
     stored_lyrics_from_lyrics,
+)
+from app.storage.formats.stored_score_loading import (
+    duration_from_stored_duration,
+    event_reading_from_stored_event_reading,
+    key_signature_from_stored_key_signature,
+    lyrics_from_stored_lyrics,
 )
 
 
@@ -207,6 +211,20 @@ def edits_from_stored_accepted_edits(
     )
 
 
+def _stored_signature_edit(
+    edit: SetPrintedKeySignature | SetPrintedClef,
+) -> StoredSetPrintedKeySignature | StoredSetPrintedClef:
+    """Convert an edit of a printed signature to its stored model."""
+    if isinstance(edit, SetPrintedClef):
+        return StoredSetPrintedClef(
+            element_id=edit.element_id, staff_number=edit.staff_number, clef=edit.clef
+        )
+    stored_key_signature = stored_key_signature_from_key_signature(edit.key_signature)
+    return StoredSetPrintedKeySignature(
+        element_id=edit.element_id, key_signature=stored_key_signature
+    )
+
+
 def stored_score_edit_from_score_edit(
     edit: ScoreEdit,
 ) -> StoredScoreEditMember:
@@ -222,15 +240,8 @@ def stored_score_edit_from_score_edit(
             return StoredKeepAsRead(element_id=edit.element_id)
         case RemoveTie():
             return StoredRemoveTie(element_id=edit.element_id)
-        case SetPrintedKeySignature():
-            stored_key_signature = stored_key_signature_from_key_signature(edit.key_signature)
-            return StoredSetPrintedKeySignature(
-                element_id=edit.element_id, key_signature=stored_key_signature
-            )
-        case SetPrintedClef():
-            return StoredSetPrintedClef(
-                element_id=edit.element_id, staff_number=edit.staff_number, clef=edit.clef
-            )
+        case SetPrintedKeySignature() | SetPrintedClef():
+            return _stored_signature_edit(edit)
         case AppendRest():
             return StoredAppendRest(
                 element_id=edit.element_id,

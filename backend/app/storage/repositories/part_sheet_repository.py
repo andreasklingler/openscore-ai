@@ -28,10 +28,8 @@ from app.domain.shared.validation import InvalidDomainValueError
 from app.storage.engine.job_deletion import JobFiles
 from app.storage.engine.tables import JobRow, PartSheetPageRow, PartSheetRow
 from app.storage.formats.stored_score import stored_score_from_json
-from app.storage.formats.stored_score_conversion import (
-    score_from_stored_score,
-    stored_score_from_score,
-)
+from app.storage.formats.stored_score_conversion import stored_score_from_score
+from app.storage.formats.stored_score_loading import score_from_stored_score
 from app.storage.repositories.job_repository import Clock, utc_now
 
 JOB_STATES_WITH_A_SCORE = (JobState.READY_FOR_REVIEW, JobState.RETRYING_PAGE, JobState.REVIEWED)

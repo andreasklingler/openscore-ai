@@ -32,10 +32,8 @@ from app.domain.score.model.score import Part, Score, part_with_measures
 from app.domain.score.views.effective_signatures import effective_signatures
 from app.domain.shared.validation import InvalidDomainValueError
 from app.storage.formats.stored_score import CURRENT_SCORE_FORMAT_VERSION, stored_score_from_json
-from app.storage.formats.stored_score_conversion import (
-    score_from_stored_score,
-    stored_score_from_score,
-)
+from app.storage.formats.stored_score_conversion import stored_score_from_score
+from app.storage.formats.stored_score_loading import score_from_stored_score
 from tests.support.sample_scores import score_with_a_short_middle_measure
 
 FIRST_NOTE_ID = element_id_from_text("P1-pg1-m1-v1-e1")

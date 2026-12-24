@@ -182,8 +182,8 @@ flowchart LR
   fewer calls, not more.
 - A page that can't be read fails alone. An unexpected error cancels the pages
   still being read and fails the job; answers already received are stored.
-- Code: `services/reading/parallel_page_reading.py`, called by
-  `services/reading/sheet_transcription.py`.
+- Code: `services/reading/pages/parallel_page_reading.py`, called by
+  `services/reading/transcription/sheet_transcription.py`.
 
 ## Output schema
 
@@ -343,7 +343,7 @@ classDiagram
   lowest up (`P1-pg3-m2-v1-e1-n1`). A measure without voices gets an empty
   voice 1. Measure columns and padding are in `measure_column_layout.py`.
 - `staff_readings_from_output` (`voiced_staff_readings.py`) gives one
-  `StaffReading` (`domain/parts/staff_readings.py`) per staff of a page: position,
+  `StaffReading` (`domain/parts/model/staff_readings.py`) per staff of a page: position,
   printed part label, first clef printed on the staff, `measure_count` (rests and
   empty measures count, a multi-measure rest in full),
   `two_voice_measure_count` (measures in which both voices hold events) and
@@ -630,7 +630,7 @@ flowchart TD
     measures (WP48). Until then, the low-confidence check flags them;
   - sets `Provenance.system_number` on every measure and event.
 - The worker, the page retry and the evaluation runner build the score with
-  `score_from_read_pages` (`services/reading/sheet_arrangement.py`), see
+  `score_from_read_pages` (`services/reading/arrangement/sheet_arrangement.py`), see
   [assembly of voices into parts](#assembly-of-voices-into-parts-v3).
 - The service turns every `FailedPage` into a page-level `ReviewIssue` that
   points at the page number. Retrying the page re-runs assembly and replays
@@ -683,7 +683,7 @@ caller bug.
 the pages of the conversion above and the sheet's
 [part assignment](layout.md#parts-from-the-lines-v3). Pages are converted once
 all of them are read, because a staff's clef and label can come from another
-page (`services/reading/sheet_arrangement.py`). The worker, the page
+page (`services/reading/arrangement/sheet_arrangement.py`). The worker, the page
 retry and the evaluation runner reach it through `score_from_read_pages`.
 
 - This is the only place that gives ids their part. A voice's event ids name

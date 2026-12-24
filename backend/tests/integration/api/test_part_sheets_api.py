@@ -10,7 +10,7 @@ from httpx2 import Response
 from app.api.review import ReviewStateResponse
 from app.core.config import AppSettings
 from app.domain.jobs.job import JobId, JobState
-from app.domain.part_sheets.review_layer import NOTE_CHECK_NAME
+from app.domain.part_sheets.reviewing.issue_builder import NOTE_CHECK_NAME
 from app.domain.score.basics.pitch import Step
 from app.domain.score.model.events import Note
 from app.main import create_app

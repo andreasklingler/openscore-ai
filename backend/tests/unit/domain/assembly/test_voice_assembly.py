@@ -5,13 +5,13 @@ import pytest
 from app.domain.assembly.part_assembly import NoMeasuresToAssembleError
 from app.domain.assembly.voice_assembly import assemble_score_from_voiced_pages
 from app.domain.jobs.job import PageFailureReason
-from app.domain.parts.part_assignment import (
+from app.domain.parts.model.part_assignment import (
     AssignedVoice,
     PartAssignment,
     StaffAssignment,
     StaffPosition,
 )
-from app.domain.parts.part_identity import PartIdentity
+from app.domain.parts.model.part_identity import PartIdentity
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.basics.provenance import BoundingBox, ProvenanceOrigin
 from app.domain.score.basics.signatures import Clef, KeySignature, StaffClef, TimeSignature

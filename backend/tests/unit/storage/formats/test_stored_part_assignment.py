@@ -1,10 +1,10 @@
-from app.domain.parts.part_assignment import (
+from app.domain.parts.model.part_assignment import (
     AssignedVoice,
     PartAssignment,
     StaffAssignment,
     StaffPosition,
 )
-from app.domain.parts.part_identity import PartIdentity
+from app.domain.parts.model.part_identity import PartIdentity
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.basics.instrument import Instrument
 from app.domain.score.instruments.voice_type import VoiceLineType, VoiceType

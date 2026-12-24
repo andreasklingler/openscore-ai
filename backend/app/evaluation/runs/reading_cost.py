@@ -11,7 +11,7 @@ from collections.abc import Sequence
 from pydantic import BaseModel, ConfigDict
 
 from app.core.config import ModelPrice
-from app.services.reading.sheet_transcription import PageReadingCost
+from app.services.reading.transcription.transcription_types import PageReadingCost
 
 
 class ReadingCostSummary(BaseModel):

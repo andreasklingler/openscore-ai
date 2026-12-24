@@ -13,7 +13,7 @@ from app.domain.sheet.pages import PageMetadata
 from app.domain.sheet.reading_choice import PerformerChoice, ReadingChoice, ReadingStaffChoice
 from app.domain.sheet.sheet_survey import LyricsLanguage
 from app.domain.sheet.staff_layout_choice import StaffSharing
-from app.storage.formats.stored_score import StoredModel
+from app.storage.formats.stored_elements import StoredModel
 
 CURRENT_READING_CHOICE_FORMAT_VERSION: Final = 1
 

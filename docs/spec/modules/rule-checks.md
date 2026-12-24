@@ -177,7 +177,7 @@ Added in v2 (WP40), in `domain/score/instruments/voice_type.py`:
 
 ## Duration fixes
 
-Added with WP80, in `rule_checks/duration_fixes.py`. No AI call is made. The
+Added with WP80, in `rule_checks/rhythm/duration_fixes.py`. No AI call is made. The
 candidates for a voice that does not fill its measure:
 
 - an alternative reading of one note or rest;

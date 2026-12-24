@@ -32,18 +32,20 @@ from app.core.config import HIGHEST_TEMPERATURE, AppSettings, ReasoningEffortNam
 from app.core.logging_setup import configure_logging
 from app.evaluation.answers.evaluation_set import RESULTS_FOLDER_NAME, find_evaluation_sheets
 from app.evaluation.reports.evaluation_report import (
-    EvaluationReport,
-    EvaluationRunInfo,
-    EvaluationTotals,
     evaluation_report_from_outcomes,
     report_file_name,
-    report_table_text,
 )
 from app.evaluation.reports.repeated_reads import (
     FIRST_READ_NUMBER,
     read_database_url,
     reads_summary_text,
 )
+from app.evaluation.reports.report_models import (
+    EvaluationReport,
+    EvaluationRunInfo,
+    EvaluationTotals,
+)
+from app.evaluation.reports.report_table import report_table_text
 from app.evaluation.runs.sheet_evaluation import SheetEvaluator, SheetOutcome, SkippedSheet
 from app.evaluation.runs.survey_evaluation import SurveyEvaluator
 from app.llm.calls.client import LlmClient, PromptVersion, ReasoningEffort
@@ -56,7 +58,7 @@ from app.llm.transcription.notes.voiced_request import (
     transcription_schema_version,
     voiced_prompt_version,
 )
-from app.services.reading.sheet_transcription import SheetTranscriptionService
+from app.services.reading.transcription.sheet_transcription import SheetTranscriptionService
 from app.services.survey.sheet_survey import SheetSurveyService
 from app.storage.engine.database import (
     create_database_engine,
@@ -145,6 +147,26 @@ class EvaluationRunResult:
     report_path: Path
 
 
+def _run_info(*, dependencies: EvaluationDependencies, started_at: datetime) -> EvaluationRunInfo:
+    """Describe the setup of a run, as the report names it."""
+    settings = dependencies.settings
+    return EvaluationRunInfo(
+        started_at=started_at,
+        provider=dependencies.llm_client.provider,
+        model=settings.transcription_model,
+        prompt_version=_prompt_version_of_run(settings),
+        schema_version=_schema_version_of_run(settings),
+        reasoning_effort=reasoning_effort_from_setting(
+            setting=settings.transcription_reasoning_effort
+        ),
+        temperature=settings.transcription_temperature,
+        model_price=settings.llm_model_prices.get(settings.transcription_model),
+        read_number=dependencies.read_number,
+        survey_model=settings.survey_model,
+        survey_reasoning_effort=settings.survey_reasoning_effort,
+    )
+
+
 async def run_evaluation(
     *, dependencies: EvaluationDependencies, evaluation_directory: Path, started_at: datetime
 ) -> EvaluationRunResult:
@@ -178,21 +200,7 @@ async def run_evaluation(
             logger.error("Sheet %s skipped: %s", outcome.sheet_name, outcome.problem)
         outcomes.append(outcome)
     settings = dependencies.settings
-    run_info = EvaluationRunInfo(
-        started_at=started_at,
-        provider=dependencies.llm_client.provider,
-        model=settings.transcription_model,
-        prompt_version=_prompt_version_of_run(settings),
-        schema_version=_schema_version_of_run(settings),
-        reasoning_effort=reasoning_effort_from_setting(
-            setting=settings.transcription_reasoning_effort
-        ),
-        temperature=settings.transcription_temperature,
-        model_price=settings.llm_model_prices.get(settings.transcription_model),
-        read_number=dependencies.read_number,
-        survey_model=settings.survey_model,
-        survey_reasoning_effort=settings.survey_reasoning_effort,
-    )
+    run_info = _run_info(dependencies=dependencies, started_at=started_at)
     report = evaluation_report_from_outcomes(
         run=run_info,
         outcomes=outcomes,

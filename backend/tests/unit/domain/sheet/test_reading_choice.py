@@ -4,13 +4,13 @@ from dataclasses import replace
 
 import pytest
 
-from app.domain.parts.part_assignment import PartAssignment, SurveyNotice
-from app.domain.parts.reading_choice_application import choice_for_reading
-from app.domain.parts.sheet_description import (
+from app.domain.parts.assignment.reading_choice_application import choice_for_reading
+from app.domain.parts.assignment.sheet_description import (
     description_from_reading_choice,
     part_assignment_with_description,
     score_with_description_metadata,
 )
+from app.domain.parts.model.part_assignment import PartAssignment, SurveyNotice
 from app.domain.score.basics.instrument import Instrument
 from app.domain.score.instruments.voice_type import VoiceLineType, VoiceType
 from app.domain.score.model.score import Score

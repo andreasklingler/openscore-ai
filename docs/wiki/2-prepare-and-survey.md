@@ -22,7 +22,7 @@ flowchart TD
 
 ## Layout (no AI)
 
-[`find_page_layout`](../../backend/app/services/reading/page_layout_finding.py) runs the image analysis:
+[`find_page_layout`](../../backend/app/services/reading/pages/page_layout_finding.py) runs the image analysis:
 
 | Step | Code |
 |---|---|
@@ -66,6 +66,6 @@ If the upload asked to check the parts and the survey found staves, the job wait
   a [`ReadingChoice`](../../backend/app/domain/sheet/reading_choice.py). The worker then picks the job up.
 
 The survey and the choice together are
-[`SheetKnowledge`](../../backend/app/services/reading/sheet_arrangement.py). They are used *after*
+[`SheetKnowledge`](../../backend/app/services/reading/arrangement/sheet_arrangement.py). They are used *after*
 reading, to split, skip and name parts and to set the metadata ([page 4](4-assembly.md)). The
 reading call itself does not see them.

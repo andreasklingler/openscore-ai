@@ -22,10 +22,8 @@ from app.domain.jobs.score_versions import (
 from app.domain.score.model.score import Score
 from app.storage.engine.tables import JobRow, ScoreVersionRow
 from app.storage.formats.stored_score import CURRENT_SCORE_FORMAT_VERSION, stored_score_from_json
-from app.storage.formats.stored_score_conversion import (
-    score_from_stored_score,
-    stored_score_from_score,
-)
+from app.storage.formats.stored_score_conversion import stored_score_from_score
+from app.storage.formats.stored_score_loading import score_from_stored_score
 from app.storage.repositories.job_repository import Clock, utc_now
 
 

@@ -21,7 +21,7 @@ Solo project for now; rules are still written down explicitly so AI agents follo
 - **Few function arguments.** At most 3 parameters (excluding `self`/`cls`; enforced by ruff `PLR0913`). When more are needed, group related values into a dataclass (parameter object).
 - **Call functions with keyword arguments.** Pass arguments by name, e.g. `build_measures(symbols=symbols, time_signature=time_signature)`. Positional calls are fine only for simple, obvious functions with a single argument (e.g. `len(items)`, `Path(raw_path)`). This applies to our own code, dataclass and Pydantic constructors, and to third-party calls with several arguments where the library allows names. Our own definitions mark parameters keyword-only (`*`, or `kw_only=True` on dataclasses) so the type checker enforces it; other call sites are checked by the review agent.
 - **Same name inside and outside.** Ideally a variable at the call site has the same name as the parameter it is passed to (`f(variable=variable)`). Deviate only when a different name makes the calling code clearly more readable.
-- Small units: functions do one thing; aim for < 40 lines per function, < 400 lines per module.
+- Small units: functions do one thing. At most 40 lines per function and 400 lines per module (section 2).
 - No dead code, no commented-out code, no speculative abstractions (YAGNI). Abstract on the third repetition, not the first.
 - Pure logic is separated from I/O (HTTP, files, LLM calls) so it can be tested without mocks.
 - Explicit over implicit: typed signatures, no magic numbers (use named constants).
@@ -83,6 +83,7 @@ Structure rules of `backend/app`, checked by `backend/tests/architecture/` (rule
 4. **At most 10 modules per folder** (without `__init__.py`, which holds only its docstring). A folder that grows past it is split by topic.
 5. **Every folder says what belongs in it**, in the first line of its `__init__.py` docstring; the [module index](wiki/modules.md) shows it.
 6. **Tests sit where the code sits:** a test file's folder matches a folder of `app/`.
+7. **At most 400 lines per module and 40 lines per function** (signature and docstring not counted). Code the [workspace-per-piece redesign](https://claude.ai/artifact/RfuAngVhqoQfoPY7Jb4inp) rewrites is listed in [`size_exceptions.py`](../backend/tests/architecture/size_exceptions.py); that list only gets shorter.
 
 Architecture decisions that are hard to reverse get a short ADR in `docs/adr/`.
 

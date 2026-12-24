@@ -1,4 +1,4 @@
-from app.domain.parts.part_assignment import StaffPosition
+from app.domain.parts.model.part_assignment import StaffPosition
 from app.domain.review.corrections.page_issues import (
     guessed_part_issues,
     transcription_failed_issue,

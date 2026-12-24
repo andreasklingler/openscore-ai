@@ -2,7 +2,7 @@ import pytest
 
 from app.core.config import ModelPrice
 from app.evaluation.runs.reading_cost import reading_cost_summary
-from app.services.reading.sheet_transcription import PageReadingCost
+from app.services.reading.transcription.transcription_types import PageReadingCost
 
 PRICE = ModelPrice(input_usd_per_million_tokens=2, output_usd_per_million_tokens=10)
 

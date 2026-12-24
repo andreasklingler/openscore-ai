@@ -2,7 +2,7 @@ from fractions import Fraction
 
 import pytest
 
-from app.domain.comparison.score_comparison import (
+from app.domain.comparison.compared_score import (
     ComparedEvent,
     ComparedEventKind,
     ComparedPart,

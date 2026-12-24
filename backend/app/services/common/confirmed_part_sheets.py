@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.domain.jobs.job import JobId
 from app.domain.jobs.part_sheet import PartSheetKey
-from app.domain.part_sheets.review_layer import ConfirmedPartSheet
+from app.domain.part_sheets.reviewing.issue_builder import ConfirmedPartSheet
 from app.storage.repositories.part_sheet_repository import PartSheetRepository
 
 
