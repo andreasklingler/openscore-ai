@@ -80,7 +80,7 @@ openscore-ai/
 
 Structure rules of `backend/app`, checked by `backend/tests/architecture/` (rule 5's docstrings by ruff):
 
-1. **Declared dependencies, at every level.** [`dependency_rules.py`](../backend/tests/architecture/dependency_rules.py) lists, for every folder with subfolders, which siblings each child imports from. The check fails on any difference; tests follow the same list and may also use `testing`. A new dependency is a design decision: add it there and say why in the pull request.
+1. **Declared dependencies, at every level.** [`dependency_rules.py`](../backend/tests/architecture/dependency_rules.py) lists, for every folder with subfolders, which siblings each child imports from. The check fails on any difference. A new dependency is a design decision: add it there and say why in the pull request.
 2. **No circles** between the children listed there.
 3. **Modules or subfolders, never both.** A folder holds code files or subfolders. The only exception is `app/` itself with its entry points. `migrations/` follows Alembic and is not checked.
 4. **At most 10 modules per folder** (without `__init__.py`, which holds only its docstring). A folder that grows past it is split by topic.
@@ -90,7 +90,7 @@ Structure rules of `backend/app`, checked by `backend/tests/architecture/` (rule
 
 Structure rules of `frontend/src`, checked by `src/testing/architecture.node.test.ts`:
 
-1. **Declared dependencies.** [`structureRules.ts`](../frontend/src/testing/structureRules.ts) lists what each area (each feature, `app`, `components`, `lib`, `api`) imports from. The check fails on any difference. `components`, `lib` and `api` know nothing about features.
+1. **Declared dependencies.** [`structureRules.ts`](../frontend/src/testing/structureRules.ts) lists what each area (each feature, `app`, `components`, `lib`, `api`) imports from. The check fails on any difference; tests follow the same list and may also use `testing`. `components`, `lib` and `api` know nothing about features.
 2. **No circles** between areas.
 3. **Files or folders, never both;** only `main.tsx` and `testSetup.ts` lie directly in `src`.
 4. **At most 10 files per folder and 200 lines per file** (tests and styles not counted). The exceptions, code the workspace redesign replaces, are listed in `structureRules.ts`; that list only gets shorter.
