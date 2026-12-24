@@ -13,15 +13,23 @@ const MOST_LINES_PER_FILE = 200
 const SOURCE_DIRECTORY = fileURLToPath(new URL('..', import.meta.url))
 // Written by the API type generator.
 const GENERATED_FILES = ['api/generatedSchema.ts']
+const SCRIPT_FILE = /\.[cm]?[jt]sx?$/
+const TEST_FILE = /\.test\.[cm]?[jt]sx?$/
+// Reads `import` and `export ... from` paths. Other ways to reach a file (`import.meta.glob`,
+// `new URL(...)`, CSS `@import`) are not seen; leave those to review.
 const IMPORT_PATTERN = /(?:from\s+|import\s+|import\(\s*)['"](\.[^'"]*)['"]/g
 
-/** Every TypeScript file of `src` that is not a test, relative to `src`. */
-function findSourceFiles(): string[] {
-  return readdirSync(SOURCE_DIRECTORY, { recursive: true, encoding: 'utf8' })
-    .map((path) => path.replaceAll('\\', '/'))
-    .filter((path) => /\.tsx?$/.test(path) && !/\.test\.tsx?$/.test(path))
-    .filter((path) => path !== 'testSetup.ts')
+/** Every file of `src`, relative to `src`. */
+function findFiles(): string[] {
+  return readdirSync(SOURCE_DIRECTORY, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => posix.join(entry.parentPath.replaceAll('\\', '/'), entry.name))
+    .map((path) => posix.relative(SOURCE_DIRECTORY.replaceAll('\\', '/'), path))
     .sort()
+}
+
+function isTest(path: string): boolean {
+  return TEST_FILE.test(path) || path === 'testSetup.ts'
 }
 
 function readSource(path: string): string {
@@ -80,11 +88,35 @@ function fileCountByFolder(sourceFiles: string[]): [string, number][] {
   return [...counts]
 }
 
-const sourceFiles = findSourceFiles()
+const allFiles = findFiles()
+const scriptFiles = allFiles.filter((path) => SCRIPT_FILE.test(path))
+const sourceFiles = scriptFiles.filter((path) => !isTest(path))
+const testFiles = scriptFiles.filter((path) => TEST_FILE.test(path))
+
+/** What a test imports beyond what its area allows; every test may also use `testing`. */
+function forbiddenTestImports(path: string): string[] {
+  const area = areaOf(path)
+  const allowed = [area, 'testing', ...(ALLOWED_DEPENDENCIES[area] ?? [])]
+  return importedAreas(path)
+    .filter((imported) => !allowed.includes(imported))
+    .map((imported) => `${path} imports ${imported}`)
+}
 
 describe('the frontend structure', () => {
   it('has each area import exactly the areas listed for it', () => {
     expect(usedDependencies(sourceFiles)).toEqual(ALLOWED_DEPENDENCIES)
+  })
+
+  it('holds tests to the same list, plus testing', () => {
+    expect(testFiles.flatMap(forbiddenTestImports)).toEqual([])
+  })
+
+  it('keeps the shared areas free of features', () => {
+    const sharedImports = ['components', 'lib', 'api'].flatMap(
+      (area) => ALLOWED_DEPENDENCIES[area] ?? [],
+    )
+
+    expect(sharedImports.filter((area) => area.startsWith('features/'))).toEqual([])
   })
 
   it('has no circle of dependencies', () => {
@@ -92,12 +124,12 @@ describe('the frontend structure', () => {
   })
 
   it('has only the entry points loose in src, and only features in features', () => {
-    const looseFiles = sourceFiles.filter((path) => {
+    const looseFiles = allFiles.filter((path) => {
       const depth = path.split('/').length
       return depth === 1 || (path.startsWith('features/') && depth === 2)
     })
 
-    expect(looseFiles).toEqual(['main.tsx'])
+    expect(looseFiles).toEqual(['main.tsx', 'testSetup.ts'])
   })
 
   it('has folders that hold files or folders, not both', () => {

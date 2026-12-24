@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 
 import { fetchJobs } from '../../api/jobs.ts'
-import { JOBS_QUERY_KEY } from './jobQueryKeys.ts'
+import { JOBS_QUERY_KEY } from '../../lib/queryKeys.ts'
 import { isAnyJobInProgress } from './jobProgress.ts'
 
 /** How often the job list is fetched again while a job is in progress. */

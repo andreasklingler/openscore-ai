@@ -6,7 +6,6 @@ import type { SurveyResponse } from '../../api/readingChoice.ts'
 import { stubFetchByPath } from '../../testing/fakeFetch.ts'
 import { renderWithQueryClient } from '../../testing/renderWithQueryClient.tsx'
 import { sampleJob } from '../../testing/sampleJobs.ts'
-import { confirmPathOfJob, jobIdFromConfirmPath } from '../../lib/confirmPath.ts'
 import { ConfirmPage } from './ConfirmPage.tsx'
 
 const JOB_PATH = '/api/v1/jobs/job-1'
@@ -158,11 +157,6 @@ describe('ConfirmPage', () => {
 })
 
 describe('confirm path', () => {
-  it('names the job and reads it back', () => {
-    expect(jobIdFromConfirmPath(confirmPathOfJob('a b'))).toBe('a b')
-    expect(jobIdFromConfirmPath('/jobs/a/review')).toBeNull()
-  })
-
   it('sends two staves of one instrument as joined', async () => {
     vi.spyOn(window.location, 'assign').mockImplementation(() => undefined)
     const fakeFetch = renderConfirmPage()

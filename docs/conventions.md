@@ -80,7 +80,7 @@ openscore-ai/
 
 Structure rules of `backend/app`, checked by `backend/tests/architecture/` (rule 5's docstrings by ruff):
 
-1. **Declared dependencies, at every level.** [`dependency_rules.py`](../backend/tests/architecture/dependency_rules.py) lists, for every folder with subfolders, which siblings each child imports from. The check fails on any difference. A new dependency is a design decision: add it there and say why in the pull request.
+1. **Declared dependencies, at every level.** [`dependency_rules.py`](../backend/tests/architecture/dependency_rules.py) lists, for every folder with subfolders, which siblings each child imports from. The check fails on any difference; tests follow the same list and may also use `testing`. A new dependency is a design decision: add it there and say why in the pull request.
 2. **No circles** between the children listed there.
 3. **Modules or subfolders, never both.** A folder holds code files or subfolders. The only exception is `app/` itself with its entry points. `migrations/` follows Alembic and is not checked.
 4. **At most 10 modules per folder** (without `__init__.py`, which holds only its docstring). A folder that grows past it is split by topic.

@@ -7,7 +7,7 @@
 /**
  * The areas each area imports from, listed exactly. An area is a folder of `src` or one
  * feature. A new dependency is a design decision: add it here and say why in the pull request.
- * Tests may also use `testing`.
+ * Tests follow the same list and may also use `testing`.
  */
 export const ALLOWED_DEPENDENCIES: Record<string, string[]> = {
   // `main.tsx` starts the app.
