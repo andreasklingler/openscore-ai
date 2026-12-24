@@ -152,12 +152,14 @@ def _correction_issue(*, resolution: Resolution, issue_id: IssueId) -> ReviewIss
     is_unsure = resolution.certainty is Certainty.UNSURE
     prefix = UNSURE_PREFIX if is_unsure else ""
     undo = KeepAsRead(element_id=resolution.element_id)
+    is_from_sheet = resolution.sheet_source_number is not None
+    compared_with = "the page and the part sheet" if is_from_sheet else "the page"
     return ReviewIssue(
         issue_id=issue_id,
         check_name=AI_SOLVED_CHECK_NAME,
         level=IssueLevel.ELEMENT,
         target_id=resolution.element_id,
-        message=f"{prefix}The AI changed this after comparing it with the page.",
+        message=f"{prefix}The AI changed this after comparing it with {compared_with}.",
         suggested_action=SuggestedFix(description="Undo: keep what was read", edits=(undo,)),
         is_pre_corrected=True,
     )

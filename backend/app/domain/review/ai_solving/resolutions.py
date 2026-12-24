@@ -90,6 +90,8 @@ class Resolution:
         edits: The AI's change; empty keeps the score as read.
         certainty: How sure the AI is.
         is_left_to_user: The issue stays an open case, with the AI's change suggested first.
+        sheet_source_number: The part sheet the doubt came from, if it did. The resolution is
+            forgotten when that sheet is removed or matched anew.
     """
 
     element_id: ElementId
@@ -97,3 +99,4 @@ class Resolution:
     edits: tuple[ScoreEdit, ...]
     certainty: Certainty
     is_left_to_user: bool = False
+    sheet_source_number: int | None = None

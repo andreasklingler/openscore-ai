@@ -126,6 +126,7 @@ Checking the score against part sheets.
 | [disagreements.py](../../backend/app/domain/part_sheets/disagreements.py) | What one difference between score and part sheet holds. |
 | [gap_alignment.py](../../backend/app/domain/part_sheets/gap_alignment.py) | Align two sequences keeping the items without a counterpart. |
 | [line_grouping.py](../../backend/app/domain/part_sheets/line_grouping.py) | One issue for a line where part sheet and score differ all through. |
+| [bar_places.py](../../backend/app/domain/part_sheets/bar_places.py) | Find the whole bar of a part sheet around the place an issue points at. |
 
 ## [app/domain/jobs](../../backend/app/domain/jobs)
 
@@ -453,6 +454,7 @@ Use cases: orchestrate domain logic, storage and other adapters.
 | [unused_files.py](../../backend/app/services/unused_files.py) | Remove the files of something just deleted that nothing else uses. |
 | [upload_checks.py](../../backend/app/services/upload_checks.py) | The checks every uploaded PDF passes before it is stored. |
 | [part_sheet_reading.py](../../backend/app/services/part_sheet_reading.py) | Read a part sheet in the worker: the same pipeline as for the score, into a score of its own. |
+| [part_sheet_checking.py](../../backend/app/services/part_sheet_checking.py) | Check a matched part sheet against the score in the worker: the AI judges what differs. |
 
 ## [app/storage](../../backend/app/storage)
 

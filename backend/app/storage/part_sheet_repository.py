@@ -17,6 +17,7 @@ from app.domain.jobs.job import (
 )
 from app.domain.jobs.part_sheet import (
     PartSheet,
+    PartSheetCheckState,
     PartSheetKey,
     PartSheetNotFoundError,
     PartSheetState,
@@ -176,6 +177,91 @@ class PartSheetRepository:
             failed=tuple(_part_sheet_from_row(row) for row in failed),
         )
 
+    def set_check_state(
+        self, *, key: PartSheetKey, check_state: PartSheetCheckState | None
+    ) -> None:
+        """Ask for the AI's check of the sheet with `WAITING`, or drop it with None."""
+        row = self._load_row(key)
+        row.check_state = check_state
+        row.updated_at = self._clock()
+        self._session.flush()
+
+    def claim_oldest_waiting_check(self) -> PartSheet | None:
+        """Move the oldest waiting check of a job under review to `checking`.
+
+        One conditional `UPDATE`, so a sheet removed or matched anew meanwhile is not claimed.
+        Returns None if no check waits.
+        """
+        query = (
+            select(PartSheetRow.job_id, PartSheetRow.source_number)
+            .join(JobRow, JobRow.id == PartSheetRow.job_id)
+            .where(
+                PartSheetRow.check_state == PartSheetCheckState.WAITING,
+                JobRow.state == JobState.READY_FOR_REVIEW,
+            )
+            .order_by(PartSheetRow.updated_at, PartSheetRow.job_id, PartSheetRow.source_number)
+            .limit(1)
+        )
+        waiting = self._session.execute(query).one_or_none()
+        if waiting is None:
+            return None
+        claim_statement = (
+            update(PartSheetRow)
+            .where(
+                PartSheetRow.job_id == waiting.job_id,
+                PartSheetRow.source_number == waiting.source_number,
+                PartSheetRow.check_state == PartSheetCheckState.WAITING,
+            )
+            .values(check_state=PartSheetCheckState.CHECKING, updated_at=self._clock())
+            .returning(PartSheetRow)
+        )
+        claimed_row = self._session.scalars(claim_statement).one_or_none()
+        if claimed_row is None:
+            return None
+        return _part_sheet_from_row(claimed_row)
+
+    def finish_check(self, claimed: PartSheet) -> bool:
+        """End a claimed check; False if the sheet was removed or matched anew meanwhile."""
+        statement = (
+            update(PartSheetRow)
+            .where(
+                PartSheetRow.job_id == claimed.job_id,
+                PartSheetRow.source_number == claimed.source_number,
+                PartSheetRow.check_state == PartSheetCheckState.CHECKING,
+                PartSheetRow.matched_part_id == claimed.matched_part_id,
+            )
+            .values(check_state=None, updated_at=self._clock())
+            .returning(PartSheetRow.source_number)
+        )
+        return self._session.scalars(statement).one_or_none() is not None
+
+    def drop_checks(self, job_id: JobId) -> None:
+        """Forget the job's checks that are still to be done, as when its review is finished."""
+        statement = (
+            update(PartSheetRow).where(PartSheetRow.job_id == job_id).values(check_state=None)
+        )
+        self._session.execute(statement)
+
+    def recover_interrupted_checks(self) -> None:
+        """Queue again every check a crash interrupted; one at the recovery limit is dropped."""
+        interrupted = PartSheetRow.check_state == PartSheetCheckState.CHECKING
+        drop_statement = (
+            update(PartSheetRow)
+            .where(interrupted, PartSheetRow.recovery_count >= MAXIMUM_JOB_RECOVERIES)
+            .values(check_state=None, updated_at=self._clock())
+        )
+        self._session.execute(drop_statement)
+        requeue_statement = (
+            update(PartSheetRow)
+            .where(interrupted)
+            .values(
+                check_state=PartSheetCheckState.WAITING,
+                recovery_count=PartSheetRow.recovery_count + 1,
+                updated_at=self._clock(),
+            )
+        )
+        self._session.execute(requeue_statement)
+
     def lock(self, key: PartSheetKey) -> None:
         """Take the database write lock, so files saved next cannot be removed as unused."""
         self._load_row(key).updated_at = self._clock()
@@ -327,4 +413,5 @@ def _part_sheet_from_row(row: PartSheetRow) -> PartSheet:
         recovery_count=row.recovery_count,
         created_at=row.created_at,
         updated_at=row.updated_at,
+        check_state=row.check_state,
     )

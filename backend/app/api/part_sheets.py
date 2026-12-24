@@ -10,7 +10,12 @@ from pydantic import BaseModel, ConfigDict
 from app.api.jobs import BYTES_READ_PAST_THE_LIMIT
 from app.api.media_types import PNG_MEDIA_TYPE
 from app.domain.jobs.job import JobFailureReason, JobId
-from app.domain.jobs.part_sheet import PartSheet, PartSheetKey, PartSheetState
+from app.domain.jobs.part_sheet import (
+    PartSheet,
+    PartSheetCheckState,
+    PartSheetKey,
+    PartSheetState,
+)
 from app.domain.score.element_id import ElementId
 from app.services.part_sheet_service import (
     PartChoice,
@@ -39,6 +44,8 @@ class PartSheetResponse(BaseModel):
     page_count: int | None
     matched_part_id: str | None
     """The part of the score the user said the sheet is."""
+    check_state: PartSheetCheckState | None = None
+    """Set while the AI still checks the sheet against the score."""
     suggested_part_id: str | None
     """The part the sheet most likely is, to confirm.
 
@@ -83,6 +90,7 @@ def part_sheet_response_from_part_sheet(
         failure_reason=part_sheet.failure_reason,
         page_count=part_sheet.page_count,
         matched_part_id=part_sheet.matched_part_id,
+        check_state=part_sheet.check_state,
         suggested_part_id=suggested_part_id,
     )
 

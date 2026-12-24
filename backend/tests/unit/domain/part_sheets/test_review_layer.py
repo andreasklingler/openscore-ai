@@ -3,7 +3,11 @@ from dataclasses import replace
 
 import pytest
 
-from app.domain.part_sheets.review_layer import ConfirmedPartSheet, PartSheetComparisonLayer
+from app.domain.part_sheets.review_layer import (
+    ConfirmedPartSheet,
+    PartSheetComparisonLayer,
+    note_differences,
+)
 from app.domain.review.apply_fix import apply_suggested_fix
 from app.domain.review.issues import IssueLevel, ReviewIssue, SuggestedFix
 from app.domain.score.element_id import ElementId
@@ -187,3 +191,20 @@ def test_a_line_that_differs_all_through_is_one_issue() -> None:
     assert "differs from the score in 4 places on this line (bars 1 to 2)" in issue.message
     assert fix_of(issue).description == "Take the sheet's reading in 4 places"
     assert issues_of(score=apply_suggested_fix(score=score, fix=fix_of(issue)), sheet=sheet) == ()
+
+
+def test_a_difference_the_ai_judged_is_not_grouped_into_its_line() -> None:
+    score = one_part("CDEF", "GABC")
+    sheet = one_part("AAAA", "GABC")
+    confirmed = ConfirmedPartSheet(
+        source_number=2, name="soprano.pdf", part_id=ElementId("P1"), sheet_score=sheet
+    )
+    judged = note_differences(score=score, sheet=confirmed)[0]
+    layer = PartSheetComparisonLayer(
+        sheets=(confirmed,), judged_issue_ids=frozenset({judged.issue_id})
+    )
+
+    issues = layer.find_issues(score)
+
+    assert len(issues) == 4
+    assert judged.issue_id in {issue.issue_id for issue in issues}

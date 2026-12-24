@@ -8,8 +8,9 @@ import {
   uploadPartSheet,
 } from '../../api/partSheets.ts'
 import { jobQueryKey } from '../review/reviewQueryKeys.ts'
+import { isBeingChecked } from './partSheetStateText.ts'
 
-/** How often the list is fetched again while a sheet still waits or is being read. */
+/** How often the list is fetched again while a sheet is waiting, being read or being checked. */
 export const PART_SHEET_POLL_INTERVAL_MILLISECONDS = 2000
 
 export type PartChoice = {
@@ -25,14 +26,17 @@ export function isStillBeingRead(partSheet: PartSheetResponse): boolean {
   return partSheet.state === 'uploaded' || partSheet.state === 'reading'
 }
 
-/** A job's part sheets, fetched again while the worker still has one to read. */
+/** A job's part sheets, fetched again while the worker still has one to read or check. */
 export function usePartSheets(jobId: string) {
   return useQuery({
     queryKey: partSheetsQueryKey(jobId),
     queryFn: () => fetchPartSheets(jobId),
     refetchInterval: (query) => {
       const partSheets = query.state.data?.part_sheets ?? []
-      return partSheets.some(isStillBeingRead) ? PART_SHEET_POLL_INTERVAL_MILLISECONDS : false
+      const hasWorkLeft = partSheets.some(
+        (partSheet) => isStillBeingRead(partSheet) || isBeingChecked(partSheet),
+      )
+      return hasWorkLeft ? PART_SHEET_POLL_INTERVAL_MILLISECONDS : false
     },
   })
 }

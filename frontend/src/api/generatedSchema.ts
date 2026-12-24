@@ -543,6 +543,12 @@ export interface components {
             part_id: string | null;
         };
         /**
+         * PartSheetCheckState
+         * @description Where the AI's check of a matched sheet against the score stands: `waiting -> checking`.
+         * @enum {string}
+         */
+        PartSheetCheckState: "waiting" | "checking";
+        /**
          * PartSheetListResponse
          * @description A job's part sheets in upload order, with the parts of its score.
          */
@@ -570,6 +576,7 @@ export interface components {
          * @description One part sheet of a job and how far reading it got.
          */
         PartSheetResponse: {
+            check_state?: components["schemas"]["PartSheetCheckState"] | null;
             failure_reason: components["schemas"]["JobFailureReason"] | null;
             /** Matched Part Id */
             matched_part_id: string | null;
@@ -699,6 +706,8 @@ export interface components {
             decided_count: number;
             /** Failed Page Numbers */
             failed_page_numbers: number[];
+            /** Is Checking Part Sheets */
+            is_checking_part_sheets?: boolean | null;
             job_state: components["schemas"]["JobState"];
             /** Open Issues */
             open_issues: components["schemas"]["ReviewIssueResponse"][];

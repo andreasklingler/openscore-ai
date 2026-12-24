@@ -29,6 +29,8 @@ from app.llm.stage_call import (
 
 REVIEW_STAGE_NAME = "review"
 REVIEW_PROMPT_VERSION = PromptVersion("review/v1")
+PART_SHEET_REVIEW_PROMPT_VERSION = PromptVersion("review/part_sheet_v1")
+"""For doubts from a part sheet, whose bar pictures follow the score's in the image."""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -55,6 +57,7 @@ class BarReviewRequest:
         bar_image_png: The picture of the bar. Left out of `repr` likewise.
         settings: Model, parameters and limits.
         budget: The sheet's token budget.
+        prompt_version: The instructions, which depend on what the picture holds.
     """
 
     job_id: JobId
@@ -63,6 +66,7 @@ class BarReviewRequest:
     bar_image_png: bytes = field(repr=False)
     settings: BarReviewSettings
     budget: SheetBudget
+    prompt_version: PromptVersion = REVIEW_PROMPT_VERSION
 
 
 async def run_bar_review(
@@ -81,8 +85,8 @@ async def run_bar_review(
         model=settings.model,
         temperature=settings.temperature,
         reasoning_effort=settings.reasoning_effort,
-        prompt_version=REVIEW_PROMPT_VERSION,
-        instructions=load_prompt_instructions(prompt_version=REVIEW_PROMPT_VERSION),
+        prompt_version=request.prompt_version,
+        instructions=load_prompt_instructions(prompt_version=request.prompt_version),
         page_image=LlmImage(media_type=ImageMediaType.PNG, data=request.bar_image_png),
         input_text=request.question,
         output_schema_name=REVIEW_SCHEMA_NAME,

@@ -22,7 +22,7 @@ from app.domain.part_sheets.words import (
     word_differences,
 )
 from app.domain.review.edits import InsertEvent, RemoveEvent, ReplaceEvent
-from app.domain.review.issue_id import issue_id_for_element
+from app.domain.review.issue_id import IssueId, issue_id_for_element
 from app.domain.review.issues import IssueLevel, PartSheetPlace, ReviewIssue, SuggestedFix
 from app.domain.review.rule_checks.descriptions import describe_reading
 from app.domain.score.element_id import ElementId, element_id_from_text
@@ -72,9 +72,19 @@ def score_with_sheet_words(*, score: Score, sheets: tuple[ConfirmedPartSheet, ..
 class PartSheetComparisonLayer:
     """Raises an issue wherever a part sheet and the score differ."""
 
-    def __init__(self, *, sheets: tuple[ConfirmedPartSheet, ...]) -> None:
-        """Compare with these sheets."""
+    def __init__(
+        self,
+        *,
+        sheets: tuple[ConfirmedPartSheet, ...],
+        judged_issue_ids: frozenset[IssueId] = frozenset(),
+    ) -> None:
+        """Compare with these sheets.
+
+        A difference the AI already judged stays on its own: grouped into a line, its answer
+        would be lost.
+        """
         self._sheets = sheets
+        self._judged_issue_ids = judged_issue_ids
 
     @property
     def name(self) -> str:
@@ -88,7 +98,11 @@ class PartSheetComparisonLayer:
     def find_issues(self, score: Score) -> tuple[ReviewIssue, ...]:
         """As `run`; comparing long pieces takes a while, so call it in a worker thread."""
         return tuple(
-            issue for sheet in self._sheets for issue in _issues_of_sheet(score=score, sheet=sheet)
+            issue
+            for sheet in self._sheets
+            for issue in _issues_of_sheet(
+                score=score, sheet=sheet, judged_issue_ids=self._judged_issue_ids
+            )
         )
 
 
@@ -101,18 +115,39 @@ def _comparison_of_sheet(*, score: Score, sheet: ConfirmedPartSheet) -> PartComp
     )
 
 
-def _issues_of_sheet(*, score: Score, sheet: ConfirmedPartSheet) -> list[ReviewIssue]:
-    comparison = _comparison_of_sheet(score=score, sheet=sheet)
-    disagreements = source_disagreements_from_scores(comparison)
+def note_differences(*, score: Score, sheet: ConfirmedPartSheet) -> tuple[ReviewIssue, ...]:
+    """The sheet's differences in notes and rests, one issue each, never grouped into lines."""
+    return tuple(
+        difference.issue
+        for difference in _differences_of_sheet(score=score, sheet=sheet)
+        if difference.issue.check_name == NOTE_CHECK_NAME
+    )
+
+
+def _differences_of_sheet(*, score: Score, sheet: ConfirmedPartSheet) -> list[NoteDifference]:
+    """Every difference in notes and bars, with the score bar it is in."""
+    disagreements = source_disagreements_from_scores(_comparison_of_sheet(score=score, sheet=sheet))
     builder = _IssueBuilder(score=score, sheet=sheet)
     differences: list[NoteDifference] = []
-    issues: list[ReviewIssue] = []
     # Several notes missed in a row are one issue, so they are inserted in their order.
     for _, run in groupby(disagreements, key=_run_key):
         first, *others = run
         issue = builder.issue((first, *others))
-        if issue.check_name == NOTE_CHECK_NAME:
-            differences.append(NoteDifference(issue=issue, measure_id=first.measure_id))
+        differences.append(NoteDifference(issue=issue, measure_id=first.measure_id))
+    return differences
+
+
+def _issues_of_sheet(
+    *, score: Score, sheet: ConfirmedPartSheet, judged_issue_ids: frozenset[IssueId]
+) -> list[ReviewIssue]:
+    comparison = _comparison_of_sheet(score=score, sheet=sheet)
+    builder = _IssueBuilder(score=score, sheet=sheet)
+    differences: list[NoteDifference] = []
+    issues: list[ReviewIssue] = []
+    for difference in _differences_of_sheet(score=score, sheet=sheet):
+        issue = difference.issue
+        if issue.check_name == NOTE_CHECK_NAME and issue.issue_id not in judged_issue_ids:
+            differences.append(difference)
         else:
             issues.append(issue)
     sheet_on_score = SheetOnScore(

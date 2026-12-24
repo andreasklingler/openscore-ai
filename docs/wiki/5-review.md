@@ -83,6 +83,23 @@ With solving on, the review state also has a
 the AI never saw, so of all open cases only the most important five stay, decided ones counted.
 The others are listed as handled: the score stays as read, and their fixes can still be taken.
 
+### Part sheets matched later
+
+```mermaid
+flowchart TD
+    match[User matches a sheet to a part] --> wait[Check waits]
+    wait --> judge[Worker: AI judges each differing bar]
+    judge --> sure{Sure?}
+    sure -- yes --> apply[Shown corrected, or closed]
+    sure -- no --> ask[Stays a case, within the limit]
+```
+
+[`PartSheetService.choose_part`](../../backend/app/services/part_sheet_service.py) marks the sheet,
+and the worker runs [`PartSheetChecker`](../../backend/app/services/part_sheet_checking.py) with
+the same [`AiSolver`](../../backend/app/services/ai_solving.py). It gets the bar of the score with
+the bar of the sheet below it in one picture. The answers are added to the job's resolutions, and
+removed again with the sheet or a changed match. The review polls while a check is waiting.
+
 ## Decisions
 
 ```mermaid

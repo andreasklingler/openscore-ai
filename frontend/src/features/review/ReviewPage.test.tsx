@@ -188,6 +188,12 @@ describe('ReviewPage', () => {
     expect(drawnNote).toHaveAttribute('data-highlighted', 'true')
   })
 
+  it('says that a part sheet is still being checked', async () => {
+    renderReviewPage({ reviewState: sampleReviewState({ is_checking_part_sheets: true }) })
+
+    expect(await screen.findByText(/checking a part sheet against the score/)).toBeInTheDocument()
+  })
+
   it('marks an automatically corrected note in the drawn score and explains the colour', async () => {
     renderReviewPage({
       reviewState: sampleReviewState({
