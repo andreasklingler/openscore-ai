@@ -8,16 +8,25 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 
-from app.domain.score.instrument import Instrument
-from app.domain.score.signatures import FIRST_STAFF_NUMBER, Clef
-from app.domain.score.voice_type import VoiceType
-from app.domain.sheet.pages import PageMetadata
-from app.domain.validation import (
+from app.domain.score.basics.instrument import (
+    Instrument,
+)
+from app.domain.score.basics.signatures import (
+    FIRST_STAFF_NUMBER,
+    Clef,
+)
+from app.domain.score.instruments.voice_type import (
+    VoiceType,
+)
+from app.domain.shared.validation import (
     InvalidDomainValueError,
     require_at_least,
     require_counted_from_one,
     require_fraction_of_one,
     require_int_in_range,
+)
+from app.domain.sheet.pages import (
+    PageMetadata,
 )
 
 ALLOWED_PERFORMERS_PER_STAFF = range(1, 3)

@@ -5,8 +5,9 @@ own writer's idea of it.
 """
 
 # music21's `Stream.insert` and `Stream.append` have partly untyped signatures, and its
-# iterators return partly unknown types. As in app/exporters/music21_export.py, the rules for
-# unknown types are switched off in this one test helper only (agreed with the spec keeper).
+# iterators return partly unknown types. As in app/exporters/notation/music21_export.py,
+# the rules for unknown types are switched off in this one test helper only (agreed with
+# the spec keeper).
 # pyright: reportUnknownMemberType=false, reportUnknownVariableType=false, reportUnknownArgumentType=false
 
 from dataclasses import dataclass

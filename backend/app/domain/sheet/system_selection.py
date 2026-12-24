@@ -7,7 +7,10 @@ time goes. Pure, without I/O.
 
 from dataclasses import dataclass
 
-from app.domain.sheet.layout import PageLayout, SystemLayout
+from app.domain.sheet.layout import (
+    PageLayout,
+    SystemLayout,
+)
 
 MINIMUM_SYSTEMS_TO_SPLIT = 2
 

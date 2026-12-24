@@ -23,7 +23,7 @@ evaluation run.
   stays meaningful. The AI reads each staff and the part labels printed at
   the first system. Our code then assigns staves to parts.
 - **Layout from image analysis.** Staves come from the existing
-  `find_staves` (`app/imaging/staff_lines.py`); systems and bar lines are
+  `find_staves` (`app/imaging/pixels/staff_lines.py`); systems and bar lines are
   found the same way, without AI ([A2](assumptions.md)). Pixel work lives in
   `app/imaging/`, the typed `PageLayout`, `SystemLayout`, `StaffLayout` and
   `BarLinePosition` (boxes relative to the page, like `BoundingBox`) in

@@ -3,8 +3,10 @@ from datetime import datetime
 
 import pytest
 
-from app.domain.validation import InvalidDomainValueError
-from tests.sample_surveys import sample_survey_key, sample_survey_record
+from app.domain.shared.validation import (
+    InvalidDomainValueError,
+)
+from tests.support.sample_surveys import sample_survey_key, sample_survey_record
 
 
 @pytest.mark.parametrize(

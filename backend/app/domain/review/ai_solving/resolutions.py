@@ -4,11 +4,22 @@ from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
 
-from app.domain.review.edits import ScoreEdit
-from app.domain.review.issue_id import IssueId
-from app.domain.review.issues import ReviewIssue, SuggestedFix
-from app.domain.score.element_id import ElementId
-from app.domain.score.pitch import Pitch
+from app.domain.review.model.edits import (
+    ScoreEdit,
+)
+from app.domain.review.model.issue_id import (
+    IssueId,
+)
+from app.domain.review.model.issues import (
+    ReviewIssue,
+    SuggestedFix,
+)
+from app.domain.score.basics.element_id import (
+    ElementId,
+)
+from app.domain.score.basics.pitch import (
+    Pitch,
+)
 
 
 class Certainty(StrEnum):

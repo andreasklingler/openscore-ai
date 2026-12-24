@@ -9,12 +9,30 @@ from dataclasses import dataclass
 from fractions import Fraction
 from typing import assert_never
 
-from app.domain.score.events import Chord, Event, Note, Rest, notes_and_rests_of_event
-from app.domain.score.measure import Voice
-from app.domain.score.score import Part
-from app.domain.score.score_position import MEASURE_START, ScorePosition
-from app.domain.score.signatures import TimeSignature
-from app.domain.score.views.effective_signatures import EffectiveSignatures, effective_signatures
+from app.domain.score.basics.score_position import (
+    MEASURE_START,
+    ScorePosition,
+)
+from app.domain.score.basics.signatures import (
+    TimeSignature,
+)
+from app.domain.score.model.events import (
+    Chord,
+    Event,
+    Note,
+    Rest,
+    notes_and_rests_of_event,
+)
+from app.domain.score.model.measure import (
+    Voice,
+)
+from app.domain.score.model.score import (
+    Part,
+)
+from app.domain.score.views.effective_signatures import (
+    EffectiveSignatures,
+    effective_signatures,
+)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

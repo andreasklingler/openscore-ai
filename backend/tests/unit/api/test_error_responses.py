@@ -4,7 +4,9 @@ from app.api.error_responses import (
     error_code_for_framework_http_status,
     error_message_for_framework_http_status,
 )
-from app.domain.errors import ErrorCode
+from app.domain.shared.errors import (
+    ErrorCode,
+)
 
 
 def test_other_client_errors_from_framework_count_as_invalid_request() -> None:

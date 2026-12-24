@@ -8,7 +8,7 @@ bar lines of each staff. The prompt then says how many systems and staves to fil
 shows. Plain image analysis, no AI and no cost ([A2](../roadmap/assumptions.md)).
 
 The worker finds the layout while it prepares a page (`find_page_layout` in
-`services/page_layout_finding.py`) and stores it with the page
+`services/reading/page_layout_finding.py`) and stores it with the page
 ([below](#stored-layout)); the evaluation runner finds it for the pages it
 prepares. If the analysis of a page fails, the page has no layout and is read
 without a hint. After the reading, staves are
@@ -21,9 +21,9 @@ without a hint. After the reading, staves are
 flowchart TD
     image[/Page image/]
     analyze[Page analysis<br/>ink + staves<br/>imaging/]
-    group[page_layout_from_staves<br/>imaging/page_layout.py]
-    bars[find_staff_bar_lines<br/>imaging/bar_lines.py]
-    braces[find_brace_groups<br/>imaging/braces.py]
+    group[page_layout_from_staves<br/>imaging/layout/page_layout.py]
+    bars[find_staff_bar_lines<br/>imaging/layout/bar_lines.py]
+    braces[find_brace_groups<br/>imaging/layout/braces.py]
     layout[/PageLayout<br/>domain/sheet/layout.py/]
 
     image --> analyze --> group --> layout
@@ -55,22 +55,22 @@ flowchart TD
     from the staff's top to its bottom line; `is_joined_to_staff_below` where
     the stroke runs on through the gap to the next staff of the system (never
     on the bottom staff).
-- `imaging/page_layout.py`: `page_layout_from_staves(ink, staves)` takes the
+- `imaging/layout/page_layout.py`: `page_layout_from_staves(ink, staves)` takes the
   staves of `find_staves` (see [note head check](note-head-check.md#parts))
   and groups them, in three steps; then finds the braces of each system and
   the bar lines of each staff.
-- `imaging/bar_lines.py`: `find_staff_bar_lines(ink, staff_in_system)` for one
+- `imaging/layout/bar_lines.py`: `find_staff_bar_lines(ink, staff_in_system)` for one
   staff with its neighbours in the system (`StaffInSystem`).
-- `imaging/braces.py`: `find_brace_groups(ink, placed_staves)` for the staves
+- `imaging/layout/braces.py`: `find_brace_groups(ink, placed_staves)` for the staves
   of one system.
-- `imaging/stroke_tracing.py`: which ink in a window belongs to strokes running
+- `imaging/pixels/stroke_tracing.py`: which ink in a window belongs to strokes running
   from its first to its last row, following the pen row by row.
-- `imaging/staff_ink.py`: ink between a staff's lines (note head on a
+- `imaging/pixels/staff_ink.py`: ink between a staff's lines (note head on a
   stroke, music in a stretch of staff); rows within half the staff's measured
   line thickness of a line's center, plus one row (note head) or two rows
   (music, so a slightly wavy line on a long empty stretch is not music), are
   skipped as the line.
-- `imaging/staff_geometry.py`: line heights along a staff, leaning ink and
+- `imaging/pixels/staff_geometry.py`: line heights along a staff, leaning ink and
   column ranges, shared by these modules.
 
 ## How staves are grouped into systems
@@ -226,7 +226,7 @@ lines into a `PartAssignment`. It is stored with the job.
 
 - **Keyboard groups** first: the groups the user or the survey chose (staves the
   user left apart are never grouped), then braced lines
-  where the labels name one instrument that a single player reads on several staves (`domain/score/instrument_names.py`).
+  where the labels name one instrument that a single player reads on several staves (`domain/score/instruments/instrument_names.py`).
   A brace alone leaves the staves apart, and a staff the user chose anything
   for is never grouped on the brace. Staff n of the group is staff n of
   the part and holds its voices 2n-1 and 2n.
@@ -238,7 +238,7 @@ lines into a `PartAssignment`. It is stored with the job.
   its label names an instrument: two players of one stay one part.
 - **Ids and names.** `Pk` is the k-th part in score order. A part is named by
   the printed singer or label, else `Part k`.
-- `StaffLayoutChoice` (`domain/parts/staff_layout_choice.py`) holds the user's
+- `StaffLayoutChoice` (`domain/sheet/staff_layout_choice.py`) holds the user's
   choice per staff of the first system. Skipped staves are listed in
   `skipped_positions` and get no part; guessed staves in `guessed_positions`.
 - Each `AssignedVoice` holds the voice number read on the staff, the part,
@@ -261,8 +261,8 @@ layout and finds stored AI results by it.
 ```mermaid
 flowchart LR
     layout[/PageLayout<br/>domain/sheet/layout.py/]
-    repository[PageRepository<br/>storage/page_repository.py]
-    stored[/StoredPageLayout<br/>storage/stored_page_layout.py/]
+    repository[PageRepository<br/>storage/repositories/page_repository.py]
+    stored[/StoredPageLayout<br/>storage/formats/stored_page_layout.py/]
     row[(pages row<br/>page_layout_json)]
 
     layout <--> repository

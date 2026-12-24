@@ -11,19 +11,40 @@ such conflicts.
 """
 
 from collections.abc import Sequence
-from dataclasses import dataclass, replace
+from dataclasses import replace
 from typing import assert_never
 
-from app.domain.assembly.spanner_pairing import pair_spanner_ends
-from app.domain.score.element_id import ElementId
-from app.domain.score.events import Chord, Event, Note, Rest
-from app.domain.score.instrument import Instrument
-from app.domain.score.measure import FIRST_MEASURE_INDEX, Measure, Voice
-from app.domain.score.score import Part
-from app.domain.score.transposition import Transposition
-from app.domain.score.voice_type import VoiceLineType, VoiceType
-from app.domain.sheet.pages import FailedPage, PageMeasure, TranscribedPage
-from app.domain.validation import InvalidDomainValueError, require_unique
+from app.domain.assembly.spanner_pairing import (
+    pair_spanner_ends,
+)
+from app.domain.parts.part_identity import (
+    PartIdentity,
+)
+from app.domain.score.basics.score_position import (
+    FIRST_MEASURE_INDEX,
+)
+from app.domain.score.model.events import (
+    Chord,
+    Event,
+    Note,
+    Rest,
+)
+from app.domain.score.model.measure import (
+    Measure,
+    Voice,
+)
+from app.domain.score.model.score import (
+    Part,
+)
+from app.domain.shared.validation import (
+    InvalidDomainValueError,
+    require_unique,
+)
+from app.domain.sheet.pages import (
+    FailedPage,
+    PageMeasure,
+    TranscribedPage,
+)
 
 
 class NoMeasuresToAssembleError(InvalidDomainValueError):
@@ -32,32 +53,6 @@ class NoMeasuresToAssembleError(InvalidDomainValueError):
     A precondition error: the worker checks for "all pages failed" and "no music found" before
     it calls assembly, so this only fires on a caller bug.
     """
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class PartIdentity:
-    """A part's id and name.
-
-    Part assignment gives one per part.
-
-    Attributes:
-        element_id: The part's id, the one `app.domain.assembly.voice_assembly` puts into the part's
-            element ids, e.g. `P1`.
-        name: The part name shown to the user and written to exports.
-        instrument: The instrument that plays the part, if known.
-        transposition: How the instrument transposes, if it does.
-        voice_type: The choir voice that sings the part, if known.
-        voice_line_types: Who sings each voice line of a part shared by two singers.
-        shares_staff_with: The other part on the same staff, for a split shared staff.
-    """
-
-    element_id: ElementId
-    name: str
-    instrument: Instrument | None = None
-    transposition: Transposition | None = None
-    voice_type: VoiceType | None = None
-    voice_line_types: tuple[VoiceLineType, ...] = ()
-    shares_staff_with: ElementId | None = None
 
 
 def assemble_part_from_pages(

@@ -4,7 +4,7 @@ Revision ID: 0001
 Revises: none
 
 Migrations spell out column types and enum values instead of importing them from
-`app.storage.tables`, so later changes to the table models cannot change an old migration.
+`app.storage.engine.tables`, so later changes to the table models cannot change an old migration.
 Timestamps are plain `DateTime` here; `UtcDateTime` only converts in Python and stores the same.
 """
 

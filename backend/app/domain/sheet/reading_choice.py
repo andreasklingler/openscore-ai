@@ -7,18 +7,31 @@ docs/spec/modules/survey.md. Pure domain code.
 from dataclasses import dataclass
 from itertools import pairwise
 
-from app.domain.parts.staff_layout_choice import StaffSharing
-from app.domain.score.instrument import Instrument
-from app.domain.score.instrument_transposition import InstrumentKey
-from app.domain.score.voice_type import VoiceType
-from app.domain.sheet.pages import PageMetadata
-from app.domain.sheet.sheet_survey import ALLOWED_PERFORMERS_PER_STAFF, LyricsLanguage
-from app.domain.validation import (
+from app.domain.score.basics.instrument import (
+    Instrument,
+)
+from app.domain.score.instruments.instrument_transposition import (
+    InstrumentKey,
+)
+from app.domain.score.instruments.voice_type import (
+    VoiceType,
+)
+from app.domain.shared.validation import (
     InvalidDomainValueError,
     require_at_least,
     require_counted_from_one,
     require_int_in_range,
     require_not_empty,
+)
+from app.domain.sheet.pages import (
+    PageMetadata,
+)
+from app.domain.sheet.sheet_survey import (
+    ALLOWED_PERFORMERS_PER_STAFF,
+    LyricsLanguage,
+)
+from app.domain.sheet.staff_layout_choice import (
+    StaffSharing,
 )
 
 

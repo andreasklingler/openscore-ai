@@ -4,11 +4,25 @@ from collections.abc import Iterator
 
 import pytest
 
-from app.core.config import AppSettings
-from app.domain.jobs.job import JobState
-from app.storage.database import create_database_engine, create_session_factory
-from app.storage.job_repository import JobRepository, NewJob
-from app.worker_main import TERMINATION_SIGNALS, run_worker, stop_on_termination_signals
+from app.core.config import (
+    AppSettings,
+)
+from app.domain.jobs.job import (
+    JobState,
+)
+from app.storage.engine.database import (
+    create_database_engine,
+    create_session_factory,
+)
+from app.storage.repositories.job_repository import (
+    JobRepository,
+    NewJob,
+)
+from app.worker_main import (
+    TERMINATION_SIGNALS,
+    run_worker,
+    stop_on_termination_signals,
+)
 
 
 @pytest.fixture

@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 from sqlalchemy.orm import Session
 
-from app.storage.database import (
+from app.storage.engine.database import (
     create_database_engine,
     create_session_factory,
     upgrade_database_to_latest,

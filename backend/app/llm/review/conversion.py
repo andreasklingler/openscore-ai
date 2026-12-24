@@ -1,13 +1,35 @@
 """Turn the AI's answer about a bar into verdicts with score edits."""
 
-from app.domain.review.ai_solving.resolutions import Certainty, Doubt, DoubtfulBar, Verdict
-from app.domain.review.edits import ReplaceEvent, ScoreEdit
-from app.domain.score.events import Note, notes_and_rests_of_event
-from app.domain.score.pitch import Pitch
-from app.domain.score.provenance import NoteReading
-from app.domain.score.score import Score
-from app.llm.review.output_schema import BarReviewOutput, DoubtVerdictOutput
-from app.llm.transcription.page_conversion import pitch_from_text
+from app.domain.review.ai_solving.resolutions import (
+    Certainty,
+    Doubt,
+    DoubtfulBar,
+    Verdict,
+)
+from app.domain.review.model.edits import (
+    ReplaceEvent,
+    ScoreEdit,
+)
+from app.domain.score.basics.pitch import (
+    Pitch,
+)
+from app.domain.score.basics.provenance import (
+    NoteReading,
+)
+from app.domain.score.model.events import (
+    Note,
+    notes_and_rests_of_event,
+)
+from app.domain.score.model.score import (
+    Score,
+)
+from app.llm.review.output_schema import (
+    BarReviewOutput,
+    DoubtVerdictOutput,
+)
+from app.llm.transcription.conversion.page_conversion import (
+    pitch_from_text,
+)
 
 
 def verdicts_from_output(

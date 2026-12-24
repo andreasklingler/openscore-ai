@@ -12,7 +12,7 @@ repository has no license yet, so no library may force one on it.
 
 ## Decision
 
-`pdf_from_musicxml` in `backend/app/exporters/pdf_export.py`:
+`pdf_from_musicxml` in `backend/app/exporters/pdf/pdf_export.py`:
 
 - **Engraver: Verovio** (LGPL-3.0, used unmodified), the same as in the browser.
   Rejected: LilyPond and MuseScore (GPL, large system installs).

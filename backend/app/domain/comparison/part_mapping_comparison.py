@@ -14,12 +14,30 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from itertools import groupby, permutations
 
-from app.domain.comparison.score_comparison import ComparedEvent, ComparedScore
-from app.domain.comparison.sequence_alignment import SequencePair, edit_distance_of_sequences
-from app.domain.score.measure import FIRST_MEASURE_INDEX, Measure
-from app.domain.score.provenance import FIRST_PAGE_NUMBER
-from app.domain.score.score import Score
-from app.domain.validation import InvalidDomainValueError, require_at_least
+from app.domain.comparison.score_comparison import (
+    ComparedEvent,
+    ComparedScore,
+)
+from app.domain.comparison.sequence_alignment import (
+    SequencePair,
+    edit_distance_of_sequences,
+)
+from app.domain.score.basics.provenance import (
+    FIRST_PAGE_NUMBER,
+)
+from app.domain.score.basics.score_position import (
+    FIRST_MEASURE_INDEX,
+)
+from app.domain.score.model.measure import (
+    Measure,
+)
+from app.domain.score.model.score import (
+    Score,
+)
+from app.domain.shared.validation import (
+    InvalidDomainValueError,
+    require_at_least,
+)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

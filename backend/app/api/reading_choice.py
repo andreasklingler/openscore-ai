@@ -8,27 +8,62 @@ from uuid import UUID
 from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.api.jobs import JobResponse, job_response_from_job_with_pages
-from app.core.config import ModelPrice
-from app.domain.errors import ErrorCode, OpenScoreError
-from app.domain.jobs.job import JobId
-from app.domain.parts.sheet_description import staff_numbers_joined_to_staff_above
-from app.domain.parts.staff_layout_choice import StaffSharing
-from app.domain.score.instrument import Instrument
-from app.domain.score.instrument_names import instrument_key_of_performer
-from app.domain.score.instrument_transposition import InstrumentKey
-from app.domain.score.voice_type import VoiceType
-from app.domain.sheet.pages import PageMetadata
-from app.domain.sheet.reading_choice import PerformerChoice, ReadingChoice, ReadingStaffChoice
+from app.api.jobs import (
+    JobResponse,
+    job_response_from_job_with_pages,
+)
+from app.core.config import (
+    ModelPrice,
+)
+from app.domain.jobs.job import (
+    JobId,
+)
+from app.domain.parts.sheet_description import (
+    staff_numbers_joined_to_staff_above,
+)
+from app.domain.score.basics.instrument import (
+    Instrument,
+)
+from app.domain.score.instruments.instrument_names import (
+    instrument_key_of_performer,
+)
+from app.domain.score.instruments.instrument_transposition import (
+    InstrumentKey,
+)
+from app.domain.score.instruments.voice_type import (
+    VoiceType,
+)
+from app.domain.shared.errors import (
+    ErrorCode,
+    OpenScoreError,
+)
+from app.domain.shared.validation import (
+    InvalidDomainValueError,
+)
+from app.domain.sheet.pages import (
+    PageMetadata,
+)
+from app.domain.sheet.reading_choice import (
+    PerformerChoice,
+    ReadingChoice,
+    ReadingStaffChoice,
+)
 from app.domain.sheet.sheet_survey import (
     ALLOWED_PERFORMERS_PER_STAFF,
     LyricsLanguage,
     PerformerKind,
     SurveyStaff,
 )
-from app.domain.validation import InvalidDomainValueError
-from app.services.job_service import JobService
-from app.services.reading_choice_service import ReadingChoiceService, SurveyedSheet
+from app.domain.sheet.staff_layout_choice import (
+    StaffSharing,
+)
+from app.services.jobs.job_service import (
+    JobService,
+)
+from app.services.survey.reading_choice_service import (
+    ReadingChoiceService,
+    SurveyedSheet,
+)
 
 SURVEY_PATH = "/api/v1/jobs/{job_id}/survey"
 READING_CHOICE_PATH = "/api/v1/jobs/{job_id}/reading-choice"

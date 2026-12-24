@@ -2,13 +2,31 @@ from fractions import Fraction
 
 import pytest
 
-from app.domain.score.duration import Duration, NoteValue
-from app.domain.score.element_id import element_id_from_text
-from app.domain.score.events import Event, Note, Rest
-from app.domain.score.measure import Measure, Voice
-from app.domain.score.score import Part
-from app.domain.score.score_position import ScorePosition
-from app.domain.score.signatures import TimeSignature
+from app.domain.score.basics.duration import (
+    Duration,
+    NoteValue,
+)
+from app.domain.score.basics.element_id import (
+    element_id_from_text,
+)
+from app.domain.score.basics.score_position import (
+    ScorePosition,
+)
+from app.domain.score.basics.signatures import (
+    TimeSignature,
+)
+from app.domain.score.model.events import (
+    Event,
+    Note,
+    Rest,
+)
+from app.domain.score.model.measure import (
+    Measure,
+    Voice,
+)
+from app.domain.score.model.score import (
+    Part,
+)
 from app.domain.score.views.timed_events import (
     TimedEvent,
     TimedVoiceInMeasure,

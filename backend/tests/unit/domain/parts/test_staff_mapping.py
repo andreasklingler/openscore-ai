@@ -3,12 +3,25 @@ from dataclasses import replace
 
 import pytest
 
-from app.domain.parts.part_assignment import StaffPosition
-from app.domain.parts.staff_mapping import StaffMapping, staff_mapping_from_readings
-from app.domain.parts.staff_readings import StaffReading
-from app.domain.score.signatures import Clef
-from app.domain.sheet.layout import BraceGroup
-from app.domain.validation import InvalidDomainValueError
+from app.domain.parts.part_assignment import (
+    StaffPosition,
+)
+from app.domain.parts.staff_mapping import (
+    StaffMapping,
+    staff_mapping_from_readings,
+)
+from app.domain.parts.staff_readings import (
+    StaffReading,
+)
+from app.domain.score.basics.signatures import (
+    Clef,
+)
+from app.domain.shared.validation import (
+    InvalidDomainValueError,
+)
+from app.domain.sheet.layout import (
+    BraceGroup,
+)
 
 
 def _system(

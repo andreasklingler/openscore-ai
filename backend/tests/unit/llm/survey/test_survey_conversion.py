@@ -1,9 +1,17 @@
 import pytest
 
-from app.domain.score.instrument import Instrument
-from app.domain.score.signatures import Clef
-from app.domain.score.voice_type import VoiceType
-from app.domain.sheet.pages import PageMetadata
+from app.domain.score.basics.instrument import (
+    Instrument,
+)
+from app.domain.score.basics.signatures import (
+    Clef,
+)
+from app.domain.score.instruments.voice_type import (
+    VoiceType,
+)
+from app.domain.sheet.pages import (
+    PageMetadata,
+)
 from app.domain.sheet.sheet_survey import (
     LyricsLanguage,
     PerformerKind,
@@ -11,8 +19,12 @@ from app.domain.sheet.sheet_survey import (
     SurveyPerformer,
     SurveyStaff,
 )
-from app.llm.survey.output_schema import SheetSurveyOutput
-from app.llm.survey.survey_conversion import sheet_survey_from_output
+from app.llm.survey.output_schema import (
+    SheetSurveyOutput,
+)
+from app.llm.survey.survey_conversion import (
+    sheet_survey_from_output,
+)
 from tests.unit.llm.survey.sample_outputs import (
     sample_organ_pedal_staff,
     sample_organ_staff,

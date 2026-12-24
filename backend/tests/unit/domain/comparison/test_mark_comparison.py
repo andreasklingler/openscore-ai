@@ -10,7 +10,9 @@ from app.domain.comparison.mark_comparison import (
     sum_mark_counts,
     words_value,
 )
-from app.domain.score.score_position import ScorePosition
+from app.domain.score.basics.score_position import (
+    ScorePosition,
+)
 
 
 def _dynamic(*, value: str, measure_index: int = 0) -> ComparedMark:

@@ -5,17 +5,44 @@ from app.domain.review.ai_solving.applying import (
     apply_ai_resolutions,
     resolved_issues,
 )
-from app.domain.review.ai_solving.resolutions import Certainty, Resolution
-from app.domain.review.automatic_corrections import apply_automatic_corrections
-from app.domain.review.corrected_score import AutomaticCorrections
-from app.domain.review.edits import KeepAsRead, ReplaceEvent, ScoreEdit
-from app.domain.review.issues import SuggestedFix
-from app.domain.score.duration import Duration, NoteValue
-from app.domain.score.events import Note
-from app.domain.score.pitch import Pitch, Step
-from app.domain.score.provenance import NoteReading
-from app.domain.score.score import Score
-from app.domain.score.signatures import TimeSignature
+from app.domain.review.ai_solving.resolutions import (
+    Certainty,
+    Resolution,
+)
+from app.domain.review.corrections.automatic_corrections import (
+    apply_automatic_corrections,
+)
+from app.domain.review.model.corrected_score import (
+    AutomaticCorrections,
+)
+from app.domain.review.model.edits import (
+    KeepAsRead,
+    ReplaceEvent,
+    ScoreEdit,
+)
+from app.domain.review.model.issues import (
+    SuggestedFix,
+)
+from app.domain.score.basics.duration import (
+    Duration,
+    NoteValue,
+)
+from app.domain.score.basics.pitch import (
+    Pitch,
+    Step,
+)
+from app.domain.score.basics.provenance import (
+    NoteReading,
+)
+from app.domain.score.basics.signatures import (
+    TimeSignature,
+)
+from app.domain.score.model.events import (
+    Note,
+)
+from app.domain.score.model.score import (
+    Score,
+)
 from tests.unit.domain.review.ai_solving.builders import (
     SOPRANO_NOTE,
     change_to_d,

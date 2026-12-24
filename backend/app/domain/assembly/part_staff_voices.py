@@ -7,12 +7,29 @@ Pure domain code without I/O.
 from dataclasses import dataclass, replace
 from typing import assert_never
 
-from app.domain.parts.part_assignment import AssignedVoice
-from app.domain.score.directions import Direction
-from app.domain.score.element_id import ElementId, event_id_on_voice_line
-from app.domain.score.events import Chord, Event, Note, Rest
-from app.domain.score.measure import Voice
-from app.domain.sheet.pages import PageMeasure, SpannerEnd
+from app.domain.parts.part_assignment import (
+    AssignedVoice,
+)
+from app.domain.score.basics.element_id import (
+    ElementId,
+    event_id_on_voice_line,
+)
+from app.domain.score.marks.directions import (
+    Direction,
+)
+from app.domain.score.model.events import (
+    Chord,
+    Event,
+    Note,
+    Rest,
+)
+from app.domain.score.model.measure import (
+    Voice,
+)
+from app.domain.sheet.pages import (
+    PageMeasure,
+    SpannerEnd,
+)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

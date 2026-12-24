@@ -3,8 +3,13 @@
 from dataclasses import dataclass
 from enum import StrEnum
 
-from app.domain.score.element_id import ElementId
-from app.domain.score.provenance import EventReading, Provenance
+from app.domain.score.basics.element_id import (
+    ElementId,
+)
+from app.domain.score.basics.provenance import (
+    EventReading,
+    Provenance,
+)
 
 
 class DisagreementKind(StrEnum):

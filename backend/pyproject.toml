@@ -20,7 +20,7 @@ dependencies = [
     # the cache keys of stored AI results. A new version means new hashes and new AI calls
     # (docs/adr/0004). Upgrade both on purpose only.
     "pillow==13.0.0",
-    # Field(exclude_if=...) in app/storage/stored_score.py keeps unused new fields out of the
+    # Field(exclude_if=...) in app/storage/formats/stored_score.py keeps unused new fields out of the
     # stored score JSON; it exists since 2.12. An older version would ignore it silently.
     "pydantic>=2.12",
     "pydantic-settings>=2.6",
@@ -31,7 +31,7 @@ dependencies = [
     # Starlette >= 1.7 types TestClient against httpx2.
     "starlette>=1.7",
     # PDF export: Verovio (LGPL, unmodified) engraves the score and Typst (Apache) puts the
-    # pages into a PDF. Only app/exporters/pdf_export.py imports them.
+    # pages into a PDF. Only app/exporters/pdf/pdf_export.py imports them.
     "typst>=0.15",
     "uvicorn[standard]>=0.30",
     "verovio>=6.5",
@@ -79,7 +79,7 @@ max-args = 3
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
 "typing.cast".msg = "Avoid cast; narrow or validate instead (see docs/conventions.md, section 1a)."
 "os.environ".msg = "Read configuration via app.core.config (pydantic-settings)."
-"openai".msg = "Only app/llm/providers/ may import the OpenAI SDK; use app.llm.client.LlmClient."
+"openai".msg = "Only app/llm/providers/ may import the OpenAI SDK; use app.llm.calls.client.LlmClient."
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"

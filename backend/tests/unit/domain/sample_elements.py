@@ -1,11 +1,28 @@
 """Small, valid score elements for tests. Each test overrides only the field it is about."""
 
-from app.domain.score.duration import Duration, NoteValue
-from app.domain.score.element_id import element_id_from_text
-from app.domain.score.events import Note, Rest
-from app.domain.score.measure import Measure, Voice
-from app.domain.score.pitch import Pitch, Step
-from app.domain.score.provenance import BoundingBox, Provenance
+from app.domain.score.basics.duration import (
+    Duration,
+    NoteValue,
+)
+from app.domain.score.basics.element_id import (
+    element_id_from_text,
+)
+from app.domain.score.basics.pitch import (
+    Pitch,
+    Step,
+)
+from app.domain.score.basics.provenance import (
+    BoundingBox,
+    Provenance,
+)
+from app.domain.score.model.events import (
+    Note,
+    Rest,
+)
+from app.domain.score.model.measure import (
+    Measure,
+    Voice,
+)
 
 QUARTER = Duration(note_value=NoteValue.QUARTER)
 MIDDLE_C = Pitch(step=Step.C, alteration=0, octave=4)

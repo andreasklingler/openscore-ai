@@ -17,7 +17,9 @@ from app.domain.jobs.job import (
     page_numbers_missing_from_score,
     require_sha256_hex,
 )
-from app.domain.validation import InvalidDomainValueError
+from app.domain.shared.validation import (
+    InvalidDomainValueError,
+)
 
 JOB_ID = JobId(UUID("00000000-0000-4000-8000-000000000001"))
 CREATED_AT = datetime(2026, 12, 20, 17, 0, tzinfo=UTC)

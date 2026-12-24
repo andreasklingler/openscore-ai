@@ -5,8 +5,16 @@ from collections.abc import Iterator
 
 import pytest
 
-from app.core.config import AppSettings, LogFormat, LogLevel
-from app.core.logging_setup import JsonLogFormatter, configure_logging, log_formatter_for_format
+from app.core.config import (
+    AppSettings,
+    LogFormat,
+    LogLevel,
+)
+from app.core.logging_setup import (
+    JsonLogFormatter,
+    configure_logging,
+    log_formatter_for_format,
+)
 
 
 @pytest.fixture

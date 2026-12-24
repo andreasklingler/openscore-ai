@@ -5,14 +5,18 @@ Pure, without I/O. See docs/spec/modules/survey.md.
 
 from typing import assert_never
 
-from app.domain.sheet.pages import PageMetadata
+from app.domain.sheet.pages import (
+    PageMetadata,
+)
 from app.domain.sheet.sheet_survey import (
     SheetSurvey,
     SurveyFeatures,
     SurveyPerformer,
     SurveyStaff,
 )
-from app.llm.output_model import printed_text_or_none
+from app.llm.calls.output_model import (
+    printed_text_or_none,
+)
 from app.llm.survey.output_schema import (
     InstrumentPerformerOutput,
     PerformerOutput,

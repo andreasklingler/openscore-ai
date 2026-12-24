@@ -2,14 +2,33 @@
 
 from collections import defaultdict
 
-from app.domain.review.harmony.clashes import find_chord_clashes
-from app.domain.review.harmony.doubled_lines import find_doubling_differences
-from app.domain.review.harmony.findings import HarmonyFinding
-from app.domain.review.harmony.melody import find_augmented_intervals, find_notes_that_stick_out
-from app.domain.review.harmony.note_lines import SoundingNote, sounding_notes
-from app.domain.review.harmony.repeated_figures import find_figure_differences
-from app.domain.review.harmony.single_notes import find_lone_accidentals, find_unusual_leaps
-from app.domain.score.score import Score
+from app.domain.review.harmony.clashes import (
+    find_chord_clashes,
+)
+from app.domain.review.harmony.doubled_lines import (
+    find_doubling_differences,
+)
+from app.domain.review.harmony.findings import (
+    HarmonyFinding,
+)
+from app.domain.review.harmony.melody import (
+    find_augmented_intervals,
+    find_notes_that_stick_out,
+)
+from app.domain.review.harmony.note_lines import (
+    SoundingNote,
+    sounding_notes,
+)
+from app.domain.review.harmony.repeated_figures import (
+    find_figure_differences,
+)
+from app.domain.review.harmony.single_notes import (
+    find_lone_accidentals,
+    find_unusual_leaps,
+)
+from app.domain.score.model.score import (
+    Score,
+)
 
 _MEASURE_CHECKS = (
     find_chord_clashes,

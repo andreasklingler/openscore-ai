@@ -4,7 +4,7 @@ from alembic import command
 from alembic.config import Config
 from sqlalchemy import Engine, inspect, text
 
-from tests.integration.storage.test_job_survey_migration import (
+from tests.integration.storage.engine.test_job_survey_migration import (
     alembic_config,
     engine,
     insert_job_with_one_page,

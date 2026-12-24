@@ -1,8 +1,14 @@
 import pytest
 
-from app.domain.parts.part_assignment import StaffPosition
-from app.domain.parts.staff_readings import StaffReading
-from app.domain.validation import InvalidDomainValueError
+from app.domain.parts.part_assignment import (
+    StaffPosition,
+)
+from app.domain.parts.staff_readings import (
+    StaffReading,
+)
+from app.domain.shared.validation import (
+    InvalidDomainValueError,
+)
 
 
 def reading(*, measure_count: int, two_voice_measure_count: int) -> StaffReading:

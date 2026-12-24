@@ -6,14 +6,39 @@ only the fields it is about, with `dataclasses.replace`.
 
 from dataclasses import replace
 
-from app.domain.review.rule_checks.check_context import CheckContext, build_check_context
-from app.domain.review.rule_checks.settings import RuleCheckSettings
-from app.domain.score.element_id import element_id_from_text
-from app.domain.score.events import Chord, Event, Note, Rest
-from app.domain.score.measure import Measure, Voice
-from app.domain.score.provenance import BoundingBox, Provenance
-from app.domain.score.score import Part, Score
-from app.domain.score.signatures import Clef, StaffClef, TimeSignature
+from app.domain.review.rule_checks.basics.check_context import (
+    CheckContext,
+    build_check_context,
+)
+from app.domain.review.rule_checks.basics.settings import (
+    RuleCheckSettings,
+)
+from app.domain.score.basics.element_id import (
+    element_id_from_text,
+)
+from app.domain.score.basics.provenance import (
+    BoundingBox,
+    Provenance,
+)
+from app.domain.score.basics.signatures import (
+    Clef,
+    StaffClef,
+    TimeSignature,
+)
+from app.domain.score.model.events import (
+    Chord,
+    Event,
+    Note,
+    Rest,
+)
+from app.domain.score.model.measure import (
+    Measure,
+    Voice,
+)
+from app.domain.score.model.score import (
+    Part,
+    Score,
+)
 from tests.unit.domain.sample_elements import MIDDLE_C, QUARTER
 
 FOUR_FOUR = TimeSignature(beats=4, beat_unit=4)

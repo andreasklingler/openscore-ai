@@ -2,7 +2,7 @@
 
 It sends one request to the Responses API with strict structured output and maps every outcome
 to an `LlmResponse` or an `LlmCallError` subclass. The SDK's own retries are turned off, because
-`app.llm.stage_call` owns the retry loop and the budget check before each attempt.
+`app.llm.calls.stage_call` owns the retry loop and the budget check before each attempt.
 """
 
 import base64
@@ -22,8 +22,10 @@ from openai.types.responses import (
 )
 from openai.types.shared_params import Reasoning
 
-from app.core.config import AppSettings
-from app.llm.client import (
+from app.core.config import (
+    AppSettings,
+)
+from app.llm.calls.client import (
     NO_TOKENS_USED,
     LlmImage,
     LlmProvider,
@@ -32,7 +34,7 @@ from app.llm.client import (
     LlmTokenUsage,
     ReasoningEffort,
 )
-from app.llm.errors import (
+from app.llm.calls.errors import (
     LlmCallError,
     LlmNotConfiguredError,
     LlmOutputTruncatedError,

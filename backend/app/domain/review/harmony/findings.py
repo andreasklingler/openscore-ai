@@ -3,7 +3,9 @@
 from dataclasses import dataclass
 from enum import StrEnum
 
-from app.domain.score.element_id import ElementId
+from app.domain.score.basics.element_id import (
+    ElementId,
+)
 
 
 class HarmonyFindingKind(StrEnum):

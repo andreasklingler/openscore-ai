@@ -2,8 +2,12 @@ from app.domain.comparison.survey_comparison import (
     SurveyExpectation,
     compare_survey,
 )
-from app.domain.score.instrument import Instrument
-from app.domain.sheet.pages import PageMetadata
+from app.domain.score.basics.instrument import (
+    Instrument,
+)
+from app.domain.sheet.pages import (
+    PageMetadata,
+)
 from app.domain.sheet.sheet_survey import (
     PerformerKind,
     SheetSurvey,

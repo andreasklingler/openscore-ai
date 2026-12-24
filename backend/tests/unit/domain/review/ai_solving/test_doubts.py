@@ -1,10 +1,21 @@
 from dataclasses import replace
 
-from app.domain.review.ai_solving.doubts import doubtful_bars
-from app.domain.review.harmony.findings import HarmonyFinding, HarmonyFindingKind
-from app.domain.review.issues import SuggestedFix
-from app.domain.score.element_id import element_id_from_text
-from app.domain.score.pitch import Step
+from app.domain.review.ai_solving.doubts import (
+    doubtful_bars,
+)
+from app.domain.review.harmony.findings import (
+    HarmonyFinding,
+    HarmonyFindingKind,
+)
+from app.domain.review.model.issues import (
+    SuggestedFix,
+)
+from app.domain.score.basics.element_id import (
+    element_id_from_text,
+)
+from app.domain.score.basics.pitch import (
+    Step,
+)
 from tests.unit.domain.review.ai_solving.builders import (
     ALTO_NOTE,
     SOPRANO_NOTE,

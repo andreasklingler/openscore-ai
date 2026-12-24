@@ -9,14 +9,38 @@ from dataclasses import replace
 from fractions import Fraction
 from typing import assert_never
 
-from app.domain.review.apply_fix import StaleEditError, apply_suggested_fix
-from app.domain.review.issues import SuggestedFix
-from app.domain.score.element_id import ElementId
-from app.domain.score.events import Chord, Event, Note, Rest
-from app.domain.score.measure import FIRST_MEASURE_INDEX, Measure
-from app.domain.score.score import Part, Score
-from app.domain.score.signatures import TimeSignature
-from app.domain.score.views.effective_signatures import effective_signatures
+from app.domain.review.handling.apply_fix import (
+    StaleEditError,
+    apply_suggested_fix,
+)
+from app.domain.review.model.issues import (
+    SuggestedFix,
+)
+from app.domain.score.basics.element_id import (
+    ElementId,
+)
+from app.domain.score.basics.score_position import (
+    FIRST_MEASURE_INDEX,
+)
+from app.domain.score.basics.signatures import (
+    TimeSignature,
+)
+from app.domain.score.model.events import (
+    Chord,
+    Event,
+    Note,
+    Rest,
+)
+from app.domain.score.model.measure import (
+    Measure,
+)
+from app.domain.score.model.score import (
+    Part,
+    Score,
+)
+from app.domain.score.views.effective_signatures import (
+    effective_signatures,
+)
 
 ASSUMED_BAR_LENGTH = Fraction(1)
 """The length of a bar while no time signature has been printed: that of 4/4."""

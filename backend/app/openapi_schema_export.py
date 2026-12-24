@@ -8,8 +8,12 @@ import json
 import sys
 from pathlib import Path
 
-from app.core.config import AppSettings
-from app.main import create_app
+from app.core.config import (
+    AppSettings,
+)
+from app.main import (
+    create_app,
+)
 
 JSON_INDENT = 2
 EXPECTED_ARGUMENT_COUNT = 1

@@ -13,7 +13,7 @@ call and its stored answers (WP51), and the [worker step](#in-the-worker)
 ## In the worker
 
 After the pages are prepared, the job is `surveying`
-(`services/sheet_survey_step.py`):
+(`services/survey/sheet_survey_step.py`):
 
 - It surveys one page: the first on which image analysis found staves, so a
   title page or preface is passed over, else page 1.
@@ -117,12 +117,12 @@ flowchart TD
 
 | Part | Where |
 |---|---|
-| Service | `services/sheet_survey.py` |
+| Service | `services/survey/sheet_survey.py` |
 | Stage | `llm/survey/stage.py` |
-| Retry loop, neutral about the stage | `llm/stage_call.py` |
+| Retry loop, neutral about the stage | `llm/calls/stage_call.py` |
 | Settings | `llm/survey/settings.py` |
 | Key and record, conversions | `domain/jobs/stored_surveys.py`, `llm/survey/stored_results.py` |
-| Repository | `storage/stored_survey_repository.py` |
+| Repository | `storage/repositories/stored_survey_repository.py` |
 
 - **Input:** `PageSurveyRequest` (job id and page number for the logs, page
   PNG, `SurveySettings`, `SheetBudget`).
@@ -194,10 +194,10 @@ flowchart LR
 | Output schema (Pydantic), `SURVEY_SCHEMA_VERSION = 4` | `llm/survey/output_schema.py` |
 | Conversion | `llm/survey/survey_conversion.py` |
 | Survey types (dataclasses) | `domain/sheet/sheet_survey.py` |
-| `Instrument` | `domain/score/instrument.py` |
+| `Instrument` | `domain/score/basics/instrument.py` |
 
 `OutputModel`, the base model of the schemas of all stages, is in
-`llm/output_model.py`.
+`llm/calls/output_model.py`.
 
 ## Survey types
 

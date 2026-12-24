@@ -13,7 +13,7 @@ typed. Others may use the app later, which would need a server database.
 ## Decision
 
 - **SQLite**, one file in the Docker data volume (`OPENSCORE_DATABASE_URL`).
-- **SQLAlchemy 2** with typed table models (`Mapped[...]`) in `app/storage/tables.py`. Rows
+- **SQLAlchemy 2** with typed table models (`Mapped[...]`) in `app/storage/engine/tables.py`. Rows
   stay inside `app/storage`; repositories return domain dataclasses.
 - **Alembic** migrations in `app/storage/migrations/`. `upgrade_database_to_latest` applies them;
   `alembic upgrade head` from `backend/` does the same by hand. Migrations spell out their

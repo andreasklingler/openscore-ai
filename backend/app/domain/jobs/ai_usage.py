@@ -5,7 +5,10 @@ See "Reading cost" in docs/spec/modules/jobs-and-storage.md.
 
 from dataclasses import dataclass
 
-from app.domain.validation import require_at_least, require_not_empty
+from app.domain.shared.validation import (
+    require_at_least,
+    require_not_empty,
+)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

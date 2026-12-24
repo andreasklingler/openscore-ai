@@ -47,6 +47,6 @@ all review checks.
 ## Keeping this wiki right
 
 A pull request that changes a flow described here updates the page in the same pull request.
-[test_wiki_links.py](../../backend/tests/unit/test_wiki_links.py) fails when a linked file
+[test_wiki_links.py](../../backend/tests/architecture/test_wiki_links.py) fails when a linked file
 is gone, or when a linked name is no longer defined in that file. It cannot tell whether the
 text is still true.

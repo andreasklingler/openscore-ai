@@ -7,15 +7,36 @@ low. Deciding note by note would take the user through dozens of cases with one 
 from dataclasses import dataclass
 from itertools import groupby
 
-from app.domain.part_sheets.fix_safety import is_safe_fix
-from app.domain.review.edits import ScoreEdit
-from app.domain.review.issue_id import issue_id_for_element
-from app.domain.review.issues import IssueLevel, ReviewIssue, SuggestedFix
-from app.domain.score.element_id import ElementId
-from app.domain.score.events import notes_and_rests_of_event
-from app.domain.score.measure import Measure
-from app.domain.score.score import Score
-from app.domain.score.score_position import MEASURE_START, ScorePosition
+from app.domain.part_sheets.fix_safety import (
+    is_safe_fix,
+)
+from app.domain.review.model.edits import (
+    ScoreEdit,
+)
+from app.domain.review.model.issue_id import (
+    issue_id_for_element,
+)
+from app.domain.review.model.issues import (
+    IssueLevel,
+    ReviewIssue,
+    SuggestedFix,
+)
+from app.domain.score.basics.element_id import (
+    ElementId,
+)
+from app.domain.score.basics.score_position import (
+    MEASURE_START,
+    ScorePosition,
+)
+from app.domain.score.model.events import (
+    notes_and_rests_of_event,
+)
+from app.domain.score.model.measure import (
+    Measure,
+)
+from app.domain.score.model.score import (
+    Score,
+)
 
 LINE_FINDING_KEY = "line"
 MINIMUM_DIFFERENCES_OF_A_LINE = 4

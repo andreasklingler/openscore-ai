@@ -4,8 +4,10 @@ from pathlib import Path
 import pytest
 from pydantic import SecretStr
 
-from app.core.config import AppSettings
-from app.llm.client import (
+from app.core.config import (
+    AppSettings,
+)
+from app.llm.calls.client import (
     NO_TOKENS_USED,
     ImageMediaType,
     LlmImage,
@@ -13,8 +15,12 @@ from app.llm.client import (
     LlmRequest,
     PromptVersion,
 )
-from app.llm.errors import LlmRequestRejectedError
-from app.llm.providers.openai_provider import OpenAiLlmClient
+from app.llm.calls.errors import (
+    LlmRequestRejectedError,
+)
+from app.llm.providers.openai_provider import (
+    OpenAiLlmClient,
+)
 from app.llm.providers.unconfigured_client import (
     UnconfiguredLlmClient,
     create_llm_client_or_stand_in,

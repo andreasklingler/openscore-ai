@@ -13,7 +13,9 @@ from enum import StrEnum
 from fractions import Fraction
 from typing import assert_never
 
-from app.domain.comparison.flagged_elements import FlaggedElements
+from app.domain.comparison.flagged_elements import (
+    FlaggedElements,
+)
 from app.domain.comparison.flags import (
     NO_FLAG_SCORE,
     FlagCounts,
@@ -28,18 +30,41 @@ from app.domain.comparison.mark_comparison import (
     count_marks,
     sum_mark_counts,
 )
-from app.domain.comparison.sequence_alignment import AlignedPair, SequencePair, align_sequences
-from app.domain.score.events import Chord, Note, Rest, notes_and_rests_of_event
-from app.domain.score.measure import FIRST_MEASURE_INDEX, FIRST_VOICE_NUMBER
-from app.domain.score.pitch import Pitch
-from app.domain.score.score import Part, Score
+from app.domain.comparison.sequence_alignment import (
+    AlignedPair,
+    SequencePair,
+    align_sequences,
+)
+from app.domain.score.basics.pitch import (
+    Pitch,
+)
+from app.domain.score.basics.score_position import (
+    FIRST_MEASURE_INDEX,
+)
+from app.domain.score.model.events import (
+    Chord,
+    Note,
+    Rest,
+    notes_and_rests_of_event,
+)
+from app.domain.score.model.measure import (
+    FIRST_VOICE_NUMBER,
+)
+from app.domain.score.model.score import (
+    Part,
+    Score,
+)
 from app.domain.score.views.timed_events import (
     TimedEvent,
     TimedVoiceInMeasure,
     TimedVoiceLine,
     timed_events,
 )
-from app.domain.validation import InvalidDomainValueError, require_at_least, require_unique
+from app.domain.shared.validation import (
+    InvalidDomainValueError,
+    require_at_least,
+    require_unique,
+)
 
 FIRST_PART_NUMBER = 1
 """Part numbers in the comparison count from 1, in score order."""

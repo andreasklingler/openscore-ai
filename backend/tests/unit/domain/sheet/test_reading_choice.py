@@ -4,28 +4,51 @@ from dataclasses import replace
 
 import pytest
 
-from app.domain.parts.part_assignment import PartAssignment, SurveyNotice
+from app.domain.parts.part_assignment import (
+    PartAssignment,
+    SurveyNotice,
+)
+from app.domain.parts.reading_choice_application import (
+    choice_for_reading,
+)
 from app.domain.parts.sheet_description import (
     description_from_reading_choice,
     part_assignment_with_description,
     score_with_description_metadata,
 )
-from app.domain.parts.staff_layout_choice import StaffLayoutChoice, StaffSharing
-from app.domain.score.instrument import Instrument
-from app.domain.score.score import Score
-from app.domain.score.voice_type import VoiceLineType, VoiceType
-from app.domain.sheet.pages import PageMetadata
-from app.domain.sheet.reading_choice import PerformerChoice, ReadingChoice, ReadingStaffChoice
-from app.domain.sheet.reading_choice_application import (
-    choice_for_reading,
+from app.domain.score.basics.instrument import (
+    Instrument,
 )
-from app.domain.sheet.sheet_survey import LyricsLanguage
-from app.domain.validation import InvalidDomainValueError
-from app.storage.stored_reading_choice import (
+from app.domain.score.instruments.voice_type import (
+    VoiceLineType,
+    VoiceType,
+)
+from app.domain.score.model.score import (
+    Score,
+)
+from app.domain.shared.validation import (
+    InvalidDomainValueError,
+)
+from app.domain.sheet.pages import (
+    PageMetadata,
+)
+from app.domain.sheet.reading_choice import (
+    PerformerChoice,
+    ReadingChoice,
+    ReadingStaffChoice,
+)
+from app.domain.sheet.sheet_survey import (
+    LyricsLanguage,
+)
+from app.domain.sheet.staff_layout_choice import (
+    StaffLayoutChoice,
+    StaffSharing,
+)
+from app.storage.formats.stored_reading_choice import (
     reading_choice_from_stored_json,
     stored_json_from_reading_choice,
 )
-from tests.sample_scores import smallest_score
+from tests.support.sample_scores import smallest_score
 from tests.unit.domain.parts.test_survey_application import assignment_of, names
 
 SOPRANO = PerformerChoice(name="Sopran", voice_type=VoiceType.SOPRANO)

@@ -8,10 +8,19 @@ from datetime import datetime
 from http import HTTPStatus
 from typing import NewType
 
-from app.domain.errors import ErrorCode, OpenScoreError
-from app.domain.jobs.job import JobId
-from app.domain.score.score import Score
-from app.domain.validation import require_at_least
+from app.domain.jobs.job import (
+    JobId,
+)
+from app.domain.score.model.score import (
+    Score,
+)
+from app.domain.shared.errors import (
+    ErrorCode,
+    OpenScoreError,
+)
+from app.domain.shared.validation import (
+    require_at_least,
+)
 
 ScoreVersion = NewType("ScoreVersion", int)
 """The number of a score version, counted per job from 1 without gaps."""

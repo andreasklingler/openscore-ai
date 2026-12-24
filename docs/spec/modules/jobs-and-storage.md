@@ -11,7 +11,7 @@ private use on one server.
 flowchart TD
     routes[Job routes<br/>api/]
     job_service[Job service<br/>services/]
-    worker[Worker loop<br/>services/worker.py]
+    worker[Worker loop<br/>services/worker/worker.py]
     pipeline[Page preparation,<br/>transcription service]
     repos[Repositories<br/>storage/]
     db[(SQLite<br/>Docker volume)]

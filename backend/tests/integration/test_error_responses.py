@@ -5,8 +5,13 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from pydantic import BaseModel
 
-from app.domain.errors import ErrorCode, OpenScoreError
-from app.main import create_app
+from app.domain.shared.errors import (
+    ErrorCode,
+    OpenScoreError,
+)
+from app.main import (
+    create_app,
+)
 
 
 class _OwnStatusError(OpenScoreError):

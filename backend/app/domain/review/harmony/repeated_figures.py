@@ -4,10 +4,20 @@ from collections import defaultdict
 from fractions import Fraction
 from itertools import combinations
 
-from app.domain.review.harmony.findings import HarmonyFinding, HarmonyFindingKind
-from app.domain.review.harmony.note_lines import SoundingNote, VoiceLineId
-from app.domain.review.harmony.pitches import is_step
-from app.domain.score.pitch import Pitch
+from app.domain.review.harmony.findings import (
+    HarmonyFinding,
+    HarmonyFindingKind,
+)
+from app.domain.review.harmony.note_lines import (
+    SoundingNote,
+    VoiceLineId,
+)
+from app.domain.review.harmony.pitches import (
+    is_step,
+)
+from app.domain.score.basics.pitch import (
+    Pitch,
+)
 
 _FEWEST_NOTES_OF_A_FIGURE = 4
 """Shorter bars are alike too often to say that one repeats the other."""

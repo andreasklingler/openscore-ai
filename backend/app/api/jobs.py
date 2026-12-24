@@ -9,8 +9,13 @@ from uuid import UUID
 from fastapi import APIRouter, File, Form, UploadFile
 from pydantic import BaseModel, ConfigDict
 
-from app.core.config import AppSettings, ModelPrice
-from app.domain.jobs.ai_usage import JobAiUsage
+from app.core.config import (
+    AppSettings,
+    ModelPrice,
+)
+from app.domain.jobs.ai_usage import (
+    JobAiUsage,
+)
 from app.domain.jobs.job import (
     JobFailureReason,
     JobId,
@@ -19,8 +24,14 @@ from app.domain.jobs.job import (
     PageFailureReason,
     PageStatus,
 )
-from app.services.job_ai_usage import job_ai_usage
-from app.services.job_service import JobService, JobWithPages, PdfUpload
+from app.services.jobs.job_ai_usage import (
+    job_ai_usage,
+)
+from app.services.jobs.job_service import (
+    JobService,
+    JobWithPages,
+    PdfUpload,
+)
 
 JOBS_PATH = "/api/v1/jobs"
 JOB_PATH = "/api/v1/jobs/{job_id}"

@@ -11,10 +11,12 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import assert_never
 
-from app.domain.assembly.measure_columns import RestingMeasure, resting_page_measure
+from app.domain.assembly.measure_columns import (
+    RestingMeasure,
+    resting_page_measure,
+)
 from app.domain.assembly.part_assembly import (
     NoMeasuresToAssembleError,
-    PartIdentity,
     assemble_part_from_pages,
 )
 from app.domain.assembly.part_staff_voices import (
@@ -23,20 +25,53 @@ from app.domain.assembly.part_staff_voices import (
     part_spanner_ends_of_staff,
     part_voices_of_staff,
 )
-from app.domain.assembly.score_metadata import score_metadata_from_page_output
-from app.domain.parts.part_assignment import AssignedVoice, PartAssignment, StaffPosition
-from app.domain.score.closing_bar_line import combined_closing_bar_line
-from app.domain.score.directions import Direction
-from app.domain.score.element_id import (
+from app.domain.assembly.score_metadata import (
+    score_metadata_from_page_output,
+)
+from app.domain.parts.part_assignment import (
+    AssignedVoice,
+    PartAssignment,
+    StaffPosition,
+)
+from app.domain.parts.part_identity import (
+    PartIdentity,
+)
+from app.domain.score.basics.element_id import (
     ElementId,
     element_id_in_part,
 )
-from app.domain.score.jumps import combined_jump_marks
-from app.domain.score.measure import Voice
-from app.domain.score.provenance import Provenance, ProvenanceOrigin, bounding_box_around
-from app.domain.score.repeats import combined_repeat_marks
-from app.domain.score.score import Part, Score
-from app.domain.score.signatures import KeySignature, StaffClef, TimeSignature
+from app.domain.score.basics.provenance import (
+    Provenance,
+    ProvenanceOrigin,
+    bounding_box_around,
+)
+from app.domain.score.basics.signatures import (
+    KeySignature,
+    StaffClef,
+    TimeSignature,
+)
+from app.domain.score.marks.closing_bar_line import (
+    combined_closing_bar_line,
+)
+from app.domain.score.marks.directions import (
+    Direction,
+)
+from app.domain.score.marks.jumps import (
+    combined_jump_marks,
+)
+from app.domain.score.marks.repeats import (
+    combined_repeat_marks,
+)
+from app.domain.score.model.measure import (
+    Voice,
+)
+from app.domain.score.model.score import (
+    Part,
+    Score,
+)
+from app.domain.shared.validation import (
+    InvalidDomainValueError,
+)
 from app.domain.sheet.pages import (
     FailedPage,
     MultiStaffPage,
@@ -46,7 +81,6 @@ from app.domain.sheet.pages import (
     SpannerEnd,
     TranscribedPage,
 )
-from app.domain.validation import InvalidDomainValueError
 
 IMPLIED_REST_CONFIDENCE = 1.0
 """A left-out part rests for sure, so review has nothing to ask about it."""

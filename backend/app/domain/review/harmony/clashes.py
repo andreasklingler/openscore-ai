@@ -7,11 +7,24 @@ notes held over a new chord that then move by step.
 
 from fractions import Fraction
 
-from app.domain.review.harmony.chords import fits_a_chord, has_a_semitone
-from app.domain.review.harmony.findings import HarmonyFinding, HarmonyFindingKind
-from app.domain.review.harmony.note_lines import SoundingNote
-from app.domain.review.harmony.pitches import is_step, pitch_class
-from app.domain.score.pitch import semitones_above_c0
+from app.domain.review.harmony.chords import (
+    fits_a_chord,
+    has_a_semitone,
+)
+from app.domain.review.harmony.findings import (
+    HarmonyFinding,
+    HarmonyFindingKind,
+)
+from app.domain.review.harmony.note_lines import (
+    SoundingNote,
+)
+from app.domain.review.harmony.pitches import (
+    is_step,
+    pitch_class,
+)
+from app.domain.score.basics.pitch import (
+    semitones_above_c0,
+)
 
 
 def find_chord_clashes(notes: list[SoundingNote]) -> list[HarmonyFinding]:

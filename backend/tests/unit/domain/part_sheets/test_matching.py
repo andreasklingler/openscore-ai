@@ -2,9 +2,14 @@ from dataclasses import replace
 
 import pytest
 
-from app.domain.part_sheets.matching import main_part_of_sheet, suggested_part_of_sheet
-from app.domain.score.instrument import Instrument
-from tests.sample_part_scores import PartNotes, score_of_parts
+from app.domain.part_sheets.matching import (
+    main_part_of_sheet,
+    suggested_part_of_sheet,
+)
+from app.domain.score.basics.instrument import (
+    Instrument,
+)
+from tests.support.sample_part_scores import PartNotes, score_of_parts
 
 FULL_SCORE = score_of_parts(
     PartNotes(part_id="P1", name="Soprano", measures=("CDEF", "GABC")),

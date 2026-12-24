@@ -12,55 +12,55 @@ flowchart TD
 ```
 
 Every `GET /api/v1/jobs/{id}/review` calls
-[`ReviewService.get_review_state`](../../backend/app/services/review_service.py). The last check of
-each job is kept in memory ([review_check_cache.py](../../backend/app/services/review_check_cache.py))
+[`ReviewService.get_review_state`](../../backend/app/services/review/review_service.py). The last check of
+each job is kept in memory ([review_check_cache.py](../../backend/app/services/review/review_check_cache.py))
 and run again only when something it reads changes: the score, an accepted fix, a page, a part
 sheet or the AI's answers. Keeping an issue changes none of these. Of the review itself, only score
 versions and decisions are stored.
 
 | Source of issues | Code |
 |---|---|
-| Rule checks | [`RuleCheckLayer`](../../backend/app/domain/review/rule_checks/rule_check_layer.py) |
-| Note head position on the page image | [`NoteHeadPositionLayer`](../../backend/app/imaging/note_head_check.py) |
+| Rule checks | [`RuleCheckLayer`](../../backend/app/domain/review/rule_checks/layer/rule_check_layer.py) |
+| Note head position on the page image | [`NoteHeadPositionLayer`](../../backend/app/imaging/notes/note_head_check.py) |
 | Differences to confirmed part sheets | [`PartSheetComparisonLayer`](../../backend/app/domain/part_sheets/review_layer.py) |
-| Failed pages, guessed parts, unused survey | [page_issues.py](../../backend/app/domain/review/page_issues.py) |
+| Failed pages, guessed parts, unused survey | [page_issues.py](../../backend/app/domain/review/corrections/page_issues.py) |
 
 Words are treated differently from notes ([words.py](../../backend/app/domain/part_sheets/words.py)).
 A bar of the score without any words takes those of the matched sheet, in the review's rendered
 score and in the export; this is not stored. Where both have words and they differ, it is an issue
 like any other.
 
-All three layers follow the [`ReviewLayer`](../../backend/app/domain/review/review_layer.py)
+All three layers follow the [`ReviewLayer`](../../backend/app/domain/review/model/review_layer.py)
 protocol, so a later AI review can be added the same way. Comparing part sheets runs in a worker
 thread. It offers a fix only if every voice of the bar still fits it afterwards
 ([fix_safety.py](../../backend/app/domain/part_sheets/fix_safety.py)). Sheet and score need not
 cover the same stretch: the surplus bars of the longer one tend to stay at its ends, where a run of
 them is one issue. The order comes from
-[`open_issues_in_review_order`](../../backend/app/domain/review/issue_order.py).
+[`open_issues_in_review_order`](../../backend/app/domain/review/model/issue_order.py).
 
 ### The rule checks
 
 | Check | Finds |
 |---|---|
-| [`check_low_confidence`](../../backend/app/domain/review/rule_checks/low_confidence.py) | what the AI was unsure about |
-| [`check_measure_duration`](../../backend/app/domain/review/rule_checks/measure_duration.py) | voices that do not fill their bar, and bars corrected before review |
-| [`check_tie_target`](../../backend/app/domain/review/rule_checks/tie_target.py) | ties that lead nowhere or to another pitch |
-| [`check_missing_start_signatures`](../../backend/app/domain/review/rule_checks/missing_start_signatures.py) | a first bar without time signature or clef |
-| [`check_page_break_signatures`](../../backend/app/domain/review/rule_checks/page_break_signatures.py) | key or clef changing at a page break |
-| [`check_extreme_pitch`](../../backend/app/domain/review/rule_checks/extreme_pitch.py) | notes far off the staff or outside the range of the voice or instrument |
-| [`check_part_signatures`](../../backend/app/domain/review/rule_checks/part_signatures.py) | parts that disagree about the time or key signature (transposing parts by the key that sounds) |
-| [`check_measure_count`](../../backend/app/domain/review/rule_checks/measure_count.py) | another number of bars than the page shows |
-| [`check_voice_clef`](../../backend/app/domain/review/rule_checks/voice_clef.py) | a clef that does not suit the voice |
-| [`check_crossing_voices`](../../backend/app/domain/review/rule_checks/crossing_voices.py) | two voices of one staff that cross for more than a beat |
-| [`check_spanner_ends`](../../backend/app/domain/review/rule_checks/spanner_ends.py) | slurs and hairpins that miss an end or run backwards |
-| [`check_jump_targets`](../../backend/app/domain/review/rule_checks/jump_targets.py) | a D.C., D.S. or "To Coda" without its segno, coda or Fine |
-| [`check_rehearsal_order`](../../backend/app/domain/review/rule_checks/rehearsal_order.py) | rehearsal marks out of order |
+| [`check_low_confidence`](../../backend/app/domain/review/rule_checks/pitch/low_confidence.py) | what the AI was unsure about |
+| [`check_measure_duration`](../../backend/app/domain/review/rule_checks/rhythm/measure_duration.py) | voices that do not fill their bar, and bars corrected before review |
+| [`check_tie_target`](../../backend/app/domain/review/rule_checks/pitch/tie_target.py) | ties that lead nowhere or to another pitch |
+| [`check_missing_start_signatures`](../../backend/app/domain/review/rule_checks/structure/missing_start_signatures.py) | a first bar without time signature or clef |
+| [`check_page_break_signatures`](../../backend/app/domain/review/rule_checks/structure/page_break_signatures.py) | key or clef changing at a page break |
+| [`check_extreme_pitch`](../../backend/app/domain/review/rule_checks/pitch/extreme_pitch.py) | notes far off the staff or outside the range of the voice or instrument |
+| [`check_part_signatures`](../../backend/app/domain/review/rule_checks/structure/part_signatures.py) | parts that disagree about the time or key signature (transposing parts by the key that sounds) |
+| [`check_measure_count`](../../backend/app/domain/review/rule_checks/rhythm/measure_count.py) | another number of bars than the page shows |
+| [`check_voice_clef`](../../backend/app/domain/review/rule_checks/pitch/voice_clef.py) | a clef that does not suit the voice |
+| [`check_crossing_voices`](../../backend/app/domain/review/rule_checks/pitch/crossing_voices.py) | two voices of one staff that cross for more than a beat |
+| [`check_spanner_ends`](../../backend/app/domain/review/rule_checks/structure/spanner_ends.py) | slurs and hairpins that miss an end or run backwards |
+| [`check_jump_targets`](../../backend/app/domain/review/rule_checks/structure/jump_targets.py) | a D.C., D.S. or "To Coda" without its segno, coda or Fine |
+| [`check_rehearsal_order`](../../backend/app/domain/review/rule_checks/structure/rehearsal_order.py) | rehearsal marks out of order |
 
 Checks read derived views of the score:
 [`effective_signatures`](../../backend/app/domain/score/views/effective_signatures.py) and
 [`timed_events`](../../backend/app/domain/score/views/timed_events.py). An issue is a
-[`ReviewIssue`](../../backend/app/domain/review/issues.py) with a stable
-[id](../../backend/app/domain/review/issue_id.py) built from check, element and finding.
+[`ReviewIssue`](../../backend/app/domain/review/model/issues.py) with a stable
+[id](../../backend/app/domain/review/model/issue_id.py) built from check, element and finding.
 
 ## Fewer cases
 
@@ -71,7 +71,7 @@ Before sorting, `apply_automatic_corrections` corrects the stored score (also fo
 Off unless `OPENSCORE_REVIEW_AI_SOLVING_ENABLED=true`. After reading and before the job is ready
 for review, the worker runs the checks and the free
 [harmony check](../../backend/app/domain/review/harmony/harmony_check.py), then asks the AI about
-each doubtful bar ([ai_solving.py](../../backend/app/services/ai_solving.py)): all parts of the bar
+each doubtful bar ([ai_solving.py](../../backend/app/services/review/ai_solving.py)): all parts of the bar
 and its neighbours as text, plus the picture of the bar. Changed bars in which a note now looks wrong are
 asked about once more ([second_round.py](../../backend/app/domain/review/ai_solving/second_round.py)).
 At most five cases stay
@@ -81,7 +81,7 @@ each change can be undone. A change that would make a bar add up less well than 
 made. A bar the AI can't answer keeps its cases.
 
 With solving on, the review state also has a
-[case limit](../../backend/app/domain/review/case_limit.py): part sheets added later bring issues
+[case limit](../../backend/app/domain/review/corrections/case_limit.py): part sheets added later bring issues
 the AI never saw, so of all open cases only the most important five stay, decided ones counted.
 The others are listed as handled: the score stays as read, and their fixes can still be taken.
 
@@ -96,9 +96,9 @@ flowchart TD
     sure -- no --> ask[Stays a case, within the limit]
 ```
 
-[`PartSheetService.choose_part`](../../backend/app/services/part_sheet_service.py) marks the sheet,
-and the worker runs [`PartSheetChecker`](../../backend/app/services/part_sheet_checking.py) with
-the same [`AiSolver`](../../backend/app/services/ai_solving.py). It gets the bar of the score with
+[`PartSheetService.choose_part`](../../backend/app/services/part_sheets/part_sheet_service.py) marks the sheet,
+and the worker runs [`PartSheetChecker`](../../backend/app/services/part_sheets/part_sheet_checking.py) with
+the same [`AiSolver`](../../backend/app/services/review/ai_solving.py). It gets the bar of the score with
 the bar of the sheet below it in one picture. The answers are added to the job's resolutions, and
 removed again with the sheet or a changed match. The review polls while a check is waiting.
 
@@ -112,18 +112,18 @@ flowchart TD
     kind -- no --> keep[Save decision only]
 ```
 
-[`ReviewService.decide_issue`](../../backend/app/services/review_service.py):
+[`ReviewService.decide_issue`](../../backend/app/services/review/review_service.py):
 
 1. The browser sends the issue id and the score version it showed. An old version is refused.
 2. The server finds the issue again by running the checks, so it applies its own fix, never
    one sent by the browser.
-3. An accept applies the [edits](../../backend/app/domain/review/edits.py) with
-   [`apply_suggested_fix`](../../backend/app/domain/review/apply_fix.py), giving a new immutable
+3. An accept applies the [edits](../../backend/app/domain/review/model/edits.py) with
+   [`apply_suggested_fix`](../../backend/app/domain/review/handling/apply_fix.py), giving a new immutable
    `Score`. Decision and new version are saved in one transaction.
 4. After an accept the new version is checked. A keep changes nothing in the score, so the
    answer is the issues of step 2 without the kept one.
 
-**Finish** ([`ReviewService.finish_review`](../../backend/app/services/review_service.py))
+**Finish** ([`ReviewService.finish_review`](../../backend/app/services/review/review_service.py))
 moves the job to `reviewed`. Open issues leave the score as it is, so automatic bar corrections stay applied. There is no way back.
 
 ## Page retry
@@ -137,13 +137,13 @@ flowchart TD
     replay --> save[Save next version]
 ```
 
-- [`ReviewService.queue_page_retry`](../../backend/app/services/review_service.py) sets the job
+- [`ReviewService.queue_page_retry`](../../backend/app/services/review/review_service.py) sets the job
   to `retrying_page`.
-- [`PageRetryRunner`](../../backend/app/services/page_retry.py) reads only that page, with its
+- [`PageRetryRunner`](../../backend/app/services/worker/page_retry.py) reads only that page, with its
   own budget of 330,000 tokens. The other pages come from their stored answers, so they are free.
 - [`extended_part_assignment`](../../backend/app/domain/parts/part_assignment_extension.py) keeps the
   parts of the first reading and only adds the new staves.
-- [`replay_keeping_decided_bars`](../../backend/app/domain/review/pre_correction.py) applies
-  accepted fixes again ([replay.py](../../backend/app/domain/review/replay.py)). Decisions that
+- [`replay_keeping_decided_bars`](../../backend/app/domain/review/corrections/pre_correction.py) applies
+  accepted fixes again ([replay.py](../../backend/app/domain/review/handling/replay.py)). Decisions that
   no longer fit are deleted.
 - If anything goes wrong, only the page fails; score and decisions stay.

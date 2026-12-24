@@ -11,9 +11,9 @@ How a `Score` becomes a MusicXML, MIDI or PDF file. The same MusicXML feeds the
 flowchart TD
     route[Export route<br/>api/]
     service[Export service<br/>services/]
-    export[music21 export<br/>exporters/music21_export.py]
+    export[music21 export<br/>exporters/notation/music21_export.py]
 
-    pdf[PDF export<br/>exporters/pdf_export.py]
+    pdf[PDF export<br/>exporters/pdf/pdf_export.py]
 
     route --> service --> export
     service --> pdf
@@ -76,7 +76,7 @@ flowchart TD
 
 ### Loudness in MIDI
 
-Dynamics and hairpins set the MIDI velocity of each note (`exporters/loudness.py`);
+Dynamics and hairpins set the MIDI velocity of each note (`exporters/sound/loudness.py`);
 a part without them plays at 90, the level of `mf`, as before.
 
 | Mark | Velocity |

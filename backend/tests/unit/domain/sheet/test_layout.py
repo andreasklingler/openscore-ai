@@ -1,6 +1,11 @@
 import pytest
 
-from app.domain.score.provenance import BoundingBox
+from app.domain.score.basics.provenance import (
+    BoundingBox,
+)
+from app.domain.shared.validation import (
+    InvalidDomainValueError,
+)
 from app.domain.sheet.layout import (
     BarLinePosition,
     BraceGroup,
@@ -8,7 +13,6 @@ from app.domain.sheet.layout import (
     StaffLayout,
     SystemLayout,
 )
-from app.domain.validation import InvalidDomainValueError
 
 
 def _staff(*, staff_number: int, top: float) -> StaffLayout:

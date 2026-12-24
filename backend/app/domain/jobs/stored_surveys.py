@@ -8,8 +8,14 @@ other.
 from dataclasses import dataclass, field
 from datetime import datetime
 
-from app.domain.jobs.content_hash import ContentHash
-from app.domain.validation import InvalidDomainValueError, require_at_least, require_not_empty
+from app.domain.jobs.content_hash import (
+    ContentHash,
+)
+from app.domain.shared.validation import (
+    InvalidDomainValueError,
+    require_at_least,
+    require_not_empty,
+)
 
 FIRST_SCHEMA_VERSION = 1
 

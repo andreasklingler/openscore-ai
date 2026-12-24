@@ -8,9 +8,15 @@ from typing import Annotated, Literal
 
 from pydantic import Field
 
-from app.llm.client import JsonSchema
-from app.llm.output_model import OutputModel
-from app.llm.transcription.output_schema import PITCH_TEXT_PATTERN
+from app.llm.calls.client import (
+    JsonSchema,
+)
+from app.llm.calls.output_model import (
+    OutputModel,
+)
+from app.llm.transcription.schemas.output_schema import (
+    PITCH_TEXT_PATTERN,
+)
 
 REVIEW_SCHEMA_NAME = "bar_review"
 

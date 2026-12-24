@@ -1,6 +1,9 @@
 from fractions import Fraction
 
-from app.domain.comparison.mark_comparison import ComparedMark, MarkCategory
+from app.domain.comparison.mark_comparison import (
+    ComparedMark,
+    MarkCategory,
+)
 from app.domain.comparison.score_comparison import (
     ComparedEvent,
     ComparedEventKind,
@@ -14,8 +17,13 @@ from app.domain.comparison.singer_lines import (
     compared_score_per_singer,
     compared_scores_per_singer,
 )
-from app.domain.score.pitch import Pitch, Step
-from app.domain.score.score_position import ScorePosition
+from app.domain.score.basics.pitch import (
+    Pitch,
+    Step,
+)
+from app.domain.score.basics.score_position import (
+    ScorePosition,
+)
 
 
 def _note(step: Step) -> ComparedEvent:

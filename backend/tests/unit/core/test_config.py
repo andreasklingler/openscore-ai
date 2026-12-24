@@ -3,7 +3,11 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from app.core.config import AppSettings, LogFormat, LogLevel
+from app.core.config import (
+    AppSettings,
+    LogFormat,
+    LogLevel,
+)
 
 
 @pytest.fixture(autouse=True)

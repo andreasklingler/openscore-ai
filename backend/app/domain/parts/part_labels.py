@@ -11,7 +11,10 @@ from dataclasses import dataclass, replace
 from enum import StrEnum
 from types import MappingProxyType
 
-from app.domain.score.voice_type import VoiceType, voice_type_from_part_name
+from app.domain.score.instruments.voice_type import (
+    VoiceType,
+    voice_type_from_part_name,
+)
 
 _WORD_PATTERN = re.compile(r"[^\s/+&,.\-]+\.?")
 _JOINING_WORDS = frozenset({"und", "and", "u"})

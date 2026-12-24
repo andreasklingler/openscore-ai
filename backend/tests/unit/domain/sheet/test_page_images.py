@@ -1,7 +1,11 @@
 import pytest
 
-from app.domain.sheet.page_images import PageImage
-from app.domain.validation import InvalidDomainValueError
+from app.domain.shared.validation import (
+    InvalidDomainValueError,
+)
+from app.domain.sheet.page_images import (
+    PageImage,
+)
 
 
 def test_page_image_keeps_its_page_number_and_size() -> None:

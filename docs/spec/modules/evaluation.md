@@ -33,7 +33,7 @@ evaluation/
   missing one of its two files is skipped with an error line, never quietly
   left out.
 
-Run it from `backend/` with `python -m app.evaluation.run_evaluation`. It
+Run it from `backend/` with `python -m app.evaluation.command.run_evaluation`. It
 applies the database migrations first, prints the tables and the report's
 path.
 
@@ -77,7 +77,7 @@ flowchart TD
   reads: it returns each page as read (or a `FailedPage`) and the tokens used.
   The worker and the runner then share the sheet-level check
   (`all_pages_failed`, `no_music_found` or readable) and
-  `score_from_read_pages` (`app/services/sheet_arrangement.py`).
+  `score_from_read_pages` (`app/services/reading/sheet_arrangement.py`).
   - Request: `job_id`, `pages` (each a `SheetPage(page_number, png_bytes,
     page_layout)`, at least one, page numbers unique), `settings`
     (`TranscriptionSettings`), `budget` (`SheetBudget`), `parallel_pages`
@@ -92,7 +92,7 @@ flowchart TD
   - Result: `SheetTranscriptionResult(pages, tokens_used, page_costs)`. The
     caller converts the pages, checks `sheet_readability_of_pages` and builds
     the score of a readable sheet with `score_from_read_pages`.
-  - Code: `app/services/sheet_transcription.py`.
+  - Code: `app/services/reading/sheet_transcription.py`.
 
   The worker wraps it with job state; the runner calls it directly. The runner
   creates a fresh `JobId` per sheet run only to tag log lines; no job rows are
@@ -104,7 +104,7 @@ flowchart TD
 - Rule checks run with the same `RuleCheckSettings` as the app, from config,
   and with the stored page layouts. The note head check runs on the page images
   as in the review, unless the app has it switched off
-  (`services/page_note_head_check.py`). Their issues feed the
+  (`services/reading/page_note_head_check.py`). Their issues feed the
   [flag score](#flag-score).
 - Pages are prepared with the worker's `page_images_from_pdf`, `find_page_layout`
   and settings, so page image hashes and layout hints, and with them stored AI
@@ -132,7 +132,7 @@ look at the events of one system.
 - `compared_score_from_score(score)` in `domain/comparison/score_comparison.py`: every
   part with its name, in score order; uses the timed events, so a
   full-measure rest gets the measure's real length.
-- `compared_score_from_answer_key(musicxml_bytes)` in `evaluation/answer_key.py`:
+- `compared_score_from_answer_key(musicxml_bytes)` in `evaluation/answers/answer_key.py`:
   reads the MuseScore file with music21; `<rest measure="yes">` gets the
   measure's length; a part without a name gets an empty name. The staves of
   one part are one `ComparedPart`; the voices of its second staff are numbered
@@ -250,7 +250,7 @@ calls once and a repeated run costs nothing. Each read prints its tables and
 writes its own report (`-read<n>` in the name from the second on); after the
 last, mean, lowest and highest of event errors, pitch and length accuracy, the
 share of wrong events flagged and the share of false flags are printed
-(`evaluation/repeated_reads.py`). What is in the stored result's key (page
+(`evaluation/reports/repeated_reads.py`). What is in the stored result's key (page
 image, model and setup, prompt, schema, layout hint) is read anew in every
 database when it changes; check thresholds are not part of it.
 
@@ -258,9 +258,9 @@ database when it changes; check thresholds are not part of it.
 
 Each compared sheet is also surveyed, as in the app: one call on the first page
 with staves, with the app's survey settings, a stored answer reused
-(`evaluation/survey_evaluation.py`). This checks assumption A15.
+(`evaluation/runs/survey_evaluation.py`). This checks assumption A15.
 
-- From the answer key (`evaluation/survey_answer_key.py`): title (else the
+- From the answer key (`evaluation/answers/survey_answer_key.py`): title (else the
   movement title), composer and performers, from the score properties;
   MuseScore's placeholders count as empty. A part name that names an instrument
   (its key left aside) is that instrument; a name of singers is one voice per
@@ -293,7 +293,7 @@ rate. Parts are paired as for the events.
 - A mark is found when the answer key holds the same mark at the same place.
   Per category the report gives found, answer-key and extra counts, per sheet
   and in total, and the table prints one line per category.
-- Answer keys are read by `evaluation/answer_key_marks.py`. Notation our types
+- Answer keys are read by `evaluation/answers/answer_key_marks.py`. Notation our types
   do not know (such as staccatissimo) is ignored. The
   words "Coda" and "Segno", written exactly so, look like the signs to music21
   and are ignored too.
@@ -354,13 +354,13 @@ goes on.
 | One part per singer on shared staves | `domain/comparison/singer_lines.py` (pure) |
 | Edit distance and alignment of any two sequences (`align_sequences`, `edit_distance_of_sequences`) | `domain/comparison/sequence_alignment.py` (pure) |
 | Systems of the transcription, part mapping check | `domain/comparison/part_mapping_comparison.py` (pure) |
-| Answer key reader | `evaluation/answer_key.py`, the one other module allowed to import music21 (same file-level suppression; WP18 updates the notes in `backend/pyproject.toml` and `app/exporters/__init__.py`) |
-| Evaluation set on disk (sheet folders, file names) | `evaluation/evaluation_set.py` |
-| One sheet: read, compare, count issues; `ComparedSheet`, `FailedSheet`, `SkippedSheet` | `evaluation/sheet_evaluation.py` |
-| Report models (Pydantic, the JSON file), totals, file name, table | `evaluation/evaluation_report.py` |
-| Reading time, tokens and cost per page | `evaluation/reading_cost.py` |
-| Runner, command line and its setup overrides | `evaluation/run_evaluation.py` |
-| Databases of further reads, and the summary over reads | `evaluation/repeated_reads.py` |
+| Answer key reader | `evaluation/answers/answer_key.py`, the one other module allowed to import music21 (same file-level suppression; WP18 updates the notes in `backend/pyproject.toml` and `app/exporters/__init__.py`) |
+| Evaluation set on disk (sheet folders, file names) | `evaluation/answers/evaluation_set.py` |
+| One sheet: read, compare, count issues; `ComparedSheet`, `FailedSheet`, `SkippedSheet` | `evaluation/runs/sheet_evaluation.py` |
+| Report models (Pydantic, the JSON file), totals, file name, table | `evaluation/reports/evaluation_report.py` |
+| Reading time, tokens and cost per page | `evaluation/runs/reading_cost.py` |
+| Runner, command line and its setup overrides | `evaluation/command/run_evaluation.py` |
+| Databases of further reads, and the summary over reads | `evaluation/reports/repeated_reads.py` |
 
 `evaluation/` is a top-level layer next to `services/`: it may use `services`,
 `llm`, `storage` and `domain`, and nothing imports it.
@@ -390,7 +390,7 @@ goes on.
 
 ### Reading time and cost
 
-`reading` is a `ReadingCostSummary` (`evaluation/reading_cost.py`), built from
+`reading` is a `ReadingCostSummary` (`evaluation/runs/reading_cost.py`), built from
 the `PageReadingCost` of each page that has an AI answer. The transcription
 service returns these in `SheetTranscriptionResult.page_costs`: page number,
 input and output tokens and call duration of the successful attempt, and

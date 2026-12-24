@@ -15,7 +15,7 @@ not force one on it.
 
 ## Decision
 
-`page_images_from_pdf` in `backend/app/services/page_preparation.py`:
+`page_images_from_pdf` in `backend/app/services/common/page_preparation.py`:
 
 - **Renderer: pypdfium2** (PDFium, Apache-2.0/BSD-3), wheels for Linux and
   Windows, no system packages. Rejected: PyMuPDF (AGPL), pdf2image (needs the

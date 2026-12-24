@@ -5,17 +5,31 @@ from app.domain.part_sheets.review_layer import (
     PartSheetComparisonLayer,
     score_with_sheet_words,
 )
-from app.domain.review.apply_fix import apply_suggested_fix
-from app.domain.review.issues import SuggestedFix
-from app.domain.score.element_id import ElementId
-from app.domain.score.events import Rest, notes_of_event
-from app.domain.score.lyrics import Lyric, Syllabic
-from app.domain.score.score import Score
-from app.storage.stored_score_edit import (
+from app.domain.review.handling.apply_fix import (
+    apply_suggested_fix,
+)
+from app.domain.review.model.issues import (
+    SuggestedFix,
+)
+from app.domain.score.basics.element_id import (
+    ElementId,
+)
+from app.domain.score.marks.lyrics import (
+    Lyric,
+    Syllabic,
+)
+from app.domain.score.model.events import (
+    Rest,
+    notes_of_event,
+)
+from app.domain.score.model.score import (
+    Score,
+)
+from app.storage.formats.stored_score_edit import (
     edits_from_stored_accepted_edits,
     stored_accepted_edits_from_edits,
 )
-from tests.sample_part_scores import PartNotes, score_of_parts
+from tests.support.sample_part_scores import PartNotes, score_of_parts
 
 
 def sung_score(*measures: str) -> Score:

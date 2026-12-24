@@ -2,11 +2,28 @@
 
 from dataclasses import dataclass, replace
 
-from app.domain.part_sheets.gap_alignment import AlignmentProblem, align_with_gaps
-from app.domain.score.element_id import ElementId
-from app.domain.score.events import Chord, Event, Note, Rest, notes_of_event
-from app.domain.score.pitch import Pitch
-from app.domain.score.provenance import EventReading, NoteReading, RestReading
+from app.domain.part_sheets.gap_alignment import (
+    AlignmentProblem,
+    align_with_gaps,
+)
+from app.domain.score.basics.element_id import (
+    ElementId,
+)
+from app.domain.score.basics.pitch import (
+    Pitch,
+)
+from app.domain.score.basics.provenance import (
+    EventReading,
+    NoteReading,
+    RestReading,
+)
+from app.domain.score.model.events import (
+    Chord,
+    Event,
+    Note,
+    Rest,
+    notes_of_event,
+)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

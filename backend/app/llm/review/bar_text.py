@@ -2,12 +2,30 @@
 
 from typing import assert_never
 
-from app.domain.review.ai_solving.resolutions import Doubt, DoubtfulBar
-from app.domain.review.rule_checks.descriptions import describe_key_signature, describe_pitch
-from app.domain.score.events import Chord, Event, Note, Rest
-from app.domain.score.score import Part, Score
-from app.domain.score.transposition import concert_pitch
-from app.domain.score.views.effective_signatures import effective_signatures
+from app.domain.review.ai_solving.resolutions import (
+    Doubt,
+    DoubtfulBar,
+)
+from app.domain.review.rule_checks.basics.descriptions import (
+    describe_key_signature,
+    describe_pitch,
+)
+from app.domain.score.instruments.transposition import (
+    concert_pitch,
+)
+from app.domain.score.model.events import (
+    Chord,
+    Event,
+    Note,
+    Rest,
+)
+from app.domain.score.model.score import (
+    Part,
+    Score,
+)
+from app.domain.score.views.effective_signatures import (
+    effective_signatures,
+)
 
 
 def bar_question_text(*, score: Score, bar: DoubtfulBar) -> str:

@@ -2,8 +2,14 @@
 
 from collections.abc import Mapping
 
-from app.domain.parts.part_assignment import PartAssignment, StaffAssignment, StaffPosition
-from app.domain.score.element_id import ElementId
+from app.domain.parts.part_assignment import (
+    PartAssignment,
+    StaffAssignment,
+    StaffPosition,
+)
+from app.domain.score.basics.element_id import (
+    ElementId,
+)
 
 PERFORMERS_ON_A_SHARED_STAFF = 2
 

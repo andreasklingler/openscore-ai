@@ -1,9 +1,18 @@
 import pytest
 
-from app.core.config import AppSettings
-from app.llm.client import ReasoningEffort
-from app.llm.stage_call import RetryLimits
-from app.llm.survey.settings import SurveySettings, survey_settings_from_app_settings
+from app.core.config import (
+    AppSettings,
+)
+from app.llm.calls.client import (
+    ReasoningEffort,
+)
+from app.llm.calls.stage_call import (
+    RetryLimits,
+)
+from app.llm.survey.settings import (
+    SurveySettings,
+    survey_settings_from_app_settings,
+)
 
 
 def test_survey_settings_are_taken_from_app_settings() -> None:

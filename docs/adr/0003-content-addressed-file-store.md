@@ -19,7 +19,7 @@ volume in production), named by the SHA-256 of their bytes:
 - `pdfs/<sha256>.pdf` for uploaded PDFs
 - `pages/<sha256>.png` for rendered page images
 
-`FileStore` in `backend/app/storage/file_store.py` saves bytes and returns their
+`FileStore` in `backend/app/storage/engine/file_store.py` saves bytes and returns their
 `ContentHash`, and loads bytes by hash. The database stores only the hashes.
 
 - **Stored once.** Saving bytes whose hash is already stored writes nothing.

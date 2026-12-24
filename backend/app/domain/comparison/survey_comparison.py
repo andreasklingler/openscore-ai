@@ -9,8 +9,13 @@ Pure domain code without I/O.
 import unicodedata
 from dataclasses import dataclass
 
-from app.domain.comparison.sequence_alignment import SequencePair, align_sequences
-from app.domain.score.instrument import Instrument
+from app.domain.comparison.sequence_alignment import (
+    SequencePair,
+    align_sequences,
+)
+from app.domain.score.basics.instrument import (
+    Instrument,
+)
 from app.domain.sheet.sheet_survey import (
     PerformerKind,
     SheetSurvey,

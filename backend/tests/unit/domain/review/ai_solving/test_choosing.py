@@ -1,5 +1,10 @@
-from app.domain.review.ai_solving.choosing import resolutions_from_verdicts
-from app.domain.review.ai_solving.resolutions import Certainty, Resolution
+from app.domain.review.ai_solving.choosing import (
+    resolutions_from_verdicts,
+)
+from app.domain.review.ai_solving.resolutions import (
+    Certainty,
+    Resolution,
+)
 from tests.unit.domain.review.ai_solving.builders import (
     ALTO_NOTE,
     SOPRANO_NOTE,

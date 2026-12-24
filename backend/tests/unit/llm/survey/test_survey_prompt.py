@@ -1,7 +1,11 @@
 import pytest
 
-from app.llm.client import PromptVersion
-from app.llm.prompt_files import load_prompt_instructions
+from app.llm.calls.client import (
+    PromptVersion,
+)
+from app.llm.calls.prompt_files import (
+    load_prompt_instructions,
+)
 from app.llm.survey.output_schema import (
     SheetSurveyOutput,
     SurveyFeaturesOutput,

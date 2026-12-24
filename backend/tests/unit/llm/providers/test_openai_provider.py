@@ -9,8 +9,10 @@ import pytest
 from openai import AsyncOpenAI
 from pydantic import JsonValue, SecretStr
 
-from app.core.config import AppSettings
-from app.llm.client import (
+from app.core.config import (
+    AppSettings,
+)
+from app.llm.calls.client import (
     ImageMediaType,
     LlmImage,
     LlmProvider,
@@ -20,14 +22,17 @@ from app.llm.client import (
     PromptVersion,
     ReasoningEffort,
 )
-from app.llm.errors import (
+from app.llm.calls.errors import (
     LlmNotConfiguredError,
     LlmOutputTruncatedError,
     LlmRefusalError,
     LlmRequestRejectedError,
     TransientLlmError,
 )
-from app.llm.providers.openai_provider import OpenAiLlmClient, create_openai_llm_client
+from app.llm.providers.openai_provider import (
+    OpenAiLlmClient,
+    create_openai_llm_client,
+)
 
 pytestmark = pytest.mark.anyio
 

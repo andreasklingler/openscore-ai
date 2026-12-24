@@ -1,11 +1,28 @@
 """Find notes that make their own line awkward to sing."""
 
-from app.domain.review.harmony.chords import fits_a_chord
-from app.domain.review.harmony.findings import HarmonyFinding, HarmonyFindingKind
-from app.domain.review.harmony.note_lines import SoundingNote
-from app.domain.review.harmony.pitches import letter_position, pitch_class
-from app.domain.review.harmony.single_notes import alteration_in_key
-from app.domain.score.pitch import ALLOWED_OCTAVES, Pitch, Step, semitones_above_c0
+from app.domain.review.harmony.chords import (
+    fits_a_chord,
+)
+from app.domain.review.harmony.findings import (
+    HarmonyFinding,
+    HarmonyFindingKind,
+)
+from app.domain.review.harmony.note_lines import (
+    SoundingNote,
+)
+from app.domain.review.harmony.pitches import (
+    letter_position,
+    pitch_class,
+)
+from app.domain.review.harmony.single_notes import (
+    alteration_in_key,
+)
+from app.domain.score.basics.pitch import (
+    ALLOWED_OCTAVES,
+    Pitch,
+    Step,
+    semitones_above_c0,
+)
 
 _AUGMENTED_INTERVALS = frozenset({(1, 3), (3, 6), (4, 8)})
 """Augmented second, fourth and fifth, as (letter names apart, semitones apart)."""

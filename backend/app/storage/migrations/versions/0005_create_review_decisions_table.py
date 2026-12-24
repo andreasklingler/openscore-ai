@@ -3,7 +3,7 @@
 Revision ID: 0005
 Revises: 0004
 
-Column types and enum values are spelled out instead of imported from `app.storage.tables`,
+Column types and enum values are spelled out instead of imported from `app.storage.engine.tables`,
 as in 0001.
 """
 
