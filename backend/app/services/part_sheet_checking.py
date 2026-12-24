@@ -16,6 +16,8 @@ from app.domain.jobs.content_hash import ContentHash
 from app.domain.jobs.job import JobState
 from app.domain.jobs.part_sheet import PartSheet, PartSheetKey
 from app.domain.review.ai_solving.resolutions import Resolution
+from app.domain.review.issue_id import parts_of_issue_id
+from app.domain.review.recorded_decisions import decided_issue_ids
 from app.llm.client import LlmClient
 from app.services.ai_solving import (
     AiSolver,
@@ -30,6 +32,7 @@ from app.storage.ai_resolution_repository import AiResolutionRepository
 from app.storage.file_store import FileStore
 from app.storage.job_repository import JobRepository
 from app.storage.part_sheet_repository import PartSheetRepository
+from app.storage.review_decision_repository import ReviewDecisionRepository
 
 logger = logging.getLogger(__name__)
 
@@ -162,6 +165,23 @@ class PartSheetChecker:
         doubts = self._review_service().part_sheet_doubts(session=session, key=key)
         issues = () if doubts is None else doubts.open_issues
         open_ids = {issue.issue_id for issue in issues}
+        decisions = ReviewDecisionRepository(session=session).list_decisions(part_sheet.job_id)
+        decided_subjects = {
+            parts_of_issue_id(issue_id).subject for issue_id in decided_issue_ids(decisions)
+        }
+        # A note asked about again has no difference of its own. It was changed to fit the
+        # other changes, so it goes when the user rejected one of them.
+        is_one_taken_back = any(
+            resolution.issue_id is not None and resolution.issue_id not in open_ids
+            for resolution in solving.resolutions
+        )
         return tuple(
-            resolution for resolution in solving.resolutions if resolution.issue_id in open_ids
+            resolution
+            for resolution in solving.resolutions
+            if resolution.issue_id in open_ids
+            or (
+                resolution.issue_id is None
+                and not is_one_taken_back
+                and resolution.element_id not in decided_subjects
+            )
         )

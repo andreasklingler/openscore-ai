@@ -1,6 +1,7 @@
 import asyncio
 import io
 import json
+from dataclasses import replace
 from uuid import uuid4
 
 from PIL import Image
@@ -16,6 +17,7 @@ from app.services.ai_solving import (
     SolvingRequest,
     ai_solving_settings_from_app_settings,
 )
+from tests.sample_part_scores import PartNotes, score_of_parts
 from tests.scripted_llm_client import SCRIPTED_USAGE, ScriptedLlmClient
 from tests.unit.domain.review.ai_solving.builders import (
     SOPRANO_NOTE,
@@ -74,3 +76,26 @@ def test_a_bar_the_ai_refuses_leaves_its_issues_as_they_are() -> None:
     client = ScriptedLlmClient(then=refusal)
 
     assert asyncio.run(_solver(client).solve(_request())).resolutions == ()
+
+
+def test_a_change_that_clashes_gets_a_second_and_last_round() -> None:
+    verdict = {
+        "doubt": 1,
+        "choice": "pitch",
+        "fix_number": None,
+        "pitch": "D4",
+        "certainty": "sure",
+    }
+    answer = LlmResponse(output_text=json.dumps({"verdicts": [verdict]}), usage=SCRIPTED_USAGE)
+    client = ScriptedLlmClient(then=answer)
+    score = score_of_parts(
+        PartNotes(part_id="P1", name="Soprano", measures=("CCCC",)),
+        PartNotes(part_id="P2", name="Alto", measures=("EEEE",)),
+        PartNotes(part_id="P3", name="Bass", measures=("CCCC",)),
+    )
+
+    result = asyncio.run(_solver(client).solve(replace(_request(), score=score)))
+
+    assert len(client.requests) == len(result.calls) == 2
+    assert client.requests[1].input_text is not None
+    assert "D4" in client.requests[1].input_text

@@ -3,7 +3,7 @@
 import asyncio
 import logging
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from app.core.config import AppSettings
 from app.domain.jobs.job import JobId
@@ -19,8 +19,13 @@ from app.domain.review.ai_solving.resolutions import (
     Resolution,
     Verdict,
 )
+from app.domain.review.ai_solving.second_round import (
+    RoundResults,
+    resolutions_after_second_round,
+    second_round,
+)
 from app.domain.review.harmony.harmony_check import find_harmony_findings
-from app.domain.review.issues import ReviewIssue
+from app.domain.review.issues import PartSheetPlace, ReviewIssue
 from app.domain.score.provenance import BoundingBox, bounding_box_around
 from app.domain.score.score import Score
 from app.imaging.bar_crop import bar_image_png, stacked_png
@@ -111,6 +116,16 @@ class _JudgedBar:
     call: AiCall
 
 
+type _SheetPlaces = Mapping[int, tuple[PartSheetPlace, ...]]
+"""The part sheet places of each bar, by measure index."""
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _BarQuestion:
+    bar: DoubtfulBar
+    sheet_places: tuple[PartSheetPlace, ...]
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class _BarOnPage:
     """Where a bar is: the box around it in every part on its page."""
@@ -147,27 +162,49 @@ class AiSolver:
         self._settings = settings
 
     async def solve(self, request: SolvingRequest) -> SolvingResult:
-        """Judge the doubtful bars. A bar the AI can't answer keeps its issues as they are."""
+        """Judge the doubtful bars, then check the changed ones once more.
+
+        A bar the AI can't answer keeps its issues as they are.
+        """
         findings = find_harmony_findings(request.score) if request.sheet is None else ()
         bars = doubtful_bars(score=request.score, issues=request.open_issues, findings=findings)
-        free_slots = asyncio.Semaphore(self._settings.parallel_bars)
-
-        async def judge(bar: DoubtfulBar) -> _JudgedBar | None:
-            async with free_slots:
-                return await self._judge_bar(bar=bar, request=request)
-
-        answers = await asyncio.gather(*(judge(bar) for bar in bars))
-        judged_bars = tuple(answer for answer in answers if answer is not None)
-        verdicts = tuple(verdict for judged in judged_bars for verdict in judged.verdicts)
-        logger.info(
-            "Job %s: the AI judged %d doubts in %d bars", request.job_id, len(verdicts), len(bars)
+        sheet_places = _sheet_places(bars)
+        first = await self._judge_bars(bars=bars, request=request, sheet_places=sheet_places)
+        resolutions = self._resolutions(
+            verdicts=tuple(verdict for judged in first for verdict in judged.verdicts),
+            request=request,
         )
-        calls = tuple(judged.call for judged in judged_bars)
+        again = second_round(score=request.score, resolutions=resolutions)
+        second = await self._judge_bars(
+            bars=again.bars,
+            request=replace(request, score=again.score),
+            sheet_places=sheet_places,
+        )
+        logger.info(
+            "Job %s: the AI judged %d bars, and %d of them again",
+            request.job_id,
+            len(bars),
+            len(again.bars),
+        )
+        results = RoundResults(
+            score_as_read=request.score,
+            score_after_first=again.score,
+            first=resolutions,
+            second=tuple(verdict for judged in second for verdict in judged.verdicts),
+            sheet_source_number=None if request.sheet is None else request.sheet.source_number,
+        )
+        return SolvingResult(
+            resolutions=resolutions_after_second_round(results),
+            calls=tuple(judged.call for judged in (*first, *second)),
+        )
+
+    def _resolutions(
+        self, *, verdicts: tuple[Verdict, ...], request: SolvingRequest
+    ) -> tuple[Resolution, ...]:
         if request.sheet is not None:
-            resolutions = resolutions_from_sheet_verdicts(
+            return resolutions_from_sheet_verdicts(
                 verdicts=verdicts, sheet_source_number=request.sheet.source_number
             )
-            return SolvingResult(resolutions=resolutions, calls=calls)
         judged_issue_ids = {
             verdict.doubt.issue.issue_id for verdict in verdicts if verdict.doubt.issue is not None
         }
@@ -175,17 +212,37 @@ class AiSolver:
             not issue.is_handled_automatically and issue.issue_id not in judged_issue_ids
             for issue in request.open_issues
         )
-        resolutions = resolutions_from_verdicts(
+        return resolutions_from_verdicts(
             verdicts=verdicts,
             max_cases=self._settings.max_cases,
             other_case_count=other_case_count,
         )
-        return SolvingResult(resolutions=resolutions, calls=calls)
 
-    async def _judge_bar(self, *, bar: DoubtfulBar, request: SolvingRequest) -> _JudgedBar | None:
+    async def _judge_bars(
+        self,
+        *,
+        bars: tuple[DoubtfulBar, ...],
+        request: SolvingRequest,
+        sheet_places: _SheetPlaces,
+    ) -> tuple[_JudgedBar, ...]:
+        free_slots = asyncio.Semaphore(self._settings.parallel_bars)
+
+        async def judge(bar: DoubtfulBar) -> _JudgedBar | None:
+            async with free_slots:
+                places = sheet_places.get(bar.measure_index, ())
+                return await self._judge_bar(
+                    question=_BarQuestion(bar=bar, sheet_places=places), request=request
+                )
+
+        answers = await asyncio.gather(*(judge(bar) for bar in bars))
+        return tuple(answer for answer in answers if answer is not None)
+
+    async def _judge_bar(
+        self, *, question: _BarQuestion, request: SolvingRequest
+    ) -> _JudgedBar | None:
         """Ask about one bar. A bar that fails loses only its own answer."""
         try:
-            return await self._ask_about_bar(bar=bar, request=request)
+            return await self._ask_about_bar(question=question, request=request)
         # Catching everything keeps the answers already paid for. Only the error type is
         # logged: messages and tracebacks may contain sheet contents.
         except Exception as error:  # noqa: BLE001 - see the comment above
@@ -195,8 +252,9 @@ class AiSolver:
             return None
 
     async def _ask_about_bar(
-        self, *, bar: DoubtfulBar, request: SolvingRequest
+        self, *, question: _BarQuestion, request: SolvingRequest
     ) -> _JudgedBar | None:
+        bar = question.bar
         place = _place_of_bar(score=request.score, measure_index=bar.measure_index)
         if place is None or place.page_number not in request.page_images:
             return None
@@ -204,7 +262,9 @@ class AiSolver:
             job_id=request.job_id,
             page_number=place.page_number,
             question=bar_question_text(score=request.score, bar=bar),
-            bar_image_png=_picture_of_bar(bar=bar, place=place, request=request),
+            bar_image_png=_picture_of_bar(
+                sheet_places=question.sheet_places, place=place, request=request
+            ),
             settings=self._settings.review,
             budget=request.budget,
             prompt_version=(
@@ -224,7 +284,21 @@ class AiSolver:
         return _JudgedBar(verdicts=verdicts, call=call)
 
 
-def _picture_of_bar(*, bar: DoubtfulBar, place: _BarOnPage, request: SolvingRequest) -> bytes:
+def _sheet_places(bars: tuple[DoubtfulBar, ...]) -> _SheetPlaces:
+    """Where each bar's doubts point on the part sheet, also for asking about the bar again."""
+    return {
+        bar.measure_index: tuple(
+            doubt.issue.part_sheet_place
+            for doubt in bar.doubts
+            if doubt.issue is not None and doubt.issue.part_sheet_place is not None
+        )
+        for bar in bars
+    }
+
+
+def _picture_of_bar(
+    *, sheet_places: tuple[PartSheetPlace, ...], place: _BarOnPage, request: SolvingRequest
+) -> bytes:
     """The bar on the score's page, followed by the part sheet's bars the doubts point at."""
     score_picture = bar_image_png(page_png=request.page_images[place.page_number], box=place.box)
     sheet = request.sheet
@@ -232,9 +306,8 @@ def _picture_of_bar(*, bar: DoubtfulBar, place: _BarOnPage, request: SolvingRequ
         return score_picture
     # A dict keeps the order and shows each bar of the sheet once.
     sheet_bars: dict[tuple[int, BoundingBox], None] = {}
-    for doubt in bar.doubts:
-        sheet_place = None if doubt.issue is None else doubt.issue.part_sheet_place
-        if sheet_place is not None and sheet_place.page_number in sheet.page_images:
+    for sheet_place in sheet_places:
+        if sheet_place.page_number in sheet.page_images:
             box = sheet_bar_box(sheet_score=sheet.score, place=sheet_place)
             sheet_bars[sheet_place.page_number, box] = None
     sheet_pictures = [
