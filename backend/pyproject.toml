@@ -70,6 +70,7 @@ select = [
     "TD",      # TODOs need an issue link
     "FBT",     # no boolean positional arguments
     "TID251",  # banned APIs, see below
+    "INP",     # no folder without __init__.py: import-linter would not see it
 ]
 # TD002 asks for an author; we link an issue instead: TODO(#12).
 ignore = ["TD002"]

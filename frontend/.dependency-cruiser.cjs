@@ -63,6 +63,7 @@ module.exports = {
   options: {
     includeOnly: '^src/',
     // The project's TypeScript 7 has no API dependency-cruiser can use, so SWC reads the files.
+    // SWC does not report an import inside a type, `typeof import('...')`; review catches those.
     parser: 'swc',
     // Also follow imports of types only.
     tsPreCompilationDeps: true,
