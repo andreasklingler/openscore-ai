@@ -1,3 +1,4 @@
+from app.domain.review.ai_solving.applying import UserChanges, apply_ai_resolutions
 from app.domain.review.ai_solving.resolutions import Certainty, Resolution, Verdict
 from app.domain.review.ai_solving.second_round import (
     RoundResults,
@@ -5,7 +6,7 @@ from app.domain.review.ai_solving.second_round import (
     second_round,
 )
 from app.domain.review.edits import RemoveTie, ReplaceEvent, ScoreEdit
-from app.domain.score.element_id import ElementId
+from app.domain.score.element_id import ElementId, element_id_from_text
 from app.domain.score.pitch import Pitch, Step
 from app.domain.score.provenance import NoteReading
 from app.domain.score.score import Score
@@ -128,3 +129,26 @@ def test_a_note_first_changed_in_the_second_round_gets_its_own_resolution() -> N
     revised, added = _after_both(first=(first,), second=(_sure(change_to_d(ALTO_NOTE)),))
 
     assert (revised, added.element_id, added.issue_id) == (first, ALTO_NOTE, None)
+
+
+def test_a_note_brought_back_stays_back_although_another_change_of_it_was_not_made() -> None:
+    made = _settled(change_to_d())
+    other = _settled(_reading_of(element_id=SOPRANO_NOTE, step=Step.A))
+    back = _reading_of(element_id=SOPRANO_NOTE, step=Step.C)
+
+    resolutions = _after_both(first=(made, other), second=(_sure(back),))
+
+    corrections = apply_ai_resolutions(
+        score=_c_major_chords(), resolutions=resolutions, user_changes=UserChanges()
+    )
+    assert corrections.score == _c_major_chords()
+    assert resolutions[1].is_left_to_user
+
+
+def test_a_sure_answer_about_another_note_of_a_chord_keeps_the_first_change() -> None:
+    first = _settled(change_to_d())
+    other_note = _reading_of(element_id=element_id_from_text(f"{SOPRANO_NOTE}-n2"), step=Step.D)
+
+    resolutions = _after_both(first=(first,), second=(_sure(other_note),))
+
+    assert resolutions[0] == first

@@ -86,37 +86,41 @@ def resolutions_after_second_round(results: RoundResults) -> tuple[Resolution, .
     sure_answers = tuple(
         answer for answer in results.second if answer.certainty is Certainty.SURE and answer.edits
     )
-    sure_edits = {
-        event_id_of_element(edit.element_id): edit
-        for answer in sure_answers
-        for edit in answer.edits
-    }
+    # By note, not by event: the notes of a chord are answered one by one.
+    sure_edits = {edit.element_id: edit for answer in sure_answers for edit in answer.edits}
     notes_after_first = _notes(results.score_after_first)
     notes_as_read = _notes(results.score_as_read)
-    covered_events: set[ElementId] = set()
+    changes = _SureChanges(
+        edits=sure_edits,
+        notes_after_first=notes_after_first,
+        back_to_read=frozenset(
+            element_id
+            for element_id, edit in sure_edits.items()
+            if _is_as_read(edit=edit, notes=notes_as_read)
+        ),
+    )
+    reverted_events = {
+        event_id_of_element(edit.element_id)
+        for resolution in results.first
+        if not resolution.is_left_to_user
+        for edit in resolution.edits
+        if edit.element_id in changes.back_to_read and changes.was_made(edit)
+    }
+    covered_events: set[ElementId] = set(reverted_events)
     resolutions: list[Resolution] = []
     for resolution in results.first:
         if resolution.is_left_to_user:
             covered_events.update(_events_of(resolution))
             resolutions.append(resolution)
             continue
-        edits: list[ScoreEdit] = []
-        kept_count = 0
-        for edit in resolution.edits:
-            event = event_id_of_element(edit.element_id)
-            if event in sure_edits and _is_made(edit=edit, notes=notes_after_first):
-                covered_events.add(event)
-                if not _is_as_read(edit=sure_edits[event], notes=notes_as_read):
-                    edits.append(sure_edits[event])
-            else:
-                kept_count += 1
-                edits.append(edit)
-        if kept_count == len(resolution.edits):
-            resolutions.append(resolution)
-        else:
-            # Changes the second round did not look at stay as sure as they were.
-            certainty = resolution.certainty if kept_count else Certainty.SURE
-            resolutions.append(replace(resolution, edits=tuple(edits), certainty=certainty))
+        covered_events.update(
+            event_id_of_element(edit.element_id)
+            for edit in resolution.edits
+            if changes.replaces(edit)
+        )
+        resolutions.append(
+            _revised(resolution=resolution, changes=changes, reverted_events=reverted_events)
+        )
     resolutions.extend(
         Resolution(
             element_id=answer.doubt.element_id,
@@ -129,6 +133,46 @@ def resolutions_after_second_round(results: RoundResults) -> tuple[Resolution, .
         if event_id_of_element(answer.doubt.element_id) not in covered_events
     )
     return tuple(resolutions)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _SureChanges:
+    """The second round's sure answers, against what the first round made."""
+
+    edits: dict[ElementId, ScoreEdit]
+    notes_after_first: dict[ElementId, NoteReading]
+    back_to_read: frozenset[ElementId]
+
+    def was_made(self, edit: ScoreEdit) -> bool:
+        return _is_made(edit=edit, notes=self.notes_after_first)
+
+    def replaces(self, edit: ScoreEdit) -> bool:
+        return edit.element_id in self.edits and self.was_made(edit)
+
+
+def _revised(
+    *, resolution: Resolution, changes: _SureChanges, reverted_events: set[ElementId]
+) -> Resolution:
+    """A settled resolution with the sure changes of the second round."""
+    edits: list[ScoreEdit] = []
+    replaced_count = 0
+    for edit in resolution.edits:
+        if changes.replaces(edit):
+            replaced_count += 1
+            if edit.element_id not in changes.back_to_read:
+                edits.append(changes.edits[edit.element_id])
+            continue
+        # With the made change gone, another one of the same note must not take its place:
+        # it was never made, so it is left to the user.
+        if event_id_of_element(edit.element_id) in reverted_events:
+            return replace(resolution, is_left_to_user=True)
+        edits.append(edit)
+    if not replaced_count:
+        return resolution
+    # Changes the second round did not look at stay as sure as they were.
+    is_all_replaced = replaced_count == len(resolution.edits)
+    certainty = Certainty.SURE if is_all_replaced else resolution.certainty
+    return replace(resolution, edits=tuple(edits), certainty=certainty)
 
 
 def _events_of(resolution: Resolution) -> set[ElementId]:
