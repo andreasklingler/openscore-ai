@@ -9,7 +9,7 @@ from httpx2 import Response
 
 from app.api.review import ReviewStateResponse
 from app.core.config import AppSettings
-from app.domain.jobs.job import JobId, JobState
+from app.domain.jobs.job import JobId
 from app.domain.part_sheets.reviewing.issue_builder import NOTE_CHECK_NAME
 from app.domain.score.basics.pitch import Step
 from app.domain.score.model.events import Note
@@ -17,7 +17,6 @@ from app.main import create_app
 from app.services.worker.worker import JobWorker, WorkerDependencies
 from app.storage.engine.database import create_database_engine, create_session_factory
 from app.storage.engine.file_store import FileStore
-from app.storage.repositories.job_repository import JobRepository
 from app.storage.repositories.score_version_repository import ScoreVersionRepository
 from tests.support.sample_pdfs import pdf_with_ink_pages
 from tests.support.scripted_llm_client import ScriptedLlmClient
@@ -70,12 +69,6 @@ def test_removing_a_part_sheet_removes_its_file(
     assert response.status_code == 204
     assert len(list(app_settings.data_directory.rglob("*.pdf"))) == file_count_with_sheet - 1
     assert client.get(f"/api/v1/jobs/{job_id}/part-sheets").json()["part_sheets"] == []
-
-
-def set_job_state(*, app_settings: AppSettings, job_id: str, state: JobState) -> None:
-    with create_session_factory(create_database_engine(app_settings.database_url))() as session:
-        JobRepository(session=session).set_job_state(job_id=JobId(UUID(job_id)), state=state)
-        session.commit()
 
 
 def run_worker_once(app_settings: AppSettings) -> None:

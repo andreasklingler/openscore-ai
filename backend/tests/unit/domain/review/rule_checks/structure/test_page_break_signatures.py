@@ -19,7 +19,6 @@ from tests.unit.domain.review.rule_checks.score_builders import (
 TWO_SHARPS = KeySignature(fifths=2)
 ONE_FLAT = KeySignature(fifths=-1)
 BASS_ON_STAFF_1 = StaffClef(staff_number=1, clef=Clef.BASS)
-BASS_ON_STAFF_2 = StaffClef(staff_number=2, clef=Clef.BASS)
 FIRST_MEASURE_OF_PAGE_2 = ElementId("P1-pg1-m2")
 
 

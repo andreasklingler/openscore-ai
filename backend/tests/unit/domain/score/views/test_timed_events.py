@@ -14,8 +14,6 @@ from tests.unit.domain.sample_elements import sample_note, sample_provenance, sa
 
 THREE_FOUR = TimeSignature(beats=3, beat_unit=4)
 WHOLE = Duration(note_value=NoteValue.WHOLE)
-DOTTED_HALF = Duration(note_value=NoteValue.HALF, dots=1)
-EIGHTH = Duration(note_value=NoteValue.EIGHTH)
 
 
 def _measure_with_voices(

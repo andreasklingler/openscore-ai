@@ -28,7 +28,6 @@ from tests.support.sample_scores import (
 )
 
 JOBS_URL = "/api/v1/jobs"
-UNKNOWN_JOB_ID = "00000000-0000-4000-8000-000000000099"
 MIDI_FILE_START = b"MThd"
 PDF_FILE_START = b"%PDF-"
 

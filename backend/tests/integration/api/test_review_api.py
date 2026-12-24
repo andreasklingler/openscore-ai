@@ -25,7 +25,6 @@ from tests.support.sample_scores import smallest_score
 from tests.unit.domain.review.rule_checks.score_builders import full_measure, score_of
 
 JOBS_URL = "/api/v1/jobs"
-UNKNOWN_JOB_ID = "00000000-0000-4000-8000-000000000099"
 
 
 def score_with_two_bars_in_one_system() -> Score:

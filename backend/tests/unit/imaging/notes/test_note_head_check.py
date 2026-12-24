@@ -40,7 +40,6 @@ STAFF = DrawnStaff(top_line_y=200)
 NOTE_ID = "P1-pg1-m1-v1-e1"
 D4 = Pitch(step=Step.D, alteration=0, octave=4)
 E4 = Pitch(step=Step.E, alteration=0, octave=4)
-F4 = Pitch(step=Step.F, alteration=0, octave=4)
 
 
 def page_with_one_note(*, position: float) -> tuple[AnalyzedPage, PixelBox]:

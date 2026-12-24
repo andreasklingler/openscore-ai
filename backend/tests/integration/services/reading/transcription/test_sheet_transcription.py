@@ -1,7 +1,7 @@
 import json
 import logging
 from collections.abc import Iterator
-from dataclasses import dataclass, field, replace
+from dataclasses import replace
 from datetime import UTC, datetime
 from uuid import UUID
 
@@ -234,17 +234,6 @@ async def test_after_the_budget_is_used_up_only_stored_results_are_read(
     assert isinstance(result.pages[0], ReadSheetPage)
     assert result.pages[1] == FailedPage(page_number=2, reason=PageFailureReason.BUDGET_EXCEEDED)
     assert isinstance(result.pages[2], ReadSheetPage)
-
-
-@dataclass(kw_only=True)
-class RecordingProgress:
-    events: list[str] = field(default_factory=list[str])
-
-    def page_started(self, *, page_number: int) -> None:
-        self.events.append(f"started {page_number}")
-
-    def page_finished(self, *, page: ReadSheetPage | FailedPage) -> None:
-        self.events.append(f"finished {page.page_number} {type(page).__name__}")
 
 
 def earlier_result() -> StoredTranscription:

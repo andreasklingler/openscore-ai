@@ -89,7 +89,6 @@ def test_treble_octave_down_clef_accepts_low_tenor_notes() -> None:
 
 
 E_3 = Pitch(step=Step.E, alteration=0, octave=3)
-G_3 = Pitch(step=Step.G, alteration=0, octave=3)
 
 
 def _score_in_part_named(*, part_name: str, pitch: Pitch, clef: Clef | None) -> Score:

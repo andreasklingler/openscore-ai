@@ -11,12 +11,10 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import AppSettings
 from app.domain.jobs.job import Job, JobState, PageStatus
-from app.domain.sheet.layout import PageLayout
 from app.domain.sheet.pages import PageMetadata
 from app.domain.sheet.reading_choice import PerformerChoice, ReadingChoice, ReadingStaffChoice
 from app.llm.calls.client import LlmResponse, LlmTokenUsage
 from app.llm.calls.errors import LlmRefusalError
-from app.services.reading.transcription.transcription_types import SheetPage
 from app.services.worker.worker import JobWorker, WorkerDependencies
 from app.storage.engine.database import create_database_engine, create_session_factory
 from app.storage.engine.file_store import FileStore
@@ -126,10 +124,6 @@ def test_a_failed_survey_does_not_stop_the_job(
 
     assert job.state is JobState.READY_FOR_REVIEW
     assert survey_key_of(session_factory=worker_dependencies.session_factory, job=job) is None
-
-
-def sheet_page(*, page_number: int, page_layout: PageLayout | None) -> SheetPage:
-    return SheetPage(page_number=page_number, png_bytes=b"png", page_layout=page_layout)
 
 
 def test_a_job_interrupted_while_surveying_runs_again(

@@ -38,7 +38,6 @@ from tests.support.scripted_llm_client import (
     ScriptedLlmClient,
 )
 
-READ_PAGE_NUMBER = 1
 FAILED_PAGE_NUMBER = 2
 FIRST_PAGE_MEASURE_ID = ElementId("P1-pg1-m1")
 SECOND_PAGE_MEASURE_ID = ElementId("P1-pg2-m1")

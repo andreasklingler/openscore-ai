@@ -23,7 +23,6 @@ from tests.support.sample_scores import (
 )
 
 JOBS_URL = "/api/v1/jobs"
-UNKNOWN_JOB_ID = "00000000-0000-4000-8000-000000000099"
 TIE_ISSUE_ID = "tie_target:P1-pg1-m1-v1-e1:tie"
 # A low-confidence rest without alternative readings: the issue suggests no fix.
 REST_ISSUE_ID = "low_confidence:P1-pg1-m1-v1-e1:confidence"

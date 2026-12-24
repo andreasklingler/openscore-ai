@@ -46,18 +46,6 @@ def unsure_note_issue() -> ReviewIssue:
     )
 
 
-def part_issue() -> ReviewIssue:
-    part_id = element_id_from_text("P2")
-    issue_id = issue_id_for_element(check_name="part_range", target_id=part_id, finding_key="r")
-    return ReviewIssue(
-        issue_id=issue_id,
-        check_name="part_range",
-        level=IssueLevel.PART,
-        target_id=part_id,
-        message="The part is out of range.",
-    )
-
-
 def test_element_issue_gets_the_box_of_its_target_and_the_fix_in_words() -> None:
     response = review_issue_response_from_issue(
         issue=unsure_note_issue(), score=score_with_every_field()

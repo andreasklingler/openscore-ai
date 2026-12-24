@@ -1,5 +1,4 @@
 from datetime import UTC, datetime
-from uuid import UUID
 
 import pytest
 from sqlalchemy.orm import Session
@@ -9,7 +8,6 @@ from app.storage.repositories.job_repository import JobRepository, NewJob
 
 NEW_JOB = NewJob(upload_file_name="etude.pdf", pdf_sha256="a" * 64)
 MOVED_AT = datetime(2026, 12, 21, 3, 0, tzinfo=UTC)
-UNKNOWN_JOB_ID = JobId(UUID("00000000-0000-4000-8000-000000000099"))
 
 
 def fixed_clock() -> datetime:

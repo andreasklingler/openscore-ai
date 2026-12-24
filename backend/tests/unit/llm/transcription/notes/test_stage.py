@@ -19,7 +19,6 @@ from app.llm.calls.client import (
 from app.llm.calls.errors import (
     InvalidLlmOutputError,
     LlmCallError,
-    TransientLlmError,
 )
 from app.llm.calls.sheet_budget import InMemorySheetBudget
 from app.llm.transcription.conversion.page_conversion import UnconvertibleAiOutputError
@@ -69,10 +68,6 @@ def valid_response() -> LlmResponse:
 
 def invalid_response() -> LlmResponse:
     return LlmResponse(output_text=INVALID_OUTPUT_TEXT, usage=USAGE)
-
-
-def transient_error() -> TransientLlmError:
-    return TransientLlmError(message="Timed out.", usage=USAGE)
 
 
 def stage_settings(*, max_attempts: int = 3) -> TranscriptionSettings:

@@ -15,7 +15,6 @@ from tests.integration.api.stored_jobs import StoredJobs, read_error_code
 from tests.support.sample_scores import score_with_a_tie_into_a_rest
 
 JOBS_URL = "/api/v1/jobs"
-UNKNOWN_JOB_ID = "00000000-0000-4000-8000-000000000099"
 READ_PAGE_NUMBER = 1
 FAILED_PAGE_NUMBER = 2
 

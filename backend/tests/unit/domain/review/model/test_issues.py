@@ -1,6 +1,5 @@
 import pytest
 
-from app.domain.review.model.edits import RemoveTie
 from app.domain.review.model.issue_id import (
     issue_id_for_element,
     issue_id_for_page,
@@ -14,9 +13,6 @@ TIE_ISSUE_ID = issue_id_for_element(
     check_name="tie_target", target_id=TIED_NOTE_ID, finding_key="tie"
 )
 PAGE_ISSUE_ID = issue_id_for_page(check_name="transcription_failed", page_number=2, finding_key="2")
-REMOVE_TIE_FIX = SuggestedFix(
-    description="Remove the tie", edits=(RemoveTie(element_id=TIED_NOTE_ID),)
-)
 
 
 @pytest.mark.parametrize("level", [IssueLevel.ELEMENT, IssueLevel.MEASURE, IssueLevel.PART])
