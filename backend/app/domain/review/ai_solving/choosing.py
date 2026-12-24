@@ -59,13 +59,12 @@ def resolutions_from_sheet_verdicts(
     """Settle what the AI is sure of, and leave every other difference to a part sheet open.
 
     A difference to a part sheet is changed only when the AI is sure. The review's case limit
-    later picks how many of the open ones the user is asked. A note asked about again after a
-    change, without a difference of its own, is changed only when the AI is sure, too.
+    later picks how many of the open ones the user is asked.
     """
     return tuple(
         Resolution(
             element_id=verdict.doubt.element_id,
-            issue_id=None if verdict.doubt.issue is None else verdict.doubt.issue.issue_id,
+            issue_id=verdict.doubt.issue.issue_id,
             edits=verdict.edits,
             certainty=verdict.certainty,
             is_left_to_user=verdict.certainty is not Certainty.SURE,
@@ -73,7 +72,6 @@ def resolutions_from_sheet_verdicts(
         )
         for verdict in verdicts
         if verdict.doubt.issue is not None
-        or (verdict.certainty is Certainty.SURE and verdict.edits)
     )
 
 

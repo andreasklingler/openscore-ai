@@ -1,11 +1,10 @@
-from app.domain.review.ai_solving.choosing import resolutions_from_sheet_verdicts
 from app.domain.review.ai_solving.resolutions import Certainty, Resolution, Verdict
 from app.domain.review.ai_solving.second_round import (
-    RoundAnswers,
+    RoundResults,
+    resolutions_after_second_round,
     second_round,
-    verdicts_of_both_rounds,
 )
-from app.domain.review.edits import ReplaceEvent, ScoreEdit
+from app.domain.review.edits import RemoveTie, ReplaceEvent, ScoreEdit
 from app.domain.score.element_id import ElementId
 from app.domain.score.pitch import Pitch, Step
 from app.domain.score.provenance import NoteReading
@@ -17,7 +16,7 @@ from tests.unit.domain.review.ai_solving.builders import (
     change_to_d,
     change_to_e,
     harmony_verdict,
-    verdict,
+    issue_about,
 )
 
 
@@ -29,30 +28,42 @@ def _c_major_chords() -> Score:
     )
 
 
-def _merged(*, first: Verdict, second: Verdict) -> tuple[Verdict, ...]:
-    score = _c_major_chords()
-    after_first = second_round(
-        score=score, resolutions=tuple(_change_of(edit) for edit in first.edits)
-    ).score
-    answers = RoundAnswers(
-        score_as_read=score, score_after_first=after_first, first=(first,), second=(second,)
-    )
-    return verdicts_of_both_rounds(answers)
+def _reading_of(*, element_id: ElementId, step: Step) -> ReplaceEvent:
+    pitch = Pitch(step=step, alteration=0, octave=4)
+    reading = NoteReading(pitch=pitch, duration=QUARTER)
+    return ReplaceEvent(element_id=element_id, replacement=reading)
 
 
-def _change_of(edit: ScoreEdit) -> Resolution:
-    assert isinstance(edit, ReplaceEvent)
-    return _change(edit)
-
-
-def _change(edit: ReplaceEvent) -> Resolution:
+def _settled(edit: ScoreEdit, *, is_left_to_user: bool = False) -> Resolution:
+    """What the first round made of an issue about the edit's note."""
     return Resolution(
-        element_id=edit.element_id, issue_id=None, edits=(edit,), certainty=Certainty.SURE
+        element_id=edit.element_id,
+        issue_id=issue_about(edit.element_id).issue_id,
+        edits=(edit,),
+        certainty=Certainty.LIKELY,
+        is_left_to_user=is_left_to_user,
     )
+
+
+def _after_both(
+    *, first: tuple[Resolution, ...], second: tuple[Verdict, ...]
+) -> tuple[Resolution, ...]:
+    score = _c_major_chords()
+    results = RoundResults(
+        score_as_read=score,
+        score_after_first=second_round(score=score, resolutions=first).score,
+        first=first,
+        second=second,
+    )
+    return resolutions_after_second_round(results)
+
+
+def _sure(edit: ScoreEdit) -> Verdict:
+    return harmony_verdict(edit.element_id, certainty=Certainty.SURE, edits=(edit,))
 
 
 def test_a_change_that_clashes_is_asked_about_again_on_the_changed_score() -> None:
-    again = second_round(score=_c_major_chords(), resolutions=(_change(change_to_d()),))
+    again = second_round(score=_c_major_chords(), resolutions=(_settled(change_to_d()),))
 
     assert SOPRANO_NOTE in [doubt.element_id for bar in again.bars for doubt in bar.doubts]
     assert again.score != _c_major_chords()
@@ -62,94 +73,58 @@ def test_without_a_change_nothing_is_asked_again() -> None:
     assert second_round(score=_c_major_chords(), resolutions=()).bars == ()
 
 
-def test_a_sure_second_answer_replaces_the_first_change() -> None:
-    first = verdict(SOPRANO_NOTE, certainty=Certainty.LIKELY, edits=(change_to_d(),))
-    second = harmony_verdict(SOPRANO_NOTE, certainty=Certainty.SURE, edits=(change_to_e(),))
+def test_a_sure_second_answer_replaces_a_change_that_was_made() -> None:
+    first = _settled(change_to_d())
 
-    (revised,) = _merged(first=first, second=second)
+    (revised,) = _after_both(first=(first,), second=(_sure(change_to_e()),))
 
-    assert (revised.doubt, revised.edits) == (first.doubt, second.edits)
+    assert (revised.issue_id, revised.edits) == (first.issue_id, (change_to_e(),))
 
 
-def test_an_unsure_second_answer_leaves_the_first_one() -> None:
-    first = verdict(SOPRANO_NOTE, certainty=Certainty.SURE, edits=(change_to_d(),))
+def test_a_second_answer_that_is_not_sure_counts_for_nothing() -> None:
+    first = (_settled(change_to_d()),)
     second = harmony_verdict(SOPRANO_NOTE, certainty=Certainty.LIKELY, edits=(change_to_e(),))
 
-    assert _merged(first=first, second=second) == (first,)
-
-
-def test_a_note_first_asked_about_in_the_second_round_is_added() -> None:
-    first = verdict(SOPRANO_NOTE, certainty=Certainty.SURE)
-    second = harmony_verdict(ALTO_NOTE, certainty=Certainty.SURE, edits=(change_to_d(ALTO_NOTE),))
-
-    assert _merged(first=first, second=second) == (first, second)
-
-
-def test_a_part_sheet_check_changes_a_newly_doubted_note_only_when_sure() -> None:
-    answers: tuple[Verdict, ...] = (
-        harmony_verdict(SOPRANO_NOTE, certainty=Certainty.LIKELY, edits=(change_to_d(),)),
-        harmony_verdict(ALTO_NOTE, certainty=Certainty.SURE, edits=(change_to_d(ALTO_NOTE),)),
-    )
-
-    resolutions = resolutions_from_sheet_verdicts(verdicts=answers, sheet_source_number=2)
-
-    assert [resolution.element_id for resolution in resolutions] == [ALTO_NOTE]
+    assert _after_both(first=first, second=(second,)) == first
 
 
 def test_a_second_answer_back_to_what_was_read_leaves_no_change() -> None:
-    first = verdict(SOPRANO_NOTE, certainty=Certainty.SURE, edits=(change_to_d(),))
     back = _reading_of(element_id=SOPRANO_NOTE, step=Step.C)
-    second = harmony_verdict(SOPRANO_NOTE, certainty=Certainty.SURE, edits=(back,))
 
-    (revised,) = _merged(first=first, second=second)
+    (revised,) = _after_both(first=(_settled(change_to_d()),), second=(_sure(back),))
 
     assert (revised.edits, revised.certainty) == ((), Certainty.SURE)
 
 
-def test_a_second_answer_keeps_the_first_ones_changes_of_other_notes() -> None:
-    first = verdict(
-        SOPRANO_NOTE, certainty=Certainty.SURE, edits=(change_to_d(), change_to_d(ALTO_NOTE))
-    )
-    alto_to_g = _reading_of(element_id=ALTO_NOTE, step=Step.G)
-    second = harmony_verdict(ALTO_NOTE, certainty=Certainty.SURE, edits=(alto_to_g,))
+def test_an_open_suggestion_about_a_note_stays_and_nothing_is_added() -> None:
+    open_suggestion = _settled(change_to_d(), is_left_to_user=True)
 
-    (revised,) = _merged(first=first, second=second)
+    resolutions = _after_both(first=(open_suggestion,), second=(_sure(change_to_e()),))
 
-    assert revised.edits == (change_to_d(), alto_to_g)
+    assert resolutions == (open_suggestion,)
 
 
-def _reading_of(*, element_id: ElementId, step: Step) -> ReplaceEvent:
-    pitch = Pitch(step=step, alteration=0, octave=4)
-    reading = NoteReading(pitch=pitch, duration=QUARTER)
-    return ReplaceEvent(element_id=element_id, replacement=reading)
-
-
-def test_a_change_that_was_not_made_is_not_replaced_by_the_second_round() -> None:
-    bar_fix = _reading_of(element_id=SOPRANO_NOTE, step=Step.A)
-    about_the_bar = verdict("P1-pg1-m1", certainty=Certainty.UNSURE, edits=(bar_fix,))
-    second = harmony_verdict(SOPRANO_NOTE, certainty=Certainty.SURE, edits=(change_to_d(),))
-    score = _c_major_chords()
-    answers = RoundAnswers(
-        score_as_read=score, score_after_first=score, first=(about_the_bar,), second=(second,)
-    )
-
-    assert verdicts_of_both_rounds(answers) == (about_the_bar, second)
-
-
-def test_an_open_suggestion_about_the_same_note_stays_as_it_is() -> None:
-    made = verdict(SOPRANO_NOTE, certainty=Certainty.SURE, edits=(change_to_d(),))
+def test_an_open_suggestion_beside_a_made_change_stays_as_it_is() -> None:
+    made = _settled(change_to_d())
     open_change = _reading_of(element_id=SOPRANO_NOTE, step=Step.A)
-    open_suggestion = verdict(SOPRANO_NOTE, certainty=Certainty.UNSURE, edits=(open_change,))
-    second = harmony_verdict(SOPRANO_NOTE, certainty=Certainty.SURE, edits=(change_to_e(),))
-    score = _c_major_chords()
-    after_first = second_round(score=score, resolutions=(_change(change_to_d()),)).score
-    answers = RoundAnswers(
-        score_as_read=score,
-        score_after_first=after_first,
-        first=(made, open_suggestion),
-        second=(second,),
-    )
+    open_suggestion = _settled(open_change, is_left_to_user=True)
 
-    revised, unchanged = verdicts_of_both_rounds(answers)
+    revised, unchanged = _after_both(first=(made, open_suggestion), second=(_sure(change_to_e()),))
 
     assert (revised.edits, unchanged) == ((change_to_e(),), open_suggestion)
+
+
+def test_a_removed_tie_counts_as_a_change_that_was_made() -> None:
+    first = _settled(RemoveTie(element_id=SOPRANO_NOTE))
+
+    (revised,) = _after_both(first=(first,), second=(_sure(change_to_e()),))
+
+    assert revised.edits == (change_to_e(),)
+
+
+def test_a_note_first_changed_in_the_second_round_gets_its_own_resolution() -> None:
+    first = _settled(change_to_d())
+
+    revised, added = _after_both(first=(first,), second=(_sure(change_to_d(ALTO_NOTE)),))
+
+    assert (revised, added.element_id, added.issue_id) == (first, ALTO_NOTE, None)

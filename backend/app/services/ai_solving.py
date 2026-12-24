@@ -20,9 +20,9 @@ from app.domain.review.ai_solving.resolutions import (
     Verdict,
 )
 from app.domain.review.ai_solving.second_round import (
-    RoundAnswers,
+    RoundResults,
+    resolutions_after_second_round,
     second_round,
-    verdicts_of_both_rounds,
 )
 from app.domain.review.harmony.harmony_check import find_harmony_findings
 from app.domain.review.issues import PartSheetPlace, ReviewIssue
@@ -170,23 +170,15 @@ class AiSolver:
         bars = doubtful_bars(score=request.score, issues=request.open_issues, findings=findings)
         sheet_places = _sheet_places(bars)
         first = await self._judge_bars(bars=bars, request=request, sheet_places=sheet_places)
-        first_verdicts = tuple(verdict for judged in first for verdict in judged.verdicts)
-        again = second_round(
-            score=request.score,
-            resolutions=self._resolutions(verdicts=first_verdicts, request=request),
+        resolutions = self._resolutions(
+            verdicts=tuple(verdict for judged in first for verdict in judged.verdicts),
+            request=request,
         )
+        again = second_round(score=request.score, resolutions=resolutions)
         second = await self._judge_bars(
             bars=again.bars,
             request=replace(request, score=again.score),
             sheet_places=sheet_places,
-        )
-        verdicts = verdicts_of_both_rounds(
-            RoundAnswers(
-                score_as_read=request.score,
-                score_after_first=again.score,
-                first=first_verdicts,
-                second=tuple(verdict for judged in second for verdict in judged.verdicts),
-            )
         )
         logger.info(
             "Job %s: the AI judged %d bars, and %d of them again",
@@ -194,8 +186,15 @@ class AiSolver:
             len(bars),
             len(again.bars),
         )
+        results = RoundResults(
+            score_as_read=request.score,
+            score_after_first=again.score,
+            first=resolutions,
+            second=tuple(verdict for judged in second for verdict in judged.verdicts),
+            sheet_source_number=None if request.sheet is None else request.sheet.source_number,
+        )
         return SolvingResult(
-            resolutions=self._resolutions(verdicts=verdicts, request=request),
+            resolutions=resolutions_after_second_round(results),
             calls=tuple(judged.call for judged in (*first, *second)),
         )
 

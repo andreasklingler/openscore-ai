@@ -38,8 +38,9 @@ flowchart LR
 - A failed call leaves that bar's cases as they are. A page read again later is not solved.
 - **Second round** (Andreas, 2026-12-24). After the first answers, the harmony check runs on the
   changed score. Changed bars with a note that now looks wrong are asked about once more, also
-  after a part sheet check. A second answer replaces a first one only when it is `sure`; there is
-  no third round.
+  after a part sheet check. A second answer counts only when it is `sure`: it replaces a change that
+  was made, or changes a note that was not. What is left to the user stays as it is. There is no
+  third round.
 
 ## Part sheets
 
