@@ -40,16 +40,19 @@ from app.llm.transcription.notes.settings import (
     TranscriptionSettings,
     transcription_settings_from_app_settings,
 )
-from app.services.reading.job_transcription_progress import ModelTokenLimit, OwnLimitTokenBudget
-from app.services.reading.sheet_arrangement import (
+from app.services.reading.arrangement.job_transcription_progress import (
+    ModelTokenLimit,
+    OwnLimitTokenBudget,
+)
+from app.services.reading.arrangement.sheet_arrangement import (
     ReadSheetPage,
     score_from_read_pages,
     staff_readings_of_pages,
 )
-from app.services.reading.sheet_transcription import (
+from app.services.reading.transcription.sheet_transcription import SheetTranscriptionService
+from app.services.reading.transcription.transcription_types import (
     IgnorePageProgress,
     SheetTranscriptionRequest,
-    SheetTranscriptionService,
     StoredPageImage,
     load_sheet_page,
 )

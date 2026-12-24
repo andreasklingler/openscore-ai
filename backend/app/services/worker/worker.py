@@ -35,24 +35,24 @@ from app.services.part_sheets.part_sheet_checking import (
     PartSheetCheckerDependencies,
 )
 from app.services.part_sheets.part_sheet_reading import PartSheetReader, PartSheetReaderDependencies
-from app.services.reading.job_transcription_progress import (
+from app.services.reading.arrangement.job_transcription_progress import (
     JobPageProgress,
     JobTokenBudget,
     ModelTokenLimit,
 )
-from app.services.reading.page_layout_finding import find_page_layout
-from app.services.reading.sheet_arrangement import (
+from app.services.reading.arrangement.sheet_arrangement import (
     SheetKnowledge,
     converted_pages,
     part_assignment_for_pages,
     score_from_read_pages,
 )
-from app.services.reading.sheet_transcription import (
+from app.services.reading.pages.page_layout_finding import find_page_layout
+from app.services.reading.transcription.sheet_transcription import SheetTranscriptionService
+from app.services.reading.transcription.transcription_types import (
     SheetPage,
     SheetReadability,
     SheetTranscriptionRequest,
     SheetTranscriptionResult,
-    SheetTranscriptionService,
     load_sheet_page,
     sheet_readability_of_pages,
 )

@@ -8,7 +8,7 @@ bar lines of each staff. The prompt then says how many systems and staves to fil
 shows. Plain image analysis, no AI and no cost ([A2](../roadmap/assumptions.md)).
 
 The worker finds the layout while it prepares a page (`find_page_layout` in
-`services/reading/page_layout_finding.py`) and stores it with the page
+`services/reading/pages/page_layout_finding.py`) and stores it with the page
 ([below](#stored-layout)); the evaluation runner finds it for the pages it
 prepares. If the analysis of a page fails, the page has no layout and is read
 without a hint. After the reading, staves are

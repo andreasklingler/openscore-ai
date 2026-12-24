@@ -16,7 +16,7 @@ from app.evaluation.reports.report_models import EvaluationRunInfo, MarkReport
 from app.evaluation.reports.report_table import report_table_text
 from app.evaluation.runs.sheet_evaluation import ComparedSheet, FailedSheet, SkippedSheet
 from app.llm.calls.client import LlmProvider, ReasoningEffort
-from app.services.reading.sheet_transcription import PageReadingCost
+from app.services.reading.transcription.transcription_types import PageReadingCost
 
 RUN = EvaluationRunInfo(
     started_at=datetime(2026, 12, 21, 18, 4, 5, tzinfo=UTC),

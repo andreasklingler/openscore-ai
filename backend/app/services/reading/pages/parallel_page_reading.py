@@ -1,7 +1,8 @@
 """Reading several pages of one sheet at once: who may read when, and what ends the reading.
 
-Knows nothing about AI calls or storage; `app.services.reading.sheet_transcription` decides what
-reading a page means. Everything runs on one event loop, so the token budget, the progress
+Knows nothing about AI calls or storage; `app.services.reading.transcription.sheet_transcription`
+decides what reading a page means. Everything runs on one event loop, so the token budget, the
+progress
 listener and the database sessions, none of which wait for the event loop, never interleave.
 """
 

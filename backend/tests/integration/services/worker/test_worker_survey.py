@@ -18,7 +18,7 @@ from app.domain.sheet.pages import PageMetadata
 from app.domain.sheet.reading_choice import PerformerChoice, ReadingChoice, ReadingStaffChoice
 from app.llm.calls.client import LlmResponse, LlmTokenUsage
 from app.llm.calls.errors import LlmRefusalError
-from app.services.reading.sheet_transcription import SheetPage
+from app.services.reading.transcription.transcription_types import SheetPage
 from app.services.review.review_service import ReviewCheckSettings, ReviewService
 from app.services.survey.sheet_survey_step import page_to_survey
 from app.services.worker.worker import JobWorker, WorkerDependencies

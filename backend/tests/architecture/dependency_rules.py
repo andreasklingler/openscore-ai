@@ -100,6 +100,11 @@ ALLOWED_DEPENDENCIES: dict[str, dict[str, frozenset[str]]] = {
         "survey": frozenset({"reading"}),
         "worker": frozenset({"common", "part_sheets", "reading", "review", "survey"}),
     },
+    "app/services/reading": {
+        "arrangement": frozenset(),
+        "pages": frozenset(),
+        "transcription": frozenset({"arrangement", "pages"}),
+    },
     "app/storage": {
         "engine": frozenset(),
         "formats": frozenset(),

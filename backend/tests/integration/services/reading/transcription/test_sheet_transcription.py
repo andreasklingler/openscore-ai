@@ -38,24 +38,24 @@ from app.llm.transcription.schemas.voiced_output_schema import (
     VOICED_SCHEMA_VERSION,
     VoicedPageOutput,
 )
-from app.services.reading.sheet_arrangement import (
+from app.services.reading.arrangement.sheet_arrangement import (
     ReadSheetPage,
     SheetKnowledge,
     converted_pages,
     part_assignment_for_pages,
     score_from_read_pages,
 )
-from app.services.reading.sheet_transcription import (
+from app.services.reading.pages.system_reading import joined_provenance
+from app.services.reading.transcription.sheet_transcription import SheetTranscriptionService
+from app.services.reading.transcription.transcription_types import (
     SheetPage,
     SheetReadability,
     SheetTranscriptionRequest,
     SheetTranscriptionResult,
-    SheetTranscriptionService,
     StoredPageImage,
     StoredTranscriptionMissingError,
     sheet_readability_of_pages,
 )
-from app.services.reading.system_reading import joined_provenance
 from app.storage.engine.database import create_database_engine, create_session_factory
 from app.storage.engine.tables import StoredTranscriptionRow
 from app.storage.repositories.stored_transcription_repository import StoredTranscriptionRepository

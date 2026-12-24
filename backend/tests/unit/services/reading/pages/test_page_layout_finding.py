@@ -3,7 +3,7 @@ import logging
 import pytest
 
 from app.domain.sheet.page_images import PageImage
-from app.services.reading.page_layout_finding import find_page_layout
+from app.services.reading.pages.page_layout_finding import find_page_layout
 from tests.unit.imaging.synthetic_pages import DrawnStaff, blank_page, draw_staff, png_of
 
 NOT_A_PNG = b"secret melody"

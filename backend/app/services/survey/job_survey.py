@@ -9,7 +9,7 @@ from app.domain.sheet.sheet_survey import SheetSurvey
 from app.llm.calls.errors import InvalidLlmOutputError
 from app.llm.survey.stored_results import survey_answer_from_record
 from app.llm.survey.survey_conversion import sheet_survey_from_output
-from app.services.reading.sheet_arrangement import SheetKnowledge
+from app.services.reading.arrangement.sheet_arrangement import SheetKnowledge
 from app.storage.repositories.job_repository import JobRepository
 from app.storage.repositories.reading_choice_repository import ReadingChoiceRepository
 from app.storage.repositories.stored_survey_repository import StoredSurveyRepository

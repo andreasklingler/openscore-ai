@@ -77,7 +77,7 @@ flowchart TD
   reads: it returns each page as read (or a `FailedPage`) and the tokens used.
   The worker and the runner then share the sheet-level check
   (`all_pages_failed`, `no_music_found` or readable) and
-  `score_from_read_pages` (`app/services/reading/sheet_arrangement.py`).
+  `score_from_read_pages` (`app/services/reading/arrangement/sheet_arrangement.py`).
   - Request: `job_id`, `pages` (each a `SheetPage(page_number, png_bytes,
     page_layout)`, at least one, page numbers unique), `settings`
     (`TranscriptionSettings`), `budget` (`SheetBudget`), `parallel_pages`
@@ -92,7 +92,7 @@ flowchart TD
   - Result: `SheetTranscriptionResult(pages, tokens_used, page_costs)`. The
     caller converts the pages, checks `sheet_readability_of_pages` and builds
     the score of a readable sheet with `score_from_read_pages`.
-  - Code: `app/services/reading/sheet_transcription.py`.
+  - Code: `app/services/reading/transcription/sheet_transcription.py`.
 
   The worker wraps it with job state; the runner calls it directly. The runner
   creates a fresh `JobId` per sheet run only to tag log lines; no job rows are
@@ -104,7 +104,7 @@ flowchart TD
 - Rule checks run with the same `RuleCheckSettings` as the app, from config,
   and with the stored page layouts. The note head check runs on the page images
   as in the review, unless the app has it switched off
-  (`services/reading/page_note_head_check.py`). Their issues feed the
+  (`services/reading/transcription/page_note_head_check.py`). Their issues feed the
   [flag score](#flag-score).
 - Pages are prepared with the worker's `page_images_from_pdf`, `find_page_layout`
   and settings, so page image hashes and layout hints, and with them stored AI

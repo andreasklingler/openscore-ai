@@ -12,7 +12,7 @@ from app.domain.review.model.issues import ReviewIssue
 from app.domain.score.model.score import Score
 from app.imaging.notes.note_head_check import NoteHeadCheckSettings, NoteHeadPositionLayer
 from app.imaging.pixels.page_analysis import AnalyzedPage, analyzed_page_from_png
-from app.services.reading.sheet_transcription import SheetPage
+from app.services.reading.transcription.transcription_types import SheetPage
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

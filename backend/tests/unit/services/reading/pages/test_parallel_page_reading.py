@@ -3,7 +3,7 @@ import asyncio
 import pytest
 
 from app.domain.jobs.content_hash import content_hash_of_bytes
-from app.services.reading.parallel_page_reading import (
+from app.services.reading.pages.parallel_page_reading import (
     PageReadingTurns,
     results_of_parallel_readings,
 )

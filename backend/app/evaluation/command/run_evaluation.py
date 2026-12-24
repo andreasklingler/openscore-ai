@@ -58,7 +58,7 @@ from app.llm.transcription.notes.voiced_request import (
     transcription_schema_version,
     voiced_prompt_version,
 )
-from app.services.reading.sheet_transcription import SheetTranscriptionService
+from app.services.reading.transcription.sheet_transcription import SheetTranscriptionService
 from app.services.survey.sheet_survey import SheetSurveyService
 from app.storage.engine.database import (
     create_database_engine,

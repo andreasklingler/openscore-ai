@@ -219,7 +219,7 @@ def test_a_page_whose_layout_analysis_failed_is_read_without_a_hint(
     harness: SeveralPartsHarness, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(
-        "app.services.reading.page_layout_finding.analyzed_page_from_png", fail_to_analyze
+        "app.services.reading.pages.page_layout_finding.analyzed_page_from_png", fail_to_analyze
     )
     job = harness.upload_duet()
     llm_client = ScriptedLlmClient(then=response_with_staves(None, None))
@@ -240,7 +240,7 @@ def test_a_retry_sends_the_stored_layout_without_analyzing_the_page_again(
     harness.run_next_work(llm_client=first_client)
     # A page analyzed again would now have no layout, so its request would carry no hint.
     monkeypatch.setattr(
-        "app.services.reading.page_layout_finding.analyzed_page_from_png", fail_to_analyze
+        "app.services.reading.pages.page_layout_finding.analyzed_page_from_png", fail_to_analyze
     )
     retry_client = ScriptedLlmClient(then=response_with_staves(None, None))
 

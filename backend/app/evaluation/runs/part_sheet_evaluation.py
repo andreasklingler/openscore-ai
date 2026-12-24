@@ -22,18 +22,18 @@ from app.evaluation.answers.evaluation_set import EvaluationSheet
 from app.llm.calls.sheet_budget import InMemorySheetBudget
 from app.llm.transcription.notes.settings import transcription_settings_from_app_settings
 from app.services.common.page_preparation import page_images_from_pdf
-from app.services.reading.page_layout_finding import find_page_layout
-from app.services.reading.sheet_arrangement import (
+from app.services.reading.arrangement.sheet_arrangement import (
     SheetKnowledge,
     converted_pages,
     part_assignment_for_pages,
     score_from_read_pages,
 )
-from app.services.reading.sheet_transcription import (
+from app.services.reading.pages.page_layout_finding import find_page_layout
+from app.services.reading.transcription.sheet_transcription import SheetTranscriptionService
+from app.services.reading.transcription.transcription_types import (
     SheetPage,
     SheetReadability,
     SheetTranscriptionRequest,
-    SheetTranscriptionService,
     sheet_readability_of_pages,
 )
 
