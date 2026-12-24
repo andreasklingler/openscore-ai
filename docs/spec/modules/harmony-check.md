@@ -13,6 +13,9 @@ costs a little money and no time of the user.
 | `doubling_differs` | two voice lines of a bar share three or more note starts and differ in one (octaves count as equal); both notes are reported |
 | `outside_key` | it is not in the key and no other voice line has it in that bar |
 | `unusual_leap` | it is reached by 10 or 11 semitones, or by more than an octave |
+| `augmented_interval` | it is reached by an augmented second, fourth or fifth |
+| `sticks_out` | it lies a third or more above (or below) both the note before and the note after it, a note one step nearer would be a step from one of them, and that note fits the chord of at least two other sounding pitches |
+| `figure_differs` | two bars of one voice line have the same rhythm and at least four notes, and differ in one note by a step; the bar whose notes occur less often holds the suspect, with a tie both |
 
 How `outside_chord` picks the note:
 

@@ -36,10 +36,10 @@ def find_unusual_leaps(notes: list[SoundingNote]) -> list[HarmonyFinding]:
 def _is_outside_key(note: SoundingNote) -> bool:
     if note.key_fifths is None:
         return False
-    return note.pitch.alteration != _alteration_in_key(step=note.pitch.step, fifths=note.key_fifths)
+    return note.pitch.alteration != alteration_in_key(step=note.pitch.step, fifths=note.key_fifths)
 
 
-def _alteration_in_key(*, step: Step, fifths: int) -> int:
+def alteration_in_key(*, step: Step, fifths: int) -> int:
     """What the key signature does to a step, also past seven sharps or flats."""
     position = _SHARPENED_IN_ORDER.index(step)
     return (fifths - position + len(_SHARPENED_IN_ORDER) - 1) // len(_SHARPENED_IN_ORDER)

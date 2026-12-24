@@ -21,6 +21,9 @@ _FINDING_DESCRIPTIONS = {
     HarmonyFindingKind.DOUBLING_DIFFERS: "differs from a part it otherwise doubles",
     HarmonyFindingKind.OUTSIDE_KEY: "is outside the key and no other part has it",
     HarmonyFindingKind.UNUSUAL_LEAP: "is reached by an unusual leap",
+    HarmonyFindingKind.AUGMENTED_INTERVAL: "is reached by an augmented interval",
+    HarmonyFindingKind.STICKS_OUT: "jumps out of its line, where a note one step nearer also fits",
+    HarmonyFindingKind.FIGURE_DIFFERS: "differs from another bar that otherwise repeats this one",
 }
 
 

@@ -13,8 +13,9 @@ def pitch_class(pitch: Pitch) -> int:
 
 def is_step(*, first: Pitch, second: Pitch) -> bool:
     """Whether the two pitches are neighbouring letter names."""
-    return abs(_letter_position(first) - _letter_position(second)) == 1
+    return abs(letter_position(first) - letter_position(second)) == 1
 
 
-def _letter_position(pitch: Pitch) -> int:
+def letter_position(pitch: Pitch) -> int:
+    """Letter names counted from C0, so that neighbouring names differ by one."""
     return pitch.octave * len(_STEPS) + _STEPS.index(pitch.step)
