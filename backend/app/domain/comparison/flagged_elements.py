@@ -2,6 +2,7 @@
 
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
+from types import MappingProxyType
 
 from app.domain.comparison.flags import FlagSource
 from app.domain.review.model.issues import IssueLevel, ReviewIssue
@@ -11,6 +12,8 @@ from app.domain.score.model.score import Score
 
 type FlaggedElements = Mapping[ElementId, frozenset[FlagSource]]
 """The sources that flagged each flagged note or rest."""
+
+NOTHING_FLAGGED: FlaggedElements = MappingProxyType({})
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

@@ -106,8 +106,11 @@ class SheetKnowledge:
         return None
 
 
+NOTHING_KNOWN = SheetKnowledge()
+
+
 def part_assignment_for_pages(
-    pages: Sequence[ReadSheetPage | FailedPage], *, knowledge: SheetKnowledge | None = None
+    pages: Sequence[ReadSheetPage | FailedPage], *, knowledge: SheetKnowledge = NOTHING_KNOWN
 ) -> PartAssignment:
     """Decide the parts of a sheet from the staves of all its read pages.
 
@@ -116,7 +119,7 @@ def part_assignment_for_pages(
     """
     mapping = staff_mapping_from_readings(staff_readings_of_pages(pages))
     part_assignment = part_assignment_from_mapping(mapping=mapping)
-    description = None if knowledge is None else knowledge.description()
+    description = knowledge.description()
     if description is None:
         return part_assignment
     if description_fits_assignment(description=description, part_assignment=part_assignment):

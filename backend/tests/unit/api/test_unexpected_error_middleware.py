@@ -2,6 +2,7 @@ import pytest
 from starlette.types import Message, Receive, Scope, Send
 
 from app.api.unexpected_error_middleware import UnexpectedErrorMiddleware
+from app.core.config import load_settings
 from app.main import create_app
 
 _HTTP_SCOPE: Scope = {
@@ -23,7 +24,7 @@ async def _start_response_then_fail(scope: Scope, receive: Receive, send: Send) 
 
 
 def test_unexpected_error_middleware_is_outermost_user_middleware() -> None:
-    application = create_app()
+    application = create_app(settings=load_settings())
 
     outermost_middleware = application.user_middleware[0]
 

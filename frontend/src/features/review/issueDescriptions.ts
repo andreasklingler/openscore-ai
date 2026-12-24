@@ -29,10 +29,10 @@ function describePageAndMeasure(issue: ReviewIssueResponse): string {
 
 /** What the user can do about the issue, in words. */
 export function describeSuggestedAction(issue: ReviewIssueResponse): string {
-  if (issue.is_handled_automatically === true && issue.is_pre_corrected !== true) {
+  if (issue.is_handled_automatically && !issue.is_pre_corrected) {
     return 'Already handled: the export stays as read.'
   }
-  if (issue.is_pre_corrected === true) {
+  if (issue.is_pre_corrected) {
     return 'Keep the correction, or choose another reading.'
   }
   switch (issue.suggested_action) {

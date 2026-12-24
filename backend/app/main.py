@@ -1,7 +1,7 @@
 """FastAPI application entry point.
 
 Importing this module reads the settings and configures logging once for the process, then
-builds the served `app`. Tests that need a fresh application call `create_app()` instead.
+builds the served `app`. Tests that need a fresh application call `create_app` instead.
 """
 
 from dataclasses import dataclass
@@ -30,17 +30,15 @@ from app.storage.engine.database import create_database_engine, create_session_f
 from app.storage.engine.file_store import FileStore
 
 
-def create_app(*, settings: AppSettings | None = None) -> FastAPI:
+def create_app(*, settings: AppSettings) -> FastAPI:
     """Build the application: error handling and routes.
 
     Has no global side effects, so tests can build as many applications as they need. The
     database is not migrated here: run `alembic upgrade head` before starting.
 
     Args:
-        settings: The settings to use; read from the environment when not given.
+        settings: The settings to use.
     """
-    if settings is None:
-        settings = load_settings()
     application = FastAPI(title="OpenScore AI", version="0.1.0")
     register_error_handlers(app=application)
     # Added last so it is the outermost of our middleware: errors raised in any other

@@ -251,7 +251,7 @@ class AiSolver:
     ) -> _JudgedBar | None:
         bar = question.bar
         place = _place_of_bar(score=request.score, measure_index=bar.measure_index)
-        if place is None or place.page_number not in request.page_images:
+        if place.page_number not in request.page_images:
             return None
         review_request = BarReviewRequest(
             job_id=request.job_id,
@@ -312,7 +312,7 @@ def _picture_of_bar(
     return stacked_png(pictures=[score_picture, *sheet_pictures])
 
 
-def _place_of_bar(*, score: Score, measure_index: int) -> _BarOnPage | None:
+def _place_of_bar(*, score: Score, measure_index: int) -> _BarOnPage:
     provenances = [part.measures[measure_index].provenance for part in score.parts]
     page_number = provenances[0].page_number
     boxes = [

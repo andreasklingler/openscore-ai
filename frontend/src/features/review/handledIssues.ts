@@ -8,8 +8,8 @@ export type SplitIssues = {
 
 export function splitByHandling(openIssues: readonly ReviewIssueResponse[]): SplitIssues {
   return {
-    cases: openIssues.filter((issue) => issue.is_handled_automatically !== true),
-    handled: openIssues.filter((issue) => issue.is_handled_automatically === true),
+    cases: openIssues.filter((issue) => !issue.is_handled_automatically),
+    handled: openIssues.filter((issue) => issue.is_handled_automatically),
   }
 }
 

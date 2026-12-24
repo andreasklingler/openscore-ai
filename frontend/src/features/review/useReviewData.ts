@@ -33,7 +33,7 @@ export function useReviewState({ jobId, isEnabled }: ReviewStateQueryInput) {
     refetchInterval: (query) => {
       const reviewState = query.state.data
       const isChanging =
-        reviewState?.job_state === 'retrying_page' || reviewState?.is_checking_part_sheets === true
+        reviewState?.job_state === 'retrying_page' || reviewState?.is_checking_part_sheets
       return isChanging ? REVIEW_POLL_INTERVAL_MILLISECONDS : false
     },
   })

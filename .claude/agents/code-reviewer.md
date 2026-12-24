@@ -47,7 +47,9 @@ This is the reading order, not severity: a correctness bug is always **must fix*
 5. **Architecture and conventions.** Layer direction (`api -> services -> domain`), thin routers,
    error handling (no broad or silent excepts), LLM-call rules, no secrets or sheet contents in
    logs, Conventional Commit titles.
-6. **Correctness.** Bugs, edge cases, missing validation.
+6. **Correctness.** Bugs, edge cases, missing validation. Also the opposite (conventions,
+   section 1b): a check, fallback, `| None` or optional field for a case no caller or input can
+   produce, or a second check of something already validated. Flag it and name the callers.
 7. **Spec conformance.** If the PR names a work package or spec pages (`docs/spec/`), read them
    and check the change implements them: nothing missing, nothing contradicting, nothing extra
    that the spec doesn't ask for. A deviation is **must fix** unless the PR says it was agreed

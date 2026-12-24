@@ -32,13 +32,13 @@ class MidiTrack:
 
 
 def midi_tracks_of_part(
-    part: Part, *, measure_order: tuple[int, ...] | None = None
+    part: Part, *, measure_order: tuple[int, ...] = ()
 ) -> tuple[MidiTrack, ...]:
     """Return the MIDI tracks of a part, one per voice line.
 
     Args:
         part: The part to read.
-        measure_order: The order the measures are played in, or None for the written order.
+        measure_order: The order the measures are played in, empty for the written order.
 
     Returns:
         The tracks ordered by voice number. A single one has the part's name; several are named

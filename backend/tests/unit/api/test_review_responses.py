@@ -173,7 +173,7 @@ def test_measure_issue_in_a_score_with_one_part_lists_nothing_to_highlight() -> 
         issue=measure_issue_of(score.parts[0].measures[0]), score=score
     )
 
-    assert response.highlight_element_ids is None
+    assert response.highlight_element_ids == []
 
 
 def test_measure_issue_of_a_later_part_lists_that_bars_notes() -> None:
@@ -216,4 +216,4 @@ def test_measure_issue_of_a_bar_with_notes_names_no_staff() -> None:
         issue=measure_issue_of(score.parts[1].measures[0]), score=score
     )
 
-    assert response.empty_bar_staff_indexes is None
+    assert response.empty_bar_staff_indexes == []

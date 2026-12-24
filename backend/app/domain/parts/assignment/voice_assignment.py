@@ -33,7 +33,7 @@ from app.domain.score.instruments.instrument_names import (
 from app.domain.score.instruments.instrument_transposition import transposition_of_instrument
 from app.domain.score.instruments.transposition import Transposition
 from app.domain.sheet.layout import BraceGroup
-from app.domain.sheet.staff_layout_choice import StaffLayoutChoice, StaffSharing
+from app.domain.sheet.staff_layout_choice import NO_STAFF_CHOICE, StaffLayoutChoice, StaffSharing
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -46,7 +46,7 @@ class _BraceKey:
 
 
 def part_assignment_from_mapping(
-    *, mapping: StaffMapping, choice: StaffLayoutChoice | None = None
+    *, mapping: StaffMapping, choice: StaffLayoutChoice = NO_STAFF_CHOICE
 ) -> PartAssignment:
     """Turn the mapped score lines into parts.
 
@@ -82,10 +82,10 @@ def part_assignment_from_mapping(
 
 
 def _lines_with_choices(
-    *, mapping: StaffMapping, choice: StaffLayoutChoice | None
+    *, mapping: StaffMapping, choice: StaffLayoutChoice
 ) -> list[LineWithChoice]:
     """Give each line the choice made for its staff in the sheet's first system."""
-    choices_by_staff_number = {} if choice is None else {c.staff_number: c for c in choice.staves}
+    choices_by_staff_number = {c.staff_number: c for c in choice.staves}
     positions = [staff.position for line in mapping.lines for staff in line.staves]
     if not positions:
         return []

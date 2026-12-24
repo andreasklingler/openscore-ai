@@ -31,10 +31,8 @@ from app.domain.score.model.score import Part, Score
 
 def score_with_sheet_words(*, score: Score, sheets: tuple[ConfirmedPartSheet, ...]) -> Score:
     """The score with the sheets' words in every bar that has none of its own."""
-    if not sheets:
-        return score
     comparisons = tuple(_comparison_of_sheet(score=score, sheet=sheet) for sheet in sheets)
-    return score_with_words_from_sheets(comparisons=comparisons)
+    return score_with_words_from_sheets(score=score, comparisons=comparisons)
 
 
 class PartSheetComparisonLayer:

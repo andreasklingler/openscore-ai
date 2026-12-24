@@ -101,21 +101,21 @@ class ReviewIssueResponse(BaseModel):
     box: BoxResponse | None
     suggested_action: SuggestedActionKind | None
     fix_description: str | None
-    other_fix_descriptions: list[str] | None = None
+    other_fix_descriptions: list[str]
     """Further fixes to choose from, numbered from 1 in `ReviewDecisionRequest.fix_index`."""
-    is_pre_corrected: bool | None = None
+    is_pre_corrected: bool
     """The score already holds a correction; keeping the issue keeps it."""
-    is_handled_automatically: bool | None = None
+    is_handled_automatically: bool
     """Not a case to decide: listed apart from the open cases."""
-    undo_fix_index: int | None = None
+    undo_fix_index: int | None
     """Which offered fix takes back the automatic correction, as `fix_index`."""
-    highlight_element_ids: list[str] | None = None
+    highlight_element_ids: list[str]
     """What to highlight in the drawn score instead of the target: the notes and rests of a
     measure issue where the score has several parts, because a drawn measure spans all parts."""
-    empty_bar_staff_indexes: list[int] | None = None
+    empty_bar_staff_indexes: list[int]
     """For a measure issue whose bar has no note or rest to name in `highlight_element_ids`:
     the staves of the part, counted from 0 at the top of the drawn score."""
-    part_sheet_place: PartSheetPlaceResponse | None = None
+    part_sheet_place: PartSheetPlaceResponse | None
     """For a difference to a part sheet: the sheet's page to show beside the score's."""
 
 
@@ -135,11 +135,11 @@ class ReviewStateResponse(BaseModel):
     open_issues: list[ReviewIssueResponse]
     decided_count: int
     failed_page_numbers: list[int]
-    corrected_element_ids: list[str] | None = None
+    corrected_element_ids: list[str]
     """Notes and rests corrected automatically and not decided on, to mark in the score."""
-    is_checking_part_sheets: bool | None = None
+    is_checking_part_sheets: bool
     """The AI still checks a part sheet against the score, so the issues will change."""
-    ai_revision: str | None = None
+    ai_revision: str
     """Changes with the AI's answers, which can change the drawing of one score version."""
 
 
@@ -278,9 +278,14 @@ def _fix_description(suggested_action: SuggestedAction | None) -> str | None:
     return None
 
 
-def _highlight_element_ids(*, issue: ReviewIssue, score: Score) -> list[str] | None:
-    if issue.level is not IssueLevel.MEASURE or len(score.parts) == 1:
-        return None
+def _needs_listed_highlights(*, issue: ReviewIssue, score: Score) -> bool:
+    """A drawn measure spans all parts, so its target id alone would highlight too much."""
+    return issue.level is IssueLevel.MEASURE and len(score.parts) > 1
+
+
+def _highlight_element_ids(*, issue: ReviewIssue, score: Score) -> list[str]:
+    if not _needs_listed_highlights(issue=issue, score=score):
+        return []
     return [
         element.element_id
         for part in score.parts
@@ -292,16 +297,18 @@ def _highlight_element_ids(*, issue: ReviewIssue, score: Score) -> list[str] | N
     ]
 
 
-def _empty_bar_staff_indexes(*, issue: ReviewIssue, score: Score) -> list[int] | None:
-    if _highlight_element_ids(issue=issue, score=score) != []:
-        return None
+def _empty_bar_staff_indexes(*, issue: ReviewIssue, score: Score) -> list[int]:
+    if not _needs_listed_highlights(issue=issue, score=score):
+        return []
+    if _highlight_element_ids(issue=issue, score=score):
+        return []
     staves_above = 0
     for part in score.parts:
         staff_count = len(staff_numbers_of_part(part))
         if any(measure.element_id == issue.target_id for measure in part.measures):
             return list(range(staves_above, staves_above + staff_count))
         staves_above += staff_count
-    return None
+    return []
 
 
 def _box_of_target(*, issue: ReviewIssue, score: Score) -> BoxResponse | None:

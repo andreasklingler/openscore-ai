@@ -139,8 +139,6 @@ def _voice_with_lyrics(*, voice: Voice, lyrics_by_note: LyricsByNote) -> Voice:
 
 def _event_with_lyrics(*, event: Event, verses: dict[int, Lyric]) -> Event:
     """Put the syllables on a note, or on every note of a chord. A rest is not sung."""
-    if not verses:
-        return event
     lyrics = tuple(verses[verse_number] for verse_number in sorted(verses))
     match event:
         case Note():

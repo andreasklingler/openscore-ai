@@ -65,7 +65,7 @@ export function scoreHighlightIdOfIssue(issue: ReviewIssueResponse): string | nu
  * itself is not enough, otherwise the target.
  */
 export function scoreHighlightIdsOfIssue(issue: ReviewIssueResponse): string[] {
-  const listedIds = issue.highlight_element_ids ?? []
+  const listedIds = issue.highlight_element_ids
   if (listedIds.length > 0) {
     return listedIds
   }

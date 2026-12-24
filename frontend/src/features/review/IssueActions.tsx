@@ -18,11 +18,11 @@ type IssueActionsProps = {
  * is every offered fix, the suggested one too; else only the ones besides it.
  */
 function fixesOfferedInstead(issue: ReviewIssueResponse) {
-  const otherFixes = (issue.other_fix_descriptions ?? []).map((description, position) => ({
+  const otherFixes = issue.other_fix_descriptions.map((description, position) => ({
     description,
     fixIndex: position + 1,
   }))
-  if (issue.is_pre_corrected !== true || issue.fix_description === null) {
+  if (!issue.is_pre_corrected || issue.fix_description === null) {
     return otherFixes
   }
   return [{ description: issue.fix_description, fixIndex: 0 }, ...otherFixes]

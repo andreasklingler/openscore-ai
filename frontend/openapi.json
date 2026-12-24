@@ -548,6 +548,7 @@
           "failure_reason",
           "page_count",
           "matched_part_id",
+          "check_state",
           "suggested_part_id"
         ],
         "title": "PartSheetResponse",
@@ -746,18 +747,11 @@
             "type": "string"
           },
           "empty_bar_staff_indexes": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "integer"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Empty Bar Staff Indexes"
+            "items": {
+              "type": "integer"
+            },
+            "title": "Empty Bar Staff Indexes",
+            "type": "array"
           },
           "fix_description": {
             "anyOf": [
@@ -771,40 +765,19 @@
             "title": "Fix Description"
           },
           "highlight_element_ids": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Highlight Element Ids"
+            "items": {
+              "type": "string"
+            },
+            "title": "Highlight Element Ids",
+            "type": "array"
           },
           "is_handled_automatically": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Is Handled Automatically"
+            "title": "Is Handled Automatically",
+            "type": "boolean"
           },
           "is_pre_corrected": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Is Pre Corrected"
+            "title": "Is Pre Corrected",
+            "type": "boolean"
           },
           "issue_id": {
             "title": "Issue Id",
@@ -829,18 +802,11 @@
             "type": "string"
           },
           "other_fix_descriptions": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Other Fix Descriptions"
+            "items": {
+              "type": "string"
+            },
+            "title": "Other Fix Descriptions",
+            "type": "array"
           },
           "page_number": {
             "anyOf": [
@@ -930,7 +896,14 @@
           "part_name",
           "box",
           "suggested_action",
-          "fix_description"
+          "fix_description",
+          "other_fix_descriptions",
+          "is_pre_corrected",
+          "is_handled_automatically",
+          "undo_fix_index",
+          "highlight_element_ids",
+          "empty_bar_staff_indexes",
+          "part_sheet_place"
         ],
         "title": "ReviewIssueResponse",
         "type": "object"
@@ -939,15 +912,8 @@
         "description": "The review of a job: its current score version and the open issues, in review order.\n\n`title`, `composer` and `date_text` are the current score version's, `None` where not known.",
         "properties": {
           "ai_revision": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Ai Revision"
+            "title": "Ai Revision",
+            "type": "string"
           },
           "composer": {
             "anyOf": [
@@ -961,18 +927,11 @@
             "title": "Composer"
           },
           "corrected_element_ids": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Corrected Element Ids"
+            "items": {
+              "type": "string"
+            },
+            "title": "Corrected Element Ids",
+            "type": "array"
           },
           "date_text": {
             "anyOf": [
@@ -997,15 +956,8 @@
             "type": "array"
           },
           "is_checking_part_sheets": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Is Checking Part Sheets"
+            "title": "Is Checking Part Sheets",
+            "type": "boolean"
           },
           "job_state": {
             "$ref": "#/components/schemas/JobState"
@@ -1041,7 +993,10 @@
           "job_state",
           "open_issues",
           "decided_count",
-          "failed_page_numbers"
+          "failed_page_numbers",
+          "corrected_element_ids",
+          "is_checking_part_sheets",
+          "ai_revision"
         ],
         "title": "ReviewStateResponse",
         "type": "object"
@@ -1174,7 +1129,8 @@
         "required": [
           "performer_kind",
           "voice_type",
-          "instrument"
+          "instrument",
+          "instrument_key"
         ],
         "title": "SurveyPerformerResponse",
         "type": "object"

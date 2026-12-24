@@ -576,7 +576,7 @@ export interface components {
          * @description One part sheet of a job and how far reading it got.
          */
         PartSheetResponse: {
-            check_state?: components["schemas"]["PartSheetCheckState"] | null;
+            check_state: components["schemas"]["PartSheetCheckState"] | null;
             failure_reason: components["schemas"]["JobFailureReason"] | null;
             /** Matched Part Id */
             matched_part_id: string | null;
@@ -660,15 +660,15 @@ export interface components {
             /** Check Name */
             check_name: string;
             /** Empty Bar Staff Indexes */
-            empty_bar_staff_indexes?: number[] | null;
+            empty_bar_staff_indexes: number[];
             /** Fix Description */
             fix_description: string | null;
             /** Highlight Element Ids */
-            highlight_element_ids?: string[] | null;
+            highlight_element_ids: string[];
             /** Is Handled Automatically */
-            is_handled_automatically?: boolean | null;
+            is_handled_automatically: boolean;
             /** Is Pre Corrected */
-            is_pre_corrected?: boolean | null;
+            is_pre_corrected: boolean;
             /** Issue Id */
             issue_id: string;
             level: components["schemas"]["IssueLevel"];
@@ -677,19 +677,19 @@ export interface components {
             /** Message */
             message: string;
             /** Other Fix Descriptions */
-            other_fix_descriptions?: string[] | null;
+            other_fix_descriptions: string[];
             /** Page Number */
             page_number: number | null;
             /** Part Label */
             part_label: string | null;
             /** Part Name */
             part_name: string | null;
-            part_sheet_place?: components["schemas"]["PartSheetPlaceResponse"] | null;
+            part_sheet_place: components["schemas"]["PartSheetPlaceResponse"] | null;
             suggested_action: components["schemas"]["SuggestedActionKind"] | null;
             /** Target Id */
             target_id: string | null;
             /** Undo Fix Index */
-            undo_fix_index?: number | null;
+            undo_fix_index: number | null;
         };
         /**
          * ReviewStateResponse
@@ -699,11 +699,11 @@ export interface components {
          */
         ReviewStateResponse: {
             /** Ai Revision */
-            ai_revision?: string | null;
+            ai_revision: string;
             /** Composer */
             composer: string | null;
             /** Corrected Element Ids */
-            corrected_element_ids?: string[] | null;
+            corrected_element_ids: string[];
             /** Date Text */
             date_text: string | null;
             /** Decided Count */
@@ -711,7 +711,7 @@ export interface components {
             /** Failed Page Numbers */
             failed_page_numbers: number[];
             /** Is Checking Part Sheets */
-            is_checking_part_sheets?: boolean | null;
+            is_checking_part_sheets: boolean;
             job_state: components["schemas"]["JobState"];
             /** Open Issues */
             open_issues: components["schemas"]["ReviewIssueResponse"][];
@@ -766,7 +766,7 @@ export interface components {
          */
         SurveyPerformerResponse: {
             instrument: components["schemas"]["Instrument"] | null;
-            instrument_key?: components["schemas"]["InstrumentKey"] | null;
+            instrument_key: components["schemas"]["InstrumentKey"] | null;
             performer_kind: components["schemas"]["PerformerKind"];
             voice_type: components["schemas"]["VoiceType"] | null;
         };
