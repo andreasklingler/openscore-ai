@@ -1,0 +1,91 @@
+# Workspace per piece
+
+This spec replaces the one-way review (upload, review, finish) with a workspace for each piece.
+It is built in steps; only steps 1 and 2 are approved for building. Where it differs from
+[the review module](modules/review.md), this page wins for what is already built.
+
+## The idea
+
+A piece has its scans, one current score and a history. Doubtful notes are coloured in the score,
+pointing at a note shows it on the scan, and the user corrects it there. Scans can be added at any
+time. There is no end: the score can be downloaded whenever the user likes.
+
+## Nothing blocks the user
+
+Anything that can take longer than 1 second runs in the background, and the user keeps working.
+A click shows a reaction within 0.1 s. No spinner covers the score, and no note or button is
+disabled because something else is running.
+
+| Action | Seen at once | Runs behind | On failure |
+|---|---|---|---|
+| Open a piece | the last saved score, editable, within 1 s | newest version, colours, page pictures | saved copy stays, marked as possibly out of date |
+| Point at a note | the note box | the scan cut-out, if its page is not loaded yet | grey box with Retry; controls still work |
+| Change a note | the new note | saving, then checking the bar | "not saved"; kept in the browser and sent again |
+| Undo, redo | the old note | saving, checking | as for a change |
+| Upload a scan | a card with progress | upload and reading, page by page | the page is marked failed, others continue |
+| Start an AI check | a progress line with Cancel | the AI calls | finished bars stay, the rest is marked not checked |
+| Download | "Preparing…" on the button | making the file as the score was at the click | message with Retry |
+
+If background work returns a result for a bar the user changed meanwhile, the user's change wins.
+
+Tests enforce this: a list of all actions, a test where every background job is held forever (each
+action still shows its reaction and another note stays editable), and a timing test on a large
+made-up score (7 parts, 90 bars).
+
+## Who wins
+
+1. The user's edit or "It is right". It locks that bar of that voice.
+2. A newer score scan added as a better version.
+3. The AI when sure (changes notes in place only) and the app's fixed rules.
+4. The first reading.
+
+A lower source never overwrites a higher one.
+
+## Colours
+
+| Look | Meaning |
+|---|---|
+| Magenta note | the app or the AI is unsure |
+| Magenta bar background | something about the whole bar, such as missing beats |
+| Teal note | read correctly, but the sheet itself is probably wrong |
+| Orange note | changed automatically; only shown with "Show automatic changes", off at first |
+| Grey bar | page not read yet or failed |
+
+There is no limit on the number of coloured places. N and P jump between them.
+
+## Pointing and correcting
+
+Pointing at a note for 0.3 s opens the note box: the scan of that bar with the note marked, and why
+it is coloured. A click keeps the box open. The box floats beside the note and never covers the
+note or its bar.
+
+| Key | Effect |
+|---|---|
+| Up, Down | one staff step; the accidental follows the key and the bar |
+| `#`, `b`, `n` | sharp, flat, natural |
+| `1` `2` `4` `8` `6` `3` | whole to 32nd |
+| `.` | dot: none, one, two |
+| `R` | note or rest |
+| `T` | tie to the next note; tied notes change pitch together |
+| Delete | remove the note or rest |
+| `I` | insert a note after this one |
+| `L` | edit the syllable |
+| Enter | it is right |
+| Ctrl+Z, Ctrl+Y | undo, redo |
+
+A bar that no longer adds up is allowed; it turns magenta and downloads as it is. Not at first:
+time signatures, adding a note to a chord, adding or removing bars, slurs, dynamics. A tick
+"The sheet is wrong here" marks a correction of the sheet's own mistake and keeps what was written.
+
+## History
+
+Every change is kept with before and after. Undo takes back the user's own last change, also after
+a reload. The history list can put back a single bar of one voice.
+
+## Steps
+
+1. Coloured notes and bars, the scan on pointing, no limit of five cases.
+2. Direct correction of notes, with undo of the user's own changes.
+
+Later, each only after approval: one history, the piece screen, check and compare on a selection,
+telling the AI facts, adding scans to a piece, reading bars again.

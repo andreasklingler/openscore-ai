@@ -29,6 +29,7 @@ from app.domain.score.basics.provenance import FIRST_PAGE_NUMBER, BoundingBox
 from app.domain.score.model.element_provenance import provenance_of_element
 from app.domain.score.model.events import notes_and_rests_of_event
 from app.domain.score.model.score import Score
+from app.domain.score.views.staff_numbers import staff_numbers_of_part
 from app.services.review.review_service import (
     IssueDecision,
     ReviewService,
@@ -111,6 +112,9 @@ class ReviewIssueResponse(BaseModel):
     highlight_element_ids: list[str] | None = None
     """What to highlight in the drawn score instead of the target: the notes and rests of a
     measure issue where the score has several parts, because a drawn measure spans all parts."""
+    empty_bar_staff_indexes: list[int] | None = None
+    """For a measure issue whose bar has no note or rest to name in `highlight_element_ids`:
+    the staves of the part, counted from 0 at the top of the drawn score."""
     part_sheet_place: PartSheetPlaceResponse | None = None
     """For a difference to a part sheet: the sheet's page to show beside the score's."""
 
@@ -226,6 +230,7 @@ def review_issue_response_from_issue(*, issue: ReviewIssue, score: Score) -> Rev
         is_handled_automatically=issue.is_handled_automatically,
         undo_fix_index=issue.undo_fix_index(),
         highlight_element_ids=_highlight_element_ids(issue=issue, score=score),
+        empty_bar_staff_indexes=_empty_bar_staff_indexes(issue=issue, score=score),
         part_sheet_place=_part_sheet_place_response(issue.part_sheet_place),
     )
 
@@ -285,6 +290,18 @@ def _highlight_element_ids(*, issue: ReviewIssue, score: Score) -> list[str] | N
         for event in voice.events
         for element in notes_and_rests_of_event(event)
     ]
+
+
+def _empty_bar_staff_indexes(*, issue: ReviewIssue, score: Score) -> list[int] | None:
+    if _highlight_element_ids(issue=issue, score=score) != []:
+        return None
+    staves_above = 0
+    for part in score.parts:
+        staff_count = len(staff_numbers_of_part(part))
+        if any(measure.element_id == issue.target_id for measure in part.measures):
+            return list(range(staves_above, staves_above + staff_count))
+        staves_above += staff_count
+    return None
 
 
 def _box_of_target(*, issue: ReviewIssue, score: Score) -> BoxResponse | None:

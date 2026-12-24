@@ -4,6 +4,7 @@ import type { DecisionKind, JobResponse, ReviewStateResponse } from '../../api/a
 import { pageImageUrl } from '../../api/review.ts'
 import { Notice } from '../../components/Notice.tsx'
 import { CurrentIssue } from './CurrentIssue.tsx'
+import { doubtfulElementsOfIssues } from './doubtMarks.ts'
 import { DownloadUnfinished } from './DownloadUnfinished.tsx'
 import { FinishReview } from './FinishReview.tsx'
 import { IssueActions } from './IssueActions.tsx'
@@ -47,6 +48,11 @@ export function ReviewWorkspace({ job, reviewState }: ReviewWorkspaceProps) {
   const correctedElementIds = useMemo(
     () => reviewState.corrected_element_ids ?? [],
     [reviewState.corrected_element_ids],
+  )
+  // All of them, so that choosing a part in the list does not hide doubts in the score.
+  const doubtfulElements = useMemo(
+    () => doubtfulElementsOfIssues(reviewState.open_issues),
+    [reviewState.open_issues],
   )
   const selection = useIssueSelection(openIssues)
   const reviewActions = useReviewActions(job.id)
@@ -200,6 +206,7 @@ export function ReviewWorkspace({ job, reviewState }: ReviewWorkspaceProps) {
                 scoreVersion={reviewState.score_version}
                 aiRevision={reviewState.ai_revision ?? ''}
                 highlightedElementIds={highlightedElementIds}
+                doubtfulElements={doubtfulElements}
                 correctedElementIds={correctedElementIds}
               />
             </ReviewPane>

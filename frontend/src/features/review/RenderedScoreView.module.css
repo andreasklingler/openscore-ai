@@ -13,13 +13,15 @@
   height: auto;
 }
 
-/* Before the highlight rules, so the selected issue stays magenta. */
+/* Before the doubt and highlight rules, so a doubtful note stays magenta. */
 .drawing [data-corrected],
 .drawing [data-corrected] * {
   fill: var(--color-corrected);
   stroke: var(--color-corrected);
 }
 
+.drawing [data-doubtful],
+.drawing [data-doubtful] *,
 .drawing [data-highlighted],
 .drawing [data-highlighted] * {
   fill: var(--color-highlight);
@@ -44,8 +46,25 @@
   flood-color: var(--color-highlight-glow);
 }
 
-.correctedLegend {
+.drawing :global(rect.doubtTint) {
+  fill: var(--color-highlight);
+  fill-opacity: var(--opacity-doubt-tint);
+  stroke: none;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  align-items: center;
   margin: var(--space-2) 0 0;
-  color: var(--color-corrected);
   font-size: var(--text-sm);
+}
+
+.doubtLegend {
+  color: var(--color-highlight);
+}
+
+.correctedLegend {
+  color: var(--color-corrected);
 }

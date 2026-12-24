@@ -62,6 +62,13 @@ Checks read derived views of the score:
 [`ReviewIssue`](../../backend/app/domain/review/model/issues.py) with a stable
 [id](../../backend/app/domain/review/model/issue_id.py) built from check, element and finding.
 
+## Colours in the drawn score
+
+The browser colours every open note and bar case, not only the selected one
+([doubtMarks.ts](../../frontend/src/features/review/doubtMarks.ts)): the notes of an element case,
+and the bar of a measure case. Automatic corrections are orange only while "Show automatic
+changes" is ticked. See the [workspace spec](../spec/workspace.md#colours).
+
 ## Fewer cases
 
 Before sorting, `apply_automatic_corrections` corrects the stored score (also for rendering and export), `without_confirmed_doubts` drops doubts other parts answer, and part sheet lines that differ much become one issue. Handled issues are shown apart with an undo. Rules: [the review spec](../spec/modules/review.md#fewer-cases).

@@ -260,7 +260,8 @@ flowchart TD
   "Corrected automatically": it offers Keep and the other readings, not Accept.
   Until the user decides on it, the notes and rests of the corrected voice are
   orange in the drawn score (the selected issue stays magenta) and in the PDF.
-  The review state lists them in `corrected_element_ids`; measure ids are of no
+  (Since the [workspace redesign](../workspace.md#colours) the orange is only drawn while
+  "Show automatic changes" is ticked.) The review state lists them in `corrected_element_ids`; measure ids are of no
   use here, because Verovio draws one measure across all parts.
 - The score can be downloaded without finishing: the sidebar has the download
   links under the finish block, and the review stays open. A failed page is

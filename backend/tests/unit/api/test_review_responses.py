@@ -195,3 +195,25 @@ def test_issue_of_a_score_with_two_parts_names_its_part() -> None:
     )
 
     assert response.part_label == score.parts[1].name
+
+
+def test_measure_issue_of_an_empty_bar_of_a_later_part_names_that_parts_staff() -> None:
+    two_parts = score_of_two_parts()
+    bar = two_parts.parts[1].measures[0]
+    empty_bar = replace(bar, voices=(replace(bar.voices[0], events=()),))
+    empty_part = replace(two_parts.parts[1], measures=(empty_bar,))
+    score = replace(two_parts, parts=(two_parts.parts[0], empty_part))
+
+    response = review_issue_response_from_issue(issue=measure_issue_of(empty_bar), score=score)
+
+    assert response.empty_bar_staff_indexes == [1]
+
+
+def test_measure_issue_of_a_bar_with_notes_names_no_staff() -> None:
+    score = score_of_two_parts()
+
+    response = review_issue_response_from_issue(
+        issue=measure_issue_of(score.parts[1].measures[0]), score=score
+    )
+
+    assert response.empty_bar_staff_indexes is None

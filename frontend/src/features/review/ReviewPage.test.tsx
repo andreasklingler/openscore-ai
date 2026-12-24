@@ -195,6 +195,7 @@ describe('ReviewPage', () => {
   })
 
   it('marks an automatically corrected note in the drawn score and explains the colour', async () => {
+    const user = userEvent.setup()
     renderReviewPage({
       reviewState: sampleReviewState({
         open_issues: [MEASURE_ISSUE],
@@ -203,6 +204,8 @@ describe('ReviewPage', () => {
     })
 
     const drawnNote = await findDrawnElement('P1-pg1-m1-v1-e2')
+    expect(drawnNote).not.toHaveAttribute('data-corrected')
+    await user.click(screen.getByRole('checkbox', { name: 'Show automatic changes' }))
     expect(drawnNote).toHaveAttribute('data-corrected', 'true')
     expect(screen.getByText(/corrected automatically\. Keep/)).toBeInTheDocument()
   })

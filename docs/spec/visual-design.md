@@ -72,13 +72,14 @@ green from the start; the screens get their full look in WP29 and WP30.
 | `--color-score-paper` | `#FFFFFF` | background of the drawn score | |
 | `--color-score-ink` | `#000000` | notes and lines of the drawn score | 21 : 1 on score paper |
 | `--color-highlight` | `#D6336C` | highlighted element in the drawn score | 4.6 : 1 on score paper |
+| `--opacity-doubt-tint` | 14 % | magenta background of a doubtful bar in the drawn score | |
 | `--color-highlight-border` | `--color-highlight` at 80 % | border of the highlight box on the page image | |
 | `--color-highlight-fill` | `--color-highlight` at 22 % | fill of the highlight box on the page image | |
 | `--color-highlight-glow` | `--color-highlight` at 50 % | halo around the highlighted element in the drawn score | |
 | `--color-corrected` | `#C2410C` | automatically corrected bars in the drawn score and the PDF | 5.2 : 1 on score paper |
 
 The drawn score keeps a white background and black notes (score tokens); the
-highlighted element is drawn in magenta `--color-highlight` with a soft halo, and
+highlighted element (and every other doubtful note, without a halo) is drawn in magenta `--color-highlight` with a soft halo, and
 the page image gets a see-through magenta box that reaches 0.6rem beyond the
 issue's box on every side, because the AI's box is often tight. Magenta, not the
 ink-blue accent, because blue is hard to tell from black notes. The page image

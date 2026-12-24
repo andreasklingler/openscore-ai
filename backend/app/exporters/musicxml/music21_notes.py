@@ -39,9 +39,9 @@ from app.domain.score.views.effective_signatures import (
     effective_signatures,
     signatures_after_measure,
 )
+from app.domain.score.views.staff_numbers import staff_numbers_of_part
 from app.exporters.musicxml.part_staves import (
     directions_on_staff,
-    staff_numbers_of_part,
     voices_on_staff,
 )
 from app.exporters.notation.music21_bar_lines import add_closing_bar_lines
