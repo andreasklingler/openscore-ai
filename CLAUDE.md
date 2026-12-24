@@ -15,10 +15,10 @@ Full text: [docs/conventions.md](docs/conventions.md). When in doubt, the full t
 - **Readable over short.** Descriptive class and function names. Split work into named, explicit steps instead of compact one-liners.
 - **Few arguments.** At most 3 parameters per function (excluding `self`/`cls`); group more into a dataclass.
 - **Keyword arguments at call sites.** Call functions with named arguments (`f(variable=variable)`), except simple single-argument ones. Variables at the call site should have the same name as the parameter, unless another name is clearly more readable.
-- **Structure.** A folder holds modules or subfolders, not both, at most 10 modules of at most 400 lines (functions at most 40), and imports only what `backend/tests/architecture/dependency_rules.py` lists, without circles. The frontend has the same kind of rules in `frontend/src/testing/structureRules.ts`. Full rules: [docs/conventions.md](docs/conventions.md), section 2.
+- **Structure.** A folder holds modules or subfolders, not both, at most 10 modules of at most 400 lines (functions at most 40), and imports only downwards in the import-linter layers in `backend/pyproject.toml`. The frontend has the same kind of rules in `frontend/.dependency-cruiser.cjs`. Full rules: [docs/conventions.md](docs/conventions.md), section 2.
 - **Data models first.** Each abstraction level of a music sheet has its own typed models. Pydantic at boundaries (API input, LLM output, files, config); `@dataclass(frozen=True, slots=True, kw_only=True)` internally. Conversions between levels are named, tested functions.
 - **Strict typing.** Python: pyright strict. TypeScript: strict. No `Any`, `cast`, `any`, `!` or `as` assertions on outside data. Suppression comments (`# noqa`, `# type: ignore`, `# pyright: ignore`) only when unavoidable, naming the specific rule, with a comment explaining why.
-- **Every check passes.** ruff (lint + format), pyright, pytest with coverage, oxlint, Prettier and `tsc` must be green. CI blocks the merge otherwise.
+- **Every check passes.** ruff (lint + format), pyright, import-linter, pytest with coverage, oxlint, dependency-cruiser, Prettier and `tsc` must be green. CI blocks the merge otherwise.
 - **Existing tests are a contract.** Never change or delete an existing test just to make it pass. Any change to an existing test needs a justification in the PR description.
 - **LLM calls** go through the provider-agnostic interface in `backend/app/llm/`, use versioned prompt files, validate structured output with Pydantic, have timeouts, bounded retries and token limits, and record provider, model, prompt version and token usage.
 - **No secrets or sheet contents in code, logs or fixtures.**
@@ -35,9 +35,9 @@ Full text: [docs/conventions.md](docs/conventions.md). When in doubt, the full t
 
 ```bash
 # backend (from backend/)
-ruff format --check . && ruff check . && pyright && pytest --cov-fail-under=80
+ruff format --check . && ruff check . && pyright && lint-imports && pytest --cov-fail-under=80
 # a partial run (pytest tests/unit/...) skips the coverage gate
 
 # frontend (from frontend/)
-npm run format:check && npm run lint && npm run build && npm run test:coverage
+npm run format:check && npm run lint && npm run lint:architecture && npm run build && npm run test:coverage
 ```
