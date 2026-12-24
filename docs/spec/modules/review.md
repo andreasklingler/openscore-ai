@@ -158,7 +158,7 @@ The review should ask only what the user has to decide. Before the issues are so
 - **Automatic corrections** (`domain/review/corrections/automatic_corrections.py`) are worked out from the stored score on every review, rendering and export; the stored version keeps what was read. Today: a key read wrong at a page start, where a transposing instrument shows that the key did not change (`page_key_slip`). Every note on that page whose sign matches the wrong key gets the right one, also a written accidental that happens to match it. Notes the user put there by accepting a fix stay. Undoing it is accepting its fix.
 - **Handled issues** (`is_pre_corrected` or `is_settled`) are listed apart under "Handled automatically" and are not counted: corrected bars, the page key, and ties into another line or space, which no export contains. A tie into the same line with another accidental stays a case.
 - **Confirmed doubts** are dropped (`confirmed_doubts.py`): a "hard to read" or note head issue whose pitch is read in two other places at the same moment, unless a fix changes the note value, goes to another octave or sounds in more places. A real mistake can be hidden this way when the other parts double the wrong pitch.
-- **Part sheet lines** that differ in at least 4 places and 30 % of their notes and rests are one issue (`part_sheets/line_grouping.py`).
+- **Part sheet lines** that differ in at least 4 places and 30 % of their notes and rests are one issue (`part_sheets/reviewing/line_grouping.py`).
 
 ## Applying a decision
 
