@@ -16,6 +16,8 @@ from app.domain.jobs.content_hash import ContentHash
 from app.domain.jobs.job import JobState
 from app.domain.jobs.part_sheet import PartSheet, PartSheetKey
 from app.domain.review.ai_solving.resolutions import Resolution
+from app.domain.review.issue_id import parts_of_issue_id
+from app.domain.review.recorded_decisions import decided_issue_ids
 from app.llm.client import LlmClient
 from app.services.ai_solving import (
     AiSolver,
@@ -30,6 +32,7 @@ from app.storage.ai_resolution_repository import AiResolutionRepository
 from app.storage.file_store import FileStore
 from app.storage.job_repository import JobRepository
 from app.storage.part_sheet_repository import PartSheetRepository
+from app.storage.review_decision_repository import ReviewDecisionRepository
 
 logger = logging.getLogger(__name__)
 
@@ -162,6 +165,19 @@ class PartSheetChecker:
         doubts = self._review_service().part_sheet_doubts(session=session, key=key)
         issues = () if doubts is None else doubts.open_issues
         open_ids = {issue.issue_id for issue in issues}
+        decisions = ReviewDecisionRepository(session=session).list_decisions(part_sheet.job_id)
+        # A note asked about again has no difference of its own; it follows the difference
+        # that led to it, and any decision about the note itself.
+        taken_back_element_ids = {
+            parts_of_issue_id(issue_id).subject for issue_id in decided_issue_ids(decisions)
+        } | {
+            resolution.element_id
+            for resolution in solving.resolutions
+            if resolution.issue_id is not None and resolution.issue_id not in open_ids
+        }
         return tuple(
-            resolution for resolution in solving.resolutions if resolution.issue_id in open_ids
+            resolution
+            for resolution in solving.resolutions
+            if resolution.issue_id in open_ids
+            or (resolution.issue_id is None and resolution.element_id not in taken_back_element_ids)
         )

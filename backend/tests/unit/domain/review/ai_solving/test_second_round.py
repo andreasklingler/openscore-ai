@@ -1,0 +1,73 @@
+from app.domain.review.ai_solving.choosing import resolutions_from_sheet_verdicts
+from app.domain.review.ai_solving.resolutions import Certainty, Resolution, Verdict
+from app.domain.review.ai_solving.second_round import second_round, verdicts_of_both_rounds
+from app.domain.review.edits import ReplaceEvent
+from app.domain.score.score import Score
+from tests.sample_part_scores import PartNotes, score_of_parts
+from tests.unit.domain.review.ai_solving.builders import (
+    ALTO_NOTE,
+    SOPRANO_NOTE,
+    change_to_d,
+    change_to_e,
+    harmony_verdict,
+    verdict,
+)
+
+
+def _c_major_chords() -> Score:
+    return score_of_parts(
+        PartNotes(part_id="P1", name="Soprano", measures=("CCCC",)),
+        PartNotes(part_id="P2", name="Alto", measures=("EEEE",)),
+        PartNotes(part_id="P3", name="Bass", measures=("CCCC",)),
+    )
+
+
+def _change(edit: ReplaceEvent) -> Resolution:
+    return Resolution(
+        element_id=edit.element_id, issue_id=None, edits=(edit,), certainty=Certainty.SURE
+    )
+
+
+def test_a_change_that_clashes_is_asked_about_again_on_the_changed_score() -> None:
+    again = second_round(score=_c_major_chords(), resolutions=(_change(change_to_d()),))
+
+    assert SOPRANO_NOTE in [doubt.element_id for bar in again.bars for doubt in bar.doubts]
+    assert again.score != _c_major_chords()
+
+
+def test_without_a_change_nothing_is_asked_again() -> None:
+    assert second_round(score=_c_major_chords(), resolutions=()).bars == ()
+
+
+def test_a_sure_second_answer_replaces_the_first_change() -> None:
+    first = verdict(SOPRANO_NOTE, certainty=Certainty.LIKELY, edits=(change_to_d(),))
+    second = harmony_verdict(SOPRANO_NOTE, certainty=Certainty.SURE, edits=(change_to_e(),))
+
+    (revised,) = verdicts_of_both_rounds(first=(first,), second=(second,))
+
+    assert (revised.doubt, revised.edits) == (first.doubt, second.edits)
+
+
+def test_an_unsure_second_answer_leaves_the_first_one() -> None:
+    first = verdict(SOPRANO_NOTE, certainty=Certainty.SURE, edits=(change_to_d(),))
+    second = harmony_verdict(SOPRANO_NOTE, certainty=Certainty.LIKELY, edits=(change_to_e(),))
+
+    assert verdicts_of_both_rounds(first=(first,), second=(second,)) == (first,)
+
+
+def test_a_note_first_asked_about_in_the_second_round_is_added() -> None:
+    first = verdict(SOPRANO_NOTE, certainty=Certainty.SURE)
+    second = harmony_verdict(ALTO_NOTE, certainty=Certainty.SURE, edits=(change_to_d(ALTO_NOTE),))
+
+    assert verdicts_of_both_rounds(first=(first,), second=(second,)) == (first, second)
+
+
+def test_a_part_sheet_check_changes_a_newly_doubted_note_only_when_sure() -> None:
+    answers: tuple[Verdict, ...] = (
+        harmony_verdict(SOPRANO_NOTE, certainty=Certainty.LIKELY, edits=(change_to_d(),)),
+        harmony_verdict(ALTO_NOTE, certainty=Certainty.SURE, edits=(change_to_d(ALTO_NOTE),)),
+    )
+
+    resolutions = resolutions_from_sheet_verdicts(verdicts=answers, sheet_source_number=2)
+
+    assert [resolution.element_id for resolution in resolutions] == [ALTO_NOTE]

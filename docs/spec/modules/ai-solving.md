@@ -36,6 +36,10 @@ flowchart LR
 - A change that would make a bar add up less well than before, or too long, is not made; its
   case stays.
 - A failed call leaves that bar's cases as they are. A page read again later is not solved.
+- **Second round** (Andreas, 2026-12-24). After the first answers, the harmony check runs on the
+  changed score. Changed bars with a note that now looks wrong are asked about once more, also
+  after a part sheet check. A second answer replaces a first one only when it is `sure`; there is
+  no third round.
 
 ## Part sheets
 

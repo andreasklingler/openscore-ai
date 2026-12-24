@@ -178,6 +178,7 @@ The AI settles the doubts of a review, and leaves only the most important ones t
 | [applying.py](../../backend/app/domain/review/ai_solving/applying.py) | Apply the stored AI resolutions to a score and to its review issues. |
 | [bar_lengths.py](../../backend/app/domain/review/ai_solving/bar_lengths.py) | Tell whether a change makes a bar fit its time signature less well. |
 | [choosing.py](../../backend/app/domain/review/ai_solving/choosing.py) | Decide which judged doubts the app settles and which few stay cases. |
+| [second_round.py](../../backend/app/domain/review/ai_solving/second_round.py) | Find what clashes in the changed bars, to ask about them once more. |
 | [doubts.py](../../backend/app/domain/review/ai_solving/doubts.py) | Collect what to ask the AI, bar by bar. |
 | [resolutions.py](../../backend/app/domain/review/ai_solving/resolutions.py) | A doubt put to the AI, its verdict and what becomes of it. |
 
