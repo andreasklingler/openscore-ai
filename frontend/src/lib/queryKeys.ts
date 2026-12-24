@@ -1,4 +1,6 @@
-import type { ScoreVersionOfJob } from '../../api/review.ts'
+import type { ScoreVersionOfJob } from '../api/review.ts'
+
+export const JOBS_QUERY_KEY = ['jobs'] as const
 
 export function jobQueryKey(jobId: string) {
   return ['jobs', jobId] as const

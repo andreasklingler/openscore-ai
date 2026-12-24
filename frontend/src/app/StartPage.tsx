@@ -1,6 +1,6 @@
 import { BackendStatusIndicator } from './BackendStatusIndicator.tsx'
-import { AppHeader } from './components/AppHeader.tsx'
-import { UploadPage } from './features/jobs/UploadPage.tsx'
+import { AppHeader } from '../components/AppHeader.tsx'
+import { UploadPage } from '../features/jobs/UploadPage.tsx'
 import styles from './StartPage.module.css'
 import { useBackendStatus } from './useBackendStatus.ts'
 

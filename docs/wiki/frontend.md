@@ -2,7 +2,7 @@
 
 [Back to the overview](README.md) · Spec: [visual design](../spec/visual-design.md)
 
-React with TanStack Query. [`App`](../../frontend/src/App.tsx) picks a page from the address;
+React with TanStack Query. [`App`](../../frontend/src/app/App.tsx) picks a page from the address;
 links load the page anew.
 
 ```mermaid
@@ -24,7 +24,7 @@ CI fails when the two differ.
 
 ## Start page
 
-[`StartPage`](../../frontend/src/StartPage.tsx) → [`UploadPage`](../../frontend/src/features/jobs/UploadPage.tsx):
+[`StartPage`](../../frontend/src/app/StartPage.tsx) → [`UploadPage`](../../frontend/src/features/jobs/UploadPage.tsx):
 
 - [`UploadForm`](../../frontend/src/features/jobs/UploadForm.tsx) calls [`uploadPdf`](../../frontend/src/api/jobs.ts).
 - [`JobList`](../../frontend/src/features/jobs/JobList.tsx) uses

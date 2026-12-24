@@ -7,7 +7,7 @@ import {
   fetchPartSheets,
   uploadPartSheet,
 } from '../../api/partSheets.ts'
-import { jobQueryKey } from '../review/reviewQueryKeys.ts'
+import { jobQueryKey } from '../../lib/queryKeys.ts'
 import { isBeingChecked } from './partSheetStateText.ts'
 
 /** How often the list is fetched again while a sheet is waiting, being read or being checked. */

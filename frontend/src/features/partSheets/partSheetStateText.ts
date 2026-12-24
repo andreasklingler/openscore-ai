@@ -1,5 +1,5 @@
 import type { PartSheetResponse } from '../../api/apiClient.ts'
-import { JOB_FAILURE_REASON_LABELS } from '../jobs/jobLabels.ts'
+import { JOB_FAILURE_REASON_LABELS } from '../../lib/jobLabels.ts'
 
 /** Whether the AI's check of the sheet against the score is still to be done. */
 export function isBeingChecked(partSheet: PartSheetResponse): boolean {

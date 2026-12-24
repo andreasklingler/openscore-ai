@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 
 import { fetchJob } from '../../api/jobs.ts'
 import { fetchReviewState, fetchScoreMusicXml, type ScoreVersionOfJob } from '../../api/review.ts'
-import { jobQueryKey, renderedScoreQueryKey, reviewStateQueryKey } from './reviewQueryKeys.ts'
+import { jobQueryKey, renderedScoreQueryKey, reviewStateQueryKey } from '../../lib/queryKeys.ts'
 import { renderMusicXmlAsSvgPages } from './verovioScoreRenderer.ts'
 
 /** How often the job and its review are fetched again while the worker still changes them. */

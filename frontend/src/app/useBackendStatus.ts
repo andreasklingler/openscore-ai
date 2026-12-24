@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 
-import { type BackendStatus, fetchBackendStatus } from './api/health.ts'
+import { type BackendStatus, fetchBackendStatus } from '../api/health.ts'
 
 const BACKEND_STATUS_QUERY_KEY = ['backendStatus'] as const
 

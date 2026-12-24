@@ -1,9 +1,4 @@
-import type {
-  JobFailureReason,
-  JobState,
-  PageFailureReason,
-  PageStatus,
-} from '../../api/apiClient.ts'
+import type { JobFailureReason, JobState, PageFailureReason, PageStatus } from '../api/apiClient.ts'
 
 // Records keyed by the generated union types: a new backend value fails `tsc` until it has a label.
 
