@@ -1,10 +1,13 @@
 import { useEffect, useRef } from 'react'
 
+import { type DoubtfulElements, markDoubts } from './doubtMarks.ts'
+
 import styles from './RenderedScoreView.module.css'
 
 type RenderedScoreViewProps = {
   svgPages: readonly string[]
   highlightedElementIds: readonly string[]
+  doubtfulElements: DoubtfulElements
   /** Notes and rests that were corrected automatically and are not confirmed yet. */
   correctedElementIds: readonly string[]
 }
@@ -66,7 +69,8 @@ function HighlightHaloFilter() {
 
 /**
  * The score drawn by Verovio, one SVG per drawn page, with the issue's note, rest or measure
- * highlighted and scrolled into view. Notes and rests corrected automatically are drawn in orange.
+ * highlighted and scrolled into view. Doubtful notes and bars are coloured, and notes and rests
+ * corrected automatically are drawn in orange when `correctedElementIds` lists them.
  *
  * The SVG is set as HTML: Verovio writes it from the MusicXML of our own backend and escapes
  * text such as lyrics, so it carries no markup from the upload.
@@ -74,9 +78,16 @@ function HighlightHaloFilter() {
 export function RenderedScoreView({
   svgPages,
   highlightedElementIds,
+  doubtfulElements,
   correctedElementIds,
 }: RenderedScoreViewProps) {
   const drawingRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (drawingRef.current !== null) {
+      markDoubts({ drawing: drawingRef.current, doubtfulElements })
+    }
+  }, [svgPages, doubtfulElements])
 
   useEffect(() => {
     const drawing = drawingRef.current

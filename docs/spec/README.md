@@ -24,6 +24,9 @@ flowchart LR
     app -- "download" --> files
 ```
 
+The app is being turned into a [workspace per piece](workspace.md), which replaces the
+one-way review step by step.
+
 ## The pipeline
 
 ```mermaid
