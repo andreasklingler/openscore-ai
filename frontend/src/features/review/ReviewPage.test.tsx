@@ -298,6 +298,21 @@ describe('ReviewPage', () => {
     )
   })
 
+  it('keeps a doubtful note as read with Enter and locks it', async () => {
+    const reviewState = sampleReviewState({ open_issues: [NOTE_ISSUE] })
+    const { fakeFetch, responsesByPath } = renderReviewPage({ reviewState })
+    responsesByPath.set(`/api/v1/jobs/${JOB.id}/decisions`, { status: 200, body: reviewState })
+    const drawnScore = await screen.findByTestId('rendered-score')
+    await userEvent.click(noteIn(drawnScore))
+    await screen.findByText('G4, quarter')
+
+    await userEvent.keyboard('{Enter}')
+
+    const sentPaths = () => fakeFetch.mock.calls.map(([request]) => new URL(request.url).pathname)
+    await vi.waitFor(() => expect(sentPaths()).toContain(`/api/v1/jobs/${JOB.id}/note-corrections`))
+    expect(sentPaths()).toContain(`/api/v1/jobs/${JOB.id}/decisions`)
+  })
+
   it('says when the server refuses a changed note', async () => {
     const reviewState = sampleReviewState({ open_issues: [NOTE_ISSUE] })
     const { responsesByPath } = renderReviewPage({ reviewState })
