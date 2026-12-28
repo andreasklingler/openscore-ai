@@ -149,7 +149,8 @@ def _last_measure_index_by_voice(page: TranscribedPage) -> dict[int, int]:
     last_index_by_voice: dict[int, int] = {}
     for index, measure in enumerate(page.measures):
         sung_numbers = [voice.voice_number for voice in measure.voices if voice.events]
-        last_index_by_voice.update(dict.fromkeys(sung_numbers, index))
+        for number in sung_numbers:
+            last_index_by_voice[number] = index
     return last_index_by_voice
 
 

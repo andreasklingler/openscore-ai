@@ -129,14 +129,20 @@ def _chosen_keyboard_groups(lines: Sequence[LineWithChoice]) -> list[KeyboardGro
     """The groups the user chose, without the staves they skip."""
     indexes_by_group_number: dict[int, list[int]] = {}
     for index, line in enumerate(lines):
-        choice = line.choice
-        if choice is None or choice.is_skipped or not choice.keyboard_group:
-            continue
-        indexes_by_group_number.setdefault(choice.keyboard_group, []).append(index)
+        group_number = _chosen_group_number(line)
+        if group_number is not None:
+            indexes_by_group_number.setdefault(group_number, []).append(index)
     return [
         _keyboard_group(lines=lines, indexes=tuple(indexes_by_group_number[number]))
         for number in sorted(indexes_by_group_number)
     ]
+
+
+def _chosen_group_number(line: LineWithChoice) -> int | None:
+    """The keyboard group the user put the line in; a skipped line is in none."""
+    if line.choice is None or line.choice.is_skipped:
+        return None
+    return line.choice.keyboard_group
 
 
 def _braced_keyboard_groups(

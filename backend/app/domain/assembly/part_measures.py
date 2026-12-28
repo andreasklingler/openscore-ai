@@ -99,11 +99,6 @@ def merged_measure(
     ]
     measures = [staff_measure.measure for staff_measure in staff_measures]
     voices = _merged_voices(staff_measures=staff_measures, part_id=part_id)
-    spanner_ends: list[SpannerEnd] = []
-    for staff_measure in staff_measures:
-        spanner_ends.extend(
-            part_spanner_ends_of_staff(staff=staff_measure.staff, measure=staff_measure.measure)
-        )
     return PageMeasure(
         element_id=element_id_in_part(element_id=measures[0].element_id, part_id=part_id),
         printed_number=next(
@@ -114,7 +109,7 @@ def merged_measure(
         printed_clefs=_merged_clefs(staff_measures),
         voices=voices,
         directions=_merged_directions(staff_measures),
-        spanner_ends=tuple(spanner_ends),
+        spanner_ends=_merged_spanner_ends(staff_measures),
         repeat_marks=combined_repeat_marks([measure.repeat_marks for measure in measures]),
         closing_bar_line=combined_closing_bar_line(
             [measure.closing_bar_line for measure in measures]
@@ -137,6 +132,15 @@ def _merged_voices(
     if not voices:
         voices.append(_empty_first_voice(staff_measures[0].staff))
     return tuple(voices)
+
+
+def _merged_spanner_ends(staff_measures: Sequence[_StaffMeasure]) -> tuple[SpannerEnd, ...]:
+    spanner_ends: list[SpannerEnd] = []
+    for staff_measure in staff_measures:
+        spanner_ends.extend(
+            part_spanner_ends_of_staff(staff=staff_measure.staff, measure=staff_measure.measure)
+        )
+    return tuple(spanner_ends)
 
 
 def _merged_clefs(staff_measures: Sequence[_StaffMeasure]) -> tuple[StaffClef, ...]:

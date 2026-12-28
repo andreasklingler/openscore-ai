@@ -88,7 +88,7 @@ def _is_one_bar(halves: _Halves) -> bool:
 
 
 def _voices_add_up_to(*, halves: _Halves, bar_length: Fraction) -> bool:
-    """Both halves hold the same voices, and the two parts of each voice make one bar."""
+    """The same voices in both halves, each making one bar, and no rest that fills a measure."""
     voices = (*halves.first.voices, *halves.second.voices)
     has_full_measure_rest = any(_has_full_measure_rest(voice.events) for voice in voices)
     first_lengths = _voice_lengths(halves.first)

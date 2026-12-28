@@ -153,9 +153,10 @@ class _Extension:
         return tuple(parts)
 
     def _name_for(self, *, part: PartIdentity, parts: Sequence[PartIdentity]) -> str:
-        """Take a printed name only if one fresh part stands for exactly this part.
+        """A part still named `Part k` takes a printed name, if it is clearly its own.
 
-        No other part may have the name, so two parts never share one.
+        One fresh part must stand for exactly this part, and no other part may have the name,
+        so two parts never share one.
         """
         fresh_ids = self._fresh_ids_by_part.get(part.element_id, set())
         if not _is_fallback_name(part.name) or len(fresh_ids) != 1:
@@ -163,9 +164,10 @@ class _Extension:
         [fresh_id] = fresh_ids
         stands_for = [ids for ids in self._fresh_ids_by_part.values() if fresh_id in ids]
         fresh_name = self._fresh_part(fresh_id).name
+        is_only_part_it_stands_for = len(stands_for) == 1
         is_taken = any(other.name == fresh_name for other in parts)
         is_printed_name = not _is_fallback_name(fresh_name)
-        if len(stands_for) == 1 and is_printed_name and not is_taken:
+        if is_only_part_it_stands_for and is_printed_name and not is_taken:
             return fresh_name
         return part.name
 
