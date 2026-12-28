@@ -130,6 +130,7 @@ def _require_note_says_what_was_seen(*, shown_score: Score, correction: NoteCorr
 
 
 def _require_no_rest_within_a_chord(correction: NoteCorrection) -> None:
+    """One note of a chord cannot become a rest, because the other notes would be lost."""
     is_chord_note = event_id_of_element(correction.element_id) != correction.element_id
     if is_chord_note and isinstance(correction.replacement, RestReading):
         message = "One note of a chord cannot become a rest."
