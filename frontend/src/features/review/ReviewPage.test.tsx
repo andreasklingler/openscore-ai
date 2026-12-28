@@ -72,6 +72,18 @@ const NOTE_PLACE = {
   page_number: 1,
   bar_box: { x0: 0.2, y0: 0.1, x1: 0.6, y1: 0.3 },
   note_box: { x0: 0.25, y0: 0.15, x1: 0.3, y1: 0.2 },
+  reading: {
+    kind: 'note',
+    pitch: { step: 'G', alteration: 0, octave: 4 },
+    duration: { note_value: 'quarter', dots: 0, tuplet: null },
+    tied_to_next: false,
+  },
+  key_alterations: { C: 0, D: 0, E: 0, F: 1, G: 0, A: 0, B: 0 },
+  staff_bar_id: 'P1-pg1-m1-s1',
+  onset: 0.25,
+  is_in_chord: false,
+  is_tied: false,
+  is_tied_over_bar_line: false,
 }
 
 function noteIn(drawnScore: HTMLElement): Element {
@@ -96,6 +108,7 @@ function reviewRoutes({
       status: 200,
       body: { notes: [NOTE_PLACE] },
     },
+    [`/api/v1/jobs/${job.id}/note-corrections`]: { status: 200, body: {} },
     [`/api/v1/jobs/${job.id}/score.musicxml?version=${reviewState.score_version}`]: {
       status: 200,
       text: MUSICXML,
@@ -263,6 +276,42 @@ describe('ReviewPage', () => {
     await userEvent.click(noteIn(drawnScore))
     await userEvent.click(screen.getByRole('heading', { name: 'Issues' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('changes a clicked note with the keyboard and saves it', async () => {
+    const reviewState = sampleReviewState({ open_issues: [NOTE_ISSUE] })
+    const { fakeFetch } = renderReviewPage({ reviewState })
+    const drawnScore = await screen.findByTestId('rendered-score')
+    await userEvent.click(noteIn(drawnScore))
+    expect(await screen.findByText('G4, quarter')).toBeInTheDocument()
+
+    await userEvent.keyboard('{ArrowDown}')
+
+    // The key signature has an F sharp.
+    expect(screen.getByText('F♯4, quarter')).toBeInTheDocument()
+    const savedTo = `/api/v1/jobs/${JOB.id}/note-corrections`
+    await vi.waitFor(() =>
+      expect(fakeFetch.mock.calls.map(([request]) => new URL(request.url).pathname)).toContain(
+        savedTo,
+      ),
+    )
+  })
+
+  it('says when the server refuses a changed note', async () => {
+    const reviewState = sampleReviewState({ open_issues: [NOTE_ISSUE] })
+    const { responsesByPath } = renderReviewPage({ reviewState })
+    responsesByPath.set(`/api/v1/jobs/${JOB.id}/note-corrections`, {
+      status: 422,
+      body: { error: { code: 'invalid_request', message: 'That cannot be written.' } },
+    })
+    const drawnScore = await screen.findByTestId('rendered-score')
+    await userEvent.click(noteIn(drawnScore))
+    await screen.findByText('G4, quarter')
+
+    await userEvent.keyboard('{ArrowDown}')
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('That cannot be written.')
+    expect(screen.getByText('G4, quarter')).toBeInTheDocument()
   })
 
   it('says so while the score is still being checked', async () => {

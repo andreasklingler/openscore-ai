@@ -11,8 +11,7 @@ from fastapi import FastAPI
 from app.api.error_responses import register_error_handlers
 from app.api.export import create_export_router
 from app.api.jobs import create_jobs_router
-from app.api.note_corrections import create_note_corrections_router
-from app.api.note_places import create_note_places_router
+from app.api.notes import create_note_corrections_router, create_note_places_router
 from app.api.part_sheets import create_part_sheets_router
 from app.api.reading_choice import create_reading_choice_router
 from app.api.review import create_review_router

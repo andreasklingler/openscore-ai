@@ -1,0 +1,84 @@
+import { describe, expect, it } from 'vitest'
+
+import type { NotePlace, NoteReading } from '../../api/review.ts'
+import { describeReading, effectOfKey } from './noteEditing.ts'
+
+const B_QUARTER: NoteReading = {
+  kind: 'note',
+  pitch: { step: 'B', alteration: 0, octave: 4 },
+  duration: { note_value: 'quarter', dots: 0, tuplet: null },
+  tied_to_next: false,
+}
+
+function placeAt(onset: number, reading: NoteReading): NotePlace {
+  return {
+    element_id: `P1-pg1-m1-v1-e${onset}`,
+    page_number: 1,
+    bar_box: { x0: 0, y0: 0, x1: 1, y1: 1 },
+    note_box: { x0: 0, y0: 0, x1: 1, y1: 1 },
+    reading,
+    staff_bar_id: 'P1-pg1-m1-s1',
+    onset,
+    is_in_chord: false,
+    is_tied: false,
+    is_tied_over_bar_line: false,
+    key_alterations: { C: 0, D: 0, E: 0, F: 1, G: 0, A: 0, B: 0 },
+  }
+}
+
+const C_SHARP: NoteReading = { ...B_QUARTER, pitch: { step: 'C', alteration: 1, octave: 5 } }
+/** In a key with one sharp (F), after a C sharp earlier in the bar. */
+const EARLIER = placeAt(0, C_SHARP)
+const PLACE = placeAt(0.25, B_QUARTER)
+
+function effect(reading: NoteReading, key: string, place: NotePlace = PLACE) {
+  const barNotes = [{ place: EARLIER, reading: C_SHARP }]
+  return effectOfKey({ note: { place, reading }, barNotes, key })
+}
+
+function after(...keys: string[]): string {
+  let reading: NoteReading = B_QUARTER
+  for (const key of keys) {
+    const change = effect(reading, key)
+    reading = change?.kind === 'changed' ? change.reading : reading
+  }
+  return describeReading(reading)
+}
+
+describe('effectOfKey', () => {
+  it('moves one staff step, taking the accidental of the bar or the key', () => {
+    expect(after('ArrowUp')).toBe('C♯5, quarter')
+    expect(after('ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown')).toBe('E4, quarter')
+    expect(after('ArrowDown', 'ArrowDown', 'ArrowDown')).toBe('F♯4, quarter')
+  })
+
+  it('sets accidental, length and dots', () => {
+    expect(after('b', '2', '.')).toBe('B♭4, half, 1 dot')
+    expect(after('.', '.', '.')).toBe('B4, quarter')
+  })
+
+  it.each([
+    { source: 'a note tied over the bar line', place: { ...EARLIER, is_tied_over_bar_line: true } },
+    { source: 'another staff', place: { ...EARLIER, staff_bar_id: 'P1-pg1-m1-s2' } },
+  ])('takes no accidental from $source', ({ place }) => {
+    const note = { place: PLACE, reading: B_QUARTER }
+    const barNotes = [{ place, reading: C_SHARP }]
+
+    const change = effectOfKey({ note, barNotes, key: 'ArrowUp' })
+
+    const cNatural = { ...B_QUARTER, pitch: { step: 'C', alteration: 0, octave: 5 } }
+    expect(change).toEqual({ kind: 'changed', reading: cNatural })
+  })
+
+  it('does nothing for a change that changes nothing', () => {
+    expect(effect(B_QUARTER, 'n')).toBeNull()
+  })
+
+  it('refuses a new pitch for a tied note and a new length for a chord', () => {
+    const tied = { ...PLACE, is_tied: true }
+    const inChord = { ...PLACE, is_in_chord: true }
+
+    expect(effect(B_QUARTER, 'ArrowUp', tied)?.kind).toBe('refused')
+    expect(effect(B_QUARTER, '2', inChord)?.kind).toBe('refused')
+  })
+})

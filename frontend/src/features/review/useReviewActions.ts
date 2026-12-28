@@ -3,6 +3,7 @@ import { useState } from 'react'
 
 import type { DecisionKind } from '../../api/apiClient.ts'
 import { decideIssue, finishReview, retryPage } from '../../api/review.ts'
+import { whenNotesAreSaved } from './noteSaveQueue.ts'
 import { jobQueryKey, reviewStateQueryKey } from '../../lib/queryKeys.ts'
 
 type FailedAction = {
@@ -67,7 +68,10 @@ export function useReviewActions(jobId: string) {
   })
 
   const finishMutation = useMutation({
-    mutationFn: () => finishReview(jobId),
+    mutationFn: async () => {
+      await whenNotesAreSaved()
+      return finishReview(jobId)
+    },
     onMutate: () => setActionError(null),
     onSuccess: (job) => {
       queryClient.setQueryData(jobQueryKey(jobId), job)

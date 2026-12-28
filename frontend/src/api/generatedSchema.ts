@@ -461,14 +461,24 @@ export interface components {
          */
         DecisionKind: "accept" | "keep";
         /**
-         * DurationRequest
+         * DurationModel
          * @description A written duration.
          */
-        DurationRequest: {
+        "DurationModel-Input": {
             /** Dots */
             dots: number;
             note_value: components["schemas"]["NoteValue"];
-            tuplet?: components["schemas"]["TupletRequest"] | null;
+            tuplet?: components["schemas"]["TupletModel"] | null;
+        };
+        /**
+         * DurationModel
+         * @description A written duration.
+         */
+        "DurationModel-Output": {
+            /** Dots */
+            dots: number;
+            note_value: components["schemas"]["NoteValue"];
+            tuplet: components["schemas"]["TupletModel"] | null;
         };
         /**
          * ExportFormat
@@ -573,9 +583,9 @@ export interface components {
             /** Element Id */
             element_id: string;
             /** Expected */
-            expected: components["schemas"]["NoteReadingRequest"] | components["schemas"]["RestReadingRequest"];
+            expected: components["schemas"]["NoteReadingModel-Input"] | components["schemas"]["RestReadingModel-Input"];
             /** Replacement */
-            replacement: components["schemas"]["NoteReadingRequest"] | components["schemas"]["RestReadingRequest"];
+            replacement: components["schemas"]["NoteReadingModel-Input"] | components["schemas"]["RestReadingModel-Input"];
             /**
              * Score Version
              * @description The score version the user was looking at.
@@ -584,15 +594,30 @@ export interface components {
         };
         /**
          * NotePlaceResponse
-         * @description Where one note or rest is on a page of the uploaded sheet.
+         * @description Where one note or rest is on a page of the uploaded sheet, and what it says.
          */
         NotePlaceResponse: {
             bar_box: components["schemas"]["BoxResponse"];
             /** Element Id */
             element_id: string;
+            /** Is In Chord */
+            is_in_chord: boolean;
+            /** Is Tied */
+            is_tied: boolean;
+            /** Is Tied Over Bar Line */
+            is_tied_over_bar_line: boolean;
+            /** Key Alterations */
+            key_alterations: {
+                [key: string]: number;
+            };
             note_box: components["schemas"]["BoxResponse"];
+            /** Onset */
+            onset: number;
             /** Page Number */
             page_number: number;
+            reading: components["schemas"]["ReadingModel"];
+            /** Staff Bar Id */
+            staff_bar_id: string;
         };
         /**
          * NotePlacesResponse
@@ -603,17 +628,32 @@ export interface components {
             notes: components["schemas"]["NotePlaceResponse"][];
         };
         /**
-         * NoteReadingRequest
+         * NoteReadingModel
          * @description What a note says.
          */
-        NoteReadingRequest: {
-            duration: components["schemas"]["DurationRequest"];
+        "NoteReadingModel-Input": {
+            duration: components["schemas"]["DurationModel-Input"];
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
              */
             kind: "note";
-            pitch: components["schemas"]["PitchRequest"];
+            pitch: components["schemas"]["PitchModel"];
+            /** Tied To Next */
+            tied_to_next: boolean;
+        };
+        /**
+         * NoteReadingModel
+         * @description What a note says.
+         */
+        "NoteReadingModel-Output": {
+            duration: components["schemas"]["DurationModel-Output"];
+            /**
+             * Kind
+             * @constant
+             */
+            kind: "note";
+            pitch: components["schemas"]["PitchModel"];
             /** Tied To Next */
             tied_to_next: boolean;
         };
@@ -725,10 +765,10 @@ export interface components {
          */
         PerformerKind: "voice" | "instrument" | "unknown";
         /**
-         * PitchRequest
+         * PitchModel
          * @description A written pitch.
          */
-        PitchRequest: {
+        PitchModel: {
             /** Alteration */
             alteration: number;
             /** Octave */
@@ -750,17 +790,32 @@ export interface components {
             /** Title */
             title?: string | null;
         };
+        ReadingModel: components["schemas"]["NoteReadingModel-Output"] | components["schemas"]["RestReadingModel-Output"];
         /**
-         * RestReadingRequest
+         * RestReadingModel
          * @description What a rest says.
          */
-        RestReadingRequest: {
-            duration: components["schemas"]["DurationRequest"];
+        "RestReadingModel-Input": {
+            duration: components["schemas"]["DurationModel-Input"];
             /** Is Full Measure */
             is_full_measure: boolean;
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
+             */
+            kind: "rest";
+        };
+        /**
+         * RestReadingModel
+         * @description What a rest says.
+         */
+        "RestReadingModel-Output": {
+            duration: components["schemas"]["DurationModel-Output"];
+            /** Is Full Measure */
+            is_full_measure: boolean;
+            /**
+             * Kind
+             * @constant
              */
             kind: "rest";
         };
@@ -950,10 +1005,10 @@ export interface components {
             staff_number: number;
         };
         /**
-         * TupletRequest
+         * TupletModel
          * @description How many notes are played in the time of how many.
          */
-        TupletRequest: {
+        TupletModel: {
             /** Actual Notes */
             actual_notes: number;
             /** Normal Notes */

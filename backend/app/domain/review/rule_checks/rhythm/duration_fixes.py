@@ -26,7 +26,6 @@ from app.domain.review.rule_checks.rhythm.fix_candidates import (
     describe_element,
     fills_measure,
     lengths_of_fits,
-    reading_of,
     with_article,
     with_duration,
 )
@@ -44,6 +43,7 @@ from app.domain.score.model.events import (
     Rest,
     alternatives_that_can_replace,
     notes_and_rests_of_event,
+    reading_of,
 )
 from app.domain.score.views.timed_events import TimedEvent
 

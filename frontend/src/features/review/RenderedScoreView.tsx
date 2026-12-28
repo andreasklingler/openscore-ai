@@ -60,6 +60,8 @@ export function RenderedScoreView({
   correctedElementIds,
 }: RenderedScoreViewProps) {
   const drawingRef = useRef<HTMLDivElement>(null)
+  /** The ids last scrolled to: a redraw of the same ones must not move the page. */
+  const scrolledToRef = useRef('')
 
   useEffect(() => {
     if (drawingRef.current !== null) {
@@ -90,7 +92,14 @@ export function RenderedScoreView({
     for (const drawnElement of drawnElements) {
       drawnElement.setAttribute(HIGHLIGHT_ATTRIBUTE, 'true')
     }
-    drawnElements[0]?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    const highlightedKey = highlightedElementIds.join(' ')
+    if (highlightedKey === '') {
+      scrolledToRef.current = ''
+    }
+    if (drawnElements.length > 0 && highlightedKey !== scrolledToRef.current) {
+      scrolledToRef.current = highlightedKey
+      drawnElements[0]?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    }
   }, [svgPages, highlightedElementIds])
 
   return (

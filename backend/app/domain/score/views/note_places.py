@@ -1,50 +1,157 @@
-"""Where each note and rest of a score is on the pages of the uploaded sheet."""
+"""Where each note and rest of a score is on the uploaded pages, and what it says.
 
-from collections.abc import Iterator
+A note or rest has a place only if it was read from the full score: one added to fill a bar, or
+taken from a part sheet, is nowhere on the score pages.
+"""
+
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
+from fractions import Fraction
 
 from app.domain.score.basics.element_id import ElementId
+from app.domain.score.basics.pitch import Step
 from app.domain.score.basics.provenance import (
     MAIN_SOURCE_NUMBER,
     BoundingBox,
+    EventReading,
     ProvenanceOrigin,
 )
-from app.domain.score.model.measure import Measure, notes_and_rests_of_measure
-from app.domain.score.model.score import Score
+from app.domain.score.instruments.staff_position import alteration_in_key
+from app.domain.score.model.events import Chord, Note, Rest, notes_and_rests_of_event, reading_of
+from app.domain.score.model.score import Part, Score
+from app.domain.score.views.effective_signatures import EffectiveSignatures, effective_signatures
+from app.domain.score.views.timed_events import TimedEvent, TimedVoiceLine, timed_events
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class NotePlace:
-    """Where one note or rest was read.
+    """Where one note or rest is on a page of the uploaded sheet, and what it says.
 
     Attributes:
         element_id: The note or rest.
-        page_number: The page of the full score it is on, counted from 1.
-        bar_box: Where its bar of its part is on that page.
-        note_box: Where the note or rest itself is on that page.
+        page_number: The page of the sheet, counted from 1.
+        bar_box: Its bar of its part on that page.
+        note_box: The note or rest itself on that page.
+        reading: What the note or rest says.
+        staff_bar_id: The bar of one staff it is in; accidentals hold within it.
+        onset: When it starts, as a fraction of a whole note from the start of the bar.
+        is_in_chord: Whether it is one note of a chord.
+        is_tied: Whether a tie starts or ends on it.
+        is_tied_over_bar_line: Whether a tie from the bar before ends on it; its accidental
+            then holds for it alone.
+        key_alterations: What the key signature in force does to each step.
     """
 
     element_id: ElementId
     page_number: int
     bar_box: BoundingBox
     note_box: BoundingBox
+    reading: EventReading
+    staff_bar_id: str
+    onset: Fraction
+    is_in_chord: bool
+    is_tied: bool
+    is_tied_over_bar_line: bool
+    key_alterations: Mapping[Step, int]
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _PlacedEvent:
+    """An event and the staff it is written on."""
+
+    timed_event: TimedEvent
+    staff_number: int
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _PartContext:
+    """What the places of one part's notes are worked out from."""
+
+    part: Part
+    tie_end_ids: frozenset[ElementId]
+    signatures: tuple[EffectiveSignatures, ...]
 
 
 def places_of_notes(score: Score) -> Iterator[NotePlace]:
     """A note or rest has a place only if it was read from the full score."""
     for part in score.parts:
-        for measure in part.measures:
-            yield from _places_in_measure(measure)
+        yield from _places_in_part(part)
 
 
-def _places_in_measure(measure: Measure) -> Iterator[NotePlace]:
-    for note_or_rest in notes_and_rests_of_measure(measure):
-        provenance = note_or_rest.provenance
-        was_read = provenance.origin is ProvenanceOrigin.READ
-        if was_read and provenance.source_number == MAIN_SOURCE_NUMBER:
-            yield NotePlace(
-                element_id=note_or_rest.element_id,
-                page_number=provenance.page_number,
-                bar_box=measure.provenance.bounding_box,
-                note_box=provenance.bounding_box,
-            )
+def _places_in_part(part: Part) -> Iterator[NotePlace]:
+    voice_lines = timed_events(part)
+    context = _PartContext(
+        part=part,
+        tie_end_ids=_ids_where_a_tie_ends(voice_lines),
+        signatures=effective_signatures(part),
+    )
+    for placed in _placed_events(voice_lines):
+        elements = notes_and_rests_of_event(placed.timed_event.event)
+        for element in filter(_was_read_from_full_score, elements):
+            yield _place_of(element=element, placed=placed, context=context)
+
+
+def _place_of(*, element: Note | Rest, placed: _PlacedEvent, context: _PartContext) -> NotePlace:
+    position = placed.timed_event.position
+    measure = context.part.measures[position.measure_index]
+    key_signature = context.signatures[position.measure_index].key_signature
+    is_tie_end = element.element_id in context.tie_end_ids
+    return NotePlace(
+        element_id=element.element_id,
+        page_number=element.provenance.page_number,
+        bar_box=measure.provenance.bounding_box,
+        note_box=element.provenance.bounding_box,
+        reading=reading_of(element),
+        staff_bar_id=f"{measure.element_id}-s{placed.staff_number}",
+        onset=position.offset,
+        is_in_chord=isinstance(placed.timed_event.event, Chord),
+        is_tied=is_tie_end or _starts_a_tie(element),
+        is_tied_over_bar_line=is_tie_end and position.offset == 0,
+        key_alterations={
+            step: alteration_in_key(step=step, key_signature=key_signature) for step in Step
+        },
+    )
+
+
+def _placed_events(voice_lines: tuple[TimedVoiceLine, ...]) -> Iterator[_PlacedEvent]:
+    for line in voice_lines:
+        yield from _placed_events_of_line(line)
+
+
+def _placed_events_of_line(line: TimedVoiceLine) -> Iterator[_PlacedEvent]:
+    for voice in line.measures:
+        for timed_event in voice.events:
+            yield _PlacedEvent(timed_event=timed_event, staff_number=voice.staff_number)
+
+
+def _was_read_from_full_score(element: Note | Rest) -> bool:
+    provenance = element.provenance
+    was_read = provenance.origin is ProvenanceOrigin.READ
+    return was_read and provenance.source_number == MAIN_SOURCE_NUMBER
+
+
+def _starts_a_tie(element: Note | Rest) -> bool:
+    return isinstance(element, Note) and element.tied_to_next
+
+
+def _ids_where_a_tie_ends(voice_lines: tuple[TimedVoiceLine, ...]) -> frozenset[ElementId]:
+    """A tie ends on the note of the same height in the event that follows in its voice."""
+    tie_end_ids: set[ElementId] = set()
+    for line in voice_lines:
+        for placed in _placed_events_of_line(line):
+            tie_end_ids.update(_ids_tied_from(line=line, timed_event=placed.timed_event))
+    return frozenset(tie_end_ids)
+
+
+def _ids_tied_from(*, line: TimedVoiceLine, timed_event: TimedEvent) -> Iterator[ElementId]:
+    next_event = line.next_event_after(timed_event)
+    if next_event is None:
+        return
+    tied_heights = {
+        (note.pitch.step, note.pitch.octave)
+        for note in notes_and_rests_of_event(timed_event.event)
+        if isinstance(note, Note) and note.tied_to_next
+    }
+    for note in notes_and_rests_of_event(next_event.event):
+        if isinstance(note, Note) and (note.pitch.step, note.pitch.octave) in tied_heights:
+            yield note.element_id

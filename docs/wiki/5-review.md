@@ -30,7 +30,10 @@ The user can correct one note or rest through `POST /api/v1/jobs/{id}/note-corre
 ([user_correction.py](../../backend/app/domain/review/corrections/user_correction.py)). The request
 says what the user saw there, and is refused if the note says something else by now. A correction is
 stored like an accepted fix, so a page retry replays it. The AI's changes already in that bar of that
-voice are saved with it, and the AI changes nothing there afterwards. The review screen does not offer it yet.
+voice are saved with it, and the AI changes nothing there afterwards. On the review screen a clicked note box takes keys
+([noteEditing.ts](../../frontend/src/features/review/noteEditing.ts)): arrows for the pitch,
+`#` `b` `n`, `1` `2` `4` `8` `6` `3` for the length and `.` for dots. The box shows the new reading
+at once and saves behind. Tied notes keep their pitch and chords their length for now.
 
 | Source of issues | Code |
 |---|---|

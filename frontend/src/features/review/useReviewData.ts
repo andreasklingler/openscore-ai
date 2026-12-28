@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 
 import { fetchJob } from '../../api/jobs.ts'
 import {
@@ -67,6 +67,8 @@ export function useRenderedScore(scoreVersionOfJob: RenderedScoreInput) {
     queryKey: renderedScoreQueryKey(scoreVersionOfJob),
     queryFn: () => fetchAndRenderScore(scoreVersionOfJob),
     staleTime: Infinity,
+    // The old drawing stays until the new one is ready, so the page does not jump.
+    placeholderData: keepPreviousData,
   })
 }
 
@@ -76,5 +78,6 @@ export function useNotePlaces(scoreVersionOfJob: RenderedScoreInput) {
     queryKey: notePlacesQueryKey(scoreVersionOfJob),
     queryFn: () => fetchNotePlaces(scoreVersionOfJob),
     staleTime: Infinity,
+    placeholderData: keepPreviousData,
   })
 }

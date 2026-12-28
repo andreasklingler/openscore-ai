@@ -105,7 +105,7 @@
         "title": "DecisionKind",
         "type": "string"
       },
-      "DurationRequest": {
+      "DurationModel-Input": {
         "additionalProperties": false,
         "description": "A written duration.",
         "properties": {
@@ -121,7 +121,7 @@
           "tuplet": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/TupletRequest"
+                "$ref": "#/components/schemas/TupletModel"
               },
               {
                 "type": "null"
@@ -133,7 +133,39 @@
           "note_value",
           "dots"
         ],
-        "title": "DurationRequest",
+        "title": "DurationModel",
+        "type": "object"
+      },
+      "DurationModel-Output": {
+        "additionalProperties": false,
+        "description": "A written duration.",
+        "properties": {
+          "dots": {
+            "maximum": 2.0,
+            "minimum": 0.0,
+            "title": "Dots",
+            "type": "integer"
+          },
+          "note_value": {
+            "$ref": "#/components/schemas/NoteValue"
+          },
+          "tuplet": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TupletModel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "note_value",
+          "dots",
+          "tuplet"
+        ],
+        "title": "DurationModel",
         "type": "object"
       },
       "ExportFormat": {
@@ -377,17 +409,17 @@
           "expected": {
             "discriminator": {
               "mapping": {
-                "note": "#/components/schemas/NoteReadingRequest",
-                "rest": "#/components/schemas/RestReadingRequest"
+                "note": "#/components/schemas/NoteReadingModel-Input",
+                "rest": "#/components/schemas/RestReadingModel-Input"
               },
               "propertyName": "kind"
             },
             "oneOf": [
               {
-                "$ref": "#/components/schemas/NoteReadingRequest"
+                "$ref": "#/components/schemas/NoteReadingModel-Input"
               },
               {
-                "$ref": "#/components/schemas/RestReadingRequest"
+                "$ref": "#/components/schemas/RestReadingModel-Input"
               }
             ],
             "title": "Expected"
@@ -395,17 +427,17 @@
           "replacement": {
             "discriminator": {
               "mapping": {
-                "note": "#/components/schemas/NoteReadingRequest",
-                "rest": "#/components/schemas/RestReadingRequest"
+                "note": "#/components/schemas/NoteReadingModel-Input",
+                "rest": "#/components/schemas/RestReadingModel-Input"
               },
               "propertyName": "kind"
             },
             "oneOf": [
               {
-                "$ref": "#/components/schemas/NoteReadingRequest"
+                "$ref": "#/components/schemas/NoteReadingModel-Input"
               },
               {
-                "$ref": "#/components/schemas/RestReadingRequest"
+                "$ref": "#/components/schemas/RestReadingModel-Input"
               }
             ],
             "title": "Replacement"
@@ -427,7 +459,7 @@
         "type": "object"
       },
       "NotePlaceResponse": {
-        "description": "Where one note or rest is on a page of the uploaded sheet.",
+        "description": "Where one note or rest is on a page of the uploaded sheet, and what it says.",
         "properties": {
           "bar_box": {
             "$ref": "#/components/schemas/BoxResponse"
@@ -436,19 +468,59 @@
             "title": "Element Id",
             "type": "string"
           },
+          "is_in_chord": {
+            "title": "Is In Chord",
+            "type": "boolean"
+          },
+          "is_tied": {
+            "title": "Is Tied",
+            "type": "boolean"
+          },
+          "is_tied_over_bar_line": {
+            "title": "Is Tied Over Bar Line",
+            "type": "boolean"
+          },
+          "key_alterations": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/Step"
+            },
+            "title": "Key Alterations",
+            "type": "object"
+          },
           "note_box": {
             "$ref": "#/components/schemas/BoxResponse"
+          },
+          "onset": {
+            "title": "Onset",
+            "type": "number"
           },
           "page_number": {
             "title": "Page Number",
             "type": "integer"
+          },
+          "reading": {
+            "$ref": "#/components/schemas/ReadingModel"
+          },
+          "staff_bar_id": {
+            "title": "Staff Bar Id",
+            "type": "string"
           }
         },
         "required": [
           "element_id",
           "page_number",
           "bar_box",
-          "note_box"
+          "note_box",
+          "reading",
+          "staff_bar_id",
+          "onset",
+          "is_in_chord",
+          "is_tied",
+          "is_tied_over_bar_line",
+          "key_alterations"
         ],
         "title": "NotePlaceResponse",
         "type": "object"
@@ -470,12 +542,12 @@
         "title": "NotePlacesResponse",
         "type": "object"
       },
-      "NoteReadingRequest": {
+      "NoteReadingModel-Input": {
         "additionalProperties": false,
         "description": "What a note says.",
         "properties": {
           "duration": {
-            "$ref": "#/components/schemas/DurationRequest"
+            "$ref": "#/components/schemas/DurationModel-Input"
           },
           "kind": {
             "const": "note",
@@ -483,7 +555,7 @@
             "type": "string"
           },
           "pitch": {
-            "$ref": "#/components/schemas/PitchRequest"
+            "$ref": "#/components/schemas/PitchModel"
           },
           "tied_to_next": {
             "title": "Tied To Next",
@@ -496,7 +568,36 @@
           "duration",
           "tied_to_next"
         ],
-        "title": "NoteReadingRequest",
+        "title": "NoteReadingModel",
+        "type": "object"
+      },
+      "NoteReadingModel-Output": {
+        "additionalProperties": false,
+        "description": "What a note says.",
+        "properties": {
+          "duration": {
+            "$ref": "#/components/schemas/DurationModel-Output"
+          },
+          "kind": {
+            "const": "note",
+            "title": "Kind",
+            "type": "string"
+          },
+          "pitch": {
+            "$ref": "#/components/schemas/PitchModel"
+          },
+          "tied_to_next": {
+            "title": "Tied To Next",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "kind",
+          "pitch",
+          "duration",
+          "tied_to_next"
+        ],
+        "title": "NoteReadingModel",
         "type": "object"
       },
       "NoteValue": {
@@ -802,7 +903,7 @@
         "title": "PerformerKind",
         "type": "string"
       },
-      "PitchRequest": {
+      "PitchModel": {
         "additionalProperties": false,
         "description": "A written pitch.",
         "properties": {
@@ -827,7 +928,7 @@
           "alteration",
           "octave"
         ],
-        "title": "PitchRequest",
+        "title": "PitchModel",
         "type": "object"
       },
       "ReadingChoiceRequest": {
@@ -896,12 +997,22 @@
         "title": "ReadingChoiceRequest",
         "type": "object"
       },
-      "RestReadingRequest": {
+      "ReadingModel": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/NoteReadingModel-Output"
+          },
+          {
+            "$ref": "#/components/schemas/RestReadingModel-Output"
+          }
+        ]
+      },
+      "RestReadingModel-Input": {
         "additionalProperties": false,
         "description": "What a rest says.",
         "properties": {
           "duration": {
-            "$ref": "#/components/schemas/DurationRequest"
+            "$ref": "#/components/schemas/DurationModel-Input"
           },
           "is_full_measure": {
             "title": "Is Full Measure",
@@ -918,7 +1029,32 @@
           "duration",
           "is_full_measure"
         ],
-        "title": "RestReadingRequest",
+        "title": "RestReadingModel",
+        "type": "object"
+      },
+      "RestReadingModel-Output": {
+        "additionalProperties": false,
+        "description": "What a rest says.",
+        "properties": {
+          "duration": {
+            "$ref": "#/components/schemas/DurationModel-Output"
+          },
+          "is_full_measure": {
+            "title": "Is Full Measure",
+            "type": "boolean"
+          },
+          "kind": {
+            "const": "rest",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "duration",
+          "is_full_measure"
+        ],
+        "title": "RestReadingModel",
         "type": "object"
       },
       "ReviewDecisionRequest": {
@@ -1505,7 +1641,7 @@
         "title": "SurveyStaffResponse",
         "type": "object"
       },
-      "TupletRequest": {
+      "TupletModel": {
         "additionalProperties": false,
         "description": "How many notes are played in the time of how many.",
         "properties": {
@@ -1526,7 +1662,7 @@
           "actual_notes",
           "normal_notes"
         ],
-        "title": "TupletRequest",
+        "title": "TupletModel",
         "type": "object"
       },
       "ValidationError": {
