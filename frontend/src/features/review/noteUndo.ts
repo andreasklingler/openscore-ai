@@ -150,12 +150,13 @@ export class NoteUndo {
       if (failure === null) {
         return null
       }
+      const isConflict =
+        failure instanceof ApiRequestError && failure.code === VERSION_CONFLICT_CODE
+      // After a lost answer a conflict can mean the step is made: do not make it twice.
+      if (isConflict && !wasUnreachable) {
+        return failure
+      }
       if (failure instanceof ApiRequestError) {
-        // After a lost answer a conflict can mean the step is made: do not make it twice.
-        const isWorthRepeating = failure.code === VERSION_CONFLICT_CODE && !wasUnreachable
-        if (isWorthRepeating) {
-          return failure
-        }
         throw failure
       }
       wasUnreachable = true
