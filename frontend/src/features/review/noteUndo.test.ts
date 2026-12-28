@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import type { NoteReading, UndoneNote } from '../../api/review.ts'
 import { NoteUndo, type NoteUndoEvents } from './noteUndo.ts'
-import { NoteSaveQueue, whenNotesAreSaved } from './noteSaveQueue.ts'
+import { NoteSaveQueue, RETRY_DELAY_MILLISECONDS, whenNotesAreSaved } from './noteSaveQueue.ts'
 
 function restOfDots(dots: number): NoteReading {
   return {
@@ -23,6 +23,7 @@ function events(): NoteUndoEvents {
     reload: vi.fn().mockResolvedValue(3),
     onChanged: vi.fn(),
     onFailed: vi.fn(),
+    onSent: vi.fn(),
     onBusyChange: vi.fn(),
   }
 }
@@ -67,7 +68,7 @@ describe('NoteUndo', () => {
     noteUndo.undo()
     await whenNotesAreSaved()
 
-    noteUndo.noteNewChange()
+    noteUndo.recordNewChange()
     noteUndo.redo()
     await whenNotesAreSaved()
 
@@ -79,7 +80,7 @@ describe('NoteUndo', () => {
     const { noteUndo, queue, send } = undoBehindAQueue(callbacks)
 
     noteUndo.undo()
-    noteUndo.noteNewChange()
+    noteUndo.recordNewChange()
     queue.add({ elementId: UNDONE.element_id, change: { expected: C, replacement: D } })
     noteUndo.redo()
     await whenNotesAreSaved()
@@ -87,5 +88,19 @@ describe('NoteUndo', () => {
     expect(callbacks.undo).toHaveBeenCalledBefore(send)
     expect(callbacks.onChanged).not.toHaveBeenCalled()
     expect(callbacks.redo).not.toHaveBeenCalled()
+  })
+
+  it('sends an undo that did not reach the server again, on the same version', async () => {
+    vi.useFakeTimers()
+    const callbacks = events()
+    vi.mocked(callbacks.undo).mockRejectedValueOnce(new TypeError('offline'))
+    const { noteUndo } = undoBehindAQueue(callbacks)
+
+    noteUndo.undo()
+    await vi.advanceTimersByTimeAsync(RETRY_DELAY_MILLISECONDS)
+
+    expect(callbacks.undo).toHaveBeenCalledTimes(2)
+    expect(callbacks.undo).toHaveBeenLastCalledWith({ scoreVersion: 3 })
+    vi.useRealTimers()
   })
 })

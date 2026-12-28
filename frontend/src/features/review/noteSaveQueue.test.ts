@@ -130,4 +130,36 @@ describe('NoteSaveQueue', () => {
     expect(fakes.onSaved).toHaveBeenCalledTimes(2)
     expect(fakes.onRefused).not.toHaveBeenCalled()
   })
+
+  it('keeps a change made after an undo behind it, while the one before is sent again', async () => {
+    vi.useFakeTimers()
+    const order: string[] = []
+    const fakes = events(async ({ replacement }) => {
+      order.push(`change to ${replacement.duration.dots}`)
+    })
+    fakes.send.mockRejectedValueOnce(new TypeError('offline'))
+    const queue = new NoteSaveQueue(fakes)
+
+    queue.add({ elementId: 'a', change: FIRST_CHANGE })
+    queue.addStep(async () => void order.push('undo'))
+    queue.add({ elementId: 'a', change: SECOND_CHANGE })
+    await vi.advanceTimersByTimeAsync(RETRY_DELAY_MILLISECONDS)
+
+    expect(order).toEqual(['change to 1', 'undo', 'change to 2'])
+    vi.useRealTimers()
+  })
+
+  it('drops an undo that was meant for a refused change', async () => {
+    const fakes = events(async () => {
+      throw new ApiRequestError({ code: 'invalid_request', message: 'No.' })
+    })
+    const queue = new NoteSaveQueue(fakes)
+    const undo = vi.fn(async () => {})
+
+    queue.add({ elementId: 'a', change: FIRST_CHANGE })
+    queue.addStep(undo)
+    await whenNotesAreSaved()
+
+    expect(undo).not.toHaveBeenCalled()
+  })
 })

@@ -1,26 +1,11 @@
-import { type QueryClient, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 
-import type { ReviewStateResponse as ReviewState } from '../../api/apiClient.ts'
-import {
-  correctNote,
-  fetchNotePlaces,
-  type NotePlace,
-  type NoteReading,
-  undoNoteCorrection,
-} from '../../api/review.ts'
-import { reviewStateQueryKey } from '../../lib/queryKeys.ts'
+import { type NotePlace, type NoteReading, undoNoteCorrection } from '../../api/review.ts'
 import { type CurrentNote, effectOfKey, isNoteKey } from './noteEditing.ts'
-import { NoteSaveQueue, type NoteSaveQueueEvents } from './noteSaveQueue.ts'
+import { type LocalReadings, queueEvents, withoutReading } from './noteQueueEvents.ts'
+import { NoteSaveQueue } from './noteSaveQueue.ts'
 import { NoteUndo, type NoteUndoEvents } from './noteUndo.ts'
-
-type LocalReading = {
-  reading: NoteReading
-  /** The score version that holds it; null while it is not saved. */
-  savedAsVersion: number | null
-}
-
-type LocalReadings = ReadonlyMap<string, LocalReading>
 
 export type NoteCorrections = {
   /** What a note says after the user's changes, saved or not. */
@@ -40,65 +25,6 @@ type CorrectionsInput = {
   scoreVersion: number
   /** The score version the places were loaded for. */
   placesVersion: number
-}
-
-function withoutReading({
-  readings,
-  elementId,
-}: {
-  readings: LocalReadings
-  elementId: string
-}): LocalReadings {
-  const remaining = new Map(readings)
-  remaining.delete(elementId)
-  return remaining
-}
-
-function queueEvents({
-  queryClient,
-  jobId,
-  scoreVersion,
-  setLocalReadings,
-  setIsSaving,
-  setErrorMessage,
-  setIsUnreachable,
-}: {
-  queryClient: QueryClient
-  jobId: string
-  scoreVersion: number
-  setLocalReadings: (update: (readings: LocalReadings) => LocalReadings) => void
-  setIsSaving: (isSaving: boolean) => void
-  setErrorMessage: (message: string | null) => void
-  setIsUnreachable: (isUnreachable: boolean) => void
-}): NoteSaveQueueEvents {
-  return {
-    send: (correction) => correctNote({ jobId, ...correction }),
-    loadedVersion: () => scoreVersion,
-    currentReading: async ({ elementId, version }) => {
-      const places = await fetchNotePlaces({ jobId, scoreVersion: version })
-      return places.find((place) => place.element_id === elementId)?.reading
-    },
-    reload: async () => {
-      const queryKey = reviewStateQueryKey(jobId)
-      await queryClient.invalidateQueries({ queryKey })
-      return queryClient.getQueryData<ReviewState>(queryKey)?.score_version ?? scoreVersion
-    },
-    onUnreachable: () => setIsUnreachable(true),
-    onSaved: ({ elementId, replacement, version }) => {
-      setIsUnreachable(false)
-      setLocalReadings((readings) => {
-        const isLatest = readings.get(elementId)?.reading === replacement
-        const saved = { reading: replacement, savedAsVersion: version }
-        return isLatest ? new Map(readings).set(elementId, saved) : readings
-      })
-    },
-    onRefused: ({ elementId, message }) => {
-      setIsUnreachable(false)
-      setLocalReadings((readings) => withoutReading({ readings, elementId }))
-      setErrorMessage(message)
-    },
-    onBusyChange: setIsSaving,
-  }
 }
 
 /** The user's changes of notes are shown at once and saved behind. */
@@ -132,6 +58,7 @@ export function useNoteCorrections({
       setLocalReadings((readings) => withoutReading({ readings, elementId }))
     },
     onFailed: setErrorMessage,
+    onSent: () => setErrorMessage(null),
     onBusyChange: setIsUndoing,
   }
   const [noteUndo] = useState(
@@ -171,7 +98,7 @@ export function useNoteCorrections({
       const local = { reading: effect.reading, savedAsVersion: null }
       setLocalReadings((readings) => new Map(readings).set(place.element_id, local))
       const change = { expected: note.reading, replacement: effect.reading }
-      noteUndo.noteNewChange()
+      noteUndo.recordNewChange()
       queue.add({ elementId: place.element_id, change })
     }
     return true

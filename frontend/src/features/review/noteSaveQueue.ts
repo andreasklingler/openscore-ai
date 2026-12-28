@@ -83,7 +83,11 @@ export class NoteSaveQueue {
     this.isSending = true
     this.events.onBusyChange(true)
     // Taken out before sending, so a newer change of the same note waits for its turn.
-    for (let item = this.waiting.shift(); item !== undefined; item = this.waiting.shift()) {
+    while (this.waiting.length > 0) {
+      const item = this.waiting.shift()
+      if (item === undefined) {
+        break
+      }
       if (item.kind === 'step') {
         await item.run()
       } else {
@@ -114,12 +118,29 @@ export class NoteSaveQueue {
     elementId: string
     from: number
   }): UnsavedChange | undefined {
-    const index = this.waiting.findIndex(
-      (item, position) =>
-        position >= from && item.kind === 'change' && item.elementId === elementId,
-    )
+    const index = this.waiting.findIndex((item, position) => {
+      const isUnsentChangeOfNote = item.kind === 'change' && item.elementId === elementId
+      return position >= from && isUnsentChangeOfNote
+    })
     const [taken] = index === -1 ? [] : this.waiting.splice(index, 1)
     return taken?.kind === 'change' ? taken.change : undefined
+  }
+
+  /** The newer unsent change of a note, unless an undo or redo was asked for in between. */
+  private takeChangeBeforeSteps(elementId: string): UnsavedChange | undefined {
+    const stepAt = this.waiting.findIndex((item) => item.kind === 'step')
+    const changeAt = this.waiting.findIndex(
+      (item) => item.kind === 'change' && item.elementId === elementId,
+    )
+    const isBehindAStep = stepAt !== -1 && changeAt > stepAt
+    return isBehindAStep ? undefined : this.takeChange({ elementId, from: 0 })
+  }
+
+  /** An undo asked for right after a refused change would take back an older one instead. */
+  private dropStepsInFront(): void {
+    while (this.waiting[0]?.kind === 'step') {
+      this.waiting.shift()
+    }
   }
 
   /**
@@ -156,7 +177,8 @@ export class NoteSaveQueue {
       this.putBack({ elementId, change: { ...change, expected: reading, conflictCount: 2 } })
       return
     }
-    this.takeChange({ elementId, from: 0 })
+    this.takeChangeBeforeSteps(elementId)
+    this.dropStepsInFront()
     this.events.onRefused({ elementId, message: error.message })
   }
 
@@ -168,7 +190,7 @@ export class NoteSaveQueue {
 
   /** A newer change of the same note still replaces what the server has, not the unsent one. */
   private putBack({ elementId, change }: { elementId: string; change: UnsavedChange }): void {
-    const newer = this.takeChange({ elementId, from: 0 })
+    const newer = this.takeChangeBeforeSteps(elementId)
     const replacement = newer?.replacement ?? change.replacement
     // In front, so that it is still saved before an undo asked for after it.
     this.waiting.unshift({ kind: 'change', elementId, change: { ...change, replacement } })

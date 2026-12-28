@@ -118,7 +118,9 @@ class NoteCorrectionService:
                 resolutions=AiResolutionRepository(session=session).list_resolutions(job_id),
             )
             # Before the commit, so that a failure leaves the correction in place.
-            note = undone_note(correction=correction, shown_score=shown_score)
+            note = undone_note(
+                correction=correction, shown_score=shown_score, saved_score=undone.score
+            )
             session.commit()
         return note
 

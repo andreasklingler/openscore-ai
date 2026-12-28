@@ -13,7 +13,7 @@ from app.domain.review.model.edits import ReplaceEvent, voice_id_of_edit
 from app.domain.review.model.recorded_decisions import RecordedDecision, is_user_correction
 from app.domain.score.basics.element_id import ElementId, VoiceId, voice_id_of_bar
 from app.domain.score.basics.provenance import EventReading
-from app.domain.score.model.events import reading_of
+from app.domain.score.model.events import Note, Rest, reading_of
 from app.domain.score.model.measure import Measure, Voice, notes_and_rests_of_measure
 from app.domain.score.model.score import Score
 from app.domain.shared.errors import ErrorCode, OpenScoreError
@@ -142,20 +142,36 @@ def _measure_with_old_voices(
     return replace(measure, voices=tuple(voices))
 
 
-def undone_note(*, correction: RecordedDecision, shown_score: Score) -> UndoneNote:
+def undone_note(
+    *, correction: RecordedDecision, shown_score: Score, saved_score: Score
+) -> UndoneNote:
     """What redo needs: the note, what the user had made it, and what it says now.
 
     Args:
         correction: The record that is undone.
         shown_score: The score on the screen after the undo.
+        saved_score: The score version the undo saved.
     """
     # `correct_note` puts the user's edit last, after the carried edits of the AI.
     edit = correction.accepted_edits[-1]
     if not isinstance(edit, ReplaceEvent):
         message = f"the correction {correction.issue_id} does not end with the user's edit"
         raise ValueError(message)
-    elements = chain.from_iterable(map(notes_and_rests_of_measure, _measures(shown_score)))
-    restored = next(element for element in elements if element.element_id == edit.element_id)
+    # With the bar unlocked, a change of the AI may remove the note from the screen. A redo is
+    # then refused, because the note no longer says what it expects.
+    shown = _element_of(score=shown_score, element_id=edit.element_id)
+    restored = shown or _element_of(score=saved_score, element_id=edit.element_id)
+    if restored is None:
+        message = f"the undone score has no element {edit.element_id}"
+        raise ValueError(message)
     return UndoneNote(
         element_id=edit.element_id, undone=edit.replacement, restored=reading_of(restored)
     )
+
+
+def _element_of(*, score: Score, element_id: ElementId) -> Note | Rest | None:
+    for measure in _measures(score):
+        for element in notes_and_rests_of_measure(measure):
+            if element.element_id == element_id:
+                return element
+    return None

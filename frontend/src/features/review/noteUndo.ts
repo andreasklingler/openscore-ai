@@ -1,8 +1,10 @@
 /** Undo and redo of the user's corrections, one after another and after every save. */
 import { ApiRequestError } from '../../api/apiRequestError.ts'
 import type { NoteCorrection, UndoneNote } from '../../api/review.ts'
+import { RETRY_DELAY_MILLISECONDS } from './noteSaveQueue.ts'
 
-const NOT_REACHED_MESSAGE = 'The server was not reached. Press the keys again.'
+const NOT_REACHED_MESSAGE = 'Not saved yet. It is sent again.'
+const VERSION_CONFLICT_CODE = 'score_version_conflict'
 
 export type NoteUndoEvents = {
   undo: (input: { scoreVersion: number }) => Promise<UndoneNote>
@@ -12,6 +14,8 @@ export type NoteUndoEvents = {
   /** The note says something else now; forget what was shown for it. */
   onChanged: (elementId: string) => void
   onFailed: (message: string) => void
+  /** The server answered; a notice that it is sent again is out of date. */
+  onSent: () => void
   onBusyChange: (isBusy: boolean) => void
 }
 
@@ -63,12 +67,14 @@ export class NoteUndo {
       const { element_id: elementId, restored: expected, undone: replacement } = note
       await this.events.redo({ elementId, scoreVersion, expected, replacement })
       this.undone.pop()
-      this.events.onChanged(elementId)
+      if (!isOutdated()) {
+        this.events.onChanged(elementId)
+      }
     })
   }
 
   /** A new change leaves nothing to redo. */
-  noteNewChange(): void {
+  recordNewChange(): void {
     this.changeCount += 1
     this.undone = []
   }
@@ -88,14 +94,51 @@ export class NoteUndo {
   }): Promise<void> {
     this.events.onBusyChange(true)
     try {
-      const scoreVersion = await this.events.reload()
-      await step({ scoreVersion, isOutdated })
+      await this.send({ step, isOutdated })
       // Again, to show the score the step made.
       await this.events.reload()
     } catch (error) {
       const isRefusal = error instanceof ApiRequestError
-      this.events.onFailed(isRefusal ? error.message : NOT_REACHED_MESSAGE)
+      this.events.onFailed(isRefusal ? error.message : 'That did not work. Press the keys again.')
     }
     this.events.onBusyChange(false)
+  }
+
+  /**
+   * A step that did not reach the server is sent again on the same score version: had the server
+   * made it and only the answer got lost, it refuses the repeat instead of undoing twice.
+   */
+  private async send({
+    step,
+    isOutdated,
+  }: {
+    step: (input: StepInput) => Promise<void>
+    isOutdated: () => boolean
+  }): Promise<void> {
+    let scoreVersion = await this.events.reload()
+    let wasUnreachable = false
+    let hadConflict = false
+    for (;;) {
+      try {
+        await step({ scoreVersion, isOutdated })
+        this.events.onSent()
+        return
+      } catch (error) {
+        if (!(error instanceof ApiRequestError)) {
+          wasUnreachable = true
+          this.events.onFailed(NOT_REACHED_MESSAGE)
+          await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MILLISECONDS))
+          continue
+        }
+        // The score changed behind the screen, e.g. by a check: once more on the new version.
+        const isWorthRepeating =
+          error.code === VERSION_CONFLICT_CODE && !wasUnreachable && !hadConflict
+        if (!isWorthRepeating) {
+          throw error
+        }
+        hadConflict = true
+        scoreVersion = await this.events.reload()
+      }
+    }
   }
 }
