@@ -7,10 +7,30 @@ type NoteEditLineProps = {
   place: NotePlace | undefined
   isPinned: boolean
   corrections: NoteCorrections
+  isSheetMistake: boolean
+}
+
+/** Ticked once, it stays: taking the mark back is an undo, like every change of the user's own. */
+function SheetMistakeTick({ isTicked, onTick }: { isTicked: boolean; onTick: () => void }) {
+  return (
+    <label className={styles.editHint}>
+      <input
+        type="checkbox"
+        checked={isTicked}
+        disabled={isTicked}
+        onChange={(event) => {
+          // A focused input would keep the note keys, Ctrl+Z among them, to itself.
+          event.currentTarget.blur()
+          onTick()
+        }}
+      />{' '}
+      The sheet is wrong here{isTicked && ' (Ctrl+Z takes it back)'}
+    </label>
+  )
 }
 
 /** What the note says now, and, once the box is pinned, the keys that change it. */
-export function NoteEditLine({ place, isPinned, corrections }: NoteEditLineProps) {
+export function NoteEditLine({ place, isPinned, corrections, isSheetMistake }: NoteEditLineProps) {
   if (place === undefined) {
     return null
   }
@@ -26,6 +46,12 @@ export function NoteEditLine({ place, isPinned, corrections }: NoteEditLineProps
           ? 'Arrows: pitch. # b n. 1 2 4 8 6 3: length. Dot. R: rest. T: tie. Delete. I: insert. Enter: it is right.'
           : 'Click to change.'}
       </p>
+      {isPinned && (
+        <SheetMistakeTick
+          isTicked={isSheetMistake || corrections.isBeingMarked(place.element_id)}
+          onTick={() => corrections.markAsSheetMistake(place)}
+        />
+      )}
     </>
   )
 }

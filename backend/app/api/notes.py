@@ -93,7 +93,8 @@ def _duration_of(request: DurationModel) -> Duration:
     return Duration(note_value=request.note_value, dots=request.dots, tuplet=tuplet)
 
 
-def _reading_of(request: ReadingModel) -> EventReading:
+def reading_of_model(request: ReadingModel) -> EventReading:
+    """The reading the request asks for."""
     match request:
         case NoteReadingModel():
             pitch = Pitch(
@@ -126,8 +127,8 @@ class NoteCorrectionRequest(StrictModel):
     @model_validator(mode="after")
     def readings_can_be_written(self) -> Self:
         """Refuse a pitch or duration the score cannot hold, as part of request validation."""
-        _reading_of(self.expected)
-        _reading_of(self.replacement)
+        reading_of_model(self.expected)
+        reading_of_model(self.replacement)
         return self
 
 
@@ -248,7 +249,7 @@ class NoteRequest(StrictModel):
     @model_validator(mode="after")
     def reading_can_be_written(self) -> Self:
         """Refuse a pitch or duration the score cannot hold."""
-        _reading_of(self.expected)
+        reading_of_model(self.expected)
         return self
 
 
@@ -260,7 +261,7 @@ class NoteInsertionRequest(NoteRequest):
     @model_validator(mode="after")
     def content_can_be_written(self) -> Self:
         """Refuse a pitch or duration the score cannot hold."""
-        _reading_of(self.content)
+        reading_of_model(self.content)
         return self
 
 
@@ -274,7 +275,7 @@ def _add_removal_route(
         """
         removal = NoteRemoval(
             element_id=element_id_from_text(removal_request.element_id),
-            expected=_reading_of(removal_request.expected),
+            expected=reading_of_model(removal_request.expected),
         )
         note_correction_service.correct(
             SubmittedCorrection(
@@ -300,8 +301,8 @@ def _add_insertion_route(
         """Add a note or rest after another one, as the next score version."""
         insertion = NoteInsertion(
             element_id=element_id_from_text(insertion_request.element_id),
-            expected=_reading_of(insertion_request.expected),
-            content=_reading_of(insertion_request.content),
+            expected=reading_of_model(insertion_request.expected),
+            content=reading_of_model(insertion_request.content),
         )
         note_correction_service.correct(
             SubmittedCorrection(
@@ -336,8 +337,8 @@ def create_note_corrections_router(note_correction_service: NoteCorrectionServic
         """
         correction = NoteCorrection(
             element_id=element_id_from_text(correction_request.element_id),
-            expected=_reading_of(correction_request.expected),
-            replacement=_reading_of(correction_request.replacement),
+            expected=reading_of_model(correction_request.expected),
+            replacement=reading_of_model(correction_request.replacement),
         )
         note_correction_service.correct(
             SubmittedCorrection(

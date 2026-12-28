@@ -13,6 +13,16 @@
   height: auto;
 }
 
+.drawing [data-sheet-mistake],
+.drawing [data-sheet-mistake] * {
+  fill: var(--color-sheet-mistake);
+  stroke: var(--color-sheet-mistake);
+}
+
+.sheetMistakeLegend {
+  color: var(--color-sheet-mistake);
+}
+
 /* Before the doubt and highlight rules, so a doubtful note stays magenta. */
 .drawing [data-corrected],
 .drawing [data-corrected] * {

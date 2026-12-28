@@ -15,7 +15,11 @@ from app.domain.review.model.edits import (
     ReplaceEvent,
     voice_id_of_edit,
 )
-from app.domain.review.model.recorded_decisions import RecordedDecision, is_user_correction
+from app.domain.review.model.recorded_decisions import (
+    RecordedDecision,
+    is_sheet_mistake,
+    is_user_correction,
+)
 from app.domain.score.basics.element_id import ElementId, VoiceId, voice_id_of_bar
 from app.domain.score.basics.provenance import EventReading
 from app.domain.score.model.events import Note, Rest, reading_of
@@ -71,7 +75,15 @@ class UndoneInsertion:
     """The note or rest that was added."""
 
 
-UndoneNote = UndoneReplacement | UndoneRemoval | UndoneInsertion
+@dataclass(frozen=True, slots=True, kw_only=True)
+class UndoneMark:
+    """A mistake of the sheet that is no longer marked."""
+
+    element_id: ElementId
+    restored: EventReading
+
+
+UndoneNote = UndoneReplacement | UndoneRemoval | UndoneInsertion | UndoneMark
 
 
 def last_correction(decisions: tuple[RecordedDecision, ...]) -> RecordedDecision:
@@ -183,6 +195,10 @@ def undone_note(
     scores = _UndoneScores(shown=shown_score, saved=saved_score)
     # `correct_note` puts the user's edit last, after the carried edits of the AI.
     edit = correction.accepted_edits[-1]
+    if is_sheet_mistake(correction):
+        return UndoneMark(
+            element_id=edit.element_id, restored=scores.shown_reading_of(edit.element_id)
+        )
     match edit:
         case ReplaceEvent():
             return UndoneReplacement(

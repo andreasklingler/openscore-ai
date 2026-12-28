@@ -1,4 +1,4 @@
-/** Removing and inserting notes of a score under review. */
+/** Removing, inserting and marking notes of a score under review. */
 import { apiClient } from './apiClient.ts'
 import { apiRequestErrorFromResponseBody } from './apiRequestError.ts'
 import type { NoteCorrection, NoteReading } from './review.ts'
@@ -38,4 +38,30 @@ export async function insertNote({
   if (error !== undefined) {
     throw apiRequestErrorFromResponseBody(error)
   }
+}
+
+/** Mark a note as wrong on the sheet itself; what was written stays. */
+export async function markSheetMistake({
+  jobId,
+  elementId,
+  scoreVersion,
+  expected,
+}: NoteRemoval): Promise<void> {
+  const { error } = await apiClient.POST('/api/v1/jobs/{job_id}/sheet-mistakes', {
+    params: { path: { job_id: jobId } },
+    body: { element_id: elementId, score_version: scoreVersion, expected },
+  })
+  if (error !== undefined) {
+    throw apiRequestErrorFromResponseBody(error)
+  }
+}
+
+export async function fetchSheetMistakes(jobId: string): Promise<string[]> {
+  const { data, error } = await apiClient.GET('/api/v1/jobs/{job_id}/sheet-mistakes', {
+    params: { path: { job_id: jobId } },
+  })
+  if (error !== undefined) {
+    throw apiRequestErrorFromResponseBody(error)
+  }
+  return data.element_ids
 }

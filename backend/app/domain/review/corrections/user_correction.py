@@ -29,8 +29,10 @@ from app.domain.review.model.edits import (
 )
 from app.domain.review.model.issue_id import IssueId
 from app.domain.review.model.recorded_decisions import (
+    SHEET_MISTAKE_CHECK_NAME,
     USER_CORRECTION_CHECK_NAME,
     RecordedDecision,
+    sheet_mistake_element_ids,
 )
 from app.domain.score.basics.element_id import (
     ElementId,
@@ -80,7 +82,15 @@ class NoteInsertion:
     content: EventReading
 
 
-UserNoteChange = NoteCorrection | NoteRemoval | NoteInsertion
+@dataclass(frozen=True, slots=True, kw_only=True)
+class SheetMistake:
+    """The note reads as written, but the sheet itself is wrong there."""
+
+    element_id: ElementId
+    expected: EventReading
+
+
+UserNoteChange = NoteCorrection | NoteRemoval | NoteInsertion | SheetMistake
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -134,14 +144,16 @@ def correct_note(*, review: StoredReview, submitted: SubmittedCorrection) -> Cor
         score=review.saved_score, decisions=review.decisions, resolutions=review.resolutions
     )
     _require_note_says_what_was_seen(shown_score=shown.score, correction=correction)
+    if isinstance(correction, SheetMistake):
+        _require_not_marked_yet(decisions=review.decisions, mistake=correction)
     if isinstance(correction, NoteRemoval):
         _require_removable(shown_score=shown.score, removal=correction)
     version = submitted.seen_score_version
     edits = (
         *_ai_edits_in_voice_of(correction=correction, ai_changes=shown.applied_ai_changes),
-        _user_edit(saved_score=review.saved_score, correction=correction),
+        _user_edit(review=review, correction=correction),
     )
-    issue_id = IssueId(f"{USER_CORRECTION_CHECK_NAME}:{correction.element_id}:version{version}")
+    issue_id = IssueId(f"{_check_name_of(correction)}:{correction.element_id}:version{version}")
     decision = RecordedDecision(
         job_id=submitted.job_id,
         issue_id=issue_id,
@@ -153,6 +165,21 @@ def correct_note(*, review: StoredReview, submitted: SubmittedCorrection) -> Cor
     return CorrectedByUser(
         score=_score_with_edits(score=review.saved_score, edits=edits), decision=decision
     )
+
+
+def _check_name_of(correction: UserNoteChange) -> str:
+    if isinstance(correction, SheetMistake):
+        return SHEET_MISTAKE_CHECK_NAME
+    return USER_CORRECTION_CHECK_NAME
+
+
+def _require_not_marked_yet(
+    *, decisions: tuple[RecordedDecision, ...], mistake: SheetMistake
+) -> None:
+    """A second mark would survive the undo of the first one."""
+    if mistake.element_id in sheet_mistake_element_ids(decisions):
+        message = "This note is marked already."
+        raise ImpossibleCorrectionError(message=message)
 
 
 def _require_note_says_what_was_seen(*, shown_score: Score, correction: UserNoteChange) -> None:
@@ -178,40 +205,44 @@ def _require_removable(*, shown_score: Score, removal: NoteRemoval) -> None:
         raise ImpossibleCorrectionError(message=message)
 
 
-def _user_edit(*, saved_score: Score, correction: UserNoteChange) -> ScoreEdit:
+def _user_edit(*, review: StoredReview, correction: UserNoteChange) -> ScoreEdit:
     match correction:
         case NoteCorrection():
             return ReplaceEvent(
                 element_id=correction.element_id, replacement=correction.replacement
             )
+        case SheetMistake():
+            # What was written stays; the record keeps the mark and locks the bar.
+            return ReplaceEvent(element_id=correction.element_id, replacement=correction.expected)
         case NoteRemoval():
             return RemoveEvent(element_id=correction.element_id)
         case NoteInsertion():
-            return _insertion_edit(saved_score=saved_score, insertion=correction)
+            return _insertion_edit(review=review, insertion=correction)
         case _:
             assert_never(correction)
 
 
-def _insertion_edit(*, saved_score: Score, insertion: NoteInsertion) -> InsertEvent:
+def _insertion_edit(*, review: StoredReview, insertion: NoteInsertion) -> InsertEvent:
     voice_id = voice_id_of_element(insertion.element_id)
     measure_id, voice_number = measure_and_voice_of(voice_id)
     return InsertEvent(
         element_id=measure_id,
         voice_number=voice_number,
-        event_id=_free_event_id(saved_score=saved_score, voice_id=voice_id),
+        event_id=_free_event_id(review=review, voice_id=voice_id),
         previous_element_id=insertion.element_id,
         content=insertion.content,
     )
 
 
-def _free_event_id(*, saved_score: Score, voice_id: VoiceId) -> ElementId:
+def _free_event_id(*, review: StoredReview, voice_id: VoiceId) -> ElementId:
     """The lowest free id of the bar's voice.
 
     After an undo the same id is free again, so a redo makes the same note, and later changes
     of it can be redone too.
     """
-    used_ids: set[ElementId] = set()
-    for part in saved_score.parts:
+    # A mark of a removed note must not pass on to a new one.
+    used_ids = set(sheet_mistake_element_ids(review.decisions))
+    for part in review.saved_score.parts:
         for event in events_now_and_as_read(part.measures):
             used_ids.update(element.element_id for element in notes_and_rests_of_event(event))
     candidates = (ElementId(f"{voice_id}-own{number}") for number in count(1))

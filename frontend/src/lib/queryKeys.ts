@@ -25,3 +25,7 @@ export function renderedScoreQueryKey({
 }: ScoreVersionOfJob & { aiRevision: string }) {
   return ['jobs', jobId, 'score', scoreVersion, aiRevision, 'svg'] as const
 }
+
+export function sheetMistakesQueryKey({ jobId, scoreVersion }: ScoreVersionOfJob) {
+  return ['sheetMistakes', jobId, scoreVersion] as const
+}

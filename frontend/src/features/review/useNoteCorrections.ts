@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 
-import { insertNote, removeNote } from '../../api/noteShapes.ts'
+import { insertNote, markSheetMistake, removeNote } from '../../api/noteShapes.ts'
 import { type NotePlace, type NoteReading, undoNoteCorrection } from '../../api/review.ts'
 import type { CurrentNote } from './currentNote.ts'
 import { confirmationOf } from './confirmNote.ts'
@@ -19,6 +19,10 @@ export type NoteCorrections = {
   pressKey: (input: { place: NotePlace; places: readonly NotePlace[]; key: string }) => boolean
   /** "It is right": keep the note as read and close these issues about it. */
   confirm: (input: { place: NotePlace; issueIds: readonly string[] }) => void
+  /** Keep what was written and mark it as a mistake of the sheet. */
+  markAsSheetMistake: (place: NotePlace) => void
+  /** Asked for and not taken back or refused: the tick shows at once and stays. */
+  isBeingMarked: (elementId: string) => boolean
   /** Take back the last saved change, also one made before a reload. */
   undo: () => void
   redo: () => void
@@ -61,6 +65,7 @@ export function useNoteCorrections({
   const [queue] = useState(() => new NoteSaveQueue(events))
   useEffect(() => queue.listen(events))
   const [isStepRunning, setIsStepRunning] = useState(false)
+  const [markingIds, setMarkingIds] = useState<readonly string[]>([])
   // The issues stay on the screen until the server answers; a second Enter must not send them.
   const [beingConfirmed] = useState(() => new Set<string>())
   const stepEvents: NoteStepEvents = {
@@ -139,8 +144,21 @@ export function useNoteCorrections({
     )
   }
 
+  function markAsSheetMistake(place: NotePlace): void {
+    const elementId = place.element_id
+    setErrorMessage(null)
+    setMarkingIds((ids) => [...ids, elementId])
+    const target = { jobId, elementId, expected: readingOf(place) }
+    const onRefused = () => setMarkingIds((ids) => ids.filter((id) => id !== elementId))
+    noteSteps.sendInOrder((scoreVersion) => markSheetMistake({ ...target, scoreVersion }), {
+      onRefused,
+    })
+  }
+
   function undo(): void {
     setErrorMessage(null)
+    // The server's marks say what is left after the undo.
+    setMarkingIds([])
     noteSteps.undo()
   }
 
@@ -154,6 +172,8 @@ export function useNoteCorrections({
     readingOf,
     pressKey,
     confirm,
+    markAsSheetMistake,
+    isBeingMarked: (elementId) => markingIds.includes(elementId),
     undo,
     redo,
     isSaving,

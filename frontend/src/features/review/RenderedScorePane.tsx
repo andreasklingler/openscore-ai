@@ -5,7 +5,7 @@ import type { DoubtfulElements } from './doubtMarks.ts'
 import { PointableScore } from './PointableScore.tsx'
 import { RenderedScoreView } from './RenderedScoreView.tsx'
 import styles from './RenderedScoreView.module.css'
-import { useRenderedScore } from './useReviewData.ts'
+import { useRenderedScore, useSheetMistakes } from './useReviewData.ts'
 
 type RenderedScorePaneProps = {
   jobId: string
@@ -32,6 +32,7 @@ export function RenderedScorePane({
 }: RenderedScorePaneProps) {
   const [showsAutomaticChanges, setShowsAutomaticChanges] = useState(false)
   const renderedScoreQuery = useRenderedScore({ jobId, scoreVersion, aiRevision })
+  const sheetMistakeElementIds = useSheetMistakes({ jobId, scoreVersion }).data ?? NO_ELEMENT_IDS
   if (renderedScoreQuery.isError) {
     return <p role="alert">The score could not be drawn.</p>
   }
@@ -42,6 +43,7 @@ export function RenderedScorePane({
   return (
     <>
       <PointableScore
+        sheetMistakeElementIds={sheetMistakeElementIds}
         jobId={jobId}
         scoreVersion={scoreVersion}
         aiRevision={aiRevision}
@@ -52,10 +54,14 @@ export function RenderedScorePane({
           highlightedElementIds={highlightedElementIds}
           doubtfulElements={doubtfulElements}
           correctedElementIds={showsAutomaticChanges ? correctedElementIds : NO_ELEMENT_IDS}
+          sheetMistakeElementIds={sheetMistakeElementIds}
         />
       </PointableScore>
       <div className={styles.legend}>
         {hasDoubts && <span className={styles.doubtLegend}>Magenta notes and bars: doubtful.</span>}
+        {sheetMistakeElementIds.length > 0 && (
+          <span className={styles.sheetMistakeLegend}>Teal notes: the sheet is wrong there.</span>
+        )}
         {correctedElementIds.length > 0 && (
           <label>
             <input
