@@ -58,6 +58,9 @@ def create_note_places_router(review_service: ReviewService) -> APIRouter:
         )
 
     router.add_api_route(
-        path="/api/v1/jobs/{job_id}/note-places", endpoint=get_note_places, methods=["GET"]
+        path="/api/v1/jobs/{job_id}/note-places",
+        endpoint=get_note_places,
+        methods=["GET"],
+        response_model=NotePlacesResponse,
     )
     return router

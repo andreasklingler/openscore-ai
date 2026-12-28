@@ -249,6 +249,22 @@ describe('ReviewPage', () => {
     expect(noteBox).toHaveTextContent('F#4 is not in C major.')
   })
 
+  it('keeps a clicked note box until a click elsewhere or Escape', async () => {
+    renderReviewPage({ reviewState: sampleReviewState({ open_issues: [NOTE_ISSUE] }) })
+    const drawnScore = await screen.findByTestId('rendered-score')
+
+    await userEvent.click(noteIn(drawnScore))
+    await userEvent.unhover(noteIn(drawnScore))
+    expect(screen.getByRole('dialog', { name: 'Note on scan' })).toBeInTheDocument()
+
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+    await userEvent.click(noteIn(drawnScore))
+    await userEvent.click(screen.getByRole('heading', { name: 'Issues' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
   it('says so while the score is still being checked', async () => {
     renderReviewPage({ reviewState: sampleReviewState({ is_rechecking: true }) })
 

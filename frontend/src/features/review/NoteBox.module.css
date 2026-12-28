@@ -5,7 +5,6 @@
   border: 1px solid var(--color-line);
   border-radius: var(--radius);
   background: var(--color-surface);
-  pointer-events: none;
 }
 
 .cutOut {
@@ -28,4 +27,11 @@
 
 .reason {
   margin: var(--space-2) 0 0;
+}
+
+.placeholder {
+  margin: 0;
+  padding: var(--space-6) var(--space-3);
+  background: var(--color-track);
+  text-align: center;
 }

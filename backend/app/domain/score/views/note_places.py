@@ -9,7 +9,7 @@ from app.domain.score.basics.provenance import (
     BoundingBox,
     ProvenanceOrigin,
 )
-from app.domain.score.model.measure import notes_and_rests_of_measure
+from app.domain.score.model.measure import Measure, notes_and_rests_of_measure
 from app.domain.score.model.score import Score
 
 
@@ -34,13 +34,17 @@ def places_of_notes(score: Score) -> Iterator[NotePlace]:
     """A note or rest has a place only if it was read from the full score."""
     for part in score.parts:
         for measure in part.measures:
-            for note_or_rest in notes_and_rests_of_measure(measure):
-                provenance = note_or_rest.provenance
-                was_read = provenance.origin is ProvenanceOrigin.READ
-                if was_read and provenance.source_number == MAIN_SOURCE_NUMBER:
-                    yield NotePlace(
-                        element_id=note_or_rest.element_id,
-                        page_number=provenance.page_number,
-                        bar_box=measure.provenance.bounding_box,
-                        note_box=provenance.bounding_box,
-                    )
+            yield from _places_in_measure(measure)
+
+
+def _places_in_measure(measure: Measure) -> Iterator[NotePlace]:
+    for note_or_rest in notes_and_rests_of_measure(measure):
+        provenance = note_or_rest.provenance
+        was_read = provenance.origin is ProvenanceOrigin.READ
+        if was_read and provenance.source_number == MAIN_SOURCE_NUMBER:
+            yield NotePlace(
+                element_id=note_or_rest.element_id,
+                page_number=provenance.page_number,
+                bar_box=measure.provenance.bounding_box,
+                note_box=provenance.bounding_box,
+            )

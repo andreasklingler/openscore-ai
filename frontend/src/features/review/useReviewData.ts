@@ -70,8 +70,8 @@ export function useRenderedScore(scoreVersionOfJob: RenderedScoreInput) {
   })
 }
 
-/** Where the notes of one score version are on the pages; loaded once, a version never changes. */
-export function useNotePlaces(scoreVersionOfJob: ScoreVersionOfJob) {
+/** Where the notes are on the pages; the AI's answers change them within one score version. */
+export function useNotePlaces(scoreVersionOfJob: RenderedScoreInput) {
   return useQuery({
     queryKey: notePlacesQueryKey(scoreVersionOfJob),
     queryFn: () => fetchNotePlaces(scoreVersionOfJob),

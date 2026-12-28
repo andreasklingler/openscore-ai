@@ -41,7 +41,12 @@ export function RenderedScorePane({
   const hasDoubts = Object.values(doubtfulElements).some((elements) => elements.length > 0)
   return (
     <>
-      <PointableScore jobId={jobId} scoreVersion={scoreVersion} openIssues={openIssues}>
+      <PointableScore
+        jobId={jobId}
+        scoreVersion={scoreVersion}
+        aiRevision={aiRevision}
+        openIssues={openIssues}
+      >
         <RenderedScoreView
           svgPages={renderedScoreQuery.data}
           highlightedElementIds={highlightedElementIds}
