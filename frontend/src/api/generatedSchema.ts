@@ -149,6 +149,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs/{job_id}/note-corrections/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo Correction
+         * @description Take back the user's last correction, while the job is `ready_for_review`.
+         *
+         *     Answers 409 `score_version_conflict` for an old version and 422 if there is nothing
+         *     that can be undone.
+         */
+        post: operations["undo_correction_api_v1_jobs__job_id__note_corrections_undo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs/{job_id}/note-places": {
         parameters: {
             query?: never;
@@ -1014,6 +1037,27 @@ export interface components {
             /** Normal Notes */
             normal_notes: number;
         };
+        /**
+         * UndoCorrectionRequest
+         * @description Undo the user's last correction.
+         */
+        UndoCorrectionRequest: {
+            /**
+             * Score Version
+             * @description The score version the user was looking at.
+             */
+            score_version: number;
+        };
+        /**
+         * UndoneNoteResponse
+         * @description The note whose correction was undone, to redo it from.
+         */
+        UndoneNoteResponse: {
+            /** Element Id */
+            element_id: string;
+            restored: components["schemas"]["ReadingModel"];
+            undone: components["schemas"]["ReadingModel"];
+        };
         /** ValidationError */
         ValidationError: {
             /** Context */
@@ -1267,6 +1311,41 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    undo_correction_api_v1_jobs__job_id__note_corrections_undo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UndoCorrectionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UndoneNoteResponse"];
+                };
             };
             /** @description Validation Error */
             422: {

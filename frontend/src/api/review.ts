@@ -83,6 +83,27 @@ export async function correctNote({
   }
 }
 
+/** The note whose correction was taken back. */
+export type UndoneNote = components['schemas']['UndoneNoteResponse']
+
+/** Take back the user's last correction, as the next score version. */
+export async function undoNoteCorrection({
+  jobId,
+  scoreVersion,
+}: {
+  jobId: string
+  scoreVersion: number
+}): Promise<UndoneNote> {
+  const { data, error } = await apiClient.POST('/api/v1/jobs/{job_id}/note-corrections/undo', {
+    params: { path: { job_id: jobId } },
+    body: { score_version: scoreVersion },
+  })
+  if (error !== undefined) {
+    throw apiRequestErrorFromResponseBody(error)
+  }
+  return data
+}
+
 export type PageOfJob = {
   jobId: string
   pageNumber: number

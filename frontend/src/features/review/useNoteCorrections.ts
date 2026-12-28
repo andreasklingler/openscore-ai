@@ -2,10 +2,17 @@ import { type QueryClient, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 
 import type { ReviewStateResponse as ReviewState } from '../../api/apiClient.ts'
-import { correctNote, fetchNotePlaces, type NotePlace, type NoteReading } from '../../api/review.ts'
+import {
+  correctNote,
+  fetchNotePlaces,
+  type NotePlace,
+  type NoteReading,
+  undoNoteCorrection,
+} from '../../api/review.ts'
 import { reviewStateQueryKey } from '../../lib/queryKeys.ts'
 import { type CurrentNote, effectOfKey, isNoteKey } from './noteEditing.ts'
 import { NoteSaveQueue, type NoteSaveQueueEvents } from './noteSaveQueue.ts'
+import { NoteUndo, type NoteUndoEvents } from './noteUndo.ts'
 
 type LocalReading = {
   reading: NoteReading
@@ -20,7 +27,11 @@ export type NoteCorrections = {
   readingOf: (place: NotePlace) => NoteReading
   /** Whether the open note took the key. */
   pressKey: (input: { place: NotePlace; places: readonly NotePlace[]; key: string }) => boolean
+  /** Take back the last saved change, also one made before a reload. */
+  undo: () => void
+  redo: () => void
   isSaving: boolean
+  isUndoing: boolean
   errorMessage: string | null
 }
 
@@ -104,6 +115,23 @@ export function useNoteCorrections({
   })
   const [queue] = useState(() => new NoteSaveQueue(events))
   useEffect(() => queue.listen(events))
+  const [isUndoing, setIsUndoing] = useState(false)
+  const undoEvents: NoteUndoEvents = {
+    undo: (input) => undoNoteCorrection({ jobId, ...input }),
+    redo: events.send,
+    reload: events.reload,
+    onChanged: (elementId) => {
+      setLocalReadings((readings) => {
+        const remaining = new Map(readings)
+        remaining.delete(elementId)
+        return remaining
+      })
+    },
+    onFailed: setErrorMessage,
+    onBusyChange: setIsUndoing,
+  }
+  const [noteUndo] = useState(() => new NoteUndo(undoEvents))
+  useEffect(() => noteUndo.listen(undoEvents))
 
   function readingOf(place: NotePlace): NoteReading {
     const local = localReadings.get(place.element_id)
@@ -137,11 +165,30 @@ export function useNoteCorrections({
       const local = { reading: effect.reading, savedAsVersion: null }
       setLocalReadings((readings) => new Map(readings).set(place.element_id, local))
       const change = { expected: note.reading, replacement: effect.reading }
+      noteUndo.forgetUndone()
       queue.add({ elementId: place.element_id, change })
     }
     return true
   }
 
   const unreachableNotice = isUnreachable ? 'Not saved yet. It is sent again.' : null
-  return { readingOf, pressKey, isSaving, errorMessage: errorMessage ?? unreachableNotice }
+  function undo(): void {
+    setErrorMessage(null)
+    noteUndo.undo()
+  }
+
+  function redo(): void {
+    setErrorMessage(null)
+    noteUndo.redo()
+  }
+
+  return {
+    readingOf,
+    pressKey,
+    undo,
+    redo,
+    isSaving,
+    isUndoing,
+    errorMessage: errorMessage ?? unreachableNotice,
+  }
 }

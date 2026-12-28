@@ -35,6 +35,12 @@ export async function whenNotesAreSaved(): Promise<void> {
   await Promise.all(runningSaves)
 }
 
+/** Make Finish and later undos wait for this save too. */
+export function trackSave(save: Promise<void>): void {
+  const tracked = save.finally(() => runningSaves.delete(tracked))
+  runningSaves.add(tracked)
+}
+
 export class NoteSaveQueue {
   private readonly waiting = new Map<string, UnsavedChange>()
   private savedVersion = 0
@@ -54,8 +60,7 @@ export class NoteSaveQueue {
     const expected = this.waiting.get(elementId)?.expected ?? change.expected
     this.waiting.set(elementId, { expected, replacement: change.replacement })
     if (!this.isSending) {
-      const save = this.sendAll().finally(() => runningSaves.delete(save))
-      runningSaves.add(save)
+      trackSave(this.sendAll())
     }
   }
 

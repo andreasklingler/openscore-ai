@@ -22,7 +22,7 @@ from app.domain.score.basics.element_id import element_id_from_text
 from app.domain.score.basics.pitch import ALLOWED_ALTERATIONS, ALLOWED_OCTAVES, Pitch, Step
 from app.domain.score.basics.provenance import EventReading, NoteReading, RestReading
 from app.domain.score.views.note_places import NotePlace, places_of_notes
-from app.services.review.note_corrections import NoteCorrectionService
+from app.services.review.note_corrections import NoteCorrectionService, UndoRequest
 from app.services.review.review_service import ReviewService, ScoreVersionKey
 
 ELEMENT_ID_MAX_LENGTH = 100
@@ -228,6 +228,53 @@ def create_note_places_router(review_service: ReviewService) -> APIRouter:
     return router
 
 
+class UndoCorrectionRequest(StrictModel):
+    """Undo the user's last correction."""
+
+    score_version: int = Field(
+        ge=FIRST_SCORE_VERSION, description="The score version the user was looking at."
+    )
+
+
+class UndoneNoteResponse(BaseModel):
+    """The note whose correction was undone, to redo it from."""
+
+    model_config = ConfigDict(frozen=True)
+
+    element_id: str
+    undone: ReadingModel
+    restored: ReadingModel
+
+
+def _add_undo_route(*, router: APIRouter, note_correction_service: NoteCorrectionService) -> None:
+    """Add the route that takes back the user's last correction."""
+
+    def undo_correction(job_id: UUID, undo_request: UndoCorrectionRequest) -> UndoneNoteResponse:
+        """Take back the user's last correction, while the job is `ready_for_review`.
+
+        Answers 409 `score_version_conflict` for an old version and 422 if there is nothing
+        that can be undone.
+        """
+        undone = note_correction_service.undo_last(
+            UndoRequest(
+                job_id=JobId(job_id),
+                seen_score_version=ScoreVersion(undo_request.score_version),
+            )
+        )
+        return UndoneNoteResponse(
+            element_id=undone.element_id,
+            undone=_reading_model(undone.undone),
+            restored=_reading_model(undone.restored),
+        )
+
+    router.add_api_route(
+        path="/api/v1/jobs/{job_id}/note-corrections/undo",
+        endpoint=undo_correction,
+        methods=["POST"],
+        response_model=UndoneNoteResponse,
+    )
+
+
 def create_note_corrections_router(note_correction_service: NoteCorrectionService) -> APIRouter:
     """Build the route around `note_correction_service`.
 
@@ -262,4 +309,5 @@ def create_note_corrections_router(note_correction_service: NoteCorrectionServic
         status_code=HTTPStatus.NO_CONTENT,
         response_model=None,
     )
+    _add_undo_route(router=router, note_correction_service=note_correction_service)
     return router
