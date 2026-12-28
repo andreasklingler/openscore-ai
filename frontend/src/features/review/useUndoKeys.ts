@@ -6,7 +6,11 @@ import { isTypingTarget } from './reviewShortcuts.ts'
 export function useUndoKeys({ undo, redo }: { undo: () => void; redo: () => void }): void {
   const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
     const hasCommandKey = event.ctrlKey || event.metaKey
-    if (!hasCommandKey || event.altKey || event.shiftKey || isTypingTarget(event.target)) {
+    const hasOtherKey = event.altKey || event.shiftKey
+    // A held key would take back change after change.
+    const isSinglePress = !event.repeat
+    const isUndoShortcut = hasCommandKey && !hasOtherKey && isSinglePress
+    if (!isUndoShortcut || isTypingTarget(event.target)) {
       return
     }
     const key = event.key.toLowerCase()

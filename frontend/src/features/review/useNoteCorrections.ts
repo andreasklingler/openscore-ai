@@ -42,6 +42,18 @@ type CorrectionsInput = {
   placesVersion: number
 }
 
+function withoutReading({
+  readings,
+  elementId,
+}: {
+  readings: LocalReadings
+  elementId: string
+}): LocalReadings {
+  const remaining = new Map(readings)
+  remaining.delete(elementId)
+  return remaining
+}
+
 function queueEvents({
   queryClient,
   jobId,
@@ -82,11 +94,7 @@ function queueEvents({
     },
     onRefused: ({ elementId, message }) => {
       setIsUnreachable(false)
-      setLocalReadings((readings) => {
-        const remaining = new Map(readings)
-        remaining.delete(elementId)
-        return remaining
-      })
+      setLocalReadings((readings) => withoutReading({ readings, elementId }))
       setErrorMessage(message)
     },
     onBusyChange: setIsSaving,
@@ -121,16 +129,14 @@ export function useNoteCorrections({
     redo: events.send,
     reload: events.reload,
     onChanged: (elementId) => {
-      setLocalReadings((readings) => {
-        const remaining = new Map(readings)
-        remaining.delete(elementId)
-        return remaining
-      })
+      setLocalReadings((readings) => withoutReading({ readings, elementId }))
     },
     onFailed: setErrorMessage,
     onBusyChange: setIsUndoing,
   }
-  const [noteUndo] = useState(() => new NoteUndo(undoEvents))
+  const [noteUndo] = useState(
+    () => new NoteUndo({ events: undoEvents, addStep: (run) => queue.addStep(run) }),
+  )
   useEffect(() => noteUndo.listen(undoEvents))
 
   function readingOf(place: NotePlace): NoteReading {
@@ -165,13 +171,12 @@ export function useNoteCorrections({
       const local = { reading: effect.reading, savedAsVersion: null }
       setLocalReadings((readings) => new Map(readings).set(place.element_id, local))
       const change = { expected: note.reading, replacement: effect.reading }
-      noteUndo.forgetUndone()
+      noteUndo.noteNewChange()
       queue.add({ elementId: place.element_id, change })
     }
     return true
   }
 
-  const unreachableNotice = isUnreachable ? 'Not saved yet. It is sent again.' : null
   function undo(): void {
     setErrorMessage(null)
     noteUndo.undo()
@@ -182,6 +187,7 @@ export function useNoteCorrections({
     noteUndo.redo()
   }
 
+  const unreachableNotice = isUnreachable ? 'Not saved yet. It is sent again.' : null
   return {
     readingOf,
     pressKey,

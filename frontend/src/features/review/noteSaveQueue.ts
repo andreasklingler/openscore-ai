@@ -35,14 +35,13 @@ export async function whenNotesAreSaved(): Promise<void> {
   await Promise.all(runningSaves)
 }
 
-/** Make Finish and later undos wait for this save too. */
-export function trackSave(save: Promise<void>): void {
-  const tracked = save.finally(() => runningSaves.delete(tracked))
-  runningSaves.add(tracked)
-}
+type QueuedChange = { kind: 'change'; elementId: string; change: UnsavedChange }
+/** Something else that must happen between two changes: an undo or a redo. */
+type QueuedStep = { kind: 'step'; run: () => Promise<void> }
+type QueuedItem = QueuedChange | QueuedStep
 
 export class NoteSaveQueue {
-  private readonly waiting = new Map<string, UnsavedChange>()
+  private waiting: QueuedItem[] = []
   private savedVersion = 0
   private isSending = false
   private events: NoteSaveQueueEvents
@@ -57,36 +56,70 @@ export class NoteSaveQueue {
   }
 
   add({ elementId, change }: { elementId: string; change: UnsavedChange }): void {
-    const expected = this.waiting.get(elementId)?.expected ?? change.expected
-    this.waiting.set(elementId, { expected, replacement: change.replacement })
-    if (!this.isSending) {
-      trackSave(this.sendAll())
+    // Only a change with no step behind it may be joined: a step must not overtake it.
+    const lastStepAt = this.waiting.findLastIndex((item) => item.kind === 'step')
+    const earlier = this.takeChange({ elementId, from: lastStepAt + 1 })
+    const expected = earlier?.expected ?? change.expected
+    const joined = { expected, replacement: change.replacement }
+    this.waiting.push({ kind: 'change', elementId, change: joined })
+    this.start()
+  }
+
+  /** Run `run` after the changes made so far and before those made later. */
+  addStep(run: () => Promise<void>): void {
+    this.waiting.push({ kind: 'step', run })
+    this.start()
+  }
+
+  private start(): void {
+    if (this.isSending) {
+      return
     }
+    const save = this.sendAll().finally(() => runningSaves.delete(save))
+    runningSaves.add(save)
   }
 
   private async sendAll(): Promise<void> {
     this.isSending = true
     this.events.onBusyChange(true)
-    while (this.waiting.size > 0) {
-      const [elementId, change] = this.waiting.entries().next().value ?? []
-      if (elementId === undefined || change === undefined) {
-        break
-      }
-      // Taken out before sending, so a newer change of the same note waits for its turn.
-      this.waiting.delete(elementId)
-      const version = Math.max(this.savedVersion, this.events.loadedVersion())
-      try {
-        const { expected, replacement } = change
-        await this.events.send({ elementId, scoreVersion: version, expected, replacement })
-        this.savedVersion = version + 1
-        this.events.onSaved({ elementId, replacement: change.replacement, version: version + 1 })
-      } catch (error) {
-        await this.recover({ elementId, change, error })
+    // Taken out before sending, so a newer change of the same note waits for its turn.
+    for (let item = this.waiting.shift(); item !== undefined; item = this.waiting.shift()) {
+      if (item.kind === 'step') {
+        await item.run()
+      } else {
+        await this.send(item)
       }
     }
     this.isSending = false
     this.events.onBusyChange(false)
     await this.events.reload()
+  }
+
+  private async send({ elementId, change }: QueuedChange): Promise<void> {
+    const version = Math.max(this.savedVersion, this.events.loadedVersion())
+    try {
+      const { expected, replacement } = change
+      await this.events.send({ elementId, scoreVersion: version, expected, replacement })
+      this.savedVersion = version + 1
+      this.events.onSaved({ elementId, replacement, version: version + 1 })
+    } catch (error) {
+      await this.recover({ elementId, change, error })
+    }
+  }
+
+  private takeChange({
+    elementId,
+    from,
+  }: {
+    elementId: string
+    from: number
+  }): UnsavedChange | undefined {
+    const index = this.waiting.findIndex(
+      (item, position) =>
+        position >= from && item.kind === 'change' && item.elementId === elementId,
+    )
+    const [taken] = index === -1 ? [] : this.waiting.splice(index, 1)
+    return taken?.kind === 'change' ? taken.change : undefined
   }
 
   /**
@@ -123,7 +156,7 @@ export class NoteSaveQueue {
       this.putBack({ elementId, change: { ...change, expected: reading, conflictCount: 2 } })
       return
     }
-    this.waiting.delete(elementId)
+    this.takeChange({ elementId, from: 0 })
     this.events.onRefused({ elementId, message: error.message })
   }
 
@@ -135,7 +168,9 @@ export class NoteSaveQueue {
 
   /** A newer change of the same note still replaces what the server has, not the unsent one. */
   private putBack({ elementId, change }: { elementId: string; change: UnsavedChange }): void {
-    const replacement = this.waiting.get(elementId)?.replacement ?? change.replacement
-    this.waiting.set(elementId, { ...change, replacement })
+    const newer = this.takeChange({ elementId, from: 0 })
+    const replacement = newer?.replacement ?? change.replacement
+    // In front, so that it is still saved before an undo asked for after it.
+    this.waiting.unshift({ kind: 'change', elementId, change: { ...change, replacement } })
   }
 }

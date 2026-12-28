@@ -1,19 +1,19 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import type { UndoneNote } from '../../api/review.ts'
+import type { NoteReading, UndoneNote } from '../../api/review.ts'
 import { NoteUndo, type NoteUndoEvents } from './noteUndo.ts'
-import { whenNotesAreSaved } from './noteSaveQueue.ts'
+import { NoteSaveQueue, whenNotesAreSaved } from './noteSaveQueue.ts'
 
-const C = {
-  kind: 'rest',
-  is_full_measure: false,
-  duration: { value: 'quarter', dots: 0, tuplet: null },
-} as const
-const D = {
-  kind: 'rest',
-  is_full_measure: false,
-  duration: { value: 'half', dots: 0, tuplet: null },
-} as const
+function restOfDots(dots: number): NoteReading {
+  return {
+    kind: 'rest',
+    duration: { note_value: 'quarter', dots, tuplet: null },
+    is_full_measure: false,
+  }
+}
+
+const C = restOfDots(0)
+const D = restOfDots(1)
 const UNDONE: UndoneNote = { element_id: 'P1-pg1-m1-v1-e1', undone: D, restored: C }
 
 function events(): NoteUndoEvents {
@@ -27,10 +27,26 @@ function events(): NoteUndoEvents {
   }
 }
 
+function undoBehindAQueue(callbacks: NoteUndoEvents) {
+  const send = vi.fn(async () => {})
+  const queue = new NoteSaveQueue({
+    send,
+    loadedVersion: () => 3,
+    currentReading: async () => undefined,
+    reload: async () => 3,
+    onUnreachable: vi.fn(),
+    onSaved: vi.fn(),
+    onRefused: vi.fn(),
+    onBusyChange: vi.fn(),
+  })
+  const noteUndo = new NoteUndo({ events: callbacks, addStep: (run) => queue.addStep(run) })
+  return { noteUndo, queue, send }
+}
+
 describe('NoteUndo', () => {
   it('makes an undone change again, once', async () => {
     const callbacks = events()
-    const noteUndo = new NoteUndo(callbacks)
+    const { noteUndo } = undoBehindAQueue(callbacks)
 
     noteUndo.undo()
     noteUndo.redo()
@@ -47,14 +63,29 @@ describe('NoteUndo', () => {
 
   it('has nothing to redo after a new change', async () => {
     const callbacks = events()
-    const noteUndo = new NoteUndo(callbacks)
+    const { noteUndo } = undoBehindAQueue(callbacks)
     noteUndo.undo()
     await whenNotesAreSaved()
 
-    noteUndo.forgetUndone()
+    noteUndo.noteNewChange()
     noteUndo.redo()
     await whenNotesAreSaved()
 
+    expect(callbacks.redo).not.toHaveBeenCalled()
+  })
+
+  it('saves a change made during an undo after it, with nothing to redo', async () => {
+    const callbacks = events()
+    const { noteUndo, queue, send } = undoBehindAQueue(callbacks)
+
+    noteUndo.undo()
+    noteUndo.noteNewChange()
+    queue.add({ elementId: UNDONE.element_id, change: { expected: C, replacement: D } })
+    noteUndo.redo()
+    await whenNotesAreSaved()
+
+    expect(callbacks.undo).toHaveBeenCalledBefore(send)
+    expect(callbacks.onChanged).not.toHaveBeenCalled()
     expect(callbacks.redo).not.toHaveBeenCalled()
   })
 })

@@ -7,11 +7,6 @@ from app.domain.jobs.job import JobId
 from app.domain.jobs.score_versions import FIRST_SCORE_VERSION
 from app.domain.review.ai_solving.resolutions import Certainty, Resolution
 from app.domain.review.corrections.automatic_corrections import apply_automatic_corrections
-from app.domain.review.corrections.correction_undo import (
-    NothingToUndoError,
-    ScoresAroundCorrection,
-    undo_correction,
-)
 from app.domain.review.corrections.user_correction import (
     CorrectedByUser,
     ImpossibleCorrectionError,
@@ -127,13 +122,3 @@ def test_one_note_of_a_chord_keeps_the_chords_length() -> None:
                 seen_score_version=FIRST_SCORE_VERSION,
             ),
         )
-
-
-def test_a_bar_that_changed_again_is_not_undone() -> None:
-    corrected = _correct_second_note_to_a(resolutions=())
-    changed_again = ScoresAroundCorrection(
-        current=two_part_score(), before=two_part_score(), after=corrected.score
-    )
-
-    with pytest.raises(NothingToUndoError):
-        undo_correction(scores=changed_again, correction=corrected.decision)

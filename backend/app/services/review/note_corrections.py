@@ -5,7 +5,8 @@ from dataclasses import dataclass
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.domain.jobs.job import JobId, JobState
-from app.domain.jobs.score_versions import ScoreVersion
+from app.domain.jobs.score_versions import ScoreVersion, next_score_version
+from app.domain.review.ai_solving.resolutions import Resolution
 from app.domain.review.corrections.automatic_corrections import apply_automatic_corrections
 from app.domain.review.corrections.correction_undo import (
     ScoresAroundCorrection,
@@ -19,6 +20,8 @@ from app.domain.review.corrections.user_correction import (
     SubmittedCorrection,
     correct_note,
 )
+from app.domain.review.model.recorded_decisions import RecordedDecision
+from app.domain.score.model.score import Score
 from app.services.common.musicxml_cache import accepted_decisions_of
 from app.storage.repositories.ai_resolution_repository import AiResolutionRepository
 from app.storage.repositories.job_repository import JobRepository
@@ -98,30 +101,51 @@ class NoteCorrectionService:
             decision_repository = ReviewDecisionRepository(session=session)
             decisions = decision_repository.list_decisions(job_id)
             correction = last_correction(decisions)
-            scores = ScoresAroundCorrection(
-                current=score_versions.get_version(
-                    job_id=job_id, version=request.seen_score_version
-                ).score,
-                before=score_versions.get_version(
-                    job_id=job_id, version=correction.seen_score_version
-                ).score,
-                after=score_versions.get_version(
-                    job_id=job_id, version=ScoreVersion(correction.seen_score_version + 1)
-                ).score,
+            scores = _scores_around(
+                score_versions=score_versions,
+                correction=correction,
+                seen_score_version=request.seen_score_version,
             )
             undone = undo_correction(scores=scores, correction=correction)
             score_versions.save_next_version(
                 job_id=job_id, score=undone.score, based_on_version=request.seen_score_version
             )
             decision_repository.delete_decision(job_id=job_id, issue_id=correction.issue_id)
-            remaining = tuple(
-                decision for decision in decisions if decision.issue_id != correction.issue_id
-            )
-            resolutions = AiResolutionRepository(session=session).list_resolutions(job_id)
-            shown = apply_automatic_corrections(
+            remaining = tuple(decision for decision in decisions if decision != correction)
+            shown_score = _shown_score(
                 score=undone.score,
-                decisions=accepted_decisions_of(remaining),
-                resolutions=resolutions,
+                decisions=remaining,
+                resolutions=AiResolutionRepository(session=session).list_resolutions(job_id),
             )
+            # Before the commit, so that a failure leaves the correction in place.
+            note = undone_note(correction=correction, shown_score=shown_score)
             session.commit()
-        return undone_note(correction=correction, shown_score=shown.score)
+        return note
+
+
+def _scores_around(
+    *,
+    score_versions: ScoreVersionRepository,
+    correction: RecordedDecision,
+    seen_score_version: ScoreVersion,
+) -> ScoresAroundCorrection:
+    job_id = correction.job_id
+    before = score_versions.get_version(job_id=job_id, version=correction.seen_score_version)
+    after = score_versions.get_version(
+        job_id=job_id, version=next_score_version(correction.seen_score_version)
+    )
+    current = score_versions.get_version(job_id=job_id, version=seen_score_version)
+    return ScoresAroundCorrection(current=current.score, before=before.score, after=after.score)
+
+
+def _shown_score(
+    *,
+    score: Score,
+    decisions: tuple[RecordedDecision, ...],
+    resolutions: tuple[Resolution, ...],
+) -> Score:
+    """The score as the screen shows it with these records."""
+    shown = apply_automatic_corrections(
+        score=score, decisions=accepted_decisions_of(decisions), resolutions=resolutions
+    )
+    return shown.score

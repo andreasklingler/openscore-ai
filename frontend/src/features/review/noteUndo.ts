@@ -1,7 +1,6 @@
 /** Undo and redo of the user's corrections, one after another and after every save. */
 import { ApiRequestError } from '../../api/apiRequestError.ts'
 import type { NoteCorrection, UndoneNote } from '../../api/review.ts'
-import { trackSave, whenNotesAreSaved } from './noteSaveQueue.ts'
 
 const NOT_REACHED_MESSAGE = 'The server was not reached. Press the keys again.'
 
@@ -16,13 +15,28 @@ export type NoteUndoEvents = {
   onBusyChange: (isBusy: boolean) => void
 }
 
+type StepInput = {
+  scoreVersion: number
+  /** Whether a new change was made since the undo or redo was asked for. */
+  isOutdated: () => boolean
+}
+
 export class NoteUndo {
   private undone: UndoneNote[] = []
-  private runningCount = 0
+  /** How many new changes were made: an answer from before the latest one is out of date. */
+  private changeCount = 0
   private events: NoteUndoEvents
+  private readonly addStep: (run: () => Promise<void>) => void
 
-  constructor(events: NoteUndoEvents) {
+  constructor({
+    events,
+    addStep,
+  }: {
+    events: NoteUndoEvents
+    addStep: (run: () => Promise<void>) => void
+  }) {
     this.events = events
+    this.addStep = addStep
   }
 
   /** The callbacks of the latest render. */
@@ -31,17 +45,19 @@ export class NoteUndo {
   }
 
   undo(): void {
-    this.run(async (scoreVersion) => {
+    this.run(async ({ scoreVersion, isOutdated }) => {
       const note = await this.events.undo({ scoreVersion })
-      this.undone.push(note)
-      this.events.onChanged(note.element_id)
+      if (!isOutdated()) {
+        this.undone.push(note)
+        this.events.onChanged(note.element_id)
+      }
     })
   }
 
   redo(): void {
-    this.run(async (scoreVersion) => {
+    this.run(async ({ scoreVersion, isOutdated }) => {
       const note = this.undone.at(-1)
-      if (note === undefined) {
+      if (note === undefined || isOutdated()) {
         return
       }
       const { element_id: elementId, restored: expected, undone: replacement } = note
@@ -52,26 +68,34 @@ export class NoteUndo {
   }
 
   /** A new change leaves nothing to redo. */
-  forgetUndone(): void {
+  noteNewChange(): void {
+    this.changeCount += 1
     this.undone = []
   }
 
-  private run(step: (scoreVersion: number) => Promise<void>): void {
-    const earlierSaves = whenNotesAreSaved()
-    trackSave(earlierSaves.then(() => this.runNow(step)))
+  private run(step: (input: StepInput) => Promise<void>): void {
+    const changeCountWhenAsked = this.changeCount
+    const isOutdated = () => this.changeCount !== changeCountWhenAsked
+    this.addStep(() => this.runNow({ step, isOutdated }))
   }
 
-  private async runNow(step: (scoreVersion: number) => Promise<void>): Promise<void> {
-    this.runningCount += 1
+  private async runNow({
+    step,
+    isOutdated,
+  }: {
+    step: (input: StepInput) => Promise<void>
+    isOutdated: () => boolean
+  }): Promise<void> {
     this.events.onBusyChange(true)
     try {
-      await step(await this.events.reload())
+      const scoreVersion = await this.events.reload()
+      await step({ scoreVersion, isOutdated })
+      // Again, to show the score the step made.
       await this.events.reload()
     } catch (error) {
       const isRefusal = error instanceof ApiRequestError
       this.events.onFailed(isRefusal ? error.message : NOT_REACHED_MESSAGE)
     }
-    this.runningCount -= 1
-    this.events.onBusyChange(this.runningCount > 0)
+    this.events.onBusyChange(false)
   }
 }

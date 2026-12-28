@@ -71,28 +71,45 @@ class ScoresAroundCorrection:
 
 
 def undo_correction(*, scores: ScoresAroundCorrection, correction: RecordedDecision) -> UndoneScore:
-    """Put back the voices the correction changed, as they were before it.
+    """An undo applies only if the corrected voices are still as the correction left them.
+
+    Those voices then become what they were before it.
 
     Raises:
         NothingToUndoError: If one of these voices changed again since, e.g. by a new reading
             of the page: putting back the old one would lose that change.
     """
     voice_ids = _voices_of(correction)
+    _require_voices_unchanged_since(scores=scores, voice_ids=voice_ids)
+    score = _score_with_voices_of(
+        score=scores.current, old_score=scores.before, voice_ids=voice_ids
+    )
+    return UndoneScore(score=score, voice_ids=voice_ids)
+
+
+def _require_voices_unchanged_since(
+    *, scores: ScoresAroundCorrection, voice_ids: frozenset[VoiceId]
+) -> None:
     current_voices = _voices_by_id(scores.current)
     voices_after = _voices_by_id(scores.after)
     for voice_id in voice_ids:
         if current_voices.get(voice_id) != voices_after[voice_id]:
             message = "The bar changed again after your last change, so it cannot be undone."
             raise NothingToUndoError(message=message)
-    voices_before = _voices_by_id(scores.before)
-    score = scores.current
-    for measure in _measures(scores.current):
+
+
+def _score_with_voices_of(
+    *, score: Score, old_score: Score, voice_ids: frozenset[VoiceId]
+) -> Score:
+    old_voices = _voices_by_id(old_score)
+    restored_score = score
+    for measure in _measures(score):
         restored = _measure_with_old_voices(
-            measure=measure, old_voices=voices_before, voice_ids=voice_ids
+            measure=measure, old_voices=old_voices, voice_ids=voice_ids
         )
         if restored != measure:
-            score = score_with_measure_replaced(score=score, new_measure=restored)
-    return UndoneScore(score=score, voice_ids=voice_ids)
+            restored_score = score_with_measure_replaced(score=restored_score, new_measure=restored)
+    return restored_score
 
 
 def _voices_of(decision: RecordedDecision) -> frozenset[VoiceId]:
@@ -105,11 +122,14 @@ def _measures(score: Score) -> chain[Measure]:
 
 
 def _voices_by_id(score: Score) -> dict[VoiceId, Voice]:
-    return {
-        voice_id_of_bar(measure_id=measure.element_id, voice_number=voice.voice_number): voice
-        for measure in _measures(score)
-        for voice in measure.voices
-    }
+    voices: dict[VoiceId, Voice] = {}
+    for measure in _measures(score):
+        for voice in measure.voices:
+            voice_id = voice_id_of_bar(
+                measure_id=measure.element_id, voice_number=voice.voice_number
+            )
+            voices[voice_id] = voice
+    return voices
 
 
 def _measure_with_old_voices(
@@ -123,16 +143,17 @@ def _measure_with_old_voices(
 
 
 def undone_note(*, correction: RecordedDecision, shown_score: Score) -> UndoneNote:
-    """The user's own edit is the last one of a correction.
+    """What redo needs: the note, what the user had made it, and what it says now.
 
     Args:
-        correction: The record that was undone.
+        correction: The record that is undone.
         shown_score: The score on the screen after the undo.
     """
+    # `correct_note` puts the user's edit last, after the carried edits of the AI.
     edit = correction.accepted_edits[-1]
     if not isinstance(edit, ReplaceEvent):
-        message = "Your last change cannot be undone."
-        raise NothingToUndoError(message=message)
+        message = f"the correction {correction.issue_id} does not end with the user's edit"
+        raise ValueError(message)
     elements = chain.from_iterable(map(notes_and_rests_of_measure, _measures(shown_score)))
     restored = next(element for element in elements if element.element_id == edit.element_id)
     return UndoneNote(
