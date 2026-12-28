@@ -4,6 +4,7 @@ from dataclasses import replace
 
 from app.domain.score.basics.element_id import element_id_from_text
 from app.domain.score.basics.instrument import Instrument
+from app.domain.score.basics.pitch import Pitch
 from app.domain.score.model.events import Event
 from app.domain.score.model.measure import Voice
 from app.domain.score.model.score import Part, Score
@@ -74,3 +75,42 @@ def test_an_unchanged_score_keeps_the_earlier_file() -> None:
     earlier = WrittenScore(score=score, musicxml=musicxml_from_score(score))
 
     assert musicxml_from_earlier_writing(earlier=earlier, score=score) == earlier.musicxml
+
+
+def two_staff_score(*, lower_pitch: Pitch) -> Score:
+    """A two-staff piano part with an instrument, below a flute."""
+    flute = part_of(part_id="P1", bars=((note_of(element_id="P1-pg1-m1-v1-e1", pitch=C4),),))
+    upper = Voice(voice_number=1, events=(note_of(element_id="P2-pg1-m1-v1-e1", pitch=E4),))
+    lower = Voice(
+        voice_number=2,
+        staff_number=2,
+        events=(note_of(element_id="P2-pg1-m1-v2-e1", pitch=lower_pitch),),
+    )
+    measure = replace(sample_measure(element_id="P2-pg1-m1", index=0), voices=(upper, lower))
+    piano = Part(
+        element_id=element_id_from_text("P2"),
+        name="Piano",
+        instrument=Instrument.PIANO,
+        measures=(measure,),
+    )
+    return Score(parts=(flute, piano))
+
+
+def test_a_changed_two_staff_part_is_written_as_in_a_whole_new_file() -> None:
+    before = two_staff_score(lower_pitch=C4)
+    after = two_staff_score(lower_pitch=D4)
+    earlier = WrittenScore(score=before, musicxml=musicxml_from_score(before))
+
+    rewritten = musicxml_from_earlier_writing(earlier=earlier, score=after)
+
+    assert without_random_ids(rewritten) == without_random_ids(musicxml_from_score(after))
+
+
+def test_a_new_title_writes_the_whole_file() -> None:
+    before = two_staff_score(lower_pitch=C4)
+    after = replace(before, title="Ave")
+    earlier = WrittenScore(score=before, musicxml=musicxml_from_score(before))
+
+    rewritten = musicxml_from_earlier_writing(earlier=earlier, score=after)
+
+    assert without_random_ids(rewritten) == without_random_ids(musicxml_from_score(after))

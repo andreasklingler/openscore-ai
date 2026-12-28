@@ -84,7 +84,7 @@ class MusicXmlCache:
 
 
 def _written_score(*, inputs: MusicXmlInputs, previous: _Entry | None) -> WrittenScore:
-    """Only the first file of a job is written whole; later ones reuse the unchanged parts."""
+    """The job's kept file, if there is one, lends its unchanged parts to the new one."""
     score = corrected_score_with_words(inputs)
     if previous is None:
         return WrittenScore(score=score, musicxml=musicxml_from_score(score))
