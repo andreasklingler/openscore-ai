@@ -327,6 +327,7 @@ describe('ReviewPage', () => {
     expect(document.activeElement).toBe(document.body)
     const sentPaths = () => fakeFetch.mock.calls.map(([request]) => new URL(request.url).pathname)
     await vi.waitFor(() => expect(sentPaths()).toContain(`/api/v1/jobs/${JOB.id}/sheet-mistakes`))
+    expect(tick).toBeChecked()
   })
 
   it('draws a note marked as a mistake of the sheet in its own colour', async () => {
