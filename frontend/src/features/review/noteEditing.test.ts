@@ -115,4 +115,14 @@ describe('effectOfKey', () => {
 
     expect(change?.kind).toBe('refused')
   })
+
+  it('removes a note that is free and copies it as a new one', () => {
+    const note = { place: PLACE, reading: B_QUARTER }
+
+    const removed = effectOfKey({ note, allNotes: [note], key: 'Delete' })
+    const inserted = effectOfKey({ note, allNotes: [note], key: 'i' })
+
+    expect(removed).toEqual({ kind: 'removed' })
+    expect(inserted).toEqual({ kind: 'inserted', content: B_QUARTER })
+  })
 })

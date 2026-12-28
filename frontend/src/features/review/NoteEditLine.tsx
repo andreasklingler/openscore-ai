@@ -23,7 +23,7 @@ export function NoteEditLine({ place, isPinned, corrections }: NoteEditLineProps
       </p>
       <p className={styles.editHint}>
         {isPinned
-          ? 'Arrows: pitch. # b n. 1 2 4 8 6 3: length. Dot. R: rest. T: tie.'
+          ? 'Arrows: pitch. # b n. 1 2 4 8 6 3: length. Dot. R: rest. T: tie. Delete. I: insert.'
           : 'Click to change.'}
       </p>
     </>

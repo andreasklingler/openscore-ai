@@ -14,7 +14,12 @@ function restOfDots(dots: number): NoteReading {
 
 const C = restOfDots(0)
 const D = restOfDots(1)
-const UNDONE: UndoneNote = { element_id: 'P1-pg1-m1-v1-e1', undone: D, restored: C }
+const UNDONE: UndoneNote = {
+  kind: 'replaced',
+  element_id: 'P1-pg1-m1-v1-e1',
+  undone: D,
+  restored: C,
+}
 
 function events(): NoteUndoEvents {
   return {
@@ -54,12 +59,7 @@ describe('NoteUndo', () => {
     noteUndo.redo()
     await whenNotesAreSaved()
 
-    expect(callbacks.redo).toHaveBeenCalledExactlyOnceWith({
-      elementId: UNDONE.element_id,
-      scoreVersion: 3,
-      expected: C,
-      replacement: D,
-    })
+    expect(callbacks.redo).toHaveBeenCalledExactlyOnceWith({ note: UNDONE, scoreVersion: 3 })
   })
 
   it('has nothing to redo after a new change', async () => {

@@ -9,7 +9,12 @@ from http import HTTPStatus
 from itertools import chain
 
 from app.domain.review.handling.score_replacement import score_with_measure_replaced
-from app.domain.review.model.edits import ReplaceEvent, voice_id_of_edit
+from app.domain.review.model.edits import (
+    InsertEvent,
+    RemoveEvent,
+    ReplaceEvent,
+    voice_id_of_edit,
+)
 from app.domain.review.model.recorded_decisions import RecordedDecision, is_user_correction
 from app.domain.score.basics.element_id import ElementId, VoiceId, voice_id_of_bar
 from app.domain.score.basics.provenance import EventReading
@@ -36,14 +41,37 @@ class UndoneScore:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class UndoneNote:
-    """The note whose correction was taken back, to redo it from."""
+class UndoneReplacement:
+    """A changed note that is as before, and what redo needs."""
 
     element_id: ElementId
     undone: EventReading
     """What the user had made it."""
     restored: EventReading
     """What it says now."""
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class UndoneRemoval:
+    """A removed note that is back."""
+
+    element_id: ElementId
+    restored: EventReading
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class UndoneInsertion:
+    """An added note that is gone again."""
+
+    element_id: ElementId
+    """The note or rest it followed."""
+    restored: EventReading
+    """What that one says."""
+    content: EventReading
+    """The note or rest that was added."""
+
+
+UndoneNote = UndoneReplacement | UndoneRemoval | UndoneInsertion
 
 
 def last_correction(decisions: tuple[RecordedDecision, ...]) -> RecordedDecision:
@@ -145,28 +173,55 @@ def _measure_with_old_voices(
 def undone_note(
     *, correction: RecordedDecision, shown_score: Score, saved_score: Score
 ) -> UndoneNote:
-    """What redo needs: the note, what the user had made it, and what it says now.
+    """What redo needs: what the user had done, and what the note says now.
 
     Args:
         correction: The record that is undone.
         shown_score: The score on the screen after the undo.
         saved_score: The score version the undo saved.
     """
+    scores = _UndoneScores(shown=shown_score, saved=saved_score)
     # `correct_note` puts the user's edit last, after the carried edits of the AI.
     edit = correction.accepted_edits[-1]
-    if not isinstance(edit, ReplaceEvent):
-        message = f"the correction {correction.issue_id} does not end with the user's edit"
-        raise ValueError(message)
-    # With the bar unlocked, a change of the AI may remove the note from the screen. A redo is
-    # then refused, because the note no longer says what it expects.
-    shown = _element_of(score=shown_score, element_id=edit.element_id)
-    restored = shown or _element_of(score=saved_score, element_id=edit.element_id)
-    if restored is None:
-        message = f"the undone score has no element {edit.element_id}"
-        raise ValueError(message)
-    return UndoneNote(
-        element_id=edit.element_id, undone=edit.replacement, restored=reading_of(restored)
-    )
+    match edit:
+        case ReplaceEvent():
+            return UndoneReplacement(
+                element_id=edit.element_id,
+                undone=edit.replacement,
+                restored=scores.reading_of(edit.element_id),
+            )
+        case RemoveEvent():
+            return UndoneRemoval(
+                element_id=edit.element_id, restored=scores.reading_of(edit.element_id)
+            )
+        case InsertEvent(previous_element_id=previous_id) if previous_id is not None:
+            return UndoneInsertion(
+                element_id=previous_id,
+                restored=scores.reading_of(previous_id),
+                content=edit.content,
+            )
+        case _:
+            message = f"{correction.issue_id} does not end with an edit of the user"
+            raise ValueError(message)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _UndoneScores:
+    shown: Score
+    saved: Score
+
+    def reading_of(self, element_id: ElementId) -> EventReading:
+        """What the note says on the screen.
+
+        With the bar unlocked, a change of the AI may remove the note from the screen; then
+        the saved score says it, and a redo is refused because the note is not there.
+        """
+        element = _element_of(score=self.shown, element_id=element_id)
+        element = element or _element_of(score=self.saved, element_id=element_id)
+        if element is None:
+            message = f"the undone score has no element {element_id}"
+            raise ValueError(message)
+        return reading_of(element)
 
 
 def _element_of(*, score: Score, element_id: ElementId) -> Note | Rest | None:

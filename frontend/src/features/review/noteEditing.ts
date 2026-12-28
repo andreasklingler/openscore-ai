@@ -1,6 +1,7 @@
 /** What a key does to a note or rest, and how a reading is written out. */
 import type { NotePlace, NoteReading } from '../../api/review.ts'
 import { type CurrentNote, isTied, type KeyEffect } from './currentNote.ts'
+import { effectOfRemoveOrInsertKey, isRemoveOrInsertKey } from './noteRemoveAndInsert.ts'
 import { effectOfRestOrTieKey, isRestOrTieKey } from './noteRestAndTie.ts'
 
 type PitchedReading = Extract<NoteReading, { kind: 'note' }>
@@ -40,7 +41,8 @@ function isLengthKey(key: string): boolean {
 
 /** Whether an open note takes the key, even where it changes nothing. */
 export function isNoteKey(key: string): boolean {
-  return isPitchKey(key) || isLengthKey(key) || isRestOrTieKey(key)
+  const isShapeKey = isRestOrTieKey(key) || isRemoveOrInsertKey(key)
+  return isPitchKey(key) || isLengthKey(key) || isShapeKey
 }
 
 /**
@@ -150,6 +152,9 @@ export function effectOfKey({
   allNotes: readonly CurrentNote[]
   key: string
 }): KeyEffect | null {
+  if (isRemoveOrInsertKey(key)) {
+    return effectOfRemoveOrInsertKey({ note, allNotes, key })
+  }
   if (isRestOrTieKey(key)) {
     return effectOfRestOrTieKey({ note, allNotes, key })
   }

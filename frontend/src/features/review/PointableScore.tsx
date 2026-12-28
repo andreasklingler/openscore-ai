@@ -92,6 +92,7 @@ export function PointableScore({
     jobId,
     scoreVersion,
     placesVersion: notePlacesQuery.isPlaceholderData ? 0 : scoreVersion,
+    onRemoved: close,
   })
 
   function placeOf(elementId: string): NotePlace | undefined {
@@ -130,7 +131,7 @@ export function PointableScore({
       {children}
       {corrections.isUndoing && (
         <p role="status" className={styles.alert}>
-          Undoing or redoing…
+          Updating the score…
         </p>
       )}
       {corrections.errorMessage !== null && (

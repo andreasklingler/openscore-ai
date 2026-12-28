@@ -172,6 +172,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs/{job_id}/note-insertions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Insert Note
+         * @description Add a note or rest after another one, as the next score version.
+         */
+        post: operations["insert_note_api_v1_jobs__job_id__note_insertions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs/{job_id}/note-places": {
         parameters: {
             query?: never;
@@ -186,6 +206,28 @@ export interface paths {
         get: operations["get_note_places_api_v1_jobs__job_id__note_places_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/{job_id}/note-removals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove Note
+         * @description Take a note or rest out, as the next score version.
+         *
+         *     Answers like a correction; 422 also for a chord note or the only note of a bar.
+         */
+        post: operations["remove_note_api_v1_jobs__job_id__note_removals_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -616,6 +658,23 @@ export interface components {
             score_version: number;
         };
         /**
+         * NoteInsertionRequest
+         * @description A note or rest to add after another one.
+         */
+        NoteInsertionRequest: {
+            /** Content */
+            content: components["schemas"]["NoteReadingModel-Input"] | components["schemas"]["RestReadingModel-Input"];
+            /** Element Id */
+            element_id: string;
+            /** Expected */
+            expected: components["schemas"]["NoteReadingModel-Input"] | components["schemas"]["RestReadingModel-Input"];
+            /**
+             * Score Version
+             * @description The score version the user was looking at.
+             */
+            score_version: number;
+        };
+        /**
          * NotePlaceResponse
          * @description Where one note or rest is on a page of the uploaded sheet, and what it says.
          */
@@ -681,6 +740,21 @@ export interface components {
             pitch: components["schemas"]["PitchModel"];
             /** Tied To Next */
             tied_to_next: boolean;
+        };
+        /**
+         * NoteRequest
+         * @description A note or rest, and what the user saw there.
+         */
+        NoteRequest: {
+            /** Element Id */
+            element_id: string;
+            /** Expected */
+            expected: components["schemas"]["NoteReadingModel-Input"] | components["schemas"]["RestReadingModel-Input"];
+            /**
+             * Score Version
+             * @description The score version the user was looking at.
+             */
+            score_version: number;
         };
         /**
          * NoteValue
@@ -1051,12 +1125,49 @@ export interface components {
             score_version: number;
         };
         /**
-         * UndoneNoteResponse
-         * @description The note whose correction was undone, to redo it from.
+         * UndoneInsertionResponse
+         * @description An added note that is gone again; `element_id` is the note it followed.
          */
-        UndoneNoteResponse: {
+        UndoneInsertionResponse: {
+            content: components["schemas"]["ReadingModel"];
             /** Element Id */
             element_id: string;
+            /**
+             * Kind
+             * @default inserted
+             * @constant
+             */
+            kind: "inserted";
+            restored: components["schemas"]["ReadingModel"];
+        };
+        /**
+         * UndoneRemovalResponse
+         * @description A removed note that is back.
+         */
+        UndoneRemovalResponse: {
+            /** Element Id */
+            element_id: string;
+            /**
+             * Kind
+             * @default removed
+             * @constant
+             */
+            kind: "removed";
+            restored: components["schemas"]["ReadingModel"];
+        };
+        /**
+         * UndoneReplacementResponse
+         * @description A changed note that is as before, to redo the change from.
+         */
+        UndoneReplacementResponse: {
+            /** Element Id */
+            element_id: string;
+            /**
+             * Kind
+             * @default replaced
+             * @constant
+             */
+            kind: "replaced";
             restored: components["schemas"]["ReadingModel"];
             undone: components["schemas"]["ReadingModel"];
         };
@@ -1346,8 +1457,41 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["UndoneNoteResponse"];
+                    "application/json": components["schemas"]["UndoneReplacementResponse"] | components["schemas"]["UndoneRemovalResponse"] | components["schemas"]["UndoneInsertionResponse"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    insert_note_api_v1_jobs__job_id__note_insertions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoteInsertionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -1381,6 +1525,39 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["NotePlacesResponse"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_note_api_v1_jobs__job_id__note_removals_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoteRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

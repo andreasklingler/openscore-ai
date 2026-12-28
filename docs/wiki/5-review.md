@@ -35,7 +35,7 @@ voice are saved with it, and the AI changes nothing there afterwards. Ctrl+Z tak
 reload, and Ctrl+Y makes it again. On the review screen a clicked note box takes keys
 ([noteEditing.ts](../../frontend/src/features/review/noteEditing.ts)): arrows for the pitch,
 `#` `b` `n`, `1` `2` `4` `8` `6` `3` for the length, `.` for dots, `R` for note or rest and
-`T` for a tie to the next note. The box shows the new reading
+`T` for a tie to the next note, Delete to remove and `I` to insert a note after it. The box shows the new reading
 at once and saves behind. Tied notes keep their pitch and chords their length for now.
 
 | Source of issues | Code |

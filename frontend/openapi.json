@@ -458,6 +458,68 @@
         "title": "NoteCorrectionRequest",
         "type": "object"
       },
+      "NoteInsertionRequest": {
+        "additionalProperties": false,
+        "description": "A note or rest to add after another one.",
+        "properties": {
+          "content": {
+            "discriminator": {
+              "mapping": {
+                "note": "#/components/schemas/NoteReadingModel-Input",
+                "rest": "#/components/schemas/RestReadingModel-Input"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/NoteReadingModel-Input"
+              },
+              {
+                "$ref": "#/components/schemas/RestReadingModel-Input"
+              }
+            ],
+            "title": "Content"
+          },
+          "element_id": {
+            "maxLength": 100,
+            "pattern": "^[A-Za-z][A-Za-z0-9-]*$",
+            "title": "Element Id",
+            "type": "string"
+          },
+          "expected": {
+            "discriminator": {
+              "mapping": {
+                "note": "#/components/schemas/NoteReadingModel-Input",
+                "rest": "#/components/schemas/RestReadingModel-Input"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/NoteReadingModel-Input"
+              },
+              {
+                "$ref": "#/components/schemas/RestReadingModel-Input"
+              }
+            ],
+            "title": "Expected"
+          },
+          "score_version": {
+            "description": "The score version the user was looking at.",
+            "minimum": 1.0,
+            "title": "Score Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "element_id",
+          "score_version",
+          "expected",
+          "content"
+        ],
+        "title": "NoteInsertionRequest",
+        "type": "object"
+      },
       "NotePlaceResponse": {
         "description": "Where one note or rest is on a page of the uploaded sheet, and what it says.",
         "properties": {
@@ -606,6 +668,49 @@
           "tied_to_next"
         ],
         "title": "NoteReadingModel",
+        "type": "object"
+      },
+      "NoteRequest": {
+        "additionalProperties": false,
+        "description": "A note or rest, and what the user saw there.",
+        "properties": {
+          "element_id": {
+            "maxLength": 100,
+            "pattern": "^[A-Za-z][A-Za-z0-9-]*$",
+            "title": "Element Id",
+            "type": "string"
+          },
+          "expected": {
+            "discriminator": {
+              "mapping": {
+                "note": "#/components/schemas/NoteReadingModel-Input",
+                "rest": "#/components/schemas/RestReadingModel-Input"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/NoteReadingModel-Input"
+              },
+              {
+                "$ref": "#/components/schemas/RestReadingModel-Input"
+              }
+            ],
+            "title": "Expected"
+          },
+          "score_version": {
+            "description": "The score version the user was looking at.",
+            "minimum": 1.0,
+            "title": "Score Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "element_id",
+          "score_version",
+          "expected"
+        ],
+        "title": "NoteRequest",
         "type": "object"
       },
       "NoteValue": {
@@ -1690,11 +1795,69 @@
         "title": "UndoCorrectionRequest",
         "type": "object"
       },
-      "UndoneNoteResponse": {
-        "description": "The note whose correction was undone, to redo it from.",
+      "UndoneInsertionResponse": {
+        "description": "An added note that is gone again; `element_id` is the note it followed.",
+        "properties": {
+          "content": {
+            "$ref": "#/components/schemas/ReadingModel"
+          },
+          "element_id": {
+            "title": "Element Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "inserted",
+            "default": "inserted",
+            "title": "Kind",
+            "type": "string"
+          },
+          "restored": {
+            "$ref": "#/components/schemas/ReadingModel"
+          }
+        },
+        "required": [
+          "element_id",
+          "restored",
+          "content"
+        ],
+        "title": "UndoneInsertionResponse",
+        "type": "object"
+      },
+      "UndoneRemovalResponse": {
+        "description": "A removed note that is back.",
         "properties": {
           "element_id": {
             "title": "Element Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "removed",
+            "default": "removed",
+            "title": "Kind",
+            "type": "string"
+          },
+          "restored": {
+            "$ref": "#/components/schemas/ReadingModel"
+          }
+        },
+        "required": [
+          "element_id",
+          "restored"
+        ],
+        "title": "UndoneRemovalResponse",
+        "type": "object"
+      },
+      "UndoneReplacementResponse": {
+        "description": "A changed note that is as before, to redo the change from.",
+        "properties": {
+          "element_id": {
+            "title": "Element Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "replaced",
+            "default": "replaced",
+            "title": "Kind",
             "type": "string"
           },
           "restored": {
@@ -1709,7 +1872,7 @@
           "undone",
           "restored"
         ],
-        "title": "UndoneNoteResponse",
+        "title": "UndoneReplacementResponse",
         "type": "object"
       },
       "ValidationError": {
@@ -2117,7 +2280,18 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/UndoneNoteResponse"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/UndoneReplacementResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UndoneRemovalResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UndoneInsertionResponse"
+                    }
+                  ],
+                  "title": "Response Undo Correction Api V1 Jobs  Job Id  Note Corrections Undo Post"
                 }
               }
             },
@@ -2135,6 +2309,53 @@
           }
         },
         "summary": "Undo Correction",
+        "tags": [
+          "review"
+        ]
+      }
+    },
+    "/api/v1/jobs/{job_id}/note-insertions": {
+      "post": {
+        "description": "Add a note or rest after another one, as the next score version.",
+        "operationId": "insert_note_api_v1_jobs__job_id__note_insertions_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NoteInsertionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Insert Note",
         "tags": [
           "review"
         ]
@@ -2189,6 +2410,53 @@
           }
         },
         "summary": "Get Note Places",
+        "tags": [
+          "review"
+        ]
+      }
+    },
+    "/api/v1/jobs/{job_id}/note-removals": {
+      "post": {
+        "description": "Take a note or rest out, as the next score version.\n\nAnswers like a correction; 422 also for a chord note or the only note of a bar.",
+        "operationId": "remove_note_api_v1_jobs__job_id__note_removals_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NoteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Note",
         "tags": [
           "review"
         ]

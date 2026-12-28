@@ -1,13 +1,14 @@
-/** Undo and redo of the user's corrections, one after another and after every save. */
+/** Undo, redo, removals and insertions, one after another and after every save. */
 import { ApiRequestError } from '../../api/apiRequestError.ts'
-import type { NoteCorrection, UndoneNote } from '../../api/review.ts'
+import type { UndoneNote } from '../../api/review.ts'
 import { NOT_SAVED_NOTICE, RETRY_DELAY_MILLISECONDS } from './noteSaveQueue.ts'
 
 const VERSION_CONFLICT_CODE = 'score_version_conflict'
 
 export type NoteUndoEvents = {
   undo: (input: { scoreVersion: number }) => Promise<UndoneNote>
-  redo: (correction: Omit<NoteCorrection, 'jobId'>) => Promise<void>
+  /** Make an undone change again. */
+  redo: (input: { note: UndoneNote; scoreVersion: number }) => Promise<void>
   /** Load the review again and return its score version. */
   reload: () => Promise<number>
   /** The note says something else now; forget what was shown for it. */
@@ -79,11 +80,10 @@ export class NoteUndo {
       if (note === undefined || isOutdated()) {
         return
       }
-      const { element_id: elementId, restored: expected, undone: replacement } = note
-      await this.events.redo({ elementId, scoreVersion, expected, replacement })
+      await this.events.redo({ note, scoreVersion })
       this.undone.pop()
       if (!isOutdated()) {
-        this.events.onChanged(elementId)
+        this.events.onChanged(note.element_id)
       }
     }
     // Refused for good, it would be refused at every further try.
@@ -91,6 +91,13 @@ export class NoteUndo {
       this.undone = []
     }
     this.run({ step, onRefused })
+  }
+
+  /** A removal or insertion: a change that is not joined with others, sent like an undo. */
+  change(send: (scoreVersion: number) => Promise<void>): void {
+    this.recordNewChange()
+    const step = ({ scoreVersion }: StepInput) => send(scoreVersion)
+    this.run({ step, onRefused: () => {} })
   }
 
   /** A new change leaves nothing to redo. */

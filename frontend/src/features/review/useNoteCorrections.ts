@@ -1,11 +1,13 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 
+import { insertNote, removeNote } from '../../api/noteShapes.ts'
 import { type NotePlace, type NoteReading, undoNoteCorrection } from '../../api/review.ts'
 import type { CurrentNote } from './currentNote.ts'
 import { effectOfKey, isNoteKey } from './noteEditing.ts'
 import { type LocalReadings, queueEvents, withoutReading } from './noteQueueEvents.ts'
 import { NoteSaveQueue, NOT_SAVED_NOTICE } from './noteSaveQueue.ts'
+import { redoNote } from './redoNote.ts'
 import { NoteUndo, type NoteUndoEvents } from './noteUndo.ts'
 
 export type NoteCorrections = {
@@ -17,6 +19,7 @@ export type NoteCorrections = {
   undo: () => void
   redo: () => void
   isSaving: boolean
+  /** An undo, redo, removal or insertion is on its way. */
   isUndoing: boolean
   errorMessage: string | null
 }
@@ -26,6 +29,8 @@ type CorrectionsInput = {
   scoreVersion: number
   /** The score version the places were loaded for. */
   placesVersion: number
+  /** The open note is about to go. */
+  onRemoved: () => void
 }
 
 /** The user's changes of notes are shown at once and saved behind. */
@@ -33,6 +38,7 @@ export function useNoteCorrections({
   jobId,
   scoreVersion,
   placesVersion,
+  onRemoved,
 }: CorrectionsInput): NoteCorrections {
   const queryClient = useQueryClient()
   const [localReadings, setLocalReadings] = useState<LocalReadings>(new Map())
@@ -53,7 +59,7 @@ export function useNoteCorrections({
   const [isUndoing, setIsUndoing] = useState(false)
   const undoEvents: NoteUndoEvents = {
     undo: (input) => undoNoteCorrection({ jobId, ...input }),
-    redo: events.send,
+    redo: (input) => redoNote({ jobId, ...input }),
     reload: events.reload,
     onChanged: (elementId) => {
       setLocalReadings((readings) => withoutReading({ readings, elementId }))
@@ -95,6 +101,15 @@ export function useNoteCorrections({
     const note = currentNote(place)
     const effect = effectOfKey({ note, allNotes: places.map(currentNote), key })
     setErrorMessage(effect?.kind === 'refused' ? effect.message : null)
+    const target = { jobId, elementId: place.element_id, expected: note.reading }
+    if (effect?.kind === 'removed') {
+      noteUndo.change((version) => removeNote({ ...target, scoreVersion: version }))
+      onRemoved()
+    }
+    if (effect?.kind === 'inserted') {
+      const { content } = effect
+      noteUndo.change((version) => insertNote({ ...target, scoreVersion: version, content }))
+    }
     if (effect?.kind === 'changed') {
       const local = { reading: effect.reading, savedAsVersion: null }
       setLocalReadings((readings) => new Map(readings).set(place.element_id, local))

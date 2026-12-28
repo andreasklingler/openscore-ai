@@ -10,7 +10,12 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from app.api.review import BoxResponse, box_response_from_bounding_box
 from app.domain.jobs.job import JobId
 from app.domain.jobs.score_versions import FIRST_SCORE_VERSION, ScoreVersion
-from app.domain.review.corrections.user_correction import NoteCorrection, SubmittedCorrection
+from app.domain.review.corrections.user_correction import (
+    NoteCorrection,
+    NoteInsertion,
+    NoteRemoval,
+    SubmittedCorrection,
+)
 from app.domain.score.basics.duration import (
     ALLOWED_DOTS,
     ALLOWED_TUPLET_NOTE_COUNTS,
@@ -22,7 +27,7 @@ from app.domain.score.basics.element_id import element_id_from_text
 from app.domain.score.basics.pitch import ALLOWED_ALTERATIONS, ALLOWED_OCTAVES, Pitch, Step
 from app.domain.score.basics.provenance import EventReading, NoteReading, RestReading
 from app.domain.score.views.note_places import NotePlace, places_of_notes
-from app.services.review.note_corrections import NoteCorrectionService, UndoRequest
+from app.services.review.note_corrections import NoteCorrectionService
 from app.services.review.review_service import ReviewService, ScoreVersionKey
 
 ELEMENT_ID_MAX_LENGTH = 100
@@ -166,7 +171,8 @@ def _duration_model(duration: Duration) -> DurationModel:
     return DurationModel(note_value=duration.note_value, dots=duration.dots, tuplet=tuplet)
 
 
-def _reading_model(reading: EventReading) -> ReadingModel:
+def reading_model(reading: EventReading) -> ReadingModel:
+    """The reading as the API writes it."""
     match reading:
         case NoteReading():
             pitch = PitchModel(
@@ -194,7 +200,7 @@ def _place_response(place: NotePlace) -> NotePlaceResponse:
         page_number=place.page_number,
         bar_box=box_response_from_bounding_box(place.bar_box),
         note_box=box_response_from_bounding_box(place.note_box),
-        reading=_reading_model(place.reading),
+        reading=reading_model(place.reading),
         key_alterations=dict(place.key_alterations),
         next_element_ids=list(place.next_element_ids),
         staff_bar_id=place.staff_bar_id,
@@ -230,50 +236,87 @@ def create_note_places_router(review_service: ReviewService) -> APIRouter:
     return router
 
 
-class UndoCorrectionRequest(StrictModel):
-    """Undo the user's last correction."""
+class NoteRequest(StrictModel):
+    """A note or rest, and what the user saw there."""
 
+    element_id: str = Field(max_length=ELEMENT_ID_MAX_LENGTH, pattern=r"^[A-Za-z][A-Za-z0-9-]*$")
     score_version: int = Field(
         ge=FIRST_SCORE_VERSION, description="The score version the user was looking at."
     )
+    expected: ReadingModel = Field(discriminator="kind")
+
+    @model_validator(mode="after")
+    def reading_can_be_written(self) -> Self:
+        """Refuse a pitch or duration the score cannot hold."""
+        _reading_of(self.expected)
+        return self
 
 
-class UndoneNoteResponse(BaseModel):
-    """The note whose correction was undone, to redo it from."""
+class NoteInsertionRequest(NoteRequest):
+    """A note or rest to add after another one."""
 
-    model_config = ConfigDict(frozen=True)
+    content: ReadingModel = Field(discriminator="kind")
 
-    element_id: str
-    undone: ReadingModel
-    restored: ReadingModel
+    @model_validator(mode="after")
+    def content_can_be_written(self) -> Self:
+        """Refuse a pitch or duration the score cannot hold."""
+        _reading_of(self.content)
+        return self
 
 
-def _add_undo_route(*, router: APIRouter, note_correction_service: NoteCorrectionService) -> None:
-    """Add the route that takes back the user's last correction."""
+def _add_removal_route(
+    *, router: APIRouter, note_correction_service: NoteCorrectionService
+) -> None:
+    def remove_note(job_id: UUID, removal_request: NoteRequest) -> None:
+        """Take a note or rest out, as the next score version.
 
-    def undo_correction(job_id: UUID, undo_request: UndoCorrectionRequest) -> UndoneNoteResponse:
-        """Take back the user's last correction, while the job is `ready_for_review`.
-
-        Answers 409 `score_version_conflict` for an old version and 422 if there is nothing
-        that can be undone.
+        Answers like a correction; 422 also for a chord note or the only note of a bar.
         """
-        undone = note_correction_service.undo_last(
-            UndoRequest(
-                job_id=JobId(job_id),
-                seen_score_version=ScoreVersion(undo_request.score_version),
-            )
+        removal = NoteRemoval(
+            element_id=element_id_from_text(removal_request.element_id),
+            expected=_reading_of(removal_request.expected),
         )
-        return UndoneNoteResponse(
-            element_id=undone.element_id,
-            undone=_reading_model(undone.undone),
-            restored=_reading_model(undone.restored),
+        note_correction_service.correct(
+            SubmittedCorrection(
+                job_id=JobId(job_id),
+                correction=removal,
+                seen_score_version=ScoreVersion(removal_request.score_version),
+            )
         )
 
     router.add_api_route(
-        path="/api/v1/jobs/{job_id}/note-corrections/undo",
-        endpoint=undo_correction,
+        path="/api/v1/jobs/{job_id}/note-removals",
+        endpoint=remove_note,
         methods=["POST"],
-        response_model=UndoneNoteResponse,
+        status_code=HTTPStatus.NO_CONTENT,
+        response_model=None,
+    )
+
+
+def _add_insertion_route(
+    *, router: APIRouter, note_correction_service: NoteCorrectionService
+) -> None:
+    def insert_note(job_id: UUID, insertion_request: NoteInsertionRequest) -> None:
+        """Add a note or rest after another one, as the next score version."""
+        insertion = NoteInsertion(
+            element_id=element_id_from_text(insertion_request.element_id),
+            expected=_reading_of(insertion_request.expected),
+            content=_reading_of(insertion_request.content),
+        )
+        note_correction_service.correct(
+            SubmittedCorrection(
+                job_id=JobId(job_id),
+                correction=insertion,
+                seen_score_version=ScoreVersion(insertion_request.score_version),
+            )
+        )
+
+    router.add_api_route(
+        path="/api/v1/jobs/{job_id}/note-insertions",
+        endpoint=insert_note,
+        methods=["POST"],
+        status_code=HTTPStatus.NO_CONTENT,
+        response_model=None,
     )
 
 
@@ -311,5 +354,6 @@ def create_note_corrections_router(note_correction_service: NoteCorrectionServic
         status_code=HTTPStatus.NO_CONTENT,
         response_model=None,
     )
-    _add_undo_route(router=router, note_correction_service=note_correction_service)
+    _add_removal_route(router=router, note_correction_service=note_correction_service)
+    _add_insertion_route(router=router, note_correction_service=note_correction_service)
     return router
