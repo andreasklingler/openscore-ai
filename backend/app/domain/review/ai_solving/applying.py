@@ -59,47 +59,78 @@ def apply_ai_resolutions(
     """
     if not resolutions:
         return AutomaticCorrections(score=score, issues=())
-    corrected_score = score
+    changes = _Changes(
+        score=score,
+        claimed_events=_events_claimed_by_user(resolutions=resolutions, user_changes=user_changes),
+    )
     bar_lengths = BarLengths(score=score)
-    issues: list[ReviewIssue] = []
-    handled_issue_ids: set[IssueId] = set()
-    applied_edits: set[ScoreEdit] = set()
-    claimed_events = _events_claimed_by_user(resolutions=resolutions, user_changes=user_changes)
     for resolution in resolutions:
         if resolution.is_left_to_user or not resolution.edits:
             continue
         issue_id = _correction_issue_id(resolution)
-        events = {event_id_of_element(edit.element_id) for edit in resolution.edits}
-        if issue_id in user_changes.undone_issue_ids:
-            handled_issue_ids.update(_answered_issue_ids(resolution))
+        is_undone_by_user = issue_id in user_changes.undone_issue_ids
+        if is_undone_by_user or changes.has_made(resolution):
+            changes.mark_answered(resolution)
             continue
-        if set(resolution.edits) <= applied_edits:
-            handled_issue_ids.update(_answered_issue_ids(resolution))
-            continue
-        if events & claimed_events:
-            continue
-        fix = SuggestedFix(description="The AI's change", edits=resolution.edits)
-        try:
-            changed_score = apply_suggested_fix(score=corrected_score, fix=fix)
-        except StaleEditError:
-            continue
-        if bar_lengths.worsens(before=corrected_score, after=changed_score, edits=fix.edits):
-            continue
-        corrected_score = changed_score
-        claimed_events |= events
-        applied_edits.update(resolution.edits)
-        handled_issue_ids.update(_answered_issue_ids(resolution))
-        issues.append(_correction_issue(resolution=resolution, issue_id=issue_id))
-    return AutomaticCorrections(
-        score=corrected_score,
-        issues=tuple(issues),
-        handled_issue_ids=frozenset(handled_issue_ids),
-        changed_event_ids=frozenset(claimed_events),
-    )
+        changed_score = _score_with_change(
+            resolution=resolution, changes=changes, bar_lengths=bar_lengths
+        )
+        if changed_score is not None:
+            changes.record(resolution=resolution, changed_score=changed_score)
+    return changes.corrections()
 
 
-def _answered_issue_ids(resolution: Resolution) -> tuple[IssueId, ...]:
-    return () if resolution.issue_id is None else (resolution.issue_id,)
+class _Changes:
+    """The AI's changes made so far, and what they have settled."""
+
+    def __init__(self, *, score: Score, claimed_events: set[ElementId]) -> None:
+        self.score = score
+        self.claimed_events = claimed_events
+        self._issues: list[ReviewIssue] = []
+        self._handled_issue_ids: set[IssueId] = set()
+        self._applied_edits: set[ScoreEdit] = set()
+
+    def has_made(self, resolution: Resolution) -> bool:
+        return set(resolution.edits) <= self._applied_edits
+
+    def mark_answered(self, resolution: Resolution) -> None:
+        if resolution.issue_id is not None:
+            self._handled_issue_ids.add(resolution.issue_id)
+
+    def record(self, *, resolution: Resolution, changed_score: Score) -> None:
+        self.score = changed_score
+        self.claimed_events |= _events_changed_by(resolution)
+        self._applied_edits.update(resolution.edits)
+        self.mark_answered(resolution)
+        self._issues.append(_correction_issue(resolution))
+
+    def corrections(self) -> AutomaticCorrections:
+        return AutomaticCorrections(
+            score=self.score,
+            issues=tuple(self._issues),
+            handled_issue_ids=frozenset(self._handled_issue_ids),
+            changed_event_ids=frozenset(self.claimed_events),
+        )
+
+
+def _score_with_change(
+    *, resolution: Resolution, changes: _Changes, bar_lengths: BarLengths
+) -> Score | None:
+    """The score with this change; None if the change must not or cannot be made."""
+    if _events_changed_by(resolution) & changes.claimed_events:
+        return None
+    fix = SuggestedFix(description="The AI's change", edits=resolution.edits)
+    try:
+        changed_score = apply_suggested_fix(score=changes.score, fix=fix)
+    except StaleEditError:
+        return None
+    if bar_lengths.worsens(before=changes.score, after=changed_score, edits=fix.edits):
+        return None
+    return changed_score
+
+
+def _events_changed_by(resolution: Resolution) -> set[ElementId]:
+    return {event_id_of_element(edit.element_id) for edit in resolution.edits}
 
 
 def resolved_issues(
@@ -135,10 +166,7 @@ def resolved_issues(
 
 
 def _touches_changed_event(resolution: Resolution, corrections: AutomaticCorrections) -> bool:
-    return any(
-        event_id_of_element(edit.element_id) in corrections.changed_event_ids
-        for edit in resolution.edits
-    )
+    return bool(_events_changed_by(resolution) & corrections.changed_event_ids)
 
 
 def _with_ai_suggestion(*, issue: ReviewIssue, resolution: Resolution) -> ReviewIssue:
@@ -166,14 +194,14 @@ def _correction_issue_id(resolution: Resolution) -> IssueId:
     )
 
 
-def _correction_issue(*, resolution: Resolution, issue_id: IssueId) -> ReviewIssue:
+def _correction_issue(resolution: Resolution) -> ReviewIssue:
     is_unsure = resolution.certainty is Certainty.UNSURE
     prefix = UNSURE_PREFIX if is_unsure else ""
     undo = KeepAsRead(element_id=resolution.element_id)
     is_from_sheet = resolution.sheet_source_number is not None
     compared_with = "the page and the part sheet" if is_from_sheet else "the page"
     return ReviewIssue(
-        issue_id=issue_id,
+        issue_id=_correction_issue_id(resolution),
         check_name=AI_SOLVED_CHECK_NAME,
         level=IssueLevel.ELEMENT,
         target_id=resolution.element_id,

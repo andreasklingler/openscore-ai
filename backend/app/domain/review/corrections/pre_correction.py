@@ -220,24 +220,34 @@ def replay_keeping_decided_bars(
     """
     split = _split_decisions(decisions)
     replay = replay_accepted_decisions(score=score, decisions=split.other_decisions)
+    decided_voices = [
+        target
+        for target in split.duration_targets
+        if _find_measure(score=previous_score, measure_id=target.measure_id) is not None
+    ]
     kept_score = replay.score
-    decided_voices: list[DurationIssueTarget] = []
-    for target in split.duration_targets:
-        previous_measure = _find_measure(score=previous_score, measure_id=target.measure_id)
-        if previous_measure is None:
-            continue
-        decided_voices.append(target)
-        for voice in previous_measure.voices:
-            if voice.voice_number == target.voice_number:
-                kept_score = _score_with_voice(
-                    score=kept_score, measure_id=target.measure_id, voice=voice
-                )
+    for target in decided_voices:
+        kept_score = _score_keeping_voice(
+            score=kept_score, previous_score=previous_score, target=target
+        )
     stale_decisions = tuple(
         decision
         for decision in replay.stale_decisions
         if not _edits_one_of(decision=decision, decided_voices=decided_voices)
     )
     return DecisionReplay(score=kept_score, stale_decisions=stale_decisions)
+
+
+def _score_keeping_voice(
+    *, score: Score, previous_score: Score, target: DurationIssueTarget
+) -> Score:
+    """The score with the decided voice as the previous version held it, if it still has it."""
+    previous_measure = _find_measure(score=previous_score, measure_id=target.measure_id)
+    previous_voices = () if previous_measure is None else previous_measure.voices
+    for voice in previous_voices:
+        if voice.voice_number == target.voice_number:
+            return _score_with_voice(score=score, measure_id=target.measure_id, voice=voice)
+    return score
 
 
 def _edits_one_of(*, decision: RecordedDecision, decided_voices: list[DurationIssueTarget]) -> bool:

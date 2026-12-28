@@ -1,7 +1,7 @@
 """Decide which judged doubts the app settles and which few stay cases for the user."""
 
 from app.domain.review.ai_solving.resolutions import Certainty, Resolution, Verdict
-from app.domain.score.basics.element_id import event_id_of_element
+from app.domain.score.basics.element_id import ElementId, event_id_of_element
 
 _MOST_DOUBTFUL_FIRST = (Certainty.UNSURE, Certainty.LIKELY)
 
@@ -22,35 +22,56 @@ def resolutions_from_verdicts(
     left_to_user = _verdicts_left_to_user(
         verdicts=verdicts, case_count=max(max_cases - other_case_count, 0)
     )
-    changed_events = {
-        event_id_of_element(edit.element_id)
+    clashing = _clashing_suggestions(verdicts=verdicts, left_to_user=left_to_user)
+    return tuple(
+        _resolution(verdict=verdict, is_left_to_user=verdict in left_to_user)
+        for verdict in verdicts
+        if _is_recorded(verdict) and verdict not in clashing
+    )
+
+
+def _clashing_suggestions(
+    *, verdicts: tuple[Verdict, ...], left_to_user: list[Verdict]
+) -> list[Verdict]:
+    """Suggestions left to the user that must not be offered.
+
+    One about a note the app changes by itself was built without that change and would take it
+    back. Likewise, only one open case per note may suggest a change: the first one.
+    """
+    claimed_events = {
+        event_id
         for verdict in verdicts
         if verdict not in left_to_user and _is_applied(verdict)
-        for edit in verdict.edits
+        for event_id in _changed_events(verdict)
     }
-    resolutions: list[Resolution] = []
-    for verdict in verdicts:
-        issue = verdict.doubt.issue
-        if issue is None and not _is_applied(verdict):
-            continue
-        is_left_to_user = verdict in left_to_user
-        if is_left_to_user:
-            events = {event_id_of_element(edit.element_id) for edit in verdict.edits}
-            if events & changed_events:
-                # Its suggestion was built without that change and would take it back.
-                continue
-            # Likewise, only one open case per note may suggest a change.
-            changed_events |= events
-        resolutions.append(
-            Resolution(
-                element_id=verdict.doubt.element_id,
-                issue_id=None if issue is None else issue.issue_id,
-                edits=verdict.edits,
-                certainty=verdict.certainty,
-                is_left_to_user=is_left_to_user,
-            )
-        )
-    return tuple(resolutions)
+    clashing: list[Verdict] = []
+    for verdict in (verdict for verdict in verdicts if verdict in left_to_user):
+        events = _changed_events(verdict)
+        if events & claimed_events:
+            clashing.append(verdict)
+        else:
+            claimed_events |= events
+    return clashing
+
+
+def _changed_events(verdict: Verdict) -> set[ElementId]:
+    return {event_id_of_element(edit.element_id) for edit in verdict.edits}
+
+
+def _is_recorded(verdict: Verdict) -> bool:
+    """A harmony finding that changes nothing leaves no trace."""
+    return verdict.doubt.issue is not None or _is_applied(verdict)
+
+
+def _resolution(*, verdict: Verdict, is_left_to_user: bool) -> Resolution:
+    issue = verdict.doubt.issue
+    return Resolution(
+        element_id=verdict.doubt.element_id,
+        issue_id=None if issue is None else issue.issue_id,
+        edits=verdict.edits,
+        certainty=verdict.certainty,
+        is_left_to_user=is_left_to_user,
+    )
 
 
 def resolutions_from_sheet_verdicts(

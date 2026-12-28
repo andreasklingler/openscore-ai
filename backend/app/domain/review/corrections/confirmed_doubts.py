@@ -6,10 +6,12 @@ most likely a false alarm. Pure domain code.
 """
 
 from collections import defaultdict
+from collections.abc import Iterator
 from dataclasses import dataclass
 from fractions import Fraction
+from itertools import chain
 
-from app.domain.review.model.edits import ReplaceEvent
+from app.domain.review.model.edits import ReplaceEvent, ScoreEdit
 from app.domain.review.model.issues import IssueLevel, ReviewIssue
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.basics.pitch import Pitch, semitones_above_c0
@@ -65,12 +67,16 @@ class _SoundingNotes:
         places = {
             other.place
             for other in self.by_measure[sounding.measure_index]
-            if other.part_id != sounding.part_id
-            and other.place != sounding.place
-            and other.start <= sounding.start < other.end
+            if _is_independent_voice_at_start(other=other, sounding=sounding)
             and other.pitch_class(other.note.pitch) == wanted
         }
         return len(places)
+
+
+def _is_independent_voice_at_start(*, other: _SoundingNote, sounding: _SoundingNote) -> bool:
+    """Whether the other note, of another part and read elsewhere, sounds as this one starts."""
+    is_read_on_its_own = other.part_id != sounding.part_id and other.place != sounding.place
+    return is_read_on_its_own and other.start <= sounding.start < other.end
 
 
 def without_confirmed_doubts(
@@ -95,33 +101,52 @@ def without_confirmed_doubts(
 
 
 def _is_confirmed(*, issue: ReviewIssue, sounding_notes: _SoundingNotes) -> bool:
-    if issue.check_name not in PITCH_DOUBT_CHECK_NAMES or issue.level is not IssueLevel.ELEMENT:
-        return False
-    sounding = None if issue.target_id is None else sounding_notes.by_id.get(issue.target_id)
+    """Whether the issue is a pitch doubt the other parts speak against."""
+    sounding = _doubted_note(issue=issue, sounding_notes=sounding_notes)
     if sounding is None:
         return False
     places = sounding_notes.confirming_places(sounding=sounding, pitch=sounding.note.pitch)
     if places < CONFIRMING_PLACES_NEEDED:
         return False
-    for fix in issue.offered_fixes():
-        for edit in fix.edits:
-            if not isinstance(edit, ReplaceEvent) or not isinstance(edit.replacement, NoteReading):
-                return False
-            if edit.replacement.duration != sounding.note.duration:
-                return False
-            replacement = edit.replacement.pitch
-            is_other_octave = replacement != sounding.note.pitch and sounding.pitch_class(
-                replacement
-            ) == sounding.pitch_class(sounding.note.pitch)
-            if is_other_octave:
-                # The other parts say nothing about the octave.
-                return False
-            other_places = sounding_notes.confirming_places(
-                sounding=sounding, pitch=edit.replacement.pitch
-            )
-            if other_places > places:
-                return False
-    return True
+    return all(
+        _is_outweighed(edit=edit, sounding=sounding, sounding_notes=sounding_notes)
+        for fix in issue.offered_fixes()
+        for edit in fix.edits
+    )
+
+
+def _doubted_note(*, issue: ReviewIssue, sounding_notes: _SoundingNotes) -> _SoundingNote | None:
+    """The note an issue says was hard to read, if that is all the issue says."""
+    is_pitch_doubt = (
+        issue.check_name in PITCH_DOUBT_CHECK_NAMES and issue.level is IssueLevel.ELEMENT
+    )
+    if not is_pitch_doubt or issue.target_id is None:
+        return None
+    return sounding_notes.by_id.get(issue.target_id)
+
+
+def _is_outweighed(
+    *, edit: ScoreEdit, sounding: _SoundingNote, sounding_notes: _SoundingNotes
+) -> bool:
+    """Whether the other parts speak for the note as read rather than for this change.
+
+    They can only speak about which pitch sounds: not about a note value, and not about the
+    octave.
+    """
+    if not isinstance(edit, ReplaceEvent) or not isinstance(edit.replacement, NoteReading):
+        return False
+    offered = edit.replacement
+    if offered.duration != sounding.note.duration:
+        return False
+    is_same_pitch_class = sounding.pitch_class(offered.pitch) == sounding.pitch_class(
+        sounding.note.pitch
+    )
+    is_other_octave = offered.pitch != sounding.note.pitch and is_same_pitch_class
+    if is_other_octave:
+        return False
+    places_as_read = sounding_notes.confirming_places(sounding=sounding, pitch=sounding.note.pitch)
+    places_offered = sounding_notes.confirming_places(sounding=sounding, pitch=offered.pitch)
+    return places_offered <= places_as_read
 
 
 def _sounding_notes(score: Score) -> _SoundingNotes:
@@ -133,13 +158,17 @@ def _sounding_notes(score: Score) -> _SoundingNotes:
         )
         if is_sound_unknown:
             continue
-        for voice_line in timed_events(part):
-            for voice_in_measure in voice_line.measures:
-                for timed_event in voice_in_measure.events:
-                    for sounding in _notes_of(part=part, timed_event=timed_event):
-                        by_id[sounding.note.element_id] = sounding
-                        by_measure[sounding.measure_index].append(sounding)
+        for sounding in _sounding_notes_of_part(part):
+            by_id[sounding.note.element_id] = sounding
+            by_measure[sounding.measure_index].append(sounding)
     return _SoundingNotes(by_id=by_id, by_measure=dict(by_measure))
+
+
+def _sounding_notes_of_part(part: Part) -> Iterator[_SoundingNote]:
+    for voice_line in timed_events(part):
+        events = chain.from_iterable(voice.events for voice in voice_line.measures)
+        for timed_event in events:
+            yield from _notes_of(part=part, timed_event=timed_event)
 
 
 def _notes_of(*, part: Part, timed_event: TimedEvent) -> list[_SoundingNote]:
