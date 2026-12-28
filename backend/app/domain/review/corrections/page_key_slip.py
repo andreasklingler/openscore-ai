@@ -91,12 +91,14 @@ def correct_page_key_slips(
         issue_id = issue_id_for_score(
             check_name=PAGE_KEY_SLIP_CHECK_NAME, finding_key=f"page{page_number}"
         )
-        if slip is None or issue_id in undone_issue_ids:
-            continue
-        before = corrected_score
-        corrected_score = _score_without_slip(score=before, slip=slip, confirmed_ids=confirmed_ids)
-        note_count = _count_changed_notes(before=before, after=corrected_score)
-        issues.append(_slip_issue(slip=slip, issue_id=issue_id, note_count=note_count))
+        is_undone = issue_id in undone_issue_ids
+        if slip is not None and not is_undone:
+            before = corrected_score
+            corrected_score = _score_without_slip(
+                score=before, slip=slip, confirmed_ids=confirmed_ids
+            )
+            note_count = _count_changed_notes(before=before, after=corrected_score)
+            issues.append(_slip_issue(slip=slip, issue_id=issue_id, note_count=note_count))
     return AutomaticCorrections(score=corrected_score, issues=tuple(issues))
 
 
@@ -115,12 +117,14 @@ def _score_without_slip(*, score: Score, slip: _Slip, confirmed_ids: frozenset[E
 
 def _confirmed_element_ids(decisions: tuple[RecordedDecision, ...]) -> frozenset[ElementId]:
     """The notes and rests the user put into the score by accepting a fix."""
-    edits = (edit for decision in decisions for edit in decision.accepted_edits)
-    return frozenset(
-        edit.event_id if isinstance(edit, InsertEvent) else edit.element_id
-        for edit in edits
-        if isinstance(edit, ReplaceEvent | InsertEvent)
-    )
+    confirmed_ids: set[ElementId] = set()
+    for decision in decisions:
+        for edit in decision.accepted_edits:
+            if isinstance(edit, ReplaceEvent):
+                confirmed_ids.add(edit.element_id)
+            elif isinstance(edit, InsertEvent):
+                confirmed_ids.add(edit.event_id)
+    return frozenset(confirmed_ids)
 
 
 def _later_page_numbers(score: Score) -> list[int]:
@@ -176,30 +180,32 @@ class _PageStart:
 
 
 def _slip_of_page(*, score: Score, page_number: int) -> _Slip | None:
-    """The slip at the start of a page, if the reading and its witnesses show one.
+    """A page was read in a wrong key if only some non-transposing parts changed key there.
 
-    A slip is shown when a transposing part kept its key (the witness), no transposing part
-    changed it (that would be a real change of key), and the other parts that changed all
-    changed from one same key to one same other key. A page after a gap is left alone: the
-    missing page may have changed the key.
+    A transposing part that kept its key is the witness. A transposing part that changed it
+    shows a real change of key. The parts that changed must all have changed from one same key
+    to one same other key. A page after a gap is left alone: the missing page may have changed
+    the key.
     """
     page_starts = _page_starts(score=score, page_number=page_number)
-    if any(start.follows_a_gap(page_number=page_number) for start in page_starts):
+    is_after_a_gap = any(start.follows_a_gap(page_number=page_number) for start in page_starts)
+    if is_after_a_gap:
+        return None
+    is_real_key_change = any(start.is_transposing and start.is_key_changed for start in page_starts)
+    if is_real_key_change:
         return None
     has_witness = any(start.is_transposing and start.is_key_kept for start in page_starts)
-    is_real_key_change = any(start.is_transposing and start.is_key_changed for start in page_starts)
     changed = [start for start in page_starts if start.is_key_changed]
     key_pairs = {start.key_pair for start in changed if start.key_pair is not None}
-    is_slip = has_witness and not is_real_key_change and len(key_pairs) == 1
-    if not is_slip:
-        return None
-    (key_pair,) = key_pairs
-    return _Slip(
-        page_number=page_number,
-        wrong_key=key_pair.read_key,
-        right_key=key_pair.key_in_force,
-        page_breaks={start.part.element_id: start.page_break for start in changed},
-    )
+    if has_witness and len(key_pairs) == 1:
+        (key_pair,) = key_pairs
+        return _Slip(
+            page_number=page_number,
+            wrong_key=key_pair.read_key,
+            right_key=key_pair.key_in_force,
+            page_breaks={start.part.element_id: start.page_break for start in changed},
+        )
+    return None
 
 
 def _page_starts(*, score: Score, page_number: int) -> list[_PageStart]:
@@ -265,7 +271,9 @@ def _corrected_part(*, part: Part, slip: _Slip, key_change: _KeyChange) -> Part:
     measures = list(part.measures)
     for index in range(first_index, key_change.end_index or len(measures)):
         measure = measures[index]
-        if index > first_index and measure.printed_key_signature not in (None, slip.wrong_key):
+        printed_key = measure.printed_key_signature
+        prints_another_key = printed_key is not None and printed_key != slip.wrong_key
+        if index > first_index and prints_another_key:
             break
         measures[index] = _corrected_measure(measure=measure, key_change=key_change)
     return replace(part, measures=tuple(measures))
@@ -316,9 +324,11 @@ def _corrected_note(*, note: Note, key_change: _KeyChange) -> Note:
 
 
 def _corrected_pitch(*, pitch: Pitch, key_change: _KeyChange) -> Pitch:
-    if pitch.alteration != key_change.wrong_alterations[pitch.step]:
-        return pitch
-    return replace(pitch, alteration=key_change.right_alterations[pitch.step])
+    """A pitch altered as the wrong key has it gets the alteration of the right key."""
+    is_from_wrong_key = pitch.alteration == key_change.wrong_alterations[pitch.step]
+    if is_from_wrong_key:
+        return replace(pitch, alteration=key_change.right_alterations[pitch.step])
+    return pitch
 
 
 def _count_changed_notes(*, before: Score, after: Score) -> int:

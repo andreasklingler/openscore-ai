@@ -35,27 +35,27 @@ class BarLengths:
             self._places.update(_bar_places_of_part(part=part, part_index=part_index))
 
     def worsens(self, *, before: Score, after: Score, edits: tuple[ScoreEdit, ...]) -> bool:
-        """Whether a voice of an edited bar gets further from filling it, or too long."""
-        places = {
-            self._places[event_id]
-            for event_id in (event_id_of_element(edit.element_id) for edit in edits)
-            if event_id in self._places
-        }
-        return any(_is_bar_worse(before=before, after=after, place=place) for place in places)
+        """A change worsens a score if any bar it edits fits its time signature less well."""
+        edited_bars: set[_BarPlace] = set()
+        for edit in edits:
+            place = self._places.get(event_id_of_element(edit.element_id))
+            if place is not None:
+                edited_bars.add(place)
+        return any(_is_bar_worse(before=before, after=after, place=place) for place in edited_bars)
 
 
 def _bar_places_of_part(*, part: Part, part_index: int) -> dict[ElementId, _BarPlace]:
     """The bar of every event of a part that has a time signature in force."""
     places: dict[ElementId, _BarPlace] = {}
     for measure, signatures in zip(part.measures, effective_signatures(part), strict=True):
-        if signatures.time_signature is None:
-            continue
-        place = _BarPlace(
-            part_index=part_index,
-            measure_index=measure.index,
-            time_signature=signatures.time_signature,
-        )
-        places.update(dict.fromkeys(_event_ids(measure), place))
+        time_signature = signatures.time_signature
+        if time_signature is not None:
+            place = _BarPlace(
+                part_index=part_index,
+                measure_index=measure.index,
+                time_signature=time_signature,
+            )
+            places.update(dict.fromkeys(_event_ids(measure), place))
     return places
 
 
@@ -67,16 +67,22 @@ def _event_ids(measure: Measure) -> list[ElementId]:
 
 
 def _is_bar_worse(*, before: Score, after: Score, place: _BarPlace) -> bool:
-    """Whether a voice is further from filling the bar, or newly or more too long."""
+    """A bar is worse if a voice ends further from full, or newly or more too long."""
     excess_pairs = zip(
         _voice_excesses(score=before, place=place),
         _voice_excesses(score=after, place=place),
         strict=True,
     )
     return any(
-        abs(new_excess) > abs(old_excess) or new_excess > max(old_excess, 0)
+        _is_voice_worse(old_excess=old_excess, new_excess=new_excess)
         for old_excess, new_excess in excess_pairs
     )
+
+
+def _is_voice_worse(*, old_excess: Fraction, new_excess: Fraction) -> bool:
+    is_further_from_full = abs(new_excess) > abs(old_excess)
+    is_more_too_long = new_excess > max(old_excess, 0)
+    return is_further_from_full or is_more_too_long
 
 
 def _voice_excesses(*, score: Score, place: _BarPlace) -> list[Fraction]:

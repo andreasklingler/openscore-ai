@@ -9,7 +9,7 @@ _MOST_DOUBTFUL_FIRST = (Certainty.UNSURE, Certainty.LIKELY)
 def resolutions_from_verdicts(
     *, verdicts: tuple[Verdict, ...], max_cases: int, other_case_count: int
 ) -> tuple[Resolution, ...]:
-    """Leave the least certain verdicts to the user, up to the limit, and settle the rest.
+    """The user decides the least certain verdicts, up to the limit; the app settles the rest.
 
     A doubt the harmony check alone raised is never a case: its change is applied unless the
     AI is unsure, and otherwise the score stays as read.
@@ -22,41 +22,49 @@ def resolutions_from_verdicts(
     left_to_user = _verdicts_left_to_user(
         verdicts=verdicts, case_count=max(max_cases - other_case_count, 0)
     )
-    clashing = _clashing_suggestions(verdicts=verdicts, left_to_user=left_to_user)
-    return tuple(
-        _resolution(verdict=verdict, is_left_to_user=verdict in left_to_user)
-        for verdict in verdicts
-        if _is_recorded(verdict) and verdict not in clashing
+    settled_by_app = [verdict for verdict in verdicts if verdict not in left_to_user]
+    offered = _suggestions_to_offer(
+        suggestions=[verdict for verdict in verdicts if verdict in left_to_user],
+        notes_changed_by_app=_notes_changed_by_app(settled_by_app),
     )
+    resolutions: list[Resolution] = []
+    for verdict in verdicts:
+        is_offered = verdict in offered
+        is_settled = verdict in settled_by_app and _is_recorded(verdict)
+        if is_offered or is_settled:
+            resolutions.append(_resolution(verdict=verdict, is_left_to_user=is_offered))
+    return tuple(resolutions)
 
 
-def _clashing_suggestions(
-    *, verdicts: tuple[Verdict, ...], left_to_user: list[Verdict]
+def _suggestions_to_offer(
+    *, suggestions: list[Verdict], notes_changed_by_app: set[ElementId]
 ) -> list[Verdict]:
-    """Suggestions left to the user that must not be offered.
+    """A note gets at most one suggestion, and only if the app leaves it unchanged.
 
-    One about a note the app changes by itself was built without that change and would take it
-    back. Likewise, only one open case per note may suggest a change: the first one.
+    A suggestion about a note the app changes was built without that change and would take it
+    back. Of two suggestions about one note, the first in the score's order is offered.
     """
-    claimed_events = {
-        event_id
-        for verdict in verdicts
-        if verdict not in left_to_user and _is_applied(verdict)
-        for event_id in _changed_events(verdict)
-    }
-    clashing: list[Verdict] = []
-    # In the order of the verdicts, not of doubtfulness: the first suggestion about a note wins.
-    suggestions = [verdict for verdict in verdicts if verdict in left_to_user]
-    for verdict in suggestions:
-        events = _changed_events(verdict)
-        if events & claimed_events:
-            clashing.append(verdict)
-        else:
-            claimed_events |= events
-    return clashing
+    taken_notes = set(notes_changed_by_app)
+    offered: list[Verdict] = []
+    for suggestion in suggestions:
+        notes = _notes_changed_by(suggestion)
+        is_every_note_free = taken_notes.isdisjoint(notes)
+        if is_every_note_free:
+            offered.append(suggestion)
+            taken_notes |= notes
+    return offered
 
 
-def _changed_events(verdict: Verdict) -> set[ElementId]:
+def _notes_changed_by_app(settled_by_app: list[Verdict]) -> set[ElementId]:
+    notes: set[ElementId] = set()
+    for verdict in settled_by_app:
+        if _is_applied(verdict):
+            notes |= _notes_changed_by(verdict)
+    return notes
+
+
+def _notes_changed_by(verdict: Verdict) -> set[ElementId]:
+    """The notes and chords a verdict would change."""
     return {event_id_of_element(edit.element_id) for edit in verdict.edits}
 
 
@@ -90,7 +98,7 @@ def resolutions_from_sheet_verdicts(
             issue_id=verdict.doubt.issue.issue_id,
             edits=verdict.edits,
             certainty=verdict.certainty,
-            is_left_to_user=verdict.certainty is not Certainty.SURE,
+            is_left_to_user=verdict.certainty in _MOST_DOUBTFUL_FIRST,
             sheet_source_number=sheet_source_number,
         )
         for verdict in verdicts
@@ -99,17 +107,21 @@ def resolutions_from_sheet_verdicts(
 
 
 def _is_applied(verdict: Verdict) -> bool:
-    """Whether a verdict not left to the user changes the score."""
+    """A verdict the app settles changes the score, unless it is only an unsure harmony guess."""
     is_harmony_guess = verdict.doubt.issue is None and verdict.certainty is Certainty.UNSURE
-    return bool(verdict.edits) and not is_harmony_guess
+    if is_harmony_guess:
+        return False
+    return bool(verdict.edits)
 
 
 def _verdicts_left_to_user(*, verdicts: tuple[Verdict, ...], case_count: int) -> list[Verdict]:
-    doubtful = [
-        verdict
-        for verdict in verdicts
-        if verdict.doubt.issue is not None and verdict.certainty is not Certainty.SURE
-    ]
+    """The least certain verdicts about review issues are the user's cases."""
+    doubtful: list[Verdict] = []
+    for verdict in verdicts:
+        has_issue = verdict.doubt.issue is not None
+        is_doubtful = verdict.certainty in _MOST_DOUBTFUL_FIRST
+        if has_issue and is_doubtful:
+            doubtful.append(verdict)
     # Among equally certain verdicts, a change matters more than keeping what was read.
     doubtful.sort(
         key=lambda verdict: (_MOST_DOUBTFUL_FIRST.index(verdict.certainty), not verdict.edits)

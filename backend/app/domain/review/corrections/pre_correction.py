@@ -7,6 +7,7 @@ keep what they held.
 """
 
 from dataclasses import dataclass, replace
+from itertools import chain
 from typing import assert_never
 
 from app.domain.review.handling.apply_fix import apply_suggested_fix
@@ -76,11 +77,8 @@ def _score_with_correction(*, score: Score, correction: VoiceCorrection) -> Scor
     voice_as_read = _voice_of(score=score, correction=correction)
     fixed_score = apply_suggested_fix(score=score, fix=correction.fix)
     fixed_voice = _voice_of(score=fixed_score, correction=correction)
-    read_elements = {
-        element.element_id: element
-        for event in voice_as_read.events
-        for element in notes_and_rests_of_event(event)
-    }
+    elements_as_read = chain.from_iterable(map(notes_and_rests_of_event, voice_as_read.events))
+    read_elements = {element.element_id: element for element in elements_as_read}
     measure = _find_measure(score=score, measure_id=correction.measure_id)
     if measure is None:
         message = f"the score has no measure {correction.measure_id}"
@@ -131,7 +129,8 @@ def _unconfirmed_note(*, note: Note, read: Note | Rest | None) -> Note:
     alternatives: list[AlternativeReading] = []
     for alternative in read.provenance.alternative_readings:
         reading = replace(alternative.reading, duration=note.duration)
-        if reading != current_reading:
+        is_another_choice = reading != current_reading
+        if is_another_choice:
             alternatives.append(replace(alternative, reading=reading))
     provenance = replace(read.provenance, alternative_readings=tuple(alternatives))
     return replace(note, provenance=provenance)
@@ -140,26 +139,35 @@ def _unconfirmed_note(*, note: Note, read: Note | Rest | None) -> Note:
 def unconfirmed_corrected_element_ids(
     *, score: Score, decisions: tuple[RecordedDecision, ...]
 ) -> frozenset[ElementId]:
-    """The notes and rests of corrected voices the user has not decided on.
+    """A note is unconfirmed if the app corrected its voice and the user has not decided on it.
 
-    Exports mark them, so a bar nobody confirmed can be told from one that was read this way.
+    Exports mark these, so a bar nobody confirmed can be told from one read this way.
 
     Args:
         score: A score version with its pre-corrections.
         decisions: The job's decisions.
     """
     decided_voices = frozenset(_split_decisions(decisions).duration_targets)
-    return frozenset(
-        element.element_id
-        for part in score.parts
-        for measure in part.measures
-        for voice in measure.voices
-        if voice.events_as_read is not None
-        and DurationIssueTarget(measure_id=measure.element_id, voice_number=voice.voice_number)
-        not in decided_voices
-        for event in voice.events
-        for element in notes_and_rests_of_event(event)
-    )
+    measures = chain.from_iterable(part.measures for part in score.parts)
+    element_ids: set[ElementId] = set()
+    for measure in measures:
+        for voice in _corrected_voices(measure):
+            target = DurationIssueTarget(
+                measure_id=measure.element_id, voice_number=voice.voice_number
+            )
+            if target not in decided_voices:
+                element_ids.update(_element_ids_of(voice))
+    return frozenset(element_ids)
+
+
+def _corrected_voices(measure: Measure) -> list[Voice]:
+    """The voices the app corrected keep what was read."""
+    return [voice for voice in measure.voices if voice.events_as_read is not None]
+
+
+def _element_ids_of(voice: Voice) -> list[ElementId]:
+    elements = chain.from_iterable(map(notes_and_rests_of_event, voice.events))
+    return [element.element_id for element in elements]
 
 
 def _edit_changes_voice(*, edit: ScoreEdit, decided_voice: DurationIssueTarget) -> bool:
@@ -264,8 +272,14 @@ def _score_keeping_voice(*, score: Score, bar: _DecidedBar) -> Score:
 def _edits_one_of(*, decision: RecordedDecision, decided_voices: list[DurationIssueTarget]) -> bool:
     """Whether the decision changes the notes and rests of one of the voices."""
     return any(
-        _edit_changes_voice(edit=edit, decided_voice=decided_voice)
+        _changes_one_of(edit=edit, decided_voices=decided_voices)
         for edit in decision.accepted_edits
+    )
+
+
+def _changes_one_of(*, edit: ScoreEdit, decided_voices: list[DurationIssueTarget]) -> bool:
+    return any(
+        _edit_changes_voice(edit=edit, decided_voice=decided_voice)
         for decided_voice in decided_voices
     )
 

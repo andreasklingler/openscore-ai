@@ -64,12 +64,12 @@ class _SoundingNotes:
     def confirming_places(self, *, sounding: _SoundingNote, pitch: Pitch) -> int:
         """In how many other places the pitch is read for the moment the note starts."""
         wanted = sounding.pitch_class(pitch)
-        places = {
-            other.place
-            for other in self.by_measure[sounding.measure_index]
-            if _sounds_independently_at_start(other=other, sounding=sounding)
-            and other.pitch_class(other.note.pitch) == wanted
-        }
+        places: set[_ReadPlace] = set()
+        for other in self.by_measure[sounding.measure_index]:
+            is_independent = _sounds_independently_at_start(other=other, sounding=sounding)
+            is_same_pitch = other.pitch_class(other.note.pitch) == wanted
+            if is_independent and is_same_pitch:
+                places.add(other.place)
         return len(places)
 
 
@@ -82,7 +82,7 @@ def _sounds_independently_at_start(*, other: _SoundingNote, sounding: _SoundingN
 def without_confirmed_doubts(
     *, issues: tuple[ReviewIssue, ...], score: Score
 ) -> tuple[ReviewIssue, ...]:
-    """Leave out the doubts about notes whose pitch other parts confirm.
+    """A doubt about a pitch is dropped when other parts confirm the pitch.
 
     A doubt stays if one of its fixes changes more than the pitch (the other parts say nothing
     about a note value), or offers a pitch that sounds in more places than the one read.
@@ -96,72 +96,81 @@ def without_confirmed_doubts(
     """
     sounding_notes = _sounding_notes(score)
     return tuple(
-        issue for issue in issues if not _is_confirmed(issue=issue, sounding_notes=sounding_notes)
+        issue for issue in issues if _remains_doubtful(issue=issue, sounding_notes=sounding_notes)
     )
 
 
-def _is_confirmed(*, issue: ReviewIssue, sounding_notes: _SoundingNotes) -> bool:
-    """Whether the issue is a pitch doubt the other parts speak against."""
+def _remains_doubtful(*, issue: ReviewIssue, sounding_notes: _SoundingNotes) -> bool:
+    """Only a pitch doubt can be settled: by enough other places that speak for the pitch."""
     sounding = _doubted_note(issue=issue, sounding_notes=sounding_notes)
     if sounding is None:
-        return False
+        return True
     places = sounding_notes.confirming_places(sounding=sounding, pitch=sounding.note.pitch)
-    if places < CONFIRMING_PLACES_NEEDED:
-        return False
-    return all(
-        _is_outweighed(edit=edit, sounding=sounding, sounding_notes=sounding_notes)
+    is_heard_enough = places >= CONFIRMING_PLACES_NEEDED
+    keeps_note_in_every_fix = all(
+        _keeps_note_as_read(edit=edit, sounding=sounding, sounding_notes=sounding_notes)
         for fix in issue.offered_fixes()
         for edit in fix.edits
     )
+    is_confirmed = is_heard_enough and keeps_note_in_every_fix
+    return not is_confirmed
 
 
 def _doubted_note(*, issue: ReviewIssue, sounding_notes: _SoundingNotes) -> _SoundingNote | None:
     """The note an issue says was hard to read, if that is all the issue says."""
-    is_pitch_doubt = (
-        issue.check_name in PITCH_DOUBT_CHECK_NAMES and issue.level is IssueLevel.ELEMENT
-    )
-    if not is_pitch_doubt or issue.target_id is None:
-        return None
-    return sounding_notes.by_id.get(issue.target_id)
+    is_pitch_doubt = issue.check_name in PITCH_DOUBT_CHECK_NAMES
+    is_about_one_note = issue.level is IssueLevel.ELEMENT
+    if is_pitch_doubt and is_about_one_note and issue.target_id is not None:
+        return sounding_notes.by_id.get(issue.target_id)
+    return None
 
 
-def _is_outweighed(
+def _keeps_note_as_read(
     *, edit: ScoreEdit, sounding: _SoundingNote, sounding_notes: _SoundingNotes
 ) -> bool:
-    """Whether the other parts speak for the note as read rather than for this change.
+    """The other parts can only answer a change that offers another pitch for the same note."""
+    if isinstance(edit, ReplaceEvent) and isinstance(edit.replacement, NoteReading):
+        return _is_no_better(
+            offered=edit.replacement, sounding=sounding, sounding_notes=sounding_notes
+        )
+    return False
 
-    They can only speak about which pitch sounds: not about a note value, and not about the
-    octave. A tie keeps the note as read.
+
+def _is_no_better(
+    *, offered: NoteReading, sounding: _SoundingNote, sounding_notes: _SoundingNotes
+) -> bool:
+    """The note as read wins unless the offered pitch is heard in more places. A tie keeps it.
+
+    The other parts say nothing about a note value or about the octave.
     """
-    if not isinstance(edit, ReplaceEvent) or not isinstance(edit.replacement, NoteReading):
-        return False
-    offered = edit.replacement
-    if offered.duration != sounding.note.duration:
-        return False
-    is_same_pitch_class = sounding.pitch_class(offered.pitch) == sounding.pitch_class(
-        sounding.note.pitch
-    )
-    is_other_octave = offered.pitch != sounding.note.pitch and is_same_pitch_class
+    read_pitch = sounding.note.pitch
+    has_same_value = offered.duration == sounding.note.duration
+    is_other_octave = offered.pitch != read_pitch and sounding.pitch_class(
+        offered.pitch
+    ) == sounding.pitch_class(read_pitch)
     if is_other_octave:
         return False
-    places_as_read = sounding_notes.confirming_places(sounding=sounding, pitch=sounding.note.pitch)
+    places_as_read = sounding_notes.confirming_places(sounding=sounding, pitch=read_pitch)
     places_offered = sounding_notes.confirming_places(sounding=sounding, pitch=offered.pitch)
-    return places_offered <= places_as_read
+    return has_same_value and places_offered <= places_as_read
 
 
 def _sounding_notes(score: Score) -> _SoundingNotes:
     by_id: dict[ElementId, _SoundingNote] = {}
     by_measure: defaultdict[int, list[_SoundingNote]] = defaultdict(list)
-    for part in score.parts:
-        is_sound_unknown = (
-            part.transposition is None and part.instrument in INSTRUMENTS_THAT_TRANSPOSE_BY_KEY
-        )
-        if is_sound_unknown:
-            continue
+    known_parts = [part for part in score.parts if _has_known_sound(part)]
+    for part in known_parts:
         for sounding in _sounding_notes_of_part(part):
             by_id[sounding.note.element_id] = sounding
             by_measure[sounding.measure_index].append(sounding)
     return _SoundingNotes(by_id=by_id, by_measure=dict(by_measure))
+
+
+def _has_known_sound(part: Part) -> bool:
+    """An instrument that transposes by key sounds unknown until the sheet names the key."""
+    needs_key = part.instrument in INSTRUMENTS_THAT_TRANSPOSE_BY_KEY
+    is_sound_unknown = needs_key and part.transposition is None
+    return not is_sound_unknown
 
 
 def _sounding_notes_of_part(part: Part) -> Iterator[_SoundingNote]:

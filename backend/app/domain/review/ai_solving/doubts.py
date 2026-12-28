@@ -5,7 +5,7 @@ from dataclasses import dataclass
 
 from app.domain.review.ai_solving.resolutions import Doubt, DoubtfulBar
 from app.domain.review.harmony.findings import HarmonyFinding, HarmonyFindingKind
-from app.domain.review.model.edits import RemoveTie, ReplaceEvent
+from app.domain.review.model.edits import RemoveTie, ReplaceEvent, ScoreEdit
 from app.domain.review.model.issues import IssueLevel, ReviewIssue, SuggestedFix
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.basics.pitch import ALLOWED_OCTAVES, Pitch, Step
@@ -102,28 +102,30 @@ def _issue_doubts(
 def _issue_doubt(
     *, issue: ReviewIssue, places: dict[ElementId, _ElementPlace]
 ) -> _LocatedDoubt | None:
-    """The question about one issue; None if the AI cannot settle it."""
+    """The AI is asked about an issue only if it may choose every fix the issue offers.
+
+    Where it could not choose a fix, "as read" must not close the case either.
+    """
     if not can_be_judged(issue) or issue.target_id is None:
         return None
     place = places.get(issue.target_id)
     if place is None:
         return None
     fixes = issue.offered_fixes()
-    # Where the AI could not choose a fix, "as read" must not close the case either.
     can_choose_every_fix = all(
         _stays_within_bar(fix=fix, measure_index=place.measure_index, places=places)
         for fix in fixes
     )
-    if not can_choose_every_fix:
-        return None
-    return _LocatedDoubt(
-        measure_index=place.measure_index,
-        element_id=issue.target_id,
-        description=issue.message,
-        issue=issue,
-        fixes=fixes,
-        neighbour_pitches=place.neighbour_pitches,
-    )
+    if can_choose_every_fix:
+        return _LocatedDoubt(
+            measure_index=place.measure_index,
+            element_id=issue.target_id,
+            description=issue.message,
+            issue=issue,
+            fixes=fixes,
+            neighbour_pitches=place.neighbour_pitches,
+        )
+    return None
 
 
 def _harmony_doubts(
@@ -132,36 +134,52 @@ def _harmony_doubts(
     findings: tuple[HarmonyFinding, ...],
     places: dict[ElementId, _ElementPlace],
 ) -> list[_LocatedDoubt]:
+    """A harmony finding is its own question, unless an issue already asks about that note."""
     described_by_element: defaultdict[ElementId, list[str]] = defaultdict(list)
     for finding in findings:
         described_by_element[finding.element_id].append(_FINDING_DESCRIPTIONS[finding.kind])
     element_ids_with_issue = {issue.target_id for issue in issues if can_be_judged(issue)}
-    return [
-        _LocatedDoubt(
-            measure_index=places[element_id].measure_index,
-            element_id=element_id,
-            description=f"The note {' and '.join(descriptions)}.",
-            issue=None,
-            fixes=(),
-            neighbour_pitches=places[element_id].neighbour_pitches,
-        )
-        for element_id, descriptions in described_by_element.items()
-        if element_id not in element_ids_with_issue and element_id in places
-    ]
+    doubts: list[_LocatedDoubt] = []
+    for element_id, descriptions in described_by_element.items():
+        has_issue = element_id in element_ids_with_issue
+        place = places.get(element_id)
+        if place is not None and not has_issue:
+            doubts.append(
+                _LocatedDoubt(
+                    measure_index=place.measure_index,
+                    element_id=element_id,
+                    description=f"The note {' and '.join(descriptions)}.",
+                    issue=None,
+                    fixes=(),
+                    neighbour_pitches=place.neighbour_pitches,
+                )
+            )
+    return doubts
 
 
 def _stays_within_bar(
     *, fix: SuggestedFix, measure_index: int, places: dict[ElementId, _ElementPlace]
 ) -> bool:
-    """Whether the fix only changes or unties notes of the bar, so the AI may choose it."""
-    # Only edits that keep the same notes: an accept applies to the stored score, which must
-    # have every element a later fix names.
+    """The AI may choose a fix that only changes or unties notes of the bar in doubt.
+
+    Such edits keep the same notes: an accept applies to the stored score, which must have
+    every element a later fix names.
+    """
     return all(
-        isinstance(edit, ReplaceEvent | RemoveTie)
-        and edit.element_id in places
-        and places[edit.element_id].measure_index == measure_index
+        _keeps_the_notes(edit) and _is_in_bar(edit=edit, measure_index=measure_index, places=places)
         for edit in fix.edits
     )
+
+
+def _keeps_the_notes(edit: ScoreEdit) -> bool:
+    return isinstance(edit, ReplaceEvent | RemoveTie)
+
+
+def _is_in_bar(
+    *, edit: ScoreEdit, measure_index: int, places: dict[ElementId, _ElementPlace]
+) -> bool:
+    place = places.get(edit.element_id)
+    return place is not None and place.measure_index == measure_index
 
 
 def _element_places(score: Score) -> dict[ElementId, _ElementPlace]:

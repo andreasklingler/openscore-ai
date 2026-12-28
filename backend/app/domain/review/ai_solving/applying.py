@@ -33,25 +33,23 @@ class UserChanges:
 def _events_claimed_by_user(
     *, resolutions: tuple[Resolution, ...], user_changes: UserChanges
 ) -> set[ElementId]:
-    """Return the notes the user edited or took a change of back.
+    """A note belongs to the user once they edited it or took a change of it back.
 
-    They are claimed before anything is applied: a later judgement, which comes first, must
-    not change a note the user took back.
+    These notes are claimed before anything is applied: a later judgement, which comes first,
+    must not change a note the user took back.
     """
     claimed_events = {event_id_of_element(element) for element in user_changes.edited_element_ids}
-    claimed_events |= {
-        event_id_of_element(edit.element_id)
-        for resolution in resolutions
-        if _correction_issue_id(resolution) in user_changes.undone_issue_ids
-        for edit in resolution.edits
-    }
+    for resolution in resolutions:
+        is_taken_back = _correction_issue_id(resolution) in user_changes.undone_issue_ids
+        if is_taken_back:
+            claimed_events.update(_events_changed_by(resolution))
     return claimed_events
 
 
 def apply_ai_resolutions(
     *, score: Score, resolutions: tuple[Resolution, ...], user_changes: UserChanges
 ) -> AutomaticCorrections:
-    """Make the AI's changes that are not left to the user, each with an entry that undoes it.
+    """The app makes every AI change that is not the user's to decide, and each can be undone.
 
     One note or chord is changed at most once. An undone change still counts, so undoing it
     never lets another change of the same note take its place. A change that would make a bar
@@ -64,20 +62,32 @@ def apply_ai_resolutions(
         claimed_events=_events_claimed_by_user(resolutions=resolutions, user_changes=user_changes),
     )
     bar_lengths = BarLengths(score=score)
-    for resolution in resolutions:
-        if resolution.is_left_to_user or not resolution.edits:
-            continue
-        issue_id = _correction_issue_id(resolution)
-        is_undone_by_user = issue_id in user_changes.undone_issue_ids
+    for resolution in _changes_for_the_app(resolutions):
+        is_undone_by_user = _correction_issue_id(resolution) in user_changes.undone_issue_ids
         if is_undone_by_user or changes.has_made(resolution):
             changes.mark_answered(resolution)
-            continue
-        changed_score = _score_with_change(
-            resolution=resolution, changes=changes, bar_lengths=bar_lengths
-        )
-        if changed_score is not None:
-            changes.record(resolution=resolution, changed_score=changed_score)
+        else:
+            _try_change(resolution=resolution, changes=changes, bar_lengths=bar_lengths)
     return changes.corrections()
+
+
+def _changes_for_the_app(resolutions: tuple[Resolution, ...]) -> list[Resolution]:
+    """The resolutions that change something without asking the user."""
+    changes: list[Resolution] = []
+    for resolution in resolutions:
+        has_edits = bool(resolution.edits)
+        if has_edits and not resolution.is_left_to_user:
+            changes.append(resolution)
+    return changes
+
+
+def _try_change(*, resolution: Resolution, changes: "_Changes", bar_lengths: BarLengths) -> None:
+    """Record the change if it can be made."""
+    changed_score = _score_with_change(
+        resolution=resolution, changes=changes, bar_lengths=bar_lengths
+    )
+    if changed_score is not None:
+        changes.record(resolution=resolution, changed_score=changed_score)
 
 
 class _Changes:
@@ -117,14 +127,18 @@ def _score_with_change(
     *, resolution: Resolution, changes: _Changes, bar_lengths: BarLengths
 ) -> Score | None:
     """The score with this change; None if the change must not or cannot be made."""
-    if _events_changed_by(resolution) & changes.claimed_events:
+    is_note_already_claimed = bool(_events_changed_by(resolution) & changes.claimed_events)
+    if is_note_already_claimed:
         return None
     fix = SuggestedFix(description="The AI's change", edits=resolution.edits)
     try:
         changed_score = apply_suggested_fix(score=changes.score, fix=fix)
     except StaleEditError:
         return None
-    if bar_lengths.worsens(before=changes.score, after=changed_score, edits=fix.edits):
+    makes_a_bar_worse = bar_lengths.worsens(
+        before=changes.score, after=changed_score, edits=fix.edits
+    )
+    if makes_a_bar_worse:
         return None
     return changed_score
 
@@ -139,10 +153,10 @@ def resolved_issues(
     resolutions: tuple[Resolution, ...],
     corrections: AutomaticCorrections,
 ) -> tuple[ReviewIssue, ...]:
-    """Settle the issues the AI answered, and put its change first on those left to the user.
+    """An issue the app has changed something for is gone; the others show what the AI said.
 
-    An issue whose change was applied is dropped: its correction entry stands for it. One
-    whose change could not be applied stays a case.
+    The correction entry stands for a gone issue. An issue whose change could not be applied
+    stays a case.
     """
     resolutions_by_issue = {
         resolution.issue_id: resolution
@@ -151,30 +165,43 @@ def resolved_issues(
     }
     resolved: list[ReviewIssue] = []
     for issue in issues:
+        is_handled = issue.issue_id in corrections.handled_issue_ids
         resolution = resolutions_by_issue.get(issue.issue_id)
-        if issue.issue_id in corrections.handled_issue_ids:
+        if is_handled:
             continue
         if resolution is None:
             resolved.append(issue)
-        elif resolution.is_left_to_user and not _touches_changed_event(resolution, corrections):
-            resolved.append(_with_ai_suggestion(issue=issue, resolution=resolution))
-        elif not resolution.edits:
-            resolved.append(_kept_as_read(issue=issue, resolution=resolution))
         else:
-            resolved.append(issue)
+            resolved.append(
+                _issue_after_ai(issue=issue, resolution=resolution, corrections=corrections)
+            )
     return tuple(resolved)
 
 
-def _touches_changed_event(resolution: Resolution, corrections: AutomaticCorrections) -> bool:
-    return bool(_events_changed_by(resolution) & corrections.changed_event_ids)
+def _issue_after_ai(
+    *, issue: ReviewIssue, resolution: Resolution, corrections: AutomaticCorrections
+) -> ReviewIssue:
+    """How an issue reads once the AI has answered it.
+
+    The AI's change is suggested to the user unless the app changed that note already. An
+    answer without a change keeps the note as read.
+    """
+    is_note_changed = bool(_events_changed_by(resolution) & corrections.changed_event_ids)
+    is_suggested = resolution.is_left_to_user and not is_note_changed
+    if is_suggested:
+        return _with_ai_suggestion(issue=issue, resolution=resolution)
+    if resolution.edits:
+        return issue
+    return _kept_as_read(issue=issue, resolution=resolution)
 
 
 def _with_ai_suggestion(*, issue: ReviewIssue, resolution: Resolution) -> ReviewIssue:
-    if not resolution.edits:
-        return issue
-    suggestion = SuggestedFix(description="The AI's suggestion", edits=resolution.edits)
-    other_fixes = tuple(fix for fix in issue.offered_fixes() if fix.edits != resolution.edits)
-    return replace(issue, suggested_action=suggestion, other_fixes=other_fixes)
+    """The AI's change comes first among the fixes, if it offers one."""
+    if resolution.edits:
+        suggestion = SuggestedFix(description="The AI's suggestion", edits=resolution.edits)
+        other_fixes = tuple(fix for fix in issue.offered_fixes() if fix.edits != resolution.edits)
+        return replace(issue, suggested_action=suggestion, other_fixes=other_fixes)
+    return issue
 
 
 def _kept_as_read(*, issue: ReviewIssue, resolution: Resolution) -> ReviewIssue:
