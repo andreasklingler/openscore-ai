@@ -712,6 +712,8 @@ export interface components {
             failed_page_numbers: number[];
             /** Is Checking Part Sheets */
             is_checking_part_sheets: boolean;
+            /** Is Rechecking */
+            is_rechecking: boolean;
             job_state: components["schemas"]["JobState"];
             /** Open Issues */
             open_issues: components["schemas"]["ReviewIssueResponse"][];

@@ -216,6 +216,12 @@ describe('ReviewPage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('The score could not be drawn.')
   })
 
+  it('says so while the score is still being checked', async () => {
+    renderReviewPage({ reviewState: sampleReviewState({ is_rechecking: true }) })
+
+    expect(await screen.findByRole('status')).toHaveTextContent('The score is still being checked.')
+  })
+
   it('says which page is read again and shows the new version once the retry is done', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const retryingJob = sampleJob({

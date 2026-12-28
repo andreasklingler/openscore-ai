@@ -135,6 +135,11 @@ export function ReviewWorkspace({ job, reviewState }: ReviewWorkspaceProps) {
           The AI is checking a part sheet against the score. Some issues may still disappear.
         </Notice>
       )}
+      {reviewState.is_rechecking && (
+        <Notice tone="info" role="status">
+          The score is still being checked. Suggestions and some issues come back when it is done.
+        </Notice>
+      )}
       {reviewActions.actionError !== null && (
         <Notice tone="error" role="alert">
           {reviewActions.actionError}

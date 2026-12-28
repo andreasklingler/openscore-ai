@@ -24,7 +24,7 @@ export type ReviewStateQueryInput = {
   isEnabled: boolean
 }
 
-/** The open issues and current score version, fetched again while the worker changes them. */
+/** The open issues and current score version, fetched again while the backend changes them. */
 export function useReviewState({ jobId, isEnabled }: ReviewStateQueryInput) {
   return useQuery({
     queryKey: reviewStateQueryKey(jobId),
@@ -33,7 +33,9 @@ export function useReviewState({ jobId, isEnabled }: ReviewStateQueryInput) {
     refetchInterval: (query) => {
       const reviewState = query.state.data
       const isChanging =
-        reviewState?.job_state === 'retrying_page' || reviewState?.is_checking_part_sheets
+        reviewState?.job_state === 'retrying_page' ||
+        reviewState?.is_checking_part_sheets ||
+        reviewState?.is_rechecking
       return isChanging ? REVIEW_POLL_INTERVAL_MILLISECONDS : false
     },
   })

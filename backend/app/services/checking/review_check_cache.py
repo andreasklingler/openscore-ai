@@ -47,8 +47,12 @@ class CheckResult:
     corrections: AutomaticCorrections
     issues: tuple[ReviewIssue, ...]
     """Every issue in review order, the decided ones included."""
+    music_issues: tuple[ReviewIssue, ...] = ()
+    """Those of `issues` the checks of the music found; finding them is what takes long."""
     skipped_a_page: bool = False
     """Whether a page could not be checked; such a result is not worth keeping."""
+    is_from_earlier_check: bool = False
+    """Whether the issues are an earlier check's, shown while the new one still runs."""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -76,6 +80,11 @@ class ReviewCheckCache:
             return None
         self._entries.move_to_end(job_id)
         return entry.result
+
+    def latest_result_for(self, job_id: JobId) -> CheckResult | None:
+        """The job's kept result, whatever it was made from."""
+        entry = self._entries.get(job_id)
+        return None if entry is None else entry.result
 
     def keep_result(self, *, job_id: JobId, inputs: CheckInputs, result: CheckResult) -> None:
         """Keep this result in place of the job's earlier one."""

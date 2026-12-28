@@ -141,6 +141,8 @@ class ReviewStateResponse(BaseModel):
     """The AI still checks a part sheet against the score, so the issues will change."""
     ai_revision: str
     """Changes with the AI's answers, which can change the drawing of one score version."""
+    is_rechecking: bool
+    """The score is still being checked, so the issues will change."""
 
 
 class ReviewDecisionRequest(BaseModel):
@@ -255,6 +257,7 @@ def review_state_response_from_review_state(review_state: ReviewState) -> Review
         corrected_element_ids=sorted(review_state.corrected_element_ids),
         is_checking_part_sheets=review_state.is_checking_part_sheets,
         ai_revision=review_state.ai_revision,
+        is_rechecking=review_state.is_rechecking,
     )
 
 
