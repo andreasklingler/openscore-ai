@@ -169,27 +169,49 @@ def _marks_of_parts(parts: tuple[Part, ...]) -> dict[str, int]:
     marks: dict[str, int] = {}
     for part in parts:
         for index, measure in enumerate(part.measures):
-            if measure.printed_number is not None:
-                marks.setdefault(f"measure {measure.printed_number}", index)
-            for direction in measure.directions:
-                if isinstance(direction, RehearsalMark):
-                    marks.setdefault(f"mark {direction.text.strip().casefold()}", index)
+            for text in _mark_texts(measure):
+                marks.setdefault(text, index)
     return marks
 
 
-def _anchors(marks: _Marks) -> tuple[tuple[int, int], ...]:
+def _mark_texts(measure: Measure) -> list[str]:
+    """The measure's printed number and rehearsal marks, as they are compared."""
+    texts: list[str] = []
+    # The number comes first: of two marks on one bar, the first one listed anchors it.
+    if measure.printed_number is not None:
+        texts.append(f"measure {measure.printed_number}")
+    texts.extend(
+        f"mark {direction.text.strip().casefold()}"
+        for direction in measure.directions
+        if isinstance(direction, RehearsalMark)
+    )
+    return texts
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _Anchor:
+    """The bar of the score and the bar of the sheet that start at the same mark."""
+
+    score_index: int
+    sheet_index: int
+
+
+def _anchors(marks: _Marks) -> tuple[_Anchor, ...]:
     """Measure index pairs that start at the same mark or number, in order in both."""
-    anchors: list[tuple[int, int]] = []
+    anchors: list[_Anchor] = []
     for text, score_index in sorted(marks.score.items(), key=lambda mark: mark[1]):
         sheet_index = marks.sheet.get(text)
-        is_after_the_last = not anchors or (
-            sheet_index is not None
-            and score_index > anchors[-1][0]
-            and sheet_index > anchors[-1][1]
-        )
-        if sheet_index is not None and is_after_the_last:
-            anchors.append((score_index, sheet_index))
+        if sheet_index is None:
+            continue
+        anchor = _Anchor(score_index=score_index, sheet_index=sheet_index)
+        if not anchors or _is_later_in_both(anchor=anchor, earlier=anchors[-1]):
+            anchors.append(anchor)
     return tuple(anchors)
+
+
+def _is_later_in_both(*, anchor: _Anchor, earlier: _Anchor) -> bool:
+    is_later_in_score = anchor.score_index > earlier.score_index
+    return is_later_in_score and anchor.sheet_index > earlier.sheet_index
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -211,38 +233,74 @@ def _surplus_gaps(*, is_longer: bool, section_ends: _SectionEnds) -> GapCosts:
     )
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _Bars:
+    """What the bars of the score's part and of the sheet say."""
+
+    score: tuple[tuple[EventContent, ...], ...]
+    sheet: tuple[tuple[EventContent, ...], ...]
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _Section:
+    """The bars between two marks both sides have; each end is not included."""
+
+    score_start: int
+    score_end: int
+    sheet_start: int
+    sheet_end: int
+
+
 def _aligned_measures(*, problem: MeasureProblem, context: Context) -> tuple[AlignmentStep, ...]:
     """Align the bars, section by section between the marks both have."""
-    score_bars = tuple(
-        score_contents(measure=measure, context=context) for measure in problem.part.measures
+    bars = _Bars(
+        score=tuple(
+            score_contents(measure=measure, context=context) for measure in problem.part.measures
+        ),
+        sheet=tuple(
+            sheet_contents(measure=measure, context=context)
+            for measure in problem.sheet_part.measures
+        ),
     )
-    sheet_bars = tuple(
-        sheet_contents(measure=measure, context=context) for measure in problem.sheet_part.measures
-    )
-    borders = [(0, 0), *_anchors(problem.marks), (len(score_bars), len(sheet_bars))]
+    start_of_piece = _Anchor(score_index=0, sheet_index=0)
+    end_of_piece = _Anchor(score_index=len(bars.score), sheet_index=len(bars.sheet))
+    borders = [start_of_piece, *_anchors(problem.marks), end_of_piece]
     steps: list[AlignmentStep] = []
-    is_score_longer = len(score_bars) > len(sheet_bars)
-    is_sheet_longer = len(sheet_bars) > len(score_bars)
-    for (score_start, sheet_start), (score_end, sheet_end) in pairwise(borders):
-        ends = _SectionEnds(
-            is_start_of_piece=score_start == 0 and sheet_start == 0,
-            is_end_of_piece=score_end == len(score_bars),
+    for start, end in pairwise(borders):
+        section = _Section(
+            score_start=start.score_index,
+            score_end=end.score_index,
+            sheet_start=start.sheet_index,
+            sheet_end=end.sheet_index,
         )
-        section = AlignmentProblem(
-            first=score_bars[score_start:score_end],
-            second=sheet_bars[sheet_start:sheet_end],
-            difference=share_of_differences,
-            first_gaps=_surplus_gaps(is_longer=is_score_longer, section_ends=ends),
-            second_gaps=_surplus_gaps(is_longer=is_sheet_longer, section_ends=ends),
-        )
-        steps.extend(
-            AlignmentStep(
-                first_index=None if step.first_index is None else step.first_index + score_start,
-                second_index=None if step.second_index is None else step.second_index + sheet_start,
-            )
-            for step in align_with_gaps(section)
-        )
+        steps.extend(_aligned_section(bars=bars, section=section))
     return tuple(steps)
+
+
+def _aligned_section(*, bars: _Bars, section: _Section) -> list[AlignmentStep]:
+    """Align one section; its steps count the bars from the start of the piece."""
+    ends = _SectionEnds(
+        is_start_of_piece=section.score_start == 0 and section.sheet_start == 0,
+        is_end_of_piece=section.score_end == len(bars.score),
+    )
+    is_score_longer = len(bars.score) > len(bars.sheet)
+    is_sheet_longer = len(bars.sheet) > len(bars.score)
+    problem = AlignmentProblem(
+        first=bars.score[section.score_start : section.score_end],
+        second=bars.sheet[section.sheet_start : section.sheet_end],
+        difference=share_of_differences,
+        first_gaps=_surplus_gaps(is_longer=is_score_longer, section_ends=ends),
+        second_gaps=_surplus_gaps(is_longer=is_sheet_longer, section_ends=ends),
+    )
+    return [_step_in_piece(step=step, section=section) for step in align_with_gaps(problem)]
+
+
+def _step_in_piece(*, step: AlignmentStep, section: _Section) -> AlignmentStep:
+    first_index, second_index = step.first_index, step.second_index
+    return AlignmentStep(
+        first_index=None if first_index is None else first_index + section.score_start,
+        second_index=None if second_index is None else second_index + section.sheet_start,
+    )
 
 
 def score_contents(*, measure: Measure, context: Context) -> tuple[EventContent, ...]:
