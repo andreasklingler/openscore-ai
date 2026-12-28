@@ -5,7 +5,7 @@ rebuild the score with the changed element in place of the old one. The score is
 the old version stays as it was.
 """
 
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from dataclasses import replace
 from itertools import chain
 from typing import assert_never
@@ -120,10 +120,9 @@ def apply_score_edit(*, score: Score, edit: ScoreEdit) -> Score:
 
 
 def _find_note_or_rest(*, score: Score, element_id: ElementId) -> Note | Rest:
-    for event in _all_events(score):
-        for element in notes_and_rests_of_event(event):
-            if element.element_id == element_id:
-                return element
+    for element in _elements_of_events(_all_events(score)):
+        if element.element_id == element_id:
+            return element
     message = f"no note or rest with id {element_id!r} in the score"
     raise StaleEditError(message)
 
@@ -289,19 +288,20 @@ def _events_as_read_with_insertion(
 
 def _require_unused_id(*, score: Score, element_id: ElementId) -> None:
     """Check the id also against what was read before a correction, which can be restored."""
-    events_as_read = (
-        event
-        for measure in _all_measures(score)
-        for voice in measure.voices
-        for event in voice.events_as_read or ()
-    )
-    if any(
-        element.element_id == element_id
-        for event in chain(_all_events(score), events_as_read)
-        for element in notes_and_rests_of_event(event)
-    ):
+    events = chain(_all_events(score), _all_events_as_read(score))
+    if any(element.element_id == element_id for element in _elements_of_events(events)):
         message = f"the score already has an element with id {element_id!r}"
         raise StaleEditError(message)
+
+
+def _all_events_as_read(score: Score) -> Iterator[Event]:
+    for measure in _all_measures(score):
+        for voice in measure.voices:
+            yield from voice.events_as_read or ()
+
+
+def _elements_of_events(events: Iterable[Event]) -> Iterator[Note | Rest]:
+    return chain.from_iterable(notes_and_rests_of_event(event) for event in events)
 
 
 def _voice_of_measure(*, measure: Measure, voice_number: int) -> Voice:
@@ -353,18 +353,21 @@ def _position_after(*, events: tuple[Event, ...], element_id: ElementId | None) 
 
 
 def _measure_with_read_events(*, measure: Measure, edit: RestoreReadEvents) -> Measure:
-    new_voices: list[Voice] = []
-    restored_count = 0
-    for voice in measure.voices:
-        if voice.voice_number == edit.voice_number and voice.events_as_read is not None:
-            new_voices.append(replace(voice, events=voice.events_as_read, events_as_read=None))
-            restored_count += 1
-        else:
-            new_voices.append(voice)
-    if restored_count == 0:
+    voices = tuple(
+        _voice_as_read(voice=voice, voice_number=edit.voice_number) for voice in measure.voices
+    )
+    was_restored = any(new is not old for new, old in zip(voices, measure.voices, strict=True))
+    if not was_restored:
         message = f"voice {edit.voice_number} of {measure.element_id!r} was not corrected"
         raise StaleEditError(message)
-    return replace(measure, voices=tuple(new_voices))
+    return replace(measure, voices=voices)
+
+
+def _voice_as_read(*, voice: Voice, voice_number: int) -> Voice:
+    """The corrected voice of this number goes back to what was read; others stay."""
+    if voice.voice_number != voice_number or voice.events_as_read is None:
+        return voice
+    return replace(voice, events=voice.events_as_read, events_as_read=None)
 
 
 # Step 3: rebuild the score with the changed element. Ids are unique, so at most one matches.

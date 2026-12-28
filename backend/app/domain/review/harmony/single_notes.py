@@ -14,9 +14,8 @@ _SHARPENED_IN_ORDER = (Step.F, Step.C, Step.G, Step.D, Step.A, Step.E, Step.B)
 
 def find_lone_accidentals(notes: list[SoundingNote]) -> list[HarmonyFinding]:
     """Among the notes of one measure, those outside the key that no other line has."""
-    lines_of_pitch_class = Counter(
-        held_class for held_class, _ in {(pitch_class(note.pitch), note.line) for note in notes}
-    )
+    pitch_class_per_line = {(pitch_class(note.pitch), note.line) for note in notes}
+    lines_of_pitch_class = Counter(held_class for held_class, _ in pitch_class_per_line)
     return [
         _finding(note=note, kind=HarmonyFindingKind.OUTSIDE_KEY)
         for note in notes

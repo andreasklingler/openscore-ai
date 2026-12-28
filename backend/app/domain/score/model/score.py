@@ -4,6 +4,7 @@ Measures belong to parts, like MusicXML's part-wise layout. A full score is seve
 the same measure indexes.
 """
 
+from collections.abc import Iterator
 from dataclasses import dataclass, replace
 
 from app.domain.score.basics.element_id import ElementId, require_valid_element_id
@@ -12,7 +13,7 @@ from app.domain.score.basics.score_position import FIRST_MEASURE_INDEX
 from app.domain.score.instruments.transposition import Transposition
 from app.domain.score.instruments.voice_type import VoiceLineType, VoiceType
 from app.domain.score.marks.spanners import Spanner, UnpairedSpannerEnd
-from app.domain.score.model.events import notes_and_rests_of_event
+from app.domain.score.model.events import Event, notes_and_rests_of_event
 from app.domain.score.model.measure import Measure
 from app.domain.shared.validation import InvalidDomainValueError, require_not_empty, require_unique
 
@@ -127,15 +128,17 @@ def part_with_measures(*, part: Part, measures: tuple[Measure, ...]) -> Part:
 
 def _spanner_end_candidates(measures: tuple[Measure, ...]) -> frozenset[ElementId]:
     """The ids of all notes and rests, those in events as read included."""
-    events = [
-        event
-        for measure in measures
-        for voice in measure.voices
-        for event in (*voice.events, *(voice.events_as_read or ()))
-    ]
-    return frozenset(
-        element.element_id for event in events for element in notes_and_rests_of_event(event)
-    )
+    element_ids: set[ElementId] = set()
+    for event in _events_now_and_as_read(measures):
+        element_ids.update(element.element_id for element in notes_and_rests_of_event(event))
+    return frozenset(element_ids)
+
+
+def _events_now_and_as_read(measures: tuple[Measure, ...]) -> Iterator[Event]:
+    for measure in measures:
+        for voice in measure.voices:
+            yield from voice.events
+            yield from voice.events_as_read or ()
 
 
 def _has_both_ends(*, spanner: Spanner, element_ids: frozenset[ElementId]) -> bool:

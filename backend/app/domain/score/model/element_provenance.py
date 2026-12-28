@@ -5,8 +5,7 @@ Review uses this to highlight the element an issue is about on the page image.
 
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.basics.provenance import Provenance
-from app.domain.score.model.events import notes_and_rests_of_event
-from app.domain.score.model.measure import Measure
+from app.domain.score.model.measure import Measure, notes_and_rests_of_measure
 from app.domain.score.model.score import Score
 
 
@@ -46,9 +45,7 @@ def _provenance_in_measure(*, measure: Measure, element_id: ElementId) -> Proven
     """The provenance of the measure or one of its events with `element_id`, if there is one."""
     if measure.element_id == element_id:
         return measure.provenance
-    for voice in measure.voices:
-        for event in voice.events:
-            for element in notes_and_rests_of_event(event):
-                if element.element_id == element_id:
-                    return element.provenance
+    for element in notes_and_rests_of_measure(measure):
+        if element.element_id == element_id:
+            return element.provenance
     return None

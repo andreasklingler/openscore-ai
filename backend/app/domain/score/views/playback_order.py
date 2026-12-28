@@ -1,7 +1,7 @@
 """The order in which the measures are played, with repeats, endings and jumps taken."""
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from app.domain.score.marks.jumps import (
     AL_CODA_INSTRUCTIONS,
@@ -54,6 +54,8 @@ class _Playback:
     in_ending: bool = False
     active_instruction: JumpInstruction | None = None
     taken_jumps: frozenset[int] = frozenset()
+    order: list[int] = field(default_factory=list[int])
+    has_ended: bool = False
 
 
 def playback_order(
@@ -74,34 +76,55 @@ def playback_order(
         repeat_marks: The repeat marks of each measure, in written order.
         jump_marks: The jump marks of each measure, empty if there are none.
     """
-    jumps = jump_marks or (NO_JUMP_MARKS,) * len(repeat_marks)
-    returning_endings = _returning_ending_indexes(repeat_marks)
+    sheet = _Marking(
+        repeats=repeat_marks,
+        jumps=jump_marks or (NO_JUMP_MARKS,) * len(repeat_marks),
+        returning_endings=_returning_ending_indexes(repeat_marks),
+    )
     playback = _Playback()
-    order: list[int] = []
-    while playback.index < len(repeat_marks):
-        if playback.active_instruction is not None:
-            if playback.index in returning_endings:
-                playback.index += 1
-                continue
-            order.append(playback.index)
-            if _ends_the_piece(playback=playback, marks=jumps[playback.index]):
-                break
-            if not _take_jump(playback=playback, jumps=jumps):
-                _go_on_after_jump(playback=playback, jumps=jumps)
-            continue
-        marks = repeat_marks[playback.index]
-        if _leaves_the_endings(playback=playback, marks=marks):
-            _start_section(playback)
-        if marks.starts_repeat and playback.index != playback.repeat_start_index:
-            _start_section(playback)
-        if _is_skipped(playback=playback, marks=marks):
-            playback.in_ending = True
-            playback.index += 1
-            continue
-        playback.in_ending = bool(marks.ending_numbers)
-        order.append(playback.index)
-        _move_on_or_jump(playback=playback, marks=marks, jumps=jumps)
-    return tuple(order)
+    while playback.index < len(repeat_marks) and not playback.has_ended:
+        if playback.active_instruction is None:
+            _play_as_written(playback=playback, sheet=sheet)
+        else:
+            _play_after_jump(playback=playback, sheet=sheet)
+    return tuple(playback.order)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _Marking:
+    """The repeat and jump marks of the piece, one entry per measure."""
+
+    repeats: Sequence[RepeatMarks]
+    jumps: Sequence[JumpMarks]
+    returning_endings: frozenset[int]
+
+
+def _play_as_written(*, playback: _Playback, sheet: _Marking) -> None:
+    """Before any D.C. or D.S.: repeats and endings are taken."""
+    marks = sheet.repeats[playback.index]
+    if _leaves_the_endings(playback=playback, marks=marks):
+        _start_section(playback)
+    if marks.starts_repeat and playback.index != playback.repeat_start_index:
+        _start_section(playback)
+    if _is_skipped(playback=playback, marks=marks):
+        playback.in_ending = True
+        playback.index += 1
+        return
+    playback.in_ending = bool(marks.ending_numbers)
+    playback.order.append(playback.index)
+    _move_on_or_jump(playback=playback, marks=marks, jumps=sheet.jumps)
+
+
+def _play_after_jump(*, playback: _Playback, sheet: _Marking) -> None:
+    """After a D.C. or D.S.: no repeats, and no endings that lead back."""
+    if playback.index in sheet.returning_endings:
+        playback.index += 1
+        return
+    playback.order.append(playback.index)
+    if _ends_the_piece(playback=playback, marks=sheet.jumps[playback.index]):
+        playback.has_ended = True
+    elif not _take_jump(playback=playback, jumps=sheet.jumps):
+        _go_on_after_jump(playback=playback, jumps=sheet.jumps)
 
 
 def _returning_ending_indexes(repeat_marks: Sequence[RepeatMarks]) -> frozenset[int]:

@@ -1,6 +1,7 @@
 """Run every harmony check on a score. They need no AI call."""
 
 from collections import defaultdict
+from itertools import chain
 
 from app.domain.review.harmony.clashes import find_chord_clashes
 from app.domain.review.harmony.doubled_lines import find_doubling_differences
@@ -27,12 +28,14 @@ def find_harmony_findings(score: Score) -> tuple[HarmonyFinding, ...]:
     notes_by_measure: defaultdict[int, list[SoundingNote]] = defaultdict(list)
     for note in notes:
         notes_by_measure[note.measure_index].append(note)
-    findings = [
-        finding
-        for measure_index in sorted(notes_by_measure)
-        for check in _MEASURE_CHECKS
-        for finding in check(notes_by_measure[measure_index])
-    ]
+    findings: list[HarmonyFinding] = []
+    for measure_index in sorted(notes_by_measure):
+        findings.extend(_findings_in_measure(notes_by_measure[measure_index]))
     findings.extend(find_figure_differences(notes))
     in_measure_order = sorted(findings, key=lambda finding: finding.measure_index)
     return tuple(dict.fromkeys(in_measure_order))
+
+
+def _findings_in_measure(notes: list[SoundingNote]) -> list[HarmonyFinding]:
+    """What every check that looks at one measure finds there."""
+    return list(chain.from_iterable(check(notes) for check in _MEASURE_CHECKS))
