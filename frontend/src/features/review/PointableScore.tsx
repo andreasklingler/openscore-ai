@@ -3,6 +3,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react'
 import type { ReviewIssueResponse } from '../../api/apiClient.ts'
 import type { NotePlace } from '../../api/review.ts'
 import { NoteBox, type NotePlaceState } from './NoteBox.tsx'
+import styles from './NoteBox.module.css'
 import { NoteEditLine } from './NoteEditLine.tsx'
 import { type PointedNote, pointedNoteOf, reasonsFor } from './pointedNote.ts'
 import { useBoxDismissal } from './useBoxDismissal.ts'
@@ -126,7 +127,9 @@ export function PointableScore({
     >
       {children}
       {corrections.errorMessage !== null && (
-        <p role="alert">Change not made: {corrections.errorMessage}</p>
+        <p role="alert" className={styles.alert}>
+          {corrections.errorMessage}
+        </p>
       )}
       {openBox !== null && (
         <NoteBox

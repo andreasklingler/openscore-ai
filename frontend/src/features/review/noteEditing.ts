@@ -64,20 +64,21 @@ function alterationInForce({
   pitch: Pick<Pitch, 'step' | 'octave'>
 }): number {
   let alteration = note.key_alterations[pitch.step] ?? 0
-  const earlierNotes = barNotes
-    .filter(({ place }) => place.staff_bar_id === note.staff_bar_id)
-    .filter(({ place }) => place.onset < note.onset && !place.is_tied_over_bar_line)
-    .toSorted((first, second) => first.place.onset - second.place.onset)
-  for (const { reading } of earlierNotes) {
-    if (reading.kind !== 'note') {
-      continue
-    }
-    const isSameLine = reading.pitch.step === pitch.step && reading.pitch.octave === pitch.octave
-    if (isSameLine) {
+  const notesInTimeOrder = barNotes.toSorted(
+    (first, second) => first.place.onset - second.place.onset,
+  )
+  for (const { place, reading } of notesInTimeOrder) {
+    const isEarlierOnTheStaff = place.staff_bar_id === note.staff_bar_id && place.onset < note.onset
+    const passesOnItsAccidental = isEarlierOnTheStaff && !place.is_tied_over_bar_line
+    if (passesOnItsAccidental && reading.kind === 'note' && isOnLine(reading.pitch, pitch)) {
       alteration = reading.pitch.alteration
     }
   }
   return alteration
+}
+
+function isOnLine(pitch: Pitch, line: Pick<Pitch, 'step' | 'octave'>): boolean {
+  return pitch.step === line.step && pitch.octave === line.octave
 }
 
 /** The step and octave one staff step away; null beyond what can be written. */
@@ -118,7 +119,13 @@ function withNewPitch({
   return { ...reading, pitch: { ...line, alteration: inForce } }
 }
 
-function dottedAs(reading: NoteReading, duration: NoteReading['duration']): NoteReading {
+function withDuration({
+  reading,
+  duration,
+}: {
+  reading: NoteReading
+  duration: NoteReading['duration']
+}): NoteReading {
   if (reading.kind === 'rest') {
     return { ...reading, duration, is_full_measure: false }
   }
@@ -129,13 +136,14 @@ function dottedAs(reading: NoteReading, duration: NoteReading['duration']): Note
 function withNewLength({ reading, key }: { reading: NoteReading; key: string }): NoteReading {
   if (key === DOT_KEY) {
     const dots = (reading.duration.dots + 1) % DOT_CHOICES
-    return dottedAs(reading, { ...reading.duration, dots })
+    return withDuration({ reading, duration: { ...reading.duration, dots } })
   }
   const noteValue = NOTE_VALUES_BY_KEY[key]
   if (noteValue === undefined || noteValue === reading.duration.note_value) {
     return reading
   }
-  return dottedAs(reading, { ...reading.duration, note_value: noteValue, dots: 0 })
+  const duration = { ...reading.duration, note_value: noteValue, dots: 0 }
+  return withDuration({ reading, duration })
 }
 
 /** What pressing `key` does to the open note; null if it does nothing. */

@@ -57,6 +57,20 @@ describe('effectOfKey', () => {
     expect(after('.', '.', '.')).toBe('B4, quarter')
   })
 
+  it('takes no accidental from another staff or from a note tied over the bar line', () => {
+    const tiedOver = { ...EARLIER, is_tied_over_bar_line: true }
+    const otherStaff = { ...EARLIER, staff_bar_id: 'P1-pg1-m1-s2' }
+
+    for (const place of [tiedOver, otherStaff]) {
+      const note = { place: PLACE, reading: B_QUARTER }
+      const barNotes = [{ place, reading: C_SHARP }]
+
+      const change = effectOfKey({ note, barNotes, key: 'ArrowUp' })
+
+      expect(change?.kind === 'changed' && describeReading(change.reading)).toBe('C5, quarter')
+    }
+  })
+
   it('does nothing for a change that changes nothing', () => {
     expect(effect(B_QUARTER, 'n')).toBeNull()
   })

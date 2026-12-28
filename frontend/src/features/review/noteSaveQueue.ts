@@ -14,7 +14,10 @@ export type NoteSaveQueueEvents = {
   send: (correction: Omit<NoteCorrection, 'jobId'>) => Promise<void>
   /** The score version of the review as last loaded. */
   loadedVersion: () => number
-  reload: () => Promise<void>
+  /** Load the review again and return its score version. */
+  reload: () => Promise<number>
+  /** A change did not reach the server; it is kept and sent again. */
+  onUnreachable: () => void
   onSaved: (saved: { elementId: string; replacement: NoteReading; version: number }) => void
   /** The server refused the change; it is given up. */
   onRefused: (refused: { elementId: string; message: string }) => void
@@ -86,12 +89,14 @@ export class NoteSaveQueue {
     hasReloaded: boolean
   }): Promise<boolean> {
     if (!(error instanceof ApiRequestError)) {
+      this.events.onUnreachable()
       await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MILLISECONDS))
       this.putBack({ elementId, change })
       return hasReloaded
     }
     if (error.code === VERSION_CONFLICT_CODE && !hasReloaded) {
-      await this.events.reload()
+      // The screen learns of the new version a moment later, so keep it here.
+      this.savedVersion = await this.events.reload()
       this.putBack({ elementId, change })
       return true
     }

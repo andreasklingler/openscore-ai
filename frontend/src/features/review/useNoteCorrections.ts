@@ -1,6 +1,7 @@
 import { type QueryClient, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 
+import type { ReviewStateResponse as ReviewState } from '../../api/apiClient.ts'
 import { correctNote, type NotePlace, type NoteReading } from '../../api/review.ts'
 import { reviewStateQueryKey } from '../../lib/queryKeys.ts'
 import { type CurrentNote, effectOfKey, isNoteKey } from './noteEditing.ts'
@@ -43,16 +44,22 @@ function queueEvents({
   scoreVersion: number
   setLocalReadings: (update: (readings: LocalReadings) => LocalReadings) => void
   setIsSaving: (isSaving: boolean) => void
-  setErrorMessage: (message: string) => void
+  setErrorMessage: (message: string | null) => void
 }): NoteSaveQueueEvents {
   return {
     send: (correction) => correctNote({ jobId, ...correction }),
     loadedVersion: () => scoreVersion,
-    reload: () => queryClient.invalidateQueries({ queryKey: reviewStateQueryKey(jobId) }),
+    reload: async () => {
+      const queryKey = reviewStateQueryKey(jobId)
+      await queryClient.invalidateQueries({ queryKey })
+      return queryClient.getQueryData<ReviewState>(queryKey)?.score_version ?? scoreVersion
+    },
+    onUnreachable: () => setErrorMessage('Not saved yet. It is sent again.'),
     onSaved: ({ elementId, replacement, version }) =>
       setLocalReadings((readings) => {
         const isLatest = readings.get(elementId)?.reading === replacement
         const saved = { reading: replacement, savedAsVersion: version }
+        setErrorMessage(null)
         return isLatest ? new Map(readings).set(elementId, saved) : readings
       }),
     onRefused: ({ elementId, message }) => {

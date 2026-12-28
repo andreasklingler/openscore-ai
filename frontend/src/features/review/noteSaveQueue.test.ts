@@ -2,7 +2,11 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { ApiRequestError } from '../../api/apiRequestError.ts'
 import type { NoteReading } from '../../api/review.ts'
-import { NoteSaveQueue, type NoteSaveQueueEvents } from './noteSaveQueue.ts'
+import {
+  NoteSaveQueue,
+  type NoteSaveQueueEvents,
+  RETRY_DELAY_MILLISECONDS,
+} from './noteSaveQueue.ts'
 
 function restOfDots(dots: number): NoteReading {
   return {
@@ -16,7 +20,8 @@ function events(send: NoteSaveQueueEvents['send']) {
   return {
     send: vi.fn(send),
     loadedVersion: () => 1,
-    reload: vi.fn(async () => {}),
+    reload: vi.fn(async () => 1),
+    onUnreachable: vi.fn(),
     onSaved: vi.fn(),
     onRefused: vi.fn(),
     onBusyChange: vi.fn(),
@@ -55,5 +60,34 @@ describe('NoteSaveQueue', () => {
 
     await vi.waitFor(() => expect(fakes.onSaved).toHaveBeenCalledTimes(1))
     expect(fakes.onRefused).toHaveBeenCalledWith({ elementId: 'a', message: 'No.' })
+  })
+
+  it('sends a change on an old version again on the new one', async () => {
+    const fakes = events(async ({ scoreVersion }) => {
+      if (scoreVersion === 1) {
+        throw new ApiRequestError({ code: 'score_version_conflict', message: 'Old.' })
+      }
+    })
+    fakes.reload.mockResolvedValue(2)
+    const queue = new NoteSaveQueue(fakes)
+
+    queue.add({ elementId: 'a', change: FIRST_CHANGE })
+
+    await vi.waitFor(() => expect(fakes.onSaved).toHaveBeenCalledTimes(1))
+    expect(fakes.onRefused).not.toHaveBeenCalled()
+  })
+
+  it('keeps a change that did not reach the server and sends it again', async () => {
+    vi.useFakeTimers()
+    const fakes = events(async () => {})
+    fakes.send.mockRejectedValueOnce(new TypeError('offline'))
+    const queue = new NoteSaveQueue(fakes)
+
+    queue.add({ elementId: 'a', change: FIRST_CHANGE })
+    await vi.advanceTimersByTimeAsync(RETRY_DELAY_MILLISECONDS)
+
+    expect(fakes.onUnreachable).toHaveBeenCalledTimes(1)
+    expect(fakes.onSaved).toHaveBeenCalledTimes(1)
+    vi.useRealTimers()
   })
 })

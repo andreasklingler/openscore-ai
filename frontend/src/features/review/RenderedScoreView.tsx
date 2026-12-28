@@ -93,6 +93,9 @@ export function RenderedScoreView({
       drawnElement.setAttribute(HIGHLIGHT_ATTRIBUTE, 'true')
     }
     const highlightedKey = highlightedElementIds.join(' ')
+    if (highlightedKey === '') {
+      scrolledToRef.current = ''
+    }
     if (drawnElements.length > 0 && highlightedKey !== scrolledToRef.current) {
       scrolledToRef.current = highlightedKey
       drawnElements[0]?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
