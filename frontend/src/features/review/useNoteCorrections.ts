@@ -2,7 +2,7 @@ import { type QueryClient, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 
 import type { ReviewStateResponse as ReviewState } from '../../api/apiClient.ts'
-import { correctNote, type NotePlace, type NoteReading } from '../../api/review.ts'
+import { correctNote, fetchNotePlaces, type NotePlace, type NoteReading } from '../../api/review.ts'
 import { reviewStateQueryKey } from '../../lib/queryKeys.ts'
 import { type CurrentNote, effectOfKey, isNoteKey } from './noteEditing.ts'
 import { NoteSaveQueue, type NoteSaveQueueEvents } from './noteSaveQueue.ts'
@@ -51,6 +51,10 @@ function queueEvents({
   return {
     send: (correction) => correctNote({ jobId, ...correction }),
     loadedVersion: () => scoreVersion,
+    currentReading: async ({ elementId, version }) => {
+      const places = await fetchNotePlaces({ jobId, scoreVersion: version })
+      return places.find((place) => place.element_id === elementId)?.reading
+    },
     reload: async () => {
       const queryKey = reviewStateQueryKey(jobId)
       await queryClient.invalidateQueries({ queryKey })

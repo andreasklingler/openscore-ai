@@ -20,6 +20,7 @@ function events(send: NoteSaveQueueEvents['send']) {
   return {
     send: vi.fn(send),
     loadedVersion: () => 1,
+    currentReading: vi.fn(async (): Promise<NoteReading | undefined> => undefined),
     reload: vi.fn(async () => 1),
     onUnreachable: vi.fn(),
     onSaved: vi.fn(),
@@ -89,5 +90,26 @@ describe('NoteSaveQueue', () => {
     expect(fakes.onUnreachable).toHaveBeenCalledTimes(1)
     expect(fakes.onSaved).toHaveBeenCalledTimes(1)
     vi.useRealTimers()
+  })
+
+  it('sends the change over a note that was changed in the meantime', async () => {
+    const fakes = events(async ({ expected }) => {
+      if (expected.duration.dots === 0) {
+        throw new ApiRequestError({ code: 'score_version_conflict', message: 'Changed.' })
+      }
+    })
+    fakes.currentReading.mockResolvedValue(restOfDots(2))
+    const queue = new NoteSaveQueue(fakes)
+
+    queue.add({ elementId: 'a', change: FIRST_CHANGE })
+    await whenNotesAreSaved()
+
+    expect(fakes.send).toHaveBeenLastCalledWith({
+      elementId: 'a',
+      scoreVersion: 1,
+      expected: restOfDots(2),
+      replacement: FIRST_CHANGE.replacement,
+    })
+    expect(fakes.onRefused).not.toHaveBeenCalled()
   })
 })
