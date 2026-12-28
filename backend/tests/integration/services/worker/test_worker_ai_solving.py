@@ -13,10 +13,10 @@ from app.domain.jobs.job import Job, JobState
 from app.domain.review.model.issues import IssueLevel
 from app.llm.calls.client import LlmResponse
 from app.llm.calls.errors import LlmRefusalError
+from app.services.checking.check_settings import review_check_settings_from_app_settings
 from app.services.review.review_service import (
     ReviewService,
     ReviewState,
-    review_check_settings_from_app_settings,
 )
 from app.services.worker.worker import JobWorker, WorkerDependencies
 from app.storage.engine.database import create_database_engine, create_session_factory

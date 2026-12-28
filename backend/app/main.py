@@ -18,13 +18,11 @@ from app.api.unexpected_error_middleware import UnexpectedErrorMiddleware
 from app.core.config import AppSettings, load_settings
 from app.core.logging_setup import configure_logging
 from app.exporters.sound.midi_settings import midi_settings_from_app_settings
+from app.services.checking.check_settings import review_check_settings_from_app_settings
 from app.services.export.export_service import ExportService
 from app.services.jobs.job_service import JobService
 from app.services.part_sheets.part_sheet_service import PartSheetService
-from app.services.review.review_service import (
-    ReviewService,
-    review_check_settings_from_app_settings,
-)
+from app.services.review.review_service import ReviewService
 from app.services.survey.reading_choice_service import ReadingChoiceService
 from app.storage.engine.database import create_database_engine, create_session_factory
 from app.storage.engine.file_store import FileStore

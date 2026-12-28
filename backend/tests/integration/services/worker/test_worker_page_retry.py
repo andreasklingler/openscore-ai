@@ -23,8 +23,9 @@ from app.domain.score.model.events import notes_of_event
 from app.domain.sheet.sheet_survey import LyricsLanguage
 from app.llm.calls.client import LlmClient, LlmResponse
 from app.llm.calls.errors import LlmRefusalError, TransientLlmError
+from app.services.checking.check_settings import ReviewCheckSettings
 from app.services.reading.arrangement.sheet_arrangement import SheetKnowledge
-from app.services.review.review_service import ReviewCheckSettings, ReviewService
+from app.services.review.review_service import ReviewService
 from app.services.worker.worker import JobWorker, WorkerDependencies
 from app.storage.engine.database import create_database_engine, create_session_factory
 from app.storage.engine.file_store import FileStore

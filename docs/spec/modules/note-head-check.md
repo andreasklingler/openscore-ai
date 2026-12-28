@@ -61,7 +61,7 @@ flowchart TD
   - `note_head_check.py`: the layer. For each note with a clef in force
     (effective signatures, so `treble_octave_down` counts), it compares the
     measured position with `staff_position(pitch, clef)`.
-- `services/review/page_analysis_cache.py`: analyzed pages by image hash, in memory,
+- `services/checking/page_analysis_cache.py`: analyzed pages by image hash, in memory,
   least recently used dropped after 64 pages; the ink is kept bit-packed. Only
   pages in the score are analyzed. A
   page image never changes for its hash, so entries never go stale. Loading

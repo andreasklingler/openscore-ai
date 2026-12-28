@@ -263,6 +263,7 @@ layers = [
     "worker",
     "part_sheets",
     "review",
+    "checking",
     "export | jobs | survey",
     "common | reading",
 ]
