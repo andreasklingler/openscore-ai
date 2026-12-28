@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 
+from app.domain.review.model.edits import ScoreEdit
 from app.domain.review.model.issue_id import IssueId
 from app.domain.review.model.issues import ReviewIssue
 from app.domain.score.basics.element_id import ElementId
@@ -25,3 +26,5 @@ class AutomaticCorrections:
     """Review issues an AI change answered, or the user undid: they are not shown again."""
     changed_event_ids: frozenset[ElementId] = frozenset()
     """Notes and chords the user or the AI changed: an older suggestion would take that back."""
+    applied_ai_changes: tuple[tuple[ScoreEdit, ...], ...] = ()
+    """The edits of each AI change that was made, which only exist in the shown score."""

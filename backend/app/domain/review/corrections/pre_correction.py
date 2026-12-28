@@ -26,14 +26,21 @@ from app.domain.review.model.edits import (
     SetPrintedClef,
     SetPrintedKeySignature,
 )
-from app.domain.review.model.recorded_decisions import RecordedDecision
+from app.domain.review.model.recorded_decisions import (
+    RecordedDecision,
+    voices_corrected_by_user,
+)
 from app.domain.review.rule_checks.basics.check_context import build_check_context
 from app.domain.review.rule_checks.basics.settings import RuleCheckSettings
 from app.domain.review.rule_checks.rhythm.measure_duration import (
     VoiceCorrection,
     corrections_to_pre_apply,
 )
-from app.domain.score.basics.element_id import ElementId, is_event_of_voice
+from app.domain.score.basics.element_id import (
+    ElementId,
+    is_event_of_voice,
+    voice_id_of_bar,
+)
 from app.domain.score.basics.provenance import AlternativeReading, NoteReading, Provenance
 from app.domain.score.model.events import Chord, Event, Note, Rest, notes_and_rests_of_event
 from app.domain.score.model.measure import Measure, Voice
@@ -139,7 +146,7 @@ def _unconfirmed_note(*, note: Note, read: Note | Rest | None) -> Note:
 def unconfirmed_corrected_element_ids(
     *, score: Score, decisions: tuple[RecordedDecision, ...]
 ) -> frozenset[ElementId]:
-    """A note is unconfirmed if the app corrected its voice and the user has not decided on it.
+    """A note stays unconfirmed until the user decided on its corrected voice or edited it.
 
     Exports mark these, so a bar nobody confirmed can be told from one read this way.
 
@@ -148,6 +155,7 @@ def unconfirmed_corrected_element_ids(
         decisions: The job's decisions.
     """
     decided_voices = frozenset(_split_decisions(decisions).duration_targets)
+    user_voice_ids = voices_corrected_by_user(decisions)
     measures = chain.from_iterable(part.measures for part in score.parts)
     element_ids: set[ElementId] = set()
     for measure in measures:
@@ -155,7 +163,10 @@ def unconfirmed_corrected_element_ids(
             target = DurationIssueTarget(
                 measure_id=measure.element_id, voice_number=voice.voice_number
             )
-            if target not in decided_voices:
+            voice_id = voice_id_of_bar(
+                measure_id=measure.element_id, voice_number=voice.voice_number
+            )
+            if target not in decided_voices and voice_id not in user_voice_ids:
                 element_ids.update(_element_ids_of(voice))
     return frozenset(element_ids)
 

@@ -9,10 +9,16 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.domain.jobs.job import JobId
 from app.domain.jobs.score_versions import FIRST_SCORE_VERSION, ScoreVersion
-from app.domain.review.corrections.user_correction import CorrectionRequest, NoteCorrection
-from app.domain.score.basics.duration import Duration, NoteValue, TupletRatio
+from app.domain.review.corrections.user_correction import NoteCorrection, SubmittedCorrection
+from app.domain.score.basics.duration import (
+    ALLOWED_DOTS,
+    ALLOWED_TUPLET_NOTE_COUNTS,
+    Duration,
+    NoteValue,
+    TupletRatio,
+)
 from app.domain.score.basics.element_id import element_id_from_text
-from app.domain.score.basics.pitch import Pitch, Step
+from app.domain.score.basics.pitch import ALLOWED_ALTERATIONS, ALLOWED_OCTAVES, Pitch, Step
 from app.domain.score.basics.provenance import EventReading, NoteReading, RestReading
 from app.services.review.note_corrections import NoteCorrectionService
 
@@ -29,22 +35,22 @@ class PitchRequest(RequestModel):
     """A written pitch."""
 
     step: Step
-    alteration: int
-    octave: int
+    alteration: int = Field(ge=ALLOWED_ALTERATIONS[0], le=ALLOWED_ALTERATIONS[-1])
+    octave: int = Field(ge=ALLOWED_OCTAVES[0], le=ALLOWED_OCTAVES[-1])
 
 
 class TupletRequest(RequestModel):
     """How many notes are played in the time of how many."""
 
-    actual_notes: int
-    normal_notes: int
+    actual_notes: int = Field(ge=ALLOWED_TUPLET_NOTE_COUNTS[0], le=ALLOWED_TUPLET_NOTE_COUNTS[-1])
+    normal_notes: int = Field(ge=ALLOWED_TUPLET_NOTE_COUNTS[0], le=ALLOWED_TUPLET_NOTE_COUNTS[-1])
 
 
 class DurationRequest(RequestModel):
     """A written duration."""
 
     note_value: NoteValue
-    dots: int
+    dots: int = Field(ge=ALLOWED_DOTS[0], le=ALLOWED_DOTS[-1])
     tuplet: TupletRequest | None = None
 
 
@@ -100,7 +106,7 @@ def _reading_of(request: ReadingRequest) -> EventReading:
 class NoteCorrectionRequest(RequestModel):
     """What one note or rest has to say, and what the user saw there."""
 
-    element_id: str = Field(max_length=ELEMENT_ID_MAX_LENGTH, pattern=r"^[A-Za-z0-9-]+$")
+    element_id: str = Field(max_length=ELEMENT_ID_MAX_LENGTH, pattern=r"^[A-Za-z][A-Za-z0-9-]*$")
     score_version: int = Field(
         ge=FIRST_SCORE_VERSION, description="The score version the user was looking at."
     )
@@ -135,7 +141,7 @@ def create_note_corrections_router(note_correction_service: NoteCorrectionServic
             replacement=_reading_of(correction_request.replacement),
         )
         note_correction_service.correct(
-            CorrectionRequest(
+            SubmittedCorrection(
                 job_id=JobId(job_id),
                 correction=correction,
                 seen_score_version=ScoreVersion(correction_request.score_version),

@@ -29,8 +29,8 @@ Pointing at a note of the drawn score shows its bar on the scan and why it is co
 The user can correct one note or rest through `POST /api/v1/jobs/{id}/note-corrections`
 ([user_correction.py](../../backend/app/domain/review/corrections/user_correction.py)). The request
 says what the user saw there, and is refused if the note says something else by now. A correction is
-stored like an accepted fix, so a page retry replays it, and the AI changes nothing in that bar of
-that voice. The review screen does not offer it yet.
+stored like an accepted fix, so a page retry replays it. The AI's changes already in that bar of that
+voice are saved with it, and the AI changes nothing there afterwards. The review screen does not offer it yet.
 
 | Source of issues | Code |
 |---|---|

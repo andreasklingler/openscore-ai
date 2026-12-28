@@ -7,11 +7,12 @@ they see the same corrected score, and a correction the user undid is left out e
 from app.domain.review.ai_solving.applying import UserChanges, apply_ai_resolutions
 from app.domain.review.ai_solving.resolutions import Resolution
 from app.domain.review.corrections.page_key_slip import correct_page_key_slips
-from app.domain.review.corrections.user_correction import USER_CORRECTION_CHECK_NAME
 from app.domain.review.model.corrected_score import AutomaticCorrections
-from app.domain.review.model.issue_id import is_issue_of_check
-from app.domain.review.model.recorded_decisions import RecordedDecision, accepted_issue_ids
-from app.domain.score.basics.element_id import voice_id_of_element
+from app.domain.review.model.recorded_decisions import (
+    RecordedDecision,
+    accepted_issue_ids,
+    voices_corrected_by_user,
+)
 from app.domain.score.model.score import Score
 
 
@@ -38,6 +39,7 @@ def apply_automatic_corrections(
         issues=(*key_corrections.issues, *ai_corrections.issues),
         handled_issue_ids=ai_corrections.handled_issue_ids,
         changed_event_ids=ai_corrections.changed_event_ids,
+        applied_ai_changes=ai_corrections.applied_ai_changes,
     )
 
 
@@ -48,16 +50,5 @@ def _user_changes(decisions: tuple[RecordedDecision, ...]) -> UserChanges:
         edited_element_ids=frozenset(
             edit.element_id for decision in decisions for edit in decision.accepted_edits
         ),
-        locked_voice_ids=_voices_corrected_by_user(decisions),
+        locked_voice_ids=voices_corrected_by_user(decisions),
     )
-
-
-def _voices_corrected_by_user(decisions: tuple[RecordedDecision, ...]) -> frozenset[str]:
-    """A note the user corrected themselves locks its bar of its voice."""
-    voice_ids: set[str] = set()
-    for decision in decisions:
-        if is_issue_of_check(issue_id=decision.issue_id, check_name=USER_CORRECTION_CHECK_NAME):
-            voice_ids.update(
-                voice_id_of_element(edit.element_id) for edit in decision.accepted_edits
-            )
-    return frozenset(voice_ids)

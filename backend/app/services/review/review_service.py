@@ -48,7 +48,11 @@ from app.domain.review.handling.deciding import (
 from app.domain.review.handling.score_replacement import StaleEditError
 from app.domain.review.model.decisions import DecisionKind, ReviewDecision
 from app.domain.review.model.issues import ReviewIssue
-from app.domain.review.model.recorded_decisions import RecordedDecision, decided_issue_ids
+from app.domain.review.model.recorded_decisions import (
+    RecordedDecision,
+    decided_issue_ids,
+    decided_on_issues,
+)
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.model.score import Score
 from app.domain.sheet.layout import PageLayout
@@ -492,7 +496,7 @@ class ReviewService:
             score_version=stored_input.current_version.version,
             score=check.corrections.score,
             open_issues=open_issues,
-            decided_count=len(stored_input.decisions),
+            decided_count=len(decided_on_issues(stored_input.decisions)),
             missing_page_numbers=stored_input.missing_page_numbers,
             corrected_element_ids=unconfirmed_corrected_element_ids(
                 score=stored_input.current_version.score, decisions=stored_input.decisions

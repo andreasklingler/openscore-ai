@@ -118,9 +118,7 @@ def create_services(*, settings: AppSettings) -> AppServices:
             session_factory=session_factory, file_store=file_store, settings=settings
         ),
         review_service=review_service,
-        note_correction_service=NoteCorrectionService(
-            session_factory=session_factory, review_service=review_service
-        ),
+        note_correction_service=NoteCorrectionService(session_factory=session_factory),
         export_service=export_service,
         reading_choice_service=ReadingChoiceService(session_factory=session_factory),
     )

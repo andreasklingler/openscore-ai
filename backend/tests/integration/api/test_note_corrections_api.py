@@ -35,7 +35,8 @@ def test_a_correction_is_the_next_score_version(
     status = _correct_status(client=client, job_id=job.id, seen_step="C")
 
     assert status == HTTPStatus.NO_CONTENT
-    assert client.get(f"/api/v1/jobs/{job.id}/review").json()["score_version"] == 2
+    review = client.get(f"/api/v1/jobs/{job.id}/review").json()
+    assert (review["score_version"], review["decided_count"]) == (2, 0)
     musicxml = client.get(f"/api/v1/jobs/{job.id}/score.musicxml?version=2").text
     assert "<step>D</step>" in musicxml
 
@@ -63,6 +64,23 @@ def test_a_pitch_that_cannot_be_written_is_refused(
         "score_version": 1,
         "expected": _reading("C"),
         "replacement": impossible,
+    }
+
+    response = client.post(f"/api/v1/jobs/{job.id}/note-corrections", json=body)
+
+    assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+
+
+def test_a_malformed_element_id_is_refused(
+    app_settings: AppSettings, stored_jobs: StoredJobs
+) -> None:
+    job = stored_jobs.create_job_ready_for_review(score=score_with_a_tie_into_a_rest())
+    client = TestClient(create_app(settings=app_settings))
+    body = {
+        "element_id": "1",
+        "score_version": 1,
+        "expected": _reading("C"),
+        "replacement": _reading("D"),
     }
 
     response = client.post(f"/api/v1/jobs/{job.id}/note-corrections", json=body)

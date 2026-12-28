@@ -110,6 +110,8 @@
         "description": "A written duration.",
         "properties": {
           "dots": {
+            "maximum": 2.0,
+            "minimum": 0.0,
             "title": "Dots",
             "type": "integer"
           },
@@ -368,7 +370,7 @@
         "properties": {
           "element_id": {
             "maxLength": 100,
-            "pattern": "^[A-Za-z0-9-]+$",
+            "pattern": "^[A-Za-z][A-Za-z0-9-]*$",
             "title": "Element Id",
             "type": "string"
           },
@@ -805,10 +807,14 @@
         "description": "A written pitch.",
         "properties": {
           "alteration": {
+            "maximum": 2.0,
+            "minimum": -2.0,
             "title": "Alteration",
             "type": "integer"
           },
           "octave": {
+            "maximum": 9.0,
+            "minimum": 0.0,
             "title": "Octave",
             "type": "integer"
           },
@@ -1504,10 +1510,14 @@
         "description": "How many notes are played in the time of how many.",
         "properties": {
           "actual_notes": {
+            "maximum": 15.0,
+            "minimum": 1.0,
             "title": "Actual Notes",
             "type": "integer"
           },
           "normal_notes": {
+            "maximum": 15.0,
+            "minimum": 1.0,
             "title": "Normal Notes",
             "type": "integer"
           }
