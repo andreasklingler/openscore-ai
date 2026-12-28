@@ -1,0 +1,48 @@
+from dataclasses import replace
+from http import HTTPStatus
+
+from fastapi.testclient import TestClient
+
+from app.core.config import AppSettings
+from app.domain.score.basics.provenance import ProvenanceOrigin
+from app.domain.score.model.events import Rest
+from app.main import create_app
+from tests.integration.api.stored_jobs import StoredJobs
+from tests.support.sample_scores import score_with_a_tie_into_a_rest
+
+
+def test_each_read_note_and_rest_has_its_place_on_the_page(
+    app_settings: AppSettings, stored_jobs: StoredJobs
+) -> None:
+    job = stored_jobs.create_job_ready_for_review(score=score_with_a_tie_into_a_rest())
+    client = TestClient(create_app(settings=app_settings))
+
+    response = client.get(f"/api/v1/jobs/{job.id}/note-places?version=1")
+
+    assert response.status_code == HTTPStatus.OK
+    places = response.json()["notes"]
+    assert [(place["element_id"], place["page_number"]) for place in places] == [
+        ("P1-pg1-m1-v1-e1", 1),
+        ("P1-pg1-m1-v1-e2", 1),
+    ]
+
+
+def test_a_rest_that_was_not_read_has_no_place(
+    app_settings: AppSettings, stored_jobs: StoredJobs
+) -> None:
+    score = score_with_a_tie_into_a_rest()
+    (part,) = score.parts
+    (measure,) = part.measures
+    (voice,) = measure.voices
+    note, rest = voice.events
+    assert isinstance(rest, Rest)
+    padded_rest = replace(rest, provenance=replace(rest.provenance, origin=ProvenanceOrigin.PADDED))
+    padded_voice = replace(voice, events=(note, padded_rest))
+    padded_measure = replace(measure, voices=(padded_voice,))
+    padded_score = replace(score, parts=(replace(part, measures=(padded_measure,)),))
+    job = stored_jobs.create_job_ready_for_review(score=padded_score)
+    client = TestClient(create_app(settings=app_settings))
+
+    places = client.get(f"/api/v1/jobs/{job.id}/note-places?version=1").json()["notes"]
+
+    assert [place["element_id"] for place in places] == ["P1-pg1-m1-v1-e1"]

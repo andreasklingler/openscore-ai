@@ -51,13 +51,19 @@ from app.domain.review.model.issues import ReviewIssue
 from app.domain.review.model.recorded_decisions import RecordedDecision, decided_issue_ids
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.model.score import Score
+from app.domain.score.views.note_places import NotePlace, places_of_notes
 from app.domain.sheet.layout import PageLayout
 from app.services.checking.background_checks import BackgroundChecks
 from app.services.checking.check_settings import ReviewCheckSettings
 from app.services.checking.review_check_cache import CheckInputs, CheckResult
 from app.services.checking.score_checks import ScoreChecker
 from app.services.common.confirmed_part_sheets import load_confirmed_part_sheets
-from app.services.common.musicxml_cache import MusicXmlCache, MusicXmlInputs, accepted_decisions_of
+from app.services.common.musicxml_cache import (
+    MusicXmlCache,
+    MusicXmlInputs,
+    accepted_decisions_of,
+    corrected_score_with_words,
+)
 from app.services.jobs.job_service import JobWithPages
 from app.storage.engine.file_store import FileStore
 from app.storage.repositories.ai_resolution_repository import AiResolutionRepository
@@ -443,6 +449,24 @@ class ReviewService:
             JobStateConflictError: If the job has no score yet, or failed.
             ScoreVersionNotFoundError: If the job has no such score version.
         """
+        inputs = self._shown_score_inputs(score_version_key)
+        return self.musicxml_cache.musicxml_of(job_id=score_version_key.job_id, inputs=inputs)
+
+    def note_places_of_score_version(
+        self, score_version_key: ScoreVersionKey
+    ) -> tuple[NotePlace, ...]:
+        """Where each note of the shown score is on the uploaded pages.
+
+        Raises:
+            JobNotFoundError: If there is no job with the key's job id.
+            JobStateConflictError: If the job has no score yet, or failed.
+            ScoreVersionNotFoundError: If the job has no such score version.
+        """
+        shown_score = corrected_score_with_words(self._shown_score_inputs(score_version_key))
+        return tuple(places_of_notes(shown_score))
+
+    def _shown_score_inputs(self, score_version_key: ScoreVersionKey) -> MusicXmlInputs:
+        """Everything the shown score of one version is made from."""
         job_id = score_version_key.job_id
         with self._session_factory() as session:
             job = JobRepository(session=session).get_job(job_id)
@@ -453,13 +477,12 @@ class ReviewService:
             part_sheets = load_confirmed_part_sheets(session=session, job_id=job_id)
             decisions = ReviewDecisionRepository(session=session).list_decisions(job_id)
             resolutions = AiResolutionRepository(session=session).list_resolutions(job_id)
-        inputs = MusicXmlInputs(
+        return MusicXmlInputs(
             score=saved_version.score,
             accepted_decisions=accepted_decisions_of(decisions),
             resolutions=resolutions,
             part_sheets=part_sheets,
         )
-        return self.musicxml_cache.musicxml_of(job_id=job_id, inputs=inputs)
 
     def _review_state(
         self,

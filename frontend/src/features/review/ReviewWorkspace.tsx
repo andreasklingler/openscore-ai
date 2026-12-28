@@ -209,6 +209,7 @@ export function ReviewWorkspace({ job, reviewState }: ReviewWorkspaceProps) {
                 highlightedElementIds={highlightedElementIds}
                 doubtfulElements={doubtfulElements}
                 correctedElementIds={reviewState.corrected_element_ids}
+                openIssues={reviewState.open_issues}
               />
             </ReviewPane>
           </div>

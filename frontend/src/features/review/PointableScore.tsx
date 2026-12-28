@@ -1,0 +1,117 @@
+import { type ReactNode, useEffect, useRef, useState } from 'react'
+
+import type { ReviewIssueResponse } from '../../api/apiClient.ts'
+import { NoteBox, type NotePlaceState } from './NoteBox.tsx'
+import { type PointedNote, pointedNoteOf, reasonsFor } from './pointedNote.ts'
+import { useBoxDismissal } from './useBoxDismissal.ts'
+import { useNotePlaces } from './useReviewData.ts'
+
+export const POINTING_DELAY_MILLISECONDS = 300
+
+type OpenBox = {
+  note: PointedNote
+  /** A clicked box stays until a click elsewhere or Escape. */
+  isPinned: boolean
+}
+
+type PointableScoreProps = {
+  jobId: string
+  scoreVersion: number
+  aiRevision: string
+  openIssues: readonly ReviewIssueResponse[]
+  /** The drawn score. */
+  children: ReactNode
+}
+
+function isInNoteBox(target: EventTarget): boolean {
+  return target instanceof Element && target.closest('[data-note-box]') !== null
+}
+
+/** Pointing at a note of the drawn score shows it on the scan; a click keeps it shown. */
+export function PointableScore({
+  jobId,
+  scoreVersion,
+  aiRevision,
+  openIssues,
+  children,
+}: PointableScoreProps) {
+  const [openBox, setOpenBox] = useState<OpenBox | null>(null)
+  const areaRef = useRef<HTMLDivElement>(null)
+  const pointedElementId = useRef<string | null>(null)
+  const pointingTimer = useRef<number | undefined>(undefined)
+  const notePlacesQuery = useNotePlaces({ jobId, scoreVersion, aiRevision })
+
+  function forgetPointing(): void {
+    pointedElementId.current = null
+    window.clearTimeout(pointingTimer.current)
+  }
+
+  function pointAt(target: EventTarget): void {
+    const note = pointedNoteOf(target)
+    if (note === null || note.elementId === pointedElementId.current) {
+      return
+    }
+    forgetPointing()
+    pointedElementId.current = note.elementId
+    pointingTimer.current = window.setTimeout(() => {
+      setOpenBox((current) => (current?.isPinned ? current : { note, isPinned: false }))
+    }, POINTING_DELAY_MILLISECONDS)
+  }
+
+  function stopPointing(nextTarget: EventTarget | null): void {
+    // Moving between head and stem leaves one shape of the note for another.
+    const isStillOnTheNote = pointedNoteOf(nextTarget)?.elementId === pointedElementId.current
+    if (pointedElementId.current !== null && isStillOnTheNote) {
+      return
+    }
+    forgetPointing()
+    setOpenBox((current) => (current?.isPinned ? current : null))
+  }
+
+  function pinAt(target: EventTarget): void {
+    if (isInNoteBox(target)) {
+      return
+    }
+    forgetPointing()
+    const note = pointedNoteOf(target)
+    setOpenBox(note === null ? null : { note, isPinned: true })
+  }
+
+  function close(): void {
+    forgetPointing()
+    setOpenBox(null)
+  }
+
+  useBoxDismissal({ areaRef, onDismiss: close })
+  useEffect(() => () => window.clearTimeout(pointingTimer.current), [])
+
+  function placeStateOf(elementId: string): NotePlaceState {
+    if (notePlacesQuery.isError) {
+      return { kind: 'failed', onRetry: () => void notePlacesQuery.refetch() }
+    }
+    if (notePlacesQuery.data === undefined) {
+      return { kind: 'loading' }
+    }
+    const place = notePlacesQuery.data.find((notePlace) => notePlace.element_id === elementId)
+    return { kind: 'loaded', place }
+  }
+
+  return (
+    <div
+      ref={areaRef}
+      onMouseOver={(event) => pointAt(event.target)}
+      onMouseOut={(event) => stopPointing(event.relatedTarget)}
+      onClick={(event) => pinAt(event.target)}
+    >
+      {children}
+      {openBox !== null && (
+        <NoteBox
+          jobId={jobId}
+          note={openBox.note}
+          placeState={placeStateOf(openBox.note.elementId)}
+          reasons={reasonsFor({ note: openBox.note, openIssues })}
+        />
+      )}
+    </div>
+  )
+}

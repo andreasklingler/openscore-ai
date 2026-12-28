@@ -333,6 +333,50 @@
         "title": "LyricsLanguage",
         "type": "string"
       },
+      "NotePlaceResponse": {
+        "description": "Where one note or rest is on a page of the uploaded sheet.",
+        "properties": {
+          "bar_box": {
+            "$ref": "#/components/schemas/BoxResponse"
+          },
+          "element_id": {
+            "title": "Element Id",
+            "type": "string"
+          },
+          "note_box": {
+            "$ref": "#/components/schemas/BoxResponse"
+          },
+          "page_number": {
+            "title": "Page Number",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "element_id",
+          "page_number",
+          "bar_box",
+          "note_box"
+        ],
+        "title": "NotePlaceResponse",
+        "type": "object"
+      },
+      "NotePlacesResponse": {
+        "description": "The places of the notes and rests of one score version.",
+        "properties": {
+          "notes": {
+            "items": {
+              "$ref": "#/components/schemas/NotePlaceResponse"
+            },
+            "title": "Notes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "notes"
+        ],
+        "title": "NotePlacesResponse",
+        "type": "object"
+      },
       "PageFailureReason": {
         "description": "Why a page could not be read.",
         "enum": [
@@ -1582,6 +1626,60 @@
         "summary": "Export Job",
         "tags": [
           "export"
+        ]
+      }
+    },
+    "/api/v1/jobs/{job_id}/note-places": {
+      "get": {
+        "description": "Where each note and rest of one score version is, from `ready_for_review` on.",
+        "operationId": "get_note_places_api_v1_jobs__job_id__note_places_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "title": "Version",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotePlacesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Note Places",
+        "tags": [
+          "review"
         ]
       }
     },

@@ -1,0 +1,38 @@
+.box {
+  box-sizing: border-box;
+  position: fixed;
+  z-index: 10;
+  padding: var(--space-2);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+.cutOut {
+  position: relative;
+  overflow: hidden;
+}
+
+.page {
+  position: absolute;
+  top: 0;
+  left: 0;
+  max-width: none;
+}
+
+.noteMark {
+  position: absolute;
+  border: 2px solid var(--color-highlight);
+  border-radius: var(--radius);
+}
+
+.reason {
+  margin: var(--space-2) 0 0;
+}
+
+.placeholder {
+  margin: 0;
+  padding: var(--space-6) var(--space-3);
+  background: var(--color-track);
+  text-align: center;
+}

@@ -1,3 +1,4 @@
+import type { components } from './generatedSchema.ts'
 import {
   apiClient,
   type DecisionKind,
@@ -35,6 +36,22 @@ export async function fetchScoreMusicXml({
     throw apiRequestErrorFromResponseBody(error)
   }
   return data
+}
+
+export type NotePlace = components['schemas']['NotePlaceResponse']
+
+/** Where each note and rest of one score version is on the uploaded pages. */
+export async function fetchNotePlaces({
+  jobId,
+  scoreVersion,
+}: ScoreVersionOfJob): Promise<NotePlace[]> {
+  const { data, error } = await apiClient.GET('/api/v1/jobs/{job_id}/note-places', {
+    params: { path: { job_id: jobId }, query: { version: scoreVersion } },
+  })
+  if (error !== undefined) {
+    throw apiRequestErrorFromResponseBody(error)
+  }
+  return data.notes
 }
 
 export type PageOfJob = {

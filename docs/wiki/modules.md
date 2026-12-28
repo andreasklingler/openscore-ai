@@ -29,6 +29,7 @@ HTTP layer: routers, request and response schemas, error responses.
 | [export.py](../../backend/app/api/export.py) | Export route: a job's score as a MusicXML, MIDI or PDF file to download. |
 | [jobs.py](../../backend/app/api/jobs.py) | Job routes: upload a PDF, list jobs, read one job with its page statuses, delete a job. |
 | [media_types.py](../../backend/app/api/media_types.py) | Media types of the files the API sends. |
+| [note_places.py](../../backend/app/api/note_places.py) | Route for where each note of a score version is on the uploaded pages. |
 | [part_sheets.py](../../backend/app/api/part_sheets.py) | Part sheet routes: upload further PDFs for a job, list, match and remove them. |
 | [reading_choice.py](../../backend/app/api/reading_choice.py) | Confirm step routes: what the sheet survey found, and the user's answer to it. |
 | [review.py](../../backend/app/api/review.py) | Review routes: review state, decisions, page retry, finishing, page images and MusicXML. |
@@ -366,6 +367,7 @@ Views derived from a score: computed on demand, never stored, so they cannot dis
 |---|---|
 | [clef_in_force.py](../../backend/app/domain/score/views/clef_in_force.py) | The clef at a time within a measure, after the clef changes inside it. |
 | [effective_signatures.py](../../backend/app/domain/score/views/effective_signatures.py) | The time signature, key signature and clefs in force at each measure of a part. |
+| [note_places.py](../../backend/app/domain/score/views/note_places.py) | Where each note and rest of a score is on the pages of the uploaded sheet. |
 | [playback_order.py](../../backend/app/domain/score/views/playback_order.py) | The order in which the measures are played, with repeats, endings and jumps taken. |
 | [staff_numbers.py](../../backend/app/domain/score/views/staff_numbers.py) | Which staves a part is written on. |
 | [timed_events.py](../../backend/app/domain/score/views/timed_events.py) | Every event of a part placed in time, grouped by voice line and measure. |

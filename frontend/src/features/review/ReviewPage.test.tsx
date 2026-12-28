@@ -67,6 +67,21 @@ const PAGE_ISSUE = sampleIssue({
   fix_description: null,
 })
 
+const NOTE_PLACE = {
+  element_id: 'P1-pg1-m1-v1-e2',
+  page_number: 1,
+  bar_box: { x0: 0.2, y0: 0.1, x1: 0.6, y1: 0.3 },
+  note_box: { x0: 0.25, y0: 0.15, x1: 0.3, y1: 0.2 },
+}
+
+function noteIn(drawnScore: HTMLElement): Element {
+  const note = drawnScore.querySelector('g.note')
+  if (note === null) {
+    throw new Error('the drawn score has no note')
+  }
+  return note
+}
+
 function reviewRoutes({
   job,
   reviewState,
@@ -77,6 +92,10 @@ function reviewRoutes({
   return {
     [`/api/v1/jobs/${job.id}`]: { status: 200, body: job },
     [`/api/v1/jobs/${job.id}/review`]: { status: 200, body: reviewState },
+    [`/api/v1/jobs/${job.id}/note-places?version=${reviewState.score_version}`]: {
+      status: 200,
+      body: { notes: [NOTE_PLACE] },
+    },
     [`/api/v1/jobs/${job.id}/score.musicxml?version=${reviewState.score_version}`]: {
       status: 200,
       text: MUSICXML,
@@ -214,6 +233,36 @@ describe('ReviewPage', () => {
     })
 
     expect(await screen.findByRole('alert')).toHaveTextContent('The score could not be drawn.')
+  })
+
+  it('shows the scan and the reason when a note is pointed at', async () => {
+    renderReviewPage({ reviewState: sampleReviewState({ open_issues: [NOTE_ISSUE] }) })
+    const drawnScore = await screen.findByTestId('rendered-score')
+
+    await userEvent.hover(noteIn(drawnScore))
+
+    const noteBox = await screen.findByRole('dialog', { name: 'Note on scan' })
+    expect(within(noteBox).getByRole('img')).toHaveAttribute(
+      'src',
+      `/api/v1/jobs/${JOB.id}/pages/1/image`,
+    )
+    expect(noteBox).toHaveTextContent('F#4 is not in C major.')
+  })
+
+  it('keeps a clicked note box until a click elsewhere or Escape', async () => {
+    renderReviewPage({ reviewState: sampleReviewState({ open_issues: [NOTE_ISSUE] }) })
+    const drawnScore = await screen.findByTestId('rendered-score')
+
+    await userEvent.click(noteIn(drawnScore))
+    await userEvent.unhover(noteIn(drawnScore))
+    expect(screen.getByRole('dialog', { name: 'Note on scan' })).toBeInTheDocument()
+
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+    await userEvent.click(noteIn(drawnScore))
+    await userEvent.click(screen.getByRole('heading', { name: 'Issues' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('says so while the score is still being checked', async () => {

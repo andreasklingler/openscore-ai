@@ -1,8 +1,18 @@
 import { useQuery } from '@tanstack/react-query'
 
 import { fetchJob } from '../../api/jobs.ts'
-import { fetchReviewState, fetchScoreMusicXml, type ScoreVersionOfJob } from '../../api/review.ts'
-import { jobQueryKey, renderedScoreQueryKey, reviewStateQueryKey } from '../../lib/queryKeys.ts'
+import {
+  fetchNotePlaces,
+  fetchReviewState,
+  fetchScoreMusicXml,
+  type ScoreVersionOfJob,
+} from '../../api/review.ts'
+import {
+  jobQueryKey,
+  notePlacesQueryKey,
+  renderedScoreQueryKey,
+  reviewStateQueryKey,
+} from '../../lib/queryKeys.ts'
 import { renderMusicXmlAsSvgPages } from './verovioScoreRenderer.ts'
 
 /** How often the job and its review are fetched again while the worker still changes them. */
@@ -56,6 +66,15 @@ export function useRenderedScore(scoreVersionOfJob: RenderedScoreInput) {
   return useQuery({
     queryKey: renderedScoreQueryKey(scoreVersionOfJob),
     queryFn: () => fetchAndRenderScore(scoreVersionOfJob),
+    staleTime: Infinity,
+  })
+}
+
+/** Where the notes are on the pages; the AI's answers change them within one score version. */
+export function useNotePlaces(scoreVersionOfJob: RenderedScoreInput) {
+  return useQuery({
+    queryKey: notePlacesQueryKey(scoreVersionOfJob),
+    queryFn: () => fetchNotePlaces(scoreVersionOfJob),
     staleTime: Infinity,
   })
 }
