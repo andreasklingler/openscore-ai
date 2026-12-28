@@ -16,6 +16,7 @@ from app.domain.review.model.decisions import DecisionKind
 from app.domain.review.model.recorded_decisions import RecordedDecision
 from app.domain.score.model.score import Score
 from app.exporters.musicxml.music21_export import musicxml_from_score
+from app.exporters.musicxml.part_rewrite import WrittenScore, musicxml_from_earlier_writing
 
 DEFAULT_CACHED_JOB_COUNT = 4
 """As many as the checks are kept for, see `review_check_cache.py`."""
@@ -43,7 +44,8 @@ def accepted_decisions_of(
 @dataclass(frozen=True, slots=True, kw_only=True)
 class _Entry:
     inputs: MusicXmlInputs
-    musicxml: bytes
+    written: WrittenScore
+    """The score as shown, with its file."""
 
 
 class MusicXmlCache:
@@ -66,19 +68,28 @@ class MusicXmlCache:
         # are immutable, and one that no longer fits is simply replaced.
         if entry is not None and entry.inputs == inputs:
             self._mark_as_shown(job_id)
-            return entry.musicxml
-        musicxml = musicxml_from_score(corrected_score_with_words(inputs))
+            return entry.written.musicxml
+        written = _written_score(inputs=inputs, previous=entry)
         with self._lock:
-            self._entries[job_id] = _Entry(inputs=inputs, musicxml=musicxml)
+            self._entries[job_id] = _Entry(inputs=inputs, written=written)
             self._entries.move_to_end(job_id)
             while len(self._entries) > self._capacity:
                 self._entries.popitem(last=False)
-        return musicxml
+        return written.musicxml
 
     def _mark_as_shown(self, job_id: JobId) -> None:
         with self._lock:
             if job_id in self._entries:
                 self._entries.move_to_end(job_id)
+
+
+def _written_score(*, inputs: MusicXmlInputs, previous: _Entry | None) -> WrittenScore:
+    """The job's kept file, if there is one, lends its unchanged parts to the new one."""
+    score = corrected_score_with_words(inputs)
+    if previous is None:
+        return WrittenScore(score=score, musicxml=musicxml_from_score(score))
+    musicxml = musicxml_from_earlier_writing(earlier=previous.written, score=score)
+    return WrittenScore(score=score, musicxml=musicxml)
 
 
 def corrected_score_with_words(inputs: MusicXmlInputs) -> Score:
