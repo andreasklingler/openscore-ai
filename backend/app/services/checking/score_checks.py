@@ -13,6 +13,7 @@ import anyio.to_thread
 from app.domain.jobs.content_hash import ContentHash
 from app.domain.part_sheets.reviewing.review_layer import PartSheetComparisonLayer
 from app.domain.review.ai_solving.applying import resolved_issues
+from app.domain.review.ai_solving.resolutions import Resolution
 from app.domain.review.corrections.automatic_corrections import apply_automatic_corrections
 from app.domain.review.corrections.confirmed_doubts import without_confirmed_doubts
 from app.domain.review.corrections.page_issues import (
@@ -20,6 +21,7 @@ from app.domain.review.corrections.page_issues import (
     survey_issues,
     transcription_failed_issues,
 )
+from app.domain.review.model.issue_id import IssueId
 from app.domain.review.model.issue_order import open_issues_in_review_order
 from app.domain.review.model.issues import ReviewIssue
 from app.domain.review.rule_checks.layer.rule_check_layer import RuleCheckLayer
@@ -63,11 +65,6 @@ class ScoreChecker:
             score=score, page_image_hashes=inputs.page_image_hashes
         )
         part_sheet_issues = await _compare_part_sheets(score=score, inputs=inputs)
-        page_issues = (
-            *transcription_failed_issues(inputs.missing_page_numbers),
-            *guessed_part_issues(inputs.guessed_positions),
-            *survey_issues(inputs.survey_notice),
-        )
         music_issues = (*rule_check_issues, *note_heads.issues, *part_sheet_issues)
         found_issues = resolved_issues(
             issues=without_confirmed_doubts(issues=music_issues, score=score),
@@ -75,7 +72,7 @@ class ScoreChecker:
             corrections=corrections,
         )
         issues = open_issues_in_review_order(
-            issues=(*page_issues, *corrections.issues, *found_issues),
+            issues=(*_page_issues(inputs), *corrections.issues, *found_issues),
             decided_issue_ids=frozenset(),
         )
         return CheckResult(
@@ -126,13 +123,27 @@ class ScoreChecker:
 
 
 async def _compare_part_sheets(*, score: Score, inputs: CheckInputs) -> tuple[ReviewIssue, ...]:
-    """A difference the AI already judged is not raised again."""
-    judged_issue_ids = frozenset(
-        resolution.issue_id
-        for resolution in inputs.resolutions
-        if resolution.sheet_source_number is not None and resolution.issue_id is not None
-    )
+    """Part sheets are compared with the score; a difference the AI judged is not raised again."""
     part_sheet_layer = PartSheetComparisonLayer(
-        sheets=inputs.part_sheets, judged_issue_ids=judged_issue_ids
+        sheets=inputs.part_sheets,
+        judged_issue_ids=_judged_part_sheet_issue_ids(inputs.resolutions),
     )
     return await anyio.to_thread.run_sync(part_sheet_layer.find_issues, score)
+
+
+def _judged_part_sheet_issue_ids(resolutions: tuple[Resolution, ...]) -> frozenset[IssueId]:
+    judged_issue_ids: set[IssueId] = set()
+    for resolution in resolutions:
+        is_about_part_sheet = resolution.sheet_source_number is not None
+        if is_about_part_sheet and resolution.issue_id is not None:
+            judged_issue_ids.add(resolution.issue_id)
+    return frozenset(judged_issue_ids)
+
+
+def _page_issues(inputs: CheckInputs) -> tuple[ReviewIssue, ...]:
+    """What is wrong with whole pages and their parts, rather than with single notes."""
+    return (
+        *transcription_failed_issues(inputs.missing_page_numbers),
+        *guessed_part_issues(inputs.guessed_positions),
+        *survey_issues(inputs.survey_notice),
+    )

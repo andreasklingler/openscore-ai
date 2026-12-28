@@ -1,1 +1,1 @@
-"""The review of a score: its state, decisions, checks and the AI that settles doubts."""
+"""The checks of a score: what they read, their settings, running them and keeping results."""

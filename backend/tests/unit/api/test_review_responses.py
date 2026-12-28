@@ -19,9 +19,7 @@ from app.domain.score.basics.score_position import ScorePosition
 from app.domain.score.model.events import Note
 from app.domain.score.model.measure import Measure
 from app.domain.score.model.score import Score
-from app.services.review.review_service import (
-    ReviewState,
-)
+from app.services.review.review_service import ReviewState
 from tests.support.sample_scores import WHOLE, score_with_every_field
 from tests.unit.domain.review.rule_checks.score_builders import full_measure, score_of
 

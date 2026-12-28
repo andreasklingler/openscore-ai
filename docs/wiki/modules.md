@@ -748,7 +748,7 @@ The transcription service: read every page of a sheet, reusing stored AI results
 
 ## [app/services/review](../../backend/app/services/review)
 
-The review of a score: its state, decisions, checks and the AI that settles doubts.
+The review of a score: its state, decisions and the AI that settles doubts.
 
 | Module | What it does |
 |---|---|

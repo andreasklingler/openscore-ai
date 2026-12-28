@@ -29,9 +29,7 @@ from app.domain.jobs.uploads import PdfUnreadableError
 from app.domain.parts.model.part_assignment import SurveyNotice
 from app.llm.calls.client import LlmClient
 from app.llm.transcription.notes.settings import transcription_settings_from_app_settings
-from app.services.checking.check_settings import (
-    review_check_settings_from_app_settings,
-)
+from app.services.checking.check_settings import review_check_settings_from_app_settings
 from app.services.common.page_preparation import page_images_from_pdf
 from app.services.part_sheets.part_sheet_checking import (
     PartSheetChecker,
