@@ -576,6 +576,10 @@
           "staff_bar_id": {
             "title": "Staff Bar Id",
             "type": "string"
+          },
+          "syllable": {
+            "title": "Syllable",
+            "type": "string"
           }
         },
         "required": [
@@ -590,7 +594,8 @@
           "is_tied",
           "is_tied_over_bar_line",
           "key_alterations",
-          "next_element_ids"
+          "next_element_ids",
+          "syllable"
         ],
         "title": "NotePlaceResponse",
         "type": "object"
@@ -1771,6 +1776,60 @@
         "title": "SurveyStaffResponse",
         "type": "object"
       },
+      "SyllableRequest": {
+        "additionalProperties": false,
+        "description": "Set the syllable of a note, first verse, written with its hyphens.",
+        "properties": {
+          "element_id": {
+            "maxLength": 100,
+            "pattern": "^[A-Za-z][A-Za-z0-9-]*$",
+            "title": "Element Id",
+            "type": "string"
+          },
+          "expected": {
+            "discriminator": {
+              "mapping": {
+                "note": "#/components/schemas/NoteReadingModel-Input",
+                "rest": "#/components/schemas/RestReadingModel-Input"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/NoteReadingModel-Input"
+              },
+              {
+                "$ref": "#/components/schemas/RestReadingModel-Input"
+              }
+            ],
+            "title": "Expected"
+          },
+          "expected_syllable": {
+            "title": "Expected Syllable",
+            "type": "string"
+          },
+          "score_version": {
+            "description": "The score version the user was looking at.",
+            "minimum": 1.0,
+            "title": "Score Version",
+            "type": "integer"
+          },
+          "syllable": {
+            "maxLength": 50,
+            "title": "Syllable",
+            "type": "string"
+          }
+        },
+        "required": [
+          "element_id",
+          "score_version",
+          "expected",
+          "expected_syllable",
+          "syllable"
+        ],
+        "title": "SyllableRequest",
+        "type": "object"
+      },
       "TupletModel": {
         "additionalProperties": false,
         "description": "How many notes are played in the time of how many.",
@@ -1914,6 +1973,40 @@
           "restored"
         ],
         "title": "UndoneReplacementResponse",
+        "type": "object"
+      },
+      "UndoneSyllableResponse": {
+        "description": "A syllable that is as before, to redo the change from.",
+        "properties": {
+          "element_id": {
+            "title": "Element Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "syllable",
+            "default": "syllable",
+            "title": "Kind",
+            "type": "string"
+          },
+          "restored": {
+            "$ref": "#/components/schemas/ReadingModel"
+          },
+          "restored_syllable": {
+            "title": "Restored Syllable",
+            "type": "string"
+          },
+          "undone_syllable": {
+            "title": "Undone Syllable",
+            "type": "string"
+          }
+        },
+        "required": [
+          "element_id",
+          "restored",
+          "undone_syllable",
+          "restored_syllable"
+        ],
+        "title": "UndoneSyllableResponse",
         "type": "object"
       },
       "ValidationError": {
@@ -2333,6 +2426,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/UndoneMarkResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UndoneSyllableResponse"
                     }
                   ],
                   "title": "Response Undo Correction Api V1 Jobs  Job Id  Note Corrections Undo Post"
@@ -2501,6 +2597,53 @@
           }
         },
         "summary": "Remove Note",
+        "tags": [
+          "review"
+        ]
+      }
+    },
+    "/api/v1/jobs/{job_id}/note-syllables": {
+      "post": {
+        "description": "Change the syllable of a note, as the next score version.",
+        "operationId": "set_syllable_api_v1_jobs__job_id__note_syllables_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SyllableRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Syllable",
         "tags": [
           "review"
         ]

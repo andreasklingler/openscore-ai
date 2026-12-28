@@ -89,6 +89,7 @@ export type UndoneNote =
   | components['schemas']['UndoneRemovalResponse']
   | components['schemas']['UndoneInsertionResponse']
   | components['schemas']['UndoneMarkResponse']
+  | components['schemas']['UndoneSyllableResponse']
 
 /** Take back the user's last correction, as the next score version. */
 export async function undoNoteCorrection({

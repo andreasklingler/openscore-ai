@@ -24,6 +24,7 @@ function placeAt(onset: number, reading: NoteReading): NotePlace {
     is_tied_over_bar_line: false,
     key_alterations: { C: 0, D: 0, E: 0, F: 1, G: 0, A: 0, B: 0 },
     next_element_ids: [],
+    syllable: '',
   }
 }
 

@@ -1,6 +1,7 @@
 import type { NotePlace } from '../../api/review.ts'
 import styles from './NoteBox.module.css'
 import { describeReading } from './noteEditing.ts'
+import { SyllableField } from './SyllableField.tsx'
 import type { NoteCorrections } from './useNoteCorrections.ts'
 
 type NoteEditLineProps = {
@@ -43,9 +44,17 @@ export function NoteEditLine({ place, isPinned, corrections, isSheetMistake }: N
       </p>
       <p className={styles.editHint}>
         {isPinned
-          ? 'Arrows: pitch. # b n. 1 2 4 8 6 3: length. Dot. R: rest. T: tie. Delete. I: insert. Enter: it is right.'
+          ? 'Arrows: pitch. # b n. 1 2 4 8 6 3: length. Dot. R: rest. T: tie. Delete. I: insert. L: syllable. Enter: it is right.'
           : 'Click to change.'}
       </p>
+      {isPinned && readingOf(place).kind === 'note' && (
+        <SyllableField
+          // Another note gets its own field.
+          key={place.element_id}
+          syllable={corrections.syllableOf(place)}
+          onChange={(syllable) => corrections.changeSyllable({ place, syllable })}
+        />
+      )}
       {isPinned && (
         <SheetMistakeTick
           isTicked={isSheetMistake || corrections.isBeingMarked(place.element_id)}

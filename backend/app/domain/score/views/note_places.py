@@ -17,6 +17,7 @@ from app.domain.score.basics.provenance import (
     ProvenanceOrigin,
 )
 from app.domain.score.instruments.staff_position import alteration_in_key
+from app.domain.score.marks.lyrics import written_syllable
 from app.domain.score.model.events import Chord, Note, Rest, notes_and_rests_of_event, reading_of
 from app.domain.score.model.score import Part, Score
 from app.domain.score.views.effective_signatures import EffectiveSignatures, effective_signatures
@@ -42,6 +43,7 @@ class NotePlace:
         key_alterations: What the key signature in force does to each step.
         next_element_ids: The notes or rest that directly follow in its voice: where a tie
             from it can lead. Empty at the end of the voice.
+        syllable: The syllable of the first verse with its hyphens; empty if none.
     """
 
     element_id: ElementId
@@ -56,6 +58,7 @@ class NotePlace:
     is_tied_over_bar_line: bool
     key_alterations: Mapping[Step, int]
     next_element_ids: tuple[ElementId, ...]
+    syllable: str
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -115,6 +118,7 @@ def _place_of(*, element: Note | Rest, placed: _PlacedEvent, context: _PartConte
             step: alteration_in_key(step=step, key_signature=key_signature) for step in Step
         },
         next_element_ids=placed.next_element_ids,
+        syllable=written_syllable(element.lyrics) if isinstance(element, Note) else "",
     )
 
 

@@ -85,6 +85,7 @@ const NOTE_PLACE = {
   is_tied: false,
   is_tied_over_bar_line: false,
   next_element_ids: [],
+  syllable: '',
 }
 
 function noteIn(drawnScore: HTMLElement): Element {
@@ -340,6 +341,20 @@ describe('ReviewPage', () => {
     const drawnScore = await screen.findByTestId('rendered-score')
 
     await vi.waitFor(() => expect(drawnScore.querySelector('[data-sheet-mistake]')).not.toBeNull())
+  })
+
+  it('saves a syllable typed after L', async () => {
+    const { fakeFetch } = renderReviewPage({ reviewState: sampleReviewState() })
+    const drawnScore = await screen.findByTestId('rendered-score')
+    await userEvent.click(noteIn(drawnScore))
+    await screen.findByRole('textbox', { name: /Syllable/ })
+
+    await userEvent.keyboard('lKy-{Enter}')
+
+    await vi.waitFor(() => {
+      const paths = fakeFetch.mock.calls.map(([request]) => new URL(request.url).pathname)
+      expect(paths).toContain(`/api/v1/jobs/${JOB.id}/note-syllables`)
+    })
   })
 
   it('says when the server refuses a changed note', async () => {

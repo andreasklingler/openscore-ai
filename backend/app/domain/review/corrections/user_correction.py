@@ -25,6 +25,7 @@ from app.domain.review.model.edits import (
     RemoveEvent,
     ReplaceEvent,
     ScoreEdit,
+    SetLyrics,
     voice_id_of_edit,
 )
 from app.domain.review.model.issue_id import IssueId
@@ -42,10 +43,12 @@ from app.domain.score.basics.element_id import (
     voice_id_of_element,
 )
 from app.domain.score.basics.provenance import EventReading, RestReading
-from app.domain.score.model.events import notes_and_rests_of_event, reading_of
+from app.domain.score.marks.lyrics import lyrics_with_written_syllable, written_syllable
+from app.domain.score.model.events import Note, notes_and_rests_of_event, reading_of
 from app.domain.score.model.measure import notes_and_rests_of_measure
 from app.domain.score.model.score import Score, events_now_and_as_read
 from app.domain.shared.errors import ErrorCode, OpenScoreError
+from app.domain.shared.validation import InvalidDomainValueError
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -90,7 +93,18 @@ class SheetMistake:
     expected: EventReading
 
 
-UserNoteChange = NoteCorrection | NoteRemoval | NoteInsertion | SheetMistake
+@dataclass(frozen=True, slots=True, kw_only=True)
+class SyllableChange:
+    """The syllable a note is sung on, first verse, written with its hyphens."""
+
+    element_id: ElementId
+    expected: EventReading
+    expected_syllable: str
+    syllable: str
+    """Empty removes the syllable."""
+
+
+UserNoteChange = NoteCorrection | NoteRemoval | NoteInsertion | SheetMistake | SyllableChange
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -144,6 +158,8 @@ def correct_note(*, review: StoredReview, submitted: SubmittedCorrection) -> Cor
         score=review.saved_score, decisions=review.decisions, resolutions=review.resolutions
     )
     _require_note_says_what_was_seen(shown_score=shown.score, correction=correction)
+    if isinstance(correction, SyllableChange):
+        _require_syllable_says_what_was_seen(shown_score=shown.score, change=correction)
     if isinstance(correction, SheetMistake):
         _require_not_marked_yet(decisions=review.decisions, mistake=correction)
     if isinstance(correction, NoteRemoval):
@@ -191,6 +207,32 @@ def _require_note_says_what_was_seen(*, shown_score: Score, correction: UserNote
     raise _changed_note_error()
 
 
+def _require_syllable_says_what_was_seen(*, shown_score: Score, change: SyllableChange) -> None:
+    note = _find_note(score=shown_score, element_id=change.element_id)
+    if written_syllable(note.lyrics) != change.expected_syllable:
+        raise _changed_note_error()
+
+
+def _find_note(*, score: Score, element_id: ElementId) -> Note:
+    """Words stand under notes only."""
+    measures = chain.from_iterable(part.measures for part in score.parts)
+    for element in chain.from_iterable(map(notes_and_rests_of_measure, measures)):
+        if element.element_id == element_id and isinstance(element, Note):
+            return element
+    message = "Only a note can have a syllable."
+    raise ImpossibleCorrectionError(message=message)
+
+
+def _syllable_edit(*, saved_score: Score, change: SyllableChange) -> SetLyrics:
+    note = _find_note(score=saved_score, element_id=change.element_id)
+    try:
+        lyrics = lyrics_with_written_syllable(lyrics=note.lyrics, syllable=change.syllable)
+    except InvalidDomainValueError as error:
+        message = "A syllable needs letters, not only hyphens."
+        raise ImpossibleCorrectionError(message=message) from error
+    return SetLyrics(element_id=change.element_id, lyrics=lyrics)
+
+
 def _require_removable(*, shown_score: Score, removal: NoteRemoval) -> None:
     """A bar keeps at least one note or rest of a voice, and a chord all of its notes."""
     if event_id_of_element(removal.element_id) != removal.element_id:
@@ -214,6 +256,8 @@ def _user_edit(*, review: StoredReview, correction: UserNoteChange) -> ScoreEdit
         case SheetMistake():
             # What was written stays; the record keeps the mark and locks the bar.
             return ReplaceEvent(element_id=correction.element_id, replacement=correction.expected)
+        case SyllableChange():
+            return _syllable_edit(saved_score=review.saved_score, change=correction)
         case NoteRemoval():
             return RemoveEvent(element_id=correction.element_id)
         case NoteInsertion():

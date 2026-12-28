@@ -153,6 +153,8 @@ class NotePlaceResponse(BaseModel):
     is_tied_over_bar_line: bool
     key_alterations: dict[Step, int]
     next_element_ids: list[str]
+    syllable: str
+    """The first verse with its hyphens; empty if none."""
 
 
 class NotePlacesResponse(BaseModel):
@@ -204,6 +206,7 @@ def _place_response(place: NotePlace) -> NotePlaceResponse:
         reading=reading_model(place.reading),
         key_alterations=dict(place.key_alterations),
         next_element_ids=list(place.next_element_ids),
+        syllable=place.syllable,
         staff_bar_id=place.staff_bar_id,
         onset=float(place.onset),
         is_in_chord=place.is_in_chord,

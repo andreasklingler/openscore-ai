@@ -234,6 +234,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs/{job_id}/note-syllables": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set Syllable
+         * @description Change the syllable of a note, as the next score version.
+         */
+        post: operations["set_syllable_api_v1_jobs__job_id__note_syllables_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs/{job_id}/pages/{page_number}/image": {
         parameters: {
             query?: never;
@@ -726,6 +746,8 @@ export interface components {
             reading: components["schemas"]["ReadingModel"];
             /** Staff Bar Id */
             staff_bar_id: string;
+            /** Syllable */
+            syllable: string;
         };
         /**
          * NotePlacesResponse
@@ -1136,6 +1158,25 @@ export interface components {
             staff_number: number;
         };
         /**
+         * SyllableRequest
+         * @description Set the syllable of a note, first verse, written with its hyphens.
+         */
+        SyllableRequest: {
+            /** Element Id */
+            element_id: string;
+            /** Expected */
+            expected: components["schemas"]["NoteReadingModel-Input"] | components["schemas"]["RestReadingModel-Input"];
+            /** Expected Syllable */
+            expected_syllable: string;
+            /**
+             * Score Version
+             * @description The score version the user was looking at.
+             */
+            score_version: number;
+            /** Syllable */
+            syllable: string;
+        };
+        /**
          * TupletModel
          * @description How many notes are played in the time of how many.
          */
@@ -1217,6 +1258,25 @@ export interface components {
             kind: "replaced";
             restored: components["schemas"]["ReadingModel"];
             undone: components["schemas"]["ReadingModel"];
+        };
+        /**
+         * UndoneSyllableResponse
+         * @description A syllable that is as before, to redo the change from.
+         */
+        UndoneSyllableResponse: {
+            /** Element Id */
+            element_id: string;
+            /**
+             * Kind
+             * @default syllable
+             * @constant
+             */
+            kind: "syllable";
+            restored: components["schemas"]["ReadingModel"];
+            /** Restored Syllable */
+            restored_syllable: string;
+            /** Undone Syllable */
+            undone_syllable: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -1504,7 +1564,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["UndoneReplacementResponse"] | components["schemas"]["UndoneRemovalResponse"] | components["schemas"]["UndoneInsertionResponse"] | components["schemas"]["UndoneMarkResponse"];
+                    "application/json": components["schemas"]["UndoneReplacementResponse"] | components["schemas"]["UndoneRemovalResponse"] | components["schemas"]["UndoneInsertionResponse"] | components["schemas"]["UndoneMarkResponse"] | components["schemas"]["UndoneSyllableResponse"];
                 };
             };
             /** @description Validation Error */
@@ -1596,6 +1656,39 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["NoteRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_syllable_api_v1_jobs__job_id__note_syllables_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SyllableRequest"];
             };
         };
         responses: {
