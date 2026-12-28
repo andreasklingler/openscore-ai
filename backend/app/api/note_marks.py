@@ -94,7 +94,7 @@ UndoneNoteResponse = (
 def create_note_marks_router(note_correction_service: NoteCorrectionService) -> APIRouter:
     """Build the routes around `note_correction_service`.
 
-    The route is a plain function, so FastAPI runs it in its thread pool: it writes the
+    The routes are plain functions, so FastAPI runs them in its thread pool: it writes the
     database, which blocks.
     """
     router = APIRouter(tags=["review"])

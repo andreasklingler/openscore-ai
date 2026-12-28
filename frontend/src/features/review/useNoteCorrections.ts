@@ -20,7 +20,9 @@ export type NoteCorrections = {
   /** "It is right": keep the note as read and close these issues about it. */
   confirm: (input: { place: NotePlace; issueIds: readonly string[] }) => void
   /** Keep what was written and mark it as a mistake of the sheet. */
-  markSheetWrong: (place: NotePlace) => void
+  markAsSheetMistake: (place: NotePlace) => void
+  /** A mark is on its way: the tick shows at once. */
+  isBeingMarked: (elementId: string) => boolean
   /** Take back the last saved change, also one made before a reload. */
   undo: () => void
   redo: () => void
@@ -63,6 +65,7 @@ export function useNoteCorrections({
   const [queue] = useState(() => new NoteSaveQueue(events))
   useEffect(() => queue.listen(events))
   const [isStepRunning, setIsStepRunning] = useState(false)
+  const [markingIds, setMarkingIds] = useState<readonly string[]>([])
   // The issues stay on the screen until the server answers; a second Enter must not send them.
   const [beingConfirmed] = useState(() => new Set<string>())
   const stepEvents: NoteStepEvents = {
@@ -141,10 +144,16 @@ export function useNoteCorrections({
     )
   }
 
-  function markSheetWrong(place: NotePlace): void {
+  function markAsSheetMistake(place: NotePlace): void {
+    const elementId = place.element_id
     setErrorMessage(null)
-    const target = { jobId, elementId: place.element_id, expected: readingOf(place) }
-    noteSteps.sendInOrder((scoreVersion) => markSheetMistake({ ...target, scoreVersion }))
+    setMarkingIds((ids) => [...ids, elementId])
+    const target = { jobId, elementId, expected: readingOf(place) }
+    noteSteps.sendInOrder((scoreVersion) =>
+      markSheetMistake({ ...target, scoreVersion }).finally(() =>
+        setMarkingIds((ids) => ids.filter((id) => id !== elementId)),
+      ),
+    )
   }
 
   function undo(): void {
@@ -162,7 +171,8 @@ export function useNoteCorrections({
     readingOf,
     pressKey,
     confirm,
-    markSheetWrong,
+    markAsSheetMistake,
+    isBeingMarked: (elementId) => markingIds.includes(elementId),
     undo,
     redo,
     isSaving,

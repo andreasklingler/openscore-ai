@@ -222,6 +222,8 @@ def test_a_marked_mistake_of_the_sheet_stays_until_undone(
     mistake = {"element_id": NOTE_ID, "score_version": 1, "expected": _reading("C")}
 
     client.post(path, json=mistake)
+    second = client.post(path, json={**mistake, "score_version": 2})
+    assert second.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
     marked = client.get(path).json()["element_ids"]
     undone = client.post(f"/api/v1/jobs/{job.id}/note-corrections/undo", json={"score_version": 2})
 

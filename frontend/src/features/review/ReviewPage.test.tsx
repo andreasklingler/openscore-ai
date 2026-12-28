@@ -313,6 +313,31 @@ describe('ReviewPage', () => {
     expect(sentPaths()).toContain(`/api/v1/jobs/${JOB.id}/decisions`)
   })
 
+  it('marks a note as a mistake of the sheet and keeps the keys working', async () => {
+    const { fakeFetch } = renderReviewPage({ reviewState: sampleReviewState() })
+    const drawnScore = await screen.findByTestId('rendered-score')
+    await userEvent.click(noteIn(drawnScore))
+    const tick = await screen.findByRole('checkbox', { name: /sheet is wrong here/ })
+
+    await userEvent.click(tick)
+
+    expect(document.activeElement).toBe(document.body)
+    const sentPaths = () => fakeFetch.mock.calls.map(([request]) => new URL(request.url).pathname)
+    await vi.waitFor(() => expect(sentPaths()).toContain(`/api/v1/jobs/${JOB.id}/sheet-mistakes`))
+  })
+
+  it('draws a note marked as a mistake of the sheet in its own colour', async () => {
+    const { responsesByPath } = renderReviewPage({ reviewState: sampleReviewState() })
+    responsesByPath.set(`/api/v1/jobs/${JOB.id}/sheet-mistakes`, {
+      status: 200,
+      body: { element_ids: ['P1-pg1-m1-v1-e2'] },
+    })
+
+    const drawnScore = await screen.findByTestId('rendered-score')
+
+    await vi.waitFor(() => expect(drawnScore.querySelector('[data-sheet-mistake]')).not.toBeNull())
+  })
+
   it('says when the server refuses a changed note', async () => {
     const reviewState = sampleReviewState({ open_issues: [NOTE_ISSUE] })
     const { responsesByPath } = renderReviewPage({ reviewState })

@@ -32,7 +32,7 @@ export function RenderedScorePane({
 }: RenderedScorePaneProps) {
   const [showsAutomaticChanges, setShowsAutomaticChanges] = useState(false)
   const renderedScoreQuery = useRenderedScore({ jobId, scoreVersion, aiRevision })
-  const sheetWrongElementIds = useSheetMistakes({ jobId, scoreVersion }).data ?? NO_ELEMENT_IDS
+  const sheetMistakeElementIds = useSheetMistakes({ jobId, scoreVersion }).data ?? NO_ELEMENT_IDS
   if (renderedScoreQuery.isError) {
     return <p role="alert">The score could not be drawn.</p>
   }
@@ -43,7 +43,7 @@ export function RenderedScorePane({
   return (
     <>
       <PointableScore
-        sheetWrongElementIds={sheetWrongElementIds}
+        sheetMistakeElementIds={sheetMistakeElementIds}
         jobId={jobId}
         scoreVersion={scoreVersion}
         aiRevision={aiRevision}
@@ -54,13 +54,13 @@ export function RenderedScorePane({
           highlightedElementIds={highlightedElementIds}
           doubtfulElements={doubtfulElements}
           correctedElementIds={showsAutomaticChanges ? correctedElementIds : NO_ELEMENT_IDS}
-          sheetWrongElementIds={sheetWrongElementIds}
+          sheetMistakeElementIds={sheetMistakeElementIds}
         />
       </PointableScore>
       <div className={styles.legend}>
         {hasDoubts && <span className={styles.doubtLegend}>Magenta notes and bars: doubtful.</span>}
-        {sheetWrongElementIds.length > 0 && (
-          <span className={styles.sheetWrongLegend}>Teal notes: the sheet is wrong there.</span>
+        {sheetMistakeElementIds.length > 0 && (
+          <span className={styles.sheetMistakeLegend}>Teal notes: the sheet is wrong there.</span>
         )}
         {correctedElementIds.length > 0 && (
           <label>

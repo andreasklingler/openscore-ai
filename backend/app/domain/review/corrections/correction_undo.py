@@ -195,7 +195,7 @@ def undone_note(
     scores = _UndoneScores(shown=shown_score, saved=saved_score)
     # `correct_note` puts the user's edit last, after the carried edits of the AI.
     edit = correction.accepted_edits[-1]
-    if is_sheet_mistake(correction) and isinstance(edit, ReplaceEvent):
+    if is_sheet_mistake(correction):
         return UndoneMark(
             element_id=edit.element_id, restored=scores.shown_reading_of(edit.element_id)
         )

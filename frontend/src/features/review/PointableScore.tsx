@@ -26,7 +26,7 @@ type PointableScoreProps = {
   aiRevision: string
   openIssues: readonly ReviewIssueResponse[]
   /** Notes marked as wrong on the sheet itself. */
-  sheetWrongElementIds: readonly string[]
+  sheetMistakeElementIds: readonly string[]
   /** The drawn score. */
   children: ReactNode
 }
@@ -41,7 +41,7 @@ export function PointableScore({
   scoreVersion,
   aiRevision,
   openIssues,
-  sheetWrongElementIds,
+  sheetMistakeElementIds,
   children,
 }: PointableScoreProps) {
   const [openBox, setOpenBox] = useState<OpenBox | null>(null)
@@ -162,7 +162,7 @@ export function PointableScore({
             place={placeOf(openBox.note.elementId)}
             isPinned={openBox.isPinned}
             corrections={corrections}
-            isSheetWrong={sheetWrongElementIds.includes(openBox.note.elementId)}
+            isSheetMistake={sheetMistakeElementIds.includes(openBox.note.elementId)}
           />
         </NoteBox>
       )}

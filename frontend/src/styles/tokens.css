@@ -45,7 +45,7 @@
   /* Orange: a bar corrected automatically that nobody has confirmed. */
   --color-corrected: #c2410c;
   /* Teal: read as written, but the sheet itself is wrong there. */
-  --color-sheet-wrong: #0f766e;
+  --color-sheet-mistake: #0f766e;
 
   /* Typography: families */
   --font-display: 'Source Serif 4', Georgia, serif;
