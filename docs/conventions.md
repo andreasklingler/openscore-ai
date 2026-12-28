@@ -55,6 +55,28 @@ A check, fallback or `None` tells the reader that the case can occur. When it ca
 
 Data-model invariants (section 1a) and guards that stop a coding mistake from silently corrupting stored data stay.
 
+## 1c. Low cognitive load
+
+Take specific care that the reader has to keep as little in mind as possible. The test: **someone who does not know the code understands a function in one pass, top to bottom, without re-reading it or opening another function to follow it.** The line limits of section 2 do not show this; a short function can fail it.
+
+**Business logic comes first: it must be obvious from reading the code.** A business rule is anything the app decides about the music or the user's work (which notes are doubtful, when a bar is too long, which part a staff belongs to, what may be corrected without asking). For each rule:
+- It lives in one place, in a function or predicate named after the rule in the words of the domain.
+- Its conditions and limits have names, not bare numbers or raw field checks.
+- It is kept apart from storage, AI calls and format handling, so it can be read on its own.
+- Where the code cannot show the reason, a comment says why.
+
+Whoever implements checks their own diff against these points before committing; the review agent checks every changed function against them. The points cover production code; tests follow section 5. A breach that a change adds or makes worse must be fixed. One that was there before is only a suggestion, so a small fix does not force a refactor.
+
+1. **Few things to track.** Declare a variable right before its first use. Do not reuse a name for a second meaning. A function reassigns or mutates at most 2 of its local variables (loop variables not counted); beyond that, split it or group the values in a type.
+2. **Flat flow.** At most 2 levels of nested blocks inside a function: each `if`, `for`, `while`, `with`, `try`, `switch`, `match` and inline callback body counts as one; the function body, `elif`/`else if`, `case` and JSX elements do not. Handle the exceptional cases first and return, so the normal path is not indented. Guards only for real cases (section 1b).
+3. **Named conditions.** A condition with more than one `and`/`or`, or one whose meaning is not obvious, gets a name (a variable or a predicate function). Phrase names positively: no `not is_invalid`.
+4. **One level of detail per function.** A function either lists the steps of a task or does one of them in detail, not both.
+5. **No surprises.** The name says everything the function does. No hidden writes, no changing of arguments, no boolean parameter that switches between two behaviours.
+6. **No needless jumps.** Extract a helper only when its name lets the reader skip its body. No wrappers that only pass a call on (unless a layer rule or an interface needs one), and no chain of tiny functions the reader must open one after another.
+7. **One word per concept.** The same thing has the same name everywhere; different things have different names.
+8. **Nothing dense.** A comprehension or `map`/`filter` chain has at most one loop and one condition. No nested ternaries.
+9. **Nothing to guess.** An order of steps that matters, or a constraint the code cannot show, gets a comment saying why.
+
 ## 2. Repository layout and structure rules
 
 ```
@@ -203,7 +225,7 @@ Architecture decisions that are hard to reverse get a short ADR in `docs/adr/`.
 - Branch names say what the branch does: `<type>/<short-topic>` in lowercase kebab case, e.g. `fix/export-encoding`. Work packages add their number: `feat/wp08-musicxml-midi-export`. No random or session names (`claude/project-thread-x7k2p`); if a tool insists on a prefix, keep a meaningful topic after it (`claude/wp08-musicxml-midi-export`).
 - **Delete the branch after merge.** Whoever merges deletes the head branch right away, unless another open PR is based on it.
 - Commits: **Conventional Commits**: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `build`, `ci`, `perf`, `style`.
-- **Review process:** every PR first gets an automated review by an independent review agent (a Claude Code subagent in `.claude/agents/code-reviewer.md`) that checks, in priority order: readability and naming, type strictness (no `Any`/ignores), data model design, tests (and any changed existing tests), then everything else. Its findings are fixed or answered. The agent runs on Sonnet.
+- **Review process:** every PR first gets an automated review by an independent review agent (a Claude Code subagent in `.claude/agents/code-reviewer.md`) that checks, in priority order: readability, naming and cognitive load (section 1c), type strictness (no `Any`/ignores), data model design, tests (and any changed existing tests), then everything else. Its findings are fixed or answered. The agent runs on Sonnet.
 - **Review depth:** keeps token use low. **Core logic** is the code where a mistake silently gives wrong results or loses data: `backend/app/domain/`, `services/`, `llm/` (including prompts), `storage/` (including migrations), `imaging/` and `exporters/`. A PR is **small** if it changes at most 50 lines of core logic (added plus removed; tests and generated files do not count) and no database migration.
   - **Small PRs get a single round.** Fix the findings and do not run the agent again; say in the PR how each must-fix was fixed, which closes it: for the merge condition below, a must-fix fixed and noted this way is not open. A second round on the open findings is needed if you dispute a must-fix. If the fixes make the PR no longer small, it gets a full review.
   - **All other PRs get a full review:** repeat the review after fixes until no must-fix is open.
