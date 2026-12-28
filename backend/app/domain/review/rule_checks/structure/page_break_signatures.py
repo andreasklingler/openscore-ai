@@ -74,15 +74,23 @@ def check_page_break_signatures(context: CheckContext) -> tuple[ReviewIssue, ...
     """
     issues: list[ReviewIssue] = []
     for part_views in context.part_views:
-        for page_break in page_breaks_of_part(part_views):
-            if context.has_failed_page_between(
-                earlier_page_number=page_break.previous_page_number,
-                later_page_number=page_break.first_measure.provenance.page_number,
-            ):
-                continue
+        for page_break in _page_breaks_without_gap(context=context, part_views=part_views):
             conflicts = _key_conflicts(page_break) + _clef_conflicts(page_break)
             issues.extend(_conflict_issue(conflict) for conflict in conflicts)
     return tuple(issues)
+
+
+def _page_breaks_without_gap(*, context: CheckContext, part_views: PartViews) -> list[PageBreak]:
+    """A page break next to a failed page is not checked: that page may have changed the signs."""
+    page_breaks: list[PageBreak] = []
+    for page_break in page_breaks_of_part(part_views):
+        has_gap = context.has_failed_page_between(
+            earlier_page_number=page_break.previous_page_number,
+            later_page_number=page_break.first_measure.provenance.page_number,
+        )
+        if not has_gap:
+            page_breaks.append(page_break)
+    return page_breaks
 
 
 def page_breaks_of_part(part_views: PartViews) -> list[PageBreak]:
@@ -91,24 +99,27 @@ def page_breaks_of_part(part_views: PartViews) -> list[PageBreak]:
     page_breaks: list[PageBreak] = []
     for previous_measure, measure in pairwise(measures):
         previous_page_number = previous_measure.provenance.page_number
-        if measure.provenance.page_number == previous_page_number:
-            continue
-        page_break = PageBreak(
-            first_measure=measure,
-            signatures_before=signatures_after_measure(
+        is_new_page = measure.provenance.page_number != previous_page_number
+        if is_new_page:
+            signatures_before = signatures_after_measure(
                 signatures=part_views.signatures_per_measure[previous_measure.index],
                 measure=previous_measure,
-            ),
-            previous_page_number=previous_page_number,
-        )
-        page_breaks.append(page_break)
+            )
+            page_break = PageBreak(
+                first_measure=measure,
+                signatures_before=signatures_before,
+                previous_page_number=previous_page_number,
+            )
+            page_breaks.append(page_break)
     return page_breaks
 
 
 def _key_conflicts(page_break: PageBreak) -> list[_ConflictToReport]:
     printed_key = page_break.first_measure.printed_key_signature
     key_before = page_break.signatures_before.key_signature
-    if printed_key is None or key_before is None or printed_key == key_before:
+    if printed_key is None or key_before is None:
+        return []
+    if printed_key == key_before:
         return []
     page_number = page_break.first_measure.provenance.page_number
     message = (
@@ -143,7 +154,9 @@ def _clef_conflict_on_staff(
 ) -> _ConflictToReport | None:
     staff_number = printed_clef.staff_number
     clef_before = page_break.signatures_before.clef_on_staff(staff_number)
-    if clef_before is None or clef_before == printed_clef.clef:
+    if clef_before is None:
+        return None
+    if clef_before == printed_clef.clef:
         return None
     page_number = page_break.first_measure.provenance.page_number
     message = (

@@ -1,8 +1,9 @@
 """Fixes that change which events a voice holds: add a rest, remove a rest or cut its end."""
 
-from collections.abc import Sequence
-from dataclasses import replace
+from collections.abc import Iterator, Sequence
+from dataclasses import dataclass, replace
 from fractions import Fraction
+from itertools import chain
 
 from app.domain.review.model.edits import AppendRest, RemoveEvent, ScoreEdit
 from app.domain.review.model.issues import SuggestedFix
@@ -77,16 +78,16 @@ def append_rest_candidates(voice: VoiceToFix) -> list[Candidate]:
 
 def _unused_rest_ids(*, voice: VoiceToFix, count: int) -> tuple[ElementId, ...]:
     """Ids for new rests; the voice may already hold rests an earlier fix added."""
-    used_ids = {
-        element.element_id
-        for timed_event in voice.events
-        for element in notes_and_rests_of_event(timed_event.event)
-    }
+    elements = chain.from_iterable(
+        notes_and_rests_of_event(timed_event.event) for timed_event in voice.events
+    )
+    used_ids = {element.element_id for element in elements}
     rest_ids: list[ElementId] = []
     rest_number = 1
     while len(rest_ids) < count:
         rest_id = element_id_from_text(f"{voice.measure_id}-v{voice.voice_number}-fix{rest_number}")
-        if rest_id not in used_ids:
+        is_free = rest_id not in used_ids
+        if is_free:
             rest_ids.append(rest_id)
         rest_number += 1
     return tuple(rest_ids)
@@ -114,35 +115,45 @@ def remove_one_rest_candidates(voice: VoiceToFix) -> list[Candidate]:
     here; the tie check reports it if it then leads to a different pitch.
     """
     candidates: list[Candidate] = []
-    for event_position, timed_event in enumerate(voice.events):
-        event = timed_event.event
-        if not isinstance(event, Rest):
-            continue
-        fits = current_fits(voice)
-        removed_fit = fits.pop(event_position)
-        if not fills_measure(fits=fits, voice=voice):
-            continue
-        description = f"Remove the {describe_element(event)} at position {event_position + 1}"
-        edits: tuple[ScoreEdit, ...] = (
-            *ties_to_remove_at_end(voice.events[:event_position]),
-            RemoveEvent(element_id=event.element_id),
-        )
-        content = current_content(voice)
-        content = [
-            *content_with_last_tie_removed(content[:event_position]),
-            *content[event_position + 1 :],
-        ]
-        candidates.append(
-            Candidate(
-                fix=SuggestedFix(description=description, edits=edits),
-                resulting_events=tuple(content),
-                changed_position=event_position + 1,
-                resulting_lengths=lengths_of_fits(fits),
-                changed_confidence=event.provenance.confidence,
-                change_size=removed_fit.length,
-            )
-        )
+    for event_position, rest in _rests_of(voice):
+        candidate = _rest_removal_candidate(voice=voice, event_position=event_position, rest=rest)
+        if candidate is not None:
+            candidates.append(candidate)
     return candidates
+
+
+def _rests_of(voice: VoiceToFix) -> Iterator[tuple[int, Rest]]:
+    """The rests of a voice, each with its position."""
+    for event_position, timed_event in enumerate(voice.events):
+        if isinstance(timed_event.event, Rest):
+            yield event_position, timed_event.event
+
+
+def _rest_removal_candidate(
+    *, voice: VoiceToFix, event_position: int, rest: Rest
+) -> Candidate | None:
+    fits = current_fits(voice)
+    removed_fit = fits.pop(event_position)
+    if not fills_measure(fits=fits, voice=voice):
+        return None
+    description = f"Remove the {describe_element(rest)} at position {event_position + 1}"
+    edits: tuple[ScoreEdit, ...] = (
+        *ties_to_remove_at_end(voice.events[:event_position]),
+        RemoveEvent(element_id=rest.element_id),
+    )
+    content = current_content(voice)
+    content = [
+        *content_with_last_tie_removed(content[:event_position]),
+        *content[event_position + 1 :],
+    ]
+    return Candidate(
+        fix=SuggestedFix(description=description, edits=edits),
+        resulting_events=tuple(content),
+        changed_position=event_position + 1,
+        resulting_lengths=lengths_of_fits(fits),
+        changed_confidence=rest.provenance.confidence,
+        change_size=removed_fit.length,
+    )
 
 
 def _events_to_cut(voice: VoiceToFix) -> int:
@@ -159,41 +170,69 @@ def cut_end_candidates(voice: VoiceToFix) -> list[Candidate]:
     cut_count = _events_to_cut(voice)
     if cut_count == 0:
         return []
-    kept_events = voice.events[:-cut_count]
-    removed_events = voice.events[-cut_count:]
-    shorter_voice = replace(voice, events=kept_events)
-    removals: list[ScoreEdit] = [
-        RemoveEvent(element_id=notes_and_rests_of_event(timed_event.event)[0].element_id)
-        for timed_event in removed_events
-    ]
-    description = _describe_cut(removed_events)
-    changed_length = total_length([fit_of_timed_event(event) for event in removed_events])
-    if fills_measure(fits=current_fits(shorter_voice), voice=voice):
+    cut = _Cut(voice=voice, count=cut_count)
+    if fills_measure(fits=current_fits(cut.shorter_voice), voice=voice):
+        return [_cut_candidate(cut)]
+    return _cut_and_fill_candidates(cut)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _Cut:
+    """The removal of the last events of a voice."""
+
+    voice: VoiceToFix
+    count: int
+
+    @property
+    def kept_events(self) -> tuple[TimedEvent, ...]:
+        return self.voice.events[: -self.count]
+
+    @property
+    def shorter_voice(self) -> VoiceToFix:
+        return replace(self.voice, events=self.kept_events)
+
+    @property
+    def removed_events(self) -> tuple[TimedEvent, ...]:
+        return self.voice.events[-self.count :]
+
+    @property
+    def removals(self) -> list[ScoreEdit]:
         return [
-            Candidate(
-                fix=SuggestedFix(
-                    description=description,
-                    edits=(*removals, *ties_to_remove_at_end(kept_events)),
-                ),
-                resulting_events=tuple(
-                    content_with_last_tie_removed(current_content(shorter_voice))
-                ),
-                resulting_lengths=lengths_of_fits(current_fits(shorter_voice)),
-                changed_confidence=_CONFIDENCE_WHEN_NOTHING_IS_CHANGED,
-                change_size=changed_length,
-            )
+            RemoveEvent(element_id=notes_and_rests_of_event(timed_event.event)[0].element_id)
+            for timed_event in self.removed_events
         ]
-    # Rests can only be added if they fit the gap; otherwise there is no whole fix.
+
+    @property
+    def length(self) -> Fraction:
+        return total_length([fit_of_timed_event(event) for event in self.removed_events])
+
+
+def _cut_candidate(cut: _Cut) -> Candidate:
+    """What is left fills the measure by itself."""
+    shorter_voice = cut.shorter_voice
+    edits = (*cut.removals, *ties_to_remove_at_end(cut.kept_events))
+    return Candidate(
+        fix=SuggestedFix(description=_describe_cut(cut.removed_events), edits=edits),
+        resulting_events=tuple(content_with_last_tie_removed(current_content(shorter_voice))),
+        resulting_lengths=lengths_of_fits(current_fits(shorter_voice)),
+        changed_confidence=_CONFIDENCE_WHEN_NOTHING_IS_CHANGED,
+        change_size=cut.length,
+    )
+
+
+def _cut_and_fill_candidates(cut: _Cut) -> list[Candidate]:
+    """Rests can only be added if they fit the gap; otherwise there is no whole fix."""
+    description = _describe_cut(cut.removed_events)
     return [
         replace(
             fill,
             fix=SuggestedFix(
                 description=f"{description}, then {fill.fix.description.lower()}",
-                edits=(*removals, *fill.fix.edits),
+                edits=(*cut.removals, *fill.fix.edits),
             ),
-            change_size=changed_length,
+            change_size=cut.length,
         )
-        for fill in append_rest_candidates(shorter_voice)
+        for fill in append_rest_candidates(cut.shorter_voice)
     ]
 
 

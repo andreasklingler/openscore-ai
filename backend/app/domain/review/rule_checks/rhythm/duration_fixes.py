@@ -9,7 +9,7 @@ AI's own alternative, then the change to the element the AI was least sure about
 smallest change.
 """
 
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from dataclasses import replace
 from fractions import Fraction
 
@@ -107,12 +107,17 @@ def _content_with_reading(*, timed_event: TimedEvent, reading_at: ReadingAt) -> 
     for element in notes_and_rests_of_event(timed_event.event):
         if element.element_id == reading_at.element.element_id:
             contents.append(reading_at.reading)
-            continue
-        content = reading_of(element)
-        if isinstance(reading_at.reading, NoteReading):
-            content = replace(content, duration=reading_at.reading.duration)
-        contents.append(content)
+        else:
+            contents.append(_content_beside(element=element, new_reading=reading_at.reading))
     return tuple(contents)
+
+
+def _content_beside(*, element: Note | Rest, new_reading: EventReading) -> EventReading:
+    """The other notes of a chord keep their pitch and take the new duration."""
+    content = reading_of(element)
+    if isinstance(new_reading, NoteReading):
+        return replace(content, duration=new_reading.duration)
+    return content
 
 
 def _candidate_for_reading(
@@ -149,29 +154,39 @@ def _alternative_reading_candidates(voice: VoiceToFix) -> list[Candidate]:
     """
     candidates: list[Candidate] = []
     chord_durations_seen: set[tuple[int, Duration]] = set()
+    for reading_at in _alternative_readings(voice):
+        candidate = _candidate_for_reading(
+            voice=voice,
+            reading_at=reading_at,
+            description=f"Change to {describe_reading(reading_at.reading)}",
+        )
+        if candidate is None:
+            continue
+        is_only_chord_duration = _changes_only_chord_duration(
+            event=voice.events[reading_at.event_position],
+            element=reading_at.element,
+            reading=reading_at.reading,
+        )
+        chord_duration = (reading_at.event_position, reading_at.reading.duration)
+        is_repeat = is_only_chord_duration and chord_duration in chord_durations_seen
+        if is_only_chord_duration:
+            chord_durations_seen.add(chord_duration)
+        if not is_repeat:
+            candidates.append(replace(candidate, is_alternative_reading=True))
+    return candidates
+
+
+def _alternative_readings(voice: VoiceToFix) -> Iterator[ReadingAt]:
+    """Every other reading the AI gave for a note or rest of the voice."""
     for event_position, timed_event in enumerate(voice.events):
         for element in notes_and_rests_of_event(timed_event.event):
             alternatives = alternatives_that_can_replace(element=element, event=timed_event.event)
-            for alternative in alternatives:
-                reading = alternative.reading
-                candidate = _candidate_for_reading(
-                    voice=voice,
-                    reading_at=ReadingAt(
-                        event_position=event_position, element=element, reading=reading
-                    ),
-                    description=f"Change to {describe_reading(reading)}",
+            yield from (
+                ReadingAt(
+                    event_position=event_position, element=element, reading=alternative.reading
                 )
-                if candidate is None:
-                    continue
-                if _changes_only_chord_duration(
-                    event=timed_event, element=element, reading=reading
-                ):
-                    chord_duration = (event_position, reading.duration)
-                    if chord_duration in chord_durations_seen:
-                        continue
-                    chord_durations_seen.add(chord_duration)
-                candidates.append(replace(candidate, is_alternative_reading=True))
-    return candidates
+                for alternative in alternatives
+            )
 
 
 def _changes_only_chord_duration(
@@ -186,30 +201,38 @@ def _changes_only_chord_duration(
 
 def _duration_change_candidates(voice: VoiceToFix) -> list[Candidate]:
     """Give one note, chord or rest the duration that makes the voice fill the measure."""
-    fits = current_fits(voice)
-    missing_length = voice.measure_length - total_length(fits)
+    missing_length = voice.measure_length - total_length(current_fits(voice))
     candidates: list[Candidate] = []
-    for event_position, timed_event in enumerate(voice.events):
-        needed_length = fits[event_position].length + missing_length
-        duration = _duration_of_length(needed_length)
-        if duration is None:
-            continue
-        # A chord has one duration: changing its first note changes all of them.
-        element = notes_and_rests_of_event(timed_event.event)[0]
-        reading = with_duration(element=element, duration=duration)
-        if reading is None:
-            continue
-        candidate = _candidate_for_reading(
-            voice=voice,
-            reading_at=ReadingAt(event_position=event_position, element=element, reading=reading),
-            description=(
-                f"Make the {describe_element(element)} at position {event_position + 1} "
-                f"{with_article(describe_duration(duration))}"
-            ),
+    for event_position in range(len(voice.events)):
+        candidate = _duration_change_candidate(
+            voice=voice, event_position=event_position, missing_length=missing_length
         )
         if candidate is not None:
             candidates.append(candidate)
     return candidates
+
+
+def _duration_change_candidate(
+    *, voice: VoiceToFix, event_position: int, missing_length: Fraction
+) -> Candidate | None:
+    """The one event takes up what is missing, if a plain duration has that length."""
+    needed_length = current_fits(voice)[event_position].length + missing_length
+    duration = _duration_of_length(needed_length)
+    if duration is None:
+        return None
+    # A chord has one duration: changing its first note changes all of them.
+    element = notes_and_rests_of_event(voice.events[event_position].event)[0]
+    reading = with_duration(element=element, duration=duration)
+    if reading is None:
+        return None
+    return _candidate_for_reading(
+        voice=voice,
+        reading_at=ReadingAt(event_position=event_position, element=element, reading=reading),
+        description=(
+            f"Make the {describe_element(element)} at position {event_position + 1} "
+            f"{with_article(describe_duration(duration))}"
+        ),
+    )
 
 
 def _duration_of_length(length: Fraction) -> Duration | None:

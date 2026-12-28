@@ -59,10 +59,8 @@ def check_missing_start_signatures(context: CheckContext) -> tuple[ReviewIssue, 
 
 
 def _has_staff_without_printed_clef(measure: Measure) -> bool:
-    staves_with_voices = {voice.staff_number for voice in measure.voices}
     staves_with_clefs = {staff_clef.staff_number for staff_clef in measure.printed_clefs}
-    staves_without_clef = staves_with_voices - staves_with_clefs
-    return len(staves_without_clef) > 0
+    return any(voice.staff_number not in staves_with_clefs for voice in measure.voices)
 
 
 def _missing_sign_issue(*, measure: Measure, finding_key: str, message: str) -> ReviewIssue:

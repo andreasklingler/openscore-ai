@@ -7,6 +7,7 @@ flagged, because a sheet may hold only a part of a piece.
 from collections.abc import Iterator
 from dataclasses import dataclass
 from enum import StrEnum
+from itertools import chain
 
 from app.domain.review.model.issue_id import issue_id_for_element
 from app.domain.review.model.issues import IssueLevel, ReviewIssue
@@ -61,11 +62,10 @@ def check_rehearsal_order(context: CheckContext) -> tuple[ReviewIssue, ...]:
     """
     issues: list[ReviewIssue] = []
     reported_marks: set[tuple[int, str]] = set()
-    for part in context.score.parts:
-        for out_of_order in _marks_out_of_order(part):
-            key = (out_of_order.mark.position.measure_index, out_of_order.mark.text)
-            if key in reported_marks:
-                continue
+    for out_of_order in chain.from_iterable(map(_marks_out_of_order, context.score.parts)):
+        key = (out_of_order.mark.position.measure_index, out_of_order.mark.text)
+        is_reported = key in reported_marks
+        if not is_reported:
             reported_marks.add(key)
             issues.append(_out_of_order_issue(out_of_order))
     return tuple(issues)
@@ -74,15 +74,25 @@ def check_rehearsal_order(context: CheckContext) -> tuple[ReviewIssue, ...]:
 def _placed_marks(part: Part) -> Iterator[_PlacedMark]:
     """The rehearsal marks of a part in time order, once per measure even on several staves."""
     seen_marks: set[tuple[int, str]] = set()
+    for mark in _all_marks(part):
+        key = (mark.position.measure_index, mark.text)
+        is_seen = key in seen_marks
+        if not is_seen:
+            seen_marks.add(key)
+            yield mark
+
+
+def _all_marks(part: Part) -> Iterator[_PlacedMark]:
     for measure_index, measure in enumerate(part.measures):
-        for direction in sorted(measure.directions, key=lambda item: item.place.offset):
-            if not isinstance(direction, RehearsalMark):
-                continue
+        for direction in _rehearsal_marks(measure):
             position = ScorePosition(measure_index=measure_index, offset=direction.place.offset)
             text = direction.text.strip().upper()
-            if (measure_index, text) not in seen_marks:
-                seen_marks.add((measure_index, text))
-                yield _PlacedMark(measure=measure, position=position, text=text)
+            yield _PlacedMark(measure=measure, position=position, text=text)
+
+
+def _rehearsal_marks(measure: Measure) -> list[RehearsalMark]:
+    marks = [mark for mark in measure.directions if isinstance(mark, RehearsalMark)]
+    return sorted(marks, key=lambda mark: mark.place.offset)
 
 
 def _style_of(text: str) -> _MarkStyle | None:
@@ -95,16 +105,21 @@ def _style_of(text: str) -> _MarkStyle | None:
 
 
 def _marks_out_of_order(part: Part) -> Iterator[_MarkOutOfOrder]:
-    """Each mark that does not follow the one before it of its style."""
+    """A mark is out of order if it does not come after the one before it of its style."""
     previous_texts: dict[_MarkStyle, str] = {}
-    for mark in _placed_marks(part):
-        style = _style_of(mark.text)
-        if style is None:
-            continue
+    for style, mark in _marks_with_an_order(part):
         previous_text = previous_texts.get(style)
         if previous_text is not None and _rank_of(mark.text) <= _rank_of(previous_text):
             yield _MarkOutOfOrder(mark=mark, previous_text=previous_text)
         previous_texts[style] = mark.text
+
+
+def _marks_with_an_order(part: Part) -> Iterator[tuple[_MarkStyle, _PlacedMark]]:
+    """Letters and numbers have an order; other texts do not."""
+    for mark in _placed_marks(part):
+        style = _style_of(mark.text)
+        if style is not None:
+            yield style, mark
 
 
 def _rank_of(text: str) -> _Rank:

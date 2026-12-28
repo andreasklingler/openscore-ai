@@ -4,8 +4,9 @@ A voice fits its measure when it has events, does not mix a full-measure rest wi
 and its event lengths add up to the length the time signature in force asks for.
 """
 
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, replace
+from itertools import chain
 from typing import assert_never
 
 from app.domain.review.handling.apply_fix import apply_suggested_fix
@@ -76,23 +77,32 @@ def check_measure_duration(context: CheckContext) -> tuple[ReviewIssue, ...]:
     """
     score_lengths = _score_lengths(context.score)
     issues: list[ReviewIssue] = []
-    for part_views in context.part_views:
-        for voice_to_check in _voices_with_time_signature(part_views):
-            mismatch = _mismatch_of_voice(voice_to_check)
-            if mismatch is not None:
-                fixes = _fixes_for_voice(voice_to_check=voice_to_check, score_lengths=score_lengths)
-                issue = _mismatch_issue(
-                    voice_to_check=voice_to_check, mismatch=mismatch, fixes=fixes
-                )
-                issues.append(issue)
-            elif _events_as_read(voice_to_check) is not None:
-                corrected_issue = _corrected_issue(
-                    score=context.score,
-                    voice_to_check=voice_to_check,
-                    score_lengths=score_lengths,
-                )
-                issues.append(corrected_issue)
+    for voice_to_check in _all_voices_with_time_signature(context):
+        issue = _issue_of_voice(
+            score=context.score, voice_to_check=voice_to_check, score_lengths=score_lengths
+        )
+        if issue is not None:
+            issues.append(issue)
     return tuple(issues)
+
+
+def _all_voices_with_time_signature(context: CheckContext) -> Iterator[_VoiceToCheck]:
+    return chain.from_iterable(map(_voices_with_time_signature, context.part_views))
+
+
+def _issue_of_voice(
+    *, score: Score, voice_to_check: _VoiceToCheck, score_lengths: ScoreLengths
+) -> ReviewIssue | None:
+    """A voice is reported if it does not fill its bar, or was corrected to fill it."""
+    mismatch = _mismatch_of_voice(voice_to_check)
+    if mismatch is not None:
+        fixes = _fixes_for_voice(voice_to_check=voice_to_check, score_lengths=score_lengths)
+        return _mismatch_issue(voice_to_check=voice_to_check, mismatch=mismatch, fixes=fixes)
+    if _events_as_read(voice_to_check) is not None:
+        return _corrected_issue(
+            score=score, voice_to_check=voice_to_check, score_lengths=score_lengths
+        )
+    return None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -114,23 +124,32 @@ def corrections_to_pre_apply(context: CheckContext) -> tuple[VoiceCorrection, ..
     """The best fix of every voice that does not fill its measure and cannot be right as read."""
     score_lengths = _score_lengths(context.score)
     corrections: list[VoiceCorrection] = []
-    for part_views in context.part_views:
-        for voice_to_check in _voices_with_time_signature(part_views):
-            if _mismatch_of_voice(voice_to_check) is None:
-                continue
-            if _may_be_right_as_read(voice_to_check=voice_to_check, score_lengths=score_lengths):
-                continue
-            fixes = ranked_fixes(
-                _voice_to_fix(voice_to_check=voice_to_check, score_lengths=score_lengths)
-            )
-            if len(fixes) > 0:
-                correction = VoiceCorrection(
-                    measure_id=voice_to_check.measure.element_id,
-                    voice_number=voice_to_check.voice_number,
-                    fix=fixes[0],
-                )
-                corrections.append(correction)
+    for voice_to_check in _all_voices_with_time_signature(context):
+        correction = _correction_of_voice(
+            voice_to_check=voice_to_check, score_lengths=score_lengths
+        )
+        if correction is not None:
+            corrections.append(correction)
     return tuple(corrections)
+
+
+def _correction_of_voice(
+    *, voice_to_check: _VoiceToCheck, score_lengths: ScoreLengths
+) -> VoiceCorrection | None:
+    """The app corrects a voice that is surely wrong, if there is a fix for it."""
+    fills_measure = _mismatch_of_voice(voice_to_check) is None
+    if fills_measure:
+        return None
+    if _may_be_right_as_read(voice_to_check=voice_to_check, score_lengths=score_lengths):
+        return None
+    fixes = ranked_fixes(_voice_to_fix(voice_to_check=voice_to_check, score_lengths=score_lengths))
+    if fixes:
+        return VoiceCorrection(
+            measure_id=voice_to_check.measure.element_id,
+            voice_number=voice_to_check.voice_number,
+            fix=fixes[0],
+        )
+    return None
 
 
 def _events_as_read(voice_to_check: _VoiceToCheck) -> tuple[Event, ...] | None:
@@ -142,20 +161,25 @@ def _events_as_read(voice_to_check: _VoiceToCheck) -> tuple[Event, ...] | None:
 
 def _voices_with_time_signature(part_views: PartViews) -> list[_VoiceToCheck]:
     voices_to_check: list[_VoiceToCheck] = []
-    for voice_line in part_views.voice_lines:
-        for voice_in_measure in voice_line.measures:
-            measure_index = voice_in_measure.measure_index
-            signatures = part_views.signatures_per_measure[measure_index]
-            if signatures.time_signature is None:
-                continue
+    for voice_number, voice_in_measure in _measure_voices(part_views):
+        measure_index = voice_in_measure.measure_index
+        time_signature = part_views.signatures_per_measure[measure_index].time_signature
+        if time_signature is not None:
             voice_to_check = _VoiceToCheck(
                 measure=part_views.part.measures[measure_index],
-                voice_number=voice_line.voice_number,
+                voice_number=voice_number,
                 voice_in_measure=voice_in_measure,
-                time_signature=signatures.time_signature,
+                time_signature=time_signature,
             )
             voices_to_check.append(voice_to_check)
     return voices_to_check
+
+
+def _measure_voices(part_views: PartViews) -> Iterator[tuple[int, TimedVoiceInMeasure]]:
+    """Every voice of every bar, with the number of its voice line."""
+    for voice_line in part_views.voice_lines:
+        for voice_in_measure in voice_line.measures:
+            yield voice_line.voice_number, voice_in_measure
 
 
 def _event_fits(voice_in_measure: TimedVoiceInMeasure) -> list[EventFit]:
@@ -219,13 +243,12 @@ def _may_be_right_as_read(*, voice_to_check: _VoiceToCheck, score_lengths: Score
 def _fixes_for_voice(
     *, voice_to_check: _VoiceToCheck, score_lengths: ScoreLengths
 ) -> tuple[SuggestedFix, ...]:
+    """A voice that may be right is offered only the one alternative reading that fills it."""
     voice_to_fix = _voice_to_fix(voice_to_check=voice_to_check, score_lengths=score_lengths)
-    if not _may_be_right_as_read(voice_to_check=voice_to_check, score_lengths=score_lengths):
-        return ranked_fixes(voice_to_fix)
-    alternative_fixes = fixes_from_alternative_readings(voice_to_fix)
-    if len(alternative_fixes) != 1:
-        return ()
-    return alternative_fixes
+    if _may_be_right_as_read(voice_to_check=voice_to_check, score_lengths=score_lengths):
+        alternative_fixes = fixes_from_alternative_readings(voice_to_fix)
+        return alternative_fixes if len(alternative_fixes) == 1 else ()
+    return ranked_fixes(voice_to_fix)
 
 
 def _corrected_issue(
@@ -276,15 +299,16 @@ def _gives_current_events(
     """Whether applying the fix ends with what the voice holds now."""
     fixed_score = apply_suggested_fix(score=score, fix=fix)
     current_events = [timed.event for timed in voice_to_check.voice_in_measure.events]
-    fixed_events = [
-        voice.events
-        for part in fixed_score.parts
-        for measure in part.measures
-        if measure.element_id == voice_to_check.measure.element_id
-        for voice in measure.voices
-        if voice.voice_number == voice_to_check.voice_number
-    ]
-    return _written_content(fixed_events[0]) == _written_content(current_events)
+    fixed_events = _events_of_voice(score=fixed_score, voice_to_check=voice_to_check)
+    return _written_content(fixed_events) == _written_content(current_events)
+
+
+def _events_of_voice(*, score: Score, voice_to_check: _VoiceToCheck) -> tuple[Event, ...]:
+    measures = chain.from_iterable(part.measures for part in score.parts)
+    measure_id = voice_to_check.measure.element_id
+    measure = next(measure for measure in measures if measure.element_id == measure_id)
+    voice_number = voice_to_check.voice_number
+    return next(voice.events for voice in measure.voices if voice.voice_number == voice_number)
 
 
 def _written_content(events: Sequence[Event]) -> list[list[tuple[object, ...]]]:

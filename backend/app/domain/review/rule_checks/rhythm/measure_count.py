@@ -16,6 +16,7 @@ from app.domain.review.rule_checks.basics.check_context import CheckContext
 from app.domain.score.basics.provenance import ProvenanceOrigin
 from app.domain.score.basics.score_position import MEASURE_START, ScorePosition
 from app.domain.score.model.measure import Measure
+from app.domain.score.model.score import Part
 from app.domain.sheet.layout import PageLayout, StaffLayout
 
 MEASURE_COUNT_CHECK_NAME = "measure_count"
@@ -74,20 +75,34 @@ def check_measure_count(context: CheckContext) -> tuple[ReviewIssue, ...]:
     """
     issues: list[ReviewIssue] = []
     for part_views in context.part_views:
-        readings = tuple(_system_readings(part_views.part.measures))
-        for reading in readings:
-            bars = _bars_on_page(context=context, reading=reading, others=readings)
-            if bars is None:
-                continue
-            read_count = len({measure.provenance.bounding_box for measure in reading.measures})
-            if not bars.fewest <= read_count <= bars.most:
-                expected_count = bars.most if read_count > bars.most else bars.fewest
-                issues.append(
-                    _count_issue(
-                        reading=reading, read_count=read_count, expected_count=expected_count
-                    )
-                )
+        issues.extend(_issues_of_part(context=context, part=part_views.part))
     return tuple(issues)
+
+
+def _issues_of_part(*, context: CheckContext, part: Part) -> list[ReviewIssue]:
+    readings = tuple(_system_readings(part.measures))
+    issues: list[ReviewIssue] = []
+    for reading in readings:
+        issue = _wrong_count_issue(context=context, reading=reading, others=readings)
+        if issue is not None:
+            issues.append(issue)
+    return issues
+
+
+def _wrong_count_issue(
+    *, context: CheckContext, reading: _SystemReading, others: tuple[_SystemReading, ...]
+) -> ReviewIssue | None:
+    """A system is wrong if more or fewer bars were read than its image can show."""
+    bars = _bars_on_page(context=context, reading=reading, others=others)
+    if bars is None:
+        return None
+    read_count = len({measure.provenance.bounding_box for measure in reading.measures})
+    is_too_many = read_count > bars.most
+    is_too_few = read_count < bars.fewest
+    if is_too_many or is_too_few:
+        expected_count = bars.most if is_too_many else bars.fewest
+        return _count_issue(reading=reading, read_count=read_count, expected_count=expected_count)
+    return None
 
 
 def _system_readings(measures: tuple[Measure, ...]) -> Iterator[_SystemReading]:
@@ -104,24 +119,33 @@ def _system_readings(measures: tuple[Measure, ...]) -> Iterator[_SystemReading]:
 def _bars_on_page(
     *, context: CheckContext, reading: _SystemReading, others: tuple[_SystemReading, ...]
 ) -> _BarsOnPage | None:
-    """The bars the image shows for the system, or `None` where that cannot be told."""
+    """The image tells the bars of a system only if two or more staves all show the same number.
+
+    It tells nothing without searched bar lines, for a system with padded measures, or where
+    another number of systems was read than the image shows.
+    """
     layout = context.page_layouts.get(reading.page_number)
     if layout is None or not layout.bar_lines_were_searched:
         return None
-    if any(measure.provenance.origin is not ProvenanceOrigin.READ for measure in reading.measures):
+    holds_padding = any(
+        measure.provenance.origin is not ProvenanceOrigin.READ for measure in reading.measures
+    )
+    if holds_padding:
         return None
     systems_read = {
         other.system_number for other in others if other.page_number == reading.page_number
     }
-    if not _has_systems(layout=layout, system_numbers=systems_read):
+    is_every_system_read = _has_systems(layout=layout, system_numbers=systems_read)
+    if not is_every_system_read:
         return None
-    system = layout.systems[reading.system_number - 1]
-    counts = {staff.measure_count for staff in system.staves}
-    if len(system.staves) < MINIMUM_STAVES_TO_AGREE or len(counts) != 1:
-        return None
-    most = counts.pop()
-    narrow_count = max(_narrow_edge_count(staff) for staff in system.staves)
-    return _BarsOnPage(fewest=most - narrow_count, most=most)
+    staves = layout.systems[reading.system_number - 1].staves
+    counts = {staff.measure_count for staff in staves}
+    is_agreed = len(staves) >= MINIMUM_STAVES_TO_AGREE and len(counts) == 1
+    if is_agreed:
+        most = counts.pop()
+        narrow_count = max(_narrow_edge_count(staff) for staff in staves)
+        return _BarsOnPage(fewest=most - narrow_count, most=most)
+    return None
 
 
 def _narrow_edge_count(staff: StaffLayout) -> int:

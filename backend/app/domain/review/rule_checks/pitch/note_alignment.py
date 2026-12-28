@@ -9,6 +9,7 @@ from collections import defaultdict
 from collections.abc import Iterator
 from dataclasses import dataclass
 from fractions import Fraction
+from itertools import chain
 from statistics import median
 
 from app.domain.review.model.issue_id import issue_id_for_element
@@ -19,6 +20,7 @@ from app.domain.score.basics.provenance import ProvenanceOrigin
 from app.domain.score.basics.score_position import MEASURE_START, ScorePosition
 from app.domain.score.model.events import Event, Note, notes_and_rests_of_event
 from app.domain.score.model.measure import Measure
+from app.domain.score.views.timed_events import TimedEvent
 
 NOTE_ALIGNMENT_CHECK_NAME = "note_alignment"
 NOTE_ALIGNMENT_FINDING_KEY = "alignment"
@@ -80,10 +82,9 @@ def check_note_alignment(context: CheckContext) -> tuple[ReviewIssue, ...]:
     notes_by_onset = _notes_by_onset(context)
     issues_by_place: dict[_SystemPlace, ReviewIssue] = {}
     for onset in sorted(notes_by_onset, key=lambda onset: (onset.measure_index, onset.offset)):
-        if onset.place in issues_by_place:
-            continue
+        is_system_reported = onset.place in issues_by_place
         outlier = _outlier(placed_notes=notes_by_onset[onset], tolerance=tolerance)
-        if outlier is not None:
+        if outlier is not None and not is_system_reported:
             issues_by_place[onset.place] = _alignment_issue(outlier.measure)
     return tuple(issues_by_place.values())
 
@@ -91,47 +92,46 @@ def check_note_alignment(context: CheckContext) -> tuple[ReviewIssue, ...]:
 def _notes_by_onset(context: CheckContext) -> dict[_Onset, list[_PlacedNote]]:
     """The leftmost note of each staff at each onset, staves in score order."""
     notes_of_staves: defaultdict[_Onset, dict[_Staff, _PlacedNote]] = defaultdict(dict)
-    for part_views in context.part_views:
-        for onset, placed_note in _placed_notes_of_part(part_views):
-            notes_of_staff = notes_of_staves[onset]
-            leftmost = notes_of_staff.get(placed_note.staff)
-            if leftmost is None or placed_note.x_center < leftmost.x_center:
-                notes_of_staff[placed_note.staff] = placed_note
+    placed = chain.from_iterable(map(_placed_notes_of_part, context.part_views))
+    for onset, placed_note in placed:
+        notes_of_staff = notes_of_staves[onset]
+        leftmost = notes_of_staff.get(placed_note.staff)
+        if leftmost is None or placed_note.x_center < leftmost.x_center:
+            notes_of_staff[placed_note.staff] = placed_note
     return {onset: list(notes.values()) for onset, notes in notes_of_staves.items()}
 
 
 def _placed_notes_of_part(part_views: PartViews) -> Iterator[tuple[_Onset, _PlacedNote]]:
+    """Every printed note of a part, with when it starts and where its head stands."""
     part = part_views.part
     staff_part_id = part.element_id
     if part.shares_staff_with is not None:
         staff_part_id = min(part.element_id, part.shares_staff_with)
     measures_by_index = {measure.index: measure for measure in part.measures}
-    for voice_line in part_views.voice_lines:
-        for voice_in_measure in voice_line.measures:
-            staff = _Staff(part_id=staff_part_id, staff_number=voice_in_measure.staff_number)
-            for timed_event in voice_in_measure.events:
-                for note in _printed_notes(timed_event.event):
-                    provenance = note.provenance
-                    if provenance.system_number is None:
-                        continue
-                    place = _SystemPlace(
-                        page_number=provenance.page_number,
-                        system_number=provenance.system_number,
-                    )
-                    onset = _Onset(
-                        place=place,
-                        measure_index=voice_in_measure.measure_index,
-                        offset=timed_event.position.offset,
-                    )
-                    box = provenance.bounding_box
-                    yield (
-                        onset,
-                        _PlacedNote(
-                            staff=staff,
-                            measure=measures_by_index[voice_in_measure.measure_index],
-                            x_center=(box.x0 + box.x1) / 2,
-                        ),
-                    )
+    voices = chain.from_iterable(voice_line.measures for voice_line in part_views.voice_lines)
+    for voice_in_measure in voices:
+        staff = _Staff(part_id=staff_part_id, staff_number=voice_in_measure.staff_number)
+        measure = measures_by_index[voice_in_measure.measure_index]
+        for timed_event in voice_in_measure.events:
+            yield from _placed_notes_of_event(timed_event=timed_event, staff=staff, measure=measure)
+
+
+def _placed_notes_of_event(
+    *, timed_event: TimedEvent, staff: _Staff, measure: Measure
+) -> Iterator[tuple[_Onset, _PlacedNote]]:
+    """Only a note whose system is known can be compared with others."""
+    for note in _printed_notes(timed_event.event):
+        provenance = note.provenance
+        if provenance.system_number is not None:
+            place = _SystemPlace(
+                page_number=provenance.page_number, system_number=provenance.system_number
+            )
+            onset = _Onset(
+                place=place, measure_index=measure.index, offset=timed_event.position.offset
+            )
+            box = provenance.bounding_box
+            x_center = (box.x0 + box.x1) / 2
+            yield onset, _PlacedNote(staff=staff, measure=measure, x_center=x_center)
 
 
 def _printed_notes(event: Event) -> Iterator[Note]:
@@ -147,16 +147,15 @@ def _outlier(*, placed_notes: list[_PlacedNote], tolerance: float) -> _PlacedNot
 
     Of two that are equally far off, the one higher in the score.
     """
-    if len(placed_notes) <= 1:
-        return None
     x_centers = [placed_note.x_center for placed_note in placed_notes]
-    if max(x_centers) - min(x_centers) <= tolerance:
-        return None
-    middle = median(x_centers)
-    return max(
-        placed_notes,
-        key=lambda placed_note: round(abs(placed_note.x_center - middle), DISTANCE_DECIMALS),
-    )
+    is_spread_out = len(x_centers) > 1 and max(x_centers) - min(x_centers) > tolerance
+    if is_spread_out:
+        middle = median(x_centers)
+        return max(
+            placed_notes,
+            key=lambda placed_note: round(abs(placed_note.x_center - middle), DISTANCE_DECIMALS),
+        )
+    return None
 
 
 def _alignment_issue(measure: Measure) -> ReviewIssue:
