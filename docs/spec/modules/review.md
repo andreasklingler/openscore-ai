@@ -134,8 +134,13 @@ and the frontend types are generated from the OpenAPI schema
   other fixes). The decision stores the edits applied, not the index, so a
   replay after a page retry cannot pick a different fix.
 - The service looks the issue up in the check of that version, running the
-  checks only if the kept check is out of date. The fix always comes from the
-  server's issue, never from the browser.
+  checks only if the kept check is out of date, and waiting for them however
+  long they take. The fix always comes from the server's issue, never from the
+  browser.
+- A review state is answered within about a second. If a new check takes longer,
+  the answer has `is_rechecking` true, the page issues and automatic corrections
+  of the current version, and the earlier check's other issues for unchanged
+  bars, without their fixes. The screen asks again until the check is done.
 
 | Situation | Error code | HTTP |
 |---|---|---|

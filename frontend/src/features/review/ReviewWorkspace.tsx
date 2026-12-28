@@ -137,7 +137,7 @@ export function ReviewWorkspace({ job, reviewState }: ReviewWorkspaceProps) {
       )}
       {reviewState.is_rechecking && (
         <Notice tone="info" role="status">
-          The score is still being checked. The issues will update.
+          The score is still being checked. Suggestions and some issues come back when it is done.
         </Notice>
       )}
       {reviewActions.actionError !== null && (

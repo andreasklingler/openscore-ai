@@ -72,11 +72,14 @@ class ScoreChecker:
             corrections=corrections,
         )
         issues = open_issues_in_review_order(
-            issues=(*_page_issues(inputs), *corrections.issues, *found_issues),
+            issues=(*page_issues_of(inputs), *corrections.issues, *found_issues),
             decided_issue_ids=frozenset(),
         )
         return CheckResult(
-            corrections=corrections, issues=issues, skipped_a_page=note_heads.skipped_a_page
+            corrections=corrections,
+            issues=issues,
+            music_issues=found_issues,
+            skipped_a_page=note_heads.skipped_a_page,
         )
 
     async def _check_rules(self, *, score: Score, inputs: CheckInputs) -> tuple[ReviewIssue, ...]:
@@ -140,7 +143,7 @@ def _judged_part_sheet_issue_ids(resolutions: tuple[Resolution, ...]) -> frozens
     return frozenset(judged_issue_ids)
 
 
-def _page_issues(inputs: CheckInputs) -> tuple[ReviewIssue, ...]:
+def page_issues_of(inputs: CheckInputs) -> tuple[ReviewIssue, ...]:
     """What is wrong with whole pages and their parts, rather than with single notes."""
     return (
         *transcription_failed_issues(inputs.missing_page_numbers),

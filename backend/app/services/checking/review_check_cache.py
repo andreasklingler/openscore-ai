@@ -47,6 +47,8 @@ class CheckResult:
     corrections: AutomaticCorrections
     issues: tuple[ReviewIssue, ...]
     """Every issue in review order, the decided ones included."""
+    music_issues: tuple[ReviewIssue, ...] = ()
+    """Those of `issues` the checks of the music found; finding them is what takes long."""
     skipped_a_page: bool = False
     """Whether a page could not be checked; such a result is not worth keeping."""
     is_from_earlier_check: bool = False

@@ -347,7 +347,7 @@ class ReviewService:
             seen_score_version=issue_decision.seen_score_version,
             current_version=stored_input.current_version.version,
         )
-        check = await self._checks.result_for(
+        check = await self._checks.finished_result_for(
             job_id=stored_input.job.id, inputs=_check_inputs(stored_input)
         )
         open_issues = _undecided_issues(check=check, stored_input=stored_input)
