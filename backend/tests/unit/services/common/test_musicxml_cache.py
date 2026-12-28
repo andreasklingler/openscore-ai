@@ -23,7 +23,11 @@ def written_scores(monkeypatch: pytest.MonkeyPatch) -> list[Score]:
         scores.append(score)
         return f"file {len(scores)}".encode()
 
+    def counted_rewrite(*, earlier: object, score: Score) -> bytes:
+        return counted_write(score)
+
     monkeypatch.setattr(musicxml_cache, "musicxml_from_score", counted_write)
+    monkeypatch.setattr(musicxml_cache, "musicxml_from_earlier_writing", counted_rewrite)
     return scores
 
 

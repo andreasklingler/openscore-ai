@@ -453,6 +453,7 @@ Writing a score as a MusicXML or MIDI file.
 | [element_id_check.py](../../backend/app/exporters/musicxml/element_id_check.py) | Check that a written MusicXML file carries every element id exactly once. |
 | [music21_export.py](../../backend/app/exporters/musicxml/music21_export.py) | Write a `Score` as MusicXML or MIDI with music21. |
 | [music21_notes.py](../../backend/app/exporters/musicxml/music21_notes.py) | The music21 objects of one part: its measures, notes, rests and chords. |
+| [part_rewrite.py](../../backend/app/exporters/musicxml/part_rewrite.py) | Write a changed score into the MusicXML file of an earlier version, part by part. |
 | [part_staves.py](../../backend/app/exporters/musicxml/part_staves.py) | The staves of a part: how many a file needs, and which voices each one holds. |
 | [title_credits.py](../../backend/app/exporters/musicxml/title_credits.py) | The texts printed above the music on the first page: title, composer and date. |
 

@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 from app.core.config import AppSettings
 from app.domain.jobs.job import Job
 from app.domain.score.model.score import Score
+from app.exporters.musicxml.part_rewrite import WrittenScore
 from app.main import create_app
 from app.services.common import musicxml_cache
 from tests.integration.api.stored_jobs import StoredJobs
@@ -30,7 +31,14 @@ def written_scores(monkeypatch: pytest.MonkeyPatch) -> list[Score]:
         scores.append(score)
         return write_musicxml(score)
 
+    rewrite_musicxml = musicxml_cache.musicxml_from_earlier_writing
+
+    def counted_rewrite(*, earlier: WrittenScore, score: Score) -> bytes:
+        scores.append(score)
+        return rewrite_musicxml(earlier=earlier, score=score)
+
     monkeypatch.setattr(musicxml_cache, "musicxml_from_score", counted_write)
+    monkeypatch.setattr(musicxml_cache, "musicxml_from_earlier_writing", counted_rewrite)
     return scores
 
 
