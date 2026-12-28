@@ -633,6 +633,8 @@ export interface components {
             key_alterations: {
                 [key: string]: number;
             };
+            /** Next Element Ids */
+            next_element_ids: string[];
             note_box: components["schemas"]["BoxResponse"];
             /** Onset */
             onset: number;

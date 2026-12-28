@@ -1,5 +1,5 @@
 /** What R (note or rest) and T (tie to the next note) do to the open note. */
-import type { CurrentNote, KeyEffect } from './currentNote.ts'
+import { type CurrentNote, isSamePitch, isTied, type KeyEffect } from './currentNote.ts'
 
 const REST_KEY = 'r'
 const TIE_KEY = 't'
@@ -42,6 +42,7 @@ function noteInPlaceOfRest({
   return { kind: 'changed', reading: { kind: 'note', pitch, duration, tied_to_next: false } }
 }
 
+/** A note and a rest swap, unless the note is in a chord or tied. */
 function restOrNote({
   note,
   allNotes,
@@ -52,8 +53,7 @@ function restOrNote({
   if (note.place.is_in_chord) {
     return { kind: 'refused', message: 'One note of a chord cannot become a rest.' }
   }
-  const startsATie = note.reading.kind === 'note' && note.reading.tied_to_next
-  if (note.place.is_tied || startsATie) {
+  if (isTied({ note, allNotes })) {
     return { kind: 'refused', message: 'Remove the tie first (T on its first note).' }
   }
   if (note.reading.kind === 'rest') {
@@ -63,7 +63,7 @@ function restOrNote({
   return { kind: 'changed', reading: { kind: 'rest', duration, is_full_measure: false } }
 }
 
-/** A tie joins two notes of the same pitch. */
+/** T removes the tie to the next note, or adds one if the next note has the same pitch. */
 function toggledTie({
   note,
   allNotes,
@@ -78,10 +78,13 @@ function toggledTie({
   if (reading.tied_to_next) {
     return { kind: 'changed', reading: { ...reading, tied_to_next: false } }
   }
-  const next = notesOfVoice({ note, allNotes }).later[0]?.reading
-  const isSamePitch =
-    next?.kind === 'note' && JSON.stringify(next.pitch) === JSON.stringify(reading.pitch)
-  if (!isSamePitch) {
+  const following = allNotes.filter((other) =>
+    note.place.next_element_ids.includes(other.place.element_id),
+  )
+  const hasSameNext = following.some(
+    (next) => next.reading.kind === 'note' && isSamePitch(next.reading.pitch, reading.pitch),
+  )
+  if (!hasSameNext) {
     return { kind: 'refused', message: 'The next note is not the same, so they cannot be tied.' }
   }
   return { kind: 'changed', reading: { ...reading, tied_to_next: true } }

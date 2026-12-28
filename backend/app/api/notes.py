@@ -146,6 +146,7 @@ class NotePlaceResponse(BaseModel):
     is_tied: bool
     is_tied_over_bar_line: bool
     key_alterations: dict[Step, int]
+    next_element_ids: list[str]
 
 
 class NotePlacesResponse(BaseModel):
@@ -195,6 +196,7 @@ def _place_response(place: NotePlace) -> NotePlaceResponse:
         note_box=box_response_from_bounding_box(place.note_box),
         reading=_reading_model(place.reading),
         key_alterations=dict(place.key_alterations),
+        next_element_ids=list(place.next_element_ids),
         staff_bar_id=place.staff_bar_id,
         onset=float(place.onset),
         is_in_chord=place.is_in_chord,

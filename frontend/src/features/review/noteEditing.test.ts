@@ -23,6 +23,7 @@ function placeAt(onset: number, reading: NoteReading): NotePlace {
     is_tied: false,
     is_tied_over_bar_line: false,
     key_alterations: { C: 0, D: 0, E: 0, F: 1, G: 0, A: 0, B: 0 },
+    next_element_ids: [],
   }
 }
 
@@ -32,8 +33,8 @@ const EARLIER = placeAt(0, C_SHARP)
 const PLACE = placeAt(0.25, B_QUARTER)
 
 function effect(reading: NoteReading, key: string, place: NotePlace = PLACE) {
-  const barNotes = [{ place: EARLIER, reading: C_SHARP }]
-  return effectOfKey({ note: { place, reading }, barNotes, key })
+  const allNotes = [{ place: EARLIER, reading: C_SHARP }]
+  return effectOfKey({ note: { place, reading }, allNotes, key })
 }
 
 function after(...keys: string[]): string {
@@ -62,9 +63,9 @@ describe('effectOfKey', () => {
     { source: 'another staff', place: { ...EARLIER, staff_bar_id: 'P1-pg1-m1-s2' } },
   ])('takes no accidental from $source', ({ place }) => {
     const note = { place: PLACE, reading: B_QUARTER }
-    const barNotes = [{ place, reading: C_SHARP }]
+    const allNotes = [{ place, reading: C_SHARP }]
 
-    const change = effectOfKey({ note, barNotes, key: 'ArrowUp' })
+    const change = effectOfKey({ note, allNotes, key: 'ArrowUp' })
 
     const cNatural = { ...B_QUARTER, pitch: { step: 'C', alteration: 0, octave: 5 } }
     expect(change).toEqual({ kind: 'changed', reading: cNatural })
@@ -87,18 +88,31 @@ describe('effectOfKey', () => {
     expect(after('r', 'r')).toBe('C♯5, quarter')
   })
 
-  it('ties only to a next note of the same pitch', () => {
+  it('ties only to a following note of the same pitch', () => {
     const next = { place: placeAt(0.5, B_QUARTER), reading: B_QUARTER }
-    const note = { place: PLACE, reading: B_QUARTER }
+    const place = { ...PLACE, next_element_ids: [next.place.element_id] }
+    const note = { place, reading: B_QUARTER }
 
-    const tied = effectOfKey({ note, barNotes: [note, next], key: 't' })
+    const tied = effectOfKey({ note, allNotes: [note, next], key: 't' })
     const refused = effectOfKey({
       note,
-      barNotes: [note, { ...next, reading: C_SHARP }],
+      allNotes: [note, { ...next, reading: C_SHARP }],
       key: 't',
     })
 
     expect(tied).toEqual({ kind: 'changed', reading: { ...B_QUARTER, tied_to_next: true } })
     expect(refused?.kind).toBe('refused')
+  })
+
+  it('keeps the end of a tie that is not saved yet', () => {
+    const end = { place: placeAt(0.5, B_QUARTER), reading: B_QUARTER }
+    const start = {
+      place: { ...PLACE, next_element_ids: [end.place.element_id] },
+      reading: { ...B_QUARTER, tied_to_next: true },
+    }
+
+    const change = effectOfKey({ note: end, allNotes: [start, end], key: 'r' })
+
+    expect(change?.kind).toBe('refused')
   })
 })

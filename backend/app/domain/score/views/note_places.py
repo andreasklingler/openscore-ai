@@ -40,6 +40,8 @@ class NotePlace:
         is_tied_over_bar_line: Whether a tie from the bar before ends on it; its accidental
             then holds for it alone.
         key_alterations: What the key signature in force does to each step.
+        next_element_ids: The notes or rest that directly follow in its voice: where a tie
+            from it can lead. Empty at the end of the voice.
     """
 
     element_id: ElementId
@@ -53,6 +55,7 @@ class NotePlace:
     is_tied: bool
     is_tied_over_bar_line: bool
     key_alterations: Mapping[Step, int]
+    next_element_ids: tuple[ElementId, ...]
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -61,6 +64,7 @@ class _PlacedEvent:
 
     timed_event: TimedEvent
     staff_number: int
+    next_element_ids: tuple[ElementId, ...]
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -110,6 +114,7 @@ def _place_of(*, element: Note | Rest, placed: _PlacedEvent, context: _PartConte
         key_alterations={
             step: alteration_in_key(step=step, key_signature=key_signature) for step in Step
         },
+        next_element_ids=placed.next_element_ids,
     )
 
 
@@ -121,7 +126,18 @@ def _placed_events(voice_lines: tuple[TimedVoiceLine, ...]) -> Iterator[_PlacedE
 def _placed_events_of_line(line: TimedVoiceLine) -> Iterator[_PlacedEvent]:
     for voice in line.measures:
         for timed_event in voice.events:
-            yield _PlacedEvent(timed_event=timed_event, staff_number=voice.staff_number)
+            yield _PlacedEvent(
+                timed_event=timed_event,
+                staff_number=voice.staff_number,
+                next_element_ids=_ids_following(line=line, timed_event=timed_event),
+            )
+
+
+def _ids_following(*, line: TimedVoiceLine, timed_event: TimedEvent) -> tuple[ElementId, ...]:
+    next_event = line.next_event_after(timed_event)
+    if next_event is None:
+        return ()
+    return tuple(element.element_id for element in notes_and_rests_of_event(next_event.event))
 
 
 def _was_read_from_full_score(element: Note | Rest) -> bool:

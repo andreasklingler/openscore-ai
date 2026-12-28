@@ -93,7 +93,7 @@ export function useNoteCorrections({
       return false
     }
     const note = currentNote(place)
-    const effect = effectOfKey({ note, barNotes: places.map(currentNote), key })
+    const effect = effectOfKey({ note, allNotes: places.map(currentNote), key })
     setErrorMessage(effect?.kind === 'refused' ? effect.message : null)
     if (effect?.kind === 'changed') {
       const local = { reading: effect.reading, savedAsVersion: null }

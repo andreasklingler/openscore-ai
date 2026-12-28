@@ -1,6 +1,6 @@
 /** What a key does to a note or rest, and how a reading is written out. */
 import type { NotePlace, NoteReading } from '../../api/review.ts'
-import type { CurrentNote, KeyEffect } from './currentNote.ts'
+import { type CurrentNote, isTied, type KeyEffect } from './currentNote.ts'
 import { effectOfRestOrTieKey, isRestOrTieKey } from './noteRestAndTie.ts'
 
 type PitchedReading = Extract<NoteReading, { kind: 'note' }>
@@ -49,15 +49,15 @@ export function isNoteKey(key: string): boolean {
  */
 function alterationInForce({
   note,
-  barNotes,
+  allNotes,
   pitch,
 }: {
   note: NotePlace
-  barNotes: readonly CurrentNote[]
+  allNotes: readonly CurrentNote[]
   pitch: Pick<Pitch, 'step' | 'octave'>
 }): number {
   let alteration = note.key_alterations[pitch.step] ?? 0
-  const notesInTimeOrder = barNotes.toSorted(
+  const notesInTimeOrder = allNotes.toSorted(
     (first, second) => first.place.onset - second.place.onset,
   )
   for (const { place, reading } of notesInTimeOrder) {
@@ -89,11 +89,11 @@ function neighbouringLine({ pitch, direction }: { pitch: Pitch; direction: numbe
 
 function withNewPitch({
   note,
-  barNotes,
+  allNotes,
   key,
 }: {
   note: CurrentNote
-  barNotes: readonly CurrentNote[]
+  allNotes: readonly CurrentNote[]
   key: string
 }): NoteReading {
   const { place, reading } = note
@@ -109,7 +109,7 @@ function withNewPitch({
   if (line === null) {
     return reading
   }
-  const inForce = alterationInForce({ note: place, barNotes, pitch: line })
+  const inForce = alterationInForce({ note: place, allNotes, pitch: line })
   return { ...reading, pitch: { ...line, alteration: inForce } }
 }
 
@@ -143,26 +143,24 @@ function withNewLength({ reading, key }: { reading: NoteReading; key: string }):
 /** What pressing `key` does to the open note; null if it does nothing. */
 export function effectOfKey({
   note,
-  barNotes,
+  allNotes,
   key,
 }: {
   note: CurrentNote
-  barNotes: readonly CurrentNote[]
+  allNotes: readonly CurrentNote[]
   key: string
 }): KeyEffect | null {
   if (isRestOrTieKey(key)) {
-    return effectOfRestOrTieKey({ note, allNotes: barNotes, key })
+    return effectOfRestOrTieKey({ note, allNotes, key })
   }
-  // The place learns of a new tie only once it is saved, so the reading is asked too.
-  const isTied = note.place.is_tied || (note.reading.kind === 'note' && note.reading.tied_to_next)
-  if (isPitchKey(key) && isTied) {
+  if (isPitchKey(key) && isTied({ note, allNotes })) {
     return { kind: 'refused', message: 'Tied notes cannot change pitch yet.' }
   }
   if (isLengthKey(key) && note.place.is_in_chord) {
     return { kind: 'refused', message: 'The length of a chord cannot be changed yet.' }
   }
   const reading = isPitchKey(key)
-    ? withNewPitch({ note, barNotes, key })
+    ? withNewPitch({ note, allNotes, key })
     : withNewLength({ reading: note.reading, key })
   const isUnchanged = JSON.stringify(reading) === JSON.stringify(note.reading)
   return isUnchanged ? null : { kind: 'changed', reading }
