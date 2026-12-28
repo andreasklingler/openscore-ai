@@ -16,7 +16,7 @@ from app.domain.jobs.content_hash import ContentHash
 from app.domain.jobs.job import JobState
 from app.domain.jobs.part_sheet import PartSheet, PartSheetKey
 from app.domain.review.ai_solving.resolutions import Resolution
-from app.domain.review.model.issue_id import parts_of_issue_id
+from app.domain.review.model.issue_id import IssueId, parts_of_issue_id
 from app.domain.review.model.recorded_decisions import decided_issue_ids
 from app.llm.calls.client import LlmClient
 from app.services.reading.arrangement.job_transcription_progress import (
@@ -152,16 +152,20 @@ class PartSheetChecker:
             # A write first, so the sheet and the job cannot change until the commit.
             still_applies = PartSheetRepository(session=session).finish_check(part_sheet)
             if still_applies and solving.calls:
-                job = JobRepository(session=session).get_job(part_sheet.job_id)
-                if job.state in JOB_STATES_KEEPING_A_CHECK:
-                    AiResolutionRepository(session=session).add_resolutions(
-                        job_id=part_sheet.job_id,
-                        resolutions=self._still_open(
-                            session=session, part_sheet=part_sheet, solving=solving
-                        ),
-                        calls=solving.calls,
-                    )
+                self._keep_answers(session=session, part_sheet=part_sheet, solving=solving)
             session.commit()
+
+    def _keep_answers(
+        self, *, session: Session, part_sheet: PartSheet, solving: SolvingResult
+    ) -> None:
+        job = JobRepository(session=session).get_job(part_sheet.job_id)
+        if job.state not in JOB_STATES_KEEPING_A_CHECK:
+            return
+        AiResolutionRepository(session=session).add_resolutions(
+            job_id=part_sheet.job_id,
+            resolutions=self._still_open(session=session, part_sheet=part_sheet, solving=solving),
+            calls=solving.calls,
+        )
 
     def _still_open(
         self, *, session: Session, part_sheet: PartSheet, solving: SolvingResult
@@ -170,24 +174,42 @@ class PartSheetChecker:
         key = PartSheetKey(job_id=part_sheet.job_id, source_number=part_sheet.source_number)
         doubts = self._review_service().part_sheet_doubts(session=session, key=key)
         issues = () if doubts is None else doubts.open_issues
-        open_ids = {issue.issue_id for issue in issues}
+        open_ids = frozenset(issue.issue_id for issue in issues)
         decisions = ReviewDecisionRepository(session=session).list_decisions(part_sheet.job_id)
-        decided_subjects = {
+        decided_subjects = frozenset(
             parts_of_issue_id(issue_id).subject for issue_id in decided_issue_ids(decisions)
-        }
-        # A note asked about again has no difference of its own. It was changed to fit the
-        # other changes, so it goes when the user rejected one of them.
-        is_one_taken_back = any(
-            resolution.issue_id is not None and resolution.issue_id not in open_ids
-            for resolution in solving.resolutions
         )
-        return tuple(
-            resolution
-            for resolution in solving.resolutions
-            if resolution.issue_id in open_ids
-            or (
-                resolution.issue_id is None
-                and not is_one_taken_back
-                and resolution.element_id not in decided_subjects
-            )
+        user_choices = _UserChoices(open_issue_ids=open_ids, decided_subjects=decided_subjects)
+        return _resolutions_that_still_apply(
+            resolutions=solving.resolutions, user_choices=user_choices
         )
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _UserChoices:
+    """What is left open, and what the user decided on."""
+
+    open_issue_ids: frozenset[IssueId]
+    decided_subjects: frozenset[str]
+
+
+def _resolutions_that_still_apply(
+    *, resolutions: tuple[Resolution, ...], user_choices: _UserChoices
+) -> tuple[Resolution, ...]:
+    """An answer counts while its difference is open.
+
+    A note asked about again has no difference of its own. It was changed to fit the other
+    changes, so it goes when the user rejected one of them.
+    """
+    is_one_taken_back = any(
+        resolution.issue_id is not None and resolution.issue_id not in user_choices.open_issue_ids
+        for resolution in resolutions
+    )
+    kept: list[Resolution] = []
+    for resolution in resolutions:
+        is_asked_again = resolution.issue_id is None
+        is_undecided = resolution.element_id not in user_choices.decided_subjects
+        is_still_open = resolution.issue_id in user_choices.open_issue_ids
+        if is_still_open or (is_asked_again and is_undecided and not is_one_taken_back):
+            kept.append(resolution)
+    return tuple(kept)

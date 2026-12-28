@@ -4,6 +4,7 @@ import asyncio
 import logging
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
+from itertools import chain
 
 from app.core.config import AppSettings
 from app.domain.jobs.job import JobId
@@ -161,14 +162,10 @@ class AiSolver:
 
         A bar the AI can't answer keeps its issues as they are.
         """
-        findings = find_harmony_findings(request.score) if request.sheet is None else ()
-        bars = doubtful_bars(score=request.score, issues=request.open_issues, findings=findings)
+        bars = _doubtful_bars_of_request(request)
         sheet_places = _sheet_places(bars)
         first = await self._judge_bars(bars=bars, request=request, sheet_places=sheet_places)
-        resolutions = self._resolutions(
-            verdicts=tuple(verdict for judged in first for verdict in judged.verdicts),
-            request=request,
-        )
+        resolutions = self._resolutions(verdicts=_verdicts_of(first), request=request)
         again = second_round(score=request.score, resolutions=resolutions)
         second = await self._judge_bars(
             bars=again.bars,
@@ -185,7 +182,7 @@ class AiSolver:
             score_as_read=request.score,
             score_after_first=again.score,
             first=resolutions,
-            second=tuple(verdict for judged in second for verdict in judged.verdicts),
+            second=_verdicts_of(second),
             sheet_source_number=None if request.sheet is None else request.sheet.source_number,
         )
         return SolvingResult(
@@ -200,17 +197,10 @@ class AiSolver:
             return resolutions_from_sheet_verdicts(
                 verdicts=verdicts, sheet_source_number=request.sheet.source_number
             )
-        judged_issue_ids = {
-            verdict.doubt.issue.issue_id for verdict in verdicts if verdict.doubt.issue is not None
-        }
-        other_case_count = sum(
-            not issue.is_handled_automatically and issue.issue_id not in judged_issue_ids
-            for issue in request.open_issues
-        )
         return resolutions_from_verdicts(
             verdicts=verdicts,
             max_cases=self._settings.max_cases,
-            other_case_count=other_case_count,
+            other_case_count=_other_case_count(verdicts=verdicts, issues=request.open_issues),
         )
 
     async def _judge_bars(
@@ -279,16 +269,41 @@ class AiSolver:
         return _JudgedBar(verdicts=verdicts, call=call)
 
 
+def _doubtful_bars_of_request(request: SolvingRequest) -> tuple[DoubtfulBar, ...]:
+    """A part sheet is judged on its differences alone; a reading also on its harmony."""
+    is_reading = request.sheet is None
+    findings = find_harmony_findings(request.score) if is_reading else ()
+    return doubtful_bars(score=request.score, issues=request.open_issues, findings=findings)
+
+
+def _verdicts_of(judged_bars: tuple[_JudgedBar, ...]) -> tuple[Verdict, ...]:
+    return tuple(chain.from_iterable(judged.verdicts for judged in judged_bars))
+
+
+def _other_case_count(*, verdicts: tuple[Verdict, ...], issues: tuple[ReviewIssue, ...]) -> int:
+    """The cases left to the user that the AI was not asked about."""
+    judged_issue_ids = {
+        verdict.doubt.issue.issue_id for verdict in verdicts if verdict.doubt.issue is not None
+    }
+    other_cases = [
+        issue
+        for issue in issues
+        if not issue.is_handled_automatically and issue.issue_id not in judged_issue_ids
+    ]
+    return len(other_cases)
+
+
 def _sheet_places(bars: tuple[DoubtfulBar, ...]) -> _SheetPlaces:
     """Where each bar's doubts point on the part sheet, also for asking about the bar again."""
-    return {
-        bar.measure_index: tuple(
-            doubt.issue.part_sheet_place
-            for doubt in bar.doubts
-            if doubt.issue is not None and doubt.issue.part_sheet_place is not None
-        )
-        for bar in bars
-    }
+    return {bar.measure_index: _sheet_places_of_bar(bar) for bar in bars}
+
+
+def _sheet_places_of_bar(bar: DoubtfulBar) -> tuple[PartSheetPlace, ...]:
+    places: list[PartSheetPlace] = []
+    for doubt in bar.doubts:
+        if doubt.issue is not None and doubt.issue.part_sheet_place is not None:
+            places.append(doubt.issue.part_sheet_place)
+    return tuple(places)
 
 
 def _picture_of_bar(
@@ -296,20 +311,26 @@ def _picture_of_bar(
 ) -> bytes:
     """The bar on the score's page, followed by the part sheet's bars the doubts point at."""
     score_picture = bar_image_png(page_png=request.page_images[place.page_number], box=place.box)
-    sheet = request.sheet
-    if sheet is None:
+    if request.sheet is None:
         return score_picture
+    sheet_pictures = _sheet_bar_pictures(sheet=request.sheet, sheet_places=sheet_places)
+    return stacked_png(pictures=[score_picture, *sheet_pictures])
+
+
+def _sheet_bar_pictures(
+    *, sheet: SheetPictures, sheet_places: tuple[PartSheetPlace, ...]
+) -> list[bytes]:
+    """One picture of each bar of the sheet that the places are in."""
     # A dict keeps the order and shows each bar of the sheet once.
     sheet_bars: dict[tuple[int, BoundingBox], None] = {}
     for sheet_place in sheet_places:
         if sheet_place.page_number in sheet.page_images:
             box = sheet_bar_box(sheet_score=sheet.score, place=sheet_place)
             sheet_bars[sheet_place.page_number, box] = None
-    sheet_pictures = [
+    return [
         bar_image_png(page_png=sheet.page_images[page_number], box=box)
         for page_number, box in sheet_bars
     ]
-    return stacked_png(pictures=[score_picture, *sheet_pictures])
 
 
 def _place_of_bar(*, score: Score, measure_index: int) -> _BarOnPage:

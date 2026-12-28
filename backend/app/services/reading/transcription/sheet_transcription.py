@@ -77,6 +77,52 @@ class _CountingSheetBudget:
         self._budget.record_usage(usage=usage)
 
 
+def _with_further_readings(
+    *,
+    notes_reading: NotesReading,
+    marks_reading: ReadMarks | None,
+    lyrics_reading: ReadLyrics | None,
+) -> NotesReading:
+    """Put the marks and words on the page, and add what their calls cost."""
+    page = notes_reading.page
+    answers: list[_FurtherAnswer] = []
+    if marks_reading is not None:
+        page = replace(
+            page, output=with_marks(notes=notes_reading.notes, marks=marks_reading.marks)
+        )
+        answers.append(
+            _FurtherAnswer(
+                provenance=marks_reading.marks.provenance,
+                from_stored_result=marks_reading.from_stored_result,
+            )
+        )
+    if lyrics_reading is not None:
+        page = replace(page, lyrics=lyrics_reading.lyrics.output)
+        answers.append(
+            _FurtherAnswer(
+                provenance=lyrics_reading.lyrics.provenance,
+                from_stored_result=lyrics_reading.from_stored_result,
+            )
+        )
+    if not answers:
+        return notes_reading
+    # The calls ran at once, so together they took as long as the longer one.
+    cost = cost_with_call(
+        cost=notes_reading.cost,
+        provenance=joined_provenance(tuple(answer.provenance for answer in answers)),
+        from_stored_result=all(answer.from_stored_result for answer in answers),
+    )
+    return replace(notes_reading, page=page, cost=cost)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _FurtherAnswer:
+    """The call behind the marks or the words of a page."""
+
+    provenance: LlmCallProvenance
+    from_stored_result: bool
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class _SheetReading:
     """What the pages of one sheet share while they are read."""
@@ -276,28 +322,11 @@ class SheetTranscriptionService:
             # As in `results_of_parallel_readings`: raise the error itself, not the group.
             raise error_group.exceptions[0] from None
         marks_reading, lyrics_reading = marks_task.result(), lyrics_task.result()
-        page = notes_reading.page
-        calls: list[LlmCallProvenance] = []
-        stored: list[bool] = []
-        if marks_reading is not None:
-            page = replace(
-                page, output=with_marks(notes=notes_reading.notes, marks=marks_reading.marks)
-            )
-            calls.append(marks_reading.marks.provenance)
-            stored.append(marks_reading.from_stored_result)
-        if lyrics_reading is not None:
-            page = replace(page, lyrics=lyrics_reading.lyrics.output)
-            calls.append(lyrics_reading.lyrics.provenance)
-            stored.append(lyrics_reading.from_stored_result)
-        if not calls:
-            return notes_reading
-        # The calls ran at once, so together they took as long as the longer one.
-        cost = cost_with_call(
-            cost=notes_reading.cost,
-            provenance=joined_provenance(tuple(calls)),
-            from_stored_result=all(stored),
+        return _with_further_readings(
+            notes_reading=notes_reading,
+            marks_reading=marks_reading,
+            lyrics_reading=lyrics_reading,
         )
-        return replace(notes_reading, page=page, cost=cost)
 
     async def _marks_of_page(
         self, *, page_to_read: PageToRead, notes_reading: NotesReading

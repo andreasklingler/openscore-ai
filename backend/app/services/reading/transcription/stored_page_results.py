@@ -72,36 +72,52 @@ class StoredPageResults:
             StoredTranscriptionMissingError: If a page has no stored result for the request.
             InvalidLlmOutputError: If a stored result no longer matches the page schema.
         """
-        read_pages: list[ReadSheetPage] = []
-        for page in pages:
-            page_with_layout = PageImageWithLayout(
-                image_hash=page.image_hash,
-                page_layout=page.page_layout,
-                reading_choice=choice_for_page(choice=reading_choice, page_layout=page.page_layout),
-            )
-            stored_result = self._find_result_read_before(page=page_with_layout, settings=settings)
-            if stored_result is None:
-                message = f"page {page.page_number} has no stored AI result for the request"
-                raise StoredTranscriptionMissingError(message)
-            output: PageReading = stored_result.output
-            if settings.read_marks:
-                notes_page = NotesOfPage(image_hash=page.image_hash, notes=stored_result.output)
-                marks = self._marks_reader.stored_marks(page=notes_page, settings=settings)
-                output = with_marks(notes=stored_result.output, marks=marks)
-            read_page = ReadSheetPage(
-                page_number=page.page_number, output=output, page_layout=page.page_layout
-            )
-            if settings.read_lyrics:
-                sung_page = SungPage(
-                    image_hash=page.image_hash,
-                    notes=stored_result.output,
-                    lyrics_language=page.lyrics_language,
-                )
-                lyrics = self._lyrics_reader.stored_lyrics(page=sung_page, settings=settings)
-                if lyrics is not None:
-                    read_page = replace(read_page, lyrics=lyrics.output)
-            read_pages.append(read_page)
-        return tuple(read_pages)
+        return tuple(
+            self._read_page(page=page, settings=settings, reading_choice=reading_choice)
+            for page in pages
+        )
+
+    def _read_page(
+        self,
+        *,
+        page: StoredPageImage,
+        settings: TranscriptionSettings,
+        reading_choice: ReadingChoice | None,
+    ) -> ReadSheetPage:
+        page_with_layout = PageImageWithLayout(
+            image_hash=page.image_hash,
+            page_layout=page.page_layout,
+            reading_choice=choice_for_page(choice=reading_choice, page_layout=page.page_layout),
+        )
+        stored_result = self._find_result_read_before(page=page_with_layout, settings=settings)
+        if stored_result is None:
+            message = f"page {page.page_number} has no stored AI result for the request"
+            raise StoredTranscriptionMissingError(message)
+        read_page = ReadSheetPage(
+            page_number=page.page_number,
+            output=self._output_with_marks(page=page, notes=stored_result, settings=settings),
+            page_layout=page.page_layout,
+        )
+        if not settings.read_lyrics:
+            return read_page
+        sung_page = SungPage(
+            image_hash=page.image_hash,
+            notes=stored_result.output,
+            lyrics_language=page.lyrics_language,
+        )
+        lyrics = self._lyrics_reader.stored_lyrics(page=sung_page, settings=settings)
+        if lyrics is None:
+            return read_page
+        return replace(read_page, lyrics=lyrics.output)
+
+    def _output_with_marks(
+        self, *, page: StoredPageImage, notes: StoredTranscription, settings: TranscriptionSettings
+    ) -> PageReading:
+        if not settings.read_marks:
+            return notes.output
+        notes_page = NotesOfPage(image_hash=page.image_hash, notes=notes.output)
+        marks = self._marks_reader.stored_marks(page=notes_page, settings=settings)
+        return with_marks(notes=notes.output, marks=marks)
 
     def _find_result_read_before(
         self, *, page: PageImageWithLayout, settings: TranscriptionSettings

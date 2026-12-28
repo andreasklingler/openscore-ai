@@ -65,16 +65,17 @@ def staff_readings_of_pages(
     pages: Sequence[ReadSheetPage | FailedPage],
 ) -> tuple[StaffReading, ...]:
     """Summarise every staff of the read pages; failed pages have none."""
-    return tuple(
-        reading
-        for page in pages
-        if isinstance(page, ReadSheetPage)
-        for reading in staff_readings_from_output(
-            output=notes_of_reading(page.output),
-            page_number=page.page_number,
-            page_layout=page.page_layout,
-        )
-    )
+    readings: list[StaffReading] = []
+    for page in pages:
+        if isinstance(page, ReadSheetPage):
+            readings.extend(
+                staff_readings_from_output(
+                    output=notes_of_reading(page.output),
+                    page_number=page.page_number,
+                    page_layout=page.page_layout,
+                )
+            )
+    return tuple(readings)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

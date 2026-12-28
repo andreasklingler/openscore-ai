@@ -3,6 +3,7 @@
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from enum import StrEnum
+from itertools import chain
 from typing import Protocol, assert_never
 
 from app.domain.jobs.content_hash import ContentHash
@@ -260,7 +261,7 @@ def sheet_readability_of_pages(
     read_pages = [page for page in pages if isinstance(page, MultiStaffPage)]
     if len(read_pages) == 0:
         return SheetReadability.ALL_PAGES_FAILED
-    staves = [staff for page in read_pages for system in page.systems for staff in system.staves]
-    if all(len(staff.measures) == 0 for staff in staves):
-        return SheetReadability.NO_MUSIC_FOUND
-    return SheetReadability.READABLE
+    systems = chain.from_iterable(page.systems for page in read_pages)
+    staves = chain.from_iterable(system.staves for system in systems)
+    has_music = any(staff.measures for staff in staves)
+    return SheetReadability.READABLE if has_music else SheetReadability.NO_MUSIC_FOUND
