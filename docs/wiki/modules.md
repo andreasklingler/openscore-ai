@@ -55,6 +55,7 @@ Building the score from the read pages.
 |---|---|
 | [measure_columns.py](../../backend/app/domain/assembly/measure_columns.py) | Measure columns of a page with several staves, and the empty measures that fill their gaps. |
 | [part_assembly.py](../../backend/app/domain/assembly/part_assembly.py) | Page assembly: join the measures one part has on each page into one `Part`. |
+| [part_measures.py](../../backend/app/domain/assembly/part_measures.py) | One measure of a part, built from the staves of a system that show it, or as a rest. |
 | [part_staff_voices.py](../../backend/app/domain/assembly/part_staff_voices.py) | What a part takes from one read staff: its voices, slur and hairpin ends and directions. |
 | [score_metadata.py](../../backend/app/domain/assembly/score_metadata.py) | The title, composer and date of a sheet, taken from the pages that print them. Pure, no I/O. |
 | [spanner_pairing.py](../../backend/app/domain/assembly/spanner_pairing.py) | Pair the written ends of slurs and hairpins into the spanners of one part. |
@@ -136,6 +137,7 @@ Deciding which parts the lines become, from the reading, the survey and the user
 |---|---|
 | [first_system.py](../../backend/app/domain/parts/assignment/first_system.py) | Match what is known per staff of the sheet's first system to the parts read from them. |
 | [part_assignment_extension.py](../../backend/app/domain/parts/assignment/part_assignment_extension.py) | Extend the part assignment of a sheet by the staves of a page that was read again. |
+| [part_naming.py](../../backend/app/domain/parts/assignment/part_naming.py) | Tell parts of one name apart by a number. |
 | [part_plans.py](../../backend/app/domain/parts/assignment/part_plans.py) | Plan the parts that the score lines become and which voice of each staff goes into them. |
 | [reading_choice_application.py](../../backend/app/domain/parts/assignment/reading_choice_application.py) | Decide whether the user's confirmed reading choice is sent to the AI with a page. |
 | [sheet_description.py](../../backend/app/domain/parts/assignment/sheet_description.py) | What is said to be on a sheet, and how that names and splits its parts. |

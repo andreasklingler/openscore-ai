@@ -15,9 +15,8 @@ def choice_to_send(*, choice: ReadingChoice | None) -> ReadingChoice | None:
     The part names are applied to the score without the AI, and sending them alone did not
     make the reading better in a test on a real page.
     """
-    if choice is None or not any(staff.is_skipped for staff in choice.staves):
-        return None
-    return choice
+    skips_a_staff = choice is not None and any(staff.is_skipped for staff in choice.staves)
+    return choice if skips_a_staff else None
 
 
 def choice_for_page(

@@ -1,6 +1,5 @@
 """Find which lines of the score the staves of one system continue, by their scores."""
 
-from collections.abc import Sequence
 from dataclasses import dataclass, replace
 
 from app.domain.parts.model.part_labels import (
@@ -146,18 +145,27 @@ def _label_score(
             return None
 
 
+def _score_with_match(*, skipped_score: int, match_score: int | None, rest_score: int) -> int:
+    """The better of skipping the staff or line, and matching the two on top of the rest."""
+    if match_score is None:
+        return skipped_score
+    return max(skipped_score, match_score + rest_score)
+
+
 def _best_scores_of_prefixes(system: SystemToPlace) -> list[list[int]]:
     """`scores[s][l]`: the best score for the first s staves and the first l lines."""
     scores = [[0] * (len(system.lines) + 1) for _ in range(len(system.staves) + 1)]
     for staff_count in range(1, len(system.staves) + 1):
         for line_count in range(1, len(system.lines) + 1):
-            best = max(scores[staff_count - 1][line_count], scores[staff_count][line_count - 1])
-            match_score = _match_score(
-                system=system, staff_index=staff_count - 1, line_index=line_count - 1
+            scores[staff_count][line_count] = _score_with_match(
+                skipped_score=max(
+                    scores[staff_count - 1][line_count], scores[staff_count][line_count - 1]
+                ),
+                match_score=_match_score(
+                    system=system, staff_index=staff_count - 1, line_index=line_count - 1
+                ),
+                rest_score=scores[staff_count - 1][line_count - 1],
             )
-            if match_score is not None:
-                best = max(best, scores[staff_count - 1][line_count - 1] + match_score)
-            scores[staff_count][line_count] = best
     return scores
 
 
@@ -166,52 +174,78 @@ def _best_scores_of_suffixes(system: SystemToPlace) -> list[list[int]]:
     scores = [[0] * (len(system.lines) + 1) for _ in range(len(system.staves) + 1)]
     for staff_index in reversed(range(len(system.staves))):
         for line_index in reversed(range(len(system.lines))):
-            best = max(scores[staff_index + 1][line_index], scores[staff_index][line_index + 1])
-            match_score = _match_score(
-                system=system, staff_index=staff_index, line_index=line_index
+            scores[staff_index][line_index] = _score_with_match(
+                skipped_score=max(
+                    scores[staff_index + 1][line_index], scores[staff_index][line_index + 1]
+                ),
+                match_score=_match_score(
+                    system=system, staff_index=staff_index, line_index=line_index
+                ),
+                rest_score=scores[staff_index + 1][line_index + 1],
             )
-            if match_score is not None:
-                best = max(best, scores[staff_index + 1][line_index + 1] + match_score)
-            scores[staff_index][line_index] = best
     return scores
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _AlignmentScores:
+    """The best scores on both sides of every staff and line."""
+
+    system: SystemToPlace
+    prefixes: list[list[int]]
+    suffixes: list[list[int]]
+
+    @property
+    def best(self) -> int:
+        return self.suffixes[0][0]
+
+
 def place_system(system: SystemToPlace) -> _Placement:
-    """Align a system's staves with the lines, keeping both in order."""
-    prefix_scores = _best_scores_of_prefixes(system)
-    suffix_scores = _best_scores_of_suffixes(system)
-    best_score = suffix_scores[0][0]
+    """Align a system's staves with the lines, keeping both in order.
+
+    A staff is a guess if a second place for it is just as good, or if it opens a new line
+    although some line already has its singer.
+    """
+    scores = _AlignmentScores(
+        system=system,
+        prefixes=_best_scores_of_prefixes(system),
+        suffixes=_best_scores_of_suffixes(system),
+    )
+    line_indexes = _topmost_alignment(scores)
     guessed_staff_indexes: set[int] = set()
-    line_indexes = _topmost_alignment(system=system, suffix_scores=suffix_scores)
     for staff_index, line_index in enumerate(line_indexes):
-        fitting_line_count = 0
-        for candidate_index in range(len(system.lines)):
-            match_score = _match_score(
-                system=system, staff_index=staff_index, line_index=candidate_index
-            )
-            if match_score is None:
-                continue
-            score_through_match = (
-                prefix_scores[staff_index][candidate_index]
-                + match_score
-                + suffix_scores[staff_index + 1][candidate_index + 1]
-            )
-            fitting_line_count += score_through_match == best_score
-        can_be_left_out = any(
-            prefix_score + suffix_score == best_score
-            for prefix_score, suffix_score in zip(
-                prefix_scores[staff_index], suffix_scores[staff_index + 1], strict=True
-            )
-        )
-        place_count = fitting_line_count + can_be_left_out
+        has_second_place = _count_best_places(scores=scores, staff_index=staff_index) > 1
         opens_a_second_line = line_index is None and _has_line_for_singers_of(
             system=system, staff=system.staves[staff_index]
         )
-        if place_count > 1 or opens_a_second_line:
+        if has_second_place or opens_a_second_line:
             guessed_staff_indexes.add(staff_index)
     return _Placement(
         line_indexes=line_indexes, guessed_staff_indexes=frozenset(guessed_staff_indexes)
     )
+
+
+def _count_best_places(*, scores: _AlignmentScores, staff_index: int) -> int:
+    """On how many lines, or left out, the staff is part of a best alignment."""
+    fitting_lines = sum(
+        _is_on_best_alignment(scores=scores, staff_index=staff_index, line_index=line_index)
+        for line_index in range(len(scores.system.lines))
+    )
+    can_be_left_out = any(
+        prefix_score + suffix_score == scores.best
+        for prefix_score, suffix_score in zip(
+            scores.prefixes[staff_index], scores.suffixes[staff_index + 1], strict=True
+        )
+    )
+    return fitting_lines + can_be_left_out
+
+
+def _is_on_best_alignment(*, scores: _AlignmentScores, staff_index: int, line_index: int) -> bool:
+    match_score = _match_score(system=scores.system, staff_index=staff_index, line_index=line_index)
+    if match_score is None:
+        return False
+    score_before = scores.prefixes[staff_index][line_index]
+    score_after = scores.suffixes[staff_index + 1][line_index + 1]
+    return score_before + match_score + score_after == scores.best
 
 
 def _has_line_for_singers_of(*, system: SystemToPlace, staff: StaffReading) -> bool:
@@ -226,28 +260,34 @@ def _has_line_for_singers_of(*, system: SystemToPlace, staff: StaffReading) -> b
     )
 
 
-def _topmost_alignment(
-    *, system: SystemToPlace, suffix_scores: Sequence[Sequence[int]]
-) -> tuple[int | None, ...]:
+def _topmost_alignment(scores: _AlignmentScores) -> tuple[int | None, ...]:
     """Walk one best alignment, giving each staff the topmost line that still reaches it."""
     line_indexes: list[int | None] = []
-    line_index = 0
-    for staff_index in range(len(system.staves)):
-        best_score = suffix_scores[staff_index][line_index]
-        chosen_index: int | None = None
-        for candidate_index in range(line_index, len(system.lines)):
-            match_score = _match_score(
-                system=system, staff_index=staff_index, line_index=candidate_index
-            )
-            if match_score is None:
-                continue
-            if match_score + suffix_scores[staff_index + 1][candidate_index + 1] == best_score:
-                chosen_index = candidate_index
-                break
+    next_free_line = 0
+    for staff_index in range(len(scores.system.staves)):
+        chosen_index = _topmost_best_line(
+            scores=scores, staff_index=staff_index, first_line_index=next_free_line
+        )
         line_indexes.append(chosen_index)
         if chosen_index is not None:
-            line_index = chosen_index + 1
+            next_free_line = chosen_index + 1
     return tuple(line_indexes)
+
+
+def _topmost_best_line(
+    *, scores: _AlignmentScores, staff_index: int, first_line_index: int
+) -> int | None:
+    """The first free line that keeps the best score, None to leave the staff out."""
+    best_score = scores.suffixes[staff_index][first_line_index]
+    for line_index in range(first_line_index, len(scores.system.lines)):
+        match_score = _match_score(
+            system=scores.system, staff_index=staff_index, line_index=line_index
+        )
+        if match_score is None:
+            continue
+        if match_score + scores.suffixes[staff_index + 1][line_index + 1] == best_score:
+            return line_index
+    return None
 
 
 def _voice_rank(label: ComparableLabel | None) -> int | None:
@@ -281,17 +321,16 @@ def lines_with_system(*, system: SystemToPlace, placement: _Placement) -> tuple[
     directly before the line of the first of them.
     """
     lines = list(system.lines)
-    next_key = max(line.key for line in lines) + 1
+    first_new_key = max(line.key for line in lines) + 1
     insert_index = next(
         (index for index in placement.line_indexes if index is not None),
         _index_by_voice_order(lines=system.lines, staff=system.staves[0]),
     )
-    inserted_count = 0
     for staff, line_index in zip(system.staves, placement.line_indexes, strict=True):
+        inserted_count = len(lines) - len(system.lines)
         if line_index is None:
-            lines.insert(insert_index, Line(key=next_key, staves=(staff,)))
-            next_key += 1
-            inserted_count += 1
+            new_line = Line(key=first_new_key + inserted_count, staves=(staff,))
+            lines.insert(insert_index, new_line)
             insert_index += 1
         else:
             shifted_index = line_index + inserted_count

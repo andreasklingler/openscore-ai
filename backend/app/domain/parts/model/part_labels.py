@@ -62,10 +62,13 @@ class ComparableLabel:
 
     def shares_a_singer_with(self, other: "ComparableLabel") -> bool:
         """Whether one of its singers can be one of the other label's."""
+        return any(other.names_singer(singer) for singer in self.singers)
+
+    def names_singer(self, singer: LabelSinger) -> bool:
+        """Whether one of its singers can be this singer."""
         return any(
-            _can_be_the_same_singer(singer=singer, other_singer=other_singer)
-            for singer in self.singers
-            for other_singer in other.singers
+            _can_be_the_same_singer(singer=singer, other_singer=own_singer)
+            for own_singer in self.singers
         )
 
 
@@ -90,13 +93,7 @@ def label_match(*, label: ComparableLabel, other_label: ComparableLabel) -> Labe
         return LabelMatch.SAME
     if not label.singers or not other_label.singers:
         return LabelMatch.UNDECIDED
-    matched_count = sum(
-        any(
-            _can_be_the_same_singer(singer=singer, other_singer=other_singer)
-            for other_singer in other_label.singers
-        )
-        for singer in label.singers
-    )
+    matched_count = sum(other_label.names_singer(singer) for singer in label.singers)
     if matched_count == len(label.singers) == len(other_label.singers):
         return LabelMatch.SAME
     if matched_count:

@@ -7,7 +7,6 @@ system; they are used for the parts only when the sheet's first system has as ma
 without I/O.
 """
 
-from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from itertools import pairwise
@@ -17,6 +16,7 @@ from app.domain.parts.assignment.first_system import (
     first_system_positions,
     performers_by_part,
 )
+from app.domain.parts.assignment.part_naming import numbered_where_names_repeat
 from app.domain.parts.model.part_assignment import PartAssignment, SurveyNotice
 from app.domain.parts.model.part_identity import PartIdentity
 from app.domain.score.basics.instrument import GRAND_STAFF_INSTRUMENTS, Instrument
@@ -135,8 +135,7 @@ def description_from_reading_choice(*, choice: ReadingChoice) -> SheetDescriptio
                 sharing=_sharing_of(staff),
                 is_skipped=staff.is_skipped,
                 keyboard_group=group_numbers.get(staff.staff_number),
-                is_kept_apart=staff.is_joined_to_staff_above is False
-                and staff.staff_number not in group_numbers,
+                is_kept_apart=_is_kept_apart(staff=staff, group_numbers=group_numbers),
             )
             for staff in choice.staves
         )
@@ -184,7 +183,7 @@ def part_assignment_with_description(
         for part in part_assignment.parts
     )
     if not description.is_confirmed:
-        parts = _numbered_where_names_repeat(parts)
+        parts = numbered_where_names_repeat(parts)
     return replace(part_assignment, parts=parts)
 
 
@@ -210,6 +209,13 @@ def score_with_description_metadata(*, score: Score, description: SheetDescripti
     )
 
 
+def _is_kept_apart(*, staff: ReadingStaffChoice, group_numbers: Mapping[int, int]) -> bool:
+    """The user separated the staff from the one above, and none below is joined to it."""
+    is_separated_from_above = staff.is_joined_to_staff_above is False
+    is_in_a_group = staff.staff_number in group_numbers
+    return is_separated_from_above and not is_in_a_group
+
+
 def _group_numbers(
     *, staff_numbers: Sequence[int], joined_staff_numbers: frozenset[int]
 ) -> dict[int, int]:
@@ -223,18 +229,27 @@ def _group_numbers(
 
 
 def _is_one_grand_staff_instrument(*, above: SurveyStaff, below: SurveyStaff) -> bool:
-    if not (_is_one_player_or_alone(above) and _is_one_player_or_alone(below)):
-        return False
+    """Nobody sings on the two staves, and all they name is one instrument with several staves."""
+    can_each_be_one_player = _is_one_player_or_alone(above) and _is_one_player_or_alone(below)
     performers = (*above.performers, *below.performers)
-    if any(performer.voice_type is not None for performer in performers):
-        return False
-    named = {performer.instrument for performer in performers} | {
-        instrument_from_label(staff.printed_label)
-        for staff in (above, below)
-        if staff.printed_label is not None
+    is_sung = any(performer.voice_type is not None for performer in performers)
+    named = _named_instruments((above, below))
+    is_one_grand_staff_instrument = len(named) == 1 and named <= GRAND_STAFF_INSTRUMENTS
+    return can_each_be_one_player and not is_sung and is_one_grand_staff_instrument
+
+
+def _named_instruments(staves: Sequence[SurveyStaff]) -> set[Instrument]:
+    """The instruments that performers and printed labels name; "other" says nothing."""
+    named: set[Instrument | None] = set()
+    for staff in staves:
+        named.update(performer.instrument for performer in staff.performers)
+        if staff.printed_label is not None:
+            named.add(instrument_from_label(staff.printed_label))
+    return {
+        instrument
+        for instrument in named
+        if instrument is not None and instrument is not Instrument.OTHER
     }
-    named -= {None, Instrument.OTHER}
-    return len(named) == 1 and named <= GRAND_STAFF_INSTRUMENTS
 
 
 def _is_one_player_or_alone(staff: SurveyStaff) -> bool:
@@ -361,21 +376,3 @@ def _mismatch_notice(description: SheetDescription) -> SurveyNotice:
     if description.is_confirmed:
         return SurveyNotice.CHOICE_STAFF_COUNT_DIFFERS
     return SurveyNotice.STAFF_COUNT_DIFFERS
-
-
-def _numbered_where_names_repeat(parts: Sequence[PartIdentity]) -> tuple[PartIdentity, ...]:
-    """Tell parts of one name apart: `Soprano 1`, `Soprano 2`, skipping names already taken."""
-    name_counts = Counter(part.name for part in parts)
-    taken_names = {part.name for part in parts}
-    numbered_parts: list[PartIdentity] = []
-    for part in parts:
-        if name_counts[part.name] == 1:
-            numbered_parts.append(part)
-            continue
-        number = 1
-        while f"{part.name} {number}" in taken_names:
-            number += 1
-        numbered_name = f"{part.name} {number}"
-        taken_names.add(numbered_name)
-        numbered_parts.append(replace(part, name=numbered_name))
-    return tuple(numbered_parts)
