@@ -658,6 +658,17 @@ The JSON shapes the AI answers with when it reads a page.
 
 Use cases: orchestrate domain logic, storage and other adapters.
 
+## [app/services/checking](../../backend/app/services/checking)
+
+The checks of a score: what they read, their settings, running them and keeping results.
+
+| Module | What it does |
+|---|---|
+| [check_settings.py](../../backend/app/services/checking/check_settings.py) | The thresholds and switches of the checks, taken from the app config. |
+| [page_analysis_cache.py](../../backend/app/services/checking/page_analysis_cache.py) | Keeps analyzed page images in memory, so a review state does not scan every page again. |
+| [review_check_cache.py](../../backend/app/services/checking/review_check_cache.py) | Keeps the last check of each job in memory, so a review request does not check again. |
+| [score_checks.py](../../backend/app/services/checking/score_checks.py) | Run every check on one score version and put the issues in review order. |
+
 ## [app/services/common](../../backend/app/services/common)
 
 Steps several use cases share: upload checks, page images, stored files and MusicXML.
@@ -742,8 +753,6 @@ The review of a score: its state, decisions, checks and the AI that settles doub
 | Module | What it does |
 |---|---|
 | [ai_solving.py](../../backend/app/services/review/ai_solving.py) | Let the AI settle doubts bar by bar: of a new reading, or of a part sheet matched later. |
-| [page_analysis_cache.py](../../backend/app/services/review/page_analysis_cache.py) | Keeps analyzed page images in memory, so a review state does not scan every page again. |
-| [review_check_cache.py](../../backend/app/services/review/review_check_cache.py) | Keeps the last check of each job in memory, so a review request does not check again. |
 | [review_service.py](../../backend/app/services/review/review_service.py) | Review use cases of the API: review state, decisions, page retry, finishing, files. |
 
 ## [app/services/survey](../../backend/app/services/survey)

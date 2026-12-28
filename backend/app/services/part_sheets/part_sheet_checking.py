@@ -19,6 +19,9 @@ from app.domain.review.ai_solving.resolutions import Resolution
 from app.domain.review.model.issue_id import IssueId, parts_of_issue_id
 from app.domain.review.model.recorded_decisions import decided_issue_ids
 from app.llm.calls.client import LlmClient
+from app.services.checking.check_settings import (
+    review_check_settings_from_app_settings,
+)
 from app.services.reading.arrangement.job_transcription_progress import (
     ModelTokenLimit,
     OwnLimitTokenBudget,
@@ -32,7 +35,6 @@ from app.services.review.ai_solving import (
 )
 from app.services.review.review_service import (
     ReviewService,
-    review_check_settings_from_app_settings,
 )
 from app.storage.engine.file_store import FileStore
 from app.storage.repositories.ai_resolution_repository import AiResolutionRepository

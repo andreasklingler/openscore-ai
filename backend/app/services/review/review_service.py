@@ -6,7 +6,6 @@ of each job is kept in memory until something it reads changes, see `review_chec
 Only score versions and decisions are stored.
 """
 
-import logging
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
@@ -15,7 +14,6 @@ from typing import assert_never
 import anyio.to_thread
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.core.config import AppSettings
 from app.domain.jobs.content_hash import ContentHash, content_hash_of_bytes
 from app.domain.jobs.job import (
     Job,
@@ -34,21 +32,12 @@ from app.domain.jobs.score_versions import (
     next_score_version,
 )
 from app.domain.part_sheets.reviewing.issue_builder import ConfirmedPartSheet
-from app.domain.part_sheets.reviewing.review_layer import (
-    PartSheetComparisonLayer,
-    differences_to_judge,
-)
+from app.domain.part_sheets.reviewing.review_layer import differences_to_judge
 from app.domain.parts.model.part_assignment import PartAssignment, StaffPosition, SurveyNotice
-from app.domain.review.ai_solving.applying import resolved_issues
 from app.domain.review.ai_solving.resolutions import Resolution
 from app.domain.review.corrections.automatic_corrections import apply_automatic_corrections
 from app.domain.review.corrections.case_limit import CaseLimit, issues_within_case_limit
 from app.domain.review.corrections.confirmed_doubts import without_confirmed_doubts
-from app.domain.review.corrections.page_issues import (
-    guessed_part_issues,
-    survey_issues,
-    transcription_failed_issues,
-)
 from app.domain.review.corrections.pre_correction import unconfirmed_corrected_element_ids
 from app.domain.review.handling.apply_fix import apply_suggested_fix
 from app.domain.review.handling.deciding import (
@@ -58,23 +47,18 @@ from app.domain.review.handling.deciding import (
 )
 from app.domain.review.handling.score_replacement import StaleEditError
 from app.domain.review.model.decisions import DecisionKind, ReviewDecision
-from app.domain.review.model.issue_order import open_issues_in_review_order
 from app.domain.review.model.issues import ReviewIssue
 from app.domain.review.model.recorded_decisions import RecordedDecision, decided_issue_ids
-from app.domain.review.rule_checks.basics.settings import RuleCheckSettings
-from app.domain.review.rule_checks.layer.rule_check_layer import RuleCheckLayer
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.model.score import Score
 from app.domain.sheet.layout import PageLayout
-from app.imaging.notes.note_head_check import NoteHeadCheckSettings, NoteHeadPositionLayer
-from app.imaging.pixels.page_analysis import AnalyzedPage
-from app.imaging.pixels.page_pixels import UnreadablePageImageError
+from app.services.checking.check_settings import ReviewCheckSettings
+from app.services.checking.review_check_cache import CheckInputs, CheckResult, ReviewCheckCache
+from app.services.checking.score_checks import ScoreChecker
 from app.services.common.confirmed_part_sheets import load_confirmed_part_sheets
 from app.services.common.musicxml_cache import MusicXmlCache, MusicXmlInputs, accepted_decisions_of
 from app.services.jobs.job_service import JobWithPages
-from app.services.review.page_analysis_cache import PageAnalysisCache
-from app.services.review.review_check_cache import CheckInputs, CheckResult, ReviewCheckCache
-from app.storage.engine.file_store import FileStore, StoredFileMissingError
+from app.storage.engine.file_store import FileStore
 from app.storage.repositories.ai_resolution_repository import AiResolutionRepository
 from app.storage.repositories.ai_usage_repository import AiUsageRepository
 from app.storage.repositories.job_repository import JobRepository
@@ -82,8 +66,6 @@ from app.storage.repositories.page_repository import PageKey, PageRepository, pa
 from app.storage.repositories.part_sheet_repository import PartSheetRepository
 from app.storage.repositories.review_decision_repository import ReviewDecisionRepository
 from app.storage.repositories.score_version_repository import ScoreVersionRepository
-
-logger = logging.getLogger(__name__)
 
 REVISION_LENGTH = 16
 
@@ -165,13 +147,6 @@ class IssueDecision:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class _NoteHeadFindings:
-    issues: tuple[ReviewIssue, ...]
-    skipped_a_page: bool
-    """Whether a page image could not be read."""
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
 class _StoredReviewInput:
     """What a review state is built from, as loaded from the database."""
 
@@ -223,22 +198,6 @@ class _CheckedVersion:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class ReviewCheckSettings:
-    """How the review checks a score.
-
-    Attributes:
-        rule_checks: The rule check thresholds.
-        note_head_check: When a measured note head is flagged, or None to switch the note head
-            check off.
-        max_cases: The most cases the user is asked; None for no limit.
-    """
-
-    rule_checks: RuleCheckSettings
-    note_head_check: NoteHeadCheckSettings | None
-    max_cases: int | None = None
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
 class _DecisionToSave:
     """A decision ready to be saved, with the score version it produces if it is an accept.
 
@@ -269,36 +228,6 @@ def _revision_of(resolutions: tuple[Resolution, ...]) -> str:
     return content_hash_of_bytes(repr(resolutions).encode()).sha256_hex[:REVISION_LENGTH]
 
 
-def rule_check_settings_from_app_settings(settings: AppSettings) -> RuleCheckSettings:
-    """Take the rule check thresholds from the app config."""
-    return RuleCheckSettings(
-        low_confidence_threshold=settings.review_low_confidence_threshold,
-        max_ledger_lines=settings.review_max_ledger_lines,
-        alignment_tolerance=settings.review_alignment_tolerance,
-    )
-
-
-def note_head_check_settings_from_app_settings(
-    settings: AppSettings,
-) -> NoteHeadCheckSettings | None:
-    """Take the note head check thresholds from the app config; None if it is switched off."""
-    if not settings.review_note_head_check_enabled:
-        return None
-    return NoteHeadCheckSettings(
-        unclear_distance=settings.review_note_head_unclear_distance,
-        wrong_position_distance=settings.review_note_head_wrong_position_distance,
-    )
-
-
-def review_check_settings_from_app_settings(settings: AppSettings) -> ReviewCheckSettings:
-    """Take every review check setting from the app config."""
-    return ReviewCheckSettings(
-        rule_checks=rule_check_settings_from_app_settings(settings),
-        note_head_check=note_head_check_settings_from_app_settings(settings),
-        max_cases=settings.review_ai_max_cases if settings.review_ai_solving_enabled else None,
-    )
-
-
 class ReviewService:
     """Builds review states and loads the files the review screen shows."""
 
@@ -313,7 +242,7 @@ class ReviewService:
         self._session_factory = session_factory
         self._file_store = file_store
         self._check_settings = check_settings
-        self._page_analysis_cache = PageAnalysisCache(file_store=file_store)
+        self._score_checker = ScoreChecker(file_store=file_store, check_settings=check_settings)
         self._check_cache = ReviewCheckCache()
         self.musicxml_cache = MusicXmlCache()
         """The files shown on the review screen; the download shares them."""
@@ -343,7 +272,7 @@ class ReviewService:
             JobNotFoundError: If there is no job with the reading's job id.
         """
         stored_input = await anyio.to_thread.run_sync(self._load_unsaved_input, reading)
-        check = await self._run_checks(_check_inputs(stored_input))
+        check = await self._score_checker.check(_check_inputs(stored_input))
         return CheckedReading(
             score=check.corrections.score,
             open_issues=_undecided_issues(check=check, stored_input=stored_input),
@@ -531,57 +460,11 @@ class ReviewService:
         kept_result = self._check_cache.result_for(job_id=job_id, inputs=inputs)
         if kept_result is not None:
             return kept_result
-        result = await self._run_checks(inputs)
+        result = await self._score_checker.check(inputs)
         # A page image that could not be read may be readable next time, so ask again then.
         if not result.skipped_a_page:
             self._check_cache.keep_result(job_id=job_id, inputs=inputs, result=result)
         return result
-
-    async def _run_checks(self, inputs: CheckInputs) -> CheckResult:
-        """Run the checks, add the page issues and sort every issue, decided ones included."""
-        corrections = apply_automatic_corrections(
-            score=inputs.score,
-            decisions=inputs.accepted_decisions,
-            resolutions=inputs.resolutions,
-        )
-        score = corrections.score
-        rule_check_layer = RuleCheckLayer(
-            settings=self._check_settings.rule_checks,
-            failed_page_numbers=inputs.missing_page_numbers,
-            page_layouts=inputs.page_layouts,
-        )
-        rule_check_issues = await rule_check_layer.run(score)
-        note_heads = await self._check_note_heads(
-            score=score, page_image_hashes=inputs.page_image_hashes
-        )
-        part_sheet_layer = PartSheetComparisonLayer(
-            sheets=inputs.part_sheets,
-            judged_issue_ids=frozenset(
-                resolution.issue_id
-                for resolution in inputs.resolutions
-                if resolution.sheet_source_number is not None and resolution.issue_id is not None
-            ),
-        )
-        part_sheet_issues = await anyio.to_thread.run_sync(part_sheet_layer.find_issues, score)
-        page_issues = (
-            *transcription_failed_issues(inputs.missing_page_numbers),
-            *guessed_part_issues(inputs.guessed_positions),
-            *survey_issues(inputs.survey_notice),
-        )
-        found_issues = resolved_issues(
-            issues=without_confirmed_doubts(
-                issues=(*rule_check_issues, *note_heads.issues, *part_sheet_issues), score=score
-            ),
-            resolutions=inputs.resolutions,
-            corrections=corrections,
-        )
-        issues = open_issues_in_review_order(
-            issues=(*page_issues, *corrections.issues, *found_issues),
-            decided_issue_ids=frozenset(),
-        )
-        return CheckResult(
-            corrections=corrections, issues=issues, skipped_a_page=note_heads.skipped_a_page
-        )
 
     def _review_state(
         self,
@@ -620,40 +503,6 @@ class ReviewService:
             ),
         )
         return issues_within_case_limit(issues=issues, limit=limit)
-
-    async def _check_note_heads(
-        self, *, score: Score, page_image_hashes: Mapping[int, ContentHash]
-    ) -> _NoteHeadFindings:
-        """Measure the note heads on the page images, unless the check is switched off."""
-        note_head_check_settings = self._check_settings.note_head_check
-        if note_head_check_settings is None:
-            return _NoteHeadFindings(issues=(), skipped_a_page=False)
-        analyzed_pages = await anyio.to_thread.run_sync(self._analyzed_pages, page_image_hashes)
-        note_head_layer = NoteHeadPositionLayer(
-            settings=note_head_check_settings, pages=analyzed_pages
-        )
-        return _NoteHeadFindings(
-            issues=await note_head_layer.run(score),
-            skipped_a_page=len(analyzed_pages) < len(page_image_hashes),
-        )
-
-    def _analyzed_pages(
-        self, page_image_hashes: Mapping[int, ContentHash]
-    ) -> dict[int, AnalyzedPage]:
-        """Load and analyze each page image, from the cache where possible.
-
-        A page whose image is missing or unreadable is left out, so the note head check skips
-        its notes instead of failing the whole review state.
-        """
-        analyzed_pages: dict[int, AnalyzedPage] = {}
-        for page_number, image_hash in page_image_hashes.items():
-            try:
-                analyzed_pages[page_number] = self._page_analysis_cache.analyzed_page(image_hash)
-            except (StoredFileMissingError, UnreadablePageImageError) as error:
-                logger.warning(
-                    "Note head check skips page %d: %s", page_number, type(error).__name__
-                )
-        return analyzed_pages
 
     def _load_review_input(self, job_id: JobId) -> _StoredReviewInput:
         """Load the job, its current score version, missing pages and decisions in one session."""

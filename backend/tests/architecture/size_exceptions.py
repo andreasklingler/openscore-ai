@@ -21,7 +21,6 @@ LONG_FUNCTIONS: frozenset[str] = frozenset(
         "app/api/jobs.py::create_jobs_router",
         "app/api/part_sheets.py::create_part_sheets_router",
         "app/api/review.py::create_review_router",
-        "app/services/review/review_service.py::ReviewService._run_checks",
         "app/services/worker/worker.py::JobWorker.__init__",
     }
 )

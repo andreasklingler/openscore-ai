@@ -6,7 +6,7 @@ import pytest
 
 from app.domain.jobs.content_hash import ContentHash
 from app.imaging.pixels.page_pixels import UnreadablePageImageError
-from app.services.review.page_analysis_cache import PageAnalysisCache
+from app.services.checking.page_analysis_cache import PageAnalysisCache
 from app.storage.engine.file_store import FileStore
 from tests.unit.imaging.synthetic_pages import DrawnStaff, blank_page, draw_staff, png_of
 

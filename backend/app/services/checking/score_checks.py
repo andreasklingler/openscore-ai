@@ -1,0 +1,138 @@
+"""Run every check on one score version and put the issues in review order.
+
+A check reads only its `CheckInputs`, so the same inputs give the same result and it can be
+kept, see `review_check_cache.py`. Nothing here touches the database.
+"""
+
+import logging
+from collections.abc import Mapping
+from dataclasses import dataclass
+
+import anyio.to_thread
+
+from app.domain.jobs.content_hash import ContentHash
+from app.domain.part_sheets.reviewing.review_layer import PartSheetComparisonLayer
+from app.domain.review.ai_solving.applying import resolved_issues
+from app.domain.review.corrections.automatic_corrections import apply_automatic_corrections
+from app.domain.review.corrections.confirmed_doubts import without_confirmed_doubts
+from app.domain.review.corrections.page_issues import (
+    guessed_part_issues,
+    survey_issues,
+    transcription_failed_issues,
+)
+from app.domain.review.model.issue_order import open_issues_in_review_order
+from app.domain.review.model.issues import ReviewIssue
+from app.domain.review.rule_checks.layer.rule_check_layer import RuleCheckLayer
+from app.domain.score.model.score import Score
+from app.imaging.notes.note_head_check import NoteHeadPositionLayer
+from app.imaging.pixels.page_analysis import AnalyzedPage
+from app.imaging.pixels.page_pixels import UnreadablePageImageError
+from app.services.checking.check_settings import ReviewCheckSettings
+from app.services.checking.page_analysis_cache import PageAnalysisCache
+from app.services.checking.review_check_cache import CheckInputs, CheckResult
+from app.storage.engine.file_store import FileStore, StoredFileMissingError
+
+logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _NoteHeadFindings:
+    issues: tuple[ReviewIssue, ...]
+    skipped_a_page: bool
+    """Whether a page image could not be read."""
+
+
+class ScoreChecker:
+    """Checks scores; keeps the analysis of page images between checks."""
+
+    def __init__(self, *, file_store: FileStore, check_settings: ReviewCheckSettings) -> None:
+        """Read page images from `file_store` and use these thresholds."""
+        self._check_settings = check_settings
+        self._page_analysis_cache = PageAnalysisCache(file_store=file_store)
+
+    async def check(self, inputs: CheckInputs) -> CheckResult:
+        """Run the checks, add the page issues and sort every issue, decided ones included."""
+        corrections = apply_automatic_corrections(
+            score=inputs.score,
+            decisions=inputs.accepted_decisions,
+            resolutions=inputs.resolutions,
+        )
+        score = corrections.score
+        rule_check_issues = await self._check_rules(score=score, inputs=inputs)
+        note_heads = await self._check_note_heads(
+            score=score, page_image_hashes=inputs.page_image_hashes
+        )
+        part_sheet_issues = await _compare_part_sheets(score=score, inputs=inputs)
+        page_issues = (
+            *transcription_failed_issues(inputs.missing_page_numbers),
+            *guessed_part_issues(inputs.guessed_positions),
+            *survey_issues(inputs.survey_notice),
+        )
+        music_issues = (*rule_check_issues, *note_heads.issues, *part_sheet_issues)
+        found_issues = resolved_issues(
+            issues=without_confirmed_doubts(issues=music_issues, score=score),
+            resolutions=inputs.resolutions,
+            corrections=corrections,
+        )
+        issues = open_issues_in_review_order(
+            issues=(*page_issues, *corrections.issues, *found_issues),
+            decided_issue_ids=frozenset(),
+        )
+        return CheckResult(
+            corrections=corrections, issues=issues, skipped_a_page=note_heads.skipped_a_page
+        )
+
+    async def _check_rules(self, *, score: Score, inputs: CheckInputs) -> tuple[ReviewIssue, ...]:
+        rule_check_layer = RuleCheckLayer(
+            settings=self._check_settings.rule_checks,
+            failed_page_numbers=inputs.missing_page_numbers,
+            page_layouts=inputs.page_layouts,
+        )
+        return await rule_check_layer.run(score)
+
+    async def _check_note_heads(
+        self, *, score: Score, page_image_hashes: Mapping[int, ContentHash]
+    ) -> _NoteHeadFindings:
+        """Measure the note heads on the page images, unless the check is switched off."""
+        note_head_check_settings = self._check_settings.note_head_check
+        if note_head_check_settings is None:
+            return _NoteHeadFindings(issues=(), skipped_a_page=False)
+        analyzed_pages = await anyio.to_thread.run_sync(self._analyzed_pages, page_image_hashes)
+        note_head_layer = NoteHeadPositionLayer(
+            settings=note_head_check_settings, pages=analyzed_pages
+        )
+        return _NoteHeadFindings(
+            issues=await note_head_layer.run(score),
+            skipped_a_page=len(analyzed_pages) < len(page_image_hashes),
+        )
+
+    def _analyzed_pages(
+        self, page_image_hashes: Mapping[int, ContentHash]
+    ) -> dict[int, AnalyzedPage]:
+        """Load and analyze each page image, from the cache where possible.
+
+        A page whose image is missing or unreadable is left out, so the note head check skips
+        its notes instead of failing the whole review state.
+        """
+        analyzed_pages: dict[int, AnalyzedPage] = {}
+        for page_number, image_hash in page_image_hashes.items():
+            try:
+                analyzed_pages[page_number] = self._page_analysis_cache.analyzed_page(image_hash)
+            except (StoredFileMissingError, UnreadablePageImageError) as error:
+                logger.warning(
+                    "Note head check skips page %d: %s", page_number, type(error).__name__
+                )
+        return analyzed_pages
+
+
+async def _compare_part_sheets(*, score: Score, inputs: CheckInputs) -> tuple[ReviewIssue, ...]:
+    """A difference the AI already judged is not raised again."""
+    judged_issue_ids = frozenset(
+        resolution.issue_id
+        for resolution in inputs.resolutions
+        if resolution.sheet_source_number is not None and resolution.issue_id is not None
+    )
+    part_sheet_layer = PartSheetComparisonLayer(
+        sheets=inputs.part_sheets, judged_issue_ids=judged_issue_ids
+    )
+    return await anyio.to_thread.run_sync(part_sheet_layer.find_issues, score)

@@ -42,6 +42,10 @@ from app.evaluation.runs.part_sheet_evaluation import PartSheetEvaluator, PartSh
 from app.evaluation.runs.survey_evaluation import SurveyedSheet, SurveyEvaluator
 from app.llm.calls.sheet_budget import InMemorySheetBudget
 from app.llm.transcription.notes.settings import transcription_settings_from_app_settings
+from app.services.checking.check_settings import (
+    note_head_check_settings_from_app_settings,
+    rule_check_settings_from_app_settings,
+)
 from app.services.common.page_preparation import page_images_from_pdf
 from app.services.reading.arrangement.sheet_arrangement import (
     SheetKnowledge,
@@ -59,10 +63,6 @@ from app.services.reading.transcription.transcription_types import (
     SheetTranscriptionRequest,
     SheetTranscriptionResult,
     sheet_readability_of_pages,
-)
-from app.services.review.review_service import (
-    note_head_check_settings_from_app_settings,
-    rule_check_settings_from_app_settings,
 )
 
 logger = logging.getLogger(__name__)

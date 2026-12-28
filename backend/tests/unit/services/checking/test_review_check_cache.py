@@ -3,7 +3,7 @@ from uuid import UUID
 
 from app.domain.jobs.job import JobId
 from app.domain.review.model.corrected_score import AutomaticCorrections
-from app.services.review.review_check_cache import CheckInputs, CheckResult, ReviewCheckCache
+from app.services.checking.review_check_cache import CheckInputs, CheckResult, ReviewCheckCache
 from tests.support.sample_scores import score_with_a_tie_into_a_rest, smallest_score
 
 FIRST_JOB = JobId(UUID("00000000-0000-4000-8000-000000000001"))

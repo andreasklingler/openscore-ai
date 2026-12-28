@@ -18,6 +18,9 @@ from app.domain.score.basics.element_id import ElementId
 from app.domain.score.model.events import Note
 from app.llm.calls.client import LlmResponse
 from app.llm.calls.errors import LlmRefusalError
+from app.services.checking.check_settings import (
+    review_check_settings_from_app_settings,
+)
 from app.services.part_sheets.part_sheet_service import (
     PartChoice,
     PartSheetService,
@@ -27,7 +30,6 @@ from app.services.review.review_service import (
     IssueDecision,
     ReviewService,
     ReviewState,
-    review_check_settings_from_app_settings,
 )
 from app.services.worker.worker import JobWorker, WorkerDependencies
 from app.storage.engine.database import create_database_engine, create_session_factory
