@@ -39,7 +39,7 @@ function isInNoteBox(target: EventTarget): boolean {
 /** Whether there is a field: a rest has none. */
 function focusSyllableField(area: HTMLElement | null): boolean {
   const field = area?.querySelector<HTMLInputElement>(`input[${SYLLABLE_FIELD_ATTRIBUTE}]`)
-  field?.focus()
+  field?.focus({ preventScroll: true })
   field?.select()
   return Boolean(field)
 }

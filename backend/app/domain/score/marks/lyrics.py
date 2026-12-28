@@ -66,9 +66,11 @@ def written_syllable(lyrics: tuple[Lyric, ...]) -> str:
     """The syllable of the first verse as written, e.g. `Ky-`, `-ri-`, `-e`; empty if none."""
     for lyric in lyrics:
         if lyric.verse_number == FIRST_VERSE_NUMBER:
-            is_after = lyric.syllabic in (Syllabic.MIDDLE, Syllabic.END)
-            is_before = lyric.syllabic in (Syllabic.BEGIN, Syllabic.MIDDLE)
-            return f"{HYPHEN if is_after else ''}{lyric.text}{HYPHEN if is_before else ''}"
+            has_hyphen_before = lyric.syllabic in (Syllabic.MIDDLE, Syllabic.END)
+            has_hyphen_after = lyric.syllabic in (Syllabic.BEGIN, Syllabic.MIDDLE)
+            prefix = HYPHEN if has_hyphen_before else ""
+            suffix = HYPHEN if has_hyphen_after else ""
+            return f"{prefix}{lyric.text}{suffix}"
     return ""
 
 

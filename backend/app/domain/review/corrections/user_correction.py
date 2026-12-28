@@ -167,7 +167,7 @@ def correct_note(*, review: StoredReview, submitted: SubmittedCorrection) -> Cor
     version = submitted.seen_score_version
     edits = (
         *_ai_edits_in_voice_of(correction=correction, ai_changes=shown.applied_ai_changes),
-        _user_edit(review=review, correction=correction),
+        _user_edit(review=review, shown_score=shown.score, correction=correction),
     )
     issue_id = IssueId(f"{_check_name_of(correction)}:{correction.element_id}:version{version}")
     decision = RecordedDecision(
@@ -223,8 +223,8 @@ def _find_note(*, score: Score, element_id: ElementId) -> Note:
     raise ImpossibleCorrectionError(message=message)
 
 
-def _syllable_edit(*, saved_score: Score, change: SyllableChange) -> SetLyrics:
-    note = _find_note(score=saved_score, element_id=change.element_id)
+def _syllable_edit(*, shown_score: Score, change: SyllableChange) -> SetLyrics:
+    note = _find_note(score=shown_score, element_id=change.element_id)
     try:
         lyrics = lyrics_with_written_syllable(lyrics=note.lyrics, syllable=change.syllable)
     except InvalidDomainValueError as error:
@@ -247,7 +247,9 @@ def _require_removable(*, shown_score: Score, removal: NoteRemoval) -> None:
         raise ImpossibleCorrectionError(message=message)
 
 
-def _user_edit(*, review: StoredReview, correction: UserNoteChange) -> ScoreEdit:
+def _user_edit(
+    *, review: StoredReview, shown_score: Score, correction: UserNoteChange
+) -> ScoreEdit:
     match correction:
         case NoteCorrection():
             return ReplaceEvent(
@@ -257,7 +259,8 @@ def _user_edit(*, review: StoredReview, correction: UserNoteChange) -> ScoreEdit
             # What was written stays; the record keeps the mark and locks the bar.
             return ReplaceEvent(element_id=correction.element_id, replacement=correction.expected)
         case SyllableChange():
-            return _syllable_edit(saved_score=review.saved_score, change=correction)
+            # The shown note: only an AI change may have made it a note.
+            return _syllable_edit(shown_score=shown_score, change=correction)
         case NoteRemoval():
             return RemoveEvent(element_id=correction.element_id)
         case NoteInsertion():

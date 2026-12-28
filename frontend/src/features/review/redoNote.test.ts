@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { markSheetMistake } from '../../api/noteShapes.ts'
+import { markSheetMistake, setSyllable } from '../../api/noteShapes.ts'
 import { redoNote } from './redoNote.ts'
 
 vi.mock('../../api/noteShapes.ts')
@@ -22,6 +22,27 @@ describe('redoNote', () => {
       elementId: note.element_id,
       scoreVersion: 3,
       expected: REST,
+    })
+  })
+
+  it('sets an undone syllable again', async () => {
+    const note = {
+      kind: 'syllable',
+      element_id: 'P1-pg1-m1-v1-e1',
+      restored: REST,
+      restored_syllable: '',
+      undone_syllable: 'Ky-',
+    } as const
+
+    await redoNote({ jobId: 'job', note, scoreVersion: 3 })
+
+    expect(setSyllable).toHaveBeenCalledWith({
+      jobId: 'job',
+      elementId: note.element_id,
+      scoreVersion: 3,
+      expected: REST,
+      expectedSyllable: '',
+      syllable: 'Ky-',
     })
   })
 })
