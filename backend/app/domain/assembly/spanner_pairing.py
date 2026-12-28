@@ -7,13 +7,15 @@ rest, so one missed end cannot stretch a slur through the piece, and nothing rea
 page that was not read. Pure domain code without I/O.
 """
 
+from collections.abc import Iterator
 from dataclasses import dataclass, field
+from itertools import chain
 
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.marks.spanners import Spanner, SpannerEndKind, SpannerKind, UnpairedSpannerEnd
 from app.domain.score.model.events import Rest, notes_and_rests_of_event
 from app.domain.score.model.measure import Voice
-from app.domain.sheet.pages import PageMeasure, TranscribedPage
+from app.domain.sheet.pages import PageMeasure, SpannerEnd, TranscribedPage
 
 _HAIRPIN_KIND_BY_START = {
     SpannerEndKind.CRESCENDO_START: SpannerKind.CRESCENDO,
@@ -68,6 +70,47 @@ class _OpenEnds:
         self.unpaired_ends.append(unpaired)
         self.hairpin = None
 
+    def end_slur(self, element_id: ElementId) -> list[Spanner]:
+        """End the slur opened last; without an open slur the end has no partner."""
+        if not self.slur_start_ids:
+            self.miss_start(element_id=element_id, kind=SpannerEndKind.SLUR_END)
+            return []
+        start_id = self.slur_start_ids.pop()
+        return [
+            Spanner(kind=SpannerKind.SLUR, start_element_id=start_id, end_element_id=element_id)
+        ]
+
+    def open_starts(self, event_ends: "_EventEnds") -> None:
+        """Open the slur and hairpins that start at an event."""
+        element_id = event_ends.element_id
+        if SpannerEndKind.SLUR_START in event_ends.kinds:
+            self.slur_start_ids.append(element_id)
+        for kind in event_ends.kinds:
+            self._open_hairpin(element_id=element_id, kind=kind)
+
+    def close_hairpin(self, end_element_id: ElementId) -> list[Spanner]:
+        """End the open hairpin, if there is one."""
+        if self.hairpin is None:
+            return []
+        spanner = Spanner(
+            kind=self.hairpin.kind,
+            start_element_id=self.hairpin.start_element_id,
+            end_element_id=end_element_id,
+        )
+        self.hairpin = None
+        return [spanner]
+
+    def miss_start(self, *, element_id: ElementId, kind: SpannerEndKind) -> None:
+        """Note an end whose start was not found."""
+        self.unpaired_ends.append(UnpairedSpannerEnd(element_id=element_id, kind=kind))
+
+    def _open_hairpin(self, *, element_id: ElementId, kind: SpannerEndKind) -> None:
+        hairpin_kind = _HAIRPIN_KIND_BY_START.get(kind)
+        if hairpin_kind is None:
+            return
+        self.give_up_hairpin()
+        self.hairpin = _OpenHairpin(kind=hairpin_kind, start_element_id=element_id)
+
     def give_up_all(self) -> tuple[UnpairedSpannerEnd, ...]:
         """Give up what is open and return every end without a partner."""
         self.give_up_slurs()
@@ -83,6 +126,15 @@ class _EventEnds:
     kinds: tuple[SpannerEndKind, ...]
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _EventPlace:
+    """Where an event stands."""
+
+    measure: PageMeasure
+    voice: Voice
+    event_index: int
+
+
 def pair_spanner_ends(pages: list[TranscribedPage]) -> PairedSpannerEnds:
     """Pair the ends of the slurs and hairpins of one part.
 
@@ -94,93 +146,84 @@ def pair_spanner_ends(pages: list[TranscribedPage]) -> PairedSpannerEnds:
     """
     spanners: list[Spanner] = []
     unpaired_ends: list[UnpairedSpannerEnd] = []
-    open_ends_by_voice: dict[int, _OpenEnds] = {}
-    previous_page_number: int | None = None
-    for page in pages:
-        if previous_page_number is not None and page.page_number != previous_page_number + 1:
-            unpaired_ends.extend(_give_up(open_ends_by_voice))
-        previous_page_number = page.page_number
-        for measure in page.measures:
-            for voice in measure.voices:
-                open_ends = open_ends_by_voice.setdefault(voice.voice_number, _OpenEnds())
-                for event_index, event in enumerate(voice.events):
-                    if isinstance(event, Rest):
-                        open_ends.give_up_slurs()
-                    event_ends = _ends_of_event(
-                        measure=measure, voice=voice, event_index=event_index
-                    )
-                    spanners.extend(_close_and_open(open_ends=open_ends, event_ends=event_ends))
-    unpaired_ends.extend(_give_up(open_ends_by_voice))
+    for run in _runs_of_following_pages(pages):
+        paired_in_run = _paired_ends_of_run(run)
+        spanners.extend(paired_in_run.spanners)
+        unpaired_ends.extend(paired_in_run.unpaired_ends)
     return PairedSpannerEnds(
         spanners=tuple(dict.fromkeys(spanners)),
         unpaired_ends=tuple(dict.fromkeys(unpaired_ends)),
     )
 
 
-def _give_up(open_ends_by_voice: dict[int, _OpenEnds]) -> list[UnpairedSpannerEnd]:
-    """Empty every voice line and return its ends without a partner."""
-    unpaired_ends = [
-        unpaired
-        for open_ends in open_ends_by_voice.values()
-        for unpaired in open_ends.give_up_all()
-    ]
-    open_ends_by_voice.clear()
-    return unpaired_ends
+def _runs_of_following_pages(pages: list[TranscribedPage]) -> list[list[TranscribedPage]]:
+    """Split the pages where one was not read: nothing reaches across it."""
+    runs: list[list[TranscribedPage]] = []
+    for page in pages:
+        follows_previous = bool(runs) and page.page_number == runs[-1][-1].page_number + 1
+        if follows_previous:
+            runs[-1].append(page)
+        else:
+            runs.append([page])
+    return runs
 
 
-def _ends_of_event(*, measure: PageMeasure, voice: Voice, event_index: int) -> _EventEnds:
+def _paired_ends_of_run(pages: list[TranscribedPage]) -> PairedSpannerEnds:
+    """A slur or hairpin ends on the voice line it starts on."""
+    open_ends_by_voice: dict[int, _OpenEnds] = {}
+    spanners: list[Spanner] = []
+    for place in _event_places(pages):
+        open_ends = open_ends_by_voice.setdefault(place.voice.voice_number, _OpenEnds())
+        if isinstance(place.voice.events[place.event_index], Rest):
+            open_ends.give_up_slurs()
+        spanners.extend(_close_and_open(open_ends=open_ends, event_ends=_ends_at(place)))
+    unpaired_ends: list[UnpairedSpannerEnd] = []
+    for open_ends in open_ends_by_voice.values():
+        unpaired_ends.extend(open_ends.give_up_all())
+    return PairedSpannerEnds(spanners=tuple(spanners), unpaired_ends=tuple(unpaired_ends))
+
+
+def _event_places(pages: list[TranscribedPage]) -> Iterator[_EventPlace]:
+    """Every event of the pages, in reading order."""
+    measures = chain.from_iterable(page.measures for page in pages)
+    for measure in measures:
+        for voice in measure.voices:
+            yield from (
+                _EventPlace(measure=measure, voice=voice, event_index=event_index)
+                for event_index in range(len(voice.events))
+            )
+
+
+def _ends_at(place: _EventPlace) -> _EventEnds:
     """The ends written at one event, each once; a chord stands by its first note."""
     kinds = dict.fromkeys(
         spanner_end.kind
-        for spanner_end in measure.spanner_ends
-        if spanner_end.voice_number == voice.voice_number and spanner_end.event_index == event_index
+        for spanner_end in place.measure.spanner_ends
+        if _is_written_at(spanner_end=spanner_end, place=place)
     )
-    element_id = notes_and_rests_of_event(voice.events[event_index])[0].element_id
-    return _EventEnds(element_id=element_id, kinds=tuple(kinds))
+    first_note = notes_and_rests_of_event(place.voice.events[place.event_index])[0]
+    return _EventEnds(element_id=first_note.element_id, kinds=tuple(kinds))
+
+
+def _is_written_at(*, spanner_end: SpannerEnd, place: _EventPlace) -> bool:
+    is_on_voice = spanner_end.voice_number == place.voice.voice_number
+    return is_on_voice and spanner_end.event_index == place.event_index
 
 
 def _close_and_open(*, open_ends: _OpenEnds, event_ends: _EventEnds) -> list[Spanner]:
-    """Take the ends of one event: first close what is open, then open what starts here.
+    """First close what is open, then open what starts here.
 
     A hairpin end that closed nothing closes a hairpin that starts on this same note.
     """
     element_id = event_ends.element_id
-    closed: list[Spanner] = []
-    if SpannerEndKind.SLUR_END in event_ends.kinds:
-        if open_ends.slur_start_ids:
-            start_id = open_ends.slur_start_ids.pop()
-            slur = Spanner(
-                kind=SpannerKind.SLUR, start_element_id=start_id, end_element_id=element_id
-            )
-            closed.append(slur)
-        else:
-            unpaired = UnpairedSpannerEnd(element_id=element_id, kind=SpannerEndKind.SLUR_END)
-            open_ends.unpaired_ends.append(unpaired)
-    has_unused_hairpin_end = SpannerEndKind.HAIRPIN_END in event_ends.kinds
-    if has_unused_hairpin_end and open_ends.hairpin is not None:
-        closed.append(_closed_hairpin(hairpin=open_ends.hairpin, end_element_id=element_id))
-        open_ends.hairpin = None
-        has_unused_hairpin_end = False
-    if SpannerEndKind.SLUR_START in event_ends.kinds:
-        open_ends.slur_start_ids.append(element_id)
-    for kind in event_ends.kinds:
-        hairpin_kind = _HAIRPIN_KIND_BY_START.get(kind)
-        if hairpin_kind is not None:
-            open_ends.give_up_hairpin()
-            open_ends.hairpin = _OpenHairpin(kind=hairpin_kind, start_element_id=element_id)
-    if has_unused_hairpin_end and open_ends.hairpin is not None:
-        closed.append(_closed_hairpin(hairpin=open_ends.hairpin, end_element_id=element_id))
-        open_ends.hairpin = None
-        has_unused_hairpin_end = False
-    if has_unused_hairpin_end:
-        unpaired = UnpairedSpannerEnd(element_id=element_id, kind=SpannerEndKind.HAIRPIN_END)
-        open_ends.unpaired_ends.append(unpaired)
-    return closed
-
-
-def _closed_hairpin(*, hairpin: _OpenHairpin, end_element_id: ElementId) -> Spanner:
-    return Spanner(
-        kind=hairpin.kind,
-        start_element_id=hairpin.start_element_id,
-        end_element_id=end_element_id,
-    )
+    has_slur_end = SpannerEndKind.SLUR_END in event_ends.kinds
+    closed_slurs = open_ends.end_slur(element_id) if has_slur_end else []
+    has_hairpin_end = SpannerEndKind.HAIRPIN_END in event_ends.kinds
+    closed_hairpins = open_ends.close_hairpin(element_id) if has_hairpin_end else []
+    open_ends.open_starts(event_ends)
+    is_hairpin_end_waiting = has_hairpin_end and not closed_hairpins
+    if is_hairpin_end_waiting:
+        closed_hairpins = open_ends.close_hairpin(element_id)
+    if is_hairpin_end_waiting and not closed_hairpins:
+        open_ends.miss_start(element_id=element_id, kind=SpannerEndKind.HAIRPIN_END)
+    return [*closed_slurs, *closed_hairpins]

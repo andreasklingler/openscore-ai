@@ -53,15 +53,10 @@ def join_split_bars(score: Score) -> Score:
 
 
 def _part_with_joined_bars(part: Part) -> Part:
-    signatures_per_measure = effective_signatures(part)
-    joined_into_previous: set[int] = set()
-    for (index, first), (_, second) in pairwise(enumerate(part.measures)):
-        halves = _Halves(first=first, second=second, signatures=signatures_per_measure[index])
-        if index not in joined_into_previous and _is_one_bar(halves):
-            joined_into_previous.add(index + 1)
+    second_halves = _indexes_of_second_halves(part)
     measures: list[Measure] = []
     for index, measure in enumerate(part.measures):
-        if index in joined_into_previous:
+        if index in second_halves:
             measures[-1] = _joined_measure(first=measures[-1], second=measure)
         else:
             measures.append(measure)
@@ -69,24 +64,53 @@ def _part_with_joined_bars(part: Part) -> Part:
     return replace(part, measures=renumbered)
 
 
+def _indexes_of_second_halves(part: Part) -> set[int]:
+    """The measures to join to the one before; a bar has two halves at most."""
+    signatures_per_measure = effective_signatures(part)
+    second_halves: set[int] = set()
+    for index, (first, second) in enumerate(pairwise(part.measures)):
+        halves = _Halves(first=first, second=second, signatures=signatures_per_measure[index])
+        is_first_free = index not in second_halves
+        if is_first_free and _is_one_bar(halves):
+            second_halves.add(index + 1)
+    return second_halves
+
+
 def _is_one_bar(halves: _Halves) -> bool:
+    """A line break inside a bar: no sign ends the bar, and each voice adds up to one bar."""
     time_signature = halves.signatures.time_signature
-    if time_signature is None or not _is_line_break_without_signs(halves):
+    if time_signature is None:
         return False
     bar_length = time_signature.measure_length()
+    return _is_line_break_without_signs(halves) and _voices_add_up_to(
+        halves=halves, bar_length=bar_length
+    )
+
+
+def _voices_add_up_to(*, halves: _Halves, bar_length: Fraction) -> bool:
+    """Both halves hold the same voices, and the two parts of each voice make one bar."""
     voices = (*halves.first.voices, *halves.second.voices)
-    if any(_has_full_measure_rest(voice.events) for voice in voices):
-        return False
+    has_full_measure_rest = any(_has_full_measure_rest(voice.events) for voice in voices)
     first_lengths = _voice_lengths(halves.first)
     second_lengths = _voice_lengths(halves.second)
-    if not first_lengths or first_lengths.keys() != second_lengths.keys():
+    has_same_voices = bool(first_lengths) and first_lengths.keys() == second_lengths.keys()
+    if has_full_measure_rest or not has_same_voices:
         return False
     return all(
-        first_length > 0
-        and second_lengths[number] > 0
-        and first_length + second_lengths[number] == bar_length
+        _are_two_parts_of_a_bar(
+            first_length=first_length,
+            second_length=second_lengths[number],
+            bar_length=bar_length,
+        )
         for number, first_length in first_lengths.items()
     )
+
+
+def _are_two_parts_of_a_bar(
+    *, first_length: Fraction, second_length: Fraction, bar_length: Fraction
+) -> bool:
+    are_both_sung = first_length > 0 and second_length > 0
+    return are_both_sung and first_length + second_length == bar_length
 
 
 def _is_line_break_without_signs(halves: _Halves) -> bool:

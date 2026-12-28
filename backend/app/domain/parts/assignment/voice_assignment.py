@@ -59,26 +59,42 @@ def part_assignment_from_mapping(
         staves.
     """
     lines = _lines_with_choices(mapping=mapping, choice=choice)
-    keyboard_groups = _keyboard_groups(lines)
-    plans: list[PartPlan] = []
+    skipped_positions = _positions_of_skipped_lines(lines)
+    return _assignment_from_plans(
+        plans=_plans_of_lines(lines),
+        skipped_positions=skipped_positions,
+        guessed_positions=mapping.guessed_positions - skipped_positions,
+    )
+
+
+def _is_skipped(line: LineWithChoice) -> bool:
+    return line.choice is not None and line.choice.is_skipped
+
+
+def _positions_of_skipped_lines(lines: Sequence[LineWithChoice]) -> frozenset[StaffPosition]:
     skipped_positions: set[StaffPosition] = set()
-    grouped_line_indexes = {index for group in keyboard_groups for index in group.line_indexes}
-    for line_index, line in enumerate(lines):
-        if line.choice is not None and line.choice.is_skipped:
+    for line in lines:
+        if _is_skipped(line):
             skipped_positions.update(staff.position for staff in line.line.staves)
+    return frozenset(skipped_positions)
+
+
+def _plans_of_lines(lines: Sequence[LineWithChoice]) -> list[PartPlan]:
+    """A keyboard group becomes one part at its top staff; other lines a part per singer."""
+    keyboard_groups = _keyboard_groups(lines)
+    group_by_top_line = {group.line_indexes[0]: group for group in keyboard_groups}
+    grouped_line_indexes = {index for group in keyboard_groups for index in group.line_indexes}
+    plans: list[PartPlan] = []
+    for line_index, line in enumerate(lines):
+        if _is_skipped(line):
             continue
         next_number = len(plans) + 1
-        groups_starting_here = [g for g in keyboard_groups if g.line_indexes[0] == line_index]
-        if groups_starting_here:
-            (group,) = groups_starting_here
+        group = group_by_top_line.get(line_index)
+        if group is not None:
             plans.append(keyboard_plan(lines=lines, group=group, number=next_number))
         elif line_index not in grouped_line_indexes:
             plans.extend(singer_plans(line=line, number=next_number))
-    return _assignment_from_plans(
-        plans=plans,
-        skipped_positions=frozenset(skipped_positions),
-        guessed_positions=mapping.guessed_positions - skipped_positions,
-    )
+    return plans
 
 
 def _lines_with_choices(
@@ -103,71 +119,102 @@ def _lines_with_choices(
 
 def _keyboard_groups(lines: Sequence[LineWithChoice]) -> list[KeyboardGroup]:
     """Collect the chosen keyboard groups, then the braced ones that a label gives away."""
-    chosen_numbers = sorted(
-        {line.choice.keyboard_group for line in lines if line.choice and line.choice.keyboard_group}
-    )
+    chosen_groups = _chosen_keyboard_groups(lines)
+    taken_indexes = {index for group in chosen_groups for index in group.line_indexes}
+    braced_groups = _braced_keyboard_groups(lines=lines, taken_indexes=taken_indexes)
+    return [*chosen_groups, *braced_groups]
+
+
+def _chosen_keyboard_groups(lines: Sequence[LineWithChoice]) -> list[KeyboardGroup]:
+    """The groups the user chose, without the staves they skip."""
+    indexes_by_group_number: dict[int, list[int]] = {}
+    for index, line in enumerate(lines):
+        choice = line.choice
+        if choice is None or choice.is_skipped or not choice.keyboard_group:
+            continue
+        indexes_by_group_number.setdefault(choice.keyboard_group, []).append(index)
+    return [
+        _keyboard_group(lines=lines, indexes=tuple(indexes_by_group_number[number]))
+        for number in sorted(indexes_by_group_number)
+    ]
+
+
+def _braced_keyboard_groups(
+    *, lines: Sequence[LineWithChoice], taken_indexes: set[int]
+) -> list[KeyboardGroup]:
+    """Braced staves are one part if a label names an instrument with several staves.
+
+    Braced staves of other instruments, such as two pairs of horns, are separate players. A
+    staff belongs to one group, the widest brace first.
+    """
+    grouped_indexes = set(taken_indexes)
     groups: list[KeyboardGroup] = []
-    for number in chosen_numbers:
-        indexes = tuple(
-            index
-            for index, line in enumerate(lines)
-            if line.choice and line.choice.keyboard_group == number and not line.choice.is_skipped
-        )
-        if indexes:
-            instrument = _instrument_of_lines([lines[index] for index in indexes])
-            groups.append(KeyboardGroup(line_indexes=indexes, instrument=instrument))
-    taken_indexes = {index for group in groups for index in group.line_indexes}
     for indexes in _braced_line_indexes(lines):
-        # A staff the user chose something for is not grouped on the brace alone. Keeping a
-        # staff as one part is no such choice: a piano's staves are each one singer's.
-        is_free = not any(i in taken_indexes or _is_taken_by_choice(lines[i]) for i in indexes)
-        instrument = _instrument_of_lines([lines[index] for index in indexes])
-        # Braced staves of other instruments, such as two pairs of horns, are separate players.
-        if is_free and instrument in GRAND_STAFF_INSTRUMENTS:
-            groups.append(KeyboardGroup(line_indexes=indexes, instrument=instrument))
-            taken_indexes.update(indexes)
+        group = _keyboard_group(lines=lines, indexes=indexes)
+        is_free = grouped_indexes.isdisjoint(indexes) and all(
+            _is_left_to_its_brace(lines[index]) for index in indexes
+        )
+        if is_free and group.instrument in GRAND_STAFF_INSTRUMENTS:
+            groups.append(group)
+            grouped_indexes.update(indexes)
     return groups
 
 
-def _is_taken_by_choice(line: LineWithChoice) -> bool:
-    """Whether the user's choice for a staff rules out grouping it by its brace."""
+def _keyboard_group(*, lines: Sequence[LineWithChoice], indexes: tuple[int, ...]) -> KeyboardGroup:
+    instrument = _instrument_of_lines([lines[index] for index in indexes])
+    return KeyboardGroup(line_indexes=indexes, instrument=instrument)
+
+
+def _is_left_to_its_brace(line: LineWithChoice) -> bool:
+    """Whether the user's choice for a staff still allows grouping it by its brace.
+
+    Keeping a staff as one part allows it: a piano's staves are each one singer's.
+    """
     choice = line.choice
     if choice is None:
-        return False
-    return (
-        choice.is_skipped
-        or choice.is_kept_apart
-        or choice.keyboard_group is not None
-        or choice.sharing is not StaffSharing.JOINT
-    )
+        return True
+    is_one_part = choice.sharing is StaffSharing.JOINT
+    has_other_wish = choice.is_skipped or choice.is_kept_apart or choice.keyboard_group is not None
+    return is_one_part and not has_other_wish
 
 
 def _braced_line_indexes(lines: Sequence[LineWithChoice]) -> list[tuple[int, ...]]:
     """The lines each brace joins, widest first."""
     line_indexes_by_brace: dict[_BraceKey, list[int]] = {}
     for line_index, line in enumerate(lines):
-        for staff in line.line.staves:
-            if staff.brace_group is None:
-                continue
-            brace_key = _BraceKey(
-                page_number=staff.position.page_number,
-                system_number=staff.position.system_number,
-                brace_group=staff.brace_group,
-            )
+        for brace_key in _braces_of(line):
             line_indexes_by_brace.setdefault(brace_key, []).append(line_index)
     braced = {tuple(indexes) for indexes in line_indexes_by_brace.values() if len(indexes) > 1}
     return sorted(braced, key=lambda indexes: (-len(indexes), indexes))
 
 
+def _braces_of(line: LineWithChoice) -> list[_BraceKey]:
+    return [
+        _BraceKey(
+            page_number=staff.position.page_number,
+            system_number=staff.position.system_number,
+            brace_group=staff.brace_group,
+        )
+        for staff in line.line.staves
+        if staff.brace_group is not None
+    ]
+
+
 def _instrument_of_lines(lines: Sequence[LineWithChoice]) -> Instrument | None:
     """The one instrument the labels of these lines name; None when none or several."""
-    instruments = {
-        instrument
-        for line in lines
-        for staff in line.line.staves
-        if staff.part_label and (instrument := instrument_from_label(staff.part_label))
-    }
+    instruments: set[Instrument] = set()
+    for label in _part_labels_of(lines):
+        instrument = instrument_from_label(label)
+        if instrument is not None:
+            instruments.add(instrument)
     return instruments.pop() if len(instruments) == 1 else None
+
+
+def _part_labels_of(lines: Sequence[LineWithChoice]) -> list[str]:
+    labels: list[str] = []
+    for line in lines:
+        labels.extend(staff.part_label for staff in line.line.staves if staff.part_label)
+    return labels
 
 
 def _assignment_from_plans(

@@ -130,40 +130,38 @@ def _pages_without_ties_into_failed_pages(
 def _page_without_ties_at_its_end(page: TranscribedPage) -> TranscribedPage:
     """Drop the tie on the last event of each voice line on the page.
 
-    A voice line need not have events in the page's last measure, so the measures are walked
-    from the end and each voice number is handled at the first voice with events.
+    A voice line need not have events in the page's last measure, so each voice line ends in
+    the last measure that holds events of it.
     """
-    handled_voice_numbers: set[int] = set()
-    measures_from_the_end: list[PageMeasure] = []
-    for measure in reversed(page.measures):
-        checked_measure = _measure_without_ties_on_unhandled_voice_lines(
-            measure=measure, handled_voice_numbers=handled_voice_numbers
+    last_index_by_voice = _last_measure_index_by_voice(page)
+    measures: list[PageMeasure] = []
+    for index, measure in enumerate(page.measures):
+        ending_voice_numbers = frozenset(
+            number for number, last_index in last_index_by_voice.items() if last_index == index
         )
-        measures_from_the_end.append(checked_measure)
-    measures = tuple(reversed(measures_from_the_end))
-    return replace(page, measures=measures)
+        measures.append(
+            _measure_without_last_ties(measure=measure, voice_numbers=ending_voice_numbers)
+        )
+    return replace(page, measures=tuple(measures))
 
 
-def _measure_without_ties_on_unhandled_voice_lines(
-    *, measure: PageMeasure, handled_voice_numbers: set[int]
+def _last_measure_index_by_voice(page: TranscribedPage) -> dict[int, int]:
+    last_index_by_voice: dict[int, int] = {}
+    for index, measure in enumerate(page.measures):
+        sung_numbers = [voice.voice_number for voice in measure.voices if voice.events]
+        last_index_by_voice.update(dict.fromkeys(sung_numbers, index))
+    return last_index_by_voice
+
+
+def _measure_without_last_ties(
+    *, measure: PageMeasure, voice_numbers: frozenset[int]
 ) -> PageMeasure:
-    """Drop the last tie of each voice with events whose line is not handled yet.
-
-    Adds those voice numbers to `handled_voice_numbers`. Returns the measure unchanged when no
-    voice needs a change.
-    """
+    """Drop the last tie of these voices."""
     voices: list[Voice] = []
     for voice in measure.voices:
-        is_handled = voice.voice_number in handled_voice_numbers
-        if is_handled or len(voice.events) == 0:
-            voices.append(voice)
-        else:
-            handled_voice_numbers.add(voice.voice_number)
-            voices.append(_voice_without_tie_on_last_event(voice))
-    checked_voices = tuple(voices)
-    if checked_voices == measure.voices:
-        return measure
-    return replace(measure, voices=checked_voices)
+        ends_here = voice.voice_number in voice_numbers
+        voices.append(_voice_without_tie_on_last_event(voice) if ends_here else voice)
+    return replace(measure, voices=tuple(voices))
 
 
 def _voice_without_tie_on_last_event(voice: Voice) -> Voice:

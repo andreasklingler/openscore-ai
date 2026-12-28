@@ -8,7 +8,7 @@ domain code without I/O.
 """
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from itertools import groupby
 
 from app.domain.parts.mapping.system_placement import (
@@ -64,6 +64,21 @@ class StaffMapping:
         require_unique(field_name="staff positions", values=positions)
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _MappedSoFar:
+    """The lines after the systems mapped so far.
+
+    Attributes:
+        lines: The lines in score order.
+        previous_line_keys: The lines the system mapped last shows.
+        guessed_positions: The staves whose line is a guess.
+    """
+
+    lines: tuple[Line, ...]
+    previous_line_keys: frozenset[int] = frozenset()
+    guessed_positions: frozenset[StaffPosition] = frozenset()
+
+
 def staff_mapping_from_readings(readings: Sequence[StaffReading]) -> StaffMapping:
     """Map every staff of the sheet to a line of the score.
 
@@ -85,25 +100,31 @@ def staff_mapping_from_readings(readings: Sequence[StaffReading]) -> StaffMappin
     if not systems:
         return StaffMapping(lines=())
     reference_index = max(range(len(systems)), key=lambda index: len(systems[index]))
-    lines = _lines_from_reference(systems[reference_index])
-    guessed_positions: set[StaffPosition] = set()
-    previous_line_keys: frozenset[int] = frozenset()
+    mapped = _MappedSoFar(lines=_lines_from_reference(systems[reference_index]))
     for system_index, staves in enumerate(systems):
-        if system_index == reference_index:
-            previous_line_keys = _keys_of_lines_showing(lines=lines, staves=staves)
-            continue
-        system = SystemToPlace(staves=staves, lines=lines, previous_line_keys=previous_line_keys)
-        placement = place_system(system)
-        lines = lines_with_system(system=system, placement=placement)
-        previous_line_keys = _keys_of_lines_showing(lines=lines, staves=staves)
-        guessed_positions.update(
-            staves[staff_index].position for staff_index in placement.guessed_staff_indexes
-        )
-    return StaffMapping(
-        lines=tuple(
-            ScoreLine(staves=tuple(sorted(line.staves, key=reading_order))) for line in lines
-        ),
-        guessed_positions=frozenset(guessed_positions),
+        # The reference system set the lines, so its staves are on them already.
+        if system_index != reference_index:
+            mapped = _with_system_placed(mapped=mapped, staves=staves)
+        shown_keys = _keys_of_lines_showing(lines=mapped.lines, staves=staves)
+        mapped = replace(mapped, previous_line_keys=shown_keys)
+    score_lines = tuple(
+        ScoreLine(staves=tuple(sorted(line.staves, key=reading_order))) for line in mapped.lines
+    )
+    return StaffMapping(lines=score_lines, guessed_positions=mapped.guessed_positions)
+
+
+def _with_system_placed(*, mapped: _MappedSoFar, staves: tuple[StaffReading, ...]) -> _MappedSoFar:
+    system = SystemToPlace(
+        staves=staves, lines=mapped.lines, previous_line_keys=mapped.previous_line_keys
+    )
+    placement = place_system(system)
+    guessed_in_system = frozenset(
+        staves[staff_index].position for staff_index in placement.guessed_staff_indexes
+    )
+    return replace(
+        mapped,
+        lines=lines_with_system(system=system, placement=placement),
+        guessed_positions=mapped.guessed_positions | guessed_in_system,
     )
 
 

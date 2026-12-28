@@ -80,69 +80,94 @@ class _Extension:
         self._note_names(positions)
         is_skipped_line = any(p in self._skipped_positions for p in positions)
         for position in positions:
-            if self._is_known(position):
-                continue
-            earlier_voices = self._free_voices(position=position, line_positions=positions)
-            if earlier_voices is not None:
-                self._voices_by_position[position] = earlier_voices
-            elif is_skipped_line:
-                self._skipped_positions.add(position)
-            else:
-                self._voices_by_position[position] = self._voices_of_new_parts(position)
-            if position in self._fresh_assignment.guessed_positions:
-                self._guessed_positions.add(position)
+            if not self._is_known(position):
+                self._add_staff(
+                    position=position, line_positions=positions, is_skipped_line=is_skipped_line
+                )
+
+    def _add_staff(
+        self,
+        *,
+        position: StaffPosition,
+        line_positions: Sequence[StaffPosition],
+        is_skipped_line: bool,
+    ) -> None:
+        earlier_voices = self._free_voices(position=position, line_positions=line_positions)
+        if earlier_voices is not None:
+            self._voices_by_position[position] = earlier_voices
+        elif is_skipped_line:
+            self._skipped_positions.add(position)
+        else:
+            self._voices_by_position[position] = self._voices_of_new_parts(position)
+        if position in self._fresh_assignment.guessed_positions:
+            self._guessed_positions.add(position)
 
     def _free_voices(
         self, *, position: StaffPosition, line_positions: Sequence[StaffPosition]
     ) -> tuple[AssignedVoice, ...] | None:
         """The voices of the first earlier staff on the line that are free in the system."""
-        used = {
-            (voice.part_id, voice.voice_number_in_part)
-            for other_position, voices in self._voices_by_position.items()
-            if _system_of(other_position) == _system_of(position)
-            for voice in voices
-        }
+        used_voice_lines = self._voice_lines_used_in_system(_system_of(position))
         for other_position in line_positions:
             voices = self._voices_by_position.get(other_position)
             if voices is None:
                 continue
-            if not any((v.part_id, v.voice_number_in_part) in used for v in voices):
+            is_free = used_voice_lines.isdisjoint(_voice_line_of(voice) for voice in voices)
+            if is_free:
                 return voices
             # Another staff of this system has the part, so this one's place is in doubt.
             self._guessed_positions.add(position)
         return None
 
+    def _voice_lines_used_in_system(self, system: tuple[int, int]) -> set[tuple[ElementId, int]]:
+        used_voice_lines: set[tuple[ElementId, int]] = set()
+        for position, voices in self._voices_by_position.items():
+            if _system_of(position) == system:
+                used_voice_lines.update(_voice_line_of(voice) for voice in voices)
+        return used_voice_lines
+
     def _note_names(self, positions: Sequence[StaffPosition]) -> None:
         """Remember which fresh part each earlier part's staves on this line stand for."""
-        earlier_voices = [
-            voice
-            for position in positions
-            for voice in self._first_voices_by_position.get(position, ())
-        ]
+        earlier_voices: list[AssignedVoice] = []
+        for position in positions:
+            earlier_voices.extend(self._first_voices_by_position.get(position, ()))
         for position in positions:
             for fresh_voice in self._fresh_voices(position):
-                for voice in earlier_voices:
-                    if voice.read_voice_number == fresh_voice.read_voice_number:
-                        self._fresh_ids_by_part[voice.part_id].add(fresh_voice.part_id)
+                self._note_name(fresh_voice=fresh_voice, earlier_voices=earlier_voices)
+
+    def _note_name(
+        self, *, fresh_voice: AssignedVoice, earlier_voices: Sequence[AssignedVoice]
+    ) -> None:
+        for voice in earlier_voices:
+            if voice.read_voice_number == fresh_voice.read_voice_number:
+                self._fresh_ids_by_part[voice.part_id].add(fresh_voice.part_id)
 
     def _parts_with_printed_names(self) -> tuple[PartIdentity, ...]:
         """Give a part still named `Part k` the printed name a retried page brings for it.
 
-        Only names change, never ids. A name is taken over only when one fresh part stands for
-        exactly this part and no other part has the name, so two parts never share one.
+        Only names change, never ids.
         """
         parts = list(self._parts)
         for index, part in enumerate(parts):
-            fresh_ids = self._fresh_ids_by_part.get(part.element_id, set())
-            if not _is_fallback_name(part.name) or len(fresh_ids) != 1:
-                continue
-            [fresh_id] = fresh_ids
-            stands_for = [ids for ids in self._fresh_ids_by_part.values() if fresh_id in ids]
-            fresh_name = self._fresh_part(fresh_id).name
-            is_taken = any(other.name == fresh_name for other in parts)
-            if len(stands_for) == 1 and not is_taken and not _is_fallback_name(fresh_name):
-                parts[index] = replace(part, name=fresh_name)
+            name = self._name_for(part=part, parts=parts)
+            parts[index] = replace(part, name=name)
         return tuple(parts)
+
+    def _name_for(self, *, part: PartIdentity, parts: Sequence[PartIdentity]) -> str:
+        """Take a printed name only if one fresh part stands for exactly this part.
+
+        No other part may have the name, so two parts never share one.
+        """
+        fresh_ids = self._fresh_ids_by_part.get(part.element_id, set())
+        if not _is_fallback_name(part.name) or len(fresh_ids) != 1:
+            return part.name
+        [fresh_id] = fresh_ids
+        stands_for = [ids for ids in self._fresh_ids_by_part.values() if fresh_id in ids]
+        fresh_name = self._fresh_part(fresh_id).name
+        is_taken = any(other.name == fresh_name for other in parts)
+        is_printed_name = not _is_fallback_name(fresh_name)
+        if len(stands_for) == 1 and is_printed_name and not is_taken:
+            return fresh_name
+        return part.name
 
     def assignment(self) -> PartAssignment:
         """The first assignment with everything added so far."""
@@ -205,6 +230,10 @@ class _Extension:
 def _is_fallback_name(name: str) -> bool:
     """Whether a name is the `Part k` given when no label was read."""
     return FALLBACK_NAME_PATTERN.fullmatch(name) is not None
+
+
+def _voice_line_of(voice: AssignedVoice) -> tuple[ElementId, int]:
+    return voice.part_id, voice.voice_number_in_part
 
 
 def _system_of(position: StaffPosition) -> tuple[int, int]:
