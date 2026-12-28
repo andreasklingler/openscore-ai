@@ -36,15 +36,16 @@ This is the reading order, not severity: a correctness bug is always **must fix*
    dataclass? Are calls made with keyword arguments (`f(variable=variable)`) and do call-site
    names match parameter names? No tool checks call sites, so you do. Comments explain *why*, not *what*?
    **Cognitive load (conventions, section 1c).** A separate pass that you must not skip or fold
-   into the naming check. Take every function, method and component the diff adds or changes, one
-   by one:
+   into the naming check. Take every function, method and component of production code (not tests) that
+   the diff adds or changes, one by one:
    - *Read test:* read it once, top to bottom, as someone who does not know the code. Note each
      place where you had to re-read, scroll back or open another function to follow it.
    - *Point check:* check it against each of the nine points of section 1c. Count, do not judge by
-     feel: values to track, nesting depth, `and`/`or` per condition, loops per comprehension.
+     feel: reassigned or mutated locals, nesting depth, `and`/`or` per condition, loops per comprehension.
 
    Judge the whole function as it is after the change, not only the changed lines. A failed read
-   test or a broken point is **must fix**: name the point, say what the reader has to keep in mind
+   test or a broken point that the change adds or makes worse is **must fix**; one that was there
+   before is a **suggestion** (compare with `origin/main`). For each: name the point, say what the reader has to keep in mind
    or look up, and show the simpler shape. Do not propose a change that only moves the load
    elsewhere (point 6).
 2. **Type strictness.** Any `Any`, `cast`, `# type: ignore`, `# pyright: ignore`, `any` or `!`

@@ -59,14 +59,14 @@ Data-model invariants (section 1a) and guards that stop a coding mistake from si
 
 Take specific care that the reader has to keep as little in mind as possible. The test: **someone who does not know the code understands a function in one pass, top to bottom, without re-reading it or opening another function to follow it.** The line limits of section 2 do not show this; a short function can fail it.
 
-Whoever implements checks their own diff against these points before committing; the review agent checks every changed function against them.
+Whoever implements checks their own diff against these points before committing; the review agent checks every changed function against them. The points cover production code; tests follow section 5. A breach that a change adds or makes worse must be fixed. One that was there before is only a suggestion, so a small fix does not force a refactor.
 
-1. **Few things to track.** Declare a variable right before its first use. Do not reuse a name for a second meaning. If the reader has to follow more than about four changing values or states at once, split the function or group the values in a type.
-2. **Flat flow.** At most 2 levels of nested blocks inside a function. Handle the exceptional cases first and return, so the normal path is not indented. Guards only for real cases (section 1b).
+1. **Few things to track.** Declare a variable right before its first use. Do not reuse a name for a second meaning. A function reassigns or mutates at most 2 of its local variables (loop variables not counted); beyond that, split it or group the values in a type.
+2. **Flat flow.** At most 2 levels of nested blocks inside a function: each `if`, `for`, `while`, `with`, `try`, `switch`, `match` and inline callback body counts as one; the function body, `elif`/`else if`, `case` and JSX elements do not. Handle the exceptional cases first and return, so the normal path is not indented. Guards only for real cases (section 1b).
 3. **Named conditions.** A condition with more than one `and`/`or`, or one whose meaning is not obvious, gets a name (a variable or a predicate function). Phrase names positively: no `not is_invalid`.
 4. **One level of detail per function.** A function either lists the steps of a task or does one of them in detail, not both.
 5. **No surprises.** The name says everything the function does. No hidden writes, no changing of arguments, no boolean parameter that switches between two behaviours.
-6. **No needless jumps.** Extract a helper only when its name lets the reader skip its body. No wrappers that only pass a call on, and no chain of tiny functions the reader must open one after another.
+6. **No needless jumps.** Extract a helper only when its name lets the reader skip its body. No wrappers that only pass a call on (unless a layer rule or an interface needs one), and no chain of tiny functions the reader must open one after another.
 7. **One word per concept.** The same thing has the same name everywhere; different things have different names.
 8. **Nothing dense.** A comprehension or `map`/`filter` chain has at most one loop and one condition. No nested ternaries.
 9. **Nothing to guess.** An order of steps that matters, or a constraint the code cannot show, gets a comment saying why.
