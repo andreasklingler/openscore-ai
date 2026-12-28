@@ -84,7 +84,7 @@ for review, the worker runs the checks and the free
 each doubtful bar ([ai_solving.py](../../backend/app/services/review/ai_solving.py)): all parts of the bar
 and its neighbours as text, plus the picture of the bar. Changed bars in which a note now looks wrong are
 asked about once more ([second_round.py](../../backend/app/domain/review/ai_solving/second_round.py)).
-At most five cases stay
+Every doubt the AI is not sure of stays a case
 ([choosing.py](../../backend/app/domain/review/ai_solving/choosing.py)). The rest are stored with
 the job and applied when the score is shown or exported, never written into the stored score, so
 each change can be undone. A change that would make a bar add up less well than before is not
@@ -98,7 +98,7 @@ flowchart TD
     wait --> judge[Worker: AI judges each differing bar]
     judge --> sure{Sure?}
     sure -- yes --> apply[Shown corrected, or closed]
-    sure -- no --> ask[Stays a case, within the limit]
+    sure -- no --> ask[Stays a case]
 ```
 
 [`PartSheetService.choose_part`](../../backend/app/services/part_sheets/part_sheet_service.py) marks the sheet,

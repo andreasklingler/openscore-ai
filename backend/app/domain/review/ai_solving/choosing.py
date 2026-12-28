@@ -15,7 +15,7 @@ def resolutions_from_verdicts(*, verdicts: tuple[Verdict, ...]) -> tuple[Resolut
     left_to_user = _verdicts_left_to_user(verdicts)
     settled_by_app = [verdict for verdict in verdicts if verdict not in left_to_user]
     offered = _suggestions_to_offer(
-        suggestions=[verdict for verdict in verdicts if verdict in left_to_user],
+        suggestions=left_to_user,
         notes_changed_by_app=_notes_changed_by_app(settled_by_app),
     )
     resolutions: list[Resolution] = []

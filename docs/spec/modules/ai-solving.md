@@ -26,7 +26,7 @@ flowchart LR
 - One note or chord is changed once; a suggestion that would take a change back is not shown.
 - Only doubts about one note, rest or bar are judged. Page problems and findings about a whole
   part or score stay cases.
-- **Cases.** Every doubt that is not `sure` stays with the user; there is no limit on their
+- **Cases.** Every doubt of a check that is not `sure` stays with the user; there is no limit on their
   number (Andreas, 2026-12-24). The AI's choice is offered first.
 - **Settled.** A change is applied on top of the stored score (review, export) with an entry that
   undoes it. "As read" closes the case and keeps its fixes on offer. Both are marked unsure

@@ -1,1 +1,1 @@
-"""The AI settles the doubts of a review, and leaves only the most important ones to the user."""
+"""The AI settles the doubts of a review, and leaves what it is unsure of to the user."""

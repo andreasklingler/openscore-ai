@@ -169,7 +169,7 @@ Review: issues found in a score, the fixes they suggest and the user's decisions
 
 ## [app/domain/review/ai_solving](../../backend/app/domain/review/ai_solving)
 
-The AI settles the doubts of a review, and leaves only the most important ones to the user.
+The AI settles the doubts of a review, and leaves what it is unsure of to the user.
 
 | Module | What it does |
 |---|---|
