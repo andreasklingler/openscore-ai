@@ -1,5 +1,5 @@
 import type { ExportFormat } from '../../api/apiClient.ts'
-import { exportFileUrl } from '../../api/export.ts'
+import { exportFileUrl } from '../../api/jobs.ts'
 import { ButtonLink } from '../../components/ButtonLink.tsx'
 import styles from './ExportLinks.module.css'
 

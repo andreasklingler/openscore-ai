@@ -38,14 +38,24 @@ def _measure_without_event(*, measure: Measure, element_id: ElementId) -> Measur
 
 
 def _voice_without_event(*, voice: Voice, element_id: ElementId) -> Voice:
-    remaining_events = tuple(
-        event
-        for event in voice.events
-        if element_id not in [element.element_id for element in notes_and_rests_of_event(event)]
-    )
+    remaining_events = _events_without(events=voice.events, element_id=element_id)
     if len(remaining_events) == len(voice.events):
         return voice
-    return replace(voice, events=remaining_events)
+    remaining_events_as_read = None
+    if voice.events_as_read is not None:
+        # It stays gone also after the automatic correction of the bar is undone.
+        remaining_events_as_read = _events_without(
+            events=voice.events_as_read, element_id=element_id
+        )
+    return replace(voice, events=remaining_events, events_as_read=remaining_events_as_read)
+
+
+def _events_without(*, events: tuple[Event, ...], element_id: ElementId) -> tuple[Event, ...]:
+    return tuple(
+        event
+        for event in events
+        if element_id not in [element.element_id for element in notes_and_rests_of_event(event)]
+    )
 
 
 def score_with_element_replaced(*, score: Score, new_element: Note | Rest) -> Score:

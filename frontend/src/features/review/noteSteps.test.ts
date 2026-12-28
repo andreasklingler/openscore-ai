@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import type { NoteReading, UndoneNote } from '../../api/review.ts'
-import { NoteUndo, type NoteUndoEvents } from './noteUndo.ts'
-import { NoteSaveQueue, RETRY_DELAY_MILLISECONDS, whenNotesAreSaved } from './noteSaveQueue.ts'
+import { NoteSteps, type NoteStepEvents } from './noteSteps.ts'
+import { RETRY_DELAY_MILLISECONDS } from './noteQueueTypes.ts'
+import { NoteSaveQueue, whenNotesAreSaved } from './noteSaveQueue.ts'
 
 function restOfDots(dots: number): NoteReading {
   return {
@@ -21,7 +22,7 @@ const UNDONE: UndoneNote = {
   restored: C,
 }
 
-function events(): NoteUndoEvents {
+function events(): NoteStepEvents {
   return {
     undo: vi.fn().mockResolvedValue(UNDONE),
     redo: vi.fn().mockResolvedValue(undefined),
@@ -33,7 +34,7 @@ function events(): NoteUndoEvents {
   }
 }
 
-function undoBehindAQueue(callbacks: NoteUndoEvents) {
+function undoBehindAQueue(callbacks: NoteStepEvents) {
   const send = vi.fn(async () => {})
   const queue = new NoteSaveQueue({
     send,
@@ -45,11 +46,11 @@ function undoBehindAQueue(callbacks: NoteUndoEvents) {
     onRefused: vi.fn(),
     onBusyChange: vi.fn(),
   })
-  const noteUndo = new NoteUndo({ events: callbacks, addStep: (run) => queue.addStep(run) })
+  const noteUndo = new NoteSteps({ events: callbacks, addStep: (step) => queue.addStep(step) })
   return { noteUndo, queue, send }
 }
 
-describe('NoteUndo', () => {
+describe('NoteSteps', () => {
   it('makes an undone change again, once', async () => {
     const callbacks = events()
     const { noteUndo } = undoBehindAQueue(callbacks)

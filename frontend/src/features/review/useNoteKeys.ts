@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent } from 'react'
 
+import { isRemoveOrInsertKey } from './noteRemoveAndInsert.ts'
 import { isTypingTarget } from './reviewShortcuts.ts'
 
 /**
@@ -11,7 +12,9 @@ export function useNoteKeys(pressKey: (key: string) => boolean): void {
     // AltGr, which some keyboards need for `#`, counts as Ctrl and Alt.
     const isAltGraph = event.getModifierState('AltGraph')
     const hasModifier = !isAltGraph && (event.altKey || event.ctrlKey || event.metaKey)
-    if (hasModifier || isTypingTarget(event.target)) {
+    // A held key would remove or insert note after note.
+    const isHeldShapeKey = event.repeat && isRemoveOrInsertKey(event.key)
+    if (hasModifier || isHeldShapeKey || isTypingTarget(event.target)) {
       return
     }
     if (pressKey(event.key)) {

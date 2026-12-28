@@ -1,4 +1,4 @@
-import { apiClient, type JobResponse } from './apiClient.ts'
+import { apiClient, type ExportFormat, type JobResponse } from './apiClient.ts'
 import { apiRequestErrorFromResponseBody } from './apiRequestError.ts'
 
 /** List every job with the status of its pages, newest first. */
@@ -53,4 +53,18 @@ export async function deleteJob(jobId: string): Promise<void> {
   if (error !== undefined) {
     throw apiRequestErrorFromResponseBody(error)
   }
+}
+
+export type JobExport = {
+  jobId: string
+  exportFormat: ExportFormat
+}
+
+/**
+ * Where the browser downloads a job's score as a file, for a plain link: the backend names the
+ * file after the upload, so the browser saves it without loading it into the page.
+ */
+export function exportFileUrl({ jobId, exportFormat }: JobExport): string {
+  const encodedJobId = encodeURIComponent(jobId)
+  return `/api/v1/jobs/${encodedJobId}/export/${exportFormat}`
 }

@@ -188,16 +188,16 @@ def undone_note(
             return UndoneReplacement(
                 element_id=edit.element_id,
                 undone=edit.replacement,
-                restored=scores.reading_of(edit.element_id),
+                restored=scores.shown_reading_of(edit.element_id),
             )
         case RemoveEvent():
             return UndoneRemoval(
-                element_id=edit.element_id, restored=scores.reading_of(edit.element_id)
+                element_id=edit.element_id, restored=scores.shown_reading_of(edit.element_id)
             )
         case InsertEvent(previous_element_id=previous_id) if previous_id is not None:
             return UndoneInsertion(
                 element_id=previous_id,
-                restored=scores.reading_of(previous_id),
+                restored=scores.shown_reading_of(previous_id),
                 content=edit.content,
             )
         case _:
@@ -210,7 +210,7 @@ class _UndoneScores:
     shown: Score
     saved: Score
 
-    def reading_of(self, element_id: ElementId) -> EventReading:
+    def shown_reading_of(self, element_id: ElementId) -> EventReading:
         """What the note says on the screen.
 
         With the bar unlocked, a change of the AI may remove the note from the screen; then

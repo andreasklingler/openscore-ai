@@ -129,7 +129,7 @@ export function PointableScore({
       onClick={(event) => pinAt(event.target)}
     >
       {children}
-      {corrections.isUndoing && (
+      {corrections.isStepRunning && (
         <p role="status" className={styles.alert}>
           Updating the score…
         </p>

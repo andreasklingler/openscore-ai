@@ -177,3 +177,37 @@ def test_an_inserted_note_goes_with_an_undo(
     assert "<step>E</step>" in with_the_note
     assert undone.json()["content"]["pitch"]["step"] == "E"
     assert "<step>E</step>" not in _score_musicxml(client=client, job_id=job.id, version=3)
+
+
+def test_a_redone_insertion_has_the_same_id(
+    app_settings: AppSettings, stored_jobs: StoredJobs
+) -> None:
+    job = stored_jobs.create_job_ready_for_review(score=score_with_a_tie_into_a_rest())
+    client = TestClient(create_app(settings=app_settings))
+    path = f"/api/v1/jobs/{job.id}/note-insertions"
+    insertion = {"element_id": NOTE_ID, "expected": _reading("C"), "content": _reading("E")}
+    client.post(path, json={**insertion, "score_version": 1})
+    client.post(f"/api/v1/jobs/{job.id}/note-corrections/undo", json={"score_version": 2})
+
+    client.post(path, json={**insertion, "score_version": 3})
+
+    places = client.get(f"/api/v1/jobs/{job.id}/note-places?version=4").json()["notes"]
+    assert f"{NOTE_ID[:-3]}-own1" in [place["element_id"] for place in places]
+
+
+def test_the_only_note_of_a_bar_stays(app_settings: AppSettings, stored_jobs: StoredJobs) -> None:
+    job = stored_jobs.create_job_ready_for_review(score=score_with_a_tie_into_a_rest())
+    client = TestClient(create_app(settings=app_settings))
+    path = f"/api/v1/jobs/{job.id}/note-removals"
+    removal = {"element_id": NOTE_ID, "score_version": 1, "expected": _reading("C")}
+    client.post(path, json=removal)
+    rest = {
+        "kind": "rest",
+        "duration": _reading("C")["duration"],
+        "is_full_measure": False,
+    }
+    last_one = {"element_id": f"{NOTE_ID[:-1]}2", "score_version": 2, "expected": rest}
+
+    response = client.post(path, json=last_one)
+
+    assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY

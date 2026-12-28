@@ -3,7 +3,7 @@ import type { QueryClient } from '@tanstack/react-query'
 import type { ReviewStateResponse as ReviewState } from '../../api/apiClient.ts'
 import { correctNote, fetchNotePlaces, type NoteReading } from '../../api/review.ts'
 import { reviewStateQueryKey } from '../../lib/queryKeys.ts'
-import type { NoteSaveQueueEvents } from './noteSaveQueue.ts'
+import type { NoteSaveQueueEvents } from './noteQueueTypes.ts'
 
 type LocalReading = {
   reading: NoteReading

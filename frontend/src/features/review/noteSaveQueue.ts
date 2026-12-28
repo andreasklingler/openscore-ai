@@ -1,33 +1,18 @@
 /** Save changes of notes one after another, each on the score version the one before made. */
 import { ApiRequestError } from '../../api/apiRequestError.ts'
-import type { NoteCorrection, NoteReading } from '../../api/review.ts'
+import type { NoteReading } from '../../api/review.ts'
+import {
+  type NoteSaveQueueEvents,
+  type QueueStep,
+  RETRY_DELAY_MILLISECONDS,
+  type UnsavedChange,
+} from './noteQueueTypes.ts'
 
-export const RETRY_DELAY_MILLISECONDS = 2000
-export const NOT_SAVED_NOTICE = 'Not saved yet. It is sent again.'
 const VERSION_CONFLICT_CODE = 'score_version_conflict'
 
-export type UnsavedChange = {
-  expected: NoteReading
-  replacement: NoteReading
-  /** How often the server refused it as out of date. */
-  conflictCount?: number
-}
-
-export type NoteSaveQueueEvents = {
-  send: (correction: Omit<NoteCorrection, 'jobId'>) => Promise<void>
-  /** The score version of the review as last loaded. */
-  loadedVersion: () => number
-  /** Load the review again and return its score version. */
-  reload: () => Promise<number>
-  /** What the note says on that score version; undefined if it is gone. */
-  currentReading: (note: { elementId: string; version: number }) => Promise<NoteReading | undefined>
-  /** A change did not reach the server; it is kept and sent again. */
-  onUnreachable: () => void
-  onSaved: (saved: { elementId: string; replacement: NoteReading; version: number }) => void
-  /** The server refused the change; it is given up. */
-  onRefused: (refused: { elementId: string; message: string }) => void
-  onBusyChange: (isBusy: boolean) => void
-}
+type QueuedChange = { kind: 'change'; elementId: string; change: UnsavedChange }
+type QueuedStep = QueueStep & { kind: 'step' }
+type QueuedItem = QueuedChange | QueuedStep
 
 const runningSaves = new Set<Promise<void>>()
 
@@ -35,11 +20,6 @@ const runningSaves = new Set<Promise<void>>()
 export async function whenNotesAreSaved(): Promise<void> {
   await Promise.all(runningSaves)
 }
-
-type QueuedChange = { kind: 'change'; elementId: string; change: UnsavedChange }
-/** Something else that must happen between two changes: an undo or a redo. */
-type QueuedStep = { kind: 'step'; run: () => Promise<void> }
-type QueuedItem = QueuedChange | QueuedStep
 
 export class NoteSaveQueue {
   private waiting: QueuedItem[] = []
@@ -66,9 +46,9 @@ export class NoteSaveQueue {
     this.start()
   }
 
-  /** Run `run` after the changes made so far and before those made later. */
-  addStep(run: () => Promise<void>): void {
-    this.waiting.push({ kind: 'step', run })
+  /** Run the step after the changes made so far and before those made later. */
+  addStep(step: QueueStep): void {
+    this.waiting.push({ kind: 'step', ...step })
     this.start()
   }
 
@@ -90,7 +70,7 @@ export class NoteSaveQueue {
         break
       }
       if (item.kind === 'step') {
-        await item.run()
+        await this.runStep(item)
       } else {
         await this.send(item)
       }
@@ -98,6 +78,13 @@ export class NoteSaveQueue {
     this.isSending = false
     this.events.onBusyChange(false)
     await this.events.reload()
+  }
+
+  private async runStep(step: QueuedStep): Promise<void> {
+    const isDone = await step.run()
+    if (!isDone) {
+      this.dropStepsInFront()
+    }
   }
 
   private async send({ elementId, change }: QueuedChange): Promise<void> {
@@ -137,9 +124,8 @@ export class NoteSaveQueue {
     return isBehindAStep ? undefined : this.takeChange({ elementId, from: 0 })
   }
 
-  /** An undo asked for right after a refused change would take back an older one instead. */
   private dropStepsInFront(): void {
-    while (this.waiting[0]?.kind === 'step') {
+    while (this.waiting[0]?.kind === 'step' && this.waiting[0].isDroppedOnRefusal) {
       this.waiting.shift()
     }
   }

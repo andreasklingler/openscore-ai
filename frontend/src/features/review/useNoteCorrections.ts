@@ -6,9 +6,10 @@ import { type NotePlace, type NoteReading, undoNoteCorrection } from '../../api/
 import type { CurrentNote } from './currentNote.ts'
 import { effectOfKey, isNoteKey } from './noteEditing.ts'
 import { type LocalReadings, queueEvents, withoutReading } from './noteQueueEvents.ts'
-import { NoteSaveQueue, NOT_SAVED_NOTICE } from './noteSaveQueue.ts'
+import { NOT_SAVED_NOTICE } from './noteQueueTypes.ts'
+import { NoteSaveQueue } from './noteSaveQueue.ts'
 import { redoNote } from './redoNote.ts'
-import { NoteUndo, type NoteUndoEvents } from './noteUndo.ts'
+import { NoteSteps, type NoteStepEvents } from './noteSteps.ts'
 
 export type NoteCorrections = {
   /** What a note says after the user's changes, saved or not. */
@@ -20,7 +21,7 @@ export type NoteCorrections = {
   redo: () => void
   isSaving: boolean
   /** An undo, redo, removal or insertion is on its way. */
-  isUndoing: boolean
+  isStepRunning: boolean
   errorMessage: string | null
 }
 
@@ -56,8 +57,8 @@ export function useNoteCorrections({
   })
   const [queue] = useState(() => new NoteSaveQueue(events))
   useEffect(() => queue.listen(events))
-  const [isUndoing, setIsUndoing] = useState(false)
-  const undoEvents: NoteUndoEvents = {
+  const [isStepRunning, setIsStepRunning] = useState(false)
+  const stepEvents: NoteStepEvents = {
     undo: (input) => undoNoteCorrection({ jobId, ...input }),
     redo: (input) => redoNote({ jobId, ...input }),
     reload: events.reload,
@@ -66,12 +67,12 @@ export function useNoteCorrections({
     },
     onFailed: setErrorMessage,
     onSent: () => setErrorMessage(null),
-    onBusyChange: setIsUndoing,
+    onBusyChange: setIsStepRunning,
   }
-  const [noteUndo] = useState(
-    () => new NoteUndo({ events: undoEvents, addStep: (run) => queue.addStep(run) }),
+  const [noteSteps] = useState(
+    () => new NoteSteps({ events: stepEvents, addStep: (step) => queue.addStep(step) }),
   )
-  useEffect(() => noteUndo.listen(undoEvents))
+  useEffect(() => noteSteps.listen(stepEvents))
 
   function readingOf(place: NotePlace): NoteReading {
     const local = localReadings.get(place.element_id)
@@ -103,18 +104,18 @@ export function useNoteCorrections({
     setErrorMessage(effect?.kind === 'refused' ? effect.message : null)
     const target = { jobId, elementId: place.element_id, expected: note.reading }
     if (effect?.kind === 'removed') {
-      noteUndo.change((version) => removeNote({ ...target, scoreVersion: version }))
+      noteSteps.sendShapeChange((scoreVersion) => removeNote({ ...target, scoreVersion }))
       onRemoved()
     }
     if (effect?.kind === 'inserted') {
       const { content } = effect
-      noteUndo.change((version) => insertNote({ ...target, scoreVersion: version, content }))
+      noteSteps.sendShapeChange((scoreVersion) => insertNote({ ...target, scoreVersion, content }))
     }
     if (effect?.kind === 'changed') {
       const local = { reading: effect.reading, savedAsVersion: null }
       setLocalReadings((readings) => new Map(readings).set(place.element_id, local))
       const change = { expected: note.reading, replacement: effect.reading }
-      noteUndo.recordNewChange()
+      noteSteps.recordNewChange()
       queue.add({ elementId: place.element_id, change })
     }
     return true
@@ -122,12 +123,12 @@ export function useNoteCorrections({
 
   function undo(): void {
     setErrorMessage(null)
-    noteUndo.undo()
+    noteSteps.undo()
   }
 
   function redo(): void {
     setErrorMessage(null)
-    noteUndo.redo()
+    noteSteps.redo()
   }
 
   const unreachableNotice = isUnreachable ? NOT_SAVED_NOTICE : null
@@ -137,7 +138,7 @@ export function useNoteCorrections({
     undo,
     redo,
     isSaving,
-    isUndoing,
+    isStepRunning,
     errorMessage: errorMessage ?? unreachableNotice,
   }
 }

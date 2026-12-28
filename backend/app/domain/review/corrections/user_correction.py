@@ -4,9 +4,10 @@ It is stored like an accepted fix, so a page retry replays it and nothing the ap
 does later changes it.
 """
 
+from collections.abc import Iterator
 from dataclasses import dataclass
 from http import HTTPStatus
-from itertools import chain
+from itertools import chain, count
 from typing import assert_never
 
 from app.domain.jobs.job import JobId
@@ -34,12 +35,14 @@ from app.domain.review.model.recorded_decisions import (
 )
 from app.domain.score.basics.element_id import (
     ElementId,
+    VoiceId,
     event_id_of_element,
+    measure_and_voice_of,
     voice_id_of_element,
 )
 from app.domain.score.basics.provenance import EventReading, RestReading
-from app.domain.score.model.events import reading_of
-from app.domain.score.model.measure import notes_and_rests_of_measure
+from app.domain.score.model.events import notes_and_rests_of_event, reading_of
+from app.domain.score.model.measure import Measure, notes_and_rests_of_measure
 from app.domain.score.model.score import Score
 from app.domain.shared.errors import ErrorCode, OpenScoreError
 
@@ -137,7 +140,7 @@ def correct_note(*, review: StoredReview, submitted: SubmittedCorrection) -> Cor
     version = submitted.seen_score_version
     edits = (
         *_ai_edits_in_voice_of(correction=correction, ai_changes=shown.applied_ai_changes),
-        _user_edit(correction=correction, seen_score_version=version),
+        _user_edit(saved_score=review.saved_score, correction=correction),
     )
     issue_id = IssueId(f"{USER_CORRECTION_CHECK_NAME}:{correction.element_id}:version{version}")
     decision = RecordedDecision(
@@ -176,7 +179,7 @@ def _require_removable(*, shown_score: Score, removal: NoteRemoval) -> None:
         raise ImpossibleCorrectionError(message=message)
 
 
-def _user_edit(*, correction: UserNoteChange, seen_score_version: ScoreVersion) -> ScoreEdit:
+def _user_edit(*, saved_score: Score, correction: UserNoteChange) -> ScoreEdit:
     match correction:
         case NoteCorrection():
             return ReplaceEvent(
@@ -185,22 +188,43 @@ def _user_edit(*, correction: UserNoteChange, seen_score_version: ScoreVersion) 
         case NoteRemoval():
             return RemoveEvent(element_id=correction.element_id)
         case NoteInsertion():
-            return _insertion_edit(insertion=correction, seen_score_version=seen_score_version)
+            return _insertion_edit(saved_score=saved_score, insertion=correction)
         case _:
             assert_never(correction)
 
 
-def _insertion_edit(*, insertion: NoteInsertion, seen_score_version: ScoreVersion) -> InsertEvent:
-    """The new id names the version the user saw, which no other insertion can have."""
+def _insertion_edit(*, saved_score: Score, insertion: NoteInsertion) -> InsertEvent:
     voice_id = voice_id_of_element(insertion.element_id)
-    measure_id, voice_number = voice_id.rsplit("-v", maxsplit=1)
+    measure_id, voice_number = measure_and_voice_of(voice_id)
     return InsertEvent(
-        element_id=ElementId(measure_id),
-        voice_number=int(voice_number),
-        event_id=ElementId(f"{voice_id}-own{seen_score_version}"),
+        element_id=measure_id,
+        voice_number=voice_number,
+        event_id=_free_event_id(saved_score=saved_score, voice_id=voice_id),
         previous_element_id=insertion.element_id,
         content=insertion.content,
     )
+
+
+def _free_event_id(*, saved_score: Score, voice_id: VoiceId) -> ElementId:
+    """The lowest free id of the bar's voice.
+
+    After an undo the same id is free again, so a redo makes the same note, and later changes
+    of it can be redone too.
+    """
+    used_ids: set[ElementId] = set()
+    for part in saved_score.parts:
+        for measure in part.measures:
+            used_ids.update(_ids_in_measure(measure))
+    candidates = (ElementId(f"{voice_id}-own{number}") for number in count(1))
+    return next(candidate for candidate in candidates if candidate not in used_ids)
+
+
+def _ids_in_measure(measure: Measure) -> Iterator[ElementId]:
+    """Also the ids of what was read before a correction, which can be restored."""
+    for voice in measure.voices:
+        for event in (*voice.events, *(voice.events_as_read or ())):
+            for element in notes_and_rests_of_event(event):
+                yield element.element_id
 
 
 def _require_chord_stays_whole(correction: NoteCorrection) -> None:
