@@ -297,6 +297,23 @@ describe('ReviewPage', () => {
     )
   })
 
+  it('says when the server refuses a changed note', async () => {
+    const reviewState = sampleReviewState({ open_issues: [NOTE_ISSUE] })
+    const { responsesByPath } = renderReviewPage({ reviewState })
+    responsesByPath.set(`/api/v1/jobs/${JOB.id}/note-corrections`, {
+      status: 422,
+      body: { error: { code: 'invalid_request', message: 'That cannot be written.' } },
+    })
+    const drawnScore = await screen.findByTestId('rendered-score')
+    await userEvent.click(noteIn(drawnScore))
+    await screen.findByText('G4, quarter')
+
+    await userEvent.keyboard('{ArrowDown}')
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('That cannot be written.')
+    expect(screen.getByText('G4, quarter')).toBeInTheDocument()
+  })
+
   it('says so while the score is still being checked', async () => {
     renderReviewPage({ reviewState: sampleReviewState({ is_rechecking: true }) })
 

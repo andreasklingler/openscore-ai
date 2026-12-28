@@ -38,6 +38,7 @@ function queueEvents({
   setLocalReadings,
   setIsSaving,
   setErrorMessage,
+  setIsUnreachable,
 }: {
   queryClient: QueryClient
   jobId: string
@@ -45,6 +46,7 @@ function queueEvents({
   setLocalReadings: (update: (readings: LocalReadings) => LocalReadings) => void
   setIsSaving: (isSaving: boolean) => void
   setErrorMessage: (message: string | null) => void
+  setIsUnreachable: (isUnreachable: boolean) => void
 }): NoteSaveQueueEvents {
   return {
     send: (correction) => correctNote({ jobId, ...correction }),
@@ -54,15 +56,17 @@ function queueEvents({
       await queryClient.invalidateQueries({ queryKey })
       return queryClient.getQueryData<ReviewState>(queryKey)?.score_version ?? scoreVersion
     },
-    onUnreachable: () => setErrorMessage('Not saved yet. It is sent again.'),
-    onSaved: ({ elementId, replacement, version }) =>
+    onUnreachable: () => setIsUnreachable(true),
+    onSaved: ({ elementId, replacement, version }) => {
+      setIsUnreachable(false)
       setLocalReadings((readings) => {
         const isLatest = readings.get(elementId)?.reading === replacement
         const saved = { reading: replacement, savedAsVersion: version }
-        setErrorMessage(null)
         return isLatest ? new Map(readings).set(elementId, saved) : readings
-      }),
+      })
+    },
     onRefused: ({ elementId, message }) => {
+      setIsUnreachable(false)
       setLocalReadings((readings) => {
         const remaining = new Map(readings)
         remaining.delete(elementId)
@@ -84,6 +88,7 @@ export function useNoteCorrections({
   const [localReadings, setLocalReadings] = useState<LocalReadings>(new Map())
   const [isSaving, setIsSaving] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [isUnreachable, setIsUnreachable] = useState(false)
   const events = queueEvents({
     queryClient,
     jobId,
@@ -91,6 +96,7 @@ export function useNoteCorrections({
     setLocalReadings,
     setIsSaving,
     setErrorMessage,
+    setIsUnreachable,
   })
   const [queue] = useState(() => new NoteSaveQueue(events))
   useEffect(() => queue.listen(events))
@@ -132,5 +138,6 @@ export function useNoteCorrections({
     return true
   }
 
-  return { readingOf, pressKey, isSaving, errorMessage }
+  const unreachableNotice = isUnreachable ? 'Not saved yet. It is sent again.' : null
+  return { readingOf, pressKey, isSaving, errorMessage: errorMessage ?? unreachableNotice }
 }

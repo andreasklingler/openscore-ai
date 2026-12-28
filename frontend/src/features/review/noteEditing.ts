@@ -70,7 +70,8 @@ function alterationInForce({
   for (const { place, reading } of notesInTimeOrder) {
     const isEarlierOnTheStaff = place.staff_bar_id === note.staff_bar_id && place.onset < note.onset
     const passesOnItsAccidental = isEarlierOnTheStaff && !place.is_tied_over_bar_line
-    if (passesOnItsAccidental && reading.kind === 'note' && isOnLine(reading.pitch, pitch)) {
+    const isNoteOnThisLine = reading.kind === 'note' && isOnLine(reading.pitch, pitch)
+    if (passesOnItsAccidental && isNoteOnThisLine) {
       alteration = reading.pitch.alteration
     }
   }
