@@ -27,11 +27,17 @@ type StepInput = {
 type StepRequest = {
   step: (input: StepInput) => Promise<void>
   isOutdated: () => boolean
-  /** Whether an answer may have got lost. */
-  wasUnreachable: boolean
+  onRefused: () => void
 }
 
-type Attempt = StepRequest & { scoreVersion: number }
+async function failureOf(send: () => Promise<void>): Promise<unknown> {
+  try {
+    await send()
+    return null
+  } catch (error) {
+    return error
+  }
+}
 
 export class NoteUndo {
   private undone: UndoneNote[] = []
@@ -57,38 +63,34 @@ export class NoteUndo {
   }
 
   undo(): void {
-    this.run(async ({ scoreVersion, isOutdated }) => {
+    const step = async ({ scoreVersion, isOutdated }: StepInput) => {
       const note = await this.events.undo({ scoreVersion })
       if (!isOutdated()) {
         this.undone.push(note)
         this.events.onChanged(note.element_id)
       }
-    })
+    }
+    this.run({ step, onRefused: () => {} })
   }
 
   redo(): void {
-    this.run(async ({ scoreVersion, isOutdated }) => {
+    const step = async ({ scoreVersion, isOutdated }: StepInput) => {
       const note = this.undone.at(-1)
       if (note === undefined || isOutdated()) {
         return
       }
       const { element_id: elementId, restored: expected, undone: replacement } = note
-      try {
-        await this.events.redo({ elementId, scoreVersion, expected, replacement })
-      } catch (error) {
-        // Refused for good, it would be refused at every further try.
-        const isRefusedForGood =
-          error instanceof ApiRequestError && error.code !== VERSION_CONFLICT_CODE
-        if (isRefusedForGood) {
-          this.undone = []
-        }
-        throw error
-      }
+      await this.events.redo({ elementId, scoreVersion, expected, replacement })
       this.undone.pop()
       if (!isOutdated()) {
         this.events.onChanged(elementId)
       }
-    })
+    }
+    // Refused for good, it would be refused at every further try.
+    const onRefused = () => {
+      this.undone = []
+    }
+    this.run({ step, onRefused })
   }
 
   /** A new change leaves nothing to redo. */
@@ -97,44 +99,40 @@ export class NoteUndo {
     this.undone = []
   }
 
-  private run(step: (input: StepInput) => Promise<void>): void {
+  private run({ step, onRefused }: Pick<StepRequest, 'step'> & { onRefused: () => void }): void {
     const changeCountWhenAsked = this.changeCount
     const isOutdated = () => this.changeCount !== changeCountWhenAsked
-    this.addStep(() => this.runNow({ step, isOutdated }))
+    this.addStep(() => this.runNow({ step, isOutdated, onRefused }))
   }
 
-  private async runNow({
-    step,
-    isOutdated,
-  }: {
-    step: (input: StepInput) => Promise<void>
-    isOutdated: () => boolean
-  }): Promise<void> {
+  private async runNow({ step, isOutdated, onRefused }: StepRequest): Promise<void> {
     this.events.onBusyChange(true)
     try {
-      await this.send({ step, isOutdated, wasUnreachable: false })
+      await this.send({ step, isOutdated })
       // Again, to show the score the step made.
       await this.events.reload()
     } catch (error) {
       const isRefusal = error instanceof ApiRequestError
+      if (isRefusal) {
+        onRefused()
+      }
       this.events.onFailed(isRefusal ? error.message : 'That did not work. Press the keys again.')
     }
     this.events.onBusyChange(false)
   }
 
   /** A step refused because the score changed, e.g. by a check, is tried once more. */
-  private async send(request: StepRequest): Promise<void> {
+  private async send({ step, isOutdated }: Omit<StepRequest, 'onRefused'>): Promise<void> {
     const scoreVersion = await this.events.reload()
-    const attempt = { ...request, scoreVersion }
-    try {
-      await this.sendUntilReached(attempt)
-    } catch (error) {
-      const isConflict = error instanceof ApiRequestError && error.code === VERSION_CONFLICT_CODE
-      // After a lost answer a conflict can mean the step is made: do not make it twice.
-      if (!isConflict || attempt.wasUnreachable) {
-        throw error
+    const conflict = await this.sendUntilReached(() => step({ scoreVersion, isOutdated }))
+    if (conflict !== null) {
+      const newVersion = await this.events.reload()
+      const secondConflict = await this.sendUntilReached(() =>
+        step({ scoreVersion: newVersion, isOutdated }),
+      )
+      if (secondConflict !== null) {
+        throw secondConflict
       }
-      await this.sendUntilReached({ ...attempt, scoreVersion: await this.events.reload() })
     }
     this.events.onSent()
   }
@@ -142,21 +140,27 @@ export class NoteUndo {
   /**
    * A step that did not reach the server is sent again on the same score version: had the server
    * made it and only the answer got lost, it refuses the repeat instead of undoing twice.
+   *
+   * Returns a version conflict that is worth one more try, and throws every other refusal.
    */
-  private async sendUntilReached(attempt: Attempt): Promise<void> {
-    const { step, isOutdated, scoreVersion } = attempt
+  private async sendUntilReached(send: () => Promise<void>): Promise<ApiRequestError | null> {
+    let wasUnreachable = false
     for (;;) {
-      try {
-        await step({ scoreVersion, isOutdated })
-        return
-      } catch (error) {
-        if (error instanceof ApiRequestError) {
-          throw error
-        }
-        attempt.wasUnreachable = true
-        this.events.onFailed(NOT_SAVED_NOTICE)
-        await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MILLISECONDS))
+      const failure = await failureOf(send)
+      if (failure === null) {
+        return null
       }
+      if (failure instanceof ApiRequestError) {
+        // After a lost answer a conflict can mean the step is made: do not make it twice.
+        const isWorthRepeating = failure.code === VERSION_CONFLICT_CODE && !wasUnreachable
+        if (isWorthRepeating) {
+          return failure
+        }
+        throw failure
+      }
+      wasUnreachable = true
+      this.events.onFailed(NOT_SAVED_NOTICE)
+      await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MILLISECONDS))
     }
   }
 }
