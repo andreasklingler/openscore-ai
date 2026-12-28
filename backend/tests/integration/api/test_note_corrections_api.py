@@ -257,12 +257,11 @@ def test_a_changed_syllable_can_be_undone(
 def _status_of_syllable_change(*, stored_jobs: StoredJobs, client: TestClient, note: str) -> int:
     """Send "Ky-" for a note or rest that has no syllable, naming "la" as seen on the note."""
     job = stored_jobs.create_job_ready_for_review(score=score_with_a_tie_into_a_rest())
-    places = client.get(f"/api/v1/jobs/{job.id}/note-places").json()["notes"]
-    reading = next(each["reading"] for each in places if each["element_id"] == note)
+    rest = {"kind": "rest", "duration": QUARTER, "is_full_measure": False}
     change = {
         "element_id": note,
         "score_version": 1,
-        "expected": reading,
+        "expected": _reading("C") if note == NOTE_ID else rest,
         "expected_syllable": "la" if note == NOTE_ID else "",
         "syllable": "Ky-",
     }
