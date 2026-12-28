@@ -314,7 +314,10 @@ describe('ReviewPage', () => {
   })
 
   it('marks a note as a mistake of the sheet and keeps the keys working', async () => {
-    const { fakeFetch } = renderReviewPage({ reviewState: sampleReviewState() })
+    const { fakeFetch, responsesByPath } = renderReviewPage({ reviewState: sampleReviewState() })
+    // The mark is answered, but the list of marks does not show it yet.
+    const noMarks = { status: 200, body: { element_ids: [] } }
+    responsesByPath.set(`/api/v1/jobs/${JOB.id}/sheet-mistakes`, noMarks)
     const drawnScore = await screen.findByTestId('rendered-score')
     await userEvent.click(noteIn(drawnScore))
     const tick = await screen.findByRole('checkbox', { name: /sheet is wrong here/ })

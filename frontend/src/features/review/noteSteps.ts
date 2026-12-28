@@ -88,11 +88,14 @@ export class NoteSteps {
   }
 
   /** A removal, insertion or confirmation: not joined with other changes, sent like an undo. */
-  sendInOrder(send: (scoreVersion: number) => Promise<void>): void {
+  sendInOrder(
+    send: (scoreVersion: number) => Promise<void>,
+    { onRefused = () => {} }: { onRefused?: () => void } = {},
+  ): void {
     this.recordNewChange()
     const step = ({ scoreVersion }: StepInput) => send(scoreVersion)
     // The user's own new change: a refusal of an earlier one must not throw it away.
-    this.run({ step, onRefused: () => {}, isDroppedOnRefusal: false })
+    this.run({ step, onRefused, isDroppedOnRefusal: false })
   }
 
   /** A new change leaves nothing to redo. */

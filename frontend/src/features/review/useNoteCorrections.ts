@@ -21,7 +21,7 @@ export type NoteCorrections = {
   confirm: (input: { place: NotePlace; issueIds: readonly string[] }) => void
   /** Keep what was written and mark it as a mistake of the sheet. */
   markAsSheetMistake: (place: NotePlace) => void
-  /** A mark is on its way: the tick shows at once. */
+  /** Asked for and not taken back or refused: the tick shows at once and stays. */
   isBeingMarked: (elementId: string) => boolean
   /** Take back the last saved change, also one made before a reload. */
   undo: () => void
@@ -149,15 +149,16 @@ export function useNoteCorrections({
     setErrorMessage(null)
     setMarkingIds((ids) => [...ids, elementId])
     const target = { jobId, elementId, expected: readingOf(place) }
-    noteSteps.sendInOrder((scoreVersion) =>
-      markSheetMistake({ ...target, scoreVersion }).finally(() =>
-        setMarkingIds((ids) => ids.filter((id) => id !== elementId)),
-      ),
-    )
+    const onRefused = () => setMarkingIds((ids) => ids.filter((id) => id !== elementId))
+    noteSteps.sendInOrder((scoreVersion) => markSheetMistake({ ...target, scoreVersion }), {
+      onRefused,
+    })
   }
 
   function undo(): void {
     setErrorMessage(null)
+    // The server's marks say what is left after the undo.
+    setMarkingIds([])
     noteSteps.undo()
   }
 
