@@ -90,11 +90,6 @@ the job and applied when the score is shown or exported, never written into the 
 each change can be undone. A change that would make a bar add up less well than before is not
 made. A bar the AI can't answer keeps its cases.
 
-With solving on, the review state also has a
-[case limit](../../backend/app/domain/review/corrections/case_limit.py): part sheets added later bring issues
-the AI never saw, so of all open cases only the most important five stay, decided ones counted.
-The others are listed as handled: the score stays as read, and their fixes can still be taken.
-
 ### Part sheets matched later
 
 ```mermaid

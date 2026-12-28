@@ -4,13 +4,14 @@
 checks and the [harmony check](harmony-check.md)
 
 Added by Andreas on 2026-12-23: the review of a three-page piece for choir and instruments
-should leave at most 3 to 5 cases.
+should leave at most 3 to 5 cases. On 2026-12-24 he dropped the fixed limit as too crude: every
+doubt the app cannot settle stays visible.
 
 ```mermaid
 flowchart LR
     read[Reading] --> checks[Checks and harmony check]
     checks --> ask[AI judges each doubtful bar]
-    ask --> few[At most 5 cases]
+    ask --> few[Unsure ones stay cases]
     ask --> settled[The rest settled, undoable]
 ```
 
@@ -25,9 +26,8 @@ flowchart LR
 - One note or chord is changed once; a suggestion that would take a change back is not shown.
 - Only doubts about one note, rest or bar are judged. Page problems and findings about a whole
   part or score stay cases.
-- **Cases.** Among doubts that are not `sure`, the least certain ones stay with the user, up to
-  `OPENSCORE_REVIEW_AI_MAX_CASES` (5), cases the AI did not judge included. The AI's choice is
-  offered first.
+- **Cases.** Every doubt that is not `sure` stays with the user; there is no limit on their
+  number (Andreas, 2026-12-24). The AI's choice is offered first.
 - **Settled.** A change is applied on top of the stored score (review, export) with an entry that
   undoes it. "As read" closes the case and keeps its fixes on offer. Both are marked unsure
   when the AI was.
@@ -54,14 +54,9 @@ is really unsure about. So a part sheet may now correct the score, through the A
   place are judged: not added or removed notes, missing bars or words.
 - What the user decided stays: a kept note or line is not judged, also when decided while the
   check ran, and an undone correction is not made again.
-- Only a `sure` answer is applied or closes the difference. Anything else stays a case, within
-  the case limit. If score and sheet clearly print different notes, the AI answers `unsure`.
+- Only a `sure` answer is applied or closes the difference. Anything else stays a case. If score
+  and sheet clearly print different notes, the AI answers `unsure`.
 - A judged difference is not grouped into a line issue. Its change comes before earlier changes
   of the same note.
 - Removing the sheet or changing its part forgets what was settled with it. A check that ends
   after the review was finished is dropped. Each check may use one sheet's token limit.
-- **Case limit.** The review asks at most `OPENSCORE_REVIEW_AI_MAX_CASES` times, also for issues
-  the AI never judged, such as missed notes a part sheet shows. Every decision
-  counts. Unsure ones are asked first, then bars that do not add up, part sheet differences in
-  notes, other doubts, and sung words last. The rest are left as read and listed with what the
-  app handled, fixes included. Only a missing page is always a case, even over the limit.
