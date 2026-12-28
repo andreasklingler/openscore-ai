@@ -47,12 +47,10 @@ class AiSolvingSettings:
 
     Attributes:
         review: The model and limits of judging one bar.
-        max_cases: The most cases left to the user.
         parallel_bars: Bars judged at once.
     """
 
     review: BarReviewSettings
-    max_cases: int
     parallel_bars: int
 
 
@@ -144,7 +142,6 @@ def ai_solving_settings_from_app_settings(*, settings: AppSettings) -> AiSolving
             max_attempts=settings.transcription_max_attempts,
             retry_base_delay_seconds=settings.transcription_retry_base_delay_seconds,
         ),
-        max_cases=settings.review_ai_max_cases,
         parallel_bars=settings.review_ai_parallel_bars,
     )
 
@@ -197,11 +194,7 @@ class AiSolver:
             return resolutions_from_sheet_verdicts(
                 verdicts=verdicts, sheet_source_number=request.sheet.source_number
             )
-        return resolutions_from_verdicts(
-            verdicts=verdicts,
-            max_cases=self._settings.max_cases,
-            other_case_count=_other_case_count(verdicts=verdicts, issues=request.open_issues),
-        )
+        return resolutions_from_verdicts(verdicts=verdicts)
 
     async def _judge_bars(
         self,
@@ -278,20 +271,6 @@ def _doubtful_bars_of_request(request: SolvingRequest) -> tuple[DoubtfulBar, ...
 
 def _verdicts_of(judged_bars: tuple[_JudgedBar, ...]) -> tuple[Verdict, ...]:
     return tuple(chain.from_iterable(judged.verdicts for judged in judged_bars))
-
-
-def _other_case_count(*, verdicts: tuple[Verdict, ...], issues: tuple[ReviewIssue, ...]) -> int:
-    """The cases left to the user that the AI was not asked about."""
-    judged_issue_ids = {
-        verdict.doubt.issue.issue_id for verdict in verdicts if verdict.doubt.issue is not None
-    }
-    other_case_count = 0
-    for issue in issues:
-        is_left_to_user = not issue.is_handled_automatically
-        is_unasked = issue.issue_id not in judged_issue_ids
-        if is_left_to_user and is_unasked:
-            other_case_count += 1
-    return other_case_count
 
 
 def _sheet_places(bars: tuple[DoubtfulBar, ...]) -> _SheetPlaces:

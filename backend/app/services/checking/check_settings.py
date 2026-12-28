@@ -15,12 +15,10 @@ class ReviewCheckSettings:
         rule_checks: The rule check thresholds.
         note_head_check: When a measured note head is flagged, or None to switch the note head
             check off.
-        max_cases: The most cases the user is asked; None for no limit.
     """
 
     rule_checks: RuleCheckSettings
     note_head_check: NoteHeadCheckSettings | None
-    max_cases: int | None = None
 
 
 def rule_check_settings_from_app_settings(settings: AppSettings) -> RuleCheckSettings:
@@ -49,5 +47,4 @@ def review_check_settings_from_app_settings(settings: AppSettings) -> ReviewChec
     return ReviewCheckSettings(
         rule_checks=rule_check_settings_from_app_settings(settings),
         note_head_check=note_head_check_settings_from_app_settings(settings),
-        max_cases=settings.review_ai_max_cases if settings.review_ai_solving_enabled else None,
     )

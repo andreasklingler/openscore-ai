@@ -37,7 +37,6 @@ from app.domain.part_sheets.reviewing.review_layer import differences_to_judge
 from app.domain.parts.model.part_assignment import PartAssignment, StaffPosition, SurveyNotice
 from app.domain.review.ai_solving.resolutions import Resolution
 from app.domain.review.corrections.automatic_corrections import apply_automatic_corrections
-from app.domain.review.corrections.case_limit import CaseLimit, issues_within_case_limit
 from app.domain.review.corrections.confirmed_doubts import without_confirmed_doubts
 from app.domain.review.corrections.pre_correction import unconfirmed_corrected_element_ids
 from app.domain.review.handling.apply_fix import apply_suggested_fix
@@ -473,7 +472,7 @@ class ReviewService:
             job_state=stored_input.job.state,
             score_version=stored_input.current_version.version,
             score=check.corrections.score,
-            open_issues=self._within_case_limit(issues=open_issues, stored_input=stored_input),
+            open_issues=open_issues,
             decided_count=len(stored_input.decisions),
             missing_page_numbers=stored_input.missing_page_numbers,
             corrected_element_ids=unconfirmed_corrected_element_ids(
@@ -483,23 +482,6 @@ class ReviewService:
             ai_revision=_revision_of(stored_input.resolutions),
             is_rechecking=check.is_from_earlier_check,
         )
-
-    def _within_case_limit(
-        self, *, issues: tuple[ReviewIssue, ...], stored_input: _StoredReviewInput
-    ) -> tuple[ReviewIssue, ...]:
-        """Settle what is over the case limit, if there is one."""
-        if self._check_settings.max_cases is None:
-            return issues
-        limit = CaseLimit(
-            max_cases=self._check_settings.max_cases,
-            decided_count=len(stored_input.decisions),
-            unsure_issue_ids=frozenset(
-                resolution.issue_id
-                for resolution in stored_input.resolutions
-                if resolution.is_left_to_user and resolution.issue_id is not None
-            ),
-        )
-        return issues_within_case_limit(issues=issues, limit=limit)
 
     def _load_review_input(self, job_id: JobId) -> _StoredReviewInput:
         """Load the job, its current score version, missing pages and decisions in one session."""

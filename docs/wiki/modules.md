@@ -169,7 +169,7 @@ Review: issues found in a score, the fixes they suggest and the user's decisions
 
 ## [app/domain/review/ai_solving](../../backend/app/domain/review/ai_solving)
 
-The AI settles the doubts of a review, and leaves only the most important ones to the user.
+The AI settles the doubts of a review, and leaves what it is unsure of to the user.
 
 | Module | What it does |
 |---|---|
@@ -187,7 +187,6 @@ What the app settles without the user, and the issues it adds or drops.
 | Module | What it does |
 |---|---|
 | [automatic_corrections.py](../../backend/app/domain/review/corrections/automatic_corrections.py) | Every correction the app makes on a stored score, in one place. |
-| [case_limit.py](../../backend/app/domain/review/corrections/case_limit.py) | Keep the review short: only the most important issues stay cases for the user. |
 | [confirmed_doubts.py](../../backend/app/domain/review/corrections/confirmed_doubts.py) | Drop doubts about a pitch that other parts play or sing at the same moment. |
 | [page_issues.py](../../backend/app/domain/review/corrections/page_issues.py) | Issues about a whole page, added by the review service after every check run. |
 | [page_key_slip.py](../../backend/app/domain/review/corrections/page_key_slip.py) | Correct a key signature that was read wrong at the start of a page. |

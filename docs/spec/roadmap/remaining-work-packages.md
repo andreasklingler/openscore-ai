@@ -168,7 +168,7 @@ Added by Andreas on 2026-12-23, to be built before the next hard test.
 ## Harmony check and AI solving
 
 Added by Andreas on 2026-12-23: the review of a piece like his Introitus should
-have at most 3 to 5 cases.
+have at most 3 to 5 cases. He dropped the fixed limit on 2026-12-24.
 
 | # | Package | Needs |
 |---|---|---|
