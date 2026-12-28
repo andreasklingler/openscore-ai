@@ -126,6 +126,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs/{job_id}/note-places": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Note Places
+         * @description Where each note and rest of one score version is, from `ready_for_review` on.
+         */
+        get: operations["get_note_places_api_v1_jobs__job_id__note_places_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs/{job_id}/pages/{page_number}/image": {
         parameters: {
             query?: never;
@@ -512,6 +532,26 @@ export interface components {
          * @enum {string}
          */
         LyricsLanguage: "german" | "latin" | "english" | "italian" | "french" | "other";
+        /**
+         * NotePlaceResponse
+         * @description Where one note or rest is on a page of the uploaded sheet.
+         */
+        NotePlaceResponse: {
+            bar_box: components["schemas"]["BoxResponse"];
+            /** Element Id */
+            element_id: string;
+            note_box: components["schemas"]["BoxResponse"];
+            /** Page Number */
+            page_number: number;
+        };
+        /**
+         * NotePlacesResponse
+         * @description The places of the notes and rests of one score version.
+         */
+        NotePlacesResponse: {
+            /** Notes */
+            notes: components["schemas"]["NotePlaceResponse"][];
+        };
         /**
          * PageFailureReason
          * @description Why a page could not be read.
@@ -1026,6 +1066,39 @@ export interface operations {
                     "application/pdf": unknown;
                     "application/vnd.recordare.musicxml+xml": unknown;
                     "audio/midi": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_note_places_api_v1_jobs__job_id__note_places_get: {
+        parameters: {
+            query: {
+                version: number;
+            };
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotePlacesResponse"];
                 };
             };
             /** @description Validation Error */

@@ -11,6 +11,7 @@ from fastapi import FastAPI
 from app.api.error_responses import register_error_handlers
 from app.api.export import create_export_router
 from app.api.jobs import create_jobs_router
+from app.api.note_places import create_note_places_router
 from app.api.part_sheets import create_part_sheets_router
 from app.api.reading_choice import create_reading_choice_router
 from app.api.review import create_review_router
@@ -57,6 +58,7 @@ def create_app(*, settings: AppSettings) -> FastAPI:
             review_service=services.review_service, model_prices=settings.llm_model_prices
         )
     )
+    application.include_router(create_note_places_router(services.review_service))
     application.include_router(create_export_router(services.export_service))
     application.include_router(
         create_reading_choice_router(

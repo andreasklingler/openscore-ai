@@ -21,6 +21,11 @@ meanwhile the screen gets the new score with the earlier issues of unchanged bar
 until the check is done. Of the review itself, only score
 versions and decisions are stored.
 
+Pointing at a note of the drawn score shows its bar on the scan and why it is coloured
+([PointableScore.tsx](../../frontend/src/features/review/PointableScore.tsx)). The places come from
+`GET /api/v1/jobs/{id}/note-places`, loaded once per score version
+([note_places.py](../../backend/app/domain/score/views/note_places.py)).
+
 | Source of issues | Code |
 |---|---|
 | Rule checks | [`RuleCheckLayer`](../../backend/app/domain/review/rule_checks/layer/rule_check_layer.py) |

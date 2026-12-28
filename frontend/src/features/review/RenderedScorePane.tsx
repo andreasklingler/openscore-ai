@@ -1,6 +1,8 @@
 import { useState } from 'react'
 
+import type { ReviewIssueResponse } from '../../api/apiClient.ts'
 import type { DoubtfulElements } from './doubtMarks.ts'
+import { PointableScore } from './PointableScore.tsx'
 import { RenderedScoreView } from './RenderedScoreView.tsx'
 import styles from './RenderedScoreView.module.css'
 import { useRenderedScore } from './useReviewData.ts'
@@ -12,6 +14,8 @@ type RenderedScorePaneProps = {
   highlightedElementIds: readonly string[]
   doubtfulElements: DoubtfulElements
   correctedElementIds: readonly string[]
+  /** Shown in the note box as the reasons why a note is coloured. */
+  openIssues: readonly ReviewIssueResponse[]
 }
 
 const NO_ELEMENT_IDS: readonly string[] = []
@@ -24,6 +28,7 @@ export function RenderedScorePane({
   highlightedElementIds,
   doubtfulElements,
   correctedElementIds,
+  openIssues,
 }: RenderedScorePaneProps) {
   const [showsAutomaticChanges, setShowsAutomaticChanges] = useState(false)
   const renderedScoreQuery = useRenderedScore({ jobId, scoreVersion, aiRevision })
@@ -36,12 +41,14 @@ export function RenderedScorePane({
   const hasDoubts = Object.values(doubtfulElements).some((elements) => elements.length > 0)
   return (
     <>
-      <RenderedScoreView
-        svgPages={renderedScoreQuery.data}
-        highlightedElementIds={highlightedElementIds}
-        doubtfulElements={doubtfulElements}
-        correctedElementIds={showsAutomaticChanges ? correctedElementIds : NO_ELEMENT_IDS}
-      />
+      <PointableScore jobId={jobId} scoreVersion={scoreVersion} openIssues={openIssues}>
+        <RenderedScoreView
+          svgPages={renderedScoreQuery.data}
+          highlightedElementIds={highlightedElementIds}
+          doubtfulElements={doubtfulElements}
+          correctedElementIds={showsAutomaticChanges ? correctedElementIds : NO_ELEMENT_IDS}
+        />
+      </PointableScore>
       <div className={styles.legend}>
         {hasDoubts && <span className={styles.doubtLegend}>Magenta notes and bars: doubtful.</span>}
         {correctedElementIds.length > 0 && (
