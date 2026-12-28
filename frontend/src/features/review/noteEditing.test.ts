@@ -81,4 +81,24 @@ describe('effectOfKey', () => {
     expect(effect(B_QUARTER, 'ArrowUp', tied)?.kind).toBe('refused')
     expect(effect(B_QUARTER, '2', inChord)?.kind).toBe('refused')
   })
+
+  it('turns a note into a rest and back into the pitch of the note before it', () => {
+    expect(after('r')).toBe('Rest, quarter')
+    expect(after('r', 'r')).toBe('C♯5, quarter')
+  })
+
+  it('ties only to a next note of the same pitch', () => {
+    const next = { place: placeAt(0.5, B_QUARTER), reading: B_QUARTER }
+    const note = { place: PLACE, reading: B_QUARTER }
+
+    const tied = effectOfKey({ note, barNotes: [note, next], key: 't' })
+    const refused = effectOfKey({
+      note,
+      barNotes: [note, { ...next, reading: C_SHARP }],
+      key: 't',
+    })
+
+    expect(tied).toEqual({ kind: 'changed', reading: { ...B_QUARTER, tied_to_next: true } })
+    expect(refused?.kind).toBe('refused')
+  })
 })

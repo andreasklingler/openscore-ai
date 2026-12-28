@@ -1,18 +1,11 @@
 /** What a key does to a note or rest, and how a reading is written out. */
 import type { NotePlace, NoteReading } from '../../api/review.ts'
+import type { CurrentNote, KeyEffect } from './currentNote.ts'
+import { effectOfRestOrTieKey, isRestOrTieKey } from './noteRestAndTie.ts'
 
 type PitchedReading = Extract<NoteReading, { kind: 'note' }>
 type Pitch = PitchedReading['pitch']
 type NoteValue = NoteReading['duration']['note_value']
-
-/** A note or rest and what it says now, saved or not. */
-export type CurrentNote = {
-  place: NotePlace
-  reading: NoteReading
-}
-
-export type KeyEffect =
-  { kind: 'changed'; reading: NoteReading } | { kind: 'refused'; message: string }
 
 const STEPS = ['C', 'D', 'E', 'F', 'G', 'A', 'B'] as const
 const HIGHEST_OCTAVE = 9
@@ -47,7 +40,7 @@ function isLengthKey(key: string): boolean {
 
 /** Whether an open note takes the key, even where it changes nothing. */
 export function isNoteKey(key: string): boolean {
-  return isPitchKey(key) || isLengthKey(key)
+  return isPitchKey(key) || isLengthKey(key) || isRestOrTieKey(key)
 }
 
 /**
@@ -157,7 +150,12 @@ export function effectOfKey({
   barNotes: readonly CurrentNote[]
   key: string
 }): KeyEffect | null {
-  if (isPitchKey(key) && note.place.is_tied) {
+  if (isRestOrTieKey(key)) {
+    return effectOfRestOrTieKey({ note, allNotes: barNotes, key })
+  }
+  // The place learns of a new tie only once it is saved, so the reading is asked too.
+  const isTied = note.place.is_tied || (note.reading.kind === 'note' && note.reading.tied_to_next)
+  if (isPitchKey(key) && isTied) {
     return { kind: 'refused', message: 'Tied notes cannot change pitch yet.' }
   }
   if (isLengthKey(key) && note.place.is_in_chord) {
@@ -188,5 +186,6 @@ export function describeReading(reading: NoteReading): string {
     return `Rest, ${length}`
   }
   const { step, alteration, octave } = reading.pitch
-  return `${step}${ALTERATION_SIGNS[alteration] ?? ''}${octave}, ${length}`
+  const tie = reading.tied_to_next ? ', tied to the next' : ''
+  return `${step}${ALTERATION_SIGNS[alteration] ?? ''}${octave}, ${length}${tie}`
 }
