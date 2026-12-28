@@ -1,20 +1,30 @@
-"""The route that takes back the user's last change of a note."""
+"""The routes that take back the user's last change and mark mistakes of the sheet."""
 
+from http import HTTPStatus
 from typing import Literal, assert_never
 from uuid import UUID
 
 from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.api.notes import ReadingModel, StrictModel, reading_model
+from app.api.notes import (
+    NoteRequest,
+    ReadingModel,
+    StrictModel,
+    reading_model,
+    reading_of_model,
+)
 from app.domain.jobs.job import JobId
 from app.domain.jobs.score_versions import FIRST_SCORE_VERSION, ScoreVersion
 from app.domain.review.corrections.correction_undo import (
     UndoneInsertion,
+    UndoneMark,
     UndoneNote,
     UndoneRemoval,
     UndoneReplacement,
 )
+from app.domain.review.corrections.user_correction import SheetMistake, SubmittedCorrection
+from app.domain.score.basics.element_id import element_id_from_text
 from app.services.review.note_corrections import NoteCorrectionService, UndoRequest
 
 
@@ -58,11 +68,31 @@ class UndoneInsertionResponse(BaseModel):
     content: ReadingModel
 
 
-UndoneNoteResponse = UndoneReplacementResponse | UndoneRemovalResponse | UndoneInsertionResponse
+class UndoneMarkResponse(BaseModel):
+    """A mistake of the sheet that is no longer marked."""
+
+    model_config = ConfigDict(frozen=True)
+
+    kind: Literal["marked"] = "marked"
+    element_id: str
+    restored: ReadingModel
 
 
-def create_note_undo_router(note_correction_service: NoteCorrectionService) -> APIRouter:
-    """Build the route around `note_correction_service`.
+class SheetMistakesResponse(BaseModel):
+    """The notes and rests marked as wrong on the sheet itself."""
+
+    model_config = ConfigDict(frozen=True)
+
+    element_ids: list[str]
+
+
+UndoneNoteResponse = (
+    UndoneReplacementResponse | UndoneRemovalResponse | UndoneInsertionResponse | UndoneMarkResponse
+)
+
+
+def create_note_marks_router(note_correction_service: NoteCorrectionService) -> APIRouter:
+    """Build the routes around `note_correction_service`.
 
     The route is a plain function, so FastAPI runs it in its thread pool: it writes the
     database, which blocks.
@@ -89,7 +119,46 @@ def create_note_undo_router(note_correction_service: NoteCorrectionService) -> A
         methods=["POST"],
         response_model=UndoneNoteResponse,
     )
+    _add_sheet_mistake_routes(router=router, note_correction_service=note_correction_service)
     return router
+
+
+def _add_sheet_mistake_routes(
+    *, router: APIRouter, note_correction_service: NoteCorrectionService
+) -> None:
+    def mark_sheet_mistake(job_id: UUID, mistake_request: NoteRequest) -> None:
+        """Mark a note as wrong on the sheet, as the next score version."""
+        mistake = SheetMistake(
+            element_id=element_id_from_text(mistake_request.element_id),
+            expected=reading_of_model(mistake_request.expected),
+        )
+        note_correction_service.correct(
+            SubmittedCorrection(
+                job_id=JobId(job_id),
+                correction=mistake,
+                seen_score_version=ScoreVersion(mistake_request.score_version),
+            )
+        )
+
+    def get_sheet_mistakes(job_id: UUID) -> SheetMistakesResponse:
+        """The notes and rests marked as wrong on the sheet."""
+        element_ids = note_correction_service.sheet_mistake_ids(JobId(job_id))
+        return SheetMistakesResponse(element_ids=sorted(element_ids))
+
+    path = "/api/v1/jobs/{job_id}/sheet-mistakes"
+    router.add_api_route(
+        path=path,
+        endpoint=mark_sheet_mistake,
+        methods=["POST"],
+        status_code=HTTPStatus.NO_CONTENT,
+        response_model=None,
+    )
+    router.add_api_route(
+        path=path,
+        endpoint=get_sheet_mistakes,
+        methods=["GET"],
+        response_model=SheetMistakesResponse,
+    )
 
 
 def _undone_response(undone: UndoneNote) -> UndoneNoteResponse:
@@ -102,6 +171,10 @@ def _undone_response(undone: UndoneNote) -> UndoneNoteResponse:
             )
         case UndoneRemoval():
             return UndoneRemovalResponse(
+                element_id=undone.element_id, restored=reading_model(undone.restored)
+            )
+        case UndoneMark():
+            return UndoneMarkResponse(
                 element_id=undone.element_id, restored=reading_model(undone.restored)
             )
         case UndoneInsertion():

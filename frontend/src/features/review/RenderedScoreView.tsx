@@ -11,12 +11,15 @@ type RenderedScoreViewProps = {
   doubtfulElements: DoubtfulElements
   /** Notes and rests that were corrected automatically and are not confirmed yet. */
   correctedElementIds: readonly string[]
+  /** Notes marked as wrong on the sheet itself. */
+  sheetWrongElementIds: readonly string[]
 }
 
 // A data attribute instead of a CSS module class: the class names of CSS modules are typed as
 // possibly missing, and the drawing's elements come from Verovio, not from React.
 const HIGHLIGHT_ATTRIBUTE = 'data-highlighted'
 const CORRECTED_ATTRIBUTE = 'data-corrected'
+const SHEET_WRONG_ATTRIBUTE = 'data-sheet-wrong'
 
 /**
  * An SVG filter that puts a soft coloured halo behind the highlighted element, so a small note
@@ -58,6 +61,7 @@ export function RenderedScoreView({
   highlightedElementIds,
   doubtfulElements,
   correctedElementIds,
+  sheetWrongElementIds,
 }: RenderedScoreViewProps) {
   const drawingRef = useRef<HTMLDivElement>(null)
   /** The ids last scrolled to: a redraw of the same ones must not move the page. */
@@ -68,6 +72,17 @@ export function RenderedScoreView({
       markDoubts({ drawing: drawingRef.current, doubtfulElements })
     }
   }, [svgPages, doubtfulElements])
+
+  useEffect(() => {
+    const drawing = drawingRef.current
+    if (drawing === null) {
+      return
+    }
+    removeAttributeFromAll({ drawing, attribute: SHEET_WRONG_ATTRIBUTE })
+    for (const elementId of sheetWrongElementIds) {
+      findDrawnElement({ drawing, elementId })?.setAttribute(SHEET_WRONG_ATTRIBUTE, 'true')
+    }
+  }, [svgPages, sheetWrongElementIds])
 
   useEffect(() => {
     const drawing = drawingRef.current

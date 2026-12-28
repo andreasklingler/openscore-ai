@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 
-import { insertNote, removeNote } from '../../api/noteShapes.ts'
+import { insertNote, markSheetMistake, removeNote } from '../../api/noteShapes.ts'
 import { type NotePlace, type NoteReading, undoNoteCorrection } from '../../api/review.ts'
 import type { CurrentNote } from './currentNote.ts'
 import { confirmationOf } from './confirmNote.ts'
@@ -19,6 +19,8 @@ export type NoteCorrections = {
   pressKey: (input: { place: NotePlace; places: readonly NotePlace[]; key: string }) => boolean
   /** "It is right": keep the note as read and close these issues about it. */
   confirm: (input: { place: NotePlace; issueIds: readonly string[] }) => void
+  /** Keep what was written and mark it as a mistake of the sheet. */
+  markSheetWrong: (place: NotePlace) => void
   /** Take back the last saved change, also one made before a reload. */
   undo: () => void
   redo: () => void
@@ -139,6 +141,12 @@ export function useNoteCorrections({
     )
   }
 
+  function markSheetWrong(place: NotePlace): void {
+    setErrorMessage(null)
+    const target = { jobId, elementId: place.element_id, expected: readingOf(place) }
+    noteSteps.sendInOrder((scoreVersion) => markSheetMistake({ ...target, scoreVersion }))
+  }
+
   function undo(): void {
     setErrorMessage(null)
     noteSteps.undo()
@@ -154,6 +162,7 @@ export function useNoteCorrections({
     readingOf,
     pressKey,
     confirm,
+    markSheetWrong,
     undo,
     redo,
     isSaving,

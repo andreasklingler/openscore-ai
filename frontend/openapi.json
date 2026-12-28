@@ -1507,6 +1507,23 @@
         "title": "ScorePartResponse",
         "type": "object"
       },
+      "SheetMistakesResponse": {
+        "description": "The notes and rests marked as wrong on the sheet itself.",
+        "properties": {
+          "element_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Element Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "element_ids"
+        ],
+        "title": "SheetMistakesResponse",
+        "type": "object"
+      },
       "StaffChoiceRequest": {
         "additionalProperties": false,
         "description": "The user's answer for one staff.",
@@ -1821,6 +1838,30 @@
           "content"
         ],
         "title": "UndoneInsertionResponse",
+        "type": "object"
+      },
+      "UndoneMarkResponse": {
+        "description": "A mistake of the sheet that is no longer marked.",
+        "properties": {
+          "element_id": {
+            "title": "Element Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "marked",
+            "default": "marked",
+            "title": "Kind",
+            "type": "string"
+          },
+          "restored": {
+            "$ref": "#/components/schemas/ReadingModel"
+          }
+        },
+        "required": [
+          "element_id",
+          "restored"
+        ],
+        "title": "UndoneMarkResponse",
         "type": "object"
       },
       "UndoneRemovalResponse": {
@@ -2289,6 +2330,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/UndoneInsertionResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UndoneMarkResponse"
                     }
                   ],
                   "title": "Response Undo Correction Api V1 Jobs  Job Id  Note Corrections Undo Post"
@@ -3016,6 +3060,95 @@
           }
         },
         "summary": "Get Score Musicxml",
+        "tags": [
+          "review"
+        ]
+      }
+    },
+    "/api/v1/jobs/{job_id}/sheet-mistakes": {
+      "get": {
+        "description": "The notes and rests marked as wrong on the sheet.",
+        "operationId": "get_sheet_mistakes_api_v1_jobs__job_id__sheet_mistakes_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SheetMistakesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Sheet Mistakes",
+        "tags": [
+          "review"
+        ]
+      },
+      "post": {
+        "description": "Mark a note as wrong on the sheet, as the next score version.",
+        "operationId": "mark_sheet_mistake_api_v1_jobs__job_id__sheet_mistakes_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NoteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Mark Sheet Mistake",
         "tags": [
           "review"
         ]

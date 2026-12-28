@@ -29,6 +29,7 @@ from app.domain.review.model.edits import (
 )
 from app.domain.review.model.issue_id import IssueId
 from app.domain.review.model.recorded_decisions import (
+    SHEET_MISTAKE_CHECK_NAME,
     USER_CORRECTION_CHECK_NAME,
     RecordedDecision,
 )
@@ -80,7 +81,15 @@ class NoteInsertion:
     content: EventReading
 
 
-UserNoteChange = NoteCorrection | NoteRemoval | NoteInsertion
+@dataclass(frozen=True, slots=True, kw_only=True)
+class SheetMistake:
+    """The note reads as written, but the sheet itself is wrong there."""
+
+    element_id: ElementId
+    expected: EventReading
+
+
+UserNoteChange = NoteCorrection | NoteRemoval | NoteInsertion | SheetMistake
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -141,7 +150,10 @@ def correct_note(*, review: StoredReview, submitted: SubmittedCorrection) -> Cor
         *_ai_edits_in_voice_of(correction=correction, ai_changes=shown.applied_ai_changes),
         _user_edit(saved_score=review.saved_score, correction=correction),
     )
-    issue_id = IssueId(f"{USER_CORRECTION_CHECK_NAME}:{correction.element_id}:version{version}")
+    check_name = USER_CORRECTION_CHECK_NAME
+    if isinstance(correction, SheetMistake):
+        check_name = SHEET_MISTAKE_CHECK_NAME
+    issue_id = IssueId(f"{check_name}:{correction.element_id}:version{version}")
     decision = RecordedDecision(
         job_id=submitted.job_id,
         issue_id=issue_id,
@@ -184,6 +196,9 @@ def _user_edit(*, saved_score: Score, correction: UserNoteChange) -> ScoreEdit:
             return ReplaceEvent(
                 element_id=correction.element_id, replacement=correction.replacement
             )
+        case SheetMistake():
+            # What was written stays; the record keeps the mark and locks the bar.
+            return ReplaceEvent(element_id=correction.element_id, replacement=correction.expected)
         case NoteRemoval():
             return RemoveEvent(element_id=correction.element_id)
         case NoteInsertion():

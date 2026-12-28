@@ -30,7 +30,7 @@ HTTP layer: routers, request and response schemas, error responses.
 | [jobs.py](../../backend/app/api/jobs.py) | Job routes: upload a PDF, list jobs, read one job with its page statuses, delete a job. |
 | [media_types.py](../../backend/app/api/media_types.py) | Media types of the files the API sends. |
 | [notes.py](../../backend/app/api/notes.py) | Routes for single notes: where each is on the pages, and the user's correction of one. |
-| [note_undo.py](../../backend/app/api/note_undo.py) | The route that takes back the user's last change of a note. |
+| [note_marks.py](../../backend/app/api/note_marks.py) | Takes back the user's last change and marks mistakes of the sheet. |
 | [part_sheets.py](../../backend/app/api/part_sheets.py) | Part sheet routes: upload further PDFs for a job, list, match and remove them. |
 | [reading_choice.py](../../backend/app/api/reading_choice.py) | Confirm step routes: what the sheet survey found, and the user's answer to it. |
 | [review.py](../../backend/app/api/review.py) | Review routes: review state, decisions, page retry, finishing, page images and MusicXML. |

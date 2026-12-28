@@ -20,7 +20,11 @@ from app.domain.review.corrections.user_correction import (
     SubmittedCorrection,
     correct_note,
 )
-from app.domain.review.model.recorded_decisions import RecordedDecision
+from app.domain.review.model.recorded_decisions import (
+    RecordedDecision,
+    sheet_mistake_element_ids,
+)
+from app.domain.score.basics.element_id import ElementId
 from app.domain.score.model.score import Score
 from app.services.common.musicxml_cache import accepted_decisions_of
 from app.storage.repositories.ai_resolution_repository import AiResolutionRepository
@@ -80,6 +84,12 @@ class NoteCorrectionService:
             )
             decision_repository.save_decision(corrected.decision)
             session.commit()
+
+    def sheet_mistake_ids(self, job_id: JobId) -> frozenset[ElementId]:
+        """The notes and rests of a job marked as wrong on the sheet."""
+        with self._session_factory() as session:
+            decisions = ReviewDecisionRepository(session=session).list_decisions(job_id)
+        return sheet_mistake_element_ids(decisions)
 
     def undo_last(self, request: UndoRequest) -> UndoneNote:
         """Save the score without the user's last correction, and remove its record.

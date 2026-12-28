@@ -1,3 +1,5 @@
+import { fetchSheetMistakes } from '../../api/noteShapes.ts'
+import { sheetMistakesQueryKey } from '../../lib/queryKeys.ts'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 
 import { fetchJob } from '../../api/jobs.ts'
@@ -77,6 +79,15 @@ export function useNotePlaces(scoreVersionOfJob: RenderedScoreInput) {
   return useQuery({
     queryKey: notePlacesQueryKey(scoreVersionOfJob),
     queryFn: () => fetchNotePlaces(scoreVersionOfJob),
+    staleTime: Infinity,
+    placeholderData: keepPreviousData,
+  })
+}
+
+export function useSheetMistakes({ jobId, scoreVersion }: ScoreVersionOfJob) {
+  return useQuery({
+    queryKey: sheetMistakesQueryKey({ jobId, scoreVersion }),
+    queryFn: () => fetchSheetMistakes(jobId),
     staleTime: Infinity,
     placeholderData: keepPreviousData,
   })

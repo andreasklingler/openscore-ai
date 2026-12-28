@@ -69,9 +69,28 @@ USER_CORRECTION_CHECK_NAME = "user_correction"
 """The check name in the issue id of a note the user corrected without an issue."""
 
 
+SHEET_MISTAKE_CHECK_NAME = "sheet_mistake"
+"""The check name in the issue id of a note the user marked as wrong on the sheet itself."""
+
+
 def is_user_correction(decision: RecordedDecision) -> bool:
-    """Whether the user changed a note themselves, rather than deciding on an issue."""
-    return is_issue_of_check(issue_id=decision.issue_id, check_name=USER_CORRECTION_CHECK_NAME)
+    """Whether the user changed or marked a note themselves, rather than deciding on an issue."""
+    is_change = is_issue_of_check(issue_id=decision.issue_id, check_name=USER_CORRECTION_CHECK_NAME)
+    return is_change or is_sheet_mistake(decision)
+
+
+def is_sheet_mistake(decision: RecordedDecision) -> bool:
+    """Whether the user marked a note as a mistake of the sheet."""
+    return is_issue_of_check(issue_id=decision.issue_id, check_name=SHEET_MISTAKE_CHECK_NAME)
+
+
+def sheet_mistake_element_ids(decisions: tuple[RecordedDecision, ...]) -> frozenset[ElementId]:
+    """The notes and rests marked as wrong on the sheet itself."""
+    return frozenset(
+        ElementId(parts_of_issue_id(decision.issue_id).subject)
+        for decision in decisions
+        if is_sheet_mistake(decision)
+    )
 
 
 def decided_on_issues(

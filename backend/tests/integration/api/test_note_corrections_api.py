@@ -211,3 +211,19 @@ def test_the_only_note_of_a_bar_stays(app_settings: AppSettings, stored_jobs: St
     response = client.post(path, json=last_one)
 
     assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+
+
+def test_a_marked_mistake_of_the_sheet_stays_until_undone(
+    app_settings: AppSettings, stored_jobs: StoredJobs
+) -> None:
+    job = stored_jobs.create_job_ready_for_review(score=score_with_a_tie_into_a_rest())
+    client = TestClient(create_app(settings=app_settings))
+    path = f"/api/v1/jobs/{job.id}/sheet-mistakes"
+    mistake = {"element_id": NOTE_ID, "score_version": 1, "expected": _reading("C")}
+
+    client.post(path, json=mistake)
+    marked = client.get(path).json()["element_ids"]
+    undone = client.post(f"/api/v1/jobs/{job.id}/note-corrections/undo", json={"score_version": 2})
+
+    assert (marked, undone.json()["kind"]) == ([NOTE_ID], "marked")
+    assert client.get(path).json()["element_ids"] == []

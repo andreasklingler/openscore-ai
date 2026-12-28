@@ -448,6 +448,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs/{job_id}/sheet-mistakes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Sheet Mistakes
+         * @description The notes and rests marked as wrong on the sheet.
+         */
+        get: operations["get_sheet_mistakes_api_v1_jobs__job_id__sheet_mistakes_get"];
+        put?: never;
+        /**
+         * Mark Sheet Mistake
+         * @description Mark a note as wrong on the sheet, as the next score version.
+         */
+        post: operations["mark_sheet_mistake_api_v1_jobs__job_id__sheet_mistakes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs/{job_id}/survey": {
         parameters: {
             query?: never;
@@ -1023,6 +1047,14 @@ export interface components {
             part_id: string;
         };
         /**
+         * SheetMistakesResponse
+         * @description The notes and rests marked as wrong on the sheet itself.
+         */
+        SheetMistakesResponse: {
+            /** Element Ids */
+            element_ids: string[];
+        };
+        /**
          * StaffChoiceRequest
          * @description The user's answer for one staff.
          */
@@ -1138,6 +1170,21 @@ export interface components {
              * @constant
              */
             kind: "inserted";
+            restored: components["schemas"]["ReadingModel"];
+        };
+        /**
+         * UndoneMarkResponse
+         * @description A mistake of the sheet that is no longer marked.
+         */
+        UndoneMarkResponse: {
+            /** Element Id */
+            element_id: string;
+            /**
+             * Kind
+             * @default marked
+             * @constant
+             */
+            kind: "marked";
             restored: components["schemas"]["ReadingModel"];
         };
         /**
@@ -1457,7 +1504,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["UndoneReplacementResponse"] | components["schemas"]["UndoneRemovalResponse"] | components["schemas"]["UndoneInsertionResponse"];
+                    "application/json": components["schemas"]["UndoneReplacementResponse"] | components["schemas"]["UndoneRemovalResponse"] | components["schemas"]["UndoneInsertionResponse"] | components["schemas"]["UndoneMarkResponse"];
                 };
             };
             /** @description Validation Error */
@@ -1917,6 +1964,70 @@ export interface operations {
                 content: {
                     "application/vnd.recordare.musicxml+xml": unknown;
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_sheet_mistakes_api_v1_jobs__job_id__sheet_mistakes_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetMistakesResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mark_sheet_mistake_api_v1_jobs__job_id__sheet_mistakes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoteRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
