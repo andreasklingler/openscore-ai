@@ -105,6 +105,35 @@
         "title": "DecisionKind",
         "type": "string"
       },
+      "DurationRequest": {
+        "additionalProperties": false,
+        "description": "A written duration.",
+        "properties": {
+          "dots": {
+            "title": "Dots",
+            "type": "integer"
+          },
+          "note_value": {
+            "$ref": "#/components/schemas/NoteValue"
+          },
+          "tuplet": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TupletRequest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "note_value",
+          "dots"
+        ],
+        "title": "DurationRequest",
+        "type": "object"
+      },
       "ExportFormat": {
         "description": "A file format a job can be downloaded in.",
         "enum": [
@@ -333,6 +362,68 @@
         "title": "LyricsLanguage",
         "type": "string"
       },
+      "NoteCorrectionRequest": {
+        "additionalProperties": false,
+        "description": "What one note or rest has to say, and what the user saw there.",
+        "properties": {
+          "element_id": {
+            "maxLength": 100,
+            "pattern": "^[A-Za-z0-9-]+$",
+            "title": "Element Id",
+            "type": "string"
+          },
+          "expected": {
+            "discriminator": {
+              "mapping": {
+                "note": "#/components/schemas/NoteReadingRequest",
+                "rest": "#/components/schemas/RestReadingRequest"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/NoteReadingRequest"
+              },
+              {
+                "$ref": "#/components/schemas/RestReadingRequest"
+              }
+            ],
+            "title": "Expected"
+          },
+          "replacement": {
+            "discriminator": {
+              "mapping": {
+                "note": "#/components/schemas/NoteReadingRequest",
+                "rest": "#/components/schemas/RestReadingRequest"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/NoteReadingRequest"
+              },
+              {
+                "$ref": "#/components/schemas/RestReadingRequest"
+              }
+            ],
+            "title": "Replacement"
+          },
+          "score_version": {
+            "description": "The score version the user was looking at.",
+            "minimum": 1.0,
+            "title": "Score Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "element_id",
+          "score_version",
+          "expected",
+          "replacement"
+        ],
+        "title": "NoteCorrectionRequest",
+        "type": "object"
+      },
       "NotePlaceResponse": {
         "description": "Where one note or rest is on a page of the uploaded sheet.",
         "properties": {
@@ -376,6 +467,49 @@
         ],
         "title": "NotePlacesResponse",
         "type": "object"
+      },
+      "NoteReadingRequest": {
+        "additionalProperties": false,
+        "description": "What a note says.",
+        "properties": {
+          "duration": {
+            "$ref": "#/components/schemas/DurationRequest"
+          },
+          "kind": {
+            "const": "note",
+            "title": "Kind",
+            "type": "string"
+          },
+          "pitch": {
+            "$ref": "#/components/schemas/PitchRequest"
+          },
+          "tied_to_next": {
+            "title": "Tied To Next",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "kind",
+          "pitch",
+          "duration",
+          "tied_to_next"
+        ],
+        "title": "NoteReadingRequest",
+        "type": "object"
+      },
+      "NoteValue": {
+        "description": "The written note value, without dots.",
+        "enum": [
+          "whole",
+          "half",
+          "quarter",
+          "eighth",
+          "sixteenth",
+          "thirty_second",
+          "sixty_fourth"
+        ],
+        "title": "NoteValue",
+        "type": "string"
       },
       "PageFailureReason": {
         "description": "Why a page could not be read.",
@@ -666,6 +800,30 @@
         "title": "PerformerKind",
         "type": "string"
       },
+      "PitchRequest": {
+        "additionalProperties": false,
+        "description": "A written pitch.",
+        "properties": {
+          "alteration": {
+            "title": "Alteration",
+            "type": "integer"
+          },
+          "octave": {
+            "title": "Octave",
+            "type": "integer"
+          },
+          "step": {
+            "$ref": "#/components/schemas/Step"
+          }
+        },
+        "required": [
+          "step",
+          "alteration",
+          "octave"
+        ],
+        "title": "PitchRequest",
+        "type": "object"
+      },
       "ReadingChoiceRequest": {
         "additionalProperties": false,
         "description": "The user's answers: every staff from the top, the metadata and the lyrics language.",
@@ -730,6 +888,31 @@
           "staves"
         ],
         "title": "ReadingChoiceRequest",
+        "type": "object"
+      },
+      "RestReadingRequest": {
+        "additionalProperties": false,
+        "description": "What a rest says.",
+        "properties": {
+          "duration": {
+            "$ref": "#/components/schemas/DurationRequest"
+          },
+          "is_full_measure": {
+            "title": "Is Full Measure",
+            "type": "boolean"
+          },
+          "kind": {
+            "const": "rest",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "duration",
+          "is_full_measure"
+        ],
+        "title": "RestReadingRequest",
         "type": "object"
       },
       "ReviewDecisionRequest": {
@@ -1129,6 +1312,20 @@
         "title": "StaffSharing",
         "type": "string"
       },
+      "Step": {
+        "description": "The letter name of a pitch.",
+        "enum": [
+          "C",
+          "D",
+          "E",
+          "F",
+          "G",
+          "A",
+          "B"
+        ],
+        "title": "Step",
+        "type": "string"
+      },
       "SuggestedActionKind": {
         "description": "What the user can do about an issue besides keeping it.",
         "enum": [
@@ -1300,6 +1497,26 @@
           "is_joined_to_staff_above"
         ],
         "title": "SurveyStaffResponse",
+        "type": "object"
+      },
+      "TupletRequest": {
+        "additionalProperties": false,
+        "description": "How many notes are played in the time of how many.",
+        "properties": {
+          "actual_notes": {
+            "title": "Actual Notes",
+            "type": "integer"
+          },
+          "normal_notes": {
+            "title": "Normal Notes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "actual_notes",
+          "normal_notes"
+        ],
+        "title": "TupletRequest",
         "type": "object"
       },
       "ValidationError": {
@@ -1626,6 +1843,53 @@
         "summary": "Export Job",
         "tags": [
           "export"
+        ]
+      }
+    },
+    "/api/v1/jobs/{job_id}/note-corrections": {
+      "post": {
+        "description": "Save a correction as the next score version, while the job is `ready_for_review`.\n\nAnswers 409 `score_version_conflict` if the score or the note changed in the meantime,\nand 422 for a pitch or duration that cannot be written.",
+        "operationId": "correct_note_api_v1_jobs__job_id__note_corrections_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NoteCorrectionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Correct Note",
+        "tags": [
+          "review"
         ]
       }
     },

@@ -126,6 +126,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs/{job_id}/note-corrections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Correct Note
+         * @description Save a correction as the next score version, while the job is `ready_for_review`.
+         *
+         *     Answers 409 `score_version_conflict` if the score or the note changed in the meantime,
+         *     and 422 for a pitch or duration that cannot be written.
+         */
+        post: operations["correct_note_api_v1_jobs__job_id__note_corrections_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs/{job_id}/note-places": {
         parameters: {
             query?: never;
@@ -438,6 +461,16 @@ export interface components {
          */
         DecisionKind: "accept" | "keep";
         /**
+         * DurationRequest
+         * @description A written duration.
+         */
+        DurationRequest: {
+            /** Dots */
+            dots: number;
+            note_value: components["schemas"]["NoteValue"];
+            tuplet?: components["schemas"]["TupletRequest"] | null;
+        };
+        /**
          * ExportFormat
          * @description A file format a job can be downloaded in.
          * @enum {string}
@@ -533,6 +566,23 @@ export interface components {
          */
         LyricsLanguage: "german" | "latin" | "english" | "italian" | "french" | "other";
         /**
+         * NoteCorrectionRequest
+         * @description What one note or rest has to say, and what the user saw there.
+         */
+        NoteCorrectionRequest: {
+            /** Element Id */
+            element_id: string;
+            /** Expected */
+            expected: components["schemas"]["NoteReadingRequest"] | components["schemas"]["RestReadingRequest"];
+            /** Replacement */
+            replacement: components["schemas"]["NoteReadingRequest"] | components["schemas"]["RestReadingRequest"];
+            /**
+             * Score Version
+             * @description The score version the user was looking at.
+             */
+            score_version: number;
+        };
+        /**
          * NotePlaceResponse
          * @description Where one note or rest is on a page of the uploaded sheet.
          */
@@ -552,6 +602,27 @@ export interface components {
             /** Notes */
             notes: components["schemas"]["NotePlaceResponse"][];
         };
+        /**
+         * NoteReadingRequest
+         * @description What a note says.
+         */
+        NoteReadingRequest: {
+            duration: components["schemas"]["DurationRequest"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "note";
+            pitch: components["schemas"]["PitchRequest"];
+            /** Tied To Next */
+            tied_to_next: boolean;
+        };
+        /**
+         * NoteValue
+         * @description The written note value, without dots.
+         * @enum {string}
+         */
+        NoteValue: "whole" | "half" | "quarter" | "eighth" | "sixteenth" | "thirty_second" | "sixty_fourth";
         /**
          * PageFailureReason
          * @description Why a page could not be read.
@@ -654,6 +725,17 @@ export interface components {
          */
         PerformerKind: "voice" | "instrument" | "unknown";
         /**
+         * PitchRequest
+         * @description A written pitch.
+         */
+        PitchRequest: {
+            /** Alteration */
+            alteration: number;
+            /** Octave */
+            octave: number;
+            step: components["schemas"]["Step"];
+        };
+        /**
          * ReadingChoiceRequest
          * @description The user's answers: every staff from the top, the metadata and the lyrics language.
          */
@@ -667,6 +749,20 @@ export interface components {
             staves: components["schemas"]["StaffChoiceRequest"][];
             /** Title */
             title?: string | null;
+        };
+        /**
+         * RestReadingRequest
+         * @description What a rest says.
+         */
+        RestReadingRequest: {
+            duration: components["schemas"]["DurationRequest"];
+            /** Is Full Measure */
+            is_full_measure: boolean;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "rest";
         };
         /**
          * ReviewDecisionRequest
@@ -797,6 +893,12 @@ export interface components {
          */
         StaffSharing: "split" | "joint";
         /**
+         * Step
+         * @description The letter name of a pitch.
+         * @enum {string}
+         */
+        Step: "C" | "D" | "E" | "F" | "G" | "A" | "B";
+        /**
          * SuggestedActionKind
          * @description What the user can do about an issue besides keeping it.
          * @enum {string}
@@ -846,6 +948,16 @@ export interface components {
             printed_label: string | null;
             /** Staff Number */
             staff_number: number;
+        };
+        /**
+         * TupletRequest
+         * @description How many notes are played in the time of how many.
+         */
+        TupletRequest: {
+            /** Actual Notes */
+            actual_notes: number;
+            /** Normal Notes */
+            normal_notes: number;
         };
         /** ValidationError */
         ValidationError: {
@@ -1067,6 +1179,39 @@ export interface operations {
                     "application/vnd.recordare.musicxml+xml": unknown;
                     "audio/midi": unknown;
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    correct_note_api_v1_jobs__job_id__note_corrections_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoteCorrectionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

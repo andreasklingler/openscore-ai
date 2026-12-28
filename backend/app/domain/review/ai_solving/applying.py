@@ -10,7 +10,11 @@ from app.domain.review.model.corrected_score import AutomaticCorrections
 from app.domain.review.model.edits import KeepAsRead, ScoreEdit
 from app.domain.review.model.issue_id import IssueId, issue_id_for_element
 from app.domain.review.model.issues import IssueLevel, ReviewIssue, SuggestedFix
-from app.domain.score.basics.element_id import ElementId, event_id_of_element
+from app.domain.score.basics.element_id import (
+    ElementId,
+    event_id_of_element,
+    voice_id_of_element,
+)
 from app.domain.score.model.score import Score
 
 AI_SOLVED_CHECK_NAME = "ai_solved"
@@ -24,10 +28,12 @@ class UserChanges:
     Attributes:
         undone_issue_ids: Automatic corrections the user took back.
         edited_element_ids: Elements the user changed by accepting a fix.
+        locked_voice_ids: Bars of one voice in which the user corrected a note themselves.
     """
 
     undone_issue_ids: frozenset[IssueId] = frozenset()
     edited_element_ids: frozenset[ElementId] = frozenset()
+    locked_voice_ids: frozenset[str] = frozenset()
 
 
 def _events_claimed_by_user(
@@ -60,6 +66,7 @@ def apply_ai_resolutions(
     changes = _Changes(
         score=score,
         claimed_events=_events_claimed_by_user(resolutions=resolutions, user_changes=user_changes),
+        locked_voice_ids=user_changes.locked_voice_ids,
     )
     bar_lengths = BarLengths(score=score)
     for resolution in _changes_for_the_app(resolutions):
@@ -84,8 +91,11 @@ def _changes_for_the_app(resolutions: tuple[Resolution, ...]) -> list[Resolution
 class _Changes:
     """The AI's changes made so far, and what they have settled."""
 
-    def __init__(self, *, score: Score, claimed_events: set[ElementId]) -> None:
+    def __init__(
+        self, *, score: Score, claimed_events: set[ElementId], locked_voice_ids: frozenset[str]
+    ) -> None:
         self.score = score
+        self.locked_voice_ids = locked_voice_ids
         self.claimed_events = claimed_events
         self._issues: list[ReviewIssue] = []
         self._handled_issue_ids: set[IssueId] = set()
@@ -122,12 +132,17 @@ class _Changes:
         )
 
 
+def _is_in_locked_voice(*, resolution: Resolution, changes: _Changes) -> bool:
+    changed_voice_ids = {voice_id_of_element(event) for event in _events_changed_by(resolution)}
+    return bool(changed_voice_ids & changes.locked_voice_ids)
+
+
 def _score_with_change(
     *, resolution: Resolution, changes: _Changes, bar_lengths: BarLengths
 ) -> Score | None:
     """The score with this change; None if the change must not or cannot be made."""
     is_note_already_claimed = bool(_events_changed_by(resolution) & changes.claimed_events)
-    if is_note_already_claimed:
+    if is_note_already_claimed or _is_in_locked_voice(resolution=resolution, changes=changes):
         return None
     fix = SuggestedFix(description="The AI's change", edits=resolution.edits)
     try:

@@ -26,6 +26,12 @@ Pointing at a note of the drawn score shows its bar on the scan and why it is co
 `GET /api/v1/jobs/{id}/note-places`, loaded once per score version and again when the AI answers
 ([note_places.py](../../backend/app/domain/score/views/note_places.py)).
 
+The user can correct one note or rest through `POST /api/v1/jobs/{id}/note-corrections`
+([user_correction.py](../../backend/app/domain/review/corrections/user_correction.py)). The request
+says what the user saw there, and is refused if the note says something else by now. A correction is
+stored like an accepted fix, so a page retry replays it, and the AI changes nothing in that bar of
+that voice. The review screen does not offer it yet.
+
 | Source of issues | Code |
 |---|---|
 | Rule checks | [`RuleCheckLayer`](../../backend/app/domain/review/rule_checks/layer/rule_check_layer.py) |

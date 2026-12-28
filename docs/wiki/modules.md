@@ -30,6 +30,7 @@ HTTP layer: routers, request and response schemas, error responses.
 | [jobs.py](../../backend/app/api/jobs.py) | Job routes: upload a PDF, list jobs, read one job with its page statuses, delete a job. |
 | [media_types.py](../../backend/app/api/media_types.py) | Media types of the files the API sends. |
 | [note_places.py](../../backend/app/api/note_places.py) | Route for where each note of a score version is on the uploaded pages. |
+| [note_corrections.py](../../backend/app/api/note_corrections.py) | Route for the user's own correction of one note or rest. |
 | [part_sheets.py](../../backend/app/api/part_sheets.py) | Part sheet routes: upload further PDFs for a job, list, match and remove them. |
 | [reading_choice.py](../../backend/app/api/reading_choice.py) | Confirm step routes: what the sheet survey found, and the user's answer to it. |
 | [review.py](../../backend/app/api/review.py) | Review routes: review state, decisions, page retry, finishing, page images and MusicXML. |
@@ -189,6 +190,7 @@ What the app settles without the user, and the issues it adds or drops.
 |---|---|
 | [automatic_corrections.py](../../backend/app/domain/review/corrections/automatic_corrections.py) | Every correction the app makes on a stored score, in one place. |
 | [confirmed_doubts.py](../../backend/app/domain/review/corrections/confirmed_doubts.py) | Drop doubts about a pitch that other parts play or sing at the same moment. |
+| [user_correction.py](../../backend/app/domain/review/corrections/user_correction.py) | The user's own correction of one note or rest, stored like an accepted fix. |
 | [page_issues.py](../../backend/app/domain/review/corrections/page_issues.py) | Issues about a whole page, added by the review service after every check run. |
 | [page_key_slip.py](../../backend/app/domain/review/corrections/page_key_slip.py) | Correct a key signature that was read wrong at the start of a page. |
 | [pre_correction.py](../../backend/app/domain/review/corrections/pre_correction.py) | Correct the bars that cannot be right before the user reviews the score. |
@@ -756,6 +758,7 @@ The review of a score: its state, decisions and the AI that settles doubts.
 | Module | What it does |
 |---|---|
 | [ai_solving.py](../../backend/app/services/review/ai_solving.py) | Let the AI settle doubts bar by bar: of a new reading, or of a part sheet matched later. |
+| [note_corrections.py](../../backend/app/services/review/note_corrections.py) | Saves a correction of the user as the next score version. |
 | [review_service.py](../../backend/app/services/review/review_service.py) | Review use cases of the API: review state, decisions, page retry, finishing, files. |
 
 ## [app/services/survey](../../backend/app/services/survey)

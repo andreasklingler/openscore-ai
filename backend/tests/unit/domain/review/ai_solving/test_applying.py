@@ -7,6 +7,7 @@ from app.domain.review.model.corrected_score import AutomaticCorrections
 from app.domain.review.model.edits import KeepAsRead, ReplaceEvent, ScoreEdit
 from app.domain.review.model.issues import SuggestedFix
 from app.domain.score.basics.duration import Duration, NoteValue
+from app.domain.score.basics.element_id import voice_id_of_element
 from app.domain.score.basics.pitch import Pitch, Step
 from app.domain.score.basics.provenance import NoteReading
 from app.domain.score.basics.signatures import TimeSignature
@@ -140,3 +141,15 @@ def test_a_change_that_would_overfill_a_bar_is_not_made() -> None:
     assert corrections.score == _score_in_four_four()
     assert corrections.issues == ()
     assert resolution.issue_id not in corrections.handled_issue_ids
+
+
+def test_a_bar_the_user_corrected_is_locked_against_the_ai() -> None:
+    locked = UserChanges(locked_voice_ids=frozenset({voice_id_of_element(SOPRANO_NOTE)}))
+
+    corrections = apply_ai_resolutions(
+        score=two_part_score(),
+        resolutions=(_resolution(edits=(change_to_d(),)),),
+        user_changes=locked,
+    )
+
+    assert _first_step(corrections.score) is Step.C
