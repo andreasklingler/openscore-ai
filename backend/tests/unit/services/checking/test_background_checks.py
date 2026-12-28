@@ -126,3 +126,20 @@ def test_a_decision_waits_for_the_finished_check(tmp_path: Path) -> None:
     result = asyncio.run(decide_while_the_check_is_slow())
 
     assert not result.is_from_earlier_check
+
+
+def test_a_slow_check_that_failed_is_reported_to_the_next_request(tmp_path: Path) -> None:
+    checker = HeldBackChecker(tmp_path)
+    checks = BackgroundChecks(score_checker=checker, seconds_to_wait=0.01)
+    changed_inputs = inputs_of(score_with_a_tie_into_a_rest())
+
+    async def ask_again_after_the_slow_check_failed() -> None:
+        await checks.result_for(job_id=JOB_ID, inputs=inputs_of(smallest_score()))
+        checker.release.clear()
+        checker.is_failing = True
+        await checks.result_for(job_id=JOB_ID, inputs=changed_inputs)
+        checker.release.set()
+        await checks.result_for(job_id=JOB_ID, inputs=changed_inputs)
+
+    with pytest.raises(OSError):
+        asyncio.run(ask_again_after_the_slow_check_failed())

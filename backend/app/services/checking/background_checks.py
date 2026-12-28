@@ -66,10 +66,12 @@ class BackgroundChecks:
         return await self._awaited_result(job_id=job_id, running_check=running_check)
 
     async def _awaited_result(self, *, job_id: JobId, running_check: _RunningCheck) -> CheckResult:
-        # Shielded, so a request that is cancelled does not cancel the check others wait for.
-        result = await asyncio.shield(running_check.task)
-        self._forget(job_id=job_id, running_check=running_check)
-        return result
+        try:
+            # Shielded, so a cancelled request does not cancel the check others wait for.
+            return await asyncio.shield(running_check.task)
+        finally:
+            if running_check.task.done():
+                self._forget(job_id=job_id, running_check=running_check)
 
     def _running_or_new_check(self, *, job_id: JobId, inputs: CheckInputs) -> _RunningCheck:
         """The job's check of these inputs, started if it is not running yet."""
@@ -88,25 +90,28 @@ class BackgroundChecks:
     def _settle_finished_check(
         self, task: asyncio.Task[CheckResult], *, job_id: JobId, running_check: _RunningCheck
     ) -> None:
-        """Log a failed check, keep the result of the job's latest one and forget the check.
+        """Keep the result of the job's latest check and log a failed one.
 
-        A failed check is so run again by the next request.
+        A failed check, or one that could not read a page, is not kept. It stays until a request
+        has taken its outcome, so a failure is answered once; the request after that checks again.
         """
-        error = None if task.cancelled() else task.exception()
+        if task.cancelled():
+            self._forget(job_id=job_id, running_check=running_check)
+            return
+        error = task.exception()
         if error is not None:
             # Only the type: the message of a failed check may quote the sheet.
             logger.error("Check of job %s failed: %s", job_id, type(error).__name__)
-        has_result = not task.cancelled() and error is None
-        # A page image that could not be read may be readable next time. Such a result is not
-        # kept; it waits here until a request has taken it.
-        if has_result and task.result().skipped_a_page:
+            return
+        # A page image that could not be read may be readable next time.
+        if task.result().skipped_a_page:
             return
         is_latest_check = self._running.get(job_id) is running_check
-        if is_latest_check and has_result:
+        if is_latest_check:
             self._cache.keep_result(
                 job_id=job_id, inputs=running_check.inputs, result=task.result()
             )
-        self._forget(job_id=job_id, running_check=running_check)
+            self._forget(job_id=job_id, running_check=running_check)
 
     def _forget(self, *, job_id: JobId, running_check: _RunningCheck) -> None:
         if self._running.get(job_id) is running_check:
