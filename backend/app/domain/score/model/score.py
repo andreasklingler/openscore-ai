@@ -129,12 +129,13 @@ def part_with_measures(*, part: Part, measures: tuple[Measure, ...]) -> Part:
 def _spanner_end_candidates(measures: tuple[Measure, ...]) -> frozenset[ElementId]:
     """The ids of all notes and rests, those in events as read included."""
     element_ids: set[ElementId] = set()
-    for event in _events_now_and_as_read(measures):
+    for event in events_now_and_as_read(measures):
         element_ids.update(element.element_id for element in notes_and_rests_of_event(event))
     return frozenset(element_ids)
 
 
-def _events_now_and_as_read(measures: tuple[Measure, ...]) -> Iterator[Event]:
+def events_now_and_as_read(measures: tuple[Measure, ...]) -> Iterator[Event]:
+    """The events of the voices, and those read before a correction, which can be restored."""
     for measure in measures:
         for voice in measure.voices:
             yield from voice.events

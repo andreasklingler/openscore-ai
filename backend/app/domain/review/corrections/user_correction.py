@@ -4,7 +4,6 @@ It is stored like an accepted fix, so a page retry replays it and nothing the ap
 does later changes it.
 """
 
-from collections.abc import Iterator
 from dataclasses import dataclass
 from http import HTTPStatus
 from itertools import chain, count
@@ -42,8 +41,8 @@ from app.domain.score.basics.element_id import (
 )
 from app.domain.score.basics.provenance import EventReading, RestReading
 from app.domain.score.model.events import notes_and_rests_of_event, reading_of
-from app.domain.score.model.measure import Measure, notes_and_rests_of_measure
-from app.domain.score.model.score import Score
+from app.domain.score.model.measure import notes_and_rests_of_measure
+from app.domain.score.model.score import Score, events_now_and_as_read
 from app.domain.shared.errors import ErrorCode, OpenScoreError
 
 
@@ -213,18 +212,10 @@ def _free_event_id(*, saved_score: Score, voice_id: VoiceId) -> ElementId:
     """
     used_ids: set[ElementId] = set()
     for part in saved_score.parts:
-        for measure in part.measures:
-            used_ids.update(_ids_in_measure(measure))
+        for event in events_now_and_as_read(part.measures):
+            used_ids.update(element.element_id for element in notes_and_rests_of_event(event))
     candidates = (ElementId(f"{voice_id}-own{number}") for number in count(1))
     return next(candidate for candidate in candidates if candidate not in used_ids)
-
-
-def _ids_in_measure(measure: Measure) -> Iterator[ElementId]:
-    """Also the ids of what was read before a correction, which can be restored."""
-    for voice in measure.voices:
-        for event in (*voice.events, *(voice.events_as_read or ())):
-            for element in notes_and_rests_of_event(event):
-                yield element.element_id
 
 
 def _require_chord_stays_whole(correction: NoteCorrection) -> None:
