@@ -241,9 +241,17 @@ def _with_suggestion(
 ) -> SuggestedPartSheet:
     key = PartSheetKey(job_id=part_sheet.job_id, source_number=part_sheet.source_number)
     sheet_score = repository.get_read_score(key)
-    if part_sheet.matched_part_id is not None or score is None or sheet_score is None:
-        return SuggestedPartSheet(part_sheet=part_sheet, suggested_part_id=None)
-    suggested_part_id = suggested_part_of_sheet(
+    suggested_part_id = _suggested_part(part_sheet=part_sheet, sheet_score=sheet_score, score=score)
+    return SuggestedPartSheet(part_sheet=part_sheet, suggested_part_id=suggested_part_id)
+
+
+def _suggested_part(
+    *, part_sheet: PartSheet, sheet_score: Score | None, score: Score | None
+) -> ElementId | None:
+    """A part is suggested for an unmatched sheet, once it and the score have been read."""
+    is_matched = part_sheet.matched_part_id is not None
+    if is_matched or score is None or sheet_score is None:
+        return None
+    return suggested_part_of_sheet(
         score=score, sheet_score=sheet_score, upload_file_name=part_sheet.upload_file_name
     )
-    return SuggestedPartSheet(part_sheet=part_sheet, suggested_part_id=suggested_part_id)
