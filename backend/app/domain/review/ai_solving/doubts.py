@@ -5,11 +5,12 @@ from dataclasses import dataclass
 
 from app.domain.review.ai_solving.resolutions import Doubt, DoubtfulBar
 from app.domain.review.harmony.findings import HarmonyFinding, HarmonyFindingKind
-from app.domain.review.model.edits import RemoveTie, ReplaceEvent
+from app.domain.review.model.edits import RemoveTie, ReplaceEvent, ScoreEdit
 from app.domain.review.model.issues import IssueLevel, ReviewIssue, SuggestedFix
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.basics.pitch import ALLOWED_OCTAVES, Pitch, Step
-from app.domain.score.model.events import Note, notes_and_rests_of_event
+from app.domain.score.model.events import Note, Rest
+from app.domain.score.model.measure import Measure, notes_and_rests_of_measure
 from app.domain.score.model.score import Score
 from app.domain.score.views.effective_signatures import effective_signatures
 
@@ -94,29 +95,37 @@ def can_be_judged(issue: ReviewIssue) -> bool:
 def _issue_doubts(
     *, issues: tuple[ReviewIssue, ...], places: dict[ElementId, _ElementPlace]
 ) -> list[_LocatedDoubt]:
-    doubts: list[_LocatedDoubt] = []
-    for issue in issues:
-        if not can_be_judged(issue) or issue.target_id is None or issue.target_id not in places:
-            continue
-        place = places[issue.target_id]
-        fixes = issue.offered_fixes()
-        # Where the AI could not choose a fix, "as read" must not close the case either.
-        if not all(
-            _can_be_chosen(fix=fix, measure_index=place.measure_index, places=places)
-            for fix in fixes
-        ):
-            continue
-        doubts.append(
-            _LocatedDoubt(
-                measure_index=place.measure_index,
-                element_id=issue.target_id,
-                description=issue.message,
-                issue=issue,
-                fixes=fixes,
-                neighbour_pitches=place.neighbour_pitches,
-            )
+    doubts = (_issue_doubt(issue=issue, places=places) for issue in issues)
+    return [doubt for doubt in doubts if doubt is not None]
+
+
+def _issue_doubt(
+    *, issue: ReviewIssue, places: dict[ElementId, _ElementPlace]
+) -> _LocatedDoubt | None:
+    """The AI is asked about an issue only if it may choose every fix the issue offers.
+
+    Where it could not choose a fix, "as read" must not close the case either.
+    """
+    if not can_be_judged(issue) or issue.target_id is None:
+        return None
+    place = places.get(issue.target_id)
+    if place is None:
+        return None
+    fixes = issue.offered_fixes()
+    can_choose_every_fix = all(
+        _stays_within_bar(fix=fix, measure_index=place.measure_index, places=places)
+        for fix in fixes
+    )
+    if can_choose_every_fix:
+        return _LocatedDoubt(
+            measure_index=place.measure_index,
+            element_id=issue.target_id,
+            description=issue.message,
+            issue=issue,
+            fixes=fixes,
+            neighbour_pitches=place.neighbour_pitches,
         )
-    return doubts
+    return None
 
 
 def _harmony_doubts(
@@ -125,35 +134,52 @@ def _harmony_doubts(
     findings: tuple[HarmonyFinding, ...],
     places: dict[ElementId, _ElementPlace],
 ) -> list[_LocatedDoubt]:
+    """A harmony finding is its own question, unless an issue already asks about that note."""
     described_by_element: defaultdict[ElementId, list[str]] = defaultdict(list)
     for finding in findings:
         described_by_element[finding.element_id].append(_FINDING_DESCRIPTIONS[finding.kind])
     element_ids_with_issue = {issue.target_id for issue in issues if can_be_judged(issue)}
-    return [
-        _LocatedDoubt(
-            measure_index=places[element_id].measure_index,
-            element_id=element_id,
-            description=f"The note {' and '.join(descriptions)}.",
-            issue=None,
-            fixes=(),
-            neighbour_pitches=places[element_id].neighbour_pitches,
-        )
-        for element_id, descriptions in described_by_element.items()
-        if element_id not in element_ids_with_issue and element_id in places
-    ]
+    doubts: list[_LocatedDoubt] = []
+    for element_id, descriptions in described_by_element.items():
+        has_issue = element_id in element_ids_with_issue
+        place = places.get(element_id)
+        if place is not None and not has_issue:
+            doubts.append(
+                _LocatedDoubt(
+                    measure_index=place.measure_index,
+                    element_id=element_id,
+                    description=f"The note {' and '.join(descriptions)}.",
+                    issue=None,
+                    fixes=(),
+                    neighbour_pitches=place.neighbour_pitches,
+                )
+            )
+    return doubts
 
 
-def _can_be_chosen(
+def _stays_within_bar(
     *, fix: SuggestedFix, measure_index: int, places: dict[ElementId, _ElementPlace]
 ) -> bool:
-    # Only edits that keep the same notes: an accept applies to the stored score, which must
-    # have every element a later fix names.
+    """The AI may choose a fix that only changes or unties notes of the bar in doubt.
+
+    Such edits keep the same notes: an accept applies to the stored score, which must have
+    every element a later fix names.
+    """
     return all(
-        isinstance(edit, ReplaceEvent | RemoveTie)
-        and edit.element_id in places
-        and places[edit.element_id].measure_index == measure_index
+        _keeps_the_notes(edit) and _is_in_bar(edit=edit, measure_index=measure_index, places=places)
         for edit in fix.edits
     )
+
+
+def _keeps_the_notes(edit: ScoreEdit) -> bool:
+    return isinstance(edit, ReplaceEvent | RemoveTie)
+
+
+def _is_in_bar(
+    *, edit: ScoreEdit, measure_index: int, places: dict[ElementId, _ElementPlace]
+) -> bool:
+    place = places.get(edit.element_id)
+    return place is not None and place.measure_index == measure_index
 
 
 def _element_places(score: Score) -> dict[ElementId, _ElementPlace]:
@@ -163,18 +189,24 @@ def _element_places(score: Score) -> dict[ElementId, _ElementPlace]:
             places[measure.element_id] = _ElementPlace(measure_index=measure.index)
             key_signature = signatures.key_signature
             fifths = 0 if key_signature is None else key_signature.fifths
-            for voice in measure.voices:
-                for event in voice.events:
-                    for element in notes_and_rests_of_event(event):
-                        neighbours = (
-                            _neighbour_pitches(pitch=element.pitch, fifths=fifths)
-                            if isinstance(element, Note)
-                            else ()
-                        )
-                        places[element.element_id] = _ElementPlace(
-                            measure_index=measure.index, neighbour_pitches=neighbours
-                        )
+            places.update(_note_places(measure=measure, fifths=fifths))
     return places
+
+
+def _note_places(*, measure: Measure, fifths: int) -> dict[ElementId, _ElementPlace]:
+    """The places of the notes and rests of one bar."""
+    return {
+        element.element_id: _element_place(element=element, measure=measure, fifths=fifths)
+        for element in notes_and_rests_of_measure(measure)
+    }
+
+
+def _element_place(*, element: Note | Rest, measure: Measure, fifths: int) -> _ElementPlace:
+    """A rest has no pitch, so it has no neighbouring pitches."""
+    if isinstance(element, Rest):
+        return _ElementPlace(measure_index=measure.index)
+    neighbour_pitches = _neighbour_pitches(pitch=element.pitch, fifths=fifths)
+    return _ElementPlace(measure_index=measure.index, neighbour_pitches=neighbour_pitches)
 
 
 def _neighbour_pitches(*, pitch: Pitch, fifths: int) -> tuple[Pitch, ...]:

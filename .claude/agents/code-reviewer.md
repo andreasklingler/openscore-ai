@@ -41,7 +41,11 @@ This is the reading order, not severity: a correctness bug is always **must fix*
    - *Rule test* (business logic first): for each business rule the diff adds or changes, write it
      as one plain sentence using only the code (no PR description, no spec), then compare that with
      the PR and spec. It fails if you cannot write the sentence, need several places to do so, or
-     get it wrong. Check the four bullets under "Business logic" in section 1c.
+     get it wrong. Check every bullet under "Business logic" in section 1c, and compare the
+     function with the example there.
+   - *Negation and density:* list every `not`, `not in`, early `continue` on a failed condition,
+     filtering comprehension and set expression in the changed functions. Each needs a reason why
+     the positive or plain form would read worse.
    - *Read test:* read it once, top to bottom, as someone who does not know the code. Note each
      place where you had to re-read, scroll back or open another function to follow it.
    - *Point check:* check it against each of the nine points of section 1c. Count, do not judge by

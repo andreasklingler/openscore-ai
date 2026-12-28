@@ -1,6 +1,7 @@
 """Measures and the voices inside them."""
 
 from dataclasses import dataclass
+from itertools import chain
 
 from app.domain.score.basics.element_id import ElementId, require_valid_element_id
 from app.domain.score.basics.provenance import Provenance
@@ -15,7 +16,7 @@ from app.domain.score.marks.closing_bar_line import ClosingBarLine
 from app.domain.score.marks.directions import Direction
 from app.domain.score.marks.jumps import NO_JUMP_MARKS, JumpMarks
 from app.domain.score.marks.repeats import NO_REPEAT_MARKS, RepeatMarks
-from app.domain.score.model.events import Event
+from app.domain.score.model.events import Event, Note, Rest, notes_and_rests_of_event
 from app.domain.shared.validation import require_at_least, require_not_empty, require_unique
 
 FIRST_VOICE_NUMBER = 1
@@ -127,3 +128,15 @@ class Measure:
             element_id=self.element_id, voices=self.voices, printed_clefs=self.printed_clefs
         )
         check_measure_contents(contents)
+
+
+def events_of_measure(measure: Measure) -> tuple[Event, ...]:
+    """Every event of a measure, voice by voice."""
+    return tuple(chain.from_iterable(voice.events for voice in measure.voices))
+
+
+def notes_and_rests_of_measure(measure: Measure) -> tuple[Note | Rest, ...]:
+    """Every note and rest of a measure, the notes of chords one by one."""
+    return tuple(
+        chain.from_iterable(notes_and_rests_of_event(event) for event in events_of_measure(measure))
+    )
