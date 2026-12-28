@@ -6,6 +6,7 @@ import { NoteBox, type NotePlaceState } from './NoteBox.tsx'
 import styles from './NoteBox.module.css'
 import { NoteEditLine } from './NoteEditLine.tsx'
 import { issuesOf, type PointedNote, pointedNoteOf, reasonsFor } from './pointedNote.ts'
+import { SYLLABLE_FIELD_ATTRIBUTE } from './SyllableField.tsx'
 import { useBoxDismissal } from './useBoxDismissal.ts'
 import { useNoteCorrections } from './useNoteCorrections.ts'
 import { useNoteKeys } from './useNoteKeys.ts'
@@ -33,6 +34,14 @@ type PointableScoreProps = {
 
 function isInNoteBox(target: EventTarget): boolean {
   return target instanceof Element && target.closest('[data-note-box]') !== null
+}
+
+/** Whether there is a field: a rest has none. */
+function focusSyllableField(area: HTMLElement | null): boolean {
+  const field = area?.querySelector<HTMLInputElement>(`input[${SYLLABLE_FIELD_ATTRIBUTE}]`)
+  field?.focus({ preventScroll: true })
+  field?.select()
+  return Boolean(field)
 }
 
 /** Pointing at a note of the drawn score shows it on the scan; a click keeps it shown. */
@@ -113,6 +122,9 @@ export function PointableScore({
     }
     const place = placeOf(openBox.note.elementId)
     const places = notePlacesQuery.data ?? []
+    if (key === 'l') {
+      return focusSyllableField(areaRef.current)
+    }
     if (key === 'Enter' && place !== undefined) {
       confirmNote({ note: openBox.note, place })
       return true

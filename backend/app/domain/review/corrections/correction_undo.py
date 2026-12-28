@@ -13,6 +13,7 @@ from app.domain.review.model.edits import (
     InsertEvent,
     RemoveEvent,
     ReplaceEvent,
+    SetLyrics,
     voice_id_of_edit,
 )
 from app.domain.review.model.recorded_decisions import (
@@ -22,6 +23,7 @@ from app.domain.review.model.recorded_decisions import (
 )
 from app.domain.score.basics.element_id import ElementId, VoiceId, voice_id_of_bar
 from app.domain.score.basics.provenance import EventReading
+from app.domain.score.marks.lyrics import written_syllable
 from app.domain.score.model.events import Note, Rest, reading_of
 from app.domain.score.model.measure import Measure, Voice, notes_and_rests_of_measure
 from app.domain.score.model.score import Score
@@ -83,7 +85,17 @@ class UndoneMark:
     restored: EventReading
 
 
-UndoneNote = UndoneReplacement | UndoneRemoval | UndoneInsertion | UndoneMark
+@dataclass(frozen=True, slots=True, kw_only=True)
+class UndoneSyllable:
+    """A syllable that is as before; syllables are written with their hyphens."""
+
+    element_id: ElementId
+    restored: EventReading
+    undone_syllable: str
+    restored_syllable: str
+
+
+UndoneNote = UndoneReplacement | UndoneRemoval | UndoneInsertion | UndoneMark | UndoneSyllable
 
 
 def last_correction(decisions: tuple[RecordedDecision, ...]) -> RecordedDecision:
@@ -200,6 +212,13 @@ def undone_note(
             element_id=edit.element_id, restored=scores.shown_reading_of(edit.element_id)
         )
     match edit:
+        case SetLyrics():
+            return UndoneSyllable(
+                element_id=edit.element_id,
+                restored=scores.shown_reading_of(edit.element_id),
+                undone_syllable=written_syllable(edit.lyrics),
+                restored_syllable=scores.shown_syllable_of(edit.element_id),
+            )
         case ReplaceEvent():
             return UndoneReplacement(
                 element_id=edit.element_id,
@@ -225,6 +244,12 @@ def undone_note(
 class _UndoneScores:
     shown: Score
     saved: Score
+
+    def shown_syllable_of(self, element_id: ElementId) -> str:
+        """The syllable on the screen."""
+        element = _element_of(score=self.shown, element_id=element_id)
+        element = element or _element_of(score=self.saved, element_id=element_id)
+        return written_syllable(element.lyrics) if isinstance(element, Note) else ""
 
     def shown_reading_of(self, element_id: ElementId) -> EventReading:
         """What the note says on the screen.

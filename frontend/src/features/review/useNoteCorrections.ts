@@ -11,6 +11,7 @@ import { NOT_SAVED_NOTICE } from './noteQueueTypes.ts'
 import { NoteSaveQueue } from './noteSaveQueue.ts'
 import { redoNote } from './redoNote.ts'
 import { NoteSteps, type NoteStepEvents } from './noteSteps.ts'
+import { useSyllables } from './useSyllables.ts'
 
 export type NoteCorrections = {
   /** What a note says after the user's changes, saved or not. */
@@ -23,6 +24,9 @@ export type NoteCorrections = {
   markAsSheetMistake: (place: NotePlace) => void
   /** Asked for and not taken back or refused: the tick shows at once and stays. */
   isBeingMarked: (elementId: string) => boolean
+  /** The first verse's syllable with its hyphens, saved or not. */
+  syllableOf: (place: NotePlace) => string
+  changeSyllable: (input: { place: NotePlace; syllable: string }) => void
   /** Take back the last saved change, also one made before a reload. */
   undo: () => void
   redo: () => void
@@ -83,6 +87,13 @@ export function useNoteCorrections({
     () => new NoteSteps({ events: stepEvents, addStep: (step) => queue.addStep(step) }),
   )
   useEffect(() => noteSteps.listen(stepEvents))
+
+  const syllables = useSyllables({ jobId, placesVersion, noteSteps })
+
+  function changeSyllable({ place, syllable }: { place: NotePlace; syllable: string }): void {
+    setErrorMessage(null)
+    syllables.changeSyllable({ place, expected: readingOf(place), syllable })
+  }
 
   function readingOf(place: NotePlace): NoteReading {
     const local = localReadings.get(place.element_id)
@@ -159,11 +170,13 @@ export function useNoteCorrections({
     setErrorMessage(null)
     // The server's marks say what is left after the undo.
     setMarkingIds([])
+    syllables.forgetAll()
     noteSteps.undo()
   }
 
   function redo(): void {
     setErrorMessage(null)
+    syllables.forgetAll()
     noteSteps.redo()
   }
 
@@ -174,6 +187,8 @@ export function useNoteCorrections({
     confirm,
     markAsSheetMistake,
     isBeingMarked: (elementId) => markingIds.includes(elementId),
+    syllableOf: syllables.syllableOf,
+    changeSyllable,
     undo,
     redo,
     isSaving,

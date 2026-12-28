@@ -1,4 +1,4 @@
-/** Removing, inserting and marking notes of a score under review. */
+/** Removing, inserting and marking notes and setting syllables of a score under review. */
 import { apiClient } from './apiClient.ts'
 import { apiRequestErrorFromResponseBody } from './apiRequestError.ts'
 import type { NoteCorrection, NoteReading } from './review.ts'
@@ -64,4 +64,30 @@ export async function fetchSheetMistakes(jobId: string): Promise<string[]> {
     throw apiRequestErrorFromResponseBody(error)
   }
   return data.element_ids
+}
+
+export type SyllableChange = NoteRemoval & { expectedSyllable: string; syllable: string }
+
+/** Set the syllable of a note, written with its hyphens; empty removes it. */
+export async function setSyllable({
+  jobId,
+  elementId,
+  scoreVersion,
+  expected,
+  expectedSyllable,
+  syllable,
+}: SyllableChange): Promise<void> {
+  const { error } = await apiClient.POST('/api/v1/jobs/{job_id}/note-syllables', {
+    params: { path: { job_id: jobId } },
+    body: {
+      element_id: elementId,
+      score_version: scoreVersion,
+      expected,
+      expected_syllable: expectedSyllable,
+      syllable,
+    },
+  })
+  if (error !== undefined) {
+    throw apiRequestErrorFromResponseBody(error)
+  }
 }

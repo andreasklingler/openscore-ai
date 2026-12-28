@@ -8,6 +8,7 @@ from tests.integration.api.stored_jobs import StoredJobs
 from tests.support.sample_scores import score_with_a_tie_into_a_rest
 
 NOTE_ID = "P1-pg1-m1-v1-e1"
+REST_ID = "P1-pg1-m1-v1-e2"
 QUARTER = {"note_value": "quarter", "dots": 0}
 
 
@@ -229,3 +230,57 @@ def test_a_marked_mistake_of_the_sheet_stays_until_undone(
 
     assert (marked, undone.json()["kind"]) == ([NOTE_ID], "marked")
     assert client.get(path).json()["element_ids"] == []
+
+
+def test_a_changed_syllable_can_be_undone(
+    app_settings: AppSettings, stored_jobs: StoredJobs
+) -> None:
+    job = stored_jobs.create_job_ready_for_review(score=score_with_a_tie_into_a_rest())
+    client = TestClient(create_app(settings=app_settings))
+    change = {
+        "element_id": NOTE_ID,
+        "score_version": 1,
+        "expected": _reading("C"),
+        "expected_syllable": "",
+        "syllable": "Ky-",
+    }
+
+    changed = client.post(f"/api/v1/jobs/{job.id}/note-syllables", json=change)
+    undone = client.post(
+        f"/api/v1/jobs/{job.id}/note-corrections/undo", json={"score_version": 2}
+    ).json()
+
+    assert changed.status_code == HTTPStatus.NO_CONTENT
+    assert (undone["undone_syllable"], undone["restored_syllable"]) == ("Ky-", "")
+
+
+def _status_of_syllable_change(*, stored_jobs: StoredJobs, client: TestClient, note: str) -> int:
+    """Send "Ky-" for a note or rest that has no syllable, naming "la" as seen on the note."""
+    job = stored_jobs.create_job_ready_for_review(score=score_with_a_tie_into_a_rest())
+    rest = {"kind": "rest", "duration": QUARTER, "is_full_measure": False}
+    change = {
+        "element_id": note,
+        "score_version": 1,
+        "expected": _reading("C") if note == NOTE_ID else rest,
+        "expected_syllable": "la" if note == NOTE_ID else "",
+        "syllable": "Ky-",
+    }
+    return client.post(f"/api/v1/jobs/{job.id}/note-syllables", json=change).status_code
+
+
+def test_a_syllable_that_changed_meanwhile_is_not_overwritten(
+    app_settings: AppSettings, stored_jobs: StoredJobs
+) -> None:
+    client = TestClient(create_app(settings=app_settings))
+
+    status = _status_of_syllable_change(stored_jobs=stored_jobs, client=client, note=NOTE_ID)
+
+    assert status == HTTPStatus.CONFLICT
+
+
+def test_a_rest_takes_no_syllable(app_settings: AppSettings, stored_jobs: StoredJobs) -> None:
+    client = TestClient(create_app(settings=app_settings))
+
+    status = _status_of_syllable_change(stored_jobs=stored_jobs, client=client, note=REST_ID)
+
+    assert status == HTTPStatus.UNPROCESSABLE_ENTITY

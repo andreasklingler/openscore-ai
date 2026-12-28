@@ -1,4 +1,4 @@
-"""The routes that take back the user's last change and mark mistakes of the sheet."""
+"""The routes for undo, mistakes of the sheet and syllables."""
 
 from http import HTTPStatus
 from typing import Literal, assert_never
@@ -22,8 +22,13 @@ from app.domain.review.corrections.correction_undo import (
     UndoneNote,
     UndoneRemoval,
     UndoneReplacement,
+    UndoneSyllable,
 )
-from app.domain.review.corrections.user_correction import SheetMistake, SubmittedCorrection
+from app.domain.review.corrections.user_correction import (
+    SheetMistake,
+    SubmittedCorrection,
+    SyllableChange,
+)
 from app.domain.score.basics.element_id import element_id_from_text
 from app.services.review.note_corrections import NoteCorrectionService, UndoRequest
 
@@ -86,8 +91,34 @@ class SheetMistakesResponse(BaseModel):
     element_ids: list[str]
 
 
+class UndoneSyllableResponse(BaseModel):
+    """A syllable that is as before, to redo the change from."""
+
+    model_config = ConfigDict(frozen=True)
+
+    kind: Literal["syllable"] = "syllable"
+    element_id: str
+    restored: ReadingModel
+    undone_syllable: str
+    restored_syllable: str
+
+
+MAXIMUM_SYLLABLE_LENGTH = 50
+
+
+class SyllableRequest(NoteRequest):
+    """Set the syllable of a note, first verse, written with its hyphens."""
+
+    expected_syllable: str
+    syllable: str = Field(max_length=MAXIMUM_SYLLABLE_LENGTH)
+
+
 UndoneNoteResponse = (
-    UndoneReplacementResponse | UndoneRemovalResponse | UndoneInsertionResponse | UndoneMarkResponse
+    UndoneReplacementResponse
+    | UndoneRemovalResponse
+    | UndoneInsertionResponse
+    | UndoneMarkResponse
+    | UndoneSyllableResponse
 )
 
 
@@ -120,7 +151,36 @@ def create_note_marks_router(note_correction_service: NoteCorrectionService) -> 
         response_model=UndoneNoteResponse,
     )
     _add_sheet_mistake_routes(router=router, note_correction_service=note_correction_service)
+    _add_syllable_route(router=router, note_correction_service=note_correction_service)
     return router
+
+
+def _add_syllable_route(
+    *, router: APIRouter, note_correction_service: NoteCorrectionService
+) -> None:
+    def set_syllable(job_id: UUID, syllable_request: SyllableRequest) -> None:
+        """Change the syllable of a note, as the next score version."""
+        change = SyllableChange(
+            element_id=element_id_from_text(syllable_request.element_id),
+            expected=reading_of_model(syllable_request.expected),
+            expected_syllable=syllable_request.expected_syllable,
+            syllable=syllable_request.syllable,
+        )
+        note_correction_service.correct(
+            SubmittedCorrection(
+                job_id=JobId(job_id),
+                correction=change,
+                seen_score_version=ScoreVersion(syllable_request.score_version),
+            )
+        )
+
+    router.add_api_route(
+        path="/api/v1/jobs/{job_id}/note-syllables",
+        endpoint=set_syllable,
+        methods=["POST"],
+        status_code=HTTPStatus.NO_CONTENT,
+        response_model=None,
+    )
 
 
 def _add_sheet_mistake_routes(
@@ -172,6 +232,13 @@ def _undone_response(undone: UndoneNote) -> UndoneNoteResponse:
         case UndoneRemoval():
             return UndoneRemovalResponse(
                 element_id=undone.element_id, restored=reading_model(undone.restored)
+            )
+        case UndoneSyllable():
+            return UndoneSyllableResponse(
+                element_id=undone.element_id,
+                restored=reading_model(undone.restored),
+                undone_syllable=undone.undone_syllable,
+                restored_syllable=undone.restored_syllable,
             )
         case UndoneMark():
             return UndoneMarkResponse(
