@@ -58,15 +58,23 @@ def check_voice_clef(context: CheckContext) -> tuple[ReviewIssue, ...]:
     """
     issues: list[ReviewIssue] = []
     for part_views in context.part_views:
-        voice_types = voice_types_of_part(part_views.part)
-        if not voice_types:
-            continue
-        for clef_change in _clef_changes(part_views):
-            if not any(
-                clef_change.clef in PLAUSIBLE_CLEFS[voice_type] for voice_type in voice_types
-            ):
-                issues.append(_clef_issue(clef_change=clef_change, voice_types=voice_types))
+        issues.extend(_unusual_clef_issues(part_views))
     return tuple(issues)
+
+
+def _unusual_clef_issues(part_views: PartViews) -> list[ReviewIssue]:
+    """A clef is unusual if it suits none of the voices that sing the part."""
+    voice_types = voice_types_of_part(part_views.part)
+    if not voice_types:
+        return []
+    issues: list[ReviewIssue] = []
+    for clef_change in _clef_changes(part_views):
+        suits_a_voice = any(
+            clef_change.clef in PLAUSIBLE_CLEFS[voice_type] for voice_type in voice_types
+        )
+        if not suits_a_voice:
+            issues.append(_clef_issue(clef_change=clef_change, voice_types=voice_types))
+    return issues
 
 
 def _clef_changes(part_views: PartViews) -> list[_ClefChange]:

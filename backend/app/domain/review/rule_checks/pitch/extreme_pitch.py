@@ -31,7 +31,7 @@ from app.domain.score.model.measure import FIRST_STAFF_NUMBER
 from app.domain.score.model.part_voice_types import voice_type_of_voice_line
 from app.domain.score.model.score import Part
 from app.domain.score.views.clef_in_force import measure_clefs
-from app.domain.score.views.timed_events import TimedEvent
+from app.domain.score.views.timed_events import TimedEvent, TimedVoiceInMeasure
 
 EXTREME_PITCH_CHECK_NAME = "extreme_pitch"
 EXTREME_PITCH_FINDING_KEY = "range"
@@ -90,24 +90,33 @@ def check_extreme_pitch(context: CheckContext) -> tuple[ReviewIssue, ...]:
     """
     issues: list[ReviewIssue] = []
     for part_views in context.part_views:
-        max_ledger_lines = _max_ledger_lines_of(part=part_views.part, settings=context.settings)
-        for note_on_staff in _notes_of_part(part_views):
-            usual_voice_range = _usual_voice_range_of(
-                part=part_views.part, voice_number=note_on_staff.voice_number
-            )
-            findings = (
-                *_ledger_line_findings(
-                    note_on_staff=note_on_staff, max_ledger_lines=max_ledger_lines
-                ),
-                *_voice_range_findings(
-                    note=note_on_staff.note, usual_voice_range=usual_voice_range
-                ),
-                *_instrument_range_findings(note=note_on_staff.note, part=part_views.part),
-            )
-            if findings:
-                issue = _out_of_range_issue(note_on_staff=note_on_staff, findings=findings)
-                issues.append(issue)
+        issues.extend(_issues_of_part(part_views=part_views, settings=context.settings))
     return tuple(issues)
+
+
+def _issues_of_part(*, part_views: PartViews, settings: RuleCheckSettings) -> list[ReviewIssue]:
+    part = part_views.part
+    max_ledger_lines = _max_ledger_lines_of(part=part, settings=settings)
+    issues: list[ReviewIssue] = []
+    for note_on_staff in _notes_of_part(part_views):
+        findings = _findings_of_note(
+            note_on_staff=note_on_staff, part=part, max_ledger_lines=max_ledger_lines
+        )
+        if findings:
+            issues.append(_out_of_range_issue(note_on_staff=note_on_staff, findings=findings))
+    return issues
+
+
+def _findings_of_note(
+    *, note_on_staff: _NoteOnStaff, part: Part, max_ledger_lines: int
+) -> tuple[str, ...]:
+    """A note is suspicious if it is far off the staff, or out of its singer's or player's range."""
+    usual_voice_range = _usual_voice_range_of(part=part, voice_number=note_on_staff.voice_number)
+    return (
+        *_ledger_line_findings(note_on_staff=note_on_staff, max_ledger_lines=max_ledger_lines),
+        *_voice_range_findings(note=note_on_staff.note, usual_voice_range=usual_voice_range),
+        *_instrument_range_findings(note=note_on_staff.note, part=part),
+    )
 
 
 def _max_ledger_lines_of(*, part: Part, settings: RuleCheckSettings) -> int:
@@ -137,26 +146,37 @@ def _notes_of_part(part_views: PartViews) -> list[_NoteOnStaff]:
     notes_on_staff: list[_NoteOnStaff] = []
     for voice_line in part_views.voice_lines:
         for voice_in_measure in voice_line.measures:
-            signatures = part_views.signatures_per_measure[voice_in_measure.measure_index]
-            starting_clef = signatures.clef_on_staff(voice_in_measure.staff_number)
-            measure = part_views.part.measures[voice_in_measure.measure_index]
-            clefs = measure_clefs(
-                measure=measure,
-                staff_number=voice_in_measure.staff_number,
-                starting_clef=starting_clef,
-            )
-            for timed_event in voice_in_measure.events:
-                clef = clefs.clef_at(timed_event.position.offset)
-                notes_on_staff.extend(
-                    _NoteOnStaff(
-                        timed_note=timed_event,
-                        note=note,
-                        clef=clef,
-                        voice_number=voice_line.voice_number,
-                    )
-                    for note in notes_of_event(timed_event.event)
+            notes_on_staff.extend(
+                _notes_of_voice(
+                    part_views=part_views,
+                    voice_in_measure=voice_in_measure,
+                    voice_number=voice_line.voice_number,
                 )
+            )
     return notes_on_staff
+
+
+def _notes_of_voice(
+    *, part_views: PartViews, voice_in_measure: TimedVoiceInMeasure, voice_number: int
+) -> list[_NoteOnStaff]:
+    """The notes of one voice in one bar, each with the clef in force where it stands."""
+    staff_number = voice_in_measure.staff_number
+    signatures = part_views.signatures_per_measure[voice_in_measure.measure_index]
+    clefs = measure_clefs(
+        measure=part_views.part.measures[voice_in_measure.measure_index],
+        staff_number=staff_number,
+        starting_clef=signatures.clef_on_staff(staff_number),
+    )
+    return [
+        _NoteOnStaff(
+            timed_note=timed_event,
+            note=note,
+            clef=clefs.clef_at(timed_event.position.offset),
+            voice_number=voice_number,
+        )
+        for timed_event in voice_in_measure.events
+        for note in notes_of_event(timed_event.event)
+    ]
 
 
 def _ledger_line_findings(*, note_on_staff: _NoteOnStaff, max_ledger_lines: int) -> tuple[str, ...]:
@@ -170,10 +190,10 @@ def _ledger_line_findings(*, note_on_staff: _NoteOnStaff, max_ledger_lines: int)
         return ()
     position = staff_position(pitch=note_on_staff.note.pitch, clef=note_on_staff.clef)
     ledger_lines = ledger_lines_outside_staff(position)
-    if ledger_lines <= max_ledger_lines:
-        return ()
-    direction = "above" if position > TOP_LINE_POSITION else "below"
-    return (f"needs {ledger_lines} ledger lines {direction} the staff",)
+    if ledger_lines > max_ledger_lines:
+        direction = "above" if position > TOP_LINE_POSITION else "below"
+        return (f"needs {ledger_lines} ledger lines {direction} the staff",)
+    return ()
 
 
 def _voice_range_findings(
@@ -205,9 +225,7 @@ def _instrument_range_findings(*, note: Note, part: Part) -> tuple[str, ...]:
         part without an instrument that has one, or whose transposition may be unknown.
     """
     instrument = part.instrument
-    if instrument is None:
-        return ()
-    if part.transposition is None and instrument in MAY_BE_WRITTEN_TRANSPOSED:
+    if instrument is None or _may_sound_otherwise(part):
         return ()
     instrument_range = INSTRUMENT_RANGES.get(instrument)
     if instrument_range is None:
@@ -227,6 +245,11 @@ def _instrument_range_findings(*, note: Note, part: Part) -> tuple[str, ...]:
     if part.transposition is not None:
         finding = f"sounds as {describe_pitch(sounding)}, which {finding}"
     return (finding,)
+
+
+def _may_sound_otherwise(part: Part) -> bool:
+    """Whether the part may be written transposed, and nothing says by how much."""
+    return part.transposition is None and part.instrument in MAY_BE_WRITTEN_TRANSPOSED
 
 
 def _out_of_range_issue(*, note_on_staff: _NoteOnStaff, findings: tuple[str, ...]) -> ReviewIssue:

@@ -15,6 +15,7 @@ from app.domain.score.basics.element_id import ElementId
 from app.domain.score.basics.score_position import ScorePosition
 from app.domain.score.marks.spanners import Spanner, SpannerEndKind, UnpairedSpannerEnd
 from app.domain.score.model.events import notes_and_rests_of_event
+from app.domain.score.views.timed_events import TimedEvent
 
 SPANNER_ENDS_CHECK_NAME = "spanner_ends"
 _START_KINDS = frozenset(
@@ -59,36 +60,48 @@ def check_spanner_ends(context: CheckContext) -> tuple[ReviewIssue, ...]:
 def _broken_spanner_issues(
     *, part_views: PartViews, places: dict[ElementId, _ElementPlace]
 ) -> Iterator[ReviewIssue]:
+    """A slur or hairpin is broken if it ends before it starts, or has only one end left."""
     for spanner in part_views.part.spanners:
         start = places.get(spanner.start_element_id)
         end = places.get(spanner.end_element_id)
         if start is not None and end is not None:
-            if start.position > end.position:
-                message = f"This {spanner.kind.value} ends before it starts."
-                yield _spanner_issue(spanner=spanner, place=start, message=message)
-            continue
-        remaining_end = start or end
-        if remaining_end is None:
-            continue
-        missing_end = "end" if end is None else "start"
-        message = (
-            f"The note at the {missing_end} of this {spanner.kind.value} is gone, "
-            f"so the {spanner.kind.value} is left out of the export."
-        )
-        yield _spanner_issue(spanner=spanner, place=remaining_end, message=message)
+            yield from _backwards_issues(spanner=spanner, start=start, end=end)
+        elif start is not None:
+            yield _missing_end_issue(spanner=spanner, place=start, missing_end="end")
+        elif end is not None:
+            yield _missing_end_issue(spanner=spanner, place=end, missing_end="start")
+
+
+def _backwards_issues(
+    *, spanner: Spanner, start: _ElementPlace, end: _ElementPlace
+) -> Iterator[ReviewIssue]:
+    if start.position > end.position:
+        message = f"This {spanner.kind.value} ends before it starts."
+        yield _spanner_issue(spanner=spanner, place=start, message=message)
+
+
+def _missing_end_issue(*, spanner: Spanner, place: _ElementPlace, missing_end: str) -> ReviewIssue:
+    message = (
+        f"The note at the {missing_end} of this {spanner.kind.value} is gone, "
+        f"so the {spanner.kind.value} is left out of the export."
+    )
+    return _spanner_issue(spanner=spanner, place=place, message=message)
 
 
 def _unpaired_end_issues(
     *, context: CheckContext, part_views: PartViews, places: dict[ElementId, _ElementPlace]
 ) -> Iterator[ReviewIssue]:
+    """An end without a partner is reported, unless the partner may be on a failed page."""
     for unpaired_end in part_views.part.unpaired_spanner_ends:
         place = places.get(unpaired_end.element_id)
         if place is None:
             continue
         partner_page_step = 1 if unpaired_end.kind in _START_KINDS else -1
-        if place.page_number + partner_page_step in context.failed_page_numbers:
-            continue
-        yield _unpaired_end_issue(unpaired_end=unpaired_end, place=place)
+        is_partner_maybe_missing = (
+            place.page_number + partner_page_step in context.failed_page_numbers
+        )
+        if not is_partner_maybe_missing:
+            yield _unpaired_end_issue(unpaired_end=unpaired_end, place=place)
 
 
 def _unpaired_end_issue(*, unpaired_end: UnpairedSpannerEnd, place: _ElementPlace) -> ReviewIssue:
@@ -110,16 +123,20 @@ def _unpaired_end_issue(*, unpaired_end: UnpairedSpannerEnd, place: _ElementPlac
 
 def _places_by_element_id(part_views: PartViews) -> dict[ElementId, _ElementPlace]:
     places: dict[ElementId, _ElementPlace] = {}
+    for timed_event in _timed_events(part_views):
+        for element in notes_and_rests_of_event(timed_event.event):
+            places[element.element_id] = _ElementPlace(
+                element_id=element.element_id,
+                page_number=element.provenance.page_number,
+                position=timed_event.position,
+            )
+    return places
+
+
+def _timed_events(part_views: PartViews) -> Iterator[TimedEvent]:
     for voice_line in part_views.voice_lines:
         for voice_in_measure in voice_line.measures:
-            for timed_event in voice_in_measure.events:
-                for element in notes_and_rests_of_event(timed_event.event):
-                    places[element.element_id] = _ElementPlace(
-                        element_id=element.element_id,
-                        page_number=element.provenance.page_number,
-                        position=timed_event.position,
-                    )
-    return places
+            yield from voice_in_measure.events
 
 
 def _spanner_issue(*, spanner: Spanner, place: _ElementPlace, message: str) -> ReviewIssue:

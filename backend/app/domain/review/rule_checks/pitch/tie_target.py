@@ -54,13 +54,20 @@ def check_tie_target(context: CheckContext) -> tuple[ReviewIssue, ...]:
     """
     issues: list[ReviewIssue] = []
     for part_views in context.part_views:
-        for tied_note in _tied_notes(part_views):
-            if _is_next_to_failed_page(context=context, part_views=part_views, tied_note=tied_note):
-                continue
-            problem = _tie_problem(tied_note)
-            if problem is not None:
-                issues.append(_broken_tie_issue(tied_note=tied_note, problem=problem))
+        issues.extend(_issues_of_part(context=context, part_views=part_views))
     return tuple(issues)
+
+
+def _issues_of_part(*, context: CheckContext, part_views: PartViews) -> list[ReviewIssue]:
+    issues: list[ReviewIssue] = []
+    for tied_note in _tied_notes(part_views):
+        is_target_maybe_missing = _is_next_to_failed_page(
+            context=context, part_views=part_views, tied_note=tied_note
+        )
+        problem = _tie_problem(tied_note)
+        if problem is not None and not is_target_maybe_missing:
+            issues.append(_broken_tie_issue(tied_note=tied_note, problem=problem))
+    return issues
 
 
 def _tied_notes(part_views: PartViews) -> list[_TiedNote]:

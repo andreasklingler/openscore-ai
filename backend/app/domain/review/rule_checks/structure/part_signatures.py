@@ -80,16 +80,17 @@ def check_part_signatures(context: CheckContext) -> tuple[ReviewIssue, ...]:
     Returns:
         One measure issue per start of a disagreement, with finding key `time` or `key`.
     """
-    keyed_parts = [
-        views
-        for views in context.part_views
-        if views.part.instrument is None or views.part.transposition is not None
-    ]
+    keyed_parts = [views for views in context.part_views if _has_comparable_key(views)]
     disagreements = [
         *_time_disagreements(context.part_views),
         *_key_disagreements(keyed_parts),
     ]
     return tuple(_disagreement_issue(disagreement) for disagreement in disagreements)
+
+
+def _has_comparable_key(views: PartViews) -> bool:
+    """An instrument's key is compared only if its transposition is known."""
+    return views.part.instrument is None or views.part.transposition is not None
 
 
 def _time_disagreements(parts: Sequence[PartViews]) -> list[_Disagreement]:
@@ -149,30 +150,40 @@ def _sounding_keys(parts: Sequence[PartViews]) -> list[list[KeySignature | None]
     Keys that sound the same, such as 6 sharps and 6 flats, are taken as one: that of the
     first part with a key, parts that do not transpose first.
     """
-    keys_per_part = [
-        [
-            _sounding_key(views=views, key=signatures.key_signature)
-            for signatures in views.signatures_per_measure
-        ]
-        for views in parts
-    ]
-    keys_of_untransposed_parts_first = [
-        keys
-        for _, keys in sorted(
-            zip(parts, keys_per_part, strict=True),
-            key=lambda entry: entry[0].part.transposition is not None,
-        )
-    ]
-    reference_keys = [
-        next((key for key in keys_at_measure if key is not None), None)
-        for keys_at_measure in zip(*keys_of_untransposed_parts_first, strict=True)
-    ]
+    keys_per_part = [_sounding_keys_of_part(views) for views in parts]
+    reference_keys = _reference_keys(parts=parts, keys_per_part=keys_per_part)
+    return [_spelled_like_all(keys=keys, references=reference_keys) for keys in keys_per_part]
+
+
+def _sounding_keys_of_part(views: PartViews) -> list[KeySignature | None]:
     return [
-        [
-            _spelled_like(key=key, reference=reference)
-            for key, reference in zip(keys, reference_keys, strict=True)
-        ]
-        for keys in keys_per_part
+        _sounding_key(views=views, key=signatures.key_signature)
+        for signatures in views.signatures_per_measure
+    ]
+
+
+def _reference_keys(
+    *, parts: Sequence[PartViews], keys_per_part: list[list[KeySignature | None]]
+) -> list[KeySignature | None]:
+    """Per measure, the first key there is, asking the parts that do not transpose first."""
+    parts_with_keys = sorted(
+        zip(parts, keys_per_part, strict=True),
+        key=lambda entry: entry[0].part.transposition is not None,
+    )
+    keys_in_asking_order = [keys for _, keys in parts_with_keys]
+    return [_first_key(keys) for keys in zip(*keys_in_asking_order, strict=True)]
+
+
+def _first_key(keys: Sequence[KeySignature | None]) -> KeySignature | None:
+    return next((key for key in keys if key is not None), None)
+
+
+def _spelled_like_all(
+    *, keys: list[KeySignature | None], references: list[KeySignature | None]
+) -> list[KeySignature | None]:
+    return [
+        _spelled_like(key=key, reference=reference)
+        for key, reference in zip(keys, references, strict=True)
     ]
 
 
@@ -183,11 +194,16 @@ def _sounding_key(*, views: PartViews, key: KeySignature | None) -> KeySignature
     if key.fifths == 0 and part.instrument in INSTRUMENTS_WRITTEN_WITHOUT_A_KEY:
         return None
     fifths = key.fifths + fifths_shift(part.transposition)
+    return replace(key, fifths=_within_the_circle(fifths))
+
+
+def _within_the_circle(fifths: int) -> int:
+    """A key past seven sharps or flats is the same as one on the other side of the circle."""
     while fifths > _MOST_FIFTHS:
         fifths -= _FIFTHS_IN_A_CIRCLE
     while fifths < -_MOST_FIFTHS:
         fifths += _FIFTHS_IN_A_CIRCLE
-    return replace(key, fifths=fifths)
+    return fifths
 
 
 def _spelled_like(
@@ -202,20 +218,11 @@ def _spelled_like(
 def _starts[SignatureT: (TimeSignature, KeySignature)](
     signatures_per_part: Sequence[Sequence[SignatureT | None]],
 ) -> list[_Start[SignatureT]]:
-    """Where the parts start to differ, or start to differ in another way than before."""
+    """A disagreement is reported where a part starts to differ, or differs in a new way."""
     starts: list[_Start[SignatureT]] = []
     differing_before: set[tuple[int, SignatureT]] = set()
     for measure_index, signatures in enumerate(zip(*signatures_per_part, strict=True)):
-        present = [signature for signature in signatures if signature is not None]
-        if len(set(present)) <= 1:
-            differing_before = set()
-            continue
-        usual_signature = Counter(present).most_common(1)[0][0]
-        differing = {
-            (part_index, signature)
-            for part_index, signature in enumerate(signatures)
-            if signature is not None and signature != usual_signature
-        }
+        differing = _differing_parts(signatures)
         newly_differing = differing - differing_before
         if newly_differing:
             part_index, signature = max(newly_differing, key=lambda entry: entry[0])
@@ -224,11 +231,30 @@ def _starts[SignatureT: (TimeSignature, KeySignature)](
                     measure_index=measure_index,
                     part_index=part_index,
                     signature=signature,
-                    usual_signature=usual_signature,
+                    usual_signature=_usual_signature(signatures),
                 )
             )
         differing_before = differing
     return starts
+
+
+def _differing_parts[SignatureT: (TimeSignature, KeySignature)](
+    signatures: Sequence[SignatureT | None],
+) -> set[tuple[int, SignatureT]]:
+    """The parts whose signature is not the usual one, each by its index."""
+    differing: set[tuple[int, SignatureT]] = set()
+    for part_index, signature in enumerate(signatures):
+        if signature is not None and signature != _usual_signature(signatures):
+            differing.add((part_index, signature))
+    return differing
+
+
+def _usual_signature[SignatureT: (TimeSignature, KeySignature)](
+    signatures: Sequence[SignatureT | None],
+) -> SignatureT:
+    """What most parts have in force. At least one part must have a signature."""
+    present = [signature for signature in signatures if signature is not None]
+    return Counter(present).most_common(1)[0][0]
 
 
 def _disagreement_issue(disagreement: _Disagreement) -> ReviewIssue:
