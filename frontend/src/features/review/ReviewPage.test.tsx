@@ -79,7 +79,11 @@ const NOTE_PLACE = {
     tied_to_next: false,
   },
   key_alterations: { C: 0, D: 0, E: 0, F: 1, G: 0, A: 0, B: 0 },
-  accidentals_before: [],
+  staff_bar_id: 'P1-pg1-m1-s1',
+  onset: 0.25,
+  is_in_chord: false,
+  is_tied: false,
+  is_tied_over_bar_line: false,
 }
 
 function noteIn(drawnScore: HTMLElement): Element {

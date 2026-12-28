@@ -33,7 +33,7 @@ stored like an accepted fix, so a page retry replays it. The AI's changes alread
 voice are saved with it, and the AI changes nothing there afterwards. On the review screen a clicked note box takes keys
 ([noteEditing.ts](../../frontend/src/features/review/noteEditing.ts)): arrows for the pitch,
 `#` `b` `n`, `1` `2` `4` `8` `6` `3` for the length and `.` for dots. The box shows the new reading
-at once and saves behind.
+at once and saves behind. Tied notes keep their pitch and chords their length for now.
 
 | Source of issues | Code |
 |---|---|

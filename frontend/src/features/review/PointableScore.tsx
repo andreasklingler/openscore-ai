@@ -86,15 +86,23 @@ export function PointableScore({
     setOpenBox(null)
   }
 
-  const corrections = useNoteCorrections({ jobId, scoreVersion })
+  const corrections = useNoteCorrections({
+    jobId,
+    scoreVersion,
+    placesVersion: notePlacesQuery.isPlaceholderData ? 0 : scoreVersion,
+  })
 
   function placeOf(elementId: string): NotePlace | undefined {
     return notePlacesQuery.data?.find((notePlace) => notePlace.element_id === elementId)
   }
 
   useNoteKeys((key) => {
-    const place = openBox?.isPinned ? placeOf(openBox.note.elementId) : undefined
-    return place !== undefined && corrections.pressKey({ place, key })
+    if (!openBox?.isPinned) {
+      return false
+    }
+    const place = placeOf(openBox.note.elementId)
+    const places = notePlacesQuery.data ?? []
+    return place !== undefined && corrections.pressKey({ place, places, key })
   })
   useBoxDismissal({ areaRef, onDismiss: close })
   useEffect(() => () => window.clearTimeout(pointingTimer.current), [])
@@ -117,6 +125,9 @@ export function PointableScore({
       onClick={(event) => pinAt(event.target)}
     >
       {children}
+      {corrections.errorMessage !== null && (
+        <p role="alert">Change not made: {corrections.errorMessage}</p>
+      )}
       {openBox !== null && (
         <NoteBox
           jobId={jobId}

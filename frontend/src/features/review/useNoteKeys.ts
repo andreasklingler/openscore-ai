@@ -8,7 +8,9 @@ import { isTypingTarget } from './reviewShortcuts.ts'
  */
 export function useNoteKeys(pressKey: (key: string) => boolean): void {
   const offerKey = useEffectEvent((event: KeyboardEvent) => {
-    const hasModifier = event.altKey || event.ctrlKey || event.metaKey
+    // AltGr, which some keyboards need for `#`, counts as Ctrl and Alt.
+    const isAltGraph = event.getModifierState('AltGraph')
+    const hasModifier = !isAltGraph && (event.altKey || event.ctrlKey || event.metaKey)
     if (hasModifier || isTypingTarget(event.target)) {
       return
     }

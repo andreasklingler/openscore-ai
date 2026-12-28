@@ -25,13 +25,13 @@ from app.domain.review.model.recorded_decisions import (
     USER_CORRECTION_CHECK_NAME,
     RecordedDecision,
 )
-from app.domain.review.rule_checks.rhythm.fix_candidates import reading_of
 from app.domain.score.basics.element_id import (
     ElementId,
     event_id_of_element,
     voice_id_of_element,
 )
 from app.domain.score.basics.provenance import EventReading, RestReading
+from app.domain.score.model.events import reading_of
 from app.domain.score.model.measure import notes_and_rests_of_measure
 from app.domain.score.model.score import Score
 from app.domain.shared.errors import ErrorCode, OpenScoreError

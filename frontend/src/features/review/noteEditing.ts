@@ -5,9 +5,18 @@ type PitchedReading = Extract<NoteReading, { kind: 'note' }>
 type Pitch = PitchedReading['pitch']
 type NoteValue = NoteReading['duration']['note_value']
 
+/** A note or rest and what it says now, saved or not. */
+export type CurrentNote = {
+  place: NotePlace
+  reading: NoteReading
+}
+
+export type KeyEffect =
+  { kind: 'changed'; reading: NoteReading } | { kind: 'refused'; message: string }
+
 const STEPS = ['C', 'D', 'E', 'F', 'G', 'A', 'B'] as const
 const HIGHEST_OCTAVE = 9
-const HIGHEST_DOT_COUNT = 2
+const DOT_CHOICES = 3
 
 const STAFF_STEPS_BY_KEY: Readonly<Record<string, number>> = { ArrowUp: 1, ArrowDown: -1 }
 const ALTERATIONS_BY_KEY: Readonly<Record<string, number>> = { '#': 1, b: -1, n: 0 }
@@ -19,6 +28,7 @@ const NOTE_VALUES_BY_KEY: Readonly<Record<string, NoteValue>> = {
   '6': 'sixteenth',
   '3': 'thirty_second',
 }
+const DOT_KEY = '.'
 const ALTERATION_SIGNS: Readonly<Record<number, string>> = {
   [-2]: '𝄫',
   [-1]: '♭',
@@ -27,107 +37,147 @@ const ALTERATION_SIGNS: Readonly<Record<number, string>> = {
   2: '𝄪',
 }
 
-/** A new note takes the accidental set earlier in the bar, else the one of the key. */
-function alterationInForce({
-  place,
-  step,
-  octave,
-}: {
-  place: NotePlace
-  step: Pitch['step']
-  octave: number
-}): number {
-  const earlier = place.accidentals_before.find(
-    (accidental) => accidental.step === step && accidental.octave === octave,
-  )
-  return earlier?.alteration ?? place.key_alterations[step] ?? 0
+function isPitchKey(key: string): boolean {
+  return key in STAFF_STEPS_BY_KEY || key in ALTERATIONS_BY_KEY
 }
 
-function pitchOneStaffStepAway({
-  place,
+function isLengthKey(key: string): boolean {
+  return key in NOTE_VALUES_BY_KEY || key === DOT_KEY
+}
+
+/** Whether an open note takes the key, even where it changes nothing. */
+export function isNoteKey(key: string): boolean {
+  return isPitchKey(key) || isLengthKey(key)
+}
+
+/**
+ * An accidental holds for its step and octave on its staff until the bar ends; without one the
+ * key decides.
+ */
+function alterationInForce({
+  note,
+  barNotes,
   pitch,
-  direction,
 }: {
-  place: NotePlace
-  pitch: Pitch
-  direction: number
-}): Pitch {
+  note: NotePlace
+  barNotes: readonly CurrentNote[]
+  pitch: Pick<Pitch, 'step' | 'octave'>
+}): number {
+  let alteration = note.key_alterations[pitch.step] ?? 0
+  const earlierNotes = barNotes
+    .filter(({ place }) => place.staff_bar_id === note.staff_bar_id)
+    .filter(({ place }) => place.onset < note.onset && !place.is_tied_over_bar_line)
+    .toSorted((first, second) => first.place.onset - second.place.onset)
+  for (const { reading } of earlierNotes) {
+    if (reading.kind !== 'note') {
+      continue
+    }
+    const isSameLine = reading.pitch.step === pitch.step && reading.pitch.octave === pitch.octave
+    if (isSameLine) {
+      alteration = reading.pitch.alteration
+    }
+  }
+  return alteration
+}
+
+/** The step and octave one staff step away; null beyond what can be written. */
+function neighbouringLine({ pitch, direction }: { pitch: Pitch; direction: number }) {
   const position = pitch.octave * STEPS.length + STEPS.indexOf(pitch.step) + direction
   const octave = Math.floor(position / STEPS.length)
   const step = STEPS[position - octave * STEPS.length]
-  if (step === undefined || octave < 0 || octave > HIGHEST_OCTAVE) {
-    return pitch
+  const isWritableOctave = octave >= 0 && octave <= HIGHEST_OCTAVE
+  if (step === undefined || !isWritableOctave) {
+    return null
   }
-  return { step, octave, alteration: alterationInForce({ place, step, octave }) }
+  return { step, octave }
 }
 
 function withNewPitch({
-  place,
-  reading,
+  note,
+  barNotes,
   key,
 }: {
-  place: NotePlace
-  reading: PitchedReading
+  note: CurrentNote
+  barNotes: readonly CurrentNote[]
   key: string
-}): NoteReading | null {
-  const direction = STAFF_STEPS_BY_KEY[key]
-  if (direction !== undefined) {
-    const pitch = pitchOneStaffStepAway({ place, pitch: reading.pitch, direction })
-    return { ...reading, pitch }
+}): NoteReading {
+  const { place, reading } = note
+  if (reading.kind !== 'note') {
+    return reading
   }
   const alteration = ALTERATIONS_BY_KEY[key]
   if (alteration !== undefined) {
     return { ...reading, pitch: { ...reading.pitch, alteration } }
   }
-  return null
+  const direction = STAFF_STEPS_BY_KEY[key] ?? 0
+  const line = neighbouringLine({ pitch: reading.pitch, direction })
+  if (line === null) {
+    return reading
+  }
+  const inForce = alterationInForce({ note: place, barNotes, pitch: line })
+  return { ...reading, pitch: { ...line, alteration: inForce } }
 }
 
-function withNewLength({
-  reading,
-  key,
-}: {
-  reading: NoteReading
-  key: string
-}): NoteReading | null {
-  const noteValue = NOTE_VALUES_BY_KEY[key]
-  const isDotKey = key === '.'
-  if (noteValue === undefined && !isDotKey) {
-    return null
-  }
-  const dots = isDotKey ? (reading.duration.dots + 1) % (HIGHEST_DOT_COUNT + 1) : 0
-  const duration = {
-    ...reading.duration,
-    note_value: noteValue ?? reading.duration.note_value,
-    dots,
-  }
+function dottedAs(reading: NoteReading, duration: NoteReading['duration']): NoteReading {
   if (reading.kind === 'rest') {
     return { ...reading, duration, is_full_measure: false }
   }
   return { ...reading, duration }
 }
 
-/** The reading after pressing `key` on a note; null for a key that changes nothing. */
-export function editedReading({
-  place,
-  reading,
+/** The dot key goes through none, one and two dots; a new note value starts without dots. */
+function withNewLength({ reading, key }: { reading: NoteReading; key: string }): NoteReading {
+  if (key === DOT_KEY) {
+    const dots = (reading.duration.dots + 1) % DOT_CHOICES
+    return dottedAs(reading, { ...reading.duration, dots })
+  }
+  const noteValue = NOTE_VALUES_BY_KEY[key]
+  if (noteValue === undefined || noteValue === reading.duration.note_value) {
+    return reading
+  }
+  return dottedAs(reading, { ...reading.duration, note_value: noteValue, dots: 0 })
+}
+
+/** What pressing `key` does to the open note; null if it does nothing. */
+export function effectOfKey({
+  note,
+  barNotes,
   key,
 }: {
-  place: NotePlace
-  reading: NoteReading
+  note: CurrentNote
+  barNotes: readonly CurrentNote[]
   key: string
-}): NoteReading | null {
-  const repitched = reading.kind === 'note' ? withNewPitch({ place, reading, key }) : null
-  return repitched ?? withNewLength({ reading, key })
+}): KeyEffect | null {
+  if (isPitchKey(key) && note.place.is_tied) {
+    return { kind: 'refused', message: 'Tied notes cannot change pitch yet.' }
+  }
+  if (isLengthKey(key) && note.place.is_in_chord) {
+    return { kind: 'refused', message: 'The length of a chord cannot be changed yet.' }
+  }
+  const reading = isPitchKey(key)
+    ? withNewPitch({ note, barNotes, key })
+    : withNewLength({ reading: note.reading, key })
+  const isUnchanged = JSON.stringify(reading) === JSON.stringify(note.reading)
+  return isUnchanged ? null : { kind: 'changed', reading }
+}
+
+function describeDots(dots: number): string {
+  if (dots === 0) {
+    return ''
+  }
+  if (dots === 1) {
+    return ', 1 dot'
+  }
+  return `, ${dots} dots`
 }
 
 /** A reading in words, such as "F♯4, quarter, 1 dot". */
 export function describeReading(reading: NoteReading): string {
   const { note_value: noteValue, dots } = reading.duration
-  const length = noteValue.replaceAll('_', '-')
-  const dotWords = dots === 0 ? '' : `, ${dots} ${dots === 1 ? 'dot' : 'dots'}`
+  const length = `${noteValue.replaceAll('_', '-')}${describeDots(dots)}`
   if (reading.kind === 'rest') {
-    return `Rest, ${length}${dotWords}`
+    return `Rest, ${length}`
   }
   const { step, alteration, octave } = reading.pitch
-  return `${step}${ALTERATION_SIGNS[alteration] ?? ''}${octave}, ${length}${dotWords}`
+  return `${step}${ALTERATION_SIGNS[alteration] ?? ''}${octave}, ${length}`
 }

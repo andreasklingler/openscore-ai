@@ -1,90 +1,126 @@
-import { useQueryClient } from '@tanstack/react-query'
-import { useRef, useState } from 'react'
+import { type QueryClient, useQueryClient } from '@tanstack/react-query'
+import { useEffect, useState } from 'react'
 
 import { correctNote, type NotePlace, type NoteReading } from '../../api/review.ts'
 import { reviewStateQueryKey } from '../../lib/queryKeys.ts'
-import { editedReading } from './noteEditing.ts'
+import { type CurrentNote, effectOfKey, isNoteKey } from './noteEditing.ts'
+import { NoteSaveQueue, type NoteSaveQueueEvents } from './noteSaveQueue.ts'
 
-type UnsavedChange = {
-  expected: NoteReading
-  replacement: NoteReading
+type LocalReading = {
+  reading: NoteReading
+  /** The score version that holds it; null while it is not saved. */
+  savedAsVersion: number | null
 }
+
+type LocalReadings = ReadonlyMap<string, LocalReading>
 
 export type NoteCorrections = {
   /** What a note says after the user's changes, saved or not. */
   readingOf: (place: NotePlace) => NoteReading
-  pressKey: (input: { place: NotePlace; key: string }) => boolean
+  /** Whether the open note took the key. */
+  pressKey: (input: { place: NotePlace; places: readonly NotePlace[]; key: string }) => boolean
   isSaving: boolean
   errorMessage: string | null
 }
 
-/**
- * The user's changes of notes are shown at once and saved one after another behind, each on
- * the score version the one before produced.
- */
+type CorrectionsInput = {
+  jobId: string
+  scoreVersion: number
+  /** The score version the places were loaded for. */
+  placesVersion: number
+}
+
+function queueEvents({
+  queryClient,
+  jobId,
+  scoreVersion,
+  setLocalReadings,
+  setIsSaving,
+  setErrorMessage,
+}: {
+  queryClient: QueryClient
+  jobId: string
+  scoreVersion: number
+  setLocalReadings: (update: (readings: LocalReadings) => LocalReadings) => void
+  setIsSaving: (isSaving: boolean) => void
+  setErrorMessage: (message: string) => void
+}): NoteSaveQueueEvents {
+  return {
+    send: (correction) => correctNote({ jobId, ...correction }),
+    loadedVersion: () => scoreVersion,
+    reload: () => queryClient.invalidateQueries({ queryKey: reviewStateQueryKey(jobId) }),
+    onSaved: ({ elementId, replacement, version }) =>
+      setLocalReadings((readings) => {
+        const isLatest = readings.get(elementId)?.reading === replacement
+        const saved = { reading: replacement, savedAsVersion: version }
+        return isLatest ? new Map(readings).set(elementId, saved) : readings
+      }),
+    onRefused: ({ elementId, message }) => {
+      setLocalReadings((readings) => {
+        const remaining = new Map(readings)
+        remaining.delete(elementId)
+        return remaining
+      })
+      setErrorMessage(message)
+    },
+    onBusyChange: setIsSaving,
+  }
+}
+
+/** The user's changes of notes are shown at once and saved behind. */
 export function useNoteCorrections({
   jobId,
   scoreVersion,
-}: {
-  jobId: string
-  scoreVersion: number
-}): NoteCorrections {
+  placesVersion,
+}: CorrectionsInput): NoteCorrections {
   const queryClient = useQueryClient()
-  const unsavedChanges = useRef(new Map<string, UnsavedChange>())
-  const savedVersion = useRef(scoreVersion)
-  const isSendingRef = useRef(false)
-  const [changedReadings, setChangedReadings] = useState<ReadonlyMap<string, NoteReading>>(
-    new Map(),
-  )
+  const [localReadings, setLocalReadings] = useState<LocalReadings>(new Map())
   const [isSaving, setIsSaving] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
-
-  async function saveNext(): Promise<void> {
-    const [next] = unsavedChanges.current
-    if (next === undefined) {
-      return
-    }
-    const [elementId, change] = next
-    unsavedChanges.current.delete(elementId)
-    const version = Math.max(savedVersion.current, scoreVersion)
-    await correctNote({ jobId, elementId, scoreVersion: version, ...change })
-    savedVersion.current = version + 1
-    await saveNext()
-  }
-
-  async function saveAll(): Promise<void> {
-    isSendingRef.current = true
-    setIsSaving(true)
-    try {
-      await saveNext()
-    } catch (error) {
-      // What was not saved is dropped, so the screen shows what the score really says.
-      unsavedChanges.current.clear()
-      setChangedReadings(new Map())
-      setErrorMessage(error instanceof Error ? error.message : 'The change was not saved.')
-    }
-    isSendingRef.current = false
-    setIsSaving(false)
-    await queryClient.invalidateQueries({ queryKey: reviewStateQueryKey(jobId) })
-  }
+  const events = queueEvents({
+    queryClient,
+    jobId,
+    scoreVersion,
+    setLocalReadings,
+    setIsSaving,
+    setErrorMessage,
+  })
+  const [queue] = useState(() => new NoteSaveQueue(events))
+  useEffect(() => queue.listen(events))
 
   function readingOf(place: NotePlace): NoteReading {
-    return changedReadings.get(place.element_id) ?? place.reading
+    const local = localReadings.get(place.element_id)
+    if (local === undefined) {
+      return place.reading
+    }
+    const placesHoldIt = local.savedAsVersion !== null && placesVersion >= local.savedAsVersion
+    return placesHoldIt ? place.reading : local.reading
   }
 
-  function pressKey({ place, key }: { place: NotePlace; key: string }): boolean {
-    const before = readingOf(place)
-    const after = editedReading({ place, reading: before, key })
-    if (after === null) {
+  function currentNote(place: NotePlace): CurrentNote {
+    return { place, reading: readingOf(place) }
+  }
+
+  function pressKey({
+    place,
+    places,
+    key,
+  }: {
+    place: NotePlace
+    places: readonly NotePlace[]
+    key: string
+  }): boolean {
+    if (!isNoteKey(key)) {
       return false
     }
-    const waiting = unsavedChanges.current.get(place.element_id)
-    const expected = waiting?.expected ?? before
-    unsavedChanges.current.set(place.element_id, { expected, replacement: after })
-    setChangedReadings((readings) => new Map(readings).set(place.element_id, after))
-    setErrorMessage(null)
-    if (!isSendingRef.current) {
-      void saveAll()
+    const note = currentNote(place)
+    const effect = effectOfKey({ note, barNotes: places.map(currentNote), key })
+    setErrorMessage(effect?.kind === 'refused' ? effect.message : null)
+    if (effect?.kind === 'changed') {
+      const local = { reading: effect.reading, savedAsVersion: null }
+      setLocalReadings((readings) => new Map(readings).set(place.element_id, local))
+      const change = { expected: note.reading, replacement: effect.reading }
+      queue.add({ elementId: place.element_id, change })
     }
     return true
   }

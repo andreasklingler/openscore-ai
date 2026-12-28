@@ -31,7 +31,9 @@ ELEMENT_ID_MAX_LENGTH = 100
 class StrictModel(BaseModel):
     """A part of a note: unknown fields are refused."""
 
-    model_config = ConfigDict(frozen=True, extra="forbid")
+    model_config = ConfigDict(
+        frozen=True, extra="forbid", json_schema_serialization_defaults_required=True
+    )
 
 
 class PitchModel(StrictModel):
@@ -124,16 +126,6 @@ class NoteCorrectionRequest(StrictModel):
         return self
 
 
-class AccidentalResponse(BaseModel):
-    """The alteration that holds for one step of one octave."""
-
-    model_config = ConfigDict(frozen=True)
-
-    step: Step
-    octave: int
-    alteration: int
-
-
 class NotePlaceResponse(BaseModel):
     """Where one note or rest is on a page of the uploaded sheet, and what it says."""
 
@@ -146,8 +138,14 @@ class NotePlaceResponse(BaseModel):
     note_box: BoxResponse
     reading: ReadingModel
     """What it says, to send back as `expected` with a correction."""
+    staff_bar_id: str
+    """Its bar of one staff; an accidental holds within it."""
+    onset: float
+    """When it starts, as a fraction of a whole note from the start of the bar."""
+    is_in_chord: bool
+    is_tied: bool
+    is_tied_over_bar_line: bool
     key_alterations: dict[Step, int]
-    accidentals_before: list[AccidentalResponse]
 
 
 class NotePlacesResponse(BaseModel):
@@ -190,14 +188,6 @@ def _reading_model(reading: EventReading) -> ReadingModel:
 
 
 def _place_response(place: NotePlace) -> NotePlaceResponse:
-    accidentals = [
-        AccidentalResponse(
-            step=accidental.step,
-            octave=accidental.octave,
-            alteration=accidental.alteration,
-        )
-        for accidental in place.accidentals_before
-    ]
     return NotePlaceResponse(
         element_id=place.element_id,
         page_number=place.page_number,
@@ -205,7 +195,11 @@ def _place_response(place: NotePlace) -> NotePlaceResponse:
         note_box=box_response_from_bounding_box(place.note_box),
         reading=_reading_model(place.reading),
         key_alterations=dict(place.key_alterations),
-        accidentals_before=accidentals,
+        staff_bar_id=place.staff_bar_id,
+        onset=float(place.onset),
+        is_in_chord=place.is_in_chord,
+        is_tied=place.is_tied,
+        is_tied_over_bar_line=place.is_tied_over_bar_line,
     )
 
 

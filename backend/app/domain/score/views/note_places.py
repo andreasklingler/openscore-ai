@@ -6,6 +6,7 @@ taken from a part sheet, is nowhere on the score pages.
 
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
+from fractions import Fraction
 
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.basics.pitch import Step
@@ -13,24 +14,13 @@ from app.domain.score.basics.provenance import (
     MAIN_SOURCE_NUMBER,
     BoundingBox,
     EventReading,
-    NoteReading,
     ProvenanceOrigin,
-    RestReading,
 )
-from app.domain.score.basics.signatures import KeySignature
 from app.domain.score.instruments.staff_position import alteration_in_key
-from app.domain.score.model.events import Note, Rest
-from app.domain.score.model.measure import Measure, notes_and_rests_of_measure
-from app.domain.score.model.score import Score
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class Accidental:
-    """The alteration that holds for one note line of one octave."""
-
-    step: Step
-    octave: int
-    alteration: int
+from app.domain.score.model.events import Chord, Note, Rest, notes_and_rests_of_event, reading_of
+from app.domain.score.model.score import Part, Score
+from app.domain.score.views.effective_signatures import effective_signatures
+from app.domain.score.views.timed_events import TimedEvent, TimedVoiceLine, timed_events
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -43,8 +33,13 @@ class NotePlace:
         bar_box: Its bar of its part on that page.
         note_box: The note or rest itself on that page.
         reading: What the note or rest says.
+        staff_bar_id: The bar of one staff it is in; accidentals hold within it.
+        onset: When it starts, as a fraction of a whole note from the start of the bar.
+        is_in_chord: Whether it is one note of a chord.
+        is_tied: Whether a tie starts or ends on it.
+        is_tied_over_bar_line: Whether a tie from the bar before ends on it; its accidental
+            then holds for it alone.
         key_alterations: What the key signature in force does to each step.
-        accidentals_before: The alterations set earlier in the bar by the notes of its voice.
     """
 
     element_id: ElementId
@@ -52,66 +47,94 @@ class NotePlace:
     bar_box: BoundingBox
     note_box: BoundingBox
     reading: EventReading
+    staff_bar_id: str
+    onset: Fraction
+    is_in_chord: bool
+    is_tied: bool
+    is_tied_over_bar_line: bool
     key_alterations: Mapping[Step, int]
-    accidentals_before: tuple[Accidental, ...]
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _PlacedEvent:
+    """An event and the staff it is written on."""
+
+    timed_event: TimedEvent
+    staff_number: int
 
 
 def places_of_notes(score: Score) -> Iterator[NotePlace]:
     """A note or rest has a place only if it was read from the full score."""
     for part in score.parts:
-        key_signature: KeySignature | None = None
-        for measure in part.measures:
-            key_signature = measure.printed_key_signature or key_signature
-            yield from _places_in_measure(measure=measure, key_signature=key_signature)
+        yield from _places_in_part(part)
 
 
-def _places_in_measure(
-    *, measure: Measure, key_signature: KeySignature | None
-) -> Iterator[NotePlace]:
-    key_alterations = {
-        step: alteration_in_key(step=step, key_signature=key_signature) for step in Step
+def _places_in_part(part: Part) -> Iterator[NotePlace]:
+    voice_lines = timed_events(part)
+    tie_end_ids = _ids_where_a_tie_ends(voice_lines)
+    signatures = effective_signatures(part)
+    for placed in _placed_events(voice_lines):
+        measure_index = placed.timed_event.position.measure_index
+        measure = part.measures[measure_index]
+        key_signature = signatures[measure_index].key_signature
+        for element in notes_and_rests_of_event(placed.timed_event.event):
+            if not _was_read_from_full_score(element):
+                continue
+            yield NotePlace(
+                element_id=element.element_id,
+                page_number=element.provenance.page_number,
+                bar_box=measure.provenance.bounding_box,
+                note_box=element.provenance.bounding_box,
+                reading=reading_of(element),
+                staff_bar_id=f"{measure.element_id}-s{placed.staff_number}",
+                onset=placed.timed_event.position.offset,
+                is_in_chord=isinstance(placed.timed_event.event, Chord),
+                is_tied=_has_tie(element=element, tie_end_ids=tie_end_ids),
+                is_tied_over_bar_line=(
+                    placed.timed_event.position.offset == 0 and element.element_id in tie_end_ids
+                ),
+                key_alterations={
+                    step: alteration_in_key(step=step, key_signature=key_signature) for step in Step
+                },
+            )
+
+
+def _placed_events(voice_lines: tuple[TimedVoiceLine, ...]) -> Iterator[_PlacedEvent]:
+    for line in voice_lines:
+        for voice in line.measures:
+            for timed_event in voice.events:
+                yield _PlacedEvent(timed_event=timed_event, staff_number=voice.staff_number)
+
+
+def _was_read_from_full_score(element: Note | Rest) -> bool:
+    provenance = element.provenance
+    was_read = provenance.origin is ProvenanceOrigin.READ
+    return was_read and provenance.source_number == MAIN_SOURCE_NUMBER
+
+
+def _has_tie(*, element: Note | Rest, tie_end_ids: frozenset[ElementId]) -> bool:
+    starts_a_tie = isinstance(element, Note) and element.tied_to_next
+    return starts_a_tie or element.element_id in tie_end_ids
+
+
+def _ids_where_a_tie_ends(voice_lines: tuple[TimedVoiceLine, ...]) -> frozenset[ElementId]:
+    """A tie ends on the note of the same height in the event that follows in its voice."""
+    tie_end_ids: set[ElementId] = set()
+    for line in voice_lines:
+        for placed in _placed_events((line,)):
+            tie_end_ids.update(_ids_tied_from(line=line, timed_event=placed.timed_event))
+    return frozenset(tie_end_ids)
+
+
+def _ids_tied_from(*, line: TimedVoiceLine, timed_event: TimedEvent) -> Iterator[ElementId]:
+    next_event = line.next_event_after(timed_event)
+    if next_event is None:
+        return
+    tied_heights = {
+        (note.pitch.step, note.pitch.octave)
+        for note in notes_and_rests_of_event(timed_event.event)
+        if isinstance(note, Note) and note.tied_to_next
     }
-    accidentals: dict[tuple[int, Step, int], int] = {}
-    for voice in measure.voices:
-        single_voice = Measure(
-            element_id=measure.element_id,
-            index=measure.index,
-            voices=(voice,),
-            provenance=measure.provenance,
-        )
-        for note_or_rest in notes_and_rests_of_measure(single_voice):
-            provenance = note_or_rest.provenance
-            was_read = provenance.origin is ProvenanceOrigin.READ
-            if was_read and provenance.source_number == MAIN_SOURCE_NUMBER:
-                yield NotePlace(
-                    element_id=note_or_rest.element_id,
-                    page_number=provenance.page_number,
-                    bar_box=measure.provenance.bounding_box,
-                    note_box=provenance.bounding_box,
-                    reading=_reading_of(note_or_rest),
-                    key_alterations=key_alterations,
-                    accidentals_before=_accidentals_of_voice(
-                        accidentals=accidentals, voice_number=voice.voice_number
-                    ),
-                )
-            if isinstance(note_or_rest, Note):
-                pitch = note_or_rest.pitch
-                accidentals[(voice.voice_number, pitch.step, pitch.octave)] = pitch.alteration
-
-
-def _accidentals_of_voice(
-    *, accidentals: Mapping[tuple[int, Step, int], int], voice_number: int
-) -> tuple[Accidental, ...]:
-    return tuple(
-        Accidental(step=step, octave=octave, alteration=alteration)
-        for (number, step, octave), alteration in accidentals.items()
-        if number == voice_number
-    )
-
-
-def _reading_of(element: Note | Rest) -> EventReading:
-    if isinstance(element, Rest):
-        return RestReading(duration=element.duration, is_full_measure=element.is_full_measure)
-    return NoteReading(
-        pitch=element.pitch, duration=element.duration, tied_to_next=element.tied_to_next
-    )
+    for note in notes_and_rests_of_event(next_event.event):
+        if isinstance(note, Note) and (note.pitch.step, note.pitch.octave) in tied_heights:
+            yield note.element_id

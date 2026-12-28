@@ -16,7 +16,13 @@ from app.domain.review.rule_checks.rhythm.voice_fit import (
 from app.domain.score.basics.duration import Duration
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.basics.provenance import EventReading, NoteReading, RestReading
-from app.domain.score.model.events import Note, Rest, notes_and_rests_of_event, notes_of_event
+from app.domain.score.model.events import (
+    Note,
+    Rest,
+    notes_and_rests_of_event,
+    notes_of_event,
+    reading_of,
+)
 from app.domain.score.views.timed_events import TimedEvent
 
 
@@ -98,21 +104,6 @@ def content_with_last_tie_removed(contents: Sequence[VoiceContent]) -> list[Voic
 
 def _content_of(timed_event: TimedEvent) -> VoiceContent:
     return tuple(reading_of(element) for element in notes_and_rests_of_event(timed_event.event))
-
-
-def reading_of(element: Note | Rest) -> EventReading:
-    """Return what a note or rest says, without where it was read."""
-    match element:
-        case Note():
-            return NoteReading(
-                pitch=element.pitch,
-                duration=element.duration,
-                tied_to_next=element.tied_to_next,
-            )
-        case Rest():
-            return RestReading(duration=element.duration, is_full_measure=element.is_full_measure)
-        case _:
-            assert_never(element)
 
 
 def current_fits(voice: VoiceToFix) -> list[EventFit]:

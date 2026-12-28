@@ -10,7 +10,13 @@ from typing import assert_never
 from app.domain.score.basics.duration import Duration
 from app.domain.score.basics.element_id import ElementId, require_valid_element_id
 from app.domain.score.basics.pitch import Pitch
-from app.domain.score.basics.provenance import AlternativeReading, Provenance, RestReading
+from app.domain.score.basics.provenance import (
+    AlternativeReading,
+    EventReading,
+    NoteReading,
+    Provenance,
+    RestReading,
+)
 from app.domain.score.marks.articulation import Articulation
 from app.domain.score.marks.lyrics import Lyric
 from app.domain.shared.validation import require_at_least, require_one_value, require_unique
@@ -159,3 +165,18 @@ def notes_of_event(event: Event) -> tuple[Note, ...]:
     """
     elements = notes_and_rests_of_event(event)
     return tuple(element for element in elements if isinstance(element, Note))
+
+
+def reading_of(element: Note | Rest) -> EventReading:
+    """Return what a note or rest says, without where it was read."""
+    match element:
+        case Note():
+            return NoteReading(
+                pitch=element.pitch,
+                duration=element.duration,
+                tied_to_next=element.tied_to_next,
+            )
+        case Rest():
+            return RestReading(duration=element.duration, is_full_measure=element.is_full_measure)
+        case _:
+            assert_never(element)

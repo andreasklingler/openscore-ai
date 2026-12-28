@@ -58,4 +58,6 @@ def test_a_place_says_what_the_note_says(
 
     note, rest = places
     assert note["reading"]["pitch"] == {"step": "C", "alteration": 0, "octave": 4}
-    assert rest["accidentals_before"] == [{"step": "C", "octave": 4, "alteration": 0}]
+    assert (note["onset"], rest["onset"]) == (0.0, 0.25)
+    assert note["staff_bar_id"] == rest["staff_bar_id"] == "P1-pg1-m1-s1"
+    assert (note["is_tied"], note["is_in_chord"], rest["is_tied"]) == (True, False, False)

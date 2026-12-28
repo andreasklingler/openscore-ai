@@ -1,3 +1,4 @@
+from dataclasses import replace
 from uuid import uuid4
 
 import pytest
@@ -15,6 +16,7 @@ from app.domain.review.corrections.user_correction import (
     correct_note,
 )
 from app.domain.review.model.edits import InsertEvent, ScoreEdit
+from app.domain.score.basics.duration import Duration, NoteValue
 from app.domain.score.basics.element_id import ElementId, element_id_from_text
 from app.domain.score.basics.pitch import Pitch, Step
 from app.domain.score.basics.provenance import NoteReading, RestReading
@@ -96,6 +98,24 @@ def test_one_note_of_a_chord_cannot_become_a_rest() -> None:
     with pytest.raises(ImpossibleCorrectionError):
         correct_note(
             review=StoredReview(saved_score=score, decisions=(), resolutions=()),
+            submitted=SubmittedCorrection(
+                job_id=JobId(uuid4()),
+                correction=correction,
+                seen_score_version=FIRST_SCORE_VERSION,
+            ),
+        )
+
+
+def test_one_note_of_a_chord_keeps_the_chords_length() -> None:
+    chord_note = element_id_from_text("P1-pg1-m1-v1-e1-n1")
+    correction = NoteCorrection(
+        element_id=chord_note,
+        expected=_reading(Step.C),
+        replacement=replace(_reading(Step.C), duration=Duration(note_value=NoteValue.HALF)),
+    )
+    with pytest.raises(ImpossibleCorrectionError):
+        correct_note(
+            review=StoredReview(saved_score=two_part_score(), decisions=(), resolutions=()),
             submitted=SubmittedCorrection(
                 job_id=JobId(uuid4()),
                 correction=correction,

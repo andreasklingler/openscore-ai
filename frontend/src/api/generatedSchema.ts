@@ -408,17 +408,6 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /**
-         * AccidentalResponse
-         * @description The alteration that holds for one step of one octave.
-         */
-        AccidentalResponse: {
-            /** Alteration */
-            alteration: number;
-            /** Octave */
-            octave: number;
-            step: components["schemas"]["Step"];
-        };
-        /**
          * AiUsageResponse
          * @description What the job's AI calls used so far. `cost_usd` is null when a model has no price.
          */
@@ -475,11 +464,21 @@ export interface components {
          * DurationModel
          * @description A written duration.
          */
-        DurationModel: {
+        "DurationModel-Input": {
             /** Dots */
             dots: number;
             note_value: components["schemas"]["NoteValue"];
             tuplet?: components["schemas"]["TupletModel"] | null;
+        };
+        /**
+         * DurationModel
+         * @description A written duration.
+         */
+        "DurationModel-Output": {
+            /** Dots */
+            dots: number;
+            note_value: components["schemas"]["NoteValue"];
+            tuplet: components["schemas"]["TupletModel"] | null;
         };
         /**
          * ExportFormat
@@ -584,9 +583,9 @@ export interface components {
             /** Element Id */
             element_id: string;
             /** Expected */
-            expected: components["schemas"]["NoteReadingModel"] | components["schemas"]["RestReadingModel"];
+            expected: components["schemas"]["NoteReadingModel-Input"] | components["schemas"]["RestReadingModel-Input"];
             /** Replacement */
-            replacement: components["schemas"]["NoteReadingModel"] | components["schemas"]["RestReadingModel"];
+            replacement: components["schemas"]["NoteReadingModel-Input"] | components["schemas"]["RestReadingModel-Input"];
             /**
              * Score Version
              * @description The score version the user was looking at.
@@ -598,19 +597,27 @@ export interface components {
          * @description Where one note or rest is on a page of the uploaded sheet, and what it says.
          */
         NotePlaceResponse: {
-            /** Accidentals Before */
-            accidentals_before: components["schemas"]["AccidentalResponse"][];
             bar_box: components["schemas"]["BoxResponse"];
             /** Element Id */
             element_id: string;
+            /** Is In Chord */
+            is_in_chord: boolean;
+            /** Is Tied */
+            is_tied: boolean;
+            /** Is Tied Over Bar Line */
+            is_tied_over_bar_line: boolean;
             /** Key Alterations */
             key_alterations: {
                 [key: string]: number;
             };
             note_box: components["schemas"]["BoxResponse"];
+            /** Onset */
+            onset: number;
             /** Page Number */
             page_number: number;
             reading: components["schemas"]["ReadingModel"];
+            /** Staff Bar Id */
+            staff_bar_id: string;
         };
         /**
          * NotePlacesResponse
@@ -624,11 +631,26 @@ export interface components {
          * NoteReadingModel
          * @description What a note says.
          */
-        NoteReadingModel: {
-            duration: components["schemas"]["DurationModel"];
+        "NoteReadingModel-Input": {
+            duration: components["schemas"]["DurationModel-Input"];
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
+             */
+            kind: "note";
+            pitch: components["schemas"]["PitchModel"];
+            /** Tied To Next */
+            tied_to_next: boolean;
+        };
+        /**
+         * NoteReadingModel
+         * @description What a note says.
+         */
+        "NoteReadingModel-Output": {
+            duration: components["schemas"]["DurationModel-Output"];
+            /**
+             * Kind
+             * @constant
              */
             kind: "note";
             pitch: components["schemas"]["PitchModel"];
@@ -768,18 +790,32 @@ export interface components {
             /** Title */
             title?: string | null;
         };
-        ReadingModel: components["schemas"]["NoteReadingModel"] | components["schemas"]["RestReadingModel"];
+        ReadingModel: components["schemas"]["NoteReadingModel-Output"] | components["schemas"]["RestReadingModel-Output"];
         /**
          * RestReadingModel
          * @description What a rest says.
          */
-        RestReadingModel: {
-            duration: components["schemas"]["DurationModel"];
+        "RestReadingModel-Input": {
+            duration: components["schemas"]["DurationModel-Input"];
             /** Is Full Measure */
             is_full_measure: boolean;
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
+             */
+            kind: "rest";
+        };
+        /**
+         * RestReadingModel
+         * @description What a rest says.
+         */
+        "RestReadingModel-Output": {
+            duration: components["schemas"]["DurationModel-Output"];
+            /** Is Full Measure */
+            is_full_measure: boolean;
+            /**
+             * Kind
+             * @constant
              */
             kind: "rest";
         };
