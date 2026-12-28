@@ -6,6 +6,7 @@ import {
   NoteSaveQueue,
   type NoteSaveQueueEvents,
   RETRY_DELAY_MILLISECONDS,
+  whenNotesAreSaved,
 } from './noteSaveQueue.ts'
 
 function restOfDots(dots: number): NoteReading {
@@ -110,6 +111,23 @@ describe('NoteSaveQueue', () => {
       expected: restOfDots(2),
       replacement: FIRST_CHANGE.replacement,
     })
+    expect(fakes.onRefused).not.toHaveBeenCalled()
+  })
+
+  it('saves two queued notes that were both changed in the meantime', async () => {
+    const fakes = events(async ({ expected }) => {
+      if (expected.duration.dots === 0) {
+        throw new ApiRequestError({ code: 'score_version_conflict', message: 'Changed.' })
+      }
+    })
+    fakes.currentReading.mockResolvedValue(restOfDots(2))
+    const queue = new NoteSaveQueue(fakes)
+
+    queue.add({ elementId: 'a', change: FIRST_CHANGE })
+    queue.add({ elementId: 'b', change: FIRST_CHANGE })
+    await whenNotesAreSaved()
+
+    expect(fakes.onSaved).toHaveBeenCalledTimes(2)
     expect(fakes.onRefused).not.toHaveBeenCalled()
   })
 })

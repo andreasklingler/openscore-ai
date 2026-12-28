@@ -8,6 +8,8 @@ const VERSION_CONFLICT_CODE = 'score_version_conflict'
 export type UnsavedChange = {
   expected: NoteReading
   replacement: NoteReading
+  /** How often the server refused it as out of date. */
+  conflictCount?: number
 }
 
 export type NoteSaveQueueEvents = {
@@ -60,7 +62,6 @@ export class NoteSaveQueue {
   private async sendAll(): Promise<void> {
     this.isSending = true
     this.events.onBusyChange(true)
-    let conflictCount = 0
     while (this.waiting.size > 0) {
       const [elementId, change] = this.waiting.entries().next().value ?? []
       if (elementId === undefined || change === undefined) {
@@ -70,12 +71,12 @@ export class NoteSaveQueue {
       this.waiting.delete(elementId)
       const version = Math.max(this.savedVersion, this.events.loadedVersion())
       try {
-        await this.events.send({ elementId, scoreVersion: version, ...change })
+        const { expected, replacement } = change
+        await this.events.send({ elementId, scoreVersion: version, expected, replacement })
         this.savedVersion = version + 1
         this.events.onSaved({ elementId, replacement: change.replacement, version: version + 1 })
-        conflictCount = 0
       } catch (error) {
-        conflictCount = await this.recover({ elementId, change, error, conflictCount })
+        await this.recover({ elementId, change, error })
       }
     }
     this.isSending = false
@@ -86,40 +87,39 @@ export class NoteSaveQueue {
   /**
    * A change that did not reach the server is sent again. On a conflict it is sent once on the
    * new version, and once more over what the note says by now, because the user's change wins.
-   * Returns how many conflicts the change has met.
    */
   private async recover({
     elementId,
     change,
     error,
-    conflictCount,
   }: {
     elementId: string
     change: UnsavedChange
     error: unknown
-    conflictCount: number
-  }): Promise<number> {
+  }): Promise<void> {
     if (!(error instanceof ApiRequestError)) {
       this.events.onUnreachable()
       await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MILLISECONDS))
       this.putBack({ elementId, change })
-      return conflictCount
+      return
     }
+    const conflictCount = change.conflictCount ?? 0
     const isConflict = error.code === VERSION_CONFLICT_CODE
-    if (isConflict && conflictCount === 0) {
+    const isFirstConflict = isConflict && conflictCount === 0
+    const isSecondConflict = isConflict && conflictCount === 1
+    if (isFirstConflict) {
       // The screen learns of the new version a moment later, so keep it here.
       this.savedVersion = await this.events.reload()
-      this.putBack({ elementId, change })
-      return 1
+      this.putBack({ elementId, change: { ...change, conflictCount: 1 } })
+      return
     }
-    const reading = isConflict && conflictCount === 1 ? await this.readingNow(elementId) : undefined
+    const reading = isSecondConflict ? await this.readingNow(elementId) : undefined
     if (reading !== undefined) {
-      this.putBack({ elementId, change: { ...change, expected: reading } })
-      return 2
+      this.putBack({ elementId, change: { ...change, expected: reading, conflictCount: 2 } })
+      return
     }
     this.waiting.delete(elementId)
     this.events.onRefused({ elementId, message: error.message })
-    return 0
   }
 
   private async readingNow(elementId: string): Promise<NoteReading | undefined> {
@@ -131,6 +131,6 @@ export class NoteSaveQueue {
   /** A newer change of the same note still replaces what the server has, not the unsent one. */
   private putBack({ elementId, change }: { elementId: string; change: UnsavedChange }): void {
     const replacement = this.waiting.get(elementId)?.replacement ?? change.replacement
-    this.waiting.set(elementId, { expected: change.expected, replacement })
+    this.waiting.set(elementId, { ...change, replacement })
   }
 }
