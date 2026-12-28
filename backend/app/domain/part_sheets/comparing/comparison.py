@@ -149,8 +149,8 @@ def _differences_of_steps(
         if findings.is_one_sided and not findings.found:
             continue
         kind = findings.found[0].kind if findings.is_one_sided else None
-        continues_run = kind is not None and kind is run_kind
-        if not continues_run:
+        starts_new_run = kind is None or kind is not run_kind
+        if starts_new_run:
             disagreements.extend(findings.found)
         run_kind = kind
     return disagreements

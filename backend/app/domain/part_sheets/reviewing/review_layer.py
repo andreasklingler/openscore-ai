@@ -99,7 +99,8 @@ def differences_to_judge(
         issue = difference.issue
         is_note_decided = issue.issue_id in decided_issue_ids or issue.target_id in decided_subjects
         is_line_decided = difference.measure_id in decided_line_measure_ids
-        if _is_replaceable(issue) and not is_note_decided and not is_line_decided:
+        is_left_to_the_user = is_note_decided or is_line_decided
+        if _is_replaceable(issue) and not is_left_to_the_user:
             open_issues.append(issue)
     return tuple(open_issues)
 
@@ -123,7 +124,7 @@ def _measure_ids_of_decided_lines(
     ids_on_decided_lines: set[ElementId] = set()
     for line in _lines_of_part(score=score, part_id=sheet.part_id):
         line_ids = {measure.element_id for measure in line}
-        is_line_decided = not line_ids.isdisjoint(decided_measure_ids)
+        is_line_decided = bool(line_ids & decided_measure_ids)
         if is_line_decided:
             ids_on_decided_lines.update(line_ids)
     return frozenset(ids_on_decided_lines)

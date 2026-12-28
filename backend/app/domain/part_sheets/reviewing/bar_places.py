@@ -1,5 +1,7 @@
 """Find the whole bar of a part sheet around the place an issue points at."""
 
+from itertools import chain
+
 from app.domain.review.model.issues import PartSheetPlace
 from app.domain.score.basics.provenance import BoundingBox
 from app.domain.score.model.measure import Measure
@@ -11,10 +13,9 @@ def sheet_bar_box(*, sheet_score: Score, place: PartSheetPlace) -> BoundingBox:
 
     A place is often one note, too little to read it against its staff.
     """
-    for part in sheet_score.parts:
-        for measure in part.measures:
-            if _holds_center_of(measure=measure, place=place):
-                return measure.provenance.bounding_box
+    for measure in chain.from_iterable(part.measures for part in sheet_score.parts):
+        if _holds_center_of(measure=measure, place=place):
+            return measure.provenance.bounding_box
     return place.bounding_box
 
 

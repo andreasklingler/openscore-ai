@@ -78,9 +78,11 @@ def share_of_differences(
     for step in steps:
         if step.first_index is None or step.second_index is None:
             continue
-        equal_count += is_same_content(
+        is_equal = is_same_content(
             first=score_bar[step.first_index], second=sheet_bar[step.second_index]
         )
+        if is_equal:
+            equal_count += 1
     return 1.0 - equal_count / longest
 
 

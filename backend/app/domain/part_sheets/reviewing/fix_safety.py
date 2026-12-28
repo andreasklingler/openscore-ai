@@ -32,14 +32,18 @@ def is_safe_fix(*, score: Score, fix: SuggestedFix, measure_id: ElementId) -> bo
         fix: The fix to try; the score is not changed.
         measure_id: The bar the fix edits.
     """
+    bar = _bar_with_id(score=score, measure_id=measure_id)
+    return bar is not None and _fits_after_fix(bar=bar, fix=fix)
+
+
+def _bar_with_id(*, score: Score, measure_id: ElementId) -> "_Bar | None":
     for part in score.parts:
-        for index, measure in enumerate(part.measures):
-            if measure.element_id == measure_id:
-                time_signature = effective_signatures(part)[index].time_signature
-                return _fits_after_fix(
-                    bar=_Bar(part=part, measure=measure, time_signature=time_signature), fix=fix
-                )
-    return False
+        measure_ids = [measure.element_id for measure in part.measures]
+        if measure_id in measure_ids:
+            index = measure_ids.index(measure_id)
+            time_signature = effective_signatures(part)[index].time_signature
+            return _Bar(part=part, measure=part.measures[index], time_signature=time_signature)
+    return None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

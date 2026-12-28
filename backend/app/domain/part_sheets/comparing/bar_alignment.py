@@ -176,31 +176,42 @@ def _marks_of_parts(parts: tuple[Part, ...]) -> dict[str, int]:
 
 def _mark_texts(measure: Measure) -> list[str]:
     """The measure's printed number and rehearsal marks, as they are compared."""
-    texts = [
+    texts: list[str] = []
+    # The number comes first: of two marks on one bar, the first one listed anchors it.
+    if measure.printed_number is not None:
+        texts.append(f"measure {measure.printed_number}")
+    texts.extend(
         f"mark {direction.text.strip().casefold()}"
         for direction in measure.directions
         if isinstance(direction, RehearsalMark)
-    ]
-    if measure.printed_number is not None:
-        texts.insert(0, f"measure {measure.printed_number}")
+    )
     return texts
 
 
-def _anchors(marks: _Marks) -> tuple[tuple[int, int], ...]:
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _Anchor:
+    """The bar of the score and the bar of the sheet that start at the same mark."""
+
+    score_index: int
+    sheet_index: int
+
+
+def _anchors(marks: _Marks) -> tuple[_Anchor, ...]:
     """Measure index pairs that start at the same mark or number, in order in both."""
-    anchors: list[tuple[int, int]] = []
+    anchors: list[_Anchor] = []
     for text, score_index in sorted(marks.score.items(), key=lambda mark: mark[1]):
         sheet_index = marks.sheet.get(text)
         if sheet_index is None:
             continue
-        anchor = (score_index, sheet_index)
+        anchor = _Anchor(score_index=score_index, sheet_index=sheet_index)
         if not anchors or _is_later_in_both(anchor=anchor, earlier=anchors[-1]):
             anchors.append(anchor)
     return tuple(anchors)
 
 
-def _is_later_in_both(*, anchor: tuple[int, int], earlier: tuple[int, int]) -> bool:
-    return anchor[0] > earlier[0] and anchor[1] > earlier[1]
+def _is_later_in_both(*, anchor: _Anchor, earlier: _Anchor) -> bool:
+    is_later_in_score = anchor.score_index > earlier.score_index
+    return is_later_in_score and anchor.sheet_index > earlier.sheet_index
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -251,14 +262,16 @@ def _aligned_measures(*, problem: MeasureProblem, context: Context) -> tuple[Ali
             for measure in problem.sheet_part.measures
         ),
     )
-    borders = [(0, 0), *_anchors(problem.marks), (len(bars.score), len(bars.sheet))]
+    start_of_piece = _Anchor(score_index=0, sheet_index=0)
+    end_of_piece = _Anchor(score_index=len(bars.score), sheet_index=len(bars.sheet))
+    borders = [start_of_piece, *_anchors(problem.marks), end_of_piece]
     steps: list[AlignmentStep] = []
-    for (score_start, sheet_start), (score_end, sheet_end) in pairwise(borders):
+    for start, end in pairwise(borders):
         section = _Section(
-            score_start=score_start,
-            score_end=score_end,
-            sheet_start=sheet_start,
-            sheet_end=sheet_end,
+            score_start=start.score_index,
+            score_end=end.score_index,
+            sheet_start=start.sheet_index,
+            sheet_end=end.sheet_index,
         )
         steps.extend(_aligned_section(bars=bars, section=section))
     return tuple(steps)

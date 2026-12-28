@@ -5,7 +5,7 @@ they differ, the user decides. Punctuation, capitals and hyphens are not differe
 verses a sheet has are compared, so a one-verse sheet never touches the other verses.
 """
 
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, replace
 
 from app.domain.part_sheets.comparing.bar_alignment import PartComparison
@@ -63,11 +63,15 @@ def score_with_words_from_sheets(*, score: Score, comparisons: tuple[PartCompari
     """
     for comparison in comparisons:
         lyrics_by_note_id: dict[ElementId, tuple[Lyric, ...]] = {}
-        for bar in paired_bars_from_scores(replace(comparison, score=score)):
-            if not _syllables(bar.score_events):
-                lyrics_by_note_id.update(_sheet_lyrics_by_note_id(bar))
+        for bar in _bars_without_words(replace(comparison, score=score)):
+            lyrics_by_note_id.update(_sheet_lyrics_by_note_id(bar))
         score = _score_with_lyrics(score=score, lyrics_by_note_id=lyrics_by_note_id)
     return score
+
+
+def _bars_without_words(comparison: PartComparison) -> list[PairedBar]:
+    bars = paired_bars_from_scores(comparison)
+    return [bar for bar in bars if not _syllables(bar.score_events)]
 
 
 def _sheet_lyrics_by_note_id(bar: PairedBar) -> dict[ElementId, tuple[Lyric, ...]]:
@@ -93,12 +97,16 @@ def word_differences(comparison: PartComparison) -> tuple[WordDifference, ...]:
 
 
 def _word_difference_of_bar(bar: PairedBar) -> WordDifference | None:
-    """Only the verses the sheet has are compared."""
+    """A bar differs in words if both have words and they are not the same.
+
+    Only the verses the sheet has are compared.
+    """
     sheet_syllables = _syllables(bar.sheet_events)
     verses = frozenset(syllable.verse_number for syllable in sheet_syllables)
     score_syllables = _syllables(bar.score_events, verses=verses)
-    both_have_words = bool(score_syllables) and bool(sheet_syllables)
-    if not both_have_words or _compared(score_syllables) == _compared(sheet_syllables):
+    if not score_syllables or not sheet_syllables:
+        return None
+    if _compared(score_syllables) == _compared(sheet_syllables):
         return None
     return WordDifference(
         bar=bar,
@@ -122,19 +130,21 @@ def _syllables(
 ) -> tuple[_SungSyllable, ...]:
     """The syllables of the events, verse by verse; all verses unless `verses` names some."""
     syllables: list[_SungSyllable] = []
-    for event in events:
-        for lyric in _lyrics_of_event(event):
-            is_wanted_verse = verses is None or lyric.verse_number in verses
-            bare_text = "".join(filter(str.isalnum, lyric.text)).casefold()
-            if is_wanted_verse and bare_text:
-                syllables.append(
-                    _SungSyllable(
-                        written_text=lyric.text,
-                        verse_number=lyric.verse_number,
-                        bare_text=bare_text,
-                    )
+    for lyric in _lyrics_of_events(events):
+        is_wanted_verse = verses is None or lyric.verse_number in verses
+        bare_text = "".join(filter(str.isalnum, lyric.text)).casefold()
+        if is_wanted_verse and bare_text:
+            syllables.append(
+                _SungSyllable(
+                    written_text=lyric.text, verse_number=lyric.verse_number, bare_text=bare_text
                 )
+            )
     return tuple(sorted(syllables, key=lambda syllable: syllable.verse_number))
+
+
+def _lyrics_of_events(events: tuple[Event, ...]) -> Iterator[Lyric]:
+    for event in events:
+        yield from _lyrics_of_event(event)
 
 
 def _compared(syllables: tuple[_SungSyllable, ...]) -> list[tuple[int, str]]:
