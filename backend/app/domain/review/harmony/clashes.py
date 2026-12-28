@@ -18,7 +18,7 @@ def find_chord_clashes(notes: list[SoundingNote]) -> list[HarmonyFinding]:
     """Find the clashing notes among the notes that start in one measure."""
     findings: list[HarmonyFinding] = []
     for offset in sorted({note.start for note in notes}):
-        sounding = [note for note in notes if note.start <= offset < note.end]
+        sounding = _sounding_at(notes=notes, offset=offset)
         suspects = _suspects(sounding)
         # One note that music commonly puts outside the chord explains the whole moment.
         if any(_is_usual_outside_a_chord(note=note, offset=offset) for note in suspects):
@@ -34,6 +34,10 @@ def find_chord_clashes(notes: list[SoundingNote]) -> list[HarmonyFinding]:
     return findings
 
 
+def _sounding_at(*, notes: list[SoundingNote], offset: Fraction) -> list[SoundingNote]:
+    return [note for note in notes if note.start <= offset < note.end]
+
+
 def _suspects(sounding: list[SoundingNote]) -> list[SoundingNote]:
     """The notes whose removal leaves a chord, of the pitch classes the fewest notes hold."""
     pitch_classes = frozenset(pitch_class(note.pitch) for note in sounding)
@@ -46,7 +50,11 @@ def _suspects(sounding: list[SoundingNote]) -> list[SoundingNote]:
     if not holders:
         return []
     fewest = min(len(notes) for notes in holders.values())
-    return [note for notes in holders.values() if len(notes) == fewest for note in notes]
+    suspects: list[SoundingNote] = []
+    for notes in holders.values():
+        if len(notes) == fewest:
+            suspects.extend(notes)
+    return suspects
 
 
 def _removable(pitch_classes: frozenset[int]) -> list[int]:

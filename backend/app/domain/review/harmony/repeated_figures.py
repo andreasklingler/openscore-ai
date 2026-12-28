@@ -60,15 +60,19 @@ def _differences(bars: list[_Bar]) -> list[HarmonyFinding]:
             first=first[differing[0]], second=second[differing[0]]
         ):
             continue
-        first_bars, second_bars = bars_by_pitches[first], bars_by_pitches[second]
-        fewest = min(len(first_bars), len(second_bars))
-        findings.extend(
-            _finding(bar[differing[0]])
-            for alike in (first_bars, second_bars)
-            if len(alike) == fewest
-            for bar in alike
-        )
+        suspect_bars = _rarer_bars(bars_by_pitches[first], bars_by_pitches[second])
+        findings.extend(_finding(bar[differing[0]]) for bar in suspect_bars)
     return findings
+
+
+def _rarer_bars(first_bars: list[_Bar], second_bars: list[_Bar]) -> list[_Bar]:
+    """The bars of the reading that occurs less often; both when they are as frequent."""
+    fewest = min(len(first_bars), len(second_bars))
+    rarer: list[_Bar] = []
+    for alike in (first_bars, second_bars):
+        if len(alike) == fewest:
+            rarer.extend(alike)
+    return rarer
 
 
 def _finding(note: SoundingNote) -> HarmonyFinding:

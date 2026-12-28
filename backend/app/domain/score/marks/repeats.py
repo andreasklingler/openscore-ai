@@ -2,6 +2,7 @@
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from itertools import chain
 
 from app.domain.shared.validation import require_int_in_range, require_unique
 
@@ -42,10 +43,9 @@ NO_REPEAT_MARKS = RepeatMarks()
 
 def combined_repeat_marks(repeat_marks: Sequence[RepeatMarks]) -> RepeatMarks:
     """What several staves or parts say about one measure: a sign any of them has counts."""
+    ending_numbers = set(chain.from_iterable(marks.ending_numbers for marks in repeat_marks))
     return RepeatMarks(
         starts_repeat=any(marks.starts_repeat for marks in repeat_marks),
         ends_repeat=any(marks.ends_repeat for marks in repeat_marks),
-        ending_numbers=tuple(
-            sorted({number for marks in repeat_marks for number in marks.ending_numbers})
-        ),
+        ending_numbers=tuple(sorted(ending_numbers)),
     )

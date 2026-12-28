@@ -1,5 +1,7 @@
 """Which sets of sounding notes make a chord built in thirds."""
 
+from itertools import combinations
+
 PITCH_CLASSES_PER_OCTAVE = 12
 
 SEMITONE_INTERVALS = frozenset({1, PITCH_CLASSES_PER_OCTAVE - 1})
@@ -23,8 +25,6 @@ _CHORDS: tuple[frozenset[int], ...] = tuple(
     for root in range(PITCH_CLASSES_PER_OCTAVE)
 )
 
-_SMALLEST_SET_THAT_NAMES_A_CHORD = 3
-
 
 def fits_a_chord(pitch_classes: frozenset[int]) -> bool:
     """Whether the pitch classes (0 is C) can all belong to one triad or seventh chord.
@@ -32,17 +32,14 @@ def fits_a_chord(pitch_classes: frozenset[int]) -> bool:
     Chords are often incomplete, so a part of a chord fits too. Two notes a semitone apart
     do not: with nothing else sounding, that is a clash and not a seventh chord.
     """
-    if not any(pitch_classes <= chord for chord in _CHORDS):
-        return False
-    if len(pitch_classes) >= _SMALLEST_SET_THAT_NAMES_A_CHORD:
-        return True
-    return not has_a_semitone(pitch_classes)
+    is_part_of_a_chord = any(pitch_classes <= chord for chord in _CHORDS)
+    is_clash_of_two = len(pitch_classes) == 2 and has_a_semitone(pitch_classes)
+    return is_part_of_a_chord and not is_clash_of_two
 
 
 def has_a_semitone(pitch_classes: frozenset[int]) -> bool:
     """Whether two of the pitch classes lie a semitone apart."""
     return any(
         (first - second) % PITCH_CLASSES_PER_OCTAVE in SEMITONE_INTERVALS
-        for first in pitch_classes
-        for second in pitch_classes
+        for first, second in combinations(pitch_classes, 2)
     )

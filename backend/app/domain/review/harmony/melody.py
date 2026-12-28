@@ -74,13 +74,16 @@ def _smoother_neighbours(note: SoundingNote) -> list[Pitch]:
 
 def _fits_the_moment(*, pitch: Pitch, note: SoundingNote, notes: list[SoundingNote]) -> bool:
     other_classes = frozenset(
-        pitch_class(other.pitch)
-        for other in notes
-        if other.line != note.line and other.start <= note.start < other.end
+        pitch_class(other.pitch) for other in notes if _sounds_along(other=other, note=note)
     )
     if len(other_classes) < _FEWEST_OTHER_PITCH_CLASSES:
         return False
     return fits_a_chord(other_classes | {pitch_class(pitch)})
+
+
+def _sounds_along(*, other: SoundingNote, note: SoundingNote) -> bool:
+    """Whether a note of another line sounds when this one starts."""
+    return other.line != note.line and other.start <= note.start < other.end
 
 
 def _finding(*, note: SoundingNote, kind: HarmonyFindingKind) -> HarmonyFinding:
