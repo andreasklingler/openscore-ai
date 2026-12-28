@@ -46,12 +46,11 @@ def content_of_event(*, event: Event, octave_shift: int) -> EventContent:
 
 def is_same_content(*, first: EventContent, second: EventContent) -> bool:
     """Whether two sources say the same; full-measure rests agree whatever their duration."""
-    if first == second:
-        return True
-    return all(
+    are_both_full_measure_rests = all(
         isinstance(reading, RestReading) and reading.is_full_measure
         for reading in (*first.readings, *second.readings)
     )
+    return first == second or are_both_full_measure_rests
 
 
 def event_alignment_problem(
@@ -75,14 +74,14 @@ def share_of_differences(
     if longest == 0:
         return 0.0
     steps = align_with_gaps(event_alignment_problem(score_bar=score_bar, sheet_bar=sheet_bar))
-    equal = sum(
-        1
-        for step in steps
-        if step.first_index is not None
-        and step.second_index is not None
-        and is_same_content(first=score_bar[step.first_index], second=sheet_bar[step.second_index])
-    )
-    return 1.0 - equal / longest
+    equal_count = 0
+    for step in steps:
+        if step.first_index is None or step.second_index is None:
+            continue
+        equal_count += is_same_content(
+            first=score_bar[step.first_index], second=sheet_bar[step.second_index]
+        )
+    return 1.0 - equal_count / longest
 
 
 def first_element_id(event: Event) -> ElementId:

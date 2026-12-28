@@ -8,6 +8,7 @@ sheet is compared, so the second voice of a divisi bar is not checked, and cue n
 told apart from the part's own notes.
 """
 
+from collections.abc import Iterator
 from dataclasses import dataclass, replace
 from typing import assert_never
 
@@ -128,45 +129,70 @@ def _paired_bar(*, pair: _MeasurePair, context: Context) -> PairedBar:
     )
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _StepFindings:
+    """What differs at one step of the bar alignment."""
+
+    found: list[SourceDisagreement]
+    is_one_sided: bool
+    """Whether only one side has a bar here."""
+
+
 def _differences_of_steps(
     *, steps: tuple[AlignmentStep, ...], problem: MeasureProblem, context: Context
 ) -> list[SourceDisagreement]:
+    """A run of bars of the same kind that one side lacks is reported once, at its first."""
     disagreements: list[SourceDisagreement] = []
-    previous_score_measure: Measure | None = None
     run_kind: DisagreementKind | None = None
-    for step in steps:
-        score_measure = (
-            None if step.first_index is None else problem.part.measures[step.first_index]
-        )
-        sheet_measure = (
-            None if step.second_index is None else problem.sheet_part.measures[step.second_index]
-        )
-        found: list[SourceDisagreement] = []
-        if score_measure is not None and sheet_measure is not None:
-            pair = _MeasurePair(score_measure=score_measure, sheet_measure=sheet_measure)
-            found = _differences_in_measure(pair=pair, context=context)
-        elif score_measure is not None:
-            found = _bar_only_in_score(measure=score_measure, context=context)
-        elif sheet_measure is not None:
-            found = [
-                _bar_only_in_sheet(
-                    sheet_measure=sheet_measure,
-                    neighbour=_Neighbour(
-                        measure=previous_score_measure or problem.part.measures[0],
-                        is_before_it=previous_score_measure is None,
-                    ),
-                    context=context,
-                )
-            ]
-        is_one_sided = score_measure is None or sheet_measure is None
+    for findings in _findings_of_steps(steps=steps, problem=problem, context=context):
         # A rest bar only the score has says nothing, so it does not end a run either.
-        if not is_one_sided or found:
-            kind = found[0].kind if is_one_sided else None
-            if kind is None or kind is not run_kind:
-                disagreements.extend(found)
-            run_kind = kind
-        previous_score_measure = score_measure or previous_score_measure
+        if findings.is_one_sided and not findings.found:
+            continue
+        kind = findings.found[0].kind if findings.is_one_sided else None
+        continues_run = kind is not None and kind is run_kind
+        if not continues_run:
+            disagreements.extend(findings.found)
+        run_kind = kind
     return disagreements
+
+
+def _findings_of_steps(
+    *, steps: tuple[AlignmentStep, ...], problem: MeasureProblem, context: Context
+) -> Iterator[_StepFindings]:
+    previous_score_measure: Measure | None = None
+    for step in steps:
+        if step.first_index is not None:
+            previous_score_measure = problem.part.measures[step.first_index]
+            yield _findings_at_score_bar(
+                score_measure=previous_score_measure,
+                sheet_measure=_sheet_measure_at(problem=problem, index=step.second_index),
+                context=context,
+            )
+        elif step.second_index is not None:
+            only_sheet = _bar_only_in_sheet(
+                sheet_measure=problem.sheet_part.measures[step.second_index],
+                neighbour=_Neighbour(
+                    measure=previous_score_measure or problem.part.measures[0],
+                    is_before_it=previous_score_measure is None,
+                ),
+                context=context,
+            )
+            yield _StepFindings(found=[only_sheet], is_one_sided=True)
+
+
+def _sheet_measure_at(*, problem: MeasureProblem, index: int | None) -> Measure | None:
+    return None if index is None else problem.sheet_part.measures[index]
+
+
+def _findings_at_score_bar(
+    *, score_measure: Measure, sheet_measure: Measure | None, context: Context
+) -> _StepFindings:
+    if sheet_measure is None:
+        only_score = _bar_only_in_score(measure=score_measure, context=context)
+        return _StepFindings(found=only_score, is_one_sided=True)
+    pair = _MeasurePair(score_measure=score_measure, sheet_measure=sheet_measure)
+    found = _differences_in_measure(pair=pair, context=context)
+    return _StepFindings(found=found, is_one_sided=False)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

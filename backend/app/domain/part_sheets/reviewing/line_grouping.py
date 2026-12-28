@@ -4,6 +4,7 @@ Where much of a line differs, one of the two was read wrong as a whole, for exam
 low. Deciding note by note would take the user through dozens of cases with one cause.
 """
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from itertools import groupby
 
@@ -13,8 +14,7 @@ from app.domain.review.model.issue_id import issue_id_for_element
 from app.domain.review.model.issues import IssueLevel, ReviewIssue, SuggestedFix
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.basics.score_position import MEASURE_START, ScorePosition
-from app.domain.score.model.events import notes_and_rests_of_event
-from app.domain.score.model.measure import Measure
+from app.domain.score.model.measure import Measure, notes_and_rests_of_measure
 from app.domain.score.model.score import Score
 
 LINE_FINDING_KEY = "line"
@@ -50,12 +50,7 @@ class _Line:
 
     def note_and_rest_count(self) -> int:
         """How many notes and rests the line holds."""
-        return sum(
-            len(notes_and_rests_of_event(event))
-            for measure in self.measures
-            for voice in measure.voices
-            for event in voice.events
-        )
+        return sum(len(notes_and_rests_of_measure(measure)) for measure in self.measures)
 
 
 def grouped_by_line(
@@ -134,11 +129,7 @@ def _fix_of_line(
     edits: list[ScoreEdit] = []
     place_count = 0
     for measure_id, found_in_bar in groupby(on_line, key=lambda found: found.measure_id):
-        fixes = [
-            found.issue.suggested_action
-            for found in found_in_bar
-            if isinstance(found.issue.suggested_action, SuggestedFix)
-        ]
+        fixes = _fixes_of(found_in_bar)
         bar_edits = tuple(edit for fix in fixes for edit in fix.edits)
         if not bar_edits:
             continue
@@ -151,3 +142,8 @@ def _fix_of_line(
     return SuggestedFix(
         description=f"Take the sheet's reading in {place_count} places", edits=tuple(edits)
     )
+
+
+def _fixes_of(differences: Iterable[NoteDifference]) -> list[SuggestedFix]:
+    actions = [difference.issue.suggested_action for difference in differences]
+    return [action for action in actions if isinstance(action, SuggestedFix)]

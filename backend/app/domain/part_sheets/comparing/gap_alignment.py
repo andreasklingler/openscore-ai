@@ -53,21 +53,38 @@ def align_with_gaps[T](problem: AlignmentProblem[T]) -> tuple[AlignmentStep, ...
     steps_from_the_end: list[AlignmentStep] = []
     row, column = len(problem.first), len(problem.second)
     while row > 0 or column > 0:
-        can_pair = row > 0 and column > 0
-        if can_pair and costs[row][column] == costs[row - 1][column - 1] + problem.difference(
-            problem.first[row - 1], problem.second[column - 1]
-        ):
-            row, column = row - 1, column - 1
-            steps_from_the_end.append(AlignmentStep(first_index=row, second_index=column))
-        elif row > 0 and costs[row][column] == costs[row - 1][column] + _cost_of_gap(
-            gaps=problem.first_gaps, position=column, length=len(problem.second)
-        ):
+        step = _last_step(problem=problem, costs=costs, end=_TableCell(row=row, column=column))
+        if step.first_index is not None:
             row -= 1
-            steps_from_the_end.append(AlignmentStep(first_index=row, second_index=None))
-        else:
+        if step.second_index is not None:
             column -= 1
-            steps_from_the_end.append(AlignmentStep(first_index=None, second_index=column))
+        steps_from_the_end.append(step)
     return tuple(reversed(steps_from_the_end))
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _TableCell:
+    """How many items of each side are aligned."""
+
+    row: int
+    column: int
+
+
+def _last_step[T](
+    *, problem: AlignmentProblem[T], costs: list[list[float]], end: _TableCell
+) -> AlignmentStep:
+    """The step by which the cheapest alignment reached this cell."""
+    row, column = end.row, end.column
+    cost = costs[row][column]
+    can_pair = row > 0 and column > 0
+    if can_pair and cost == costs[row - 1][column - 1] + problem.difference(
+        problem.first[row - 1], problem.second[column - 1]
+    ):
+        return AlignmentStep(first_index=row - 1, second_index=column - 1)
+    gap_cost = _cost_of_gap(gaps=problem.first_gaps, position=column, length=len(problem.second))
+    if row > 0 and cost == costs[row - 1][column] + gap_cost:
+        return AlignmentStep(first_index=row - 1, second_index=None)
+    return AlignmentStep(first_index=None, second_index=column - 1)
 
 
 def _cost_table[T](problem: AlignmentProblem[T]) -> list[list[float]]:

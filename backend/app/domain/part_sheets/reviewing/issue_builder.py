@@ -1,5 +1,6 @@
 """Word one difference between the score and a part sheet as a review issue with its fixes."""
 
+from collections.abc import Iterator
 from dataclasses import dataclass
 from itertools import count
 from typing import assert_never
@@ -13,9 +14,10 @@ from app.domain.review.model.issues import IssueLevel, PartSheetPlace, ReviewIss
 from app.domain.review.rule_checks.basics.descriptions import describe_reading
 from app.domain.score.basics.element_id import ElementId, element_id_from_text
 from app.domain.score.basics.score_position import MEASURE_START, ScorePosition
-from app.domain.score.model.events import notes_and_rests_of_event
-from app.domain.score.model.score import Score
-from app.domain.score.views.timed_events import timed_events
+from app.domain.score.model.events import Event, notes_and_rests_of_event
+from app.domain.score.model.measure import Measure
+from app.domain.score.model.score import Part, Score
+from app.domain.score.views.timed_events import TimedEvent, timed_events
 
 NOTE_CHECK_NAME = "part_sheet_note"
 
@@ -268,32 +270,56 @@ def _places(*, score: Score, part_id: ElementId) -> dict[ElementId, _Place]:
     """Where each measure, note and rest of the part is."""
     places: dict[ElementId, _Place] = {}
     for part in score.parts:
-        if part.element_id != part_id:
-            continue
-        for measure in part.measures:
-            places[measure.element_id] = _Place(
-                page_number=measure.provenance.page_number,
-                position=ScorePosition(measure_index=measure.index, offset=MEASURE_START),
-            )
-        for voice_line in timed_events(part):
-            for timed_measure in voice_line.measures:
-                for timed_event in timed_measure.events:
-                    for element in notes_and_rests_of_event(timed_event.event):
-                        places[element.element_id] = _Place(
-                            page_number=element.provenance.page_number,
-                            position=timed_event.position,
-                        )
+        if part.element_id == part_id:
+            places.update(_places_of_measures(part))
+            places.update(_places_of_events(part))
     return places
+
+
+def _places_of_measures(part: Part) -> dict[ElementId, _Place]:
+    return {
+        measure.element_id: _Place(
+            page_number=measure.provenance.page_number,
+            position=ScorePosition(measure_index=measure.index, offset=MEASURE_START),
+        )
+        for measure in part.measures
+    }
+
+
+def _places_of_events(part: Part) -> dict[ElementId, _Place]:
+    places: dict[ElementId, _Place] = {}
+    for timed_event in _all_timed_events(part):
+        for element in notes_and_rests_of_event(timed_event.event):
+            places[element.element_id] = _Place(
+                page_number=element.provenance.page_number, position=timed_event.position
+            )
+    return places
+
+
+def _all_timed_events(part: Part) -> Iterator[TimedEvent]:
+    for voice_line in timed_events(part):
+        for timed_measure in voice_line.measures:
+            yield from timed_measure.events
 
 
 def _element_ids_of_part(*, score: Score, part_id: ElementId) -> set[ElementId]:
     """Every note and rest id of the part, also of voices as read before a correction."""
-    return {
-        element.element_id
-        for part in score.parts
-        if part.element_id == part_id
-        for measure in part.measures
-        for voice in measure.voices
-        for event in (*voice.events, *(voice.events_as_read or ()))
-        for element in notes_and_rests_of_event(event)
-    }
+    element_ids: set[ElementId] = set()
+    for event in _events_of_part(score=score, part_id=part_id):
+        element_ids.update(element.element_id for element in notes_and_rests_of_event(event))
+    return element_ids
+
+
+def _events_of_part(*, score: Score, part_id: ElementId) -> Iterator[Event]:
+    for part in score.parts:
+        if part.element_id != part_id:
+            continue
+        for measure in part.measures:
+            yield from _events_now_and_as_read(measure)
+
+
+def _events_now_and_as_read(measure: Measure) -> Iterator[Event]:
+    """The events as they are now, and those read before a correction."""
+    for voice in measure.voices:
+        yield from voice.events
+        yield from voice.events_as_read or ()

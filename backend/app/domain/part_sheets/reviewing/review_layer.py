@@ -90,19 +90,18 @@ def differences_to_judge(
     those the AI can fully answer. One issue each, never grouped into lines. A decision about
     a note, or about a whole line of this sheet, leaves it with the user.
     """
-    differences = _differences_of_sheet(score=score, sheet=sheet)
     decided_subjects = {parts_of_issue_id(issue_id).subject for issue_id in decided_issue_ids}
     decided_line_measure_ids = _measure_ids_of_decided_lines(
         score=score, sheet=sheet, decided_issue_ids=decided_issue_ids
     )
-    return tuple(
-        difference.issue
-        for difference in differences
-        if _is_replaceable(difference.issue)
-        and difference.issue.issue_id not in decided_issue_ids
-        and difference.issue.target_id not in decided_subjects
-        and difference.measure_id not in decided_line_measure_ids
-    )
+    open_issues: list[ReviewIssue] = []
+    for difference in _differences_of_sheet(score=score, sheet=sheet):
+        issue = difference.issue
+        is_note_decided = issue.issue_id in decided_issue_ids or issue.target_id in decided_subjects
+        is_line_decided = difference.measure_id in decided_line_measure_ids
+        if _is_replaceable(issue) and not is_note_decided and not is_line_decided:
+            open_issues.append(issue)
+    return tuple(open_issues)
 
 
 def _is_replaceable(issue: ReviewIssue) -> bool:
@@ -118,20 +117,33 @@ def _measure_ids_of_decided_lines(
     *, score: Score, sheet: ConfirmedPartSheet, decided_issue_ids: frozenset[IssueId]
 ) -> frozenset[ElementId]:
     """The bars on every line of the sheet's part that the user decided on as a whole."""
-    line_key_start = f"s{sheet.source_number}-{LINE_FINDING_KEY}"
-    decided_measure_ids = {
-        parts.subject
-        for parts in map(parts_of_issue_id, decided_issue_ids)
-        if parts.finding_key.startswith(line_key_start)
-    }
-    return frozenset(
-        measure.element_id
-        for part in score.parts
-        if part.element_id == sheet.part_id
-        for line in _line_measures(part)
-        if any(measure.element_id in decided_measure_ids for measure in line)
-        for measure in line
+    decided_measure_ids = _measure_ids_of_line_decisions(
+        sheet=sheet, decided_issue_ids=decided_issue_ids
     )
+    ids_on_decided_lines: set[ElementId] = set()
+    for line in _lines_of_part(score=score, part_id=sheet.part_id):
+        line_ids = {measure.element_id for measure in line}
+        is_line_decided = not line_ids.isdisjoint(decided_measure_ids)
+        if is_line_decided:
+            ids_on_decided_lines.update(line_ids)
+    return frozenset(ids_on_decided_lines)
+
+
+def _measure_ids_of_line_decisions(
+    *, sheet: ConfirmedPartSheet, decided_issue_ids: frozenset[IssueId]
+) -> set[str]:
+    """The bar each decision about a whole line of this sheet was made at."""
+    line_key_start = f"s{sheet.source_number}-{LINE_FINDING_KEY}"
+    decided = [parts_of_issue_id(issue_id) for issue_id in decided_issue_ids]
+    return {parts.subject for parts in decided if parts.finding_key.startswith(line_key_start)}
+
+
+def _lines_of_part(*, score: Score, part_id: ElementId) -> list[tuple[Measure, ...]]:
+    lines: list[tuple[Measure, ...]] = []
+    for part in score.parts:
+        if part.element_id == part_id:
+            lines.extend(_line_measures(part))
+    return lines
 
 
 def _line_measures(part: Part) -> list[tuple[Measure, ...]]:

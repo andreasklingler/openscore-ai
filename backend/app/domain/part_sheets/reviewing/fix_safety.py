@@ -5,7 +5,7 @@ full-measure rest next to other events: the score could then no longer be export
 difference is shown without a fix. It may get one once another difference in the bar is accepted.
 """
 
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from fractions import Fraction
 from typing import assert_never
 
@@ -34,21 +34,36 @@ def is_safe_fix(*, score: Score, fix: SuggestedFix, measure_id: ElementId) -> bo
     """
     for part in score.parts:
         for index, measure in enumerate(part.measures):
-            if measure.element_id != measure_id:
-                continue
-            # The fix is tried on the bar alone: copying the whole score for every candidate
-            # fix made the review of a long score slow.
-            bar_alone = _score_of_one_bar(part=part, measure=measure)
-            try:
-                fixed_bar = apply_suggested_fix(score=bar_alone, fix=fix)
-            except StaleEditError:
-                return False
-            return _fits(
-                before=measure,
-                after=fixed_bar.parts[0].measures[0],
-                time_signature=effective_signatures(part)[index].time_signature,
-            )
+            if measure.element_id == measure_id:
+                time_signature = effective_signatures(part)[index].time_signature
+                return _fits_after_fix(
+                    bar=_Bar(part=part, measure=measure, time_signature=time_signature), fix=fix
+                )
     return False
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _Bar:
+    """A bar of a part and the time signature in force there."""
+
+    part: Part
+    measure: Measure
+    time_signature: TimeSignature | None
+
+
+def _fits_after_fix(*, bar: _Bar, fix: SuggestedFix) -> bool:
+    # The fix is tried on the bar alone: copying the whole score for every candidate fix made
+    # the review of a long score slow.
+    bar_alone = _score_of_one_bar(part=bar.part, measure=bar.measure)
+    try:
+        fixed_bar = apply_suggested_fix(score=bar_alone, fix=fix)
+    except StaleEditError:
+        return False
+    return _fits(
+        before=bar.measure,
+        after=fixed_bar.parts[0].measures[0],
+        time_signature=bar.time_signature,
+    )
 
 
 def _score_of_one_bar(*, part: Part, measure: Measure) -> Score:
