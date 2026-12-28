@@ -8,7 +8,11 @@ from app.domain.review.ai_solving.applying import UserChanges, apply_ai_resoluti
 from app.domain.review.ai_solving.resolutions import Resolution
 from app.domain.review.corrections.page_key_slip import correct_page_key_slips
 from app.domain.review.model.corrected_score import AutomaticCorrections
-from app.domain.review.model.recorded_decisions import RecordedDecision, accepted_issue_ids
+from app.domain.review.model.recorded_decisions import (
+    RecordedDecision,
+    accepted_issue_ids,
+    voices_corrected_by_user,
+)
 from app.domain.score.model.score import Score
 
 
@@ -35,6 +39,7 @@ def apply_automatic_corrections(
         issues=(*key_corrections.issues, *ai_corrections.issues),
         handled_issue_ids=ai_corrections.handled_issue_ids,
         changed_event_ids=ai_corrections.changed_event_ids,
+        applied_ai_changes=ai_corrections.applied_ai_changes,
     )
 
 
@@ -45,4 +50,5 @@ def _user_changes(decisions: tuple[RecordedDecision, ...]) -> UserChanges:
         edited_element_ids=frozenset(
             edit.element_id for decision in decisions for edit in decision.accepted_edits
         ),
+        locked_voice_ids=voices_corrected_by_user(decisions),
     )

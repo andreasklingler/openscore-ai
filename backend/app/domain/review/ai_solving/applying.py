@@ -7,10 +7,14 @@ from app.domain.review.ai_solving.resolutions import Certainty, Resolution
 from app.domain.review.handling.apply_fix import apply_suggested_fix
 from app.domain.review.handling.score_replacement import StaleEditError
 from app.domain.review.model.corrected_score import AutomaticCorrections
-from app.domain.review.model.edits import KeepAsRead, ScoreEdit
+from app.domain.review.model.edits import KeepAsRead, ScoreEdit, voice_id_of_edit
 from app.domain.review.model.issue_id import IssueId, issue_id_for_element
 from app.domain.review.model.issues import IssueLevel, ReviewIssue, SuggestedFix
-from app.domain.score.basics.element_id import ElementId, event_id_of_element
+from app.domain.score.basics.element_id import (
+    ElementId,
+    VoiceId,
+    event_id_of_element,
+)
 from app.domain.score.model.score import Score
 
 AI_SOLVED_CHECK_NAME = "ai_solved"
@@ -24,10 +28,12 @@ class UserChanges:
     Attributes:
         undone_issue_ids: Automatic corrections the user took back.
         edited_element_ids: Elements the user changed by accepting a fix.
+        locked_voice_ids: Bars of one voice in which the user corrected a note themselves.
     """
 
     undone_issue_ids: frozenset[IssueId] = frozenset()
     edited_element_ids: frozenset[ElementId] = frozenset()
+    locked_voice_ids: frozenset[VoiceId] = frozenset()
 
 
 def _events_claimed_by_user(
@@ -53,13 +59,15 @@ def apply_ai_resolutions(
 
     One note or chord is changed at most once. An undone change still counts, so undoing it
     never lets another change of the same note take its place. A change that would make a bar
-    add up less well than before is not made; its issue stays.
+    add up less well than before is not made; its issue stays. Nor is a change in a bar of a
+    voice the user corrected themselves.
     """
     if not resolutions:
         return AutomaticCorrections(score=score, issues=())
     changes = _Changes(
         score=score,
         claimed_events=_events_claimed_by_user(resolutions=resolutions, user_changes=user_changes),
+        locked_voice_ids=user_changes.locked_voice_ids,
     )
     bar_lengths = BarLengths(score=score)
     for resolution in _changes_for_the_app(resolutions):
@@ -84,12 +92,16 @@ def _changes_for_the_app(resolutions: tuple[Resolution, ...]) -> list[Resolution
 class _Changes:
     """The AI's changes made so far, and what they have settled."""
 
-    def __init__(self, *, score: Score, claimed_events: set[ElementId]) -> None:
+    def __init__(
+        self, *, score: Score, claimed_events: set[ElementId], locked_voice_ids: frozenset[VoiceId]
+    ) -> None:
         self.score = score
+        self.locked_voice_ids = locked_voice_ids
         self.claimed_events = claimed_events
         self._issues: list[ReviewIssue] = []
         self._handled_issue_ids: set[IssueId] = set()
         self._applied_edits: set[ScoreEdit] = set()
+        self.applied_changes: list[tuple[ScoreEdit, ...]] = []
 
     def has_made(self, resolution: Resolution) -> bool:
         return set(resolution.edits) <= self._applied_edits
@@ -110,6 +122,7 @@ class _Changes:
         self.score = changed_score
         self.claimed_events |= _events_changed_by(resolution)
         self._applied_edits.update(resolution.edits)
+        self.applied_changes.append(resolution.edits)
         self.mark_answered(resolution)
         self._issues.append(_correction_issue(resolution))
 
@@ -119,7 +132,14 @@ class _Changes:
             issues=tuple(self._issues),
             handled_issue_ids=frozenset(self._handled_issue_ids),
             changed_event_ids=frozenset(self.claimed_events),
+            applied_ai_changes=tuple(self.applied_changes),
         )
+
+
+def _is_in_locked_voice(*, resolution: Resolution, changes: _Changes) -> bool:
+    """The AI changes nothing in a bar of a voice the user corrected a note in."""
+    changed_voice_ids = {voice_id_of_edit(edit) for edit in resolution.edits}
+    return bool(changed_voice_ids & changes.locked_voice_ids)
 
 
 def _score_with_change(
@@ -127,7 +147,7 @@ def _score_with_change(
 ) -> Score | None:
     """The score with this change; None if the change must not or cannot be made."""
     is_note_already_claimed = bool(_events_changed_by(resolution) & changes.claimed_events)
-    if is_note_already_claimed:
+    if is_note_already_claimed or _is_in_locked_voice(resolution=resolution, changes=changes):
         return None
     fix = SuggestedFix(description="The AI's change", edits=resolution.edits)
     try:

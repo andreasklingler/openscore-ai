@@ -48,10 +48,13 @@ from app.domain.review.handling.deciding import (
 from app.domain.review.handling.score_replacement import StaleEditError
 from app.domain.review.model.decisions import DecisionKind, ReviewDecision
 from app.domain.review.model.issues import ReviewIssue
-from app.domain.review.model.recorded_decisions import RecordedDecision, decided_issue_ids
+from app.domain.review.model.recorded_decisions import (
+    RecordedDecision,
+    decided_issue_ids,
+    decided_on_issues,
+)
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.model.score import Score
-from app.domain.score.views.note_places import NotePlace, places_of_notes
 from app.domain.sheet.layout import PageLayout
 from app.services.checking.background_checks import BackgroundChecks
 from app.services.checking.check_settings import ReviewCheckSettings
@@ -452,18 +455,15 @@ class ReviewService:
         inputs = self._shown_score_inputs(score_version_key)
         return self.musicxml_cache.musicxml_of(job_id=score_version_key.job_id, inputs=inputs)
 
-    def note_places_of_score_version(
-        self, score_version_key: ScoreVersionKey
-    ) -> tuple[NotePlace, ...]:
-        """Where each note of the shown score is on the uploaded pages.
+    def shown_score_of_version(self, score_version_key: ScoreVersionKey) -> Score:
+        """The score of one version as the screen shows it, with the automatic corrections.
 
         Raises:
             JobNotFoundError: If there is no job with the key's job id.
             JobStateConflictError: If the job has no score yet, or failed.
             ScoreVersionNotFoundError: If the job has no such score version.
         """
-        shown_score = corrected_score_with_words(self._shown_score_inputs(score_version_key))
-        return tuple(places_of_notes(shown_score))
+        return corrected_score_with_words(self._shown_score_inputs(score_version_key))
 
     def _shown_score_inputs(self, score_version_key: ScoreVersionKey) -> MusicXmlInputs:
         """Everything the shown score of one version is made from."""
@@ -496,7 +496,7 @@ class ReviewService:
             score_version=stored_input.current_version.version,
             score=check.corrections.score,
             open_issues=open_issues,
-            decided_count=len(stored_input.decisions),
+            decided_count=len(decided_on_issues(stored_input.decisions)),
             missing_page_numbers=stored_input.missing_page_numbers,
             corrected_element_ids=unconfirmed_corrected_element_ids(
                 score=stored_input.current_version.score, decisions=stored_input.decisions

@@ -94,6 +94,21 @@ def event_id_of_element(element_id: ElementId) -> ElementId:
     return element_id_from_text(_CHORD_NOTE_SUFFIX.sub("", element_id))
 
 
+VoiceId = NewType("VoiceId", str)
+"""One voice of one bar of a part, e.g. `P1-pg1-m1-v1`."""
+
+
+def voice_id_of_bar(*, measure_id: ElementId, voice_number: int) -> VoiceId:
+    """The id of one voice of a bar."""
+    return VoiceId(f"{measure_id}-v{voice_number}")
+
+
+def voice_id_of_element(element_id: ElementId) -> VoiceId:
+    """The bar and voice a note or rest is in."""
+    voice_id, _, _ = event_id_of_element(element_id).rpartition("-")
+    return VoiceId(voice_id)
+
+
 def is_event_of_voice(*, element_id: ElementId, measure_id: ElementId, voice_number: int) -> bool:
     """Whether the id is of a note or rest in that voice of the measure."""
     return element_id.startswith(f"{measure_id}-v{voice_number}-")

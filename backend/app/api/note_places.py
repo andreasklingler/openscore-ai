@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict
 from app.api.review import BoxResponse, box_response_from_bounding_box
 from app.domain.jobs.job import JobId
 from app.domain.jobs.score_versions import FIRST_SCORE_VERSION, ScoreVersion
+from app.domain.score.views.note_places import places_of_notes
 from app.services.review.review_service import ReviewService, ScoreVersionKey
 
 
@@ -44,7 +45,7 @@ def create_note_places_router(review_service: ReviewService) -> APIRouter:
     ) -> NotePlacesResponse:
         """Where each note and rest of one score version is, from `ready_for_review` on."""
         score_version_key = ScoreVersionKey(job_id=JobId(job_id), version=ScoreVersion(version))
-        places = review_service.note_places_of_score_version(score_version_key)
+        places = places_of_notes(review_service.shown_score_of_version(score_version_key))
         return NotePlacesResponse(
             notes=[
                 NotePlaceResponse(

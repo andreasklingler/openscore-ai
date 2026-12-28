@@ -6,9 +6,16 @@ pyright then points at every `match` that has to handle them.
 """
 
 from dataclasses import dataclass
+from typing import assert_never
 
 from app.domain.score.basics.duration import Duration
-from app.domain.score.basics.element_id import ElementId, require_valid_element_id
+from app.domain.score.basics.element_id import (
+    ElementId,
+    VoiceId,
+    require_valid_element_id,
+    voice_id_of_bar,
+    voice_id_of_element,
+)
 from app.domain.score.basics.provenance import EventReading
 from app.domain.score.basics.signatures import FIRST_STAFF_NUMBER, Clef, KeySignature
 from app.domain.score.marks.lyrics import Lyric
@@ -230,3 +237,16 @@ type ScoreEdit = (
     | RestoreReadEvents
 )
 """One change to a score. New fix kinds join this union."""
+
+
+def voice_id_of_edit(edit: ScoreEdit) -> VoiceId | None:
+    """The voice whose notes and rests the edit changes; None for signs printed in the bar."""
+    match edit:
+        case AppendRest() | InsertEvent() | RestoreReadEvents():
+            return voice_id_of_bar(measure_id=edit.element_id, voice_number=edit.voice_number)
+        case ReplaceEvent() | SetLyrics() | RemoveTie() | RemoveEvent():
+            return voice_id_of_element(edit.element_id)
+        case SetPrintedKeySignature() | SetPrintedClef() | KeepAsRead():
+            return None
+        case _:
+            assert_never(edit)
