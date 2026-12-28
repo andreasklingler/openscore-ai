@@ -119,7 +119,7 @@ def _system_readings(measures: tuple[Measure, ...]) -> Iterator[_SystemReading]:
 def _bars_on_page(
     *, context: CheckContext, reading: _SystemReading, others: tuple[_SystemReading, ...]
 ) -> _BarsOnPage | None:
-    """The image tells the bars of a system only if at least two staves show the same number.
+    """The image tells the bars of a system only if two or more staves all show the same number.
 
     It tells nothing without searched bar lines, for a system with padded measures, or where
     another number of systems was read than the image shows.

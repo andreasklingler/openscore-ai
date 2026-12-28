@@ -6,7 +6,7 @@ vanish unnoticed.
 
 from collections.abc import Iterator
 from dataclasses import dataclass
-from typing import assert_never
+from typing import Literal, assert_never
 
 from app.domain.review.model.issue_id import issue_id_for_element
 from app.domain.review.model.issues import IssueLevel, ReviewIssue
@@ -80,7 +80,9 @@ def _backwards_issues(
         yield _spanner_issue(spanner=spanner, place=start, message=message)
 
 
-def _missing_end_issue(*, spanner: Spanner, place: _ElementPlace, missing_end: str) -> ReviewIssue:
+def _missing_end_issue(
+    *, spanner: Spanner, place: _ElementPlace, missing_end: Literal["start", "end"]
+) -> ReviewIssue:
     message = (
         f"The note at the {missing_end} of this {spanner.kind.value} is gone, "
         f"so the {spanner.kind.value} is left out of the export."

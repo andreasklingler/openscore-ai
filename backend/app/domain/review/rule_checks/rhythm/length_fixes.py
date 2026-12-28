@@ -171,8 +171,7 @@ def cut_end_candidates(voice: VoiceToFix) -> list[Candidate]:
     if cut_count == 0:
         return []
     cut = _Cut(voice=voice, count=cut_count)
-    shorter_voice = replace(voice, events=cut.kept_events)
-    if fills_measure(fits=current_fits(shorter_voice), voice=voice):
+    if fills_measure(fits=current_fits(cut.shorter_voice), voice=voice):
         return [_cut_candidate(cut)]
     return _cut_and_fill_candidates(cut)
 
@@ -187,6 +186,10 @@ class _Cut:
     @property
     def kept_events(self) -> tuple[TimedEvent, ...]:
         return self.voice.events[: -self.count]
+
+    @property
+    def shorter_voice(self) -> VoiceToFix:
+        return replace(self.voice, events=self.kept_events)
 
     @property
     def removed_events(self) -> tuple[TimedEvent, ...]:
@@ -206,7 +209,7 @@ class _Cut:
 
 def _cut_candidate(cut: _Cut) -> Candidate:
     """What is left fills the measure by itself."""
-    shorter_voice = replace(cut.voice, events=cut.kept_events)
+    shorter_voice = cut.shorter_voice
     edits = (*cut.removals, *ties_to_remove_at_end(cut.kept_events))
     return Candidate(
         fix=SuggestedFix(description=_describe_cut(cut.removed_events), edits=edits),
@@ -219,7 +222,6 @@ def _cut_candidate(cut: _Cut) -> Candidate:
 
 def _cut_and_fill_candidates(cut: _Cut) -> list[Candidate]:
     """Rests can only be added if they fit the gap; otherwise there is no whole fix."""
-    shorter_voice = replace(cut.voice, events=cut.kept_events)
     description = _describe_cut(cut.removed_events)
     return [
         replace(
@@ -230,7 +232,7 @@ def _cut_and_fill_candidates(cut: _Cut) -> list[Candidate]:
             ),
             change_size=cut.length,
         )
-        for fill in append_rest_candidates(shorter_voice)
+        for fill in append_rest_candidates(cut.shorter_voice)
     ]
 
 

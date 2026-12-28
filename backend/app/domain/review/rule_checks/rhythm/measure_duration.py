@@ -137,8 +137,8 @@ def _correction_of_voice(
     *, voice_to_check: _VoiceToCheck, score_lengths: ScoreLengths
 ) -> VoiceCorrection | None:
     """The app corrects a voice that is surely wrong, if there is a fix for it."""
-    is_full = _mismatch_of_voice(voice_to_check) is None
-    if is_full:
+    fills_measure = _mismatch_of_voice(voice_to_check) is None
+    if fills_measure:
         return None
     if _may_be_right_as_read(voice_to_check=voice_to_check, score_lengths=score_lengths):
         return None

@@ -242,9 +242,12 @@ def _differing_parts[SignatureT: (TimeSignature, KeySignature)](
     signatures: Sequence[SignatureT | None],
 ) -> set[tuple[int, SignatureT]]:
     """The parts whose signature is not the usual one, each by its index."""
+    if all(signature is None for signature in signatures):
+        return set()
+    usual_signature = _usual_signature(signatures)
     differing: set[tuple[int, SignatureT]] = set()
     for part_index, signature in enumerate(signatures):
-        if signature is not None and signature != _usual_signature(signatures):
+        if signature is not None and signature != usual_signature:
             differing.add((part_index, signature))
     return differing
 

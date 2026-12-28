@@ -167,16 +167,16 @@ def _notes_of_voice(
         staff_number=staff_number,
         starting_clef=signatures.clef_on_staff(staff_number),
     )
-    return [
-        _NoteOnStaff(
-            timed_note=timed_event,
-            note=note,
-            clef=clefs.clef_at(timed_event.position.offset),
-            voice_number=voice_number,
-        )
-        for timed_event in voice_in_measure.events
-        for note in notes_of_event(timed_event.event)
-    ]
+    notes_on_staff: list[_NoteOnStaff] = []
+    for timed_event in voice_in_measure.events:
+        clef = clefs.clef_at(timed_event.position.offset)
+        for note in notes_of_event(timed_event.event):
+            notes_on_staff.append(
+                _NoteOnStaff(
+                    timed_note=timed_event, note=note, clef=clef, voice_number=voice_number
+                )
+            )
+    return notes_on_staff
 
 
 def _ledger_line_findings(*, note_on_staff: _NoteOnStaff, max_ledger_lines: int) -> tuple[str, ...]:
