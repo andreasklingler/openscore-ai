@@ -285,12 +285,13 @@ def _other_case_count(*, verdicts: tuple[Verdict, ...], issues: tuple[ReviewIssu
     judged_issue_ids = {
         verdict.doubt.issue.issue_id for verdict in verdicts if verdict.doubt.issue is not None
     }
-    other_cases = [
-        issue
-        for issue in issues
-        if not issue.is_handled_automatically and issue.issue_id not in judged_issue_ids
-    ]
-    return len(other_cases)
+    other_case_count = 0
+    for issue in issues:
+        is_left_to_user = not issue.is_handled_automatically
+        is_unasked = issue.issue_id not in judged_issue_ids
+        if is_left_to_user and is_unasked:
+            other_case_count += 1
+    return other_case_count
 
 
 def _sheet_places(bars: tuple[DoubtfulBar, ...]) -> _SheetPlaces:

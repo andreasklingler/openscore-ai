@@ -77,6 +77,14 @@ class _CountingSheetBudget:
         self._budget.record_usage(usage=usage)
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _FurtherAnswer:
+    """The call behind the marks or the words of a page."""
+
+    provenance: LlmCallProvenance
+    from_stored_result: bool
+
+
 def _with_further_readings(
     *,
     notes_reading: NotesReading,
@@ -113,14 +121,6 @@ def _with_further_readings(
         from_stored_result=all(answer.from_stored_result for answer in answers),
     )
     return replace(notes_reading, page=page, cost=cost)
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class _FurtherAnswer:
-    """The call behind the marks or the words of a page."""
-
-    provenance: LlmCallProvenance
-    from_stored_result: bool
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

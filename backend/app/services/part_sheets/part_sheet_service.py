@@ -248,7 +248,7 @@ def _with_suggestion(
 def _suggested_part(
     *, part_sheet: PartSheet, sheet_score: Score | None, score: Score | None
 ) -> ElementId | None:
-    """A part is suggested for a sheet that was read and not matched yet."""
+    """A part is suggested for an unmatched sheet, once it and the score have been read."""
     is_matched = part_sheet.matched_part_id is not None
     if is_matched or score is None or sheet_score is None:
         return None

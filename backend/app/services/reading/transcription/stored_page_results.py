@@ -95,7 +95,9 @@ class StoredPageResults:
             raise StoredTranscriptionMissingError(message)
         read_page = ReadSheetPage(
             page_number=page.page_number,
-            output=self._output_with_marks(page=page, notes=stored_result, settings=settings),
+            output=self._output_with_marks(
+                page=page, stored_result=stored_result, settings=settings
+            ),
             page_layout=page.page_layout,
         )
         if not settings.read_lyrics:
@@ -105,19 +107,28 @@ class StoredPageResults:
             notes=stored_result.output,
             lyrics_language=page.lyrics_language,
         )
-        lyrics = self._lyrics_reader.stored_lyrics(page=sung_page, settings=settings)
+        return self._with_stored_lyrics(read_page=read_page, page=sung_page, settings=settings)
+
+    def _output_with_marks(
+        self,
+        *,
+        page: StoredPageImage,
+        stored_result: StoredTranscription,
+        settings: TranscriptionSettings,
+    ) -> PageReading:
+        if not settings.read_marks:
+            return stored_result.output
+        notes_page = NotesOfPage(image_hash=page.image_hash, notes=stored_result.output)
+        marks = self._marks_reader.stored_marks(page=notes_page, settings=settings)
+        return with_marks(notes=stored_result.output, marks=marks)
+
+    def _with_stored_lyrics(
+        self, *, read_page: ReadSheetPage, page: SungPage, settings: TranscriptionSettings
+    ) -> ReadSheetPage:
+        lyrics = self._lyrics_reader.stored_lyrics(page=page, settings=settings)
         if lyrics is None:
             return read_page
         return replace(read_page, lyrics=lyrics.output)
-
-    def _output_with_marks(
-        self, *, page: StoredPageImage, notes: StoredTranscription, settings: TranscriptionSettings
-    ) -> PageReading:
-        if not settings.read_marks:
-            return notes.output
-        notes_page = NotesOfPage(image_hash=page.image_hash, notes=notes.output)
-        marks = self._marks_reader.stored_marks(page=notes_page, settings=settings)
-        return with_marks(notes=notes.output, marks=marks)
 
     def _find_result_read_before(
         self, *, page: PageImageWithLayout, settings: TranscriptionSettings

@@ -158,6 +158,7 @@ class PartSheetChecker:
     def _keep_answers(
         self, *, session: Session, part_sheet: PartSheet, solving: SolvingResult
     ) -> None:
+        """Answers are kept only while the review is not finished."""
         job = JobRepository(session=session).get_job(part_sheet.job_id)
         if job.state not in JOB_STATES_KEEPING_A_CHECK:
             return
@@ -179,37 +180,35 @@ class PartSheetChecker:
         decided_subjects = frozenset(
             parts_of_issue_id(issue_id).subject for issue_id in decided_issue_ids(decisions)
         )
-        user_choices = _UserChoices(open_issue_ids=open_ids, decided_subjects=decided_subjects)
         return _resolutions_that_still_apply(
-            resolutions=solving.resolutions, user_choices=user_choices
+            resolutions=solving.resolutions,
+            open_issue_ids=open_ids,
+            decided_subjects=decided_subjects,
         )
 
 
-@dataclass(frozen=True, slots=True, kw_only=True)
-class _UserChoices:
-    """What is left open, and what the user decided on."""
-
-    open_issue_ids: frozenset[IssueId]
-    decided_subjects: frozenset[str]
-
-
 def _resolutions_that_still_apply(
-    *, resolutions: tuple[Resolution, ...], user_choices: _UserChoices
+    *,
+    resolutions: tuple[Resolution, ...],
+    open_issue_ids: frozenset[IssueId],
+    decided_subjects: frozenset[str],
 ) -> tuple[Resolution, ...]:
     """An answer counts while its difference is open.
 
-    A note asked about again has no difference of its own. It was changed to fit the other
-    changes, so it goes when the user rejected one of them.
+    A note asked about again has no difference of its own. It counts while the user has not
+    decided on it. It was changed to fit the other changes, so it also goes when the user
+    rejected one of them.
     """
     is_one_taken_back = any(
-        resolution.issue_id is not None and resolution.issue_id not in user_choices.open_issue_ids
+        resolution.issue_id is not None and resolution.issue_id not in open_issue_ids
         for resolution in resolutions
     )
     kept: list[Resolution] = []
     for resolution in resolutions:
         is_asked_again = resolution.issue_id is None
-        is_undecided = resolution.element_id not in user_choices.decided_subjects
-        is_still_open = resolution.issue_id in user_choices.open_issue_ids
-        if is_still_open or (is_asked_again and is_undecided and not is_one_taken_back):
+        is_undecided = resolution.element_id not in decided_subjects
+        is_still_fitting = is_asked_again and is_undecided and not is_one_taken_back
+        is_still_open = resolution.issue_id in open_issue_ids
+        if is_still_open or is_still_fitting:
             kept.append(resolution)
     return tuple(kept)
