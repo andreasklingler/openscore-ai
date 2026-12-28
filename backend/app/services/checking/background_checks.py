@@ -78,15 +78,20 @@ class BackgroundChecks:
             # A thread with its own event loop, so a slow check does not stall other requests.
             check = asyncio.to_thread(asyncio.run, self._score_checker.check(inputs))
             running_check = _RunningCheck(inputs=inputs, task=asyncio.create_task(check))
-            keep_outcome = partial(self._keep_outcome, job_id, running_check)
-            running_check.task.add_done_callback(keep_outcome)
+            settle = partial(
+                self._settle_finished_check, job_id=job_id, running_check=running_check
+            )
+            running_check.task.add_done_callback(settle)
             self._running[job_id] = running_check
         return running_check
 
-    def _keep_outcome(
-        self, job_id: JobId, running_check: _RunningCheck, task: asyncio.Task[CheckResult]
+    def _settle_finished_check(
+        self, task: asyncio.Task[CheckResult], *, job_id: JobId, running_check: _RunningCheck
     ) -> None:
-        """Keep the result of the job's latest check; a failed check is run again next time."""
+        """Log a failed check, keep the result of the job's latest one and forget the check.
+
+        A failed check is so run again by the next request.
+        """
         error = None if task.cancelled() else task.exception()
         if error is not None:
             # Only the type: the message of a failed check may quote the sheet.

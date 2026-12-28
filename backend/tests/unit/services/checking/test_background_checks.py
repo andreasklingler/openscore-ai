@@ -110,3 +110,19 @@ def test_an_earlier_finding_shown_meanwhile_offers_no_fix(tmp_path: Path) -> Non
     (issue,) = asyncio.run(retitle_while_the_check_is_slow()).issues
 
     assert (issue.issue_id, issue.suggested_action) == (TIE_ISSUE.issue_id, None)
+
+
+def test_a_decision_waits_for_the_finished_check(tmp_path: Path) -> None:
+    checker = HeldBackChecker(tmp_path)
+    checks = BackgroundChecks(score_checker=checker, seconds_to_wait=0.01)
+    changed_inputs = inputs_of(score_with_a_tie_into_a_rest())
+
+    async def decide_while_the_check_is_slow() -> CheckResult:
+        await checks.result_for(job_id=JOB_ID, inputs=inputs_of(smallest_score()))
+        checker.release.clear()
+        asyncio.get_running_loop().call_later(0.05, checker.release.set)
+        return await checks.finished_result_for(job_id=JOB_ID, inputs=changed_inputs)
+
+    result = asyncio.run(decide_while_the_check_is_slow())
+
+    assert not result.is_from_earlier_check
