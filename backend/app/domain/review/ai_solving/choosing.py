@@ -45,7 +45,9 @@ def _clashing_suggestions(
         for event_id in _changed_events(verdict)
     }
     clashing: list[Verdict] = []
-    for verdict in (verdict for verdict in verdicts if verdict in left_to_user):
+    # In the order of the verdicts, not of doubtfulness: the first suggestion about a note wins.
+    suggestions = [verdict for verdict in verdicts if verdict in left_to_user]
+    for verdict in suggestions:
         events = _changed_events(verdict)
         if events & claimed_events:
             clashing.append(verdict)

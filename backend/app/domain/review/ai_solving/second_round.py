@@ -11,7 +11,9 @@ from itertools import chain
 from app.domain.review.ai_solving.applying import UserChanges, apply_ai_resolutions
 from app.domain.review.ai_solving.doubts import doubtful_bars
 from app.domain.review.ai_solving.resolutions import Certainty, DoubtfulBar, Resolution, Verdict
+from app.domain.review.harmony.findings import HarmonyFinding
 from app.domain.review.harmony.harmony_check import find_harmony_findings
+from app.domain.review.model.corrected_score import AutomaticCorrections
 from app.domain.review.model.edits import RemoveTie, ReplaceEvent, ScoreEdit
 from app.domain.score.basics.element_id import ElementId, event_id_of_element
 from app.domain.score.basics.provenance import NoteReading
@@ -61,22 +63,30 @@ def second_round(*, score: Score, resolutions: tuple[Resolution, ...]) -> Second
     corrections = apply_ai_resolutions(
         score=score, resolutions=resolutions, user_changes=UserChanges()
     )
-    changed_event_ids = corrections.changed_event_ids
-    changed_measure_indexes = _measure_indexes(score=score, event_ids=changed_event_ids)
-    findings_before = frozenset(find_harmony_findings(score))
-    findings_after = find_harmony_findings(corrections.score)
-    in_changed_bars = [
-        finding for finding in findings_after if finding.measure_index in changed_measure_indexes
-    ]
-    findings = tuple(
-        finding
-        for finding in in_changed_bars
-        if finding not in findings_before
-        or event_id_of_element(finding.element_id) in changed_event_ids
-    )
+    findings = _findings_to_ask_about(score=score, corrections=corrections)
     return SecondRound(
         score=corrections.score,
         bars=doubtful_bars(score=corrections.score, issues=(), findings=findings),
+    )
+
+
+def _findings_to_ask_about(
+    *, score: Score, corrections: AutomaticCorrections
+) -> tuple[HarmonyFinding, ...]:
+    """In the changed bars: findings the changes brought, and findings on changed notes."""
+    changed_event_ids = corrections.changed_event_ids
+    changed_measure_indexes = _measure_indexes(score=score, event_ids=changed_event_ids)
+    findings_before = frozenset(find_harmony_findings(score))
+    findings_in_changed_bars = [
+        finding
+        for finding in find_harmony_findings(corrections.score)
+        if finding.measure_index in changed_measure_indexes
+    ]
+    return tuple(
+        finding
+        for finding in findings_in_changed_bars
+        if finding not in findings_before
+        or event_id_of_element(finding.element_id) in changed_event_ids
     )
 
 
@@ -110,31 +120,15 @@ def resolutions_after_second_round(results: RoundResults) -> tuple[Resolution, .
         else _revised(resolution=resolution, changes=changes, reverted_events=reverted_events)
         for resolution in results.first
     ]
-    covered_events = reverted_events | _events_covered(first=results.first, changes=changes)
+    covered_events = _events_covered(
+        first=results.first, changes=changes, reverted_events=reverted_events
+    )
     added = [
         _new_resolution(answer=answer, sheet_source_number=results.sheet_source_number)
         for answer in sure_answers
         if event_id_of_element(answer.doubt.element_id) not in covered_events
     ]
     return (*revised, *added)
-
-
-def _events_covered(*, first: tuple[Resolution, ...], changes: "_SureChanges") -> set[ElementId]:
-    """The notes the first round already speaks for, so they get no resolution of their own."""
-    open_events = {
-        event_id
-        for resolution in first
-        if resolution.is_left_to_user
-        for event_id in _events_of(resolution)
-    }
-    replaced_events = {
-        event_id_of_element(edit.element_id)
-        for resolution in first
-        if not resolution.is_left_to_user
-        for edit in resolution.edits
-        if changes.replaces(edit)
-    }
-    return open_events | replaced_events
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -150,6 +144,26 @@ class _SureChanges:
 
     def replaces(self, edit: ScoreEdit) -> bool:
         return edit.element_id in self.edits and self.was_made(edit)
+
+
+def _events_covered(
+    *, first: tuple[Resolution, ...], changes: _SureChanges, reverted_events: set[ElementId]
+) -> set[ElementId]:
+    """The notes the first round already speaks for, so they get no resolution of their own."""
+    open_events = {
+        event_id
+        for resolution in first
+        if resolution.is_left_to_user
+        for event_id in _events_of(resolution)
+    }
+    replaced_events = {
+        event_id_of_element(edit.element_id)
+        for resolution in first
+        if not resolution.is_left_to_user
+        for edit in resolution.edits
+        if changes.replaces(edit)
+    }
+    return open_events | replaced_events | reverted_events
 
 
 def _revised(

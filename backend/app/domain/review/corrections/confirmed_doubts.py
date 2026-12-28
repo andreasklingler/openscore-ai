@@ -67,13 +67,13 @@ class _SoundingNotes:
         places = {
             other.place
             for other in self.by_measure[sounding.measure_index]
-            if _is_independent_voice_at_start(other=other, sounding=sounding)
+            if _sounds_independently_at_start(other=other, sounding=sounding)
             and other.pitch_class(other.note.pitch) == wanted
         }
         return len(places)
 
 
-def _is_independent_voice_at_start(*, other: _SoundingNote, sounding: _SoundingNote) -> bool:
+def _sounds_independently_at_start(*, other: _SoundingNote, sounding: _SoundingNote) -> bool:
     """Whether the other note, of another part and read elsewhere, sounds as this one starts."""
     is_read_on_its_own = other.part_id != sounding.part_id and other.place != sounding.place
     return is_read_on_its_own and other.start <= sounding.start < other.end
@@ -131,7 +131,7 @@ def _is_outweighed(
     """Whether the other parts speak for the note as read rather than for this change.
 
     They can only speak about which pitch sounds: not about a note value, and not about the
-    octave.
+    octave. A tie keeps the note as read.
     """
     if not isinstance(edit, ReplaceEvent) or not isinstance(edit.replacement, NoteReading):
         return False

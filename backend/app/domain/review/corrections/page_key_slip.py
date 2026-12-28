@@ -132,8 +132,20 @@ def _later_page_numbers(score: Score) -> list[int]:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class _KeyPair:
+    """The key printed at a page start and the key in force before it."""
+
+    read_key: KeySignature
+    key_in_force: KeySignature
+
+    @property
+    def is_changed(self) -> bool:
+        return self.read_key != self.key_in_force
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class _PageStart:
-    """The key one part was read in at the start of a page, and the key it had before."""
+    """How one part starts a page."""
 
     part: Part
     page_break: PageBreak
@@ -143,23 +155,24 @@ class _PageStart:
         return self.part.transposition is not None
 
     @property
-    def keys_read_and_before(self) -> tuple[KeySignature, KeySignature] | None:
-        """The printed key and the key in force before; None if either is unknown."""
-        printed_key = self.page_break.first_measure.printed_key_signature
-        key_before = self.page_break.signatures_before.key_signature
-        if printed_key is None or key_before is None:
+    def key_pair(self) -> _KeyPair | None:
+        """None where no key is printed or none was in force."""
+        read_key = self.page_break.first_measure.printed_key_signature
+        key_in_force = self.page_break.signatures_before.key_signature
+        if read_key is None or key_in_force is None:
             return None
-        return printed_key, key_before
+        return _KeyPair(read_key=read_key, key_in_force=key_in_force)
 
     @property
     def is_key_changed(self) -> bool:
-        keys = self.keys_read_and_before
-        return keys is not None and keys[0] != keys[1]
+        return self.key_pair is not None and self.key_pair.is_changed
 
     @property
     def is_key_kept(self) -> bool:
-        keys = self.keys_read_and_before
-        return keys is not None and keys[0] == keys[1]
+        return self.key_pair is not None and not self.key_pair.is_changed
+
+    def follows_a_gap(self, *, page_number: int) -> bool:
+        return self.page_break.previous_page_number != page_number - 1
 
 
 def _slip_of_page(*, score: Score, page_number: int) -> _Slip | None:
@@ -171,20 +184,20 @@ def _slip_of_page(*, score: Score, page_number: int) -> _Slip | None:
     missing page may have changed the key.
     """
     page_starts = _page_starts(score=score, page_number=page_number)
-    if any(start.page_break.previous_page_number != page_number - 1 for start in page_starts):
+    if any(start.follows_a_gap(page_number=page_number) for start in page_starts):
         return None
     has_witness = any(start.is_transposing and start.is_key_kept for start in page_starts)
     is_real_key_change = any(start.is_transposing and start.is_key_changed for start in page_starts)
     changed = [start for start in page_starts if start.is_key_changed]
-    key_pairs = {start.keys_read_and_before for start in changed}
+    key_pairs = {start.key_pair for start in changed if start.key_pair is not None}
     is_slip = has_witness and not is_real_key_change and len(key_pairs) == 1
     if not is_slip:
         return None
-    ((wrong_key, right_key),) = (pair for pair in key_pairs if pair is not None)
+    (key_pair,) = key_pairs
     return _Slip(
         page_number=page_number,
-        wrong_key=wrong_key,
-        right_key=right_key,
+        wrong_key=key_pair.read_key,
+        right_key=key_pair.key_in_force,
         page_breaks={start.part.element_id: start.page_break for start in changed},
     )
 

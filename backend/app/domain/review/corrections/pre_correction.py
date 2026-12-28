@@ -220,16 +220,11 @@ def replay_keeping_decided_bars(
     """
     split = _split_decisions(decisions)
     replay = replay_accepted_decisions(score=score, decisions=split.other_decisions)
-    decided_voices = [
-        target
-        for target in split.duration_targets
-        if _find_measure(score=previous_score, measure_id=target.measure_id) is not None
-    ]
+    decided_bars = _decided_bars(previous_score=previous_score, targets=split.duration_targets)
     kept_score = replay.score
-    for target in decided_voices:
-        kept_score = _score_keeping_voice(
-            score=kept_score, previous_score=previous_score, target=target
-        )
+    for bar in decided_bars:
+        kept_score = _score_keeping_voice(score=kept_score, bar=bar)
+    decided_voices = [bar.target for bar in decided_bars]
     stale_decisions = tuple(
         decision
         for decision in replay.stale_decisions
@@ -238,15 +233,31 @@ def replay_keeping_decided_bars(
     return DecisionReplay(score=kept_score, stale_decisions=stale_decisions)
 
 
-def _score_keeping_voice(
-    *, score: Score, previous_score: Score, target: DurationIssueTarget
-) -> Score:
-    """The score with the decided voice as the previous version held it, if it still has it."""
-    previous_measure = _find_measure(score=previous_score, measure_id=target.measure_id)
-    previous_voices = () if previous_measure is None else previous_measure.voices
-    for voice in previous_voices:
-        if voice.voice_number == target.voice_number:
-            return _score_with_voice(score=score, measure_id=target.measure_id, voice=voice)
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _DecidedBar:
+    """A decided voice and its bar in the version the user last saw."""
+
+    target: DurationIssueTarget
+    previous_measure: Measure
+
+
+def _decided_bars(
+    *, previous_score: Score, targets: tuple[DurationIssueTarget, ...]
+) -> list[_DecidedBar]:
+    """The decided voices whose bar the previous version has."""
+    decided_bars: list[_DecidedBar] = []
+    for target in targets:
+        previous_measure = _find_measure(score=previous_score, measure_id=target.measure_id)
+        if previous_measure is not None:
+            decided_bars.append(_DecidedBar(target=target, previous_measure=previous_measure))
+    return decided_bars
+
+
+def _score_keeping_voice(*, score: Score, bar: _DecidedBar) -> Score:
+    """The score with the decided voice as the user last saw it, if the bar held it."""
+    for voice in bar.previous_measure.voices:
+        if voice.voice_number == bar.target.voice_number:
+            return _score_with_voice(score=score, measure_id=bar.target.measure_id, voice=voice)
     return score
 
 

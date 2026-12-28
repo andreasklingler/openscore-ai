@@ -9,7 +9,7 @@ from app.domain.review.model.edits import RemoveTie, ReplaceEvent
 from app.domain.review.model.issues import IssueLevel, ReviewIssue, SuggestedFix
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.basics.pitch import ALLOWED_OCTAVES, Pitch, Step
-from app.domain.score.model.events import Note
+from app.domain.score.model.events import Note, Rest
 from app.domain.score.model.measure import Measure, notes_and_rests_of_measure
 from app.domain.score.model.score import Score
 from app.domain.score.views.effective_signatures import effective_signatures
@@ -178,14 +178,17 @@ def _element_places(score: Score) -> dict[ElementId, _ElementPlace]:
 def _note_places(*, measure: Measure, fifths: int) -> dict[ElementId, _ElementPlace]:
     """The places of the notes and rests of one bar."""
     return {
-        element.element_id: _ElementPlace(
-            measure_index=measure.index,
-            neighbour_pitches=_neighbour_pitches(pitch=element.pitch, fifths=fifths)
-            if isinstance(element, Note)
-            else (),
-        )
+        element.element_id: _element_place(element=element, measure=measure, fifths=fifths)
         for element in notes_and_rests_of_measure(measure)
     }
+
+
+def _element_place(*, element: Note | Rest, measure: Measure, fifths: int) -> _ElementPlace:
+    """A rest has no pitch, so it has no neighbouring pitches."""
+    if isinstance(element, Rest):
+        return _ElementPlace(measure_index=measure.index)
+    neighbour_pitches = _neighbour_pitches(pitch=element.pitch, fifths=fifths)
+    return _ElementPlace(measure_index=measure.index, neighbour_pitches=neighbour_pitches)
 
 
 def _neighbour_pitches(*, pitch: Pitch, fifths: int) -> tuple[Pitch, ...]:
