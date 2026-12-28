@@ -1,21 +1,29 @@
-/** Keep every issue about a note as read, one after another. */
-import { decideIssue } from '../../api/review.ts'
+/** "It is right": keep every issue about the note as read and lock what the note says. */
+import { correctNote, decideIssue, type NoteReading } from '../../api/review.ts'
+
+export type Confirmation = {
+  jobId: string
+  elementId: string
+  reading: NoteReading
+  issueIds: readonly string[]
+}
 
 export function confirmationOf({
   jobId,
+  elementId,
+  reading,
   issueIds,
-}: {
-  jobId: string
-  issueIds: readonly string[]
-}): (scoreVersion: number) => Promise<void> {
-  // A step that is sent again must not decide an issue twice.
-  const remaining = [...issueIds]
+}: Confirmation): (scoreVersion: number) => Promise<void> {
+  // A step that is sent again skips the issues the server has already answered for.
+  let decidedCount = 0
   return async (scoreVersion) => {
-    let issueId = remaining[0]
-    while (issueId !== undefined) {
+    for (const issueId of issueIds.slice(decidedCount)) {
       await decideIssue({ jobId, issueId, kind: 'keep', scoreVersion })
-      remaining.shift()
-      issueId = remaining[0]
+      decidedCount += 1
     }
+    // A correction that changes nothing: it locks the bar of this voice against the AI.
+    // It comes last, because it can close an issue by itself.
+    const unchanged = { expected: reading, replacement: reading }
+    await correctNote({ jobId, elementId, scoreVersion, ...unchanged })
   }
 }

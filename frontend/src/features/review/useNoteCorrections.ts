@@ -18,7 +18,7 @@ export type NoteCorrections = {
   /** Whether the open note took the key. */
   pressKey: (input: { place: NotePlace; places: readonly NotePlace[]; key: string }) => boolean
   /** "It is right": keep the note as read and close these issues about it. */
-  confirm: (issueIds: readonly string[]) => void
+  confirm: (input: { place: NotePlace; issueIds: readonly string[] }) => void
   /** Take back the last saved change, also one made before a reload. */
   undo: () => void
   redo: () => void
@@ -61,6 +61,8 @@ export function useNoteCorrections({
   const [queue] = useState(() => new NoteSaveQueue(events))
   useEffect(() => queue.listen(events))
   const [isStepRunning, setIsStepRunning] = useState(false)
+  // The issues stay on the screen until the server answers; a second Enter must not send them.
+  const [beingConfirmed] = useState(() => new Set<string>())
   const stepEvents: NoteStepEvents = {
     undo: (input) => undoNoteCorrection({ jobId, ...input }),
     redo: (input) => redoNote({ jobId, ...input }),
@@ -124,9 +126,17 @@ export function useNoteCorrections({
     return true
   }
 
-  function confirm(issueIds: readonly string[]): void {
+  function confirm({ place, issueIds }: { place: NotePlace; issueIds: readonly string[] }): void {
+    const elementId = place.element_id
+    if (beingConfirmed.has(elementId)) {
+      return
+    }
+    beingConfirmed.add(elementId)
     setErrorMessage(null)
-    noteSteps.sendInOrder(confirmationOf({ jobId, issueIds }))
+    const send = confirmationOf({ jobId, elementId, reading: readingOf(place), issueIds })
+    noteSteps.sendInOrder((scoreVersion) =>
+      send(scoreVersion).finally(() => beingConfirmed.delete(elementId)),
+    )
   }
 
   function undo(): void {

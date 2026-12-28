@@ -99,24 +99,21 @@ export function PointableScore({
     return notePlacesQuery.data?.find((notePlace) => notePlace.element_id === elementId)
   }
 
-  function confirmNote(note: PointedNote): boolean {
+  function confirmNote({ note, place }: { note: PointedNote; place: NotePlace }): void {
     const issueIds = issuesOf({ note, openIssues }).map((issue) => issue.issue_id)
-    if (issueIds.length === 0) {
-      return false
-    }
-    corrections.confirm(issueIds)
-    return true
+    corrections.confirm({ place, issueIds })
   }
 
   useNoteKeys((key) => {
     if (!openBox?.isPinned) {
       return false
     }
-    if (key === 'Enter') {
-      return confirmNote(openBox.note)
-    }
     const place = placeOf(openBox.note.elementId)
     const places = notePlacesQuery.data ?? []
+    if (key === 'Enter' && place !== undefined) {
+      confirmNote({ note: openBox.note, place })
+      return true
+    }
     return place !== undefined && corrections.pressKey({ place, places, key })
   })
   useUndoKeys({ undo: corrections.undo, redo: corrections.redo })

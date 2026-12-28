@@ -36,7 +36,7 @@ reload, and Ctrl+Y makes it again. On the review screen a clicked note box takes
 ([noteEditing.ts](../../frontend/src/features/review/noteEditing.ts)): arrows for the pitch,
 `#` `b` `n`, `1` `2` `4` `8` `6` `3` for the length, `.` for dots, `R` for note or rest and
 `T` for a tie to the next note, Delete to remove, `I` to insert a note after it and Enter to keep it as read, closing the
-issues about it. The box shows the new reading
+issues about it and locking its bar of that voice against the AI. The box shows the new reading
 at once and saves behind. Tied notes keep their pitch and chords their length for now; neither can be removed.
 
 | Source of issues | Code |
