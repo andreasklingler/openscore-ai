@@ -59,6 +59,12 @@ Data-model invariants (section 1a) and guards that stop a coding mistake from si
 
 Take specific care that the reader has to keep as little in mind as possible. The test: **someone who does not know the code understands a function in one pass, top to bottom, without re-reading it or opening another function to follow it.** The line limits of section 2 do not show this; a short function can fail it.
 
+**Business logic comes first: it must be obvious from reading the code.** A business rule is anything the app decides about the music or the user's work (which notes are doubtful, when a bar is too long, which part a staff belongs to, what may be corrected without asking). For each rule:
+- It lives in one place, in a function or predicate named after the rule in the words of the domain.
+- Its conditions and limits have names, not bare numbers or raw field checks.
+- It is kept apart from storage, AI calls and format handling, so it can be read on its own.
+- Where the code cannot show the reason, a comment says why.
+
 Whoever implements checks their own diff against these points before committing; the review agent checks every changed function against them. The points cover production code; tests follow section 5. A breach that a change adds or makes worse must be fixed. One that was there before is only a suggestion, so a small fix does not force a refactor.
 
 1. **Few things to track.** Declare a variable right before its first use. Do not reuse a name for a second meaning. A function reassigns or mutates at most 2 of its local variables (loop variables not counted); beyond that, split it or group the values in a type.

@@ -13,7 +13,7 @@ Full text: [docs/conventions.md](docs/conventions.md). When in doubt, the full t
 ## Must-follow rules
 
 - **Readable over short.** Descriptive class and function names. Split work into named, explicit steps instead of compact one-liners.
-- **Low cognitive load.** Take specific care that a reader understands each function in one pass: little to keep in mind, flat flow, named conditions, one level of detail per function, no hidden effects, no needless jumps. Check your own diff against [docs/conventions.md](docs/conventions.md), section 1c, before committing.
+- **Low cognitive load, business logic first.** A business rule must be obvious from reading the code. Take specific care that a reader understands each function in one pass: little to keep in mind, flat flow, named conditions, one level of detail per function, no hidden effects, no needless jumps. Check your own diff against [docs/conventions.md](docs/conventions.md), section 1c, before committing.
 - **No code for cases that cannot happen.** Check outside input once, at the boundary; after that trust types and models. Keep types as narrow as the callers allow: no `| None` and no optional field unless a value can really be missing. Full rule: [docs/conventions.md](docs/conventions.md), section 1b.
 - **Few arguments.** At most 3 parameters per function (excluding `self`/`cls`); group more into a dataclass.
 - **Keyword arguments at call sites.** Call functions with named arguments (`f(variable=variable)`), except simple single-argument ones. Variables at the call site should have the same name as the parameter, unless another name is clearly more readable.
