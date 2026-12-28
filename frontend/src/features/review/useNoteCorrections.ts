@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { type NotePlace, type NoteReading, undoNoteCorrection } from '../../api/review.ts'
 import { type CurrentNote, effectOfKey, isNoteKey } from './noteEditing.ts'
 import { type LocalReadings, queueEvents, withoutReading } from './noteQueueEvents.ts'
-import { NoteSaveQueue } from './noteSaveQueue.ts'
+import { NoteSaveQueue, NOT_SAVED_NOTICE } from './noteSaveQueue.ts'
 import { NoteUndo, type NoteUndoEvents } from './noteUndo.ts'
 
 export type NoteCorrections = {
@@ -114,7 +114,7 @@ export function useNoteCorrections({
     noteUndo.redo()
   }
 
-  const unreachableNotice = isUnreachable ? 'Not saved yet. It is sent again.' : null
+  const unreachableNotice = isUnreachable ? NOT_SAVED_NOTICE : null
   return {
     readingOf,
     pressKey,

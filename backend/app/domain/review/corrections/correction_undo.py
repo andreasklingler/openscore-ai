@@ -170,8 +170,5 @@ def undone_note(
 
 
 def _element_of(*, score: Score, element_id: ElementId) -> Note | Rest | None:
-    for measure in _measures(score):
-        for element in notes_and_rests_of_measure(measure):
-            if element.element_id == element_id:
-                return element
-    return None
+    elements = chain.from_iterable(map(notes_and_rests_of_measure, _measures(score)))
+    return next((element for element in elements if element.element_id == element_id), None)

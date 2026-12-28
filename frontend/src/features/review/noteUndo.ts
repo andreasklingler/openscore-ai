@@ -1,9 +1,8 @@
 /** Undo and redo of the user's corrections, one after another and after every save. */
 import { ApiRequestError } from '../../api/apiRequestError.ts'
 import type { NoteCorrection, UndoneNote } from '../../api/review.ts'
-import { RETRY_DELAY_MILLISECONDS } from './noteSaveQueue.ts'
+import { NOT_SAVED_NOTICE, RETRY_DELAY_MILLISECONDS } from './noteSaveQueue.ts'
 
-const NOT_REACHED_MESSAGE = 'Not saved yet. It is sent again.'
 const VERSION_CONFLICT_CODE = 'score_version_conflict'
 
 export type NoteUndoEvents = {
@@ -24,6 +23,15 @@ type StepInput = {
   /** Whether a new change was made since the undo or redo was asked for. */
   isOutdated: () => boolean
 }
+
+type StepRequest = {
+  step: (input: StepInput) => Promise<void>
+  isOutdated: () => boolean
+  /** Whether an answer may have got lost. */
+  wasUnreachable: boolean
+}
+
+type Attempt = StepRequest & { scoreVersion: number }
 
 export class NoteUndo {
   private undone: UndoneNote[] = []
@@ -65,7 +73,17 @@ export class NoteUndo {
         return
       }
       const { element_id: elementId, restored: expected, undone: replacement } = note
-      await this.events.redo({ elementId, scoreVersion, expected, replacement })
+      try {
+        await this.events.redo({ elementId, scoreVersion, expected, replacement })
+      } catch (error) {
+        // Refused for good, it would be refused at every further try.
+        const isRefusedForGood =
+          error instanceof ApiRequestError && error.code !== VERSION_CONFLICT_CODE
+        if (isRefusedForGood) {
+          this.undone = []
+        }
+        throw error
+      }
       this.undone.pop()
       if (!isOutdated()) {
         this.events.onChanged(elementId)
@@ -94,7 +112,7 @@ export class NoteUndo {
   }): Promise<void> {
     this.events.onBusyChange(true)
     try {
-      await this.send({ step, isOutdated })
+      await this.send({ step, isOutdated, wasUnreachable: false })
       // Again, to show the score the step made.
       await this.events.reload()
     } catch (error) {
@@ -104,40 +122,40 @@ export class NoteUndo {
     this.events.onBusyChange(false)
   }
 
+  /** A step refused because the score changed, e.g. by a check, is tried once more. */
+  private async send(request: StepRequest): Promise<void> {
+    const scoreVersion = await this.events.reload()
+    const attempt = { ...request, scoreVersion }
+    try {
+      await this.sendUntilReached(attempt)
+    } catch (error) {
+      const isConflict = error instanceof ApiRequestError && error.code === VERSION_CONFLICT_CODE
+      // After a lost answer a conflict can mean the step is made: do not make it twice.
+      if (!isConflict || attempt.wasUnreachable) {
+        throw error
+      }
+      await this.sendUntilReached({ ...attempt, scoreVersion: await this.events.reload() })
+    }
+    this.events.onSent()
+  }
+
   /**
    * A step that did not reach the server is sent again on the same score version: had the server
    * made it and only the answer got lost, it refuses the repeat instead of undoing twice.
    */
-  private async send({
-    step,
-    isOutdated,
-  }: {
-    step: (input: StepInput) => Promise<void>
-    isOutdated: () => boolean
-  }): Promise<void> {
-    let scoreVersion = await this.events.reload()
-    let wasUnreachable = false
-    let hadConflict = false
+  private async sendUntilReached(attempt: Attempt): Promise<void> {
+    const { step, isOutdated, scoreVersion } = attempt
     for (;;) {
       try {
         await step({ scoreVersion, isOutdated })
-        this.events.onSent()
         return
       } catch (error) {
-        if (!(error instanceof ApiRequestError)) {
-          wasUnreachable = true
-          this.events.onFailed(NOT_REACHED_MESSAGE)
-          await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MILLISECONDS))
-          continue
-        }
-        // The score changed behind the screen, e.g. by a check: once more on the new version.
-        const isWorthRepeating =
-          error.code === VERSION_CONFLICT_CODE && !wasUnreachable && !hadConflict
-        if (!isWorthRepeating) {
+        if (error instanceof ApiRequestError) {
           throw error
         }
-        hadConflict = true
-        scoreVersion = await this.events.reload()
+        attempt.wasUnreachable = true
+        this.events.onFailed(NOT_SAVED_NOTICE)
+        await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MILLISECONDS))
       }
     }
   }

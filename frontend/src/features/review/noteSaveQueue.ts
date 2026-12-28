@@ -3,6 +3,7 @@ import { ApiRequestError } from '../../api/apiRequestError.ts'
 import type { NoteCorrection, NoteReading } from '../../api/review.ts'
 
 export const RETRY_DELAY_MILLISECONDS = 2000
+export const NOT_SAVED_NOTICE = 'Not saved yet. It is sent again.'
 const VERSION_CONFLICT_CODE = 'score_version_conflict'
 
 export type UnsavedChange = {
