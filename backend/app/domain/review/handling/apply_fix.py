@@ -353,21 +353,13 @@ def _position_after(*, events: tuple[Event, ...], element_id: ElementId | None) 
 
 
 def _measure_with_read_events(*, measure: Measure, edit: RestoreReadEvents) -> Measure:
-    voices = tuple(
-        _voice_as_read(voice=voice, voice_number=edit.voice_number) for voice in measure.voices
-    )
-    was_restored = any(new is not old for new, old in zip(voices, measure.voices, strict=True))
-    if not was_restored:
+    """Only a voice that was corrected can go back to what was read."""
+    voice = _voice_of_measure(measure=measure, voice_number=edit.voice_number)
+    if voice.events_as_read is None:
         message = f"voice {edit.voice_number} of {measure.element_id!r} was not corrected"
         raise StaleEditError(message)
-    return replace(measure, voices=voices)
-
-
-def _voice_as_read(*, voice: Voice, voice_number: int) -> Voice:
-    """The corrected voice of this number goes back to what was read; others stay."""
-    if voice.voice_number != voice_number or voice.events_as_read is None:
-        return voice
-    return replace(voice, events=voice.events_as_read, events_as_read=None)
+    restored = replace(voice, events=voice.events_as_read, events_as_read=None)
+    return _measure_with_voice(measure=measure, voice=restored)
 
 
 # Step 3: rebuild the score with the changed element. Ids are unique, so at most one matches.

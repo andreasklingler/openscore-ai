@@ -70,6 +70,7 @@ def sounding_notes(score: Score) -> tuple[SoundingNote, ...]:
 
 
 def _is_sound_known(part: Part) -> bool:
+    """A part sounds as known unless its instrument transposes and nothing says by how much."""
     is_transposing = part.instrument in INSTRUMENTS_THAT_TRANSPOSE_BY_KEY
     return part.transposition is not None or not is_transposing
 
@@ -111,7 +112,10 @@ def _line_events(
     line_events: list[_LineEvent] = []
     previous_measure_index: int | None = None
     for voice in voice_line.measures:
-        if previous_measure_index not in (None, voice.measure_index - 1):
+        is_after_missing_bars = (
+            previous_measure_index is not None and previous_measure_index != voice.measure_index - 1
+        )
+        if is_after_missing_bars:
             line_events.append(_MISSING_BAR)
         previous_measure_index = voice.measure_index
         signatures = signatures_per_measure[voice.measure_index]
@@ -122,7 +126,7 @@ def _line_events(
 def _events_of_bar(
     *, part: Part, voice: TimedVoiceInMeasure, signatures: EffectiveSignatures
 ) -> list[_LineEvent]:
-    """Notes are placed reliably only if the voice adds up to the bar."""
+    """Notes are placed reliably unless the voice does not add up to a bar of known length."""
     time_signature = signatures.time_signature
     key_fifths = _sounding_key_fifths(part=part, key_signature=signatures.key_signature)
     length = sum((event.length for event in voice.events), start=MEASURE_START)

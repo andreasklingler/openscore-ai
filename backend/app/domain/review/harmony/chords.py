@@ -25,8 +25,6 @@ _CHORDS: tuple[frozenset[int], ...] = tuple(
     for root in range(PITCH_CLASSES_PER_OCTAVE)
 )
 
-_SMALLEST_SET_THAT_NAMES_A_CHORD = 3
-
 
 def fits_a_chord(pitch_classes: frozenset[int]) -> bool:
     """Whether the pitch classes (0 is C) can all belong to one triad or seventh chord.
@@ -35,8 +33,7 @@ def fits_a_chord(pitch_classes: frozenset[int]) -> bool:
     do not: with nothing else sounding, that is a clash and not a seventh chord.
     """
     is_part_of_a_chord = any(pitch_classes <= chord for chord in _CHORDS)
-    names_a_chord = len(pitch_classes) >= _SMALLEST_SET_THAT_NAMES_A_CHORD
-    is_clash_of_two = not names_a_chord and has_a_semitone(pitch_classes)
+    is_clash_of_two = len(pitch_classes) == 2 and has_a_semitone(pitch_classes)
     return is_part_of_a_chord and not is_clash_of_two
 
 

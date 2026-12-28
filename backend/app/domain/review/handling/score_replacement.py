@@ -125,13 +125,14 @@ def _element_with_id(*, events: tuple[Event, ...], element_id: ElementId) -> Not
 def _only_the_change(*, read: Note | Rest, change: _Change) -> Note | Rest:
     """The new element, with the duration and tie as read where the change leaves them alone."""
     current, changed = change.current, change.new
-    if changed.duration == current.duration:
+    keeps_duration = change.new.duration == current.duration
+    if keeps_duration:
         changed = replace(changed, duration=read.duration)
-    match (changed, current, read):
-        case (Note(), Note(), Note()) if changed.tied_to_next == current.tied_to_next:
-            return replace(changed, tied_to_next=read.tied_to_next)
-        case _:
-            return changed
+    if isinstance(changed, Note) and isinstance(current, Note) and isinstance(read, Note):
+        keeps_tie = changed.tied_to_next == current.tied_to_next
+        if keeps_tie:
+            changed = replace(changed, tied_to_next=read.tied_to_next)
+    return changed
 
 
 def _event_with_element_replaced(*, event: Event, new_element: Note | Rest) -> Event:
