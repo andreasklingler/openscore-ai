@@ -67,7 +67,7 @@ def apply_ai_resolutions(
         if is_undone_by_user or changes.has_made(resolution):
             changes.mark_answered(resolution)
         else:
-            _try_change(resolution=resolution, changes=changes, bar_lengths=bar_lengths)
+            changes.try_change(resolution=resolution, bar_lengths=bar_lengths)
     return changes.corrections()
 
 
@@ -79,15 +79,6 @@ def _changes_for_the_app(resolutions: tuple[Resolution, ...]) -> list[Resolution
         if has_edits and not resolution.is_left_to_user:
             changes.append(resolution)
     return changes
-
-
-def _try_change(*, resolution: Resolution, changes: "_Changes", bar_lengths: BarLengths) -> None:
-    """Record the change if it can be made."""
-    changed_score = _score_with_change(
-        resolution=resolution, changes=changes, bar_lengths=bar_lengths
-    )
-    if changed_score is not None:
-        changes.record(resolution=resolution, changed_score=changed_score)
 
 
 class _Changes:
@@ -102,6 +93,14 @@ class _Changes:
 
     def has_made(self, resolution: Resolution) -> bool:
         return set(resolution.edits) <= self._applied_edits
+
+    def try_change(self, *, resolution: Resolution, bar_lengths: BarLengths) -> None:
+        """Record the change if it can be made."""
+        changed_score = _score_with_change(
+            resolution=resolution, changes=self, bar_lengths=bar_lengths
+        )
+        if changed_score is not None:
+            self.record(resolution=resolution, changed_score=changed_score)
 
     def mark_answered(self, resolution: Resolution) -> None:
         if resolution.issue_id is not None:
@@ -153,9 +152,9 @@ def resolved_issues(
     resolutions: tuple[Resolution, ...],
     corrections: AutomaticCorrections,
 ) -> tuple[ReviewIssue, ...]:
-    """An issue the app has changed something for is gone; the others show what the AI said.
+    """An issue is gone once the AI's change has dealt with it: made, or undone by the user.
 
-    The correction entry stands for a gone issue. An issue whose change could not be applied
+    The correction entry stands for a made change. An issue whose change could not be applied
     stays a case.
     """
     resolutions_by_issue = {
@@ -181,10 +180,9 @@ def resolved_issues(
 def _issue_after_ai(
     *, issue: ReviewIssue, resolution: Resolution, corrections: AutomaticCorrections
 ) -> ReviewIssue:
-    """How an issue reads once the AI has answered it.
+    """A case left to the user suggests the AI's change, unless that note is already changed.
 
-    The AI's change is suggested to the user unless the app changed that note already. An
-    answer without a change keeps the note as read.
+    An answer without a change keeps the note as read. Otherwise the issue stays as it was.
     """
     is_note_changed = bool(_events_changed_by(resolution) & corrections.changed_event_ids)
     is_suggested = resolution.is_left_to_user and not is_note_changed

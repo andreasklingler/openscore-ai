@@ -73,7 +73,7 @@ def second_round(*, score: Score, resolutions: tuple[Resolution, ...]) -> Second
 def _findings_to_ask_about(
     *, score: Score, corrections: AutomaticCorrections
 ) -> tuple[HarmonyFinding, ...]:
-    """Ask about a finding if a change caused it, or it is about a changed note."""
+    """In a changed bar, ask about a finding a change caused, or one about a changed note."""
     changed_notes = corrections.changed_event_ids
     findings_after = find_harmony_findings(corrections.score)
     new_findings = set(findings_after) - set(find_harmony_findings(score))

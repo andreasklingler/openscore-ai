@@ -130,13 +130,13 @@ def _keeps_note_as_read(
 ) -> bool:
     """The other parts can only answer a change that offers another pitch for the same note."""
     if isinstance(edit, ReplaceEvent) and isinstance(edit.replacement, NoteReading):
-        return _is_no_better(
+        return _is_outweighed(
             offered=edit.replacement, sounding=sounding, sounding_notes=sounding_notes
         )
     return False
 
 
-def _is_no_better(
+def _is_outweighed(
     *, offered: NoteReading, sounding: _SoundingNote, sounding_notes: _SoundingNotes
 ) -> bool:
     """The note as read wins unless the offered pitch is heard in more places. A tie keeps it.
