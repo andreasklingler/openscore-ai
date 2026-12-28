@@ -3,6 +3,7 @@
 Issues are never stored. A review state runs the checks on the current score version, adds one
 page issue per page missing from the score and hides the issues that have a decision. The check
 of each job is kept in memory until something it reads changes, see `review_check_cache.py`.
+A new check that takes long runs behind the request, see `background_checks.py`.
 Only score versions and decisions are stored.
 """
 
@@ -52,8 +53,9 @@ from app.domain.review.model.recorded_decisions import RecordedDecision, decided
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.model.score import Score
 from app.domain.sheet.layout import PageLayout
+from app.services.checking.background_checks import BackgroundChecks
 from app.services.checking.check_settings import ReviewCheckSettings
-from app.services.checking.review_check_cache import CheckInputs, CheckResult, ReviewCheckCache
+from app.services.checking.review_check_cache import CheckInputs, CheckResult
 from app.services.checking.score_checks import ScoreChecker
 from app.services.common.confirmed_part_sheets import load_confirmed_part_sheets
 from app.services.common.musicxml_cache import MusicXmlCache, MusicXmlInputs, accepted_decisions_of
@@ -101,6 +103,8 @@ class ReviewState:
         is_checking_part_sheets: Whether the AI still checks a part sheet against the score.
         ai_revision: Changes when the AI's answers do, which can change the score drawn for
             the same score version.
+        is_rechecking: Whether the check of this score still runs; the issues are those of an
+            earlier check that still hold.
     """
 
     job_state: JobState
@@ -112,6 +116,7 @@ class ReviewState:
     corrected_element_ids: frozenset[ElementId] = frozenset()
     is_checking_part_sheets: bool = False
     ai_revision: str = ""
+    is_rechecking: bool = False
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -243,22 +248,24 @@ class ReviewService:
         self._file_store = file_store
         self._check_settings = check_settings
         self._score_checker = ScoreChecker(file_store=file_store, check_settings=check_settings)
-        self._check_cache = ReviewCheckCache()
+        self._checks = BackgroundChecks(score_checker=self._score_checker)
         self.musicxml_cache = MusicXmlCache()
         """The files shown on the review screen; the download shares them."""
 
     async def get_review_state(self, job_id: JobId) -> ReviewState:
         """Check the current score version and return its open issues in review order.
 
-        The database is read in a worker thread, because it blocks; the checks run on the
-        event loop, because later review layers wait on the network.
+        The database is read in a worker thread, because it blocks. A check that takes long
+        finishes behind; see `background_checks.py`.
 
         Raises:
             JobNotFoundError: If there is no job with `job_id`.
             JobStateConflictError: If the job is not `ready_for_review` or `retrying_page`.
         """
         stored_input = await anyio.to_thread.run_sync(self._load_review_input, job_id)
-        check = await self._kept_or_new_check(stored_input)
+        check = await self._checks.result_for(
+            job_id=stored_input.job.id, inputs=_check_inputs(stored_input)
+        )
         return self._review_state(
             stored_input=stored_input,
             check=check,
@@ -340,7 +347,9 @@ class ReviewService:
             seen_score_version=issue_decision.seen_score_version,
             current_version=stored_input.current_version.version,
         )
-        check = await self._kept_or_new_check(stored_input)
+        check = await self._checks.result_for(
+            job_id=stored_input.job.id, inputs=_check_inputs(stored_input)
+        )
         open_issues = _undecided_issues(check=check, stored_input=stored_input)
         issue = open_issue_with_id(
             open_issues=open_issues, issue_id=issue_decision.decision.issue_id
@@ -453,19 +462,6 @@ class ReviewService:
         )
         return self.musicxml_cache.musicxml_of(job_id=job_id, inputs=inputs)
 
-    async def _kept_or_new_check(self, stored_input: _StoredReviewInput) -> CheckResult:
-        """The job's kept check if nothing it reads changed, else a new one, which is kept."""
-        job_id = stored_input.job.id
-        inputs = _check_inputs(stored_input)
-        kept_result = self._check_cache.result_for(job_id=job_id, inputs=inputs)
-        if kept_result is not None:
-            return kept_result
-        result = await self._score_checker.check(inputs)
-        # A page image that could not be read may be readable next time, so ask again then.
-        if not result.skipped_a_page:
-            self._check_cache.keep_result(job_id=job_id, inputs=inputs, result=result)
-        return result
-
     def _review_state(
         self,
         *,
@@ -485,6 +481,7 @@ class ReviewService:
             ),
             is_checking_part_sheets=stored_input.is_checking_part_sheets,
             ai_revision=_revision_of(stored_input.resolutions),
+            is_rechecking=check.is_from_earlier_check,
         )
 
     def _within_case_limit(

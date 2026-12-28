@@ -959,6 +959,10 @@
             "title": "Is Checking Part Sheets",
             "type": "boolean"
           },
+          "is_rechecking": {
+            "title": "Is Rechecking",
+            "type": "boolean"
+          },
           "job_state": {
             "$ref": "#/components/schemas/JobState"
           },
@@ -996,7 +1000,8 @@
           "failed_page_numbers",
           "corrected_element_ids",
           "is_checking_part_sheets",
-          "ai_revision"
+          "ai_revision",
+          "is_rechecking"
         ],
         "title": "ReviewStateResponse",
         "type": "object"

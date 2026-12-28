@@ -201,6 +201,7 @@ Deciding on issues: checking a decision, applying its fix and replaying it.
 |---|---|
 | [apply_fix.py](../../backend/app/domain/review/handling/apply_fix.py) | Apply a suggested fix to a score, giving a new score. |
 | [deciding.py](../../backend/app/domain/review/handling/deciding.py) | Rules for deciding on one open issue: which issue it is, and whether the decision fits it. |
+| [earlier_issues.py](../../backend/app/domain/review/handling/earlier_issues.py) | Which issues of an earlier check can still be shown after the score changed. |
 | [issue_place.py](../../backend/app/domain/review/handling/issue_place.py) | Name the part and voice an issue is about, for the issue list: "Alto" or "S/A voice 2". |
 | [replay.py](../../backend/app/domain/review/handling/replay.py) | Replaying accepted fixes on a score assembled again after a page retry. |
 | [score_replacement.py](../../backend/app/domain/review/handling/score_replacement.py) | Build a new score with one event or measure replaced or removed. |
@@ -664,6 +665,7 @@ The checks of a score: what they read, their settings, running them and keeping 
 
 | Module | What it does |
 |---|---|
+| [background_checks.py](../../backend/app/services/checking/background_checks.py) | Answer within a second: a check that takes longer finishes behind, the earlier one is shown. |
 | [check_settings.py](../../backend/app/services/checking/check_settings.py) | The thresholds and switches of the checks, taken from the app config. |
 | [page_analysis_cache.py](../../backend/app/services/checking/page_analysis_cache.py) | Keeps analyzed page images in memory, so a review state does not scan every page again. |
 | [review_check_cache.py](../../backend/app/services/checking/review_check_cache.py) | Keeps the last check of each job in memory, so a review request does not check again. |

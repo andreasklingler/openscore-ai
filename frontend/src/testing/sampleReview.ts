@@ -39,6 +39,7 @@ export function sampleReviewState(
     failed_page_numbers: [],
     corrected_element_ids: [],
     is_checking_part_sheets: false,
+    is_rechecking: false,
     ai_revision: '',
     ...overrides,
   }
