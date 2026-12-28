@@ -2,7 +2,8 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 
 import { type NotePlace, type NoteReading, undoNoteCorrection } from '../../api/review.ts'
-import { type CurrentNote, effectOfKey, isNoteKey } from './noteEditing.ts'
+import type { CurrentNote } from './currentNote.ts'
+import { effectOfKey, isNoteKey } from './noteEditing.ts'
 import { type LocalReadings, queueEvents, withoutReading } from './noteQueueEvents.ts'
 import { NoteSaveQueue, NOT_SAVED_NOTICE } from './noteSaveQueue.ts'
 import { NoteUndo, type NoteUndoEvents } from './noteUndo.ts'
@@ -92,7 +93,7 @@ export function useNoteCorrections({
       return false
     }
     const note = currentNote(place)
-    const effect = effectOfKey({ note, barNotes: places.map(currentNote), key })
+    const effect = effectOfKey({ note, allNotes: places.map(currentNote), key })
     setErrorMessage(effect?.kind === 'refused' ? effect.message : null)
     if (effect?.kind === 'changed') {
       const local = { reading: effect.reading, savedAsVersion: null }

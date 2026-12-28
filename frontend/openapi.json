@@ -490,6 +490,13 @@
             "title": "Key Alterations",
             "type": "object"
           },
+          "next_element_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Next Element Ids",
+            "type": "array"
+          },
           "note_box": {
             "$ref": "#/components/schemas/BoxResponse"
           },
@@ -520,7 +527,8 @@
           "is_in_chord",
           "is_tied",
           "is_tied_over_bar_line",
-          "key_alterations"
+          "key_alterations",
+          "next_element_ids"
         ],
         "title": "NotePlaceResponse",
         "type": "object"

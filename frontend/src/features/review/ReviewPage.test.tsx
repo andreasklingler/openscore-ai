@@ -84,6 +84,7 @@ const NOTE_PLACE = {
   is_in_chord: false,
   is_tied: false,
   is_tied_over_bar_line: false,
+  next_element_ids: [],
 }
 
 function noteIn(drawnScore: HTMLElement): Element {
