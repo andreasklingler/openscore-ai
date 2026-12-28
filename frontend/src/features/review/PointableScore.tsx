@@ -5,7 +5,7 @@ import type { NotePlace } from '../../api/review.ts'
 import { NoteBox, type NotePlaceState } from './NoteBox.tsx'
 import styles from './NoteBox.module.css'
 import { NoteEditLine } from './NoteEditLine.tsx'
-import { type PointedNote, pointedNoteOf, reasonsFor } from './pointedNote.ts'
+import { issuesOf, type PointedNote, pointedNoteOf, reasonsFor } from './pointedNote.ts'
 import { useBoxDismissal } from './useBoxDismissal.ts'
 import { useNoteCorrections } from './useNoteCorrections.ts'
 import { useNoteKeys } from './useNoteKeys.ts'
@@ -99,9 +99,21 @@ export function PointableScore({
     return notePlacesQuery.data?.find((notePlace) => notePlace.element_id === elementId)
   }
 
+  function confirmNote(note: PointedNote): boolean {
+    const issueIds = issuesOf({ note, openIssues }).map((issue) => issue.issue_id)
+    if (issueIds.length === 0) {
+      return false
+    }
+    corrections.confirm(issueIds)
+    return true
+  }
+
   useNoteKeys((key) => {
     if (!openBox?.isPinned) {
       return false
+    }
+    if (key === 'Enter') {
+      return confirmNote(openBox.note)
     }
     const place = placeOf(openBox.note.elementId)
     const places = notePlacesQuery.data ?? []

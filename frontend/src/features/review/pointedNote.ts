@@ -57,13 +57,21 @@ function isAboutItsWholeBar({
   return isAboutNotes && namedIds.includes(note.measureId)
 }
 
-/** Why a note is coloured. */
-export function reasonsFor({
+/** The open issues that colour a note. */
+export function issuesOf({
   note,
   openIssues,
 }: {
   note: PointedNote
   openIssues: readonly ReviewIssueResponse[]
+}): ReviewIssueResponse[] {
+  return openIssues.filter((issue) => isReasonFor({ issue, note }))
+}
+
+/** Why a note is coloured. */
+export function reasonsFor(input: {
+  note: PointedNote
+  openIssues: readonly ReviewIssueResponse[]
 }): string[] {
-  return openIssues.filter((issue) => isReasonFor({ issue, note })).map((issue) => issue.message)
+  return issuesOf(input).map((issue) => issue.message)
 }

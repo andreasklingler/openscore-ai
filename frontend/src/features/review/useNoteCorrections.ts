@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { insertNote, removeNote } from '../../api/noteShapes.ts'
 import { type NotePlace, type NoteReading, undoNoteCorrection } from '../../api/review.ts'
 import type { CurrentNote } from './currentNote.ts'
+import { confirmationOf } from './confirmNote.ts'
 import { effectOfKey, isNoteKey } from './noteEditing.ts'
 import { type LocalReadings, queueEvents, withoutReading } from './noteQueueEvents.ts'
 import { NOT_SAVED_NOTICE } from './noteQueueTypes.ts'
@@ -16,6 +17,8 @@ export type NoteCorrections = {
   readingOf: (place: NotePlace) => NoteReading
   /** Whether the open note took the key. */
   pressKey: (input: { place: NotePlace; places: readonly NotePlace[]; key: string }) => boolean
+  /** "It is right": keep the note as read and close these issues about it. */
+  confirm: (issueIds: readonly string[]) => void
   /** Take back the last saved change, also one made before a reload. */
   undo: () => void
   redo: () => void
@@ -104,12 +107,12 @@ export function useNoteCorrections({
     setErrorMessage(effect?.kind === 'refused' ? effect.message : null)
     const target = { jobId, elementId: place.element_id, expected: note.reading }
     if (effect?.kind === 'removed') {
-      noteSteps.sendShapeChange((scoreVersion) => removeNote({ ...target, scoreVersion }))
+      noteSteps.sendInOrder((scoreVersion) => removeNote({ ...target, scoreVersion }))
       onRemoved()
     }
     if (effect?.kind === 'inserted') {
       const { content } = effect
-      noteSteps.sendShapeChange((scoreVersion) => insertNote({ ...target, scoreVersion, content }))
+      noteSteps.sendInOrder((scoreVersion) => insertNote({ ...target, scoreVersion, content }))
     }
     if (effect?.kind === 'changed') {
       const local = { reading: effect.reading, savedAsVersion: null }
@@ -119,6 +122,11 @@ export function useNoteCorrections({
       queue.add({ elementId: place.element_id, change })
     }
     return true
+  }
+
+  function confirm(issueIds: readonly string[]): void {
+    setErrorMessage(null)
+    noteSteps.sendInOrder(confirmationOf({ jobId, issueIds }))
   }
 
   function undo(): void {
@@ -135,6 +143,7 @@ export function useNoteCorrections({
   return {
     readingOf,
     pressKey,
+    confirm,
     undo,
     redo,
     isSaving,

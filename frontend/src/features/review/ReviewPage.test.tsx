@@ -298,6 +298,23 @@ describe('ReviewPage', () => {
     )
   })
 
+  it('keeps a doubtful note as read with Enter', async () => {
+    const reviewState = sampleReviewState({ open_issues: [NOTE_ISSUE] })
+    const { fakeFetch } = renderReviewPage({ reviewState })
+    const drawnScore = await screen.findByTestId('rendered-score')
+    await userEvent.click(noteIn(drawnScore))
+    await screen.findByText('G4, quarter')
+
+    await userEvent.keyboard('{Enter}')
+
+    const savedTo = `/api/v1/jobs/${JOB.id}/decisions`
+    await vi.waitFor(() =>
+      expect(fakeFetch.mock.calls.map(([request]) => new URL(request.url).pathname)).toContain(
+        savedTo,
+      ),
+    )
+  })
+
   it('says when the server refuses a changed note', async () => {
     const reviewState = sampleReviewState({ open_issues: [NOTE_ISSUE] })
     const { responsesByPath } = renderReviewPage({ reviewState })
