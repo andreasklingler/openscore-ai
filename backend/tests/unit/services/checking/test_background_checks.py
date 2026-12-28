@@ -139,6 +139,9 @@ def test_a_slow_check_that_failed_is_reported_to_the_next_request(tmp_path: Path
         checker.is_failing = True
         await checks.result_for(job_id=JOB_ID, inputs=changed_inputs)
         checker.release.set()
+        # The check now finishes with no request waiting for it.
+        await asyncio.sleep(0.2)
+        checker.is_failing = False
         await checks.result_for(job_id=JOB_ID, inputs=changed_inputs)
 
     with pytest.raises(OSError):
