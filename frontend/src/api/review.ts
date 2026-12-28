@@ -83,8 +83,11 @@ export async function correctNote({
   }
 }
 
-/** The note whose correction was taken back. */
-export type UndoneNote = components['schemas']['UndoneNoteResponse']
+/** The change that was taken back, with what redo needs to make it again. */
+export type UndoneNote =
+  | components['schemas']['UndoneReplacementResponse']
+  | components['schemas']['UndoneRemovalResponse']
+  | components['schemas']['UndoneInsertionResponse']
 
 /** Take back the user's last correction, as the next score version. */
 export async function undoNoteCorrection({

@@ -1,13 +1,14 @@
-/** Undo and redo of the user's corrections, one after another and after every save. */
+/** Undo, redo, removals and insertions, one after another and after every save. */
 import { ApiRequestError } from '../../api/apiRequestError.ts'
-import type { NoteCorrection, UndoneNote } from '../../api/review.ts'
-import { NOT_SAVED_NOTICE, RETRY_DELAY_MILLISECONDS } from './noteSaveQueue.ts'
+import type { UndoneNote } from '../../api/review.ts'
+import { NOT_SAVED_NOTICE, type QueueStep, RETRY_DELAY_MILLISECONDS } from './noteQueueTypes.ts'
 
 const VERSION_CONFLICT_CODE = 'score_version_conflict'
 
-export type NoteUndoEvents = {
+export type NoteStepEvents = {
   undo: (input: { scoreVersion: number }) => Promise<UndoneNote>
-  redo: (correction: Omit<NoteCorrection, 'jobId'>) => Promise<void>
+  /** Make an undone change again. */
+  redo: (input: { note: UndoneNote; scoreVersion: number }) => Promise<void>
   /** Load the review again and return its score version. */
   reload: () => Promise<number>
   /** The note says something else now; forget what was shown for it. */
@@ -39,26 +40,20 @@ async function failureOf(send: () => Promise<void>): Promise<unknown> {
   }
 }
 
-export class NoteUndo {
+export class NoteSteps {
   private undone: UndoneNote[] = []
   /** How many new changes were made: an answer from before the latest one is out of date. */
   private changeCount = 0
-  private events: NoteUndoEvents
-  private readonly addStep: (run: () => Promise<void>) => void
+  private events: NoteStepEvents
+  private readonly addStep: (step: QueueStep) => void
 
-  constructor({
-    events,
-    addStep,
-  }: {
-    events: NoteUndoEvents
-    addStep: (run: () => Promise<void>) => void
-  }) {
+  constructor({ events, addStep }: { events: NoteStepEvents; addStep: (step: QueueStep) => void }) {
     this.events = events
     this.addStep = addStep
   }
 
   /** The callbacks of the latest render. */
-  listen(events: NoteUndoEvents): void {
+  listen(events: NoteStepEvents): void {
     this.events = events
   }
 
@@ -70,7 +65,7 @@ export class NoteUndo {
         this.events.onChanged(note.element_id)
       }
     }
-    this.run({ step, onRefused: () => {} })
+    this.run({ step, onRefused: () => {}, isDroppedOnRefusal: true })
   }
 
   redo(): void {
@@ -79,18 +74,25 @@ export class NoteUndo {
       if (note === undefined || isOutdated()) {
         return
       }
-      const { element_id: elementId, restored: expected, undone: replacement } = note
-      await this.events.redo({ elementId, scoreVersion, expected, replacement })
+      await this.events.redo({ note, scoreVersion })
       this.undone.pop()
       if (!isOutdated()) {
-        this.events.onChanged(elementId)
+        this.events.onChanged(note.element_id)
       }
     }
     // Refused for good, it would be refused at every further try.
     const onRefused = () => {
       this.undone = []
     }
-    this.run({ step, onRefused })
+    this.run({ step, onRefused, isDroppedOnRefusal: true })
+  }
+
+  /** A removal or insertion: a change that is not joined with others, sent like an undo. */
+  sendShapeChange(send: (scoreVersion: number) => Promise<void>): void {
+    this.recordNewChange()
+    const step = ({ scoreVersion }: StepInput) => send(scoreVersion)
+    // The user's own new change: a refusal of an earlier one must not throw it away.
+    this.run({ step, onRefused: () => {}, isDroppedOnRefusal: false })
   }
 
   /** A new change leaves nothing to redo. */
@@ -99,19 +101,26 @@ export class NoteUndo {
     this.undone = []
   }
 
-  private run({ step, onRefused }: Pick<StepRequest, 'step'> & { onRefused: () => void }): void {
+  private run({
+    step,
+    onRefused,
+    isDroppedOnRefusal,
+  }: Pick<StepRequest, 'step' | 'onRefused'> & { isDroppedOnRefusal: boolean }): void {
     const changeCountWhenAsked = this.changeCount
     const isOutdated = () => this.changeCount !== changeCountWhenAsked
-    this.addStep(() => this.runNow({ step, isOutdated, onRefused }))
+    const run = () => this.runNow({ step, isOutdated, onRefused })
+    this.addStep({ run, isDroppedOnRefusal })
   }
 
-  private async runNow({ step, isOutdated, onRefused }: StepRequest): Promise<void> {
+  private async runNow({ step, isOutdated, onRefused }: StepRequest): Promise<boolean> {
     this.events.onBusyChange(true)
+    let isDone = true
     try {
       await this.send({ step, isOutdated })
       // Again, to show the score the step made.
       await this.events.reload()
     } catch (error) {
+      isDone = false
       const isRefusal = error instanceof ApiRequestError
       if (isRefusal) {
         onRefused()
@@ -119,6 +128,7 @@ export class NoteUndo {
       this.events.onFailed(isRefusal ? error.message : 'That did not work. Press the keys again.')
     }
     this.events.onBusyChange(false)
+    return isDone
   }
 
   /** A step refused because the score changed, e.g. by a check, is tried once more. */

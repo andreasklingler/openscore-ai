@@ -26,8 +26,8 @@ disabled because something else is running.
 | Start an AI check | a progress line with Cancel | the AI calls | finished bars stay, the rest is marked not checked |
 | Download | "Preparing…" on the button | making the file as the score was at the click | message with Retry |
 
-Not built yet (a possible follow-up): undo and redo show the old note only after the server has
-answered, not at once.
+Not built yet (possible follow-ups): undo, redo, Delete and `I` show their result only after the
+server has answered, not at once. Notes of chords and tied notes cannot be removed yet.
 
 If background work returns a result for a bar the user changed meanwhile, the user's change wins.
 

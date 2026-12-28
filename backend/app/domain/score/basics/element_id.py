@@ -103,6 +103,12 @@ def voice_id_of_bar(*, measure_id: ElementId, voice_number: int) -> VoiceId:
     return VoiceId(f"{measure_id}-v{voice_number}")
 
 
+def measure_and_voice_of(voice_id: VoiceId) -> tuple[ElementId, int]:
+    """The bar and voice number that `voice_id_of_bar` made the id from."""
+    measure_id, voice_number = voice_id.rsplit("-v", maxsplit=1)
+    return ElementId(measure_id), int(voice_number)
+
+
 def voice_id_of_element(element_id: ElementId) -> VoiceId:
     """The bar and voice a note or rest is in."""
     voice_id, _, _ = event_id_of_element(element_id).rpartition("-")

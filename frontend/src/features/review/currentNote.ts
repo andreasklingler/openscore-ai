@@ -7,7 +7,11 @@ export type CurrentNote = {
 }
 
 export type KeyEffect =
-  { kind: 'changed'; reading: NoteReading } | { kind: 'refused'; message: string }
+  | { kind: 'changed'; reading: NoteReading }
+  | { kind: 'removed' }
+  /** A new note or rest follows the open one. */
+  | { kind: 'inserted'; content: NoteReading }
+  | { kind: 'refused'; message: string }
 
 type PitchReading = Extract<NoteReading, { kind: 'note' }>['pitch']
 

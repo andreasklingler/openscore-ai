@@ -2,12 +2,8 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { ApiRequestError } from '../../api/apiRequestError.ts'
 import type { NoteReading } from '../../api/review.ts'
-import {
-  NoteSaveQueue,
-  type NoteSaveQueueEvents,
-  RETRY_DELAY_MILLISECONDS,
-  whenNotesAreSaved,
-} from './noteSaveQueue.ts'
+import { type NoteSaveQueueEvents, RETRY_DELAY_MILLISECONDS } from './noteQueueTypes.ts'
+import { NoteSaveQueue, whenNotesAreSaved } from './noteSaveQueue.ts'
 
 function restOfDots(dots: number): NoteReading {
   return {
@@ -141,7 +137,8 @@ describe('NoteSaveQueue', () => {
     const queue = new NoteSaveQueue(fakes)
 
     queue.add({ elementId: 'a', change: FIRST_CHANGE })
-    queue.addStep(async () => void order.push('undo'))
+    const run = async () => order.push('undo') > 0
+    queue.addStep({ run, isDroppedOnRefusal: true })
     queue.add({ elementId: 'a', change: SECOND_CHANGE })
     await vi.advanceTimersByTimeAsync(RETRY_DELAY_MILLISECONDS)
 
@@ -154,12 +151,15 @@ describe('NoteSaveQueue', () => {
       throw new ApiRequestError({ code: 'invalid_request', message: 'No.' })
     })
     const queue = new NoteSaveQueue(fakes)
-    const undo = vi.fn(async () => {})
+    const undo = vi.fn(async () => true)
+    const removal = vi.fn(async () => true)
 
     queue.add({ elementId: 'a', change: FIRST_CHANGE })
-    queue.addStep(undo)
+    queue.addStep({ run: undo, isDroppedOnRefusal: true })
+    queue.addStep({ run: removal, isDroppedOnRefusal: false })
     await whenNotesAreSaved()
 
     expect(undo).not.toHaveBeenCalled()
+    expect(removal).toHaveBeenCalled()
   })
 })
