@@ -1,0 +1,271 @@
+"""Routes for single notes: where each is on the pages, and the user's own correction of one."""
+
+from http import HTTPStatus
+from typing import Literal, Self
+from uuid import UUID
+
+from fastapi import APIRouter, Query
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from app.api.review import BoxResponse, box_response_from_bounding_box
+from app.domain.jobs.job import JobId
+from app.domain.jobs.score_versions import FIRST_SCORE_VERSION, ScoreVersion
+from app.domain.review.corrections.user_correction import NoteCorrection, SubmittedCorrection
+from app.domain.score.basics.duration import (
+    ALLOWED_DOTS,
+    ALLOWED_TUPLET_NOTE_COUNTS,
+    Duration,
+    NoteValue,
+    TupletRatio,
+)
+from app.domain.score.basics.element_id import element_id_from_text
+from app.domain.score.basics.pitch import ALLOWED_ALTERATIONS, ALLOWED_OCTAVES, Pitch, Step
+from app.domain.score.basics.provenance import EventReading, NoteReading, RestReading
+from app.domain.score.views.note_places import NotePlace, places_of_notes
+from app.services.review.note_corrections import NoteCorrectionService
+from app.services.review.review_service import ReviewService, ScoreVersionKey
+
+ELEMENT_ID_MAX_LENGTH = 100
+
+
+class StrictModel(BaseModel):
+    """A part of a note: unknown fields are refused."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+
+class PitchModel(StrictModel):
+    """A written pitch."""
+
+    step: Step
+    alteration: int = Field(ge=ALLOWED_ALTERATIONS[0], le=ALLOWED_ALTERATIONS[-1])
+    octave: int = Field(ge=ALLOWED_OCTAVES[0], le=ALLOWED_OCTAVES[-1])
+
+
+class TupletModel(StrictModel):
+    """How many notes are played in the time of how many."""
+
+    actual_notes: int = Field(ge=ALLOWED_TUPLET_NOTE_COUNTS[0], le=ALLOWED_TUPLET_NOTE_COUNTS[-1])
+    normal_notes: int = Field(ge=ALLOWED_TUPLET_NOTE_COUNTS[0], le=ALLOWED_TUPLET_NOTE_COUNTS[-1])
+
+
+class DurationModel(StrictModel):
+    """A written duration."""
+
+    note_value: NoteValue
+    dots: int = Field(ge=ALLOWED_DOTS[0], le=ALLOWED_DOTS[-1])
+    tuplet: TupletModel | None = None
+
+
+class NoteReadingModel(StrictModel):
+    """What a note says."""
+
+    kind: Literal["note"]
+    pitch: PitchModel
+    duration: DurationModel
+    tied_to_next: bool
+
+
+class RestReadingModel(StrictModel):
+    """What a rest says."""
+
+    kind: Literal["rest"]
+    duration: DurationModel
+    is_full_measure: bool
+
+
+type ReadingModel = NoteReadingModel | RestReadingModel
+
+
+def _duration_of(request: DurationModel) -> Duration:
+    tuplet = None
+    if request.tuplet is not None:
+        tuplet = TupletRatio(
+            actual_notes=request.tuplet.actual_notes, normal_notes=request.tuplet.normal_notes
+        )
+    return Duration(note_value=request.note_value, dots=request.dots, tuplet=tuplet)
+
+
+def _reading_of(request: ReadingModel) -> EventReading:
+    match request:
+        case NoteReadingModel():
+            pitch = Pitch(
+                step=request.pitch.step,
+                alteration=request.pitch.alteration,
+                octave=request.pitch.octave,
+            )
+            return NoteReading(
+                pitch=pitch,
+                duration=_duration_of(request.duration),
+                tied_to_next=request.tied_to_next,
+            )
+        case RestReadingModel():
+            return RestReading(
+                duration=_duration_of(request.duration),
+                is_full_measure=request.is_full_measure,
+            )
+
+
+class NoteCorrectionRequest(StrictModel):
+    """What one note or rest has to say, and what the user saw there."""
+
+    element_id: str = Field(max_length=ELEMENT_ID_MAX_LENGTH, pattern=r"^[A-Za-z][A-Za-z0-9-]*$")
+    score_version: int = Field(
+        ge=FIRST_SCORE_VERSION, description="The score version the user was looking at."
+    )
+    expected: ReadingModel = Field(discriminator="kind")
+    replacement: ReadingModel = Field(discriminator="kind")
+
+    @model_validator(mode="after")
+    def readings_can_be_written(self) -> Self:
+        """Refuse a pitch or duration the score cannot hold, as part of request validation."""
+        _reading_of(self.expected)
+        _reading_of(self.replacement)
+        return self
+
+
+class AccidentalResponse(BaseModel):
+    """The alteration that holds for one step of one octave."""
+
+    model_config = ConfigDict(frozen=True)
+
+    step: Step
+    octave: int
+    alteration: int
+
+
+class NotePlaceResponse(BaseModel):
+    """Where one note or rest is on a page of the uploaded sheet, and what it says."""
+
+    model_config = ConfigDict(frozen=True)
+
+    element_id: str
+    page_number: int
+    bar_box: BoxResponse
+    """Its bar of its part."""
+    note_box: BoxResponse
+    reading: ReadingModel
+    """What it says, to send back as `expected` with a correction."""
+    key_alterations: dict[Step, int]
+    accidentals_before: list[AccidentalResponse]
+
+
+class NotePlacesResponse(BaseModel):
+    """The places of the notes and rests of one score version."""
+
+    model_config = ConfigDict(frozen=True)
+
+    notes: list[NotePlaceResponse]
+
+
+def _duration_model(duration: Duration) -> DurationModel:
+    tuplet = None
+    if duration.tuplet is not None:
+        tuplet = TupletModel(
+            actual_notes=duration.tuplet.actual_notes, normal_notes=duration.tuplet.normal_notes
+        )
+    return DurationModel(note_value=duration.note_value, dots=duration.dots, tuplet=tuplet)
+
+
+def _reading_model(reading: EventReading) -> ReadingModel:
+    match reading:
+        case NoteReading():
+            pitch = PitchModel(
+                step=reading.pitch.step,
+                alteration=reading.pitch.alteration,
+                octave=reading.pitch.octave,
+            )
+            return NoteReadingModel(
+                kind="note",
+                pitch=pitch,
+                duration=_duration_model(reading.duration),
+                tied_to_next=reading.tied_to_next,
+            )
+        case RestReading():
+            return RestReadingModel(
+                kind="rest",
+                duration=_duration_model(reading.duration),
+                is_full_measure=reading.is_full_measure,
+            )
+
+
+def _place_response(place: NotePlace) -> NotePlaceResponse:
+    accidentals = [
+        AccidentalResponse(
+            step=accidental.step,
+            octave=accidental.octave,
+            alteration=accidental.alteration,
+        )
+        for accidental in place.accidentals_before
+    ]
+    return NotePlaceResponse(
+        element_id=place.element_id,
+        page_number=place.page_number,
+        bar_box=box_response_from_bounding_box(place.bar_box),
+        note_box=box_response_from_bounding_box(place.note_box),
+        reading=_reading_model(place.reading),
+        key_alterations=dict(place.key_alterations),
+        accidentals_before=accidentals,
+    )
+
+
+def create_note_places_router(review_service: ReviewService) -> APIRouter:
+    """Build the route around `review_service`.
+
+    The route is a plain function, so FastAPI runs it in its thread pool: it reads the
+    database, which blocks.
+    """
+    router = APIRouter(tags=["review"])
+
+    def get_note_places(
+        job_id: UUID, version: int = Query(ge=FIRST_SCORE_VERSION)
+    ) -> NotePlacesResponse:
+        """Where each note and rest of one score version is, from `ready_for_review` on."""
+        score_version_key = ScoreVersionKey(job_id=JobId(job_id), version=ScoreVersion(version))
+        places = places_of_notes(review_service.shown_score_of_version(score_version_key))
+        return NotePlacesResponse(notes=[_place_response(place) for place in places])
+
+    router.add_api_route(
+        path="/api/v1/jobs/{job_id}/note-places",
+        endpoint=get_note_places,
+        methods=["GET"],
+        response_model=NotePlacesResponse,
+    )
+    return router
+
+
+def create_note_corrections_router(note_correction_service: NoteCorrectionService) -> APIRouter:
+    """Build the route around `note_correction_service`.
+
+    The route is a plain function, so FastAPI runs it in its thread pool: it writes the
+    database, which blocks.
+    """
+    router = APIRouter(tags=["review"])
+
+    def correct_note(job_id: UUID, correction_request: NoteCorrectionRequest) -> None:
+        """Save a correction as the next score version, while the job is `ready_for_review`.
+
+        Answers 409 `score_version_conflict` if the score or the note changed in the meantime,
+        and 422 for a pitch or duration that cannot be written.
+        """
+        correction = NoteCorrection(
+            element_id=element_id_from_text(correction_request.element_id),
+            expected=_reading_of(correction_request.expected),
+            replacement=_reading_of(correction_request.replacement),
+        )
+        note_correction_service.correct(
+            SubmittedCorrection(
+                job_id=JobId(job_id),
+                correction=correction,
+                seen_score_version=ScoreVersion(correction_request.score_version),
+            )
+        )
+
+    router.add_api_route(
+        path="/api/v1/jobs/{job_id}/note-corrections",
+        endpoint=correct_note,
+        methods=["POST"],
+        status_code=HTTPStatus.NO_CONTENT,
+        response_model=None,
+    )
+    return router

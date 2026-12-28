@@ -36,3 +36,8 @@
   background: var(--color-track);
   text-align: center;
 }
+
+.editHint {
+  margin: var(--space-1) 0 0;
+  color: var(--color-muted);
+}

@@ -93,10 +93,10 @@ def correct_note(*, review: StoredReview, submitted: SubmittedCorrection) -> Cor
 
     Raises:
         ScoreVersionConflictError: If the note is gone or says something else by now.
-        ImpossibleCorrectionError: If a rest is to take the place of one note of a chord.
+        ImpossibleCorrectionError: If one note of a chord is to become a rest or change length.
     """
     correction = submitted.correction
-    _require_no_rest_within_a_chord(correction)
+    _require_chord_stays_whole(correction)
     shown = apply_automatic_corrections(
         score=review.saved_score, decisions=review.decisions, resolutions=review.resolutions
     )
@@ -129,11 +129,17 @@ def _require_note_says_what_was_seen(*, shown_score: Score, correction: NoteCorr
     raise _changed_note_error()
 
 
-def _require_no_rest_within_a_chord(correction: NoteCorrection) -> None:
-    """One note of a chord cannot become a rest, because the other notes would be lost."""
+def _require_chord_stays_whole(correction: NoteCorrection) -> None:
+    """One note of a chord keeps the chord's length and cannot become a rest."""
     is_chord_note = event_id_of_element(correction.element_id) != correction.element_id
-    if is_chord_note and isinstance(correction.replacement, RestReading):
+    if not is_chord_note:
+        return
+    replacement = correction.replacement
+    if isinstance(replacement, RestReading):
         message = "One note of a chord cannot become a rest."
+        raise ImpossibleCorrectionError(message=message)
+    if replacement.duration != correction.expected.duration:
+        message = "All notes of a chord have the same length."
         raise ImpossibleCorrectionError(message=message)
 
 

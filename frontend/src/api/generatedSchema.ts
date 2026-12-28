@@ -408,6 +408,17 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /**
+         * AccidentalResponse
+         * @description The alteration that holds for one step of one octave.
+         */
+        AccidentalResponse: {
+            /** Alteration */
+            alteration: number;
+            /** Octave */
+            octave: number;
+            step: components["schemas"]["Step"];
+        };
+        /**
          * AiUsageResponse
          * @description What the job's AI calls used so far. `cost_usd` is null when a model has no price.
          */
@@ -461,14 +472,14 @@ export interface components {
          */
         DecisionKind: "accept" | "keep";
         /**
-         * DurationRequest
+         * DurationModel
          * @description A written duration.
          */
-        DurationRequest: {
+        DurationModel: {
             /** Dots */
             dots: number;
             note_value: components["schemas"]["NoteValue"];
-            tuplet?: components["schemas"]["TupletRequest"] | null;
+            tuplet?: components["schemas"]["TupletModel"] | null;
         };
         /**
          * ExportFormat
@@ -573,9 +584,9 @@ export interface components {
             /** Element Id */
             element_id: string;
             /** Expected */
-            expected: components["schemas"]["NoteReadingRequest"] | components["schemas"]["RestReadingRequest"];
+            expected: components["schemas"]["NoteReadingModel"] | components["schemas"]["RestReadingModel"];
             /** Replacement */
-            replacement: components["schemas"]["NoteReadingRequest"] | components["schemas"]["RestReadingRequest"];
+            replacement: components["schemas"]["NoteReadingModel"] | components["schemas"]["RestReadingModel"];
             /**
              * Score Version
              * @description The score version the user was looking at.
@@ -584,15 +595,22 @@ export interface components {
         };
         /**
          * NotePlaceResponse
-         * @description Where one note or rest is on a page of the uploaded sheet.
+         * @description Where one note or rest is on a page of the uploaded sheet, and what it says.
          */
         NotePlaceResponse: {
+            /** Accidentals Before */
+            accidentals_before: components["schemas"]["AccidentalResponse"][];
             bar_box: components["schemas"]["BoxResponse"];
             /** Element Id */
             element_id: string;
+            /** Key Alterations */
+            key_alterations: {
+                [key: string]: number;
+            };
             note_box: components["schemas"]["BoxResponse"];
             /** Page Number */
             page_number: number;
+            reading: components["schemas"]["ReadingModel"];
         };
         /**
          * NotePlacesResponse
@@ -603,17 +621,17 @@ export interface components {
             notes: components["schemas"]["NotePlaceResponse"][];
         };
         /**
-         * NoteReadingRequest
+         * NoteReadingModel
          * @description What a note says.
          */
-        NoteReadingRequest: {
-            duration: components["schemas"]["DurationRequest"];
+        NoteReadingModel: {
+            duration: components["schemas"]["DurationModel"];
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
              */
             kind: "note";
-            pitch: components["schemas"]["PitchRequest"];
+            pitch: components["schemas"]["PitchModel"];
             /** Tied To Next */
             tied_to_next: boolean;
         };
@@ -725,10 +743,10 @@ export interface components {
          */
         PerformerKind: "voice" | "instrument" | "unknown";
         /**
-         * PitchRequest
+         * PitchModel
          * @description A written pitch.
          */
-        PitchRequest: {
+        PitchModel: {
             /** Alteration */
             alteration: number;
             /** Octave */
@@ -750,12 +768,13 @@ export interface components {
             /** Title */
             title?: string | null;
         };
+        ReadingModel: components["schemas"]["NoteReadingModel"] | components["schemas"]["RestReadingModel"];
         /**
-         * RestReadingRequest
+         * RestReadingModel
          * @description What a rest says.
          */
-        RestReadingRequest: {
-            duration: components["schemas"]["DurationRequest"];
+        RestReadingModel: {
+            duration: components["schemas"]["DurationModel"];
             /** Is Full Measure */
             is_full_measure: boolean;
             /**
@@ -950,10 +969,10 @@ export interface components {
             staff_number: number;
         };
         /**
-         * TupletRequest
+         * TupletModel
          * @description How many notes are played in the time of how many.
          */
-        TupletRequest: {
+        TupletModel: {
             /** Actual Notes */
             actual_notes: number;
             /** Normal Notes */

@@ -1,9 +1,13 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 
 import type { ReviewIssueResponse } from '../../api/apiClient.ts'
+import type { NotePlace } from '../../api/review.ts'
 import { NoteBox, type NotePlaceState } from './NoteBox.tsx'
+import { NoteEditLine } from './NoteEditLine.tsx'
 import { type PointedNote, pointedNoteOf, reasonsFor } from './pointedNote.ts'
 import { useBoxDismissal } from './useBoxDismissal.ts'
+import { useNoteCorrections } from './useNoteCorrections.ts'
+import { useNoteKeys } from './useNoteKeys.ts'
 import { useNotePlaces } from './useReviewData.ts'
 
 export const POINTING_DELAY_MILLISECONDS = 300
@@ -82,6 +86,16 @@ export function PointableScore({
     setOpenBox(null)
   }
 
+  const corrections = useNoteCorrections({ jobId, scoreVersion })
+
+  function placeOf(elementId: string): NotePlace | undefined {
+    return notePlacesQuery.data?.find((notePlace) => notePlace.element_id === elementId)
+  }
+
+  useNoteKeys((key) => {
+    const place = openBox?.isPinned ? placeOf(openBox.note.elementId) : undefined
+    return place !== undefined && corrections.pressKey({ place, key })
+  })
   useBoxDismissal({ areaRef, onDismiss: close })
   useEffect(() => () => window.clearTimeout(pointingTimer.current), [])
 
@@ -92,8 +106,7 @@ export function PointableScore({
     if (notePlacesQuery.data === undefined) {
       return { kind: 'loading' }
     }
-    const place = notePlacesQuery.data.find((notePlace) => notePlace.element_id === elementId)
-    return { kind: 'loaded', place }
+    return { kind: 'loaded', place: placeOf(elementId) }
   }
 
   return (
@@ -110,7 +123,13 @@ export function PointableScore({
           note={openBox.note}
           placeState={placeStateOf(openBox.note.elementId)}
           reasons={reasonsFor({ note: openBox.note, openIssues })}
-        />
+        >
+          <NoteEditLine
+            place={placeOf(openBox.note.elementId)}
+            isPinned={openBox.isPinned}
+            corrections={corrections}
+          />
+        </NoteBox>
       )}
     </div>
   )

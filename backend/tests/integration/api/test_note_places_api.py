@@ -46,3 +46,16 @@ def test_a_rest_that_was_not_read_has_no_place(
     places = client.get(f"/api/v1/jobs/{job.id}/note-places?version=1").json()["notes"]
 
     assert [place["element_id"] for place in places] == ["P1-pg1-m1-v1-e1"]
+
+
+def test_a_place_says_what_the_note_says(
+    app_settings: AppSettings, stored_jobs: StoredJobs
+) -> None:
+    job = stored_jobs.create_job_ready_for_review(score=score_with_a_tie_into_a_rest())
+    client = TestClient(create_app(settings=app_settings))
+
+    places = client.get(f"/api/v1/jobs/{job.id}/note-places?version=1").json()["notes"]
+
+    note, rest = places
+    assert note["reading"]["pitch"] == {"step": "C", "alteration": 0, "octave": 4}
+    assert rest["accidentals_before"] == [{"step": "C", "octave": 4, "alteration": 0}]

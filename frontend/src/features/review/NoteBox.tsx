@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react'
+
 import type { NotePlace } from '../../api/review.ts'
 import { boxPosition, BOX_WIDTH_IN_PIXELS } from './boxPosition.ts'
 import styles from './NoteBox.module.css'
@@ -29,10 +31,12 @@ type NoteBoxProps = {
   note: PointedNote
   placeState: NotePlaceState
   reasons: readonly string[]
+  /** What the note says and how to change it. */
+  children: ReactNode
 }
 
 /** The scan of the pointed note's bar, and why the note is coloured. */
-export function NoteBox({ jobId, note, placeState, reasons }: NoteBoxProps) {
+export function NoteBox({ jobId, note, placeState, reasons, children }: NoteBoxProps) {
   return (
     <div
       className={styles.box}
@@ -42,6 +46,7 @@ export function NoteBox({ jobId, note, placeState, reasons }: NoteBoxProps) {
       data-note-box
     >
       <CutOutOfState jobId={jobId} placeState={placeState} />
+      {children}
       {reasons.map((reason) => (
         <p key={reason} className={styles.reason}>
           {reason}

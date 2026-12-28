@@ -54,6 +54,35 @@ export async function fetchNotePlaces({
   return data.notes
 }
 
+export type NoteReading = NotePlace['reading']
+
+export type NoteCorrection = {
+  jobId: string
+  elementId: string
+  /** The score version the user looked at. */
+  scoreVersion: number
+  /** What the note said before; the backend refuses the correction if it says something else. */
+  expected: NoteReading
+  replacement: NoteReading
+}
+
+/** Change what one note or rest says, as the next score version. */
+export async function correctNote({
+  jobId,
+  elementId,
+  scoreVersion,
+  expected,
+  replacement,
+}: NoteCorrection): Promise<void> {
+  const { error } = await apiClient.POST('/api/v1/jobs/{job_id}/note-corrections', {
+    params: { path: { job_id: jobId } },
+    body: { element_id: elementId, score_version: scoreVersion, expected, replacement },
+  })
+  if (error !== undefined) {
+    throw apiRequestErrorFromResponseBody(error)
+  }
+}
+
 export type PageOfJob = {
   jobId: string
   pageNumber: number
