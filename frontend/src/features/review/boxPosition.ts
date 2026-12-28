@@ -2,7 +2,9 @@ import type { CSSProperties } from 'react'
 
 import type { PointedNote } from './pointedNote.ts'
 
-export const BOX_WIDTH_IN_PIXELS = 320
+export const CUT_OUT_WIDTH_IN_PIXELS = 320
+/** The scan, with 8px of padding and 1px of border on each side. */
+export const BOX_WIDTH_IN_PIXELS = CUT_OUT_WIDTH_IN_PIXELS + 18
 const GAP_IN_PIXELS = 12
 /** A box beside the bar starts this far above the note, so the note is level with the scan. */
 const RISE_ABOVE_NOTE_IN_PIXELS = 48

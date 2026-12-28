@@ -8,23 +8,20 @@ type BoxDismissal = {
 
 /** Close the box on a click elsewhere, on Escape, and on a scroll that would leave it behind. */
 export function useBoxDismissal({ areaRef, onDismiss }: BoxDismissal): void {
-  const dismiss = useEffectEvent(onDismiss)
+  const dismissOnClickElsewhere = useEffectEvent((event: MouseEvent) => {
+    const isInArea = event.target instanceof Node && areaRef.current?.contains(event.target)
+    if (!isInArea) {
+      onDismiss()
+    }
+  })
+  const dismissOnEscape = useEffectEvent((event: KeyboardEvent) => {
+    if (event.key === 'Escape') {
+      onDismiss()
+    }
+  })
+  const dismissOnScroll = useEffectEvent(() => onDismiss())
 
   useEffect(() => {
-    function dismissOnClickElsewhere(event: MouseEvent): void {
-      const isInArea = event.target instanceof Node && areaRef.current?.contains(event.target)
-      if (!isInArea) {
-        dismiss()
-      }
-    }
-    function dismissOnEscape(event: KeyboardEvent): void {
-      if (event.key === 'Escape') {
-        dismiss()
-      }
-    }
-    function dismissOnScroll(): void {
-      dismiss()
-    }
     window.addEventListener('click', dismissOnClickElsewhere, true)
     window.addEventListener('keydown', dismissOnEscape)
     window.addEventListener('scroll', dismissOnScroll, true)
@@ -33,5 +30,5 @@ export function useBoxDismissal({ areaRef, onDismiss }: BoxDismissal): void {
       window.removeEventListener('keydown', dismissOnEscape)
       window.removeEventListener('scroll', dismissOnScroll, true)
     }
-  }, [areaRef])
+  }, [])
 }

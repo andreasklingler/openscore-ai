@@ -17,9 +17,12 @@ export type PointedNote = {
 export function pointedNoteOf(target: EventTarget | null): PointedNote | null {
   const drawnNote = target instanceof Element ? target.closest(DRAWN_NOTE_SELECTOR) : null
   const drawnBar = drawnNote?.closest('g.measure')
-  const elementId = drawnNote?.getAttribute('data-id')
-  const measureId = drawnBar?.getAttribute('data-id')
-  if (!drawnNote || !drawnBar || !elementId || !measureId) {
+  if (!drawnNote || !drawnBar) {
+    return null
+  }
+  const elementId = drawnNote.getAttribute('data-id')
+  const measureId = drawnBar.getAttribute('data-id')
+  if (elementId === null || measureId === null) {
     return null
   }
   return {
@@ -34,8 +37,24 @@ export function pointedNoteOf(target: EventTarget | null): PointedNote | null {
 function isReasonFor({ issue, note }: { issue: ReviewIssueResponse; note: PointedNote }): boolean {
   const namedIds = scoreHighlightIdsOfIssue(issue)
   const namesTheNote = namedIds.includes(note.elementId)
-  const namesItsBar = issue.level === 'measure' && namedIds.includes(note.measureId)
-  return namesTheNote || namesItsBar
+  return namesTheNote || isAboutItsWholeBar({ issue, namedIds, note })
+}
+
+/**
+ * An empty bar has no notes to explain: its issue names the first part's bar, which also is
+ * the drawn bar of every other part.
+ */
+function isAboutItsWholeBar({
+  issue,
+  namedIds,
+  note,
+}: {
+  issue: ReviewIssueResponse
+  namedIds: readonly string[]
+  note: PointedNote
+}): boolean {
+  const isAboutNotes = issue.level === 'measure' && issue.empty_bar_staff_indexes.length === 0
+  return isAboutNotes && namedIds.includes(note.measureId)
 }
 
 /** Why a note is coloured. */

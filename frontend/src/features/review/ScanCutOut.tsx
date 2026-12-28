@@ -1,7 +1,7 @@
 import { useState } from 'react'
 
 import { type NotePlace, pageImageUrl } from '../../api/review.ts'
-import { BOX_WIDTH_IN_PIXELS } from './boxPosition.ts'
+import { CUT_OUT_WIDTH_IN_PIXELS } from './boxPosition.ts'
 import styles from './NoteBox.module.css'
 
 const PERCENT = 100
@@ -48,7 +48,7 @@ export function ScanCutOut({ jobId, place }: { jobId: string; place: NotePlace }
       className={styles.cutOut}
       style={{
         aspectRatio: cutOutAspectRatio,
-        width: Math.min(BOX_WIDTH_IN_PIXELS, MAX_CUT_OUT_HEIGHT_IN_PIXELS * cutOutAspectRatio),
+        width: Math.min(CUT_OUT_WIDTH_IN_PIXELS, MAX_CUT_OUT_HEIGHT_IN_PIXELS * cutOutAspectRatio),
       }}
     >
       <img

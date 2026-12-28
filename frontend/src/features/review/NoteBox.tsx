@@ -20,7 +20,8 @@ function CutOutOfState({ jobId, placeState }: { jobId: string; placeState: NoteP
   if (placeState.place === undefined) {
     return <p className={styles.placeholder}>This note was not read from the score pages.</p>
   }
-  return <ScanCutOut jobId={jobId} place={placeState.place} />
+  // A new page starts afresh, so one that failed does not hide the next.
+  return <ScanCutOut key={placeState.place.page_number} jobId={jobId} place={placeState.place} />
 }
 
 type NoteBoxProps = {

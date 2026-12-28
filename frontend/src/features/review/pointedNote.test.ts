@@ -21,4 +21,15 @@ describe('reasonsFor', () => {
 
     expect(reasonsFor({ note: SECOND_PART_NOTE, openIssues: [firstPartBarIssue] })).toEqual([])
   })
+
+  it('does not give a note the reason of another part’s empty bar', () => {
+    const emptyBarIssue = sampleIssue({
+      level: 'measure',
+      target_id: 'P1-pg1-m1',
+      highlight_element_ids: [],
+      empty_bar_staff_indexes: [0],
+    })
+
+    expect(reasonsFor({ note: SECOND_PART_NOTE, openIssues: [emptyBarIssue] })).toEqual([])
+  })
 })

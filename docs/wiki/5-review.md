@@ -23,7 +23,7 @@ versions and decisions are stored.
 
 Pointing at a note of the drawn score shows its bar on the scan and why it is coloured
 ([PointableScore.tsx](../../frontend/src/features/review/PointableScore.tsx)). The places come from
-`GET /api/v1/jobs/{id}/note-places`, loaded once per score version
+`GET /api/v1/jobs/{id}/note-places`, loaded once per score version and again when the AI answers
 ([note_places.py](../../backend/app/domain/score/views/note_places.py)).
 
 | Source of issues | Code |
