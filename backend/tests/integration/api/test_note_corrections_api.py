@@ -86,3 +86,52 @@ def test_a_malformed_element_id_is_refused(
     response = client.post(f"/api/v1/jobs/{job.id}/note-corrections", json=body)
 
     assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+
+
+def test_an_undo_brings_the_note_back(app_settings: AppSettings, stored_jobs: StoredJobs) -> None:
+    job = stored_jobs.create_job_ready_for_review(score=score_with_a_tie_into_a_rest())
+    client = TestClient(create_app(settings=app_settings))
+    _correct_status(client=client, job_id=job.id, seen_step="C")
+
+    response = client.post(
+        f"/api/v1/jobs/{job.id}/note-corrections/undo", json={"score_version": 2}
+    )
+
+    assert response.status_code == HTTPStatus.OK
+    assert response.json()["restored"]["pitch"]["step"] == "C"
+    musicxml = client.get(f"/api/v1/jobs/{job.id}/score.musicxml?version=3").text
+    assert "<step>D</step>" not in musicxml
+
+
+def test_there_is_nothing_to_undo_twice(app_settings: AppSettings, stored_jobs: StoredJobs) -> None:
+    job = stored_jobs.create_job_ready_for_review(score=score_with_a_tie_into_a_rest())
+    client = TestClient(create_app(settings=app_settings))
+    _correct_status(client=client, job_id=job.id, seen_step="C")
+    path = f"/api/v1/jobs/{job.id}/note-corrections/undo"
+    client.post(path, json={"score_version": 2})
+
+    response = client.post(path, json={"score_version": 3})
+
+    assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+
+
+def test_an_undo_keeps_the_correction_before_it(
+    app_settings: AppSettings, stored_jobs: StoredJobs
+) -> None:
+    job = stored_jobs.create_job_ready_for_review(score=score_with_a_tie_into_a_rest())
+    client = TestClient(create_app(settings=app_settings))
+    _correct_status(client=client, job_id=job.id, seen_step="C")
+    second_change = {
+        "element_id": NOTE_ID,
+        "score_version": 2,
+        "expected": _reading("D"),
+        "replacement": _reading("E"),
+    }
+    client.post(f"/api/v1/jobs/{job.id}/note-corrections", json=second_change)
+
+    response = client.post(
+        f"/api/v1/jobs/{job.id}/note-corrections/undo", json={"score_version": 3}
+    )
+
+    assert response.status_code == HTTPStatus.OK
+    assert response.json()["restored"]["pitch"]["step"] == "D"

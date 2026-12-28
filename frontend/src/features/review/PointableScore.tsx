@@ -10,6 +10,7 @@ import { useBoxDismissal } from './useBoxDismissal.ts'
 import { useNoteCorrections } from './useNoteCorrections.ts'
 import { useNoteKeys } from './useNoteKeys.ts'
 import { useNotePlaces } from './useReviewData.ts'
+import { useUndoKeys } from './useUndoKeys.ts'
 
 export const POINTING_DELAY_MILLISECONDS = 300
 
@@ -105,6 +106,7 @@ export function PointableScore({
     const places = notePlacesQuery.data ?? []
     return place !== undefined && corrections.pressKey({ place, places, key })
   })
+  useUndoKeys({ undo: corrections.undo, redo: corrections.redo })
   useBoxDismissal({ areaRef, onDismiss: close })
   useEffect(() => () => window.clearTimeout(pointingTimer.current), [])
 
@@ -126,6 +128,11 @@ export function PointableScore({
       onClick={(event) => pinAt(event.target)}
     >
       {children}
+      {corrections.isUndoing && (
+        <p role="status" className={styles.alert}>
+          Undoing or redoing…
+        </p>
+      )}
       {corrections.errorMessage !== null && (
         <p role="alert" className={styles.alert}>
           {corrections.errorMessage}
