@@ -55,7 +55,6 @@ def test_deleting_a_read_job_removes_its_data_and_page_images(
     client: TestClient, app_settings: AppSettings, stored_jobs: StoredJobs
 ) -> None:
     job = stored_jobs.create_job_ready_for_review(score=smallest_score())
-    stored_jobs.set_job_state(job=job, state=JobState.READY_FOR_REVIEW)
     with stored_jobs.session_factory() as session:
         usage = ModelTokenUsage(model="test-model", input_tokens=10, output_tokens=5)
         AiUsageRepository(session=session).add_usage(job_id=job.id, usage=usage)

@@ -59,4 +59,4 @@ is really unsure about. So a part sheet may now correct the score, through the A
 - A judged difference is not grouped into a line issue. Its change comes before earlier changes
   of the same note.
 - Removing the sheet or changing its part forgets what was settled with it. A check that ends
-  after the job left review (for example it was deleted) is dropped. Each check may use one sheet's token limit.
+  after its sheet or job was removed, or the sheet was matched anew, is dropped. Each check may use one sheet's token limit.

@@ -1,4 +1,4 @@
-"""The decision and finish routes: accept or keep one issue, and finish the review."""
+"""The decision route: accept or keep one issue,."""
 
 from http import HTTPStatus
 

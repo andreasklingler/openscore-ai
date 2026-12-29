@@ -7,7 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.core.config import AppSettings
-from app.domain.jobs.job import Job, JobState
+from app.domain.jobs.job import JobState
 from app.domain.jobs.part_sheet import PartSheetKey
 from app.domain.review.corrections.pre_correction import pre_correct_bars
 from app.domain.score.basics.element_id import ElementId
@@ -37,12 +37,6 @@ def client(app_settings: AppSettings) -> TestClient:
     return TestClient(create_app(settings=app_settings))
 
 
-def create_reviewed_job(*, stored_jobs: StoredJobs, score: Score) -> Job:
-    job = stored_jobs.create_job_ready_for_review(score=score)
-    stored_jobs.set_job_state(job=job, state=JobState.READY_FOR_REVIEW)
-    return job
-
-
 def with_a_word_on_every_note(score: Score) -> Score:
     word = Lyric(text="Herr", syllabic=Syllabic.SINGLE)
     part = score.parts[0]
@@ -62,7 +56,6 @@ def test_musicxml_export_downloads_the_last_score_version_named_after_the_upload
     job = stored_jobs.create_job_ready_for_review(score=smallest_score())
     second_version_score = replace(score_with_a_tie_into_a_rest(), title="Second version")
     stored_jobs.save_next_version(job=job, score=second_version_score)
-    stored_jobs.set_job_state(job=job, state=JobState.READY_FOR_REVIEW)
 
     response = client.get(f"{JOBS_URL}/{job.id}/export/musicxml")
 
@@ -73,7 +66,7 @@ def test_musicxml_export_downloads_the_last_score_version_named_after_the_upload
 
 
 def test_midi_export_downloads_a_midi_file(client: TestClient, stored_jobs: StoredJobs) -> None:
-    job = create_reviewed_job(stored_jobs=stored_jobs, score=score_with_a_tie_into_a_rest())
+    job = stored_jobs.create_job_ready_for_review(score=score_with_a_tie_into_a_rest())
 
     response = client.get(f"{JOBS_URL}/{job.id}/export/midi")
 
@@ -84,7 +77,7 @@ def test_midi_export_downloads_a_midi_file(client: TestClient, stored_jobs: Stor
 
 
 def test_pdf_export_downloads_a_pdf_file(client: TestClient, stored_jobs: StoredJobs) -> None:
-    job = create_reviewed_job(stored_jobs=stored_jobs, score=score_with_a_tie_into_a_rest())
+    job = stored_jobs.create_job_ready_for_review(score=score_with_a_tie_into_a_rest())
 
     response = client.get(f"{JOBS_URL}/{job.id}/export/pdf")
 
@@ -98,7 +91,7 @@ def test_only_the_pdf_download_marks_a_corrected_bar_nobody_decided_on(
     client: TestClient, stored_jobs: StoredJobs, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     corrected_score = pre_correct_bars(score_with_a_short_middle_measure()).score
-    job = create_reviewed_job(stored_jobs=stored_jobs, score=corrected_score)
+    job = stored_jobs.create_job_ready_for_review(score=corrected_score)
     engraved: list[bytes] = []
 
     def keep_musicxml(musicxml: bytes) -> bytes:
@@ -114,7 +107,7 @@ def test_only_the_pdf_download_marks_a_corrected_bar_nobody_decided_on(
     assert b'color="#C2410C"' not in musicxml_response.content
 
 
-def test_export_before_the_review_is_finished_downloads_and_keeps_the_review_open(
+def test_export_at_any_time_downloads_and_keeps_the_job_open(
     client: TestClient, stored_jobs: StoredJobs
 ) -> None:
     job = stored_jobs.create_job_ready_for_review(score=smallest_score())
@@ -145,7 +138,7 @@ def test_the_export_takes_words_the_score_lacks_from_a_matched_part_sheet(
 ) -> None:
     score = score_of_parts(PartNotes(part_id="P1", name="Bass", measures=("CD",)))
     sheet_score = score_as_source(score=with_a_word_on_every_note(score), source_number=2)
-    job = create_reviewed_job(stored_jobs=stored_jobs, score=score)
+    job = stored_jobs.create_job_ready_for_review(score=score)
     with stored_jobs.session_factory() as session:
         repository = PartSheetRepository(session=session)
         part_sheet = repository.add_part_sheet(

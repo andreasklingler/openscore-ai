@@ -55,7 +55,7 @@ flowchart TD
     data --> workspace[ReviewWorkspace]
     workspace --> image[Page image with box]
     workspace --> score[Score drawn by Verovio]
-    workspace --> actions[Accept, keep, retry, finish]
+    workspace --> actions[Accept, keep, retry]
 ```
 
 | Part | Code |
@@ -66,7 +66,7 @@ flowchart TD
 | Colouring every doubtful note and bar | [`markDoubts`](../../frontend/src/features/review/doubtMarks.ts) |
 | What to highlight | [`pageHighlightOfIssue`](../../frontend/src/features/review/issueHighlights.ts), [`scoreHighlightIdsOfIssue`](../../frontend/src/features/review/issueHighlights.ts) |
 | Drawing the score in the browser | [`renderMusicXmlAsSvgPages`](../../frontend/src/features/review/verovioScoreRenderer.ts) |
-| Accept, keep, retry, finish | [`useReviewActions`](../../frontend/src/features/review/useReviewActions.ts), [api/review.ts](../../frontend/src/api/review.ts) |
+| Accept, keep, retry | [`useReviewActions`](../../frontend/src/features/review/useReviewActions.ts), [api/review.ts](../../frontend/src/api/review.ts) |
 | Keyboard shortcuts | [reviewShortcuts.ts](../../frontend/src/features/review/reviewShortcuts.ts) |
 | Download links, during and after the review | [`ExportLinks`](../../frontend/src/features/export/ExportLinks.tsx) |
 

@@ -100,12 +100,18 @@ def test_the_migration_reopens_finished_jobs(tmp_path: Path) -> None:
         " updated_at, check_parts_first, recovery_count) VALUES ('a', 'etude.pdf', 'b', "
         "'reviewed', 0, '2026-12-01', '2026-12-01', 0, 0)"
     )
+    insert_page = text(
+        "INSERT INTO pages (job_id, page_number, image_sha256, status) VALUES ('a', 1, 'c', 'ok')"
+    )
     with engine.begin() as connection:
         connection.execute(insert)
+        connection.execute(insert_page)
 
     command.upgrade(config=alembic_config, revision="0020")
 
     with engine.connect() as connection:
         state = connection.execute(text("SELECT state FROM jobs")).scalar_one()
+        page_count = connection.execute(text("SELECT count(*) FROM pages")).scalar_one()
     engine.dispose()
     assert state == "ready_for_review"
+    assert page_count == 1

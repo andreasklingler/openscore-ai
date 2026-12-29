@@ -558,7 +558,7 @@ class ReviewService:
         """Save the decision, and the fixed score for an accept, in one transaction.
 
         The job is first moved from `ready_for_review` to itself: that checks the state again
-        and takes the write lock, so a page retry or finishing the review that starts at the
+        and takes the write lock, so a page retry that starts at the
         same time cannot slip in before the decision is committed.
         """
         decision = decision_to_save.decision

@@ -132,7 +132,7 @@ class JobRepository:
         """Move the job from `from_state` to `to_state`, only if it is still in `from_state`.
 
         One conditional `UPDATE`, so a request racing another state change (a page retry,
-        finishing the review) cannot act on a state that has just changed. Moving to the same
+        a correction) cannot act on a state that has just changed. Moving to the same
         state only updates `updated_at`; it takes the database write lock, so the caller's
         other writes in the transaction see the job in that state until it commits.
 

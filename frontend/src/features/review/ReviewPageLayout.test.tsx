@@ -67,4 +67,14 @@ describe('ReviewPage layout', () => {
     expect(within(issues).getByText(/go to the next and previous issue/)).toBeInTheDocument()
     expect(within(issues).getByRole('region', { name: 'Download' })).toBeInTheDocument()
   })
+
+  it('names a page that will be missing beside the downloads', async () => {
+    renderReviewPage({
+      reviewState: sampleReviewState({ open_issues: OPEN_ISSUES, failed_page_numbers: [2] }),
+    })
+
+    expect(await screen.findByRole('region', { name: 'Download' })).toHaveTextContent(
+      'Page 2 could not be read and will be missing from the export.',
+    )
+  })
 })

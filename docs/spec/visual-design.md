@@ -200,8 +200,8 @@ flowchart TD
   4. the page chips;
   5. the action: **Review** (`ButtonLink`, primary) when reviewable, **Download
      MusicXML**, **Download MIDI** and **Download PDF** (`ButtonLink`,
-     secondary) when
-     reviewed, and also beside **Review** while ready for review. A failed job shows its failure reason in bad colour instead of
+     secondary) beside
+     **Review** while ready for review. A failed job shows its failure reason in bad colour instead of
      items 3 to 5, as in [upload](stages/1-upload.md). Showing the progress
      text only while in progress and hiding a failed job's chips are small
      behaviour changes; the WP29 PR names them.
@@ -212,15 +212,12 @@ flowchart TD
 
 ### Review screen
 
-There is no finishing any more ([workspace](workspace.md)): read what follows about "Finish
-review" and a reviewed job as history. The sidebar keeps the download links.
-
 ```mermaid
 flowchart TD
     header[Top bar<br/>back link, decided count and progress]
     title[Heading and notices]
     subgraph body[ ]
-        side[Sidebar<br/>open issues, key hints, Finish review]
+        side[Sidebar<br/>open issues, key hints, downloads]
         subgraph main[Main area]
             panes[Uploaded sheet beside transcribed score]
             current[Current issue<br/>location, message, suggestion, buttons]
@@ -237,7 +234,7 @@ page, both at half height, so the transcribed score stays beside them.
   `decided_count`, M is `decided_count` plus the open issues, page issues
   included; so the bar reaches 100 % only when nothing is open, and it can go
   down after a page retry adds issues. The count shows only while the review
-  state is loaded (not while loading, on a load error or once reviewed).
+  state is loaded (not while loading or on a load error).
 - **Title row**, full width above sidebar and main area, first in document
   order: `h1` "Review <file name>" (today's text, `3xl`); below it, in muted
   text, the score's title, composer and date as read from the sheet, joined
@@ -250,13 +247,10 @@ page, both at half height, so the transcribed score stays beside them.
   "Open issues"). Each item shows the location in the mono font and the
   message below. The selected one has an accent border and accent-soft fill.
   Below the list: "N and P go to the next and previous issue." with `Kbd` for N
-  and P (only while issues are open). At the bottom of the sidebar: today's
-  finish block unchanged in content: **Finish review** (`Button`, secondary),
-  the note "Open issues stay as transcribed. A finished review is final.", and
-  when needed the "Confirm finishing" group, styled with warn colours and
-  keeping its `group` role, no live region. Under it, while ready for review:
-  a muted note that the score can be downloaded as it is, a warn line naming
-  failed pages, and the three download links.
+  and P (only while issues are open). At the bottom of the sidebar: a muted
+  note that the score can be downloaded as it is, a warn line naming failed
+  pages, and the three download links (there is no finishing, see
+  [workspace](workspace.md)).
 - **Panes**: two equal panes on surface, each with a small header: "Uploaded
   sheet" (`h2`) with the previous and next page buttons and "Page 1 of 2", and
   "Transcribed score" (`h2`).
@@ -267,10 +261,8 @@ page, both at half height, so the transcribed score stays beside them.
   **Accept** `A` (primary), **Keep** `K` (secondary) or **Retry page**
   (primary). Texts as today.
 - **No open issues**: the sidebar shows today's sentence "No open issues
-  left. Finish the review to make it final." and the current issue area
+  left." and the current issue area
   is not shown.
-- **Reviewed**: the main area shows the finished view as today, with the
-  download links as `ButtonLink`s.
 - Narrow screens (under 64rem): the sidebar moves above the main area and the
   two panes stack.
 

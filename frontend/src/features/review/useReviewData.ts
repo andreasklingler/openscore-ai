@@ -30,8 +30,8 @@ export function useReviewedJob(jobId: string) {
   })
 }
 
-export /** The open issues and current score version, fetched again while the backend changes them. */
-function useReviewState(jobId: string) {
+/** The open issues and current score version, fetched again while the backend changes them. */
+export function useReviewState(jobId: string) {
   return useQuery({
     queryKey: reviewStateQueryKey(jobId),
     queryFn: () => fetchReviewState(jobId),

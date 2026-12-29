@@ -161,11 +161,11 @@ export function ReviewWorkspace({ job, reviewState }: ReviewWorkspaceProps) {
             selectedIssue={selectedIssue}
             onSelectIssue={selection.selectIssue}
           />
-          <div className={styles.download}>
-            {job.state === 'ready_for_review' && (
+          {job.state === 'ready_for_review' && (
+            <div className={styles.download}>
               <ScoreDownload jobId={job.id} failedPageNumbers={reviewState.failed_page_numbers} />
-            )}
-          </div>
+            </div>
+          )}
           <HistoryList
             jobId={job.id}
             scoreVersion={reviewState.score_version}

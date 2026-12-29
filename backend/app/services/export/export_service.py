@@ -28,7 +28,7 @@ from app.storage.repositories.review_decision_repository import ReviewDecisionRe
 from app.storage.repositories.score_version_repository import ScoreVersionRepository
 
 EXPORTABLE_JOB_STATES = frozenset({JobState.READY_FOR_REVIEW})
-"""States in which a job can be downloaded: once it is read, also before the review is finished.
+"""States in which a job can be downloaded: once it is read, at any time.
 
 Not while a page is read again, because the score is about to change.
 """
@@ -82,7 +82,7 @@ class ExportService:
 
         Raises:
             JobNotFoundError: If there is no job with `job_id`.
-            JobStateConflictError: If the job is not `ready_for_review` or `reviewed`.
+            JobStateConflictError: If the job is not `ready_for_review`.
         """
         export_source = self._load_export_source(job_id)
         content = self._file_content(export_source=export_source, export_format=export_format)
