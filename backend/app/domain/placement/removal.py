@@ -26,6 +26,9 @@ class ScoresAroundMerge:
     after: Score
     """The version adding it made."""
 
+    # Known limit: with three or more scans removed out of order, where one had removed the
+    # bar next to another's, restored bars can end up in the wrong order.
+
 
 def score_without_scan(scores: ScoresAroundMerge) -> Score:
     """The current score without what the merge changed.
