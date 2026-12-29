@@ -111,7 +111,8 @@ signs and words above the staff. Removing a scan restores what is still as the s
 later changes stay. Added bars keep their words above the staff.
 
 Only the scan added last can be removed, so an earlier one cannot come back with a later one's
-removal. Once a scan was added, failed pages of the PDF cannot be read again.
+removal. Reading a failed page of the PDF again after a scan was added is not built yet; adding a
+scan of that page is the way round.
 
 ## Steps
 

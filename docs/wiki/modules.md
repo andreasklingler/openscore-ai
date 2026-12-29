@@ -738,6 +738,7 @@ Steps several use cases share: upload checks, page images, stored files and Musi
 | Module | What it does |
 |---|---|
 | [confirmed_part_sheets.py](../../backend/app/services/common/confirmed_part_sheets.py) | Load the part sheets the user matched to a part, with what was read from them. |
+| [image_uploads.py](../../backend/app/services/common/image_uploads.py) | Turn an uploaded photo or picture of a page into a PDF. |
 | [musicxml_cache.py](../../backend/app/services/common/musicxml_cache.py) | Keeps each job's last MusicXML in memory, because writing a long score takes seconds. |
 | [page_preparation.py](../../backend/app/services/common/page_preparation.py) | Page preparation: turn an uploaded PDF into one grayscale page image per page. |
 | [unused_files.py](../../backend/app/services/common/unused_files.py) | Remove the files of something just deleted that nothing else uses. |
