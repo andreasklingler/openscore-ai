@@ -22,8 +22,6 @@ class PageKind(StrEnum):
     """It shows bars the score already has."""
     FURTHER_BARS = "further_bars"
     """It shows bars the score does not have."""
-    PART_SHEET = "part_sheet"
-    """It shows one part of a score with several."""
     NOT_SURE = "not_sure"
 
 
@@ -35,7 +33,8 @@ class PageSuggestion:
         page_number: The page within the scan, from 1.
         kind: What it shows.
         first_bar_index: The score bar, from 0, that the page's first bar replaces or is
-            inserted before. The number of bars in the score means after the last one.
+            inserted before. The number of bars in the score means after the last one. It
+            counts in the score as it is, before any page is added.
         bar_count: The bars on the page.
     """
 
@@ -51,6 +50,8 @@ class ScanSuggestion:
 
     part_matches: tuple[PartMatch, ...]
     """Empty if it cannot be told which parts the scan has."""
+    is_part_sheet: bool
+    """Whether it shows one part of a score with several."""
     pages: tuple[PageSuggestion, ...]
 
 
@@ -62,33 +63,37 @@ class _ScanBar:
     measures: tuple[Measure, ...]
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _Place:
+    """A start in the score and how well a page matches from there."""
+
+    first_bar_index: int
+    matching_count: int
+    shared_note_count: int
+
+
 def suggest_placement(*, score: Score, scan_score: Score) -> ScanSuggestion:
     """What to do with each page of a scan of the score's piece."""
     matches = part_matches(score=score, scan_score=scan_score)
     pages = _pages_of(scan_score)
-    bar_count = len(score.parts[0].measures)
     if matches is None:
-        unknown = tuple(
+        score_bar_count = len(score.parts[0].measures)
+        unknown_pages = tuple(
             PageSuggestion(
-                page_number=bars[0].page_number,
+                page_number=page_bars[0].page_number,
                 kind=PageKind.NOT_SURE,
-                first_bar_index=bar_count,
-                bar_count=len(bars),
+                first_bar_index=score_bar_count,
+                bar_count=len(page_bars),
             )
-            for bars in pages
+            for page_bars in pages
         )
-        return ScanSuggestion(part_matches=(), pages=unknown)
-    is_part_sheet = len(matches) == 1 and len(score.parts) > 1
+        return ScanSuggestion(part_matches=(), is_part_sheet=False, pages=unknown_pages)
     score_bars = _score_bars(score=score, matches=matches)
-    suggestions: list[PageSuggestion] = []
-    next_index = bar_count
-    for bars in pages:
-        suggestion = _suggestion_for_page(score_bars=score_bars, bars=bars, next_index=next_index)
-        if is_part_sheet:
-            suggestion = _as_part_sheet(suggestion)
-        suggestions.append(suggestion)
-        next_index = suggestion.first_bar_index + suggestion.bar_count
-    return ScanSuggestion(part_matches=matches, pages=tuple(suggestions))
+    return ScanSuggestion(
+        part_matches=matches,
+        is_part_sheet=len(matches) == 1 and len(score.parts) > 1,
+        pages=_suggestions_for_pages(score_bars=score_bars, pages=pages),
+    )
 
 
 def _pages_of(scan_score: Score) -> list[tuple[_ScanBar, ...]]:
@@ -108,69 +113,141 @@ def _score_bars(*, score: Score, matches: tuple[PartMatch, ...]) -> list[tuple[M
     return list(zip(*(part.measures for part in matched_parts), strict=True))
 
 
+def _suggestions_for_pages(
+    *, score_bars: list[tuple[Measure, ...]], pages: list[tuple[_ScanBar, ...]]
+) -> tuple[PageSuggestion, ...]:
+    """One suggestion per page; each page is looked for after the one before it first."""
+    suggestions: list[PageSuggestion] = []
+    previous_end: int | None = None
+    for page_bars in pages:
+        suggestion = _suggestion_for_page(
+            score_bars=score_bars, page_bars=page_bars, previous_end=previous_end
+        )
+        suggestions.append(suggestion)
+        # Further bars take up no bars of the score as it is.
+        previous_end = suggestion.first_bar_index
+        if suggestion.kind is PageKind.BETTER_VERSION:
+            previous_end += suggestion.bar_count
+    return tuple(suggestions)
+
+
 def _suggestion_for_page(
-    *, score_bars: list[tuple[Measure, ...]], bars: tuple[_ScanBar, ...], next_index: int
+    *,
+    score_bars: list[tuple[Measure, ...]],
+    page_bars: tuple[_ScanBar, ...],
+    previous_end: int | None,
 ) -> PageSuggestion:
     """A better version where enough bars match; otherwise further bars."""
-    best_index = 0
-    best_count = 0
-    for first_index in range(len(score_bars) - len(bars) + 1):
-        matching_count = _matching_bar_count(score_bars=score_bars[first_index:], bars=bars)
-        if matching_count > best_count:
-            best_index = first_index
-            best_count = matching_count
-    if best_count >= _SHARE_OF_MATCHING_BARS * len(bars):
-        kind, first_bar_index = PageKind.BETTER_VERSION, best_index
+    best = _best_matching_place(
+        score_bars=score_bars, page_bars=page_bars, preferred_index=previous_end or 0
+    )
+    if best.matching_count >= _SHARE_OF_MATCHING_BARS * len(page_bars):
+        kind, first_bar_index = PageKind.BETTER_VERSION, best.first_bar_index
     else:
         kind = PageKind.FURTHER_BARS
         first_bar_index = _place_of_further_bars(
-            score_bars=score_bars, first_bar=bars[0], next_index=next_index
+            score_bars=score_bars, page_bars=page_bars, previous_end=previous_end
         )
     return PageSuggestion(
-        page_number=bars[0].page_number,
+        page_number=page_bars[0].page_number,
         kind=kind,
         first_bar_index=first_bar_index,
-        bar_count=len(bars),
+        bar_count=len(page_bars),
     )
 
 
-def _matching_bar_count(
-    *, score_bars: list[tuple[Measure, ...]], bars: tuple[_ScanBar, ...]
-) -> int:
-    """How many bars of the page match the score bar at the same distance from the start."""
+def _best_matching_place(
+    *,
+    score_bars: list[tuple[Measure, ...]],
+    page_bars: tuple[_ScanBar, ...],
+    preferred_index: int,
+) -> _Place:
+    """Where the most bars of the page match; the page may run past the last bar.
+
+    Of places with as many matching bars, the one sharing the most notes wins. Repeated music
+    matches in several places alike: then the first one from `preferred_index` on wins.
+    """
+    all_indices = range(len(score_bars))
+    indices_in_order_of_preference = [
+        *all_indices[preferred_index:],
+        *all_indices[:preferred_index],
+    ]
+    places = [
+        _place_at(score_bars=score_bars, page_bars=page_bars, first_bar_index=index)
+        for index in indices_in_order_of_preference
+    ]
+    return max(places, key=lambda place: (place.matching_count, place.shared_note_count))
+
+
+def _place_at(
+    *,
+    score_bars: list[tuple[Measure, ...]],
+    page_bars: tuple[_ScanBar, ...],
+    first_bar_index: int,
+) -> _Place:
+    """How the page matches the score bars from `first_bar_index` on, bar by bar."""
     matching_count = 0
-    for score_bar, scan_bar in zip(score_bars, bars, strict=False):
-        if _is_same_music(score_bar=score_bar, scan_bar=scan_bar):
+    shared_note_count = 0
+    for score_bar, scan_bar in zip(score_bars[first_bar_index:], page_bars, strict=False):
+        score_tokens = _tokens_of_bar(score_bar)
+        scan_tokens = _tokens_of_bar(scan_bar.measures)
+        shared_count = common_count(first=score_tokens, second=scan_tokens)
+        shared_note_count += shared_count
+        if _is_same_music(shared_count=shared_count, bars=(score_tokens, scan_tokens)):
             matching_count += 1
-    return matching_count
+    return _Place(
+        first_bar_index=first_bar_index,
+        matching_count=matching_count,
+        shared_note_count=shared_note_count,
+    )
 
 
-def _is_same_music(*, score_bar: tuple[Measure, ...], scan_bar: _ScanBar) -> bool:
-    score_tokens = tuple(token for measure in score_bar for token in bar_tokens(measure))
-    scan_tokens = tuple(token for measure in scan_bar.measures for token in bar_tokens(measure))
-    longest = max(len(score_tokens), len(scan_tokens))
-    common = common_count(first=score_tokens, second=scan_tokens)
-    return common >= _SHARE_OF_COMMON_NOTES * longest
+def _is_same_music(*, shared_count: int, bars: tuple[tuple[str, ...], tuple[str, ...]]) -> bool:
+    """Two bars are the same music if they share at least 6 in 10 notes and rests."""
+    longest_count = max(map(len, bars))
+    return shared_count >= _SHARE_OF_COMMON_NOTES * longest_count
+
+
+def _tokens_of_bar(measures: tuple[Measure, ...]) -> tuple[str, ...]:
+    """What one bar says in all of the parts looked at."""
+    tokens: list[str] = []
+    for measure in measures:
+        tokens.extend(bar_tokens(measure))
+    return tuple(tokens)
 
 
 def _place_of_further_bars(
-    *, score_bars: list[tuple[Measure, ...]], first_bar: _ScanBar, next_index: int
+    *,
+    score_bars: list[tuple[Measure, ...]],
+    page_bars: tuple[_ScanBar, ...],
+    previous_end: int | None,
 ) -> int:
-    """Where the page's printed bar number says, else after what came before it."""
-    printed_number = first_bar.measures[0].printed_number
-    if printed_number is None or not printed_number.isdecimal():
-        return min(next_index, len(score_bars))
-    for index, score_bar in enumerate(score_bars):
-        score_number = score_bar[0].printed_number or str(index + 1)
-        if score_number.isdecimal() and int(score_number) >= int(printed_number):
+    """Where the page's printed bar number says, else after what came before it, else last."""
+    page_number_of_first_bar = _printed_number(page_bars[0].measures)
+    if page_number_of_first_bar is None:
+        return len(score_bars) if previous_end is None else previous_end
+    for index, score_number in enumerate(_bar_numbers(score_bars)):
+        if score_number >= page_number_of_first_bar:
             return index
     return len(score_bars)
 
 
-def _as_part_sheet(suggestion: PageSuggestion) -> PageSuggestion:
-    return PageSuggestion(
-        page_number=suggestion.page_number,
-        kind=PageKind.PART_SHEET,
-        first_bar_index=suggestion.first_bar_index,
-        bar_count=suggestion.bar_count,
-    )
+def _bar_numbers(score_bars: list[tuple[Measure, ...]]) -> list[int]:
+    """Every bar's number: the printed one, else one more than the bar before."""
+    numbers: list[int] = []
+    next_number = 1
+    for score_bar in score_bars:
+        printed_number = _printed_number(score_bar)
+        number = next_number if printed_number is None else printed_number
+        numbers.append(number)
+        next_number = number + 1
+    return numbers
+
+
+def _printed_number(measures: tuple[Measure, ...]) -> int | None:
+    """The bar number printed at any of the parts, if it is a plain number."""
+    for measure in measures:
+        printed_number = measure.printed_number
+        if printed_number is not None and printed_number.isdecimal():
+            return int(printed_number)
+    return None

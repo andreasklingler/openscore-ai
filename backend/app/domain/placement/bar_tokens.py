@@ -6,25 +6,28 @@ from app.domain.score.model.events import notes_of_event
 from app.domain.score.model.measure import Measure
 from app.domain.score.model.score import Part
 
-_REST = "rest"
+REST = "rest"
 
 
 def bar_tokens(measure: Measure) -> tuple[str, ...]:
-    """The pitches of the bar in voice order; an event without notes counts as a rest."""
+    """The pitches of the bar in voice order; an event without notes counts as `REST`."""
     tokens: list[str] = []
     for voice in measure.voices:
         for event in voice.events:
             notes = notes_of_event(event)
-            if not notes:
-                tokens.append(_REST)
-                continue
-            tokens.extend(repr(note.pitch) for note in notes)
+            if notes:
+                tokens.extend(repr(note.pitch) for note in notes)
+            else:
+                tokens.append(REST)
     return tuple(tokens)
 
 
-def part_tokens(part: Part) -> tuple[str, ...]:
-    """The tokens of all bars of the part, one after the other."""
-    return tuple(token for measure in part.measures for token in bar_tokens(measure))
+def part_pitches(part: Part) -> tuple[str, ...]:
+    """The pitches of all bars of the part, one after the other, without the rests."""
+    pitches: list[str] = []
+    for measure in part.measures:
+        pitches.extend(token for token in bar_tokens(measure) if token != REST)
+    return tuple(pitches)
 
 
 def common_count(*, first: tuple[str, ...], second: tuple[str, ...]) -> int:

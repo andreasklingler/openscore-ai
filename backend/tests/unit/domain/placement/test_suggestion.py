@@ -35,7 +35,7 @@ def test_a_printed_bar_number_says_where_further_bars_go() -> None:
     assert page.first_bar_index == 2
 
 
-def test_a_second_page_of_further_bars_follows_the_first() -> None:
+def test_a_second_page_of_further_bars_goes_to_the_same_place() -> None:
     score = score_of_parts(FOUR_BARS)
     two_pages = score_of_parts(
         (Bar(steps="GGG", printed_number="3"), Bar(steps="AAA", page_number=2))
@@ -43,7 +43,7 @@ def test_a_second_page_of_further_bars_follows_the_first() -> None:
 
     pages = suggest_placement(score=score, scan_score=two_pages).pages
 
-    assert [page.first_bar_index for page in pages] == [2, 3]
+    assert [page.first_bar_index for page in pages] == [2, 2]
 
 
 def test_one_part_of_several_is_a_part_sheet_of_the_closest_part() -> None:
@@ -55,7 +55,7 @@ def test_one_part_of_several_is_a_part_sheet_of_the_closest_part() -> None:
     assert suggestion.part_matches == (
         PartMatch(scan_part_id=ElementId("P1"), score_part_id=ElementId("P2")),
     )
-    assert suggestion.pages[0].kind is PageKind.PART_SHEET
+    assert suggestion.is_part_sheet
 
 
 def test_a_scan_with_some_of_the_parts_is_not_sure() -> None:
@@ -65,3 +65,45 @@ def test_a_scan_with_some_of_the_parts_is_not_sure() -> None:
 
     assert suggestion.part_matches == ()
     assert suggestion.pages[0].kind is PageKind.NOT_SURE
+
+
+def test_a_page_running_past_the_last_bar_is_still_a_better_version() -> None:
+    score = score_of_parts(FOUR_BARS)
+    one_bar_more = score_of_parts((*FOUR_BARS[2:], Bar(steps="GGG")))
+
+    (page,) = suggest_placement(score=score, scan_score=one_bar_more).pages
+
+    assert (page.kind, page.first_bar_index) == (PageKind.BETTER_VERSION, 2)
+
+
+def test_repeated_music_is_placed_after_the_page_before() -> None:
+    repeated = (*FOUR_BARS[:2], *FOUR_BARS[:2])
+    two_pages = (*FOUR_BARS[:2], Bar(steps="CDE", page_number=2), Bar(steps="FGA", page_number=2))
+
+    pages = suggest_placement(
+        score=score_of_parts(repeated), scan_score=score_of_parts(two_pages)
+    ).pages
+
+    assert [page.first_bar_index for page in pages] == [0, 2]
+
+
+def test_a_part_two_voices_sing_alike_cannot_be_told() -> None:
+    score = score_of_parts(FOUR_BARS, FOUR_BARS)
+
+    suggestion = suggest_placement(score=score, scan_score=score_of_parts(FOUR_BARS))
+
+    assert suggestion.part_matches == ()
+
+
+def test_bar_numbers_are_counted_on_from_the_last_printed_one() -> None:
+    excerpt = (
+        Bar(steps="CDE", printed_number="20"),
+        Bar(steps="FGA"),
+        Bar(steps="BCD"),
+        Bar(steps="EFG", printed_number="30"),
+    )
+    missing_bar = score_of_parts((Bar(steps="GGG", printed_number="21"),))
+
+    (page,) = suggest_placement(score=score_of_parts(excerpt), scan_score=missing_bar).pages
+
+    assert page.first_bar_index == 1
