@@ -1343,6 +1343,8 @@ export interface components {
             bar_indices: number[];
             /** Part Ids */
             part_ids: string[];
+            /** Sheet Source Number */
+            sheet_source_number?: number | null;
         };
         /**
          * SheetMistakesResponse

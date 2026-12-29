@@ -15,6 +15,13 @@ function describeBarCount(barCount: number): string {
   return barCount === 1 ? '1 bar' : `${barCount} bars`
 }
 
+function labelWithCost({ label, estimate }: { label: string; estimate: CheckEstimate }): string {
+  if (estimate.cost_usd === null) {
+    return label
+  }
+  return `${label} (${describeCost(estimate.cost_usd)})`
+}
+
 /** The label of the Check button, with what it costs before it is pressed. */
 export function describeCheckButton(estimate: CheckEstimate): string {
   if (!estimate.is_ai_enabled) {
@@ -23,11 +30,25 @@ export function describeCheckButton(estimate: CheckEstimate): string {
   if (estimate.bar_count === 0) {
     return 'Nothing in doubt here'
   }
-  const bars = `Check ${describeBarCount(estimate.bar_count)}`
-  if (estimate.cost_usd === null) {
-    return bars
+  return labelWithCost({ label: `Check ${describeBarCount(estimate.bar_count)}`, estimate })
+}
+
+/** The label of a Compare button, with what it costs before it is pressed. */
+export function describeCompareButton({
+  estimate,
+  sheetName,
+}: {
+  estimate: CheckEstimate
+  sheetName: string
+}): string {
+  if (!estimate.is_ai_enabled) {
+    return `Compare with ${sheetName}: AI checks are switched off`
   }
-  return `${bars} (${describeCost(estimate.cost_usd)})`
+  if (estimate.bar_count === 0) {
+    return `No difference to ${sheetName} here`
+  }
+  const label = `Compare ${describeBarCount(estimate.bar_count)} with ${sheetName}`
+  return labelWithCost({ label, estimate })
 }
 
 /** How far a running check is, or how it ended. */

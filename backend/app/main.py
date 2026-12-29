@@ -158,6 +158,7 @@ def create_services(*, settings: AppSettings) -> AppServices:
         selection_check_service=SelectionCheckService(
             dependencies=SelectionCheckDependencies(
                 session_factory=session_factory,
+                file_store=file_store,
                 review_service=review_service,
                 settings=settings,
                 llm_client=create_llm_client_or_stand_in(settings=settings),

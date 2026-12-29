@@ -803,7 +803,8 @@ The review of a score: its state, decisions and the AI that settles doubts.
 | [score_history.py](../../backend/app/services/review/score_history.py) | Reads the latest changes of a job's score. |
 | [review_service.py](../../backend/app/services/review/review_service.py) | Review use cases of the API: review state, decisions, page retry, files. |
 | [proposal_review.py](../../backend/app/services/review/proposal_review.py) | List, accept and reject what the checks of a job proposed. |
-| [selection_checks.py](../../backend/app/services/review/selection_checks.py) | Check the bars the user selected: the AI judges the doubtful ones and proposes changes. |
+| [bars_to_judge.py](../../backend/app/services/review/bars_to_judge.py) | Which selected bars a check or a comparison with a part sheet puts to the AI. |
+| [selection_checks.py](../../backend/app/services/review/selection_checks.py) | Check or compare the bars the user selected: the AI judges them and proposes changes. |
 
 ## [app/services/survey](../../backend/app/services/survey)
 

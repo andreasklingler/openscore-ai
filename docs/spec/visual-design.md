@@ -254,7 +254,9 @@ page.
   selection.
 - **Selection bar**: while bars are selected, stuck to the bottom: "Bar 3" or "Bars 3–5", a button
   per part that limits the selection to that voice (Ctrl-click adds voices), "Clear" (also
-  Escape) and "Check 2 bars (about $0.02)", which starts the AI on the doubtful ones.
+  Escape) and "Check 2 bars (about $0.02)", which starts the AI on the doubtful ones. Each part
+  sheet matched to a selected part adds "Compare 2 bars with bass.pdf (about $0.01)", which has
+  the AI judge where the bars differ from that sheet.
 - **Check line**: above the score, "Checking: 1 of 3 bars done." with "Cancel", then how it ended.
 - **Panel** (400 to 460px, `--color-side`), on the right. Three tabs, and "Close panel"; a
   closed panel leaves a "Show panel" button.
