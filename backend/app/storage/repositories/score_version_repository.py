@@ -8,7 +8,7 @@ changes (the review decision, the job state) in one transaction.
 
 from datetime import datetime
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -138,7 +138,12 @@ class ScoreVersionRepository:
 
     def get_last_saved_at(self, job_id: JobId) -> datetime | None:
         """When the current score version was saved; None for a job without a score."""
-        query = select(func.max(ScoreVersionRow.created_at)).where(ScoreVersionRow.job_id == job_id)
+        query = (
+            select(ScoreVersionRow.created_at)
+            .where(ScoreVersionRow.job_id == job_id)
+            .order_by(ScoreVersionRow.version.desc())
+            .limit(1)
+        )
         return self._session.scalar(query)
 
     def get_current_version_number(self, job_id: JobId) -> ScoreVersion | None:

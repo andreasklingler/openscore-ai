@@ -56,9 +56,9 @@ class JobWithPages:
     job: Job
     pages: tuple[JobPage, ...]
     model_usages: tuple[ModelTokenUsage, ...]
-    has_reading_choice: bool = False
-    scan_count: int = 1
-    score_saved_at: datetime | None = None
+    has_reading_choice: bool
+    scan_count: int
+    score_saved_at: datetime | None
 
 
 class JobService:
@@ -98,7 +98,14 @@ class JobService:
             # same PDF cannot remove the file between saving it and committing this job.
             self._file_store.save_pdf(pdf_bytes=upload.content)
             session.commit()
-        return JobWithPages(job=job, pages=(), model_usages=())
+        return JobWithPages(
+            job=job,
+            pages=(),
+            model_usages=(),
+            has_reading_choice=False,
+            scan_count=1,
+            score_saved_at=None,
+        )
 
     def delete_job(self, job_id: JobId) -> None:
         """Delete the job with its score, review, page images and PDF.
@@ -123,16 +130,17 @@ class JobService:
         """Return the job with its pages, or raise `JobNotFoundError`."""
         with self._session_factory() as session:
             job = JobRepository(session=session).get_job(job_id)
-            return _with_pages(session=session, job=job)
+            return load_job_with_pages(session=session, job=job)
 
     def list_jobs_with_pages_newest_first(self) -> list[JobWithPages]:
         """Return every job with its pages, the most recently created job first."""
         with self._session_factory() as session:
             jobs = JobRepository(session=session).list_jobs_newest_first()
-            return [_with_pages(session=session, job=job) for job in jobs]
+            return [load_job_with_pages(session=session, job=job) for job in jobs]
 
 
-def _with_pages(*, session: Session, job: Job) -> JobWithPages:
+def load_job_with_pages(*, session: Session, job: Job) -> JobWithPages:
+    """Read what the API tells about `job` through the caller's session."""
     part_sheets = PartSheetRepository(session=session).list_part_sheets(job.id)
     return JobWithPages(
         job=job,

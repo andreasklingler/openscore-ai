@@ -124,6 +124,7 @@ class PartSheetService:
                 message = f"A job can have at most {MAXIMUM_PART_SHEETS_PER_JOB} part sheets."
                 raise TooManyPartSheetsError(message=message)
             self._file_store.save_pdf(pdf_bytes=upload.content)
+            JobRepository(session=session).mark_changed(job_id)
             session.commit()
         logger.info("Job %s got part sheet %d", job_id, part_sheet.source_number)
         return part_sheet
@@ -218,6 +219,7 @@ class PartSheetService:
             AiResolutionRepository(session=session).remove_sheet_resolutions(
                 job_id=key.job_id, sheet_source_number=key.source_number
             )
+            JobRepository(session=session).mark_changed(key.job_id)
             session.commit()
         logger.info("Job %s part sheet %d deleted", key.job_id, key.source_number)
         context = UnusedFilesContext(

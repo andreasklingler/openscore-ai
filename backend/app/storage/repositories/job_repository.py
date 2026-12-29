@@ -102,6 +102,11 @@ class JobRepository:
         self._load_row(job_id).coloured_note_count = coloured_note_count
         self._session.flush()
 
+    def mark_changed(self, job_id: JobId) -> None:
+        """For a change to something that belongs to the job, such as its part sheets."""
+        self._load_row(job_id).updated_at = self._clock()
+        self._session.flush()
+
     def get_job(self, job_id: JobId) -> Job:
         """Return the job with `job_id`, or raise `JobNotFoundError`."""
         row = self._load_row(job_id)

@@ -198,3 +198,14 @@ def test_a_sheet_page_image_is_served_and_the_issue_points_at_it(
     assert image.status_code == 200
     assert image.headers["content-type"] == "image/png"
     assert missing.status_code == 404
+
+
+def test_a_part_sheet_counts_as_a_scan_and_as_a_change_of_the_piece(client: TestClient) -> None:
+    job_id = upload_job(client)
+    job_before = client.get(f"/api/v1/jobs/{job_id}").json()
+
+    upload_part_sheet(client=client, job_id=job_id, content=pdf_with_ink_pages(page_count=1))
+
+    job_after = client.get(f"/api/v1/jobs/{job_id}").json()
+    assert (job_before["scan_count"], job_after["scan_count"]) == (1, 2)
+    assert job_after["last_changed_at"] > job_before["last_changed_at"]
