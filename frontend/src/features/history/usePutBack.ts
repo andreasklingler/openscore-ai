@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { type BarPutBack, putBarBack } from '../../api/noteShapes.ts'
 import { reviewStateQueryKey } from '../../lib/queryKeys.ts'
 
-type PutBackInput = Pick<BarPutBack, 'voiceId' | 'changedInVersion'>
+type PutBackInput = Pick<BarPutBack, 'voiceId' | 'changedInVersion'> & { isAutomatic: boolean }
 
 type PutBackSetup = Pick<BarPutBack, 'jobId'> & {
   /** Returns the score version to change, once nothing else is being saved. */
@@ -14,9 +14,11 @@ type PutBackSetup = Pick<BarPutBack, 'jobId'> & {
 export function usePutBack({ jobId, prepareChange }: PutBackSetup) {
   const queryClient = useQueryClient()
   const mutation = useMutation({
-    mutationFn: async (input: PutBackInput) => {
-      const scoreVersion = await prepareChange()
-      await putBarBack({ jobId, scoreVersion, ...input })
+    mutationFn: async ({ isAutomatic, ...bar }: PutBackInput) => {
+      const latestVersion = await prepareChange()
+      // An automatic entry holds for the version it was listed on; a newer one is refused.
+      const scoreVersion = isAutomatic ? bar.changedInVersion - 1 : latestVersion
+      await putBarBack({ jobId, scoreVersion, ...bar })
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: reviewStateQueryKey(jobId) }),
   })

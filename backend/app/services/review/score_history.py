@@ -4,7 +4,10 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.domain.history.entries import HistoryEntry, automatic_entry, history_entries
 from app.domain.jobs.job import JobId
+from app.domain.jobs.score_versions import SavedScoreVersion
+from app.domain.review.ai_solving.resolutions import Resolution
 from app.domain.review.corrections.automatic_corrections import apply_automatic_corrections
+from app.domain.review.model.recorded_decisions import RecordedDecision
 from app.services.common.musicxml_cache import accepted_decisions_of
 from app.storage.repositories.ai_resolution_repository import AiResolutionRepository
 from app.storage.repositories.job_repository import JobRepository
@@ -38,12 +41,24 @@ class ScoreHistoryService:
         entries = history_entries(versions=versions, decisions=decisions)
         if not versions:
             return entries
-        shown = apply_automatic_corrections(
-            score=versions[-1].score,
-            decisions=accepted_decisions_of(decisions),
-            resolutions=resolutions,
+        automatic = _automatic_entry_of(
+            latest=versions[-1], decisions=decisions, resolutions=resolutions
         )
-        automatic = automatic_entry(latest=versions[-1], shown_score=shown.score)
         if automatic is None:
             return entries
         return (automatic, *entries)
+
+
+def _automatic_entry_of(
+    *,
+    latest: SavedScoreVersion,
+    decisions: tuple[RecordedDecision, ...],
+    resolutions: tuple[Resolution, ...],
+) -> HistoryEntry | None:
+    """What the app changes while showing the latest version."""
+    shown = apply_automatic_corrections(
+        score=latest.score,
+        decisions=accepted_decisions_of(decisions),
+        resolutions=resolutions,
+    )
+    return automatic_entry(latest=latest, shown_score=shown.score)

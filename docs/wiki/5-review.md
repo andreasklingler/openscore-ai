@@ -184,7 +184,8 @@ versions ([entries.py](../../backend/app/domain/history/entries.py)); a version 
 where the review's records do not. A change of the user's also carries what the AI had changed in
 that bar before. What the app changes while showing the score (the AI's changes, key slips) is one
 more entry on top, author `automatic`, numbered like the next version so that "Put back" returns a
-bar to the latest saved one.
+bar to the latest saved one. That put back also records what the bar showed, so the list can tell
+it. Words from part sheets are not listed.
 
 "Put back" in the list sends `POST /api/v1/jobs/{id}/history/put-back`.
 [put_back.py](../../backend/app/domain/review/corrections/put_back.py) makes that bar of the voice

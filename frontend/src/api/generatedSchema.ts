@@ -669,17 +669,14 @@ export interface components {
         };
         /**
          * HistoryEntryResponse
-         * @description One saved change of the score.
+         * @description One change of the score.
          */
         HistoryEntryResponse: {
             author: components["schemas"]["Author"];
             /** Changes */
             changes: components["schemas"]["BarChangeResponse"][];
-            /**
-             * Made At
-             * Format: date-time
-             */
-            made_at: string;
+            /** Made At */
+            made_at: string | null;
             /** Version */
             version: number;
         };

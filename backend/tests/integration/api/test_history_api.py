@@ -82,4 +82,7 @@ def test_an_automatic_change_is_listed_first_and_can_be_put_back(
 
     assert (entry["author"], entry["version"]) == ("automatic", 2)
     assert response.status_code == HTTPStatus.NO_CONTENT
-    assert client.get(f"{base}/history").json()["entries"] == []
+    (change,) = client.get(f"{base}/history").json()["entries"]
+    assert change["author"] == "user"
+    assert change["changes"][0]["before"] == entry["changes"][0]["after"]
+    assert change["changes"][0]["after"] == entry["changes"][0]["before"]

@@ -250,7 +250,7 @@
         "type": "object"
       },
       "HistoryEntryResponse": {
-        "description": "One saved change of the score.",
+        "description": "One change of the score.",
         "properties": {
           "author": {
             "$ref": "#/components/schemas/Author"
@@ -263,9 +263,16 @@
             "type": "array"
           },
           "made_at": {
-            "format": "date-time",
-            "title": "Made At",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Made At"
           },
           "version": {
             "title": "Version",

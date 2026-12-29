@@ -65,7 +65,13 @@ function HistoryEntries({ jobId, scoreVersion, canChange, prepareChange }: Histo
             key={entry.version}
             entry={entry}
             isPutBackDisabled={!canChange || putBack.isPending}
-            onPutBack={(voiceId) => putBack.putBack({ voiceId, changedInVersion: entry.version })}
+            onPutBack={(voiceId) =>
+              putBack.putBack({
+                voiceId,
+                changedInVersion: entry.version,
+                isAutomatic: entry.author === 'automatic',
+              })
+            }
           />
         ))}
       </ol>
@@ -84,7 +90,7 @@ function HistoryItem({ entry, isPutBackDisabled, onPutBack }: HistoryItemProps) 
     <li className={styles.entry}>
       <strong>{describeAuthor(entry.author)}</strong>{' '}
       {/* What the app changes while showing the score has no moment of its own. */}
-      {entry.author !== 'automatic' && (
+      {entry.made_at !== null && (
         <time dateTime={entry.made_at}>{TIME_FORMAT.format(new Date(entry.made_at))}</time>
       )}
       {entry.changes.map((change, index) => (
