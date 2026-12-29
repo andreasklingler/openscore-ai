@@ -8,12 +8,13 @@ from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.api.review.notes import ReadingModel, reading_model
-from app.domain.history.bar_changes import BarChange, NoteText
+from app.domain.history.bar_changes import BarChange
 from app.domain.history.entries import Author, HistoryEntry
 from app.domain.jobs.job import JobId
 from app.domain.jobs.score_versions import ScoreVersion
 from app.domain.review.corrections.put_back import SubmittedPutBack
 from app.domain.score.basics.element_id import VoiceId
+from app.domain.score.model.note_texts import NoteText
 from app.services.review.note_corrections import NoteCorrectionService
 from app.services.review.score_history import ScoreHistoryService
 

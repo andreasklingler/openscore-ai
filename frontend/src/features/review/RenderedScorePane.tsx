@@ -16,6 +16,7 @@ type RenderedScorePaneProps = {
   correctedElementIds: readonly string[]
   /** Shown in the note box as the reasons why a note is coloured. */
   openIssues: readonly ReviewIssueResponse[]
+  otherChangeCount: number
 }
 
 const NO_ELEMENT_IDS: readonly string[] = []
@@ -29,6 +30,7 @@ export function RenderedScorePane({
   doubtfulElements,
   correctedElementIds,
   openIssues,
+  otherChangeCount,
 }: RenderedScorePaneProps) {
   const [showsAutomaticChanges, setShowsAutomaticChanges] = useState(false)
   const renderedScoreQuery = useRenderedScore({ jobId, scoreVersion, aiRevision })
@@ -48,6 +50,7 @@ export function RenderedScorePane({
         scoreVersion={scoreVersion}
         aiRevision={aiRevision}
         openIssues={openIssues}
+        otherChangeCount={otherChangeCount}
       >
         <RenderedScoreView
           svgPages={renderedScoreQuery.data}

@@ -102,13 +102,14 @@ def decided_on_issues(
 
 def voices_corrected_by_user(decisions: tuple[RecordedDecision, ...]) -> frozenset[VoiceId]:
     """The bars of one voice in which the user corrected a note."""
-    # The user's own edit is the last one; edits of the AI saved with it come before.
-    voice_ids = (
-        voice_id_of_edit(decision.accepted_edits[-1])
-        for decision in decisions
-        if is_user_correction(decision)
-    )
-    return frozenset(voice_id for voice_id in voice_ids if voice_id is not None)
+    voice_ids: set[VoiceId] = set()
+    for decision in decisions:
+        if is_user_correction(decision):
+            # The user's own edit is last; edits of the AI saved with it come before.
+            voice_id = voice_id_of_edit(decision.accepted_edits[-1])
+            if voice_id is not None:
+                voice_ids.add(voice_id)
+    return frozenset(voice_ids)
 
 
 def decided_issue_ids(decisions: tuple[RecordedDecision, ...]) -> frozenset[IssueId]:

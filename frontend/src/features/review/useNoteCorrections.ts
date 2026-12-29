@@ -43,6 +43,7 @@ type CorrectionsInput = {
   placesVersion: number
   /** The open note is about to go. */
   onRemoved: () => void
+  otherChangeCount: number
 }
 
 /** The user's changes of notes are shown at once and saved behind. */
@@ -51,6 +52,7 @@ export function useNoteCorrections({
   scoreVersion,
   placesVersion,
   onRemoved,
+  otherChangeCount,
 }: CorrectionsInput): NoteCorrections {
   const queryClient = useQueryClient()
   const [localReadings, setLocalReadings] = useState<LocalReadings>(new Map())
@@ -87,6 +89,7 @@ export function useNoteCorrections({
     () => new NoteSteps({ events: stepEvents, addStep: (step) => queue.addStep(step) }),
   )
   useEffect(() => noteSteps.listen(stepEvents))
+  useEffect(() => noteSteps.recordNewChange(), [noteSteps, otherChangeCount])
 
   const syllables = useSyllables({ jobId, placesVersion, noteSteps })
 
@@ -180,7 +183,6 @@ export function useNoteCorrections({
     noteSteps.redo()
   }
 
-  const unreachableNotice = isUnreachable ? NOT_SAVED_NOTICE : null
   return {
     readingOf,
     pressKey,
@@ -193,6 +195,6 @@ export function useNoteCorrections({
     redo,
     isSaving,
     isStepRunning,
-    errorMessage: errorMessage ?? unreachableNotice,
+    errorMessage: errorMessage ?? (isUnreachable ? NOT_SAVED_NOTICE : null),
   }
 }

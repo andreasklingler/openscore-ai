@@ -23,6 +23,7 @@ from app.domain.review.model.recorded_decisions import (
     RecordedDecision,
 )
 from app.domain.score.basics.element_id import VoiceId, measure_and_voice_of
+from app.domain.score.model.note_texts import note_texts
 from app.domain.score.model.score import Score, voices_by_id
 
 
@@ -59,7 +60,7 @@ def put_back_bar(
     if earlier_voice is None or shown_voice is None:
         message = "This bar cannot be put back."
         raise ImpossibleCorrectionError(message=message)
-    if earlier_voice.events == shown_voice.events:
+    if note_texts(earlier_voice) == note_texts(shown_voice):
         message = "The bar reads like this already."
         raise ImpossibleCorrectionError(message=message)
     measure_id, _ = measure_and_voice_of(submitted.voice_id)

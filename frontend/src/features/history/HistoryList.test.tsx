@@ -33,10 +33,14 @@ const ENTRY: HistoryEntry = {
   ],
 }
 
+const prepareChange = () => Promise.resolve(4)
+
 describe('HistoryList', () => {
   it('shows who changed which bar once it is opened', async () => {
     vi.mocked(fetchHistory).mockResolvedValue([ENTRY])
-    renderWithQueryClient(<HistoryList jobId="job" scoreVersion={2} canChange />)
+    renderWithQueryClient(
+      <HistoryList jobId="job" scoreVersion={2} canChange prepareChange={prepareChange} />,
+    )
 
     await userEvent.click(screen.getByText('History'))
 
@@ -47,7 +51,9 @@ describe('HistoryList', () => {
 
   it('puts a bar back as it was before a change', async () => {
     vi.mocked(fetchHistory).mockResolvedValue([ENTRY])
-    renderWithQueryClient(<HistoryList jobId="job" scoreVersion={4} canChange />)
+    renderWithQueryClient(
+      <HistoryList jobId="job" scoreVersion={4} canChange prepareChange={prepareChange} />,
+    )
     await userEvent.click(screen.getByText('History'))
 
     await userEvent.click(await screen.findByRole('button', { name: 'Put back Alto, bar 3' }))
@@ -58,5 +64,18 @@ describe('HistoryList', () => {
       changedInVersion: 2,
       scoreVersion: 4,
     })
+  })
+
+  it('says why a bar was not put back', async () => {
+    vi.mocked(fetchHistory).mockResolvedValue([ENTRY])
+    vi.mocked(putBarBack).mockRejectedValue(new Error('The bar reads like this already.'))
+    renderWithQueryClient(
+      <HistoryList jobId="job" scoreVersion={4} canChange prepareChange={prepareChange} />,
+    )
+    await userEvent.click(screen.getByText('History'))
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Put back Alto, bar 3' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('The bar reads like this already.')
   })
 })

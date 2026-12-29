@@ -8,10 +8,15 @@ and export, so the user can undo it with a decision. Pure domain code.
 
 from collections.abc import Iterator
 from dataclasses import dataclass, replace
-from itertools import pairwise
+from itertools import chain, pairwise
 
 from app.domain.review.model.corrected_score import AutomaticCorrections
-from app.domain.review.model.edits import InsertEvent, ReplaceEvent, SetPrintedKeySignature
+from app.domain.review.model.edits import (
+    InsertEvent,
+    ReplaceEvent,
+    SetPrintedKeySignature,
+    SetVoice,
+)
 from app.domain.review.model.issue_id import IssueId, issue_id_for_score
 from app.domain.review.model.issues import IssueLevel, ReviewIssue, SuggestedFix
 from app.domain.review.model.recorded_decisions import RecordedDecision, accepted_issue_ids
@@ -26,7 +31,14 @@ from app.domain.score.basics.pitch import Pitch, Step
 from app.domain.score.basics.provenance import NoteReading
 from app.domain.score.basics.score_position import MEASURE_START, ScorePosition
 from app.domain.score.basics.signatures import KeySignature
-from app.domain.score.model.events import Chord, Event, Note, Rest, notes_of_event
+from app.domain.score.model.events import (
+    Chord,
+    Event,
+    Note,
+    Rest,
+    notes_and_rests_of_event,
+    notes_of_event,
+)
 from app.domain.score.model.measure import Measure, Voice
 from app.domain.score.model.score import Part, Score
 
@@ -116,7 +128,7 @@ def _score_without_slip(*, score: Score, slip: _Slip, confirmed_ids: frozenset[E
 
 
 def _confirmed_element_ids(decisions: tuple[RecordedDecision, ...]) -> frozenset[ElementId]:
-    """The notes and rests the user put into the score by accepting a fix."""
+    """The notes and rests the user put into the score: by a fix, a correction or a put back."""
     confirmed_ids: set[ElementId] = set()
     for decision in decisions:
         for edit in decision.accepted_edits:
@@ -124,7 +136,14 @@ def _confirmed_element_ids(decisions: tuple[RecordedDecision, ...]) -> frozenset
                 confirmed_ids.add(edit.element_id)
             elif isinstance(edit, InsertEvent):
                 confirmed_ids.add(edit.event_id)
+            elif isinstance(edit, SetVoice):
+                confirmed_ids.update(_element_ids(edit.voice))
     return frozenset(confirmed_ids)
+
+
+def _element_ids(voice: Voice) -> list[ElementId]:
+    elements = chain.from_iterable(map(notes_and_rests_of_event, voice.events))
+    return [element.element_id for element in elements]
 
 
 def _later_page_numbers(score: Score) -> list[int]:

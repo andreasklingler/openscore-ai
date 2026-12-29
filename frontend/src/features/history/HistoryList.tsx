@@ -12,6 +12,7 @@ type HistoryListProps = {
   scoreVersion: number
   /** Whether the score can be changed now. */
   canChange: boolean
+  prepareChange: () => Promise<number>
 }
 
 const TIME_FORMAT = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
@@ -32,8 +33,8 @@ export function HistoryList(props: HistoryListProps) {
   )
 }
 
-function HistoryEntries({ jobId, scoreVersion, canChange }: HistoryListProps) {
-  const putBack = usePutBack({ jobId, scoreVersion })
+function HistoryEntries({ jobId, scoreVersion, canChange, prepareChange }: HistoryListProps) {
+  const putBack = usePutBack({ jobId, prepareChange })
   const historyQuery = useQuery({
     queryKey: historyQueryKey({ jobId, scoreVersion }),
     queryFn: () => fetchHistory(jobId),

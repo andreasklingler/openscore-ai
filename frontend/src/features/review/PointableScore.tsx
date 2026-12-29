@@ -28,6 +28,8 @@ type PointableScoreProps = {
   openIssues: readonly ReviewIssueResponse[]
   /** Notes marked as wrong on the sheet itself. */
   sheetMistakeElementIds: readonly string[]
+  /** How many changes were made outside the drawn score. */
+  otherChangeCount: number
   /** The drawn score. */
   children: ReactNode
 }
@@ -51,6 +53,7 @@ export function PointableScore({
   aiRevision,
   openIssues,
   sheetMistakeElementIds,
+  otherChangeCount,
   children,
 }: PointableScoreProps) {
   const [openBox, setOpenBox] = useState<OpenBox | null>(null)
@@ -105,6 +108,7 @@ export function PointableScore({
     scoreVersion,
     placesVersion: notePlacesQuery.isPlaceholderData ? 0 : scoreVersion,
     onRemoved: close,
+    otherChangeCount,
   })
 
   function placeOf(elementId: string): NotePlace | undefined {

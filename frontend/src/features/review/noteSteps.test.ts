@@ -63,6 +63,20 @@ describe('NoteSteps', () => {
     expect(callbacks.redo).toHaveBeenCalledExactlyOnceWith({ note: UNDONE, scoreVersion: 3 })
   })
 
+  it('redoes nothing older after undoing a put back', async () => {
+    const callbacks = events()
+    const putBack = { kind: 'put_back', element_id: 'P1-pg1-m1' } as const
+    vi.mocked(callbacks.undo).mockResolvedValueOnce(UNDONE).mockResolvedValueOnce(putBack)
+    const { noteUndo } = undoBehindAQueue(callbacks)
+
+    noteUndo.undo()
+    noteUndo.undo()
+    noteUndo.redo()
+    await whenNotesAreSaved()
+
+    expect(callbacks.redo).not.toHaveBeenCalled()
+  })
+
   it('has nothing to redo after a new change', async () => {
     const callbacks = events()
     const { noteUndo } = undoBehindAQueue(callbacks)

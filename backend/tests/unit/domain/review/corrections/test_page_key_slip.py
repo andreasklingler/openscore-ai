@@ -7,7 +7,7 @@ from app.domain.review.corrections.automatic_corrections import apply_automatic_
 from app.domain.review.handling.apply_fix import apply_suggested_fix
 from app.domain.review.model.corrected_score import AutomaticCorrections
 from app.domain.review.model.decisions import DecisionKind
-from app.domain.review.model.edits import ReplaceEvent, ScoreEdit
+from app.domain.review.model.edits import ReplaceEvent, ScoreEdit, SetVoice
 from app.domain.review.model.issue_id import IssueId
 from app.domain.review.model.recorded_decisions import RecordedDecision
 from app.domain.score.basics.duration import Duration, NoteValue
@@ -133,3 +133,16 @@ def test_a_real_change_after_a_slip_page_stays() -> None:
 
     third = result.score.parts[0].measures[2]
     assert third.printed_key_signature == TWO_FLATS
+
+
+def test_a_put_back_bar_is_not_corrected() -> None:
+    sharp = KeySignature(fifths=1)
+    score = two_pages(trumpet_keys=(sharp, sharp))
+    measure = score.parts[0].measures[1]
+    edit = SetVoice(element_id=measure.element_id, voice=measure.voices[0])
+    issue_id = IssueId(f"user_correction:{measure.element_id}:version1")
+    decision = accepted(issue_id=issue_id, edits=(edit,))
+
+    result = apply_automatic_corrections(score=score, decisions=(decision,))
+
+    assert result.score.parts[0].measures[1].voices == measure.voices

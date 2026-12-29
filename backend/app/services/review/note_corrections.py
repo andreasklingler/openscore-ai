@@ -62,12 +62,7 @@ class NoteCorrectionService:
         """
         job_id = submitted.job_id
         with self._session_factory() as session:
-            # Moving the job to its own state takes the write lock before anything is read.
-            JobRepository(session=session).move_job_from_state(
-                job_id=job_id,
-                from_state=JobState.READY_FOR_REVIEW,
-                to_state=JobState.READY_FOR_REVIEW,
-            )
+            _take_write_lock(session=session, job_id=job_id)
             review = _stored_review(
                 session=session, job_id=job_id, version=submitted.seen_score_version
             )
@@ -87,11 +82,7 @@ class NoteCorrectionService:
         """
         job_id = submitted.job_id
         with self._session_factory() as session:
-            JobRepository(session=session).move_job_from_state(
-                job_id=job_id,
-                from_state=JobState.READY_FOR_REVIEW,
-                to_state=JobState.READY_FOR_REVIEW,
-            )
+            _take_write_lock(session=session, job_id=job_id)
             review = _stored_review(
                 session=session, job_id=job_id, version=submitted.seen_score_version
             )
@@ -121,11 +112,7 @@ class NoteCorrectionService:
         """
         job_id = request.job_id
         with self._session_factory() as session:
-            JobRepository(session=session).move_job_from_state(
-                job_id=job_id,
-                from_state=JobState.READY_FOR_REVIEW,
-                to_state=JobState.READY_FOR_REVIEW,
-            )
+            _take_write_lock(session=session, job_id=job_id)
             score_versions = ScoreVersionRepository(session=session)
             decision_repository = ReviewDecisionRepository(session=session)
             decisions = decision_repository.list_decisions(job_id)
@@ -135,24 +122,34 @@ class NoteCorrectionService:
                 correction=correction,
                 seen_score_version=request.seen_score_version,
             )
-            undone = undo_correction(scores=scores, correction=correction)
+            taken_back = undo_correction(scores=scores, correction=correction)
             saved = score_versions.save_next_version(
-                job_id=job_id, score=undone.score, based_on_version=request.seen_score_version
+                job_id=job_id, score=taken_back.score, based_on_version=request.seen_score_version
             )
             score_versions.record_cause(saved=saved, cause=ScoreChangeCause.UNDO)
             decision_repository.delete_decision(job_id=job_id, issue_id=correction.issue_id)
             remaining = tuple(decision for decision in decisions if decision != correction)
             shown_score = _shown_score(
-                score=undone.score,
+                score=taken_back.score,
                 decisions=remaining,
                 resolutions=AiResolutionRepository(session=session).list_resolutions(job_id),
             )
             # Before the commit, so that a failure leaves the correction in place.
-            note = undone_change(
-                correction=correction, shown_score=shown_score, saved_score=undone.score
+            undone = undone_change(
+                correction=correction, shown_score=shown_score, saved_score=taken_back.score
             )
             session.commit()
-        return note
+        return undone
+
+
+def _take_write_lock(*, session: Session, job_id: JobId) -> None:
+    """Refuse a job that is not under review, and lock before anything is read."""
+    # Moving the job to its own state takes the write lock.
+    JobRepository(session=session).move_job_from_state(
+        job_id=job_id,
+        from_state=JobState.READY_FOR_REVIEW,
+        to_state=JobState.READY_FOR_REVIEW,
+    )
 
 
 def _stored_review(*, session: Session, job_id: JobId, version: ScoreVersion) -> StoredReview:

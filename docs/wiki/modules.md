@@ -387,6 +387,7 @@ The score itself: a score of parts, measures and events, built from the basics a
 | [element_provenance.py](../../backend/app/domain/score/model/element_provenance.py) | Find where an element of a score was read, by its element id. |
 | [events.py](../../backend/app/domain/score/model/events.py) | The events of a voice: notes, rests and chords. |
 | [measure.py](../../backend/app/domain/score/model/measure.py) | Measures and the voices inside them. |
+| [note_texts.py](../../backend/app/domain/score/model/note_texts.py) | What the notes and rests of a voice say, without how sure the reading was. |
 | [part_voice_types.py](../../backend/app/domain/score/model/part_voice_types.py) | Who sings the voice lines of a part, as far as it is known. |
 | [score.py](../../backend/app/domain/score/model/score.py) | The whole piece: a score made of parts, each made of measures. |
 | [source_scores.py](../../backend/app/domain/score/model/source_scores.py) | Mark a score as read from a part sheet, so it never gets mixed up with the full score. |
