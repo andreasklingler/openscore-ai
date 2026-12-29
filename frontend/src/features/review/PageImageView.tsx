@@ -1,4 +1,4 @@
-import { type CSSProperties, useEffect, useRef } from 'react'
+import { type CSSProperties, type RefObject, useEffect, useEffectEvent, useRef } from 'react'
 
 import type { PageHighlight } from './issueHighlights.ts'
 import styles from './PageImageView.module.css'
@@ -42,6 +42,29 @@ function highlightPlaceKey(highlight: PageHighlight | null): string | null {
   return `page ${highlight.pageNumber} box ${x0} ${y0} ${x1} ${y1}`
 }
 
+/**
+ * Call `onShownAgain` when a hidden element is back on the screen, as with a tab that is chosen
+ * again. While it was hidden, nothing could be scrolled into view.
+ */
+function useWhenShownAgain(elementRef: RefObject<Element | null>, onShownAgain: () => void) {
+  const handleShownAgain = useEffectEvent(onShownAgain)
+  useEffect(() => {
+    let wasHidden = false
+    const observer = new ResizeObserver(([entry]) => {
+      // A hidden element has no size.
+      const isHidden = entry?.contentRect.height === 0
+      if (wasHidden && !isHidden) {
+        handleShownAgain()
+      }
+      wasHidden = isHidden
+    })
+    if (elementRef.current !== null) {
+      observer.observe(elementRef.current)
+    }
+    return () => observer.disconnect()
+  }, [elementRef])
+}
+
 /** One page image of an uploaded PDF, with the highlight of the issue. */
 export function PageImageView({
   imageUrl,
@@ -63,9 +86,11 @@ export function PageImageView({
     // Only the ref is read, so the effect needs no other dependency than the highlight's place.
     scrollHighlightIntoView()
   }, [highlightPlace])
+  const scrollAreaRef = useRef<HTMLDivElement>(null)
+  useWhenShownAgain(scrollAreaRef, scrollHighlightIntoView)
 
   return (
-    <div className={styles.scrollArea}>
+    <div ref={scrollAreaRef} className={styles.scrollArea}>
       <div className={styles.imageFrame}>
         <img
           className={styles.image}

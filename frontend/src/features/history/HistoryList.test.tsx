@@ -36,13 +36,11 @@ const ENTRY: HistoryEntry = {
 const prepareChange = () => Promise.resolve(5)
 
 describe('HistoryList', () => {
-  it('shows who changed which bar once it is opened', async () => {
+  it('shows who changed which bar', async () => {
     vi.mocked(fetchHistory).mockResolvedValue([ENTRY])
     renderWithQueryClient(
       <HistoryList jobId="job" scoreVersion={2} canChange prepareChange={prepareChange} />,
     )
-
-    await userEvent.click(screen.getByText('History'))
 
     expect(await screen.findByText('Alto, bar 3')).toBeInTheDocument()
     expect(screen.getByText('You')).toBeInTheDocument()
@@ -54,8 +52,6 @@ describe('HistoryList', () => {
     renderWithQueryClient(
       <HistoryList jobId="job" scoreVersion={4} canChange prepareChange={prepareChange} />,
     )
-    await userEvent.click(screen.getByText('History'))
-
     await userEvent.click(await screen.findByRole('button', { name: 'Put back Alto, bar 3' }))
 
     expect(putBarBack).toHaveBeenCalledWith({
@@ -72,8 +68,6 @@ describe('HistoryList', () => {
     renderWithQueryClient(
       <HistoryList jobId="job" scoreVersion={4} canChange prepareChange={prepareChange} />,
     )
-    await userEvent.click(screen.getByText('History'))
-
     await userEvent.click(await screen.findByRole('button', { name: 'Put back Alto, bar 3' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('The bar reads like this already.')
@@ -85,8 +79,6 @@ describe('HistoryList', () => {
     renderWithQueryClient(
       <HistoryList jobId="job" scoreVersion={1} canChange prepareChange={prepareChange} />,
     )
-    await userEvent.click(screen.getByText('History'))
-
     await userEvent.click(await screen.findByRole('button', { name: 'Put back Alto, bar 3' }))
 
     expect(putBarBack).toHaveBeenLastCalledWith(expect.objectContaining({ scoreVersion: 1 }))

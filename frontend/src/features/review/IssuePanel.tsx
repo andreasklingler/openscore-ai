@@ -62,7 +62,7 @@ function IssueButtons({ label, issues, selectedIssue, onSelectIssue }: IssueButt
   )
 }
 
-/** The list of all open issues in the sidebar; selecting one shows it in both views. */
+/** The list of all open issues on the Doubts tab; selecting one shows it in both views. */
 export function IssuePanel({
   openIssues,
   openIssueCount,

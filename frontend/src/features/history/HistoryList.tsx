@@ -1,5 +1,4 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
 
 import { type BarChange, fetchHistory, type HistoryEntry } from '../../api/review.ts'
 import { historyQueryKey } from '../../lib/queryKeys.ts'
@@ -22,18 +21,8 @@ function isBarInBoth(change: BarChange): boolean {
   return change.before.length > 0 && change.after.length > 0
 }
 
-/** The changes of the score, loaded only once the list is opened. */
-export function HistoryList(props: HistoryListProps) {
-  const [isOpen, setIsOpen] = useState(false)
-  return (
-    <details className={styles.history} onToggle={(event) => setIsOpen(event.currentTarget.open)}>
-      <summary className={styles.heading}>History</summary>
-      {isOpen && <HistoryEntries {...props} />}
-    </details>
-  )
-}
-
-function HistoryEntries({ jobId, scoreVersion, canChange, prepareChange }: HistoryListProps) {
+/** The changes of the score, newest first. */
+export function HistoryList({ jobId, scoreVersion, canChange, prepareChange }: HistoryListProps) {
   const putBack = usePutBack({ jobId, prepareChange })
   const historyQuery = useQuery({
     queryKey: historyQueryKey({ jobId, scoreVersion }),
@@ -57,7 +46,7 @@ function HistoryEntries({ jobId, scoreVersion, canChange, prepareChange }: Histo
     return <p>No changes yet.</p>
   }
   return (
-    <>
+    <div className={styles.history}>
       {putBack.errorMessage !== null && <p role="alert">{putBack.errorMessage}</p>}
       <ol className={styles.entries}>
         {historyQuery.data.map((entry) => (
@@ -76,7 +65,7 @@ function HistoryEntries({ jobId, scoreVersion, canChange, prepareChange }: Histo
           />
         ))}
       </ol>
-    </>
+    </div>
   )
 }
 

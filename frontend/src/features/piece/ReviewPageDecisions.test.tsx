@@ -8,11 +8,11 @@ import { renderWithQueryClient } from '../../testing/renderWithQueryClient.tsx'
 import { sampleJob, samplePage } from '../../testing/sampleJobs.ts'
 import { sampleIssue, sampleReviewState } from '../../testing/sampleReview.ts'
 import { ReviewPage } from './ReviewPage.tsx'
-import { renderMusicXmlAsSvgPages } from './verovioScoreRenderer.ts'
+import { renderMusicXmlAsSvgPages } from '../review/verovioScoreRenderer.ts'
 
 // Verovio itself is tested in verovioScoreRenderer.test.ts.
-vi.mock('./verovioScoreRenderer.ts', async (importOriginal) => {
-  const originalModule = await importOriginal<typeof import('./verovioScoreRenderer.ts')>()
+vi.mock('../review/verovioScoreRenderer.ts', async (importOriginal) => {
+  const originalModule = await importOriginal<typeof import('../review/verovioScoreRenderer.ts')>()
   return { ...originalModule, renderMusicXmlAsSvgPages: vi.fn() }
 })
 
@@ -252,5 +252,20 @@ describe('ReviewPage decisions', () => {
       'The decision could not be saved: The score has changed.',
     )
     expect(await findCurrentIssue('Page 1, measure 2')).toBeInTheDocument()
+  })
+
+  it('decides nothing by key while the doubt is out of sight', async () => {
+    const user = userEvent.setup()
+    const { fakeFetch } = renderReviewPage({
+      reviewState: sampleReviewState({ open_issues: [FIX_ISSUE] }),
+    })
+    await findCurrentIssue('Page 1, measure 1')
+
+    await user.click(screen.getByRole('tab', { name: 'History' }))
+    await user.keyboard('ak')
+    await user.click(screen.getByRole('button', { name: 'Close panel' }))
+    await user.keyboard('ak')
+
+    expect(requestCountTo({ fakeFetch, path: DECISIONS_PATH })).toBe(0)
   })
 })

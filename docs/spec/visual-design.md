@@ -54,7 +54,7 @@ green from the start; the screens get their full look in WP29 and WP30.
 |---|---|---|---|
 | `--color-ground` | `#F7F4EC` | page background (paper) | |
 | `--color-bar` | `#FBF9F3` | top bar | |
-| `--color-side` | `#F1EDE2` | review sidebar | |
+| `--color-side` | `#F1EDE2` | review side panel | |
 | `--color-surface` | `#FFFFFF` | cards, panes, inputs | |
 | `--color-well` | `#FBF9F3` | inside a pane, around the page image and score | |
 | `--color-text` | `#1F1D1A` | body text | 15.3 : 1 on ground |
@@ -217,17 +217,17 @@ flowchart TD
     header[Top bar<br/>back link, decided count and progress]
     title[Heading and notices]
     subgraph body[ ]
-        side[Sidebar<br/>open issues, key hints, downloads]
-        subgraph main[Main area]
-            panes[Uploaded sheet beside transcribed score]
-            current[Current issue<br/>location, message, suggestion, buttons]
+        score[Transcribed score]
+        subgraph side[Panel, can be closed]
+            tabs[Tabs Doubts, Scans, History]
+            foot[Download and AI cost]
         end
     end
     header --> title --> body
 ```
 
-For an issue that comes from a part sheet, that sheet's page is shown below the uploaded sheet's
-page, both at half height, so the transcribed score stays beside them.
+For a doubt that comes from a part sheet, that sheet's page is shown below the uploaded sheet's
+page.
 
 - **Top bar**: `AppHeader` with the "Back to uploads" link (as today), then
   on the right "N of M issues decided" with a `ProgressBar`. N is
@@ -235,36 +235,26 @@ page, both at half height, so the transcribed score stays beside them.
   included; so the bar reaches 100 % only when nothing is open, and it can go
   down after a page retry adds issues. The count shows only while the review
   state is loaded (not while loading or on a load error).
-- **Title row**, full width above sidebar and main area, first in document
+- **Title row**, full width above score and panel, first in document
   order: `h1` "Review <file name>" (today's text, `3xl`); below it, in muted
   text, the score's title, composer and date as read from the sheet, joined
   with " · " and left out when none is known (plain text: AI output); then
   notices: "Page 3
   is being read again" as an `info` `Notice` with `role="status"`, action
   errors as an `error` `Notice` with `role="alert"`.
-- **Sidebar** (300 to 340px, `--color-side`), after the title row: today's
-  "Issues" section (`h2` "Issues", then the `h3` "2 open issues" and the list
-  "Open issues"). Each item shows the location in the mono font and the
-  message below. The selected one has an accent border and accent-soft fill.
-  Below the list: "N and P go to the next and previous issue." with `Kbd` for N
-  and P (only while issues are open). At the bottom of the sidebar: a muted
-  note that the score can be downloaded as it is, a warn line naming failed
-  pages, and the three download links (there is no finishing, see
-  [workspace](workspace.md)).
-- **Panes**: two equal panes on surface, each with a small header: "Uploaded
-  sheet" (`h2`) with the previous and next page buttons and "Page 1 of 2", and
-  "Transcribed score" (`h2`).
-- **Current issue**: under the panes, on surface with a 3px accent top edge.
-  It stays a region named by its location heading (today an `h3`, now an `h2`
-  because it is no longer inside "Issues"), shown in mono caps; the message in
-  `lg` semibold, "Suggested fix: …" below, and on the right the buttons
-  **Accept** `A` (primary), **Keep** `K` (secondary) or **Retry page**
-  (primary). Texts as today.
-- **No open issues**: the sidebar shows today's sentence "No open issues
-  left." and the current issue area
-  is not shown.
-- Narrow screens (under 64rem): the sidebar moves above the main area and the
-  two panes stack.
+- **Score**: takes all the width the panel leaves, under the header "Transcribed score" (`h2`).
+- **Panel** (400 to 460px, `--color-side`), on the right. Three tabs, and "Close panel"; a
+  closed panel leaves a "Show panel" button.
+  - **Doubts** (shown first): the selected doubt with the location in mono caps (`h2`), its
+    message, "Suggested fix: …" and the buttons **Accept** `A`, **Keep** `K` or **Retry page**;
+    then the uploaded sheet's page with the spot marked; then the list of open doubts. N and P
+    go to the next and previous one. With nothing open it says "No open issues left."
+  - **Scans**: the uploaded sheet's pages with the previous and next buttons, and the part sheets.
+  - **History**: every change, newest first, with "Put back".
+  - Below whichever tab is shown: the download links (there is no finishing, see
+    [workspace](workspace.md)), a warn line naming failed pages, and what reading with the AI
+    cost so far.
+- Narrow screens (under 64rem): the panel moves below the score.
 
 ## Work packages
 

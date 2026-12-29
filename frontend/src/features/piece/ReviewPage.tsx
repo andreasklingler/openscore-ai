@@ -1,10 +1,10 @@
 import { AppHeader } from '../../components/AppHeader.tsx'
-import { decidedIssueCounts } from './decidedIssues.ts'
-import { DecidedProgress } from './DecidedProgress.tsx'
+import { decidedIssueCounts } from '../review/decidedIssues.ts'
+import { DecidedProgress } from '../review/DecidedProgress.tsx'
 import { ReviewBody } from './ReviewBody.tsx'
 import styles from './ReviewPage.module.css'
-import { scoreMetadataLine } from './scoreMetadataLine.ts'
-import { useReviewedJob, useReviewState } from './useReviewData.ts'
+import { scoreMetadataLine } from '../review/scoreMetadataLine.ts'
+import { useReviewedJob, useReviewState } from '../review/useReviewData.ts'
 
 type ReviewPageProps = {
   jobId: string

@@ -1,4 +1,4 @@
-import type { JobResponse, JobState } from '../../api/apiClient.ts'
+import type { JobResponse, JobState } from '../api/apiClient.ts'
 
 const STATES_WITH_A_READ_SHEET: ReadonlySet<JobState> = new Set([
   'ready_for_review',

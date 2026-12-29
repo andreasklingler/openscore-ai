@@ -1,0 +1,35 @@
+/* Narrow screens: the panel below the score. Wide screens: beside it. */
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-6);
+  align-items: start;
+}
+
+.mainArea {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+/* Pages in the panel are lower than one on its own, so the list of doubts stays in reach. */
+.layout > aside {
+  --page-image-height: 40vh;
+}
+
+@media (min-width: 64rem) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: stretch;
+  }
+
+  .layout > aside {
+    width: clamp(400px, 32vw, 460px);
+  }
+}
+
+.aiCost {
+  margin: var(--space-2) 0 0;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
