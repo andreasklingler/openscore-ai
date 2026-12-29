@@ -16,7 +16,7 @@ type ErrorBodyFields = { code: string; message: string }
 
 /**
  * Read `{"error": {"code": "...", "message": "..."}}`, the shape of every backend error answer
- * (see backend/app/api/error_responses.py). The OpenAPI schema does not describe it yet.
+ * (see backend/app/api/shared/error_responses.py). The OpenAPI schema does not describe it yet.
  */
 function readErrorBodyFields(responseBody: unknown): ErrorBodyFields | undefined {
   if (typeof responseBody !== 'object' || responseBody === null || !('error' in responseBody)) {

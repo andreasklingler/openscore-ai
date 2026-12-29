@@ -19,7 +19,13 @@ OpenScore AI backend.
 | [openapi_schema_export.py](../../backend/app/openapi_schema_export.py) | Write the API's OpenAPI schema to a file: `python -m app.openapi_schema_export <path>`. |
 | [worker_main.py](../../backend/app/worker_main.py) | Entry point of the job worker process: `python -m app.worker_main` from `backend/`. |
 
+## [app/api](../../backend/app/api)
+
+HTTP layer: routers, request and response schemas, error responses.
+
 ## [app/api/review](../../backend/app/api/review)
+
+Routes of the review: its state, the notes and the changes of them.
 
 | Module | What it does |
 |---|---|
@@ -29,6 +35,8 @@ OpenScore AI backend.
 
 ## [app/api/uploads](../../backend/app/api/uploads)
 
+Routes of uploads: jobs, their confirm step, part sheets and downloads.
+
 | Module | What it does |
 |---|---|
 | [export.py](../../backend/app/api/uploads/export.py) | Export route: a job's score as a MusicXML, MIDI or PDF file to download. |
@@ -37,6 +45,8 @@ OpenScore AI backend.
 | [reading_choice.py](../../backend/app/api/uploads/reading_choice.py) | Confirm step routes: what the sheet survey found, and the user's answer to it. |
 
 ## [app/api/shared](../../backend/app/api/shared)
+
+What every route answers with: errors and media types.
 
 | Module | What it does |
 |---|---|
