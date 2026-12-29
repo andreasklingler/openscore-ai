@@ -126,6 +126,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs/{job_id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get History
+         * @description The latest changes of the job's score.
+         */
+        get: operations["get_history_api_v1_jobs__job_id__history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs/{job_id}/note-corrections": {
         parameters: {
             query?: never;
@@ -528,6 +548,28 @@ export interface components {
             /** Output Tokens */
             output_tokens: number;
         };
+        /**
+         * Author
+         * @description Who changed the score.
+         * @enum {string}
+         */
+        Author: "user" | "accepted_fix" | "undo" | "page_retry" | "unknown";
+        /**
+         * BarChangeResponse
+         * @description What one bar of one voice said before and after.
+         */
+        BarChangeResponse: {
+            /** After */
+            after: components["schemas"]["NoteTextResponse"][];
+            /** Bar Name */
+            bar_name: string;
+            /** Before */
+            before: components["schemas"]["NoteTextResponse"][];
+            /** Part Name */
+            part_name: string;
+            /** Voice Number */
+            voice_number: number;
+        };
         /** Body_upload_job_api_v1_jobs_post */
         Body_upload_job_api_v1_jobs_post: {
             /**
@@ -599,6 +641,30 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /**
+         * HistoryEntryResponse
+         * @description One saved change of the score.
+         */
+        HistoryEntryResponse: {
+            author: components["schemas"]["Author"];
+            /** Changes */
+            changes: components["schemas"]["BarChangeResponse"][];
+            /**
+             * Made At
+             * Format: date-time
+             */
+            made_at: string;
+            /** Version */
+            version: number;
+        };
+        /**
+         * HistoryResponse
+         * @description The latest changes of a score, newest first.
+         */
+        HistoryResponse: {
+            /** Entries */
+            entries: components["schemas"]["HistoryEntryResponse"][];
         };
         /**
          * Instrument
@@ -801,6 +867,15 @@ export interface components {
              * @description The score version the user was looking at.
              */
             score_version: number;
+        };
+        /**
+         * NoteTextResponse
+         * @description What one note or rest says, with its syllable.
+         */
+        NoteTextResponse: {
+            reading: components["schemas"]["ReadingModel"];
+            /** Syllable */
+            syllable: string;
         };
         /**
          * NoteValue
@@ -1497,6 +1572,37 @@ export interface operations {
                     "application/pdf": unknown;
                     "application/vnd.recordare.musicxml+xml": unknown;
                     "audio/midi": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_history_api_v1_jobs__job_id__history_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryResponse"];
                 };
             };
             /** @description Validation Error */

@@ -26,7 +26,7 @@ from app.domain.score.basics.provenance import EventReading
 from app.domain.score.marks.lyrics import written_syllable
 from app.domain.score.model.events import Note, Rest, reading_of
 from app.domain.score.model.measure import Measure, Voice, notes_and_rests_of_measure
-from app.domain.score.model.score import Score
+from app.domain.score.model.score import Score, voices_by_id
 from app.domain.shared.errors import ErrorCode, OpenScoreError
 
 
@@ -142,8 +142,8 @@ def undo_correction(*, scores: ScoresAroundCorrection, correction: RecordedDecis
 def _require_voices_unchanged_since(
     *, scores: ScoresAroundCorrection, voice_ids: frozenset[VoiceId]
 ) -> None:
-    current_voices = _voices_by_id(scores.current)
-    voices_after = _voices_by_id(scores.after)
+    current_voices = voices_by_id(scores.current)
+    voices_after = voices_by_id(scores.after)
     for voice_id in voice_ids:
         if current_voices.get(voice_id) != voices_after[voice_id]:
             message = "The bar changed again after your last change, so it cannot be undone."
@@ -153,7 +153,7 @@ def _require_voices_unchanged_since(
 def _score_with_voices_of(
     *, score: Score, old_score: Score, voice_ids: frozenset[VoiceId]
 ) -> Score:
-    old_voices = _voices_by_id(old_score)
+    old_voices = voices_by_id(old_score)
     restored_score = score
     for measure in _measures(score):
         restored = _measure_with_old_voices(
@@ -171,17 +171,6 @@ def _voices_of(decision: RecordedDecision) -> frozenset[VoiceId]:
 
 def _measures(score: Score) -> chain[Measure]:
     return chain.from_iterable(part.measures for part in score.parts)
-
-
-def _voices_by_id(score: Score) -> dict[VoiceId, Voice]:
-    voices: dict[VoiceId, Voice] = {}
-    for measure in _measures(score):
-        for voice in measure.voices:
-            voice_id = voice_id_of_bar(
-                measure_id=measure.element_id, voice_number=voice.voice_number
-            )
-            voices[voice_id] = voice
-    return voices
 
 
 def _measure_with_old_voices(

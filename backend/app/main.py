@@ -8,6 +8,7 @@ from dataclasses import dataclass
 
 from fastapi import FastAPI
 
+from app.api.review.history import create_history_router
 from app.api.review.note_marks import create_note_marks_router
 from app.api.review.notes import create_note_corrections_router, create_note_places_router
 from app.api.review.review import create_review_router
@@ -26,6 +27,7 @@ from app.services.jobs.job_service import JobService
 from app.services.part_sheets.part_sheet_service import PartSheetService
 from app.services.review.note_corrections import NoteCorrectionService
 from app.services.review.review_service import ReviewService
+from app.services.review.score_history import ScoreHistoryService
 from app.services.survey.reading_choice_service import ReadingChoiceService
 from app.storage.engine.database import create_database_engine, create_session_factory
 from app.storage.engine.file_store import FileStore
@@ -63,6 +65,7 @@ def create_app(*, settings: AppSettings) -> FastAPI:
     application.include_router(create_note_places_router(services.review_service))
     application.include_router(create_note_corrections_router(services.note_correction_service))
     application.include_router(create_note_marks_router(services.note_correction_service))
+    application.include_router(create_history_router(services.score_history_service))
     application.include_router(create_export_router(services.export_service))
     application.include_router(
         create_reading_choice_router(
@@ -83,6 +86,7 @@ class AppServices:
         part_sheet_service: Further PDFs of single parts.
         review_service: Review state, page images and the score as MusicXML.
         note_correction_service: The user's own corrections of notes.
+        score_history_service: The changes of a job's score.
         export_service: Read jobs as MusicXML, MIDI and PDF downloads.
         reading_choice_service: The confirm step before a sheet is read.
     """
@@ -91,6 +95,7 @@ class AppServices:
     part_sheet_service: PartSheetService
     review_service: ReviewService
     note_correction_service: NoteCorrectionService
+    score_history_service: ScoreHistoryService
     export_service: ExportService
     reading_choice_service: ReadingChoiceService
 
@@ -120,6 +125,7 @@ def create_services(*, settings: AppSettings) -> AppServices:
         ),
         review_service=review_service,
         note_correction_service=NoteCorrectionService(session_factory=session_factory),
+        score_history_service=ScoreHistoryService(session_factory=session_factory),
         export_service=export_service,
         reading_choice_service=ReadingChoiceService(session_factory=session_factory),
     )

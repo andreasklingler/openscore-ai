@@ -7,14 +7,19 @@ the same measure indexes.
 from collections.abc import Iterator
 from dataclasses import dataclass, replace
 
-from app.domain.score.basics.element_id import ElementId, require_valid_element_id
+from app.domain.score.basics.element_id import (
+    ElementId,
+    VoiceId,
+    require_valid_element_id,
+    voice_id_of_bar,
+)
 from app.domain.score.basics.instrument import Instrument
 from app.domain.score.basics.score_position import FIRST_MEASURE_INDEX
 from app.domain.score.instruments.transposition import Transposition
 from app.domain.score.instruments.voice_type import VoiceLineType, VoiceType
 from app.domain.score.marks.spanners import Spanner, UnpairedSpannerEnd
 from app.domain.score.model.events import Event, notes_and_rests_of_event
-from app.domain.score.model.measure import Measure
+from app.domain.score.model.measure import Measure, Voice
 from app.domain.shared.validation import InvalidDomainValueError, require_not_empty, require_unique
 
 
@@ -185,6 +190,19 @@ class Score:
                 message = f"part {part.element_id} and the part it shares a staff with must name "
                 message += f"each other, got {part.shares_staff_with}"
                 raise InvalidDomainValueError(message)
+
+
+def voices_by_id(score: Score) -> dict[VoiceId, Voice]:
+    """Every bar of every voice line of the score."""
+    voices: dict[VoiceId, Voice] = {}
+    for part in score.parts:
+        for measure in part.measures:
+            for voice in measure.voices:
+                voice_id = voice_id_of_bar(
+                    measure_id=measure.element_id, voice_number=voice.voice_number
+                )
+                voices[voice_id] = voice
+    return voices
 
 
 def element_ids_in_parts(parts: tuple[Part, ...]) -> list[ElementId]:

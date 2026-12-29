@@ -27,6 +27,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.core.config import AppSettings
 from app.domain.jobs.content_hash import ContentHash
 from app.domain.jobs.job import JobId, JobPage, JobState, PageFailureReason, PageStatus
+from app.domain.jobs.score_versions import ScoreChangeCause
 from app.domain.parts.assignment.part_assignment_extension import extended_part_assignment
 from app.domain.parts.assignment.reading_choice_application import choice_for_reading
 from app.domain.parts.model.part_assignment import PartAssignment
@@ -316,6 +317,9 @@ class PageRetryRunner:
                 decision_repository.delete_decision(job_id=job_id, issue_id=stale_decision.issue_id)
             saved_version = score_version_repository.save_next_version(
                 job_id=job_id, score=replay.score, based_on_version=current_version.version
+            )
+            score_version_repository.record_cause(
+                saved=saved_version, cause=ScoreChangeCause.PAGE_RETRY
             )
             PageRepository(session=session).set_page_status(page=page, status=PageStatus.OK)
             JobRepository(session=session).save_part_assignment(

@@ -31,6 +31,7 @@ from app.domain.jobs.job import (
     PageStatus,
 )
 from app.domain.jobs.part_sheet import PartSheetCheckState, PartSheetState
+from app.domain.jobs.score_versions import ScoreChangeCause
 from app.domain.review.model.decisions import DecisionKind
 
 SHA256_HEX_LENGTH = 64
@@ -246,6 +247,7 @@ class ScoreVersionRow(TableBase):
     score_format_version: Mapped[int]
     stored_score_json: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(UtcDateTime)
+    cause: Mapped[ScoreChangeCause | None] = mapped_column(_stored_as_value(ScoreChangeCause))
 
 
 class StoredTranscriptionRow(TableBase):

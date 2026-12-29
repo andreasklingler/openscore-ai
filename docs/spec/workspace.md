@@ -1,7 +1,7 @@
 # Workspace per piece
 
 This spec replaces the one-way review (upload, review, finish) with a workspace for each piece.
-It is built in steps; only steps 1 and 2 are approved for building. Where it differs from
+It is built in steps; Andreas approved all of them on 29 December 2026. Where it differs from
 [the review module](modules/review.md), this page wins for what is already built.
 
 ## The idea
@@ -85,10 +85,14 @@ time signatures, adding a note to a chord, adding or removing bars, slurs, dynam
 Every change is kept with before and after. Undo takes back the user's own last change, also after
 a reload. The history list can put back a single bar of one voice.
 
+The history is worked out from the score versions, which are all kept; a version records its
+cause only where the review's records do not say it for good. Changes the app makes while showing
+the score (the AI's, key slips) are listed once a bar can be put back.
+
 ## Steps
 
 1. Coloured notes and bars, the scan on pointing, no limit of five cases.
 2. Direct correction of notes, with undo of the user's own changes.
 
-Later, each only after approval: one history, the piece screen, check and compare on a selection,
+Later, in this order: one history, the piece screen, check and compare on a selection,
 telling the AI facts, adding scans to a piece, reading bars again.
