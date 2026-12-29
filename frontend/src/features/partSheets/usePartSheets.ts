@@ -7,7 +7,7 @@ import {
   fetchPartSheets,
   uploadPartSheet,
 } from '../../api/partSheets.ts'
-import { jobQueryKey } from '../../lib/queryKeys.ts'
+import { jobQueryKey, partSheetsQueryKey } from '../../lib/queryKeys.ts'
 import { isBeingChecked } from './partSheetStateText.ts'
 
 /** How often the list is fetched again while a sheet is waiting, being read or being checked. */
@@ -16,10 +16,6 @@ export const PART_SHEET_POLL_INTERVAL_MILLISECONDS = 2000
 export type PartChoice = {
   sourceNumber: number
   partId: string | null
-}
-
-function partSheetsQueryKey(jobId: string) {
-  return ['partSheets', jobId] as const
 }
 
 export function isStillBeingRead(partSheet: PartSheetResponse): boolean {

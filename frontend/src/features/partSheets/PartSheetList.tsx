@@ -3,7 +3,7 @@ import { Button } from '../../components/Button.tsx'
 import { PartSheetMatch } from './PartSheetMatch.tsx'
 import { partSheetStateText } from './partSheetStateText.ts'
 import styles from './PartSheets.module.css'
-import { ScanInScore } from './ScanInScore.tsx'
+import { ScanUse } from './ScanUse.tsx'
 import type { PartChoice } from './usePartSheets.ts'
 
 type PartSheetListProps = {
@@ -47,7 +47,9 @@ export function PartSheetList({
             />
           )}
           {partSheet.state === 'read' && scoreParts.length > 0 && (
-            <ScanInScore jobId={jobId} partSheet={partSheet} />
+            <div className={styles.added}>
+              <ScanUse jobId={jobId} partSheet={partSheet} />
+            </div>
           )}
         </li>
       ))}

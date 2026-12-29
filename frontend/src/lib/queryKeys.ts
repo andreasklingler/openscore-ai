@@ -43,3 +43,11 @@ export function checksQueryKey({ jobId, scoreVersion }: ScoreVersionOfJob) {
 export function checkEstimateQueryKey({ jobId, scoreVersion }: ScoreVersionOfJob) {
   return ['jobs', jobId, 'score', scoreVersion, 'check-estimate'] as const
 }
+
+export function partSheetsQueryKey(jobId: string) {
+  return ['partSheets', jobId] as const
+}
+
+export function scanPlacementsQueryKey(jobId: string) {
+  return ['scanPlacement', jobId] as const
+}

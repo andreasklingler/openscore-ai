@@ -44,3 +44,13 @@ export function apiRequestErrorFromResponseBody(responseBody: unknown): ApiReque
   }
   return new ApiRequestError(errorBodyFields)
 }
+
+const UNEXPECTED_FAILURE_MESSAGE = 'That did not work. Check that the backend is running.'
+
+/** The backend's own message when it sent one. */
+export function userErrorMessage(error: Error): string {
+  if (error instanceof ApiRequestError) {
+    return error.message
+  }
+  return UNEXPECTED_FAILURE_MESSAGE
+}

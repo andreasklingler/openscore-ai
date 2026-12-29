@@ -1,5 +1,5 @@
 import type { PageChoice } from './pageChoice.ts'
-import styles from './PartSheets.module.css'
+import styles from './ScanPlacement.module.css'
 
 type PageChoiceFieldsProps = {
   choice: PageChoice
@@ -21,7 +21,7 @@ export function PageChoiceFields({ choice, onChange }: PageChoiceFieldsProps) {
           Page {choice.pageNumber}
         </label>
       </legend>
-      <label className={styles.matchLabel}>
+      <label className={styles.field}>
         It has
         <select
           aria-label={`What ${page} has`}
@@ -34,7 +34,7 @@ export function PageChoiceFields({ choice, onChange }: PageChoiceFieldsProps) {
           <option value="adds">bars the score does not have</option>
         </select>
       </label>
-      <label className={styles.matchLabel}>
+      <label className={styles.field}>
         {choice.kind === 'replaces' ? 'From bar' : 'Before bar'}
         <input
           className={styles.barNumber}
@@ -46,12 +46,12 @@ export function PageChoiceFields({ choice, onChange }: PageChoiceFieldsProps) {
         />
       </label>
       {choice.kind === 'replaces' && (
-        <label className={styles.matchLabel}>
+        <label className={styles.field}>
           Bars it replaces
           <input
             className={styles.barNumber}
             type="number"
-            min={0}
+            min={1}
             aria-label={`Bars ${page} replaces`}
             value={choice.replacedBarCount}
             onChange={(event) =>

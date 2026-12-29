@@ -36,11 +36,16 @@ export function isPossibleChoice({
   choice: PageChoice
   scoreBarCount: number
 }): boolean {
-  const lastBarBefore = choice.fromBar - 1
-  const isStartInScore = Number.isInteger(choice.fromBar) && lastBarBefore >= 0
-  const replacedCount = choice.kind === 'replaces' ? choice.replacedBarCount : 0
-  const isCountPossible = Number.isInteger(replacedCount) && replacedCount >= 0
-  return isStartInScore && isCountPossible && lastBarBefore + replacedCount <= scoreBarCount
+  const firstBarIndex = choice.fromBar - 1
+  const isStartABarNumber = Number.isInteger(choice.fromBar) && firstBarIndex >= 0
+  if (!isStartABarNumber) {
+    return false
+  }
+  if (choice.kind === 'adds') {
+    return firstBarIndex <= scoreBarCount
+  }
+  const isReplacingBars = Number.isInteger(choice.replacedBarCount) && choice.replacedBarCount >= 1
+  return isReplacingBars && firstBarIndex + choice.replacedBarCount <= scoreBarCount
 }
 
 export function pagePlacement(choice: PageChoice): PagePlacementRequest {

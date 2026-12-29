@@ -1,6 +1,7 @@
 import { useState } from 'react'
 
-import type { PagePlacementRequest, PlacementSuggestionResponse } from '../../api/apiClient.ts'
+import type { PlacementSuggestionResponse } from '../../api/apiClient.ts'
+import type { ScanAddition } from '../../api/partSheets.ts'
 import { Button } from '../../components/Button.tsx'
 import { PageChoiceFields } from './PageChoiceFields.tsx'
 import {
@@ -9,12 +10,12 @@ import {
   pagePlacement,
   suggestedPageChoice,
 } from './pageChoice.ts'
-import styles from './PartSheets.module.css'
+import styles from './ScanPlacement.module.css'
 
 type ScanPlacementFormProps = {
   suggestion: PlacementSuggestionResponse
   isAdding: boolean
-  onAdd: (request: { scoreVersion: number; pages: PagePlacementRequest[] }) => void
+  onAdd: (addition: ScanAddition) => void
 }
 
 /** The pages of a scan, preset to the suggestion, to adapt and add to the score. */
@@ -36,11 +37,13 @@ export function ScanPlacementForm({ suggestion, isAdding, onAdd }: ScanPlacement
   return (
     <div className={styles.placement}>
       <p className={styles.hint}>
-        The score has {scoreBarCount} bars. Bars you corrected keep your notes.
+        The score has {scoreBarCount} bars; “before bar {scoreBarCount + 1}” means at the end. Bars
+        you corrected keep your notes.
       </p>
       {choices.map((choice) => (
         <PageChoiceFields key={choice.pageNumber} choice={choice} onChange={changeChoice} />
       ))}
+      {!canAdd && <p className={styles.hint}>Tick a page and check its bar numbers.</p>}
       <div>
         <Button
           variant="primary"

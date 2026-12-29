@@ -1,8 +1,8 @@
+import { userErrorMessage } from '../../api/apiRequestError.ts'
 import { type ChangeEvent, useRef } from 'react'
 
 import { Button } from '../../components/Button.tsx'
 import { Notice } from '../../components/Notice.tsx'
-import { partSheetErrorMessage } from './partSheetErrorMessage.ts'
 import { PartSheetList } from './PartSheetList.tsx'
 import styles from './PartSheets.module.css'
 import { usePartSheetChanges, usePartSheets } from './usePartSheets.ts'
@@ -73,7 +73,7 @@ export function PartSheetPanel({ jobId }: PartSheetPanelProps) {
       </div>
       {error !== null && (
         <Notice tone="error" role="alert">
-          {partSheetErrorMessage(error)}
+          {userErrorMessage(error)}
         </Notice>
       )}
     </div>
