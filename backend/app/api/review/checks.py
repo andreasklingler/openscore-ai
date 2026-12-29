@@ -1,18 +1,25 @@
 """The routes of the checks the user starts on selected bars, and of their proposals."""
 
 from http import HTTPStatus
+from typing import Self
 from uuid import UUID
 
 import anyio.to_thread
 from fastapi import APIRouter
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.api.review.history import BarChangeResponse, bar_change_response
 from app.domain.jobs.job import JobId
 from app.domain.proposals.selection import BarSelection
 from app.domain.review.ai_solving.resolutions import Certainty
 from app.domain.score.basics.element_id import ElementId
-from app.services.review.bars_to_judge import CheckRequest
+from app.services.review.bars_to_judge import (
+    CheckBasis,
+    CheckDoubts,
+    CheckRequest,
+    SheetComparison,
+    UserFact,
+)
 from app.services.review.proposal_review import OpenProposal, ProposalAnswer, ProposalService
 from app.services.review.selection_checks import (
     CheckProgress,
@@ -22,6 +29,17 @@ from app.services.review.selection_checks import (
 
 MOST_SELECTED_BARS = 5000
 MOST_PARTS = 100
+MOST_STATEMENT_CHARACTERS = 500
+
+
+class FactRequest(BaseModel):
+    """Something the user knows about the selected bars."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    statement: str = Field(min_length=1, max_length=MOST_STATEMENT_CHARACTERS)
+    same_as_bar_index: int | None = Field(ge=0, le=MOST_SELECTED_BARS)
+    """Set if the selected bars repeat the bars from this one on, counted from 0."""
 
 
 class SelectionRequest(BaseModel):
@@ -34,6 +52,15 @@ class SelectionRequest(BaseModel):
     """Empty means all parts."""
     sheet_source_number: int | None = None
     """Set to compare the bars with this part sheet instead of checking their doubts."""
+    fact: FactRequest | None = None
+    """Set to tell the AI something about the bars, which it then checks every note against."""
+
+    @model_validator(mode="after")
+    def _has_one_basis(self) -> Self:
+        if self.sheet_source_number is not None and self.fact is not None:
+            message = "Either compare with a part sheet or tell the AI something, not both."
+            raise ValueError(message)
+        return self
 
 
 class CheckEstimateResponse(BaseModel):
@@ -209,8 +236,19 @@ def _check_request(*, job_id: UUID, selection: SelectionRequest) -> CheckRequest
             measure_indices=frozenset(selection.bar_indices),
             part_ids=frozenset(map(ElementId, selection.part_ids)),
         ),
-        sheet_source_number=selection.sheet_source_number,
+        basis=_check_basis(selection),
     )
+
+
+def _check_basis(selection: SelectionRequest) -> CheckBasis:
+    if selection.fact is not None:
+        return UserFact(
+            statement=selection.fact.statement,
+            same_as_bar_index=selection.fact.same_as_bar_index,
+        )
+    if selection.sheet_source_number is not None:
+        return SheetComparison(source_number=selection.sheet_source_number)
+    return CheckDoubts()
 
 
 def _answer(*, job_id: UUID, answer: ProposalAnswerRequest) -> ProposalAnswer:

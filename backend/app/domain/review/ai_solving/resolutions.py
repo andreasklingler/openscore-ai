@@ -1,6 +1,6 @@
 """A doubt put to the AI, its verdict and what becomes of it."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
 
@@ -39,7 +39,8 @@ class Doubt:
         number: Names the doubt within its bar, from 1.
         element_id: The note, rest or measure in doubt.
         description: What looks wrong.
-        issue: The review issue behind the doubt; None for a harmony finding, which is no case.
+        issue: The review issue behind the doubt, or None for a harmony finding and for a note
+            asked about because of what the user said; neither is a case.
         fixes: The fixes the AI may choose from.
         neighbour_pitches: The written pitches one step up and down, the most common misreading.
     """
@@ -63,6 +64,21 @@ class DoubtfulBar:
 
     measure_index: int
     doubts: tuple[Doubt, ...]
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ToldFact:
+    """What the user told the AI about the bars it judges.
+
+    Attributes:
+        statement: The fact in the user's words. Left out of `repr`: it describes the sheet.
+        voice_names: The voices the user selected, which the statement is about.
+        repeat_offset: Set if a bar repeats the one this many bars further on (or back).
+    """
+
+    statement: str = field(repr=False)
+    voice_names: tuple[str, ...]
+    repeat_offset: int | None = None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

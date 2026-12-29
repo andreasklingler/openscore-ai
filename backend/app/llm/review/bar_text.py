@@ -2,7 +2,7 @@
 
 from typing import assert_never
 
-from app.domain.review.ai_solving.resolutions import Doubt, DoubtfulBar
+from app.domain.review.ai_solving.resolutions import Doubt, DoubtfulBar, ToldFact
 from app.domain.review.rule_checks.basics.descriptions import describe_key_signature, describe_pitch
 from app.domain.score.instruments.transposition import concert_pitch
 from app.domain.score.model.events import Chord, Event, Note, Rest
@@ -24,6 +24,23 @@ def bar_question_text(*, score: Score, bar: DoubtfulBar) -> str:
         )
     lines.append("## Doubts")
     lines.extend(_doubt_text(doubt=doubt, names=names) for doubt in bar.doubts)
+    return "\n".join(lines)
+
+
+def told_question_text(*, score: Score, bar: DoubtfulBar, fact: ToldFact) -> str:
+    """What the user says, the bar it says this one repeats, then `bar_question_text`."""
+    lines = [
+        "## What the user says",
+        fact.statement,
+        f"Selected voices: {', '.join(fact.voice_names)}",
+    ]
+    if fact.repeat_offset is not None:
+        lines.append("## The bar the user says the doubted bar repeats")
+        repeated_index = bar.measure_index + fact.repeat_offset
+        lines.extend(
+            _part_line(part=part, measure_index=repeated_index, names={}) for part in score.parts
+        )
+    lines.append(bar_question_text(score=score, bar=bar))
     return "\n".join(lines)
 
 

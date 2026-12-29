@@ -24,9 +24,9 @@ from app.domain.score.basics.provenance import FIRST_PART_SHEET_SOURCE_NUMBER, N
 from app.domain.score.model.events import Note, Rest
 from app.domain.score.model.score import Score
 from app.llm.calls.client import LlmRequest, LlmResponse
-from app.llm.review.stage import PART_SHEET_REVIEW_PROMPT_VERSION
+from app.llm.review.stage import PART_SHEET_REVIEW_PROMPT_VERSION, TOLD_REVIEW_PROMPT_VERSION
 from app.services.checking.check_settings import review_check_settings_from_app_settings
-from app.services.review.bars_to_judge import CheckRequest
+from app.services.review.bars_to_judge import CheckRequest, SheetComparison, UserFact
 from app.services.review.note_corrections import NoteCorrectionService, UndoRequest
 from app.services.review.proposal_review import ProposalAnswer, ProposalList, ProposalService
 from app.services.review.review_service import ReviewService, ReviewState
@@ -77,9 +77,15 @@ class _Piece:
     def compare(self, sheet_source_number: int) -> CheckProgress | None:
         """Compare the first bar with a part sheet and wait until that has ended."""
         request = CheckRequest(
-            job_id=self.job.id, selection=FIRST_BAR, sheet_source_number=sheet_source_number
+            job_id=self.job.id,
+            selection=FIRST_BAR,
+            basis=SheetComparison(source_number=sheet_source_number),
         )
         return self._run(request)
+
+    def tell(self, fact: UserFact) -> CheckProgress | None:
+        """Tell the AI something about the first bar and wait until it has answered."""
+        return self._run(CheckRequest(job_id=self.job.id, selection=FIRST_BAR, basis=fact))
 
     def _run(self, request: CheckRequest) -> CheckProgress | None:
         async def start_and_wait() -> CheckProgress | None:
@@ -344,3 +350,32 @@ def test_a_comparison_proposes_what_the_part_sheet_reads(
 def test_a_comparison_needs_a_sheet_matched_to_a_part(piece: _Piece) -> None:
     with pytest.raises(JobStateConflictError, match="Choose which part"):
         piece.compare(2)
+
+
+def test_a_told_fact_is_put_to_the_ai_with_every_note_of_the_bar(piece: _Piece) -> None:
+    progress = piece.tell(UserFact(statement="The key here is D major."))
+
+    assert progress is not None
+    assert progress.bar_count == 1
+    (request, *_) = piece.client.requests
+    assert request.prompt_version == TOLD_REVIEW_PROMPT_VERSION
+    assert request.input_text is not None
+    assert "The key here is D major." in request.input_text
+
+
+def test_bars_said_to_repeat_missing_bars_are_refused(piece: _Piece) -> None:
+    fact = UserFact(statement="The same again.", same_as_bar_index=7)
+
+    with pytest.raises(JobStateConflictError, match="after the last bar"):
+        piece.tell(fact)
+
+
+def test_what_the_ai_answers_about_a_told_fact_becomes_a_proposal(piece: _Piece) -> None:
+    verdict = {"doubt": 1, "choice": "pitch", "fix_number": None, "pitch": "D4"}
+    answer = {"verdicts": [{**verdict, "certainty": "likely"}]}
+    piece.client.then = LlmResponse(output_text=json.dumps(answer), usage=SCRIPTED_USAGE)
+
+    piece.tell(UserFact(statement="The key here is D major."))
+
+    (proposal,) = piece.proposal_list().open_proposals
+    assert proposal.change.after != proposal.change.before

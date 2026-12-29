@@ -9,8 +9,9 @@ _DOUBTFUL_CERTAINTIES = (Certainty.UNSURE, Certainty.LIKELY)
 def resolutions_from_verdicts(*, verdicts: tuple[Verdict, ...]) -> tuple[Resolution, ...]:
     """The user decides every verdict the AI is not sure of; the app settles the rest.
 
-    A doubt the harmony check alone raised is never a case: its change is applied unless the
-    AI is unsure, and otherwise the score stays as read.
+    A doubt without a review issue (a harmony finding, or a note asked about because of what
+    the user said) is never a case: its change is applied unless the AI is unsure, and
+    otherwise the score stays as read. In a check the user started, applied means proposed.
     """
     left_to_user = _verdicts_left_to_user(verdicts)
     settled_by_app = [verdict for verdict in verdicts if verdict not in left_to_user]
@@ -60,7 +61,7 @@ def _notes_changed_by(verdict: Verdict) -> set[ElementId]:
 
 
 def _is_recorded(verdict: Verdict) -> bool:
-    """A harmony finding that changes nothing leaves no trace."""
+    """A doubt without a review issue that changes nothing leaves no trace."""
     return verdict.doubt.issue is not None or _is_applied(verdict)
 
 
@@ -97,9 +98,9 @@ def resolutions_from_sheet_verdicts(
 
 
 def _is_applied(verdict: Verdict) -> bool:
-    """A verdict the app settles changes the score, unless it is only an unsure harmony guess."""
-    is_harmony_guess = verdict.doubt.issue is None and verdict.certainty is Certainty.UNSURE
-    if is_harmony_guess:
+    """A verdict the app settles changes the score, unless it is unsure and no issue's."""
+    is_unsure_without_issue = verdict.doubt.issue is None and verdict.certainty is Certainty.UNSURE
+    if is_unsure_without_issue:
         return False
     return bool(verdict.edits)
 

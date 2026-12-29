@@ -7,20 +7,30 @@ export type CheckProgress = components['schemas']['CheckProgressResponse']
 export type Proposal = components['schemas']['ProposalResponse']
 export type Checks = components['schemas']['ChecksResponse']
 
+/** What the AI is asked about the selected bars. */
+export type CheckBasis =
+  | { kind: 'doubts' }
+  | { kind: 'sheet'; sourceNumber: number; name: string }
+  /** Something the user knows; `sameAsBarIndex` if the bars repeat those from there on. */
+  | { kind: 'fact'; statement: string; sameAsBarIndex: number | null }
+
 /** Bars as drawn, counted from 0, and the voices; no voices means all of them. */
 export type CheckSelection = {
   jobId: string
   barIndices: readonly number[]
   partIds: readonly string[]
-  /** Set to compare the bars with this part sheet instead of checking their doubts. */
-  sheetSourceNumber: number | null
+  basis: CheckBasis
 }
 
-function selectionBody({ barIndices, partIds, sheetSourceNumber }: CheckSelection) {
+function selectionBody({ barIndices, partIds, basis }: CheckSelection) {
   return {
     bar_indices: [...barIndices],
     part_ids: [...partIds],
-    sheet_source_number: sheetSourceNumber,
+    sheet_source_number: basis.kind === 'sheet' ? basis.sourceNumber : null,
+    fact:
+      basis.kind === 'fact'
+        ? { statement: basis.statement, same_as_bar_index: basis.sameAsBarIndex }
+        : null,
   }
 }
 

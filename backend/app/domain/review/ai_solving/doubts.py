@@ -64,6 +64,37 @@ def doubtful_bars(
         *_issue_doubts(issues=issues, places=places),
         *_harmony_doubts(issues=issues, findings=findings, places=places),
     ]
+    return _grouped_by_bar(located)
+
+
+def note_doubts(
+    *, score: Score, element_ids: set[ElementId], description: str
+) -> tuple[DoubtfulBar, ...]:
+    """Ask about every one of these notes, whether or not a check doubts it.
+
+    Rests and bars among the ids are left out: they have no pitch to judge.
+    """
+    located: list[_LocatedDoubt] = []
+    for element_id, place in _element_places(score).items():
+        is_asked_about = element_id in element_ids
+        # Only notes have neighbouring pitches.
+        has_pitch = bool(place.neighbour_pitches)
+        if is_asked_about and has_pitch:
+            located.append(
+                _LocatedDoubt(
+                    measure_index=place.measure_index,
+                    element_id=element_id,
+                    description=description,
+                    issue=None,
+                    fixes=(),
+                    neighbour_pitches=place.neighbour_pitches,
+                )
+            )
+    return _grouped_by_bar(located)
+
+
+def _grouped_by_bar(located: list[_LocatedDoubt]) -> tuple[DoubtfulBar, ...]:
+    """The doubts bar by bar, in bar order, numbered within their bar."""
     doubts_by_bar: defaultdict[int, list[_LocatedDoubt]] = defaultdict(list)
     for doubt in located:
         doubts_by_bar[doubt.measure_index].append(doubt)

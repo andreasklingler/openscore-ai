@@ -4,7 +4,7 @@ from dataclasses import dataclass, replace
 from itertools import chain
 
 from app.domain.proposals.proposal import Proposal
-from app.domain.review.ai_solving.doubts import doubtful_bars
+from app.domain.review.ai_solving.doubts import doubtful_bars, note_doubts
 from app.domain.review.ai_solving.resolutions import DoubtfulBar
 from app.domain.review.harmony.harmony_check import find_harmony_findings
 from app.domain.review.model.issues import ReviewIssue
@@ -72,6 +72,21 @@ def _narrowed_to_selection(
     return tuple(selected_bars)
 
 
+def told_bars_in_selection(to_check: SelectionToCheck) -> tuple[DoubtfulBar, ...]:
+    """The selected bars with notes of a selected part, each note asked about.
+
+    What the user says can show a mistake no check found.
+    """
+    score = to_check.score
+    selection = to_check.selection
+    bars = note_doubts(
+        score=score,
+        element_ids=_element_ids_of_parts(score=score, part_ids=selection.part_ids),
+        description="Check this note against what the user says.",
+    )
+    return tuple(bar for bar in bars if bar.measure_index in selection.measure_indices)
+
+
 def proposals_within(
     *, to_check: SelectionToCheck, proposals: tuple[Proposal, ...]
 ) -> tuple[Proposal, ...]:
@@ -101,11 +116,16 @@ def _selected_measure_ids(*, score: Score, selection: BarSelection) -> set[Eleme
     return measure_ids
 
 
+def selected_parts(*, score: Score, part_ids: frozenset[ElementId]) -> tuple[Part, ...]:
+    """The chosen parts; choosing none means all of them."""
+    if part_ids:
+        return tuple(part for part in score.parts if part.element_id in part_ids)
+    return score.parts
+
+
 def _element_ids_of_parts(*, score: Score, part_ids: frozenset[ElementId]) -> set[ElementId]:
     """The ids of the bars, notes and rests of the chosen parts."""
-    parts = score.parts
-    if part_ids:
-        parts = tuple(part for part in score.parts if part.element_id in part_ids)
+    parts = selected_parts(score=score, part_ids=part_ids)
     return set(chain.from_iterable(map(_element_ids_of_part, parts)))
 
 

@@ -48,3 +48,16 @@ def test_cancelling_and_answering_nothing_is_fine(
     )
 
     assert statuses == (HTTPStatus.NO_CONTENT,) * 3
+
+
+def test_a_request_cannot_both_compare_and_tell(
+    app_settings: AppSettings, stored_jobs: StoredJobs
+) -> None:
+    job = stored_jobs.create_job_ready_for_review(score=score_with_a_tie_into_a_rest())
+    client = TestClient(create_app(settings=app_settings))
+    fact = {"statement": "The key is D major.", "same_as_bar_index": None}
+    both = {**FIRST_BAR, "sheet_source_number": 2, "fact": fact}
+
+    response = client.post(f"/api/v1/jobs/{job.id}/checks/estimate", json=both)
+
+    assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY

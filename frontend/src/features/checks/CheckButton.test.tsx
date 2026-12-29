@@ -16,7 +16,13 @@ const REVIEW = {
   isCheckingPartSheets: false,
 }
 const BUTTON = (
-  <CheckButton jobId="job" review={REVIEW} barIndices={[2, 3]} partIds={[]} sheet={null} />
+  <CheckButton
+    jobId="job"
+    review={REVIEW}
+    barIndices={[2, 3]}
+    partIds={[]}
+    basis={{ kind: 'doubts' }}
+  />
 )
 
 /** The button while the score is being checked, until "Finish checking" is pressed. */
@@ -29,7 +35,7 @@ function RecheckingButton() {
         review={{ ...REVIEW, isRechecking }}
         barIndices={[2, 3]}
         partIds={[]}
-        sheet={null}
+        basis={{ kind: 'doubts' }}
       />
       <button type="button" onClick={() => setIsRechecking(false)}>
         Finish checking
@@ -53,7 +59,7 @@ describe('CheckButton', () => {
       jobId: 'job',
       barIndices: [2, 3],
       partIds: [],
-      sheetSourceNumber: null,
+      basis: { kind: 'doubts' },
     })
   })
 
@@ -91,13 +97,17 @@ describe('CheckButton', () => {
         review={REVIEW}
         barIndices={[2]}
         partIds={[]}
-        sheet={{ sourceNumber: 2, name: 'bass.pdf' }}
+        basis={{ kind: 'sheet', sourceNumber: 2, name: 'bass.pdf' }}
       />,
     )
     const name = 'Compare 1 bar with bass.pdf (about $0.01)'
 
     await userEvent.click(await screen.findByRole('button', { name }))
 
-    expect(startCheck).toHaveBeenCalledWith(expect.objectContaining({ sheetSourceNumber: 2 }))
+    expect(startCheck).toHaveBeenCalledWith(
+      expect.objectContaining({
+        basis: { kind: 'sheet', sourceNumber: 2, name: 'bass.pdf' },
+      }),
+    )
   })
 })

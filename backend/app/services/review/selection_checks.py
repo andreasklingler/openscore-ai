@@ -65,7 +65,7 @@ class CheckProgress:
 
     Attributes:
         state: Running, or how it ended.
-        bar_count: The selected bars with a doubt, or with a difference to the sheet.
+        bar_count: The selected bars the AI is asked about.
         judged_count: Bars the AI answered.
         unjudged_count: Bars the AI could not answer.
     """
@@ -81,7 +81,7 @@ class CheckEstimate:
     """What a check would do, shown before it starts.
 
     Attributes:
-        bar_count: The selected bars with a doubt, or with a difference to the sheet.
+        bar_count: The selected bars the AI is asked about.
         cost_usd: None if the model has no price.
         is_ai_enabled: Whether the settings allow the AI to judge bars.
     """
@@ -129,8 +129,8 @@ class SelectionCheckService:
 
         Raises:
             JobNotFoundError: If there is no job with the request's job id.
-            JobStateConflictError: If the job is not `ready_for_review`, or the part sheet is
-                not matched to a part.
+            JobStateConflictError: If the job is not `ready_for_review`, or the request's
+                part sheet or repeated bars are not usable.
         """
         bars = (await self._bar_finder.find(request)).bars
         cost_usd = await anyio.to_thread.run_sync(self._estimated_cost, request.job_id, len(bars))
@@ -262,6 +262,7 @@ class SelectionCheckService:
                         page_images=page_images,
                         budget=budget,
                         sheet=sheet_pictures,
+                        fact=to_judge.fact,
                         bars=(bar,),
                     )
                 )

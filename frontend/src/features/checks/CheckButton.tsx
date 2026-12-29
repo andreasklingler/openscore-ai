@@ -1,35 +1,38 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
-import { type CheckSelection, estimateCheck, startCheck } from './checksApi.ts'
+import { type CheckBasis, type CheckSelection, estimateCheck, startCheck } from './checksApi.ts'
 import type { ReviewedScore } from './reviewedScore.ts'
 import { checkEstimateQueryKey, checksQueryKey } from '../../lib/queryKeys.ts'
 import { Button } from '../../components/Button.tsx'
-import { describeCheckButton, describeCompareButton } from './checkText.ts'
+import { describeCheckButton } from './checkText.ts'
 import { useChecks } from './useChecks.ts'
 
-/** A part sheet the selected bars can be compared with. */
-export type ComparedSheet = {
-  sourceNumber: number
-  name: string
+type CheckButtonProps = CheckSelection & {
+  review: ReviewedScore
 }
 
-type CheckButtonProps = Omit<CheckSelection, 'sheetSourceNumber'> & {
-  review: ReviewedScore
-  /** Set for a button that compares with this sheet instead of checking the doubts. */
-  sheet: ComparedSheet | null
+/** What the estimate depends on; the words of a fact change neither the bars nor the cost. */
+function estimateKeyOfBasis(basis: CheckBasis) {
+  switch (basis.kind) {
+    case 'doubts':
+      return [basis.kind]
+    case 'sheet':
+      return [basis.kind, basis.sourceNumber]
+    case 'fact':
+      return [basis.kind, basis.sameAsBarIndex]
+  }
 }
 
 /** Starts the AI on the selected bars, showing the estimated cost first. */
-export function CheckButton({ jobId, review, barIndices, partIds, sheet }: CheckButtonProps) {
+export function CheckButton({ jobId, review, barIndices, partIds, basis }: CheckButtonProps) {
   const queryClient = useQueryClient()
   const { scoreVersion } = review
-  const sheetSourceNumber = sheet?.sourceNumber ?? null
-  const selection = { jobId, barIndices, partIds, sheetSourceNumber }
+  const selection = { jobId, barIndices, partIds, basis }
   const estimate = useQuery({
     queryKey: [
       ...checkEstimateQueryKey({ jobId, scoreVersion }),
       review,
-      sheet,
+      estimateKeyOfBasis(basis),
       barIndices,
       partIds,
     ],
@@ -44,7 +47,7 @@ export function CheckButton({ jobId, review, barIndices, partIds, sheet }: Check
   if (estimate.isError) {
     return (
       <span>
-        The cost of a check could not be estimated.{' '}
+        The cost of a check could not be estimated: {estimate.error.message}{' '}
         <Button variant="secondary" onClick={() => void estimate.refetch()}>
           Retry
         </Button>
@@ -54,18 +57,16 @@ export function CheckButton({ jobId, review, barIndices, partIds, sheet }: Check
   if (estimate.data === undefined) {
     return null
   }
-  const hasDoubtToCheck = estimate.data.is_ai_enabled && estimate.data.bar_count > 0
-  const canStart = hasDoubtToCheck && !isRunning && !start.isPending && !review.isRechecking
+  const hasBarsToAsk = estimate.data.is_ai_enabled && estimate.data.bar_count > 0
+  const canStart = hasBarsToAsk && !isRunning && !start.isPending && !review.isRechecking
   return (
     <>
       <Button
-        variant={sheet === null ? 'primary' : 'secondary'}
+        variant={basis.kind === 'sheet' ? 'secondary' : 'primary'}
         disabled={!canStart}
         onClick={() => start.mutate()}
       >
-        {sheet === null
-          ? describeCheckButton(estimate.data)
-          : describeCompareButton({ estimate: estimate.data, sheetName: sheet.name })}
+        {describeCheckButton({ estimate: estimate.data, basis })}
       </Button>
       {start.error !== null && <span role="alert">{start.error.message}</span>}
     </>
