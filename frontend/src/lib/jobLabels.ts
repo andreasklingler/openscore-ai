@@ -10,7 +10,6 @@ export const JOB_STATE_LABELS: Record<JobState, string> = {
   transcribing: 'Reading pages',
   ready_for_review: 'Ready for review',
   retrying_page: 'Retrying a page',
-  reviewed: 'Reviewed',
   failed: 'Failed',
 }
 

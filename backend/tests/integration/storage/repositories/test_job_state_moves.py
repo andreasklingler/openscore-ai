@@ -30,11 +30,13 @@ def test_job_in_the_expected_state_moves_to_the_new_one(
     repository: JobRepository, job_id_in_review: JobId
 ) -> None:
     job = repository.move_job_from_state(
-        job_id=job_id_in_review, from_state=JobState.READY_FOR_REVIEW, to_state=JobState.REVIEWED
+        job_id=job_id_in_review,
+        from_state=JobState.READY_FOR_REVIEW,
+        to_state=JobState.RETRYING_PAGE,
     )
 
-    assert job.state is JobState.REVIEWED
-    assert repository.get_job(job_id_in_review).state is JobState.REVIEWED
+    assert job.state is JobState.RETRYING_PAGE
+    assert repository.get_job(job_id_in_review).state is JobState.RETRYING_PAGE
 
 
 def test_moving_to_the_same_state_updates_the_change_time(
@@ -58,5 +60,5 @@ def test_job_in_another_state_is_a_job_state_conflict(
         repository.move_job_from_state(
             job_id=job_id_in_review,
             from_state=JobState.READY_FOR_REVIEW,
-            to_state=JobState.REVIEWED,
+            to_state=JobState.RETRYING_PAGE,
         )

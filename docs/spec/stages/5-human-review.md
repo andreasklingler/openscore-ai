@@ -15,7 +15,6 @@ flowchart TD
     keep[Keep as transcribed]
     recheck[Run rule checks again]
     done{Issues left?}
-    finish([Mark reviewed])
 
     show --> pick --> has_fix
     has_fix -- yes --> decide
@@ -24,8 +23,6 @@ flowchart TD
     decide -- no --> keep --> recheck
     recheck --> done
     done -- yes --> pick
-    done -- no --> finish
-    pick -. "finish anyway,<br/>rest stays as is" .-> finish
 ```
 
 - Decisions are stored, so a re-check doesn't ask the same question again.

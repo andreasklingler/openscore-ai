@@ -59,7 +59,6 @@ stateDiagram-v2
     transcribing --> ready_for_review
     ready_for_review --> retrying_page
     retrying_page --> ready_for_review
-    ready_for_review --> reviewed: finish
 ```
 
 `preparing`, `surveying` and `transcribing` can also end in `failed`, with a

@@ -395,7 +395,7 @@ describe('ReviewPage', () => {
       score_version: 1,
       open_issues: [PAGE_ISSUE],
     })
-    const finishedReviewState = sampleReviewState({ score_version: 2, open_issues: [] })
+    const settledReviewState = sampleReviewState({ score_version: 2, open_issues: [] })
     const { responsesByPath } = renderReviewPage({
       job: retryingJob,
       reviewState: retryingReviewState,
@@ -405,7 +405,7 @@ describe('ReviewPage', () => {
     responsesByPath.set(`/api/v1/jobs/${JOB.id}`, { status: 200, body: JOB })
     responsesByPath.set(`/api/v1/jobs/${JOB.id}/review`, {
       status: 200,
-      body: finishedReviewState,
+      body: settledReviewState,
     })
     responsesByPath.set(`/api/v1/jobs/${JOB.id}/score.musicxml?version=2`, {
       status: 200,
@@ -413,9 +413,7 @@ describe('ReviewPage', () => {
     })
     await vi.advanceTimersByTimeAsync(REVIEW_POLL_INTERVAL_MILLISECONDS)
 
-    expect(
-      await screen.findByText('No open issues left. Finish the review to make it final.'),
-    ).toBeInTheDocument()
+    expect(await screen.findByText('No open issues left.')).toBeInTheDocument()
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
   })
 

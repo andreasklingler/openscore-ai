@@ -23,14 +23,11 @@ function reviewHeading(uploadFileName: string | undefined): string {
  */
 export function ReviewPage({ jobId }: ReviewPageProps) {
   const jobQuery = useReviewedJob(jobId)
-  const isReviewFinished = jobQuery.data?.state === 'reviewed'
-  // The review loads beside the job; for a job opened after finishing, its 409 is expected and
-  // not shown, because a finished job shows its downloads instead.
-  const reviewStateQuery = useReviewState({ jobId, isEnabled: !isReviewFinished })
+  const reviewStateQuery = useReviewState(jobId)
   const loadError = jobQuery.error ?? reviewStateQuery.error
-  // Only a loaded, unfinished review has a count; a stale one stays hidden after a load error.
+  // A stale count stays hidden after a load error.
   const reviewState = reviewStateQuery.data
-  const showsDecidedProgress = reviewState !== undefined && loadError === null && !isReviewFinished
+  const showsDecidedProgress = reviewState !== undefined && loadError === null
   // Read from the sheet by the AI: React renders it as plain text.
   const metadataLine = reviewState === undefined ? null : scoreMetadataLine(reviewState)
 

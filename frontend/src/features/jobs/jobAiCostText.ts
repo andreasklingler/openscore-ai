@@ -3,7 +3,6 @@ import type { JobResponse, JobState } from '../../api/apiClient.ts'
 const STATES_WITH_A_READ_SHEET: ReadonlySet<JobState> = new Set([
   'ready_for_review',
   'retrying_page',
-  'reviewed',
 ])
 const SMALLEST_SHOWN_COST_USD = 0.01
 const TOKEN_FORMAT = new Intl.NumberFormat('en-US')

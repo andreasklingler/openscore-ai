@@ -66,7 +66,7 @@ def test_the_choice_of_a_waiting_job_is_stored(client: TestClient, stored_jobs: 
 def test_a_job_that_is_not_waiting_takes_no_choice(
     client: TestClient, stored_jobs: StoredJobs
 ) -> None:
-    job = stored_jobs.create_job_with_pages(state=JobState.REVIEWED)
+    job = stored_jobs.create_job_with_pages(state=JobState.READY_FOR_REVIEW)
 
     response = client.post(f"{JOBS_URL}/{job.id}/reading-choice", json={"staves": [STAFF_CHOICE]})
 

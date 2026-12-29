@@ -74,20 +74,6 @@ def test_a_second_retry_while_the_first_runs_is_a_job_state_conflict(
     assert read_error_code(response.content) is ErrorCode.JOB_STATE_CONFLICT
 
 
-def test_a_reviewed_job_cannot_retry_a_page(client: TestClient, stored_jobs: StoredJobs) -> None:
-    job = stored_jobs.create_job_ready_for_review(score=score_with_a_tie_into_a_rest())
-    stored_jobs.set_job_state(job=job, state=JobState.REVIEWED)
-
-    response = client.post(retry_url(job_id=job.id, page_number=FAILED_PAGE_NUMBER))
-
-    assert response.status_code == HTTPStatus.CONFLICT
-    assert read_error_code(response.content) is ErrorCode.JOB_STATE_CONFLICT
-    page_status = stored_page_status(
-        stored_jobs=stored_jobs, job=job, page_number=FAILED_PAGE_NUMBER
-    )
-    assert page_status is PageStatus.FAILED
-
-
 def test_an_unknown_page_is_not_found_and_the_job_stays_in_review(
     client: TestClient, stored_jobs: StoredJobs
 ) -> None:

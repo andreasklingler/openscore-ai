@@ -58,7 +58,6 @@ def test_a_key_slip_is_listed_as_handled_and_corrected_in_the_render(
 
 def test_the_export_holds_the_corrected_score(client: TestClient, stored_jobs: StoredJobs) -> None:
     job = job_with_a_key_slip(stored_jobs)
-    client.post(f"{JOBS_URL}/{job.id}/review/finish")
 
     response = client.get(f"{JOBS_URL}/{job.id}/export/musicxml")
 

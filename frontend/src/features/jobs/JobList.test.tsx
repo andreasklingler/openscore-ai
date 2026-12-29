@@ -83,8 +83,8 @@ describe('JobList', () => {
 })
 
 describe('JobList download links', () => {
-  it('offers a reviewed job as MusicXML, MIDI and PDF downloads', async () => {
-    const job = sampleJob({ state: 'reviewed' })
+  it('offers a read job as MusicXML, MIDI and PDF downloads', async () => {
+    const job = sampleJob({ state: 'ready_for_review' })
     stubFetchWithResponses([{ status: 200, body: { jobs: [job] } }])
 
     renderWithQueryClient(<JobList />)
@@ -101,7 +101,7 @@ describe('JobList download links', () => {
     expect(pdfLink).toHaveAttribute('download')
   })
 
-  it('offers the downloads beside the review link before the review is finished', async () => {
+  it('offers the downloads beside the review link while it is in review', async () => {
     const job = sampleJob({ state: 'ready_for_review' })
     stubFetchWithResponses([{ status: 200, body: { jobs: [job] } }])
 

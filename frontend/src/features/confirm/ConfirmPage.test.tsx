@@ -104,7 +104,7 @@ describe('ConfirmPage', () => {
 
   it('says when the sheet is not waiting', async () => {
     stubFetchByPath({
-      [JOB_PATH]: { status: 200, body: sampleJob({ id: 'job-1', state: 'reviewed' }) },
+      [JOB_PATH]: { status: 200, body: sampleJob({ id: 'job-1', state: 'ready_for_review' }) },
       [`${JOB_PATH}/survey`]: { status: 200, body: SURVEY },
     })
 

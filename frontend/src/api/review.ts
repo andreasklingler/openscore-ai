@@ -175,14 +175,3 @@ export async function retryPage({ jobId, pageNumber }: PageOfJob): Promise<JobRe
   }
   return data
 }
-
-/** Finish the review of a job; open issues stay as transcribed. Returns the reviewed job. */
-export async function finishReview(jobId: string): Promise<JobResponse> {
-  const { data, error } = await apiClient.POST('/api/v1/jobs/{job_id}/review/finish', {
-    params: { path: { job_id: jobId } },
-  })
-  if (error !== undefined) {
-    throw apiRequestErrorFromResponseBody(error)
-  }
-  return data
-}

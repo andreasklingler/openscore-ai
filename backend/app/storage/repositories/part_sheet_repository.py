@@ -32,7 +32,7 @@ from app.storage.formats.stored_score_conversion import stored_score_from_score
 from app.storage.formats.stored_score_loading import score_from_stored_score
 from app.storage.repositories.job_repository import Clock, utc_now
 
-JOB_STATES_WITH_A_SCORE = (JobState.READY_FOR_REVIEW, JobState.RETRYING_PAGE, JobState.REVIEWED)
+JOB_STATES_WITH_A_SCORE = (JobState.READY_FOR_REVIEW, JobState.RETRYING_PAGE)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -237,13 +237,6 @@ class PartSheetRepository:
             .returning(PartSheetRow.source_number)
         )
         return self._session.scalars(statement).one_or_none() is not None
-
-    def drop_checks(self, job_id: JobId) -> None:
-        """Forget the job's checks that are still to be done, as when its review is finished."""
-        statement = (
-            update(PartSheetRow).where(PartSheetRow.job_id == job_id).values(check_state=None)
-        )
-        self._session.execute(statement)
 
     def recover_interrupted_checks(self) -> None:
         """Queue again every check a crash interrupted; one at the recovery limit is dropped."""

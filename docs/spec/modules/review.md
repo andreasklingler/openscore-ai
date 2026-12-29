@@ -76,12 +76,11 @@ and the frontend types are generated from the OpenAPI schema
 |---|---|---|---|
 | `GET /review` | ready_for_review, retrying_page | current version, checks re-run, decided issues hidden | `ReviewStateResponse` |
 | `GET /pages/{page_number}/image` | any after preparing | the page image | PNG |
-| `GET /score.musicxml?version=` | ready_for_review and later | that score version, for Verovio | MusicXML |
+| `GET /score.musicxml?version=` | ready_for_review, retrying_page | that score version, for Verovio | MusicXML |
 | `GET /history` | any | the changes among the last 50 saved versions, newest first | `HistoryResponse` |
 | `POST /history/put-back` | ready_for_review | make one bar of one voice what it was before a change, as a correction of the user | 204 |
 | `POST /decisions` | ready_for_review | accept or keep one issue | `ReviewStateResponse` |
 | `POST /pages/{page_number}/retry` | ready_for_review | queue a failed page to be read again by the worker; also allowed after a budget failure, with its own `page_retry_token_limit` | 202, `JobResponse` |
-| `POST /review/finish` | ready_for_review | mark the job reviewed | job status |
 
 - A route called in the wrong job state answers 409 `job_state_conflict`.
 - The two file routes use an explicit `response_class` instead of a Pydantic
@@ -253,15 +252,14 @@ flowchart TD
   retried page also uses its own stored result when it has one (that makes
   the re-run after a crash free), so a stored result that the conversion
   rejects fails every retry of that page until the code is fixed.
-- While a page is being retried, decisions and finishing answer 409; the
+- While a page is being retried, decisions answer 409; the
   screen shows "Page 3 is being read again".
 
-## Finishing
+## No finishing
 
-- Decisions are final in v1: no undo, and a finished review can't be reopened
-  (Andreas, 2026-12-20). Old score versions are still kept.
-- "Finish review" is allowed with open issues left. They stay as transcribed,
-  the same as "keep".
+There is no "Finish review" (removed with the [workspace redesign](../workspace.md), migration
+0020 reopened the finished jobs). A read job stays `ready_for_review`.
+
 - A [pre-corrected bar](rule-checks.md#pre-correction) is exported as
   corrected, also where the user never looked at it. The review marks it
   "Corrected automatically": it offers Keep and the other readings, not Accept.
@@ -270,13 +268,8 @@ flowchart TD
   (Since the [workspace redesign](../workspace.md#colours) the orange is only drawn while
   "Show automatic changes" is ticked.) The review state lists them in `corrected_element_ids`; measure ids are of no
   use here, because Verovio draws one measure across all parts.
-- The score can be downloaded without finishing: the sidebar has the download
-  links under the finish block, and the review stays open. A failed page is
-  named there as missing.
-- If a page is still failed, the screen warns that it will be missing from
-  the export, and asks to confirm.
-- After finishing, decisions and retries answer 409; the job is exported from
-  its last score version. See [export](../stages/6-export.md).
+- The score can be downloaded at any time. A failed page is named beside the download links as
+  missing.
 
 ## Open
 

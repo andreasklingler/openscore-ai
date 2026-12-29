@@ -16,7 +16,7 @@ type QueuedItem = QueuedChange | QueuedStep
 
 const runningSaves = new Set<Promise<void>>()
 
-/** Settles once every change made so far is saved or refused: Finish waits for it. */
+/** Settles once every change made so far is saved or refused: a change made elsewhere waits for it. */
 export async function whenNotesAreSaved(): Promise<void> {
   await Promise.all(runningSaves)
 }

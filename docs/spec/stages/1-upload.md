@@ -32,7 +32,6 @@ stateDiagram-v2
     transcribing --> ready_for_review
     ready_for_review --> retrying_page
     retrying_page --> ready_for_review
-    ready_for_review --> reviewed
     preparing --> failed
     surveying --> failed
     transcribing --> failed
@@ -50,8 +49,8 @@ stateDiagram-v2
 - The job fails if the PDF can't be prepared, if every page fails, or on an
   unexpected error. A failed job keeps its reason so the user sees what went
   wrong.
-- **Export is an action, not a state.** A job that is `ready_for_review` or
-  `reviewed` can be exported as often as the user likes.
+- **Export is an action, not a state.** A job that is `ready_for_review`
+  can be exported as often as the user likes.
 - The frontend polls the job and shows progress per page (pending, reading,
   ok, failed). For a `failed` job it shows the job's failure reason instead,
   because pages may be left `pending` or `reading`.

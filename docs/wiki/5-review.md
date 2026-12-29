@@ -148,8 +148,8 @@ flowchart TD
 4. After an accept the new version is checked. A keep changes nothing in the score, so the
    answer is the issues of step 2 without the kept one.
 
-**Finish** ([`ReviewService.finish_review`](../../backend/app/services/review/review_service.py))
-moves the job to `reviewed`. Open issues leave the score as it is, so automatic bar corrections stay applied. There is no way back.
+There is no finishing: a read job stays `ready_for_review`, open issues leave the score as it is,
+and it can be downloaded at any time.
 
 ## Page retry
 

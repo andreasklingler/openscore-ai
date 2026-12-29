@@ -114,8 +114,8 @@ export interface paths {
          * Export Job
          * @description Download the job's last score version as MusicXML, MIDI or PDF.
          *
-         *     Answers 409 `job_state_conflict` unless the job is `ready_for_review` or `reviewed`.
-         *     Open issues are exported as transcribed; downloading does not finish the review.
+         *     Answers 409 `job_state_conflict` unless the job is `ready_for_review`.
+         *     Open issues are exported as transcribed; downloading changes nothing.
          */
         get: operations["export_job_api_v1_jobs__job_id__export__export_format__get"];
         put?: never;
@@ -467,28 +467,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/jobs/{job_id}/review/finish": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Finish Review
-         * @description Mark the job reviewed, open issues left as transcribed; it can't be reopened.
-         *
-         *     Answers 409 `job_state_conflict` unless the job is `ready_for_review`.
-         */
-        post: operations["finish_review_api_v1_jobs__job_id__review_finish_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/jobs/{job_id}/score.musicxml": {
         parameters: {
             query?: never;
@@ -759,13 +737,13 @@ export interface components {
          * JobState
          * @description Where a job is in its lifecycle.
          *
-         *     `uploaded -> preparing -> surveying -> transcribing -> ready_for_review -> reviewed`, with
+         *     `uploaded -> preparing -> surveying -> transcribing -> ready_for_review`, with
          *     `ready_for_review <-> retrying_page` for page retries. `preparing`, `surveying` and
          *     `transcribing` can end in `failed`. A job the user wants to check first waits in
          *     `awaiting_choice` between `surveying` and `transcribing`.
          * @enum {string}
          */
-        JobState: "uploaded" | "preparing" | "surveying" | "awaiting_choice" | "transcribing" | "ready_for_review" | "retrying_page" | "reviewed" | "failed";
+        JobState: "uploaded" | "preparing" | "surveying" | "awaiting_choice" | "transcribing" | "ready_for_review" | "retrying_page" | "failed";
         /**
          * LyricsLanguage
          * @description The language of the words written to the notes.
@@ -2179,37 +2157,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReviewStateResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    finish_review_api_v1_jobs__job_id__review_finish_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                job_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["JobResponse"];
                 };
             };
             /** @description Validation Error */
