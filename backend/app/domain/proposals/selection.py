@@ -116,11 +116,16 @@ def _selected_measure_ids(*, score: Score, selection: BarSelection) -> set[Eleme
     return measure_ids
 
 
+def selected_parts(*, score: Score, part_ids: frozenset[ElementId]) -> tuple[Part, ...]:
+    """The chosen parts; choosing none means all of them."""
+    if part_ids:
+        return tuple(part for part in score.parts if part.element_id in part_ids)
+    return score.parts
+
+
 def _element_ids_of_parts(*, score: Score, part_ids: frozenset[ElementId]) -> set[ElementId]:
     """The ids of the bars, notes and rests of the chosen parts."""
-    parts = score.parts
-    if part_ids:
-        parts = tuple(part for part in score.parts if part.element_id in part_ids)
+    parts = selected_parts(score=score, part_ids=part_ids)
     return set(chain.from_iterable(map(_element_ids_of_part, parts)))
 
 

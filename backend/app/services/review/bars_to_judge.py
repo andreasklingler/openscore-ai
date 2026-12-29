@@ -14,6 +14,7 @@ from app.domain.proposals.selection import (
     SelectionToCheck,
     differing_bars_in_selection,
     doubtful_bars_in_selection,
+    selected_parts,
     told_bars_in_selection,
 )
 from app.domain.review.ai_solving.resolutions import DoubtfulBar, ToldFact
@@ -196,12 +197,8 @@ class BarFinder:
 
 def _told_fact(*, state: ReviewState, selection: BarSelection, fact: UserFact) -> ToldFact:
     """The fact as the AI is told it, with the voices it is about."""
-    selected_parts = state.score.parts
-    if selection.part_ids:
-        selected_parts = tuple(
-            part for part in state.score.parts if part.element_id in selection.part_ids
-        )
-    voice_names = tuple(part.name for part in selected_parts)
+    parts = selected_parts(score=state.score, part_ids=selection.part_ids)
+    voice_names = tuple(part.name for part in parts)
     if fact.same_as_bar_index is None:
         return ToldFact(statement=fact.statement, voice_names=voice_names)
     return ToldFact(
@@ -216,6 +213,7 @@ def _told_fact(*, state: ReviewState, selection: BarSelection, fact: UserFact) -
 def _repeat_offset(*, state: ReviewState, selection: BarSelection, same_as_bar_index: int) -> int:
     """How far the repeated bars are from the selected ones; they have to be in the score."""
     first_bar_index = min(selection.measure_indices)
+    # A bar cannot be checked against itself.
     if same_as_bar_index == first_bar_index:
         message = "Name other bars than the selected ones."
         raise JobStateConflictError(message=message)

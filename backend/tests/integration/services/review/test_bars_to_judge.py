@@ -37,10 +37,10 @@ def test_repeated_bars_are_as_far_on_as_the_named_bar_is_from_the_first_selected
         check_settings=review_check_settings_from_app_settings(app_settings),
     )
     finder = BarFinder(session_factory=session_factory, review_service=review_service)
-    first_bar = BarSelection(measure_indices=frozenset({0}), part_ids=frozenset())
+    second_bar = BarSelection(measure_indices=frozenset({1}), part_ids=frozenset())
     request = CheckRequest(
         job_id=job.id,
-        selection=first_bar,
+        selection=second_bar,
         basis=UserFact(statement="The same again.", same_as_bar_index=2),
     )
 
@@ -48,5 +48,5 @@ def test_repeated_bars_are_as_far_on_as_the_named_bar_is_from_the_first_selected
 
     (part,) = bars_to_judge.review_state.score.parts
     assert bars_to_judge.fact == ToldFact(
-        statement="The same again.", voice_names=(part.name,), repeat_offset=2
+        statement="The same again.", voice_names=(part.name,), repeat_offset=1
     )
