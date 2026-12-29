@@ -7,7 +7,7 @@ from uuid import UUID
 from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.api.notes import (
+from app.api.review.notes import (
     NoteRequest,
     ReadingModel,
     StrictModel,

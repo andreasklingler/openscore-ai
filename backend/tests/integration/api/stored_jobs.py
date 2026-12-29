@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.api.error_responses import ErrorResponse
+from app.api.shared.error_responses import ErrorResponse
 from app.domain.jobs.job import Job, JobFailureReason, JobState, PageFailureReason, PageStatus
 from app.domain.score.model.score import Score
 from app.domain.shared.errors import ErrorCode

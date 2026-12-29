@@ -230,7 +230,7 @@ flowchart TD
 - `reading-choice` answers 409 `job_state_conflict` unless the job is
   `awaiting_choice`, and 422 `invalid_request` for answers that do not fit
   together (staves not numbered from 1, all skipped, two kinds of performer).
-  Its route and the survey route are in `api/reading_choice.py`.
+  Its route and the survey route are in `api/uploads/reading_choice.py`.
 - Uploading the same PDF again creates a new job, but every page comes from the
   stored AI results, so it costs nothing.
 

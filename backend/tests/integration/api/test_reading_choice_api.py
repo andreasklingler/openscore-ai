@@ -6,8 +6,8 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import JsonValue
 
-from app.api.jobs import JobListResponse, JobResponse
-from app.api.reading_choice import SurveyResponse
+from app.api.uploads.jobs import JobListResponse, JobResponse
+from app.api.uploads.reading_choice import SurveyResponse
 from app.core.config import AppSettings
 from app.domain.jobs.job import JobState
 from app.domain.score.instruments.voice_type import VoiceType

@@ -1,6 +1,6 @@
 from http import HTTPStatus
 
-from app.api.error_responses import (
+from app.api.shared.error_responses import (
     error_code_for_framework_http_status,
     error_message_for_framework_http_status,
 )

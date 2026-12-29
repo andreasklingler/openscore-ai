@@ -171,7 +171,7 @@ Architecture decisions that are hard to reverse get a short ADR in `docs/adr/`.
 ### API
 - Routers are thin: parse input, call one service, map the result. No business logic in routes.
 - All routes under `/api/v1/...` (see [deployment](spec/deployment.md)). Explicit `response_model` on every route, except file downloads, which use an explicit `response_class`.
-- Errors: every error answer uses one JSON shape: `{"error": {"code": "...", "message": "..."}}` (handlers in `api/error_responses.py`).
+- Errors: every error answer uses one JSON shape: `{"error": {"code": "...", "message": "..."}}` (handlers in `api/shared/error_responses.py`).
   - Domain code and services raise domain exceptions, which subclass `OpenScoreError` from `domain/shared/errors.py` (it imports nothing, so every layer can use it); each subclass sets its code and HTTP status. Invariant violations in domain constructors stay plain `ValueError`s and answer 500 `internal_error`.
   - Request validation errors answer 422 `invalid_request`, with an optional `error.details` list of `{location, message}` items. Input values are never echoed.
   - Framework HTTP errors keep their status: unknown route 404 `not_found`, wrong method 405 `method_not_allowed`.

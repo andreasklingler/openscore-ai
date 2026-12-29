@@ -7,8 +7,8 @@ from uuid import UUID
 from fastapi import APIRouter, File, Response, UploadFile
 from pydantic import BaseModel, ConfigDict
 
-from app.api.jobs import BYTES_READ_PAST_THE_LIMIT
-from app.api.media_types import PNG_MEDIA_TYPE
+from app.api.shared.media_types import PNG_MEDIA_TYPE
+from app.api.uploads.jobs import BYTES_READ_PAST_THE_LIMIT
 from app.domain.jobs.job import JobFailureReason, JobId
 from app.domain.jobs.part_sheet import PartSheet, PartSheetCheckState, PartSheetKey, PartSheetState
 from app.domain.score.basics.element_id import ElementId

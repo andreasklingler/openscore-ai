@@ -9,8 +9,8 @@ from uuid import UUID
 from fastapi import APIRouter, Path, Query, Response
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.api.jobs import JobResponse, job_response_from_job_with_pages
-from app.api.media_types import MUSICXML_MEDIA_TYPE, PNG_MEDIA_TYPE
+from app.api.shared.media_types import MUSICXML_MEDIA_TYPE, PNG_MEDIA_TYPE
+from app.api.uploads.jobs import JobResponse, job_response_from_job_with_pages
 from app.core.config import ModelPrice
 from app.domain.jobs.job import JobId, JobState
 from app.domain.jobs.score_versions import FIRST_SCORE_VERSION, ScoreVersion

@@ -8,7 +8,7 @@ from uuid import UUID
 from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.api.jobs import JobResponse, job_response_from_job_with_pages
+from app.api.uploads.jobs import JobResponse, job_response_from_job_with_pages
 from app.core.config import ModelPrice
 from app.domain.jobs.job import JobId
 from app.domain.parts.assignment.sheet_description import staff_numbers_joined_to_staff_above

@@ -2,7 +2,7 @@
 
 Domain code and services raise subclasses of `OpenScoreError` for every error the user should
 see. A subclass sets its `error_code` and `http_status`; an exception handler in
-`app.api.error_responses` turns it into the JSON error shape. The module lives in `domain` and
+`app.api.shared.error_responses` turns it into the JSON error shape. It lives in `domain` and
 imports only the standard library, so every layer (domain, services, worker) can raise these
 errors. Invariant violations in domain constructors stay plain `ValueError`s: they are bugs,
 not user errors, and answer 500 `internal_error`.

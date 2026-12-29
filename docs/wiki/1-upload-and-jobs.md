@@ -35,7 +35,7 @@ flowchart LR
 ```
 
 - In: the PDF bytes, the file name and the "check parts first" flag
-  ([`create_jobs_router`](../../backend/app/api/jobs.py)).
+  ([`create_jobs_router`](../../backend/app/api/uploads/jobs.py)).
 - [`JobService.create_job_from_upload`](../../backend/app/services/jobs/job_service.py) checks the
   limits (50 MB and 50 pages by default) with
   [`check_uploaded_pdf`](../../backend/app/services/common/upload_checks.py), which also rejects files

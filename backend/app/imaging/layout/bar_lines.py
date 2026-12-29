@@ -318,7 +318,8 @@ def _joined_flags(*, leaning_ink: _LeaningInk, gap: _RowBand | None) -> NDArray[
     """Which columns have ink through `GAP_INK_SHARE` of the gap; none without a gap."""
     column_count = leaning_ink.ink.shape[1]
     if gap is None:
-        return np.zeros(column_count, dtype=np.bool_)
+        # `np.zeros` has no known type for flags with numpy 2.6.
+        return np.full(column_count, fill_value=False)
     return _ink_share_in_band(leaning_ink=leaning_ink, band=gap) >= GAP_INK_SHARE
 
 

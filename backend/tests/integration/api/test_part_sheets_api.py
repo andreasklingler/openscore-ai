@@ -7,7 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 from httpx2 import Response
 
-from app.api.review import ReviewStateResponse
+from app.api.review.review import ReviewStateResponse
 from app.core.config import AppSettings
 from app.domain.jobs.job import JobId
 from app.domain.part_sheets.reviewing.issue_builder import NOTE_CHECK_NAME

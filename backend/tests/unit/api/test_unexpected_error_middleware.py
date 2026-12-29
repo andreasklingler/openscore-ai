@@ -1,7 +1,7 @@
 import pytest
 from starlette.types import Message, Receive, Scope, Send
 
-from app.api.unexpected_error_middleware import UnexpectedErrorMiddleware
+from app.api.shared.unexpected_error_middleware import UnexpectedErrorMiddleware
 from app.core.config import load_settings
 from app.main import create_app
 
