@@ -196,13 +196,17 @@ What is known about parts: identity, assignment, printed labels and what a staff
 
 ## [app/domain/placement](../../backend/app/domain/placement)
 
-Where a newly read scan belongs in the score of a piece.
+Where a newly read scan belongs in the score of a piece, and adding it there.
 
 | Module | What it does |
 |---|---|
 | [bar_tokens.py](../../backend/app/domain/placement/bar_tokens.py) | What the bars of a part sound like, as far as finding them again needs it. |
 | [part_mapping.py](../../backend/app/domain/placement/part_mapping.py) | Which part of the score each part of a scan is. |
 | [suggestion.py](../../backend/app/domain/placement/suggestion.py) | Suggest what each page of a newly read scan is, and which bars it covers. |
+| [bar_columns.py](../../backend/app/domain/placement/bar_columns.py) | A score seen bar by bar, one column per bar across the parts. |
+| [new_bars.py](../../backend/app/domain/placement/new_bars.py) | Turn a scan's bars into bars of the score, with new ids and page numbers. |
+| [merging.py](../../backend/app/domain/placement/merging.py) | Add a scan's pages where the user confirmed them; corrected voices stay. |
+| [removal.py](../../backend/app/domain/placement/removal.py) | Take a merged scan out again, keeping what changed since. |
 
 ## [app/domain/proposals](../../backend/app/domain/proposals)
 

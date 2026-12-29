@@ -94,6 +94,15 @@ the score (the AI's, key slips) is listed first, as one entry without a time, wo
 the latest version; putting back a bar of it keeps the bar as read and is listed like any put back
 (an undone one of these leaves no entry). Words filled in from part sheets are not listed.
 
+## Where an added scan belongs
+
+Each page gets a suggestion. A bar is the same music if at least 6 in 10 notes and rests match.
+A page is a better version if at least 6 in 10 of its bars match somewhere in the score (it may
+run past the last bar). Otherwise it holds further bars, placed by the printed bar number, else
+after the page before, else at the end. A scan with all parts maps them in score order. A
+one-part scan is matched to the one part it shares the most pitches with. A tie, as with unison
+voices, or any other part count is "not sure" and left to the user.
+
 ## Steps
 
 1. Coloured notes and bars, the scan on pointing, no limit of five cases.
