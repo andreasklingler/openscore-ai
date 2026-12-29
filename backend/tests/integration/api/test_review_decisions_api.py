@@ -6,6 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.api.review.review import ReviewStateResponse
+from app.api.uploads.jobs import JobResponse
 from app.core.config import AppSettings
 from app.domain.jobs.job import Job
 from app.domain.review.corrections.pre_correction import pre_correct_bars
@@ -158,3 +159,20 @@ def test_restoring_what_was_read_is_not_corrected_or_flagged_again(
     with stored_jobs.session_factory() as session:
         saved_version = ScoreVersionRepository(session=session).get_current_version(job.id)
     assert saved_version.score == score_with_a_short_middle_measure()
+
+
+def test_the_job_list_tells_how_many_notes_are_still_coloured(
+    client: TestClient, stored_jobs: StoredJobs
+) -> None:
+    job = stored_jobs.create_job_ready_for_review(score=smallest_score())
+    job_url = f"{JOBS_URL}/{job.id}"
+    before_the_first_check = JobResponse.model_validate_json(client.get(job_url).content)
+
+    client.get(f"{job_url}/review")
+    after_the_check = JobResponse.model_validate_json(client.get(job_url).content)
+    keep_the_rest_issue(client=client, job=job)
+    after_keeping = JobResponse.model_validate_json(client.get(job_url).content)
+
+    assert before_the_first_check.coloured_note_count is None
+    assert after_the_check.coloured_note_count == 1
+    assert after_keeping.coloured_note_count == 0

@@ -50,7 +50,7 @@ describe('ReviewPage layout', () => {
 
     const topBar = screen.getByRole('banner')
     expect(await within(topBar).findByText('1 of 3 issues decided')).toBeInTheDocument()
-    expect(within(topBar).getByRole('link', { name: 'Back to uploads' })).toHaveAttribute(
+    expect(within(topBar).getByRole('link', { name: 'Back to pieces' })).toHaveAttribute(
       'href',
       '/',
     )

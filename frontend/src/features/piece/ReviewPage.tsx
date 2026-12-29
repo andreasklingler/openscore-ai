@@ -34,7 +34,7 @@ export function ReviewPage({ jobId }: ReviewPageProps) {
   return (
     <div className={styles.screen}>
       <AppHeader isWordmarkLink>
-        <a href="/">Back to uploads</a>
+        <a href="/">Back to pieces</a>
         {/* Always there, so the back link stays left: the bar puts its last item on the right. */}
         <div>
           {showsDecidedProgress && <DecidedProgress counts={decidedIssueCounts(reviewState)} />}

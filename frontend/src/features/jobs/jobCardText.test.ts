@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
 import { sampleJob, samplePage } from '../../testing/sampleJobs.ts'
-import { describePageProgress, describeUploadDetails, formatUploadTime } from './jobCardText.ts'
+import {
+  describePageProgress,
+  describePieceState,
+  describeUploadDetails,
+  formatUploadTime,
+} from './jobCardText.ts'
 
 const CREATED_AT = '2026-12-20T12:00:00Z'
 
@@ -36,5 +41,19 @@ describe('describePageProgress', () => {
     })
 
     expect(describePageProgress(job)).toBe('2 of 3 pages done')
+  })
+})
+
+describe('describePieceState', () => {
+  it('names the scans and the coloured notes left', () => {
+    const text = describePieceState(sampleJob({ scan_count: 2, coloured_note_count: 3 }))
+
+    expect(text).toMatch(/^2 scans · 3 coloured notes left · changed /)
+  })
+
+  it('leaves the notes out before the score was checked', () => {
+    const text = describePieceState(sampleJob({ coloured_note_count: null }))
+
+    expect(text).toMatch(/^1 scan · changed /)
   })
 })

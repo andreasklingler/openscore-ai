@@ -14,7 +14,7 @@ describe('JobList', () => {
 
     renderWithQueryClient(<JobList />)
 
-    const jobList = await screen.findByRole('list', { name: 'Uploads' })
+    const jobList = await screen.findByRole('list', { name: 'Pieces' })
     expect(within(jobList).getByText('waltz.pdf')).toBeInTheDocument()
     expect(within(jobList).getByText('Reading pages')).toBeInTheDocument()
     expect(within(jobList).getByText('1 of 2 pages done')).toBeInTheDocument()
@@ -40,7 +40,7 @@ describe('JobList', () => {
 
     renderWithQueryClient(<JobList />)
 
-    expect(await screen.findByText('No uploads yet.')).toBeInTheDocument()
+    expect(await screen.findByText('No pieces yet.')).toBeInTheDocument()
   })
 
   it('shows an error when the jobs cannot be loaded', async () => {
@@ -50,7 +50,7 @@ describe('JobList', () => {
 
     renderWithQueryClient(<JobList />)
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('The uploads could not be loaded.')
+    expect(await screen.findByRole('alert')).toHaveTextContent('The pieces could not be loaded.')
   })
 
   it('fetches the jobs again while a job is in progress', async () => {

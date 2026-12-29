@@ -14,8 +14,8 @@ describe('App', () => {
 
     renderWithQueryClient(<App />)
 
-    expect(screen.getByRole('heading', { name: 'Upload a sheet' })).toBeInTheDocument()
-    expect(await screen.findByText('No uploads yet.')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'New piece' })).toBeInTheDocument()
+    expect(await screen.findByText('No pieces yet.')).toBeInTheDocument()
     expect(await screen.findByText('ok')).toBeInTheDocument()
   })
 })
@@ -40,6 +40,6 @@ describe('App on a review address', () => {
     renderWithQueryClient(<App />)
 
     expect(await screen.findByRole('heading', { name: 'Review waltz.pdf' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Back to uploads' })).toHaveAttribute('href', '/')
+    expect(screen.getByRole('link', { name: 'Back to pieces' })).toHaveAttribute('href', '/')
   })
 })

@@ -411,6 +411,17 @@
               }
             ]
           },
+          "coloured_note_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coloured Note Count"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -435,6 +446,11 @@
             "title": "Id",
             "type": "string"
           },
+          "last_changed_at": {
+            "format": "date-time",
+            "title": "Last Changed At",
+            "type": "string"
+          },
           "page_count": {
             "anyOf": [
               {
@@ -452,6 +468,10 @@
             },
             "title": "Pages",
             "type": "array"
+          },
+          "scan_count": {
+            "title": "Scan Count",
+            "type": "integer"
           },
           "state": {
             "$ref": "#/components/schemas/JobState"
@@ -476,7 +496,10 @@
           "updated_at",
           "pages",
           "ai_usage",
-          "has_reading_choice"
+          "has_reading_choice",
+          "scan_count",
+          "coloured_note_count",
+          "last_changed_at"
         ],
         "title": "JobResponse",
         "type": "object"

@@ -230,3 +230,13 @@ class ReviewIssue:
             raise InvalidDomainValueError(message)
         finding_key = self.issue_id.removeprefix(expected_prefix)
         require_valid_finding_key(finding_key)
+
+
+def count_coloured_notes(open_issues: tuple[ReviewIssue, ...]) -> int:
+    """How many notes the review screen colours as doubtful; one note can have several issues."""
+    coloured_note_ids = {
+        issue.target_id
+        for issue in open_issues
+        if issue.level is IssueLevel.ELEMENT and not issue.is_handled_automatically
+    }
+    return len(coloured_note_ids)

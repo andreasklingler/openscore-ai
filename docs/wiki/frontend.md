@@ -30,7 +30,9 @@ CI fails when the two differ.
 - [`JobList`](../../frontend/src/features/jobs/JobList.tsx) uses
   [`useJobs`](../../frontend/src/features/jobs/useJobs.ts), which asks every 2 seconds while a
   job is in progress. There is no push from the server.
-- [`JobDetails`](../../frontend/src/features/jobs/JobDetails.tsx) shows the next action.
+- [`JobDetails`](../../frontend/src/features/jobs/JobDetails.tsx) shows the next action. Each job is a piece
+  on screen. Its coloured note count is stored by the review service at every check, so the list
+  never checks a score itself.
 
 A reviewable job's card and the Scans tab of the review also have the part sheets behind a button: upload, state, removal, and
 for a read sheet the confirmation of which part it is

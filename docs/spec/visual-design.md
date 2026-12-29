@@ -167,7 +167,7 @@ Only the start page uses these, so they live in `features/jobs/`:
 flowchart TD
     header[Top bar<br/>wordmark, backend status]
     intro[Heading and one-line explanation]
-    upload[Upload a sheet<br/>drop zone with file picker and Upload]
+    upload[New piece<br/>drop zone with file picker and Upload]
     list[Uploads<br/>one card per job]
     header --> intro --> upload --> list
 ```
@@ -180,19 +180,20 @@ flowchart TD
 - **Intro**: `h1` "OpenScore AI" in display size, then one line in `lg`
   muted: "Upload a scanned PDF. The AI reads each page, rule checks flag
   doubtful notes, and you can review every fix before you export."
-- **Upload a sheet** (`h2`, as today): a dashed drop zone on surface. Inside:
+- **New piece** (`h2`): a dashed drop zone on surface. Inside:
   a document icon, the label "PDF of a music sheet" (as today), a
   secondary "Choose a PDF" control for the file input, and the picked file's
   name. Dropping a PDF on the zone picks it as the input does. The primary
   **Upload** button stays and works as today (disabled until a file is picked,
   "Uploading…" while it runs). Upload errors show as an `error` `Notice` with
   `role="alert"` under the zone.
-- **Uploads** (`h2`, as today): one card per job (list name "Uploads"
+- **Pieces** (`h2`): one card per piece, with its scans, coloured notes left and last change (list name "Pieces"
   unchanged). A card shows:
   1. the file name (semibold) and below it, muted, "N pages · uploaded
      <time>", with `created_at` in the browser's locale (`toLocaleString`,
      date and time, no seconds); "N pages ·" is left out while `page_count` is
-     null;
+     null. Below it, muted, "N scans · N coloured notes left · changed <time>"; the notes are
+     left out until the score was checked;
   2. the `StatusBadge` on the right;
   3. while the job is in progress (`isJobInProgress`): the existing progress
      text ("1 of 3 pages done" or "Counting pages…") with a `ProgressBar`
@@ -230,7 +231,7 @@ flowchart TD
 For a doubt that comes from a part sheet, that sheet's page is shown below the uploaded sheet's
 page.
 
-- **Top bar**: `AppHeader` with the "Back to uploads" link (as today), then
+- **Top bar**: `AppHeader` with the "Back to pieces" link, then
   on the right "N of M issues decided" with a `ProgressBar`. N is
   `decided_count`, M is `decided_count` plus the open issues, page issues
   included; so the bar reaches 100 % only when nothing is open, and it can go

@@ -2,6 +2,7 @@
 
 import logging
 from dataclasses import dataclass
+from datetime import datetime
 
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -19,7 +20,9 @@ from app.storage.engine.job_deletion import JobDeletionRepository
 from app.storage.repositories.ai_usage_repository import AiUsageRepository
 from app.storage.repositories.job_repository import JobRepository, NewJob
 from app.storage.repositories.page_repository import PageRepository
+from app.storage.repositories.part_sheet_repository import PartSheetRepository
 from app.storage.repositories.reading_choice_repository import ReadingChoiceRepository
+from app.storage.repositories.score_version_repository import ScoreVersionRepository
 
 logger = logging.getLogger(__name__)
 
@@ -46,12 +49,16 @@ class JobWithPages:
     Attributes:
         job: The job.
         pages: Its pages, in page order.
+        scan_count: The files uploaded for it: the PDF and its part sheets.
+        score_saved_at: When the score last changed, None without a score.
     """
 
     job: Job
     pages: tuple[JobPage, ...]
     model_usages: tuple[ModelTokenUsage, ...]
     has_reading_choice: bool = False
+    scan_count: int = 1
+    score_saved_at: datetime | None = None
 
 
 class JobService:
@@ -116,29 +123,22 @@ class JobService:
         """Return the job with its pages, or raise `JobNotFoundError`."""
         with self._session_factory() as session:
             job = JobRepository(session=session).get_job(job_id)
-            pages = PageRepository(session=session).list_pages(job_id)
-            model_usages = AiUsageRepository(session=session).list_usage(job_id)
-            has_reading_choice = ReadingChoiceRepository(session=session).has_choice(job_id)
-        return JobWithPages(
-            job=job,
-            pages=tuple(pages),
-            model_usages=model_usages,
-            has_reading_choice=has_reading_choice,
-        )
+            return _with_pages(session=session, job=job)
 
     def list_jobs_with_pages_newest_first(self) -> list[JobWithPages]:
         """Return every job with its pages, the most recently created job first."""
-        jobs_with_pages: list[JobWithPages] = []
         with self._session_factory() as session:
-            page_repository = PageRepository(session=session)
-            choice_repository = ReadingChoiceRepository(session=session)
-            for job in JobRepository(session=session).list_jobs_newest_first():
-                pages = page_repository.list_pages(job.id)
-                job_with_pages = JobWithPages(
-                    job=job,
-                    pages=tuple(pages),
-                    model_usages=AiUsageRepository(session=session).list_usage(job.id),
-                    has_reading_choice=choice_repository.has_choice(job.id),
-                )
-                jobs_with_pages.append(job_with_pages)
-        return jobs_with_pages
+            jobs = JobRepository(session=session).list_jobs_newest_first()
+            return [_with_pages(session=session, job=job) for job in jobs]
+
+
+def _with_pages(*, session: Session, job: Job) -> JobWithPages:
+    part_sheets = PartSheetRepository(session=session).list_part_sheets(job.id)
+    return JobWithPages(
+        job=job,
+        pages=tuple(PageRepository(session=session).list_pages(job.id)),
+        model_usages=AiUsageRepository(session=session).list_usage(job.id),
+        has_reading_choice=ReadingChoiceRepository(session=session).has_choice(job.id),
+        scan_count=1 + len(part_sheets),
+        score_saved_at=ScoreVersionRepository(session=session).get_last_saved_at(job.id),
+    )
