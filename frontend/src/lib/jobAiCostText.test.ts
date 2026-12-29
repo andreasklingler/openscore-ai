@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { sampleJob } from '../../testing/sampleJobs.ts'
+import { sampleJob } from '../testing/sampleJobs.ts'
 import { describeAiCost } from './jobAiCostText.ts'
 
 const USAGE = { input_tokens: 8006, output_tokens: 20973, cost_usd: 0.2257 }

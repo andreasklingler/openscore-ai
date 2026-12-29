@@ -8,11 +8,11 @@ import { renderWithQueryClient } from '../../testing/renderWithQueryClient.tsx'
 import { sampleJob, samplePage } from '../../testing/sampleJobs.ts'
 import { sampleIssue, sampleReviewState } from '../../testing/sampleReview.ts'
 import { ReviewPage } from './ReviewPage.tsx'
-import { renderMusicXmlAsSvgPages } from './verovioScoreRenderer.ts'
+import { renderMusicXmlAsSvgPages } from '../review/verovioScoreRenderer.ts'
 
 // Verovio itself is tested in verovioScoreRenderer.test.ts.
-vi.mock('./verovioScoreRenderer.ts', async (importOriginal) => {
-  const originalModule = await importOriginal<typeof import('./verovioScoreRenderer.ts')>()
+vi.mock('../review/verovioScoreRenderer.ts', async (importOriginal) => {
+  const originalModule = await importOriginal<typeof import('../review/verovioScoreRenderer.ts')>()
   return { ...originalModule, renderMusicXmlAsSvgPages: vi.fn() }
 })
 

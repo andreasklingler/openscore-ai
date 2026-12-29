@@ -32,12 +32,12 @@ CI fails when the two differ.
   job is in progress. There is no push from the server.
 - [`JobDetails`](../../frontend/src/features/jobs/JobDetails.tsx) shows the next action.
 
-A reviewable job's card also has the part sheets behind a button: upload, state, removal, and
+A reviewable job's card and the Scans tab of the review also have the part sheets behind a button: upload, state, removal, and
 for a read sheet the confirmation of which part it is
 ([`PartSheets`](../../frontend/src/features/partSheets/PartSheets.tsx), [`usePartSheets`](../../frontend/src/features/partSheets/usePartSheets.ts)).
 
-In the review, an issue that comes from a part sheet shows that sheet's page below the score's
-page ([`PartSheetPane`](../../frontend/src/features/review/PartSheetPane.tsx)).
+In the review, an issue that comes from a part sheet shows that sheet's page below the uploaded
+sheet's page ([`PartSheetPane`](../../frontend/src/features/review/PartSheetPane.tsx)).
 
 ## Confirm page
 
@@ -53,15 +53,16 @@ is in [readingChoiceForm.ts](../../frontend/src/features/confirm/readingChoiceFo
 flowchart TD
     page[ReviewPage] --> data[Job and review state]
     data --> workspace[ReviewWorkspace]
-    workspace --> image[Page image with box]
     workspace --> score[Score drawn by Verovio]
-    workspace --> actions[Accept, keep, retry]
+    workspace --> panel[Side panel: Doubts, Scans, History]
 ```
 
 | Part | Code |
 |---|---|
 | Loading and polling during a retry | [`useReviewState`](../../frontend/src/features/review/useReviewData.ts), [`useRenderedScore`](../../frontend/src/features/review/useReviewData.ts) |
-| Layout and wiring | [`ReviewWorkspace`](../../frontend/src/features/review/ReviewWorkspace.tsx) |
+| Layout and wiring | [`ReviewWorkspace`](../../frontend/src/features/piece/ReviewWorkspace.tsx) |
+| The panel with its tabs | [`TabbedPanel`](../../frontend/src/components/TabbedPanel.tsx), [`DoubtsTab`](../../frontend/src/features/piece/DoubtsTab.tsx) |
+| Selecting and deciding doubts | [`useDoubts`](../../frontend/src/features/piece/useDoubts.ts) |
 | Selected issue | [`useIssueSelection`](../../frontend/src/features/review/useIssueSelection.ts) |
 | Colouring every doubtful note and bar | [`markDoubts`](../../frontend/src/features/review/doubtMarks.ts) |
 | What to highlight | [`pageHighlightOfIssue`](../../frontend/src/features/review/issueHighlights.ts), [`scoreHighlightIdsOfIssue`](../../frontend/src/features/review/issueHighlights.ts) |

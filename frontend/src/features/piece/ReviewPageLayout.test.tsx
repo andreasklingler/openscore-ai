@@ -7,11 +7,11 @@ import { renderWithQueryClient } from '../../testing/renderWithQueryClient.tsx'
 import { sampleJob } from '../../testing/sampleJobs.ts'
 import { sampleIssue, sampleReviewState } from '../../testing/sampleReview.ts'
 import { ReviewPage } from './ReviewPage.tsx'
-import { renderMusicXmlAsSvgPages } from './verovioScoreRenderer.ts'
+import { renderMusicXmlAsSvgPages } from '../review/verovioScoreRenderer.ts'
 
 // The layout needs no real drawing; Verovio itself is tested in verovioScoreRenderer.test.ts.
-vi.mock('./verovioScoreRenderer.ts', async (importOriginal) => {
-  const originalModule = await importOriginal<typeof import('./verovioScoreRenderer.ts')>()
+vi.mock('../review/verovioScoreRenderer.ts', async (importOriginal) => {
+  const originalModule = await importOriginal<typeof import('../review/verovioScoreRenderer.ts')>()
   return { ...originalModule, renderMusicXmlAsSvgPages: vi.fn() }
 })
 
@@ -57,15 +57,15 @@ describe('ReviewPage layout', () => {
     expect(within(topBar).getByRole('link', { name: 'OpenScore AI' })).toHaveAttribute('href', '/')
   })
 
-  it('names the current issue with a second-level heading and puts key hint and downloads in the sidebar', async () => {
+  it('names the current issue with a second-level heading and puts key hint and downloads in the side panel', async () => {
     renderReviewPage({ reviewState: sampleReviewState({ open_issues: OPEN_ISSUES }) })
 
     expect(
       await screen.findByRole('heading', { level: 2, name: 'Page 1, measure 1' }),
     ).toBeInTheDocument()
-    const issues = screen.getByRole('region', { name: 'Issues' })
-    expect(within(issues).getByText(/go to the next and previous issue/)).toBeInTheDocument()
-    expect(within(issues).getByRole('region', { name: 'Download' })).toBeInTheDocument()
+    const panel = screen.getByRole('complementary', { name: 'Piece' })
+    expect(within(panel).getByText(/go to the next and previous issue/)).toBeInTheDocument()
+    expect(within(panel).getByRole('region', { name: 'Download' })).toBeInTheDocument()
   })
 
   it('names a page that will be missing beside the downloads', async () => {

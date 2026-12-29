@@ -1,0 +1,134 @@
+import { useMemo } from 'react'
+
+import type { JobResponse, ReviewStateResponse } from '../../api/apiClient.ts'
+import { Notice } from '../../components/Notice.tsx'
+import { TabbedPanel } from '../../components/TabbedPanel.tsx'
+import { describeAiCost } from '../../lib/jobAiCostText.ts'
+import { HistoryList } from '../history/HistoryList.tsx'
+import { PartSheets } from '../partSheets/PartSheets.tsx'
+import { pageHighlightOfIssue, scoreHighlightIdsOfIssue } from '../review/issueHighlights.ts'
+import {
+  describePagesBeingReadAgain,
+  pageNumbersBeingReadAgain,
+} from '../review/pagesBeingReadAgain.ts'
+import { RenderedScorePane } from '../review/RenderedScorePane.tsx'
+import { ReviewPane } from '../review/ReviewPane.tsx'
+import { ScoreDownload } from '../review/ScoreDownload.tsx'
+import { useOtherChanges } from '../review/useOtherChanges.ts'
+import { DoubtsTab } from './DoubtsTab.tsx'
+import styles from './ReviewWorkspace.module.css'
+import { UploadedSheet } from './UploadedSheet.tsx'
+import { useDoubts } from './useDoubts.ts'
+
+type ReviewWorkspaceProps = {
+  job: JobResponse
+  reviewState: ReviewStateResponse
+}
+
+/**
+ * The loaded piece: notices, then the score, and beside it the panel with the scans, the doubts
+ * and the history.
+ */
+export function ReviewWorkspace({ job, reviewState }: ReviewWorkspaceProps) {
+  const doubts = useDoubts({ job, reviewState })
+  const otherChanges = useOtherChanges({ jobId: job.id, scoreVersion: reviewState.score_version })
+  const { selection } = doubts
+  const { selectedIssue } = selection
+  const highlightedElementIds = useMemo(
+    () => (selectedIssue === null ? [] : scoreHighlightIdsOfIssue(selectedIssue)),
+    [selectedIssue],
+  )
+  const retriedPageNumbers = pageNumbersBeingReadAgain(job)
+  const pageCount = job.page_count ?? job.pages.length
+
+  return (
+    <>
+      {retriedPageNumbers.length > 0 && (
+        <Notice tone="info" role="status">
+          {describePagesBeingReadAgain(retriedPageNumbers)}
+        </Notice>
+      )}
+      {reviewState.is_checking_part_sheets && (
+        <Notice tone="info" role="status">
+          The AI is checking a part sheet against the score. Some issues may still disappear.
+        </Notice>
+      )}
+      {reviewState.is_rechecking && (
+        <Notice tone="info" role="status">
+          The score is still being checked. Suggestions and some issues come back when it is done.
+        </Notice>
+      )}
+      {doubts.actionError !== null && (
+        <Notice tone="error" role="alert">
+          {doubts.actionError}
+        </Notice>
+      )}
+      <div className={styles.layout}>
+        <div className={styles.mainArea}>
+          <ReviewPane title="Transcribed score">
+            <RenderedScorePane
+              jobId={job.id}
+              scoreVersion={reviewState.score_version}
+              aiRevision={reviewState.ai_revision}
+              highlightedElementIds={highlightedElementIds}
+              doubtfulElements={doubts.doubtfulElements}
+              correctedElementIds={reviewState.corrected_element_ids}
+              openIssues={reviewState.open_issues}
+              otherChangeCount={otherChanges.changeCount}
+            />
+          </ReviewPane>
+        </div>
+        <TabbedPanel
+          label="Piece"
+          tabs={[
+            {
+              name: 'Doubts',
+              content: (
+                <DoubtsTab
+                  jobId={job.id}
+                  pageCount={pageCount}
+                  reviewState={reviewState}
+                  doubts={doubts}
+                />
+              ),
+            },
+            {
+              name: 'Scans',
+              content: (
+                <>
+                  <UploadedSheet
+                    jobId={job.id}
+                    pageCount={pageCount}
+                    shownPageNumber={selection.shownPageNumber}
+                    onShowPage={selection.showPage}
+                    highlight={selectedIssue === null ? null : pageHighlightOfIssue(selectedIssue)}
+                  />
+                  <PartSheets jobId={job.id} />
+                </>
+              ),
+            },
+            {
+              name: 'History',
+              content: (
+                <HistoryList
+                  jobId={job.id}
+                  scoreVersion={reviewState.score_version}
+                  canChange={doubts.isReadyForDecisions}
+                  prepareChange={otherChanges.prepareChange}
+                />
+              ),
+            },
+          ]}
+          footer={
+            <>
+              {job.state === 'ready_for_review' && (
+                <ScoreDownload jobId={job.id} failedPageNumbers={reviewState.failed_page_numbers} />
+              )}
+              <p className={styles.aiCost}>{describeAiCost(job)}</p>
+            </>
+          }
+        />
+      </div>
+    </>
+  )
+}

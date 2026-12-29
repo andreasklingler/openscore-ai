@@ -175,7 +175,7 @@ flowchart TD
 
 ## History
 
-The review screen shows it under the issue list, loaded once opened
+The review screen shows it on the History tab of the side panel, loaded once opened
 ([HistoryList.tsx](../../frontend/src/features/history/HistoryList.tsx)). `GET
 /api/v1/jobs/{id}/history` answers with the changes among the last 50 saved versions, newest first:
 who made each (the user, an accepted fix, an undo, a page read again, or unknown for old ones) and

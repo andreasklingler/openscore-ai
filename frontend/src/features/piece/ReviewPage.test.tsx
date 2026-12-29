@@ -8,13 +8,13 @@ import { renderWithQueryClient } from '../../testing/renderWithQueryClient.tsx'
 import { sampleJob, samplePage } from '../../testing/sampleJobs.ts'
 import { sampleIssue, sampleReviewState } from '../../testing/sampleReview.ts'
 import { ReviewPage } from './ReviewPage.tsx'
-import { REVIEW_POLL_INTERVAL_MILLISECONDS } from './useReviewData.ts'
-import { renderMusicXmlAsSvgPages, ScoreRenderingError } from './verovioScoreRenderer.ts'
+import { REVIEW_POLL_INTERVAL_MILLISECONDS } from '../review/useReviewData.ts'
+import { renderMusicXmlAsSvgPages, ScoreRenderingError } from '../review/verovioScoreRenderer.ts'
 
 // Verovio itself is tested in verovioScoreRenderer.test.ts; here it draws a fixed SVG with the
 // ids of a note and its measure.
-vi.mock('./verovioScoreRenderer.ts', async (importOriginal) => {
-  const originalModule = await importOriginal<typeof import('./verovioScoreRenderer.ts')>()
+vi.mock('../review/verovioScoreRenderer.ts', async (importOriginal) => {
+  const originalModule = await importOriginal<typeof import('../review/verovioScoreRenderer.ts')>()
   return { ...originalModule, renderMusicXmlAsSvgPages: vi.fn() }
 })
 
@@ -276,7 +276,7 @@ describe('ReviewPage', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 
     await userEvent.click(noteIn(drawnScore))
-    await userEvent.click(screen.getByRole('heading', { name: 'Issues' }))
+    await userEvent.click(screen.getByRole('heading', { name: 'Transcribed score' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
