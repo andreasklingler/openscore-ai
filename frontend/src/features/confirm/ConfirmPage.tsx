@@ -22,7 +22,7 @@ export function ConfirmPage({ jobId }: ConfirmPageProps) {
   return (
     <>
       <AppHeader isWordmarkLink>
-        <a href="/">Back to uploads</a>
+        <a href="/">Back to pieces</a>
       </AppHeader>
       <main className={styles.page}>
         <h1 className={styles.heading}>Check the parts</h1>

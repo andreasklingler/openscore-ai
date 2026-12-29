@@ -33,3 +33,20 @@ export function describePageProgress(job: JobResponse): string {
   }
   return `${progressSummary.finishedPageCount} of ${progressSummary.pageCount} pages done`
 }
+
+function describeColouredNotesLeft(count: number): string {
+  return count === 1 ? '1 coloured note left' : `${count} coloured notes left`
+}
+
+/**
+ * Where the piece stands, e.g. "2 scans · 3 coloured notes left · changed 20 Dec 2026, 13:00".
+ * The notes are left out until the score was checked for the first time.
+ */
+export function describePieceState(job: JobResponse): string {
+  const scanText = job.scan_count === 1 ? '1 scan' : `${job.scan_count} scans`
+  const changedText = `changed ${formatUploadTime(job.last_changed_at)}`
+  if (job.coloured_note_count === null) {
+    return `${scanText} · ${changedText}`
+  }
+  return `${scanText} · ${describeColouredNotesLeft(job.coloured_note_count)} · ${changedText}`
+}

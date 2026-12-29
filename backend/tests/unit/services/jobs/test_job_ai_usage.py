@@ -27,7 +27,14 @@ def job_with_usage(*, tokens_used: int, model_usages: tuple[ModelTokenUsage, ...
         created_at=now,
         updated_at=now,
     )
-    return JobWithPages(job=job, pages=(), model_usages=model_usages)
+    return JobWithPages(
+        job=job,
+        pages=(),
+        model_usages=model_usages,
+        has_reading_choice=False,
+        scan_count=1,
+        score_saved_at=None,
+    )
 
 
 def test_the_cost_uses_the_price_of_each_model() -> None:

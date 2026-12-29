@@ -120,6 +120,7 @@ class JobRow(TableBase):
     recovery_count: Mapped[int] = mapped_column(server_default=text("0"))
     created_at: Mapped[datetime] = mapped_column(UtcDateTime, index=True)
     updated_at: Mapped[datetime] = mapped_column(UtcDateTime)
+    coloured_note_count: Mapped[int | None]
     part_assignment_json: Mapped[str | None] = mapped_column(Text, deferred=True)
     survey_key: Mapped[str | None] = mapped_column(Text, deferred=True)
     check_parts_first: Mapped[bool] = mapped_column(server_default=false(), deferred=True)

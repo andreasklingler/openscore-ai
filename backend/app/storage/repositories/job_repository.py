@@ -97,6 +97,16 @@ class JobRepository:
         self._session.flush()
         return _job_from_row(row)
 
+    def set_coloured_note_count(self, *, job_id: JobId, coloured_note_count: int) -> None:
+        """Remember what a check found. `updated_at` stays: the job itself did not change."""
+        self._load_row(job_id).coloured_note_count = coloured_note_count
+        self._session.flush()
+
+    def mark_changed(self, job_id: JobId) -> None:
+        """For a change to something that belongs to the job, such as its part sheets."""
+        self._load_row(job_id).updated_at = self._clock()
+        self._session.flush()
+
     def get_job(self, job_id: JobId) -> Job:
         """Return the job with `job_id`, or raise `JobNotFoundError`."""
         row = self._load_row(job_id)
@@ -363,4 +373,5 @@ def _job_from_row(row: JobRow) -> Job:
         recovery_count=row.recovery_count,
         created_at=row.created_at,
         updated_at=row.updated_at,
+        coloured_note_count=row.coloured_note_count,
     )

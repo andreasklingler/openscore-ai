@@ -707,6 +707,8 @@ export interface components {
          */
         JobResponse: {
             ai_usage: components["schemas"]["AiUsageResponse"] | null;
+            /** Coloured Note Count */
+            coloured_note_count: number | null;
             /**
              * Created At
              * Format: date-time
@@ -720,10 +722,17 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /**
+             * Last Changed At
+             * Format: date-time
+             */
+            last_changed_at: string;
             /** Page Count */
             page_count: number | null;
             /** Pages */
             pages: components["schemas"]["PageResponse"][];
+            /** Scan Count */
+            scan_count: number;
             state: components["schemas"]["JobState"];
             /**
              * Updated At

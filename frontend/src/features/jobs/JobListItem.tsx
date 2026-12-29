@@ -3,7 +3,7 @@ import { DeleteJob } from './DeleteJob.tsx'
 import { isJobDeletable } from './jobDeletion.ts'
 import { shownJobState } from './jobProgress.ts'
 import { describeAiCost } from '../../lib/jobAiCostText.ts'
-import { describeUploadDetails } from './jobCardText.ts'
+import { describePieceState, describeUploadDetails } from './jobCardText.ts'
 import { JOB_FAILURE_REASON_LABELS } from '../../lib/jobLabels.ts'
 import styles from './JobListItem.module.css'
 import { JobDetails } from './JobDetails.tsx'
@@ -14,7 +14,7 @@ type JobListItemProps = {
 }
 
 /**
- * One uploaded PDF as a card: its name, upload details and state; then either why it failed, or
+ * One piece as a card: its name, upload details, scans, coloured notes, last change and state; then either why it failed, or
  * its progress, its pages and the next actions (a link to the review screen, the downloads).
  * A job the worker is not busy with can be deleted.
  */
@@ -26,6 +26,7 @@ export function JobListItem({ job }: JobListItemProps) {
         <div className={styles.title}>
           <span className={styles.fileName}>{job.upload_file_name}</span>
           <span className={styles.details}>{describeUploadDetails(job)}</span>
+          <span className={styles.details}>{describePieceState(job)}</span>
         </div>
         <StatusBadge jobState={shownJobState(job)} />
       </div>

@@ -122,6 +122,8 @@ class Job:
             at most `MAXIMUM_JOB_RECOVERIES`.
         created_at: When the job was created, in UTC.
         updated_at: When the job last changed, in UTC.
+        coloured_note_count: Doubtful notes at the last check of the score, None before the
+            first one.
     """
 
     id: JobId
@@ -134,6 +136,7 @@ class Job:
     recovery_count: int
     created_at: datetime
     updated_at: datetime
+    coloured_note_count: int | None = None
 
     def __post_init__(self) -> None:
         """Check the PDF hash, that the failure reason matches the state, and the counts."""

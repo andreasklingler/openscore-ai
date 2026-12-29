@@ -50,7 +50,7 @@ the image hashes, which would make stored AI results miss and cost new calls.
 
 | Table | Holds |
 |---|---|
-| `jobs` | id, upload file name, PDF hash, `JobState`, `JobFailureReason`, page count, tokens used, recovery count, created and updated times, the sheet's [part assignment](layout.md#part-assignment) as JSON, the key of its [stored survey](survey.md#in-the-worker), whether to check the parts first |
+| `jobs` | id, upload file name, PDF hash, `JobState`, `JobFailureReason`, page count, tokens used, recovery count, created and updated times, the sheet's [part assignment](layout.md#part-assignment) as JSON, the key of its [stored survey](survey.md#in-the-worker), whether to check the parts first, the coloured note count at the last check |
 | `pages` | job id, page number (unique together), image hash, `PageStatus`, `PageFailureReason`, retry recovery count, [page layout](layout.md#stored-layout) as JSON (empty until stored) |
 | `job_ai_usage` | job id, model (unique together), input tokens, output tokens, see [reading cost](#reading-cost) |
 | `stored_transcriptions` | cache key (unique), AI output JSON text, schema version, provenance |
@@ -211,7 +211,7 @@ flowchart TD
 | Route | Does | Returns |
 |---|---|---|
 | `POST /api/v1/jobs` | upload a PDF (multipart), with `check_parts_first` (default false) | `JobResponse` |
-| `GET /api/v1/jobs` | list jobs, newest first | `JobListResponse` |
+| `GET /api/v1/jobs` | list jobs, newest first; each with its number of scans, the coloured notes left (null before the first check) and when it last changed | `JobListResponse` |
 | `GET /api/v1/jobs/{job_id}` | state, failure reason and status per page | `JobResponse` |
 | `DELETE /api/v1/jobs/{job_id}` | delete a job | 204, no body |
 | `POST /api/v1/jobs/{job_id}/part-sheets` | upload a part sheet (multipart), at most 30 per job, not for `failed` jobs | `PartSheetResponse` |

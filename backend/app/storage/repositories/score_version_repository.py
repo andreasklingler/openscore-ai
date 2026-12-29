@@ -6,6 +6,8 @@ repository flushes but never commits, so the caller can save a version together 
 changes (the review decision, the job state) in one transaction.
 """
 
+from datetime import datetime
+
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -133,6 +135,16 @@ class ScoreVersionRepository:
             message = f"Job {job_id} has no score version {version}."
             raise ScoreVersionNotFoundError(message=message)
         return _saved_version_from_row(row)
+
+    def get_last_saved_at(self, job_id: JobId) -> datetime | None:
+        """When the current score version was saved; None for a job without a score."""
+        query = (
+            select(ScoreVersionRow.created_at)
+            .where(ScoreVersionRow.job_id == job_id)
+            .order_by(ScoreVersionRow.version.desc())
+            .limit(1)
+        )
+        return self._session.scalar(query)
 
     def get_current_version_number(self, job_id: JobId) -> ScoreVersion | None:
         """Return the job's highest version number, or `None` if it has no version yet.

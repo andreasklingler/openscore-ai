@@ -10,6 +10,7 @@ Only score versions and decisions are stored.
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
+from functools import partial
 from typing import assert_never
 
 import anyio.to_thread
@@ -47,7 +48,7 @@ from app.domain.review.handling.deciding import (
 )
 from app.domain.review.handling.score_replacement import StaleEditError
 from app.domain.review.model.decisions import DecisionKind, ReviewDecision
-from app.domain.review.model.issues import ReviewIssue
+from app.domain.review.model.issues import ReviewIssue, count_coloured_notes
 from app.domain.review.model.recorded_decisions import (
     RecordedDecision,
     decided_issue_ids,
@@ -67,10 +68,9 @@ from app.services.common.musicxml_cache import (
     accepted_decisions_of,
     corrected_score_with_words,
 )
-from app.services.jobs.job_service import JobWithPages
+from app.services.jobs.job_service import JobWithPages, load_job_with_pages
 from app.storage.engine.file_store import FileStore
 from app.storage.repositories.ai_resolution_repository import AiResolutionRepository
-from app.storage.repositories.ai_usage_repository import AiUsageRepository
 from app.storage.repositories.job_repository import JobRepository
 from app.storage.repositories.page_repository import PageKey, PageRepository, page_key_of
 from app.storage.repositories.part_sheet_repository import PartSheetRepository
@@ -272,11 +272,32 @@ class ReviewService:
         check = await self._checks.result_for(
             job_id=stored_input.job.id, inputs=_check_inputs(stored_input)
         )
-        return self._review_state(
-            stored_input=stored_input,
-            check=check,
-            open_issues=_undecided_issues(check=check, stored_input=stored_input),
+        open_issues = _undecided_issues(check=check, stored_input=stored_input)
+        # While a recheck runs, the issues are only part of what it will find.
+        if not check.is_from_earlier_check:
+            await self._remember_coloured_notes(job=stored_input.job, open_issues=open_issues)
+        return self._review_state(stored_input=stored_input, check=check, open_issues=open_issues)
+
+    async def _remember_coloured_notes(
+        self, *, job: Job, open_issues: tuple[ReviewIssue, ...]
+    ) -> None:
+        """Store the number for the list of pieces; only a new number is written."""
+        coloured_note_count = count_coloured_notes(open_issues)
+        if coloured_note_count == job.coloured_note_count:
+            return
+        save = partial(
+            self._save_coloured_note_count,
+            job_id=job.id,
+            coloured_note_count=coloured_note_count,
         )
+        await anyio.to_thread.run_sync(save)
+
+    def _save_coloured_note_count(self, *, job_id: JobId, coloured_note_count: int) -> None:
+        with self._session_factory() as session:
+            JobRepository(session=session).set_coloured_note_count(
+                job_id=job_id, coloured_note_count=coloured_note_count
+            )
+            session.commit()
 
     async def find_issues_before_review(self, reading: UnsavedReading) -> CheckedReading:
         """Check a score that is not saved yet, so it can be solved before the user sees it.
@@ -374,6 +395,7 @@ class ReviewService:
         remaining_issues = tuple(
             open_issue for open_issue in open_issues if open_issue.issue_id != issue.issue_id
         )
+        await self._remember_coloured_notes(job=stored_input.job, open_issues=remaining_issues)
         return self._review_state(
             stored_input=input_after_keep, check=check, open_issues=remaining_issues
         )
@@ -401,10 +423,9 @@ class ReviewService:
             )
             page_repository = PageRepository(session=session)
             page_repository.queue_page_retry(page)
-            pages = page_repository.list_pages(job_id)
-            model_usages = AiUsageRepository(session=session).list_usage(job_id)
+            job_with_pages = load_job_with_pages(session=session, job=job)
             session.commit()
-        return JobWithPages(job=job, pages=tuple(pages), model_usages=model_usages)
+        return job_with_pages
 
     def load_page_image(self, *, job_id: JobId, page_number: int) -> bytes:
         """Return the PNG of one page of a job, in any state after `preparing`.

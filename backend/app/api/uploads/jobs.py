@@ -63,6 +63,9 @@ class JobResponse(BaseModel):
     pages: list[PageResponse]
     ai_usage: AiUsageResponse | None
     has_reading_choice: bool
+    scan_count: int
+    coloured_note_count: int | None
+    last_changed_at: datetime
 
 
 class JobListResponse(BaseModel):
@@ -93,6 +96,14 @@ def ai_usage_response(usage: JobAiUsage | None) -> AiUsageResponse | None:
     )
 
 
+def _last_changed_at(job_with_pages: JobWithPages) -> datetime:
+    """The later of the score's last save and the job's own last change, such as a keep."""
+    updated_at = job_with_pages.job.updated_at
+    if job_with_pages.score_saved_at is None:
+        return updated_at
+    return max(updated_at, job_with_pages.score_saved_at)
+
+
 def job_response_from_job_with_pages(
     *, job_with_pages: JobWithPages, model_prices: Mapping[str, ModelPrice]
 ) -> JobResponse:
@@ -109,6 +120,9 @@ def job_response_from_job_with_pages(
         updated_at=job.updated_at,
         pages=page_responses,
         has_reading_choice=job_with_pages.has_reading_choice,
+        scan_count=job_with_pages.scan_count,
+        coloured_note_count=job.coloured_note_count,
+        last_changed_at=_last_changed_at(job_with_pages),
         ai_usage=ai_usage_response(
             job_ai_usage(job_with_pages=job_with_pages, model_prices=model_prices)
         ),

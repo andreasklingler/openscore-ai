@@ -4,7 +4,12 @@ from app.domain.review.model.issue_id import (
     issue_id_for_element,
     issue_id_for_page,
 )
-from app.domain.review.model.issues import IssueLevel, ReviewIssue, SuggestedFix
+from app.domain.review.model.issues import (
+    IssueLevel,
+    ReviewIssue,
+    SuggestedFix,
+    count_coloured_notes,
+)
 from app.domain.score.basics.element_id import ElementId
 from app.domain.shared.validation import InvalidDomainValueError
 
@@ -56,3 +61,24 @@ def test_issue_rejects_id_built_for_another_element() -> None:
             target_id=TIED_NOTE_ID,
             message="The tie leads to a rest.",
         )
+
+
+def test_a_note_with_two_issues_counts_as_one_coloured_note() -> None:
+    tie_issue = ReviewIssue(
+        issue_id=TIE_ISSUE_ID,
+        check_name="tie_target",
+        level=IssueLevel.ELEMENT,
+        target_id=TIED_NOTE_ID,
+        message="The tie leads to a rest.",
+    )
+    range_issue = ReviewIssue(
+        issue_id=issue_id_for_element(
+            check_name="voice_range", target_id=TIED_NOTE_ID, finding_key="range"
+        ),
+        check_name="voice_range",
+        level=IssueLevel.ELEMENT,
+        target_id=TIED_NOTE_ID,
+        message="The note is out of the voice's range.",
+    )
+
+    assert count_coloured_notes((tie_issue, range_issue)) == 1
