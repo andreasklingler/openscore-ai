@@ -395,8 +395,7 @@ class ReviewService:
         remaining_issues = tuple(
             open_issue for open_issue in open_issues if open_issue.issue_id != issue.issue_id
         )
-        if not check.is_from_earlier_check:
-            await self._remember_coloured_notes(job=stored_input.job, open_issues=remaining_issues)
+        await self._remember_coloured_notes(job=stored_input.job, open_issues=remaining_issues)
         return self._review_state(
             stored_input=input_after_keep, check=check, open_issues=remaining_issues
         )

@@ -176,3 +176,4 @@ def test_the_job_list_tells_how_many_notes_are_still_coloured(
     assert before_the_first_check.coloured_note_count is None
     assert after_the_check.coloured_note_count == 1
     assert after_keeping.coloured_note_count == 0
+    assert after_keeping.last_changed_at > after_the_check.last_changed_at
