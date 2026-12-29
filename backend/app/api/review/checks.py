@@ -12,10 +12,10 @@ from app.domain.jobs.job import JobId
 from app.domain.proposals.selection import BarSelection
 from app.domain.review.ai_solving.resolutions import Certainty
 from app.domain.score.basics.element_id import ElementId
+from app.services.review.bars_to_judge import CheckRequest
 from app.services.review.proposal_review import OpenProposal, ProposalAnswer, ProposalService
 from app.services.review.selection_checks import (
     CheckProgress,
-    CheckRequest,
     CheckState,
     SelectionCheckService,
 )
@@ -32,6 +32,8 @@ class SelectionRequest(BaseModel):
     bar_indices: list[int] = Field(min_length=1, max_length=MOST_SELECTED_BARS)
     part_ids: list[str] = Field(max_length=MOST_PARTS)
     """Empty means all parts."""
+    sheet_source_number: int | None = None
+    """Set to compare the bars with this part sheet instead of checking their doubts."""
 
 
 class CheckEstimateResponse(BaseModel):
@@ -207,6 +209,7 @@ def _check_request(*, job_id: UUID, selection: SelectionRequest) -> CheckRequest
             measure_indices=frozenset(selection.bar_indices),
             part_ids=frozenset(map(ElementId, selection.part_ids)),
         ),
+        sheet_source_number=selection.sheet_source_number,
     )
 
 

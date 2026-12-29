@@ -4,14 +4,11 @@ import type { JobResponse, ReviewStateResponse } from '../../api/apiClient.ts'
 import { Notice } from '../../components/Notice.tsx'
 import { TabbedPanel } from '../../components/TabbedPanel.tsx'
 import { describeAiCost } from '../../lib/jobAiCostText.ts'
-import { CheckButton } from '../checks/CheckButton.tsx'
 import { CheckProgressLine } from '../checks/CheckProgressLine.tsx'
 import { DroppedProposalsNote } from '../checks/DroppedProposalsNote.tsx'
 import { ProposalList } from '../checks/ProposalList.tsx'
-import { reviewedScoreOf } from '../checks/reviewedScore.ts'
 import { HistoryList } from '../history/HistoryList.tsx'
 import { PartSheets } from '../partSheets/PartSheets.tsx'
-import { barIndicesOf } from '../review/barSelection.ts'
 import { pageHighlightOfIssue, scoreHighlightIdsOfIssue } from '../review/issueHighlights.ts'
 import {
   describePagesBeingReadAgain,
@@ -22,6 +19,7 @@ import { ReviewPane } from '../review/ReviewPane.tsx'
 import { useOtherChanges } from '../review/useOtherChanges.ts'
 import { DoubtsTab } from './DoubtsTab.tsx'
 import { ScoreHeader } from './ScoreHeader.tsx'
+import { SelectionChecks } from './SelectionChecks.tsx'
 import { SelectionBar } from './SelectionBar.tsx'
 import { useBarSelection } from './useBarSelection.ts'
 import { WholeScoreDoubts } from './WholeScoreDoubts.tsx'
@@ -124,12 +122,10 @@ export function ReviewWorkspace({ job, reviewState }: ReviewWorkspaceProps) {
               onChangePartIds={barSelection.setPartIds}
               onClear={barSelection.clear}
             >
-              <CheckButton
-                // A new selection starts afresh, without the last error.
-                key={`${barIndicesOf(barSelection.bars)}-${barSelection.partIds}`}
+              <SelectionChecks
                 jobId={job.id}
-                review={reviewedScoreOf(reviewState)}
-                barIndices={barIndicesOf(barSelection.bars)}
+                reviewState={reviewState}
+                bars={barSelection.bars}
                 partIds={barSelection.partIds}
               />
             </SelectionBar>

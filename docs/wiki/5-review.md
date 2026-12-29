@@ -137,6 +137,11 @@ answers at once, and the API process asks the AI bar by bar with the same `AiSol
 job; `GET /api/v1/jobs/{id}/checks` gives its progress, and it can be cancelled. The progress is
 kept in memory only, so a restart of the app forgets it; the proposals made until then stay.
 
+With `sheet_source_number` in the request the same two routes compare the selected bars with that
+part sheet ([bars_to_judge.py](../../backend/app/services/review/bars_to_judge.py)): the bars asked
+about are those whose notes or rests differ from the sheet, and the AI sees both pictures. Notes
+missing on one side are not judged.
+
 Nothing in the score changes by itself. Every bar of a voice the AI would change becomes a proposal
 ([proposal.py](../../backend/app/domain/proposals/proposal.py)), with what it says before and after.
 Accepting it ([proposal_review.py](../../backend/app/services/review/proposal_review.py)) saves a

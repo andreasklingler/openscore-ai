@@ -1868,6 +1868,17 @@
             "maxItems": 100,
             "title": "Part Ids",
             "type": "array"
+          },
+          "sheet_source_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sheet Source Number"
           }
         },
         "required": [

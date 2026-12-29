@@ -1,4 +1,4 @@
-"""Which doubtful bars a check of the user's selection is about."""
+"""Which bars a check or comparison of the user's selection is about."""
 
 from dataclasses import dataclass, replace
 from itertools import chain
@@ -41,6 +41,23 @@ def doubtful_bars_in_selection(to_check: SelectionToCheck) -> tuple[DoubtfulBar,
     bars = doubtful_bars(
         score=score, issues=to_check.open_issues, findings=find_harmony_findings(score)
     )
+    return _narrowed_to_selection(bars=bars, to_check=to_check)
+
+
+def differing_bars_in_selection(to_check: SelectionToCheck) -> tuple[DoubtfulBar, ...]:
+    """The selected bars in which a part sheet differs, each with only those differences.
+
+    The open issues have to be the differences to the sheet; harmony plays no part.
+    """
+    bars = doubtful_bars(score=to_check.score, issues=to_check.open_issues, findings=())
+    return _narrowed_to_selection(bars=bars, to_check=to_check)
+
+
+def _narrowed_to_selection(
+    *, bars: tuple[DoubtfulBar, ...], to_check: SelectionToCheck
+) -> tuple[DoubtfulBar, ...]:
+    """The bars inside the selection, each with only the doubts in a selected part."""
+    score = to_check.score
     selection = to_check.selection
     element_ids = _element_ids_of_parts(score=score, part_ids=selection.part_ids)
     selected_bars: list[DoubtfulBar] = []

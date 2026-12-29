@@ -15,7 +15,9 @@ const REVIEW = {
   isRechecking: false,
   isCheckingPartSheets: false,
 }
-const BUTTON = <CheckButton jobId="job" review={REVIEW} barIndices={[2, 3]} partIds={[]} />
+const BUTTON = (
+  <CheckButton jobId="job" review={REVIEW} barIndices={[2, 3]} partIds={[]} sheet={null} />
+)
 
 /** The button while the score is being checked, until "Finish checking" is pressed. */
 function RecheckingButton() {
@@ -27,6 +29,7 @@ function RecheckingButton() {
         review={{ ...REVIEW, isRechecking }}
         barIndices={[2, 3]}
         partIds={[]}
+        sheet={null}
       />
       <button type="button" onClick={() => setIsRechecking(false)}>
         Finish checking
@@ -46,7 +49,12 @@ describe('CheckButton', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: 'Check 2 bars (about $0.03)' }))
 
-    expect(startCheck).toHaveBeenCalledWith({ jobId: 'job', barIndices: [2, 3], partIds: [] })
+    expect(startCheck).toHaveBeenCalledWith({
+      jobId: 'job',
+      barIndices: [2, 3],
+      partIds: [],
+      sheetSourceNumber: null,
+    })
   })
 
   it('asks again once the score has been checked', async () => {
@@ -69,5 +77,27 @@ describe('CheckButton', () => {
     renderWithQueryClient(BUTTON)
 
     expect(await screen.findByRole('button', { name: 'Nothing in doubt here' })).toBeDisabled()
+  })
+
+  it('compares the bars with a part sheet', async () => {
+    vi.mocked(estimateCheck).mockResolvedValue({
+      bar_count: 1,
+      cost_usd: 0.01,
+      is_ai_enabled: true,
+    })
+    renderWithQueryClient(
+      <CheckButton
+        jobId="job"
+        review={REVIEW}
+        barIndices={[2]}
+        partIds={[]}
+        sheet={{ sourceNumber: 2, name: 'bass.pdf' }}
+      />,
+    )
+    const name = 'Compare 1 bar with bass.pdf (about $0.01)'
+
+    await userEvent.click(await screen.findByRole('button', { name }))
+
+    expect(startCheck).toHaveBeenCalledWith(expect.objectContaining({ sheetSourceNumber: 2 }))
   })
 })

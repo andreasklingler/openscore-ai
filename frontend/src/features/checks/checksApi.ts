@@ -12,10 +12,16 @@ export type CheckSelection = {
   jobId: string
   barIndices: readonly number[]
   partIds: readonly string[]
+  /** Set to compare the bars with this part sheet instead of checking their doubts. */
+  sheetSourceNumber: number | null
 }
 
-function selectionBody({ barIndices, partIds }: CheckSelection) {
-  return { bar_indices: [...barIndices], part_ids: [...partIds] }
+function selectionBody({ barIndices, partIds, sheetSourceNumber }: CheckSelection) {
+  return {
+    bar_indices: [...barIndices],
+    part_ids: [...partIds],
+    sheet_source_number: sheetSourceNumber,
+  }
 }
 
 /** How many bars a check would judge, and about what it costs. */

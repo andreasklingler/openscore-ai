@@ -1,7 +1,8 @@
-"""Check the bars the user selected: the AI judges the doubtful ones and proposes changes.
+"""Check the bars the user selected: the AI judges what is doubtful and proposes changes.
 
-The check runs behind the request on the app's event loop, one per job. Its proposals are
-saved bar by bar, so what was judged stays if the check is cancelled or the app closes.
+A comparison is the same check, asked about the differences to a part sheet. It runs behind
+the request on the app's event loop, one per job. Its proposals are saved bar by bar, so what
+was judged stays if the check is cancelled or the app closes.
 """
 
 import asyncio
@@ -13,19 +14,14 @@ import anyio.to_thread
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import AppSettings
-from app.domain.jobs.job import JobId, JobState, JobStateConflictError
+from app.domain.jobs.job import JobId, JobStateConflictError
 from app.domain.proposals.proposal import (
     ProposalState,
     is_still_current,
     proposals_from_resolutions,
     proposals_to_save,
 )
-from app.domain.proposals.selection import (
-    BarSelection,
-    SelectionToCheck,
-    doubtful_bars_in_selection,
-    proposals_within,
-)
+from app.domain.proposals.selection import proposals_within
 from app.domain.review.ai_solving.resolutions import DoubtfulBar
 from app.domain.score.model.score import Score
 from app.llm.calls.client import LlmClient
@@ -35,11 +31,14 @@ from app.services.reading.arrangement.job_transcription_progress import (
 )
 from app.services.review.ai_solving import (
     AiSolver,
+    SheetPictures,
     SolvingRequest,
     SolvingResult,
     ai_solving_settings_from_app_settings,
 )
+from app.services.review.bars_to_judge import BarFinder, BarsToJudge, CheckRequest, ComparedSheet
 from app.services.review.review_service import ReviewService, ReviewState
+from app.storage.engine.file_store import FileStore
 from app.storage.repositories.ai_resolution_repository import AiResolutionRepository
 from app.storage.repositories.job_repository import JobRepository
 from app.storage.repositories.proposal_repository import ProposalRepository
@@ -66,7 +65,7 @@ class CheckProgress:
 
     Attributes:
         state: Running, or how it ended.
-        bar_count: The doubtful bars in the selection.
+        bar_count: The selected bars with a doubt, or with a difference to the sheet.
         judged_count: Bars the AI answered.
         unjudged_count: Bars the AI could not answer.
     """
@@ -82,7 +81,7 @@ class CheckEstimate:
     """What a check would do, shown before it starts.
 
     Attributes:
-        bar_count: The doubtful bars in the selection.
+        bar_count: The selected bars with a doubt, or with a difference to the sheet.
         cost_usd: None if the model has no price.
         is_ai_enabled: Whether the settings allow the AI to judge bars.
     """
@@ -93,18 +92,11 @@ class CheckEstimate:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class CheckRequest:
-    """The bars of a job the user selected."""
-
-    job_id: JobId
-    selection: BarSelection
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
 class SelectionCheckDependencies:
     """What a check needs to reach the score, the database and the AI."""
 
     session_factory: sessionmaker[Session]
+    file_store: FileStore
     review_service: ReviewService
     settings: AppSettings
     llm_client: LlmClient
@@ -116,28 +108,18 @@ class _Run:
     task: asyncio.Task[None] | None = None
 
 
-@dataclass(frozen=True, slots=True, kw_only=True)
-class _BarsToJudge:
-    job_id: JobId
-    review_state: ReviewState
-    selection: BarSelection
-    bars: tuple[DoubtfulBar, ...]
-
-    def to_check(self) -> SelectionToCheck:
-        return SelectionToCheck(
-            score=self.review_state.score,
-            open_issues=self.review_state.open_issues,
-            selection=self.selection,
-        )
-
-
 class SelectionCheckService:
     """Estimate, start and cancel checks. Use it from the event loop only."""
 
     def __init__(self, *, dependencies: SelectionCheckDependencies) -> None:
         """Use the given database, review service, settings and AI client."""
         self._session_factory = dependencies.session_factory
+        self._file_store = dependencies.file_store
         self._review_service = dependencies.review_service
+        self._bar_finder = BarFinder(
+            session_factory=dependencies.session_factory,
+            review_service=dependencies.review_service,
+        )
         self._settings = dependencies.settings
         self._llm_client = dependencies.llm_client
         self._runs: dict[JobId, _Run] = {}
@@ -147,9 +129,10 @@ class SelectionCheckService:
 
         Raises:
             JobNotFoundError: If there is no job with the request's job id.
-            JobStateConflictError: If the job is not `ready_for_review`.
+            JobStateConflictError: If the job is not `ready_for_review`, or the part sheet is
+                not matched to a part.
         """
-        _, bars = await self._doubtful_bars(request)
+        bars = (await self._bar_finder.find(request)).bars
         cost_usd = await anyio.to_thread.run_sync(self._estimated_cost, request.job_id, len(bars))
         return CheckEstimate(
             bar_count=len(bars),
@@ -163,12 +146,14 @@ class SelectionCheckService:
         Raises:
             JobNotFoundError: If there is no job with the request's job id.
             JobStateConflictError: If the job is not `ready_for_review`, a check of it already
-                runs, the score is still being checked, or the AI is switched off.
+                runs, the score is still being checked, the part sheet is not matched to a part, or
+                the AI is switched off.
         """
         if not self._settings.review_ai_solving_enabled:
             message = "Checks by the AI are switched off."
             raise JobStateConflictError(message=message)
-        state, bars = await self._doubtful_bars(request)
+        to_judge = await self._bar_finder.find(request)
+        state = to_judge.review_state
         if state.is_rechecking:
             # Until the check of the score ends, it offers fewer doubts and no fixes.
             message = "The score is still being checked; try again in a moment."
@@ -176,14 +161,9 @@ class SelectionCheckService:
         await anyio.to_thread.run_sync(self._drop_stale_proposals, request.job_id, state.score)
         # Nothing is awaited from here on, so two checks cannot start and each has its task.
         self._require_no_running_check(request.job_id)
-        run = _Run(progress=CheckProgress(state=CheckState.RUNNING, bar_count=len(bars)))
+        progress = CheckProgress(state=CheckState.RUNNING, bar_count=len(to_judge.bars))
+        run = _Run(progress=progress)
         self._runs[request.job_id] = run
-        to_judge = _BarsToJudge(
-            job_id=request.job_id,
-            review_state=state,
-            selection=request.selection,
-            bars=bars,
-        )
         run.task = asyncio.create_task(self._run_check(run=run, to_judge=to_judge))
         return run.progress
 
@@ -205,18 +185,6 @@ class SelectionCheckService:
         if progress is not None and progress.state is CheckState.RUNNING:
             message = "A check of this piece is already running."
             raise JobStateConflictError(message=message)
-
-    async def _doubtful_bars(
-        self, request: CheckRequest
-    ) -> tuple[ReviewState, tuple[DoubtfulBar, ...]]:
-        state = await self._review_service.get_review_state(request.job_id)
-        if state.job_state is not JobState.READY_FOR_REVIEW:
-            message = f"This is not possible while the job is {state.job_state}."
-            raise JobStateConflictError(message=message)
-        to_check = SelectionToCheck(
-            score=state.score, open_issues=state.open_issues, selection=request.selection
-        )
-        return state, await anyio.to_thread.run_sync(doubtful_bars_in_selection, to_check)
 
     def _estimated_cost(self, job_id: JobId, bar_count: int) -> float | None:
         price = self._settings.llm_model_prices.get(self._settings.transcription_model)
@@ -244,7 +212,17 @@ class SelectionCheckService:
             for page_number in page_numbers - state.missing_page_numbers
         }
 
-    async def _run_check(self, *, run: _Run, to_judge: _BarsToJudge) -> None:
+    def _sheet_pictures(self, sheet: ComparedSheet) -> SheetPictures:
+        return SheetPictures(
+            source_number=sheet.source_number,
+            score=sheet.score,
+            page_images={
+                page_number: self._file_store.load_page_image(image_hash=image_hash)
+                for page_number, image_hash in enumerate(sheet.page_image_hashes, start=1)
+            },
+        )
+
+    async def _run_check(self, *, run: _Run, to_judge: BarsToJudge) -> None:
         try:
             await self._judge_bars(run=run, to_judge=to_judge)
         # Whatever went wrong, the progress line has to end. Only the type is logged:
@@ -255,12 +233,15 @@ class SelectionCheckService:
             return
         run.progress = replace(run.progress, state=CheckState.FINISHED)
 
-    async def _judge_bars(self, *, run: _Run, to_judge: _BarsToJudge) -> None:
+    async def _judge_bars(self, *, run: _Run, to_judge: BarsToJudge) -> None:
         settings = ai_solving_settings_from_app_settings(settings=self._settings)
         solver = AiSolver(client=self._llm_client, settings=settings)
         page_images = await anyio.to_thread.run_sync(
             self._page_images, to_judge.job_id, to_judge.review_state
         )
+        sheet_pictures = None
+        if to_judge.sheet is not None:
+            sheet_pictures = await anyio.to_thread.run_sync(self._sheet_pictures, to_judge.sheet)
         budget = OwnLimitTokenBudget(
             job_id=to_judge.job_id,
             session_factory=self._session_factory,
@@ -277,9 +258,10 @@ class SelectionCheckService:
                     SolvingRequest(
                         job_id=to_judge.job_id,
                         score=to_judge.review_state.score,
-                        open_issues=to_judge.review_state.open_issues,
+                        open_issues=to_judge.to_check.open_issues,
                         page_images=page_images,
                         budget=budget,
+                        sheet=sheet_pictures,
                         bars=(bar,),
                     )
                 )
@@ -291,11 +273,11 @@ class SelectionCheckService:
             for bar in to_judge.bars:
                 tasks.create_task(judge(bar))
 
-    def _save(self, to_judge: _BarsToJudge, solving: SolvingResult) -> None:
+    def _save(self, to_judge: BarsToJudge, solving: SolvingResult) -> None:
         """Keep one bar's proposals and record its AI calls."""
         job_id = to_judge.job_id
         proposals = proposals_within(
-            to_check=to_judge.to_check(),
+            to_check=to_judge.to_check,
             proposals=proposals_from_resolutions(
                 score=to_judge.review_state.score, resolutions=solving.resolutions
             ),

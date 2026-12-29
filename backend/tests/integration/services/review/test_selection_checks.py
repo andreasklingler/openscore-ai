@@ -13,21 +13,25 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.core.config import AppSettings
 from app.domain.jobs.content_hash import content_hash_of_bytes
 from app.domain.jobs.job import Job, JobId, JobStateConflictError
+from app.domain.jobs.part_sheet import PartSheetKey
 from app.domain.jobs.score_versions import FIRST_SCORE_VERSION, ScoreVersion
 from app.domain.proposals.selection import BarSelection
 from app.domain.review.corrections.user_correction import NoteCorrection, SubmittedCorrection
 from app.domain.score.basics.duration import Duration, NoteValue
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.basics.pitch import Pitch, Step
-from app.domain.score.basics.provenance import NoteReading
+from app.domain.score.basics.provenance import FIRST_PART_SHEET_SOURCE_NUMBER, NoteReading
+from app.domain.score.model.events import Note, Rest
+from app.domain.score.model.score import Score
 from app.llm.calls.client import LlmRequest, LlmResponse
+from app.llm.review.stage import PART_SHEET_REVIEW_PROMPT_VERSION
 from app.services.checking.check_settings import review_check_settings_from_app_settings
+from app.services.review.bars_to_judge import CheckRequest
 from app.services.review.note_corrections import NoteCorrectionService, UndoRequest
 from app.services.review.proposal_review import ProposalAnswer, ProposalList, ProposalService
 from app.services.review.review_service import ReviewService, ReviewState
 from app.services.review.selection_checks import (
     CheckProgress,
-    CheckRequest,
     CheckState,
     SelectionCheckDependencies,
     SelectionCheckService,
@@ -35,6 +39,7 @@ from app.services.review.selection_checks import (
 from app.storage.engine.database import create_database_engine, create_session_factory
 from app.storage.engine.file_store import FileStore
 from app.storage.repositories.page_repository import PageKey
+from app.storage.repositories.part_sheet_repository import NewPartSheet, PartSheetRepository
 from tests.integration.api.stored_jobs import StoredJobs
 from tests.support.sample_scores import score_with_a_tie_into_a_rest
 from tests.support.scripted_llm_client import SCRIPTED_USAGE, ScriptedLlmClient
@@ -67,9 +72,18 @@ class _Piece:
 
     def check(self, selection: BarSelection = FIRST_BAR) -> CheckProgress | None:
         """Start a check and wait until it has ended."""
+        return self._run(CheckRequest(job_id=self.job.id, selection=selection))
 
+    def compare(self, sheet_source_number: int) -> CheckProgress | None:
+        """Compare the first bar with a part sheet and wait until that has ended."""
+        request = CheckRequest(
+            job_id=self.job.id, selection=FIRST_BAR, sheet_source_number=sheet_source_number
+        )
+        return self._run(request)
+
+    def _run(self, request: CheckRequest) -> CheckProgress | None:
         async def start_and_wait() -> CheckProgress | None:
-            await self.checks.start(CheckRequest(job_id=self.job.id, selection=selection))
+            await self.checks.start(request)
             await asyncio.gather(*(asyncio.all_tasks() - {asyncio.current_task()}))
             return self.checks.progress(self.job.id)
 
@@ -96,6 +110,7 @@ def _checks_with(
     return SelectionCheckService(
         dependencies=SelectionCheckDependencies(
             session_factory=session_factory,
+            file_store=FileStore(data_directory=settings.data_directory),
             review_service=review_service,
             settings=settings,
             llm_client=client,
@@ -146,6 +161,42 @@ def _correction_to_d(job_id: JobId) -> SubmittedCorrection:
     return SubmittedCorrection(
         job_id=job_id, correction=correction, seen_score_version=FIRST_SCORE_VERSION
     )
+
+
+def _sheet_reading_a_d() -> Score:
+    """The piece's bar as the first part sheet has it: a D4 where the score has a C4."""
+    (part,) = score_with_a_tie_into_a_rest().parts
+    (measure,) = part.measures
+    (voice,) = measure.voices
+    tied_note, rest = voice.events
+    assert isinstance(tied_note, Note)
+    assert isinstance(rest, Rest)
+    on_the_sheet = replace(measure.provenance, source_number=FIRST_PART_SHEET_SOURCE_NUMBER)
+    d_note = replace(
+        tied_note, pitch=Pitch(step=Step.D, alteration=0, octave=4), provenance=on_the_sheet
+    )
+    d_voice = replace(voice, events=(d_note, replace(rest, provenance=on_the_sheet)))
+    d_measure = replace(measure, voices=(d_voice,), provenance=on_the_sheet)
+    return Score(parts=(replace(part, measures=(d_measure,)),))
+
+
+def _add_matched_part_sheet(
+    *, piece: _Piece, app_settings: AppSettings, session_factory: sessionmaker[Session]
+) -> int:
+    file_store = FileStore(data_directory=app_settings.data_directory)
+    image_hash = file_store.save_page_image(png_bytes=_blank_page())
+    with session_factory() as session:
+        repository = PartSheetRepository(session=session)
+        part_sheet = repository.add_part_sheet(
+            NewPartSheet(job_id=piece.job.id, upload_file_name="melody.pdf", pdf_sha256="b" * 64)
+        )
+        key = PartSheetKey(job_id=piece.job.id, source_number=part_sheet.source_number)
+        repository.claim_oldest_uploaded()
+        repository.save_page_images(key=key, image_hashes=[image_hash.sha256_hex])
+        repository.save_read_score(key=key, score=_sheet_reading_a_d())
+        repository.set_matched_part(key=key, part_id=ElementId("P1"))
+        session.commit()
+    return part_sheet.source_number
 
 
 def _answer_to_the_only_proposal(piece: _Piece) -> ProposalAnswer:
@@ -272,3 +323,24 @@ def test_a_check_needs_the_ai_to_be_switched_on(
     with pytest.raises(JobStateConflictError):
         asyncio.run(switched_off.start(request))
     assert piece.client.requests == []
+
+
+def test_a_comparison_proposes_what_the_part_sheet_reads(
+    piece: _Piece, app_settings: AppSettings, session_factory: sessionmaker[Session]
+) -> None:
+    source_number = _add_matched_part_sheet(
+        piece=piece, app_settings=app_settings, session_factory=session_factory
+    )
+
+    progress = piece.compare(source_number)
+
+    assert progress == CheckProgress(state=CheckState.FINISHED, bar_count=1, judged_count=1)
+    (proposal,) = piece.proposal_list().open_proposals
+    assert proposal.change.after != proposal.change.before
+    (request,) = piece.client.requests
+    assert request.prompt_version == PART_SHEET_REVIEW_PROMPT_VERSION
+
+
+def test_a_comparison_needs_a_sheet_matched_to_a_part(piece: _Piece) -> None:
+    with pytest.raises(JobStateConflictError, match="Choose which part"):
+        piece.compare(2)
