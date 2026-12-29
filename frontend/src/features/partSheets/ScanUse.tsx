@@ -1,6 +1,7 @@
 import type { PartSheetResponse } from '../../api/apiClient.ts'
 import { AddScanToScore } from '../scanPlacement/AddScanToScore.tsx'
 import { TakeScanOut } from '../scanPlacement/TakeScanOut.tsx'
+import { canBeAddedToScore } from './partSheetStateText.ts'
 
 type ScanUseProps = {
   jobId: string
@@ -13,8 +14,8 @@ export function ScanUse({ jobId, partSheet }: ScanUseProps) {
   if (partSheet.is_in_score) {
     return <TakeScanOut scan={scan} fileName={partSheet.upload_file_name} />
   }
-  if (partSheet.matched_part_id !== null) {
-    return null
+  if (canBeAddedToScore(partSheet)) {
+    return <AddScanToScore scan={scan} fileName={partSheet.upload_file_name} />
   }
-  return <AddScanToScore scan={scan} fileName={partSheet.upload_file_name} />
+  return null
 }

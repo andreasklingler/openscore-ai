@@ -24,3 +24,9 @@ export function partSheetStateText(partSheet: PartSheetResponse): string {
         : JOB_FAILURE_REASON_LABELS[partSheet.failure_reason]
   }
 }
+
+/** A read scan can go into the score unless it is there already or checks a part. */
+export function canBeAddedToScore(partSheet: PartSheetResponse): boolean {
+  const isFree = !partSheet.is_in_score && partSheet.matched_part_id === null
+  return partSheet.state === 'read' && isFree
+}

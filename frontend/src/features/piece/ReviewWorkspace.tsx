@@ -8,7 +8,7 @@ import { CheckProgressLine } from '../checks/CheckProgressLine.tsx'
 import { DroppedProposalsNote } from '../checks/DroppedProposalsNote.tsx'
 import { ProposalList } from '../checks/ProposalList.tsx'
 import { HistoryList } from '../history/HistoryList.tsx'
-import { PartSheets } from '../partSheets/PartSheets.tsx'
+import { PartSheetPanel } from '../partSheets/PartSheetPanel.tsx'
 import { pageHighlightOfIssue, scoreHighlightIdsOfIssue } from '../review/issueHighlights.ts'
 import {
   describePagesBeingReadAgain,
@@ -28,6 +28,7 @@ import { UploadedSheet } from './UploadedSheet.tsx'
 import { useDoubts } from './useDoubts.ts'
 
 const DOUBTS_TAB = 'Doubts'
+const SCANS_TAB = 'Scans'
 
 type ReviewWorkspaceProps = {
   job: JobResponse
@@ -93,6 +94,7 @@ export function ReviewWorkspace({ job, reviewState }: ReviewWorkspaceProps) {
         canDownload={job.state === 'ready_for_review'}
         failedPageNumbers={reviewState.failed_page_numbers}
         onSlotChange={setHeaderSlot}
+        onShowScans={() => setPanelView({ tabName: SCANS_TAB, isOpen: true })}
       />
       <div className={styles.layout}>
         <div className={styles.mainArea}>
@@ -156,9 +158,10 @@ export function ReviewWorkspace({ job, reviewState }: ReviewWorkspaceProps) {
               ),
             },
             {
-              name: 'Scans',
+              name: SCANS_TAB,
               content: (
                 <>
+                  <PartSheetPanel jobId={job.id} />
                   <UploadedSheet
                     jobId={job.id}
                     pageCount={pageCount}
@@ -166,7 +169,6 @@ export function ReviewWorkspace({ job, reviewState }: ReviewWorkspaceProps) {
                     onShowPage={selection.showPage}
                     highlight={selectedIssue === null ? null : pageHighlightOfIssue(selectedIssue)}
                   />
-                  <PartSheets jobId={job.id} />
                 </>
               ),
             },
