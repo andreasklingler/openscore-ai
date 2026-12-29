@@ -1,9 +1,11 @@
 import { useState } from 'react'
 
 import type { ReviewIssueResponse } from '../../api/apiClient.ts'
+import type { BarSelection } from './barSelection.ts'
 import type { DoubtfulElements } from './doubtMarks.ts'
 import { PointableScore } from './PointableScore.tsx'
 import { RenderedScoreView } from './RenderedScoreView.tsx'
+import { SelectableBars } from './SelectableBars.tsx'
 import styles from './RenderedScoreView.module.css'
 import { useRenderedScore, useSheetMistakes } from './useReviewData.ts'
 
@@ -18,6 +20,8 @@ type RenderedScorePaneProps = {
   openIssues: readonly ReviewIssueResponse[]
   otherChangeCount: number
   headerSlot: HTMLElement | null
+  barSelection: BarSelection | null
+  onClickBar: (click: { barIndex: number; isRange: boolean }) => void
 }
 
 const NO_ELEMENT_IDS: readonly string[] = []
@@ -33,6 +37,8 @@ export function RenderedScorePane({
   openIssues,
   otherChangeCount,
   headerSlot,
+  barSelection,
+  onClickBar,
 }: RenderedScorePaneProps) {
   const [showsAutomaticChanges, setShowsAutomaticChanges] = useState(false)
   const renderedScoreQuery = useRenderedScore({ jobId, scoreVersion, aiRevision })
@@ -67,13 +73,15 @@ export function RenderedScorePane({
           </>
         }
       >
-        <RenderedScoreView
-          svgPages={renderedScoreQuery.data}
-          highlightedElementIds={highlightedElementIds}
-          doubtfulElements={doubtfulElements}
-          correctedElementIds={showsAutomaticChanges ? correctedElementIds : NO_ELEMENT_IDS}
-          sheetMistakeElementIds={sheetMistakeElementIds}
-        />
+        <SelectableBars selection={barSelection} onClickBar={onClickBar}>
+          <RenderedScoreView
+            svgPages={renderedScoreQuery.data}
+            highlightedElementIds={highlightedElementIds}
+            doubtfulElements={doubtfulElements}
+            correctedElementIds={showsAutomaticChanges ? correctedElementIds : NO_ELEMENT_IDS}
+            sheetMistakeElementIds={sheetMistakeElementIds}
+          />
+        </SelectableBars>
       </PointableScore>
       <div className={styles.legend}>
         {correctedElementIds.length > 0 && (

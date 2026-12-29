@@ -56,9 +56,13 @@ function stavesOf(drawnElement: Element): Element[] {
   return [...drawnElement.querySelectorAll('g.staff')]
 }
 
-/** Put a background behind the five lines of one staff in one bar. */
 function markStaffAsDoubtful(staff: Element): void {
   staff.setAttribute(STAFF_ATTRIBUTE, 'true')
+  tintStaff({ staff, className: TINT_CLASS })
+}
+
+/** Put a background behind the five lines of one staff in one bar. */
+export function tintStaff({ staff, className }: { staff: Element; className: string }): void {
   const staffLines = [...staff.querySelectorAll<SVGGraphicsElement>(':scope > path')]
   // Elements have a size only where the browser lays the drawing out, so not in tests.
   const lineBoxes = staffLines.flatMap((line) => ('getBBox' in line ? [line.getBBox()] : []))
@@ -70,7 +74,7 @@ function markStaffAsDoubtful(staff: Element): void {
   const right = Math.max(...lineBoxes.map((box) => box.x + box.width))
   const bottom = Math.max(...lineBoxes.map((box) => box.y + box.height))
   const tint = document.createElementNS(SVG_NAMESPACE, 'rect')
-  tint.setAttribute('class', TINT_CLASS)
+  tint.setAttribute('class', className)
   tint.setAttribute('x', String(left))
   tint.setAttribute('y', String(top))
   tint.setAttribute('width', String(right - left))

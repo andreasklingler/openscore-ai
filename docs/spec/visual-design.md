@@ -250,6 +250,11 @@ page.
 - **Whole doubts**: a doubt about a whole page, part or score is a line above the score; clicking
   it opens the doubt in the panel.
 - **Score**: takes all the width the panel leaves, under the header "Transcribed score" (`h2`).
+  A click on empty space in a bar selects it and tints its staves blue; Shift-click stretches the
+  selection.
+- **Selection bar**: while bars are selected, stuck to the bottom: "Bar 3" or "Bars 3–5", a button
+  per part that limits the selection to that voice (Ctrl-click adds voices), and "Clear" (also
+  Escape).
 - **Panel** (400 to 460px, `--color-side`), on the right. Three tabs, and "Close panel"; a
   closed panel leaves a "Show panel" button.
   - **Doubts** (shown first): the selected doubt with the location in mono caps (`h2`), its
