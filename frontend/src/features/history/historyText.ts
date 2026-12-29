@@ -1,0 +1,32 @@
+import type { BarChange, HistoryEntry } from '../../api/review.ts'
+import { describeReading } from '../../lib/readingText.ts'
+
+const AUTHOR_TEXTS: Readonly<Record<HistoryEntry['author'], string>> = {
+  user: 'You',
+  accepted_fix: 'Accepted suggestion',
+  undo: 'You took a change back',
+  page_retry: 'Page read again',
+  unknown: 'Change',
+}
+
+export function describeAuthor(author: HistoryEntry['author']): string {
+  return AUTHOR_TEXTS[author]
+}
+
+/** Such as "Soprano, bar 12", with the voice where a part has a second one. */
+export function describeBar(change: BarChange): string {
+  const voice = change.voice_number === 1 ? '' : `, voice ${change.voice_number}`
+  return `${change.part_name}, bar ${change.bar_name}${voice}`
+}
+
+/** The notes of a bar in words, each with its syllable. */
+export function describeNotes(notes: BarChange['before']): string {
+  if (notes.length === 0) {
+    return 'nothing'
+  }
+  const texts = notes.map(({ reading, syllable }) => {
+    const syllableText = syllable === '' ? '' : ` “${syllable}”`
+    return `${describeReading(reading)}${syllableText}`
+  })
+  return texts.join(' · ')
+}

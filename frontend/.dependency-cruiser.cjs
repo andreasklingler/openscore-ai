@@ -11,9 +11,11 @@ const ALLOWED_AREAS = {
   // One folder per screen or task. A feature uses another one only if listed here.
   'features/confirm/': ['api', 'components'],
   'features/export/': ['api', 'components'],
+  // The history of a score's changes, shown beside it.
+  'features/history/': ['api', 'components', 'lib'],
   'features/jobs/': ['api', 'components', 'features/export', 'features/partSheets', 'lib'],
   'features/partSheets/': ['api', 'components', 'lib'],
-  'features/review/': ['api', 'components', 'features/export', 'lib'],
+  'features/review/': ['api', 'components', 'features/export', 'features/history', 'lib'],
   // Shared pieces, which know nothing about features.
   'components/': [],
   'lib/': ['api'],

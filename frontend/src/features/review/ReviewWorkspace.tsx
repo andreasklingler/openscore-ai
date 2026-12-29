@@ -3,6 +3,7 @@ import { useId, useMemo, useState } from 'react'
 import type { DecisionKind, JobResponse, ReviewStateResponse } from '../../api/apiClient.ts'
 import { pageImageUrl } from '../../api/review.ts'
 import { Notice } from '../../components/Notice.tsx'
+import { HistoryList } from '../history/HistoryList.tsx'
 import { CurrentIssue } from './CurrentIssue.tsx'
 import { doubtfulElementsOfIssues } from './doubtMarks.ts'
 import { DownloadUnfinished } from './DownloadUnfinished.tsx'
@@ -172,6 +173,7 @@ export function ReviewWorkspace({ job, reviewState }: ReviewWorkspaceProps) {
               />
             )}
           </div>
+          <HistoryList jobId={job.id} scoreVersion={reviewState.score_version} />
         </section>
         <div className={styles.mainArea}>
           <div className={styles.panes}>

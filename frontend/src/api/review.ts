@@ -91,6 +91,20 @@ export type UndoneNote =
   | components['schemas']['UndoneMarkResponse']
   | components['schemas']['UndoneSyllableResponse']
 
+export type HistoryEntry = components['schemas']['HistoryEntryResponse']
+export type BarChange = components['schemas']['BarChangeResponse']
+
+/** The latest changes of the score, newest first. */
+export async function fetchHistory(jobId: string): Promise<HistoryEntry[]> {
+  const { data, error } = await apiClient.GET('/api/v1/jobs/{job_id}/history', {
+    params: { path: { job_id: jobId } },
+  })
+  if (error !== undefined) {
+    throw apiRequestErrorFromResponseBody(error)
+  }
+  return data.entries
+}
+
 /** Take back the user's last correction, as the next score version. */
 export async function undoNoteCorrection({
   jobId,

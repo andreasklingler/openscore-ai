@@ -175,9 +175,11 @@ flowchart TD
 
 ## History
 
-`GET /api/v1/jobs/{id}/history` answers with the changes among the last 50 saved versions, newest
-first: who made each (the user, an accepted fix, an undo, a page read again, or unknown for old
-ones) and what every changed bar of a voice said before and after. It is worked out from the saved score versions
-([entries.py](../../backend/app/domain/history/entries.py)); a version records its cause where the
-review's records do not. A change of the user's also carries what the AI had changed in that
-bar before; changes the app makes while showing the score are not entries yet.
+The review screen shows it under the issue list, loaded once opened
+([HistoryList.tsx](../../frontend/src/features/history/HistoryList.tsx)). `GET
+/api/v1/jobs/{id}/history` answers with the changes among the last 50 saved versions, newest first:
+who made each (the user, an accepted fix, an undo, a page read again, or unknown for old ones) and
+what every changed bar of a voice said before and after. It is worked out from the saved score
+versions ([entries.py](../../backend/app/domain/history/entries.py)); a version records its cause
+where the review's records do not. A change of the user's also carries what the AI had changed in
+that bar before; changes the app makes while showing the score are not entries yet.

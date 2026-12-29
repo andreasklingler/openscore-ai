@@ -23,13 +23,6 @@ const NOTE_VALUES_BY_KEY: Readonly<Record<string, NoteValue>> = {
   '3': 'thirty_second',
 }
 const DOT_KEY = '.'
-const ALTERATION_SIGNS: Readonly<Record<number, string>> = {
-  [-2]: '𝄫',
-  [-1]: '♭',
-  0: '',
-  1: '♯',
-  2: '𝄪',
-}
 
 function isPitchKey(key: string): boolean {
   return key in STAFF_STEPS_BY_KEY || key in ALTERATIONS_BY_KEY
@@ -169,26 +162,4 @@ export function effectOfKey({
     : withNewLength({ reading: note.reading, key })
   const isUnchanged = JSON.stringify(reading) === JSON.stringify(note.reading)
   return isUnchanged ? null : { kind: 'changed', reading }
-}
-
-function describeDots(dots: number): string {
-  if (dots === 0) {
-    return ''
-  }
-  if (dots === 1) {
-    return ', 1 dot'
-  }
-  return `, ${dots} dots`
-}
-
-/** A reading in words, such as "F♯4, quarter, 1 dot". */
-export function describeReading(reading: NoteReading): string {
-  const { note_value: noteValue, dots } = reading.duration
-  const length = `${noteValue.replaceAll('_', '-')}${describeDots(dots)}`
-  if (reading.kind === 'rest') {
-    return `Rest, ${length}`
-  }
-  const { step, alteration, octave } = reading.pitch
-  const tie = reading.tied_to_next ? ', tied to the next' : ''
-  return `${step}${ALTERATION_SIGNS[alteration] ?? ''}${octave}, ${length}${tie}`
 }

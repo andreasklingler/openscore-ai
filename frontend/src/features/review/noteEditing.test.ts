@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import type { NotePlace, NoteReading } from '../../api/review.ts'
-import { describeReading, effectOfKey } from './noteEditing.ts'
+import { describeReading } from '../../lib/readingText.ts'
+import { effectOfKey } from './noteEditing.ts'
 
 const B_QUARTER: NoteReading = {
   kind: 'note',
