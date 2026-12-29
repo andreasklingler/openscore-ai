@@ -172,3 +172,12 @@ flowchart TD
   accepted fixes again ([replay.py](../../backend/app/domain/review/handling/replay.py)). Decisions that
   no longer fit are deleted.
 - If anything goes wrong, only the page fails; score and decisions stay.
+
+## History
+
+`GET /api/v1/jobs/{id}/history` answers with the changes among the last 50 saved versions, newest
+first: who made each (the user, an accepted fix, an undo, a page read again, or unknown for old
+ones) and what every changed bar of a voice said before and after. It is worked out from the saved score versions
+([entries.py](../../backend/app/domain/history/entries.py)); a version records its cause where the
+review's records do not. A change of the user's also carries what the AI had changed in that
+bar before; changes the app makes while showing the score are not entries yet.

@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.domain.jobs.job import JobId, JobState
-from app.domain.jobs.score_versions import ScoreVersion, next_score_version
+from app.domain.jobs.score_versions import ScoreChangeCause, ScoreVersion, next_score_version
 from app.domain.review.ai_solving.resolutions import Resolution
 from app.domain.review.corrections.automatic_corrections import apply_automatic_corrections
 from app.domain.review.corrections.correction_undo import (
@@ -77,11 +77,12 @@ class NoteCorrectionService:
                 resolutions=AiResolutionRepository(session=session).list_resolutions(job_id),
             )
             corrected = correct_note(review=review, submitted=submitted)
-            score_version_repository.save_next_version(
+            saved = score_version_repository.save_next_version(
                 job_id=job_id,
                 score=corrected.score,
                 based_on_version=submitted.seen_score_version,
             )
+            score_version_repository.record_cause(saved=saved, cause=ScoreChangeCause.USER)
             decision_repository.save_decision(corrected.decision)
             session.commit()
 
@@ -117,9 +118,10 @@ class NoteCorrectionService:
                 seen_score_version=request.seen_score_version,
             )
             undone = undo_correction(scores=scores, correction=correction)
-            score_versions.save_next_version(
+            saved = score_versions.save_next_version(
                 job_id=job_id, score=undone.score, based_on_version=request.seen_score_version
             )
+            score_versions.record_cause(saved=saved, cause=ScoreChangeCause.UNDO)
             decision_repository.delete_decision(job_id=job_id, issue_id=correction.issue_id)
             remaining = tuple(decision for decision in decisions if decision != correction)
             shown_score = _shown_score(

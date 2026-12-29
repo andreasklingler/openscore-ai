@@ -14,6 +14,7 @@ from app.domain.jobs.job import JobId, JobNotFoundError
 from app.domain.jobs.score_versions import (
     FIRST_SCORE_VERSION,
     SavedScoreVersion,
+    ScoreChangeCause,
     ScoreVersion,
     ScoreVersionConflictError,
     ScoreVersionNotFoundError,
@@ -78,6 +79,23 @@ class ScoreVersionRepository:
             raise ScoreVersionConflictError(message=message)
         version = next_score_version(based_on_version)
         return self._insert_version(job_id=job_id, version=version, score=score)
+
+    def record_cause(self, *, saved: SavedScoreVersion, cause: ScoreChangeCause) -> None:
+        """Note why the just saved version was made."""
+        row = self._session.get_one(ScoreVersionRow, (saved.job_id, saved.version))
+        row.cause = cause
+        self._session.flush()
+
+    def list_latest_versions(self, *, job_id: JobId, limit: int) -> tuple[SavedScoreVersion, ...]:
+        """The job's last `limit` versions, oldest first."""
+        query = (
+            select(ScoreVersionRow)
+            .where(ScoreVersionRow.job_id == job_id)
+            .order_by(ScoreVersionRow.version.desc())
+            .limit(limit)
+        )
+        rows = self._session.scalars(query).all()
+        return tuple(_saved_version_from_row(row) for row in reversed(rows))
 
     def get_current_version(self, job_id: JobId) -> SavedScoreVersion:
         """Return the job's latest score version.
@@ -176,4 +194,5 @@ def _saved_version_from_row(row: ScoreVersionRow) -> SavedScoreVersion:
         version=ScoreVersion(row.version),
         score=score,
         created_at=row.created_at,
+        cause=row.cause,
     )

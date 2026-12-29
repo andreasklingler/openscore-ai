@@ -1,0 +1,37 @@
+from fastapi.testclient import TestClient
+
+from app.core.config import AppSettings
+from app.main import create_app
+from tests.integration.api.stored_jobs import StoredJobs
+from tests.support.sample_scores import score_with_a_tie_into_a_rest
+
+NOTE_ID = "P1-pg1-m1-v1-e1"
+
+
+def _reading(step: str) -> dict[str, object]:
+    pitch = {"step": step, "alteration": 0, "octave": 4}
+    duration = {"note_value": "quarter", "dots": 0}
+    return {"kind": "note", "pitch": pitch, "duration": duration, "tied_to_next": True}
+
+
+def test_a_change_and_its_undo_are_both_kept(
+    app_settings: AppSettings, stored_jobs: StoredJobs
+) -> None:
+    job = stored_jobs.create_job_ready_for_review(score=score_with_a_tie_into_a_rest())
+    client = TestClient(create_app(settings=app_settings))
+    correction = {
+        "element_id": NOTE_ID,
+        "score_version": 1,
+        "expected": _reading("C"),
+        "replacement": _reading("D"),
+    }
+    client.post(f"/api/v1/jobs/{job.id}/note-corrections", json=correction)
+    client.post(f"/api/v1/jobs/{job.id}/note-corrections/undo", json={"score_version": 2})
+
+    entries = client.get(f"/api/v1/jobs/{job.id}/history").json()["entries"]
+
+    assert [(entry["version"], entry["author"]) for entry in entries] == [(3, "undo"), (2, "user")]
+    change = entries[1]["changes"][0]
+    assert (change["part_name"], change["bar_name"]) == ("Melody", "1")
+    steps = [change[side][0]["reading"]["pitch"]["step"] for side in ("before", "after")]
+    assert steps == ["C", "D"]

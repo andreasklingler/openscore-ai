@@ -58,7 +58,7 @@ the image hashes, which would make stored AI results miss and cost new calls.
 | `part_sheets` | job id and source number (unique together), upload file name, PDF hash, state, failure reason, page count, matched part id, check state (`waiting` or `checking`), recovery count, the read score as stored score JSON, created and updated times, see [part sheets](#part-sheets) |
 | `part_sheet_pages` | job id, source number, page number, image hash |
 | `reading_choices` | job id (unique), the confirmed [reading choice](survey.md#reading-choice) as JSON |
-| `score_versions` | job id, version, score format version, stored score JSON, created time |
+| `score_versions` | job id, version, score format version, stored score JSON, created time, cause (`user`, `undo`, `page_retry` or empty) |
 | `review_decisions` | job id, issue id, kind, version seen by the user, version produced (if accepted), accepted edits as JSON, order |
 
 - `PageStatus`: pending, reading, ok, failed, retry_queued.

@@ -29,6 +29,7 @@ Routes of the review: its state, the notes and the changes of them.
 
 | Module | What it does |
 |---|---|
+| [history.py](../../backend/app/api/review/history.py) | The route of the score's history: who changed which bar. |
 | [notes.py](../../backend/app/api/review/notes.py) | Routes for single notes: where each is on the pages, and the user's correction of one. |
 | [note_marks.py](../../backend/app/api/review/note_marks.py) | Takes back the user's last change and marks mistakes of the sheet. |
 | [review.py](../../backend/app/api/review/review.py) | Review routes: review state, decisions, page retry, finishing, page images and MusicXML. |
@@ -98,6 +99,15 @@ Comparing a transcribed score with its answer key, for the evaluation.
 | [sequence_alignment.py](../../backend/app/domain/comparison/sequence_alignment.py) | Align two sequences with an edit distance, for comparing a transcription with its answer key. |
 | [singer_lines.py](../../backend/app/domain/comparison/singer_lines.py) | Give each singer of a shared staff a line of their own, before two scores are compared. |
 | [survey_comparison.py](../../backend/app/domain/comparison/survey_comparison.py) | Compare what the sheet survey found with what the answer key says is on the sheet. |
+
+## [app/domain/history](../../backend/app/domain/history)
+
+The history of a score: who changed which bar, and what it said before and after.
+
+| Module | What it does |
+|---|---|
+| [bar_changes.py](../../backend/app/domain/history/bar_changes.py) | Which bars of which voices differ between two scores. |
+| [entries.py](../../backend/app/domain/history/entries.py) | The changes of a job's score, newest first, made from its saved versions. |
 
 ## [app/domain/jobs](../../backend/app/domain/jobs)
 
@@ -778,6 +788,7 @@ The review of a score: its state, decisions and the AI that settles doubts.
 |---|---|
 | [ai_solving.py](../../backend/app/services/review/ai_solving.py) | Let the AI settle doubts bar by bar: of a new reading, or of a part sheet matched later. |
 | [note_corrections.py](../../backend/app/services/review/note_corrections.py) | Saves a correction of the user as the next score version. |
+| [score_history.py](../../backend/app/services/review/score_history.py) | Reads the latest changes of a job's score. |
 | [review_service.py](../../backend/app/services/review/review_service.py) | Review use cases of the API: review state, decisions, page retry, finishing, files. |
 
 ## [app/services/survey](../../backend/app/services/survey)

@@ -32,6 +32,58 @@
         "title": "AiUsageResponse",
         "type": "object"
       },
+      "Author": {
+        "description": "Who changed the score.",
+        "enum": [
+          "user",
+          "accepted_fix",
+          "undo",
+          "page_retry",
+          "unknown"
+        ],
+        "title": "Author",
+        "type": "string"
+      },
+      "BarChangeResponse": {
+        "description": "What one bar of one voice said before and after.",
+        "properties": {
+          "after": {
+            "items": {
+              "$ref": "#/components/schemas/NoteTextResponse"
+            },
+            "title": "After",
+            "type": "array"
+          },
+          "bar_name": {
+            "title": "Bar Name",
+            "type": "string"
+          },
+          "before": {
+            "items": {
+              "$ref": "#/components/schemas/NoteTextResponse"
+            },
+            "title": "Before",
+            "type": "array"
+          },
+          "part_name": {
+            "title": "Part Name",
+            "type": "string"
+          },
+          "voice_number": {
+            "title": "Voice Number",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "part_name",
+          "bar_name",
+          "voice_number",
+          "before",
+          "after"
+        ],
+        "title": "BarChangeResponse",
+        "type": "object"
+      },
       "Body_upload_job_api_v1_jobs_post": {
         "properties": {
           "check_parts_first": {
@@ -189,6 +241,55 @@
           }
         },
         "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "HistoryEntryResponse": {
+        "description": "One saved change of the score.",
+        "properties": {
+          "author": {
+            "$ref": "#/components/schemas/Author"
+          },
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/BarChangeResponse"
+            },
+            "title": "Changes",
+            "type": "array"
+          },
+          "made_at": {
+            "format": "date-time",
+            "title": "Made At",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "made_at",
+          "author",
+          "changes"
+        ],
+        "title": "HistoryEntryResponse",
+        "type": "object"
+      },
+      "HistoryResponse": {
+        "description": "The latest changes of a score, newest first.",
+        "properties": {
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/HistoryEntryResponse"
+            },
+            "title": "Entries",
+            "type": "array"
+          }
+        },
+        "required": [
+          "entries"
+        ],
+        "title": "HistoryResponse",
         "type": "object"
       },
       "Instrument": {
@@ -716,6 +817,24 @@
           "expected"
         ],
         "title": "NoteRequest",
+        "type": "object"
+      },
+      "NoteTextResponse": {
+        "description": "What one note or rest says, with its syllable.",
+        "properties": {
+          "reading": {
+            "$ref": "#/components/schemas/ReadingModel"
+          },
+          "syllable": {
+            "title": "Syllable",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reading",
+          "syllable"
+        ],
+        "title": "NoteTextResponse",
         "type": "object"
       },
       "NoteValue": {
@@ -2333,6 +2452,50 @@
         "summary": "Export Job",
         "tags": [
           "export"
+        ]
+      }
+    },
+    "/api/v1/jobs/{job_id}/history": {
+      "get": {
+        "description": "The latest changes of the job's score.",
+        "operationId": "get_history_api_v1_jobs__job_id__history_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HistoryResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get History",
+        "tags": [
+          "review"
         ]
       }
     },
