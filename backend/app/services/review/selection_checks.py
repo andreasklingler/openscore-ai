@@ -6,8 +6,7 @@ saved bar by bar, so what was judged stays if the check is cancelled or the app 
 
 import asyncio
 import logging
-from collections.abc import Mapping
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, replace
 from enum import StrEnum
 
 import anyio.to_thread
@@ -15,13 +14,20 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import AppSettings
 from app.domain.jobs.job import JobId, JobState, JobStateConflictError
-from app.domain.proposals.proposal import Proposal, proposals_from_resolutions
+from app.domain.proposals.proposal import (
+    ProposalState,
+    is_still_current,
+    proposals_from_resolutions,
+    proposals_to_save,
+)
 from app.domain.proposals.selection import (
     BarSelection,
     SelectionToCheck,
     doubtful_bars_in_selection,
+    proposals_within,
 )
 from app.domain.review.ai_solving.resolutions import DoubtfulBar
+from app.domain.score.model.score import Score
 from app.llm.calls.client import LlmClient
 from app.services.reading.arrangement.job_transcription_progress import (
     ModelTokenLimit,
@@ -30,10 +36,12 @@ from app.services.reading.arrangement.job_transcription_progress import (
 from app.services.review.ai_solving import (
     AiSolver,
     SolvingRequest,
+    SolvingResult,
     ai_solving_settings_from_app_settings,
 )
 from app.services.review.review_service import ReviewService, ReviewState
 from app.storage.repositories.ai_resolution_repository import AiResolutionRepository
+from app.storage.repositories.job_repository import JobRepository
 from app.storage.repositories.proposal_repository import ProposalRepository
 
 # What judging one bar used in the first real run; used until a job has calls of its own.
@@ -112,8 +120,15 @@ class _Run:
 class _BarsToJudge:
     job_id: JobId
     review_state: ReviewState
+    selection: BarSelection
     bars: tuple[DoubtfulBar, ...]
-    page_images: Mapping[int, bytes] = field(repr=False)
+
+    def to_check(self) -> SelectionToCheck:
+        return SelectionToCheck(
+            score=self.review_state.score,
+            open_issues=self.review_state.open_issues,
+            selection=self.selection,
+        )
 
 
 class SelectionCheckService:
@@ -148,20 +163,26 @@ class SelectionCheckService:
         Raises:
             JobNotFoundError: If there is no job with the request's job id.
             JobStateConflictError: If the job is not `ready_for_review`, a check of it already
-                runs, or the AI is switched off.
+                runs, the score is still being checked, or the AI is switched off.
         """
         if not self._settings.review_ai_solving_enabled:
             message = "Checks by the AI are switched off."
             raise JobStateConflictError(message=message)
         state, bars = await self._doubtful_bars(request)
+        if state.is_rechecking:
+            # Until the check of the score ends, it offers fewer doubts and no fixes.
+            message = "The score is still being checked; try again in a moment."
+            raise JobStateConflictError(message=message)
+        await anyio.to_thread.run_sync(self._drop_stale_proposals, request.job_id, state.score)
+        # Nothing is awaited from here on, so two checks cannot start and each has its task.
         self._require_no_running_check(request.job_id)
         run = _Run(progress=CheckProgress(state=CheckState.RUNNING, bar_count=len(bars)))
         self._runs[request.job_id] = run
         to_judge = _BarsToJudge(
             job_id=request.job_id,
             review_state=state,
+            selection=request.selection,
             bars=bars,
-            page_images=await anyio.to_thread.run_sync(self._page_images, request.job_id, state),
         )
         run.task = asyncio.create_task(self._run_check(run=run, to_judge=to_judge))
         return run.progress
@@ -195,7 +216,7 @@ class SelectionCheckService:
         to_check = SelectionToCheck(
             score=state.score, open_issues=state.open_issues, selection=request.selection
         )
-        return state, doubtful_bars_in_selection(to_check)
+        return state, await anyio.to_thread.run_sync(doubtful_bars_in_selection, to_check)
 
     def _estimated_cost(self, job_id: JobId, bar_count: int) -> float | None:
         price = self._settings.llm_model_prices.get(self._settings.transcription_model)
@@ -237,6 +258,9 @@ class SelectionCheckService:
     async def _judge_bars(self, *, run: _Run, to_judge: _BarsToJudge) -> None:
         settings = ai_solving_settings_from_app_settings(settings=self._settings)
         solver = AiSolver(client=self._llm_client, settings=settings)
+        page_images = await anyio.to_thread.run_sync(
+            self._page_images, to_judge.job_id, to_judge.review_state
+        )
         budget = OwnLimitTokenBudget(
             job_id=to_judge.job_id,
             session_factory=self._session_factory,
@@ -254,15 +278,12 @@ class SelectionCheckService:
                         job_id=to_judge.job_id,
                         score=to_judge.review_state.score,
                         open_issues=to_judge.review_state.open_issues,
-                        page_images=to_judge.page_images,
+                        page_images=page_images,
                         budget=budget,
                         bars=(bar,),
                     )
                 )
-                proposals = proposals_from_resolutions(
-                    score=to_judge.review_state.score, resolutions=solving.resolutions
-                )
-                await anyio.to_thread.run_sync(self._save, to_judge.job_id, proposals)
+                await anyio.to_thread.run_sync(self._save, to_judge, solving)
                 _count_bar(run=run, is_judged=bool(solving.calls))
 
         # A task group cancels the other bars if one fails or the check is cancelled.
@@ -270,9 +291,42 @@ class SelectionCheckService:
             for bar in to_judge.bars:
                 tasks.create_task(judge(bar))
 
-    def _save(self, job_id: JobId, proposals: tuple[Proposal, ...]) -> None:
+    def _save(self, to_judge: _BarsToJudge, solving: SolvingResult) -> None:
+        """Keep one bar's proposals and record its AI calls."""
+        job_id = to_judge.job_id
+        proposals = proposals_within(
+            to_check=to_judge.to_check(),
+            proposals=proposals_from_resolutions(
+                score=to_judge.review_state.score, resolutions=solving.resolutions
+            ),
+        )
         with self._session_factory() as session:
-            ProposalRepository(session=session).add_open(job_id=job_id, proposals=proposals)
+            # A write first: it locks the database, and fails if the job was deleted.
+            JobRepository(session=session).add_tokens_used(job_id=job_id, tokens=0)
+            AiResolutionRepository(session=session).add_resolutions(
+                job_id=job_id, resolutions=(), calls=solving.calls
+            )
+            repository = ProposalRepository(session=session)
+            rejected = tuple(
+                stored.proposal
+                for stored in repository.list_proposals(job_id)
+                if stored.state is ProposalState.REJECTED
+            )
+            repository.add_open(
+                job_id=job_id,
+                proposals=proposals_to_save(proposals=proposals, rejected=rejected),
+            )
+            session.commit()
+
+    def _drop_stale_proposals(self, job_id: JobId, score: Score) -> None:
+        """A new check starts without the proposals whose bar changed since."""
+        with self._session_factory() as session:
+            repository = ProposalRepository(session=session)
+            for stored in repository.list_proposals(job_id):
+                if not is_still_current(score=score, proposal=stored.proposal):
+                    repository.set_state(
+                        proposal_id=stored.proposal_id, state=ProposalState.DROPPED
+                    )
             session.commit()
 
 

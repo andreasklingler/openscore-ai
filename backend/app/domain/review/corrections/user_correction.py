@@ -30,6 +30,7 @@ from app.domain.review.model.edits import (
 )
 from app.domain.review.model.issue_id import IssueId
 from app.domain.review.model.recorded_decisions import (
+    ACCEPTED_PROPOSAL_CHECK_NAME,
     SHEET_MISTAKE_CHECK_NAME,
     USER_CORRECTION_CHECK_NAME,
     RecordedDecision,
@@ -165,7 +166,7 @@ def accept_edits(*, review: StoredReview, submitted: SubmittedEdits) -> Correcte
         *submitted.edits,
     )
     version = submitted.seen_score_version
-    issue_id = IssueId(f"{USER_CORRECTION_CHECK_NAME}:{last_edit.element_id}:version{version}")
+    issue_id = IssueId(f"{ACCEPTED_PROPOSAL_CHECK_NAME}:{last_edit.element_id}:version{version}")
     record = _Record(job_id=submitted.job_id, issue_id=issue_id, seen_score_version=version)
     return _corrected_by_user(review=review, record=record, edits=edits)
 

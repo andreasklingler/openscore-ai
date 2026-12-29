@@ -11,6 +11,7 @@ from app.domain.review.ai_solving.resolutions import Certainty, Resolution
 from app.domain.review.handling.apply_fix import apply_score_edit
 from app.domain.review.model.edits import KeepAsRead, ScoreEdit, voice_id_of_edit
 from app.domain.score.basics.element_id import VoiceId
+from app.domain.score.model.events import notes_and_rests_of_event
 from app.domain.score.model.note_texts import note_texts
 from app.domain.score.model.score import Score, voices_by_id
 
@@ -56,10 +57,15 @@ class StoredProposal:
 
 
 def voice_fingerprint(*, score: Score, voice_id: VoiceId) -> str:
-    """Changes when a note, rest or word of the voice does."""
+    """Changes when a note, rest or word of the voice does, or a note is replaced by another."""
     voice = voices_by_id(score).get(voice_id)
-    texts = () if voice is None else note_texts(voice)
-    return hashlib.sha256(repr(texts).encode()).hexdigest()
+    if voice is None:
+        return hashlib.sha256(b"").hexdigest()
+    element_ids = [
+        element.element_id for event in voice.events for element in notes_and_rests_of_event(event)
+    ]
+    said = repr((element_ids, note_texts(voice)))
+    return hashlib.sha256(said.encode()).hexdigest()
 
 
 def is_still_current(*, score: Score, proposal: Proposal) -> bool:
@@ -84,27 +90,50 @@ def change_of_proposal(*, score: Score, proposal: Proposal) -> BarChange | None:
 def proposals_from_resolutions(
     *, score: Score, resolutions: tuple[Resolution, ...]
 ) -> tuple[Proposal, ...]:
-    """One proposal for every voice the AI would change."""
-    edits_by_voice: defaultdict[VoiceId, list[ScoreEdit]] = defaultdict(list)
-    certainties: defaultdict[VoiceId, list[Certainty]] = defaultdict(list)
-    for resolution in resolutions:
-        for edit in resolution.edits:
-            voice_id = voice_id_of_edit(edit)
-            if voice_id is None or isinstance(edit, KeepAsRead):
-                continue
-            edits_by_voice[voice_id].append(edit)
-            certainties[voice_id].append(resolution.certainty)
-    proposals = (
-        Proposal(
+    """One proposal for every voice in which the AI would change a note, rest or word."""
+    proposals: list[Proposal] = []
+    for voice_id, voice_resolutions in _resolutions_by_voice(resolutions).items():
+        certainties = [resolution.certainty for resolution in voice_resolutions]
+        proposal = Proposal(
             voice_id=voice_id,
-            edits=tuple(edits),
-            certainty=min(certainties[voice_id], key=_LEAST_SURE_FIRST.index),
+            edits=tuple(
+                edit
+                for resolution in voice_resolutions
+                for edit in resolution.edits
+                if voice_id_of_edit(edit) == voice_id
+            ),
+            certainty=min(certainties, key=_LEAST_SURE_FIRST.index),
             fingerprint=voice_fingerprint(score=score, voice_id=voice_id),
         )
-        for voice_id, edits in edits_by_voice.items()
-    )
-    return tuple(
-        proposal
-        for proposal in proposals
-        if change_of_proposal(score=score, proposal=proposal) is not None
-    )
+        if change_of_proposal(score=score, proposal=proposal) is not None:
+            proposals.append(proposal)
+    return tuple(proposals)
+
+
+def proposals_to_save(
+    *, proposals: tuple[Proposal, ...], rejected: tuple[Proposal, ...]
+) -> tuple[Proposal, ...]:
+    """What the user rejected is not proposed again."""
+    rejected_edits = [proposal.edits for proposal in rejected]
+    return tuple(proposal for proposal in proposals if proposal.edits not in rejected_edits)
+
+
+def _resolutions_by_voice(
+    resolutions: tuple[Resolution, ...],
+) -> dict[VoiceId, list[Resolution]]:
+    """The resolutions that change something, under each voice they change."""
+    by_voice: defaultdict[VoiceId, list[Resolution]] = defaultdict(list)
+    for resolution in resolutions:
+        for voice_id in _changed_voice_ids(resolution):
+            by_voice[voice_id].append(resolution)
+    return dict(by_voice)
+
+
+def _changed_voice_ids(resolution: Resolution) -> list[VoiceId]:
+    """The voices whose notes the resolution's edits change, each once."""
+    voice_ids: dict[VoiceId, None] = {}
+    for edit in resolution.edits:
+        voice_id = voice_id_of_edit(edit)
+        if voice_id is not None and not isinstance(edit, KeepAsRead):
+            voice_ids[voice_id] = None
+    return list(voice_ids)

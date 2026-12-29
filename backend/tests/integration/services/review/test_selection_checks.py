@@ -4,23 +4,25 @@ import asyncio
 import json
 from collections.abc import Iterator
 from dataclasses import dataclass, replace
+from typing import override
 
 import numpy as np
 import pytest
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import AppSettings
+from app.domain.jobs.content_hash import content_hash_of_bytes
 from app.domain.jobs.job import Job, JobId, JobStateConflictError
-from app.domain.jobs.score_versions import FIRST_SCORE_VERSION
+from app.domain.jobs.score_versions import FIRST_SCORE_VERSION, ScoreVersion
 from app.domain.proposals.selection import BarSelection
 from app.domain.review.corrections.user_correction import NoteCorrection, SubmittedCorrection
 from app.domain.score.basics.duration import Duration, NoteValue
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.basics.pitch import Pitch, Step
 from app.domain.score.basics.provenance import NoteReading
-from app.llm.calls.client import LlmResponse
+from app.llm.calls.client import LlmRequest, LlmResponse
 from app.services.checking.check_settings import review_check_settings_from_app_settings
-from app.services.review.note_corrections import NoteCorrectionService
+from app.services.review.note_corrections import NoteCorrectionService, UndoRequest
 from app.services.review.proposal_review import ProposalAnswer, ProposalList, ProposalService
 from app.services.review.review_service import ReviewService, ReviewState
 from app.services.review.selection_checks import (
@@ -80,26 +82,43 @@ class _Piece:
         return asyncio.run(self.review_service.get_review_state(self.job.id))
 
 
-def _piece(*, app_settings: AppSettings, session_factory: sessionmaker[Session]) -> _Piece:
-    settings = app_settings.model_copy(update={"review_ai_solving_enabled": True})
-    file_store = FileStore(data_directory=settings.data_directory)
-    stored_jobs = StoredJobs(session_factory=session_factory, file_store=file_store)
-    job = stored_jobs.create_job_ready_for_review(score=score_with_a_tie_into_a_rest())
-    blank_page = png_of(np.full((400, 300), 255, dtype=np.uint8))
-    stored_jobs.replace_page_image(page=PageKey(job_id=job.id, page_number=1), png_bytes=blank_page)
-    review_service = ReviewService(
-        session_factory=session_factory,
-        file_store=file_store,
-        check_settings=review_check_settings_from_app_settings(settings),
-    )
-    client = ScriptedLlmClient(then=_take_the_fix_answer())
-    checks = SelectionCheckService(
+def _blank_page() -> bytes:
+    return png_of(np.full((400, 300), 255, dtype=np.uint8))
+
+
+def _checks_with(
+    *,
+    piece_parts: tuple[sessionmaker[Session], ReviewService],
+    settings: AppSettings,
+    client: ScriptedLlmClient,
+) -> SelectionCheckService:
+    session_factory, review_service = piece_parts
+    return SelectionCheckService(
         dependencies=SelectionCheckDependencies(
             session_factory=session_factory,
             review_service=review_service,
             settings=settings,
             llm_client=client,
         )
+    )
+
+
+def _piece(*, app_settings: AppSettings, session_factory: sessionmaker[Session]) -> _Piece:
+    settings = app_settings.model_copy(update={"review_ai_solving_enabled": True})
+    file_store = FileStore(data_directory=settings.data_directory)
+    stored_jobs = StoredJobs(session_factory=session_factory, file_store=file_store)
+    job = stored_jobs.create_job_ready_for_review(score=score_with_a_tie_into_a_rest())
+    stored_jobs.replace_page_image(
+        page=PageKey(job_id=job.id, page_number=1), png_bytes=_blank_page()
+    )
+    review_service = ReviewService(
+        session_factory=session_factory,
+        file_store=file_store,
+        check_settings=review_check_settings_from_app_settings(settings),
+    )
+    client = ScriptedLlmClient(then=_take_the_fix_answer())
+    checks = _checks_with(
+        piece_parts=(session_factory, review_service), settings=settings, client=client
     )
     return _Piece(
         job=job,
@@ -175,6 +194,62 @@ def test_a_proposal_for_a_bar_the_user_changed_meanwhile_is_dropped(
     assert (proposals.open_proposals, proposals.dropped_count) == ((), 1)
 
 
+def test_an_accepted_proposal_can_be_undone(
+    piece: _Piece, session_factory: sessionmaker[Session]
+) -> None:
+    piece.check()
+    piece.proposals.accept(_answer_to_the_only_proposal(piece))
+
+    undo = UndoRequest(job_id=piece.job.id, seen_score_version=ScoreVersion(2))
+    NoteCorrectionService(session_factory=session_factory).undo_last(undo)
+
+    assert piece.review_state().score_version == 3
+
+
+@dataclass(kw_only=True)
+class _HangingLlmClient(ScriptedLlmClient):
+    """Never answers, like a provider that is very slow."""
+
+    @override
+    async def complete(self, *, request: LlmRequest) -> LlmResponse:
+        self.requests.append(request)
+        return await asyncio.get_running_loop().create_future()
+
+
+def test_a_cancelled_check_says_so(
+    app_settings: AppSettings, session_factory: sessionmaker[Session]
+) -> None:
+    piece = _piece(app_settings=app_settings, session_factory=session_factory)
+    settings = app_settings.model_copy(update={"review_ai_solving_enabled": True})
+    checks = _checks_with(
+        piece_parts=(session_factory, piece.review_service),
+        settings=settings,
+        client=_HangingLlmClient(),
+    )
+
+    async def start_and_cancel() -> CheckProgress | None:
+        await checks.start(CheckRequest(job_id=piece.job.id, selection=FIRST_BAR))
+        checks.cancel(piece.job.id)
+        return checks.progress(piece.job.id)
+
+    progress = asyncio.run(start_and_cancel())
+
+    assert progress == CheckProgress(state=CheckState.CANCELLED, bar_count=1)
+    assert piece.proposal_list().open_proposals == ()
+
+
+def test_a_check_that_cannot_read_a_page_ends_as_failed(
+    piece: _Piece, app_settings: AppSettings
+) -> None:
+    FileStore(data_directory=app_settings.data_directory).delete_page_image(
+        image_hash=content_hash_of_bytes(_blank_page())
+    )
+
+    progress = piece.check()
+
+    assert progress == CheckProgress(state=CheckState.FAILED, bar_count=1)
+
+
 def test_bars_and_parts_outside_the_selection_are_not_judged(piece: _Piece) -> None:
     other_part = BarSelection(measure_indices=frozenset({0}), part_ids=frozenset({ElementId("P2")}))
 
@@ -187,13 +262,10 @@ def test_bars_and_parts_outside_the_selection_are_not_judged(piece: _Piece) -> N
 def test_a_check_needs_the_ai_to_be_switched_on(
     piece: _Piece, app_settings: AppSettings, session_factory: sessionmaker[Session]
 ) -> None:
-    switched_off = SelectionCheckService(
-        dependencies=SelectionCheckDependencies(
-            session_factory=session_factory,
-            review_service=piece.review_service,
-            settings=app_settings,
-            llm_client=piece.client,
-        )
+    switched_off = _checks_with(
+        piece_parts=(session_factory, piece.review_service),
+        settings=app_settings,
+        client=piece.client,
     )
     request = CheckRequest(job_id=JobId(piece.job.id), selection=FIRST_BAR)
 

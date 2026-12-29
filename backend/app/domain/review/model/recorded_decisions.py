@@ -73,10 +73,19 @@ SHEET_MISTAKE_CHECK_NAME = "sheet_mistake"
 """The check name in the issue id of a note the user marked as wrong on the sheet itself."""
 
 
+ACCEPTED_PROPOSAL_CHECK_NAME = "accepted_proposal"
+"""The check name in the issue id of a proposal the user accepted."""
+
+
 def is_user_correction(decision: RecordedDecision) -> bool:
     """Whether the user changed or marked a note themselves, rather than deciding on an issue."""
     is_change = is_issue_of_check(issue_id=decision.issue_id, check_name=USER_CORRECTION_CHECK_NAME)
-    return is_change or is_sheet_mistake(decision)
+    return is_change or is_sheet_mistake(decision) or is_accepted_proposal(decision)
+
+
+def is_accepted_proposal(decision: RecordedDecision) -> bool:
+    """Whether the user took over what a check proposed for one bar of a voice."""
+    return is_issue_of_check(issue_id=decision.issue_id, check_name=ACCEPTED_PROPOSAL_CHECK_NAME)
 
 
 def is_sheet_mistake(decision: RecordedDecision) -> bool:

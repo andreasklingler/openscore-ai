@@ -73,7 +73,7 @@ class ChecksResponse(BaseModel):
     progress: CheckProgressResponse | None
     proposals: list[ProposalResponse]
     dropped_count: int
-    """Proposals dropped because their bar changed before they were answered."""
+    """Unanswered proposals that no longer fit because their bar changed since the last check."""
 
 
 class ProposalAnswerRequest(BaseModel):
@@ -89,7 +89,8 @@ def create_checks_router(
 ) -> APIRouter:
     """Build the routes of the checks and their proposals."""
     router = APIRouter(tags=["review"])
-    _add_check_routes(router=router, selection_check_service=selection_check_service)
+    _add_estimate_route(router=router, selection_check_service=selection_check_service)
+    _add_run_routes(router=router, selection_check_service=selection_check_service)
     _add_read_route(
         router=router,
         selection_check_service=selection_check_service,
@@ -99,24 +100,19 @@ def create_checks_router(
     return router
 
 
-def _add_check_routes(*, router: APIRouter, selection_check_service: SelectionCheckService) -> None:
+def _add_estimate_route(
+    *, router: APIRouter, selection_check_service: SelectionCheckService
+) -> None:
     async def estimate_check(job_id: UUID, selection: SelectionRequest) -> CheckEstimateResponse:
         """How many bars a check would judge, and about what it costs."""
-        estimate = await selection_check_service.estimate(_check_request(job_id, selection))
+        estimate = await selection_check_service.estimate(
+            _check_request(job_id=job_id, selection=selection)
+        )
         return CheckEstimateResponse(
             bar_count=estimate.bar_count,
             cost_usd=estimate.cost_usd,
             is_ai_enabled=estimate.is_ai_enabled,
         )
-
-    async def start_check(job_id: UUID, selection: SelectionRequest) -> CheckProgressResponse:
-        """Start a check, which runs on; 409 if one already runs or the AI is off."""
-        progress = await selection_check_service.start(_check_request(job_id, selection))
-        return _progress_response(progress)
-
-    async def cancel_check(job_id: UUID) -> None:
-        """Stop the check; proposals made so far stay."""
-        selection_check_service.cancel(JobId(job_id))
 
     router.add_api_route(
         path="/api/v1/jobs/{job_id}/checks/estimate",
@@ -124,6 +120,20 @@ def _add_check_routes(*, router: APIRouter, selection_check_service: SelectionCh
         methods=["POST"],
         response_model=CheckEstimateResponse,
     )
+
+
+def _add_run_routes(*, router: APIRouter, selection_check_service: SelectionCheckService) -> None:
+    async def start_check(job_id: UUID, selection: SelectionRequest) -> CheckProgressResponse:
+        """Start a check, which runs on; 409 if one already runs or the AI is off."""
+        progress = await selection_check_service.start(
+            _check_request(job_id=job_id, selection=selection)
+        )
+        return _progress_response(progress)
+
+    async def cancel_check(job_id: UUID) -> None:
+        """Stop the check; proposals made so far stay."""
+        selection_check_service.cancel(JobId(job_id))
+
     router.add_api_route(
         path="/api/v1/jobs/{job_id}/checks",
         endpoint=start_check,
@@ -168,11 +178,11 @@ def _add_read_route(
 def _add_answer_routes(*, router: APIRouter, proposal_service: ProposalService) -> None:
     def accept_proposals(job_id: UUID, answer: ProposalAnswerRequest) -> None:
         """Change the score as proposed; each bar is then the user's own correction."""
-        proposal_service.accept(_answer(job_id, answer))
+        proposal_service.accept(_answer(job_id=job_id, answer=answer))
 
     def reject_proposals(job_id: UUID, answer: ProposalAnswerRequest) -> None:
         """Keep the score; the same change is not proposed again."""
-        proposal_service.reject(_answer(job_id, answer))
+        proposal_service.reject(_answer(job_id=job_id, answer=answer))
 
     router.add_api_route(
         path="/api/v1/jobs/{job_id}/proposals/accept",
@@ -190,7 +200,7 @@ def _add_answer_routes(*, router: APIRouter, proposal_service: ProposalService) 
     )
 
 
-def _check_request(job_id: UUID, selection: SelectionRequest) -> CheckRequest:
+def _check_request(*, job_id: UUID, selection: SelectionRequest) -> CheckRequest:
     return CheckRequest(
         job_id=JobId(job_id),
         selection=BarSelection(
@@ -200,7 +210,7 @@ def _check_request(job_id: UUID, selection: SelectionRequest) -> CheckRequest:
     )
 
 
-def _answer(job_id: UUID, answer: ProposalAnswerRequest) -> ProposalAnswer:
+def _answer(*, job_id: UUID, answer: ProposalAnswerRequest) -> ProposalAnswer:
     return ProposalAnswer(job_id=JobId(job_id), proposal_ids=frozenset(answer.proposal_ids))
 
 

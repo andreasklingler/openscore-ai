@@ -141,7 +141,8 @@ Nothing in the score changes by itself. Every bar of a voice the AI would change
 ([proposal.py](../../backend/app/domain/proposals/proposal.py)), with what it says before and after.
 Accepting it ([proposal_review.py](../../backend/app/services/review/proposal_review.py)) saves a
 new version as the user's own correction, which locks the bar and can be undone. A rejected change
-is not proposed again. A proposal whose bar changed meanwhile is dropped.
+is not proposed again. A proposal whose bar changed meanwhile is dropped: it is no longer offered. Every AI call of a check is
+recorded with the job's resolutions.
 
 ## Decisions
 

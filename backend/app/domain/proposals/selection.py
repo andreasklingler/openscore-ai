@@ -3,11 +3,12 @@
 from dataclasses import dataclass, replace
 from itertools import chain
 
+from app.domain.proposals.proposal import Proposal
 from app.domain.review.ai_solving.doubts import doubtful_bars
 from app.domain.review.ai_solving.resolutions import DoubtfulBar
 from app.domain.review.harmony.harmony_check import find_harmony_findings
 from app.domain.review.model.issues import ReviewIssue
-from app.domain.score.basics.element_id import ElementId
+from app.domain.score.basics.element_id import ElementId, measure_and_voice_of
 from app.domain.score.model.measure import notes_and_rests_of_measure
 from app.domain.score.model.score import Part, Score
 
@@ -44,10 +45,9 @@ def doubtful_bars_in_selection(to_check: SelectionToCheck) -> tuple[DoubtfulBar,
     element_ids = _element_ids_of_parts(score=score, part_ids=selection.part_ids)
     selected_bars: list[DoubtfulBar] = []
     for bar in bars:
-        if bar.measure_index not in selection.measure_indices:
-            continue
+        is_selected_bar = bar.measure_index in selection.measure_indices
         doubts = [doubt for doubt in bar.doubts if doubt.element_id in element_ids]
-        if doubts:
+        if is_selected_bar and doubts:
             numbered = tuple(
                 replace(doubt, number=number) for number, doubt in enumerate(doubts, start=1)
             )
@@ -55,9 +55,33 @@ def doubtful_bars_in_selection(to_check: SelectionToCheck) -> tuple[DoubtfulBar,
     return tuple(selected_bars)
 
 
+def proposals_within(
+    *, to_check: SelectionToCheck, proposals: tuple[Proposal, ...]
+) -> tuple[Proposal, ...]:
+    """The proposals for selected bars of selected parts.
+
+    Asking about changed bars once more can lead the AI beyond the selection.
+    """
+    selection = to_check.selection
+    element_ids = _element_ids_of_parts(score=to_check.score, part_ids=selection.part_ids)
+    selected_measure_ids = {
+        measure.element_id
+        for part in to_check.score.parts
+        for measure in part.measures
+        if measure.index in selection.measure_indices and measure.element_id in element_ids
+    }
+    return tuple(
+        proposal
+        for proposal in proposals
+        if measure_and_voice_of(proposal.voice_id)[0] in selected_measure_ids
+    )
+
+
 def _element_ids_of_parts(*, score: Score, part_ids: frozenset[ElementId]) -> set[ElementId]:
     """The ids of the bars, notes and rests of the chosen parts."""
-    parts = [part for part in score.parts if not part_ids or part.element_id in part_ids]
+    parts = score.parts
+    if part_ids:
+        parts = tuple(part for part in score.parts if part.element_id in part_ids)
     return set(chain.from_iterable(map(_element_ids_of_part, parts)))
 
 

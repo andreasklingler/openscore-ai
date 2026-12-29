@@ -18,11 +18,17 @@ from app.domain.review.model.edits import (
 )
 from app.domain.review.model.recorded_decisions import (
     RecordedDecision,
+    is_accepted_proposal,
     is_put_back,
     is_sheet_mistake,
     is_user_correction,
 )
-from app.domain.score.basics.element_id import ElementId, VoiceId, voice_id_of_bar
+from app.domain.score.basics.element_id import (
+    ElementId,
+    VoiceId,
+    measure_and_voice_of,
+    voice_id_of_bar,
+)
 from app.domain.score.basics.provenance import EventReading
 from app.domain.score.marks.lyrics import written_syllable
 from app.domain.score.model.events import Note, Rest, reading_of
@@ -98,7 +104,10 @@ class UndoneSyllable:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class UndonePutBack:
-    """A put back bar that is as before; it is not redone, the history can put it back."""
+    """A put back bar, or one changed as a check proposed, that is as before.
+
+    It is not redone: the history can put it back.
+    """
 
     element_id: ElementId
     """The measure."""
@@ -198,9 +207,12 @@ def _measure_with_old_voices(
 def undone_change(
     *, correction: RecordedDecision, shown_score: Score, saved_score: Score
 ) -> UndoneChange:
-    """A put back bar is only named; of a note change, what redo needs is told."""
+    """A whole changed bar is only named; of a note change, what redo needs is told."""
     if is_put_back(correction):
         return UndonePutBack(element_id=correction.accepted_edits[-1].element_id)
+    if is_accepted_proposal(correction):
+        measure_ids = {measure_and_voice_of(voice_id)[0] for voice_id in _voices_of(correction)}
+        return UndonePutBack(element_id=min(measure_ids))
     return undone_note(correction=correction, shown_score=shown_score, saved_score=saved_score)
 
 

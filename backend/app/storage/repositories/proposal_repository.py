@@ -23,26 +23,22 @@ class ProposalRepository:
         self._session = session
 
     def add_open(self, *, job_id: JobId, proposals: tuple[Proposal, ...]) -> None:
-        """Add new open proposals, in place of open ones for the same voice.
-
-        A proposal the user rejected is not added again.
-        """
-        for proposal in proposals:
-            edits_json = stored_accepted_edits_from_edits(proposal.edits).model_dump_json()
-            if self._is_rejected(job_id=job_id, edits_json=edits_json):
-                continue
-            self._session.execute(
-                delete(ScoreProposalRow).where(
-                    ScoreProposalRow.job_id == job_id,
-                    ScoreProposalRow.voice_id == proposal.voice_id,
-                    ScoreProposalRow.state == ProposalState.OPEN,
-                )
+        """Add open proposals, in place of the open ones for the same voices."""
+        voice_ids = [proposal.voice_id for proposal in proposals]
+        self._session.execute(
+            delete(ScoreProposalRow).where(
+                ScoreProposalRow.job_id == job_id,
+                ScoreProposalRow.voice_id.in_(voice_ids),
+                ScoreProposalRow.state == ProposalState.OPEN,
             )
+        )
+        for proposal in proposals:
+            edits = stored_accepted_edits_from_edits(proposal.edits)
             self._session.add(
                 ScoreProposalRow(
                     job_id=job_id,
                     voice_id=proposal.voice_id,
-                    edits_json=edits_json,
+                    edits_json=edits.model_dump_json(),
                     certainty=proposal.certainty.value,
                     fingerprint=proposal.fingerprint,
                     state=ProposalState.OPEN.value,
@@ -69,14 +65,6 @@ class ProposalRepository:
             )
             .values(state=state.value)
         )
-
-    def _is_rejected(self, *, job_id: JobId, edits_json: str) -> bool:
-        statement = select(ScoreProposalRow.id).where(
-            ScoreProposalRow.job_id == job_id,
-            ScoreProposalRow.edits_json == edits_json,
-            ScoreProposalRow.state == ProposalState.REJECTED,
-        )
-        return self._session.scalars(statement).first() is not None
 
 
 def _stored_proposal(row: ScoreProposalRow) -> StoredProposal:
