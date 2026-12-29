@@ -1,6 +1,6 @@
 """A doubt put to the AI, its verdict and what becomes of it."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
 
@@ -63,6 +63,19 @@ class DoubtfulBar:
 
     measure_index: int
     doubts: tuple[Doubt, ...]
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ToldFact:
+    """What the user told the AI about the bars it judges.
+
+    Attributes:
+        statement: The fact in the user's words. Left out of `repr`: it describes the sheet.
+        repeat_offset: Set if a bar repeats the one this many bars further on (or back).
+    """
+
+    statement: str = field(repr=False)
+    repeat_offset: int | None = None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

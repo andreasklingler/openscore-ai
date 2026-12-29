@@ -792,6 +792,16 @@ export interface components {
          * @enum {string}
          */
         ExportFormat: "musicxml" | "midi" | "pdf";
+        /**
+         * FactRequest
+         * @description Something the user knows about the selected bars.
+         */
+        FactRequest: {
+            /** Same As Bar Index */
+            same_as_bar_index: number | null;
+            /** Statement */
+            statement: string;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -1341,6 +1351,7 @@ export interface components {
         SelectionRequest: {
             /** Bar Indices */
             bar_indices: number[];
+            fact?: components["schemas"]["FactRequest"] | null;
             /** Part Ids */
             part_ids: string[];
             /** Sheet Source Number */

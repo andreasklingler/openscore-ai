@@ -262,6 +262,7 @@ class SelectionCheckService:
                         page_images=page_images,
                         budget=budget,
                         sheet=sheet_pictures,
+                        fact=to_judge.fact,
                         bars=(bar,),
                     )
                 )

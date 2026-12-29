@@ -1,5 +1,7 @@
 import type { PartSheetResponse, ReviewStateResponse } from '../../api/apiClient.ts'
-import { CheckButton, type ComparedSheet } from '../checks/CheckButton.tsx'
+import { CheckButton } from '../checks/CheckButton.tsx'
+import type { CheckBasis } from '../checks/checksApi.ts'
+import { TellForm } from '../checks/TellForm.tsx'
 import { reviewedScoreOf } from '../checks/reviewedScore.ts'
 import { usePartSheets } from '../partSheets/usePartSheets.ts'
 import { barIndicesOf, type BarSelection } from '../review/barSelection.ts'
@@ -23,35 +25,37 @@ function isReadSheetOfSelectedPart({
   return isMatchedAndRead && (partIds.length === 0 || partIds.includes(partId))
 }
 
-/** The read sheets matched to a selected part; no selected parts means all of them. */
-function useComparableSheets({ jobId, partIds }: { jobId: string; partIds: readonly string[] }) {
+/** One comparison per read sheet of a selected part; no selected parts means all parts. */
+function useComparisons({ jobId, partIds }: { jobId: string; partIds: readonly string[] }) {
   const partSheets = usePartSheets(jobId).data?.part_sheets ?? []
-  const comparableSheets: ComparedSheet[] = []
+  const comparisons: CheckBasis[] = []
   for (const partSheet of partSheets) {
     if (isReadSheetOfSelectedPart({ partSheet, partIds })) {
       const { source_number: sourceNumber, upload_file_name: name } = partSheet
-      comparableSheets.push({ sourceNumber, name })
+      comparisons.push({ kind: 'sheet', sourceNumber, name })
     }
   }
-  return comparableSheets
+  return comparisons
 }
 
-/** What the AI can do with the selected bars: check them, or compare them with a part sheet. */
+/** What the AI can do with the selected bars: check, compare, or take a fact into account. */
 export function SelectionChecks({ jobId, reviewState, bars, partIds }: SelectionChecksProps) {
-  const comparableSheets = useComparableSheets({ jobId, partIds })
+  const comparisons = useComparisons({ jobId, partIds })
   const barIndices = barIndicesOf(bars)
-  const review = reviewedScoreOf(reviewState)
-  // Null is the button that checks the doubts; the others compare with one sheet each.
-  const buttonSheets = [null, ...comparableSheets]
-  return buttonSheets.map((sheet) => (
-    <CheckButton
-      // A new selection starts afresh, without the last error.
-      key={`${sheet?.sourceNumber}-${barIndices}-${partIds}`}
-      jobId={jobId}
-      review={review}
-      barIndices={barIndices}
-      partIds={partIds}
-      sheet={sheet}
-    />
-  ))
+  const selection = { jobId, review: reviewedScoreOf(reviewState), barIndices, partIds }
+  const bases: CheckBasis[] = [{ kind: 'doubts' }, ...comparisons]
+  // A new selection starts afresh, without the last error or the last words.
+  const selectionKey = `${barIndices}-${partIds}`
+  return (
+    <>
+      {bases.map((basis) => (
+        <CheckButton
+          key={`${basis.kind === 'sheet' ? basis.sourceNumber : basis.kind}-${selectionKey}`}
+          {...selection}
+          basis={basis}
+        />
+      ))}
+      <TellForm key={selectionKey} {...selection} />
+    </>
+  )
 }

@@ -142,6 +142,12 @@ part sheet ([bars_to_judge.py](../../backend/app/services/review/bars_to_judge.p
 about are those whose notes or rests differ from the sheet, and the AI sees both pictures. Notes
 missing on one side are not judged.
 
+With `fact` in the request the user tells the AI something about the bars: that the voices sing
+in unison, that the bars repeat others, the key, or anything else. Every note of the selected
+voices in the selected bars is then asked about, with the fact and, for repeated bars, what was
+read there ([told_v1.md](../../backend/app/llm/prompts/review/told_v1.md)). Only pitches can
+change this way.
+
 Nothing in the score changes by itself. Every bar of a voice the AI would change becomes a proposal
 ([proposal.py](../../backend/app/domain/proposals/proposal.py)), with what it says before and after.
 Accepting it ([proposal_review.py](../../backend/app/services/review/proposal_review.py)) saves a

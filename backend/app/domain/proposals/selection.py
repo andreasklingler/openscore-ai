@@ -4,7 +4,7 @@ from dataclasses import dataclass, replace
 from itertools import chain
 
 from app.domain.proposals.proposal import Proposal
-from app.domain.review.ai_solving.doubts import doubtful_bars
+from app.domain.review.ai_solving.doubts import doubtful_bars, note_doubts
 from app.domain.review.ai_solving.resolutions import DoubtfulBar
 from app.domain.review.harmony.harmony_check import find_harmony_findings
 from app.domain.review.model.issues import ReviewIssue
@@ -70,6 +70,21 @@ def _narrowed_to_selection(
             )
             selected_bars.append(replace(bar, doubts=numbered))
     return tuple(selected_bars)
+
+
+def told_bars_in_selection(to_check: SelectionToCheck) -> tuple[DoubtfulBar, ...]:
+    """The selected bars with notes of a selected part, each note asked about.
+
+    What the user says can show a mistake no check found.
+    """
+    score = to_check.score
+    selection = to_check.selection
+    bars = note_doubts(
+        score=score,
+        element_ids=_element_ids_of_parts(score=score, part_ids=selection.part_ids),
+        description="Check this note against what the user says.",
+    )
+    return tuple(bar for bar in bars if bar.measure_index in selection.measure_indices)
 
 
 def proposals_within(

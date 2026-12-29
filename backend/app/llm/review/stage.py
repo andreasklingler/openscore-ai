@@ -27,6 +27,8 @@ REVIEW_STAGE_NAME = "review"
 REVIEW_PROMPT_VERSION = PromptVersion("review/v1")
 PART_SHEET_REVIEW_PROMPT_VERSION = PromptVersion("review/part_sheet_v1")
 """For doubts from a part sheet, whose bar pictures follow the score's in the image."""
+TOLD_REVIEW_PROMPT_VERSION = PromptVersion("review/told_v1")
+"""For notes asked about because of something the user says about the bar."""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

@@ -349,6 +349,37 @@
         "title": "ExportFormat",
         "type": "string"
       },
+      "FactRequest": {
+        "additionalProperties": false,
+        "description": "Something the user knows about the selected bars.",
+        "properties": {
+          "same_as_bar_index": {
+            "anyOf": [
+              {
+                "maximum": 5000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Same As Bar Index"
+          },
+          "statement": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Statement",
+            "type": "string"
+          }
+        },
+        "required": [
+          "statement",
+          "same_as_bar_index"
+        ],
+        "title": "FactRequest",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -1860,6 +1891,16 @@
             "minItems": 1,
             "title": "Bar Indices",
             "type": "array"
+          },
+          "fact": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FactRequest"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "part_ids": {
             "items": {

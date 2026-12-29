@@ -258,6 +258,8 @@ page.
   sheet matched to a selected part adds "Compare 2 bars with bass.pdf (about $0.01)", which has
   the AI judge where the bars differ from that sheet. Notes missing on one side and differences
   already decided are not judged, so such a button says "Nothing to compare with bass.pdf here".
+  "Tell the AI" opens a row below: "What you know" (in unison, same as other bars, the key,
+  something else), the words that go with it, and "Ask about 2 bars (about $0.02)".
 - **Check line**: above the score, "Checking: 1 of 3 bars done." with "Cancel", then how it ended.
 - **Panel** (400 to 460px, `--color-side`), on the right. Three tabs, and "Close panel"; a
   closed panel leaves a "Show panel" button.

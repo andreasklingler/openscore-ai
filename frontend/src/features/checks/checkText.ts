@@ -1,4 +1,4 @@
-import type { CheckEstimate, CheckProgress, Proposal } from './checksApi.ts'
+import type { CheckBasis, CheckEstimate, CheckProgress, Proposal } from './checksApi.ts'
 import { describeCost } from '../../lib/jobAiCostText.ts'
 
 const CERTAINTY_TEXTS: Readonly<Record<Proposal['certainty'], string>> = {
@@ -22,33 +22,45 @@ function labelWithCost({ label, estimate }: { label: string; estimate: CheckEsti
   return `${label} (${describeCost(estimate.cost_usd)})`
 }
 
-/** The label of the Check button, with what it costs before it is pressed. */
-export function describeCheckButton(estimate: CheckEstimate): string {
-  if (!estimate.is_ai_enabled) {
-    return 'AI checks are switched off'
-  }
-  if (estimate.bar_count === 0) {
-    return 'Nothing in doubt here'
-  }
-  return labelWithCost({ label: `Check ${describeBarCount(estimate.bar_count)}`, estimate })
-}
-
-/** The label of a Compare button, with what it costs before it is pressed. */
-export function describeCompareButton({
+/** The label of a button that asks the AI, with what it costs before it is pressed. */
+export function describeCheckButton({
   estimate,
-  sheetName,
+  basis,
 }: {
   estimate: CheckEstimate
-  sheetName: string
+  basis: CheckBasis
 }): string {
+  const texts = buttonTexts({ basis, barCount: describeBarCount(estimate.bar_count) })
   if (!estimate.is_ai_enabled) {
-    return `Compare with ${sheetName}: AI checks are switched off`
+    return texts.switchedOff
   }
   if (estimate.bar_count === 0) {
-    return `Nothing to compare with ${sheetName} here`
+    return texts.nothingToAsk
   }
-  const label = `Compare ${describeBarCount(estimate.bar_count)} with ${sheetName}`
-  return labelWithCost({ label, estimate })
+  return labelWithCost({ label: texts.action, estimate })
+}
+
+function buttonTexts({ basis, barCount }: { basis: CheckBasis; barCount: string }) {
+  switch (basis.kind) {
+    case 'doubts':
+      return {
+        switchedOff: 'AI checks are switched off',
+        nothingToAsk: 'Nothing in doubt here',
+        action: `Check ${barCount}`,
+      }
+    case 'sheet':
+      return {
+        switchedOff: `Compare with ${basis.name}: AI checks are switched off`,
+        nothingToAsk: `Nothing to compare with ${basis.name} here`,
+        action: `Compare ${barCount} with ${basis.name}`,
+      }
+    case 'fact':
+      return {
+        switchedOff: 'AI checks are switched off',
+        nothingToAsk: 'No notes to check here',
+        action: `Ask about ${barCount}`,
+      }
+  }
 }
 
 /** How far a running check is, or how it ended. */

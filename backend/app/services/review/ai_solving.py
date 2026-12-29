@@ -14,7 +14,13 @@ from app.domain.review.ai_solving.choosing import (
     resolutions_from_verdicts,
 )
 from app.domain.review.ai_solving.doubts import doubtful_bars
-from app.domain.review.ai_solving.resolutions import AiCall, DoubtfulBar, Resolution, Verdict
+from app.domain.review.ai_solving.resolutions import (
+    AiCall,
+    DoubtfulBar,
+    Resolution,
+    ToldFact,
+    Verdict,
+)
 from app.domain.review.ai_solving.second_round import (
     RoundResults,
     resolutions_after_second_round,
@@ -25,14 +31,15 @@ from app.domain.review.model.issues import PartSheetPlace, ReviewIssue
 from app.domain.score.basics.provenance import BoundingBox, bounding_box_around
 from app.domain.score.model.score import Score
 from app.imaging.notes.bar_crop import bar_image_png, stacked_png
-from app.llm.calls.client import LlmClient
+from app.llm.calls.client import LlmClient, PromptVersion
 from app.llm.calls.reasoning_effort import reasoning_effort_from_setting
 from app.llm.calls.sheet_budget import SheetBudget
-from app.llm.review.bar_text import bar_question_text
+from app.llm.review.bar_text import bar_question_text, told_question_text
 from app.llm.review.conversion import verdicts_from_output
 from app.llm.review.stage import (
     PART_SHEET_REVIEW_PROMPT_VERSION,
     REVIEW_PROMPT_VERSION,
+    TOLD_REVIEW_PROMPT_VERSION,
     BarReviewRequest,
     BarReviewSettings,
     run_bar_review,
@@ -82,6 +89,7 @@ class SolvingRequest:
         sheet: Set when the open issues are differences to this part sheet. Only they are
             judged then, and changed only when the AI is sure.
         bars: Set to judge only these doubtful bars.
+        fact: Set when the user told something about the bars; it goes into each question.
     """
 
     job_id: JobId
@@ -91,6 +99,7 @@ class SolvingRequest:
     budget: SheetBudget
     sheet: SheetPictures | None = None
     bars: tuple[DoubtfulBar, ...] | None = None
+    fact: ToldFact | None = None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -241,15 +250,13 @@ class AiSolver:
         review_request = BarReviewRequest(
             job_id=request.job_id,
             page_number=place.page_number,
-            question=bar_question_text(score=request.score, bar=bar),
+            question=_question_text(request=request, bar=bar),
             bar_image_png=_picture_of_bar(
                 sheet_places=question.sheet_places, place=place, request=request
             ),
             settings=self._settings.review,
             budget=request.budget,
-            prompt_version=(
-                REVIEW_PROMPT_VERSION if request.sheet is None else PART_SHEET_REVIEW_PROMPT_VERSION
-            ),
+            prompt_version=_prompt_version(request),
         )
         answer = await run_bar_review(request=review_request, client=self._client)
         verdicts = verdicts_from_output(output=answer.output, bar=bar, score=request.score)
@@ -262,6 +269,20 @@ class AiSolver:
             output_tokens=answer.provenance.output_tokens,
         )
         return _JudgedBar(verdicts=verdicts, call=call)
+
+
+def _question_text(*, request: SolvingRequest, bar: DoubtfulBar) -> str:
+    if request.fact is None:
+        return bar_question_text(score=request.score, bar=bar)
+    return told_question_text(score=request.score, bar=bar, fact=request.fact)
+
+
+def _prompt_version(request: SolvingRequest) -> PromptVersion:
+    if request.fact is not None:
+        return TOLD_REVIEW_PROMPT_VERSION
+    if request.sheet is not None:
+        return PART_SHEET_REVIEW_PROMPT_VERSION
+    return REVIEW_PROMPT_VERSION
 
 
 def _doubtful_bars_of_request(request: SolvingRequest) -> tuple[DoubtfulBar, ...]:
