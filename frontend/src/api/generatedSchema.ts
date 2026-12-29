@@ -576,7 +576,7 @@ export interface components {
          * @description Who changed the score.
          * @enum {string}
          */
-        Author: "user" | "accepted_fix" | "undo" | "page_retry" | "unknown";
+        Author: "user" | "accepted_fix" | "undo" | "page_retry" | "automatic" | "unknown";
         /**
          * BarChangeResponse
          * @description What one bar of one voice said before and after.

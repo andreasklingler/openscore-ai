@@ -182,7 +182,9 @@ who made each (the user, an accepted fix, an undo, a page read again, or unknown
 what every changed bar of a voice said before and after. It is worked out from the saved score
 versions ([entries.py](../../backend/app/domain/history/entries.py)); a version records its cause
 where the review's records do not. A change of the user's also carries what the AI had changed in
-that bar before; changes the app makes while showing the score are not entries yet.
+that bar before. What the app changes while showing the score (the AI's changes, key slips) is one
+more entry on top, author `automatic`, numbered like the next version so that "Put back" returns a
+bar to the latest saved one.
 
 "Put back" in the list sends `POST /api/v1/jobs/{id}/history/put-back`.
 [put_back.py](../../backend/app/domain/review/corrections/put_back.py) makes that bar of the voice

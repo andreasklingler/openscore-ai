@@ -39,6 +39,7 @@
           "accepted_fix",
           "undo",
           "page_retry",
+          "automatic",
           "unknown"
         ],
         "title": "Author",

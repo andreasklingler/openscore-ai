@@ -83,7 +83,10 @@ function HistoryItem({ entry, isPutBackDisabled, onPutBack }: HistoryItemProps) 
   return (
     <li className={styles.entry}>
       <strong>{describeAuthor(entry.author)}</strong>{' '}
-      <time dateTime={entry.made_at}>{TIME_FORMAT.format(new Date(entry.made_at))}</time>
+      {/* What the app changes while showing the score has no moment of its own. */}
+      {entry.author !== 'automatic' && (
+        <time dateTime={entry.made_at}>{TIME_FORMAT.format(new Date(entry.made_at))}</time>
+      )}
       {entry.changes.map((change, index) => (
         // Bar names can repeat, e.g. an unnumbered pickup bar; the list never reorders.
         <dl key={index}>

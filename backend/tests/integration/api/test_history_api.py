@@ -5,6 +5,7 @@ from fastapi.testclient import TestClient
 from app.core.config import AppSettings
 from app.main import create_app
 from tests.integration.api.stored_jobs import StoredJobs
+from tests.integration.api.test_automatic_corrections_api import job_with_a_key_slip
 from tests.support.sample_scores import score_with_a_tie_into_a_rest
 
 NOTE_ID = "P1-pg1-m1-v1-e1"
@@ -65,3 +66,20 @@ def test_a_put_back_bar_reads_as_before_and_can_be_undone(
     entries = client.get(f"{base}/history").json()["entries"]
     after = [entry["changes"][0]["after"][0]["reading"]["pitch"]["step"] for entry in entries]
     assert after == ["D", "C", "D"]
+
+
+def test_an_automatic_change_is_listed_first_and_can_be_put_back(
+    app_settings: AppSettings, stored_jobs: StoredJobs
+) -> None:
+    job = job_with_a_key_slip(stored_jobs)
+    client = TestClient(create_app(settings=app_settings))
+    base = f"/api/v1/jobs/{job.id}"
+
+    (entry,) = client.get(f"{base}/history").json()["entries"]
+    voice_id = entry["changes"][0]["voice_id"]
+    put_back = {"voice_id": voice_id, "changed_in_version": entry["version"], "score_version": 1}
+    response = client.post(f"{base}/history/put-back", json=put_back)
+
+    assert (entry["author"], entry["version"]) == ("automatic", 2)
+    assert response.status_code == HTTPStatus.NO_CONTENT
+    assert client.get(f"{base}/history").json()["entries"] == []

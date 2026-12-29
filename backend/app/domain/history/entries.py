@@ -6,8 +6,14 @@ from enum import StrEnum
 from itertools import pairwise
 
 from app.domain.history.bar_changes import BarChange, bar_changes
-from app.domain.jobs.score_versions import SavedScoreVersion, ScoreChangeCause, ScoreVersion
+from app.domain.jobs.score_versions import (
+    SavedScoreVersion,
+    ScoreChangeCause,
+    ScoreVersion,
+    next_score_version,
+)
 from app.domain.review.model.recorded_decisions import RecordedDecision, is_user_correction
+from app.domain.score.model.score import Score
 
 
 class Author(StrEnum):
@@ -18,6 +24,8 @@ class Author(StrEnum):
     """A suggested fix the user accepted."""
     UNDO = "undo"
     PAGE_RETRY = "page_retry"
+    AUTOMATIC = "automatic"
+    """Changes the app makes while showing the score; no version holds them."""
     UNKNOWN = "unknown"
     """A change from before causes were saved, whose record is gone."""
 
@@ -76,6 +84,22 @@ def _author(
     if version.cause is not None:
         return _AUTHORS_BY_CAUSE[version.cause]
     return authors_by_decision.get(version.version, Author.UNKNOWN)
+
+
+def automatic_entry(*, latest: SavedScoreVersion, shown_score: Score) -> HistoryEntry | None:
+    """What the app shows differently from the latest saved version, if anything.
+
+    The entry is numbered like the next version, so that the version before it is the latest.
+    """
+    changes = bar_changes(before=latest.score, after=shown_score)
+    if not changes:
+        return None
+    return HistoryEntry(
+        version=next_score_version(latest.version),
+        made_at=latest.created_at,
+        author=Author.AUTOMATIC,
+        changes=changes,
+    )
 
 
 _AUTHORS_BY_CAUSE = {

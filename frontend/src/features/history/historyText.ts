@@ -7,6 +7,7 @@ const AUTHOR_TEXTS: Readonly<Record<HistoryEntry['author'], string>> = {
   undo: 'You took a change back',
   page_retry: 'Page read again',
   unknown: 'Change',
+  automatic: 'Changed by the app',
 }
 
 export function describeAuthor(author: HistoryEntry['author']): string {
