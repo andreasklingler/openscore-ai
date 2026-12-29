@@ -54,6 +54,8 @@ export type NoteCorrections = {
   undo: () => void
   redo: () => void
   isSaving: boolean
+  /** A change did not reach the server yet. */
+  isNotSaved: boolean
   /** An undo, redo, removal or insertion is on its way. */
   isStepRunning: boolean
   errorMessage: string | null

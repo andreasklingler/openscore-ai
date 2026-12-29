@@ -2,11 +2,12 @@ import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
 import { EditControls } from './EditControls.tsx'
-import { NOT_SAVED_NOTICE, type NoteCorrections } from './noteQueueTypes.ts'
+import type { NoteCorrections } from './noteQueueTypes.ts'
 
-function correctionsWith(state: Pick<NoteCorrections, 'isSaving' | 'errorMessage'>) {
+function correctionsWith(state: Pick<NoteCorrections, 'isSaving' | 'isNotSaved'>) {
   return {
     ...state,
+    errorMessage: null,
     isStepRunning: false,
     readingOf: (place) => place.reading,
     pressKey: () => false,
@@ -22,9 +23,9 @@ function correctionsWith(state: Pick<NoteCorrections, 'isSaving' | 'errorMessage
 
 describe('EditControls', () => {
   it.each([
-    { isSaving: false, errorMessage: null, shown: 'Saved' },
-    { isSaving: true, errorMessage: null, shown: 'Saving…' },
-    { isSaving: true, errorMessage: NOT_SAVED_NOTICE, shown: 'Not saved' },
+    { isSaving: false, isNotSaved: false, shown: 'Saved' },
+    { isSaving: true, isNotSaved: false, shown: 'Saving…' },
+    { isSaving: true, isNotSaved: true, shown: 'Not saved' },
   ])('says $shown', ({ shown, ...state }) => {
     render(<EditControls slot={document.body} legend={null} corrections={correctionsWith(state)} />)
 
