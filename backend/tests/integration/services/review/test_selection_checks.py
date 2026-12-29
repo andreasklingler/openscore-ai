@@ -24,6 +24,7 @@ from app.domain.score.basics.provenance import FIRST_PART_SHEET_SOURCE_NUMBER, N
 from app.domain.score.model.events import Note, Rest
 from app.domain.score.model.score import Score
 from app.llm.calls.client import LlmRequest, LlmResponse
+from app.llm.review.stage import PART_SHEET_REVIEW_PROMPT_VERSION
 from app.services.checking.check_settings import review_check_settings_from_app_settings
 from app.services.review.bars_to_judge import CheckRequest
 from app.services.review.note_corrections import NoteCorrectionService, UndoRequest
@@ -336,6 +337,8 @@ def test_a_comparison_proposes_what_the_part_sheet_reads(
     assert progress == CheckProgress(state=CheckState.FINISHED, bar_count=1, judged_count=1)
     (proposal,) = piece.proposal_list().open_proposals
     assert proposal.change.after != proposal.change.before
+    (request,) = piece.client.requests
+    assert request.prompt_version == PART_SHEET_REVIEW_PROMPT_VERSION
 
 
 def test_a_comparison_needs_a_sheet_matched_to_a_part(piece: _Piece) -> None:

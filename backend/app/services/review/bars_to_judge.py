@@ -63,6 +63,14 @@ class BarsToJudge:
     sheet: ComparedSheet | None = None
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _SheetDifferences:
+    """What a matched sheet says differently, and the sheet itself."""
+
+    doubts: PartSheetDoubts
+    sheet: ComparedSheet
+
+
 class BarFinder:
     """Finds the bars to judge in the current review of a job."""
 
@@ -86,11 +94,11 @@ class BarFinder:
             message = f"This is not possible while the job is {state.job_state}."
             raise JobStateConflictError(message=message)
         if request.sheet_source_number is None:
-            return await anyio.to_thread.run_sync(self._doubtful, request, state)
+            return await anyio.to_thread.run_sync(self._doubtful_bars_to_judge, request, state)
         key = PartSheetKey(job_id=request.job_id, source_number=request.sheet_source_number)
-        return await anyio.to_thread.run_sync(self._differing, request, state, key)
+        return await anyio.to_thread.run_sync(self._differing_bars_to_judge, request, state, key)
 
-    def _doubtful(self, request: CheckRequest, state: ReviewState) -> BarsToJudge:
+    def _doubtful_bars_to_judge(self, request: CheckRequest, state: ReviewState) -> BarsToJudge:
         to_check = SelectionToCheck(
             score=state.score, open_issues=state.open_issues, selection=request.selection
         )
@@ -101,34 +109,35 @@ class BarFinder:
             bars=doubtful_bars_in_selection(to_check),
         )
 
-    def _differing(
+    def _differing_bars_to_judge(
         self, request: CheckRequest, state: ReviewState, key: PartSheetKey
     ) -> BarsToJudge:
-        doubts, image_hashes = self._load_differences(key)
+        differences = self._load_sheet_differences(key)
         to_check = SelectionToCheck(
-            score=state.score, open_issues=doubts.open_issues, selection=request.selection
-        )
-        sheet = ComparedSheet(
-            source_number=key.source_number,
-            score=doubts.sheet.sheet_score,
-            page_image_hashes=image_hashes,
+            score=state.score,
+            open_issues=differences.doubts.open_issues,
+            selection=request.selection,
         )
         return BarsToJudge(
             job_id=request.job_id,
             review_state=state,
             to_check=to_check,
             bars=differing_bars_in_selection(to_check),
-            sheet=sheet,
+            sheet=differences.sheet,
         )
 
-    def _load_differences(
-        self, key: PartSheetKey
-    ) -> tuple[PartSheetDoubts, tuple[ContentHash, ...]]:
+    def _load_sheet_differences(self, key: PartSheetKey) -> _SheetDifferences:
         with self._session_factory() as session:
             doubts = self._review_service.part_sheet_doubts(session=session, key=key)
             if doubts is None:
                 message = "Choose which part this part sheet is first."
                 raise JobStateConflictError(message=message)
             stored_hashes = PartSheetRepository(session=session).list_page_image_hashes(key)
-        image_hashes = tuple(ContentHash(sha256_hex=sha256_hex) for sha256_hex in stored_hashes)
-        return doubts, image_hashes
+        sheet = ComparedSheet(
+            source_number=key.source_number,
+            score=doubts.sheet.sheet_score,
+            page_image_hashes=tuple(
+                ContentHash(sha256_hex=sha256_hex) for sha256_hex in stored_hashes
+            ),
+        )
+        return _SheetDifferences(doubts=doubts, sheet=sheet)

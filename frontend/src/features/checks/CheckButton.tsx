@@ -11,7 +11,6 @@ import { useChecks } from './useChecks.ts'
 export type ComparedSheet = {
   sourceNumber: number
   name: string
-  partId: string
 }
 
 type CheckButtonProps = Omit<CheckSelection, 'sheetSourceNumber'> & {

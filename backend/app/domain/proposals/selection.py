@@ -1,4 +1,4 @@
-"""Which doubtful bars a check of the user's selection is about."""
+"""Which bars a check or comparison of the user's selection is about."""
 
 from dataclasses import dataclass, replace
 from itertools import chain

@@ -65,7 +65,7 @@ class CheckProgress:
 
     Attributes:
         state: Running, or how it ended.
-        bar_count: The doubtful bars in the selection.
+        bar_count: The selected bars with a doubt, or with a difference to the sheet.
         judged_count: Bars the AI answered.
         unjudged_count: Bars the AI could not answer.
     """
@@ -81,7 +81,7 @@ class CheckEstimate:
     """What a check would do, shown before it starts.
 
     Attributes:
-        bar_count: The doubtful bars in the selection.
+        bar_count: The selected bars with a doubt, or with a difference to the sheet.
         cost_usd: None if the model has no price.
         is_ai_enabled: Whether the settings allow the AI to judge bars.
     """
@@ -129,7 +129,8 @@ class SelectionCheckService:
 
         Raises:
             JobNotFoundError: If there is no job with the request's job id.
-            JobStateConflictError: If the job is not `ready_for_review`.
+            JobStateConflictError: If the job is not `ready_for_review`, or the part sheet is
+                not matched to a part.
         """
         bars = (await self._bar_finder.find(request)).bars
         cost_usd = await anyio.to_thread.run_sync(self._estimated_cost, request.job_id, len(bars))
@@ -145,7 +146,8 @@ class SelectionCheckService:
         Raises:
             JobNotFoundError: If there is no job with the request's job id.
             JobStateConflictError: If the job is not `ready_for_review`, a check of it already
-                runs, the score is still being checked, or the AI is switched off.
+                runs, the score is still being checked, the part sheet is not matched to a part, or
+                the AI is switched off.
         """
         if not self._settings.review_ai_solving_enabled:
             message = "Checks by the AI are switched off."

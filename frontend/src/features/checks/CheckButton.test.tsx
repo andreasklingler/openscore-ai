@@ -91,7 +91,7 @@ describe('CheckButton', () => {
         review={REVIEW}
         barIndices={[2]}
         partIds={[]}
-        sheet={{ sourceNumber: 2, name: 'bass.pdf', partId: 'P4' }}
+        sheet={{ sourceNumber: 2, name: 'bass.pdf' }}
       />,
     )
     const name = 'Compare 1 bar with bass.pdf (about $0.01)'

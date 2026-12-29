@@ -45,7 +45,7 @@ export function describeCompareButton({
     return `Compare with ${sheetName}: AI checks are switched off`
   }
   if (estimate.bar_count === 0) {
-    return `No difference to ${sheetName} here`
+    return `Nothing to compare with ${sheetName} here`
   }
   const label = `Compare ${describeBarCount(estimate.bar_count)} with ${sheetName}`
   return labelWithCost({ label, estimate })
