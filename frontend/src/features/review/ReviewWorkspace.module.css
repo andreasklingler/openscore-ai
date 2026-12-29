@@ -22,7 +22,7 @@
   font-size: var(--text-xl);
 }
 
-/* The finish block sits at the bottom of the sidebar, apart from the issues. */
+/* The finish block sits towards the bottom of the sidebar, apart from the issues. */
 .finish {
   margin-top: auto;
   padding-top: var(--space-4);

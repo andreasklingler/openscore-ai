@@ -29,3 +29,8 @@ export function renderedScoreQueryKey({
 export function sheetMistakesQueryKey({ jobId, scoreVersion }: ScoreVersionOfJob) {
   return ['sheetMistakes', jobId, scoreVersion] as const
 }
+
+/** Under the score version, so that every change fetches the history again. */
+export function historyQueryKey({ jobId, scoreVersion }: ScoreVersionOfJob) {
+  return ['jobs', jobId, 'score', scoreVersion, 'history'] as const
+}

@@ -1,6 +1,6 @@
 import type { NotePlace } from '../../api/review.ts'
 import styles from './NoteBox.module.css'
-import { describeReading } from './noteEditing.ts'
+import { describeReading } from '../../lib/readingText.ts'
 import { SyllableField } from './SyllableField.tsx'
 import type { NoteCorrections } from './useNoteCorrections.ts'
 
