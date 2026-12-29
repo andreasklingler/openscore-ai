@@ -34,3 +34,12 @@ export function sheetMistakesQueryKey({ jobId, scoreVersion }: ScoreVersionOfJob
 export function historyQueryKey({ jobId, scoreVersion }: ScoreVersionOfJob) {
   return ['jobs', jobId, 'score', scoreVersion, 'history'] as const
 }
+
+/** The checks of one score version; a changed score drops proposals, so it asks again. */
+export function checksQueryKey({ jobId, scoreVersion }: ScoreVersionOfJob) {
+  return ['jobs', jobId, 'score', scoreVersion, 'checks'] as const
+}
+
+export function checkEstimateQueryKey({ jobId, scoreVersion }: ScoreVersionOfJob) {
+  return ['jobs', jobId, 'score', scoreVersion, 'check-estimate'] as const
+}

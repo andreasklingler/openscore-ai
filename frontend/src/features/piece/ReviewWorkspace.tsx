@@ -4,8 +4,13 @@ import type { JobResponse, ReviewStateResponse } from '../../api/apiClient.ts'
 import { Notice } from '../../components/Notice.tsx'
 import { TabbedPanel } from '../../components/TabbedPanel.tsx'
 import { describeAiCost } from '../../lib/jobAiCostText.ts'
+import { CheckButton } from '../checks/CheckButton.tsx'
+import { CheckProgressLine } from '../checks/CheckProgressLine.tsx'
+import { DroppedProposalsNote } from '../checks/DroppedProposalsNote.tsx'
+import { ProposalList } from '../checks/ProposalList.tsx'
 import { HistoryList } from '../history/HistoryList.tsx'
 import { PartSheets } from '../partSheets/PartSheets.tsx'
+import type { BarSelection } from '../review/barSelection.ts'
 import { pageHighlightOfIssue, scoreHighlightIdsOfIssue } from '../review/issueHighlights.ts'
 import {
   describePagesBeingReadAgain,
@@ -24,6 +29,10 @@ import { UploadedSheet } from './UploadedSheet.tsx'
 import { useDoubts } from './useDoubts.ts'
 
 const DOUBTS_TAB = 'Doubts'
+
+function barIndicesOf({ firstBar, lastBar }: BarSelection): number[] {
+  return Array.from({ length: lastBar - firstBar + 1 }, (_, offset) => firstBar + offset)
+}
 
 type ReviewWorkspaceProps = {
   job: JobResponse
@@ -92,6 +101,7 @@ export function ReviewWorkspace({ job, reviewState }: ReviewWorkspaceProps) {
       />
       <div className={styles.layout}>
         <div className={styles.mainArea}>
+          <CheckProgressLine jobId={job.id} scoreVersion={reviewState.score_version} />
           <WholeScoreDoubts openIssues={reviewState.open_issues} onSelectIssue={showDoubt} />
           <ReviewPane title="Transcribed score">
             <RenderedScorePane
@@ -116,7 +126,14 @@ export function ReviewWorkspace({ job, reviewState }: ReviewWorkspaceProps) {
               partIds={barSelection.partIds}
               onChangePartIds={barSelection.setPartIds}
               onClear={barSelection.clear}
-            />
+            >
+              <CheckButton
+                jobId={job.id}
+                scoreVersion={reviewState.score_version}
+                barIndices={barIndicesOf(barSelection.bars)}
+                partIds={barSelection.partIds}
+              />
+            </SelectionBar>
           )}
         </div>
         <TabbedPanel
@@ -127,12 +144,20 @@ export function ReviewWorkspace({ job, reviewState }: ReviewWorkspaceProps) {
             {
               name: DOUBTS_TAB,
               content: (
-                <DoubtsTab
-                  jobId={job.id}
-                  pageCount={pageCount}
-                  reviewState={reviewState}
-                  doubts={doubts}
-                />
+                <>
+                  <ProposalList
+                    jobId={job.id}
+                    scoreVersion={reviewState.score_version}
+                    canChange={doubts.isReadyForDecisions}
+                    prepareChange={otherChanges.prepareChange}
+                  />
+                  <DoubtsTab
+                    jobId={job.id}
+                    pageCount={pageCount}
+                    reviewState={reviewState}
+                    doubts={doubts}
+                  />
+                </>
               ),
             },
             {
@@ -153,12 +178,15 @@ export function ReviewWorkspace({ job, reviewState }: ReviewWorkspaceProps) {
             {
               name: 'History',
               content: (
-                <HistoryList
-                  jobId={job.id}
-                  scoreVersion={reviewState.score_version}
-                  canChange={doubts.isReadyForDecisions}
-                  prepareChange={otherChanges.prepareChange}
-                />
+                <>
+                  <DroppedProposalsNote jobId={job.id} scoreVersion={reviewState.score_version} />
+                  <HistoryList
+                    jobId={job.id}
+                    scoreVersion={reviewState.score_version}
+                    canChange={doubts.isReadyForDecisions}
+                    prepareChange={otherChanges.prepareChange}
+                  />
+                </>
               ),
             },
           ]}

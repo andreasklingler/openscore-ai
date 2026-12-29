@@ -253,16 +253,19 @@ page.
   A click on empty space in a bar selects it and tints its staves blue; Shift-click stretches the
   selection.
 - **Selection bar**: while bars are selected, stuck to the bottom: "Bar 3" or "Bars 3–5", a button
-  per part that limits the selection to that voice (Ctrl-click adds voices), and "Clear" (also
-  Escape).
+  per part that limits the selection to that voice (Ctrl-click adds voices), "Clear" (also
+  Escape) and "Check 2 bars (about $0.02)", which starts the AI on the doubtful ones.
+- **Check line**: above the score, "Checking: 1 of 3 bars done." with "Cancel", then how it ended.
 - **Panel** (400 to 460px, `--color-side`), on the right. Three tabs, and "Close panel"; a
   closed panel leaves a "Show panel" button.
-  - **Doubts** (shown first): the selected doubt with the location in mono caps (`h2`), its
+  - **Doubts** (shown first): first the proposals of checks, each with before and after, "Accept",
+    "Reject" and "Accept all"; then the selected doubt with the location in mono caps (`h2`), its
     message, "Suggested fix: …" and the buttons **Accept** `A`, **Keep** `K` or **Retry page**;
     then the uploaded sheet's page with the spot marked; then the list of open doubts. N and P
     go to the next and previous one. With nothing open it says "No open issues left."
   - **Scans**: the uploaded sheet's pages with the previous and next buttons, and the part sheets.
-  - **History**: every change, newest first, with "Put back".
+  - **History**: every change, newest first, with "Put back"; above them how many proposals were
+    dropped because their bar changed.
   - Below whichever tab is shown: what reading with the AI cost so far.
 - Narrow screens (under 64rem): the panel moves below the score.
 
