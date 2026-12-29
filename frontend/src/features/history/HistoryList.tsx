@@ -69,7 +69,8 @@ function HistoryEntries({ jobId, scoreVersion, canChange, prepareChange }: Histo
               putBack.putBack({
                 voiceId,
                 changedInVersion: entry.version,
-                isAutomatic: entry.author === 'automatic',
+                // What the app changes holds only for the version it was listed on.
+                listedOnVersion: entry.author === 'automatic' ? entry.version - 1 : null,
               })
             }
           />

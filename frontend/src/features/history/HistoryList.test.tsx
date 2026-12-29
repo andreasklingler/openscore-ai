@@ -78,4 +78,17 @@ describe('HistoryList', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('The bar reads like this already.')
   })
+
+  it('puts back what the app changed only on the version it was listed on', async () => {
+    const automatic = { ...ENTRY, author: 'automatic' as const, made_at: null }
+    vi.mocked(fetchHistory).mockResolvedValue([automatic])
+    renderWithQueryClient(
+      <HistoryList jobId="job" scoreVersion={1} canChange prepareChange={prepareChange} />,
+    )
+    await userEvent.click(screen.getByText('History'))
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Put back Alto, bar 3' }))
+
+    expect(putBarBack).toHaveBeenLastCalledWith(expect.objectContaining({ scoreVersion: 1 }))
+  })
 })

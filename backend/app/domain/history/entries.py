@@ -13,8 +13,11 @@ from app.domain.jobs.score_versions import (
     next_score_version,
 )
 from app.domain.review.handling.apply_fix import apply_score_edit
-from app.domain.review.model.edits import SetVoice
-from app.domain.review.model.recorded_decisions import RecordedDecision, is_user_correction
+from app.domain.review.model.recorded_decisions import (
+    RecordedDecision,
+    is_put_back,
+    is_user_correction,
+)
 from app.domain.score.model.score import Score
 
 
@@ -86,12 +89,12 @@ def _put_backs_by_version(
     decisions: tuple[RecordedDecision, ...],
 ) -> dict[ScoreVersion, RecordedDecision]:
     """The records that put a bar back, by the version they made."""
-    return {
-        decision.produced_score_version: decision
-        for decision in decisions
-        if decision.produced_score_version is not None
-        and isinstance(decision.accepted_edits[-1], SetVoice)
-    }
+    put_backs: dict[ScoreVersion, RecordedDecision] = {}
+    for decision in filter(is_put_back, decisions):
+        # An accept always has one; the check is for the type.
+        if decision.produced_score_version is not None:
+            put_backs[decision.produced_score_version] = decision
+    return put_backs
 
 
 def _shown_before(*, saved: Score, put_back: RecordedDecision | None) -> Score:

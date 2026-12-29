@@ -67,7 +67,8 @@ def put_back_bar(
     edits = [SetVoice(element_id=measure_id, voice=earlier_voice)]
     saved_voice = voices_by_id(review.saved_score)[submitted.voice_id]
     if shown_voice != saved_voice:
-        # Saved with it, so the history can tell what the bar showed before.
+        # Saved with it, so the history can tell what the bar showed before. It comes first:
+        # the last edit is the one the user chose.
         edits.insert(0, SetVoice(element_id=measure_id, voice=shown_voice))
     version = submitted.seen_score_version
     decision = RecordedDecision(
