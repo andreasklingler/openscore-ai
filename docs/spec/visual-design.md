@@ -216,14 +216,15 @@ flowchart TD
 flowchart TD
     header[Top bar<br/>back link, decided count and progress]
     title[Heading and notices]
+    bar[Coloured notes, legend, saved or not,<br/>Undo, Redo, Download]
     subgraph body[ ]
         score[Transcribed score]
         subgraph side[Panel, can be closed]
             tabs[Tabs Doubts, Scans, History]
-            foot[Download and AI cost]
+            foot[AI cost]
         end
     end
-    header --> title --> body
+    header --> title --> bar --> body
 ```
 
 For a doubt that comes from a part sheet, that sheet's page is shown below the uploaded sheet's
@@ -242,6 +243,11 @@ page.
   notices: "Page 3
   is being read again" as an `info` `Notice` with `role="status"`, action
   errors as an `error` `Notice` with `role="alert"`.
+- **Score header**: one line that wraps: the number of coloured notes, the legend of the
+  colours, "Saved", "Saving…" or "Not saved", **Undo**, **Redo**, and the download links (there is
+  no finishing, see [workspace](workspace.md)) with a warn line naming failed pages.
+- **Whole doubts**: a doubt about a whole page, part or score is a line above the score; clicking
+  it opens the doubt in the panel.
 - **Score**: takes all the width the panel leaves, under the header "Transcribed score" (`h2`).
 - **Panel** (400 to 460px, `--color-side`), on the right. Three tabs, and "Close panel"; a
   closed panel leaves a "Show panel" button.
@@ -251,9 +257,7 @@ page.
     go to the next and previous one. With nothing open it says "No open issues left."
   - **Scans**: the uploaded sheet's pages with the previous and next buttons, and the part sheets.
   - **History**: every change, newest first, with "Put back".
-  - Below whichever tab is shown: the download links (there is no finishing, see
-    [workspace](workspace.md)), a warn line naming failed pages, and what reading with the AI
-    cost so far.
+  - Below whichever tab is shown: what reading with the AI cost so far.
 - Narrow screens (under 64rem): the panel moves below the score.
 
 ## Work packages

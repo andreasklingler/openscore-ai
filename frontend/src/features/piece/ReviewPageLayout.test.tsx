@@ -57,7 +57,7 @@ describe('ReviewPage layout', () => {
     expect(within(topBar).getByRole('link', { name: 'OpenScore AI' })).toHaveAttribute('href', '/')
   })
 
-  it('names the current issue with a second-level heading and puts key hint and downloads in the side panel', async () => {
+  it('names the current issue with a second-level heading and puts key hint in the side panel and downloads above the score', async () => {
     renderReviewPage({ reviewState: sampleReviewState({ open_issues: OPEN_ISSUES }) })
 
     expect(
@@ -65,7 +65,8 @@ describe('ReviewPage layout', () => {
     ).toBeInTheDocument()
     const panel = screen.getByRole('complementary', { name: 'Piece' })
     expect(within(panel).getByText(/go to the next and previous issue/)).toBeInTheDocument()
-    expect(within(panel).getByRole('region', { name: 'Download' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Download' })).toBeInTheDocument()
+    expect(within(panel).queryByRole('region', { name: 'Download' })).not.toBeInTheDocument()
   })
 
   it('names a page that will be missing beside the downloads', async () => {

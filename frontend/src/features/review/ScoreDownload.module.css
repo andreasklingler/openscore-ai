@@ -3,12 +3,6 @@
   gap: var(--space-2);
 }
 
-.note {
-  margin: 0;
-  color: var(--color-muted);
-  font-size: var(--text-sm);
-}
-
 .warning {
   margin: 0;
   color: var(--color-warn);

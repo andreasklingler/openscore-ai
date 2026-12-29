@@ -437,4 +437,12 @@ describe('ReviewPage', () => {
     )
     expect(screen.getByRole('list', { name: 'Open issues' })).toBeInTheDocument()
   })
+
+  it('counts the coloured notes and offers Undo above the score', async () => {
+    renderReviewPage({ reviewState: sampleReviewState({ open_issues: [NOTE_ISSUE] }) })
+
+    expect(await screen.findByRole('button', { name: 'Undo' })).toBeEnabled()
+    expect(screen.getByText('1 coloured note')).toBeInTheDocument()
+    expect(screen.getByText('Saved')).toBeInTheDocument()
+  })
 })

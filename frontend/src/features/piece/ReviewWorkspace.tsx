@@ -13,9 +13,10 @@ import {
 } from '../review/pagesBeingReadAgain.ts'
 import { RenderedScorePane } from '../review/RenderedScorePane.tsx'
 import { ReviewPane } from '../review/ReviewPane.tsx'
-import { ScoreDownload } from '../review/ScoreDownload.tsx'
 import { useOtherChanges } from '../review/useOtherChanges.ts'
 import { DoubtsTab } from './DoubtsTab.tsx'
+import { ScoreHeader } from './ScoreHeader.tsx'
+import { WholeScoreDoubts } from './WholeScoreDoubts.tsx'
 import styles from './ReviewWorkspace.module.css'
 import { UploadedSheet } from './UploadedSheet.tsx'
 import { useDoubts } from './useDoubts.ts'
@@ -36,6 +37,12 @@ export function ReviewWorkspace({ job, reviewState }: ReviewWorkspaceProps) {
   // A and K decide a doubt, so they work only while its buttons can be seen.
   const areDoubtsShown = panelView.isOpen && panelView.tabName === DOUBTS_TAB
   const doubts = useDoubts({ job, reviewState, areDoubtsShown })
+  const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null)
+
+  function showDoubt(issueId: string): void {
+    doubts.selection.selectIssue(issueId)
+    setPanelView({ tabName: DOUBTS_TAB, isOpen: true })
+  }
   const otherChanges = useOtherChanges({ jobId: job.id, scoreVersion: reviewState.score_version })
   const { selection } = doubts
   const { selectedIssue } = selection
@@ -68,8 +75,16 @@ export function ReviewWorkspace({ job, reviewState }: ReviewWorkspaceProps) {
           {doubts.actionError}
         </Notice>
       )}
+      <ScoreHeader
+        jobId={job.id}
+        colouredNoteCount={doubts.doubtfulElements.noteIds.length}
+        canDownload={job.state === 'ready_for_review'}
+        failedPageNumbers={reviewState.failed_page_numbers}
+        onSlotChange={setHeaderSlot}
+      />
       <div className={styles.layout}>
         <div className={styles.mainArea}>
+          <WholeScoreDoubts openIssues={reviewState.open_issues} onSelectIssue={showDoubt} />
           <ReviewPane title="Transcribed score">
             <RenderedScorePane
               jobId={job.id}
@@ -80,6 +95,7 @@ export function ReviewWorkspace({ job, reviewState }: ReviewWorkspaceProps) {
               correctedElementIds={reviewState.corrected_element_ids}
               openIssues={reviewState.open_issues}
               otherChangeCount={otherChanges.changeCount}
+              headerSlot={headerSlot}
             />
           </ReviewPane>
         </div>
@@ -126,14 +142,7 @@ export function ReviewWorkspace({ job, reviewState }: ReviewWorkspaceProps) {
               ),
             },
           ]}
-          footer={
-            <>
-              {job.state === 'ready_for_review' && (
-                <ScoreDownload jobId={job.id} failedPageNumbers={reviewState.failed_page_numbers} />
-              )}
-              <p className={styles.aiCost}>{describeAiCost(job)}</p>
-            </>
-          }
+          footer={<p className={styles.aiCost}>{describeAiCost(job)}</p>}
         />
       </div>
     </>

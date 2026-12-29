@@ -17,6 +17,7 @@ type RenderedScorePaneProps = {
   /** Shown in the note box as the reasons why a note is coloured. */
   openIssues: readonly ReviewIssueResponse[]
   otherChangeCount: number
+  headerSlot: HTMLElement | null
 }
 
 const NO_ELEMENT_IDS: readonly string[] = []
@@ -31,6 +32,7 @@ export function RenderedScorePane({
   correctedElementIds,
   openIssues,
   otherChangeCount,
+  headerSlot,
 }: RenderedScorePaneProps) {
   const [showsAutomaticChanges, setShowsAutomaticChanges] = useState(false)
   const renderedScoreQuery = useRenderedScore({ jobId, scoreVersion, aiRevision })
@@ -51,6 +53,19 @@ export function RenderedScorePane({
         aiRevision={aiRevision}
         openIssues={openIssues}
         otherChangeCount={otherChangeCount}
+        headerSlot={headerSlot}
+        legend={
+          <>
+            {hasDoubts && (
+              <span className={styles.doubtLegend}>Magenta notes and bars: doubtful.</span>
+            )}
+            {sheetMistakeElementIds.length > 0 && (
+              <span className={styles.sheetMistakeLegend}>
+                Teal notes: the sheet is wrong there.
+              </span>
+            )}
+          </>
+        }
       >
         <RenderedScoreView
           svgPages={renderedScoreQuery.data}
@@ -61,10 +76,6 @@ export function RenderedScorePane({
         />
       </PointableScore>
       <div className={styles.legend}>
-        {hasDoubts && <span className={styles.doubtLegend}>Magenta notes and bars: doubtful.</span>}
-        {sheetMistakeElementIds.length > 0 && (
-          <span className={styles.sheetMistakeLegend}>Teal notes: the sheet is wrong there.</span>
-        )}
         {correctedElementIds.length > 0 && (
           <label>
             <input
