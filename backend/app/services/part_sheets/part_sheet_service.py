@@ -14,6 +14,7 @@ from app.domain.jobs.part_sheet import (
     PartSheetKey,
     PartSheetNotReadError,
     PartSheetState,
+    ScanPlacementConflictError,
     TooManyPartSheetsError,
     UnknownScorePartError,
 )
@@ -187,6 +188,9 @@ class PartSheetService:
             if repository.get_part_sheet(choice.key).state is not PartSheetState.READ:
                 message = "The part sheet was not read yet."
                 raise PartSheetNotReadError(message=message)
+            if repository.get_part_sheet(choice.key).merged_version is not None:
+                message = "The scan is part of the score, so it cannot check the score."
+                raise ScanPlacementConflictError(message=message)
             part_ids = () if score is None else tuple(part.element_id for part in score.parts)
             if choice.part_id is not None and choice.part_id not in part_ids:
                 raise UnknownScorePartError(message="The score has no such part.")

@@ -35,6 +35,8 @@ class ScoreChangeCause(StrEnum):
     """The user took a change back, which also removes its record."""
     PAGE_RETRY = "page_retry"
     """A page was read again."""
+    SCAN = "scan"
+    """An added scan was put into the score, or taken out of it."""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

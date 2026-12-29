@@ -18,6 +18,7 @@ function samplePartSheet(overrides: Partial<PartSheetResponse> = {}): PartSheetR
     page_count: 1,
     matched_part_id: null,
     suggested_part_id: null,
+    is_in_score: false,
     check_state: null,
     ...overrides,
   }

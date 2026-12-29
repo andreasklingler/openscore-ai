@@ -6,6 +6,7 @@ const AUTHOR_TEXTS: Readonly<Record<HistoryEntry['author'], string>> = {
   accepted_fix: 'Accepted suggestion',
   undo: 'You took a change back',
   page_retry: 'Page read again',
+  scan: 'Added scan',
   unknown: 'Change',
   automatic: 'Changed by the app',
 }

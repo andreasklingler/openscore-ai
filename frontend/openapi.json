@@ -39,6 +39,7 @@
           "accepted_fix",
           "undo",
           "page_retry",
+          "scan",
           "automatic",
           "unknown"
         ],
@@ -1045,6 +1046,44 @@
         "title": "PageFailureReason",
         "type": "string"
       },
+      "PageKind": {
+        "description": "What a page of a scan is.",
+        "enum": [
+          "better_version",
+          "further_bars",
+          "not_sure"
+        ],
+        "title": "PageKind",
+        "type": "string"
+      },
+      "PagePlacementRequest": {
+        "additionalProperties": false,
+        "description": "Where one page of the scan goes.",
+        "properties": {
+          "first_bar_index": {
+            "minimum": 0.0,
+            "title": "First Bar Index",
+            "type": "integer"
+          },
+          "page_number": {
+            "minimum": 1.0,
+            "title": "Page Number",
+            "type": "integer"
+          },
+          "replaced_bar_count": {
+            "minimum": 0.0,
+            "title": "Replaced Bar Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "page_number",
+          "first_bar_index",
+          "replaced_bar_count"
+        ],
+        "title": "PagePlacementRequest",
+        "type": "object"
+      },
       "PageResponse": {
         "description": "How far one page of a job got.",
         "properties": {
@@ -1085,6 +1124,34 @@
         ],
         "title": "PageStatus",
         "type": "string"
+      },
+      "PageSuggestionResponse": {
+        "description": "What one page of a scan probably is.",
+        "properties": {
+          "bar_count": {
+            "title": "Bar Count",
+            "type": "integer"
+          },
+          "first_bar_index": {
+            "title": "First Bar Index",
+            "type": "integer"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/PageKind"
+          },
+          "page_number": {
+            "title": "Page Number",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "page_number",
+          "kind",
+          "first_bar_index",
+          "bar_count"
+        ],
+        "title": "PageSuggestionResponse",
+        "type": "object"
       },
       "PartChoiceRequest": {
         "additionalProperties": false,
@@ -1193,6 +1260,10 @@
               }
             ]
           },
+          "is_in_score": {
+            "title": "Is In Score",
+            "type": "boolean"
+          },
           "matched_part_id": {
             "anyOf": [
               {
@@ -1246,6 +1317,7 @@
           "page_count",
           "matched_part_id",
           "check_state",
+          "is_in_score",
           "suggested_part_id"
         ],
         "title": "PartSheetResponse",
@@ -1345,6 +1417,43 @@
           "octave"
         ],
         "title": "PitchModel",
+        "type": "object"
+      },
+      "PlacementSuggestionResponse": {
+        "description": "What a scan probably is, seen against one score version.",
+        "properties": {
+          "can_be_added": {
+            "title": "Can Be Added",
+            "type": "boolean"
+          },
+          "is_part_sheet": {
+            "title": "Is Part Sheet",
+            "type": "boolean"
+          },
+          "pages": {
+            "items": {
+              "$ref": "#/components/schemas/PageSuggestionResponse"
+            },
+            "title": "Pages",
+            "type": "array"
+          },
+          "score_bar_count": {
+            "title": "Score Bar Count",
+            "type": "integer"
+          },
+          "score_version": {
+            "title": "Score Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "score_version",
+          "score_bar_count",
+          "can_be_added",
+          "is_part_sheet",
+          "pages"
+        ],
+        "title": "PlacementSuggestionResponse",
         "type": "object"
       },
       "ProposalAnswerRequest": {
@@ -1858,6 +1967,31 @@
           "is_rechecking"
         ],
         "title": "ReviewStateResponse",
+        "type": "object"
+      },
+      "ScanAdditionRequest": {
+        "additionalProperties": false,
+        "description": "The pages to add; a page left out is skipped.",
+        "properties": {
+          "pages": {
+            "items": {
+              "$ref": "#/components/schemas/PagePlacementRequest"
+            },
+            "minItems": 1,
+            "title": "Pages",
+            "type": "array"
+          },
+          "score_version": {
+            "minimum": 1.0,
+            "title": "Score Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "score_version",
+          "pages"
+        ],
+        "title": "ScanAdditionRequest",
         "type": "object"
       },
       "ScorePartResponse": {
@@ -3729,6 +3863,167 @@
           }
         },
         "summary": "Choose Part",
+        "tags": [
+          "part sheets"
+        ]
+      }
+    },
+    "/api/v1/jobs/{job_id}/part-sheets/{source_number}/placement": {
+      "delete": {
+        "description": "Take the scan out of the score again, as the next score version.",
+        "operationId": "remove_from_score_api_v1_jobs__job_id__part_sheets__source_number__placement_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "source_number",
+            "required": true,
+            "schema": {
+              "title": "Source Number",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "score_version",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "title": "Score Version",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove From Score",
+        "tags": [
+          "part sheets"
+        ]
+      },
+      "get": {
+        "description": "What each page of a read scan probably is.",
+        "operationId": "suggest_placement_api_v1_jobs__job_id__part_sheets__source_number__placement_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "source_number",
+            "required": true,
+            "schema": {
+              "title": "Source Number",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlacementSuggestionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Suggest Placement",
+        "tags": [
+          "part sheets"
+        ]
+      },
+      "post": {
+        "description": "Add pages of the scan to the score, as the next score version.",
+        "operationId": "add_to_score_api_v1_jobs__job_id__part_sheets__source_number__placement_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "source_number",
+            "required": true,
+            "schema": {
+              "title": "Source Number",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScanAdditionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add To Score",
         "tags": [
           "part sheets"
         ]

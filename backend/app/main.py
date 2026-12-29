@@ -19,6 +19,7 @@ from app.api.uploads.export import create_export_router
 from app.api.uploads.jobs import create_jobs_router
 from app.api.uploads.part_sheets import create_part_sheets_router
 from app.api.uploads.reading_choice import create_reading_choice_router
+from app.api.uploads.scan_placement import create_scan_placement_router
 from app.core.config import AppSettings, load_settings
 from app.core.logging_setup import configure_logging
 from app.exporters.sound.midi_settings import midi_settings_from_app_settings
@@ -27,6 +28,7 @@ from app.services.checking.check_settings import review_check_settings_from_app_
 from app.services.export.export_service import ExportService
 from app.services.jobs.job_service import JobService
 from app.services.part_sheets.part_sheet_service import PartSheetService
+from app.services.part_sheets.scan_placement import ScanPlacementService
 from app.services.review.note_corrections import NoteCorrectionService
 from app.services.review.proposal_review import ProposalService
 from app.services.review.review_service import ReviewService
@@ -63,6 +65,9 @@ def create_app(*, settings: AppSettings) -> FastAPI:
             part_sheet_service=services.part_sheet_service,
             max_upload_bytes=settings.max_upload_bytes,
         )
+    )
+    application.include_router(
+        create_scan_placement_router(scan_placement_service=services.scan_placement_service)
     )
     application.include_router(
         create_review_router(
@@ -107,6 +112,7 @@ class AppServices:
     Attributes:
         job_service: Uploads and job status.
         part_sheet_service: Further PDFs of single parts.
+        scan_placement_service: Adding a further scan to the score.
         review_service: Review state, page images and the score as MusicXML.
         note_correction_service: The user's own corrections of notes.
         score_history_service: The changes of a job's score.
@@ -118,6 +124,7 @@ class AppServices:
 
     job_service: JobService
     part_sheet_service: PartSheetService
+    scan_placement_service: ScanPlacementService
     review_service: ReviewService
     note_correction_service: NoteCorrectionService
     score_history_service: ScoreHistoryService
@@ -150,6 +157,7 @@ def create_services(*, settings: AppSettings) -> AppServices:
         part_sheet_service=PartSheetService(
             session_factory=session_factory, file_store=file_store, settings=settings
         ),
+        scan_placement_service=ScanPlacementService(session_factory=session_factory),
         review_service=review_service,
         note_correction_service=NoteCorrectionService(session_factory=session_factory),
         score_history_service=ScoreHistoryService(session_factory=session_factory),

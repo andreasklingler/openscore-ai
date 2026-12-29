@@ -20,6 +20,7 @@ function readSheet(overrides: Partial<PartSheetResponse>): PartSheetResponse {
     page_count: 1,
     matched_part_id: 'P1',
     suggested_part_id: null,
+    is_in_score: false,
     check_state: null,
     ...overrides,
   }

@@ -17,6 +17,7 @@ from app.domain.jobs.job import (
     JobId,
     require_sha256_hex,
 )
+from app.domain.jobs.score_versions import ScoreVersion
 from app.domain.score.basics.element_id import ElementId, require_valid_element_id
 from app.domain.score.basics.provenance import FIRST_PART_SHEET_SOURCE_NUMBER
 from app.domain.shared.errors import ErrorCode, OpenScoreError
@@ -60,6 +61,8 @@ class PartSheet:
         created_at: When it was uploaded, in UTC.
         updated_at: When it last changed, in UTC.
         check_state: Set while the AI's check against the score is still to be done.
+        merged_version: The score version that adding the sheet's pages to the score made;
+            None while they are not part of the score.
     """
 
     job_id: JobId
@@ -74,6 +77,7 @@ class PartSheet:
     created_at: datetime
     updated_at: datetime
     check_state: PartSheetCheckState | None = None
+    merged_version: ScoreVersion | None = None
 
     def __post_init__(self) -> None:
         """Check the source number, hash, failure reason, page count and recovery count."""
@@ -132,6 +136,13 @@ class UnknownScorePartError(OpenScoreError):
 
 class PartSheetNotReadError(OpenScoreError):
     """A part sheet can be matched to a part only once it was read."""
+
+    error_code = ErrorCode.JOB_STATE_CONFLICT
+    http_status = HTTPStatus.CONFLICT
+
+
+class ScanPlacementConflictError(OpenScoreError):
+    """The scan cannot be added to the score, or taken out of it, as things are."""
 
     error_code = ErrorCode.JOB_STATE_CONFLICT
     http_status = HTTPStatus.CONFLICT
