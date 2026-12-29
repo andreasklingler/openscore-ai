@@ -13,6 +13,8 @@ type TellFormProps = {
   partIds: readonly string[]
 }
 
+/** Leaves room for the sentence around the words within what the server takes. */
+const LONGEST_TYPED_FACT = 400
 const EMPTY_DRAFT: FactDraft = { kind: 'unison', detail: '' }
 
 /** Tells the AI something the user knows about the selected bars. */
@@ -49,7 +51,7 @@ export function TellForm(selection: TellFormProps) {
               {detailLabel}{' '}
               <input
                 value={draft.detail}
-                maxLength={400}
+                maxLength={LONGEST_TYPED_FACT}
                 onChange={(event) => setDraft({ ...draft, detail: event.target.value })}
               />
             </label>

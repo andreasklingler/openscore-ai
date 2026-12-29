@@ -120,19 +120,19 @@ class BarFinder:
         if state.job_state is not JobState.READY_FOR_REVIEW:
             message = f"This is not possible while the job is {state.job_state}."
             raise JobStateConflictError(message=message)
+        return await anyio.to_thread.run_sync(
+            partial(self._bars_of_basis, request=request, state=state)
+        )
+
+    def _bars_of_basis(self, *, request: CheckRequest, state: ReviewState) -> BarsToJudge:
         match request.basis:
             case CheckDoubts():
-                find_bars = partial(self._doubtful_bars_to_judge, request=request, state=state)
+                return self._doubtful_bars_to_judge(request=request, state=state)
             case SheetComparison(source_number=source_number):
                 key = PartSheetKey(job_id=request.job_id, source_number=source_number)
-                find_bars = partial(
-                    self._differing_bars_to_judge, request=request, state=state, key=key
-                )
+                return self._differing_bars_to_judge(request=request, state=state, key=key)
             case UserFact() as fact:
-                find_bars = partial(
-                    self._told_bars_to_judge, request=request, state=state, fact=fact
-                )
-        return await anyio.to_thread.run_sync(find_bars)
+                return self._told_bars_to_judge(request=request, state=state, fact=fact)
 
     def _doubtful_bars_to_judge(self, *, request: CheckRequest, state: ReviewState) -> BarsToJudge:
         to_check = SelectionToCheck(
@@ -195,15 +195,33 @@ class BarFinder:
 
 
 def _told_fact(*, state: ReviewState, selection: BarSelection, fact: UserFact) -> ToldFact:
-    """The fact as the AI is told it; the bars it is said to repeat have to be in the score."""
+    """The fact as the AI is told it, with the voices it is about."""
+    selected_parts = state.score.parts
+    if selection.part_ids:
+        selected_parts = tuple(
+            part for part in state.score.parts if part.element_id in selection.part_ids
+        )
+    voice_names = tuple(part.name for part in selected_parts)
     if fact.same_as_bar_index is None:
-        return ToldFact(statement=fact.statement)
+        return ToldFact(statement=fact.statement, voice_names=voice_names)
+    return ToldFact(
+        statement=fact.statement,
+        voice_names=voice_names,
+        repeat_offset=_repeat_offset(
+            state=state, selection=selection, same_as_bar_index=fact.same_as_bar_index
+        ),
+    )
+
+
+def _repeat_offset(*, state: ReviewState, selection: BarSelection, same_as_bar_index: int) -> int:
+    """How far the repeated bars are from the selected ones; they have to be in the score."""
     first_bar_index = min(selection.measure_indices)
+    if same_as_bar_index == first_bar_index:
+        message = "Name other bars than the selected ones."
+        raise JobStateConflictError(message=message)
     selected_length = max(selection.measure_indices) - first_bar_index + 1
     bar_count = len(state.score.parts[0].measures)
-    if fact.same_as_bar_index + selected_length > bar_count:
-        message = f"The score has only {bar_count} bars."
+    if same_as_bar_index + selected_length > bar_count:
+        message = f"The bars to repeat end after the last bar, bar {bar_count}."
         raise JobStateConflictError(message=message)
-    return ToldFact(
-        statement=fact.statement, repeat_offset=fact.same_as_bar_index - first_bar_index
-    )
+    return same_as_bar_index - first_bar_index

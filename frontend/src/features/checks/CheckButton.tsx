@@ -57,8 +57,8 @@ export function CheckButton({ jobId, review, barIndices, partIds, basis }: Check
   if (estimate.data === undefined) {
     return null
   }
-  const hasDoubtToCheck = estimate.data.is_ai_enabled && estimate.data.bar_count > 0
-  const canStart = hasDoubtToCheck && !isRunning && !start.isPending && !review.isRechecking
+  const hasBarsToAsk = estimate.data.is_ai_enabled && estimate.data.bar_count > 0
+  const canStart = hasBarsToAsk && !isRunning && !start.isPending && !review.isRechecking
   return (
     <>
       <Button

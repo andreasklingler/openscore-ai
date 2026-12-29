@@ -77,6 +77,7 @@ def note_doubts(
     located: list[_LocatedDoubt] = []
     for element_id, place in _element_places(score).items():
         is_asked_about = element_id in element_ids
+        # Only notes have neighbouring pitches.
         has_pitch = bool(place.neighbour_pitches)
         if is_asked_about and has_pitch:
             located.append(

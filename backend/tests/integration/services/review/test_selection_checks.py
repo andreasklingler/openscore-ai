@@ -366,5 +366,16 @@ def test_a_told_fact_is_put_to_the_ai_with_every_note_of_the_bar(piece: _Piece) 
 def test_bars_said_to_repeat_missing_bars_are_refused(piece: _Piece) -> None:
     fact = UserFact(statement="The same again.", same_as_bar_index=7)
 
-    with pytest.raises(JobStateConflictError, match="only 1 bars"):
+    with pytest.raises(JobStateConflictError, match="after the last bar"):
         piece.tell(fact)
+
+
+def test_what_the_ai_answers_about_a_told_fact_becomes_a_proposal(piece: _Piece) -> None:
+    verdict = {"doubt": 1, "choice": "pitch", "fix_number": None, "pitch": "D4"}
+    answer = {"verdicts": [{**verdict, "certainty": "likely"}]}
+    piece.client.then = LlmResponse(output_text=json.dumps(answer), usage=SCRIPTED_USAGE)
+
+    piece.tell(UserFact(statement="The key here is D major."))
+
+    (proposal,) = piece.proposal_list().open_proposals
+    assert proposal.change.after != proposal.change.before

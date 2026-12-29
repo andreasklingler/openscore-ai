@@ -29,7 +29,11 @@ def bar_question_text(*, score: Score, bar: DoubtfulBar) -> str:
 
 def told_question_text(*, score: Score, bar: DoubtfulBar, fact: ToldFact) -> str:
     """What the user says, the bar it says this one repeats, then `bar_question_text`."""
-    lines = ["## What the user says", fact.statement]
+    lines = [
+        "## What the user says",
+        fact.statement,
+        f"Selected voices: {', '.join(fact.voice_names)}",
+    ]
     if fact.repeat_offset is not None:
         lines.append("## The bar the user says the doubted bar repeats")
         repeated_index = bar.measure_index + fact.repeat_offset

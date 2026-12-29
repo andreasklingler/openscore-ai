@@ -146,7 +146,8 @@ With `fact` in the request the user tells the AI something about the bars: that 
 in unison, that the bars repeat others, the key, or anything else. Every note of the selected
 voices in the selected bars is then asked about, with the fact and, for repeated bars, what was
 read there ([told_v1.md](../../backend/app/llm/prompts/review/told_v1.md)). Only pitches can
-change this way.
+change this way. As with every doubt that no review issue stands behind, a change the AI is sure
+of or thinks likely becomes a proposal, and one it is unsure of is dropped.
 
 Nothing in the score changes by itself. Every bar of a voice the AI would change becomes a proposal
 ([proposal.py](../../backend/app/domain/proposals/proposal.py)), with what it says before and after.

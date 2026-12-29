@@ -38,6 +38,11 @@ function useComparisons({ jobId, partIds }: { jobId: string; partIds: readonly s
   return comparisons
 }
 
+/** Tells the buttons of one selection apart. */
+function buttonKey(basis: CheckBasis) {
+  return basis.kind === 'sheet' ? basis.sourceNumber : basis.kind
+}
+
 /** What the AI can do with the selected bars: check, compare, or take a fact into account. */
 export function SelectionChecks({ jobId, reviewState, bars, partIds }: SelectionChecksProps) {
   const comparisons = useComparisons({ jobId, partIds })
@@ -49,11 +54,7 @@ export function SelectionChecks({ jobId, reviewState, bars, partIds }: Selection
   return (
     <>
       {bases.map((basis) => (
-        <CheckButton
-          key={`${basis.kind === 'sheet' ? basis.sourceNumber : basis.kind}-${selectionKey}`}
-          {...selection}
-          basis={basis}
-        />
+        <CheckButton key={`${buttonKey(basis)}-${selectionKey}`} {...selection} basis={basis} />
       ))}
       <TellForm key={selectionKey} {...selection} />
     </>
