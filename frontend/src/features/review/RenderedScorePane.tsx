@@ -21,6 +21,7 @@ type RenderedScorePaneProps = {
   otherChangeCount: number
   headerSlot: HTMLElement | null
   barSelection: BarSelection | null
+  selectedPartIds: readonly string[]
   onClickBar: (click: { barIndex: number; isRange: boolean }) => void
 }
 
@@ -38,6 +39,7 @@ export function RenderedScorePane({
   otherChangeCount,
   headerSlot,
   barSelection,
+  selectedPartIds,
   onClickBar,
 }: RenderedScorePaneProps) {
   const [showsAutomaticChanges, setShowsAutomaticChanges] = useState(false)
@@ -73,7 +75,7 @@ export function RenderedScorePane({
           </>
         }
       >
-        <SelectableBars selection={barSelection} onClickBar={onClickBar}>
+        <SelectableBars selection={barSelection} partIds={selectedPartIds} onClickBar={onClickBar}>
           <RenderedScoreView
             svgPages={renderedScoreQuery.data}
             highlightedElementIds={highlightedElementIds}

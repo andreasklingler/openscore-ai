@@ -2,6 +2,7 @@ import { type MouseEvent, useEffect, useEffectEvent } from 'react'
 
 import { usePartSheets } from '../partSheets/usePartSheets.ts'
 import type { BarSelection } from '../review/barSelection.ts'
+import { isTypingTarget } from '../review/reviewShortcuts.ts'
 import styles from './ReviewWorkspace.module.css'
 
 type SelectionBarProps = {
@@ -27,13 +28,17 @@ export function SelectionBar({
 }: SelectionBarProps) {
   const parts = usePartSheets(jobId).data?.score_parts ?? []
   const clearOnEscape = useEffectEvent((event: KeyboardEvent) => {
-    if (event.key === 'Escape') {
+    // An open note box or a text field takes Escape first.
+    const isMeantForSomethingElse =
+      isTypingTarget(event.target) || document.querySelector('[data-note-box]') !== null
+    if (event.key === 'Escape' && !isMeantForSomethingElse) {
       onClear()
     }
   })
   useEffect(() => {
-    window.addEventListener('keydown', clearOnEscape)
-    return () => window.removeEventListener('keydown', clearOnEscape)
+    // Capturing, so that the note box is still there to be seen.
+    window.addEventListener('keydown', clearOnEscape, true)
+    return () => window.removeEventListener('keydown', clearOnEscape, true)
   }, [])
 
   /** A click limits to one part; Ctrl-click (Cmd on a Mac) adds or takes away one. */

@@ -96,6 +96,14 @@ function noteIn(drawnScore: HTMLElement): Element {
   return note
 }
 
+function drawnBarsOf(drawnScore: HTMLElement): { firstBar: Element; secondBar: Element } {
+  const [firstBar, secondBar] = drawnScore.querySelectorAll('g.measure')
+  if (firstBar === undefined || secondBar === undefined) {
+    throw new Error('the drawn score has two bars')
+  }
+  return { firstBar, secondBar }
+}
+
 function reviewRoutes({
   job,
   reviewState,
@@ -451,10 +459,7 @@ describe('ReviewPage', () => {
     renderReviewPage({ reviewState: sampleReviewState({ open_issues: [] }) })
     const drawnScore = await screen.findByTestId('rendered-score')
     await waitFor(() => expect(drawnScore.querySelectorAll('g.measure')).toHaveLength(2))
-    const [firstBar, secondBar] = drawnScore.querySelectorAll('g.measure')
-    if (firstBar === undefined || secondBar === undefined) {
-      throw new Error('the drawn score has two bars')
-    }
+    const { firstBar, secondBar } = drawnBarsOf(drawnScore)
 
     await user.click(firstBar)
     expect(screen.getByRole('region', { name: 'Selection' })).toHaveTextContent('Bar 1')

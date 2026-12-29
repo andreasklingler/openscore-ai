@@ -105,6 +105,7 @@ export function ReviewWorkspace({ job, reviewState }: ReviewWorkspaceProps) {
               otherChangeCount={otherChanges.changeCount}
               headerSlot={headerSlot}
               barSelection={barSelection.bars}
+              selectedPartIds={barSelection.partIds}
               onClickBar={barSelection.clickBar}
             />
           </ReviewPane>
