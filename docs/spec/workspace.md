@@ -94,6 +94,12 @@ the score (the AI's, key slips) is listed first, as one entry without a time, wo
 the latest version; putting back a bar of it keeps the bar as read and is listed like any put back
 (an undone one of these leaves no entry). Words filled in from part sheets are not listed.
 
+## Adding a scan
+
+A scan is a PDF, a JPG or a PNG, up to 50 MB and 50 pages. A picture counts as one page. This
+brings photos forward from `roadmap/v6-photos-and-ai-review.md` for added scans; a piece is still
+started with a PDF.
+
 ## Where an added scan belongs
 
 Each page gets a suggestion. A bar is the same music if at least 6 in 10 notes and rests match.
@@ -111,7 +117,8 @@ signs and words above the staff. Removing a scan restores what is still as the s
 later changes stay. Added bars keep their words above the staff.
 
 Only the scan added last can be removed, so an earlier one cannot come back with a later one's
-removal. Once a scan was added, failed pages of the PDF cannot be read again.
+removal. Reading a failed page of the PDF again after a scan was added is not built yet; adding a
+scan of that page is the way round.
 
 ## Steps
 

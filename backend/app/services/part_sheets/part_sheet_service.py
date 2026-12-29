@@ -21,6 +21,7 @@ from app.domain.jobs.part_sheet import (
 from app.domain.part_sheets.comparing.matching import suggested_part_of_sheet
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.model.score import Score
+from app.services.common.image_uploads import pdf_of_upload
 from app.services.common.unused_files import UnusedFilesContext, remove_unused_files
 from app.services.common.upload_checks import check_uploaded_pdf, display_file_name
 from app.storage.engine.file_store import FileStore
@@ -100,19 +101,20 @@ class PartSheetService:
         self._settings = settings
 
     def add_part_sheet(self, *, job_id: JobId, upload: PartSheetUpload) -> PartSheet:
-        """Check the upload, store the PDF and add it to the job; the worker reads it.
+        """Check the upload, store it as a PDF and add it to the job; the worker reads it.
 
         Raises:
-            InvalidUploadError: The file is too large, has too many pages or is not a PDF.
+            InvalidUploadError: The file is too large, has too many pages or is no PDF, JPG or PNG.
             JobNotFoundError: If there is no job with `job_id`.
             JobStateConflictError: If the job is failed.
             TooManyPartSheetsError: If the job has the most part sheets it can have.
         """
-        check_uploaded_pdf(content=upload.content, settings=self._settings)
+        pdf_bytes = pdf_of_upload(content=upload.content, settings=self._settings)
+        check_uploaded_pdf(content=pdf_bytes, settings=self._settings)
         new_part_sheet = NewPartSheet(
             job_id=job_id,
             upload_file_name=display_file_name(upload.file_name),
-            pdf_sha256=content_hash_of_bytes(upload.content).sha256_hex,
+            pdf_sha256=content_hash_of_bytes(pdf_bytes).sha256_hex,
         )
         with self._session_factory() as session:
             repository = PartSheetRepository(session=session)
@@ -124,7 +126,7 @@ class PartSheetService:
             if len(repository.list_part_sheets(job_id)) > MAXIMUM_PART_SHEETS_PER_JOB:
                 message = f"A job can have at most {MAXIMUM_PART_SHEETS_PER_JOB} part sheets."
                 raise TooManyPartSheetsError(message=message)
-            self._file_store.save_pdf(pdf_bytes=upload.content)
+            self._file_store.save_pdf(pdf_bytes=pdf_bytes)
             JobRepository(session=session).mark_changed(job_id)
             session.commit()
         logger.info("Job %s got part sheet %d", job_id, part_sheet.source_number)

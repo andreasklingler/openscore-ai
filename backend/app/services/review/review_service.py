@@ -688,7 +688,7 @@ def _require_no_scan_was_added(*, session: Session, job_id: JobId) -> None:
     """A page retry builds the score anew from the PDF's own pages, without added scans."""
     score_versions = ScoreVersionRepository(session=session)
     if score_versions.has_version_of_cause(job_id=job_id, cause=ScoreChangeCause.SCAN):
-        message = "Pages cannot be read again once a scan was added to the score."
+        message = "Pages cannot be read again once a scan was added. Add a scan of the page."
         raise JobStateConflictError(message=message)
 
 
