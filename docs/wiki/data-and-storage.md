@@ -47,6 +47,7 @@ services do.
 | `score_versions` | every version of a score | [`ScoreVersionRepository`](../../backend/app/storage/repositories/score_version_repository.py) |
 | `review_decisions` | decisions and accepted edits | [`ReviewDecisionRepository`](../../backend/app/storage/repositories/review_decision_repository.py) |
 | `job_ai_resolutions` | what the AI settled, from the first reading and from part sheets | [`AiResolutionRepository`](../../backend/app/storage/repositories/ai_resolution_repository.py) |
+| `score_proposals` | changes proposed by checks the user started, and the answers | [`ProposalRepository`](../../backend/app/storage/repositories/proposal_repository.py) |
 | `job_ai_usage` | tokens per model, for the cost shown | [`AiUsageRepository`](../../backend/app/storage/repositories/ai_usage_repository.py) |
 | `stored_transcriptions` | paid page readings | [`StoredTranscriptionRepository`](../../backend/app/storage/repositories/stored_transcription_repository.py) |
 | `stored_surveys` | paid survey answers | [`StoredSurveyRepository`](../../backend/app/storage/repositories/stored_survey_repository.py) |

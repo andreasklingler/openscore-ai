@@ -79,6 +79,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs/{job_id}/checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Checks
+         * @description The progress of the check and the open proposals.
+         */
+        get: operations["get_checks_api_v1_jobs__job_id__checks_get"];
+        put?: never;
+        /**
+         * Start Check
+         * @description Start a check, which runs on; 409 if one already runs or the AI is off.
+         */
+        post: operations["start_check_api_v1_jobs__job_id__checks_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/{job_id}/checks/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel Check
+         * @description Stop the check; proposals made so far stay.
+         */
+        post: operations["cancel_check_api_v1_jobs__job_id__checks_cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/{job_id}/checks/estimate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Estimate Check
+         * @description How many bars a check would judge, and about what it costs.
+         */
+        post: operations["estimate_check_api_v1_jobs__job_id__checks_estimate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs/{job_id}/decisions": {
         parameters: {
             query?: never;
@@ -424,6 +488,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs/{job_id}/proposals/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept Proposals
+         * @description Change the score as proposed; each bar is then the user's own correction.
+         */
+        post: operations["accept_proposals_api_v1_jobs__job_id__proposals_accept_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/{job_id}/proposals/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject Proposals
+         * @description Keep the score; the same change is not proposed again.
+         */
+        post: operations["reject_proposals_api_v1_jobs__job_id__proposals_reject_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs/{job_id}/reading-choice": {
         parameters: {
             query?: never;
@@ -607,6 +711,54 @@ export interface components {
             y0: number;
             /** Y1 */
             y1: number;
+        };
+        /**
+         * Certainty
+         * @description How sure the AI is of a verdict.
+         * @enum {string}
+         */
+        Certainty: "sure" | "likely" | "unsure";
+        /**
+         * CheckEstimateResponse
+         * @description What a check would do.
+         */
+        CheckEstimateResponse: {
+            /** Bar Count */
+            bar_count: number;
+            /** Cost Usd */
+            cost_usd: number | null;
+            /** Is Ai Enabled */
+            is_ai_enabled: boolean;
+        };
+        /**
+         * CheckProgressResponse
+         * @description How far a check is.
+         */
+        CheckProgressResponse: {
+            /** Bar Count */
+            bar_count: number;
+            /** Judged Count */
+            judged_count: number;
+            state: components["schemas"]["CheckState"];
+            /** Unjudged Count */
+            unjudged_count: number;
+        };
+        /**
+         * CheckState
+         * @description How far a check is.
+         * @enum {string}
+         */
+        CheckState: "running" | "finished" | "cancelled" | "failed";
+        /**
+         * ChecksResponse
+         * @description The job's check and what is open from it.
+         */
+        ChecksResponse: {
+            /** Dropped Count */
+            dropped_count: number;
+            progress: components["schemas"]["CheckProgressResponse"] | null;
+            /** Proposals */
+            proposals: components["schemas"]["ProposalResponse"][];
         };
         /**
          * DecisionKind
@@ -1005,6 +1157,24 @@ export interface components {
             step: components["schemas"]["Step"];
         };
         /**
+         * ProposalAnswerRequest
+         * @description The proposals the user answers.
+         */
+        ProposalAnswerRequest: {
+            /** Proposal Ids */
+            proposal_ids: number[];
+        };
+        /**
+         * ProposalResponse
+         * @description A change the AI proposes to one bar of one voice.
+         */
+        ProposalResponse: {
+            certainty: components["schemas"]["Certainty"];
+            change: components["schemas"]["BarChangeResponse"];
+            /** Proposal Id */
+            proposal_id: number;
+        };
+        /**
          * PutBackRequest
          * @description Put one bar of one voice back to what it was before a change.
          */
@@ -1163,6 +1333,16 @@ export interface components {
             name: string;
             /** Part Id */
             part_id: string;
+        };
+        /**
+         * SelectionRequest
+         * @description The bars the user selected, as drawn: counted from 0.
+         */
+        SelectionRequest: {
+            /** Bar Indices */
+            bar_indices: number[];
+            /** Part Ids */
+            part_ids: string[];
         };
         /**
          * SheetMistakesResponse
@@ -1539,6 +1719,136 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_checks_api_v1_jobs__job_id__checks_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChecksResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_check_api_v1_jobs__job_id__checks_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SelectionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckProgressResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_check_api_v1_jobs__job_id__checks_cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    estimate_check_api_v1_jobs__job_id__checks_estimate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SelectionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckEstimateResponse"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -2101,6 +2411,72 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PartSheetResponse"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    accept_proposals_api_v1_jobs__job_id__proposals_accept_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProposalAnswerRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reject_proposals_api_v1_jobs__job_id__proposals_reject_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProposalAnswerRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

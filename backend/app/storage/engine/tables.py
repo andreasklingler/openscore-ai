@@ -231,6 +231,20 @@ class JobAiResolutionsRow(TableBase):
     resolutions_json: Mapped[str] = mapped_column(Text)
 
 
+class ScoreProposalRow(TableBase):
+    """A row of `score_proposals`, see `app.domain.proposals.proposal.StoredProposal`."""
+
+    __tablename__ = "score_proposals"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    job_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("jobs.id"), index=True)
+    voice_id: Mapped[str] = mapped_column(Text)
+    edits_json: Mapped[str] = mapped_column(Text)
+    certainty: Mapped[str] = mapped_column(Text)
+    fingerprint: Mapped[str] = mapped_column(String(SHA256_HEX_LENGTH))
+    state: Mapped[str] = mapped_column(Text)
+
+
 class ScoreVersionRow(TableBase):
     """A row of `score_versions`, see `app.domain.jobs.score_versions.SavedScoreVersion`.
 

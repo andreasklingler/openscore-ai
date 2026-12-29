@@ -20,6 +20,7 @@ from app.storage.engine.tables import (
     PartSheetRow,
     ReadingChoiceRow,
     ReviewDecisionRow,
+    ScoreProposalRow,
     ScoreVersionRow,
 )
 
@@ -27,6 +28,7 @@ from app.storage.engine.tables import (
 JOB_DATA_ROW_TYPES = (
     PageRow,
     ScoreVersionRow,
+    ScoreProposalRow,
     ReviewDecisionRow,
     JobAiUsageRow,
     JobAiResolutionsRow,

@@ -61,6 +61,16 @@ class StoredJobs:
             session.commit()
         return job
 
+    def replace_page_image(self, *, page: PageKey, png_bytes: bytes) -> None:
+        """Give a read page a picture, for what cuts bars out of it."""
+        image_hash = self.file_store.save_page_image(png_bytes=png_bytes)
+        with self.session_factory() as session:
+            repository = PageRepository(session=session)
+            prepared_page = PreparedPage(page=page, image_sha256=image_hash.sha256_hex)
+            repository.save_prepared_page(prepared_page)
+            repository.set_page_status(page=page, status=PageStatus.OK)
+            session.commit()
+
     def set_job_state(self, *, job: Job, state: JobState) -> None:
         with self.session_factory() as session:
             JobRepository(session=session).set_job_state(job_id=job.id, state=state)

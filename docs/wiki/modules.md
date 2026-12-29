@@ -33,6 +33,7 @@ Routes of the review: its state, the notes and the changes of them.
 | [notes.py](../../backend/app/api/review/notes.py) | Routes for single notes: where each is on the pages, and the user's correction of one. |
 | [note_marks.py](../../backend/app/api/review/note_marks.py) | Takes back the user's last change and marks mistakes of the sheet. |
 | [review.py](../../backend/app/api/review/review.py) | Review routes: review state, decisions, page retry, page images and MusicXML. |
+| [checks.py](../../backend/app/api/review/checks.py) | The routes of the checks the user starts on selected bars, and of their proposals. |
 
 ## [app/api/uploads](../../backend/app/api/uploads)
 
@@ -192,6 +193,15 @@ What is known about parts: identity, assignment, printed labels and what a staff
 | [part_identity.py](../../backend/app/domain/parts/model/part_identity.py) | A part's id, name and what plays or sings it, as part assignment decides it. |
 | [part_labels.py](../../backend/app/domain/parts/model/part_labels.py) | Read the part name printed at a staff's start: which singers it names. |
 | [staff_readings.py](../../backend/app/domain/parts/model/staff_readings.py) | What one read staff tells about the parts on it, the input of mapping staves to parts. |
+
+## [app/domain/proposals](../../backend/app/domain/proposals)
+
+Checks the user starts on selected bars, and what they propose.
+
+| Module | What it does |
+|---|---|
+| [proposal.py](../../backend/app/domain/proposals/proposal.py) | A change the AI proposes to one bar of one voice, which the user accepts or rejects. |
+| [selection.py](../../backend/app/domain/proposals/selection.py) | Which doubtful bars a check of the user's selection is about. |
 
 ## [app/domain/review](../../backend/app/domain/review)
 
@@ -792,6 +802,8 @@ The review of a score: its state, decisions and the AI that settles doubts.
 | [note_corrections.py](../../backend/app/services/review/note_corrections.py) | Saves a correction of the user as the next score version. |
 | [score_history.py](../../backend/app/services/review/score_history.py) | Reads the latest changes of a job's score. |
 | [review_service.py](../../backend/app/services/review/review_service.py) | Review use cases of the API: review state, decisions, page retry, files. |
+| [proposal_review.py](../../backend/app/services/review/proposal_review.py) | List, accept and reject what the checks of a job proposed. |
+| [selection_checks.py](../../backend/app/services/review/selection_checks.py) | Check the bars the user selected: the AI judges the doubtful ones and proposes changes. |
 
 ## [app/services/survey](../../backend/app/services/survey)
 
@@ -859,3 +871,4 @@ One repository per table group: they load and save domain objects.
 | [score_version_repository.py](../../backend/app/storage/repositories/score_version_repository.py) | Load and save the versions of a job's score in the `score_versions` table. |
 | [stored_survey_repository.py](../../backend/app/storage/repositories/stored_survey_repository.py) | Find and save stored sheet surveys in the `stored_surveys` table. |
 | [stored_transcription_repository.py](../../backend/app/storage/repositories/stored_transcription_repository.py) | Find and save stored AI transcriptions in the `stored_transcriptions` table. |
+| [proposal_repository.py](../../backend/app/storage/repositories/proposal_repository.py) | Stores the proposals of a job's checks. |

@@ -81,6 +81,7 @@ class SolvingRequest:
         budget: The sheet's token budget.
         sheet: Set when the open issues are differences to this part sheet. Only they are
             judged then, and changed only when the AI is sure.
+        bars: Set to judge only these doubtful bars.
     """
 
     job_id: JobId
@@ -89,6 +90,7 @@ class SolvingRequest:
     page_images: Mapping[int, bytes] = field(repr=False)
     budget: SheetBudget
     sheet: SheetPictures | None = None
+    bars: tuple[DoubtfulBar, ...] | None = None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -264,6 +266,8 @@ class AiSolver:
 
 def _doubtful_bars_of_request(request: SolvingRequest) -> tuple[DoubtfulBar, ...]:
     """A part sheet is judged on its differences alone; a reading also on its harmony."""
+    if request.bars is not None:
+        return request.bars
     is_reading = request.sheet is None
     findings = find_harmony_findings(request.score) if is_reading else ()
     return doubtful_bars(score=request.score, issues=request.open_issues, findings=findings)

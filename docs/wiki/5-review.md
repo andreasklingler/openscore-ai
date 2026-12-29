@@ -127,6 +127,22 @@ the same [`AiSolver`](../../backend/app/services/review/ai_solving.py). It gets 
 the bar of the sheet below it in one picture. The answers are added to the job's resolutions, and
 removed again with the sheet or a changed match. The review polls while a check is waiting.
 
+## Checks the user starts
+
+The user selects bars, and limits them to voices if wanted. `POST
+/api/v1/jobs/{id}/checks/estimate` says how many of them have a doubt and about what judging them
+costs. `POST /api/v1/jobs/{id}/checks` starts it
+([selection_checks.py](../../backend/app/services/review/selection_checks.py)): the request
+answers at once, and the API process asks the AI bar by bar with the same `AiSolver`. One check per
+job; `GET /api/v1/jobs/{id}/checks` gives its progress, and it can be cancelled. The progress is
+kept in memory only, so a restart of the app forgets it; the proposals made until then stay.
+
+Nothing in the score changes by itself. Every bar of a voice the AI would change becomes a proposal
+([proposal.py](../../backend/app/domain/proposals/proposal.py)), with what it says before and after.
+Accepting it ([proposal_review.py](../../backend/app/services/review/proposal_review.py)) saves a
+new version as the user's own correction, which locks the bar and can be undone. A rejected change
+is not proposed again. A proposal whose bar changed meanwhile is dropped.
+
 ## Decisions
 
 ```mermaid

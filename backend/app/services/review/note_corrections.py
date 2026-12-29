@@ -62,12 +62,12 @@ class NoteCorrectionService:
         """
         job_id = submitted.job_id
         with self._session_factory() as session:
-            _take_write_lock(session=session, job_id=job_id)
-            review = _stored_review(
+            take_write_lock(session=session, job_id=job_id)
+            review = stored_review(
                 session=session, job_id=job_id, version=submitted.seen_score_version
             )
             corrected = correct_note(review=review, submitted=submitted)
-            _save_correction(session=session, corrected=corrected)
+            save_correction(session=session, corrected=corrected)
             session.commit()
 
     def put_back(self, submitted: SubmittedPutBack) -> None:
@@ -82,8 +82,8 @@ class NoteCorrectionService:
         """
         job_id = submitted.job_id
         with self._session_factory() as session:
-            _take_write_lock(session=session, job_id=job_id)
-            review = _stored_review(
+            take_write_lock(session=session, job_id=job_id)
+            review = stored_review(
                 session=session, job_id=job_id, version=submitted.seen_score_version
             )
             earlier = ScoreVersionRepository(session=session).get_version(
@@ -92,7 +92,7 @@ class NoteCorrectionService:
             corrected = put_back_bar(
                 review=review, submitted=submitted, earlier_score=earlier.score
             )
-            _save_correction(session=session, corrected=corrected)
+            save_correction(session=session, corrected=corrected)
             session.commit()
 
     def sheet_mistake_ids(self, job_id: JobId) -> frozenset[ElementId]:
@@ -112,7 +112,7 @@ class NoteCorrectionService:
         """
         job_id = request.job_id
         with self._session_factory() as session:
-            _take_write_lock(session=session, job_id=job_id)
+            take_write_lock(session=session, job_id=job_id)
             score_versions = ScoreVersionRepository(session=session)
             decision_repository = ReviewDecisionRepository(session=session)
             decisions = decision_repository.list_decisions(job_id)
@@ -142,7 +142,7 @@ class NoteCorrectionService:
         return undone
 
 
-def _take_write_lock(*, session: Session, job_id: JobId) -> None:
+def take_write_lock(*, session: Session, job_id: JobId) -> None:
     """Refuse a job that is not under review, and lock before anything is read."""
     # Moving the job to its own state takes the write lock.
     JobRepository(session=session).move_job_from_state(
@@ -152,7 +152,8 @@ def _take_write_lock(*, session: Session, job_id: JobId) -> None:
     )
 
 
-def _stored_review(*, session: Session, job_id: JobId, version: ScoreVersion) -> StoredReview:
+def stored_review(*, session: Session, job_id: JobId, version: ScoreVersion) -> StoredReview:
+    """What the shown score of `version` is made from."""
     saved_version = ScoreVersionRepository(session=session).get_version(
         job_id=job_id, version=version
     )
@@ -164,7 +165,7 @@ def _stored_review(*, session: Session, job_id: JobId, version: ScoreVersion) ->
     )
 
 
-def _save_correction(*, session: Session, corrected: CorrectedByUser) -> None:
+def save_correction(*, session: Session, corrected: CorrectedByUser) -> None:
     """Save the score as the version after the one the user saw, and the record of it."""
     score_versions = ScoreVersionRepository(session=session)
     saved = score_versions.save_next_version(
