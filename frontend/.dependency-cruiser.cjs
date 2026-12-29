@@ -16,7 +16,8 @@ const ALLOWED_AREAS = {
   // The history of a score's changes, shown beside it.
   'features/history/': ['api', 'components', 'lib'],
   'features/jobs/': ['api', 'components', 'features/export', 'features/partSheets', 'lib'],
-  'features/partSheets/': ['api', 'components', 'lib'],
+  'features/partSheets/': ['api', 'components', 'features/scanPlacement', 'lib'],
+  'features/scanPlacement/': ['api', 'components', 'lib'],
   // The screen of one piece: its score with the panel beside it.
   'features/piece/': [
     'api',

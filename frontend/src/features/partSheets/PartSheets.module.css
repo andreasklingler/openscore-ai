@@ -41,6 +41,10 @@
   gap: var(--space-2);
 }
 
+.added {
+  flex-basis: 100%;
+}
+
 .matchLabel {
   display: flex;
   align-items: center;

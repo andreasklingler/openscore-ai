@@ -30,7 +30,7 @@ function listBody(partSheets: PartSheetResponse[]) {
 
 async function openPanel() {
   const user = userEvent.setup()
-  await user.click(screen.getByRole('button', { name: 'Part sheets (optional)' }))
+  await user.click(screen.getByRole('button', { name: 'Add scans (optional)' }))
   return user
 }
 
@@ -57,7 +57,7 @@ describe('PartSheets', () => {
     const user = await openPanel()
 
     await user.upload(
-      screen.getByLabelText('PDF of a part sheet'),
+      screen.getByLabelText('PDF or photo of a scan'),
       new File(['%PDF-'], 'tenor.pdf', { type: 'application/pdf' }),
     )
 

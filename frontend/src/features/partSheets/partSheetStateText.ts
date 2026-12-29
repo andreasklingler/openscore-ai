@@ -14,6 +14,9 @@ export function partSheetStateText(partSheet: PartSheetResponse): string {
     case 'reading':
       return 'Being read'
     case 'read':
+      if (partSheet.is_in_score) {
+        return 'Part of the score'
+      }
       return isBeingChecked(partSheet) ? 'Read, now being checked against the score' : 'Read'
     case 'failed':
       return partSheet.failure_reason === null

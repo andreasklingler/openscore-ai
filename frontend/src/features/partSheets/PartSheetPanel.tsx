@@ -1,8 +1,8 @@
+import { userErrorMessage } from '../../api/apiRequestError.ts'
 import { type ChangeEvent, useRef } from 'react'
 
 import { Button } from '../../components/Button.tsx'
 import { Notice } from '../../components/Notice.tsx'
-import { partSheetErrorMessage } from './partSheetErrorMessage.ts'
 import { PartSheetList } from './PartSheetList.tsx'
 import styles from './PartSheets.module.css'
 import { usePartSheetChanges, usePartSheets } from './usePartSheets.ts'
@@ -11,7 +11,7 @@ type PartSheetPanelProps = {
   jobId: string
 }
 
-/** Upload and see a job's part sheets: the same music again, to check the score against. */
+/** Upload and see a job's further scans, to add to the score or check it against. */
 export function PartSheetPanel({ jobId }: PartSheetPanelProps) {
   const partSheetsQuery = usePartSheets(jobId)
   const { upload, remove, choosePart } = usePartSheetChanges(jobId)
@@ -41,11 +41,12 @@ export function PartSheetPanel({ jobId }: PartSheetPanelProps) {
   return (
     <div className={styles.panel}>
       <p className={styles.hint}>
-        Sheets with the music of one singer or instrument. They are only used to check the score,
-        and reading each one costs money.
+        More scans of this piece: a better version, further pages, or the sheet of one singer or
+        instrument. Reading each one costs money; nothing changes the score until you say so.
       </p>
       {partSheetsQuery.data !== undefined && (
         <PartSheetList
+          jobId={jobId}
           partSheets={partSheetsQuery.data.part_sheets}
           scoreParts={partSheetsQuery.data.score_parts}
           onRemove={removeSheet}
@@ -56,8 +57,8 @@ export function PartSheetPanel({ jobId }: PartSheetPanelProps) {
         ref={fileInputRef}
         className={styles.fileInput}
         type="file"
-        accept="application/pdf,.pdf"
-        aria-label="PDF of a part sheet"
+        accept="application/pdf,image/jpeg,image/png,.pdf,.jpg,.jpeg,.png"
+        aria-label="PDF or photo of a scan"
         tabIndex={-1}
         onChange={handleFileChange}
       />
@@ -67,12 +68,12 @@ export function PartSheetPanel({ jobId }: PartSheetPanelProps) {
           disabled={upload.isPending}
           onClick={() => fileInputRef.current?.click()}
         >
-          {upload.isPending ? 'Uploading…' : 'Add a part sheet'}
+          {upload.isPending ? 'Uploading…' : 'Add a scan'}
         </Button>
       </div>
       {error !== null && (
         <Notice tone="error" role="alert">
-          {partSheetErrorMessage(error)}
+          {userErrorMessage(error)}
         </Notice>
       )}
     </div>
