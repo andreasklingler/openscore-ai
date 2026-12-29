@@ -7,34 +7,11 @@ import type { CurrentNote } from './currentNote.ts'
 import { confirmationOf } from './confirmNote.ts'
 import { effectOfKey, isNoteKey } from './noteEditing.ts'
 import { type LocalReadings, queueEvents, withoutReading } from './noteQueueEvents.ts'
-import { NOT_SAVED_NOTICE } from './noteQueueTypes.ts'
+import { NOT_SAVED_NOTICE, type NoteCorrections } from './noteQueueTypes.ts'
 import { NoteSaveQueue } from './noteSaveQueue.ts'
 import { redoNote } from './redoNote.ts'
 import { NoteSteps, type NoteStepEvents } from './noteSteps.ts'
 import { useSyllables } from './useSyllables.ts'
-
-export type NoteCorrections = {
-  /** What a note says after the user's changes, saved or not. */
-  readingOf: (place: NotePlace) => NoteReading
-  /** Whether the open note took the key. */
-  pressKey: (input: { place: NotePlace; places: readonly NotePlace[]; key: string }) => boolean
-  /** "It is right": keep the note as read and close these issues about it. */
-  confirm: (input: { place: NotePlace; issueIds: readonly string[] }) => void
-  /** Keep what was written and mark it as a mistake of the sheet. */
-  markAsSheetMistake: (place: NotePlace) => void
-  /** Asked for and not taken back or refused: the tick shows at once and stays. */
-  isBeingMarked: (elementId: string) => boolean
-  /** The first verse's syllable with its hyphens, saved or not. */
-  syllableOf: (place: NotePlace) => string
-  changeSyllable: (input: { place: NotePlace; syllable: string }) => void
-  /** Take back the last saved change, also one made before a reload. */
-  undo: () => void
-  redo: () => void
-  isSaving: boolean
-  /** An undo, redo, removal or insertion is on its way. */
-  isStepRunning: boolean
-  errorMessage: string | null
-}
 
 type CorrectionsInput = {
   jobId: string
@@ -43,6 +20,7 @@ type CorrectionsInput = {
   placesVersion: number
   /** The open note is about to go. */
   onRemoved: () => void
+  otherChangeCount: number
 }
 
 /** The user's changes of notes are shown at once and saved behind. */
@@ -51,6 +29,7 @@ export function useNoteCorrections({
   scoreVersion,
   placesVersion,
   onRemoved,
+  otherChangeCount,
 }: CorrectionsInput): NoteCorrections {
   const queryClient = useQueryClient()
   const [localReadings, setLocalReadings] = useState<LocalReadings>(new Map())
@@ -87,6 +66,8 @@ export function useNoteCorrections({
     () => new NoteSteps({ events: stepEvents, addStep: (step) => queue.addStep(step) }),
   )
   useEffect(() => noteSteps.listen(stepEvents))
+  // A change made elsewhere, such as a put back, is new: nothing is left to redo.
+  useEffect(() => noteSteps.recordNewChange(), [noteSteps, otherChangeCount])
 
   const syllables = useSyllables({ jobId, placesVersion, noteSteps })
 

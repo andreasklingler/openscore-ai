@@ -1,12 +1,12 @@
 /** Undo, redo, removals and insertions, one after another and after every save. */
 import { ApiRequestError } from '../../api/apiRequestError.ts'
-import type { UndoneNote } from '../../api/review.ts'
+import type { UndoneChange, UndoneNote } from '../../api/review.ts'
 import { NOT_SAVED_NOTICE, type QueueStep, RETRY_DELAY_MILLISECONDS } from './noteQueueTypes.ts'
 
 const VERSION_CONFLICT_CODE = 'score_version_conflict'
 
 export type NoteStepEvents = {
-  undo: (input: { scoreVersion: number }) => Promise<UndoneNote>
+  undo: (input: { scoreVersion: number }) => Promise<UndoneChange>
   /** Make an undone change again. */
   redo: (input: { note: UndoneNote; scoreVersion: number }) => Promise<void>
   /** Load the review again and return its score version. */
@@ -61,11 +61,20 @@ export class NoteSteps {
     const step = async ({ scoreVersion, isOutdated }: StepInput) => {
       const note = await this.events.undo({ scoreVersion })
       if (!isOutdated()) {
-        this.undone.push(note)
+        this.updateRedoList(note)
         this.events.onChanged(note.element_id)
       }
     }
     this.run({ step, onRefused: () => {}, isDroppedOnRefusal: true })
+  }
+
+  /** A put back bar has no redo, and an older one must not take its place. */
+  private updateRedoList(change: UndoneChange): void {
+    if (change.kind === 'put_back') {
+      this.undone = []
+      return
+    }
+    this.undone.push(change)
   }
 
   redo(): void {

@@ -146,7 +146,7 @@ def _stored_measure_from_measure(measure: Measure) -> StoredMeasure:
         StoredStaffClef(staff_number=staff_clef.staff_number, clef=staff_clef.clef)
         for staff_clef in measure.printed_clefs
     )
-    stored_voices = tuple(_stored_voice_from_voice(voice) for voice in measure.voices)
+    stored_voices = tuple(stored_voice_from_voice(voice) for voice in measure.voices)
     stored_directions = tuple(
         _stored_direction_from_direction(direction) for direction in measure.directions
     )
@@ -185,7 +185,8 @@ def _stored_direction_from_direction(direction: Direction) -> StoredDirection:
             assert_never(direction)
 
 
-def _stored_voice_from_voice(voice: Voice) -> StoredVoice:
+def stored_voice_from_voice(voice: Voice) -> StoredVoice:
+    """Convert one voice of a bar."""
     stored_events = tuple(_stored_event_from_event(event) for event in voice.events)
     stored_events_as_read = None
     if voice.events_as_read is not None:

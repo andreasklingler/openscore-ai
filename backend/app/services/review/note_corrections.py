@@ -10,12 +10,14 @@ from app.domain.review.ai_solving.resolutions import Resolution
 from app.domain.review.corrections.automatic_corrections import apply_automatic_corrections
 from app.domain.review.corrections.correction_undo import (
     ScoresAroundCorrection,
-    UndoneNote,
+    UndoneChange,
     last_correction,
     undo_correction,
-    undone_note,
+    undone_change,
 )
+from app.domain.review.corrections.put_back import SubmittedPutBack, put_back_bar
 from app.domain.review.corrections.user_correction import (
+    CorrectedByUser,
     StoredReview,
     SubmittedCorrection,
     correct_note,
@@ -60,30 +62,37 @@ class NoteCorrectionService:
         """
         job_id = submitted.job_id
         with self._session_factory() as session:
-            # Moving the job to its own state takes the write lock before anything is read.
-            JobRepository(session=session).move_job_from_state(
-                job_id=job_id,
-                from_state=JobState.READY_FOR_REVIEW,
-                to_state=JobState.READY_FOR_REVIEW,
-            )
-            score_version_repository = ScoreVersionRepository(session=session)
-            saved_version = score_version_repository.get_version(
-                job_id=job_id, version=submitted.seen_score_version
-            )
-            decision_repository = ReviewDecisionRepository(session=session)
-            review = StoredReview(
-                saved_score=saved_version.score,
-                decisions=accepted_decisions_of(decision_repository.list_decisions(job_id)),
-                resolutions=AiResolutionRepository(session=session).list_resolutions(job_id),
+            _take_write_lock(session=session, job_id=job_id)
+            review = _stored_review(
+                session=session, job_id=job_id, version=submitted.seen_score_version
             )
             corrected = correct_note(review=review, submitted=submitted)
-            saved = score_version_repository.save_next_version(
-                job_id=job_id,
-                score=corrected.score,
-                based_on_version=submitted.seen_score_version,
+            _save_correction(session=session, corrected=corrected)
+            session.commit()
+
+    def put_back(self, submitted: SubmittedPutBack) -> None:
+        """Save the score with one bar of one voice as it was before a change.
+
+        Raises:
+            JobNotFoundError: If there is no job with the request's job id.
+            JobStateConflictError: If the job is not `ready_for_review`.
+            ScoreVersionNotFoundError: If the job has no such score version.
+            ScoreVersionConflictError: If the score changed in the meantime.
+            ImpossibleCorrectionError: If the bar cannot be put back or reads like that already.
+        """
+        job_id = submitted.job_id
+        with self._session_factory() as session:
+            _take_write_lock(session=session, job_id=job_id)
+            review = _stored_review(
+                session=session, job_id=job_id, version=submitted.seen_score_version
             )
-            score_version_repository.record_cause(saved=saved, cause=ScoreChangeCause.USER)
-            decision_repository.save_decision(corrected.decision)
+            earlier = ScoreVersionRepository(session=session).get_version(
+                job_id=job_id, version=ScoreVersion(submitted.changed_in_version - 1)
+            )
+            corrected = put_back_bar(
+                review=review, submitted=submitted, earlier_score=earlier.score
+            )
+            _save_correction(session=session, corrected=corrected)
             session.commit()
 
     def sheet_mistake_ids(self, job_id: JobId) -> frozenset[ElementId]:
@@ -92,7 +101,7 @@ class NoteCorrectionService:
             decisions = ReviewDecisionRepository(session=session).list_decisions(job_id)
         return sheet_mistake_element_ids(decisions)
 
-    def undo_last(self, request: UndoRequest) -> UndoneNote:
+    def undo_last(self, request: UndoRequest) -> UndoneChange:
         """Save the score without the user's last correction, and remove its record.
 
         Raises:
@@ -103,11 +112,7 @@ class NoteCorrectionService:
         """
         job_id = request.job_id
         with self._session_factory() as session:
-            JobRepository(session=session).move_job_from_state(
-                job_id=job_id,
-                from_state=JobState.READY_FOR_REVIEW,
-                to_state=JobState.READY_FOR_REVIEW,
-            )
+            _take_write_lock(session=session, job_id=job_id)
             score_versions = ScoreVersionRepository(session=session)
             decision_repository = ReviewDecisionRepository(session=session)
             decisions = decision_repository.list_decisions(job_id)
@@ -117,24 +122,58 @@ class NoteCorrectionService:
                 correction=correction,
                 seen_score_version=request.seen_score_version,
             )
-            undone = undo_correction(scores=scores, correction=correction)
+            taken_back = undo_correction(scores=scores, correction=correction)
             saved = score_versions.save_next_version(
-                job_id=job_id, score=undone.score, based_on_version=request.seen_score_version
+                job_id=job_id, score=taken_back.score, based_on_version=request.seen_score_version
             )
             score_versions.record_cause(saved=saved, cause=ScoreChangeCause.UNDO)
             decision_repository.delete_decision(job_id=job_id, issue_id=correction.issue_id)
             remaining = tuple(decision for decision in decisions if decision != correction)
             shown_score = _shown_score(
-                score=undone.score,
+                score=taken_back.score,
                 decisions=remaining,
                 resolutions=AiResolutionRepository(session=session).list_resolutions(job_id),
             )
             # Before the commit, so that a failure leaves the correction in place.
-            note = undone_note(
-                correction=correction, shown_score=shown_score, saved_score=undone.score
+            undone = undone_change(
+                correction=correction, shown_score=shown_score, saved_score=taken_back.score
             )
             session.commit()
-        return note
+        return undone
+
+
+def _take_write_lock(*, session: Session, job_id: JobId) -> None:
+    """Refuse a job that is not under review, and lock before anything is read."""
+    # Moving the job to its own state takes the write lock.
+    JobRepository(session=session).move_job_from_state(
+        job_id=job_id,
+        from_state=JobState.READY_FOR_REVIEW,
+        to_state=JobState.READY_FOR_REVIEW,
+    )
+
+
+def _stored_review(*, session: Session, job_id: JobId, version: ScoreVersion) -> StoredReview:
+    saved_version = ScoreVersionRepository(session=session).get_version(
+        job_id=job_id, version=version
+    )
+    decisions = ReviewDecisionRepository(session=session).list_decisions(job_id)
+    return StoredReview(
+        saved_score=saved_version.score,
+        decisions=accepted_decisions_of(decisions),
+        resolutions=AiResolutionRepository(session=session).list_resolutions(job_id),
+    )
+
+
+def _save_correction(*, session: Session, corrected: CorrectedByUser) -> None:
+    """Save the score as the version after the one the user saw, and the record of it."""
+    score_versions = ScoreVersionRepository(session=session)
+    saved = score_versions.save_next_version(
+        job_id=corrected.decision.job_id,
+        score=corrected.score,
+        based_on_version=corrected.decision.seen_score_version,
+    )
+    score_versions.record_cause(saved=saved, cause=ScoreChangeCause.USER)
+    ReviewDecisionRepository(session=session).save_decision(corrected.decision)
 
 
 def _scores_around(

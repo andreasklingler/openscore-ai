@@ -2,7 +2,7 @@ import type { NotePlace } from '../../api/review.ts'
 import styles from './NoteBox.module.css'
 import { describeReading } from '../../lib/readingText.ts'
 import { SyllableField } from './SyllableField.tsx'
-import type { NoteCorrections } from './useNoteCorrections.ts'
+import type { NoteCorrections } from './noteQueueTypes.ts'
 
 type NoteEditLineProps = {
   place: NotePlace | undefined

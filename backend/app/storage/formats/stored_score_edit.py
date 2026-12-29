@@ -22,6 +22,7 @@ from app.domain.review.model.edits import (
     SetLyrics,
     SetPrintedClef,
     SetPrintedKeySignature,
+    SetVoice,
 )
 from app.domain.score.basics.element_id import element_id_from_text
 from app.domain.score.basics.signatures import Clef
@@ -36,6 +37,7 @@ from app.storage.formats.stored_score import (
     READABLE_SCORE_FORMAT_VERSIONS,
     ReadableScoreFormatVersion,
     StoredKeySignature,
+    StoredVoice,
     UnsupportedScoreFormatError,
 )
 from app.storage.formats.stored_score_conversion import (
@@ -43,12 +45,14 @@ from app.storage.formats.stored_score_conversion import (
     stored_event_reading_from_event_reading,
     stored_key_signature_from_key_signature,
     stored_lyrics_from_lyrics,
+    stored_voice_from_voice,
 )
 from app.storage.formats.stored_score_loading import (
     duration_from_stored_duration,
     event_reading_from_stored_event_reading,
     key_signature_from_stored_key_signature,
     lyrics_from_stored_lyrics,
+    voice_from_stored_voice,
 )
 
 
@@ -135,6 +139,14 @@ class StoredRestoreReadEvents(StoredModel):
     voice_number: int
 
 
+class StoredSetVoice(StoredModel):
+    """A stored `SetVoice`."""
+
+    kind: Literal["set_voice"] = "set_voice"
+    element_id: str
+    voice: StoredVoice
+
+
 type StoredScoreEditMember = (
     StoredReplaceEvent
     | StoredRemoveTie
@@ -146,6 +158,7 @@ type StoredScoreEditMember = (
     | StoredRemoveEvent
     | StoredInsertEvent
     | StoredRestoreReadEvents
+    | StoredSetVoice
 )
 """A stored `ScoreEdit`. New edit kinds join this union, with their own `kind`."""
 
@@ -263,6 +276,9 @@ def stored_score_edit_from_score_edit(
             return StoredRestoreReadEvents(
                 element_id=edit.element_id, voice_number=edit.voice_number
             )
+        case SetVoice():
+            voice = stored_voice_from_voice(edit.voice)
+            return StoredSetVoice(element_id=edit.element_id, voice=voice)
         case _:
             assert_never(edit)
 
@@ -303,6 +319,9 @@ def score_edit_from_stored_score_edit(
             return _insert_event_from_stored(stored_edit)
         case StoredRestoreReadEvents():
             return RestoreReadEvents(element_id=element_id, voice_number=stored_edit.voice_number)
+        case StoredSetVoice():
+            voice = voice_from_stored_voice(stored_edit.voice)
+            return SetVoice(element_id=element_id, voice=voice)
         case _:
             assert_never(stored_edit)
 

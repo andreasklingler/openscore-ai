@@ -65,7 +65,12 @@ def create_app(*, settings: AppSettings) -> FastAPI:
     application.include_router(create_note_places_router(services.review_service))
     application.include_router(create_note_corrections_router(services.note_correction_service))
     application.include_router(create_note_marks_router(services.note_correction_service))
-    application.include_router(create_history_router(services.score_history_service))
+    application.include_router(
+        create_history_router(
+            score_history_service=services.score_history_service,
+            note_correction_service=services.note_correction_service,
+        )
+    )
     application.include_router(create_export_router(services.export_service))
     application.include_router(
         create_reading_choice_router(

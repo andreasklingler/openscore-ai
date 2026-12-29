@@ -219,6 +219,7 @@ What the app settles without the user, and the issues it adds or drops.
 | [automatic_corrections.py](../../backend/app/domain/review/corrections/automatic_corrections.py) | Every correction the app makes on a stored score, in one place. |
 | [confirmed_doubts.py](../../backend/app/domain/review/corrections/confirmed_doubts.py) | Drop doubts about a pitch that other parts play or sing at the same moment. |
 | [correction_undo.py](../../backend/app/domain/review/corrections/correction_undo.py) | Takes back the user's own last correction of a note. |
+| [put_back.py](../../backend/app/domain/review/corrections/put_back.py) | Puts one bar of one voice back to what it was before a change, as a correction of the user. |
 | [user_correction.py](../../backend/app/domain/review/corrections/user_correction.py) | The user's own correction of one note or rest, stored like an accepted fix. |
 | [page_issues.py](../../backend/app/domain/review/corrections/page_issues.py) | Issues about a whole page, added by the review service after every check run. |
 | [page_key_slip.py](../../backend/app/domain/review/corrections/page_key_slip.py) | Correct a key signature that was read wrong at the start of a page. |
@@ -386,6 +387,7 @@ The score itself: a score of parts, measures and events, built from the basics a
 | [element_provenance.py](../../backend/app/domain/score/model/element_provenance.py) | Find where an element of a score was read, by its element id. |
 | [events.py](../../backend/app/domain/score/model/events.py) | The events of a voice: notes, rests and chords. |
 | [measure.py](../../backend/app/domain/score/model/measure.py) | Measures and the voices inside them. |
+| [note_texts.py](../../backend/app/domain/score/model/note_texts.py) | What the notes and rests of a voice say, without how sure the reading was. |
 | [part_voice_types.py](../../backend/app/domain/score/model/part_voice_types.py) | Who sings the voice lines of a part, as far as it is known. |
 | [score.py](../../backend/app/domain/score/model/score.py) | The whole piece: a score made of parts, each made of measures. |
 | [source_scores.py](../../backend/app/domain/score/model/source_scores.py) | Mark a score as read from a part sheet, so it never gets mixed up with the full score. |

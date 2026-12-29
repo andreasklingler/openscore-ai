@@ -91,6 +91,9 @@ export type UndoneNote =
   | components['schemas']['UndoneMarkResponse']
   | components['schemas']['UndoneSyllableResponse']
 
+/** What an undo took back; a put back bar has no redo. */
+export type UndoneChange = UndoneNote | components['schemas']['UndonePutBackResponse']
+
 export type HistoryEntry = components['schemas']['HistoryEntryResponse']
 export type BarChange = components['schemas']['BarChangeResponse']
 
@@ -112,7 +115,7 @@ export async function undoNoteCorrection({
 }: {
   jobId: string
   scoreVersion: number
-}): Promise<UndoneNote> {
+}): Promise<UndoneChange> {
   const { data, error } = await apiClient.POST('/api/v1/jobs/{job_id}/note-corrections/undo', {
     params: { path: { job_id: jobId } },
     body: { score_version: scoreVersion },

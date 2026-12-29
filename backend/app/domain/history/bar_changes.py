@@ -1,13 +1,10 @@
 """Which bars of which voices differ between two scores."""
 
 from dataclasses import dataclass
-from itertools import chain
 
 from app.domain.score.basics.element_id import VoiceId, voice_id_of_bar
-from app.domain.score.basics.provenance import EventReading
-from app.domain.score.marks.lyrics import written_syllable
-from app.domain.score.model.events import Note, Rest, notes_and_rests_of_event, reading_of
 from app.domain.score.model.measure import Voice
+from app.domain.score.model.note_texts import NoteText, note_texts
 from app.domain.score.model.score import Score, voices_by_id
 
 
@@ -20,15 +17,6 @@ class BarPlace:
     bar_name: str
     """The printed bar number, or the position in the part counted from 1."""
     voice_number: int
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class NoteText:
-    """What one note or rest says, with the syllable it is sung on."""
-
-    reading: EventReading
-    syllable: str
-    """The first verse with its hyphens; empty if none."""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -87,10 +75,4 @@ def _bar_places(score: Score) -> list[BarPlace]:
 def _notes(voice: Voice | None) -> tuple[NoteText, ...]:
     if voice is None:
         return ()
-    elements = chain.from_iterable(map(notes_and_rests_of_event, voice.events))
-    return tuple(map(_note_text, elements))
-
-
-def _note_text(element: Note | Rest) -> NoteText:
-    lyrics = element.lyrics if isinstance(element, Note) else ()
-    return NoteText(reading=reading_of(element), syllable=written_syllable(lyrics))
+    return note_texts(voice)

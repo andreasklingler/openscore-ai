@@ -146,6 +146,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs/{job_id}/history/put-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put Back
+         * @description Put a bar back as the next score version, while the job is `ready_for_review`.
+         *
+         *     Answers 409 `score_version_conflict` for an old version and 422 if the bar cannot be
+         *     put back or reads like that already.
+         */
+        post: operations["put_back_api_v1_jobs__job_id__history_put_back_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs/{job_id}/note-corrections": {
         parameters: {
             query?: never;
@@ -567,6 +590,8 @@ export interface components {
             before: components["schemas"]["NoteTextResponse"][];
             /** Part Name */
             part_name: string;
+            /** Voice Id */
+            voice_id: string;
             /** Voice Number */
             voice_number: number;
         };
@@ -996,6 +1021,18 @@ export interface components {
             step: components["schemas"]["Step"];
         };
         /**
+         * PutBackRequest
+         * @description Put one bar of one voice back to what it was before a change.
+         */
+        PutBackRequest: {
+            /** Changed In Version */
+            changed_in_version: number;
+            /** Score Version */
+            score_version: number;
+            /** Voice Id */
+            voice_id: string;
+        };
+        /**
          * ReadingChoiceRequest
          * @description The user's answers: every staff from the top, the metadata and the lyrics language.
          */
@@ -1302,6 +1339,20 @@ export interface components {
              */
             kind: "marked";
             restored: components["schemas"]["ReadingModel"];
+        };
+        /**
+         * UndonePutBackResponse
+         * @description A put back bar that is as before; there is nothing to redo it from.
+         */
+        UndonePutBackResponse: {
+            /** Element Id */
+            element_id: string;
+            /**
+             * Kind
+             * @default put_back
+             * @constant
+             */
+            kind: "put_back";
         };
         /**
          * UndoneRemovalResponse
@@ -1616,6 +1667,39 @@ export interface operations {
             };
         };
     };
+    put_back_api_v1_jobs__job_id__history_put_back_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PutBackRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     correct_note_api_v1_jobs__job_id__note_corrections_post: {
         parameters: {
             query?: never;
@@ -1670,7 +1754,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["UndoneReplacementResponse"] | components["schemas"]["UndoneRemovalResponse"] | components["schemas"]["UndoneInsertionResponse"] | components["schemas"]["UndoneMarkResponse"] | components["schemas"]["UndoneSyllableResponse"];
+                    "application/json": components["schemas"]["UndoneReplacementResponse"] | components["schemas"]["UndoneRemovalResponse"] | components["schemas"]["UndoneInsertionResponse"] | components["schemas"]["UndoneMarkResponse"] | components["schemas"]["UndoneSyllableResponse"] | components["schemas"]["UndonePutBackResponse"];
                 };
             };
             /** @description Validation Error */

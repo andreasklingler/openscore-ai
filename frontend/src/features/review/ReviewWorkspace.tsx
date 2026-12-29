@@ -23,6 +23,7 @@ import { ReviewPane } from './ReviewPane.tsx'
 import type { ReviewShortcut } from './reviewShortcuts.ts'
 import styles from './ReviewWorkspace.module.css'
 import { useIssueSelection } from './useIssueSelection.ts'
+import { useOtherChanges } from './useOtherChanges.ts'
 import { useReviewActions } from './useReviewActions.ts'
 import { useReviewShortcuts } from './useReviewShortcuts.ts'
 
@@ -53,6 +54,7 @@ export function ReviewWorkspace({ job, reviewState }: ReviewWorkspaceProps) {
   )
   const selection = useIssueSelection(openIssues)
   const reviewActions = useReviewActions(job.id)
+  const otherChanges = useOtherChanges({ jobId: job.id, scoreVersion: reviewState.score_version })
 
   const { selectedIssue } = selection
   const pageHighlight = selectedIssue === null ? null : pageHighlightOfIssue(selectedIssue)
@@ -173,7 +175,12 @@ export function ReviewWorkspace({ job, reviewState }: ReviewWorkspaceProps) {
               />
             )}
           </div>
-          <HistoryList jobId={job.id} scoreVersion={reviewState.score_version} />
+          <HistoryList
+            jobId={job.id}
+            scoreVersion={reviewState.score_version}
+            canChange={isReadyForDecisions}
+            prepareChange={otherChanges.prepareChange}
+          />
         </section>
         <div className={styles.mainArea}>
           <div className={styles.panes}>
@@ -212,6 +219,7 @@ export function ReviewWorkspace({ job, reviewState }: ReviewWorkspaceProps) {
                 doubtfulElements={doubtfulElements}
                 correctedElementIds={reviewState.corrected_element_ids}
                 openIssues={reviewState.open_issues}
+                otherChangeCount={otherChanges.changeCount}
               />
             </ReviewPane>
           </div>

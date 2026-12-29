@@ -1,3 +1,4 @@
+from dataclasses import replace
 from uuid import UUID
 
 from app.domain.jobs.job import JobId
@@ -5,7 +6,7 @@ from app.domain.jobs.score_versions import ScoreVersion, next_score_version
 from app.domain.review.handling.apply_fix import apply_score_edit
 from app.domain.review.handling.replay import replay_accepted_decisions
 from app.domain.review.model.decisions import DecisionKind
-from app.domain.review.model.edits import RemoveTie, ScoreEdit, SetPrintedKeySignature
+from app.domain.review.model.edits import RemoveTie, ScoreEdit, SetPrintedKeySignature, SetVoice
 from app.domain.review.model.issue_id import IssueId
 from app.domain.review.model.recorded_decisions import RecordedDecision
 from app.domain.score.basics.element_id import ElementId
@@ -102,3 +103,16 @@ def test_a_decision_with_one_stale_edit_applies_none_of_its_edits() -> None:
 
     assert replay.score == score
     assert replay.stale_decisions == (half_stale_decision,)
+
+
+def test_a_put_back_bar_is_replayed() -> None:
+    score = score_with_a_tie_into_a_rest()
+    measure = score.parts[0].measures[0]
+    voice = replace(measure.voices[0], events=measure.voices[0].events[:1])
+    edit = SetVoice(element_id=measure.element_id, voice=voice)
+    decisions = (accept(issue_id="user_correction:bar:version1", edits=(edit,), seen=1),)
+
+    replay = replay_accepted_decisions(score=score, decisions=decisions)
+
+    assert replay.score.parts[0].measures[0].voices == (voice,)
+    assert replay.stale_decisions == ()

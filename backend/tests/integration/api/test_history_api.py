@@ -1,3 +1,5 @@
+from http import HTTPStatus
+
 from fastapi.testclient import TestClient
 
 from app.core.config import AppSettings
@@ -35,3 +37,31 @@ def test_a_change_and_its_undo_are_both_kept(
     assert (change["part_name"], change["bar_name"]) == ("Melody", "1")
     steps = [change[side][0]["reading"]["pitch"]["step"] for side in ("before", "after")]
     assert steps == ["C", "D"]
+
+
+def test_a_put_back_bar_reads_as_before_and_can_be_undone(
+    app_settings: AppSettings, stored_jobs: StoredJobs
+) -> None:
+    job = stored_jobs.create_job_ready_for_review(score=score_with_a_tie_into_a_rest())
+    client = TestClient(create_app(settings=app_settings))
+    base = f"/api/v1/jobs/{job.id}"
+    correction = {
+        "element_id": NOTE_ID,
+        "score_version": 1,
+        "expected": _reading("C"),
+        "replacement": _reading("D"),
+    }
+    client.post(f"{base}/note-corrections", json=correction)
+    voice_id = client.get(f"{base}/history").json()["entries"][0]["changes"][0]["voice_id"]
+    put_back = {"voice_id": voice_id, "changed_in_version": 2, "score_version": 2}
+
+    response = client.post(f"{base}/history/put-back", json=put_back)
+    repeated = client.post(f"{base}/history/put-back", json={**put_back, "score_version": 3})
+    undone = client.post(f"{base}/note-corrections/undo", json={"score_version": 3})
+
+    assert response.status_code == HTTPStatus.NO_CONTENT
+    assert repeated.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+    assert undone.json()["kind"] == "put_back"
+    entries = client.get(f"{base}/history").json()["entries"]
+    after = [entry["changes"][0]["after"][0]["reading"]["pitch"]["step"] for entry in entries]
+    assert after == ["D", "C", "D"]

@@ -19,7 +19,7 @@ from app.domain.score.basics.element_id import (
 from app.domain.score.basics.provenance import EventReading
 from app.domain.score.basics.signatures import FIRST_STAFF_NUMBER, Clef, KeySignature
 from app.domain.score.marks.lyrics import Lyric
-from app.domain.score.model.measure import FIRST_VOICE_NUMBER
+from app.domain.score.model.measure import FIRST_VOICE_NUMBER, Voice
 from app.domain.shared.validation import require_at_least
 
 
@@ -224,6 +224,23 @@ class RestoreReadEvents:
         )
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class SetVoice:
+    """Make one voice of a measure what it was in an earlier version.
+
+    Attributes:
+        element_id: The measure.
+        voice: The voice with its notes and rests; it replaces the one of the same number.
+    """
+
+    element_id: ElementId
+    voice: Voice
+
+    def __post_init__(self) -> None:
+        """Check the element id format."""
+        require_valid_element_id(self.element_id)
+
+
 type ScoreEdit = (
     ReplaceEvent
     | KeepAsRead
@@ -235,6 +252,7 @@ type ScoreEdit = (
     | RemoveEvent
     | InsertEvent
     | RestoreReadEvents
+    | SetVoice
 )
 """One change to a score. New fix kinds join this union."""
 
@@ -244,6 +262,9 @@ def voice_id_of_edit(edit: ScoreEdit) -> VoiceId | None:
     match edit:
         case AppendRest() | InsertEvent() | RestoreReadEvents():
             return voice_id_of_bar(measure_id=edit.element_id, voice_number=edit.voice_number)
+        case SetVoice():
+            number = edit.voice.voice_number
+            return voice_id_of_bar(measure_id=edit.element_id, voice_number=number)
         case ReplaceEvent() | SetLyrics() | RemoveTie() | RemoveEvent():
             return voice_id_of_element(edit.element_id)
         case SetPrintedKeySignature() | SetPrintedClef() | KeepAsRead():

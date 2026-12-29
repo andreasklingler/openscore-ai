@@ -14,6 +14,7 @@ from app.domain.review.model.edits import (
     RemoveEvent,
     ReplaceEvent,
     SetLyrics,
+    SetVoice,
     voice_id_of_edit,
 )
 from app.domain.review.model.recorded_decisions import (
@@ -95,7 +96,18 @@ class UndoneSyllable:
     restored_syllable: str
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class UndonePutBack:
+    """A put back bar that is as before; it is not redone, the history can put it back."""
+
+    element_id: ElementId
+    """The measure."""
+
+
 UndoneNote = UndoneReplacement | UndoneRemoval | UndoneInsertion | UndoneMark | UndoneSyllable
+
+
+UndoneChange = UndoneNote | UndonePutBack
 
 
 def last_correction(decisions: tuple[RecordedDecision, ...]) -> RecordedDecision:
@@ -181,6 +193,16 @@ def _measure_with_old_voices(
         voice_id = voice_id_of_bar(measure_id=measure.element_id, voice_number=voice.voice_number)
         voices.append(old_voices[voice_id] if voice_id in voice_ids else voice)
     return replace(measure, voices=tuple(voices))
+
+
+def undone_change(
+    *, correction: RecordedDecision, shown_score: Score, saved_score: Score
+) -> UndoneChange:
+    """A put back bar is only named; of a note change, what redo needs is told."""
+    edit = correction.accepted_edits[-1]
+    if isinstance(edit, SetVoice):
+        return UndonePutBack(element_id=edit.element_id)
+    return undone_note(correction=correction, shown_score=shown_score, saved_score=saved_score)
 
 
 def undone_note(
