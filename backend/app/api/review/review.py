@@ -1,4 +1,4 @@
-"""Review routes: review state, decisions, page retry, finishing, page images and MusicXML."""
+"""Review routes: review state, decisions, page retry, page images and MusicXML."""
 
 from collections.abc import Mapping
 from enum import StrEnum
@@ -39,7 +39,6 @@ from app.services.review.review_service import (
 
 REVIEW_PATH = "/api/v1/jobs/{job_id}/review"
 DECISIONS_PATH = "/api/v1/jobs/{job_id}/decisions"
-FINISH_REVIEW_PATH = "/api/v1/jobs/{job_id}/review/finish"
 PAGE_RETRY_PATH = "/api/v1/jobs/{job_id}/pages/{page_number}/retry"
 # Issue ids are short (check name, element id, finding key); the limit only bounds input size.
 ISSUE_ID_MAX_LENGTH = 500
@@ -330,7 +329,7 @@ def create_review_router(
 
     `model_prices` price the AI usage in the job responses.
 
-    The file routes and finishing are plain functions, so FastAPI runs them in its thread pool:
+    The file routes are plain functions, so FastAPI runs them in its thread pool:
     they read the database and files, which block. The review state and decision routes are
     async, because review layers are async; the service moves its database work to a thread
     itself.
@@ -376,16 +375,6 @@ def create_review_router(
             job_with_pages=job_with_pages, model_prices=model_prices
         )
 
-    def finish_review(job_id: UUID) -> JobResponse:
-        """Mark the job reviewed, open issues left as transcribed; it can't be reopened.
-
-        Answers 409 `job_state_conflict` unless the job is `ready_for_review`.
-        """
-        job_with_pages = review_service.finish_review(JobId(job_id))
-        return job_response_from_job_with_pages(
-            job_with_pages=job_with_pages, model_prices=model_prices
-        )
-
     def get_page_image(
         job_id: UUID, page_number: Annotated[int, Path(ge=FIRST_PAGE_NUMBER)]
     ) -> Response:
@@ -422,12 +411,6 @@ def create_review_router(
         methods=["POST"],
         response_model=JobResponse,
         status_code=HTTPStatus.ACCEPTED,
-    )
-    router.add_api_route(
-        path=FINISH_REVIEW_PATH,
-        endpoint=finish_review,
-        methods=["POST"],
-        response_model=JobResponse,
     )
     router.add_api_route(
         path=PAGE_IMAGE_PATH,

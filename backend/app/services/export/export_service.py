@@ -27,7 +27,7 @@ from app.storage.repositories.job_repository import JobRepository
 from app.storage.repositories.review_decision_repository import ReviewDecisionRepository
 from app.storage.repositories.score_version_repository import ScoreVersionRepository
 
-EXPORTABLE_JOB_STATES = frozenset({JobState.READY_FOR_REVIEW, JobState.REVIEWED})
+EXPORTABLE_JOB_STATES = frozenset({JobState.READY_FOR_REVIEW})
 """States in which a job can be downloaded: once it is read, also before the review is finished.
 
 Not while a page is read again, because the score is about to change.

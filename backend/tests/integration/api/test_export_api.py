@@ -1,4 +1,4 @@
-"""The export route: a reviewed job as a MusicXML, MIDI or PDF download."""
+"""The export route: a read job as a MusicXML, MIDI or PDF download."""
 
 from dataclasses import replace
 from http import HTTPStatus
@@ -39,7 +39,7 @@ def client(app_settings: AppSettings) -> TestClient:
 
 def create_reviewed_job(*, stored_jobs: StoredJobs, score: Score) -> Job:
     job = stored_jobs.create_job_ready_for_review(score=score)
-    stored_jobs.set_job_state(job=job, state=JobState.REVIEWED)
+    stored_jobs.set_job_state(job=job, state=JobState.READY_FOR_REVIEW)
     return job
 
 
@@ -62,7 +62,7 @@ def test_musicxml_export_downloads_the_last_score_version_named_after_the_upload
     job = stored_jobs.create_job_ready_for_review(score=smallest_score())
     second_version_score = replace(score_with_a_tie_into_a_rest(), title="Second version")
     stored_jobs.save_next_version(job=job, score=second_version_score)
-    stored_jobs.set_job_state(job=job, state=JobState.REVIEWED)
+    stored_jobs.set_job_state(job=job, state=JobState.READY_FOR_REVIEW)
 
     response = client.get(f"{JOBS_URL}/{job.id}/export/musicxml")
 

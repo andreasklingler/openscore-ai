@@ -74,7 +74,6 @@ const PAGE_ISSUE = sampleIssue({
 
 const DECISIONS_PATH = `/api/v1/jobs/${JOB.id}/decisions`
 const REVIEW_PATH = `/api/v1/jobs/${JOB.id}/review`
-const FINISH_PATH = `/api/v1/jobs/${JOB.id}/review/finish`
 const RETRY_PAGE_2_PATH = `/api/v1/jobs/${JOB.id}/pages/2/retry`
 
 function scoreRoutes(scoreVersions: readonly number[]): Record<string, FakeRouteResponse> {
@@ -226,7 +225,6 @@ describe('ReviewPage decisions', () => {
 
     expect(await screen.findByRole('status')).toHaveTextContent('Page 2 is being read again.')
     expect(screen.getByRole('button', { name: 'Retry page' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Finish review' })).toBeDisabled()
   })
 
   it('shows the error and loads the review again when the score has changed', async () => {
@@ -254,50 +252,5 @@ describe('ReviewPage decisions', () => {
       'The decision could not be saved: The score has changed.',
     )
     expect(await findCurrentIssue('Page 1, measure 2')).toBeInTheDocument()
-  })
-
-  it('finishes the review and shows the downloads', async () => {
-    const user = userEvent.setup()
-    const { fakeFetch } = renderReviewPage({
-      reviewState: sampleReviewState({ open_issues: [NO_FIX_ISSUE] }),
-      extraRoutes: {
-        [FINISH_PATH]: { status: 200, body: sampleJob({ ...JOB, state: 'reviewed' }) },
-      },
-    })
-
-    await user.click(await screen.findByRole('button', { name: 'Finish review' }))
-
-    const downloads = await screen.findByRole('list', { name: 'Downloads' })
-    expect(within(downloads).getByRole('link', { name: 'Download MusicXML' })).toHaveAttribute(
-      'href',
-      `/api/v1/jobs/${JOB.id}/export/musicxml`,
-    )
-    expect(screen.getByText('The review is finished. Download the score:')).toBeInTheDocument()
-    expect(requestCountTo({ fakeFetch, path: FINISH_PATH })).toBe(1)
-  })
-
-  it('warns that a failed page will be missing before finishing', async () => {
-    const user = userEvent.setup()
-    const { fakeFetch } = renderReviewPage({
-      job: JOB_WITH_A_FAILED_PAGE,
-      reviewState: sampleReviewState({ open_issues: [PAGE_ISSUE], failed_page_numbers: [2] }),
-      extraRoutes: {
-        [FINISH_PATH]: { status: 200, body: sampleJob({ ...JOB, state: 'reviewed' }) },
-      },
-    })
-
-    await user.click(await screen.findByRole('button', { name: 'Finish review' }))
-    const confirmation = screen.getByRole('group', { name: 'Confirm finishing' })
-    expect(confirmation).toHaveTextContent(
-      'Page 2 could not be read and will be missing from the export.',
-    )
-    await user.click(within(confirmation).getByRole('button', { name: 'Cancel' }))
-    expect(requestCountTo({ fakeFetch, path: FINISH_PATH })).toBe(0)
-
-    await user.click(screen.getByRole('button', { name: 'Finish review' }))
-    await user.click(screen.getByRole('button', { name: 'Finish anyway' }))
-
-    expect(await screen.findByRole('list', { name: 'Downloads' })).toBeInTheDocument()
-    expect(requestCountTo({ fakeFetch, path: FINISH_PATH })).toBe(1)
   })
 })

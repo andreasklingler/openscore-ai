@@ -8,7 +8,7 @@ import { isJobInProgress } from './jobProgress.ts'
 import { JobProgress } from './JobProgress.tsx'
 import { PageProgress } from './PageProgress.tsx'
 
-const DOWNLOADABLE_JOB_STATES: ReadonlySet<JobState> = new Set(['ready_for_review', 'reviewed'])
+const DOWNLOADABLE_JOB_STATES: ReadonlySet<JobState> = new Set(['ready_for_review'])
 const REVIEWABLE_JOB_STATES: ReadonlySet<JobState> = new Set(['ready_for_review', 'retrying_page'])
 
 type JobDetailsProps = {

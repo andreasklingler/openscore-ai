@@ -6,7 +6,6 @@ export function isJobDeletable({ state }: JobResponse): boolean {
     case 'uploaded':
     case 'awaiting_choice':
     case 'ready_for_review':
-    case 'reviewed':
     case 'failed':
       return true
     case 'preparing':

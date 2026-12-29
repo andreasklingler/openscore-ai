@@ -117,7 +117,7 @@ page retry and the review of the score don't depend on them.
   format. Its element ids are prefixed with the source (`S2-P1-pg1-m1`) and its
   provenance names the source.
 - **Reading.** The worker reads a waiting sheet once its job has a score (`ready_for_review`,
-  `retrying_page` or `reviewed`), with the pipeline of the score, without survey or reading
+  `retrying_page`), with the pipeline of the score, without survey or reading
   choice, and before it takes a new job. Each sheet has a token limit of its own
   (`sheet_token_limit`); tokens and cost count on the job. Stored AI results are reused. A
   sheet whose pages partly fail is kept with the pages that were read; a failure never
@@ -214,7 +214,7 @@ flowchart TD
 | `GET /api/v1/jobs` | list jobs, newest first | `JobListResponse` |
 | `GET /api/v1/jobs/{job_id}` | state, failure reason and status per page | `JobResponse` |
 | `DELETE /api/v1/jobs/{job_id}` | delete a job | 204, no body |
-| `POST /api/v1/jobs/{job_id}/part-sheets` | upload a part sheet (multipart), at most 30 per job, not for `reviewed` or `failed` jobs | `PartSheetResponse` |
+| `POST /api/v1/jobs/{job_id}/part-sheets` | upload a part sheet (multipart), at most 30 per job, not for `failed` jobs | `PartSheetResponse` |
 | `GET /api/v1/jobs/{job_id}/part-sheets` | the job's part sheets and the score's parts | `PartSheetListResponse` |
 | `PUT /api/v1/jobs/{job_id}/part-sheets/{source_number}/part` | say which part of the score a read sheet is (`part_id`, or null) | `PartSheetResponse` |
 | `GET /api/v1/jobs/{job_id}/part-sheets/{source_number}/pages/{page_number}/image` | one page image of a part sheet | PNG |
@@ -239,7 +239,7 @@ flowchart TD
 The start page deletes an upload after the user confirms it.
 
 - Only a job the worker is not busy with: `uploaded`, `awaiting_choice`,
-  `ready_for_review`, `reviewed` or `failed`, with no part sheet being read.
+  `ready_for_review` or `failed`, with no part sheet being read.
   Anything else answers 409 `job_state_conflict`.
 - The job, its pages, score versions, review decisions, reading choice and AI
   usage and part sheets are deleted in one transaction. Its PDFs and page images are removed

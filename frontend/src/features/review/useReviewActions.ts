@@ -2,8 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 
 import type { DecisionKind } from '../../api/apiClient.ts'
-import { decideIssue, finishReview, retryPage } from '../../api/review.ts'
-import { whenNotesAreSaved } from './noteSaveQueue.ts'
+import { decideIssue, retryPage } from '../../api/review.ts'
 import { jobQueryKey, reviewStateQueryKey } from '../../lib/queryKeys.ts'
 
 type FailedAction = {
@@ -24,8 +23,7 @@ function describeActionError({ failedAction, error }: FailedAction): string {
 }
 
 /**
- * The three things the user can do on the review screen: decide an issue, retry a failed page
- * and finish the review. A success puts the backend's answer into the cached job or review; a
+ * The two things the user can do on the review screen: decide an issue and retry a failed page. A success puts the backend's answer into the cached job or review; a
  * failure (for example a score that changed meanwhile) fetches both again, so the screen shows
  * what the backend has, and keeps the error to show it.
  */
@@ -67,24 +65,10 @@ export function useReviewActions(jobId: string) {
       keepErrorAndFetchAgain({ failedAction: 'The page could not be read again', error }),
   })
 
-  const finishMutation = useMutation({
-    mutationFn: async () => {
-      await whenNotesAreSaved()
-      return finishReview(jobId)
-    },
-    onMutate: () => setActionError(null),
-    onSuccess: (job) => {
-      queryClient.setQueryData(jobQueryKey(jobId), job)
-    },
-    onError: (error) =>
-      keepErrorAndFetchAgain({ failedAction: 'The review could not be finished', error }),
-  })
-
   return {
     decideIssue: decideMutation.mutate,
     retryPage: retryMutation.mutate,
-    finishReview: finishMutation.mutate,
-    isPending: decideMutation.isPending || retryMutation.isPending || finishMutation.isPending,
+    isPending: decideMutation.isPending || retryMutation.isPending,
     actionError,
   }
 }

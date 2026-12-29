@@ -6,8 +6,7 @@ import { Notice } from '../../components/Notice.tsx'
 import { HistoryList } from '../history/HistoryList.tsx'
 import { CurrentIssue } from './CurrentIssue.tsx'
 import { doubtfulElementsOfIssues } from './doubtMarks.ts'
-import { DownloadUnfinished } from './DownloadUnfinished.tsx'
-import { FinishReview } from './FinishReview.tsx'
+import { ScoreDownload } from './ScoreDownload.tsx'
 import { IssueActions } from './IssueActions.tsx'
 import { availableIssueActions } from './availableIssueActions.ts'
 import { pageHighlightOfIssue, scoreHighlightIdsOfIssue } from './issueHighlights.ts'
@@ -33,7 +32,7 @@ type ReviewWorkspaceProps = {
 }
 
 /**
- * The loaded review: notices, then the sidebar with the open issues and the finish block, and the
+ * The loaded review: notices, then the sidebar with the open issues and the downloads, and the
  * main area with the page image beside the drawn score and the current issue below them.
  */
 export function ReviewWorkspace({ job, reviewState }: ReviewWorkspaceProps) {
@@ -63,7 +62,7 @@ export function ReviewWorkspace({ job, reviewState }: ReviewWorkspaceProps) {
     [selectedIssue],
   )
   const retriedPageNumbers = pageNumbersBeingReadAgain(job)
-  // Decisions, retries and finishing need `ready_for_review`; the backend answers 409 otherwise.
+  // Decisions and retries need `ready_for_review`; the backend answers 409 otherwise.
   const isReadyForDecisions =
     job.state === 'ready_for_review' &&
     reviewState.job_state === 'ready_for_review' &&
@@ -162,17 +161,9 @@ export function ReviewWorkspace({ job, reviewState }: ReviewWorkspaceProps) {
             selectedIssue={selectedIssue}
             onSelectIssue={selection.selectIssue}
           />
-          <div className={styles.finish}>
-            <FinishReview
-              failedPageNumbers={reviewState.failed_page_numbers}
-              isDisabled={!isReadyForDecisions}
-              onFinish={() => reviewActions.finishReview()}
-            />
+          <div className={styles.download}>
             {job.state === 'ready_for_review' && (
-              <DownloadUnfinished
-                jobId={job.id}
-                failedPageNumbers={reviewState.failed_page_numbers}
-              />
+              <ScoreDownload jobId={job.id} failedPageNumbers={reviewState.failed_page_numbers} />
             )}
           </div>
           <HistoryList

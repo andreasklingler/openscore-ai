@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { describeMissingPages } from './finishWarning.ts'
+import { describeMissingPages } from './missingPages.ts'
 
 describe('describeMissingPages', () => {
   it('names one missing page', () => {

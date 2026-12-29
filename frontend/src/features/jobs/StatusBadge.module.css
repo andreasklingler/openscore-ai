@@ -27,11 +27,6 @@
   color: var(--color-warn);
 }
 
-.badge[data-tone='done'] {
-  background-color: var(--color-ok-soft);
-  color: var(--color-ok);
-}
-
 .badge[data-tone='failed'] {
   background-color: var(--color-bad-soft);
   color: var(--color-bad);

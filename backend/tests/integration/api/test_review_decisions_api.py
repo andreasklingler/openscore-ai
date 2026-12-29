@@ -6,9 +6,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.api.review.review import ReviewStateResponse
-from app.api.uploads.jobs import JobResponse
 from app.core.config import AppSettings
-from app.domain.jobs.job import Job, JobState
+from app.domain.jobs.job import Job
 from app.domain.review.corrections.pre_correction import pre_correct_bars
 from app.domain.score.basics.duration import NoteValue
 from app.domain.score.model.events import Note
@@ -107,32 +106,6 @@ def test_accepting_an_issue_without_a_fix_answers_no_suggested_fix(
 
     assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
     assert read_error_code(response.content) is ErrorCode.NO_SUGGESTED_FIX
-
-
-def test_finishing_the_review_marks_the_job_reviewed(
-    client: TestClient, stored_jobs: StoredJobs
-) -> None:
-    job = stored_jobs.create_job_ready_for_review(score=smallest_score())
-
-    response = client.post(f"{JOBS_URL}/{job.id}/review/finish")
-
-    assert response.status_code == HTTPStatus.OK
-    job_response = JobResponse.model_validate_json(response.content)
-    assert job_response.state is JobState.REVIEWED
-    assert len(job_response.pages) == 2
-
-
-def test_decision_after_finishing_answers_job_state_conflict(
-    client: TestClient, stored_jobs: StoredJobs
-) -> None:
-    job = stored_jobs.create_job_ready_for_review(score=smallest_score())
-    client.post(f"{JOBS_URL}/{job.id}/review/finish")
-    decision = {"issue_id": REST_ISSUE_ID, "kind": "keep", "score_version": 1}
-
-    response = client.post(f"{JOBS_URL}/{job.id}/decisions", json=decision)
-
-    assert response.status_code == HTTPStatus.CONFLICT
-    assert read_error_code(response.content) is ErrorCode.JOB_STATE_CONFLICT
 
 
 def test_accepting_another_offered_fix_applies_that_one(

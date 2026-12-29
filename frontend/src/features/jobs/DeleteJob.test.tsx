@@ -7,7 +7,7 @@ import { renderWithQueryClient } from '../../testing/renderWithQueryClient.tsx'
 import { sampleJob } from '../../testing/sampleJobs.ts'
 import { DeleteJob } from './DeleteJob.tsx'
 
-const job = sampleJob({ upload_file_name: 'waltz.pdf', state: 'reviewed' })
+const job = sampleJob({ upload_file_name: 'waltz.pdf', state: 'ready_for_review' })
 
 async function openConfirmation() {
   const user = userEvent.setup()

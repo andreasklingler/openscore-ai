@@ -45,7 +45,7 @@ def require_sha256_hex(*, field_name: str, value: str) -> None:
 class JobState(StrEnum):
     """Where a job is in its lifecycle.
 
-    `uploaded -> preparing -> surveying -> transcribing -> ready_for_review -> reviewed`, with
+    `uploaded -> preparing -> surveying -> transcribing -> ready_for_review`, with
     `ready_for_review <-> retrying_page` for page retries. `preparing`, `surveying` and
     `transcribing` can end in `failed`. A job the user wants to check first waits in
     `awaiting_choice` between `surveying` and `transcribing`.
@@ -58,7 +58,6 @@ class JobState(StrEnum):
     TRANSCRIBING = "transcribing"
     READY_FOR_REVIEW = "ready_for_review"
     RETRYING_PAGE = "retrying_page"
-    REVIEWED = "reviewed"
     FAILED = "failed"
 
 
@@ -70,7 +69,6 @@ DELETABLE_JOB_STATES = frozenset(
         JobState.UPLOADED,
         JobState.AWAITING_CHOICE,
         JobState.READY_FOR_REVIEW,
-        JobState.REVIEWED,
         JobState.FAILED,
     }
 )

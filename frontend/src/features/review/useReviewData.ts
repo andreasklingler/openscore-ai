@@ -30,18 +30,11 @@ export function useReviewedJob(jobId: string) {
   })
 }
 
-export type ReviewStateQueryInput = {
-  jobId: string
-  /** False once the review is finished: the backend then answers the review with 409. */
-  isEnabled: boolean
-}
-
-/** The open issues and current score version, fetched again while the backend changes them. */
-export function useReviewState({ jobId, isEnabled }: ReviewStateQueryInput) {
+export /** The open issues and current score version, fetched again while the backend changes them. */
+function useReviewState(jobId: string) {
   return useQuery({
     queryKey: reviewStateQueryKey(jobId),
     queryFn: () => fetchReviewState(jobId),
-    enabled: isEnabled,
     refetchInterval: (query) => {
       const reviewState = query.state.data
       const isChanging =

@@ -30,8 +30,8 @@ from app.storage.repositories.score_version_repository import ScoreVersionReposi
 
 # A choir and a small orchestra fit; it only stops runaway uploads, each of which costs money.
 MAXIMUM_PART_SHEETS_PER_JOB = 30
-# A finished or failed job has no review left that a part sheet could help with.
-JOB_STATES_TAKING_PART_SHEETS = frozenset(JobState) - {JobState.REVIEWED, JobState.FAILED}
+# A failed job has no score that a part sheet could help with.
+JOB_STATES_TAKING_PART_SHEETS = frozenset(JobState) - {JobState.FAILED}
 
 JOB_STATES_TAKING_PART_CHOICES = frozenset({JobState.READY_FOR_REVIEW, JobState.RETRYING_PAGE})
 
@@ -104,7 +104,7 @@ class PartSheetService:
         Raises:
             InvalidUploadError: The file is too large, has too many pages or is not a PDF.
             JobNotFoundError: If there is no job with `job_id`.
-            JobStateConflictError: If the job is finished or failed.
+            JobStateConflictError: If the job is failed.
             TooManyPartSheetsError: If the job has the most part sheets it can have.
         """
         check_uploaded_pdf(content=upload.content, settings=self._settings)

@@ -66,7 +66,7 @@ green from the start; the screens get their full look in WP29 and WP30.
 | `--color-accent-hover` | `#223867` | hover and pressed accent | |
 | `--color-on-accent` | `#FFFFFF` | text on the accent | 8.4 : 1 on accent |
 | `--color-accent-soft` | `#E8ECF5` | selected issue, `progress` badge | accent 7.1 : 1 on it |
-| `--color-ok` / `--color-ok-soft` | `#2E6B3F` / `#E4F0E6` | done, read, reviewed | 5.4 : 1 on its soft |
+| `--color-ok` / `--color-ok-soft` | `#2E6B3F` / `#E4F0E6` | read | 5.4 : 1 on its soft |
 | `--color-warn` / `--color-warn-soft` | `#8A5A12` / `#F6ECD9` | waits for the user | 5.0 : 1 on its soft |
 | `--color-bad` / `--color-bad-soft` | `#A3302A` / `#F6E3E1` | failed, errors | 5.6 : 1 on its soft |
 | `--color-score-paper` | `#FFFFFF` | background of the drawn score | |
@@ -150,7 +150,6 @@ Only the start page uses these, so they live in `features/jobs/`:
 |---|---|---|
 | `uploaded`, `preparing`, `surveying`, `transcribing`, `retrying_page` | Waiting to start, Preparing pages, Looking at the sheet, Reading pages, Retrying a page | accent on accent-soft |
 | `ready_for_review` | Ready for review | warn on warn-soft |
-| `reviewed` | Reviewed | ok on ok-soft |
 | `failed` | Failed | bad on bad-soft |
 
 | Page status | Chip |
@@ -212,6 +211,9 @@ flowchart TD
      [deleting a job](modules/jobs-and-storage.md#deleting-a-job)).
 
 ### Review screen
+
+There is no finishing any more ([workspace](workspace.md)): read what follows about "Finish
+review" and a reviewed job as history. The sidebar keeps the download links.
 
 ```mermaid
 flowchart TD

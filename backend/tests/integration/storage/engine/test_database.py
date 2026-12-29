@@ -1,15 +1,18 @@
 from datetime import UTC, datetime, timedelta, timezone
+from pathlib import Path
 from uuid import uuid4
 
 import pytest
+from alembic import command
 from alembic.autogenerate import compare_metadata
+from alembic.config import Config
 from alembic.migration import MigrationContext
 from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError, StatementError
 from sqlalchemy.orm import Session
 
 from app.domain.jobs.job import JobState, PageStatus
-from app.storage.engine.database import create_database_engine
+from app.storage.engine.database import MIGRATIONS_DIRECTORY, create_database_engine
 from app.storage.engine.tables import JobRow, PageRow, TableBase
 
 VIENNA_WINTER_TIME = timezone(timedelta(hours=1))
@@ -83,3 +86,26 @@ def test_database_rejects_a_state_that_is_not_a_job_state(session: Session) -> N
 
     with pytest.raises(IntegrityError):
         session.execute(text("UPDATE jobs SET state = 'lost'"))
+
+
+def test_the_migration_reopens_finished_jobs(tmp_path: Path) -> None:
+    database_url = f"sqlite:///{tmp_path / 'before_0020.db'}"
+    alembic_config = Config()
+    alembic_config.set_main_option("script_location", str(MIGRATIONS_DIRECTORY))
+    alembic_config.set_main_option("sqlalchemy.url", database_url)
+    command.upgrade(config=alembic_config, revision="0019")
+    engine = create_database_engine(database_url)
+    insert = text(
+        "INSERT INTO jobs (id, upload_file_name, pdf_sha256, state, tokens_used, created_at,"
+        " updated_at, check_parts_first, recovery_count) VALUES ('a', 'etude.pdf', 'b', "
+        "'reviewed', 0, '2026-12-01', '2026-12-01', 0, 0)"
+    )
+    with engine.begin() as connection:
+        connection.execute(insert)
+
+    command.upgrade(config=alembic_config, revision="0020")
+
+    with engine.connect() as connection:
+        state = connection.execute(text("SELECT state FROM jobs")).scalar_one()
+    engine.dispose()
+    assert state == "ready_for_review"

@@ -1,4 +1,4 @@
-"""Review use cases of the API: review state, decisions, page retry, finishing, files.
+"""Review use cases of the API: review state, decisions, page retry, files.
 
 Issues are never stored. A review state runs the checks on the current score version, adds one
 page issue per page missing from the score and hides the issues that have a decision. The check
@@ -82,16 +82,14 @@ REVISION_LENGTH = 16
 REVIEWABLE_JOB_STATES = frozenset({JobState.READY_FOR_REVIEW, JobState.RETRYING_PAGE})
 """States in which the review screen can show a job."""
 
-JOB_STATES_WITH_A_SCORE = frozenset(
-    {JobState.READY_FOR_REVIEW, JobState.RETRYING_PAGE, JobState.REVIEWED}
-)
+JOB_STATES_WITH_A_SCORE = frozenset({JobState.READY_FOR_REVIEW, JobState.RETRYING_PAGE})
 """States in which a job has a score to render, from `ready_for_review` on."""
 
 JOB_STATES_WITH_PAGE_IMAGES = frozenset(JobState) - {JobState.UPLOADED, JobState.PREPARING}
 """States after `preparing`, in which a job has its page images. A failed job keeps them."""
 
 DECIDABLE_JOB_STATES = frozenset({JobState.READY_FOR_REVIEW})
-"""States in which the user can decide on issues and finish the review: not during a retry."""
+"""States in which the user can decide on issues: not during a retry."""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -379,26 +377,6 @@ class ReviewService:
         return self._review_state(
             stored_input=input_after_keep, check=check, open_issues=remaining_issues
         )
-
-    def finish_review(self, job_id: JobId) -> JobWithPages:
-        """Mark the job `reviewed`; open issues stay as transcribed, like a keep.
-
-        Decisions are final and a finished review cannot be reopened. The job is exported from
-        its last score version.
-
-        Raises:
-            JobNotFoundError: If there is no job with `job_id`.
-            JobStateConflictError: If the job is not `ready_for_review`.
-        """
-        with self._session_factory() as session:
-            job = JobRepository(session=session).move_job_from_state(
-                job_id=job_id, from_state=JobState.READY_FOR_REVIEW, to_state=JobState.REVIEWED
-            )
-            pages = PageRepository(session=session).list_pages(job_id)
-            model_usages = AiUsageRepository(session=session).list_usage(job_id)
-            PartSheetRepository(session=session).drop_checks(job_id)
-            session.commit()
-        return JobWithPages(job=job, pages=tuple(pages), model_usages=model_usages)
 
     def queue_page_retry(self, *, job_id: JobId, page_number: int) -> JobWithPages:
         """Queue a failed page to be read again; the job is `retrying_page` until it is done.

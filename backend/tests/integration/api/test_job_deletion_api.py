@@ -51,11 +51,11 @@ def test_deleting_an_upload_removes_the_job_and_its_pdf(
     assert stored_files(app_settings=app_settings, folder_name="pdfs") == []
 
 
-def test_deleting_a_reviewed_job_removes_its_data_and_page_images(
+def test_deleting_a_read_job_removes_its_data_and_page_images(
     client: TestClient, app_settings: AppSettings, stored_jobs: StoredJobs
 ) -> None:
     job = stored_jobs.create_job_ready_for_review(score=smallest_score())
-    stored_jobs.set_job_state(job=job, state=JobState.REVIEWED)
+    stored_jobs.set_job_state(job=job, state=JobState.READY_FOR_REVIEW)
     with stored_jobs.session_factory() as session:
         usage = ModelTokenUsage(model="test-model", input_tokens=10, output_tokens=5)
         AiUsageRepository(session=session).add_usage(job_id=job.id, usage=usage)
@@ -71,8 +71,8 @@ def test_deleting_a_reviewed_job_removes_its_data_and_page_images(
 def test_files_that_another_job_uses_are_kept(
     client: TestClient, app_settings: AppSettings, stored_jobs: StoredJobs
 ) -> None:
-    deleted_job = stored_jobs.create_job_with_pages(state=JobState.REVIEWED)
-    kept_job = stored_jobs.create_job_with_pages(state=JobState.REVIEWED)
+    deleted_job = stored_jobs.create_job_with_pages(state=JobState.READY_FOR_REVIEW)
+    kept_job = stored_jobs.create_job_with_pages(state=JobState.READY_FOR_REVIEW)
 
     client.delete(f"{JOBS_URL}/{deleted_job.id}")
 

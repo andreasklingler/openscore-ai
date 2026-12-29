@@ -57,17 +57,7 @@ describe('ReviewPage layout', () => {
     expect(within(topBar).getByRole('link', { name: 'OpenScore AI' })).toHaveAttribute('href', '/')
   })
 
-  it('hides the decided issues once the review is finished', async () => {
-    const reviewedJob = sampleJob({ upload_file_name: 'waltz.pdf', state: 'reviewed' })
-    stubFetchByPath({ [`/api/v1/jobs/${reviewedJob.id}`]: { status: 200, body: reviewedJob } })
-
-    renderWithQueryClient(<ReviewPage jobId={reviewedJob.id} />)
-
-    expect(await screen.findByRole('list', { name: 'Downloads' })).toBeInTheDocument()
-    expect(screen.queryByText(/issues decided/)).toBeNull()
-  })
-
-  it('names the current issue with a second-level heading and puts key hint and finish in the sidebar', async () => {
+  it('names the current issue with a second-level heading and puts key hint and downloads in the sidebar', async () => {
     renderReviewPage({ reviewState: sampleReviewState({ open_issues: OPEN_ISSUES }) })
 
     expect(
@@ -75,6 +65,6 @@ describe('ReviewPage layout', () => {
     ).toBeInTheDocument()
     const issues = screen.getByRole('region', { name: 'Issues' })
     expect(within(issues).getByText(/go to the next and previous issue/)).toBeInTheDocument()
-    expect(within(issues).getByRole('button', { name: 'Finish review' })).toBeInTheDocument()
+    expect(within(issues).getByRole('region', { name: 'Download' })).toBeInTheDocument()
   })
 })

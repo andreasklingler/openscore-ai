@@ -22,8 +22,8 @@
   font-size: var(--text-xl);
 }
 
-/* The finish block sits towards the bottom of the sidebar, apart from the issues. */
-.finish {
+/* The downloads sit towards the bottom of the sidebar, apart from the issues. */
+.download {
   margin-top: auto;
   padding-top: var(--space-4);
   border-top: 1px solid var(--color-line);
