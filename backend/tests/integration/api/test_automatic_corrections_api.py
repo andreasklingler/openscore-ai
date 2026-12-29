@@ -5,7 +5,7 @@ from http import HTTPStatus
 import pytest
 from fastapi.testclient import TestClient
 
-from app.api.review import ReviewIssueResponse, ReviewStateResponse
+from app.api.review.review import ReviewIssueResponse, ReviewStateResponse
 from app.core.config import AppSettings
 from app.domain.jobs.job import Job
 from app.domain.score.basics.signatures import KeySignature

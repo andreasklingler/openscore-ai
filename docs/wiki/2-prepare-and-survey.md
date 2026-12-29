@@ -61,7 +61,7 @@ If the upload asked to check the parts and the survey found staves, the job wait
 
 - `GET /api/v1/jobs/{id}/survey` returns what was found, and
   `POST /api/v1/jobs/{id}/reading-choice` sends the answers
-  ([`create_reading_choice_router`](../../backend/app/api/reading_choice.py)).
+  ([`create_reading_choice_router`](../../backend/app/api/uploads/reading_choice.py)).
 - [`ReadingChoiceService.confirm`](../../backend/app/services/survey/reading_choice_service.py) stores
   a [`ReadingChoice`](../../backend/app/domain/sheet/reading_choice.py). The worker then picks the job up.
 

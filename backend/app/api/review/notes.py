@@ -7,7 +7,7 @@ from uuid import UUID
 from fastapi import APIRouter, Query
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from app.api.review import BoxResponse, box_response_from_bounding_box
+from app.api.review.review import BoxResponse, box_response_from_bounding_box
 from app.domain.jobs.job import JobId
 from app.domain.jobs.score_versions import FIRST_SCORE_VERSION, ScoreVersion
 from app.domain.review.corrections.user_correction import (

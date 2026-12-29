@@ -4,8 +4,8 @@ import pytest
 from fastapi.testclient import TestClient
 from httpx2 import Response
 
-from app.api.error_responses import ErrorResponse
-from app.api.jobs import JobListResponse, JobResponse
+from app.api.shared.error_responses import ErrorResponse
+from app.api.uploads.jobs import JobListResponse, JobResponse
 from app.core.config import AppSettings, ModelPrice
 from app.domain.jobs.ai_usage import ModelTokenUsage
 from app.domain.jobs.content_hash import content_hash_of_bytes

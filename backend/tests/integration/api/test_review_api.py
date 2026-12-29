@@ -6,7 +6,7 @@ from http import HTTPStatus
 import pytest
 from fastapi.testclient import TestClient
 
-from app.api.review import ReviewStateResponse, SuggestedActionKind
+from app.api.review.review import ReviewStateResponse, SuggestedActionKind
 from app.core.config import AppSettings
 from app.domain.jobs.job import JobState
 from app.domain.score.basics.provenance import BoundingBox

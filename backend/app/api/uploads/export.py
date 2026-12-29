@@ -7,7 +7,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Response
 
-from app.api.media_types import MIDI_MEDIA_TYPE, MUSICXML_MEDIA_TYPE, PDF_MEDIA_TYPE
+from app.api.shared.media_types import MIDI_MEDIA_TYPE, MUSICXML_MEDIA_TYPE, PDF_MEDIA_TYPE
 from app.domain.jobs.export_files import ExportFormat
 from app.domain.jobs.job import JobId
 from app.services.export.export_service import ExportedFile, ExportService

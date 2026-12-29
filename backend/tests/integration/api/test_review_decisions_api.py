@@ -5,8 +5,8 @@ from http import HTTPStatus
 import pytest
 from fastapi.testclient import TestClient
 
-from app.api.jobs import JobResponse
-from app.api.review import ReviewStateResponse
+from app.api.review.review import ReviewStateResponse
+from app.api.uploads.jobs import JobResponse
 from app.core.config import AppSettings
 from app.domain.jobs.job import Job, JobState
 from app.domain.review.corrections.pre_correction import pre_correct_bars

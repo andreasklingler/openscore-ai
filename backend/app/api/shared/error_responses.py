@@ -8,7 +8,7 @@ Every error answer has the shape `{"error": {"code": "...", "message": "..."}}`:
 - an HTTP error raised by the framework (unknown route, wrong method) keeps its status, with a
   code for that status,
 - any other exception answers 500 `internal_error` with a generic message (answered by
-  `app.api.unexpected_error_middleware`).
+  `app.api.shared.unexpected_error_middleware`).
 """
 
 import logging

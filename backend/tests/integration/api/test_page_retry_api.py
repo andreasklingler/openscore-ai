@@ -5,7 +5,7 @@ from http import HTTPStatus
 import pytest
 from fastapi.testclient import TestClient
 
-from app.api.jobs import JobResponse
+from app.api.uploads.jobs import JobResponse
 from app.core.config import AppSettings
 from app.domain.jobs.job import Job, JobState, PageStatus
 from app.domain.shared.errors import ErrorCode

@@ -1,7 +1,7 @@
 from dataclasses import replace
 from fractions import Fraction
 
-from app.api.review import (
+from app.api.review.review import (
     BoxResponse,
     SuggestedActionKind,
     review_issue_response_from_issue,

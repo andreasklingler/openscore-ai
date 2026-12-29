@@ -19,22 +19,30 @@ OpenScore AI backend.
 | [openapi_schema_export.py](../../backend/app/openapi_schema_export.py) | Write the API's OpenAPI schema to a file: `python -m app.openapi_schema_export <path>`. |
 | [worker_main.py](../../backend/app/worker_main.py) | Entry point of the job worker process: `python -m app.worker_main` from `backend/`. |
 
-## [app/api](../../backend/app/api)
-
-HTTP layer: routers, request and response schemas, error responses.
+## [app/api/review](../../backend/app/api/review)
 
 | Module | What it does |
 |---|---|
-| [error_responses.py](../../backend/app/api/error_responses.py) | The JSON error shape of the API and the exception handlers that produce it. |
-| [export.py](../../backend/app/api/export.py) | Export route: a job's score as a MusicXML, MIDI or PDF file to download. |
-| [jobs.py](../../backend/app/api/jobs.py) | Job routes: upload a PDF, list jobs, read one job with its page statuses, delete a job. |
-| [media_types.py](../../backend/app/api/media_types.py) | Media types of the files the API sends. |
-| [notes.py](../../backend/app/api/notes.py) | Routes for single notes: where each is on the pages, and the user's correction of one. |
-| [note_marks.py](../../backend/app/api/note_marks.py) | Takes back the user's last change and marks mistakes of the sheet. |
-| [part_sheets.py](../../backend/app/api/part_sheets.py) | Part sheet routes: upload further PDFs for a job, list, match and remove them. |
-| [reading_choice.py](../../backend/app/api/reading_choice.py) | Confirm step routes: what the sheet survey found, and the user's answer to it. |
-| [review.py](../../backend/app/api/review.py) | Review routes: review state, decisions, page retry, finishing, page images and MusicXML. |
-| [unexpected_error_middleware.py](../../backend/app/api/unexpected_error_middleware.py) | Answers unexpected exceptions with 500 `internal_error` without leaking their text to logs. |
+| [notes.py](../../backend/app/api/review/notes.py) | Routes for single notes: where each is on the pages, and the user's correction of one. |
+| [note_marks.py](../../backend/app/api/review/note_marks.py) | Takes back the user's last change and marks mistakes of the sheet. |
+| [review.py](../../backend/app/api/review/review.py) | Review routes: review state, decisions, page retry, finishing, page images and MusicXML. |
+
+## [app/api/uploads](../../backend/app/api/uploads)
+
+| Module | What it does |
+|---|---|
+| [export.py](../../backend/app/api/uploads/export.py) | Export route: a job's score as a MusicXML, MIDI or PDF file to download. |
+| [jobs.py](../../backend/app/api/uploads/jobs.py) | Job routes: upload a PDF, list jobs, read one job with its page statuses, delete a job. |
+| [part_sheets.py](../../backend/app/api/uploads/part_sheets.py) | Part sheet routes: upload further PDFs for a job, list, match and remove them. |
+| [reading_choice.py](../../backend/app/api/uploads/reading_choice.py) | Confirm step routes: what the sheet survey found, and the user's answer to it. |
+
+## [app/api/shared](../../backend/app/api/shared)
+
+| Module | What it does |
+|---|---|
+| [error_responses.py](../../backend/app/api/shared/error_responses.py) | The JSON error shape of the API and the exception handlers that produce it. |
+| [media_types.py](../../backend/app/api/shared/media_types.py) | Media types of the files the API sends. |
+| [unexpected_error_middleware.py](../../backend/app/api/shared/unexpected_error_middleware.py) | Answers unexpected exceptions with 500 `internal_error` without leaking their text to logs. |
 
 ## [app/core](../../backend/app/core)
 

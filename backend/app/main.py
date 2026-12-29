@@ -8,15 +8,15 @@ from dataclasses import dataclass
 
 from fastapi import FastAPI
 
-from app.api.error_responses import register_error_handlers
-from app.api.export import create_export_router
-from app.api.jobs import create_jobs_router
-from app.api.note_marks import create_note_marks_router
-from app.api.notes import create_note_corrections_router, create_note_places_router
-from app.api.part_sheets import create_part_sheets_router
-from app.api.reading_choice import create_reading_choice_router
-from app.api.review import create_review_router
-from app.api.unexpected_error_middleware import UnexpectedErrorMiddleware
+from app.api.review.note_marks import create_note_marks_router
+from app.api.review.notes import create_note_corrections_router, create_note_places_router
+from app.api.review.review import create_review_router
+from app.api.shared.error_responses import register_error_handlers
+from app.api.shared.unexpected_error_middleware import UnexpectedErrorMiddleware
+from app.api.uploads.export import create_export_router
+from app.api.uploads.jobs import create_jobs_router
+from app.api.uploads.part_sheets import create_part_sheets_router
+from app.api.uploads.reading_choice import create_reading_choice_router
 from app.core.config import AppSettings, load_settings
 from app.core.logging_setup import configure_logging
 from app.exporters.sound.midi_settings import midi_settings_from_app_settings

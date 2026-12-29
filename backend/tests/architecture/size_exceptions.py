@@ -9,7 +9,7 @@ and nothing is added to it instead of splitting new code. Remove it when the red
 
 LONG_MODULES: frozenset[str] = frozenset(
     {
-        "app/api/review.py",
+        "app/api/review/review.py",
         "app/services/review/review_service.py",
         "app/services/worker/worker.py",
         "app/storage/repositories/part_sheet_repository.py",
@@ -18,9 +18,9 @@ LONG_MODULES: frozenset[str] = frozenset(
 
 LONG_FUNCTIONS: frozenset[str] = frozenset(
     {
-        "app/api/jobs.py::create_jobs_router",
-        "app/api/part_sheets.py::create_part_sheets_router",
-        "app/api/review.py::create_review_router",
+        "app/api/uploads/jobs.py::create_jobs_router",
+        "app/api/uploads/part_sheets.py::create_part_sheets_router",
+        "app/api/review/review.py::create_review_router",
         "app/services/worker/worker.py::JobWorker.__init__",
     }
 )

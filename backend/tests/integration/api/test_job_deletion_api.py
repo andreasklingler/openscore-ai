@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from app.api.jobs import JobListResponse, JobResponse
+from app.api.uploads.jobs import JobListResponse, JobResponse
 from app.core.config import AppSettings
 from app.domain.jobs.ai_usage import ModelTokenUsage
 from app.domain.jobs.job import DELETABLE_JOB_STATES, JobState
