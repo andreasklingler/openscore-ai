@@ -173,7 +173,6 @@ export function useNoteCorrections({
     undo,
     redo,
     isSaving,
-    isUnreachable,
     isStepRunning,
     errorMessage: errorMessage ?? unreachableNotice,
   }

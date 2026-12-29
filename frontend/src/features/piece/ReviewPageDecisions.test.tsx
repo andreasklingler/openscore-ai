@@ -278,4 +278,24 @@ describe('ReviewPage decisions', () => {
 
     expect(await findCurrentIssue('Page 2')).toBeVisible()
   })
+
+  it('opens a doubt from above the score although another part is chosen', async () => {
+    const user = userEvent.setup()
+    const altoIssue = { ...FIX_ISSUE, part_name: 'Alto' }
+    const tenorIssue = sampleIssue({
+      issue_id: 'tenor-part',
+      level: 'part',
+      part_name: 'Tenor',
+      page_number: 2,
+      measure_index: null,
+    })
+    renderReviewPage({
+      reviewState: sampleReviewState({ open_issues: [altoIssue, tenorIssue] }),
+    })
+    await user.selectOptions(await screen.findByRole('combobox', { name: 'Part' }), 'Alto')
+
+    await user.click(screen.getByRole('button', { name: /^Page 2: / }))
+
+    expect(await findCurrentIssue('Page 2')).toBeVisible()
+  })
 })

@@ -39,7 +39,12 @@ export function ReviewWorkspace({ job, reviewState }: ReviewWorkspaceProps) {
   const doubts = useDoubts({ job, reviewState, areDoubtsShown })
   const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null)
 
+  // One note can have several doubts.
+  const colouredNoteCount = new Set(doubts.doubtfulElements.noteIds).size
+
   function showDoubt(issueId: string): void {
+    // The list may be narrowed to another part than the doubt's.
+    doubts.choosePart(null)
     doubts.selection.selectIssue(issueId)
     setPanelView({ tabName: DOUBTS_TAB, isOpen: true })
   }
@@ -77,7 +82,7 @@ export function ReviewWorkspace({ job, reviewState }: ReviewWorkspaceProps) {
       )}
       <ScoreHeader
         jobId={job.id}
-        colouredNoteCount={doubts.doubtfulElements.noteIds.length}
+        colouredNoteCount={colouredNoteCount}
         canDownload={job.state === 'ready_for_review'}
         failedPageNumbers={reviewState.failed_page_numbers}
         onSlotChange={setHeaderSlot}

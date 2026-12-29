@@ -1,14 +1,8 @@
 import type { ReviewIssueResponse } from '../../api/apiClient.ts'
 import { splitByHandling } from '../review/handledIssues.ts'
 import { describeIssueLocation } from '../review/issueDescriptions.ts'
+import { isShownInDrawnScore } from '../review/issueHighlights.ts'
 import styles from './ReviewWorkspace.module.css'
-
-/** Doubts about a whole page, part or score have no note or bar to colour. */
-const LEVELS_WITHOUT_COLOUR: ReadonlySet<ReviewIssueResponse['level']> = new Set([
-  'page',
-  'part',
-  'score',
-])
 
 type WholeScoreDoubtsProps = {
   openIssues: readonly ReviewIssueResponse[]
@@ -17,8 +11,9 @@ type WholeScoreDoubtsProps = {
 
 /** A line above the score for each doubt that the score itself cannot show. */
 export function WholeScoreDoubts({ openIssues, onSelectIssue }: WholeScoreDoubtsProps) {
-  const uncolouredDoubts = splitByHandling(openIssues).cases.filter((issue) =>
-    LEVELS_WITHOUT_COLOUR.has(issue.level),
+  // Doubts about a whole page, part or score have no note or bar to colour.
+  const uncolouredDoubts = splitByHandling(openIssues).cases.filter(
+    (issue) => !isShownInDrawnScore(issue.level),
   )
   return uncolouredDoubts.map((issue) => (
     <button

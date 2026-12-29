@@ -2,10 +2,11 @@ import type { ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 
 import { Button } from '../../components/Button.tsx'
-import type { NoteCorrections } from './noteQueueTypes.ts'
+import { NOT_SAVED_NOTICE, type NoteCorrections } from './noteQueueTypes.ts'
 
-function describeSaveState({ isSaving, isUnreachable }: NoteCorrections): string {
-  if (isUnreachable) {
+function describeSaveState({ isSaving, errorMessage }: NoteCorrections): string {
+  // Set for every change the server could not be reached with.
+  if (errorMessage === NOT_SAVED_NOTICE) {
     return 'Not saved'
   }
   return isSaving ? 'Saving…' : 'Saved'
