@@ -245,8 +245,10 @@ page.
   is being read again" as an `info` `Notice` with `role="status"`, action
   errors as an `error` `Notice` with `role="alert"`.
 - **Score header**: one line that wraps: the number of coloured notes, the legend of the
-  colours, "Saved", "Saving…" or "Not saved", **Undo**, **Redo**, and the download links (there is
-  no finishing, see [workspace](workspace.md)) with a warn line naming failed pages.
+  colours, "Saved", "Saving…" or "Not saved", **Undo**, **Redo**, "1 scan to place" (while a read scan
+  is neither in the score nor matched to a part), **Add scan**, and the download links (there is
+  no finishing, see [workspace](workspace.md)) with a warn line naming failed pages. Both scan
+  buttons open the panel on **Scans**.
 - **Whole doubts**: a doubt about a whole page, part or score is a line above the score; clicking
   it opens the doubt in the panel.
 - **Score**: takes all the width the panel leaves, under the header "Transcribed score" (`h2`).
@@ -268,7 +270,8 @@ page.
     message, "Suggested fix: …" and the buttons **Accept** `A`, **Keep** `K` or **Retry page**;
     then the uploaded sheet's page with the spot marked; then the list of open doubts. N and P
     go to the next and previous one. With nothing open it says "No open issues left."
-  - **Scans**: the uploaded sheet's pages with the previous and next buttons, and the part sheets.
+  - **Scans**: the added scans with "Add a scan", then the uploaded sheet's pages with the previous and
+    next buttons.
   - **History**: every change, newest first, with "Put back"; above them how many proposals were
     dropped because their bar changed.
   - Below whichever tab is shown: what reading with the AI cost so far.

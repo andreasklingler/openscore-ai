@@ -36,7 +36,8 @@ CI fails when the two differ.
 
 A reviewable job's card (behind a button) and the Scans tab of the review show the added scans: upload (PDF, JPG or
 PNG), state, removal, and for a read scan the confirmation of which part it is
-([`PartSheets`](../../frontend/src/features/partSheets/PartSheets.tsx), [`usePartSheets`](../../frontend/src/features/partSheets/usePartSheets.ts)).
+([`PartSheets`](../../frontend/src/features/partSheets/PartSheets.tsx) on the card,
+[`PartSheetPanel`](../../frontend/src/features/partSheets/PartSheetPanel.tsx) in the tab, [`usePartSheets`](../../frontend/src/features/partSheets/usePartSheets.ts)).
 A read scan can also be added to the score: [`AddScanToScore`](../../frontend/src/features/scanPlacement/AddScanToScore.tsx) shows
 per page the suggested bars for the user to adapt; [`TakeScanOut`](../../frontend/src/features/scanPlacement/TakeScanOut.tsx) takes it out again.
 

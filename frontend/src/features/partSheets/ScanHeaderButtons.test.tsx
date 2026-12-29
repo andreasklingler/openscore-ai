@@ -22,9 +22,9 @@ const READ_SCAN: PartSheetResponse = {
 describe('ScanHeaderButtons', () => {
   it('counts the read scans that wait to be placed and opens them', async () => {
     const added = { ...READ_SCAN, source_number: 3, is_in_score: true }
-    stubFetchWithResponses([
-      { status: 200, body: { part_sheets: [READ_SCAN, added], score_parts: [] } },
-    ])
+    const checkingAPart = { ...READ_SCAN, source_number: 4, matched_part_id: 'P1' }
+    const partSheets = [READ_SCAN, added, checkingAPart]
+    stubFetchWithResponses([{ status: 200, body: { part_sheets: partSheets, score_parts: [] } }])
     const showScans = vi.fn()
     const user = userEvent.setup()
     renderWithQueryClient(<ScanHeaderButtons jobId="job" onShowScans={showScans} />)

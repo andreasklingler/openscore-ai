@@ -1,5 +1,5 @@
-import type { PartSheetResponse } from '../../api/apiClient.ts'
 import { Button } from '../../components/Button.tsx'
+import { canBeAddedToScore } from './partSheetStateText.ts'
 import { usePartSheets } from './usePartSheets.ts'
 
 type ScanHeaderButtonsProps = {
@@ -7,15 +7,10 @@ type ScanHeaderButtonsProps = {
   onShowScans: () => void
 }
 
-/** A read scan waits for the user until it is in the score or checks a part. */
-function isWaitingToBePlaced(partSheet: PartSheetResponse): boolean {
-  return partSheet.state === 'read' && !partSheet.is_in_score && partSheet.matched_part_id === null
-}
-
 /** "Add scan", and how many read scans still wait to be placed; both open the scans. */
 export function ScanHeaderButtons({ jobId, onShowScans }: ScanHeaderButtonsProps) {
   const partSheets = usePartSheets(jobId).data?.part_sheets ?? []
-  const waitingCount = partSheets.filter(isWaitingToBePlaced).length
+  const waitingCount = partSheets.filter(canBeAddedToScore).length
   return (
     <>
       {waitingCount > 0 && (
