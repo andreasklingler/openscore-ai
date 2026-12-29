@@ -8,9 +8,10 @@ import { CheckButton } from '../checks/CheckButton.tsx'
 import { CheckProgressLine } from '../checks/CheckProgressLine.tsx'
 import { DroppedProposalsNote } from '../checks/DroppedProposalsNote.tsx'
 import { ProposalList } from '../checks/ProposalList.tsx'
+import { reviewedScoreOf } from '../checks/reviewedScore.ts'
 import { HistoryList } from '../history/HistoryList.tsx'
 import { PartSheets } from '../partSheets/PartSheets.tsx'
-import type { BarSelection } from '../review/barSelection.ts'
+import { barIndicesOf } from '../review/barSelection.ts'
 import { pageHighlightOfIssue, scoreHighlightIdsOfIssue } from '../review/issueHighlights.ts'
 import {
   describePagesBeingReadAgain,
@@ -29,10 +30,6 @@ import { UploadedSheet } from './UploadedSheet.tsx'
 import { useDoubts } from './useDoubts.ts'
 
 const DOUBTS_TAB = 'Doubts'
-
-function barIndicesOf({ firstBar, lastBar }: BarSelection): number[] {
-  return Array.from({ length: lastBar - firstBar + 1 }, (_, offset) => firstBar + offset)
-}
 
 type ReviewWorkspaceProps = {
   job: JobResponse
@@ -128,8 +125,10 @@ export function ReviewWorkspace({ job, reviewState }: ReviewWorkspaceProps) {
               onClear={barSelection.clear}
             >
               <CheckButton
+                // A new selection starts afresh, without the last error.
+                key={`${barIndicesOf(barSelection.bars)}-${barSelection.partIds}`}
                 jobId={job.id}
-                scoreVersion={reviewState.score_version}
+                review={reviewedScoreOf(reviewState)}
                 barIndices={barIndicesOf(barSelection.bars)}
                 partIds={barSelection.partIds}
               />

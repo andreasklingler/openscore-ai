@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 
-import { fetchChecks } from '../../api/checks.ts'
+import { fetchChecks } from './checksApi.ts'
 import type { ScoreVersionOfJob } from '../../api/review.ts'
 import { checksQueryKey } from '../../lib/queryKeys.ts'
 

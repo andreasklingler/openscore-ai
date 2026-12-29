@@ -66,7 +66,7 @@ flowchart TD
 | The panel with its tabs | [`TabbedPanel`](../../frontend/src/components/TabbedPanel.tsx), [`DoubtsTab`](../../frontend/src/features/piece/DoubtsTab.tsx) |
 | Selecting and deciding doubts | [`useDoubts`](../../frontend/src/features/piece/useDoubts.ts) |
 | Selecting bars | [`SelectableBars`](../../frontend/src/features/review/SelectableBars.tsx), [`SelectionBar`](../../frontend/src/features/piece/SelectionBar.tsx) |
-| Checking selected bars, proposals | [`CheckButton`](../../frontend/src/features/checks/CheckButton.tsx), [`ProposalList`](../../frontend/src/features/checks/ProposalList.tsx), [api/checks.ts](../../frontend/src/api/checks.ts) |
+| Checking selected bars, proposals | [`CheckButton`](../../frontend/src/features/checks/CheckButton.tsx), [`ProposalList`](../../frontend/src/features/checks/ProposalList.tsx), [checksApi.ts](../../frontend/src/features/checks/checksApi.ts) |
 | Selected issue | [`useIssueSelection`](../../frontend/src/features/review/useIssueSelection.ts) |
 | Colouring every doubtful note and bar | [`markDoubts`](../../frontend/src/features/review/doubtMarks.ts) |
 | What to highlight | [`pageHighlightOfIssue`](../../frontend/src/features/review/issueHighlights.ts), [`scoreHighlightIdsOfIssue`](../../frontend/src/features/review/issueHighlights.ts) |

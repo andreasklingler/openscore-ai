@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 
-import { acceptProposals, type Proposal, rejectProposals } from '../../api/checks.ts'
+import { acceptProposals, type Proposal, rejectProposals } from './checksApi.ts'
 import type { ScoreVersionOfJob } from '../../api/review.ts'
 import { Button } from '../../components/Button.tsx'
 import { jobQueryKey } from '../../lib/queryKeys.ts'
@@ -19,16 +19,35 @@ type ProposalListProps = ScoreVersionOfJob & {
 /** What the last checks propose, each with before and after. Nothing changes until accepted. */
 export function ProposalList({ jobId, scoreVersion, canChange, prepareChange }: ProposalListProps) {
   const queryClient = useQueryClient()
-  const proposals = useChecks({ jobId, scoreVersion }).data?.proposals ?? []
+  const checks = useChecks({ jobId, scoreVersion })
+  const proposals = checks.data?.proposals ?? []
   const answer = useMutation({
-    mutationFn: async ({ isAccepted, ids }: { isAccepted: boolean; ids: number[] }) => {
-      // So that a proposal never overtakes a note the user is still saving.
-      await prepareChange()
-      const send = isAccepted ? acceptProposals : rejectProposals
-      await send({ jobId, proposalIds: ids })
-    },
+    mutationFn: (send: () => Promise<void>) => send(),
     onSettled: () => queryClient.invalidateQueries({ queryKey: jobQueryKey(jobId) }),
   })
+
+  function accept(proposalIds: number[]): void {
+    answer.mutate(async () => {
+      // So that a proposal never overtakes a note the user is still saving.
+      await prepareChange()
+      await acceptProposals({ jobId, proposalIds })
+    })
+  }
+
+  function reject(proposalIds: number[]): void {
+    answer.mutate(() => rejectProposals({ jobId, proposalIds }))
+  }
+
+  if (checks.isError) {
+    return (
+      <p>
+        The proposals could not be loaded.{' '}
+        <button type="button" onClick={() => void checks.refetch()}>
+          Retry
+        </button>
+      </p>
+    )
+  }
   if (proposals.length === 0) {
     return null
   }
@@ -40,9 +59,7 @@ export function ProposalList({ jobId, scoreVersion, canChange, prepareChange }: 
         <Button
           variant="secondary"
           disabled={isDisabled}
-          onClick={() =>
-            answer.mutate({ isAccepted: true, ids: proposals.map((each) => each.proposal_id) })
-          }
+          onClick={() => accept(proposals.map((each) => each.proposal_id))}
         >
           Accept all
         </Button>
@@ -54,7 +71,8 @@ export function ProposalList({ jobId, scoreVersion, canChange, prepareChange }: 
             key={proposal.proposal_id}
             proposal={proposal}
             isDisabled={isDisabled}
-            onAnswer={(isAccepted) => answer.mutate({ isAccepted, ids: [proposal.proposal_id] })}
+            onAccept={() => accept([proposal.proposal_id])}
+            onReject={() => reject([proposal.proposal_id])}
           />
         ))}
       </ol>
@@ -65,10 +83,11 @@ export function ProposalList({ jobId, scoreVersion, canChange, prepareChange }: 
 type ProposalItemProps = {
   proposal: Proposal
   isDisabled: boolean
-  onAnswer: (isAccepted: boolean) => void
+  onAccept: () => void
+  onReject: () => void
 }
 
-function ProposalItem({ proposal, isDisabled, onAnswer }: ProposalItemProps) {
+function ProposalItem({ proposal, isDisabled, onAccept, onReject }: ProposalItemProps) {
   const bar = describeBar(proposal.change)
   return (
     <li className={styles.entry}>
@@ -81,7 +100,7 @@ function ProposalItem({ proposal, isDisabled, onAnswer }: ProposalItemProps) {
           variant="primary"
           aria-label={`Accept ${bar}`}
           disabled={isDisabled}
-          onClick={() => onAnswer(true)}
+          onClick={onAccept}
         >
           Accept
         </Button>
@@ -89,7 +108,7 @@ function ProposalItem({ proposal, isDisabled, onAnswer }: ProposalItemProps) {
           variant="secondary"
           aria-label={`Reject ${bar}`}
           disabled={isDisabled}
-          onClick={() => onAnswer(false)}
+          onClick={onReject}
         >
           Reject
         </Button>

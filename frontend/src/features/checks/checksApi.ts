@@ -1,6 +1,6 @@
-import type { components } from './generatedSchema.ts'
-import { apiClient } from './apiClient.ts'
-import { apiRequestErrorFromResponseBody } from './apiRequestError.ts'
+import type { components } from '../../api/generatedSchema.ts'
+import { apiClient } from '../../api/apiClient.ts'
+import { apiRequestErrorFromResponseBody } from '../../api/apiRequestError.ts'
 
 export type CheckEstimate = components['schemas']['CheckEstimateResponse']
 export type CheckProgress = components['schemas']['CheckProgressResponse']

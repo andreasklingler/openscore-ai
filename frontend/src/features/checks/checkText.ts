@@ -1,4 +1,4 @@
-import type { CheckEstimate, CheckProgress, Proposal } from '../../api/checks.ts'
+import type { CheckEstimate, CheckProgress, Proposal } from './checksApi.ts'
 import { describeCost } from '../../lib/jobAiCostText.ts'
 
 const CERTAINTY_TEXTS: Readonly<Record<Proposal['certainty'], string>> = {
@@ -30,19 +30,21 @@ export function describeCheckButton(estimate: CheckEstimate): string {
   return `${bars} (${describeCost(estimate.cost_usd)})`
 }
 
-/** The progress line, or null when there is nothing to say any more. */
-export function describeProgress(progress: CheckProgress): string | null {
-  const unjudged = `${describeBarCount(progress.unjudged_count)} could not be checked.`
+/** How far a running check is, or how it ended. */
+export function describeProgress(progress: CheckProgress): string {
   if (progress.state === 'running') {
     const doneCount = progress.judged_count + progress.unjudged_count
     return `Checking: ${doneCount} of ${describeBarCount(progress.bar_count)} done.`
   }
+  const notChecked = `${describeBarCount(progress.bar_count - progress.judged_count)} not checked.`
   if (progress.state === 'failed') {
-    const leftCount = progress.bar_count - progress.judged_count
-    return `The check stopped early; ${describeBarCount(leftCount)} not checked.`
+    return `The check stopped early; ${notChecked}`
   }
   if (progress.state === 'cancelled') {
-    return 'The check was cancelled.'
+    return `The check was cancelled; ${notChecked}`
   }
-  return progress.unjudged_count === 0 ? 'The check is done.' : `The check is done. ${unjudged}`
+  if (progress.unjudged_count === 0) {
+    return 'The check is done.'
+  }
+  return `The check is done. ${describeBarCount(progress.unjudged_count)} could not be checked.`
 }
