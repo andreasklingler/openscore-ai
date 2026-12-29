@@ -11,7 +11,6 @@ type ScoreDownloadProps = {
 export function ScoreDownload({ jobId, failedPageNumbers }: ScoreDownloadProps) {
   return (
     <section className={styles.download} aria-label="Download">
-      <p className={styles.note}>Download the score as it is now.</p>
       {failedPageNumbers.length > 0 && (
         <p className={styles.warning}>{describeMissingPages(failedPageNumbers)}</p>
       )}

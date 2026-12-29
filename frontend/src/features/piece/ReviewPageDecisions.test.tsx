@@ -268,4 +268,34 @@ describe('ReviewPage decisions', () => {
 
     expect(requestCountTo({ fakeFetch, path: DECISIONS_PATH })).toBe(0)
   })
+
+  it('shows a doubt about a whole page above the score and opens it', async () => {
+    const user = userEvent.setup()
+    renderReviewPage({ reviewState: sampleReviewState({ open_issues: [FIX_ISSUE, PAGE_ISSUE] }) })
+    await user.click(await screen.findByRole('button', { name: 'Close panel' }))
+
+    await user.click(screen.getByRole('button', { name: /^Page 2: / }))
+
+    expect(await findCurrentIssue('Page 2')).toBeVisible()
+  })
+
+  it('opens a doubt from above the score although another part is chosen', async () => {
+    const user = userEvent.setup()
+    const altoIssue = { ...FIX_ISSUE, part_name: 'Alto' }
+    const tenorIssue = sampleIssue({
+      issue_id: 'tenor-part',
+      level: 'part',
+      part_name: 'Tenor',
+      page_number: 2,
+      measure_index: null,
+    })
+    renderReviewPage({
+      reviewState: sampleReviewState({ open_issues: [altoIssue, tenorIssue] }),
+    })
+    await user.selectOptions(await screen.findByRole('combobox', { name: 'Part' }), 'Alto')
+
+    await user.click(screen.getByRole('button', { name: /^Page 2: / }))
+
+    expect(await findCurrentIssue('Page 2')).toBeVisible()
+  })
 })

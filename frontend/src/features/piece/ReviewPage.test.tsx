@@ -437,4 +437,12 @@ describe('ReviewPage', () => {
     )
     expect(screen.getByRole('list', { name: 'Open issues' })).toBeInTheDocument()
   })
+
+  it('counts each coloured note once and offers Undo above the score', async () => {
+    const doubtsOnOneNote = [NOTE_ISSUE, { ...NOTE_ISSUE, issue_id: 'another-doubt' }]
+    renderReviewPage({ reviewState: sampleReviewState({ open_issues: doubtsOnOneNote }) })
+
+    expect(await screen.findByRole('button', { name: 'Undo' })).toBeEnabled()
+    expect(screen.getByText('1 coloured note')).toBeInTheDocument()
+  })
 })

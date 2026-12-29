@@ -2,6 +2,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react'
 
 import type { ReviewIssueResponse } from '../../api/apiClient.ts'
 import type { NotePlace } from '../../api/review.ts'
+import { EditControls } from './EditControls.tsx'
 import { NoteBox, type NotePlaceState } from './NoteBox.tsx'
 import styles from './NoteBox.module.css'
 import { NoteEditLine } from './NoteEditLine.tsx'
@@ -30,6 +31,9 @@ type PointableScoreProps = {
   sheetMistakeElementIds: readonly string[]
   /** How many changes were made outside the drawn score. */
   otherChangeCount: number
+  /** Where in the page's header the save state, Undo and Redo go, after the legend. */
+  headerSlot: HTMLElement | null
+  legend: ReactNode
   /** The drawn score. */
   children: ReactNode
 }
@@ -54,6 +58,8 @@ export function PointableScore({
   openIssues,
   sheetMistakeElementIds,
   otherChangeCount,
+  headerSlot,
+  legend,
   children,
 }: PointableScoreProps) {
   const [openBox, setOpenBox] = useState<OpenBox | null>(null)
@@ -156,6 +162,7 @@ export function PointableScore({
       onMouseOut={(event) => stopPointing(event.relatedTarget)}
       onClick={(event) => pinAt(event.target)}
     >
+      <EditControls slot={headerSlot} legend={legend} corrections={corrections} />
       {children}
       {corrections.isStepRunning && (
         <p role="status" className={styles.alert}>

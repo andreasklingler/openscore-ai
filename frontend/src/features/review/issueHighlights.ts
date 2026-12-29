@@ -31,6 +31,11 @@ const HIGHLIGHTING_OF_LEVEL: Record<IssueLevel, LevelHighlighting> = {
   score: { onPageImage: 'nothing', inDrawnScore: false },
 }
 
+/** Whether an issue of this level can be coloured in the drawn score. */
+export function isShownInDrawnScore(level: IssueLevel): boolean {
+  return HIGHLIGHTING_OF_LEVEL[level].inDrawnScore
+}
+
 /**
  * What to highlight on the page images for `issue`: the whole page for a page issue, the box
  * of the target for element and measure issues, nothing for score and part issues.

@@ -173,6 +173,8 @@ export function useNoteCorrections({
     undo,
     redo,
     isSaving,
+    // The queue keeps its own flag; other steps only say so in their message.
+    isNotSaved: isUnreachable || errorMessage === NOT_SAVED_NOTICE,
     isStepRunning,
     errorMessage: errorMessage ?? unreachableNotice,
   }
