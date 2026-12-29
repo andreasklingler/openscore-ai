@@ -11,7 +11,12 @@ from http import HTTPStatus
 from itertools import zip_longest
 
 from app.domain.placement.bar_columns import BarColumn, bar_columns, score_with_columns
-from app.domain.placement.new_bars import NewPlace, added_measure, added_spanners
+from app.domain.placement.new_bars import (
+    NewPlace,
+    added_provenance,
+    added_spanners,
+    added_voices,
+)
 from app.domain.score.basics.element_id import (
     ElementId,
     VoiceId,
@@ -55,13 +60,13 @@ class MergeRequest:
         scan_score: What was read from the scan; it has every part of the score, in order.
         placements: The pages to add; a page left out is skipped.
         job_page_count: The job's pages before the scan; its pages are numbered after them.
-        locked_voice_ids: Bars of one voice the user corrected.
+        corrected_voice_ids: Bars of one voice the user corrected.
     """
 
     scan_score: Score
     placements: tuple[PagePlacement, ...]
     job_page_count: int
-    locked_voice_ids: frozenset[VoiceId]
+    corrected_voice_ids: frozenset[VoiceId]
 
 
 def merged_score(*, score: Score, request: MergeRequest) -> Score:
@@ -71,10 +76,8 @@ def merged_score(*, score: Score, request: MergeRequest) -> Score:
         MergePlacementError: If the scan lacks a part, or places overlap or lie outside the
             score.
     """
-    if len(request.scan_score.parts) != len(score.parts):
-        message = "Only a scan with all parts of the score can be added to it."
-        raise MergePlacementError(message=message)
-    merge = _Merge(request=request)
+    _require_possible_request(score=score, request=request)
+    merge = _Merge(score=score, request=request)
     old_columns = bar_columns(score)
     columns: list[BarColumn] = []
     next_index = 0
@@ -86,11 +89,26 @@ def merged_score(*, score: Score, request: MergeRequest) -> Score:
             raise MergePlacementError(message=message)
         columns.extend(old_columns[next_index : placement.first_bar_index])
         replaced = old_columns[placement.first_bar_index : end_index]
-        columns.extend(merge.columns_of_page(placement=placement, replaced=replaced))
+        columns.extend(merge.add_page(placement=placement, replaced=replaced))
         next_index = end_index
     columns.extend(old_columns[next_index:])
     merged = score_with_columns(score=score, columns=columns)
-    return merge.with_spanners(merged)
+    # Last, because only now all pages have told the new ids of their notes.
+    return merge.with_added_spanners(merged)
+
+
+def _require_possible_request(*, score: Score, request: MergeRequest) -> None:
+    """Refuse what no place in the score could make right."""
+    if len(request.scan_score.parts) != len(score.parts):
+        message = "Only a scan with all parts of the score can be added to it."
+        raise MergePlacementError(message=message)
+    page_numbers = [placement.page_number for placement in request.placements]
+    if len(set(page_numbers)) != len(page_numbers):
+        message = "A page can only be added at one place."
+        raise MergePlacementError(message=message)
+    if any(placement.replaced_bar_count < 0 for placement in request.placements):
+        message = "A page cannot replace less than no bars."
+        raise MergePlacementError(message=message)
 
 
 def _place_in_score(placement: PagePlacement) -> tuple[int, bool, int]:
@@ -102,25 +120,22 @@ def _place_in_score(placement: PagePlacement) -> tuple[int, bool, int]:
 
 
 class _Merge:
-    """Builds the bars of one page after the other and remembers the new ids."""
+    """Builds the bars of one page after the other and remembers the new ids of their notes."""
 
-    def __init__(self, *, request: MergeRequest) -> None:
+    def __init__(self, *, score: Score, request: MergeRequest) -> None:
         self._request = request
+        self._part_ids = tuple(part.element_id for part in score.parts)
         self._new_ids: dict[ElementId, ElementId] = {}
 
-    def columns_of_page(
+    def add_page(
         self, *, placement: PagePlacement, replaced: Sequence[BarColumn]
     ) -> list[BarColumn]:
-        """The bars that stand where the page was placed."""
+        """The page's bars take the place of the old ones one for one.
+
+        Bars the page has more are added; old bars it lacks go, unless the user corrected them.
+        """
         job_page_number = self._request.job_page_count + placement.page_number
-        page_columns = [
-            column
-            for column in bar_columns(self._request.scan_score)
-            if column[0].provenance.page_number == placement.page_number
-        ]
-        if not page_columns:
-            message = f"The scan has no bars on page {placement.page_number}."
-            raise MergePlacementError(message=message)
+        page_columns = self._scan_columns_of_page(placement.page_number)
         columns: list[BarColumn] = []
         for position, (old_column, scan_column) in enumerate(
             zip_longest(replaced, page_columns), start=1
@@ -128,22 +143,20 @@ class _Merge:
             if scan_column is None:
                 columns.extend(self._kept_if_corrected(old_column))
             elif old_column is None:
-                columns.append(
-                    self._new_column(
-                        scan_column=scan_column, job_page_number=job_page_number, position=position
-                    )
+                new_column = self._add_new_column(
+                    scan_column=scan_column, job_page_number=job_page_number, position=position
                 )
+                columns.append(new_column)
             else:
-                columns.append(
-                    self._replaced_column(
-                        old_column=old_column,
-                        scan_column=scan_column,
-                        job_page_number=job_page_number,
-                    )
+                replaced_column = self._add_replaced_column(
+                    old_column=old_column,
+                    scan_column=scan_column,
+                    job_page_number=job_page_number,
                 )
+                columns.append(replaced_column)
         return columns
 
-    def with_spanners(self, score: Score) -> Score:
+    def with_added_spanners(self, score: Score) -> Score:
         """The score with the scan's slurs and hairpins added."""
         parts = tuple(
             replace(
@@ -157,52 +170,78 @@ class _Merge:
         )
         return replace(score, parts=parts)
 
+    def _scan_columns_of_page(self, page_number: int) -> list[BarColumn]:
+        page_columns = [
+            column
+            for column in bar_columns(self._request.scan_score)
+            if column[0].provenance.page_number == page_number
+        ]
+        if not page_columns:
+            message = f"The scan has no bars on page {page_number}."
+            raise MergePlacementError(message=message)
+        return page_columns
+
     def _kept_if_corrected(self, old_column: BarColumn) -> list[BarColumn]:
-        """A bar the page no longer has goes, unless the user corrected a note in it."""
-        is_corrected = any(self._locked_voices(measure) for measure in old_column)
+        is_corrected = any(self._corrected_voices(measure) for measure in old_column)
         return [old_column] if is_corrected else []
 
-    def _new_column(
+    def _add_new_column(
         self, *, scan_column: BarColumn, job_page_number: int, position: int
     ) -> BarColumn:
         measures: list[Measure] = []
-        for part_number, scan_measure in enumerate(scan_column, start=1):
-            measure_id = element_id_from_text(f"P{part_number}-pg{job_page_number}-m{position}")
-            place = NewPlace(measure_id=measure_id, job_page_number=job_page_number)
-            added = added_measure(scan_measure=scan_measure, place=place)
+        for part_id, scan_measure in zip(self._part_ids, scan_column, strict=True):
+            place = NewPlace(
+                measure_id=element_id_from_text(f"{part_id}-pg{job_page_number}-m{position}"),
+                job_page_number=job_page_number,
+                source_number=scan_measure.provenance.source_number,
+            )
+            added = added_voices(voices=scan_measure.voices, place=place)
             self._new_ids.update(added.new_ids)
-            measures.append(added.measure)
+            provenance = added_provenance(
+                scan_provenance=scan_measure.provenance, job_page_number=job_page_number
+            )
+            measure = replace(
+                scan_measure,
+                element_id=place.measure_id,
+                voices=added.voices,
+                provenance=provenance,
+            )
+            measures.append(measure)
         return tuple(measures)
 
-    def _replaced_column(
+    def _add_replaced_column(
         self, *, old_column: BarColumn, scan_column: BarColumn, job_page_number: int
     ) -> BarColumn:
         """The old bars with the scan's notes; signatures and signs stay as they were."""
         measures: list[Measure] = []
         for old_measure, scan_measure in zip(old_column, scan_column, strict=True):
-            place = NewPlace(measure_id=old_measure.element_id, job_page_number=job_page_number)
-            added = added_measure(scan_measure=scan_measure, place=place)
-            self._new_ids.update(added.new_ids)
-            measures.append(
-                replace(
-                    old_measure,
-                    voices=self._voices_after(old=old_measure, new=added.measure),
-                    provenance=added.measure.provenance,
-                )
+            place = NewPlace(
+                measure_id=old_measure.element_id,
+                job_page_number=job_page_number,
+                source_number=scan_measure.provenance.source_number,
             )
+            voices = self._add_voices_to(old=old_measure, scan=scan_measure, place=place)
+            provenance = added_provenance(
+                scan_provenance=scan_measure.provenance, job_page_number=job_page_number
+            )
+            measures.append(replace(old_measure, voices=voices, provenance=provenance))
         return tuple(measures)
 
-    def _voices_after(self, *, old: Measure, new: Measure) -> tuple[Voice, ...]:
-        """The scan's voices, but for those the user corrected."""
-        locked_voices = self._locked_voices(old)
-        locked_numbers = {voice.voice_number for voice in locked_voices}
-        new_voices = [voice for voice in new.voices if voice.voice_number not in locked_numbers]
-        return tuple(sorted((*locked_voices, *new_voices), key=lambda voice: voice.voice_number))
+    def _add_voices_to(self, *, old: Measure, scan: Measure, place: NewPlace) -> tuple[Voice, ...]:
+        """Every voice the user corrected stays; every other voice is what the scan says."""
+        corrected = {voice.voice_number: voice for voice in self._corrected_voices(old)}
+        scan_voices = tuple(voice for voice in scan.voices if voice.voice_number not in corrected)
+        added = added_voices(voices=scan_voices, place=place)
+        self._new_ids.update(added.new_ids)
+        voices_by_number = {voice.voice_number: voice for voice in added.voices} | corrected
+        return tuple(voices_by_number[number] for number in sorted(voices_by_number))
 
-    def _locked_voices(self, measure: Measure) -> list[Voice]:
-        return [
-            voice
-            for voice in measure.voices
-            if voice_id_of_bar(measure_id=measure.element_id, voice_number=voice.voice_number)
-            in self._request.locked_voice_ids
-        ]
+    def _corrected_voices(self, measure: Measure) -> list[Voice]:
+        corrected: list[Voice] = []
+        for voice in measure.voices:
+            voice_id = voice_id_of_bar(
+                measure_id=measure.element_id, voice_number=voice.voice_number
+            )
+            if voice_id in self._request.corrected_voice_ids:
+                corrected.append(voice)
+        return corrected

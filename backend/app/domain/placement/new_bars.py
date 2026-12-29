@@ -10,20 +10,11 @@ from app.domain.score.basics.element_id import ElementId, element_id_from_text
 from app.domain.score.basics.provenance import MAIN_SOURCE_NUMBER, Provenance
 from app.domain.score.marks.spanners import Spanner
 from app.domain.score.model.events import Chord, Event, Note, Rest
-from app.domain.score.model.measure import Measure, Voice
+from app.domain.score.model.measure import Voice
 from app.domain.score.model.score import Part
 
 # Event positions of an added scan start at a thousand times its source number.
 _EVENT_NUMBERS_PER_SOURCE = 1000
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class AddedMeasure:
-    """One measure of the scan as a measure of the score."""
-
-    measure: Measure
-    new_ids: dict[ElementId, ElementId]
-    """The id every note and rest of the scan got."""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -32,20 +23,33 @@ class NewPlace:
 
     measure_id: ElementId
     job_page_number: int
+    source_number: int
+    """Which of the job's PDFs the scan is, 2 or higher."""
 
 
-def added_measure(*, scan_measure: Measure, place: NewPlace) -> AddedMeasure:
-    """The scan's measure under the given id, as read on the given page of the job."""
-    renaming = _Renaming(place=place, source_number=scan_measure.provenance.source_number)
-    voices = tuple(renaming.voice(voice) for voice in scan_measure.voices)
-    measure = replace(
-        scan_measure,
-        element_id=place.measure_id,
-        voices=voices,
-        directions=(),
-        provenance=renaming.provenance(scan_measure.provenance),
-    )
-    return AddedMeasure(measure=measure, new_ids=renaming.new_ids)
+@dataclass(frozen=True, slots=True, kw_only=True)
+class AddedVoices:
+    """Voices of one measure of the scan as voices of the score."""
+
+    voices: tuple[Voice, ...]
+    new_ids: dict[ElementId, ElementId]
+    """The id every note and rest of the scan got."""
+
+
+def added_voices(*, voices: tuple[Voice, ...], place: NewPlace) -> AddedVoices:
+    """The scan's voices as they are numbered and placed in the given measure.
+
+    What was read before an automatic bar correction is left behind: the added voice is taken
+    as it stands.
+    """
+    renaming = _Renaming(place=place)
+    renamed = tuple(renaming.voice(voice) for voice in voices)
+    return AddedVoices(voices=renamed, new_ids=renaming.new_ids)
+
+
+def added_provenance(*, scan_provenance: Provenance, job_page_number: int) -> Provenance:
+    """The place on the scan's page, as a page of the job's own sheet."""
+    return replace(scan_provenance, page_number=job_page_number, source_number=MAIN_SOURCE_NUMBER)
 
 
 def added_spanners(*, scan_part: Part, new_ids: dict[ElementId, ElementId]) -> tuple[Spanner, ...]:
@@ -66,9 +70,9 @@ def added_spanners(*, scan_part: Part, new_ids: dict[ElementId, ElementId]) -> t
 class _Renaming:
     """Copies the voices of one measure and remembers the new ids."""
 
-    def __init__(self, *, place: NewPlace, source_number: int) -> None:
+    def __init__(self, *, place: NewPlace) -> None:
         self._place = place
-        self._first_event_number = source_number * _EVENT_NUMBERS_PER_SOURCE + 1
+        self._first_event_number = place.source_number * _EVENT_NUMBERS_PER_SOURCE + 1
         self.new_ids: dict[ElementId, ElementId] = {}
 
     def voice(self, voice: Voice) -> Voice:
@@ -79,13 +83,6 @@ class _Renaming:
             )
             events.append(self._event(event=event, event_id=event_id))
         return replace(voice, events=tuple(events), events_as_read=None)
-
-    def provenance(self, provenance: Provenance) -> Provenance:
-        return replace(
-            provenance,
-            page_number=self._place.job_page_number,
-            source_number=MAIN_SOURCE_NUMBER,
-        )
 
     def _event(self, *, event: Event, event_id: ElementId) -> Event:
         if isinstance(event, Chord):
@@ -100,8 +97,13 @@ class _Renaming:
 
     def _note(self, *, note: Note, element_id: ElementId) -> Note:
         self.new_ids[note.element_id] = element_id
-        return replace(note, element_id=element_id, provenance=self.provenance(note.provenance))
+        return replace(note, element_id=element_id, provenance=self._provenance(note.provenance))
 
     def _rest(self, *, rest: Rest, element_id: ElementId) -> Rest:
         self.new_ids[rest.element_id] = element_id
-        return replace(rest, element_id=element_id, provenance=self.provenance(rest.provenance))
+        return replace(rest, element_id=element_id, provenance=self._provenance(rest.provenance))
+
+    def _provenance(self, provenance: Provenance) -> Provenance:
+        return added_provenance(
+            scan_provenance=provenance, job_page_number=self._place.job_page_number
+        )

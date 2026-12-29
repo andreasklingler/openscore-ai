@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import pytest
 
 from app.domain.placement.merging import (
@@ -7,7 +9,8 @@ from app.domain.placement.merging import (
     merged_score,
 )
 from app.domain.placement.removal import ScoresAroundMerge, score_without_scan
-from app.domain.score.basics.element_id import VoiceId
+from app.domain.score.basics.element_id import ElementId, VoiceId
+from app.domain.score.marks.spanners import Spanner, SpannerKind
 from app.domain.score.model.events import Event, Note
 from app.domain.score.model.score import Score
 from app.domain.score.model.source_scores import score_as_source
@@ -24,7 +27,7 @@ def request_for(
     *placements: PagePlacement, scan: Score, locked: frozenset[VoiceId] = frozenset()
 ) -> MergeRequest:
     return MergeRequest(
-        scan_score=scan, placements=placements, job_page_count=1, locked_voice_ids=locked
+        scan_score=scan, placements=placements, job_page_count=1, corrected_voice_ids=locked
     )
 
 
@@ -117,3 +120,118 @@ def test_a_bar_the_better_version_does_not_have_goes_and_comes_back() -> None:
 
     assert steps_of(merged) == ["GG", "BCD"]
     assert restored == SCORE
+
+
+def with_slur(score: Score, *, start: str, end: str) -> Score:
+    slur = Spanner(
+        kind=SpannerKind.SLUR,
+        start_element_id=ElementId(start),
+        end_element_id=ElementId(end),
+    )
+    return replace(score, parts=(replace(score.parts[0], spanners=(slur,)), *score.parts[1:]))
+
+
+def test_a_slur_of_the_scan_comes_along() -> None:
+    scan = with_slur(scan_of(Bar(steps="GG")), start="S2-P1-pg1-m1-v1-e1", end="S2-P1-pg1-m1-v1-e2")
+    placement = PagePlacement(page_number=1, first_bar_index=0, replaced_bar_count=1)
+
+    (slur,) = merged_score(score=SCORE, request=request_for(placement, scan=scan)).parts[0].spanners
+
+    assert slur.start_element_id == "P1-pg1-m1-v1-e2001"
+
+
+def test_a_slur_in_a_voice_the_user_corrected_is_left_out() -> None:
+    scan = with_slur(scan_of(Bar(steps="GG")), start="S2-P1-pg1-m1-v1-e1", end="S2-P1-pg1-m1-v1-e2")
+    placement = PagePlacement(page_number=1, first_bar_index=0, replaced_bar_count=1)
+    locked = frozenset({VoiceId("P1-pg1-m1-v1")})
+
+    merged = merged_score(score=SCORE, request=request_for(placement, scan=scan, locked=locked))
+
+    assert merged.parts[0].spanners == ()
+
+
+def test_removing_a_scan_brings_back_a_slur() -> None:
+    slurred = with_slur(SCORE, start="P1-pg1-m1-v1-e1", end="P1-pg1-m1-v1-e2")
+    placement = PagePlacement(page_number=1, first_bar_index=0, replaced_bar_count=1)
+    request = request_for(placement, scan=scan_of(Bar(steps="GG")))
+    merged = merged_score(score=slurred, request=request)
+
+    restored = score_without_scan(ScoresAroundMerge(current=merged, before=slurred, after=merged))
+
+    assert restored == slurred
+
+
+def test_a_removed_bar_comes_back_in_order_after_a_later_scan_removed_its_neighbour() -> None:
+    first = merged_score(
+        score=SCORE,
+        request=request_for(
+            PagePlacement(page_number=1, first_bar_index=1, replaced_bar_count=2),
+            scan=scan_of(Bar(steps="GG")),
+        ),
+    )
+    second_scan = score_as_source(score=score_of_parts((Bar(steps="EE"),)), source_number=3)
+    second = merged_score(
+        score=first,
+        request=request_for(
+            PagePlacement(page_number=1, first_bar_index=0, replaced_bar_count=2),
+            scan=second_scan,
+        ),
+    )
+
+    restored = score_without_scan(ScoresAroundMerge(current=second, before=SCORE, after=first))
+
+    assert steps_of(restored) == ["EE", "BCD"]
+
+
+def test_an_earlier_removed_scan_stays_removed_when_a_later_one_goes_too() -> None:
+    placement = PagePlacement(page_number=1, first_bar_index=1, replaced_bar_count=1)
+    second_scan = score_as_source(score=score_of_parts((Bar(steps="EE"),)), source_number=3)
+    first = merged_score(score=SCORE, request=request_for(placement, scan=scan_of(Bar(steps="GG"))))
+    second = merged_score(score=first, request=request_for(placement, scan=second_scan))
+    without_first = score_without_scan(ScoresAroundMerge(current=second, before=SCORE, after=first))
+    first_without_first = score_without_scan(
+        ScoresAroundMerge(current=first, before=SCORE, after=first)
+    )
+
+    restored = score_without_scan(
+        ScoresAroundMerge(current=without_first, before=first_without_first, after=second)
+    )
+
+    assert restored == SCORE
+
+
+def test_every_part_gets_the_added_bars() -> None:
+    score = score_of_parts((Bar(steps="CDE"),), (Bar(steps="FGA"),))
+    scan = score_as_source(
+        score=score_of_parts((Bar(steps="GG"),), (Bar(steps="AA"),)), source_number=2
+    )
+    placement = PagePlacement(page_number=1, first_bar_index=1, replaced_bar_count=0)
+
+    merged = merged_score(score=score, request=request_for(placement, scan=scan))
+
+    assert [part.measures[1].element_id for part in merged.parts] == ["P1-pg2-m1", "P2-pg2-m1"]
+
+
+@pytest.mark.parametrize(
+    "placements",
+    [
+        (PagePlacement(page_number=1, first_bar_index=0, replaced_bar_count=-1),),
+        (
+            PagePlacement(page_number=1, first_bar_index=0, replaced_bar_count=1),
+            PagePlacement(page_number=1, first_bar_index=2, replaced_bar_count=1),
+        ),
+    ],
+)
+def test_impossible_placements_are_refused(placements: tuple[PagePlacement, ...]) -> None:
+    request = request_for(*placements, scan=scan_of(Bar(steps="GG")))
+
+    with pytest.raises(MergePlacementError):
+        merged_score(score=SCORE, request=request)
+
+
+def test_a_scan_of_one_part_is_not_merged_into_two() -> None:
+    score = score_of_parts((Bar(steps="CDE"),), (Bar(steps="FGA"),))
+    placement = PagePlacement(page_number=1, first_bar_index=0, replaced_bar_count=1)
+
+    with pytest.raises(MergePlacementError):
+        merged_score(score=score, request=request_for(placement, scan=scan_of(Bar(steps="GG"))))

@@ -103,6 +103,13 @@ after the page before, else at the end. A scan with all parts maps them in score
 one-part scan is matched to the one part it shares the most pitches with. A tie, as with unison
 voices, or any other part count is "not sure" and left to the user.
 
+## Adding and removing a scan
+
+A page's bars replace old bars one for one; further bars are added, and old bars the page lacks
+go. A voice the user corrected stays, also in such a bar. A replaced bar keeps its signatures,
+signs and words above the staff. Removing a scan restores what is still as the scan left it, so
+later changes stay. Added bars keep their words above the staff.
+
 ## Steps
 
 1. Coloured notes and bars, the scan on pointing, no limit of five cases.
