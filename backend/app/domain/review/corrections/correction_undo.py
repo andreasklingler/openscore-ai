@@ -211,8 +211,9 @@ def undone_change(
     if is_put_back(correction):
         return UndonePutBack(element_id=correction.accepted_edits[-1].element_id)
     if is_accepted_proposal(correction):
-        measure_ids = {measure_and_voice_of(voice_id)[0] for voice_id in _voices_of(correction)}
-        return UndonePutBack(element_id=min(measure_ids))
+        # A proposal is about one voice of one bar.
+        (voice_id,) = _voices_of(correction)
+        return UndonePutBack(element_id=measure_and_voice_of(voice_id)[0])
     return undone_note(correction=correction, shown_score=shown_score, saved_score=saved_score)
 
 

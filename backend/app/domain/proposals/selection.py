@@ -63,18 +63,25 @@ def proposals_within(
     Asking about changed bars once more can lead the AI beyond the selection.
     """
     selection = to_check.selection
-    element_ids = _element_ids_of_parts(score=to_check.score, part_ids=selection.part_ids)
-    selected_measure_ids = {
-        measure.element_id
-        for part in to_check.score.parts
-        for measure in part.measures
-        if measure.index in selection.measure_indices and measure.element_id in element_ids
-    }
+    selected_measure_ids = _selected_measure_ids(score=to_check.score, selection=selection)
     return tuple(
         proposal
         for proposal in proposals
         if measure_and_voice_of(proposal.voice_id)[0] in selected_measure_ids
     )
+
+
+def _selected_measure_ids(*, score: Score, selection: BarSelection) -> set[ElementId]:
+    """The ids of the selected bars of the chosen parts."""
+    element_ids = _element_ids_of_parts(score=score, part_ids=selection.part_ids)
+    measure_ids: set[ElementId] = set()
+    for part in score.parts:
+        for measure in part.measures:
+            is_selected_bar = measure.index in selection.measure_indices
+            is_selected_part = measure.element_id in element_ids
+            if is_selected_bar and is_selected_part:
+                measure_ids.add(measure.element_id)
+    return measure_ids
 
 
 def _element_ids_of_parts(*, score: Score, part_ids: frozenset[ElementId]) -> set[ElementId]:

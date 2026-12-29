@@ -9,7 +9,7 @@ from app.domain.history.bar_changes import BarChange, bar_changes
 from app.domain.jobs.job import JobId
 from app.domain.review.ai_solving.resolutions import Certainty, Resolution
 from app.domain.review.handling.apply_fix import apply_score_edit
-from app.domain.review.model.edits import KeepAsRead, ScoreEdit, voice_id_of_edit
+from app.domain.review.model.edits import ScoreEdit, voice_id_of_edit
 from app.domain.score.basics.element_id import VoiceId
 from app.domain.score.model.events import notes_and_rests_of_event
 from app.domain.score.model.note_texts import note_texts
@@ -96,18 +96,20 @@ def proposals_from_resolutions(
         certainties = [resolution.certainty for resolution in voice_resolutions]
         proposal = Proposal(
             voice_id=voice_id,
-            edits=tuple(
-                edit
-                for resolution in voice_resolutions
-                for edit in resolution.edits
-                if voice_id_of_edit(edit) == voice_id
-            ),
+            edits=_edits_in_voice(resolutions=voice_resolutions, voice_id=voice_id),
             certainty=min(certainties, key=_LEAST_SURE_FIRST.index),
             fingerprint=voice_fingerprint(score=score, voice_id=voice_id),
         )
         if change_of_proposal(score=score, proposal=proposal) is not None:
             proposals.append(proposal)
     return tuple(proposals)
+
+
+def _edits_in_voice(*, resolutions: list[Resolution], voice_id: VoiceId) -> tuple[ScoreEdit, ...]:
+    edits: list[ScoreEdit] = []
+    for resolution in resolutions:
+        edits.extend(edit for edit in resolution.edits if voice_id_of_edit(edit) == voice_id)
+    return tuple(edits)
 
 
 def proposals_to_save(
@@ -134,6 +136,6 @@ def _changed_voice_ids(resolution: Resolution) -> list[VoiceId]:
     voice_ids: dict[VoiceId, None] = {}
     for edit in resolution.edits:
         voice_id = voice_id_of_edit(edit)
-        if voice_id is not None and not isinstance(edit, KeepAsRead):
+        if voice_id is not None:
             voice_ids[voice_id] = None
     return list(voice_ids)
