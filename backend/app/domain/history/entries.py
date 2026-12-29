@@ -6,8 +6,19 @@ from enum import StrEnum
 from itertools import pairwise
 
 from app.domain.history.bar_changes import BarChange, bar_changes
-from app.domain.jobs.score_versions import SavedScoreVersion, ScoreChangeCause, ScoreVersion
-from app.domain.review.model.recorded_decisions import RecordedDecision, is_user_correction
+from app.domain.jobs.score_versions import (
+    SavedScoreVersion,
+    ScoreChangeCause,
+    ScoreVersion,
+    next_score_version,
+)
+from app.domain.review.handling.apply_fix import apply_score_edit
+from app.domain.review.model.recorded_decisions import (
+    RecordedDecision,
+    is_put_back,
+    is_user_correction,
+)
+from app.domain.score.model.score import Score
 
 
 class Author(StrEnum):
@@ -18,17 +29,20 @@ class Author(StrEnum):
     """A suggested fix the user accepted."""
     UNDO = "undo"
     PAGE_RETRY = "page_retry"
+    AUTOMATIC = "automatic"
+    """Changes the app makes while showing the score; no version holds them."""
     UNKNOWN = "unknown"
     """A change from before causes were saved, whose record is gone."""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class HistoryEntry:
-    """One saved change of the score."""
+    """One change of the score."""
 
     version: ScoreVersion
-    """The version the change made."""
-    made_at: datetime
+    """The version the change made; of an automatic one, the version after the latest."""
+    made_at: datetime | None
+    """None for what the app changes while showing the score: no version holds it."""
     author: Author
     changes: tuple[BarChange, ...]
 
@@ -44,9 +58,11 @@ def history_entries(
         decisions: The job's decisions.
     """
     authors = _authors_by_decision(decisions)
+    put_backs = _put_backs_by_version(decisions)
     entries: list[HistoryEntry] = []
     for before, after in pairwise(versions):
-        changes = bar_changes(before=before.score, after=after.score)
+        score_before = _shown_before(saved=before.score, put_back=put_backs.get(after.version))
+        changes = bar_changes(before=score_before, after=after.score)
         if changes:
             author = _author(version=after, authors_by_decision=authors)
             entry = HistoryEntry(
@@ -69,6 +85,28 @@ def _authors_by_decision(
     return authors
 
 
+def _put_backs_by_version(
+    decisions: tuple[RecordedDecision, ...],
+) -> dict[ScoreVersion, RecordedDecision]:
+    """The records that put a bar back, by the version they made."""
+    put_backs: dict[ScoreVersion, RecordedDecision] = {}
+    for decision in filter(is_put_back, decisions):
+        # An accept always has one; the check is for the type.
+        if decision.produced_score_version is not None:
+            put_backs[decision.produced_score_version] = decision
+    return put_backs
+
+
+def _shown_before(*, saved: Score, put_back: RecordedDecision | None) -> Score:
+    """Before a put back, the bar may have shown more than was saved; the record keeps that."""
+    if put_back is None:
+        return saved
+    score = saved
+    for edit in put_back.accepted_edits[:-1]:
+        score = apply_score_edit(score=score, edit=edit)
+    return score
+
+
 def _author(
     *, version: SavedScoreVersion, authors_by_decision: dict[ScoreVersion, Author]
 ) -> Author:
@@ -76,6 +114,22 @@ def _author(
     if version.cause is not None:
         return _AUTHORS_BY_CAUSE[version.cause]
     return authors_by_decision.get(version.version, Author.UNKNOWN)
+
+
+def automatic_entry(*, latest: SavedScoreVersion, shown_score: Score) -> HistoryEntry | None:
+    """What the app shows differently from the latest saved version, if anything.
+
+    The entry is numbered like the next version, so that the version before it is the latest.
+    """
+    changes = bar_changes(before=latest.score, after=shown_score)
+    if not changes:
+        return None
+    return HistoryEntry(
+        version=next_score_version(latest.version),
+        made_at=None,
+        author=Author.AUTOMATIC,
+        changes=changes,
+    )
 
 
 _AUTHORS_BY_CAUSE = {

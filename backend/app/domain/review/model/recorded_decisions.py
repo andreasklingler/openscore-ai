@@ -11,7 +11,7 @@ from typing import assert_never
 from app.domain.jobs.job import JobId
 from app.domain.jobs.score_versions import ScoreVersion, next_score_version
 from app.domain.review.model.decisions import DecisionKind
-from app.domain.review.model.edits import ScoreEdit, voice_id_of_edit
+from app.domain.review.model.edits import ScoreEdit, SetVoice, voice_id_of_edit
 from app.domain.review.model.issue_id import IssueId, is_issue_of_check, parts_of_issue_id
 from app.domain.score.basics.element_id import ElementId, VoiceId
 from app.domain.shared.validation import InvalidDomainValueError
@@ -82,6 +82,14 @@ def is_user_correction(decision: RecordedDecision) -> bool:
 def is_sheet_mistake(decision: RecordedDecision) -> bool:
     """Whether the user marked a note as a mistake of the sheet."""
     return is_issue_of_check(issue_id=decision.issue_id, check_name=SHEET_MISTAKE_CHECK_NAME)
+
+
+def is_put_back(decision: RecordedDecision) -> bool:
+    """Whether the user put a bar back to what it was before a change.
+
+    Its last edit is the voice the user chose.
+    """
+    return bool(decision.accepted_edits) and isinstance(decision.accepted_edits[-1], SetVoice)
 
 
 def sheet_mistake_element_ids(decisions: tuple[RecordedDecision, ...]) -> frozenset[ElementId]:

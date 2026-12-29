@@ -65,7 +65,14 @@ function HistoryEntries({ jobId, scoreVersion, canChange, prepareChange }: Histo
             key={entry.version}
             entry={entry}
             isPutBackDisabled={!canChange || putBack.isPending}
-            onPutBack={(voiceId) => putBack.putBack({ voiceId, changedInVersion: entry.version })}
+            onPutBack={(voiceId) =>
+              putBack.putBack({
+                voiceId,
+                changedInVersion: entry.version,
+                // What the app changes holds only for the version it was listed on.
+                listedOnVersion: entry.author === 'automatic' ? entry.version - 1 : null,
+              })
+            }
           />
         ))}
       </ol>
@@ -83,7 +90,10 @@ function HistoryItem({ entry, isPutBackDisabled, onPutBack }: HistoryItemProps) 
   return (
     <li className={styles.entry}>
       <strong>{describeAuthor(entry.author)}</strong>{' '}
-      <time dateTime={entry.made_at}>{TIME_FORMAT.format(new Date(entry.made_at))}</time>
+      {/* What the app changes while showing the score has no moment of its own. */}
+      {entry.made_at !== null && (
+        <time dateTime={entry.made_at}>{TIME_FORMAT.format(new Date(entry.made_at))}</time>
+      )}
       {entry.changes.map((change, index) => (
         // Bar names can repeat, e.g. an unnumbered pickup bar; the list never reorders.
         <dl key={index}>

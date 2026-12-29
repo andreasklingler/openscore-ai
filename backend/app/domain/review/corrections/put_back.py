@@ -64,7 +64,12 @@ def put_back_bar(
         message = "The bar reads like this already."
         raise ImpossibleCorrectionError(message=message)
     measure_id, _ = measure_and_voice_of(submitted.voice_id)
-    edit = SetVoice(element_id=measure_id, voice=earlier_voice)
+    edits = [SetVoice(element_id=measure_id, voice=earlier_voice)]
+    saved_voice = voices_by_id(review.saved_score)[submitted.voice_id]
+    if shown_voice != saved_voice:
+        # Saved with it, so the history can tell what the bar showed before. It comes first:
+        # the last edit is the one the user chose.
+        edits.insert(0, SetVoice(element_id=measure_id, voice=shown_voice))
     version = submitted.seen_score_version
     decision = RecordedDecision(
         job_id=submitted.job_id,
@@ -72,7 +77,7 @@ def put_back_bar(
         kind=DecisionKind.ACCEPT,
         seen_score_version=version,
         produced_score_version=next_score_version(version),
-        accepted_edits=(edit,),
+        accepted_edits=tuple(edits),
     )
-    score = apply_score_edit(score=review.saved_score, edit=edit)
+    score = apply_score_edit(score=review.saved_score, edit=edits[-1])
     return CorrectedByUser(score=score, decision=decision)

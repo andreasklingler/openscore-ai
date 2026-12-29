@@ -576,7 +576,7 @@ export interface components {
          * @description Who changed the score.
          * @enum {string}
          */
-        Author: "user" | "accepted_fix" | "undo" | "page_retry" | "unknown";
+        Author: "user" | "accepted_fix" | "undo" | "page_retry" | "automatic" | "unknown";
         /**
          * BarChangeResponse
          * @description What one bar of one voice said before and after.
@@ -669,17 +669,14 @@ export interface components {
         };
         /**
          * HistoryEntryResponse
-         * @description One saved change of the score.
+         * @description One change of the score.
          */
         HistoryEntryResponse: {
             author: components["schemas"]["Author"];
             /** Changes */
             changes: components["schemas"]["BarChangeResponse"][];
-            /**
-             * Made At
-             * Format: date-time
-             */
-            made_at: string;
+            /** Made At */
+            made_at: string | null;
             /** Version */
             version: number;
         };

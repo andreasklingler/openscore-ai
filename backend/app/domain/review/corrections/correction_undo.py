@@ -14,11 +14,11 @@ from app.domain.review.model.edits import (
     RemoveEvent,
     ReplaceEvent,
     SetLyrics,
-    SetVoice,
     voice_id_of_edit,
 )
 from app.domain.review.model.recorded_decisions import (
     RecordedDecision,
+    is_put_back,
     is_sheet_mistake,
     is_user_correction,
 )
@@ -199,9 +199,8 @@ def undone_change(
     *, correction: RecordedDecision, shown_score: Score, saved_score: Score
 ) -> UndoneChange:
     """A put back bar is only named; of a note change, what redo needs is told."""
-    edit = correction.accepted_edits[-1]
-    if isinstance(edit, SetVoice):
-        return UndonePutBack(element_id=edit.element_id)
+    if is_put_back(correction):
+        return UndonePutBack(element_id=correction.accepted_edits[-1].element_id)
     return undone_note(correction=correction, shown_score=shown_score, saved_score=saved_score)
 
 

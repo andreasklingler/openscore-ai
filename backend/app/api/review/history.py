@@ -45,12 +45,13 @@ class BarChangeResponse(BaseModel):
 
 
 class HistoryEntryResponse(BaseModel):
-    """One saved change of the score."""
+    """One change of the score."""
 
     model_config = ConfigDict(frozen=True)
 
     version: int
-    made_at: datetime
+    made_at: datetime | None
+    """None for what the app changes while showing the score."""
     author: Author
     changes: list[BarChangeResponse]
 

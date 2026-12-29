@@ -89,8 +89,10 @@ undone. It is not redone; putting back the undo's entry does that. An issue you 
 for stays settled when you put its bar back.
 
 The history is worked out from the score versions, which are all kept; a version records its
-cause only where the review's records do not say it for good. Changes the app makes while showing
-the score (the AI's, key slips) are not listed yet.
+cause only where the review's records do not say it for good. What the app changes while showing
+the score (the AI's, key slips) is listed first, as one entry without a time, worked out against
+the latest version; putting back a bar of it keeps the bar as read and is listed like any put back
+(an undone one of these leaves no entry). Words filled in from part sheets are not listed.
 
 ## Steps
 
