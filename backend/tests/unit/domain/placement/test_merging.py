@@ -235,3 +235,23 @@ def test_a_scan_of_one_part_is_not_merged_into_two() -> None:
 
     with pytest.raises(MergePlacementError):
         merged_score(score=score, request=request_for(placement, scan=scan_of(Bar(steps="GG"))))
+
+
+def test_a_bar_an_earlier_removal_brought_back_is_not_added_twice() -> None:
+    shortening = PagePlacement(page_number=1, first_bar_index=0, replaced_bar_count=2)
+    other_bar = PagePlacement(page_number=1, first_bar_index=1, replaced_bar_count=1)
+    second_scan = score_as_source(score=score_of_parts((Bar(steps="EE"),)), source_number=3)
+    first = merged_score(
+        score=SCORE, request=request_for(shortening, scan=scan_of(Bar(steps="GG")))
+    )
+    second = merged_score(score=first, request=request_for(other_bar, scan=second_scan))
+    without_first = score_without_scan(ScoresAroundMerge(current=second, before=SCORE, after=first))
+    first_without_first = score_without_scan(
+        ScoresAroundMerge(current=first, before=SCORE, after=first)
+    )
+
+    restored = score_without_scan(
+        ScoresAroundMerge(current=without_first, before=first_without_first, after=second)
+    )
+
+    assert restored == SCORE

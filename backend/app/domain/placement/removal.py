@@ -59,6 +59,7 @@ def _columns_by_id(score: Score) -> dict[ElementId, BarColumn]:
 
 
 def _kept_if_changed(*, column: BarColumn, added: BarColumn) -> list[BarColumn]:
+    """A bar the merge added goes, unless it changed since."""
     is_as_added = all(
         current.voices == new.voices for current, new in zip(column, added, strict=True)
     )
@@ -67,8 +68,8 @@ def _kept_if_changed(*, column: BarColumn, added: BarColumn) -> list[BarColumn]:
 
 def _restored(*, column: BarColumn, before: BarColumn, after: BarColumn) -> BarColumn:
     return tuple(
-        _restored_measure(current=current, before=earlier, after=merged)
-        for current, earlier, merged in zip(column, before, after, strict=True)
+        _restored_measure(current=current, before=before_measure, after=after_measure)
+        for current, before_measure, after_measure in zip(column, before, after, strict=True)
     )
 
 
@@ -98,14 +99,16 @@ def _with_removed_bars(
 ) -> list[BarColumn]:
     """The bars with those the merge removed, each behind the closest bar that was before it."""
     with_removed = list(columns)
+    present_ids = {column[0].element_id for column in columns}
     previous_id: ElementId | None = None
     for column in bar_columns(before):
         bar_id = column[0].element_id
-        if bar_id not in after_ids:
+        # The removal of an earlier scan may have brought the bar back already.
+        is_missing = bar_id not in after_ids and bar_id not in present_ids
+        if is_missing:
             with_removed.insert(_place_after(columns=with_removed, bar_id=previous_id), column)
         # A later scan may have removed this bar; then the one before it stays the closest.
-        is_there = any(present[0].element_id == bar_id for present in with_removed)
-        if is_there:
+        if is_missing or bar_id in present_ids:
             previous_id = bar_id
     return with_removed
 
@@ -120,9 +123,7 @@ def _place_after(*, columns: list[BarColumn], bar_id: ElementId | None) -> int:
 
 def _with_earlier_marks(*, part: Part, before: Part) -> Part:
     """Bring back the slurs and hairpins, paired or not, whose notes are there again."""
-    present_ids: set[ElementId] = set()
-    for event in events_now_and_as_read(part.measures):
-        present_ids.update(element.element_id for element in notes_and_rests_of_event(event))
+    present_ids = _note_and_rest_ids(part)
     spanners = list(part.spanners)
     for spanner in before.spanners:
         has_both_ends = {spanner.start_element_id, spanner.end_element_id} <= present_ids
@@ -133,3 +134,11 @@ def _with_earlier_marks(*, part: Part, before: Part) -> Part:
         if unpaired_end.element_id in present_ids and unpaired_end not in unpaired_ends:
             unpaired_ends.append(unpaired_end)
     return replace(part, spanners=tuple(spanners), unpaired_spanner_ends=tuple(unpaired_ends))
+
+
+def _note_and_rest_ids(part: Part) -> set[ElementId]:
+    """The ids a slur or hairpin of the part can end on."""
+    element_ids: set[ElementId] = set()
+    for event in events_now_and_as_read(part.measures):
+        element_ids.update(element.element_id for element in notes_and_rests_of_event(event))
+    return element_ids
