@@ -45,14 +45,15 @@
   min-width: 0;
 }
 
+/* `display` above would otherwise show what is hidden. */
+.panel[hidden],
+.content[hidden] {
+  display: none;
+}
+
 /* Towards the bottom of the panel, apart from the tab. */
 .footer {
   margin-top: auto;
   padding-top: var(--space-4);
   border-top: 1px solid var(--color-line);
-}
-
-/* Lower than a page on its own, so the list of doubts stays in reach. */
-.content {
-  --page-image-height: 40vh;
 }

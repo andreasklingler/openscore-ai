@@ -13,10 +13,12 @@ import { useReviewShortcuts } from '../review/useReviewShortcuts.ts'
 type DoubtsInput = {
   job: JobResponse
   reviewState: ReviewStateResponse
+  /** Whether the selected doubt and its buttons are on the screen. */
+  areDoubtsShown: boolean
 }
 
 /** The open doubts of a score: which one is selected, and what the user decides about it. */
-export function useDoubts({ job, reviewState }: DoubtsInput) {
+export function useDoubts({ job, reviewState, areDoubtsShown }: DoubtsInput) {
   const [chosenPartName, setChosenPartName] = useState<string | null>(null)
   const partNames = partNamesOfIssues(reviewState.open_issues)
   // A part whose last issue is gone is forgotten, so a later one does not narrow the list again.
@@ -80,7 +82,8 @@ export function useDoubts({ job, reviewState }: DoubtsInput) {
       selection.selectNeighbourIssue('previous')
       return
     }
-    if (selectedIssue === null || !isReadyForDecisions) {
+    const canDecide = areDoubtsShown && isReadyForDecisions
+    if (selectedIssue === null || !canDecide) {
       return
     }
     const { canAccept, canKeep } = availableIssueActions(selectedIssue)

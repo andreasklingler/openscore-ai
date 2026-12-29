@@ -253,4 +253,19 @@ describe('ReviewPage decisions', () => {
     )
     expect(await findCurrentIssue('Page 1, measure 2')).toBeInTheDocument()
   })
+
+  it('decides nothing by key while the doubt is out of sight', async () => {
+    const user = userEvent.setup()
+    const { fakeFetch } = renderReviewPage({
+      reviewState: sampleReviewState({ open_issues: [FIX_ISSUE] }),
+    })
+    await findCurrentIssue('Page 1, measure 1')
+
+    await user.click(screen.getByRole('tab', { name: 'History' }))
+    await user.keyboard('ak')
+    await user.click(screen.getByRole('button', { name: 'Close panel' }))
+    await user.keyboard('ak')
+
+    expect(requestCountTo({ fakeFetch, path: DECISIONS_PATH })).toBe(0)
+  })
 })

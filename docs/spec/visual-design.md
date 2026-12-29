@@ -235,7 +235,7 @@ page.
   included; so the bar reaches 100 % only when nothing is open, and it can go
   down after a page retry adds issues. The count shows only while the review
   state is loaded (not while loading or on a load error).
-- **Title row**, full width above sidebar and main area, first in document
+- **Title row**, full width above score and panel, first in document
   order: `h1` "Review <file name>" (today's text, `3xl`); below it, in muted
   text, the score's title, composer and date as read from the sheet, joined
   with " · " and left out when none is known (plain text: AI output); then

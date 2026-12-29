@@ -12,6 +12,11 @@
   min-width: 0;
 }
 
+/* Pages in the panel are lower than one on its own, so the list of doubts stays in reach. */
+.layout > aside {
+  --page-image-height: 40vh;
+}
+
 @media (min-width: 64rem) {
   .layout {
     grid-template-columns: minmax(0, 1fr) auto;

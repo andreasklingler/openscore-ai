@@ -24,7 +24,7 @@ const ALLOWED_AREAS = {
     'features/review',
     'lib',
   ],
-  'features/review/': ['api', 'components', 'features/export', 'features/history', 'lib'],
+  'features/review/': ['api', 'components', 'features/export', 'lib'],
   // Shared pieces, which know nothing about features.
   'components/': [],
   'lib/': ['api'],

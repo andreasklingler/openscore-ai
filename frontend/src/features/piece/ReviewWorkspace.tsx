@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 
 import type { JobResponse, ReviewStateResponse } from '../../api/apiClient.ts'
 import { Notice } from '../../components/Notice.tsx'
@@ -20,6 +20,8 @@ import styles from './ReviewWorkspace.module.css'
 import { UploadedSheet } from './UploadedSheet.tsx'
 import { useDoubts } from './useDoubts.ts'
 
+const DOUBTS_TAB = 'Doubts'
+
 type ReviewWorkspaceProps = {
   job: JobResponse
   reviewState: ReviewStateResponse
@@ -30,7 +32,10 @@ type ReviewWorkspaceProps = {
  * and the history.
  */
 export function ReviewWorkspace({ job, reviewState }: ReviewWorkspaceProps) {
-  const doubts = useDoubts({ job, reviewState })
+  const [panelView, setPanelView] = useState({ tabName: DOUBTS_TAB, isOpen: true })
+  // A and K decide a doubt, so they work only while its buttons can be seen.
+  const areDoubtsShown = panelView.isOpen && panelView.tabName === DOUBTS_TAB
+  const doubts = useDoubts({ job, reviewState, areDoubtsShown })
   const otherChanges = useOtherChanges({ jobId: job.id, scoreVersion: reviewState.score_version })
   const { selection } = doubts
   const { selectedIssue } = selection
@@ -80,9 +85,11 @@ export function ReviewWorkspace({ job, reviewState }: ReviewWorkspaceProps) {
         </div>
         <TabbedPanel
           label="Piece"
+          view={panelView}
+          onChangeView={setPanelView}
           tabs={[
             {
-              name: 'Doubts',
+              name: DOUBTS_TAB,
               content: (
                 <DoubtsTab
                   jobId={job.id}
