@@ -6,11 +6,11 @@ from app.domain.score.model.events import notes_of_event
 from app.domain.score.model.measure import Measure
 from app.domain.score.model.score import Part
 
-REST = "rest"
+_REST = "rest"
 
 
 def bar_tokens(measure: Measure) -> tuple[str, ...]:
-    """The pitches of the bar in voice order; an event without notes counts as `REST`."""
+    """The pitches of the bar in voice order; an event without notes counts as a rest."""
     tokens: list[str] = []
     for voice in measure.voices:
         for event in voice.events:
@@ -18,7 +18,7 @@ def bar_tokens(measure: Measure) -> tuple[str, ...]:
             if notes:
                 tokens.extend(repr(note.pitch) for note in notes)
             else:
-                tokens.append(REST)
+                tokens.append(_REST)
     return tuple(tokens)
 
 
@@ -26,7 +26,7 @@ def part_pitches(part: Part) -> tuple[str, ...]:
     """The pitches of all bars of the part, one after the other, without the rests."""
     pitches: list[str] = []
     for measure in part.measures:
-        pitches.extend(token for token in bar_tokens(measure) if token != REST)
+        pitches.extend(token for token in bar_tokens(measure) if token != _REST)
     return tuple(pitches)
 
 

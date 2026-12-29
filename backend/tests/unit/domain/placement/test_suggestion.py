@@ -107,3 +107,27 @@ def test_bar_numbers_are_counted_on_from_the_last_printed_one() -> None:
     (page,) = suggest_placement(score=score_of_parts(excerpt), scan_score=missing_bar).pages
 
     assert page.first_bar_index == 1
+
+
+def test_a_page_after_one_running_past_the_end_goes_after_the_last_bar() -> None:
+    two_pages = (*FOUR_BARS[2:], Bar(steps="GGG"), Bar(steps="AAA", page_number=2))
+
+    pages = suggest_placement(
+        score=score_of_parts(FOUR_BARS), scan_score=score_of_parts(two_pages)
+    ).pages
+
+    assert [page.first_bar_index for page in pages] == [2, 4]
+
+
+def test_bar_numbers_printed_at_another_part_count_for_a_part_sheet() -> None:
+    top = (
+        Bar(steps="CDE", printed_number="9"),
+        Bar(steps="FGA"),
+        Bar(steps="BCD"),
+    )
+    low = (Bar(steps="AAA"), Bar(steps="BBB"), Bar(steps="CCC"))
+    sheet = (Bar(steps="GGG", printed_number="10"), Bar(steps="CCC", page_number=2))
+
+    suggestion = suggest_placement(score=score_of_parts(top, low), scan_score=score_of_parts(sheet))
+
+    assert suggestion.pages[0].first_bar_index == 1

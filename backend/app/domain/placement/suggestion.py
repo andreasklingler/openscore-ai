@@ -64,6 +64,15 @@ class _ScanBar:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class _SearchedScore:
+    """The score as the pages are looked for in it."""
+
+    bars: list[tuple[Measure, ...]]
+    """Every bar in the parts the scan has."""
+    bar_numbers: list[int]
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class _Place:
     """A start in the score and how well a page matches from there."""
 
@@ -89,10 +98,13 @@ def suggest_placement(*, score: Score, scan_score: Score) -> ScanSuggestion:
         )
         return ScanSuggestion(part_matches=(), is_part_sheet=False, pages=unknown_pages)
     score_bars = _score_bars(score=score, matches=matches)
+    # A number may be printed at a part the scan does not have.
+    bar_numbers = _bar_numbers(list(zip(*(part.measures for part in score.parts), strict=True)))
+    searched = _SearchedScore(bars=score_bars, bar_numbers=bar_numbers)
     return ScanSuggestion(
         part_matches=matches,
         is_part_sheet=len(matches) == 1 and len(score.parts) > 1,
-        pages=_suggestions_for_pages(score_bars=score_bars, pages=pages),
+        pages=_suggestions_for_pages(score=searched, pages=pages),
     )
 
 
@@ -114,39 +126,40 @@ def _score_bars(*, score: Score, matches: tuple[PartMatch, ...]) -> list[tuple[M
 
 
 def _suggestions_for_pages(
-    *, score_bars: list[tuple[Measure, ...]], pages: list[tuple[_ScanBar, ...]]
+    *, score: _SearchedScore, pages: list[tuple[_ScanBar, ...]]
 ) -> tuple[PageSuggestion, ...]:
     """One suggestion per page; each page is looked for after the one before it first."""
     suggestions: list[PageSuggestion] = []
     previous_end: int | None = None
     for page_bars in pages:
         suggestion = _suggestion_for_page(
-            score_bars=score_bars, page_bars=page_bars, previous_end=previous_end
+            score=score, page_bars=page_bars, previous_end=previous_end
         )
         suggestions.append(suggestion)
         # Further bars take up no bars of the score as it is.
         previous_end = suggestion.first_bar_index
         if suggestion.kind is PageKind.BETTER_VERSION:
-            previous_end += suggestion.bar_count
+            # A better version may run past the last bar.
+            previous_end = min(previous_end + suggestion.bar_count, len(score.bars))
     return tuple(suggestions)
 
 
 def _suggestion_for_page(
     *,
-    score_bars: list[tuple[Measure, ...]],
+    score: _SearchedScore,
     page_bars: tuple[_ScanBar, ...],
     previous_end: int | None,
 ) -> PageSuggestion:
     """A better version where enough bars match; otherwise further bars."""
     best = _best_matching_place(
-        score_bars=score_bars, page_bars=page_bars, preferred_index=previous_end or 0
+        score_bars=score.bars, page_bars=page_bars, preferred_index=previous_end or 0
     )
     if best.matching_count >= _SHARE_OF_MATCHING_BARS * len(page_bars):
         kind, first_bar_index = PageKind.BETTER_VERSION, best.first_bar_index
     else:
         kind = PageKind.FURTHER_BARS
         first_bar_index = _place_of_further_bars(
-            score_bars=score_bars, page_bars=page_bars, previous_end=previous_end
+            score=score, page_bars=page_bars, previous_end=previous_end
         )
     return PageSuggestion(
         page_number=page_bars[0].page_number,
@@ -193,7 +206,9 @@ def _place_at(
         scan_tokens = _tokens_of_bar(scan_bar.measures)
         shared_count = common_count(first=score_tokens, second=scan_tokens)
         shared_note_count += shared_count
-        if _is_same_music(shared_count=shared_count, bars=(score_tokens, scan_tokens)):
+        if _is_same_music(
+            score_tokens=score_tokens, scan_tokens=scan_tokens, shared_count=shared_count
+        ):
             matching_count += 1
     return _Place(
         first_bar_index=first_bar_index,
@@ -202,9 +217,11 @@ def _place_at(
     )
 
 
-def _is_same_music(*, shared_count: int, bars: tuple[tuple[str, ...], tuple[str, ...]]) -> bool:
+def _is_same_music(
+    *, score_tokens: tuple[str, ...], scan_tokens: tuple[str, ...], shared_count: int
+) -> bool:
     """Two bars are the same music if they share at least 6 in 10 notes and rests."""
-    longest_count = max(map(len, bars))
+    longest_count = max(len(score_tokens), len(scan_tokens))
     return shared_count >= _SHARE_OF_COMMON_NOTES * longest_count
 
 
@@ -217,19 +234,16 @@ def _tokens_of_bar(measures: tuple[Measure, ...]) -> tuple[str, ...]:
 
 
 def _place_of_further_bars(
-    *,
-    score_bars: list[tuple[Measure, ...]],
-    page_bars: tuple[_ScanBar, ...],
-    previous_end: int | None,
+    *, score: _SearchedScore, page_bars: tuple[_ScanBar, ...], previous_end: int | None
 ) -> int:
     """Where the page's printed bar number says, else after what came before it, else last."""
-    page_number_of_first_bar = _printed_number(page_bars[0].measures)
-    if page_number_of_first_bar is None:
-        return len(score_bars) if previous_end is None else previous_end
-    for index, score_number in enumerate(_bar_numbers(score_bars)):
-        if score_number >= page_number_of_first_bar:
+    first_printed_number = _printed_number(page_bars[0].measures)
+    if first_printed_number is None:
+        return len(score.bars) if previous_end is None else previous_end
+    for index, score_bar_number in enumerate(score.bar_numbers):
+        if score_bar_number >= first_printed_number:
             return index
-    return len(score_bars)
+    return len(score.bars)
 
 
 def _bar_numbers(score_bars: list[tuple[Measure, ...]]) -> list[int]:
