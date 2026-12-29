@@ -1,7 +1,7 @@
 """Turn the bars of an added scan into bars of the score: new ids, new page numbers.
 
-The pages of an added scan become further pages of the job. Its notes get ids no earlier bar
-has used, so nothing stored about an old note can be taken to be about a new one.
+The pages of an added scan become further pages of the job. Its notes get ids from a range of
+the scan's own, so nothing stored about an old note can be taken to be about a new one.
 """
 
 from dataclasses import dataclass, replace

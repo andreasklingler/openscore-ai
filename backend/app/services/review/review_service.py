@@ -22,6 +22,7 @@ from app.domain.jobs.job import (
     JobId,
     JobPage,
     JobState,
+    JobStateConflictError,
     page_numbers_missing_from_score,
     require_job_state_in,
 )
@@ -29,6 +30,7 @@ from app.domain.jobs.part_sheet import PartSheetKey
 from app.domain.jobs.score_versions import (
     FIRST_SCORE_VERSION,
     SavedScoreVersion,
+    ScoreChangeCause,
     ScoreVersion,
     ScoreVersionConflictError,
     next_score_version,
@@ -421,6 +423,7 @@ class ReviewService:
                 from_state=JobState.READY_FOR_REVIEW,
                 to_state=JobState.RETRYING_PAGE,
             )
+            _require_no_scan_was_added(session=session, job_id=job_id)
             page_repository = PageRepository(session=session)
             page_repository.queue_page_retry(page)
             job_with_pages = load_job_with_pages(session=session, job=job)
@@ -679,6 +682,14 @@ def _accept_to_save(
         accepted_edits=fix.edits,
     )
     return _DecisionToSave(decision=accept, fixed_score=fixed_score)
+
+
+def _require_no_scan_was_added(*, session: Session, job_id: JobId) -> None:
+    """A page retry builds the score anew from the PDF's own pages, without added scans."""
+    score_versions = ScoreVersionRepository(session=session)
+    if score_versions.has_version_of_cause(job_id=job_id, cause=ScoreChangeCause.SCAN):
+        message = "Pages cannot be read again once a scan was added to the score."
+        raise JobStateConflictError(message=message)
 
 
 def _require_seen_version_is_current(

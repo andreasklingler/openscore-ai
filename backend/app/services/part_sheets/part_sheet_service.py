@@ -14,6 +14,7 @@ from app.domain.jobs.part_sheet import (
     PartSheetKey,
     PartSheetNotReadError,
     PartSheetState,
+    ScanPlacementConflictError,
     TooManyPartSheetsError,
     UnknownScorePartError,
 )
@@ -184,13 +185,19 @@ class PartSheetService:
             require_job_state_in(job=job, allowed_states=JOB_STATES_TAKING_PART_CHOICES)
             score = _current_score(session=session, job_id=job_id)
             repository = PartSheetRepository(session=session)
-            if repository.get_part_sheet(choice.key).state is not PartSheetState.READ:
+            # Locked before the sheet is read, so it cannot be added to the score meanwhile.
+            repository.lock(choice.key)
+            part_sheet = repository.get_part_sheet(choice.key)
+            if part_sheet.state is not PartSheetState.READ:
                 message = "The part sheet was not read yet."
                 raise PartSheetNotReadError(message=message)
+            if part_sheet.merged_version is not None:
+                message = "The scan is part of the score, so it cannot check the score."
+                raise ScanPlacementConflictError(message=message)
             part_ids = () if score is None else tuple(part.element_id for part in score.parts)
             if choice.part_id is not None and choice.part_id not in part_ids:
                 raise UnknownScorePartError(message="The score has no such part.")
-            if repository.get_part_sheet(choice.key).matched_part_id != choice.part_id:
+            if part_sheet.matched_part_id != choice.part_id:
                 self._match_anew(session=session, choice=choice)
             part_sheet = repository.get_part_sheet(choice.key)
             session.commit()

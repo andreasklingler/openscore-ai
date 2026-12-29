@@ -21,7 +21,9 @@ from app.domain.jobs.part_sheet import (
     PartSheetKey,
     PartSheetNotFoundError,
     PartSheetState,
+    ScanPlacementConflictError,
 )
+from app.domain.jobs.score_versions import ScoreVersion
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.model.score import Score
 from app.domain.shared.validation import InvalidDomainValueError
@@ -258,6 +260,13 @@ class PartSheetRepository:
         )
         self._session.execute(requeue_statement)
 
+    def set_merged_version(self, *, key: PartSheetKey, merged_version: ScoreVersion | None) -> None:
+        """Store which score version put the sheet's pages into the score, None for not in it."""
+        row = self._load_row(key)
+        row.merged_version = merged_version
+        row.updated_at = self._clock()
+        self._session.flush()
+
     def lock(self, key: PartSheetKey) -> None:
         """Take the database write lock, so files saved next cannot be removed as unused."""
         self._load_row(key).updated_at = self._clock()
@@ -346,6 +355,9 @@ class PartSheetRepository:
         if not is_locked:
             message = "This is not possible while the part sheet is being read."
             raise JobStateConflictError(message=message)
+        if row.merged_version is not None:
+            message = "Take the scan out of the score before removing it."
+            raise ScanPlacementConflictError(message=message)
         # Collected after the lock, so the worker cannot add a page image in between.
         job_files = JobFiles(
             pdf_hashes=frozenset({row.pdf_sha256}),
@@ -410,4 +422,5 @@ def _part_sheet_from_row(row: PartSheetRow) -> PartSheet:
         created_at=row.created_at,
         updated_at=row.updated_at,
         check_state=row.check_state,
+        merged_version=None if row.merged_version is None else ScoreVersion(row.merged_version),
     )

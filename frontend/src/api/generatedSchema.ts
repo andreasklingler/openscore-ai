@@ -488,6 +488,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs/{job_id}/part-sheets/{source_number}/placement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Suggest Placement
+         * @description What each page of a read scan probably is.
+         */
+        get: operations["suggest_placement_api_v1_jobs__job_id__part_sheets__source_number__placement_get"];
+        put?: never;
+        /**
+         * Add To Score
+         * @description Add pages of the scan to the score, as the next score version.
+         */
+        post: operations["add_to_score_api_v1_jobs__job_id__part_sheets__source_number__placement_post"];
+        /**
+         * Remove From Score
+         * @description Take the scan out of the score again, as the next score version.
+         */
+        delete: operations["remove_from_score_api_v1_jobs__job_id__part_sheets__source_number__placement_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs/{job_id}/proposals/accept": {
         parameters: {
             query?: never;
@@ -658,7 +686,7 @@ export interface components {
          * @description Who changed the score.
          * @enum {string}
          */
-        Author: "user" | "accepted_fix" | "undo" | "page_retry" | "automatic" | "unknown";
+        Author: "user" | "accepted_fix" | "undo" | "page_retry" | "scan" | "automatic" | "unknown";
         /**
          * BarChangeResponse
          * @description What one bar of one voice said before and after.
@@ -1061,6 +1089,24 @@ export interface components {
          */
         PageFailureReason: "refused" | "invalid_output" | "budget_exceeded" | "provider_unavailable" | "request_rejected" | "output_truncated" | "worker_crashed" | "internal_error";
         /**
+         * PageKind
+         * @description What a page of a scan is.
+         * @enum {string}
+         */
+        PageKind: "better_version" | "further_bars" | "not_sure";
+        /**
+         * PagePlacementRequest
+         * @description Where one page of the scan goes.
+         */
+        PagePlacementRequest: {
+            /** First Bar Index */
+            first_bar_index: number;
+            /** Page Number */
+            page_number: number;
+            /** Replaced Bar Count */
+            replaced_bar_count: number;
+        };
+        /**
          * PageResponse
          * @description How far one page of a job got.
          */
@@ -1076,6 +1122,19 @@ export interface components {
          * @enum {string}
          */
         PageStatus: "pending" | "reading" | "ok" | "failed" | "retry_queued";
+        /**
+         * PageSuggestionResponse
+         * @description What one page of a scan probably is.
+         */
+        PageSuggestionResponse: {
+            /** Bar Count */
+            bar_count: number;
+            /** First Bar Index */
+            first_bar_index: number;
+            kind: components["schemas"]["PageKind"];
+            /** Page Number */
+            page_number: number;
+        };
         /**
          * PartChoiceRequest
          * @description Which part of the score a sheet is; null takes the answer back.
@@ -1120,6 +1179,8 @@ export interface components {
         PartSheetResponse: {
             check_state: components["schemas"]["PartSheetCheckState"] | null;
             failure_reason: components["schemas"]["JobFailureReason"] | null;
+            /** Is In Score */
+            is_in_score: boolean;
             /** Matched Part Id */
             matched_part_id: string | null;
             /** Page Count */
@@ -1165,6 +1226,22 @@ export interface components {
             /** Octave */
             octave: number;
             step: components["schemas"]["Step"];
+        };
+        /**
+         * PlacementSuggestionResponse
+         * @description What a scan probably is, seen against one score version.
+         */
+        PlacementSuggestionResponse: {
+            /** Can Be Added */
+            can_be_added: boolean;
+            /** Is Part Sheet */
+            is_part_sheet: boolean;
+            /** Pages */
+            pages: components["schemas"]["PageSuggestionResponse"][];
+            /** Score Bar Count */
+            score_bar_count: number;
+            /** Score Version */
+            score_version: number;
         };
         /**
          * ProposalAnswerRequest
@@ -1333,6 +1410,16 @@ export interface components {
             score_version: number;
             /** Title */
             title: string | null;
+        };
+        /**
+         * ScanAdditionRequest
+         * @description The pages to add; a page left out is skipped.
+         */
+        ScanAdditionRequest: {
+            /** Pages */
+            pages: components["schemas"]["PagePlacementRequest"][];
+            /** Score Version */
+            score_version: number;
         };
         /**
          * ScorePartResponse
@@ -2424,6 +2511,104 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PartSheetResponse"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    suggest_placement_api_v1_jobs__job_id__part_sheets__source_number__placement_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+                source_number: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlacementSuggestionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_to_score_api_v1_jobs__job_id__part_sheets__source_number__placement_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+                source_number: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScanAdditionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_from_score_api_v1_jobs__job_id__part_sheets__source_number__placement_delete: {
+        parameters: {
+            query: {
+                score_version: number;
+            };
+            header?: never;
+            path: {
+                job_id: string;
+                source_number: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

@@ -146,3 +146,27 @@ def test_a_put_back_bar_is_not_corrected() -> None:
     result = apply_automatic_corrections(score=score, decisions=(decision,))
 
     assert result.score.parts[0].measures[1].voices == measure.voices
+
+
+def test_a_page_of_an_added_scan_between_two_pages_is_no_gap() -> None:
+    sharp = KeySignature(fifths=1)
+    score = two_pages(trumpet_keys=(sharp, sharp))
+    parts = tuple(map(_with_added_page_between, score.parts))
+
+    result = corrected(replace(score, parts=parts))
+
+    assert len(result.issues) == 1
+
+
+def _with_added_page_between(part: Part) -> Part:
+    """A bar of page 3 between those of page 1 and 2, as if a scan had added it."""
+    first, second = part.measures
+    added = replace(
+        first,
+        element_id=ElementId(f"{part.element_id}-pg3-m1"),
+        index=1,
+        voices=tuple(replace(voice, events=()) for voice in first.voices),
+        printed_key_signature=None,
+        provenance=replace(first.provenance, page_number=3),
+    )
+    return replace(part, measures=(first, added, replace(second, index=2)))

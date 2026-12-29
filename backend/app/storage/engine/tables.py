@@ -154,6 +154,7 @@ class PartSheetRow(TableBase):
     check_state: Mapped[PartSheetCheckState | None] = mapped_column(
         _stored_as_value(PartSheetCheckState)
     )
+    merged_version: Mapped[int | None]
 
 
 class PartSheetPageRow(TableBase):

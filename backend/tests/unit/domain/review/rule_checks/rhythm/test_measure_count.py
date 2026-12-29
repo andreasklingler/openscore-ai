@@ -80,3 +80,11 @@ def test_staves_that_disagree_about_the_bars_are_not_trusted() -> None:
     score = score_of(bar(index=0, left=0.0))
 
     assert issues_of(score=score, bar_counts=(2, 3)) == ()
+
+
+def test_a_system_next_to_bars_of_an_added_scan_is_not_counted() -> None:
+    added = bar(index=1, left=0.2)
+    added = replace(added, provenance=replace(added.provenance, page_number=2))
+    score = score_of(bar(index=0, left=0.0), added)
+
+    assert issues_of(score=score, bar_counts=(2, 2)) == ()

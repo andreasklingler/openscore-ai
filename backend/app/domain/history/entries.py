@@ -29,6 +29,8 @@ class Author(StrEnum):
     """A suggested fix the user accepted."""
     UNDO = "undo"
     PAGE_RETRY = "page_retry"
+    SCAN = "scan"
+    """An added scan was put into the score, or taken out of it."""
     AUTOMATIC = "automatic"
     """Changes the app makes while showing the score; no version holds them."""
     UNKNOWN = "unknown"
@@ -136,4 +138,5 @@ _AUTHORS_BY_CAUSE = {
     ScoreChangeCause.USER: Author.USER,
     ScoreChangeCause.UNDO: Author.UNDO,
     ScoreChangeCause.PAGE_RETRY: Author.PAGE_RETRY,
+    ScoreChangeCause.SCAN: Author.SCAN,
 }

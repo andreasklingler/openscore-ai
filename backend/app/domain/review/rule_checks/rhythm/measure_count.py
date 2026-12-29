@@ -83,10 +83,25 @@ def _issues_of_part(*, context: CheckContext, part: Part) -> list[ReviewIssue]:
     readings = tuple(_system_readings(part.measures))
     issues: list[ReviewIssue] = []
     for reading in readings:
+        if _may_have_replaced_bars(context=context, part=part, reading=reading):
+            continue
         issue = _wrong_count_issue(context=context, reading=reading, others=readings)
         if issue is not None:
             issues.append(issue)
     return issues
+
+
+def _may_have_replaced_bars(*, context: CheckContext, part: Part, reading: _SystemReading) -> bool:
+    """Bars of an added scan next to a system may stand for some of its bars.
+
+    Their pages have no stored layout, so such a system is not counted.
+    """
+    first_index = reading.measures[0].index
+    last_index = reading.measures[-1].index
+    with_neighbours = part.measures[max(first_index - 1, 0) : last_index + 2]
+    return any(
+        measure.provenance.page_number not in context.page_layouts for measure in with_neighbours
+    )
 
 
 def _wrong_count_issue(

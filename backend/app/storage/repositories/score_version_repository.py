@@ -88,6 +88,15 @@ class ScoreVersionRepository:
         row.cause = cause
         self._session.flush()
 
+    def has_version_of_cause(self, *, job_id: JobId, cause: ScoreChangeCause) -> bool:
+        """Whether any version of the job was saved for this cause."""
+        query = (
+            select(ScoreVersionRow.version)
+            .where(ScoreVersionRow.job_id == job_id, ScoreVersionRow.cause == cause)
+            .limit(1)
+        )
+        return self._session.scalar(query) is not None
+
     def list_latest_versions(self, *, job_id: JobId, limit: int) -> tuple[SavedScoreVersion, ...]:
         """The job's last `limit` versions, oldest first."""
         query = (

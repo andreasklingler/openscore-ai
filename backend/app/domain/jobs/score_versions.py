@@ -1,4 +1,4 @@
-"""Versions of a job's score: every accepted fix and every page retry saves a new one.
+"""Versions of a job's score: every change, such as a fix or an added scan, saves a new one.
 
 Old versions are kept, so the review can show any version and the export uses the latest.
 """
@@ -35,6 +35,8 @@ class ScoreChangeCause(StrEnum):
     """The user took a change back, which also removes its record."""
     PAGE_RETRY = "page_retry"
     """A page was read again."""
+    SCAN = "scan"
+    """An added scan was put into the score, or taken out of it."""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

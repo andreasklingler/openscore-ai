@@ -41,6 +41,8 @@ class PartSheetResponse(BaseModel):
     """The part of the score the user said the sheet is."""
     check_state: PartSheetCheckState | None
     """Set while the AI still checks the sheet against the score."""
+    is_in_score: bool
+    """Whether the sheet's pages were added to the score."""
     suggested_part_id: str | None
     """The part the sheet most likely is, to confirm.
 
@@ -86,6 +88,7 @@ def part_sheet_response_from_part_sheet(
         page_count=part_sheet.page_count,
         matched_part_id=part_sheet.matched_part_id,
         check_state=part_sheet.check_state,
+        is_in_score=part_sheet.merged_version is not None,
         suggested_part_id=suggested_part_id,
     )
 
