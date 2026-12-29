@@ -192,7 +192,8 @@ flowchart TD
 ```
 
 - [`ReviewService.queue_page_retry`](../../backend/app/services/review/review_service.py) sets the job
-  to `retrying_page`.
+  to `retrying_page`. It refuses once a scan was added to the score: the retry assembles the
+  PDF's own pages only, so the added bars would be lost.
 - [`PageRetryRunner`](../../backend/app/services/worker/page_retry.py) reads only that page, with its
   own budget of 330,000 tokens. The other pages come from their stored answers, so they are free.
 - [`extended_part_assignment`](../../backend/app/domain/parts/assignment/part_assignment_extension.py) keeps the

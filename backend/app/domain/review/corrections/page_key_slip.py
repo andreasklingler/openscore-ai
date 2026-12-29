@@ -8,8 +8,9 @@ and export, so the user can undo it with a decision. Pure domain code.
 
 from collections.abc import Iterator
 from dataclasses import dataclass, replace
-from itertools import chain, pairwise
+from itertools import chain
 
+from app.domain.review.corrections.missing_pages import page_gaps, page_numbers_of
 from app.domain.review.model.corrected_score import AutomaticCorrections
 from app.domain.review.model.edits import (
     InsertEvent,
@@ -195,7 +196,8 @@ class _PageStart:
         return self.key_pair is not None and not self.key_pair.is_changed
 
     def follows_a_gap(self, *, page_number: int) -> bool:
-        return self.page_break.previous_page_number != page_number - 1
+        # Pages of an added scan stand between others, so only a page found nowhere is a gap.
+        return page_number - 1 not in page_numbers_of(self.part)
 
 
 def _slip_of_page(*, score: Score, page_number: int) -> _Slip | None:
@@ -254,7 +256,7 @@ def _end_of_slip(*, score: Score, slip: _Slip) -> int | None:
     ends = [
         index
         for part in score.parts
-        for index in (*_key_changes(part), *_page_gaps(part))
+        for index in (*_key_changes(part), *page_gaps(part))
         if index > first_index
     ]
     return min(ends, default=None)
@@ -272,13 +274,6 @@ def _key_changes(part: Part) -> Iterator[int]:
         if key_in_force is not None and printed_key != key_in_force:
             yield measure.index
         key_in_force = printed_key
-
-
-def _page_gaps(part: Part) -> Iterator[int]:
-    """The first measure after each page missing from a part."""
-    for before, after in pairwise(part.measures):
-        if after.provenance.page_number > before.provenance.page_number + 1:
-            yield after.index
 
 
 def _corrected_part(*, part: Part, slip: _Slip, key_change: _KeyChange) -> Part:

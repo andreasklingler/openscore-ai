@@ -1,4 +1,4 @@
-"""Versions of a job's score: every accepted fix and every page retry saves a new one.
+"""Versions of a job's score: every change, such as a fix or an added scan, saves a new one.
 
 Old versions are kept, so the review can show any version and the export uses the latest.
 """

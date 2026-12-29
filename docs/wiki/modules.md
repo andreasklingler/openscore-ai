@@ -122,7 +122,7 @@ Uploads, jobs and what is stored: score versions, paid AI answers, usage and exp
 | [export_files.py](../../backend/app/domain/jobs/export_files.py) | The file formats a job can be downloaded in, and the names of those files. |
 | [job.py](../../backend/app/domain/jobs/job.py) | Jobs and their pages: the states they go through and what is stored about them. |
 | [part_sheet.py](../../backend/app/domain/jobs/part_sheet.py) | Part sheets: further PDFs of a job, each one singer's or instrument's music. |
-| [score_versions.py](../../backend/app/domain/jobs/score_versions.py) | Versions of a job's score: every accepted fix and every page retry saves a new one. |
+| [score_versions.py](../../backend/app/domain/jobs/score_versions.py) | Versions of a job's score: every change, such as a fix or an added scan, saves a new one. |
 | [stored_surveys.py](../../backend/app/domain/jobs/stored_surveys.py) | Stored sheet surveys: every paid survey answer is kept, so it is never paid for twice. |
 | [stored_transcriptions.py](../../backend/app/domain/jobs/stored_transcriptions.py) | Stored AI transcriptions: every paid page reading is kept, so it is never paid for twice. |
 | [uploads.py](../../backend/app/domain/jobs/uploads.py) | Errors for uploaded files that cannot become a job. |
@@ -247,6 +247,7 @@ What the app settles without the user, and the issues it adds or drops.
 | [put_back.py](../../backend/app/domain/review/corrections/put_back.py) | Puts one bar of one voice back to what it was before a change, as a correction of the user. |
 | [user_correction.py](../../backend/app/domain/review/corrections/user_correction.py) | The user's own correction of one note or rest, stored like an accepted fix. |
 | [page_issues.py](../../backend/app/domain/review/corrections/page_issues.py) | Issues about a whole page, added by the review service after every check run. |
+| [missing_pages.py](../../backend/app/domain/review/corrections/missing_pages.py) | Which pages a part's bars miss, telling them apart from pages of an added scan. |
 | [page_key_slip.py](../../backend/app/domain/review/corrections/page_key_slip.py) | Correct a key signature that was read wrong at the start of a page. |
 | [pre_correction.py](../../backend/app/domain/review/corrections/pre_correction.py) | Correct the bars that cannot be right before the user reviews the score. |
 

@@ -107,7 +107,7 @@ class ScanPlacementService:
         with self._session_factory() as session:
             take_write_lock(session=session, job_id=key.job_id)
             _require_addable(PartSheetRepository(session=session).get_part_sheet(key))
-            current = _seen_version(
+            current = _require_seen_version(
                 session=session, job_id=key.job_id, seen=addition.seen_score_version
             )
             job_page_count = len(PageRepository(session=session).list_pages(key.job_id))
@@ -141,11 +141,12 @@ class ScanPlacementService:
         key = removal.key
         with self._session_factory() as session:
             take_write_lock(session=session, job_id=key.job_id)
-            merged_version = _last_merged_version(session=session, key=key)
-            current = _seen_version(
+            merged_version = _require_added_last(session=session, key=key)
+            current = _require_seen_version(
                 session=session, job_id=key.job_id, seen=removal.seen_score_version
             )
             versions = ScoreVersionRepository(session=session)
+            # No later scan is in the score, so the version before needs nothing taken out.
             before = versions.get_version(
                 job_id=key.job_id, version=ScoreVersion(merged_version - 1)
             )
@@ -167,6 +168,7 @@ def _read_score(*, session: Session, key: PartSheetKey) -> Score:
 
 
 def _require_addable(part_sheet: PartSheet) -> None:
+    """A scan is added once, and not while it checks a part."""
     if part_sheet.merged_version is not None:
         raise ScanPlacementConflictError(message="The scan is in the score already.")
     if part_sheet.matched_part_id is not None:
@@ -174,8 +176,8 @@ def _require_addable(part_sheet: PartSheet) -> None:
         raise ScanPlacementConflictError(message=message)
 
 
-def _last_merged_version(*, session: Session, key: PartSheetKey) -> ScoreVersion:
-    """The version that added the scan, if no scan was added after it."""
+def _require_added_last(*, session: Session, key: PartSheetKey) -> ScoreVersion:
+    """The version that added the scan, refused if another scan was added after it."""
     repository = PartSheetRepository(session=session)
     merged_version = repository.get_part_sheet(key).merged_version
     if merged_version is None:
@@ -188,7 +190,9 @@ def _last_merged_version(*, session: Session, key: PartSheetKey) -> ScoreVersion
     return merged_version
 
 
-def _seen_version(*, session: Session, job_id: JobId, seen: ScoreVersion) -> SavedScoreVersion:
+def _require_seen_version(
+    *, session: Session, job_id: JobId, seen: ScoreVersion
+) -> SavedScoreVersion:
     current = ScoreVersionRepository(session=session).get_current_version(job_id)
     if current.version != seen:
         message = "The score changed in the meantime."

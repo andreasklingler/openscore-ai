@@ -110,6 +110,9 @@ go. A voice the user corrected stays, also in such a bar. A replaced bar keeps i
 signs and words above the staff. Removing a scan restores what is still as the scan left it, so
 later changes stay. Added bars keep their words above the staff.
 
+Only the scan added last can be removed, so an earlier one cannot come back with a later one's
+removal. Once a scan was added, failed pages of the PDF cannot be read again.
+
 ## Steps
 
 1. Coloured notes and bars, the scan on pointing, no limit of five cases.
