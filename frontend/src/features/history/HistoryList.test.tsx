@@ -33,7 +33,7 @@ const ENTRY: HistoryEntry = {
   ],
 }
 
-const prepareChange = () => Promise.resolve(4)
+const prepareChange = () => Promise.resolve(5)
 
 describe('HistoryList', () => {
   it('shows who changed which bar once it is opened', async () => {
@@ -62,7 +62,7 @@ describe('HistoryList', () => {
       jobId: 'job',
       voiceId: 'P1-pg1-m3-v1',
       changedInVersion: 2,
-      scoreVersion: 4,
+      scoreVersion: 5,
     })
   })
 

@@ -10,7 +10,7 @@ export function useOtherChanges({ jobId, scoreVersion }: { jobId: string; scoreV
   const queryClient = useQueryClient()
   const [changeCount, setChangeCount] = useState(0)
 
-  /** Waits for unsaved notes and returns the score version the change is made on. */
+  /** Clears the redo list, waits for unsaved notes and returns the score version to change. */
   async function prepareChange(): Promise<number> {
     setChangeCount((count) => count + 1)
     await whenNotesAreSaved()

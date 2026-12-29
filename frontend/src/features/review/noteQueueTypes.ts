@@ -1,5 +1,5 @@
 /** What the queue of changes is given and tells. */
-import type { NoteCorrection, NoteReading } from '../../api/review.ts'
+import type { NoteCorrection, NotePlace, NoteReading } from '../../api/review.ts'
 
 export const RETRY_DELAY_MILLISECONDS = 2000
 export const NOT_SAVED_NOTICE = 'Not saved yet. It is sent again.'
@@ -33,4 +33,28 @@ export type QueueStep = {
   run: () => Promise<boolean>
   /** An undo asked for after a refused change would take back an older one instead. */
   isDroppedOnRefusal: boolean
+}
+
+/** What the drawn score can do with the user's changes. */
+export type NoteCorrections = {
+  /** What a note says after the user's changes, saved or not. */
+  readingOf: (place: NotePlace) => NoteReading
+  /** Whether the open note took the key. */
+  pressKey: (input: { place: NotePlace; places: readonly NotePlace[]; key: string }) => boolean
+  /** "It is right": keep the note as read and close these issues about it. */
+  confirm: (input: { place: NotePlace; issueIds: readonly string[] }) => void
+  /** Keep what was written and mark it as a mistake of the sheet. */
+  markAsSheetMistake: (place: NotePlace) => void
+  /** Asked for and not taken back or refused: the tick shows at once and stays. */
+  isBeingMarked: (elementId: string) => boolean
+  /** The first verse's syllable with its hyphens, saved or not. */
+  syllableOf: (place: NotePlace) => string
+  changeSyllable: (input: { place: NotePlace; syllable: string }) => void
+  /** Take back the last saved change, also one made before a reload. */
+  undo: () => void
+  redo: () => void
+  isSaving: boolean
+  /** An undo, redo, removal or insertion is on its way. */
+  isStepRunning: boolean
+  errorMessage: string | null
 }
