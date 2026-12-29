@@ -194,6 +194,16 @@ What is known about parts: identity, assignment, printed labels and what a staff
 | [part_labels.py](../../backend/app/domain/parts/model/part_labels.py) | Read the part name printed at a staff's start: which singers it names. |
 | [staff_readings.py](../../backend/app/domain/parts/model/staff_readings.py) | What one read staff tells about the parts on it, the input of mapping staves to parts. |
 
+## [app/domain/placement](../../backend/app/domain/placement)
+
+Where a newly read scan belongs in the score of a piece.
+
+| Module | What it does |
+|---|---|
+| [bar_tokens.py](../../backend/app/domain/placement/bar_tokens.py) | What the bars of a part sound like, as far as finding them again needs it. |
+| [part_mapping.py](../../backend/app/domain/placement/part_mapping.py) | Which part of the score each part of a scan is. |
+| [suggestion.py](../../backend/app/domain/placement/suggestion.py) | Suggest what each page of a newly read scan is, and which bars it covers. |
+
 ## [app/domain/proposals](../../backend/app/domain/proposals)
 
 Checks the user starts on selected bars, and what they propose.
@@ -201,7 +211,7 @@ Checks the user starts on selected bars, and what they propose.
 | Module | What it does |
 |---|---|
 | [proposal.py](../../backend/app/domain/proposals/proposal.py) | A change the AI proposes to one bar of one voice, which the user accepts or rejects. |
-| [selection.py](../../backend/app/domain/proposals/selection.py) | Which doubtful bars a check of the user's selection is about. |
+| [selection.py](../../backend/app/domain/proposals/selection.py) | Which bars a check or comparison of the user's selection is about. |
 
 ## [app/domain/review](../../backend/app/domain/review)
 

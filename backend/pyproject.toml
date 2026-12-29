@@ -143,7 +143,7 @@ name = "Layers of app.domain"
 type = "layers"
 containers = ["app.domain"]
 layers = [
-    "comparison | part_sheets",
+    "comparison | part_sheets | placement",
     "proposals",
     "history",
     "assembly | review",
