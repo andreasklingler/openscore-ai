@@ -94,6 +94,12 @@ the score (the AI's, key slips) is listed first, as one entry without a time, wo
 the latest version; putting back a bar of it keeps the bar as read and is listed like any put back
 (an undone one of these leaves no entry). Words filled in from part sheets are not listed.
 
+## Adding a scan
+
+A scan is a PDF, a JPG or a PNG, up to 50 MB and 50 pages. A picture counts as one page. This
+brings photos forward from `roadmap/v6-photos-and-ai-review.md` for added scans; a piece is still
+started with a PDF.
+
 ## Where an added scan belongs
 
 Each page gets a suggestion. A bar is the same music if at least 6 in 10 notes and rests match.

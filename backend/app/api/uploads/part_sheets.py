@@ -1,4 +1,4 @@
-"""Part sheet routes: upload further PDFs for a job, list, match and remove them."""
+"""Part sheet routes: upload further scans for a job, list, match and remove them."""
 
 from http import HTTPStatus
 from typing import Annotated

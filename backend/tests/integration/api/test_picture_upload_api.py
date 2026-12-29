@@ -6,7 +6,10 @@ from fastapi.testclient import TestClient
 from PIL import Image
 
 from app.core.config import AppSettings
+from app.domain.jobs.uploads import InvalidUploadError
 from app.main import create_app
+from app.services.common.image_uploads import pdf_of_upload
+from app.services.common.page_preparation import page_images_from_pdf
 from tests.integration.api.test_part_sheets_api import run_worker_once, upload_job
 
 
@@ -48,3 +51,35 @@ def test_a_broken_picture_is_refused(client: TestClient) -> None:
 
     assert response.status_code == 422
     assert response.json()["error"]["code"] == "invalid_upload"
+
+
+def saved(picture: Image.Image) -> bytes:
+    content = io.BytesIO()
+    picture.save(content, format="PNG")
+    return content.getvalue()
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        saved(Image.new("1", (8000, 8000), 1)),
+        saved(Image.new("I;16", (100, 100), 40_000)),
+        picture_with_ink("PNG")[:20],
+    ],
+    ids=["too many pixels", "16 bit", "cut off header"],
+)
+def test_a_picture_that_cannot_be_read_safely_is_refused(
+    app_settings: AppSettings, content: bytes
+) -> None:
+    with pytest.raises(InvalidUploadError):
+        pdf_of_upload(content=content, settings=app_settings)
+
+
+def test_transparent_paper_is_white(app_settings: AppSettings) -> None:
+    transparent = Image.new("RGBA", (300, 200), (0, 0, 0, 0))
+
+    pdf = pdf_of_upload(content=saved(transparent), settings=app_settings)
+
+    (page,) = page_images_from_pdf(pdf_bytes=pdf, settings=app_settings)
+    with Image.open(io.BytesIO(page.png_bytes)) as rendered:
+        assert rendered.getextrema() == (255, 255)

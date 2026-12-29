@@ -43,7 +43,7 @@ Routes of uploads: jobs, their confirm step, part sheets and downloads.
 |---|---|
 | [export.py](../../backend/app/api/uploads/export.py) | Export route: a job's score as a MusicXML, MIDI or PDF file to download. |
 | [jobs.py](../../backend/app/api/uploads/jobs.py) | Job routes: upload a PDF, list jobs, read one job with its page statuses, delete a job. |
-| [part_sheets.py](../../backend/app/api/uploads/part_sheets.py) | Part sheet routes: upload further PDFs for a job, list, match and remove them. |
+| [part_sheets.py](../../backend/app/api/uploads/part_sheets.py) | Part sheet routes: upload further scans for a job, list, match and remove them. |
 | [scan_placement.py](../../backend/app/api/uploads/scan_placement.py) | Routes that put an added scan into the score and take it out again. |
 | [reading_choice.py](../../backend/app/api/uploads/reading_choice.py) | Confirm step routes: what the sheet survey found, and the user's answer to it. |
 
@@ -769,7 +769,7 @@ Part sheets: upload, read and check them against the score.
 |---|---|
 | [part_sheet_checking.py](../../backend/app/services/part_sheets/part_sheet_checking.py) | Check a matched part sheet against the score in the worker: the AI judges what differs. |
 | [part_sheet_reading.py](../../backend/app/services/part_sheets/part_sheet_reading.py) | Read a part sheet in the worker: the same pipeline as for the score, into a score of its own. |
-| [part_sheet_service.py](../../backend/app/services/part_sheets/part_sheet_service.py) | Part sheet use cases of the API: upload further PDFs for a job, list, match and remove them. |
+| [part_sheet_service.py](../../backend/app/services/part_sheets/part_sheet_service.py) | Part sheet use cases of the API: upload further scans for a job, list, match and remove them. |
 | [scan_placement.py](../../backend/app/services/part_sheets/scan_placement.py) | Suggest where an added scan goes, add it to the score and take it out again. |
 
 ## [app/services/reading](../../backend/app/services/reading)
