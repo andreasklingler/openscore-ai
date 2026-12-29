@@ -34,7 +34,7 @@ CI fails when the two differ.
   on screen. Its coloured note count is stored by the review service at every check, so the list
   never checks a score itself.
 
-A reviewable job's card and the Scans tab of the review also have the added scans behind a button: upload (PDF, JPG or
+A reviewable job's card (behind a button) and the Scans tab of the review show the added scans: upload (PDF, JPG or
 PNG), state, removal, and for a read scan the confirmation of which part it is
 ([`PartSheets`](../../frontend/src/features/partSheets/PartSheets.tsx), [`usePartSheets`](../../frontend/src/features/partSheets/usePartSheets.ts)).
 A read scan can also be added to the score: [`AddScanToScore`](../../frontend/src/features/scanPlacement/AddScanToScore.tsx) shows
@@ -79,3 +79,6 @@ flowchart TD
 
 The element ids in the MusicXML survive Verovio's drawing, which is how an issue finds its note
 in the drawn score.
+
+The score's header has "Add scan" and, while a read scan waits to be placed, "1 scan to place"
+([`ScanHeaderButtons`](../../frontend/src/features/partSheets/ScanHeaderButtons.tsx)); both open the Scans tab.
