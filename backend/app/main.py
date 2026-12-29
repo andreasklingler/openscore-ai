@@ -8,6 +8,7 @@ from dataclasses import dataclass
 
 from fastapi import FastAPI
 
+from app.api.review.checks import create_checks_router
 from app.api.review.history import create_history_router
 from app.api.review.note_marks import create_note_marks_router
 from app.api.review.notes import create_note_corrections_router, create_note_places_router
@@ -21,13 +22,19 @@ from app.api.uploads.reading_choice import create_reading_choice_router
 from app.core.config import AppSettings, load_settings
 from app.core.logging_setup import configure_logging
 from app.exporters.sound.midi_settings import midi_settings_from_app_settings
+from app.llm.providers.unconfigured_client import create_llm_client_or_stand_in
 from app.services.checking.check_settings import review_check_settings_from_app_settings
 from app.services.export.export_service import ExportService
 from app.services.jobs.job_service import JobService
 from app.services.part_sheets.part_sheet_service import PartSheetService
 from app.services.review.note_corrections import NoteCorrectionService
+from app.services.review.proposal_review import ProposalService
 from app.services.review.review_service import ReviewService
 from app.services.review.score_history import ScoreHistoryService
+from app.services.review.selection_checks import (
+    SelectionCheckDependencies,
+    SelectionCheckService,
+)
 from app.services.survey.reading_choice_service import ReadingChoiceService
 from app.storage.engine.database import create_database_engine, create_session_factory
 from app.storage.engine.file_store import FileStore
@@ -62,15 +69,7 @@ def create_app(*, settings: AppSettings) -> FastAPI:
             review_service=services.review_service, model_prices=settings.llm_model_prices
         )
     )
-    application.include_router(create_note_places_router(services.review_service))
-    application.include_router(create_note_corrections_router(services.note_correction_service))
-    application.include_router(create_note_marks_router(services.note_correction_service))
-    application.include_router(
-        create_history_router(
-            score_history_service=services.score_history_service,
-            note_correction_service=services.note_correction_service,
-        )
-    )
+    _include_score_routes(application=application, services=services)
     application.include_router(create_export_router(services.export_service))
     application.include_router(
         create_reading_choice_router(
@@ -80,6 +79,25 @@ def create_app(*, settings: AppSettings) -> FastAPI:
         )
     )
     return application
+
+
+def _include_score_routes(*, application: FastAPI, services: "AppServices") -> None:
+    """The routes that read and change the score itself."""
+    application.include_router(create_note_places_router(services.review_service))
+    application.include_router(create_note_corrections_router(services.note_correction_service))
+    application.include_router(create_note_marks_router(services.note_correction_service))
+    application.include_router(
+        create_history_router(
+            score_history_service=services.score_history_service,
+            note_correction_service=services.note_correction_service,
+        )
+    )
+    application.include_router(
+        create_checks_router(
+            selection_check_service=services.selection_check_service,
+            proposal_service=services.proposal_service,
+        )
+    )
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -94,6 +112,8 @@ class AppServices:
         score_history_service: The changes of a job's score.
         export_service: Read jobs as MusicXML, MIDI and PDF downloads.
         reading_choice_service: The confirm step before a sheet is read.
+        selection_check_service: Checks the user starts on selected bars.
+        proposal_service: What the user does with their proposals.
     """
 
     job_service: JobService
@@ -103,6 +123,8 @@ class AppServices:
     score_history_service: ScoreHistoryService
     export_service: ExportService
     reading_choice_service: ReadingChoiceService
+    selection_check_service: SelectionCheckService
+    proposal_service: ProposalService
 
 
 def create_services(*, settings: AppSettings) -> AppServices:
@@ -133,6 +155,15 @@ def create_services(*, settings: AppSettings) -> AppServices:
         score_history_service=ScoreHistoryService(session_factory=session_factory),
         export_service=export_service,
         reading_choice_service=ReadingChoiceService(session_factory=session_factory),
+        selection_check_service=SelectionCheckService(
+            dependencies=SelectionCheckDependencies(
+                session_factory=session_factory,
+                review_service=review_service,
+                settings=settings,
+                llm_client=create_llm_client_or_stand_in(settings=settings),
+            )
+        ),
+        proposal_service=ProposalService(session_factory=session_factory),
     )
 
 

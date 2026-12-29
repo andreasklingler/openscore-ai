@@ -154,6 +154,119 @@
         "title": "BoxResponse",
         "type": "object"
       },
+      "Certainty": {
+        "description": "How sure the AI is of a verdict.",
+        "enum": [
+          "sure",
+          "likely",
+          "unsure"
+        ],
+        "title": "Certainty",
+        "type": "string"
+      },
+      "CheckEstimateResponse": {
+        "description": "What a check would do.",
+        "properties": {
+          "bar_count": {
+            "title": "Bar Count",
+            "type": "integer"
+          },
+          "cost_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Usd"
+          },
+          "is_ai_enabled": {
+            "title": "Is Ai Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "bar_count",
+          "cost_usd",
+          "is_ai_enabled"
+        ],
+        "title": "CheckEstimateResponse",
+        "type": "object"
+      },
+      "CheckProgressResponse": {
+        "description": "How far a check is.",
+        "properties": {
+          "bar_count": {
+            "title": "Bar Count",
+            "type": "integer"
+          },
+          "judged_count": {
+            "title": "Judged Count",
+            "type": "integer"
+          },
+          "state": {
+            "$ref": "#/components/schemas/CheckState"
+          },
+          "unjudged_count": {
+            "title": "Unjudged Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "state",
+          "bar_count",
+          "judged_count",
+          "unjudged_count"
+        ],
+        "title": "CheckProgressResponse",
+        "type": "object"
+      },
+      "CheckState": {
+        "description": "How far a check is.",
+        "enum": [
+          "running",
+          "finished",
+          "cancelled",
+          "failed"
+        ],
+        "title": "CheckState",
+        "type": "string"
+      },
+      "ChecksResponse": {
+        "description": "The job's check and what is open from it.",
+        "properties": {
+          "dropped_count": {
+            "title": "Dropped Count",
+            "type": "integer"
+          },
+          "progress": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckProgressResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "proposals": {
+            "items": {
+              "$ref": "#/components/schemas/ProposalResponse"
+            },
+            "title": "Proposals",
+            "type": "array"
+          }
+        },
+        "required": [
+          "progress",
+          "proposals",
+          "dropped_count"
+        ],
+        "title": "ChecksResponse",
+        "type": "object"
+      },
       "DecisionKind": {
         "description": "What the user decided about an issue.",
         "enum": [
@@ -1203,6 +1316,48 @@
         "title": "PitchModel",
         "type": "object"
       },
+      "ProposalAnswerRequest": {
+        "additionalProperties": false,
+        "description": "The proposals the user answers.",
+        "properties": {
+          "proposal_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 5000,
+            "minItems": 1,
+            "title": "Proposal Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "proposal_ids"
+        ],
+        "title": "ProposalAnswerRequest",
+        "type": "object"
+      },
+      "ProposalResponse": {
+        "description": "A change the AI proposes to one bar of one voice.",
+        "properties": {
+          "certainty": {
+            "$ref": "#/components/schemas/Certainty"
+          },
+          "change": {
+            "$ref": "#/components/schemas/BarChangeResponse"
+          },
+          "proposal_id": {
+            "title": "Proposal Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "proposal_id",
+          "certainty",
+          "change"
+        ],
+        "title": "ProposalResponse",
+        "type": "object"
+      },
       "PutBackRequest": {
         "additionalProperties": false,
         "description": "Put one bar of one voice back to what it was before a change.",
@@ -1691,6 +1846,35 @@
           "name"
         ],
         "title": "ScorePartResponse",
+        "type": "object"
+      },
+      "SelectionRequest": {
+        "additionalProperties": false,
+        "description": "The bars the user selected, as drawn: counted from 0.",
+        "properties": {
+          "bar_indices": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 5000,
+            "minItems": 1,
+            "title": "Bar Indices",
+            "type": "array"
+          },
+          "part_ids": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Part Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "bar_indices",
+          "part_ids"
+        ],
+        "title": "SelectionRequest",
         "type": "object"
       },
       "SheetMistakesResponse": {
@@ -2430,6 +2614,193 @@
         "summary": "Get Job",
         "tags": [
           "jobs"
+        ]
+      }
+    },
+    "/api/v1/jobs/{job_id}/checks": {
+      "get": {
+        "description": "The progress of the check and the open proposals.",
+        "operationId": "get_checks_api_v1_jobs__job_id__checks_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChecksResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Checks",
+        "tags": [
+          "review"
+        ]
+      },
+      "post": {
+        "description": "Start a check, which runs on; 409 if one already runs or the AI is off.",
+        "operationId": "start_check_api_v1_jobs__job_id__checks_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SelectionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckProgressResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Check",
+        "tags": [
+          "review"
+        ]
+      }
+    },
+    "/api/v1/jobs/{job_id}/checks/cancel": {
+      "post": {
+        "description": "Stop the check; proposals made so far stay.",
+        "operationId": "cancel_check_api_v1_jobs__job_id__checks_cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cancel Check",
+        "tags": [
+          "review"
+        ]
+      }
+    },
+    "/api/v1/jobs/{job_id}/checks/estimate": {
+      "post": {
+        "description": "How many bars a check would judge, and about what it costs.",
+        "operationId": "estimate_check_api_v1_jobs__job_id__checks_estimate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SelectionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckEstimateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Estimate Check",
+        "tags": [
+          "review"
         ]
       }
     },
@@ -3308,6 +3679,100 @@
         "summary": "Choose Part",
         "tags": [
           "part sheets"
+        ]
+      }
+    },
+    "/api/v1/jobs/{job_id}/proposals/accept": {
+      "post": {
+        "description": "Change the score as proposed; each bar is then the user's own correction.",
+        "operationId": "accept_proposals_api_v1_jobs__job_id__proposals_accept_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProposalAnswerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Accept Proposals",
+        "tags": [
+          "review"
+        ]
+      }
+    },
+    "/api/v1/jobs/{job_id}/proposals/reject": {
+      "post": {
+        "description": "Keep the score; the same change is not proposed again.",
+        "operationId": "reject_proposals_api_v1_jobs__job_id__proposals_reject_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProposalAnswerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reject Proposals",
+        "tags": [
+          "review"
         ]
       }
     },

@@ -132,11 +132,12 @@ def _entry_response(entry: HistoryEntry) -> HistoryEntryResponse:
         version=entry.version,
         made_at=entry.made_at,
         author=entry.author,
-        changes=list(map(_change_response, entry.changes)),
+        changes=list(map(bar_change_response, entry.changes)),
     )
 
 
-def _change_response(change: BarChange) -> BarChangeResponse:
+def bar_change_response(change: BarChange) -> BarChangeResponse:
+    """The change as the API writes it."""
     return BarChangeResponse(
         voice_id=change.place.voice_id,
         part_name=change.place.part_name,

@@ -1,5 +1,6 @@
 """Save and load what the AI settled of a job's review, as JSON read back through Pydantic."""
 
+from dataclasses import dataclass
 from typing import Literal
 
 from sqlalchemy.orm import Session
@@ -15,6 +16,14 @@ from app.storage.formats.stored_score_edit import (
     score_edit_from_stored_score_edit,
     stored_score_edit_from_score_edit,
 )
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class LlmCallTokens:
+    """What one call used."""
+
+    input_tokens: int
+    output_tokens: int
 
 
 class StoredResolution(StoredModel):
@@ -104,6 +113,13 @@ class AiResolutionRepository:
             pydantic.ValidationError: If the stored JSON does not match `StoredResolutions`.
         """
         return tuple(_resolution(stored) for stored in self._stored(job_id).resolutions)
+
+    def list_call_tokens(self, job_id: JobId) -> tuple[LlmCallTokens, ...]:
+        """Return the tokens of each call that judged a bar of the job."""
+        return tuple(
+            LlmCallTokens(input_tokens=call.input_tokens, output_tokens=call.output_tokens)
+            for call in self._stored(job_id).calls
+        )
 
     def _stored(self, job_id: JobId) -> StoredResolutions:
         row = self._session.get(JobAiResolutionsRow, job_id)

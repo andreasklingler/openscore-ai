@@ -30,6 +30,7 @@ from app.domain.review.model.edits import (
 )
 from app.domain.review.model.issue_id import IssueId
 from app.domain.review.model.recorded_decisions import (
+    ACCEPTED_PROPOSAL_CHECK_NAME,
     SHEET_MISTAKE_CHECK_NAME,
     USER_CORRECTION_CHECK_NAME,
     RecordedDecision,
@@ -140,6 +141,36 @@ class ImpossibleCorrectionError(OpenScoreError):
     http_status = HTTPStatus.UNPROCESSABLE_ENTITY
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class SubmittedEdits:
+    """Edits of one voice the user takes over from a proposal, and the score version."""
+
+    job_id: JobId
+    edits: tuple[ScoreEdit, ...]
+    seen_score_version: ScoreVersion
+
+
+def accept_edits(*, review: StoredReview, submitted: SubmittedEdits) -> CorrectedByUser:
+    """Take proposed edits over as the user's own correction, which locks the bar.
+
+    Raises:
+        ScoreVersionConflictError: If the edits no longer fit the score.
+    """
+    shown = apply_automatic_corrections(
+        score=review.saved_score, decisions=review.decisions, resolutions=review.resolutions
+    )
+    last_edit = submitted.edits[-1]
+    voice_id = voice_id_of_edit(last_edit)
+    edits = (
+        *_ai_edits_in_voice(voice_id=voice_id, ai_changes=shown.applied_ai_changes),
+        *submitted.edits,
+    )
+    version = submitted.seen_score_version
+    issue_id = IssueId(f"{ACCEPTED_PROPOSAL_CHECK_NAME}:{last_edit.element_id}:version{version}")
+    record = _Record(job_id=submitted.job_id, issue_id=issue_id, seen_score_version=version)
+    return _corrected_by_user(review=review, record=record, edits=edits)
+
+
 def correct_note(*, review: StoredReview, submitted: SubmittedCorrection) -> CorrectedByUser:
     """A correction applies only if the note still says what the user saw.
 
@@ -166,16 +197,35 @@ def correct_note(*, review: StoredReview, submitted: SubmittedCorrection) -> Cor
         _require_removable(shown_score=shown.score, removal=correction)
     version = submitted.seen_score_version
     edits = (
-        *_ai_edits_in_voice_of(correction=correction, ai_changes=shown.applied_ai_changes),
+        *_ai_edits_in_voice(
+            voice_id=voice_id_of_element(correction.element_id),
+            ai_changes=shown.applied_ai_changes,
+        ),
         _user_edit(review=review, shown_score=shown.score, correction=correction),
     )
     issue_id = IssueId(f"{_check_name_of(correction)}:{correction.element_id}:version{version}")
+    record = _Record(job_id=submitted.job_id, issue_id=issue_id, seen_score_version=version)
+    return _corrected_by_user(review=review, record=record, edits=edits)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _Record:
+    """What identifies the record of a correction."""
+
+    job_id: JobId
+    issue_id: IssueId
+    seen_score_version: ScoreVersion
+
+
+def _corrected_by_user(
+    *, review: StoredReview, record: _Record, edits: tuple[ScoreEdit, ...]
+) -> CorrectedByUser:
     decision = RecordedDecision(
-        job_id=submitted.job_id,
-        issue_id=issue_id,
+        job_id=record.job_id,
+        issue_id=record.issue_id,
         kind=DecisionKind.ACCEPT,
-        seen_score_version=version,
-        produced_score_version=next_score_version(version),
+        seen_score_version=record.seen_score_version,
+        produced_score_version=next_score_version(record.seen_score_version),
         accepted_edits=edits,
     )
     return CorrectedByUser(
@@ -310,14 +360,13 @@ def _require_chord_stays_whole(correction: NoteCorrection) -> None:
         raise ImpossibleCorrectionError(message=message)
 
 
-def _ai_edits_in_voice_of(
-    *, correction: UserNoteChange, ai_changes: tuple[tuple[ScoreEdit, ...], ...]
+def _ai_edits_in_voice(
+    *, voice_id: VoiceId | None, ai_changes: tuple[tuple[ScoreEdit, ...], ...]
 ) -> list[ScoreEdit]:
-    """Every edit of each AI change that touches the corrected note's bar of its voice."""
-    corrected_voice_id = voice_id_of_element(correction.element_id)
+    """Every edit of each AI change that touches this bar of the voice."""
     edits: list[ScoreEdit] = []
     for change in ai_changes:
-        if corrected_voice_id in map(voice_id_of_edit, change):
+        if voice_id in map(voice_id_of_edit, change):
             edits.extend(change)
     return edits
 
