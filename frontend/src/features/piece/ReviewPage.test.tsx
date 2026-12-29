@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -94,6 +94,14 @@ function noteIn(drawnScore: HTMLElement): Element {
     throw new Error('the drawn score has no note')
   }
   return note
+}
+
+function drawnBarsOf(drawnScore: HTMLElement): { firstBar: Element; secondBar: Element } {
+  const [firstBar, secondBar] = drawnScore.querySelectorAll('g.measure')
+  if (firstBar === undefined || secondBar === undefined) {
+    throw new Error('the drawn score has two bars')
+  }
+  return { firstBar, secondBar }
 }
 
 function reviewRoutes({
@@ -444,5 +452,24 @@ describe('ReviewPage', () => {
 
     expect(await screen.findByRole('button', { name: 'Undo' })).toBeEnabled()
     expect(screen.getByText('1 coloured note')).toBeInTheDocument()
+  })
+
+  it('selects a clicked bar, stretches with Shift and clears with Escape', async () => {
+    const user = userEvent.setup()
+    renderReviewPage({ reviewState: sampleReviewState({ open_issues: [] }) })
+    const drawnScore = await screen.findByTestId('rendered-score')
+    await waitFor(() => expect(drawnScore.querySelectorAll('g.measure')).toHaveLength(2))
+    const { firstBar, secondBar } = drawnBarsOf(drawnScore)
+
+    await user.click(firstBar)
+    expect(screen.getByRole('region', { name: 'Selection' })).toHaveTextContent('Bar 1')
+    await user.keyboard('{Shift>}')
+    await user.click(secondBar)
+    await user.keyboard('{/Shift}')
+
+    expect(screen.getByRole('region', { name: 'Selection' })).toHaveTextContent('Bars 1–2')
+    expect(secondBar).toHaveAttribute('data-selected-bar')
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('region', { name: 'Selection' })).not.toBeInTheDocument()
   })
 })

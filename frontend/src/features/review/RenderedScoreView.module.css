@@ -56,6 +56,12 @@
   flood-color: var(--color-highlight-glow);
 }
 
+.drawing :global(rect.selectionTint) {
+  fill: var(--color-accent);
+  fill-opacity: var(--opacity-doubt-tint);
+  stroke: none;
+}
+
 .drawing :global(rect.doubtTint) {
   fill: var(--color-highlight);
   fill-opacity: var(--opacity-doubt-tint);

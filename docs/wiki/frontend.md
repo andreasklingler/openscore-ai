@@ -65,6 +65,7 @@ flowchart TD
 | Layout and wiring | [`ReviewWorkspace`](../../frontend/src/features/piece/ReviewWorkspace.tsx) |
 | The panel with its tabs | [`TabbedPanel`](../../frontend/src/components/TabbedPanel.tsx), [`DoubtsTab`](../../frontend/src/features/piece/DoubtsTab.tsx) |
 | Selecting and deciding doubts | [`useDoubts`](../../frontend/src/features/piece/useDoubts.ts) |
+| Selecting bars | [`SelectableBars`](../../frontend/src/features/review/SelectableBars.tsx), [`SelectionBar`](../../frontend/src/features/piece/SelectionBar.tsx) |
 | Selected issue | [`useIssueSelection`](../../frontend/src/features/review/useIssueSelection.ts) |
 | Colouring every doubtful note and bar | [`markDoubts`](../../frontend/src/features/review/doubtMarks.ts) |
 | What to highlight | [`pageHighlightOfIssue`](../../frontend/src/features/review/issueHighlights.ts), [`scoreHighlightIdsOfIssue`](../../frontend/src/features/review/issueHighlights.ts) |

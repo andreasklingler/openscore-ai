@@ -16,6 +16,8 @@ import { ReviewPane } from '../review/ReviewPane.tsx'
 import { useOtherChanges } from '../review/useOtherChanges.ts'
 import { DoubtsTab } from './DoubtsTab.tsx'
 import { ScoreHeader } from './ScoreHeader.tsx'
+import { SelectionBar } from './SelectionBar.tsx'
+import { useBarSelection } from './useBarSelection.ts'
 import { WholeScoreDoubts } from './WholeScoreDoubts.tsx'
 import styles from './ReviewWorkspace.module.css'
 import { UploadedSheet } from './UploadedSheet.tsx'
@@ -36,6 +38,7 @@ export function ReviewWorkspace({ job, reviewState }: ReviewWorkspaceProps) {
   const [panelView, setPanelView] = useState({ tabName: DOUBTS_TAB, isOpen: true })
   // A and K decide a doubt, so they work only while its buttons can be seen.
   const areDoubtsShown = panelView.isOpen && panelView.tabName === DOUBTS_TAB
+  const barSelection = useBarSelection()
   const doubts = useDoubts({ job, reviewState, areDoubtsShown })
   const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null)
 
@@ -101,8 +104,20 @@ export function ReviewWorkspace({ job, reviewState }: ReviewWorkspaceProps) {
               openIssues={reviewState.open_issues}
               otherChangeCount={otherChanges.changeCount}
               headerSlot={headerSlot}
+              barSelection={barSelection.bars}
+              selectedPartIds={barSelection.partIds}
+              onClickBar={barSelection.clickBar}
             />
           </ReviewPane>
+          {barSelection.bars !== null && (
+            <SelectionBar
+              jobId={job.id}
+              selection={barSelection.bars}
+              partIds={barSelection.partIds}
+              onChangePartIds={barSelection.setPartIds}
+              onClear={barSelection.clear}
+            />
+          )}
         </div>
         <TabbedPanel
           label="Piece"
