@@ -1,4 +1,4 @@
-/** Removing, inserting and marking notes and setting syllables of a score under review. */
+/** Removing, inserting and marking notes, setting syllables and putting bars back. */
 import { apiClient } from './apiClient.ts'
 import { apiRequestErrorFromResponseBody } from './apiRequestError.ts'
 import type { NoteCorrection, NoteReading } from './review.ts'
@@ -86,6 +86,30 @@ export async function setSyllable({
       expected_syllable: expectedSyllable,
       syllable,
     },
+  })
+  if (error !== undefined) {
+    throw apiRequestErrorFromResponseBody(error)
+  }
+}
+
+export type BarPutBack = {
+  jobId: string
+  voiceId: string
+  /** The change to take back: the bar becomes what it was just before it. */
+  changedInVersion: number
+  scoreVersion: number
+}
+
+/** Make one bar of one voice what it was before a change, as the next score version. */
+export async function putBarBack({
+  jobId,
+  voiceId,
+  changedInVersion,
+  scoreVersion,
+}: BarPutBack): Promise<void> {
+  const { error } = await apiClient.POST('/api/v1/jobs/{job_id}/history/put-back', {
+    params: { path: { job_id: jobId } },
+    body: { voice_id: voiceId, changed_in_version: changedInVersion, score_version: scoreVersion },
   })
   if (error !== undefined) {
     throw apiRequestErrorFromResponseBody(error)

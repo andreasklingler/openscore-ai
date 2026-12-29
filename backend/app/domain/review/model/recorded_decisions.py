@@ -11,9 +11,9 @@ from typing import assert_never
 from app.domain.jobs.job import JobId
 from app.domain.jobs.score_versions import ScoreVersion, next_score_version
 from app.domain.review.model.decisions import DecisionKind
-from app.domain.review.model.edits import ScoreEdit
+from app.domain.review.model.edits import ScoreEdit, voice_id_of_edit
 from app.domain.review.model.issue_id import IssueId, is_issue_of_check, parts_of_issue_id
-from app.domain.score.basics.element_id import ElementId, VoiceId, voice_id_of_element
+from app.domain.score.basics.element_id import ElementId, VoiceId
 from app.domain.shared.validation import InvalidDomainValueError
 
 
@@ -102,12 +102,13 @@ def decided_on_issues(
 
 def voices_corrected_by_user(decisions: tuple[RecordedDecision, ...]) -> frozenset[VoiceId]:
     """The bars of one voice in which the user corrected a note."""
-    voice_ids: set[VoiceId] = set()
-    for decision in decisions:
-        if is_user_correction(decision):
-            corrected_note = ElementId(parts_of_issue_id(decision.issue_id).subject)
-            voice_ids.add(voice_id_of_element(corrected_note))
-    return frozenset(voice_ids)
+    # The user's own edit is the last one; edits of the AI saved with it come before.
+    voice_ids = (
+        voice_id_of_edit(decision.accepted_edits[-1])
+        for decision in decisions
+        if is_user_correction(decision)
+    )
+    return frozenset(voice_id for voice_id in voice_ids if voice_id is not None)
 
 
 def decided_issue_ids(decisions: tuple[RecordedDecision, ...]) -> frozenset[IssueId]:

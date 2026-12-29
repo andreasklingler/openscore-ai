@@ -1,30 +1,39 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 
-import { fetchHistory, type HistoryEntry } from '../../api/review.ts'
+import { type BarChange, fetchHistory, type HistoryEntry } from '../../api/review.ts'
 import { historyQueryKey } from '../../lib/queryKeys.ts'
 import styles from './HistoryList.module.css'
 import { describeAuthor, describeBar, describeNotes } from './historyText.ts'
+import { usePutBack } from './usePutBack.ts'
 
 type HistoryListProps = {
   jobId: string
   scoreVersion: number
+  /** Whether the score can be changed now. */
+  canChange: boolean
 }
 
 const TIME_FORMAT = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
+/** A bar that one side of the change does not have cannot be put back. */
+function isBarInBoth(change: BarChange): boolean {
+  return change.before.length > 0 && change.after.length > 0
+}
+
 /** The changes of the score, loaded only once the list is opened. */
-export function HistoryList({ jobId, scoreVersion }: HistoryListProps) {
+export function HistoryList(props: HistoryListProps) {
   const [isOpen, setIsOpen] = useState(false)
   return (
     <details className={styles.history} onToggle={(event) => setIsOpen(event.currentTarget.open)}>
       <summary className={styles.heading}>History</summary>
-      {isOpen && <HistoryEntries jobId={jobId} scoreVersion={scoreVersion} />}
+      {isOpen && <HistoryEntries {...props} />}
     </details>
   )
 }
 
-function HistoryEntries({ jobId, scoreVersion }: HistoryListProps) {
+function HistoryEntries({ jobId, scoreVersion, canChange }: HistoryListProps) {
+  const putBack = usePutBack({ jobId, scoreVersion })
   const historyQuery = useQuery({
     queryKey: historyQueryKey({ jobId, scoreVersion }),
     queryFn: () => fetchHistory(jobId),
@@ -47,15 +56,29 @@ function HistoryEntries({ jobId, scoreVersion }: HistoryListProps) {
     return <p>No changes yet.</p>
   }
   return (
-    <ol className={styles.entries}>
-      {historyQuery.data.map((entry) => (
-        <HistoryItem key={entry.version} entry={entry} />
-      ))}
-    </ol>
+    <>
+      {putBack.errorMessage !== null && <p role="alert">{putBack.errorMessage}</p>}
+      <ol className={styles.entries}>
+        {historyQuery.data.map((entry) => (
+          <HistoryItem
+            key={entry.version}
+            entry={entry}
+            isPutBackDisabled={!canChange || putBack.isPending}
+            onPutBack={(voiceId) => putBack.putBack({ voiceId, changedInVersion: entry.version })}
+          />
+        ))}
+      </ol>
+    </>
   )
 }
 
-function HistoryItem({ entry }: { entry: HistoryEntry }) {
+type HistoryItemProps = {
+  entry: HistoryEntry
+  isPutBackDisabled: boolean
+  onPutBack: (voiceId: string) => void
+}
+
+function HistoryItem({ entry, isPutBackDisabled, onPutBack }: HistoryItemProps) {
   return (
     <li className={styles.entry}>
       <strong>{describeAuthor(entry.author)}</strong>{' '}
@@ -66,6 +89,18 @@ function HistoryItem({ entry }: { entry: HistoryEntry }) {
           <dt>{describeBar(change)}</dt>
           <dd>Before: {describeNotes(change.before)}</dd>
           <dd>After: {describeNotes(change.after)}</dd>
+          {isBarInBoth(change) && (
+            <dd>
+              <button
+                type="button"
+                aria-label={`Put back ${describeBar(change)}`}
+                disabled={isPutBackDisabled}
+                onClick={() => onPutBack(change.voice_id)}
+              >
+                Put back
+              </button>
+            </dd>
+          )}
         </dl>
       ))}
     </li>

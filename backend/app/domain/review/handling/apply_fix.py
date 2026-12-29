@@ -28,6 +28,7 @@ from app.domain.review.model.edits import (
     SetLyrics,
     SetPrintedClef,
     SetPrintedKeySignature,
+    SetVoice,
 )
 from app.domain.review.model.issues import SuggestedFix
 from app.domain.score.basics.element_id import ElementId
@@ -109,9 +110,9 @@ def apply_score_edit(*, score: Score, edit: ScoreEdit) -> Score:
             new_measure = _measure_with_event_inserted(score=score, measure=old_measure, edit=edit)
             return score_with_measure_replaced(score=score, new_measure=new_measure)
         case RestoreReadEvents():
-            old_measure = _find_measure(score=score, element_id=edit.element_id)
-            new_measure = _measure_with_read_events(measure=old_measure, edit=edit)
-            return score_with_measure_replaced(score=score, new_measure=new_measure)
+            return _score_with_read_events(score=score, edit=edit)
+        case SetVoice():
+            return _score_with_set_voice(score=score, edit=edit)
         case _:
             assert_never(edit)
 
@@ -310,6 +311,20 @@ def _voice_of_measure(*, measure: Measure, voice_number: int) -> Voice:
             return voice
     message = f"measure {measure.element_id!r} has no voice {voice_number}"
     raise StaleEditError(message)
+
+
+def _score_with_set_voice(*, score: Score, edit: SetVoice) -> Score:
+    """Only a voice the measure still has can be set."""
+    measure = _find_measure(score=score, element_id=edit.element_id)
+    _voice_of_measure(measure=measure, voice_number=edit.voice.voice_number)
+    new_measure = _measure_with_voice(measure=measure, voice=edit.voice)
+    return score_with_measure_replaced(score=score, new_measure=new_measure)
+
+
+def _score_with_read_events(*, score: Score, edit: RestoreReadEvents) -> Score:
+    measure = _find_measure(score=score, element_id=edit.element_id)
+    new_measure = _measure_with_read_events(measure=measure, edit=edit)
+    return score_with_measure_replaced(score=score, new_measure=new_measure)
 
 
 def _measure_with_voice(*, measure: Measure, voice: Voice) -> Measure:

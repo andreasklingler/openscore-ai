@@ -10,12 +10,14 @@ from app.domain.review.ai_solving.resolutions import Resolution
 from app.domain.review.corrections.automatic_corrections import apply_automatic_corrections
 from app.domain.review.corrections.correction_undo import (
     ScoresAroundCorrection,
-    UndoneNote,
+    UndoneChange,
     last_correction,
     undo_correction,
-    undone_note,
+    undone_change,
 )
+from app.domain.review.corrections.put_back import SubmittedPutBack, put_back_bar
 from app.domain.review.corrections.user_correction import (
+    CorrectedByUser,
     StoredReview,
     SubmittedCorrection,
     correct_note,
@@ -66,24 +68,40 @@ class NoteCorrectionService:
                 from_state=JobState.READY_FOR_REVIEW,
                 to_state=JobState.READY_FOR_REVIEW,
             )
-            score_version_repository = ScoreVersionRepository(session=session)
-            saved_version = score_version_repository.get_version(
-                job_id=job_id, version=submitted.seen_score_version
-            )
-            decision_repository = ReviewDecisionRepository(session=session)
-            review = StoredReview(
-                saved_score=saved_version.score,
-                decisions=accepted_decisions_of(decision_repository.list_decisions(job_id)),
-                resolutions=AiResolutionRepository(session=session).list_resolutions(job_id),
+            review = _stored_review(
+                session=session, job_id=job_id, version=submitted.seen_score_version
             )
             corrected = correct_note(review=review, submitted=submitted)
-            saved = score_version_repository.save_next_version(
+            _save_correction(session=session, corrected=corrected)
+            session.commit()
+
+    def put_back(self, submitted: SubmittedPutBack) -> None:
+        """Save the score with one bar of one voice as it was before a change.
+
+        Raises:
+            JobNotFoundError: If there is no job with the request's job id.
+            JobStateConflictError: If the job is not `ready_for_review`.
+            ScoreVersionNotFoundError: If the job has no such score version.
+            ScoreVersionConflictError: If the score changed in the meantime.
+            ImpossibleCorrectionError: If the bar cannot be put back or reads like that already.
+        """
+        job_id = submitted.job_id
+        with self._session_factory() as session:
+            JobRepository(session=session).move_job_from_state(
                 job_id=job_id,
-                score=corrected.score,
-                based_on_version=submitted.seen_score_version,
+                from_state=JobState.READY_FOR_REVIEW,
+                to_state=JobState.READY_FOR_REVIEW,
             )
-            score_version_repository.record_cause(saved=saved, cause=ScoreChangeCause.USER)
-            decision_repository.save_decision(corrected.decision)
+            review = _stored_review(
+                session=session, job_id=job_id, version=submitted.seen_score_version
+            )
+            earlier = ScoreVersionRepository(session=session).get_version(
+                job_id=job_id, version=ScoreVersion(submitted.changed_in_version - 1)
+            )
+            corrected = put_back_bar(
+                review=review, submitted=submitted, earlier_score=earlier.score
+            )
+            _save_correction(session=session, corrected=corrected)
             session.commit()
 
     def sheet_mistake_ids(self, job_id: JobId) -> frozenset[ElementId]:
@@ -92,7 +110,7 @@ class NoteCorrectionService:
             decisions = ReviewDecisionRepository(session=session).list_decisions(job_id)
         return sheet_mistake_element_ids(decisions)
 
-    def undo_last(self, request: UndoRequest) -> UndoneNote:
+    def undo_last(self, request: UndoRequest) -> UndoneChange:
         """Save the score without the user's last correction, and remove its record.
 
         Raises:
@@ -130,11 +148,35 @@ class NoteCorrectionService:
                 resolutions=AiResolutionRepository(session=session).list_resolutions(job_id),
             )
             # Before the commit, so that a failure leaves the correction in place.
-            note = undone_note(
+            note = undone_change(
                 correction=correction, shown_score=shown_score, saved_score=undone.score
             )
             session.commit()
         return note
+
+
+def _stored_review(*, session: Session, job_id: JobId, version: ScoreVersion) -> StoredReview:
+    saved_version = ScoreVersionRepository(session=session).get_version(
+        job_id=job_id, version=version
+    )
+    decisions = ReviewDecisionRepository(session=session).list_decisions(job_id)
+    return StoredReview(
+        saved_score=saved_version.score,
+        decisions=accepted_decisions_of(decisions),
+        resolutions=AiResolutionRepository(session=session).list_resolutions(job_id),
+    )
+
+
+def _save_correction(*, session: Session, corrected: CorrectedByUser) -> None:
+    """Save the score as the version after the one the user saw, and the record of it."""
+    score_versions = ScoreVersionRepository(session=session)
+    saved = score_versions.save_next_version(
+        job_id=corrected.decision.job_id,
+        score=corrected.score,
+        based_on_version=corrected.decision.seen_score_version,
+    )
+    score_versions.record_cause(saved=saved, cause=ScoreChangeCause.USER)
+    ReviewDecisionRepository(session=session).save_decision(corrected.decision)
 
 
 def _scores_around(

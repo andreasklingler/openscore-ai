@@ -25,6 +25,7 @@ from app.domain.review.model.edits import (
     SetLyrics,
     SetPrintedClef,
     SetPrintedKeySignature,
+    SetVoice,
 )
 from app.domain.review.model.recorded_decisions import (
     RecordedDecision,
@@ -189,6 +190,9 @@ def _edit_changes_voice(*, edit: ScoreEdit, decided_voice: DurationIssueTarget) 
                 decided_voice.measure_id,
                 decided_voice.voice_number,
             )
+        case SetVoice():
+            voice = (edit.element_id, edit.voice.voice_number)
+            return voice == (decided_voice.measure_id, decided_voice.voice_number)
         case ReplaceEvent() | SetLyrics() | RemoveTie() | RemoveEvent():
             return is_event_of_voice(
                 element_id=edit.element_id,

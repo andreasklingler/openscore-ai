@@ -90,6 +90,7 @@ export type UndoneNote =
   | components['schemas']['UndoneInsertionResponse']
   | components['schemas']['UndoneMarkResponse']
   | components['schemas']['UndoneSyllableResponse']
+  | components['schemas']['UndonePutBackResponse']
 
 export type HistoryEntry = components['schemas']['HistoryEntryResponse']
 export type BarChange = components['schemas']['BarChangeResponse']

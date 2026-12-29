@@ -83,11 +83,13 @@ time signatures, adding a note to a chord, adding or removing bars, slurs, dynam
 ## History
 
 Every change is kept with before and after. Undo takes back the user's own last change, also after
-a reload. The history list can put back a single bar of one voice.
+a reload. The history list can put back a single bar of one voice: it becomes what the list shows
+as "before", counts as a change of the user (so the bar is locked against the AI) and can be
+undone. It is not redone; putting back the undo's entry does that.
 
 The history is worked out from the score versions, which are all kept; a version records its
 cause only where the review's records do not say it for good. Changes the app makes while showing
-the score (the AI's, key slips) are listed once a bar can be put back.
+the score (the AI's, key slips) are not listed yet.
 
 ## Steps
 

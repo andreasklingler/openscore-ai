@@ -183,3 +183,8 @@ what every changed bar of a voice said before and after. It is worked out from t
 versions ([entries.py](../../backend/app/domain/history/entries.py)); a version records its cause
 where the review's records do not. A change of the user's also carries what the AI had changed in
 that bar before; changes the app makes while showing the score are not entries yet.
+
+"Put back" in the list sends `POST /api/v1/jobs/{id}/history/put-back`.
+[put_back.py](../../backend/app/domain/review/corrections/put_back.py) makes that bar of the voice
+what it was before the change and records it as a correction of the user, so it locks the bar and
+undo takes it back.

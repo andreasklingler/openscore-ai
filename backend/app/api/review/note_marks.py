@@ -17,9 +17,10 @@ from app.api.review.notes import (
 from app.domain.jobs.job import JobId
 from app.domain.jobs.score_versions import FIRST_SCORE_VERSION, ScoreVersion
 from app.domain.review.corrections.correction_undo import (
+    UndoneChange,
     UndoneInsertion,
     UndoneMark,
-    UndoneNote,
+    UndonePutBack,
     UndoneRemoval,
     UndoneReplacement,
     UndoneSyllable,
@@ -103,6 +104,16 @@ class UndoneSyllableResponse(BaseModel):
     restored_syllable: str
 
 
+class UndonePutBackResponse(BaseModel):
+    """A put back bar that is as before; there is nothing to redo it from."""
+
+    model_config = ConfigDict(frozen=True)
+
+    kind: Literal["put_back"] = "put_back"
+    element_id: str
+    """The measure."""
+
+
 MAXIMUM_SYLLABLE_LENGTH = 50
 
 
@@ -119,6 +130,7 @@ UndoneNoteResponse = (
     | UndoneInsertionResponse
     | UndoneMarkResponse
     | UndoneSyllableResponse
+    | UndonePutBackResponse
 )
 
 
@@ -221,7 +233,7 @@ def _add_sheet_mistake_routes(
     )
 
 
-def _undone_response(undone: UndoneNote) -> UndoneNoteResponse:
+def _undone_response(undone: UndoneChange) -> UndoneNoteResponse:
     match undone:
         case UndoneReplacement():
             return UndoneReplacementResponse(
@@ -233,6 +245,8 @@ def _undone_response(undone: UndoneNote) -> UndoneNoteResponse:
             return UndoneRemovalResponse(
                 element_id=undone.element_id, restored=reading_model(undone.restored)
             )
+        case UndonePutBack():
+            return UndonePutBackResponse(element_id=undone.element_id)
         case UndoneSyllable():
             return UndoneSyllableResponse(
                 element_id=undone.element_id,

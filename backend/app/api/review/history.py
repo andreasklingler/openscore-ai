@@ -1,16 +1,24 @@
-"""The route of the score's history."""
+"""The routes of the score's history."""
 
 from datetime import datetime
+from http import HTTPStatus
 from uuid import UUID
 
 from fastapi import APIRouter
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.api.review.notes import ReadingModel, reading_model
 from app.domain.history.bar_changes import BarChange, NoteText
 from app.domain.history.entries import Author, HistoryEntry
 from app.domain.jobs.job import JobId
+from app.domain.jobs.score_versions import ScoreVersion
+from app.domain.review.corrections.put_back import SubmittedPutBack
+from app.domain.score.basics.element_id import VoiceId
+from app.services.review.note_corrections import NoteCorrectionService
 from app.services.review.score_history import ScoreHistoryService
+
+FIRST_CHANGED_VERSION = 2
+"""The first version has nothing before it."""
 
 
 class NoteTextResponse(BaseModel):
@@ -27,6 +35,7 @@ class BarChangeResponse(BaseModel):
 
     model_config = ConfigDict(frozen=True)
 
+    voice_id: str
     part_name: str
     bar_name: str
     voice_number: int
@@ -53,11 +62,24 @@ class HistoryResponse(BaseModel):
     entries: list[HistoryEntryResponse]
 
 
-def create_history_router(score_history_service: ScoreHistoryService) -> APIRouter:
-    """Build the route around `score_history_service`.
+class PutBackRequest(BaseModel):
+    """Put one bar of one voice back to what it was before a change."""
 
-    The route is a plain function, so FastAPI runs it in its thread pool: reading many score
-    versions takes a while.
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    voice_id: str
+    changed_in_version: int = Field(ge=FIRST_CHANGED_VERSION)
+    score_version: int = Field(ge=1)
+    """The version the user saw."""
+
+
+def create_history_router(
+    *, score_history_service: ScoreHistoryService, note_correction_service: NoteCorrectionService
+) -> APIRouter:
+    """Build the routes of the history.
+
+    The routes are plain functions, so FastAPI runs them in its thread pool: reading and
+    writing score versions takes a while.
     """
     router = APIRouter(tags=["review"])
 
@@ -72,7 +94,35 @@ def create_history_router(score_history_service: ScoreHistoryService) -> APIRout
         methods=["GET"],
         response_model=HistoryResponse,
     )
+    _add_put_back_route(router=router, note_correction_service=note_correction_service)
     return router
+
+
+def _add_put_back_route(
+    *, router: APIRouter, note_correction_service: NoteCorrectionService
+) -> None:
+    def put_back(job_id: UUID, put_back_request: PutBackRequest) -> None:
+        """Put a bar back as the next score version, while the job is `ready_for_review`.
+
+        Answers 409 `score_version_conflict` for an old version and 422 if the bar cannot be
+        put back or reads like that already.
+        """
+        note_correction_service.put_back(
+            SubmittedPutBack(
+                job_id=JobId(job_id),
+                voice_id=VoiceId(put_back_request.voice_id),
+                changed_in_version=ScoreVersion(put_back_request.changed_in_version),
+                seen_score_version=ScoreVersion(put_back_request.score_version),
+            )
+        )
+
+    router.add_api_route(
+        path="/api/v1/jobs/{job_id}/history/put-back",
+        endpoint=put_back,
+        methods=["POST"],
+        status_code=HTTPStatus.NO_CONTENT,
+        response_model=None,
+    )
 
 
 def _entry_response(entry: HistoryEntry) -> HistoryEntryResponse:
@@ -86,6 +136,7 @@ def _entry_response(entry: HistoryEntry) -> HistoryEntryResponse:
 
 def _change_response(change: BarChange) -> BarChangeResponse:
     return BarChangeResponse(
+        voice_id=change.place.voice_id,
         part_name=change.place.part_name,
         bar_name=change.place.bar_name,
         voice_number=change.place.voice_number,

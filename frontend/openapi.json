@@ -69,12 +69,17 @@
             "title": "Part Name",
             "type": "string"
           },
+          "voice_id": {
+            "title": "Voice Id",
+            "type": "string"
+          },
           "voice_number": {
             "title": "Voice Number",
             "type": "integer"
           }
         },
         "required": [
+          "voice_id",
           "part_name",
           "bar_name",
           "voice_number",
@@ -1168,6 +1173,33 @@
         "title": "PitchModel",
         "type": "object"
       },
+      "PutBackRequest": {
+        "additionalProperties": false,
+        "description": "Put one bar of one voice back to what it was before a change.",
+        "properties": {
+          "changed_in_version": {
+            "minimum": 2.0,
+            "title": "Changed In Version",
+            "type": "integer"
+          },
+          "score_version": {
+            "minimum": 1.0,
+            "title": "Score Version",
+            "type": "integer"
+          },
+          "voice_id": {
+            "title": "Voice Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "voice_id",
+          "changed_in_version",
+          "score_version"
+        ],
+        "title": "PutBackRequest",
+        "type": "object"
+      },
       "ReadingChoiceRequest": {
         "additionalProperties": false,
         "description": "The user's answers: every staff from the top, the metadata and the lyrics language.",
@@ -2042,6 +2074,26 @@
         "title": "UndoneMarkResponse",
         "type": "object"
       },
+      "UndonePutBackResponse": {
+        "description": "A put back bar that is as before; there is nothing to redo it from.",
+        "properties": {
+          "element_id": {
+            "title": "Element Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "put_back",
+            "default": "put_back",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "element_id"
+        ],
+        "title": "UndonePutBackResponse",
+        "type": "object"
+      },
       "UndoneRemovalResponse": {
         "description": "A removed note that is back.",
         "properties": {
@@ -2499,6 +2551,53 @@
         ]
       }
     },
+    "/api/v1/jobs/{job_id}/history/put-back": {
+      "post": {
+        "description": "Put a bar back as the next score version, while the job is `ready_for_review`.\n\nAnswers 409 `score_version_conflict` for an old version and 422 if the bar cannot be\nput back or reads like that already.",
+        "operationId": "put_back_api_v1_jobs__job_id__history_put_back_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutBackRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Back",
+        "tags": [
+          "review"
+        ]
+      }
+    },
     "/api/v1/jobs/{job_id}/note-corrections": {
       "post": {
         "description": "Save a correction as the next score version, while the job is `ready_for_review`.\n\nAnswers 409 `score_version_conflict` if the score or the note changed in the meantime,\nand 422 for a pitch or duration that cannot be written.",
@@ -2592,6 +2691,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/UndoneSyllableResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UndonePutBackResponse"
                     }
                   ],
                   "title": "Response Undo Correction Api V1 Jobs  Job Id  Note Corrections Undo Post"

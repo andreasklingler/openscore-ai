@@ -1,6 +1,7 @@
 /** Undo, redo, removals and insertions, one after another and after every save. */
 import { ApiRequestError } from '../../api/apiRequestError.ts'
 import type { UndoneNote } from '../../api/review.ts'
+import type { RedoableNote } from './redoNote.ts'
 import { NOT_SAVED_NOTICE, type QueueStep, RETRY_DELAY_MILLISECONDS } from './noteQueueTypes.ts'
 
 const VERSION_CONFLICT_CODE = 'score_version_conflict'
@@ -8,7 +9,7 @@ const VERSION_CONFLICT_CODE = 'score_version_conflict'
 export type NoteStepEvents = {
   undo: (input: { scoreVersion: number }) => Promise<UndoneNote>
   /** Make an undone change again. */
-  redo: (input: { note: UndoneNote; scoreVersion: number }) => Promise<void>
+  redo: (input: { note: RedoableNote; scoreVersion: number }) => Promise<void>
   /** Load the review again and return its score version. */
   reload: () => Promise<number>
   /** The note says something else now; forget what was shown for it. */
@@ -41,7 +42,7 @@ async function failureOf(send: () => Promise<void>): Promise<unknown> {
 }
 
 export class NoteSteps {
-  private undone: UndoneNote[] = []
+  private undone: RedoableNote[] = []
   /** How many new changes were made: an answer from before the latest one is out of date. */
   private changeCount = 0
   private events: NoteStepEvents
@@ -61,11 +62,20 @@ export class NoteSteps {
     const step = async ({ scoreVersion, isOutdated }: StepInput) => {
       const note = await this.events.undo({ scoreVersion })
       if (!isOutdated()) {
-        this.undone.push(note)
+        this.keepForRedo(note)
         this.events.onChanged(note.element_id)
       }
     }
     this.run({ step, onRefused: () => {}, isDroppedOnRefusal: true })
+  }
+
+  /** A put back bar has no redo, and an older one must not take its place. */
+  private keepForRedo(note: UndoneNote): void {
+    if (note.kind === 'put_back') {
+      this.undone = []
+      return
+    }
+    this.undone.push(note)
   }
 
   redo(): void {

@@ -78,6 +78,7 @@ and the frontend types are generated from the OpenAPI schema
 | `GET /pages/{page_number}/image` | any after preparing | the page image | PNG |
 | `GET /score.musicxml?version=` | ready_for_review and later | that score version, for Verovio | MusicXML |
 | `GET /history` | any | the changes among the last 50 saved versions, newest first | `HistoryResponse` |
+| `POST /history/put-back` | ready_for_review | make one bar of one voice what it was before a change, as a correction of the user | 204 |
 | `POST /decisions` | ready_for_review | accept or keep one issue | `ReviewStateResponse` |
 | `POST /pages/{page_number}/retry` | ready_for_review | queue a failed page to be read again by the worker; also allowed after a budget failure, with its own `page_retry_token_limit` | 202, `JobResponse` |
 | `POST /review/finish` | ready_for_review | mark the job reviewed | job status |

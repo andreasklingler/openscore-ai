@@ -173,7 +173,11 @@ export function ReviewWorkspace({ job, reviewState }: ReviewWorkspaceProps) {
               />
             )}
           </div>
-          <HistoryList jobId={job.id} scoreVersion={reviewState.score_version} />
+          <HistoryList
+            jobId={job.id}
+            scoreVersion={reviewState.score_version}
+            canChange={isReadyForDecisions}
+          />
         </section>
         <div className={styles.mainArea}>
           <div className={styles.panes}>
