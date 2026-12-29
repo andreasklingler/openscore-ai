@@ -8,7 +8,7 @@ const SMALLEST_SHOWN_COST_USD = 0.01
 const TOKEN_FORMAT = new Intl.NumberFormat('en-US')
 const COST_FORMAT = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })
 
-function describeCost(costUsd: number): string {
+export function describeCost(costUsd: number): string {
   if (costUsd < SMALLEST_SHOWN_COST_USD) {
     return `less than ${COST_FORMAT.format(SMALLEST_SHOWN_COST_USD)}`
   }

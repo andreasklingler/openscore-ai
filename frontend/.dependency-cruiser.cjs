@@ -9,6 +9,8 @@ const ALLOWED_AREAS = {
   // Puts the pages together.
   'app/': ['api', 'components', 'features/confirm', 'features/jobs', 'features/piece', 'lib'],
   // One folder per screen or task. A feature uses another one only if listed here.
+  // Checks the user starts on selected bars; their proposals read like history entries.
+  'features/checks/': ['api', 'components', 'features/history', 'lib'],
   'features/confirm/': ['api', 'components'],
   'features/export/': ['api', 'components'],
   // The history of a score's changes, shown beside it.
@@ -19,6 +21,7 @@ const ALLOWED_AREAS = {
   'features/piece/': [
     'api',
     'components',
+    'features/checks',
     'features/history',
     'features/partSheets',
     'features/review',

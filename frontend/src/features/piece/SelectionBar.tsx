@@ -1,4 +1,4 @@
-import { type MouseEvent, useEffect, useEffectEvent } from 'react'
+import { type MouseEvent, type ReactNode, useEffect, useEffectEvent } from 'react'
 
 import { usePartSheets } from '../partSheets/usePartSheets.ts'
 import type { BarSelection } from '../review/barSelection.ts'
@@ -12,6 +12,8 @@ type SelectionBarProps = {
   partIds: readonly string[]
   onChangePartIds: (partIds: readonly string[]) => void
   onClear: () => void
+  /** What can be done with the selection. */
+  children?: ReactNode
 }
 
 function describeBars({ firstBar, lastBar }: BarSelection): string {
@@ -25,6 +27,7 @@ export function SelectionBar({
   partIds,
   onChangePartIds,
   onClear,
+  children,
 }: SelectionBarProps) {
   const parts = usePartSheets(jobId).data?.score_parts ?? []
   const clearOnEscape = useEffectEvent((event: KeyboardEvent) => {
@@ -70,6 +73,7 @@ export function SelectionBar({
       <button type="button" className={styles.partChip} onClick={onClear}>
         Clear
       </button>
+      {children}
     </section>
   )
 }

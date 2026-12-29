@@ -23,3 +23,8 @@ export function selectionAfterClick({
     lastBar: Math.max(anchorBar, barIndex),
   }
 }
+
+/** Every selected bar, as drawn and counted from 0. */
+export function barIndicesOf({ firstBar, lastBar }: BarSelection): number[] {
+  return Array.from({ length: lastBar - firstBar + 1 }, (_, offset) => firstBar + offset)
+}
