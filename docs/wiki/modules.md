@@ -256,7 +256,7 @@ What the app and the user change in a score, and the issues the app adds or drop
 
 What the app corrects by itself.
 
-| Module | Description |
+| Module | What it does |
 |---|---|
 | [automatic_corrections.py](../../backend/app/domain/review/corrections/automatic/automatic_corrections.py) | Every correction the app makes on a stored score, in one place. |
 | [confirmed_doubts.py](../../backend/app/domain/review/corrections/automatic/confirmed_doubts.py) | Drop doubts about a pitch that other parts play or sing at the same moment. |
@@ -269,7 +269,7 @@ What the app corrects by itself.
 
 The user's own changes.
 
-| Module | Description |
+| Module | What it does |
 |---|---|
 | [annotation_changes.py](../../backend/app/domain/review/corrections/user/annotation_changes.py) | The user's changes of what stands under or over a note: its syllable and its articulations. |
 | [correction_undo.py](../../backend/app/domain/review/corrections/user/correction_undo.py) | Takes back the user's own last correction of a note. |
@@ -318,7 +318,7 @@ What a review consists of: issues, their ids and order, edits and decisions.
 
 The single changes a suggested fix is made of.
 
-| Module | Description |
+| Module | What it does |
 |---|---|
 | [bar_edit_types.py](../../backend/app/domain/review/model/edits/bar_edit_types.py) | Edits of what a bar prints, and of a whole voice of it. |
 | [note_edit_types.py](../../backend/app/domain/review/model/edits/note_edit_types.py) | Edits of notes and rests. |
@@ -329,7 +329,7 @@ The single changes a suggested fix is made of.
 
 Review issues, their ids and order, and the layers that raise them.
 
-| Module | Description |
+| Module | What it does |
 |---|---|
 | [duration_issue_target.py](../../backend/app/domain/review/model/issues/duration_issue_target.py) | Which voice of which bar a measure duration issue is about, read from its issue id. |
 | [issue_id.py](../../backend/app/domain/review/model/issues/issue_id.py) | Stable ids for review issues. |
@@ -341,7 +341,7 @@ Review issues, their ids and order, and the layers that raise them.
 
 Decisions, and what comes of them.
 
-| Module | Description |
+| Module | What it does |
 |---|---|
 | [corrected_score.py](../../backend/app/domain/review/model/records/corrected_score.py) | A score with automatic corrections, and the list entries that let the user undo them. |
 | [decisions.py](../../backend/app/domain/review/model/records/decisions.py) | The user's decision on one review issue. |
