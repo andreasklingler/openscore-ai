@@ -20,6 +20,8 @@ const ALLOWED_AREAS = {
   'features/listen/': ['api', 'components', 'features/review', 'lib', 'listening'],
   // What the drawn score and the note box know of the player, so that they need not import it.
   'listening/': [],
+  // Practice tracks use the listening sound.
+  'features/practice/': ['api', 'components', 'features/listen', 'lib'],
   'features/partSheets/': ['api', 'components', 'features/scanPlacement', 'lib'],
   'features/scanPlacement/': ['api', 'components', 'lib'],
   // The screen of one piece: its score with the panel beside it.

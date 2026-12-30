@@ -41,3 +41,8 @@ sounding notes, plays from the selected note or only its bar (the server lists w
 
 The review screen uses the same MusicXML writer through
 `GET /api/v1/jobs/{id}/score.musicxml`, for any score version.
+
+Practice tracks are made in the browser, in a worker so that the app stays usable
+([features/practice](../../frontend/src/features/practice/practiceTracks.ts)): for each voice the
+listening tones, optionally after a bar of clicks, are computed into samples
+([synthesis.ts](../../frontend/src/features/practice/synthesis.ts)), encoded as MP3 and packed into one ZIP.
