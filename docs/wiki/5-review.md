@@ -51,7 +51,7 @@ at once and saves behind. Tied notes keep their pitch and chords their length fo
 Words are treated differently from notes ([words.py](../../backend/app/domain/part_sheets/reviewing/words.py)).
 A bar of the score without any words takes those of the matched sheet, in the review's rendered
 score and in the export; this is not stored. Where both have words and they differ, it is an issue
-like any other.
+like any other. The review lists the filled bars, one entry per sheet, under "Handled automatically".
 
 All three layers follow the [`ReviewLayer`](../../backend/app/domain/review/model/review_layer.py)
 protocol, so a later AI review can be added the same way. Comparing part sheets runs in a worker
@@ -94,7 +94,7 @@ changes" is ticked. See the [workspace spec](../spec/workspace.md#colours).
 
 ## Fewer cases
 
-Before sorting, `apply_automatic_corrections` corrects the stored score (also for rendering and export), `without_confirmed_doubts` drops doubts other parts answer, and part sheet lines that differ much become one issue. Handled issues are shown apart with an undo. Rules: [the review spec](../spec/modules/review.md#fewer-cases).
+Before sorting, `apply_automatic_corrections` corrects the stored score (also for rendering and export), `without_confirmed_doubts` closes doubts other parts answer (they stay listed), and part sheet lines that differ much become one issue. Handled issues are shown apart with an undo. Rules: [the review spec](../spec/modules/review.md#fewer-cases).
 
 ## The AI settles the doubts
 
