@@ -88,6 +88,7 @@ const NOTE_PLACE = {
   syllable: '',
   further_syllables: [],
   dynamic: null,
+  words: '',
   spanners: [],
   articulations: [],
 }
@@ -367,6 +368,17 @@ describe('ReviewPage', () => {
       const paths = fakeFetch.mock.calls.map(([request]) => new URL(request.url).pathname)
       expect(paths).toContain(`/api/v1/jobs/${JOB.id}/note-syllables`)
     })
+  })
+
+  it('goes to the words field with Alt+Shift+T', async () => {
+    renderReviewPage({ reviewState: sampleReviewState() })
+    const drawnScore = await screen.findByTestId('rendered-score')
+    await userEvent.click(noteIn(drawnScore))
+    const field = await screen.findByRole('textbox', { name: /Words/ })
+
+    await userEvent.keyboard('{Alt>}{Shift>}T{/Shift}{/Alt}')
+
+    expect(field).toHaveFocus()
   })
 
   it('saves a staccato put on with Shift+S', async () => {

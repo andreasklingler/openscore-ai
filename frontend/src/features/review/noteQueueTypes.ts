@@ -66,6 +66,8 @@ export type NoteCorrections = {
   /** The dynamic at a note or rest, saved or not. */
   dynamicOf: (place: NotePlace) => Dynamic | null
   changeDynamic: (input: { place: NotePlace; dynamic: Dynamic | null }) => void
+  wordsOf: (place: NotePlace) => string
+  changeWords: (input: { place: NotePlace; words: string }) => void
   /** Where the slur or hairpin that starts at the note ends, saved or not; null without one. */
   spannerEndOf: (input: { place: NotePlace; kind: SpannerKind }) => string | null
   /** Add, remove, lengthen or shorten a slur or hairpin that starts at the note. */

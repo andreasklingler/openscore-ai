@@ -376,6 +376,50 @@ def test_a_removed_dynamic_comes_back_with_an_undo(
     assert places[0]["dynamic"] == "p"
 
 
+def test_words_are_saved_shown_and_undone(
+    app_settings: AppSettings, stored_jobs: StoredJobs
+) -> None:
+    job = stored_jobs.create_job_ready_for_review(score=score_with_a_tie_into_a_rest())
+    client = TestClient(create_app(settings=app_settings))
+    change = {
+        "element_id": NOTE_ID,
+        "score_version": 1,
+        "expected": _reading("C"),
+        "expected_words": "",
+        "words": "  Langsam ",
+    }
+    places_path = f"/api/v1/jobs/{job.id}/note-places"
+
+    changed = client.post(f"/api/v1/jobs/{job.id}/note-words", json=change)
+    shown = client.get(f"{places_path}?version=2").json()["notes"][0]["words"]
+    undone = client.post(
+        f"/api/v1/jobs/{job.id}/note-corrections/undo", json={"score_version": 2}
+    ).json()
+    restored = client.get(f"{places_path}?version=3").json()["notes"][0]["words"]
+
+    assert changed.status_code == HTTPStatus.NO_CONTENT
+    assert (shown, restored) == ("Langsam", "")
+    assert (undone["undone_words"], undone["restored_words"]) == ("Langsam", "")
+
+
+def test_words_that_changed_meanwhile_are_not_overwritten(
+    app_settings: AppSettings, stored_jobs: StoredJobs
+) -> None:
+    job = stored_jobs.create_job_ready_for_review(score=score_with_a_tie_into_a_rest())
+    client = TestClient(create_app(settings=app_settings))
+    change = {
+        "element_id": NOTE_ID,
+        "score_version": 1,
+        "expected": _reading("C"),
+        "expected_words": "rit.",
+        "words": "a tempo",
+    }
+
+    refused = client.post(f"/api/v1/jobs/{job.id}/note-words", json=change)
+
+    assert refused.status_code == HTTPStatus.CONFLICT
+
+
 def test_a_slur_is_added_shown_and_undone(
     app_settings: AppSettings, stored_jobs: StoredJobs
 ) -> None:

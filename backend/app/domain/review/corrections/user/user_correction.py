@@ -21,6 +21,7 @@ from app.domain.review.corrections.user.annotation_changes import (
     ImpossibleCorrectionError,
     SpannerChange,
     SyllableChange,
+    WordsChange,
     annotation_edit,
     changed_note_error,
 )
@@ -295,7 +296,13 @@ def _user_edit(
         case SheetMistake():
             # What was written stays; the record keeps the mark and locks the bar.
             return ReplaceEvent(element_id=correction.element_id, replacement=correction.expected)
-        case SyllableChange() | ArticulationChange() | DynamicChange() | SpannerChange():
+        case (
+            SyllableChange()
+            | ArticulationChange()
+            | DynamicChange()
+            | WordsChange()
+            | SpannerChange()
+        ):
             # The shown note: only an AI change may have made it a note.
             return annotation_edit(shown_score=shown_score, change=correction)
         case NoteInsertion():
@@ -364,7 +371,7 @@ def _ai_edits_to_keep(
 ) -> list[ScoreEdit]:
     """The AI's changes to the bars the user's edits lock.
 
-    A dynamic or slur edit is of no voice, so it keeps none.
+    A dynamic, words or slur edit is of no voice, so it keeps none.
     """
     voice_ids = {voice_id_of_edit(edit) for edit in user_edits}
     return _ai_edits_in_voices(voice_ids=voice_ids, ai_changes=ai_changes)

@@ -443,6 +443,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs/{job_id}/note-words": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set Words
+         * @description Change the tempo or other words at a note or rest, as the next score version.
+         */
+        post: operations["set_words_api_v1_jobs__job_id__note_words_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs/{job_id}/pages/{page_number}/image": {
         parameters: {
             query?: never;
@@ -1167,6 +1187,8 @@ export interface components {
             staff_bar_id: string;
             /** Syllable */
             syllable: string;
+            /** Words */
+            words: string;
         };
         /**
          * NotePlacesResponse
@@ -1940,6 +1962,25 @@ export interface components {
             /** Verse Number */
             verse_number: number;
         };
+        /**
+         * UndoneWordsResponse
+         * @description Words that are as before, to redo the change from.
+         */
+        UndoneWordsResponse: {
+            /** Element Id */
+            element_id: string;
+            /**
+             * Kind
+             * @default words
+             * @constant
+             */
+            kind: "words";
+            restored: components["schemas"]["ReadingModel"];
+            /** Restored Words */
+            restored_words: string;
+            /** Undone Words */
+            undone_words: string;
+        };
         /** ValidationError */
         ValidationError: {
             /** Context */
@@ -1959,6 +2000,25 @@ export interface components {
          * @enum {string}
          */
         VoiceType: "soprano" | "alto" | "tenor" | "bass";
+        /**
+         * WordsRequest
+         * @description Set the tempo or other words where a note or rest stands.
+         */
+        WordsRequest: {
+            /** Element Id */
+            element_id: string;
+            /** Expected */
+            expected: components["schemas"]["NoteReadingModel-Input"] | components["schemas"]["RestReadingModel-Input"];
+            /** Expected Words */
+            expected_words: string;
+            /**
+             * Score Version
+             * @description The score version the user was looking at.
+             */
+            score_version: number;
+            /** Words */
+            words: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -2486,7 +2546,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["UndoneReplacementResponse"] | components["schemas"]["UndoneRemovalResponse"] | components["schemas"]["UndoneInsertionResponse"] | components["schemas"]["UndoneChordNoteResponse"] | components["schemas"]["UndoneMarkResponse"] | components["schemas"]["UndoneSyllableResponse"] | components["schemas"]["UndoneArticulationsResponse"] | components["schemas"]["UndoneDynamicResponse"] | components["schemas"]["UndoneSpannerResponse"] | components["schemas"]["UndonePutBackResponse"];
+                    "application/json": components["schemas"]["UndoneReplacementResponse"] | components["schemas"]["UndoneRemovalResponse"] | components["schemas"]["UndoneInsertionResponse"] | components["schemas"]["UndoneChordNoteResponse"] | components["schemas"]["UndoneMarkResponse"] | components["schemas"]["UndoneSyllableResponse"] | components["schemas"]["UndoneArticulationsResponse"] | components["schemas"]["UndoneDynamicResponse"] | components["schemas"]["UndoneWordsResponse"] | components["schemas"]["UndoneSpannerResponse"] | components["schemas"]["UndonePutBackResponse"];
                 };
             };
             /** @description Validation Error */
@@ -2677,6 +2737,39 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["SyllableRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_words_api_v1_jobs__job_id__note_words_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WordsRequest"];
             };
         };
         responses: {

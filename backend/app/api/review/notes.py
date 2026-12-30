@@ -171,6 +171,8 @@ class NotePlaceResponse(BaseModel):
     """The verses from the second on."""
     dynamic: Dynamic | None
     """The dynamic at its time and staff."""
+    words: str
+    """The tempo or other words there; empty without any."""
     spanners: list[SpannerResponse]
     """The slurs and hairpins that start at it or its chord."""
     articulations: list[Articulation]
@@ -228,6 +230,7 @@ def _place_response(place: NotePlace) -> NotePlaceResponse:
         syllable=place.syllable,
         further_syllables=list(place.further_syllables),
         dynamic=place.dynamic,
+        words=place.words,
         spanners=[
             SpannerResponse(kind=spanner.kind, end_element_id=spanner.end_element_id)
             for spanner in place.spanners

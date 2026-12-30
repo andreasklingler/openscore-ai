@@ -28,6 +28,7 @@ from app.domain.review.model.edits.sign_edit_types import (
     SetDynamic,
     SetLyrics,
     SetSpanner,
+    SetWords,
 )
 from app.domain.score.basics.element_id import VoiceId, voice_id_of_bar, voice_id_of_element
 
@@ -38,6 +39,7 @@ type ScoreEdit = (
     | SetLyrics
     | SetArticulations
     | SetDynamic
+    | SetWords
     | SetSpanner
     | SetPrintedKeySignature
     | SetPrintedClef
@@ -71,7 +73,12 @@ def voice_id_of_edit(edit: ScoreEdit) -> VoiceId | None:
         ):
             return voice_id_of_element(edit.element_id)
         case (
-            SetPrintedKeySignature() | SetPrintedClef() | SetDynamic() | SetSpanner() | KeepAsRead()
+            SetPrintedKeySignature()
+            | SetPrintedClef()
+            | SetDynamic()
+            | SetWords()
+            | SetSpanner()
+            | KeepAsRead()
         ):
             return None
         case _:

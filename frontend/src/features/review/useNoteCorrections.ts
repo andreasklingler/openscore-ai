@@ -104,12 +104,12 @@ export function useNoteCorrections({
   }): boolean {
     const articulation = articulationOfKey(key)
     if (articulation !== undefined) {
-      annotations.toggleArticulation({ place, articulation })
+      annotations.forNoteBox.toggleArticulation({ place, articulation })
       return true
     }
     const action = spannerActionOfKey(key)
     if (action !== undefined) {
-      annotations.changeSpanner({ place, places, action })
+      annotations.forNoteBox.changeSpanner({ place, places, action })
       return true
     }
     if (!isNoteKey(key)) {
@@ -180,14 +180,7 @@ export function useNoteCorrections({
     confirm,
     markAsSheetMistake,
     isBeingMarked: sheetMistakes.isBeingMarked,
-    syllableOf: annotations.syllableOf,
-    changeSyllable: annotations.changeSyllable,
-    articulationsOf: annotations.articulationsOf,
-    toggleArticulation: annotations.toggleArticulation,
-    dynamicOf: annotations.dynamicOf,
-    changeDynamic: annotations.changeDynamic,
-    spannerEndOf: annotations.spannerEndOf,
-    changeSpanner: annotations.changeSpanner,
+    ...annotations.forNoteBox,
     undo,
     redo,
     isSaving,

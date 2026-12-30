@@ -83,6 +83,16 @@ class UndoneArticulations:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class UndoneWords:
+    """The words at a note or rest that are as before."""
+
+    element_id: ElementId
+    restored: EventReading
+    undone_words: str
+    restored_words: str
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class UndoneDynamic:
     """The dynamic at a note or rest that is as before."""
 
@@ -123,6 +133,7 @@ UndoneNote = (
     | UndoneSyllable
     | UndoneArticulations
     | UndoneDynamic
+    | UndoneWords
     | UndoneSpanner
 )
 

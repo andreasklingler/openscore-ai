@@ -71,6 +71,28 @@ class SetDynamic:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class SetWords:
+    """Put tempo or other words at a place of a bar, in place of those there.
+
+    Attributes:
+        element_id: The note or rest at which the user set them.
+        measure_id: The bar.
+        place: The time and staff in the bar.
+        words: The words; empty removes them.
+    """
+
+    element_id: ElementId
+    measure_id: ElementId
+    place: DirectionPlace
+    words: str
+
+    def __post_init__(self) -> None:
+        """Check the element id formats."""
+        require_valid_element_id(self.element_id)
+        require_valid_element_id(self.measure_id)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class SetSpanner:
     """Let a slur or hairpin start at a note or rest and end at another, or remove it.
 
@@ -93,5 +115,5 @@ class SetSpanner:
             require_valid_element_id(self.end_element_id)
 
 
-MarkBesideNotes = SetDynamic | SetSpanner
+MarkBesideNotes = SetDynamic | SetWords | SetSpanner
 """Edits of signs that say nothing about a note: they claim nothing from the AI."""

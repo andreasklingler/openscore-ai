@@ -82,6 +82,7 @@ They work on a pinned note box and go before the review shortcuts, so there `A` 
 | `S`, `<`, `>` | slur, crescendo, diminuendo from the note to the next one, on or off |
 | Shift+Left, Shift+Right | move their end a note earlier or later |
 | list in the box | dynamic at the note (`ppp` to `fff`, `sf`, `sfz`, `fp`), or none |
+| Alt+Shift+`T`, or the field in the box | tempo or other words at the note; emptied, they go. MuseScore's Ctrl+`T` for staff text opens a browser tab, so the one field serves both |
 | Enter | it is right |
 | Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y | undo, redo |
 | `I` | insert a note after this one (not in MuseScore) |
@@ -91,7 +92,7 @@ A new pitch of a tied note goes to all the notes tied with it. Removing a note a
 into it; a slur at a removed chord note moves to a note that stays.
 
 A bar that no longer adds up is allowed; it turns magenta and downloads as it is. Not at first:
-time signatures, adding or removing bars. A dynamic, slur or hairpin locks no notes against the AI, undo takes it
+time signatures, adding or removing bars. A dynamic, words, slur or hairpin locks no notes against the AI, undo takes it
 back, and the history does not list it. The pinned box has a button per articulation; a rest
 takes only a fermata. A tick
 "The sheet is wrong here" marks a correction of the sheet's own mistake and keeps what was written.
@@ -131,6 +132,10 @@ A page's bars replace old bars one for one; further bars are added, and old bars
 go. A voice the user corrected stays, also in such a bar. A replaced bar keeps its signatures,
 signs and words above the staff. Removing a scan restores what is still as the scan left it, so
 later changes stay. Added bars keep their words above the staff.
+
+Dynamics and words the user set stand in the bar, so a better version keeps them. Not built yet:
+keeping them when the scan's page lacks that bar and the bar goes, and keeping a slur or hairpin
+the user added on a voice whose notes the scan replaces. Removing the scan brings both back.
 
 Only the scan added last can be removed, so an earlier one cannot come back with a later one's
 removal. Reading a failed page of the PDF again after a scan was added is not built yet; adding a

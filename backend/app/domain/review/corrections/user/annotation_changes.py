@@ -10,6 +10,7 @@ from app.domain.review.model.edits.sign_edit_types import (
     SetDynamic,
     SetLyrics,
     SetSpanner,
+    SetWords,
 )
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.basics.provenance import EventReading
@@ -25,7 +26,7 @@ from app.domain.score.model.events import (
     notes_and_rests_of_event,
 )
 from app.domain.score.model.score import Score
-from app.domain.score.views.direction_places import direction_place_of, dynamic_at
+from app.domain.score.views.direction_places import direction_place_of, dynamic_at, words_at
 from app.domain.score.views.spanners_at import is_later, part_with_element, spanner_from
 from app.domain.shared.errors import ErrorCode, OpenScoreError
 from app.domain.shared.validation import InvalidDomainValueError
@@ -64,6 +65,17 @@ class DynamicChange:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class WordsChange:
+    """The tempo or other words where a note or rest stands."""
+
+    element_id: ElementId
+    expected: EventReading
+    expected_words: str
+    words: str
+    """Empty removes them."""
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class SpannerChange:
     """Where the slur or hairpin that starts at a note or rest ends."""
 
@@ -75,7 +87,7 @@ class SpannerChange:
     """None removes it."""
 
 
-AnnotationChange = SyllableChange | ArticulationChange | DynamicChange | SpannerChange
+AnnotationChange = SyllableChange | ArticulationChange | DynamicChange | WordsChange | SpannerChange
 
 
 class ImpossibleCorrectionError(OpenScoreError):
@@ -93,8 +105,8 @@ def changed_note_error() -> ScoreVersionConflictError:
 
 def annotation_edit(
     *, shown_score: Score, change: AnnotationChange
-) -> SetLyrics | SetArticulations | SetDynamic | SetSpanner:
-    """The edit for a change of a syllable, mark, dynamic or slur, if it is still as seen.
+) -> SetLyrics | SetArticulations | SetDynamic | SetWords | SetSpanner:
+    """The edit for a change of a syllable, mark, dynamic, words or slur, if it is still as seen.
 
     Raises:
         ScoreVersionConflictError: If it changed in the meantime.
@@ -102,6 +114,8 @@ def annotation_edit(
     """
     if isinstance(change, DynamicChange):
         return _dynamic_edit(shown_score=shown_score, change=change)
+    if isinstance(change, WordsChange):
+        return _words_edit(shown_score=shown_score, change=change)
     if isinstance(change, SpannerChange):
         return _spanner_edit(shown_score=shown_score, change=change)
     event = _event_of(score=shown_score, element_id=change.element_id)
@@ -123,6 +137,20 @@ def _dynamic_edit(*, shown_score: Score, change: DynamicChange) -> SetDynamic:
         measure_id=found.measure.element_id,
         place=found.place,
         dynamic=change.dynamic,
+    )
+
+
+def _words_edit(*, shown_score: Score, change: WordsChange) -> SetWords:
+    found = direction_place_of(score=shown_score, element_id=change.element_id)
+    if found is None:
+        raise changed_note_error()
+    if words_at(measure=found.measure, place=found.place) != change.expected_words:
+        raise changed_note_error()
+    return SetWords(
+        element_id=change.element_id,
+        measure_id=found.measure.element_id,
+        place=found.place,
+        words=change.words,
     )
 
 

@@ -1,4 +1,4 @@
-/** The signs beside the notes: dynamics, slurs and hairpins. */
+/** The signs beside the notes: dynamics, words, slurs and hairpins. */
 import { apiClient } from './apiClient.ts'
 import { apiRequestErrorFromResponseBody } from './apiRequestError.ts'
 import type { NoteRemoval } from './noteShapes.ts'
@@ -28,6 +28,35 @@ export async function setDynamic({
       expected,
       expected_dynamic: expectedDynamic,
       dynamic,
+    },
+  })
+  if (error !== undefined) {
+    throw apiRequestErrorFromResponseBody(error)
+  }
+}
+
+export type WordsChange = NoteRemoval & {
+  expectedWords: string
+  words: string
+}
+
+/** Set the tempo or other words where a note or rest stands; empty words remove them. */
+export async function setWords({
+  jobId,
+  elementId,
+  scoreVersion,
+  expected,
+  expectedWords,
+  words,
+}: WordsChange): Promise<void> {
+  const { error } = await apiClient.POST('/api/v1/jobs/{job_id}/note-words', {
+    params: { path: { job_id: jobId } },
+    body: {
+      element_id: elementId,
+      score_version: scoreVersion,
+      expected,
+      expected_words: expectedWords,
+      words,
     },
   })
   if (error !== undefined) {

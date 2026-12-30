@@ -34,6 +34,7 @@ from app.domain.review.model.edits.sign_edit_types import (
     SetDynamic,
     SetLyrics,
     SetSpanner,
+    SetWords,
 )
 from app.domain.review.model.issues.duration_issue_target import (
     DurationIssueTarget,
@@ -218,7 +219,12 @@ def _edit_changes_voice(*, edit: ScoreEdit, decided_voice: DurationIssueTarget) 
                 voice_number=decided_voice.voice_number,
             )
         case (
-            SetPrintedKeySignature() | SetPrintedClef() | SetDynamic() | SetSpanner() | KeepAsRead()
+            SetPrintedKeySignature()
+            | SetPrintedClef()
+            | SetDynamic()
+            | SetWords()
+            | SetSpanner()
+            | KeepAsRead()
         ):
             return False
         case _:

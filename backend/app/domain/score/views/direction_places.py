@@ -5,7 +5,7 @@ from fractions import Fraction
 from itertools import chain
 
 from app.domain.score.basics.element_id import ElementId
-from app.domain.score.marks.directions import DirectionPlace, Dynamic, DynamicMark
+from app.domain.score.marks.directions import DirectionPlace, Dynamic, DynamicMark, WordsMark
 from app.domain.score.model.events import notes_and_rests_of_event
 from app.domain.score.model.measure import Measure
 from app.domain.score.model.score import Score
@@ -58,4 +58,25 @@ def measure_with_dynamic(
         if not (isinstance(direction, DynamicMark) and direction.place == place)
     )
     added = () if dynamic is None else (DynamicMark(place=place, dynamic=dynamic),)
+    return replace(measure, directions=(*others, *added))
+
+
+def words_at(*, measure: Measure, place: DirectionPlace) -> str:
+    """The tempo or other words that stand at this place; empty without any."""
+    texts = (
+        direction.text
+        for direction in measure.directions
+        if isinstance(direction, WordsMark) and direction.place == place
+    )
+    return " ".join(texts)
+
+
+def measure_with_words(*, measure: Measure, place: DirectionPlace, words: str) -> Measure:
+    """The measure with these words at the place, in place of any there; empty removes them."""
+    others = tuple(
+        direction
+        for direction in measure.directions
+        if not (isinstance(direction, WordsMark) and direction.place == place)
+    )
+    added = (WordsMark(place=place, text=words),) if words else ()
     return replace(measure, directions=(*others, *added))

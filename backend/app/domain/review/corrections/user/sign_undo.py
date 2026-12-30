@@ -1,0 +1,107 @@
+"""Set back the signs beside the notes that the undone correction changed.
+
+Dynamics and words stand in the bar, slurs and hairpins in the part, so no voice brings them back.
+"""
+
+from dataclasses import replace
+from itertools import chain
+
+from app.domain.review.corrections.user.undo_basics import (
+    NothingToUndoError,
+    ScoresAroundCorrection,
+)
+from app.domain.review.handling.apply_fix import apply_score_edit
+from app.domain.review.handling.score_replacement import StaleEditError
+from app.domain.review.model.edits.sign_edit_types import SetDynamic, SetSpanner, SetWords
+from app.domain.review.model.records.recorded_decisions import RecordedDecision
+from app.domain.score.basics.element_id import ElementId
+from app.domain.score.marks.directions import Dynamic
+from app.domain.score.model.measure import Measure
+from app.domain.score.model.score import Score
+from app.domain.score.views.direction_places import dynamic_at, words_at
+from app.domain.score.views.spanners_at import spanner_from
+
+
+def score_with_dynamics_of(
+    *, score: Score, scores: ScoresAroundCorrection, correction: RecordedDecision
+) -> Score:
+    """Dynamics stand in the bar, not in a voice: each changed one is set back on its own.
+
+    Raises:
+        NothingToUndoError: If it changed again since.
+    """
+    restored_score = score
+    dynamic_edits = [edit for edit in correction.accepted_edits if isinstance(edit, SetDynamic)]
+    for edit in dynamic_edits:
+        if dynamic_at_edit(score=scores.current, edit=edit) != edit.dynamic:
+            message = "The dynamic changed again after your last change, so it cannot be undone."
+            raise NothingToUndoError(message=message)
+        dynamic = dynamic_at_edit(score=scores.before, edit=edit)
+        old_edit = replace(edit, dynamic=dynamic)
+        restored_score = apply_score_edit(score=restored_score, edit=old_edit)
+    return restored_score
+
+
+def score_with_words_of(
+    *, score: Score, scores: ScoresAroundCorrection, correction: RecordedDecision
+) -> Score:
+    """Words stand in the bar, not in a voice: each changed one is set back on its own.
+
+    Raises:
+        NothingToUndoError: If they changed again since.
+    """
+    restored_score = score
+    words_edits = [edit for edit in correction.accepted_edits if isinstance(edit, SetWords)]
+    for edit in words_edits:
+        if words_at_edit(score=scores.current, edit=edit) != edit.words:
+            message = "The words changed again after your last change, so it cannot be undone."
+            raise NothingToUndoError(message=message)
+        old_edit = replace(edit, words=words_at_edit(score=scores.before, edit=edit))
+        restored_score = apply_score_edit(score=restored_score, edit=old_edit)
+    return restored_score
+
+
+def score_with_spanners_of(
+    *, score: Score, scores: ScoresAroundCorrection, correction: RecordedDecision
+) -> Score:
+    """Slurs and hairpins stand in the part: each changed one is set back on its own.
+
+    Raises:
+        NothingToUndoError: If it changed again since.
+    """
+    restored_score = score
+    spanner_edits = [edit for edit in correction.accepted_edits if isinstance(edit, SetSpanner)]
+    for edit in spanner_edits:
+        if end_of_spanner(score=scores.current, edit=edit) != edit.end_element_id:
+            message = "The slur or hairpin changed again after your last change."
+            raise NothingToUndoError(message=message)
+        end_id = end_of_spanner(score=scores.before, edit=edit)
+        old_edit = replace(edit, end_element_id=end_id)
+        try:
+            restored_score = apply_score_edit(score=restored_score, edit=old_edit)
+        except StaleEditError as error:
+            message = "The note the slur or hairpin ended on is gone, so it cannot be undone."
+            raise NothingToUndoError(message=message) from error
+    return restored_score
+
+
+def end_of_spanner(*, score: Score, edit: SetSpanner) -> ElementId | None:
+    """Where the slur or hairpin of the edit ends now."""
+    spanner = spanner_from(score=score, element_id=edit.element_id, kind=edit.kind)
+    return None if spanner is None else spanner.end_element_id
+
+
+def dynamic_at_edit(*, score: Score, edit: SetDynamic) -> Dynamic | None:
+    """The dynamic that stands where the edit puts one."""
+    measure = _measure_of(score=score, measure_id=edit.measure_id)
+    return dynamic_at(measure=measure, place=edit.place)
+
+
+def words_at_edit(*, score: Score, edit: SetWords) -> str:
+    """The words that stand where the edit puts them."""
+    return words_at(measure=_measure_of(score=score, measure_id=edit.measure_id), place=edit.place)
+
+
+def _measure_of(*, score: Score, measure_id: ElementId) -> Measure:
+    measures = chain.from_iterable(part.measures for part in score.parts)
+    return next(each for each in measures if each.element_id == measure_id)

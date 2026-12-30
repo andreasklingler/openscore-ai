@@ -1,4 +1,5 @@
 from dataclasses import replace
+from fractions import Fraction
 
 import pytest
 
@@ -9,7 +10,14 @@ from app.domain.placement.merging import (
     merged_score,
 )
 from app.domain.placement.removal import ScoresAroundMerge, score_without_scan
+from app.domain.review.handling.score_replacement import score_with_measure_replaced
 from app.domain.score.basics.element_id import ElementId, VoiceId
+from app.domain.score.marks.directions import (
+    DirectionPlace,
+    Dynamic,
+    DynamicMark,
+    WordsMark,
+)
 from app.domain.score.marks.spanners import Spanner, SpannerKind
 from app.domain.score.model.events import Event, Note
 from app.domain.score.model.score import Score
@@ -146,6 +154,29 @@ def test_a_slur_in_a_voice_the_user_corrected_is_left_out() -> None:
     locked = frozenset({VoiceId("P1-pg1-m1-v1")})
 
     merged = merged_score(score=SCORE, request=request_for(placement, scan=scan, locked=locked))
+
+    assert merged.parts[0].spanners == ()
+
+
+def test_words_and_dynamics_stay_in_a_replaced_bar() -> None:
+    place = DirectionPlace(offset=Fraction(0), staff_number=1)
+    directions = (WordsMark(place=place, text="rit."), DynamicMark(place=place, dynamic=Dynamic.P))
+    measure = replace(SCORE.parts[0].measures[0], directions=directions)
+    score = score_with_measure_replaced(score=SCORE, new_measure=measure)
+    placement = PagePlacement(page_number=1, first_bar_index=0, replaced_bar_count=1)
+    request = request_for(placement, scan=scan_of(Bar(steps="GGG")))
+
+    merged = merged_score(score=score, request=request)
+
+    assert merged.parts[0].measures[0].directions == directions
+
+
+def test_a_slur_on_replaced_notes_goes_with_them() -> None:
+    slurred = with_slur(SCORE, start="P1-pg1-m1-v1-e1", end="P1-pg1-m1-v1-e2")
+    placement = PagePlacement(page_number=1, first_bar_index=0, replaced_bar_count=1)
+    request = request_for(placement, scan=scan_of(Bar(steps="GG")))
+
+    merged = merged_score(score=slurred, request=request)
 
     assert merged.parts[0].spanners == ()
 

@@ -5,15 +5,25 @@ its record is removed, so the AI may change them again.
 """
 
 from dataclasses import dataclass, replace
-from http import HTTPStatus
 from itertools import chain
 
-from app.domain.review.handling.apply_fix import apply_score_edit
+from app.domain.review.corrections.user.sign_undo import (
+    dynamic_at_edit,
+    end_of_spanner,
+    score_with_dynamics_of,
+    score_with_spanners_of,
+    score_with_words_of,
+    words_at_edit,
+)
+from app.domain.review.corrections.user.undo_basics import (
+    NothingToUndoError,
+    ScoresAroundCorrection,
+)
 from app.domain.review.handling.dropped_spanners import (
     UndoneCorrection,
     score_with_dropped_spanners,
 )
-from app.domain.review.handling.score_replacement import StaleEditError, score_with_measure_replaced
+from app.domain.review.handling.score_replacement import score_with_measure_replaced
 from app.domain.review.model.edits.note_edit_types import (
     AddChordNote,
     InsertEvent,
@@ -27,6 +37,7 @@ from app.domain.review.model.edits.sign_edit_types import (
     SetDynamic,
     SetLyrics,
     SetSpanner,
+    SetWords,
 )
 from app.domain.review.model.records.recorded_decisions import (
     RecordedDecision,
@@ -48,6 +59,7 @@ from app.domain.review.model.records.undone_changes import (
     UndoneReplacement,
     UndoneSpanner,
     UndoneSyllable,
+    UndoneWords,
 )
 from app.domain.score.basics.element_id import (
     ElementId,
@@ -57,7 +69,6 @@ from app.domain.score.basics.element_id import (
 )
 from app.domain.score.basics.provenance import EventReading
 from app.domain.score.marks.articulation import Articulation
-from app.domain.score.marks.directions import Dynamic
 from app.domain.score.marks.lyrics import Lyric, changed_verse, written_syllable
 from app.domain.score.model.events import (
     Event,
@@ -69,16 +80,6 @@ from app.domain.score.model.events import (
 )
 from app.domain.score.model.measure import Measure, Voice, notes_and_rests_of_measure
 from app.domain.score.model.score import Score, voices_by_id
-from app.domain.score.views.direction_places import dynamic_at
-from app.domain.score.views.spanners_at import spanner_from
-from app.domain.shared.errors import ErrorCode, OpenScoreError
-
-
-class NothingToUndoError(OpenScoreError):
-    """There is no correction of the user that can be taken back."""
-
-    error_code = ErrorCode.INVALID_REQUEST
-    http_status = HTTPStatus.UNPROCESSABLE_ENTITY
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -103,17 +104,6 @@ def last_correction(decisions: tuple[RecordedDecision, ...]) -> RecordedDecision
     raise NothingToUndoError(message=message)
 
 
-@dataclass(frozen=True, slots=True, kw_only=True)
-class ScoresAroundCorrection:
-    """The saved versions an undo works with."""
-
-    current: Score
-    before: Score
-    """The version the user corrected."""
-    after: Score
-    """The version the correction made."""
-
-
 def undo_correction(*, scores: ScoresAroundCorrection, correction: RecordedDecision) -> UndoneScore:
     """An undo applies only if the corrected voices are still as the correction left them.
 
@@ -132,64 +122,10 @@ def undo_correction(*, scores: ScoresAroundCorrection, correction: RecordedDecis
         score_before=scores.before, score_after=scores.after, voice_ids=voice_ids
     )
     score = score_with_dropped_spanners(score=score, undone=undone)
-    score = _score_with_dynamics_of(score=score, scores=scores, correction=correction)
-    score = _score_with_spanners_of(score=score, scores=scores, correction=correction)
+    score = score_with_dynamics_of(score=score, scores=scores, correction=correction)
+    score = score_with_words_of(score=score, scores=scores, correction=correction)
+    score = score_with_spanners_of(score=score, scores=scores, correction=correction)
     return UndoneScore(score=score, voice_ids=voice_ids)
-
-
-def _score_with_dynamics_of(
-    *, score: Score, scores: ScoresAroundCorrection, correction: RecordedDecision
-) -> Score:
-    """Dynamics stand in the bar, not in a voice: each changed one is set back on its own.
-
-    Raises:
-        NothingToUndoError: If it changed again since.
-    """
-    restored_score = score
-    dynamic_edits = [edit for edit in correction.accepted_edits if isinstance(edit, SetDynamic)]
-    for edit in dynamic_edits:
-        if _dynamic_at_edit(score=scores.current, edit=edit) != edit.dynamic:
-            message = "The dynamic changed again after your last change, so it cannot be undone."
-            raise NothingToUndoError(message=message)
-        dynamic = _dynamic_at_edit(score=scores.before, edit=edit)
-        old_edit = replace(edit, dynamic=dynamic)
-        restored_score = apply_score_edit(score=restored_score, edit=old_edit)
-    return restored_score
-
-
-def _score_with_spanners_of(
-    *, score: Score, scores: ScoresAroundCorrection, correction: RecordedDecision
-) -> Score:
-    """Slurs and hairpins stand in the part: each changed one is set back on its own.
-
-    Raises:
-        NothingToUndoError: If it changed again since.
-    """
-    restored_score = score
-    spanner_edits = [edit for edit in correction.accepted_edits if isinstance(edit, SetSpanner)]
-    for edit in spanner_edits:
-        if _end_of_spanner(score=scores.current, edit=edit) != edit.end_element_id:
-            message = "The slur or hairpin changed again after your last change."
-            raise NothingToUndoError(message=message)
-        end_id = _end_of_spanner(score=scores.before, edit=edit)
-        old_edit = replace(edit, end_element_id=end_id)
-        try:
-            restored_score = apply_score_edit(score=restored_score, edit=old_edit)
-        except StaleEditError as error:
-            message = "The note the slur or hairpin ended on is gone, so it cannot be undone."
-            raise NothingToUndoError(message=message) from error
-    return restored_score
-
-
-def _end_of_spanner(*, score: Score, edit: SetSpanner) -> ElementId | None:
-    spanner = spanner_from(score=score, element_id=edit.element_id, kind=edit.kind)
-    return None if spanner is None else spanner.end_element_id
-
-
-def _dynamic_at_edit(*, score: Score, edit: SetDynamic) -> Dynamic | None:
-    """The dynamic that stands where the edit puts one."""
-    measure = next(each for each in _measures(score) if each.element_id == edit.measure_id)
-    return dynamic_at(measure=measure, place=edit.place)
 
 
 def _require_voices_unchanged_since(
@@ -269,7 +205,7 @@ def undone_note(
     match edit:
         case SetLyrics() | SetArticulations():
             return _undone_annotation(edit=edit, scores=scores)
-        case SetDynamic() | SetSpanner():
+        case SetDynamic() | SetWords() | SetSpanner():
             return _undone_sign(edit=edit, scores=scores)
         case ReplaceEvent():
             return UndoneReplacement(
@@ -299,8 +235,8 @@ def undone_note(
 
 
 def _undone_sign(
-    *, edit: SetDynamic | SetSpanner, scores: "_UndoneScores"
-) -> UndoneDynamic | UndoneSpanner:
+    *, edit: SetDynamic | SetWords | SetSpanner, scores: "_UndoneScores"
+) -> UndoneDynamic | UndoneWords | UndoneSpanner:
     restored = scores.shown_reading_of(edit.element_id)
     if isinstance(edit, SetSpanner):
         return UndoneSpanner(
@@ -308,13 +244,20 @@ def _undone_sign(
             restored=restored,
             kind=edit.kind,
             undone_end_element_id=edit.end_element_id,
-            restored_end_element_id=_end_of_spanner(score=scores.shown, edit=edit),
+            restored_end_element_id=end_of_spanner(score=scores.shown, edit=edit),
+        )
+    if isinstance(edit, SetWords):
+        return UndoneWords(
+            element_id=edit.element_id,
+            restored=restored,
+            undone_words=edit.words,
+            restored_words=words_at_edit(score=scores.shown, edit=edit),
         )
     return UndoneDynamic(
         element_id=edit.element_id,
         restored=restored,
         undone_dynamic=edit.dynamic,
-        restored_dynamic=_dynamic_at_edit(score=scores.shown, edit=edit),
+        restored_dynamic=dynamic_at_edit(score=scores.shown, edit=edit),
     )
 
 
