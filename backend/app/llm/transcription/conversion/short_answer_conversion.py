@@ -6,7 +6,6 @@ out and its measure is marked as doubtful, so the review shows the place; an ans
 such events is rejected as a whole. Pure, without I/O.
 """
 
-import logging
 import re
 from dataclasses import dataclass
 
@@ -39,8 +38,6 @@ from app.llm.transcription.schemas.voiced_output_schema import (
     VoicedStaffOutput,
     VoiceOutput,
 )
-
-logger = logging.getLogger(__name__)
 
 SURE_CONFIDENCE = 0.95
 UNSURE_CONFIDENCE = 0.5

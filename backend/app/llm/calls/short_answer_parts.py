@@ -1,9 +1,10 @@
 """The parts of a short answer: reading them one by one and judging how many were understood.
 
 A part is one string or word of an answer. A part that cannot be understood is left out; an
-answer with many such parts is rejected as a whole. Pure, without I/O.
+answer with many such parts is rejected as a whole.
 """
 
+import logging
 import re
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
@@ -17,6 +18,8 @@ MAXIMUM_UNREADABLE_SHARE = 0.05
 
 MINIMUM_UNREADABLE_COUNT = 3
 """Fewer unreadable parts than this never reject an answer: a small one may have one by chance."""
+
+logger = logging.getLogger(__name__)
 
 _PLACE = re.compile(r"([0-9]+)\.([0-9]+)\.([0-9]+)")
 
@@ -96,6 +99,8 @@ def require_mostly_readable(counts: ReadablePartCounts) -> None:
     """
     unreadable_count = counts.unreadable
     part_count = counts.readable + counts.unreadable
+    if unreadable_count:
+        logger.warning("AI output has %d unreadable parts of %d", unreadable_count, part_count)
     has_enough_to_judge = unreadable_count >= MINIMUM_UNREADABLE_COUNT
     is_too_many = unreadable_count > part_count * MAXIMUM_UNREADABLE_SHARE
     if has_enough_to_judge and is_too_many:
