@@ -27,8 +27,9 @@ export function describeNotes(notes: BarChange['before']): string {
   if (notes.length === 0) {
     return 'nothing'
   }
-  const texts = notes.map(({ reading, syllable, articulations }) => {
-    const syllableText = syllable === '' ? '' : ` “${syllable}”`
+  const texts = notes.map(({ reading, syllable, further_syllables, articulations }) => {
+    const verses = [syllable, ...further_syllables].filter((verse) => verse !== '')
+    const syllableText = verses.map((verse) => ` “${verse}”`).join('')
     const marks = articulations.map((mark) => `, ${ARTICULATION_NAMES[mark].toLowerCase()}`)
     return `${describeReading(reading)}${marks.join('')}${syllableText}`
   })

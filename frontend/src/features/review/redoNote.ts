@@ -19,8 +19,9 @@ export async function redoNote({
 }): Promise<void> {
   const target = { jobId, elementId: note.element_id, scoreVersion }
   if (note.kind === 'syllable') {
-    const { restored_syllable: expectedSyllable, undone_syllable: syllable } = note
-    return setSyllable({ ...target, expected: note.restored, expectedSyllable, syllable })
+    const { verse_number: verseNumber, undone_syllable: syllable } = note
+    const change = { ...target, expected: note.restored, verseNumber, syllable }
+    return setSyllable({ ...change, expectedSyllable: note.restored_syllable })
   }
   if (note.kind === 'articulations') {
     const { restored_articulations: expectedArticulations, undone_articulations: articulations } =

@@ -32,7 +32,7 @@ from app.domain.score.basics.element_id import (
 )
 from app.domain.score.basics.provenance import EventReading
 from app.domain.score.marks.articulation import Articulation
-from app.domain.score.marks.lyrics import written_syllable
+from app.domain.score.marks.lyrics import Lyric, changed_verse, written_syllable
 from app.domain.score.model.events import (
     Event,
     Note,
@@ -107,6 +107,7 @@ class UndoneSyllable:
 
     element_id: ElementId
     restored: EventReading
+    verse_number: int
     undone_syllable: str
     restored_syllable: str
 
@@ -289,11 +290,11 @@ class _UndoneScores:
     shown: Score
     saved: Score
 
-    def shown_syllable_of(self, element_id: ElementId) -> str:
-        """The syllable on the screen."""
+    def shown_lyrics_of(self, element_id: ElementId) -> tuple[Lyric, ...]:
+        """The words under the note on the screen."""
         element = _element_of(score=self.shown, element_id=element_id)
         element = element or _element_of(score=self.saved, element_id=element_id)
-        return written_syllable(element.lyrics) if isinstance(element, Note) else ""
+        return element.lyrics if isinstance(element, Note) else ()
 
     def shown_articulations_of(self, element_id: ElementId) -> tuple[Articulation, ...]:
         """The marks of its chord on the screen."""
@@ -339,9 +340,12 @@ def _undone_annotation(
             undone_articulations=edit.articulations,
             restored_articulations=scores.shown_articulations_of(edit.element_id),
         )
+    shown = scores.shown_lyrics_of(edit.element_id)
+    verse = changed_verse(before=shown, after=edit.lyrics)
     return UndoneSyllable(
         element_id=edit.element_id,
         restored=restored,
-        undone_syllable=written_syllable(edit.lyrics),
-        restored_syllable=scores.shown_syllable_of(edit.element_id),
+        verse_number=verse,
+        undone_syllable=written_syllable(lyrics=edit.lyrics, verse_number=verse),
+        restored_syllable=written_syllable(lyrics=shown, verse_number=verse),
     )

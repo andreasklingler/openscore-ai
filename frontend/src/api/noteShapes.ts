@@ -66,7 +66,11 @@ export async function fetchSheetMistakes(jobId: string): Promise<string[]> {
   return data.element_ids
 }
 
-export type SyllableChange = NoteRemoval & { expectedSyllable: string; syllable: string }
+export type SyllableChange = NoteRemoval & {
+  verseNumber: number
+  expectedSyllable: string
+  syllable: string
+}
 
 /** Set the syllable of a note, written with its hyphens; empty removes it. */
 export async function setSyllable({
@@ -74,6 +78,7 @@ export async function setSyllable({
   elementId,
   scoreVersion,
   expected,
+  verseNumber,
   expectedSyllable,
   syllable,
 }: SyllableChange): Promise<void> {
@@ -83,6 +88,7 @@ export async function setSyllable({
       element_id: elementId,
       score_version: scoreVersion,
       expected,
+      verse_number: verseNumber,
       expected_syllable: expectedSyllable,
       syllable,
     },

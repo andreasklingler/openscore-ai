@@ -34,6 +34,7 @@ from app.domain.review.corrections.user_correction import (
 )
 from app.domain.score.basics.element_id import element_id_from_text
 from app.domain.score.marks.articulation import Articulation
+from app.domain.score.marks.lyrics import FIRST_VERSE_NUMBER
 from app.services.review.note_corrections import NoteCorrectionService, UndoRequest
 
 
@@ -103,6 +104,7 @@ class UndoneSyllableResponse(BaseModel):
     kind: Literal["syllable"] = "syllable"
     element_id: str
     restored: ReadingModel
+    verse_number: int
     undone_syllable: str
     restored_syllable: str
 
@@ -130,11 +132,15 @@ class UndonePutBackResponse(BaseModel):
 
 
 MAXIMUM_SYLLABLE_LENGTH = 50
+MAXIMUM_VERSE_NUMBER = 20
 
 
 class SyllableRequest(NoteRequest):
-    """Set the syllable of a note, first verse, written with its hyphens."""
+    """Set the syllable of a note in one verse, written with its hyphens."""
 
+    verse_number: int = Field(
+        default=FIRST_VERSE_NUMBER, ge=FIRST_VERSE_NUMBER, le=MAXIMUM_VERSE_NUMBER
+    )
     expected_syllable: str
     syllable: str = Field(max_length=MAXIMUM_SYLLABLE_LENGTH)
 
@@ -208,6 +214,7 @@ def _add_syllable_route(
         change = SyllableChange(
             element_id=element_id_from_text(syllable_request.element_id),
             expected=reading_of_model(syllable_request.expected),
+            verse_number=syllable_request.verse_number,
             expected_syllable=syllable_request.expected_syllable,
             syllable=syllable_request.syllable,
         )
@@ -312,6 +319,7 @@ def _undone_response(undone: UndoneChange) -> UndoneNoteResponse:
             return UndoneSyllableResponse(
                 element_id=undone.element_id,
                 restored=reading_model(undone.restored),
+                verse_number=undone.verse_number,
                 undone_syllable=undone.undone_syllable,
                 restored_syllable=undone.restored_syllable,
             )

@@ -2,7 +2,7 @@ import type { NotePlace } from '../../api/review.ts'
 import { ArticulationButtons } from './ArticulationButtons.tsx'
 import styles from './NoteBox.module.css'
 import { describeReading } from '../../lib/readingText.ts'
-import { SyllableField } from './SyllableField.tsx'
+import { VerseFields } from './VerseFields.tsx'
 import type { NoteCorrections } from './noteQueueTypes.ts'
 
 type NoteEditLineProps = {
@@ -45,15 +45,18 @@ export function NoteEditLine({ place, isPinned, corrections, isSheetMistake }: N
       </p>
       <p className={styles.editHint}>
         {isPinned
-          ? 'Keys as in MuseScore. A to G, Up, Down (Ctrl: octave): pitch. - = +: flat, natural, sharp. 1 to 7: length, 5 is a quarter. Dot. 0 or Delete: rest. T: tie. Left, Right: next note. Ctrl+L: syllable. Shift+S N V O: staccato, tenuto, accent, marcato. I: insert. Shift+Delete: remove. Enter: it is right.'
+          ? 'Keys as in MuseScore. A to G, Up, Down (Ctrl: octave): pitch. - = +: flat, natural, sharp. 1 to 7: length, 5 is a quarter. Dot. 0 or Delete: rest. T: tie. Left, Right: next note. Ctrl+L: syllable (Down: next verse). Shift+S N V O: staccato, tenuto, accent, marcato. I: insert. Shift+Delete: remove. Enter: it is right.'
           : 'Click to change.'}
       </p>
       {isPinned && readingOf(place).kind === 'note' && (
-        <SyllableField
-          // Another note gets its own field.
+        <VerseFields
+          // Another note gets its own fields.
           key={place.element_id}
-          syllable={corrections.syllableOf(place)}
-          onChange={(syllable) => corrections.changeSyllable({ place, syllable })}
+          verseCount={1 + place.further_syllables.length}
+          syllableOf={(verseNumber) => corrections.syllableOf({ place, verseNumber })}
+          onChange={({ verseNumber, syllable }) =>
+            corrections.changeSyllable({ place, verseNumber, syllable })
+          }
         />
       )}
       {isPinned && (

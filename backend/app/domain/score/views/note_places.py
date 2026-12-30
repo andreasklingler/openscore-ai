@@ -18,7 +18,11 @@ from app.domain.score.basics.provenance import (
 )
 from app.domain.score.instruments.staff_position import alteration_in_key
 from app.domain.score.marks.articulation import Articulation
-from app.domain.score.marks.lyrics import written_syllable
+from app.domain.score.marks.lyrics import (
+    FIRST_VERSE_NUMBER,
+    further_syllables,
+    written_syllable,
+)
 from app.domain.score.model.events import (
     Chord,
     Note,
@@ -52,6 +56,7 @@ class NotePlace:
         next_element_ids: The notes or rest that directly follow in its voice: where a tie
             from it can lead. Empty at the end of the voice.
         syllable: The syllable of the first verse with its hyphens; empty if none.
+        further_syllables: The verses from the second to the note's last one.
         articulations: The marks on it, of its whole chord; of a rest, at most a fermata.
     """
 
@@ -68,6 +73,7 @@ class NotePlace:
     key_alterations: Mapping[Step, int]
     next_element_ids: tuple[ElementId, ...]
     syllable: str
+    further_syllables: tuple[str, ...]
     articulations: tuple[Articulation, ...]
 
 
@@ -113,6 +119,7 @@ def _place_of(*, element: Note | Rest, placed: _PlacedEvent, context: _PartConte
     measure = context.part.measures[position.measure_index]
     key_signature = context.signatures[position.measure_index].key_signature
     is_tie_end = element.element_id in context.tie_end_ids
+    lyrics = element.lyrics if isinstance(element, Note) else ()
     return NotePlace(
         element_id=element.element_id,
         page_number=element.provenance.page_number,
@@ -128,7 +135,8 @@ def _place_of(*, element: Note | Rest, placed: _PlacedEvent, context: _PartConte
             step: alteration_in_key(step=step, key_signature=key_signature) for step in Step
         },
         next_element_ids=placed.next_element_ids,
-        syllable=written_syllable(element.lyrics) if isinstance(element, Note) else "",
+        syllable=written_syllable(lyrics=lyrics, verse_number=FIRST_VERSE_NUMBER),
+        further_syllables=further_syllables(lyrics),
         articulations=articulations_of_event(placed.timed_event.event),
     )
 

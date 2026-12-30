@@ -156,6 +156,8 @@ class NotePlaceResponse(BaseModel):
     next_element_ids: list[str]
     syllable: str
     """The first verse with its hyphens; empty if none."""
+    further_syllables: list[str]
+    """The verses from the second on."""
     articulations: list[Articulation]
 
 
@@ -209,6 +211,7 @@ def _place_response(place: NotePlace) -> NotePlaceResponse:
         key_alterations=dict(place.key_alterations),
         next_element_ids=list(place.next_element_ids),
         syllable=place.syllable,
+        further_syllables=list(place.further_syllables),
         articulations=list(place.articulations),
         staff_bar_id=place.staff_bar_id,
         onset=float(place.onset),

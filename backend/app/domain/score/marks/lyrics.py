@@ -62,10 +62,10 @@ _SYLLABIC_BY_HYPHENS = {
 """By whether a hyphen stands before and after the syllable."""
 
 
-def written_syllable(lyrics: tuple[Lyric, ...]) -> str:
-    """The syllable of the first verse as written, e.g. `Ky-`, `-ri-`, `-e`; empty if none."""
+def written_syllable(lyrics: tuple[Lyric, ...], *, verse_number: int = FIRST_VERSE_NUMBER) -> str:
+    """The syllable of a verse as written, e.g. `Ky-`, `-ri-`, `-e`; empty if none."""
     for lyric in lyrics:
-        if lyric.verse_number == FIRST_VERSE_NUMBER:
+        if lyric.verse_number == verse_number:
             has_hyphen_before = lyric.syllabic in (Syllabic.MIDDLE, Syllabic.END)
             has_hyphen_after = lyric.syllabic in (Syllabic.BEGIN, Syllabic.MIDDLE)
             prefix = HYPHEN if has_hyphen_before else ""
@@ -74,16 +74,39 @@ def written_syllable(lyrics: tuple[Lyric, ...]) -> str:
     return ""
 
 
-def lyrics_with_written_syllable(*, lyrics: tuple[Lyric, ...], syllable: str) -> tuple[Lyric, ...]:
-    """The lyrics with this syllable as the first verse; an empty one removes the first verse.
+def further_syllables(lyrics: tuple[Lyric, ...]) -> tuple[str, ...]:
+    """The syllables from the second verse to the last one the note has; empty for a gap."""
+    last_verse = max((each.verse_number for each in lyrics), default=FIRST_VERSE_NUMBER)
+    verses = range(FIRST_VERSE_NUMBER + 1, last_verse + 1)
+    return tuple(written_syllable(lyrics=lyrics, verse_number=verse) for verse in verses)
+
+
+def changed_verse(*, before: tuple[Lyric, ...], after: tuple[Lyric, ...]) -> int:
+    """The first verse whose syllable differs; the first verse if none does."""
+    verses = sorted({each.verse_number for each in (*before, *after)})
+    for verse in verses:
+        written_before = written_syllable(lyrics=before, verse_number=verse)
+        if written_before != written_syllable(lyrics=after, verse_number=verse):
+            return verse
+    return FIRST_VERSE_NUMBER
+
+
+def lyrics_with_written_syllable(
+    *, lyrics: tuple[Lyric, ...], syllable: str, verse_number: int = FIRST_VERSE_NUMBER
+) -> tuple[Lyric, ...]:
+    """The lyrics with this syllable in the verse; an empty one removes the verse's syllable.
 
     Raises:
         InvalidDomainValueError: If there are only hyphens or control characters.
     """
-    other_verses = tuple(each for each in lyrics if each.verse_number != FIRST_VERSE_NUMBER)
+    other_verses = tuple(each for each in lyrics if each.verse_number != verse_number)
     written = syllable.strip()
     if not written:
         return other_verses
     hyphens = (written.startswith(HYPHEN), written.endswith(HYPHEN))
-    first_verse = Lyric(text=written.strip(HYPHEN).strip(), syllabic=_SYLLABIC_BY_HYPHENS[hyphens])
-    return (first_verse, *other_verses)
+    changed = Lyric(
+        verse_number=verse_number,
+        text=written.strip(HYPHEN).strip(),
+        syllabic=_SYLLABIC_BY_HYPHENS[hyphens],
+    )
+    return tuple(sorted((*other_verses, changed), key=lambda each: each.verse_number))

@@ -1038,6 +1038,8 @@ export interface components {
             bar_box: components["schemas"]["BoxResponse"];
             /** Element Id */
             element_id: string;
+            /** Further Syllables */
+            further_syllables: string[];
             /** Is In Chord */
             is_in_chord: boolean;
             /** Is Tied */
@@ -1121,6 +1123,8 @@ export interface components {
         NoteTextResponse: {
             /** Articulations */
             articulations: components["schemas"]["Articulation"][];
+            /** Further Syllables */
+            further_syllables: string[];
             reading: components["schemas"]["ReadingModel"];
             /** Syllable */
             syllable: string;
@@ -1584,7 +1588,7 @@ export interface components {
         };
         /**
          * SyllableRequest
-         * @description Set the syllable of a note, first verse, written with its hyphens.
+         * @description Set the syllable of a note in one verse, written with its hyphens.
          */
         SyllableRequest: {
             /** Element Id */
@@ -1600,6 +1604,11 @@ export interface components {
             score_version: number;
             /** Syllable */
             syllable: string;
+            /**
+             * Verse Number
+             * @default 1
+             */
+            verse_number: number;
         };
         /**
          * TupletModel
@@ -1735,6 +1744,8 @@ export interface components {
             restored_syllable: string;
             /** Undone Syllable */
             undone_syllable: string;
+            /** Verse Number */
+            verse_number: number;
         };
         /** ValidationError */
         ValidationError: {

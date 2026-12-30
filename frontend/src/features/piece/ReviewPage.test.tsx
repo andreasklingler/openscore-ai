@@ -86,6 +86,7 @@ const NOTE_PLACE = {
   is_tied_over_bar_line: false,
   next_element_ids: [],
   syllable: '',
+  further_syllables: [],
   articulations: [],
 }
 
