@@ -51,7 +51,7 @@ A lower source never overwrites a higher one.
 | Magenta note | the app or the AI is unsure |
 | Magenta bar background | something about the whole bar, such as missing beats |
 | Teal note | read correctly, but the sheet itself is probably wrong |
-| Orange note | changed automatically; only shown with "Show automatic changes", off at first |
+| Orange note | changed automatically; shown while "Show automatic changes" is ticked, which it is at first |
 | Grey bar | page not read yet or failed |
 
 There is no limit on the number of coloured places. N and P jump between them.

@@ -164,7 +164,8 @@ The review should ask only what the user has to decide. Before the issues are so
 
 - **Automatic corrections** (`domain/review/corrections/automatic_corrections.py`) are worked out from the stored score on every review, rendering and export; the stored version keeps what was read. Today: a key read wrong at a page start, where a transposing instrument shows that the key did not change (`page_key_slip`). Every note on that page whose sign matches the wrong key gets the right one, also a written accidental that happens to match it. Notes the user put there by accepting a fix stay. Undoing it is accepting its fix.
 - **Handled issues** (`is_pre_corrected` or `is_settled`) are listed apart under "Handled automatically" and are not counted: corrected bars, the page key, and ties into another line or space, which no export contains. A tie into the same line with another accidental stays a case.
-- **Confirmed doubts** are dropped (`confirmed_doubts.py`): a "hard to read" or note head issue whose pitch is read in two other places at the same moment, unless a fix changes the note value, goes to another octave or sounds in more places. A real mistake can be hidden this way when the other parts double the wrong pitch.
+- **Confirmed doubts** are dropped (`confirmed_doubts.py`): a "hard to read" or note head issue whose pitch is read in two other places at the same moment, unless a fix changes the note value, goes to another octave or sounds in more places. A real mistake can be hidden this way when the other parts double the wrong pitch. A dropped doubt is therefore still listed under "Handled automatically".
+- **Words from part sheets** are listed there too, one entry per sheet with the bars it filled (`part_sheets/reviewing/review_layer.py`).
 - **Part sheet lines** that differ in at least 4 places and 30 % of their notes and rests are one issue (`part_sheets/reviewing/line_grouping.py`).
 
 ## Applying a decision
@@ -267,7 +268,7 @@ There is no "Finish review" (removed with the [workspace redesign](../workspace.
   Until the user decides on it, the notes and rests of the corrected voice are
   orange in the drawn score (the selected issue stays magenta) and in the PDF.
   (Since the [workspace redesign](../workspace.md#colours) the orange is only drawn while
-  "Show automatic changes" is ticked.) The review state lists them in `corrected_element_ids`; measure ids are of no
+  "Show automatic changes" is ticked, which it is at first.) The review state lists them in `corrected_element_ids`; measure ids are of no
   use here, because Verovio draws one measure across all parts.
 - The score can be downloaded at any time. A failed page is named beside the download links as
   missing.

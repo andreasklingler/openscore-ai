@@ -33,6 +33,8 @@ class TranscriptionSettings:
         ledger_line_rule: Whether the model is told to count the short lines of notes outside
             the staff.
         full_size_images: Whether the page image is read at its own size.
+        short_marks_and_lyrics: Whether marks and sung words are asked for in the short answer
+            format.
     """
 
     model: str
@@ -48,6 +50,7 @@ class TranscriptionSettings:
     read_by_system: bool = False
     ledger_line_rule: bool = False
     full_size_images: bool = False
+    short_marks_and_lyrics: bool = False
 
     def __post_init__(self) -> None:
         """Require at least one attempt, so the stage always calls the model once."""
@@ -74,4 +77,5 @@ def transcription_settings_from_app_settings(*, settings: AppSettings) -> Transc
         read_by_system=settings.transcription_read_by_system,
         ledger_line_rule=settings.transcription_ledger_line_rule,
         full_size_images=settings.transcription_full_size_images,
+        short_marks_and_lyrics=settings.transcription_short_marks_and_lyrics,
     )
