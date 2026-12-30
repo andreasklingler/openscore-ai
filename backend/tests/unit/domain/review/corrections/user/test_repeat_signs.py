@@ -1,11 +1,14 @@
 from dataclasses import replace
 from uuid import uuid4
 
+import pytest
+
 from app.domain.jobs.job import JobId
 from app.domain.jobs.score_versions import FIRST_SCORE_VERSION
 from app.domain.placement.merging import MergeRequest, PagePlacement, merged_score
 from app.domain.review.corrections.user.annotation_changes import RepeatChange
 from app.domain.review.corrections.user.correction_undo import (
+    NothingToUndoError,
     ScoresAroundCorrection,
     undo_correction,
 )
@@ -100,3 +103,16 @@ def test_an_undo_finds_the_bar_again_after_a_scan_added_one_before_it() -> None:
         END_REPEAT,
     ]
     assert _signs_of_first_bars(undone.score) == [NO_REPEAT_MARKS, NO_REPEAT_MARKS]
+
+
+def test_an_undo_is_refused_when_a_scan_removed_the_bar() -> None:
+    before = two_part_score()
+    corrected = _set_signs(score=before, seen=NO_REPEAT_MARKS, wanted=END_REPEAT)
+    without_the_bar = replace(
+        corrected.score,
+        parts=tuple(replace(part, measures=part.measures[1:]) for part in corrected.score.parts),
+    )
+    scores = ScoresAroundCorrection(current=without_the_bar, before=before, after=corrected.score)
+
+    with pytest.raises(NothingToUndoError):
+        undo_correction(scores=scores, correction=corrected.decision)

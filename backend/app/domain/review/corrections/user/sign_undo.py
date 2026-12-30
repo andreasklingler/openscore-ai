@@ -145,6 +145,14 @@ def words_at_edit(*, score: Score, edit: SetWords) -> str:
 
 
 def measure_of(*, score: Score, measure_id: ElementId) -> Measure:
-    """The bar of the score with this id."""
+    """The bar of the score with this id.
+
+    Raises:
+        NothingToUndoError: If a scan or a page read again has removed it since.
+    """
     measures = chain.from_iterable(part.measures for part in score.parts)
-    return next(each for each in measures if each.element_id == measure_id)
+    found = next((each for each in measures if each.element_id == measure_id), None)
+    if found is None:
+        message = "The bar is gone, so this cannot be undone."
+        raise NothingToUndoError(message=message)
+    return found
