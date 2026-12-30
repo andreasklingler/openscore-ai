@@ -1,4 +1,5 @@
 import json
+from fractions import Fraction
 
 import pytest
 
@@ -13,11 +14,13 @@ from app.domain.review.model.edits.note_edit_types import (
     ReplaceEvent,
 )
 from app.domain.review.model.edits.score_edit import ScoreEdit
+from app.domain.review.model.edits.sign_edit_types import SetWords
 from app.domain.score.basics.duration import Duration, NoteValue
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.basics.pitch import Pitch, Step
 from app.domain.score.basics.provenance import NoteReading, RestReading
 from app.domain.score.basics.signatures import Clef, KeySignature
+from app.domain.score.marks.directions import DirectionPlace
 from app.domain.shared.validation import InvalidDomainValueError
 from app.storage.formats.stored_score import UnsupportedScoreFormatError
 from app.storage.formats.stored_score_edit import (
@@ -75,6 +78,16 @@ def test_every_edit_kind_survives_the_way_through_json() -> None:
     edits = edits_from_stored_accepted_edits(stored_accepted_edits_from_json(json_text))
 
     assert edits == EVERY_EDIT_KIND
+
+
+def test_words_survive_the_way_through_json() -> None:
+    place = DirectionPlace(offset=Fraction(1, 4), staff_number=1)
+    words = SetWords(element_id=NOTE_ID, measure_id=MEASURE_ID, place=place, words="rit.")
+    json_text = stored_accepted_edits_from_edits((words,)).model_dump_json()
+
+    edits = edits_from_stored_accepted_edits(stored_accepted_edits_from_json(json_text))
+
+    assert edits == (words,)
 
 
 def test_stored_format_of_a_remove_tie_edit_is_pinned() -> None:

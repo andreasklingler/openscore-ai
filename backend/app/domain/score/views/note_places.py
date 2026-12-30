@@ -35,7 +35,7 @@ from app.domain.score.model.events import (
     reading_of,
 )
 from app.domain.score.model.score import Part, Score
-from app.domain.score.views.direction_places import dynamic_at
+from app.domain.score.views.direction_places import dynamic_at, words_at
 from app.domain.score.views.effective_signatures import EffectiveSignatures, effective_signatures
 from app.domain.score.views.tie_chains import tie_links
 from app.domain.score.views.timed_events import TimedEvent, TimedVoiceLine, timed_events
@@ -63,6 +63,7 @@ class NotePlace:
         syllable: The syllable of the first verse with its hyphens; empty if none.
         further_syllables: The verses from the second to the note's last one.
         dynamic: The dynamic at its time and staff.
+        words: The tempo or other words there.
         spanners: The slurs and hairpins that start at it or its chord.
         articulations: The marks on it, of its whole chord; of a rest, at most a fermata.
     """
@@ -82,6 +83,7 @@ class NotePlace:
     syllable: str
     further_syllables: tuple[str, ...]
     dynamic: Dynamic | None
+    words: str
     spanners: tuple[Spanner, ...]
     articulations: tuple[Articulation, ...]
 
@@ -149,6 +151,7 @@ def _place_of(*, element: Note | Rest, placed: _PlacedEvent, context: _PartConte
         further_syllables=further_syllables(lyrics),
         articulations=articulations_of_event(placed.timed_event.event),
         dynamic=dynamic_at(measure=measure, place=direction_place),
+        words=words_at(measure=measure, place=direction_place),
         spanners=_spanners_from(event=placed.timed_event.event, part=context.part),
     )
 

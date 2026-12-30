@@ -88,6 +88,7 @@ const NOTE_PLACE = {
   syllable: '',
   further_syllables: [],
   dynamic: null,
+  words: '',
   spanners: [],
   articulations: [],
 }

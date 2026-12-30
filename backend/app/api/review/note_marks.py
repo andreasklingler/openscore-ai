@@ -1,10 +1,11 @@
-"""The routes for undo, mistakes of the sheet, syllables, articulations and dynamics."""
+"""The routes for undo, mistakes of the sheet, syllables, articulations, dynamics and words."""
 
 from http import HTTPStatus
+from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
 from app.api.review.notes import NoteRequest, StrictModel, reading_of_model
 from app.api.review.undone_notes import UndoneNoteResponse, undone_response
@@ -14,6 +15,7 @@ from app.domain.review.corrections.user.annotation_changes import (
     ArticulationChange,
     DynamicChange,
     SpannerChange,
+    WordsChange,
 )
 from app.domain.review.corrections.user.user_correction import (
     SheetMistake,
@@ -82,11 +84,22 @@ class SpannerRequest(NoteRequest):
     end_element_id: str | None
 
 
+MAXIMUM_WORDS_LENGTH = 100
+
+
 class DynamicRequest(NoteRequest):
     """Set the dynamic where a note or rest stands."""
 
     expected_dynamic: Dynamic | None
     dynamic: Dynamic | None
+
+
+class WordsRequest(NoteRequest):
+    """Set the tempo or other words where a note or rest stands."""
+
+    expected_words: str
+    words: Annotated[str, StringConstraints(strip_whitespace=True, max_length=MAXIMUM_WORDS_LENGTH)]
+    """Empty removes them."""
 
 
 def create_note_marks_router(note_correction_service: NoteCorrectionService) -> APIRouter:
@@ -121,6 +134,7 @@ def create_note_marks_router(note_correction_service: NoteCorrectionService) -> 
     _add_syllable_route(router=router, note_correction_service=note_correction_service)
     _add_articulation_route(router=router, note_correction_service=note_correction_service)
     _add_dynamic_route(router=router, note_correction_service=note_correction_service)
+    _add_words_route(router=router, note_correction_service=note_correction_service)
     _add_spanner_route(router=router, note_correction_service=note_correction_service)
     return router
 
@@ -242,6 +256,32 @@ def _add_dynamic_route(
     router.add_api_route(
         path="/api/v1/jobs/{job_id}/note-dynamics",
         endpoint=set_dynamic,
+        methods=["POST"],
+        status_code=HTTPStatus.NO_CONTENT,
+        response_model=None,
+    )
+
+
+def _add_words_route(*, router: APIRouter, note_correction_service: NoteCorrectionService) -> None:
+    def set_words(job_id: UUID, words_request: WordsRequest) -> None:
+        """Change the tempo or other words at a note or rest, as the next score version."""
+        change = WordsChange(
+            element_id=element_id_from_text(words_request.element_id),
+            expected=reading_of_model(words_request.expected),
+            expected_words=words_request.expected_words,
+            words=words_request.words,
+        )
+        note_correction_service.correct(
+            SubmittedCorrection(
+                job_id=JobId(job_id),
+                correction=change,
+                seen_score_version=ScoreVersion(words_request.score_version),
+            )
+        )
+
+    router.add_api_route(
+        path="/api/v1/jobs/{job_id}/note-words",
+        endpoint=set_words,
         methods=["POST"],
         status_code=HTTPStatus.NO_CONTENT,
         response_model=None,

@@ -26,6 +26,7 @@ function placeOf(elementId: string): NotePlace {
     syllable: '',
     further_syllables: [],
     dynamic: null,
+    words: '',
     spanners: [],
   }
 }

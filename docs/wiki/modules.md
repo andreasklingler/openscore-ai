@@ -32,7 +32,7 @@ Routes of the review: its state, the notes and the changes of them.
 | [chord_notes.py](../../backend/app/api/review/chord_notes.py) | Add a note to a chord. |
 | [history.py](../../backend/app/api/review/history.py) | The route of the score's history: who changed which bar. |
 | [notes.py](../../backend/app/api/review/notes.py) | Routes for single notes: where each is on the pages, and the user's correction of one. |
-| [note_marks.py](../../backend/app/api/review/note_marks.py) | Takes back the user's last change, marks mistakes of the sheet and sets syllables, articulations, dynamics, slurs and hairpins. |
+| [note_marks.py](../../backend/app/api/review/note_marks.py) | Takes back the user's last change, marks mistakes of the sheet and sets syllables, articulations, dynamics, words, slurs and hairpins. |
 | [undone_notes.py](../../backend/app/api/review/undone_notes.py) | What an undo answers with: what was taken back, to redo it from. |
 | [review.py](../../backend/app/api/review/review.py) | Review routes: review state, decisions, page retry, page images and MusicXML. |
 | [checks.py](../../backend/app/api/review/checks.py) | The routes of the checks the user starts on selected bars, and of their proposals. |
@@ -274,6 +274,8 @@ The user's own changes.
 | [annotation_changes.py](../../backend/app/domain/review/corrections/user/annotation_changes.py) | The user's changes of what stands under or over a note: its syllable and its articulations. |
 | [correction_undo.py](../../backend/app/domain/review/corrections/user/correction_undo.py) | Takes back the user's own last correction of a note. |
 | [put_back.py](../../backend/app/domain/review/corrections/user/put_back.py) | Puts one bar of one voice back to what it was before a change, as a correction of the user. |
+| [sign_undo.py](../../backend/app/domain/review/corrections/user/sign_undo.py) | Set back the signs beside the notes that the undone correction changed. |
+| [undo_basics.py](../../backend/app/domain/review/corrections/user/undo_basics.py) | What every part of an undo works with. |
 | [user_correction.py](../../backend/app/domain/review/corrections/user/user_correction.py) | The user's own correction of one note or rest, stored like an accepted fix. |
 
 ## [app/domain/review/handling](../../backend/app/domain/review/handling)
@@ -937,7 +939,7 @@ The shapes in which scores, layouts and choices are stored, and their conversion
 | Module | What it does |
 |---|---|
 | [stored_elements.py](../../backend/app/storage/formats/stored_elements.py) | The stored JSON models of notes, rests and chords and of where they were read. |
-| [stored_mark_edit.py](../../backend/app/storage/formats/stored_mark_edit.py) | The stored forms of the edits of words, articulations, dynamics, slurs and hairpins. |
+| [stored_mark_edit.py](../../backend/app/storage/formats/stored_mark_edit.py) | The stored forms of the edits of words, articulations, dynamics, words, slurs and hairpins. |
 | [stored_page_layout.py](../../backend/app/storage/formats/stored_page_layout.py) | The layout of a page as it is stored in the database: Pydantic models and conversions. |
 | [stored_part_assignment.py](../../backend/app/storage/formats/stored_part_assignment.py) | The part assignment of a sheet as it is stored with its job: Pydantic models and conversions. |
 | [stored_reading_choice.py](../../backend/app/storage/formats/stored_reading_choice.py) | A reading choice as it is stored for its job: Pydantic models and conversions. |

@@ -5,6 +5,7 @@ import { useArticulations } from './useArticulations.ts'
 import { useDynamics } from './useDynamics.ts'
 import { useSpanners } from './useSpanners.ts'
 import { useSyllables } from './useSyllables.ts'
+import { useWords } from './useWords.ts'
 
 type AnnotationsInput = {
   jobId: string
@@ -16,7 +17,7 @@ type AnnotationsInput = {
   onChange: () => void
 }
 
-/** What stands under or over a note: its words, its marks and its dynamic. */
+/** What stands under or over a note: its syllables, its marks, its dynamic and the words there. */
 export function useAnnotations({
   jobId,
   placesVersion,
@@ -29,6 +30,7 @@ export function useAnnotations({
   const articulations = useArticulations(input)
   const dynamics = useDynamics(input)
   const spanners = useSpanners(input)
+  const words = useWords(input)
 
   const changeSyllable: NoteCorrections['changeSyllable'] = (change) => {
     onChange()
@@ -43,12 +45,18 @@ export function useAnnotations({
     dynamics.changeDynamic({ ...change, expected: readingOf(change.place) })
   }
 
+  const changeWords: NoteCorrections['changeWords'] = (change) => {
+    onChange()
+    words.changeWords({ ...change, expected: readingOf(change.place) })
+  }
+
   const changeSpanner: NoteCorrections['changeSpanner'] = (change) => {
     onChange()
     spanners.changeSpanner({ ...change, expected: readingOf(change.place) })
   }
 
-  return {
+  /** What the note box reads and changes. */
+  const forNoteBox = {
     spannerEndOf: spanners.spannerEndOf,
     changeSpanner,
     syllableOf: syllables.syllableOf,
@@ -57,11 +65,18 @@ export function useAnnotations({
     toggleArticulation,
     dynamicOf: dynamics.dynamicOf,
     changeDynamic,
+    wordsOf: words.wordsOf,
+    changeWords,
+  }
+
+  return {
+    forNoteBox,
     forgetAll: () => {
       syllables.forgetAll()
       articulations.forgetAll()
       dynamics.forgetAll()
       spanners.forgetAll()
+      words.forgetAll()
     },
   }
 }

@@ -7,7 +7,7 @@ import {
   setArticulations,
   setSyllable,
 } from '../../api/noteShapes.ts'
-import { setDynamic, setSpanner } from '../../api/noteSigns.ts'
+import { setDynamic, setSpanner, setWords } from '../../api/noteSigns.ts'
 import { correctNote, type UndoneNote } from '../../api/review.ts'
 
 export async function redoNote({
@@ -34,6 +34,10 @@ export async function redoNote({
   if (note.kind === 'dynamic') {
     const { restored_dynamic: expectedDynamic, undone_dynamic: dynamic } = note
     return setDynamic({ ...target, expected: note.restored, expectedDynamic, dynamic })
+  }
+  if (note.kind === 'words') {
+    const { restored_words: expectedWords, undone_words: words } = note
+    return setWords({ ...target, expected: note.restored, expectedWords, words })
   }
   if (note.kind === 'spanner') {
     const change = { ...target, expected: note.restored, spannerKind: note.spanner_kind }

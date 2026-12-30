@@ -17,6 +17,7 @@ from app.domain.review.model.records.undone_changes import (
     UndoneReplacement,
     UndoneSpanner,
     UndoneSyllable,
+    UndoneWords,
 )
 from app.domain.score.marks.articulation import Articulation
 from app.domain.score.marks.directions import Dynamic
@@ -101,6 +102,18 @@ class UndoneArticulationsResponse(BaseModel):
     restored_articulations: list[Articulation]
 
 
+class UndoneWordsResponse(BaseModel):
+    """Words that are as before, to redo the change from."""
+
+    model_config = ConfigDict(frozen=True)
+
+    kind: Literal["words"] = "words"
+    element_id: str
+    restored: ReadingModel
+    undone_words: str
+    restored_words: str
+
+
 class UndoneDynamicResponse(BaseModel):
     """A dynamic that is as before, to redo the change from."""
 
@@ -145,6 +158,7 @@ UndoneNoteResponse = (
     | UndoneSyllableResponse
     | UndoneArticulationsResponse
     | UndoneDynamicResponse
+    | UndoneWordsResponse
     | UndoneSpannerResponse
     | UndonePutBackResponse
 )
@@ -165,7 +179,7 @@ def undone_response(undone: UndoneChange) -> UndoneNoteResponse:
             )
         case UndonePutBack():
             return UndonePutBackResponse(element_id=undone.element_id)
-        case UndoneSyllable() | UndoneArticulations() | UndoneDynamic():
+        case UndoneSyllable() | UndoneArticulations() | UndoneDynamic() | UndoneWords():
             return _undone_annotation_response(undone)
         case UndoneSpanner():
             return UndoneSpannerResponse(
@@ -208,8 +222,13 @@ def _undone_addition_response(
 
 
 def _undone_annotation_response(
-    undone: UndoneSyllable | UndoneArticulations | UndoneDynamic,
-) -> UndoneSyllableResponse | UndoneArticulationsResponse | UndoneDynamicResponse:
+    undone: UndoneSyllable | UndoneArticulations | UndoneDynamic | UndoneWords,
+) -> (
+    UndoneSyllableResponse
+    | UndoneArticulationsResponse
+    | UndoneDynamicResponse
+    | UndoneWordsResponse
+):
     restored = reading_model(undone.restored)
     match undone:
         case UndoneSyllable():
@@ -226,6 +245,13 @@ def _undone_annotation_response(
                 restored=restored,
                 undone_articulations=list(undone.undone_articulations),
                 restored_articulations=list(undone.restored_articulations),
+            )
+        case UndoneWords():
+            return UndoneWordsResponse(
+                element_id=undone.element_id,
+                restored=restored,
+                undone_words=undone.undone_words,
+                restored_words=undone.restored_words,
             )
         case UndoneDynamic():
             return UndoneDynamicResponse(

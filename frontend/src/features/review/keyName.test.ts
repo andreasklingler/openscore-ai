@@ -11,6 +11,7 @@ describe('keyNameOf', () => {
     { press: { key: 'S', shiftKey: true }, name: 'S' },
     { press: { key: 'A' }, name: 'a' },
     { press: { key: 'A', shiftKey: true }, name: 'Shift+A' },
+    { press: { key: 'T', code: 'KeyT', altKey: true, shiftKey: true }, name: 'Alt+Shift+T' },
   ])('names $name', ({ press, name }) => {
     expect(keyNameOf(new KeyboardEvent('keydown', press))).toBe(name)
   })

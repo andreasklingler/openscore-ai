@@ -6,6 +6,7 @@ import { SPANNER_KINDS } from './useSpanners.ts'
 import styles from './NoteBox.module.css'
 import { describeReading } from '../../lib/readingText.ts'
 import { VerseFields } from './VerseFields.tsx'
+import { WordsField } from './WordsField.tsx'
 import type { NoteCorrections } from './noteQueueTypes.ts'
 
 type NoteEditLineProps = {
@@ -56,7 +57,7 @@ export function NoteEditLine({
       </p>
       <p className={styles.editHint}>
         {isPinned
-          ? 'Keys as in MuseScore. A to G, Up, Down (Ctrl: octave): pitch. Shift+A to G: add to chord. - = +: flat, natural, sharp. 1 to 7: length, 5 is a quarter. Dot. 0 or Delete: rest. T: tie. Left, Right: next note. Ctrl+L: syllable (Down: next verse). Shift+S N V O: staccato, tenuto, accent, marcato. S, <, >: slur, hairpins; Shift+Left, Right: their end. I: insert. Shift+Delete: remove. Enter: it is right.'
+          ? 'Keys as in MuseScore. A to G, Up, Down (Ctrl: octave): pitch. Shift+A to G: add to chord. - = +: flat, natural, sharp. 1 to 7: length, 5 is a quarter. Dot. 0 or Delete: rest. T: tie. Left, Right: next note. Ctrl+L: syllable (Down: next verse). Alt+Shift+T: tempo or other words. Shift+S N V O: staccato, tenuto, accent, marcato. S, <, >: slur, hairpins; Shift+Left, Right: their end. I: insert. Shift+Delete: remove. Enter: it is right.'
           : 'Click to change.'}
       </p>
       {isPinned && readingOf(place).kind === 'note' && (
@@ -81,6 +82,14 @@ export function NoteEditLine({
         <DynamicSelect
           chosen={corrections.dynamicOf(place)}
           onChange={(dynamic) => corrections.changeDynamic({ place, dynamic })}
+        />
+      )}
+      {isPinned && (
+        <WordsField
+          // Another note gets its own field.
+          key={place.element_id}
+          words={corrections.wordsOf(place)}
+          onChange={(words) => corrections.changeWords({ place, words })}
         />
       )}
       {isPinned && (

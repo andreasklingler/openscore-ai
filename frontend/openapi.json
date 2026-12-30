@@ -1095,6 +1095,10 @@
           "syllable": {
             "title": "Syllable",
             "type": "string"
+          },
+          "words": {
+            "title": "Words",
+            "type": "string"
           }
         },
         "required": [
@@ -1113,6 +1117,7 @@
           "syllable",
           "further_syllables",
           "dynamic",
+          "words",
           "spanners",
           "articulations"
         ],
@@ -3111,6 +3116,40 @@
         "title": "UndoneSyllableResponse",
         "type": "object"
       },
+      "UndoneWordsResponse": {
+        "description": "Words that are as before, to redo the change from.",
+        "properties": {
+          "element_id": {
+            "title": "Element Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "words",
+            "default": "words",
+            "title": "Kind",
+            "type": "string"
+          },
+          "restored": {
+            "$ref": "#/components/schemas/ReadingModel"
+          },
+          "restored_words": {
+            "title": "Restored Words",
+            "type": "string"
+          },
+          "undone_words": {
+            "title": "Undone Words",
+            "type": "string"
+          }
+        },
+        "required": [
+          "element_id",
+          "restored",
+          "undone_words",
+          "restored_words"
+        ],
+        "title": "UndoneWordsResponse",
+        "type": "object"
+      },
       "ValidationError": {
         "properties": {
           "ctx": {
@@ -3161,6 +3200,60 @@
         ],
         "title": "VoiceType",
         "type": "string"
+      },
+      "WordsRequest": {
+        "additionalProperties": false,
+        "description": "Set the tempo or other words where a note or rest stands.",
+        "properties": {
+          "element_id": {
+            "maxLength": 100,
+            "pattern": "^[A-Za-z][A-Za-z0-9-]*$",
+            "title": "Element Id",
+            "type": "string"
+          },
+          "expected": {
+            "discriminator": {
+              "mapping": {
+                "note": "#/components/schemas/NoteReadingModel-Input",
+                "rest": "#/components/schemas/RestReadingModel-Input"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/NoteReadingModel-Input"
+              },
+              {
+                "$ref": "#/components/schemas/RestReadingModel-Input"
+              }
+            ],
+            "title": "Expected"
+          },
+          "expected_words": {
+            "title": "Expected Words",
+            "type": "string"
+          },
+          "score_version": {
+            "description": "The score version the user was looking at.",
+            "minimum": 1.0,
+            "title": "Score Version",
+            "type": "integer"
+          },
+          "words": {
+            "maxLength": 100,
+            "title": "Words",
+            "type": "string"
+          }
+        },
+        "required": [
+          "element_id",
+          "score_version",
+          "expected",
+          "expected_words",
+          "words"
+        ],
+        "title": "WordsRequest",
+        "type": "object"
       }
     }
   },
@@ -3914,6 +4007,9 @@
                       "$ref": "#/components/schemas/UndoneDynamicResponse"
                     },
                     {
+                      "$ref": "#/components/schemas/UndoneWordsResponse"
+                    },
+                    {
                       "$ref": "#/components/schemas/UndoneSpannerResponse"
                     },
                     {
@@ -4227,6 +4323,53 @@
           }
         },
         "summary": "Set Syllable",
+        "tags": [
+          "review"
+        ]
+      }
+    },
+    "/api/v1/jobs/{job_id}/note-words": {
+      "post": {
+        "description": "Change the tempo or other words at a note or rest, as the next score version.",
+        "operationId": "set_words_api_v1_jobs__job_id__note_words_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WordsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Words",
         "tags": [
           "review"
         ]

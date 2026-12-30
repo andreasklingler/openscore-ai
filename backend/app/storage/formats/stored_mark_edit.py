@@ -7,6 +7,7 @@ from app.domain.review.model.edits.sign_edit_types import (
     SetDynamic,
     SetLyrics,
     SetSpanner,
+    SetWords,
 )
 from app.domain.score.basics.element_id import element_id_from_text
 from app.domain.score.marks.articulation import Articulation
@@ -50,6 +51,16 @@ class StoredSetDynamic(StoredModel):
     dynamic: Dynamic | None
 
 
+class StoredSetWords(StoredModel):
+    """A stored `SetWords`."""
+
+    kind: Literal["set_words"] = "set_words"
+    element_id: str
+    measure_id: str
+    place: StoredDirectionPlace
+    words: str
+
+
 class StoredSetSpanner(StoredModel):
     """A stored `SetSpanner`."""
 
@@ -59,11 +70,14 @@ class StoredSetSpanner(StoredModel):
     end_element_id: str | None
 
 
-StoredMarkEdit = StoredSetLyrics | StoredSetArticulations | StoredSetDynamic | StoredSetSpanner
+MarkEdit = SetLyrics | SetArticulations | SetDynamic | SetWords | SetSpanner
+StoredMarkEdit = (
+    StoredSetLyrics | StoredSetArticulations | StoredSetDynamic | StoredSetWords | StoredSetSpanner
+)
 
 
 def stored_mark_edit_from_mark_edit(
-    edit: SetLyrics | SetArticulations | SetDynamic | SetSpanner,
+    edit: MarkEdit,
 ) -> StoredMarkEdit:
     """Convert an edit of what stands under or over a note to its stored model."""
     if isinstance(edit, SetSpanner):
@@ -79,6 +93,13 @@ def stored_mark_edit_from_mark_edit(
             place=stored_place_from_place(edit.place),
             dynamic=edit.dynamic,
         )
+    if isinstance(edit, SetWords):
+        return StoredSetWords(
+            element_id=edit.element_id,
+            measure_id=edit.measure_id,
+            place=stored_place_from_place(edit.place),
+            words=edit.words,
+        )
     if isinstance(edit, SetArticulations):
         return StoredSetArticulations(element_id=edit.element_id, articulations=edit.articulations)
     stored_lyrics = stored_lyrics_from_lyrics(edit.lyrics)
@@ -87,7 +108,7 @@ def stored_mark_edit_from_mark_edit(
 
 def mark_edit_from_stored_mark_edit(
     stored_edit: StoredMarkEdit,
-) -> SetLyrics | SetArticulations | SetDynamic | SetSpanner:
+) -> MarkEdit:
     """Convert the stored edit of a sign under, over or beside a note."""
     element_id = element_id_from_text(stored_edit.element_id)
     if isinstance(stored_edit, StoredSetLyrics):
@@ -106,5 +127,12 @@ def mark_edit_from_stored_mark_edit(
             measure_id=element_id_from_text(stored_edit.measure_id),
             place=place_from_stored_place(stored_edit.place),
             dynamic=stored_edit.dynamic,
+        )
+    if isinstance(stored_edit, StoredSetWords):
+        return SetWords(
+            element_id=element_id,
+            measure_id=element_id_from_text(stored_edit.measure_id),
+            place=place_from_stored_place(stored_edit.place),
+            words=stored_edit.words,
         )
     return SetArticulations(element_id=element_id, articulations=stored_edit.articulations)

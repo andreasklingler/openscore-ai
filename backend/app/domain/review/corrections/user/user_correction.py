@@ -21,6 +21,7 @@ from app.domain.review.corrections.user.annotation_changes import (
     ImpossibleCorrectionError,
     SpannerChange,
     SyllableChange,
+    WordsChange,
     annotation_edit,
     changed_note_error,
 )
@@ -295,7 +296,13 @@ def _user_edit(
         case SheetMistake():
             # What was written stays; the record keeps the mark and locks the bar.
             return ReplaceEvent(element_id=correction.element_id, replacement=correction.expected)
-        case SyllableChange() | ArticulationChange() | DynamicChange() | SpannerChange():
+        case (
+            SyllableChange()
+            | ArticulationChange()
+            | DynamicChange()
+            | WordsChange()
+            | SpannerChange()
+        ):
             # The shown note: only an AI change may have made it a note.
             return annotation_edit(shown_score=shown_score, change=correction)
         case NoteInsertion():

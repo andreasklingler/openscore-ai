@@ -32,6 +32,7 @@ from app.domain.review.model.edits.sign_edit_types import (
     SetDynamic,
     SetLyrics,
     SetSpanner,
+    SetWords,
 )
 from app.domain.score.basics.element_id import element_id_from_text
 from app.domain.score.basics.pitch import Pitch
@@ -44,10 +45,6 @@ from app.storage.formats.stored_elements import (
 )
 from app.storage.formats.stored_mark_edit import (
     StoredMarkEdit,
-    StoredSetArticulations,
-    StoredSetDynamic,
-    StoredSetLyrics,
-    StoredSetSpanner,
     mark_edit_from_stored_mark_edit,
     stored_mark_edit_from_mark_edit,
 )
@@ -275,7 +272,7 @@ def stored_score_edit_from_score_edit(
             return StoredReplaceEvent(element_id=edit.element_id, replacement=stored_replacement)
         case KeepAsRead():
             return StoredKeepAsRead(element_id=edit.element_id)
-        case SetLyrics() | SetArticulations() | SetDynamic() | SetSpanner():
+        case SetLyrics() | SetArticulations() | SetDynamic() | SetWords() | SetSpanner():
             return stored_mark_edit_from_mark_edit(edit)
         case RemoveTie():
             return StoredRemoveTie(element_id=edit.element_id)
@@ -313,6 +310,8 @@ def score_edit_from_stored_score_edit(
     stored_edit: StoredScoreEditMember,
 ) -> ScoreEdit:
     """Convert one stored edit back to a domain edit, checking its invariants."""
+    if isinstance(stored_edit, StoredMarkEdit):
+        return mark_edit_from_stored_mark_edit(stored_edit)
     element_id = element_id_from_text(stored_edit.element_id)
     match stored_edit:
         case StoredReplaceEvent():
@@ -320,8 +319,6 @@ def score_edit_from_stored_score_edit(
             return ReplaceEvent(element_id=element_id, replacement=replacement)
         case StoredKeepAsRead():
             return KeepAsRead(element_id=element_id)
-        case StoredSetLyrics() | StoredSetArticulations() | StoredSetDynamic() | StoredSetSpanner():
-            return mark_edit_from_stored_mark_edit(stored_edit)
         case StoredRemoveTie():
             return RemoveTie(element_id=element_id)
         case StoredSetPrintedKeySignature():
