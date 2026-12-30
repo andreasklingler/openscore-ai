@@ -73,7 +73,8 @@ def key_change_edits(
 ) -> tuple[ScoreEdit, ...]:
     """The bars whose notes follow the new key, the bars that print it, then the key itself.
 
-    Every bar is named, so that a page read again later cannot move the change to other bars.
+    Each bar that changes has its own edit, so that a page read again later cannot move the
+    change to other bars.
     What the app corrects of a wrongly read key is stored too: the change could end that
     correction. Bars with stored voices are the user's from then on.
 
@@ -82,22 +83,27 @@ def key_change_edits(
         ImpossibleCorrectionError: If every part has this key already, or a transposing part
             cannot write it.
     """
-    edit = _key_edit(shown_score=scores.shown, change=change)
-    runs = _key_runs(score=scores.shown, edit=edit)
+    own_bar_id = _own_bar_id(shown_score=scores.shown, change=change)
+    runs = _key_runs(score=scores.shown, own_bar_id=own_bar_id, change=change)
     if all(run.new_key == (run.old_key or NO_ACCIDENTALS) for run in runs):
         message = "The bar already has this key signature."
         raise ImpossibleCorrectionError(message=message)
     changed_bars = _bars_after_change(scores=scores, runs=runs)
-    own_bar = changed_bars[edit.measure_id]
     voice_edits = _voice_edits(scores=scores, changed_bars=changed_bars)
     print_edits = _print_edits(
-        saved_score=scores.saved, changed_bars=changed_bars, own_bar_id=edit.measure_id
+        saved_score=scores.saved, changed_bars=changed_bars, own_bar_id=own_bar_id
     )
-    own_edit = replace(edit, printed_key_signature=own_bar.printed_key_signature)
+    own_edit = SetKeySignature(
+        element_id=change.element_id,
+        measure_id=own_bar_id,
+        key_signature=change.key_signature,
+        printed_key_signature=changed_bars[own_bar_id].printed_key_signature,
+    )
     return (*voice_edits, *print_edits, own_edit)
 
 
-def _key_edit(*, shown_score: Score, change: KeySignatureChange) -> SetKeySignature:
+def _own_bar_id(*, shown_score: Score, change: KeySignatureChange) -> ElementId:
+    """The bar of the user's note, if it still has the key the user saw."""
     found = direction_place_of(score=shown_score, element_id=change.element_id)
     part = part_with_element(score=shown_score, element_id=change.element_id)
     if found is None or part is None:
@@ -105,22 +111,17 @@ def _key_edit(*, shown_score: Score, change: KeySignatureChange) -> SetKeySignat
     shown_key = effective_signatures(part)[found.measure.index].key_signature
     if shown_key != change.expected_key_signature:
         raise changed_note_error()
-    return SetKeySignature(
-        element_id=change.element_id,
-        measure_id=found.measure.element_id,
-        key_signature=change.key_signature,
-        printed_key_signature=change.key_signature,
-    )
+    return found.measure.element_id
 
 
-def _key_runs(*, score: Score, edit: SetKeySignature) -> list[_KeyRun]:
+def _key_runs(*, score: Score, own_bar_id: ElementId, change: KeySignatureChange) -> list[_KeyRun]:
     """Where the new key holds in each part, transposed as the part writes it."""
-    index = bar_index_of(score=score, measure_id=edit.measure_id)
-    own_part = part_with_element(score=score, element_id=edit.element_id)
+    index = bar_index_of(score=score, measure_id=own_bar_id)
+    own_part = part_with_element(score=score, element_id=change.element_id)
     if index is None or own_part is None:
         raise changed_note_error()
     own_offset = written_key_offset(own_part.transposition)
-    concert_fifths = edit.key_signature.fifths - own_offset
+    concert_fifths = change.key_signature.fifths - own_offset
     return [
         _key_run(
             part=part,
@@ -180,11 +181,11 @@ def _bars_after_change(*, scores: KeyChangeScores, runs: list[_KeyRun]) -> dict[
         for bar_id, saved_bar in _bars_by_id(scores.saved).items()
         if slip_corrected_bars[bar_id] != saved_bar
     }
-    # To keep the notes as they are instead, do not repitch them here.
     kept_ids = _ids_tied_beyond_the_runs(score=scores.shown, runs=runs)
     for run in runs:
         key_repitch = KeyRepitch(old_key=run.old_key, new_key=run.new_key, kept_ids=kept_ids)
         for measure, printed_key in zip(run.measures, run.printed_keys, strict=True):
+            # To keep the notes as they are instead, do not repitch them here.
             repitched = measure_in_key(measure=measure, key_repitch=key_repitch)
             changed_bars[measure.element_id] = replace(repitched, printed_key_signature=printed_key)
     return changed_bars
@@ -199,18 +200,40 @@ def _voice_edits(
     slip_corrected_bars = _bars_by_id(scores.slip_corrected)
     edits: list[SetVoice] = []
     for bar_id, changed_bar in changed_bars.items():
-        versions = zip(
-            changed_bar.voices,
-            shown_bars[bar_id].voices,
-            saved_bars[bar_id].voices,
-            slip_corrected_bars[bar_id].voices,
-            strict=True,
+        versions = _BarVersions(
+            new=changed_bar,
+            shown=shown_bars[bar_id],
+            saved=saved_bars[bar_id],
+            slip_corrected=slip_corrected_bars[bar_id],
         )
-        for new_voice, shown_voice, saved_voice, slip_corrected_voice in versions:
-            is_changed_by_the_key = new_voice != shown_voice
-            is_corrected_for_a_slip = slip_corrected_voice != saved_voice
-            if is_changed_by_the_key or is_corrected_for_a_slip:
-                edits.append(SetVoice(element_id=bar_id, voice=new_voice))
+        edits.extend(_changed_voice_edits(versions))
+    return edits
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _BarVersions:
+    """One bar as it shall be, and as it is in each score the change is worked out from."""
+
+    new: Measure
+    shown: Measure
+    saved: Measure
+    slip_corrected: Measure
+
+
+def _changed_voice_edits(versions: _BarVersions) -> list[SetVoice]:
+    voices = zip(
+        versions.new.voices,
+        versions.shown.voices,
+        versions.saved.voices,
+        versions.slip_corrected.voices,
+        strict=True,
+    )
+    edits: list[SetVoice] = []
+    for new_voice, shown_voice, saved_voice, slip_corrected_voice in voices:
+        is_changed_by_the_key = new_voice != shown_voice
+        is_corrected_for_a_slip = slip_corrected_voice != saved_voice
+        if is_changed_by_the_key or is_corrected_for_a_slip:
+            edits.append(SetVoice(element_id=versions.new.element_id, voice=new_voice))
     return edits
 
 
