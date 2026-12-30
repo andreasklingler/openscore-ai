@@ -352,3 +352,21 @@ def test_a_dynamic_that_changed_meanwhile_is_not_overwritten(
     refused = client.post(f"/api/v1/jobs/{job.id}/note-dynamics", json=change)
 
     assert refused.status_code == HTTPStatus.CONFLICT
+
+
+def test_a_removed_dynamic_comes_back_with_an_undo(
+    app_settings: AppSettings, stored_jobs: StoredJobs
+) -> None:
+    job = stored_jobs.create_job_ready_for_review(score=score_with_a_tie_into_a_rest())
+    client = TestClient(create_app(settings=app_settings))
+    change = {"element_id": NOTE_ID, "expected": _reading("C")}
+    path = f"/api/v1/jobs/{job.id}/note-dynamics"
+    added = {**change, "score_version": 1, "expected_dynamic": None, "dynamic": "p"}
+    removed = {**change, "score_version": 2, "expected_dynamic": "p", "dynamic": None}
+
+    client.post(path, json=added)
+    client.post(path, json=removed)
+    client.post(f"/api/v1/jobs/{job.id}/note-corrections/undo", json={"score_version": 3})
+
+    places = client.get(f"/api/v1/jobs/{job.id}/note-places?version=4").json()["notes"]
+    assert places[0]["dynamic"] == "p"

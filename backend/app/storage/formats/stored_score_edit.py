@@ -40,6 +40,7 @@ from app.storage.formats.stored_score import (
     CURRENT_SCORE_FORMAT_VERSION,
     READABLE_SCORE_FORMAT_VERSIONS,
     ReadableScoreFormatVersion,
+    StoredDirectionPlace,
     StoredKeySignature,
     StoredVoice,
     UnsupportedScoreFormatError,
@@ -49,6 +50,7 @@ from app.storage.formats.stored_score_conversion import (
     stored_event_reading_from_event_reading,
     stored_key_signature_from_key_signature,
     stored_lyrics_from_lyrics,
+    stored_place_from_place,
     stored_voice_from_voice,
 )
 from app.storage.formats.stored_score_loading import (
@@ -56,6 +58,7 @@ from app.storage.formats.stored_score_loading import (
     event_reading_from_stored_event_reading,
     key_signature_from_stored_key_signature,
     lyrics_from_stored_lyrics,
+    place_from_stored_place,
     voice_from_stored_voice,
 )
 
@@ -103,6 +106,8 @@ class StoredSetDynamic(StoredModel):
 
     kind: Literal["set_dynamic"] = "set_dynamic"
     element_id: str
+    measure_id: str
+    place: StoredDirectionPlace
     dynamic: Dynamic | None
 
 
@@ -265,7 +270,12 @@ def _stored_annotation_edit(
 ) -> StoredSetLyrics | StoredSetArticulations | StoredSetDynamic:
     """Convert an edit of what stands under or over a note to its stored model."""
     if isinstance(edit, SetDynamic):
-        return StoredSetDynamic(element_id=edit.element_id, dynamic=edit.dynamic)
+        return StoredSetDynamic(
+            element_id=edit.element_id,
+            measure_id=edit.measure_id,
+            place=stored_place_from_place(edit.place),
+            dynamic=edit.dynamic,
+        )
     if isinstance(edit, SetArticulations):
         return StoredSetArticulations(element_id=edit.element_id, articulations=edit.articulations)
     stored_lyrics = stored_lyrics_from_lyrics(edit.lyrics)
@@ -366,7 +376,12 @@ def _mark_edit_from_stored(
 ) -> SetArticulations | SetDynamic:
     element_id = element_id_from_text(stored_edit.element_id)
     if isinstance(stored_edit, StoredSetDynamic):
-        return SetDynamic(element_id=element_id, dynamic=stored_edit.dynamic)
+        return SetDynamic(
+            element_id=element_id,
+            measure_id=element_id_from_text(stored_edit.measure_id),
+            place=place_from_stored_place(stored_edit.place),
+            dynamic=stored_edit.dynamic,
+        )
     return SetArticulations(element_id=element_id, articulations=stored_edit.articulations)
 
 

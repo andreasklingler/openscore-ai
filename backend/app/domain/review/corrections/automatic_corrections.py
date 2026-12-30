@@ -8,6 +8,7 @@ from app.domain.review.ai_solving.applying import UserChanges, apply_ai_resoluti
 from app.domain.review.ai_solving.resolutions import Resolution
 from app.domain.review.corrections.page_key_slip import correct_page_key_slips
 from app.domain.review.model.corrected_score import AutomaticCorrections
+from app.domain.review.model.edits import SetDynamic
 from app.domain.review.model.recorded_decisions import (
     RecordedDecision,
     accepted_issue_ids,
@@ -48,7 +49,11 @@ def _user_changes(decisions: tuple[RecordedDecision, ...]) -> UserChanges:
         undone_issue_ids=accepted_issue_ids(decisions),
         # An undone correction counts too: the user said what the note is.
         edited_element_ids=frozenset(
-            edit.element_id for decision in decisions for edit in decision.accepted_edits
+            edit.element_id
+            for decision in decisions
+            for edit in decision.accepted_edits
+            # A dynamic says nothing about the note, so the AI may still change it.
+            if not isinstance(edit, SetDynamic)
         ),
         locked_voice_ids=voices_corrected_by_user(decisions),
     )

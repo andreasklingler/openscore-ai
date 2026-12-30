@@ -40,7 +40,7 @@ from app.domain.score.basics.signatures import StaffClef
 from app.domain.score.model.events import Event, Note, Rest, notes_and_rests_of_event
 from app.domain.score.model.measure import Measure, Voice
 from app.domain.score.model.score import Score
-from app.domain.score.views.direction_places import direction_place_of, measure_with_dynamic
+from app.domain.score.views.direction_places import measure_with_dynamic
 
 
 def apply_suggested_fix(*, score: Score, fix: SuggestedFix) -> Score:
@@ -81,7 +81,11 @@ def apply_score_edit(*, score: Score, edit: ScoreEdit) -> Score:
         case SetArticulations():
             return _score_with_articulations(score=score, edit=edit)
         case SetDynamic():
-            return _score_with_dynamic(score=score, edit=edit)
+            old_measure = _find_measure(score=score, element_id=edit.measure_id)
+            new_measure = measure_with_dynamic(
+                measure=old_measure, place=edit.place, dynamic=edit.dynamic
+            )
+            return score_with_measure_replaced(score=score, new_measure=new_measure)
         case ReplaceEvent() | SetLyrics() | RemoveTie():
             old_element = _find_note_or_rest(score=score, element_id=edit.element_id)
             new_element = changed_element(element=old_element, edit=edit)
@@ -120,17 +124,6 @@ def _score_with_articulations(*, score: Score, edit: SetArticulations) -> Score:
         new_element = changed_element(element=element, edit=edit)
         edited_score = score_with_element_replaced(score=edited_score, new_element=new_element)
     return edited_score
-
-
-def _score_with_dynamic(*, score: Score, edit: SetDynamic) -> Score:
-    found = direction_place_of(score=score, element_id=edit.element_id)
-    if found is None:
-        message = f"no note or rest with id {edit.element_id!r} in the score"
-        raise StaleEditError(message)
-    new_measure = measure_with_dynamic(
-        measure=found.measure, place=found.place, dynamic=edit.dynamic
-    )
-    return score_with_measure_replaced(score=score, new_measure=new_measure)
 
 
 # Step 1: find the target.

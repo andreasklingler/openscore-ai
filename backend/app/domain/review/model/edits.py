@@ -19,7 +19,7 @@ from app.domain.score.basics.element_id import (
 from app.domain.score.basics.provenance import EventReading
 from app.domain.score.basics.signatures import FIRST_STAFF_NUMBER, Clef, KeySignature
 from app.domain.score.marks.articulation import Articulation
-from app.domain.score.marks.directions import Dynamic
+from app.domain.score.marks.directions import DirectionPlace, Dynamic
 from app.domain.score.marks.lyrics import Lyric
 from app.domain.score.model.measure import FIRST_VOICE_NUMBER, Voice
 from app.domain.shared.validation import require_at_least
@@ -98,19 +98,27 @@ class SetArticulations:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class SetDynamic:
-    """Put a dynamic where a note or rest stands, in place of one there; none removes it.
+    """Put a dynamic at a place of a bar, in place of one there; none removes it.
+
+    The place is kept, not worked out again: the user saw it in a score that may hold the AI's
+    changes, and a new reading of the page may time the note differently.
 
     Attributes:
-        element_id: The note or rest whose time and staff the dynamic has.
+        element_id: The note or rest at which the user set it.
+        measure_id: The bar.
+        place: The time and staff in the bar.
         dynamic: The mark.
     """
 
     element_id: ElementId
+    measure_id: ElementId
+    place: DirectionPlace
     dynamic: Dynamic | None
 
     def __post_init__(self) -> None:
-        """Check the element id format."""
+        """Check the element id formats."""
         require_valid_element_id(self.element_id)
+        require_valid_element_id(self.measure_id)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

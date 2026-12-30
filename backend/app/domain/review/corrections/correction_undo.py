@@ -46,7 +46,7 @@ from app.domain.score.model.events import (
 )
 from app.domain.score.model.measure import Measure, Voice, notes_and_rests_of_measure
 from app.domain.score.model.score import Score, voices_by_id
-from app.domain.score.views.direction_places import direction_place_of, dynamic_at
+from app.domain.score.views.direction_places import dynamic_at
 from app.domain.shared.errors import ErrorCode, OpenScoreError
 
 
@@ -212,21 +212,21 @@ def _score_with_dynamics_of(
         NothingToUndoError: If it changed again since.
     """
     restored_score = score
-    for edit in correction.accepted_edits:
-        if not isinstance(edit, SetDynamic):
-            continue
-        if _dynamic_of(score=scores.current, element_id=edit.element_id) != edit.dynamic:
+    dynamic_edits = [edit for edit in correction.accepted_edits if isinstance(edit, SetDynamic)]
+    for edit in dynamic_edits:
+        if _dynamic_at_edit(score=scores.current, edit=edit) != edit.dynamic:
             message = "The dynamic changed again after your last change, so it cannot be undone."
             raise NothingToUndoError(message=message)
-        dynamic = _dynamic_of(score=scores.before, element_id=edit.element_id)
-        old_edit = SetDynamic(element_id=edit.element_id, dynamic=dynamic)
+        dynamic = _dynamic_at_edit(score=scores.before, edit=edit)
+        old_edit = replace(edit, dynamic=dynamic)
         restored_score = apply_score_edit(score=restored_score, edit=old_edit)
     return restored_score
 
 
-def _dynamic_of(*, score: Score, element_id: ElementId) -> Dynamic | None:
-    found = direction_place_of(score=score, element_id=element_id)
-    return None if found is None else dynamic_at(measure=found.measure, place=found.place)
+def _dynamic_at_edit(*, score: Score, edit: SetDynamic) -> Dynamic | None:
+    """The dynamic that stands where the edit puts one."""
+    measure = next(each for each in _measures(score) if each.element_id == edit.measure_id)
+    return dynamic_at(measure=measure, place=edit.place)
 
 
 def _require_voices_unchanged_since(
@@ -311,7 +311,7 @@ def undone_note(
                 element_id=edit.element_id,
                 restored=scores.shown_reading_of(edit.element_id),
                 undone_dynamic=edit.dynamic,
-                restored_dynamic=_dynamic_of(score=scores.shown, element_id=edit.element_id),
+                restored_dynamic=_dynamic_at_edit(score=scores.shown, edit=edit),
             )
         case ReplaceEvent():
             return UndoneReplacement(

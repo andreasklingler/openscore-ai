@@ -97,7 +97,12 @@ def _dynamic_edit(*, shown_score: Score, change: DynamicChange) -> SetDynamic:
         raise changed_note_error()
     if dynamic_at(measure=found.measure, place=found.place) != change.expected_dynamic:
         raise changed_note_error()
-    return SetDynamic(element_id=change.element_id, dynamic=change.dynamic)
+    return SetDynamic(
+        element_id=change.element_id,
+        measure_id=found.measure.element_id,
+        place=found.place,
+        dynamic=change.dynamic,
+    )
 
 
 def _event_of(*, score: Score, element_id: ElementId) -> Event:
