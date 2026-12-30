@@ -29,6 +29,7 @@ from app.domain.review.model.edits.sign_edit_types import (
     SetLyrics,
     SetRepeatSigns,
     SetSpanner,
+    SetTimeSignature,
     SetWords,
 )
 from app.domain.score.basics.element_id import VoiceId, voice_id_of_bar, voice_id_of_element
@@ -43,6 +44,7 @@ type ScoreEdit = (
     | SetWords
     | SetRepeatSigns
     | SetSpanner
+    | SetTimeSignature
     | SetPrintedKeySignature
     | SetPrintedClef
     | AppendRest
@@ -81,6 +83,7 @@ def voice_id_of_edit(edit: ScoreEdit) -> VoiceId | None:
             | SetWords()
             | SetRepeatSigns()
             | SetSpanner()
+            | SetTimeSignature()
             | KeepAsRead()
         ):
             return None

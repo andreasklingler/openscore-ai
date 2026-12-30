@@ -7,7 +7,13 @@ import {
   setArticulations,
   setSyllable,
 } from '../../api/noteShapes.ts'
-import { setDynamic, setRepeatSigns, setSpanner, setWords } from '../../api/noteSigns.ts'
+import {
+  setDynamic,
+  setRepeatSigns,
+  setSpanner,
+  setTimeSignature,
+  setWords,
+} from '../../api/noteSigns.ts'
 import { correctNote, type UndoneNote } from '../../api/review.ts'
 
 export async function redoNote({
@@ -42,6 +48,11 @@ export async function redoNote({
   if (note.kind === 'repeat_signs') {
     const { restored_repeat_marks: expectedSigns, undone_repeat_marks: signs } = note
     return setRepeatSigns({ ...target, expected: note.restored, expectedSigns, signs })
+  }
+  if (note.kind === 'time_signature') {
+    const { restored_time_signature: expectedTimeSignature } = note
+    const change = { ...target, expected: note.restored, expectedTimeSignature }
+    return setTimeSignature({ ...change, timeSignature: note.undone_time_signature })
   }
   if (note.kind === 'spanner') {
     const change = { ...target, expected: note.restored, spannerKind: note.spanner_kind }

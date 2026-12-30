@@ -95,6 +95,37 @@ export async function setRepeatSigns({
   }
 }
 
+export type TimeSignature = NonNullable<NotePlace['time_signature']>
+
+export type TimeSignatureChange = NoteRemoval & {
+  expectedTimeSignature: TimeSignature | null
+  timeSignature: TimeSignature
+}
+
+/** Set the time signature from a note's bar to the next one written there, in every part. */
+export async function setTimeSignature({
+  jobId,
+  elementId,
+  scoreVersion,
+  expected,
+  expectedTimeSignature,
+  timeSignature,
+}: TimeSignatureChange): Promise<void> {
+  const { error } = await apiClient.POST('/api/v1/jobs/{job_id}/note-time-signature', {
+    params: { path: { job_id: jobId } },
+    body: {
+      element_id: elementId,
+      score_version: scoreVersion,
+      expected,
+      expected_time_signature: expectedTimeSignature,
+      time_signature: timeSignature,
+    },
+  })
+  if (error !== undefined) {
+    throw apiRequestErrorFromResponseBody(error)
+  }
+}
+
 export type SpannerKind = NotePlace['spanners'][number]['kind']
 
 export type SpannerChange = NoteRemoval & {

@@ -24,6 +24,8 @@ function correctionsWith(state: Pick<NoteCorrections, 'isSaving' | 'isNotSaved'>
     changeWords: () => undefined,
     repeatSignsOf: () => ({ starts_repeat: false, ends_repeat: false, ending_numbers: [] }),
     changeRepeatSigns: () => undefined,
+    timeSignatureOf: () => null,
+    changeTimeSignature: () => undefined,
     spannerEndOf: () => null,
     changeSpanner: () => undefined,
     undo: () => undefined,

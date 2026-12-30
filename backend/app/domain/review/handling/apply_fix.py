@@ -44,6 +44,7 @@ from app.domain.review.model.edits.sign_edit_types import (
     SetLyrics,
     SetRepeatSigns,
     SetSpanner,
+    SetTimeSignature,
     SetWords,
 )
 from app.domain.review.model.issues.review_issue import SuggestedFix
@@ -92,7 +93,7 @@ def apply_score_edit(*, score: Score, edit: ScoreEdit) -> Score:
             return score
         case SetArticulations():
             return _score_with_articulations(score=score, edit=edit)
-        case SetDynamic() | SetWords() | SetRepeatSigns() | SetSpanner():
+        case SetDynamic() | SetWords() | SetRepeatSigns() | SetTimeSignature() | SetSpanner():
             return score_with_sign(score=score, edit=edit)
         case ReplaceEvent() | SetLyrics() | RemoveTie():
             old_element = _find_note_or_rest(score=score, element_id=edit.element_id)

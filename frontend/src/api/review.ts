@@ -94,6 +94,7 @@ export type UndoneNote =
   | components['schemas']['UndoneDynamicResponse']
   | components['schemas']['UndoneWordsResponse']
   | components['schemas']['UndoneRepeatSignsResponse']
+  | components['schemas']['UndoneTimeSignatureResponse']
   | components['schemas']['UndoneSpannerResponse']
   | components['schemas']['UndoneChordNoteResponse']
 

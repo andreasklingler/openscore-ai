@@ -6,15 +6,18 @@ from itertools import chain
 
 from app.domain.jobs.score_versions import ScoreVersionConflictError
 from app.domain.review.model.edits.sign_edit_types import (
+    MarkBesideNotes,
     SetArticulations,
     SetDynamic,
     SetLyrics,
     SetRepeatSigns,
     SetSpanner,
+    SetTimeSignature,
     SetWords,
 )
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.basics.provenance import EventReading
+from app.domain.score.basics.signatures import TimeSignature
 from app.domain.score.marks.articulation import Articulation, can_stand_on_a_rest
 from app.domain.score.marks.directions import Dynamic
 from app.domain.score.marks.lyrics import lyrics_with_written_syllable, written_syllable
@@ -29,6 +32,7 @@ from app.domain.score.model.events import (
 )
 from app.domain.score.model.score import Score
 from app.domain.score.views.direction_places import direction_place_of, dynamic_at, words_at
+from app.domain.score.views.effective_signatures import effective_signatures
 from app.domain.score.views.playback_order import repeat_marks_of_parts
 from app.domain.score.views.spanners_at import is_later, part_with_element, spanner_from
 from app.domain.shared.errors import ErrorCode, OpenScoreError
@@ -89,6 +93,16 @@ class RepeatChange:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class TimeSignatureChange:
+    """The time signature from the bar a note or rest stands in."""
+
+    element_id: ElementId
+    expected: EventReading
+    expected_time_signature: TimeSignature | None
+    time_signature: TimeSignature
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class SpannerChange:
     """Where the slur or hairpin that starts at a note or rest ends."""
 
@@ -101,7 +115,13 @@ class SpannerChange:
 
 
 AnnotationChange = (
-    SyllableChange | ArticulationChange | DynamicChange | WordsChange | RepeatChange | SpannerChange
+    SyllableChange
+    | ArticulationChange
+    | DynamicChange
+    | WordsChange
+    | RepeatChange
+    | TimeSignatureChange
+    | SpannerChange
 )
 
 
@@ -120,7 +140,7 @@ def changed_note_error() -> ScoreVersionConflictError:
 
 def annotation_edit(
     *, shown_score: Score, change: AnnotationChange
-) -> SetLyrics | SetArticulations | SetDynamic | SetWords | SetRepeatSigns | SetSpanner:
+) -> SetLyrics | SetArticulations | MarkBesideNotes:
     """The edit for a change of a syllable, mark, dynamic, words or slur, if it is still as seen.
 
     Raises:
@@ -133,6 +153,8 @@ def annotation_edit(
         return _words_edit(shown_score=shown_score, change=change)
     if isinstance(change, RepeatChange):
         return _repeat_edit(shown_score=shown_score, change=change)
+    if isinstance(change, TimeSignatureChange):
+        return _time_signature_edit(shown_score=shown_score, change=change)
     if isinstance(change, SpannerChange):
         return _spanner_edit(shown_score=shown_score, change=change)
     event = _event_of(score=shown_score, element_id=change.element_id)
@@ -182,6 +204,29 @@ def _repeat_edit(*, shown_score: Score, change: RepeatChange) -> SetRepeatSigns:
         element_id=change.element_id,
         measure_id=found.measure.element_id,
         repeat_marks=change.repeat_marks,
+    )
+
+
+def _time_signature_edit(*, shown_score: Score, change: TimeSignatureChange) -> SetTimeSignature:
+    found = direction_place_of(score=shown_score, element_id=change.element_id)
+    part = part_with_element(score=shown_score, element_id=change.element_id)
+    if found is None or part is None:
+        raise changed_note_error()
+    shown = effective_signatures(part)[found.measure.index].time_signature
+    if shown != change.expected_time_signature:
+        raise changed_note_error()
+    index = found.measure.index
+    times_of_parts = {
+        effective_signatures(each)[index].time_signature for each in shown_score.parts
+    }
+    is_set_in_every_part = times_of_parts == {change.time_signature}
+    if is_set_in_every_part:
+        message = "The bar already has this time signature."
+        raise ImpossibleCorrectionError(message=message)
+    return SetTimeSignature(
+        element_id=change.element_id,
+        measure_id=found.measure.element_id,
+        time_signature=change.time_signature,
     )
 
 

@@ -880,6 +880,28 @@
         "title": "LyricsLanguage",
         "type": "string"
       },
+      "NewTimeSignatureModel": {
+        "additionalProperties": false,
+        "description": "A time signature the user sets. What was read from a sheet has no upper limit.",
+        "properties": {
+          "beat_unit": {
+            "title": "Beat Unit",
+            "type": "integer"
+          },
+          "beats": {
+            "maximum": 64.0,
+            "minimum": 1.0,
+            "title": "Beats",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "beats",
+          "beat_unit"
+        ],
+        "title": "NewTimeSignatureModel",
+        "type": "object"
+      },
       "NoteCorrectionRequest": {
         "additionalProperties": false,
         "description": "What one note or rest has to say, and what the user saw there.",
@@ -1099,6 +1121,16 @@
             "title": "Syllable",
             "type": "string"
           },
+          "time_signature": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TimeSignatureModel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "words": {
             "title": "Words",
             "type": "string"
@@ -1122,6 +1154,7 @@
           "dynamic",
           "words",
           "repeat_marks",
+          "time_signature",
           "spanners",
           "articulations"
         ],
@@ -2831,6 +2864,85 @@
         "title": "SyllableRequest",
         "type": "object"
       },
+      "TimeSignatureModel": {
+        "additionalProperties": false,
+        "description": "A time signature such as 3/4.",
+        "properties": {
+          "beat_unit": {
+            "title": "Beat Unit",
+            "type": "integer"
+          },
+          "beats": {
+            "minimum": 1.0,
+            "title": "Beats",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "beats",
+          "beat_unit"
+        ],
+        "title": "TimeSignatureModel",
+        "type": "object"
+      },
+      "TimeSignatureRequest": {
+        "additionalProperties": false,
+        "description": "Set the time signature from the bar a note or rest stands in.",
+        "properties": {
+          "element_id": {
+            "maxLength": 100,
+            "pattern": "^[A-Za-z][A-Za-z0-9-]*$",
+            "title": "Element Id",
+            "type": "string"
+          },
+          "expected": {
+            "discriminator": {
+              "mapping": {
+                "note": "#/components/schemas/NoteReadingModel-Input",
+                "rest": "#/components/schemas/RestReadingModel-Input"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/NoteReadingModel-Input"
+              },
+              {
+                "$ref": "#/components/schemas/RestReadingModel-Input"
+              }
+            ],
+            "title": "Expected"
+          },
+          "expected_time_signature": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TimeSignatureModel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "score_version": {
+            "description": "The score version the user was looking at.",
+            "minimum": 1.0,
+            "title": "Score Version",
+            "type": "integer"
+          },
+          "time_signature": {
+            "$ref": "#/components/schemas/NewTimeSignatureModel"
+          }
+        },
+        "required": [
+          "element_id",
+          "score_version",
+          "expected",
+          "expected_time_signature",
+          "time_signature"
+        ],
+        "title": "TimeSignatureRequest",
+        "type": "object"
+      },
       "TupletModel": {
         "additionalProperties": false,
         "description": "How many notes are played in the time of how many.",
@@ -3231,6 +3343,45 @@
           "restored_syllable"
         ],
         "title": "UndoneSyllableResponse",
+        "type": "object"
+      },
+      "UndoneTimeSignatureResponse": {
+        "description": "A time signature that is as before, to redo the change from.",
+        "properties": {
+          "element_id": {
+            "title": "Element Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "time_signature",
+            "default": "time_signature",
+            "title": "Kind",
+            "type": "string"
+          },
+          "restored": {
+            "$ref": "#/components/schemas/ReadingModel"
+          },
+          "restored_time_signature": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TimeSignatureModel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "undone_time_signature": {
+            "$ref": "#/components/schemas/TimeSignatureModel"
+          }
+        },
+        "required": [
+          "element_id",
+          "restored",
+          "undone_time_signature",
+          "restored_time_signature"
+        ],
+        "title": "UndoneTimeSignatureResponse",
         "type": "object"
       },
       "UndoneWordsResponse": {
@@ -4130,6 +4281,9 @@
                       "$ref": "#/components/schemas/UndoneRepeatSignsResponse"
                     },
                     {
+                      "$ref": "#/components/schemas/UndoneTimeSignatureResponse"
+                    },
+                    {
                       "$ref": "#/components/schemas/UndoneSpannerResponse"
                     },
                     {
@@ -4490,6 +4644,53 @@
           }
         },
         "summary": "Set Syllable",
+        "tags": [
+          "review"
+        ]
+      }
+    },
+    "/api/v1/jobs/{job_id}/note-time-signature": {
+      "post": {
+        "description": "Change the time signature from a note's bar in every part, as the next version.",
+        "operationId": "set_time_signature_api_v1_jobs__job_id__note_time_signature_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TimeSignatureRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Time Signature",
         "tags": [
           "review"
         ]

@@ -9,12 +9,15 @@ from app.domain.review.model.edits.sign_edit_types import (
     SetDynamic,
     SetRepeatSigns,
     SetSpanner,
+    SetTimeSignature,
     SetWords,
 )
+from app.domain.score.basics.signatures import TimeSignature
 from app.domain.score.marks.spanners import Spanner
 from app.domain.score.model.measure import Measure
-from app.domain.score.model.score import Score
+from app.domain.score.model.score import Part, Score
 from app.domain.score.views.direction_places import measure_with_dynamic, measure_with_words
+from app.domain.score.views.effective_signatures import effective_signatures
 from app.domain.score.views.playback_order import bar_index_of
 from app.domain.score.views.spanners_at import chord_ids_of, part_with_element, spanner_from
 
@@ -25,6 +28,8 @@ def score_with_sign(*, score: Score, edit: MarkBesideNotes) -> Score:
     Raises:
         StaleEditError: If the bar or note the sign stands at no longer exists.
     """
+    if isinstance(edit, SetTimeSignature):
+        return _score_with_time_signature(score=score, edit=edit)
     if isinstance(edit, SetRepeatSigns):
         return _score_with_repeat_signs(score=score, edit=edit)
     if isinstance(edit, SetDynamic | SetWords):
@@ -43,6 +48,29 @@ def _score_with_repeat_signs(*, score: Score, edit: SetRepeatSigns) -> Score:
         new_measure = replace(part.measures[index], repeat_marks=edit.repeat_marks)
         changed_score = score_with_measure_replaced(score=changed_score, new_measure=new_measure)
     return changed_score
+
+
+def _score_with_time_signature(*, score: Score, edit: SetTimeSignature) -> Score:
+    """All parts change their time together."""
+    index = bar_index_of(score=score, measure_id=edit.measure_id)
+    if index is None:
+        message = f"no measure with id {edit.measure_id!r} in the score"
+        raise StaleEditError(message)
+    changed_score = score
+    for part in score.parts:
+        measure = _measure_in_the_new_time(part=part, index=index, new_time=edit.time_signature)
+        changed_score = score_with_measure_replaced(score=changed_score, new_measure=measure)
+    return changed_score
+
+
+def _measure_in_the_new_time(*, part: Part, index: int, new_time: TimeSignature) -> Measure:
+    """The bar prints the new time, unless it holds there anyway.
+
+    It then holds up to the next time signature written in the part, which stays.
+    """
+    time_before = None if index == 0 else effective_signatures(part)[index - 1].time_signature
+    printed_time = None if new_time == time_before else new_time
+    return replace(part.measures[index], printed_time_signature=printed_time)
 
 
 def _score_with_direction(*, score: Score, edit: SetDynamic | SetWords) -> Score:

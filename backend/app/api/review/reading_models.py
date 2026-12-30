@@ -13,9 +13,11 @@ from app.domain.score.basics.duration import (
 )
 from app.domain.score.basics.pitch import ALLOWED_ALTERATIONS, ALLOWED_OCTAVES, Pitch, Step
 from app.domain.score.basics.provenance import EventReading, NoteReading, RestReading
+from app.domain.score.basics.signatures import ALLOWED_BEAT_UNITS, MINIMUM_BEATS, TimeSignature
 from app.domain.score.marks.repeats import ALLOWED_ENDING_NUMBERS, RepeatMarks
 
 ELEMENT_ID_MAX_LENGTH = 100
+MAXIMUM_BEATS = 64
 
 
 class StrictModel(BaseModel):
@@ -116,6 +118,38 @@ class RepeatMarksModel(StrictModel):
             message = "An ending number can only be given once."
             raise ValueError(message)
         return numbers
+
+
+class TimeSignatureModel(StrictModel):
+    """A time signature such as 3/4."""
+
+    beats: int = Field(ge=MINIMUM_BEATS)
+    beat_unit: int
+
+    @field_validator("beat_unit")
+    @classmethod
+    def beat_unit_names_a_note(cls, beat_unit: int) -> int:
+        """Refuse a lower number that names no note value."""
+        if beat_unit not in ALLOWED_BEAT_UNITS:
+            message = "The lower number must be 1, 2, 4, 8, 16, 32 or 64."
+            raise ValueError(message)
+        return beat_unit
+
+
+class NewTimeSignatureModel(TimeSignatureModel):
+    """A time signature the user sets. What was read from a sheet has no upper limit."""
+
+    beats: int = Field(ge=MINIMUM_BEATS, le=MAXIMUM_BEATS)
+
+
+def time_signature_of_model(model: TimeSignatureModel) -> TimeSignature:
+    """The time signature the request names."""
+    return TimeSignature(beats=model.beats, beat_unit=model.beat_unit)
+
+
+def time_signature_model(time_signature: TimeSignature) -> TimeSignatureModel:
+    """The time signature as the API writes it."""
+    return TimeSignatureModel(beats=time_signature.beats, beat_unit=time_signature.beat_unit)
 
 
 def repeat_marks_of_model(model: RepeatMarksModel) -> RepeatMarks:

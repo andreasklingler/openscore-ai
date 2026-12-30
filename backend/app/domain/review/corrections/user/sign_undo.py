@@ -18,10 +18,12 @@ from app.domain.review.model.edits.sign_edit_types import (
     SetDynamic,
     SetRepeatSigns,
     SetSpanner,
+    SetTimeSignature,
     SetWords,
 )
 from app.domain.review.model.records.recorded_decisions import RecordedDecision
 from app.domain.score.basics.element_id import ElementId
+from app.domain.score.basics.signatures import TimeSignature
 from app.domain.score.marks.directions import Dynamic
 from app.domain.score.model.measure import Measure
 from app.domain.score.model.score import Score
@@ -101,6 +103,39 @@ def _bars_with_their_old_signs(*, score: Score, before: Score, index: int) -> It
         measure = part.measures[index]
         if measure.element_id in old_marks:
             yield replace(measure, repeat_marks=old_marks[measure.element_id])
+
+
+def score_with_time_signatures_of(
+    *, score: Score, scores: ScoresAroundCorrection, correction: RecordedDecision
+) -> Score:
+    """Every bar whose printed time the correction changed prints what it did before.
+
+    Raises:
+        NothingToUndoError: If the time changed again since.
+    """
+    if not any(isinstance(edit, SetTimeSignature) for edit in correction.accepted_edits):
+        return score
+    before = _printed_times(scores.before)
+    after = _printed_times(scores.after)
+    current = _printed_times(scores.current)
+    changed_ids = [bar_id for bar_id, time in after.items() if before[bar_id] != time]
+    # A later scan may have removed one of them.
+    remaining_ids = [bar_id for bar_id in changed_ids if bar_id in current]
+    for bar_id in remaining_ids:
+        if current[bar_id] != after[bar_id]:
+            message = "The time signature changed again after your last change."
+            raise NothingToUndoError(message=message)
+    restored_score = score
+    for bar_id in remaining_ids:
+        measure = measure_of(score=restored_score, measure_id=bar_id)
+        old_measure = replace(measure, printed_time_signature=before[bar_id])
+        restored_score = score_with_measure_replaced(score=restored_score, new_measure=old_measure)
+    return restored_score
+
+
+def _printed_times(score: Score) -> dict[ElementId, TimeSignature | None]:
+    measures = chain.from_iterable(part.measures for part in score.parts)
+    return {measure.element_id: measure.printed_time_signature for measure in measures}
 
 
 def score_with_spanners_of(
