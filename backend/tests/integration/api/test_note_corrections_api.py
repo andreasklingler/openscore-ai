@@ -504,3 +504,22 @@ def test_a_tie_into_a_removed_note_goes_with_it(
 
     places = client.get(f"{path}/note-places?version=2").json()["notes"]
     assert [place["reading"]["tied_to_next"] for place in places] == [False]
+
+
+def test_a_new_pitch_with_the_tie_removed_leaves_the_next_note_alone(
+    app_settings: AppSettings, stored_jobs: StoredJobs
+) -> None:
+    job = stored_jobs.create_job_ready_for_review(score=score_with_a_tie_between_two_notes())
+    client = TestClient(create_app(settings=app_settings))
+    correction = {
+        "element_id": NOTE_ID,
+        "score_version": 1,
+        "expected": _reading("C"),
+        "replacement": {**_reading("D"), "tied_to_next": False},
+    }
+    path = f"/api/v1/jobs/{job.id}"
+
+    client.post(f"{path}/note-corrections", json=correction)
+
+    places = client.get(f"{path}/note-places?version=2").json()["notes"]
+    assert [place["reading"]["pitch"]["step"] for place in places] == ["D", "C"]
