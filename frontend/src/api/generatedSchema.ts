@@ -867,6 +867,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs/{job_id}/writer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Writer
+         * @description The job's writer, the names used so far and the writer's habits.
+         */
+        get: operations["get_writer_api_v1_jobs__job_id__writer_get"];
+        /**
+         * Set Writer
+         * @description Save the job's writer.
+         */
+        put: operations["set_writer_api_v1_jobs__job_id__writer_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/library": {
         parameters: {
             query?: never;
@@ -2363,6 +2387,30 @@ export interface components {
             score_version: number;
             /** Words */
             words: string;
+        };
+        /**
+         * WriterRequest
+         * @description Say whose handwriting a piece is in.
+         */
+        WriterRequest: {
+            /** Checks Habits */
+            checks_habits: boolean;
+            /** Writer */
+            writer: string | null;
+        };
+        /**
+         * WriterResponse
+         * @description A job's writer and what is known about writers.
+         */
+        WriterResponse: {
+            /** Checks Habits */
+            checks_habits: boolean;
+            /** Habits */
+            habits: string[];
+            /** Known Writers */
+            known_writers: string[];
+            /** Writer */
+            writer: string | null;
         };
     };
     responses: never;
@@ -3878,6 +3926,70 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SurveyResponse"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_writer_api_v1_jobs__job_id__writer_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WriterResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_writer_api_v1_jobs__job_id__writer_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WriterRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

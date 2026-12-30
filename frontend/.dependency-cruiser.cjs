@@ -18,6 +18,8 @@ const ALLOWED_AREAS = {
   'features/jobs/': ['api', 'components', 'features/export', 'features/partSheets', 'lib'],
   'features/partSheets/': ['api', 'components', 'features/scanPlacement', 'lib'],
   'features/scanPlacement/': ['api', 'components', 'lib'],
+  // Whose handwriting a piece is in.
+  'features/writer/': ['api', 'components', 'lib'],
   // The screen of one piece: its score with the panel beside it.
   'features/piece/': [
     'api',
@@ -26,6 +28,7 @@ const ALLOWED_AREAS = {
     'features/history',
     'features/partSheets',
     'features/review',
+    'features/writer',
     'lib',
   ],
   'features/review/': ['api', 'components', 'features/export', 'lib'],
