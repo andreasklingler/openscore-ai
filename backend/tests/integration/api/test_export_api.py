@@ -241,3 +241,22 @@ def test_an_instrument_sheet_needs_both_the_voice_and_the_instrument(
 
     assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
     assert read_error_code(response.content) == ErrorCode.INVALID_REQUEST
+
+
+def test_a_part_on_two_staves_cannot_be_written_for_another_instrument(
+    client: TestClient, stored_jobs: StoredJobs
+) -> None:
+    score = score_of_parts(PartNotes(part_id="P1", name="Organ", measures=("C",)))
+    (organ,) = score.parts
+    measure = organ.measures[0]
+    lower_voice = replace(measure.voices[0], voice_number=2, staff_number=2, events=())
+    measure = replace(measure, voices=(*measure.voices, lower_voice))
+    score = replace(score, parts=(replace(organ, measures=(measure,)),))
+    job = stored_jobs.create_job_ready_for_review(score=score)
+
+    response = client.get(
+        f"{JOBS_URL}/{job.id}/voice-sheets?part_id=P1&instrument_part_id=P1&instrument=cello"
+    )
+
+    assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+    assert read_error_code(response.content) == ErrorCode.INVALID_REQUEST

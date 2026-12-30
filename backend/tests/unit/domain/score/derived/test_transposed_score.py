@@ -7,7 +7,7 @@ import pytest
 from app.domain.score.basics.pitch import Pitch, Step
 from app.domain.score.basics.signatures import KeySignature
 from app.domain.score.derived.transposed_score import key_of_score, transposed_score
-from app.domain.score.model.events import notes_of_event
+from app.domain.score.model.events import Note, notes_of_event
 from app.domain.score.model.score import Part, Score
 from tests.support.sample_part_scores import PartNotes, score_of_parts
 
@@ -72,3 +72,23 @@ def test_every_key_can_be_moved_by_every_distance(fifths: int) -> None:
         moved = transposed_score(score=score_in_key(fifths=fifths), semitones=semitones)
 
         assert abs(key_of_score(moved).fifths) <= 6
+
+
+def test_a_tie_into_a_new_key_keeps_its_spelling() -> None:
+    score = score_of_parts(PartNotes(part_id="P1", name="Soprano", measures=("F", "F")))
+    (part,) = score.parts
+    first, second = part.measures
+    note = first.voices[0].events[0]
+    assert isinstance(note, Note)
+    tied_voice = replace(first.voices[0], events=(replace(note, tied_to_next=True),))
+    first = replace(first, voices=(tied_voice,))
+    second = replace(second, printed_key_signature=KeySignature(fifths=5))
+    score = replace(score, parts=(replace(part, measures=(first, second)),))
+
+    moved = transposed_score(score=score, semitones=2)
+
+    # The second key is written as D flat, but the note tied into it stays a G, not A double flat.
+    first_bar, second_bar = moved.parts[0].measures
+    assert [note.pitch for note in notes_of_event(first_bar.voices[0].events[0])] == [
+        note.pitch for note in notes_of_event(second_bar.voices[0].events[0])
+    ]

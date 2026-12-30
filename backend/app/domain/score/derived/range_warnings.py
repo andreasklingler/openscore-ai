@@ -2,6 +2,7 @@
 
 from collections.abc import Set
 from dataclasses import dataclass
+from itertools import chain
 
 from app.domain.score.basics.instrument import Instrument
 from app.domain.score.basics.pitch import Pitch, semitones_above_c0
@@ -9,6 +10,7 @@ from app.domain.score.instruments.instrument_ranges import INSTRUMENT_RANGES, ma
 from app.domain.score.instruments.transposition import concert_pitch
 from app.domain.score.instruments.voice_type import USUAL_VOICE_RANGES, VoiceRange, VoiceType
 from app.domain.score.model.events import notes_of_event
+from app.domain.score.model.measure import Voice
 from app.domain.score.model.part_voice_types import voice_type_of_voice_line
 from app.domain.score.model.score import Part, Score
 
@@ -73,15 +75,18 @@ def _sung_notes(part: Part) -> list[_RangedNotes]:
 
 
 def _voice_numbers(part: Part) -> frozenset[int]:
-    return frozenset(voice.voice_number for measure in part.measures for voice in measure.voices)
+    return frozenset(voice.voice_number for voice in _voices_of_part(part))
+
+
+def _voices_of_part(part: Part) -> list[Voice]:
+    """The voices of every measure, one after the other."""
+    return list(chain.from_iterable(measure.voices for measure in part.measures))
 
 
 def _sounding_pitches(*, part: Part, voice_numbers: Set[int]) -> tuple[Pitch, ...]:
-    voices = [voice for measure in part.measures for voice in measure.voices]
-    events = [
-        event for voice in voices if voice.voice_number in voice_numbers for event in voice.events
-    ]
-    notes = [note for event in events for note in notes_of_event(event)]
+    voices = [voice for voice in _voices_of_part(part) if voice.voice_number in voice_numbers]
+    events = chain.from_iterable(voice.events for voice in voices)
+    notes = chain.from_iterable(notes_of_event(event) for event in events)
     return tuple(concert_pitch(note.pitch, transposition=part.transposition) for note in notes)
 
 
