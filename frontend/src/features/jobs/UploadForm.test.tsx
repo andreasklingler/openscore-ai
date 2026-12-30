@@ -47,6 +47,30 @@ describe('UploadForm', () => {
   })
 })
 
+describe('UploadForm with several PDFs', () => {
+  it('uploads each as its own piece and keeps the rejected one picked', async () => {
+    const rejectionBody = {
+      error: { code: 'invalid_upload', message: 'The PDF has too many pages.' },
+    }
+    const fakeFetch = stubFetchWithResponses([
+      { status: 400, body: rejectionBody },
+      { status: 201, body: sampleJob() },
+    ])
+    const user = userEvent.setup()
+    renderWithQueryClient(<UploadForm />)
+    const secondPdf = new File(['%PDF-'], 'canon.pdf', { type: 'application/pdf' })
+
+    await user.upload(screen.getByLabelText('PDF of a music sheet'), [SAMPLE_PDF, secondPdf])
+    await user.click(screen.getByRole('button', { name: 'Upload' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'melody.pdf: The PDF has too many pages.',
+    )
+    expect(screen.getByText('melody.pdf')).toBeInTheDocument()
+    expect(fakeFetch.mock.calls).toHaveLength(2)
+  })
+})
+
 describe('UploadForm drop zone', () => {
   it('picks a dropped PDF and uploads it', async () => {
     const fakeFetch = stubFetchWithResponses([{ status: 201, body: sampleJob() }])
