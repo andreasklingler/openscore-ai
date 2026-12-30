@@ -1,7 +1,6 @@
-"""The routes for undo, mistakes of the sheet, syllables and articulations."""
+"""The routes for undo, mistakes of the sheet, syllables, articulations and dynamics."""
 
 from http import HTTPStatus
-from typing import Literal, assert_never
 from uuid import UUID
 
 from fastapi import APIRouter
@@ -9,24 +8,13 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.api.review.notes import (
     NoteRequest,
-    ReadingModel,
     StrictModel,
-    reading_model,
     reading_of_model,
 )
+from app.api.review.undone_notes import UndoneNoteResponse, undone_response
 from app.domain.jobs.job import JobId
 from app.domain.jobs.score_versions import FIRST_SCORE_VERSION, ScoreVersion
-from app.domain.review.corrections.annotation_changes import ArticulationChange
-from app.domain.review.corrections.correction_undo import (
-    UndoneArticulations,
-    UndoneChange,
-    UndoneInsertion,
-    UndoneMark,
-    UndonePutBack,
-    UndoneRemoval,
-    UndoneReplacement,
-    UndoneSyllable,
-)
+from app.domain.review.corrections.annotation_changes import ArticulationChange, DynamicChange
 from app.domain.review.corrections.user_correction import (
     SheetMistake,
     SubmittedCorrection,
@@ -34,6 +22,7 @@ from app.domain.review.corrections.user_correction import (
 )
 from app.domain.score.basics.element_id import element_id_from_text
 from app.domain.score.marks.articulation import Articulation
+from app.domain.score.marks.directions import Dynamic
 from app.domain.score.marks.lyrics import FIRST_VERSE_NUMBER
 from app.services.review.note_corrections import NoteCorrectionService, UndoRequest
 
@@ -46,89 +35,12 @@ class UndoCorrectionRequest(StrictModel):
     )
 
 
-class UndoneReplacementResponse(BaseModel):
-    """A changed note that is as before, to redo the change from."""
-
-    model_config = ConfigDict(frozen=True)
-
-    kind: Literal["replaced"] = "replaced"
-    element_id: str
-    undone: ReadingModel
-    restored: ReadingModel
-
-
-class UndoneRemovalResponse(BaseModel):
-    """A removed note that is back."""
-
-    model_config = ConfigDict(frozen=True)
-
-    kind: Literal["removed"] = "removed"
-    element_id: str
-    restored: ReadingModel
-
-
-class UndoneInsertionResponse(BaseModel):
-    """An added note that is gone again; `element_id` is the note it followed."""
-
-    model_config = ConfigDict(frozen=True)
-
-    kind: Literal["inserted"] = "inserted"
-    element_id: str
-    restored: ReadingModel
-    content: ReadingModel
-
-
-class UndoneMarkResponse(BaseModel):
-    """A mistake of the sheet that is no longer marked."""
-
-    model_config = ConfigDict(frozen=True)
-
-    kind: Literal["marked"] = "marked"
-    element_id: str
-    restored: ReadingModel
-
-
 class SheetMistakesResponse(BaseModel):
     """The notes and rests marked as wrong on the sheet itself."""
 
     model_config = ConfigDict(frozen=True)
 
     element_ids: list[str]
-
-
-class UndoneSyllableResponse(BaseModel):
-    """A syllable that is as before, to redo the change from."""
-
-    model_config = ConfigDict(frozen=True)
-
-    kind: Literal["syllable"] = "syllable"
-    element_id: str
-    restored: ReadingModel
-    verse_number: int
-    undone_syllable: str
-    restored_syllable: str
-
-
-class UndoneArticulationsResponse(BaseModel):
-    """Articulations that are as before, to redo the change from."""
-
-    model_config = ConfigDict(frozen=True)
-
-    kind: Literal["articulations"] = "articulations"
-    element_id: str
-    restored: ReadingModel
-    undone_articulations: list[Articulation]
-    restored_articulations: list[Articulation]
-
-
-class UndonePutBackResponse(BaseModel):
-    """A put back bar that is as before; there is nothing to redo it from."""
-
-    model_config = ConfigDict(frozen=True)
-
-    kind: Literal["put_back"] = "put_back"
-    element_id: str
-    """The measure."""
 
 
 MAXIMUM_SYLLABLE_LENGTH = 50
@@ -161,15 +73,11 @@ class ArticulationRequest(NoteRequest):
         return articulations
 
 
-UndoneNoteResponse = (
-    UndoneReplacementResponse
-    | UndoneRemovalResponse
-    | UndoneInsertionResponse
-    | UndoneMarkResponse
-    | UndoneSyllableResponse
-    | UndoneArticulationsResponse
-    | UndonePutBackResponse
-)
+class DynamicRequest(NoteRequest):
+    """Set the dynamic where a note or rest stands."""
+
+    expected_dynamic: Dynamic | None
+    dynamic: Dynamic | None
 
 
 def create_note_marks_router(note_correction_service: NoteCorrectionService) -> APIRouter:
@@ -192,7 +100,7 @@ def create_note_marks_router(note_correction_service: NoteCorrectionService) -> 
                 seen_score_version=ScoreVersion(undo_request.score_version),
             )
         )
-        return _undone_response(undone)
+        return undone_response(undone)
 
     router.add_api_route(
         path="/api/v1/jobs/{job_id}/note-corrections/undo",
@@ -203,6 +111,7 @@ def create_note_marks_router(note_correction_service: NoteCorrectionService) -> 
     _add_sheet_mistake_routes(router=router, note_correction_service=note_correction_service)
     _add_syllable_route(router=router, note_correction_service=note_correction_service)
     _add_articulation_route(router=router, note_correction_service=note_correction_service)
+    _add_dynamic_route(router=router, note_correction_service=note_correction_service)
     return router
 
 
@@ -301,44 +210,29 @@ def _add_sheet_mistake_routes(
     )
 
 
-def _undone_response(undone: UndoneChange) -> UndoneNoteResponse:
-    match undone:
-        case UndoneReplacement():
-            return UndoneReplacementResponse(
-                element_id=undone.element_id,
-                undone=reading_model(undone.undone),
-                restored=reading_model(undone.restored),
+def _add_dynamic_route(
+    *, router: APIRouter, note_correction_service: NoteCorrectionService
+) -> None:
+    def set_dynamic(job_id: UUID, dynamic_request: DynamicRequest) -> None:
+        """Change the dynamic at a note or rest, as the next score version."""
+        change = DynamicChange(
+            element_id=element_id_from_text(dynamic_request.element_id),
+            expected=reading_of_model(dynamic_request.expected),
+            expected_dynamic=dynamic_request.expected_dynamic,
+            dynamic=dynamic_request.dynamic,
+        )
+        note_correction_service.correct(
+            SubmittedCorrection(
+                job_id=JobId(job_id),
+                correction=change,
+                seen_score_version=ScoreVersion(dynamic_request.score_version),
             )
-        case UndoneRemoval():
-            return UndoneRemovalResponse(
-                element_id=undone.element_id, restored=reading_model(undone.restored)
-            )
-        case UndonePutBack():
-            return UndonePutBackResponse(element_id=undone.element_id)
-        case UndoneSyllable():
-            return UndoneSyllableResponse(
-                element_id=undone.element_id,
-                restored=reading_model(undone.restored),
-                verse_number=undone.verse_number,
-                undone_syllable=undone.undone_syllable,
-                restored_syllable=undone.restored_syllable,
-            )
-        case UndoneArticulations():
-            return UndoneArticulationsResponse(
-                element_id=undone.element_id,
-                restored=reading_model(undone.restored),
-                undone_articulations=list(undone.undone_articulations),
-                restored_articulations=list(undone.restored_articulations),
-            )
-        case UndoneMark():
-            return UndoneMarkResponse(
-                element_id=undone.element_id, restored=reading_model(undone.restored)
-            )
-        case UndoneInsertion():
-            return UndoneInsertionResponse(
-                element_id=undone.element_id,
-                restored=reading_model(undone.restored),
-                content=reading_model(undone.content),
-            )
-        case _:
-            assert_never(undone)
+        )
+
+    router.add_api_route(
+        path="/api/v1/jobs/{job_id}/note-dynamics",
+        endpoint=set_dynamic,
+        methods=["POST"],
+        status_code=HTTPStatus.NO_CONTENT,
+        response_model=None,
+    )

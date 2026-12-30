@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 
-import { type Articulation, insertNote, removeNote } from '../../api/noteShapes.ts'
+import { insertNote, removeNote } from '../../api/noteShapes.ts'
 import { type NotePlace, type NoteReading, undoNoteCorrection } from '../../api/review.ts'
 import type { CurrentNote } from './currentNote.ts'
 import { confirmationOf } from './confirmNote.ts'
@@ -11,9 +11,9 @@ import { NOT_SAVED_NOTICE, type NoteCorrections } from './noteQueueTypes.ts'
 import { NoteSaveQueue } from './noteSaveQueue.ts'
 import { redoNote } from './redoNote.ts'
 import { NoteSteps, type NoteStepEvents } from './noteSteps.ts'
-import { articulationOfKey, useArticulations } from './useArticulations.ts'
+import { useAnnotations } from './useAnnotations.ts'
+import { articulationOfKey } from './useArticulations.ts'
 import { useSheetMistakeMarks } from './useSheetMistakeMarks.ts'
-import { useSyllables } from './useSyllables.ts'
 
 type CorrectionsInput = {
   jobId: string
@@ -70,25 +70,14 @@ export function useNoteCorrections({
   // A change made elsewhere, such as a put back, is new: nothing is left to redo.
   useEffect(() => noteSteps.recordNewChange(), [noteSteps, otherChangeCount])
 
-  const syllables = useSyllables({ jobId, placesVersion, noteSteps })
-  const articulations = useArticulations({ jobId, placesVersion, noteSteps })
+  const annotations = useAnnotations({
+    jobId,
+    placesVersion,
+    noteSteps,
+    readingOf,
+    onChange: () => setErrorMessage(null),
+  })
   const sheetMistakes = useSheetMistakeMarks({ jobId, noteSteps })
-
-  function changeSyllable(input: Parameters<NoteCorrections['changeSyllable']>[0]): void {
-    setErrorMessage(null)
-    syllables.changeSyllable({ ...input, expected: readingOf(input.place) })
-  }
-
-  function toggleArticulation({
-    place,
-    articulation,
-  }: {
-    place: NotePlace
-    articulation: Articulation
-  }): void {
-    setErrorMessage(null)
-    articulations.toggleArticulation({ place, expected: readingOf(place), articulation })
-  }
 
   function readingOf(place: NotePlace): NoteReading {
     const local = localReadings.get(place.element_id)
@@ -114,7 +103,7 @@ export function useNoteCorrections({
   }): boolean {
     const articulation = articulationOfKey(key)
     if (articulation !== undefined) {
-      toggleArticulation({ place, articulation })
+      annotations.toggleArticulation({ place, articulation })
       return true
     }
     if (!isNoteKey(key)) {
@@ -164,15 +153,13 @@ export function useNoteCorrections({
     setErrorMessage(null)
     // The server's marks say what is left after the undo.
     sheetMistakes.forgetAll()
-    syllables.forgetAll()
-    articulations.forgetAll()
+    annotations.forgetAll()
     noteSteps.undo()
   }
 
   function redo(): void {
     setErrorMessage(null)
-    syllables.forgetAll()
-    articulations.forgetAll()
+    annotations.forgetAll()
     noteSteps.redo()
   }
 
@@ -183,10 +170,12 @@ export function useNoteCorrections({
     confirm,
     markAsSheetMistake,
     isBeingMarked: sheetMistakes.isBeingMarked,
-    syllableOf: syllables.syllableOf,
-    changeSyllable,
-    articulationsOf: articulations.articulationsOf,
-    toggleArticulation,
+    syllableOf: annotations.syllableOf,
+    changeSyllable: annotations.changeSyllable,
+    articulationsOf: annotations.articulationsOf,
+    toggleArticulation: annotations.toggleArticulation,
+    dynamicOf: annotations.dynamicOf,
+    changeDynamic: annotations.changeDynamic,
     undo,
     redo,
     isSaving,

@@ -8,12 +8,14 @@ from dataclasses import dataclass, replace
 from http import HTTPStatus
 from itertools import chain
 
+from app.domain.review.handling.apply_fix import apply_score_edit
 from app.domain.review.handling.score_replacement import score_with_measure_replaced
 from app.domain.review.model.edits import (
     InsertEvent,
     RemoveEvent,
     ReplaceEvent,
     SetArticulations,
+    SetDynamic,
     SetLyrics,
     voice_id_of_edit,
 )
@@ -32,6 +34,7 @@ from app.domain.score.basics.element_id import (
 )
 from app.domain.score.basics.provenance import EventReading
 from app.domain.score.marks.articulation import Articulation
+from app.domain.score.marks.directions import Dynamic
 from app.domain.score.marks.lyrics import Lyric, changed_verse, written_syllable
 from app.domain.score.model.events import (
     Event,
@@ -43,6 +46,7 @@ from app.domain.score.model.events import (
 )
 from app.domain.score.model.measure import Measure, Voice, notes_and_rests_of_measure
 from app.domain.score.model.score import Score, voices_by_id
+from app.domain.score.views.direction_places import dynamic_at
 from app.domain.shared.errors import ErrorCode, OpenScoreError
 
 
@@ -123,6 +127,16 @@ class UndoneArticulations:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class UndoneDynamic:
+    """The dynamic at a note or rest that is as before."""
+
+    element_id: ElementId
+    restored: EventReading
+    undone_dynamic: Dynamic | None
+    restored_dynamic: Dynamic | None
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class UndonePutBack:
     """A put back bar, or one changed as a check proposed, that is as before.
 
@@ -140,6 +154,7 @@ UndoneNote = (
     | UndoneMark
     | UndoneSyllable
     | UndoneArticulations
+    | UndoneDynamic
 )
 
 
@@ -184,7 +199,34 @@ def undo_correction(*, scores: ScoresAroundCorrection, correction: RecordedDecis
     score = _score_with_voices_of(
         score=scores.current, old_score=scores.before, voice_ids=voice_ids
     )
+    score = _score_with_dynamics_of(score=score, scores=scores, correction=correction)
     return UndoneScore(score=score, voice_ids=voice_ids)
+
+
+def _score_with_dynamics_of(
+    *, score: Score, scores: ScoresAroundCorrection, correction: RecordedDecision
+) -> Score:
+    """Dynamics stand in the bar, not in a voice: each changed one is set back on its own.
+
+    Raises:
+        NothingToUndoError: If it changed again since.
+    """
+    restored_score = score
+    dynamic_edits = [edit for edit in correction.accepted_edits if isinstance(edit, SetDynamic)]
+    for edit in dynamic_edits:
+        if _dynamic_at_edit(score=scores.current, edit=edit) != edit.dynamic:
+            message = "The dynamic changed again after your last change, so it cannot be undone."
+            raise NothingToUndoError(message=message)
+        dynamic = _dynamic_at_edit(score=scores.before, edit=edit)
+        old_edit = replace(edit, dynamic=dynamic)
+        restored_score = apply_score_edit(score=restored_score, edit=old_edit)
+    return restored_score
+
+
+def _dynamic_at_edit(*, score: Score, edit: SetDynamic) -> Dynamic | None:
+    """The dynamic that stands where the edit puts one."""
+    measure = next(each for each in _measures(score) if each.element_id == edit.measure_id)
+    return dynamic_at(measure=measure, place=edit.place)
 
 
 def _require_voices_unchanged_since(
@@ -264,6 +306,13 @@ def undone_note(
     match edit:
         case SetLyrics() | SetArticulations():
             return _undone_annotation(edit=edit, scores=scores)
+        case SetDynamic():
+            return UndoneDynamic(
+                element_id=edit.element_id,
+                restored=scores.shown_reading_of(edit.element_id),
+                undone_dynamic=edit.dynamic,
+                restored_dynamic=_dynamic_at_edit(score=scores.shown, edit=edit),
+            )
         case ReplaceEvent():
             return UndoneReplacement(
                 element_id=edit.element_id,

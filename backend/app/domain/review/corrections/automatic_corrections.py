@@ -9,6 +9,7 @@ from app.domain.review.ai_solving.resolutions import Resolution
 from app.domain.review.corrections.page_key_slip import correct_page_key_slips
 from app.domain.review.corrections.pre_correction import unconfirmed_corrected_element_ids
 from app.domain.review.model.corrected_score import AutomaticCorrections
+from app.domain.review.model.edits import SetDynamic
 from app.domain.review.model.recorded_decisions import (
     RecordedDecision,
     accepted_issue_ids,
@@ -70,9 +71,20 @@ def marked_element_ids(
 def _user_changes(decisions: tuple[RecordedDecision, ...]) -> UserChanges:
     return UserChanges(
         undone_issue_ids=accepted_issue_ids(decisions),
-        # An undone correction counts too: the user said what the note is.
-        edited_element_ids=frozenset(
-            edit.element_id for decision in decisions for edit in decision.accepted_edits
-        ),
+        edited_element_ids=_elements_edited_by_user(decisions),
         locked_voice_ids=voices_corrected_by_user(decisions),
     )
+
+
+def _elements_edited_by_user(decisions: tuple[RecordedDecision, ...]) -> frozenset[ElementId]:
+    """The notes and rests an edit of the user says something about; a dynamic says nothing.
+
+    An undone correction counts too: the user said what the note is.
+    """
+    element_ids: set[ElementId] = set()
+    for decision in decisions:
+        for edit in decision.accepted_edits:
+            is_about_the_note = not isinstance(edit, SetDynamic)
+            if is_about_the_note:
+                element_ids.add(edit.element_id)
+    return frozenset(element_ids)

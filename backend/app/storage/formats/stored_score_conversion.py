@@ -22,6 +22,7 @@ from app.domain.score.instruments.transposition import Transposition
 from app.domain.score.marks.directions import (
     ClefChange,
     Direction,
+    DirectionPlace,
     DynamicMark,
     RehearsalMark,
     WordsMark,
@@ -166,12 +167,17 @@ def _stored_measure_from_measure(measure: Measure) -> StoredMeasure:
     )
 
 
-def _stored_direction_from_direction(direction: Direction) -> StoredDirection:
-    stored_place = StoredDirectionPlace(
-        offset_numerator=direction.place.offset.numerator,
-        offset_denominator=direction.place.offset.denominator,
-        staff_number=direction.place.staff_number,
+def stored_place_from_place(place: DirectionPlace) -> StoredDirectionPlace:
+    """Convert where a direction stands."""
+    return StoredDirectionPlace(
+        offset_numerator=place.offset.numerator,
+        offset_denominator=place.offset.denominator,
+        staff_number=place.staff_number,
     )
+
+
+def _stored_direction_from_direction(direction: Direction) -> StoredDirection:
+    stored_place = stored_place_from_place(direction.place)
     match direction:
         case DynamicMark():
             return StoredDynamicMark(place=stored_place, dynamic=direction.dynamic)

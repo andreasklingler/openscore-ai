@@ -1,16 +1,23 @@
 from dataclasses import replace
+from uuid import uuid4
 
+from app.domain.jobs.job import JobId
+from app.domain.jobs.score_versions import ScoreVersion
 from app.domain.review.ai_solving.applying import UserChanges, apply_ai_resolutions, resolved_issues
 from app.domain.review.ai_solving.resolutions import Certainty, Resolution
 from app.domain.review.corrections.automatic_corrections import apply_automatic_corrections
 from app.domain.review.model.corrected_score import AutomaticCorrections
-from app.domain.review.model.edits import KeepAsRead, ReplaceEvent, ScoreEdit
+from app.domain.review.model.decisions import DecisionKind
+from app.domain.review.model.edits import KeepAsRead, ReplaceEvent, ScoreEdit, SetDynamic
+from app.domain.review.model.issue_id import IssueId
 from app.domain.review.model.issues import SuggestedFix
+from app.domain.review.model.recorded_decisions import RecordedDecision
 from app.domain.score.basics.duration import Duration, NoteValue
-from app.domain.score.basics.element_id import voice_id_of_element
+from app.domain.score.basics.element_id import measure_and_voice_of, voice_id_of_element
 from app.domain.score.basics.pitch import Pitch, Step
 from app.domain.score.basics.provenance import NoteReading
 from app.domain.score.basics.signatures import TimeSignature
+from app.domain.score.marks.directions import DirectionPlace, Dynamic
 from app.domain.score.model.events import Note
 from app.domain.score.model.score import Score
 from tests.unit.domain.review.ai_solving.builders import (
@@ -153,3 +160,28 @@ def test_a_bar_the_user_corrected_is_locked_against_the_ai() -> None:
     )
 
     assert _first_step(corrections.score) is Step.C
+
+
+def test_a_dynamic_on_a_note_does_not_stop_the_ai_from_changing_it() -> None:
+    dynamic = SetDynamic(
+        element_id=SOPRANO_NOTE,
+        measure_id=measure_and_voice_of(voice_id_of_element(SOPRANO_NOTE))[0],
+        place=DirectionPlace(),
+        dynamic=Dynamic.P,
+    )
+    decision = RecordedDecision(
+        job_id=JobId(uuid4()),
+        issue_id=IssueId("user_correction:dynamic"),
+        kind=DecisionKind.ACCEPT,
+        seen_score_version=ScoreVersion(1),
+        produced_score_version=ScoreVersion(2),
+        accepted_edits=(dynamic,),
+    )
+
+    corrections = apply_automatic_corrections(
+        score=two_part_score(),
+        decisions=(decision,),
+        resolutions=(_resolution(edits=(change_to_d(),)),),
+    )
+
+    assert _first_step(corrections.score) is Step.D

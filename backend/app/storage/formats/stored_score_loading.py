@@ -47,6 +47,7 @@ from app.storage.formats.stored_elements import (
 from app.storage.formats.stored_score import (
     StoredClefChange,
     StoredDirection,
+    StoredDirectionPlace,
     StoredDynamicMark,
     StoredJumpMarks,
     StoredKeySignature,
@@ -171,14 +172,16 @@ def _measure_from_stored_measure(stored_measure: StoredMeasure) -> Measure:
     )
 
 
-def _direction_from_stored_direction(stored_direction: StoredDirection) -> Direction:
-    place = DirectionPlace(
-        offset=Fraction(
-            numerator=stored_direction.place.offset_numerator,
-            denominator=stored_direction.place.offset_denominator,
-        ),
-        staff_number=stored_direction.place.staff_number,
+def place_from_stored_place(stored_place: StoredDirectionPlace) -> DirectionPlace:
+    """Convert back where a direction stands."""
+    offset = Fraction(
+        numerator=stored_place.offset_numerator, denominator=stored_place.offset_denominator
     )
+    return DirectionPlace(offset=offset, staff_number=stored_place.staff_number)
+
+
+def _direction_from_stored_direction(stored_direction: StoredDirection) -> Direction:
+    place = place_from_stored_place(stored_direction.place)
     match stored_direction:
         case StoredDynamicMark():
             return DynamicMark(place=place, dynamic=stored_direction.dynamic)

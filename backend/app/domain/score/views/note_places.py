@@ -18,6 +18,7 @@ from app.domain.score.basics.provenance import (
 )
 from app.domain.score.instruments.staff_position import alteration_in_key
 from app.domain.score.marks.articulation import Articulation
+from app.domain.score.marks.directions import DirectionPlace, Dynamic
 from app.domain.score.marks.lyrics import (
     FIRST_VERSE_NUMBER,
     further_syllables,
@@ -32,6 +33,7 @@ from app.domain.score.model.events import (
     reading_of,
 )
 from app.domain.score.model.score import Part, Score
+from app.domain.score.views.direction_places import dynamic_at
 from app.domain.score.views.effective_signatures import EffectiveSignatures, effective_signatures
 from app.domain.score.views.timed_events import TimedEvent, TimedVoiceLine, timed_events
 
@@ -57,6 +59,7 @@ class NotePlace:
             from it can lead. Empty at the end of the voice.
         syllable: The syllable of the first verse with its hyphens; empty if none.
         further_syllables: The verses from the second to the note's last one.
+        dynamic: The dynamic at its time and staff.
         articulations: The marks on it, of its whole chord; of a rest, at most a fermata.
     """
 
@@ -74,6 +77,7 @@ class NotePlace:
     next_element_ids: tuple[ElementId, ...]
     syllable: str
     further_syllables: tuple[str, ...]
+    dynamic: Dynamic | None
     articulations: tuple[Articulation, ...]
 
 
@@ -120,6 +124,7 @@ def _place_of(*, element: Note | Rest, placed: _PlacedEvent, context: _PartConte
     key_signature = context.signatures[position.measure_index].key_signature
     is_tie_end = element.element_id in context.tie_end_ids
     lyrics = element.lyrics if isinstance(element, Note) else ()
+    direction_place = DirectionPlace(offset=position.offset, staff_number=placed.staff_number)
     return NotePlace(
         element_id=element.element_id,
         page_number=element.provenance.page_number,
@@ -138,6 +143,7 @@ def _place_of(*, element: Note | Rest, placed: _PlacedEvent, context: _PartConte
         syllable=written_syllable(lyrics=lyrics, verse_number=FIRST_VERSE_NUMBER),
         further_syllables=further_syllables(lyrics),
         articulations=articulations_of_event(placed.timed_event.event),
+        dynamic=dynamic_at(measure=measure, place=direction_place),
     )
 
 

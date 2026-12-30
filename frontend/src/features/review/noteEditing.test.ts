@@ -27,6 +27,7 @@ function placeAt(onset: number, reading: NoteReading): NotePlace {
     next_element_ids: [],
     syllable: '',
     further_syllables: [],
+    dynamic: null,
     articulations: [],
   }
 }

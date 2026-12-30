@@ -1,5 +1,5 @@
 /** What the queue of changes is given and tells. */
-import type { Articulation } from '../../api/noteShapes.ts'
+import type { Articulation, Dynamic } from '../../api/noteShapes.ts'
 import type { NoteCorrection, NotePlace, NoteReading } from '../../api/review.ts'
 
 export const RETRY_DELAY_MILLISECONDS = 2000
@@ -54,6 +54,9 @@ export type NoteCorrections = {
   /** The marks on a note, saved or not. */
   articulationsOf: (place: NotePlace) => Articulation[]
   toggleArticulation: (input: { place: NotePlace; articulation: Articulation }) => void
+  /** The dynamic at a note or rest, saved or not. */
+  dynamicOf: (place: NotePlace) => Dynamic | null
+  changeDynamic: (input: { place: NotePlace; dynamic: Dynamic | null }) => void
   /** Take back the last saved change, also one made before a reload. */
   undo: () => void
   redo: () => void
