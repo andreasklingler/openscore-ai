@@ -28,7 +28,12 @@ from app.domain.score.basics.provenance import NoteReading, RestReading
 from app.domain.score.model.events import Chord, Note
 from app.domain.score.model.score import Score
 from tests.support.sample_part_scores import QUARTER
-from tests.unit.domain.review.ai_solving.builders import SOPRANO_NOTE, change_to_d, two_part_score
+from tests.unit.domain.review.ai_solving.builders import (
+    SOPRANO_NOTE,
+    change_to_d,
+    issue_about,
+    two_part_score,
+)
 
 SECOND_NOTE = element_id_from_text("P1-pg1-m1-v1-e2")
 
@@ -39,7 +44,10 @@ def _reading(step: Step) -> NoteReading:
 
 def _ai_change(edit: ScoreEdit) -> Resolution:
     return Resolution(
-        element_id=SOPRANO_NOTE, issue_id=None, edits=(edit,), certainty=Certainty.SURE
+        element_id=SOPRANO_NOTE,
+        issue_id=issue_about(SOPRANO_NOTE).issue_id,
+        edits=(edit,),
+        certainty=Certainty.SURE,
     )
 
 

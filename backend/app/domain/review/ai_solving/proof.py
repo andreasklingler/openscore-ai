@@ -1,0 +1,118 @@
+"""Whether a change the AI wants to make after a harmony finding is proven.
+
+No check saw anything wrong with such a note on the page: only the harmony of the parts did.
+The AI alone is not enough to change it. It must be sure, and another part must sound the new
+pitch at the same moment in the score as it was read.
+"""
+
+from itertools import chain
+
+from app.domain.review.ai_solving.resolutions import Certainty, Resolution
+from app.domain.review.harmony.note_lines import SoundingNote, sounding_notes
+from app.domain.review.harmony.pitches import pitch_class
+from app.domain.review.model.edits import ReplaceEvent, ScoreEdit
+from app.domain.review.model.issue_id import issue_id_for_element
+from app.domain.review.model.issues import IssueLevel, ReviewIssue, SuggestedFix
+from app.domain.review.rule_checks.basics.descriptions import describe_reading
+from app.domain.score.basics.element_id import ElementId
+from app.domain.score.basics.provenance import NoteReading
+from app.domain.score.basics.score_position import MEASURE_START, ScorePosition
+from app.domain.score.instruments.transposition import concert_pitch
+from app.domain.score.model.measure import Measure, notes_and_rests_of_measure
+from app.domain.score.model.score import Part, Score
+
+AI_SUGGESTION_CHECK_NAME = "ai_suggestion"
+
+
+class HarmonyProof:
+    """Judges harmony changes against the score as it was read."""
+
+    def __init__(self, *, score_as_read: Score) -> None:
+        """Keep the score the second source is looked up in."""
+        self._score = score_as_read
+        self._notes: tuple[SoundingNote, ...] | None = None
+
+    def is_missing(self, resolution: Resolution) -> bool:
+        """Only harmony findings need proof; they have no review issue and no part sheet."""
+        is_harmony_finding = resolution.issue_id is None and resolution.sheet_source_number is None
+        if not is_harmony_finding:
+            return False
+        if resolution.certainty is not Certainty.SURE:
+            return True
+        return not all(self._is_heard_elsewhere(edit) for edit in resolution.edits)
+
+    def _is_heard_elsewhere(self, edit: ScoreEdit) -> bool:
+        """Whether another part sounds the new pitch as the changed note starts."""
+        if not isinstance(edit, ReplaceEvent) or not isinstance(edit.replacement, NoteReading):
+            return False
+        note = self._sounding_note(edit.element_id)
+        if note is None:
+            return False
+        part = self._part_with_id(note.line.part_id)
+        new_pitch = concert_pitch(edit.replacement.pitch, transposition=part.transposition)
+        return any(
+            other.line.part_id != note.line.part_id
+            and other.measure_index == note.measure_index
+            and other.start <= note.start < other.end
+            and pitch_class(other.pitch) == pitch_class(new_pitch)
+            for other in self._sounding_notes()
+        )
+
+    def _sounding_note(self, element_id: ElementId) -> SoundingNote | None:
+        return next(
+            (note for note in self._sounding_notes() if note.element_id == element_id), None
+        )
+
+    def _sounding_notes(self) -> tuple[SoundingNote, ...]:
+        if self._notes is None:
+            self._notes = sounding_notes(self._score)
+        return self._notes
+
+    def _part_with_id(self, part_id: ElementId) -> Part:
+        return next(part for part in self._score.parts if part.element_id == part_id)
+
+
+def suggestion_issue(*, score: Score, resolution: Resolution) -> ReviewIssue:
+    """The case for an unproven change: the user decides whether to take it.
+
+    Args:
+        score: The score the change would be made on.
+        resolution: The unproven change.
+    """
+    measure = _measure_of_element(score=score, element_id=resolution.element_id)
+    return ReviewIssue(
+        issue_id=issue_id_for_element(
+            check_name=AI_SUGGESTION_CHECK_NAME,
+            target_id=resolution.element_id,
+            finding_key="harmony",
+        ),
+        check_name=AI_SUGGESTION_CHECK_NAME,
+        level=IssueLevel.ELEMENT,
+        target_id=resolution.element_id,
+        page_number=measure.provenance.page_number,
+        position=ScorePosition(measure_index=measure.index, offset=MEASURE_START),
+        message=(
+            "This note does not fit the other parts. The AI suggests another pitch, but "
+            "nothing else confirms it."
+        ),
+        suggested_action=SuggestedFix(
+            description=_describe_change(resolution.edits[0]), edits=resolution.edits
+        ),
+    )
+
+
+def _measure_of_element(*, score: Score, element_id: ElementId) -> Measure:
+    """The bar a note or rest of the score is in."""
+    measures = chain.from_iterable(part.measures for part in score.parts)
+    return next(
+        measure
+        for measure in measures
+        if any(element.element_id == element_id for element in notes_and_rests_of_measure(measure))
+    )
+
+
+def _describe_change(edit: ScoreEdit) -> str:
+    """A harmony change replaces the reading of a note."""
+    if isinstance(edit, ReplaceEvent) and isinstance(edit.replacement, NoteReading):
+        return f"Change to {describe_reading(edit.replacement)}"
+    return "Take the AI's suggestion"

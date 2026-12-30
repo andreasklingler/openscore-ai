@@ -232,6 +232,7 @@ The AI settles the doubts of a review, and leaves what it is unsure of to the us
 | [bar_lengths.py](../../backend/app/domain/review/ai_solving/bar_lengths.py) | Tell whether a change makes a bar fit its time signature less well than before. |
 | [choosing.py](../../backend/app/domain/review/ai_solving/choosing.py) | Decide which judged doubts the app settles and which few stay cases for the user. |
 | [doubts.py](../../backend/app/domain/review/ai_solving/doubts.py) | Collect what to ask the AI: the open review issues and harmony findings, bar by bar. |
+| [proof.py](../../backend/app/domain/review/ai_solving/proof.py) | Whether a change the AI wants to make after a harmony finding is proven. |
 | [resolutions.py](../../backend/app/domain/review/ai_solving/resolutions.py) | A doubt put to the AI, its verdict and what becomes of it. |
 | [second_round.py](../../backend/app/domain/review/ai_solving/second_round.py) | Check changed bars again: a change can make a note clash that did not before. |
 

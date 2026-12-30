@@ -3,6 +3,7 @@
 from dataclasses import dataclass, replace
 
 from app.domain.review.ai_solving.bar_lengths import BarLengths
+from app.domain.review.ai_solving.proof import HarmonyProof, suggestion_issue
 from app.domain.review.ai_solving.resolutions import Certainty, Resolution
 from app.domain.review.handling.apply_fix import apply_suggested_fix
 from app.domain.review.handling.score_replacement import StaleEditError
@@ -57,6 +58,8 @@ def apply_ai_resolutions(
 ) -> AutomaticCorrections:
     """The app makes every AI change that is not the user's to decide, and each can be undone.
 
+    A change after a harmony finding that is not proven is offered as a case instead.
+
     One note or chord is changed at most once. An undone change still counts, so undoing it
     never lets another change of the same note take its place. A change that would make a bar
     add up less well than before is not made; its issue stays. Nor is a change in a bar of a
@@ -70,10 +73,13 @@ def apply_ai_resolutions(
         locked_voice_ids=user_changes.locked_voice_ids,
     )
     bar_lengths = BarLengths(score=score)
+    proof = HarmonyProof(score_as_read=score)
     for resolution in _changes_for_the_app(resolutions):
         is_undone_by_user = _correction_issue_id(resolution) in user_changes.undone_issue_ids
         if is_undone_by_user or changes.has_made(resolution):
             changes.mark_answered(resolution)
+        elif proof.is_missing(resolution):
+            changes.try_suggestion(resolution=resolution, bar_lengths=bar_lengths)
         else:
             changes.try_change(resolution=resolution, bar_lengths=bar_lengths)
     return changes.corrections()
@@ -113,6 +119,14 @@ class _Changes:
         )
         if changed_score is not None:
             self.record(resolution=resolution, changed_score=changed_score)
+
+    def try_suggestion(self, *, resolution: Resolution, bar_lengths: BarLengths) -> None:
+        """Leave the change to the user, unless it could not be made anyway."""
+        changed_score = _score_with_change(
+            resolution=resolution, changes=self, bar_lengths=bar_lengths
+        )
+        if changed_score is not None:
+            self._issues.append(suggestion_issue(score=self.score, resolution=resolution))
 
     def mark_answered(self, resolution: Resolution) -> None:
         if resolution.issue_id is not None:

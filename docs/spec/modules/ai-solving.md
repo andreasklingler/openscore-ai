@@ -31,8 +31,10 @@ flowchart LR
 - **Settled.** A change is applied on top of the stored score (review, export) with an entry that
   undoes it. "As read" closes the case and keeps its fixes on offer. Both are marked unsure
   when the AI was.
-- A doubt only the harmony check raised never becomes a case: its change is applied unless the
-  AI is unsure.
+- A doubt only the harmony check raised changes the score only with proof: the AI is `sure`
+  and another part sounds the new pitch at the same moment in the score as read. Otherwise the
+  change is offered as a case (`ai_suggestion`). One the AI is `unsure` of is dropped
+  (Andreas, 2026-12-30).
 - A change that would make a bar add up less well than before, or too long, is not made; its
   case stays.
 - A failed call leaves that bar's cases as they are. A page read again later is not solved.
