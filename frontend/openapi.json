@@ -3660,6 +3660,37 @@
         "title": "ValidationError",
         "type": "object"
       },
+      "VoiceResponse": {
+        "description": "A part of the score that can get its own sheet.\n\nAttributes:\n    part_id: The part's id.\n    name: The voice's name.\n    shares_staff_with: The id of the voice written on the same staff, or null.",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "part_id": {
+            "title": "Part Id",
+            "type": "string"
+          },
+          "shares_staff_with": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shares Staff With"
+          }
+        },
+        "required": [
+          "part_id",
+          "name",
+          "shares_staff_with"
+        ],
+        "title": "VoiceResponse",
+        "type": "object"
+      },
       "VoiceType": {
         "description": "The four choir voice types.",
         "enum": [
@@ -5945,6 +5976,216 @@
         "summary": "Get Survey",
         "tags": [
           "reading choice"
+        ]
+      }
+    },
+    "/api/v1/jobs/{job_id}/voice-sheets": {
+      "get": {
+        "description": "Download one PDF for each asked-for voice, together in a ZIP file.",
+        "operationId": "download_voice_sheets_api_v1_jobs__job_id__voice_sheets_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "part_id",
+            "required": true,
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1,
+              "title": "Part Id",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "combine_long_rests",
+            "required": false,
+            "schema": {
+              "default": true,
+              "title": "Combine Long Rests",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "turn_pages_at_rests",
+            "required": false,
+            "schema": {
+              "default": true,
+              "title": "Turn Pages At Rests",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "put_shared_staff_on_one_sheet",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Put Shared Staff On One Sheet",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/zip": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Download Voice Sheets",
+        "tags": [
+          "export"
+        ]
+      }
+    },
+    "/api/v1/jobs/{job_id}/voice-sheets/{part_id}": {
+      "get": {
+        "description": "Show one voice's sheet in the browser.",
+        "operationId": "show_voice_sheet_api_v1_jobs__job_id__voice_sheets__part_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "part_id",
+            "required": true,
+            "schema": {
+              "title": "Part Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "combine_long_rests",
+            "required": false,
+            "schema": {
+              "default": true,
+              "title": "Combine Long Rests",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "turn_pages_at_rests",
+            "required": false,
+            "schema": {
+              "default": true,
+              "title": "Turn Pages At Rests",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "put_shared_staff_on_one_sheet",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Put Shared Staff On One Sheet",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/pdf": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Show Voice Sheet",
+        "tags": [
+          "export"
+        ]
+      }
+    },
+    "/api/v1/jobs/{job_id}/voices": {
+      "get": {
+        "description": "List the voices of the job's score, in score order.\n\nAnswers 409 `job_state_conflict` unless the job is `ready_for_review`.",
+        "operationId": "list_voices_api_v1_jobs__job_id__voices_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/VoiceResponse"
+                  },
+                  "title": "Response List Voices Api V1 Jobs  Job Id  Voices Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Voices",
+        "tags": [
+          "export"
         ]
       }
     }

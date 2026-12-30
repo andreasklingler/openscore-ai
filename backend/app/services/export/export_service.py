@@ -16,6 +16,7 @@ from app.domain.review.corrections.automatic.automatic_corrections import (
 )
 from app.domain.review.model.records.recorded_decisions import RecordedDecision
 from app.domain.score.basics.element_id import ElementId
+from app.domain.score.model.score import Score
 from app.exporters.musicxml.music21_export import midi_from_score, musicxml_for_engraving_from_score
 from app.exporters.pdf.pdf_export import pdf_from_musicxml
 from app.exporters.sound.midi_settings import MidiSettings
@@ -63,6 +64,14 @@ class _ExportSource:
     decisions: tuple[RecordedDecision, ...]
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ScoreToExport:
+    """A job's score as it is downloaded, with the name of the upload it was read from."""
+
+    score: Score
+    upload_file_name: str
+
+
 class ExportService:
     """Makes the files a job can be downloaded as."""
 
@@ -94,6 +103,19 @@ class ExportService:
             upload_file_name=export_source.upload_file_name, export_format=export_format
         )
         return ExportedFile(export_format=export_format, file_name=file_name, content=content)
+
+    def score_of_job(self, job_id: JobId) -> ScoreToExport:
+        """Return the job's score with every correction applied, as downloads show it.
+
+        Raises:
+            JobNotFoundError: If there is no job with `job_id`.
+            JobStateConflictError: If the job is not `ready_for_review`.
+        """
+        export_source = self._load_export_source(job_id)
+        return ScoreToExport(
+            score=corrected_score_with_words(export_source.musicxml_inputs),
+            upload_file_name=export_source.upload_file_name,
+        )
 
     def _load_export_source(self, job_id: JobId) -> _ExportSource:
         """Load the job's upload name and last score version; the job must be exportable."""
