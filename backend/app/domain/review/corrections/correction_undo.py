@@ -18,6 +18,7 @@ from app.domain.review.handling.score_replacement import (
     score_with_measure_replaced,
 )
 from app.domain.review.model.edits import (
+    AddChordNote,
     InsertEvent,
     RemoveChordNote,
     RemoveEvent,
@@ -38,6 +39,7 @@ from app.domain.review.model.recorded_decisions import (
 from app.domain.review.model.undone_changes import (
     UndoneArticulations,
     UndoneChange,
+    UndoneChordNote,
     UndoneDynamic,
     UndoneInsertion,
     UndoneMark,
@@ -279,6 +281,12 @@ def undone_note(
         case RemoveEvent() | RemoveChordNote():
             return UndoneRemoval(
                 element_id=edit.element_id, restored=scores.shown_reading_of(edit.element_id)
+            )
+        case AddChordNote():
+            return UndoneChordNote(
+                element_id=edit.element_id,
+                restored=scores.shown_reading_of(edit.element_id),
+                pitch=edit.pitch,
             )
         case InsertEvent(previous_element_id=previous_id) if previous_id is not None:
             return UndoneInsertion(

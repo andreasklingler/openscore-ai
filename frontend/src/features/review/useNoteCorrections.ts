@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 
-import { insertNote, removeNote } from '../../api/noteShapes.ts'
+import { addChordNote, insertNote, removeNote } from '../../api/noteShapes.ts'
 import { type NotePlace, type NoteReading, undoNoteCorrection } from '../../api/review.ts'
 import type { CurrentNote } from './currentNote.ts'
 import { confirmationOf } from './confirmNote.ts'
@@ -122,6 +122,10 @@ export function useNoteCorrections({
     if (effect?.kind === 'removed') {
       noteSteps.sendInOrder((scoreVersion) => removeNote({ ...target, scoreVersion }))
       onRemoved()
+    }
+    if (effect?.kind === 'chord_note') {
+      const { pitch } = effect
+      noteSteps.sendInOrder((scoreVersion) => addChordNote({ ...target, scoreVersion, pitch }))
     }
     if (effect?.kind === 'inserted') {
       const { content } = effect

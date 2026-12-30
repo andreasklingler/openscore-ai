@@ -68,6 +68,7 @@ They work on a pinned note box and go before the review shortcuts, so there `A` 
 | Key | Effect |
 |---|---|
 | `A` to `G` | this step, in the nearest octave; turns a rest into a note |
+| Shift+`A` to `G` | add that note above, making a chord |
 | Up, Down | one staff step; the accidental follows the key and the bar |
 | Ctrl+Up, Ctrl+Down | one octave, keeping the accidental |
 | `-`, `=`, `+` | flat, natural, sharp |
@@ -90,7 +91,7 @@ A new pitch of a tied note goes to all the notes tied with it. Removing a note a
 into it; a slur at a removed chord note moves to a note that stays.
 
 A bar that no longer adds up is allowed; it turns magenta and downloads as it is. Not at first:
-time signatures, adding a note to a chord, adding or removing bars. A dynamic, slur or hairpin locks no notes against the AI, undo takes it
+time signatures, adding or removing bars. A dynamic, slur or hairpin locks no notes against the AI, undo takes it
 back, and the history does not list it. The pinned box has a button per articulation; a rest
 takes only a fermata. A tick
 "The sheet is wrong here" marks a correction of the sheet's own mistake and keeps what was written.

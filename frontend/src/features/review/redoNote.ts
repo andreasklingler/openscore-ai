@@ -1,5 +1,6 @@
 /** Send the change an undo took back once more. */
 import {
+  addChordNote,
   insertNote,
   markSheetMistake,
   removeNote,
@@ -45,6 +46,9 @@ export async function redoNote({
   }
   if (note.kind === 'marked') {
     return markSheetMistake({ ...target, expected: note.restored })
+  }
+  if (note.kind === 'chord_note') {
+    return addChordNote({ ...target, expected: note.restored, pitch: note.pitch })
   }
   if (note.kind === 'removed') {
     return removeNote({ ...target, expected: note.restored })

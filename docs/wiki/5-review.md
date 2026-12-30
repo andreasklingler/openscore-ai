@@ -46,7 +46,7 @@ from the note to the next one of its voice (and take it off), Shift with Left or
 end; these lock and list nothing either. Ctrl+`L` or `L` edits the syllable (in the field, Down and Up move between verses); hyphens (`Ky-`, `-ri-`, `-e`)
 join it to its word. The box shows the new reading
 at once and saves behind. A new pitch goes to all the notes tied together (they show it once saved);
-removing a note unties the note before it, and of a chord only the one note goes. Chords keep their
+removing a note unties the note before it, and of a chord only the one note goes. Shift with `A` to `G` adds that note above. Chords keep their
 length for now.
 
 | Source of issues | Code |

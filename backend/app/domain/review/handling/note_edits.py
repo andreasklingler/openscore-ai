@@ -3,6 +3,7 @@
 Ties and chords make a change of one note touch others too.
 """
 
+from collections.abc import Iterator
 from itertools import chain
 
 from app.domain.review.model.edits import (
@@ -12,12 +13,16 @@ from app.domain.review.model.edits import (
     ReplaceEvent,
     ScoreEdit,
 )
+from app.domain.review.model.recorded_decisions import (
+    RecordedDecision,
+    sheet_mistake_element_ids,
+)
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.basics.pitch import Pitch
 from app.domain.score.basics.provenance import EventReading, NoteReading
-from app.domain.score.model.events import Note, Rest, reading_of
+from app.domain.score.model.events import Note, Rest, notes_and_rests_of_event, reading_of
 from app.domain.score.model.measure import notes_and_rests_of_measure
-from app.domain.score.model.score import Score
+from app.domain.score.model.score import Score, events_now_and_as_read
 from app.domain.score.views.spanners_at import chord_ids_of
 from app.domain.score.views.tie_chains import ids_tied_into, links_of_score, tied_with
 
@@ -71,6 +76,30 @@ def removal_edits(*, score: Score, element_id: ElementId) -> tuple[ScoreEdit, ..
     if is_chord_note(score=score, element_id=element_id):
         return (*untied, RemoveChordNote(element_id=element_id))
     return (*untied, RemoveEvent(element_id=element_id))
+
+
+def first_unused_id(
+    *, score: Score, decisions: tuple[RecordedDecision, ...], candidates: Iterator[ElementId]
+) -> ElementId:
+    """The first candidate that no note or rest of the saved score had."""
+    # A mark of a removed note must not pass on to a new one.
+    used_ids = set(sheet_mistake_element_ids(decisions))
+    for part in score.parts:
+        for event in events_now_and_as_read(part.measures):
+            used_ids.update(element.element_id for element in notes_and_rests_of_event(event))
+    return next(candidate for candidate in candidates if candidate not in used_ids)
+
+
+def can_take_chord_note(*, score: Score, element_id: ElementId, pitch: Pitch) -> bool:
+    """Whether a note is there whose chord does not have the pitch yet; a rest takes none."""
+    chord_ids = frozenset[ElementId]()
+    for part in score.parts:
+        chord_ids |= chord_ids_of(part=part, element_id=element_id)
+    notes = [_element_of(score=score, element_id=each) for each in chord_ids]
+    pitches = [note.pitch for note in notes if isinstance(note, Note)]
+    is_a_note = bool(pitches)
+    has_pitch_already = pitch in pitches
+    return is_a_note and not has_pitch_already
 
 
 def is_chord_note(*, score: Score, element_id: ElementId) -> bool:

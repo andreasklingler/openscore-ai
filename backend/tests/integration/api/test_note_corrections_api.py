@@ -523,3 +523,27 @@ def test_a_new_pitch_with_the_tie_removed_leaves_the_next_note_alone(
 
     places = client.get(f"{path}/note-places?version=2").json()["notes"]
     assert [place["reading"]["pitch"]["step"] for place in places] == ["D", "C"]
+
+
+def test_a_note_added_to_a_note_makes_a_chord_until_the_undo(
+    app_settings: AppSettings, stored_jobs: StoredJobs
+) -> None:
+    job = stored_jobs.create_job_ready_for_review(score=score_with_a_tie_into_a_rest())
+    client = TestClient(create_app(settings=app_settings))
+    path = f"/api/v1/jobs/{job.id}"
+    addition = {
+        "element_id": NOTE_ID,
+        "score_version": 1,
+        "expected": _reading("C"),
+        "pitch": {"step": "E", "alteration": 0, "octave": 4},
+    }
+
+    added = client.post(f"{path}/chord-notes", json=addition)
+    chord = client.get(f"{path}/note-places?version=2").json()["notes"]
+    repeated = client.post(f"{path}/chord-notes", json={**addition, "score_version": 2})
+    undone = client.post(f"{path}/note-corrections/undo", json={"score_version": 2}).json()
+
+    assert added.status_code == HTTPStatus.NO_CONTENT
+    assert [note["element_id"] for note in chord] == [NOTE_ID, f"{NOTE_ID}-n1", REST_ID]
+    assert repeated.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+    assert (undone["kind"], undone["pitch"]["step"]) == ("chord_note", "E")

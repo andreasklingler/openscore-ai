@@ -10,9 +10,11 @@ from dataclasses import replace
 from itertools import chain
 from typing import assert_never
 
-from app.domain.review.handling.element_changes import changed_element, confirmed_provenance
+from app.domain.review.handling.element_changes import changed_element
 from app.domain.review.handling.score_replacement import (
     StaleEditError,
+    confirmed_provenance,
+    score_with_chord_note,
     score_with_element_replaced,
     score_with_measure_replaced,
     score_without_chord_note,
@@ -20,6 +22,7 @@ from app.domain.review.handling.score_replacement import (
 )
 from app.domain.review.handling.sign_changes import score_with_sign
 from app.domain.review.model.edits import (
+    AddChordNote,
     AppendRest,
     InsertEvent,
     KeepAsRead,
@@ -104,8 +107,8 @@ def apply_score_edit(*, score: Score, edit: ScoreEdit) -> Score:
         case RemoveEvent():
             _find_note_or_rest(score=score, element_id=edit.element_id)
             return score_without_event(score=score, element_id=edit.element_id)
-        case RemoveChordNote():
-            return score_without_chord_note(score=score, element_id=edit.element_id)
+        case AddChordNote() | RemoveChordNote():
+            return _score_with_chord_changed(score=score, edit=edit)
         case InsertEvent():
             old_measure = _find_measure(score=score, element_id=edit.element_id)
             new_measure = _measure_with_event_inserted(score=score, measure=old_measure, edit=edit)
@@ -234,6 +237,13 @@ def _events_as_read_with_insertion(
             position = found
             break
     return (*events_as_read[:position], event, *events_as_read[position:])
+
+
+def _score_with_chord_changed(*, score: Score, edit: AddChordNote | RemoveChordNote) -> Score:
+    if isinstance(edit, RemoveChordNote):
+        return score_without_chord_note(score=score, element_id=edit.element_id)
+    _require_unused_id(score=score, element_id=edit.note_id)
+    return score_with_chord_note(score=score, edit=edit)
 
 
 def _require_unused_id(*, score: Score, element_id: ElementId) -> None:

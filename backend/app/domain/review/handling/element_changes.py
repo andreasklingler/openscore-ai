@@ -3,14 +3,14 @@
 from dataclasses import replace
 from typing import assert_never
 
-from app.domain.review.handling.score_replacement import StaleEditError
+from app.domain.review.handling.score_replacement import (
+    StaleEditError,
+    confirmed_provenance,
+)
 from app.domain.review.model.edits import RemoveTie, ReplaceEvent, SetArticulations, SetLyrics
-from app.domain.score.basics.provenance import EventReading, NoteReading, Provenance, RestReading
+from app.domain.score.basics.provenance import EventReading, NoteReading, RestReading
 from app.domain.score.marks.articulation import Articulation, can_stand_on_a_rest
 from app.domain.score.model.events import Note, Rest
-
-CONFIRMED_CONFIDENCE = 1.0
-"""The confidence of an event the user confirmed by accepting a fix."""
 
 
 def changed_element(
@@ -69,14 +69,6 @@ def _element_from_reading(*, old_element: Note | Rest, reading: EventReading) ->
             )
         case _:
             assert_never(reading)
-
-
-def confirmed_provenance(old_provenance: Provenance) -> Provenance:
-    """Keep where the event was read; drop the alternatives, which were for the old reading.
-
-    `replace` on purpose: page, box, system number and origin (also `padded`) carry over.
-    """
-    return replace(old_provenance, confidence=CONFIRMED_CONFIDENCE, alternative_readings=())
 
 
 def _element_with_lyrics(*, element: Note | Rest, edit: SetLyrics) -> Note:
