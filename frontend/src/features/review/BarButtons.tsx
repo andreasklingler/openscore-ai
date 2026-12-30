@@ -10,11 +10,12 @@ const BUTTONS: readonly { action: BarAction; label: string }[] = [
 /** The note's bar, in every part. */
 export function BarButtons({ onChange }: { onChange: (action: BarAction) => void }) {
   return (
-    <p className={styles.editHint}>
+    <div role="group" aria-label="Bars" className={styles.marks}>
       {BUTTONS.map(({ action, label }) => (
         <button
           key={action}
           type="button"
+          className={styles.mark}
           onClick={(event) => {
             // A focused button would keep Enter to itself.
             event.currentTarget.blur()
@@ -24,6 +25,6 @@ export function BarButtons({ onChange }: { onChange: (action: BarAction) => void
           {label}
         </button>
       ))}
-    </p>
+    </div>
   )
 }

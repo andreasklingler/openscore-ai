@@ -157,6 +157,7 @@ export function PointableScore({
         <NoteBox
           jobId={jobId}
           note={openBox.note}
+          isPinned={openBox.isPinned}
           placeState={placeStateOf(openBox.note.elementId)}
           reasons={reasonsFor({ note: openBox.note, openIssues })}
         >
