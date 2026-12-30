@@ -609,6 +609,7 @@ How an AI call is made: the client interface, retries, budget, prompts and prove
 | [output_model.py](../../backend/app/llm/calls/output_model.py) | What the output schemas of all AI stages share: the base model and how blank text is read. |
 | [prompt_files.py](../../backend/app/llm/calls/prompt_files.py) | Versioned prompt files (docs/conventions.md, section 6). |
 | [reasoning_effort.py](../../backend/app/llm/calls/reasoning_effort.py) | The reasoning effort of a call, as the stages read it from config and store it. |
+| [short_answer_parts.py](../../backend/app/llm/calls/short_answer_parts.py) | The parts of a short answer: reading them one by one and judging how many were understood. |
 | [sheet_budget.py](../../backend/app/llm/calls/sheet_budget.py) | The token budget of one sheet, which stops runaway costs. |
 | [stage_call.py](../../backend/app/llm/calls/stage_call.py) | One AI call of a stage: attempts, retries, token budget and output validation. |
 
@@ -673,7 +674,7 @@ The call that adds the sung words to notes that were already read.
 |---|---|
 | [lyrics_conversion.py](../../backend/app/llm/transcription/lyrics/lyrics_conversion.py) | Put the words of a lyrics answer on the notes of a converted page. |
 | [lyrics_output_schema.py](../../backend/app/llm/transcription/lyrics/lyrics_output_schema.py) | What the AI returns when it adds the sung words to notes that were already read. |
-| [lyrics_request.py](../../backend/app/llm/transcription/lyrics/lyrics_request.py) | Build the AI call that adds the sung words to a page's notes: prompt lyrics/v1. |
+| [lyrics_request.py](../../backend/app/llm/transcription/lyrics/lyrics_request.py) | Build the AI call that adds the sung words to a page's notes. |
 | [lyrics_stage.py](../../backend/app/llm/transcription/lyrics/lyrics_stage.py) | The lyrics stage: ask the AI for the sung words of a page whose notes were already read. |
 | [lyrics_stored_results.py](../../backend/app/llm/transcription/lyrics/lyrics_stored_results.py) | Store lyrics answers and find them again. |
 | [short_lyrics_conversion.py](../../backend/app/llm/transcription/lyrics/short_lyrics_conversion.py) | Turn a lyrics answer in the short format into the lyrics of schema 1. |
@@ -687,7 +688,7 @@ The second call that adds marks to notes that were already read.
 |---|---|
 | [marks_merge.py](../../backend/app/llm/transcription/marks/marks_merge.py) | Put the marks of the second call on the notes of the first, as one `MarkedPageOutput`. |
 | [marks_output_schema.py](../../backend/app/llm/transcription/marks/marks_output_schema.py) | What the AI returns when it adds the marks to notes that were already read. |
-| [marks_request.py](../../backend/app/llm/transcription/marks/marks_request.py) | Build the AI call that adds the marks to a page's notes: prompt marks/v3. |
+| [marks_request.py](../../backend/app/llm/transcription/marks/marks_request.py) | Build the AI call that adds the marks to a page's notes. |
 | [marks_stage.py](../../backend/app/llm/transcription/marks/marks_stage.py) | The marks stage: ask the AI for the marks on a page whose notes were already read. |
 | [marks_stored_results.py](../../backend/app/llm/transcription/marks/marks_stored_results.py) | Store marks answers and find them again. |
 | [short_marks_conversion.py](../../backend/app/llm/transcription/marks/short_marks_conversion.py) | Turn a marks answer in the short format into the marks of schema 3. |

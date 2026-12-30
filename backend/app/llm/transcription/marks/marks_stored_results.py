@@ -12,12 +12,12 @@ from app.llm.calls.call_provenance import LlmCallProvenance
 from app.llm.calls.client import LlmProvider, PromptVersion
 from app.llm.calls.reasoning_effort import reasoning_effort_name
 from app.llm.transcription.marks.marks_request import (
+    SHORT_MARKS_PROMPT_VERSION,
     marks_prompt_version,
     marks_schema_version,
     notes_listing,
 )
 from app.llm.transcription.marks.marks_stage import PageMarks, marks_answer_from_text
-from app.llm.transcription.marks.short_marks_schema import SHORT_MARKS_SCHEMA_VERSION
 from app.llm.transcription.notes.settings import TranscriptionSettings
 from app.llm.transcription.schemas.voiced_output_schema import VoicedPageOutput
 
@@ -83,6 +83,6 @@ def marks_from_record(*, record: TranscriptionRecord) -> PageMarks:
         call_duration_seconds=record.call_duration_seconds,
     )
     answer = marks_answer_from_text(
-        record.output_json, is_short=cache_key.schema_version == SHORT_MARKS_SCHEMA_VERSION
+        record.output_json, is_short=cache_key.prompt_version == SHORT_MARKS_PROMPT_VERSION
     )
     return PageMarks(output=answer.output, provenance=provenance, short_answer=answer.short_answer)

@@ -14,6 +14,7 @@ from pydantic import ValidationError
 
 from app.domain.score.basics.duration import NoteValue
 from app.llm.calls.errors import InvalidLlmOutputError
+from app.llm.calls.short_answer_parts import ReadablePartCounts, require_mostly_readable
 from app.llm.transcription.schemas.output_schema import (
     BoundingBoxOutput,
     KeySignatureOutput,
@@ -44,10 +45,6 @@ logger = logging.getLogger(__name__)
 SURE_CONFIDENCE = 0.95
 UNSURE_CONFIDENCE = 0.5
 UNREADABLE_CONFIDENCE = 0.0
-MAXIMUM_UNREADABLE_SHARE = 0.05
-MINIMUM_UNREADABLE_COUNT = 3
-"""An answer is not used when at least this many events, and more than this share of them,
-cannot be understood. A page with few events is not rejected for one bad one."""
 
 MAXIMUM_VOICES = 2
 PAGE_THOUSANDTHS = 1000
@@ -113,14 +110,6 @@ class _Event:
     confidence: float
 
 
-@dataclass(frozen=True, slots=True, kw_only=True)
-class ReadablePartCounts:
-    """How many parts of a short answer were understood, and how many were not."""
-
-    readable: int
-    unreadable: int
-
-
 class _UnreadableEventError(ValueError):
     """An event string that does not follow the format."""
 
@@ -161,22 +150,6 @@ def voiced_output_from_short_answer(answer: ShortPageOutput) -> VoicedPageOutput
         ReadablePartCounts(readable=readable_count, unreadable=unreadable_count)
     )
     return output
-
-
-def require_mostly_readable(counts: ReadablePartCounts) -> None:
-    """A short answer with many parts that cannot be understood is not used.
-
-    Raises:
-        InvalidLlmOutputError: Too many parts cannot be understood.
-    """
-    if counts.unreadable == 0:
-        return
-    part_count = counts.readable + counts.unreadable
-    logger.warning("AI output has %d unreadable parts of %d", counts.unreadable, part_count)
-    is_too_many = counts.unreadable > part_count * MAXIMUM_UNREADABLE_SHARE
-    if counts.unreadable >= MINIMUM_UNREADABLE_COUNT and is_too_many:
-        message = "Too many parts of the AI output could not be understood."
-        raise InvalidLlmOutputError(message=message)
 
 
 def _staff(*, staff: ShortStaffOutput, measures: list[_ConvertedMeasure]) -> VoicedStaffOutput:

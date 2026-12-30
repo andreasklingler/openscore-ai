@@ -10,13 +10,13 @@ from app.llm.calls.call_provenance import LlmCallProvenance
 from app.llm.calls.client import LlmProvider, PromptVersion
 from app.llm.calls.reasoning_effort import reasoning_effort_name
 from app.llm.transcription.lyrics.lyrics_request import (
+    SHORT_LYRICS_PROMPT_VERSION,
     SungPage,
     lyrics_prompt_addition,
     lyrics_prompt_version,
     lyrics_schema_version,
 )
 from app.llm.transcription.lyrics.lyrics_stage import PageLyrics, lyrics_answer_from_text
-from app.llm.transcription.lyrics.short_lyrics_schema import SHORT_LYRICS_SCHEMA_VERSION
 from app.llm.transcription.notes.settings import TranscriptionSettings
 
 
@@ -70,6 +70,6 @@ def lyrics_from_record(*, record: TranscriptionRecord) -> PageLyrics:
         call_duration_seconds=record.call_duration_seconds,
     )
     answer = lyrics_answer_from_text(
-        record.output_json, is_short=cache_key.schema_version == SHORT_LYRICS_SCHEMA_VERSION
+        record.output_json, is_short=cache_key.prompt_version == SHORT_LYRICS_PROMPT_VERSION
     )
     return PageLyrics(output=answer.output, provenance=provenance, short_answer=answer.short_answer)

@@ -1,4 +1,6 @@
-"""Build the AI call that adds the sung words to a page's notes: prompt lyrics/v1.
+"""Build the AI call that adds the sung words to a page's notes.
+
+The prompt is lyrics/v1, or lyrics/v2 for short answers.
 
 The call gets the page image, a list of the notes already read and the language of the text, so
 it only has to say which syllable is sung where.

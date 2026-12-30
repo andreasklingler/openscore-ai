@@ -1,4 +1,6 @@
-"""Build the AI call that adds the marks to a page's notes: prompt marks/v3.
+"""Build the AI call that adds the marks to a page's notes.
+
+The prompt is marks/v3, or marks/v4 for short answers.
 
 The call gets the page image and a list of the notes already read, so it only has to say where
 the marks are.

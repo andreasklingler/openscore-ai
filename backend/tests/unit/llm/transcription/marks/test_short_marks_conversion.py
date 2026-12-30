@@ -80,3 +80,32 @@ def test_an_answer_with_many_such_parts_is_rejected() -> None:
 
 def test_the_short_marks_schema_meets_openai_strict_mode_rules() -> None:
     assert strict_mode_problems(schema=dict(short_marks_page_json_schema())) == []
+
+
+def test_every_sign_the_prompt_names_is_understood() -> None:
+    signs = "repeat_start repeat_end ending:1 ending:2 final segno coda to_coda fine dal_segno"
+
+    measure = measure_of(short_marks_text(signs=signs))
+
+    assert measure.repeat.ending_numbers == (1, 2)
+    assert (measure.signs.has_segno, measure.signs.starts_coda) == (True, True)
+    assert (measure.signs.leaves_for_coda, measure.signs.ends_at_fine) == (True, True)
+
+
+def test_a_badly_written_ending_does_not_cost_the_rest_of_the_measure() -> None:
+    measure = measure_of(short_marks_text(voices=("1:accent+sparkle",), signs="ending:1,2"))
+
+    assert [mark.mark.value for mark in measure.voices[0].marks] == ["accent"]
+    assert measure.repeat.ending_numbers == ()
+
+
+def test_every_part_of_a_measure_without_a_place_counts_as_lost() -> None:
+    measure = {
+        "place": "x",
+        "voices": ["1:accent 2:accent 3:accent"],
+        "directions": [],
+        "signs": "",
+    }
+
+    with pytest.raises(InvalidLlmOutputError):
+        marks_answer_from_text(json.dumps({"measures": [measure]}), is_short=True)

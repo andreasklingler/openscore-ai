@@ -5,15 +5,21 @@ answer with many such parts is rejected as a whole. Pure, without I/O.
 """
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 from pydantic import ValidationError
 
 from app.domain.score.marks.closing_bar_line import ClosingBarLine
 from app.domain.score.marks.jumps import JumpInstruction
-from app.llm.transcription.conversion.short_answer_conversion import (
+from app.llm.calls.short_answer_parts import (
     ReadablePartCounts,
+    ReadParts,
+    UnreadablePartError,
+    dropped_measure_counts,
+    measure_place_from_text,
+    read_parts,
     require_mostly_readable,
+    total_part_counts,
 )
 from app.llm.transcription.marks.marks_output_schema import (
     MarksMeasureOutput,
@@ -36,53 +42,33 @@ from app.llm.transcription.schemas.marked_output_schema import (
     WordsOutput,
 )
 
-_PLACE = re.compile(r"([0-9]+)\.([0-9]+)\.([0-9]+)")
 _MARKS_TOKEN = re.compile(r"([0-9]+):([a-z_+]+)")
+_SINGLE_MARK_TOKEN = re.compile(r"([0-9]+):([a-z_]+)")
 _TUPLET_TOKEN = re.compile(r"([0-9]+)-([0-9]+):([0-9]+)/([0-9]+)")
-_ENDING_PREFIX = "ending:"
+_ENDING_SIGN = re.compile(r"ending:([1-9][0-9]*)")
 _SIGN_WORDS = frozenset(
     {"repeat_start", "repeat_end", "segno", "coda", "to_coda", "fine"}
     | set(ClosingBarLine)
     | set(JumpInstruction)
 )
-
-
-class UnreadablePartError(ValueError):
-    """A part of a short answer that does not follow the format."""
+_DIRECTION_PIECE_COUNT = 3
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class MeasurePlaceNumbers:
-    """Where a measure is on the page, each number counted from 1."""
+class _ReadMeasure:
+    """One measure of an answer: nothing when it had to be left out."""
 
-    system_number: int
-    staff_number: int
-    measure_number: int
-
-
-@dataclass(slots=True)
-class _PartTally:
-    """How many parts of an answer were understood and how many were not."""
-
-    readable: int = 0
-    unreadable: int = 0
+    measure: MarksMeasureOutput | None
+    counts: ReadablePartCounts
 
 
-@dataclass(slots=True)
-class _VoiceParts:
-    marks: list[EventMarkOutput] = field(default_factory=list[EventMarkOutput])
-    tuplets: list[TupletOutput] = field(default_factory=list[TupletOutput])
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _MeasureParts:
+    """The understood strings of one measure, the voices in the order they were written."""
 
-
-def measure_place_from_text(text: str) -> MeasurePlaceNumbers:
-    """Read `system.staff.measure`, for example `1.2.3`."""
-    match = _PLACE.fullmatch(text.strip())
-    if match is None:
-        raise UnreadablePartError
-    system_number, staff_number, measure_number = (int(number) for number in match.groups())
-    return MeasurePlaceNumbers(
-        system_number=system_number, staff_number=staff_number, measure_number=measure_number
-    )
+    voices: tuple[ReadParts[EventMarkOutput | TupletOutput], ...]
+    directions: ReadParts[DirectionOutput]
+    sign_words: ReadParts[str]
 
 
 def marks_output_from_short_answer(answer: ShortMarksPageOutput) -> MarksPageOutput:
@@ -91,91 +77,103 @@ def marks_output_from_short_answer(answer: ShortMarksPageOutput) -> MarksPageOut
     Raises:
         InvalidLlmOutputError: Too many parts of the answer cannot be understood.
     """
-    tally = _PartTally()
-    measures: list[MarksMeasureOutput] = []
-    for short_measure in answer.measures:
-        try:
-            measures.append(_measure(short_measure=short_measure, tally=tally))
-        except (UnreadablePartError, ValidationError):
-            tally.unreadable += 1
-    require_mostly_readable(
-        ReadablePartCounts(readable=tally.readable, unreadable=tally.unreadable)
+    read_measures = [_read_measure(short_measure) for short_measure in answer.measures]
+    require_mostly_readable(total_part_counts(read.counts for read in read_measures))
+    return MarksPageOutput(
+        measures=tuple(read.measure for read in read_measures if read.measure is not None)
     )
-    return MarksPageOutput(measures=tuple(measures))
 
 
-def _measure(*, short_measure: ShortMarksMeasureOutput, tally: _PartTally) -> MarksMeasureOutput:
-    place = measure_place_from_text(short_measure.place)
-    voices: list[MarksVoiceOutput] = []
-    for voice_number, voice_text in enumerate(short_measure.voices, start=1):
-        if voice_text.strip():
-            voices.append(_voice(text=voice_text, voice_number=voice_number, tally=tally))
-    directions: list[DirectionOutput] = []
-    for direction_text in short_measure.directions:
-        try:
-            directions.append(_direction(direction_text))
-            tally.readable += 1
-        except (UnreadablePartError, ValidationError):
-            tally.unreadable += 1
-    words: list[str] = []
-    for word in short_measure.signs.split():
-        if word in _SIGN_WORDS or word.startswith(_ENDING_PREFIX):
-            words.append(word)
-            tally.readable += 1
-        else:
-            tally.unreadable += 1
+def _read_measure(short_measure: ShortMarksMeasureOutput) -> _ReadMeasure:
+    parts = _MeasureParts(
+        voices=tuple(
+            read_parts(texts=_single_tokens(voice_text), read=_mark_or_tuplet)
+            for voice_text in short_measure.voices
+        ),
+        directions=read_parts(texts=short_measure.directions, read=_direction),
+        sign_words=read_parts(texts=short_measure.signs.split(), read=_sign_word),
+    )
+    voice_counts = [voice.counts for voice in parts.voices]
+    counts = total_part_counts([*voice_counts, parts.directions.counts, parts.sign_words.counts])
+    try:
+        measure = _measure(place_text=short_measure.place, parts=parts)
+    except (UnreadablePartError, ValidationError):
+        return _ReadMeasure(measure=None, counts=dropped_measure_counts(counts))
+    return _ReadMeasure(measure=measure, counts=counts)
+
+
+def _measure(*, place_text: str, parts: _MeasureParts) -> MarksMeasureOutput:
+    place = measure_place_from_text(place_text)
     return MarksMeasureOutput(
         system_number=place.system_number,
         staff_number=place.staff_number,
         measure_number=place.measure_number,
-        voices=tuple(voices),
-        directions=tuple(directions),
-        repeat=_repeat(words),
-        signs=_signs(words),
+        voices=_voices(parts.voices),
+        directions=parts.directions.parts,
+        repeat=_repeat(parts.sign_words.parts),
+        signs=_signs(parts.sign_words.parts),
     )
 
 
-def _voice(*, text: str, voice_number: int, tally: _PartTally) -> MarksVoiceOutput:
-    parts = _VoiceParts()
-    for token in text.split():
-        try:
-            _add_token(token=token, parts=parts)
-            tally.readable += 1
-        except (UnreadablePartError, ValidationError):
-            tally.unreadable += 1
+def _voices(
+    voice_reads: tuple[ReadParts[EventMarkOutput | TupletOutput], ...],
+) -> tuple[MarksVoiceOutput, ...]:
+    """Build each voice that has a mark or a tuplet; the first string is voice 1."""
+    voices: list[MarksVoiceOutput] = []
+    for voice_number, voice_read in enumerate(voice_reads, start=1):
+        if voice_read.parts:
+            voices.append(_voice(parts=voice_read.parts, voice_number=voice_number))
+    return tuple(voices)
+
+
+def _voice(
+    *, parts: tuple[EventMarkOutput | TupletOutput, ...], voice_number: int
+) -> MarksVoiceOutput:
     return MarksVoiceOutput(
-        voice_number=voice_number, marks=tuple(parts.marks), tuplets=tuple(parts.tuplets)
+        voice_number=voice_number,
+        marks=tuple(part for part in parts if isinstance(part, EventMarkOutput)),
+        tuplets=tuple(part for part in parts if isinstance(part, TupletOutput)),
     )
 
 
-def _add_token(*, token: str, parts: _VoiceParts) -> None:
-    """Add the marks of `3:accent+slur_start`, or the tuplet of `1-3:3/2`, to `parts`."""
+def _single_tokens(voice_text: str) -> list[str]:
+    """Split a voice into one string per mark or tuplet: `3:a+b` becomes `3:a` and `3:b`."""
+    single_tokens: list[str] = []
+    for token in voice_text.split():
+        single_tokens.extend(_one_token_per_mark(token))
+    return single_tokens
+
+
+def _one_token_per_mark(token: str) -> list[str]:
+    marks_match = _MARKS_TOKEN.fullmatch(token)
+    if marks_match is None:
+        return [token]
+    event_number, mark_names = marks_match.groups()
+    return [f"{event_number}:{name}" for name in mark_names.split("+")]
+
+
+def _mark_or_tuplet(token: str) -> EventMarkOutput | TupletOutput:
+    """Read one mark such as `3:accent`, or one tuplet such as `1-3:3/2`."""
     tuplet_match = _TUPLET_TOKEN.fullmatch(token)
     if tuplet_match is not None:
         first, last, actual, normal = (int(number) for number in tuplet_match.groups())
-        tuplet = TupletOutput(
+        return TupletOutput(
             first_event_number=first,
             last_event_number=last,
             actual_notes=actual,
             normal_notes=normal,
         )
-        parts.tuplets.append(tuplet)
-        return
-    marks_match = _MARKS_TOKEN.fullmatch(token)
-    if marks_match is None:
+    mark_match = _SINGLE_MARK_TOKEN.fullmatch(token)
+    if mark_match is None:
         raise UnreadablePartError
-    event_number, mark_names = marks_match.groups()
-    marks = [
-        EventMarkOutput.model_validate({"event_number": int(event_number), "mark": name})
-        for name in mark_names.split("+")
-    ]
-    parts.marks.extend(marks)
+    event_number, mark_name = mark_match.groups()
+    return EventMarkOutput.model_validate({"event_number": int(event_number), "mark": mark_name})
 
 
 def _direction(text: str) -> DirectionOutput:
     """Read `EVENT KIND VALUE`, for example `1 dynamic mf`; words may hold spaces."""
     pieces = text.split(maxsplit=2)
-    if len(pieces) != len(("event", "kind", "value")) or not pieces[0].isdigit():
+    if len(pieces) != _DIRECTION_PIECE_COUNT or not pieces[0].isdigit():
         raise UnreadablePartError
     event_number, kind, value = int(pieces[0]), pieces[1], pieces[2]
     fields = {"kind": kind, "event_number": event_number}
@@ -192,29 +190,34 @@ def _direction(text: str) -> DirectionOutput:
             raise UnreadablePartError
 
 
-def _repeat(words: list[str]) -> RepeatOutput:
-    ending_texts = [
-        word.removeprefix(_ENDING_PREFIX) for word in words if word.startswith(_ENDING_PREFIX)
-    ]
+def _sign_word(sign_word: str) -> str:
+    """Return a sign the format knows, for example `segno` or `ending:2`."""
+    if sign_word in _SIGN_WORDS or _ENDING_SIGN.fullmatch(sign_word):
+        return sign_word
+    raise UnreadablePartError
+
+
+def _repeat(sign_words: tuple[str, ...]) -> RepeatOutput:
+    ending_matches = (_ENDING_SIGN.fullmatch(sign_word) for sign_word in sign_words)
     return RepeatOutput.model_validate(
         {
-            "starts_repeat": "repeat_start" in words,
-            "ends_repeat": "repeat_end" in words,
-            "ending_numbers": ending_texts,
+            "starts_repeat": "repeat_start" in sign_words,
+            "ends_repeat": "repeat_end" in sign_words,
+            "ending_numbers": [int(match.group(1)) for match in ending_matches if match],
         }
     )
 
 
-def _signs(words: list[str]) -> SignsOutput:
-    closing_bar_line = next((word for word in words if word in set(ClosingBarLine)), None)
-    jump = next((word for word in words if word in set(JumpInstruction)), None)
+def _signs(sign_words: tuple[str, ...]) -> SignsOutput:
+    closing_bar_line = next((word for word in sign_words if word in set(ClosingBarLine)), None)
+    jump = next((word for word in sign_words if word in set(JumpInstruction)), None)
     return SignsOutput.model_validate(
         {
             "closing_bar_line": closing_bar_line,
-            "has_segno": "segno" in words,
-            "starts_coda": "coda" in words,
-            "leaves_for_coda": "to_coda" in words,
-            "ends_at_fine": "fine" in words,
+            "has_segno": "segno" in sign_words,
+            "starts_coda": "coda" in sign_words,
+            "leaves_for_coda": "to_coda" in sign_words,
+            "ends_at_fine": "fine" in sign_words,
             "jump": jump,
         }
     )
