@@ -63,6 +63,7 @@ Cross-cutting pages:
 
 - [Score model](score-model.md): the typed data at the centre of everything
 - [Deployment](deployment.md): containers, storage and jobs
+- [Listening, voice sheets and library](sharing-and-library.md): eight features that build on the stored score
 - [Visual design](visual-design.md): the look of the frontend, tokens and shared components
 - [Evaluation](modules/evaluation.md): measuring reading accuracy on known sheets
 - [Page layout](modules/layout.md): systems and staves found on a page image (v2)
