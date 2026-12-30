@@ -90,7 +90,7 @@ describe('UploadForm drop zone', () => {
   })
 })
 
-/** A minimal `FileList` for drop events, which happy-dom does not let tests build. */
+/** A minimal array-like `FileList` for drop events, which happy-dom does not let tests build. */
 function fileListOf(...files: File[]): Pick<FileList, 'length' | 'item'> {
-  return { length: files.length, item: (index: number) => files[index] ?? null }
+  return { ...files, length: files.length, item: (index: number) => files[index] ?? null }
 }

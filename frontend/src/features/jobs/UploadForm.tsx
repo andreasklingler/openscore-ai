@@ -3,7 +3,7 @@ import { type ChangeEvent, type DragEvent, type FormEvent, useRef, useState } fr
 import { Button } from '../../components/Button.tsx'
 import { Notice } from '../../components/Notice.tsx'
 import { DocumentIcon } from './DocumentIcon.tsx'
-import { describePickedFiles, describeUploading, filesOfList } from './pickedFiles.ts'
+import { describePickedFiles, describeUploading } from './pickedFiles.ts'
 import styles from './UploadForm.module.css'
 import { uploadErrorMessage } from './uploadErrorMessage.ts'
 import { useUploadPdfs } from './useUploadPdfs.ts'
@@ -30,7 +30,7 @@ export function UploadForm() {
   }
 
   function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
-    pickFiles(filesOfList(event.target.files))
+    pickFiles(Array.from(event.target.files ?? []))
   }
 
   function clearFileInput() {
@@ -62,7 +62,7 @@ export function UploadForm() {
     if (uploadMutation.isPending) {
       return
     }
-    const droppedFiles = filesOfList(event.dataTransfer.files)
+    const droppedFiles = Array.from(event.dataTransfer.files)
     if (droppedFiles.length === 0) {
       return
     }
@@ -85,7 +85,7 @@ export function UploadForm() {
   }
 
   const isUploadDisabled = selectedFiles.length === 0 || uploadMutation.isPending
-  const isSeveralUploaded = (uploadMutation.variables?.files.length ?? 0) > 1
+  const wasBatchUpload = (uploadMutation.variables?.files.length ?? 0) > 1
 
   return (
     <form className={styles.form} onSubmit={handleSubmit}>
@@ -111,6 +111,8 @@ export function UploadForm() {
           accept="application/pdf,.pdf"
           multiple
           tabIndex={-1}
+          // Clicking the label would otherwise pick new files while a batch is still sent.
+          disabled={uploadMutation.isPending}
           onChange={handleFileChange}
         />
         <div className={styles.picker}>
@@ -144,9 +146,10 @@ export function UploadForm() {
             : 'Upload'}
         </Button>
       </div>
-      {uploadMutation.data?.map((failedUpload) => (
-        <Notice key={failedUpload.file.name} tone="error" role="alert">
-          {isSeveralUploaded && `${failedUpload.file.name}: `}
+      {uploadMutation.data?.map((failedUpload, index) => (
+        // Two files may share a name, and the list never changes its order.
+        <Notice key={`${index}-${failedUpload.file.name}`} tone="error" role="alert">
+          {wasBatchUpload && `${failedUpload.file.name}: `}
           {uploadErrorMessage(failedUpload.error)}
         </Notice>
       ))}
