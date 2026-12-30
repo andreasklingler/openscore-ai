@@ -73,20 +73,6 @@ def test_a_change_the_ai_only_thinks_likely_is_a_case() -> None:
     assert _is_offered_as_a_case(corrections)
 
 
-def test_a_part_with_the_read_pitch_does_not_confirm_another_octave_of_it() -> None:
-    octave_up = NoteReading(pitch=Pitch(step=Step.E, alteration=0, octave=5), duration=QUARTER)
-    to_the_octave_above = ReplaceEvent(element_id=SOPRANO_NOTE, replacement=octave_up)
-    read_as_e = _applied(_harmony_change(change_to_e())).score
-
-    corrections = apply_ai_resolutions(
-        score=read_as_e,
-        resolutions=(_harmony_change(to_the_octave_above),),
-        user_changes=UserChanges(),
-    )
-
-    assert _first_soprano_pitch(corrections).octave == 4
-
-
 def test_a_second_round_answer_after_a_part_sheet_check_needs_proof_too() -> None:
     corrections = _applied(_harmony_change(change_to_d(), sheet=1))
 

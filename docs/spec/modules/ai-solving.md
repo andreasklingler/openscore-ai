@@ -31,7 +31,7 @@ flowchart LR
 - **Settled.** A change is applied on top of the stored score (review, export) with an entry that
   undoes it. "As read" closes the case and keeps its fixes on offer. Both are marked unsure
   when the AI was.
-- A doubt only the harmony check raised changes the score only with proof: the AI is `sure`
+- A doubt only the harmony check raised changes the score only with proof: the AI is `sure`,
   the new pitch is at most a third from the read one, and another part sounds it, in any octave,
   at the same moment in the score as read. Otherwise the
   change is offered as a case (`ai_suggestion`). One the AI is `unsure` of is dropped
