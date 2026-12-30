@@ -208,10 +208,10 @@ describe('ReviewPage', () => {
     })
 
     const drawnNote = await findDrawnElement('P1-pg1-m1-v1-e2')
-    expect(drawnNote).not.toHaveAttribute('data-corrected')
-    await user.click(screen.getByRole('checkbox', { name: 'Show automatic changes' }))
     expect(drawnNote).toHaveAttribute('data-corrected', 'true')
     expect(screen.getByText(/corrected automatically\. Keep/)).toBeInTheDocument()
+    await user.click(screen.getByRole('checkbox', { name: 'Show automatic changes' }))
+    expect(drawnNote).not.toHaveAttribute('data-corrected')
   })
 
   it('lets the user browse the pages and hides the highlight on other pages', async () => {
