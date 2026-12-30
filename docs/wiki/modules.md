@@ -38,6 +38,7 @@ Routes of the review: its state, the notes and the changes of them.
 | [undone_notes.py](../../backend/app/api/review/undone_notes.py) | What an undo answers with: what was taken back, to redo it from. |
 | [review.py](../../backend/app/api/review/review.py) | Review routes: review state, decisions, page retry, page images and MusicXML. |
 | [checks.py](../../backend/app/api/review/checks.py) | The routes of the checks the user starts on selected bars, and of their proposals. |
+| [writer.py](../../backend/app/api/review/writer.py) | The routes of whose handwriting a piece is in. |
 
 ## [app/api/uploads](../../backend/app/api/uploads)
 
@@ -131,6 +132,14 @@ Uploads, jobs and what is stored: score versions, paid AI answers, usage and exp
 | [stored_surveys.py](../../backend/app/domain/jobs/stored_surveys.py) | Stored sheet surveys: every paid survey answer is kept, so it is never paid for twice. |
 | [stored_transcriptions.py](../../backend/app/domain/jobs/stored_transcriptions.py) | Stored AI transcriptions: every paid page reading is kept, so it is never paid for twice. |
 | [uploads.py](../../backend/app/domain/jobs/uploads.py) | Errors for uploaded files that cannot become a job. |
+| [writer.py](../../backend/app/domain/jobs/writer.py) | Whose handwriting a piece is in. |
+
+## [app/domain/learning](../../backend/app/domain/learning)
+
+| Module | What it does |
+|---|---|
+| [habit_descriptions.py](../../backend/app/domain/learning/habit_descriptions.py) | A writer's habit in words. |
+| [misreads.py](../../backend/app/domain/learning/misreads.py) | Which misreadings of one writer the user keeps correcting. |
 
 ## [app/domain/library](../../backend/app/domain/library)
 
@@ -664,6 +673,7 @@ Measuring single notes and bars: note heads, ledger lines and crops.
 | [ledger_window.py](../../backend/app/imaging/notes/ledger_window.py) | The piece of a page looked at around one note, and the bands of ink in it. |
 | [note_head_check.py](../../backend/app/imaging/notes/note_head_check.py) | Review layer: flag notes whose head sits on another line or space than their pitch says. |
 | [note_heads.py](../../backend/app/imaging/notes/note_heads.py) | Measure where a note head sits on its staff, inside the box the AI gave for the note. |
+| [writer_habit_check.py](../../backend/app/imaging/notes/writer_habit_check.py) | Review layer: show the notes a writer is often misread on, if their head cannot be measured. |
 
 ## [app/imaging/pixels](../../backend/app/imaging/pixels)
 
@@ -922,6 +932,7 @@ The review of a score: its state, decisions and the AI that settles doubts.
 | [proposal_review.py](../../backend/app/services/review/proposal_review.py) | List, accept and reject what the checks of a job proposed. |
 | [bars_to_judge.py](../../backend/app/services/review/bars_to_judge.py) | Which selected bars a check or a comparison with a part sheet puts to the AI. |
 | [selection_checks.py](../../backend/app/services/review/selection_checks.py) | Check or compare the bars the user selected: the AI judges them and proposes changes. |
+| [writer_habits.py](../../backend/app/services/review/writer_habits.py) | Work out a writer's habits from what the user corrected in the writer's other pieces. |
 
 ## [app/services/survey](../../backend/app/services/survey)
 
@@ -992,6 +1003,7 @@ One repository per table group: they load and save domain objects.
 | [ai_resolution_repository.py](../../backend/app/storage/repositories/ai_resolution_repository.py) | Save and load what the AI settled of a job's review, as JSON read back through Pydantic. |
 | [ai_usage_repository.py](../../backend/app/storage/repositories/ai_usage_repository.py) | Stores the tokens each job's AI calls used, one row per job and model. |
 | [job_repository.py](../../backend/app/storage/repositories/job_repository.py) | Load and save jobs in the `jobs` table. |
+| [job_writer_repository.py](../../backend/app/storage/repositories/job_writer_repository.py) | Save and read whose handwriting each job's piece is in. |
 | [page_repository.py](../../backend/app/storage/repositories/page_repository.py) | Load and save the pages of jobs in the `pages` table. |
 | [part_sheet_repository.py](../../backend/app/storage/repositories/part_sheet_repository.py) | Load and save the part sheets of jobs, their page images and what was read from them. |
 | [reading_choice_repository.py](../../backend/app/storage/repositories/reading_choice_repository.py) | Save and load the confirmed reading choice of a job in the `reading_choices` table. |

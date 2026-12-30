@@ -86,6 +86,23 @@ flowchart TD
   whose image is missing or unreadable (logged as a warning), notes outside
   every staff, and boxes without exactly one head.
 
+## Writer habits
+
+A piece can name its writer (whose handwriting). From the user's corrections in
+the writer's other pieces the app learns habits: a note at one staff position
+read one or two positions too high or too low. A kind corrected three times is a
+habit. Notes read where a habit would put them, whose head cannot be measured,
+are shown too (check `writer_habit`, suggested fix: the pitch the habit points
+to). Measurable heads stay with the check above. The writer's habits can be
+switched off per piece, and they are off with this check.
+
+- `domain/learning/`: compares the first reading with the current score for the
+  notes the user replaced. Nothing is stored beyond the corrections, so a
+  deleted piece no longer teaches anything.
+- `imaging/notes/writer_habit_check.py`: the layer.
+- `services/review/writer_habits.py`: gathers the habits per writer; each
+  piece's result is kept in memory until its score changes.
+
 ## Settings
 
 `OPENSCORE_REVIEW_NOTE_HEAD_CHECK_ENABLED` (true),
