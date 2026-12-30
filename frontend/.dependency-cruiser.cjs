@@ -17,7 +17,7 @@ const ALLOWED_AREAS = {
   'features/history/': ['api', 'components', 'lib'],
   'features/jobs/': ['api', 'components', 'features/export', 'features/partSheets', 'lib'],
   // Playing the score.
-  'features/listen/': ['api', 'components', 'lib'],
+  'features/listen/': ['api', 'components', 'features/review', 'lib'],
   'features/partSheets/': ['api', 'components', 'features/scanPlacement', 'lib'],
   'features/scanPlacement/': ['api', 'components', 'lib'],
   // The screen of one piece: its score with the panel beside it.

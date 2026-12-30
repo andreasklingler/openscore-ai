@@ -34,6 +34,10 @@ types in [playback.py](../../backend/app/domain/jobs/playback.py)). The browser 
 the player under the score ([PlayerBar.tsx](../../frontend/src/features/listen/PlayerBar.tsx))
 turns the notes into tones ([playbackTones.ts](../../frontend/src/features/listen/playbackTones.ts))
 and sounds them with Web Audio ([tonePlayer.ts](../../frontend/src/features/listen/tonePlayer.ts)).
+The drawn score and the note box know the player only through
+[listeningContext.ts](../../frontend/src/lib/listeningContext.ts), provided by
+[ListeningProvider.tsx](../../frontend/src/features/listen/ListeningProvider.tsx): it marks the
+sounding notes, plays from the selected note or only its bar, and sounds a changed pitch.
 
 The review screen uses the same MusicXML writer through
 `GET /api/v1/jobs/{id}/score.musicxml`, for any score version.

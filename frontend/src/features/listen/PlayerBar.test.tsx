@@ -1,35 +1,68 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import type { ReactNode } from 'react'
+import { type ReactNode, useContext } from 'react'
 import { describe, expect, it } from 'vitest'
 
+import type { ReviewStateResponse } from '../../api/apiClient.ts'
+import { ListeningContext } from '../../lib/listeningContext.ts'
 import { stubAudioContext } from '../../testing/fakeAudio.ts'
 import { stubFetchByPath } from '../../testing/fakeFetch.ts'
 import { sampleJob } from '../../testing/sampleJobs.ts'
 import { sampleReviewState } from '../../testing/sampleReview.ts'
 import { renderWithQueryClient } from '../../testing/renderWithQueryClient.tsx'
+import { ListeningProvider } from './ListeningProvider.tsx'
 import { PlayerBar } from './PlayerBar.tsx'
 
 const JOB = sampleJob({ id: 'job-1', state: 'ready_for_review' })
-const PLAYER_BAR = <PlayerBar job={JOB} reviewState={sampleReviewState({})} />
-
-const PLAYBACK = {
-  quarter_notes_per_minute: 60,
-  measures: [{ measure_index: 0, start: 0, length: 4 }],
-  lines: [
-    {
-      part_id: 'P1',
-      part_name: 'Soprano',
-      voice_number: 1,
-      notes: [{ element_ids: ['a'], start: 0, length: 4, midi_pitch: 69, velocity: 80 }],
-    },
-  ],
+/** Two bars of one note each, the second an octave above unless said otherwise. */
+function playbackWithSecondPitch(secondPitch: number) {
+  const first = { element_ids: ['a'], start: 0, length: 4, midi_pitch: 69, velocity: 80 }
+  const second = { element_ids: ['b'], start: 4, length: 4, midi_pitch: secondPitch, velocity: 80 }
+  return {
+    quarter_notes_per_minute: 60,
+    measures: [
+      { measure_index: 0, start: 0, length: 4 },
+      { measure_index: 1, start: 4, length: 4 },
+    ],
+    lines: [{ part_id: 'P1', part_name: 'Soprano', voice_number: 1, notes: [first, second] }],
+  }
 }
+
+const PLAYBACK = playbackWithSecondPitch(81)
+
+/** Stands in for the drawn score and the note box. */
+function ScoreStandIn() {
+  const { soundingElementIds, chooseStartNote, playBarOf } = useContext(ListeningContext)
+  return (
+    <>
+      <output data-testid="sounding">{soundingElementIds.join(' ')}</output>
+      <button type="button" data-keeps-note-box onClick={() => chooseStartNote('b')}>
+        Select the second note
+      </button>
+      <button type="button" onClick={() => playBarOf('b')}>
+        Play the bar of the second note
+      </button>
+    </>
+  )
+}
+
+function playerBarOf(reviewState: ReviewStateResponse) {
+  return (
+    <ListeningProvider job={JOB} reviewState={reviewState}>
+      <ScoreStandIn />
+      <PlayerBar />
+    </ListeningProvider>
+  )
+}
+
+const PLAYER_BAR = playerBarOf(sampleReviewState({}))
 
 async function renderLoadedPlayerBar() {
   const audio = stubAudioContext()
-  stubFetchByPath({ '/api/v1/jobs/job-1/playback': { status: 200, body: PLAYBACK } })
+  const { responsesByPath } = stubFetchByPath({
+    '/api/v1/jobs/job-1/playback': { status: 200, body: PLAYBACK },
+  })
   // A wrapper, so that a later render keeps the loaded queries.
   const queryClient = new QueryClient()
   const wrapper = ({ children }: { children: ReactNode }) => (
@@ -37,7 +70,7 @@ async function renderLoadedPlayerBar() {
   )
   const { rerender } = render(PLAYER_BAR, { wrapper })
   await waitFor(() => expect(screen.getByRole('button', { name: 'Play' })).toBeEnabled())
-  return { audio, rerender }
+  return { audio, rerender, responsesByPath }
 }
 
 describe('PlayerBar', () => {
@@ -45,7 +78,10 @@ describe('PlayerBar', () => {
     const { audio } = await renderLoadedPlayerBar()
 
     await userEvent.click(screen.getByRole('button', { name: 'Play' }))
-    expect(audio.tones).toEqual([{ frequencyHertz: 440, startSeconds: 0, endSeconds: 4 }])
+    expect(audio.tones).toEqual([
+      { frequencyHertz: 440, startSeconds: 0, endSeconds: 4 },
+      { frequencyHertz: 880, startSeconds: 4, endSeconds: 8 },
+    ])
 
     await userEvent.click(screen.getByRole('button', { name: 'Stop' }))
     expect(audio.closedContextCount).toBe(1)
@@ -69,8 +105,8 @@ describe('PlayerBar', () => {
 
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Speed' }), '50')
 
-    // Three of four quarter notes are left, at half of 60 a minute, from the second 1.
-    expect(audio.tones.at(-1)).toEqual({ frequencyHertz: 440, startSeconds: 1, endSeconds: 7 })
+    // Three of the first note's four quarters are left, at half of 60 a minute, from second 1.
+    expect(audio.tones.at(-2)).toEqual({ frequencyHertz: 440, startSeconds: 1, endSeconds: 7 })
   })
 
   it('offers to play again after the end', async () => {
@@ -82,11 +118,45 @@ describe('PlayerBar', () => {
     expect(screen.getByRole('button', { name: 'Play' })).toBeInTheDocument()
   })
 
+  it('marks what sounds for the score and follows it', async () => {
+    await renderLoadedPlayerBar()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Play' }))
+    expect(screen.getByTestId('sounding')).toHaveTextContent('a')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Stop' }))
+    expect(screen.getByTestId('sounding')).toBeEmptyDOMElement()
+  })
+
+  it('plays from the selected note, or only its bar', async () => {
+    const { audio } = await renderLoadedPlayerBar()
+    const secondAlone = { frequencyHertz: 880, startSeconds: 0, endSeconds: 4 }
+
+    await userEvent.click(screen.getByRole('button', { name: 'Select the second note' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Play' }))
+    expect(audio.tones).toEqual([secondAlone])
+
+    await userEvent.click(screen.getByRole('button', { name: 'Play the bar of the second note' }))
+    expect(audio.tones).toEqual([secondAlone, secondAlone])
+  })
+
+  it('sounds the selected note when its pitch is changed', async () => {
+    const { audio, rerender, responsesByPath } = await renderLoadedPlayerBar()
+    await userEvent.click(screen.getByRole('button', { name: 'Select the second note' }))
+    const lowered = playbackWithSecondPitch(69)
+    responsesByPath.set('/api/v1/jobs/job-1/playback', { status: 200, body: lowered })
+
+    rerender(playerBarOf(sampleReviewState({ score_version: 2 })))
+
+    await waitFor(() => expect(audio.tones).toHaveLength(1))
+    expect(audio.tones[0]?.frequencyHertz).toBe(440)
+  })
+
   it('stays playable while the sound of a changed score loads', async () => {
     const { rerender } = await renderLoadedPlayerBar()
     const changedScore = sampleReviewState({ score_version: 2 })
 
-    rerender(<PlayerBar job={JOB} reviewState={changedScore} />)
+    rerender(playerBarOf(changedScore))
 
     expect(screen.getByRole('button', { name: 'Play' })).toBeEnabled()
   })

@@ -25,7 +25,15 @@ function widened(box: Box): Box {
 }
 
 /** The part of the page image around the bar, with the note marked. */
-export function ScanCutOut({ jobId, place }: { jobId: string; place: NotePlace }) {
+export function ScanCutOut({
+  jobId,
+  place,
+  isNoteMarked = true,
+}: {
+  jobId: string
+  place: NotePlace
+  isNoteMarked?: boolean
+}) {
   const [pageAspectRatio, setPageAspectRatio] = useState<number | null>(null)
   const [attempt, setAttempt] = useState(0)
   const [hasFailed, setHasFailed] = useState(false)
@@ -65,15 +73,17 @@ export function ScanCutOut({ jobId, place }: { jobId: string; place: NotePlace }
         }
         onError={() => setHasFailed(true)}
       />
-      <div
-        className={styles.noteMark}
-        style={{
-          left: `${((note.x0 - cropBox.x0) / cropWidth) * PERCENT}%`,
-          top: `${((note.y0 - cropBox.y0) / cropHeight) * PERCENT}%`,
-          width: `${((note.x1 - note.x0) / cropWidth) * PERCENT}%`,
-          height: `${((note.y1 - note.y0) / cropHeight) * PERCENT}%`,
-        }}
-      />
+      {isNoteMarked && (
+        <div
+          className={styles.noteMark}
+          style={{
+            left: `${((note.x0 - cropBox.x0) / cropWidth) * PERCENT}%`,
+            top: `${((note.y0 - cropBox.y0) / cropHeight) * PERCENT}%`,
+            width: `${((note.x1 - note.x0) / cropWidth) * PERCENT}%`,
+            height: `${((note.y1 - note.y0) / cropHeight) * PERCENT}%`,
+          }}
+        />
+      )}
     </div>
   )
 }

@@ -1,6 +1,8 @@
-import type { ReactNode } from 'react'
+import { type ReactNode, useContext } from 'react'
 
 import type { NotePlace } from '../../api/review.ts'
+import { Button } from '../../components/Button.tsx'
+import { ListeningContext } from '../../lib/listeningContext.ts'
 import { boxPosition, BOX_WIDTH_IN_PIXELS } from './boxPosition.ts'
 import styles from './NoteBox.module.css'
 import type { PointedNote } from './pointedNote.ts'
@@ -26,6 +28,18 @@ function CutOutOfState({ jobId, placeState }: { jobId: string; placeState: NoteP
   return <ScanCutOut key={placeState.place.page_number} jobId={jobId} place={placeState.place} />
 }
 
+function PlayBarButton({ elementId }: { elementId: string }) {
+  const { canPlayBarOf, playBarOf } = useContext(ListeningContext)
+  if (!canPlayBarOf(elementId)) {
+    return null
+  }
+  return (
+    <Button variant="secondary" onClick={() => playBarOf(elementId)}>
+      Play this bar
+    </Button>
+  )
+}
+
 type NoteBoxProps = {
   jobId: string
   note: PointedNote
@@ -47,6 +61,7 @@ export function NoteBox({ jobId, note, isPinned, placeState, reasons, children }
       data-note-box
     >
       <CutOutOfState jobId={jobId} placeState={placeState} />
+      {isPinned && <PlayBarButton elementId={note.elementId} />}
       {children}
       {reasons.map((reason) => (
         <p key={reason} className={styles.reason}>

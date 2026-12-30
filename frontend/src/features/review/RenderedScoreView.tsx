@@ -1,7 +1,9 @@
-import { useEffect, useRef } from 'react'
+import { useContext, useEffect, useRef } from 'react'
+
+import { ListeningContext } from '../../lib/listeningContext.ts'
 
 import { type DoubtfulElements, markDoubts } from './doubtMarks.ts'
-import { findDrawnElement, removeAttributeFromAll } from './drawnElements.ts'
+import { findDrawnElement, keepInView, removeAttributeFromAll } from './drawnElements.ts'
 
 import styles from './RenderedScoreView.module.css'
 
@@ -20,6 +22,7 @@ type RenderedScoreViewProps = {
 const HIGHLIGHT_ATTRIBUTE = 'data-highlighted'
 const CORRECTED_ATTRIBUTE = 'data-corrected'
 const SHEET_MISTAKE_ATTRIBUTE = 'data-sheet-mistake'
+const PLAYING_ATTRIBUTE = 'data-playing'
 
 /**
  * An SVG filter that puts a soft coloured halo behind the highlighted element, so a small note
@@ -66,6 +69,25 @@ export function RenderedScoreView({
   const drawingRef = useRef<HTMLDivElement>(null)
   /** The ids last scrolled to: a redraw of the same ones must not move the page. */
   const scrolledToRef = useRef('')
+  const { soundingElementIds } = useContext(ListeningContext)
+
+  // Marks the notes being played and moves the score along with them.
+  useEffect(() => {
+    const drawing = drawingRef.current
+    if (drawing === null) {
+      return
+    }
+    removeAttributeFromAll({ drawing, attribute: PLAYING_ATTRIBUTE })
+    const drawnElements = soundingElementIds.flatMap(
+      (elementId) => findDrawnElement({ drawing, elementId }) ?? [],
+    )
+    for (const drawnElement of drawnElements) {
+      drawnElement.setAttribute(PLAYING_ATTRIBUTE, 'true')
+    }
+    if (drawnElements[0] !== undefined) {
+      keepInView({ container: drawing, element: drawnElements[0] })
+    }
+  }, [svgPages, soundingElementIds])
 
   useEffect(() => {
     if (drawingRef.current !== null) {

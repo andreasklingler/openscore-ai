@@ -38,6 +38,13 @@
   stroke: var(--color-highlight);
 }
 
+/* After the doubt and highlight rules: what sounds now is seen at once. */
+.drawing [data-playing],
+.drawing [data-playing] * {
+  fill: var(--color-accent);
+  stroke: var(--color-accent);
+}
+
 /* The halo filter is defined in RenderedScoreView.tsx. */
 .drawing [data-highlighted] {
   filter: url('#score-highlight-halo');
