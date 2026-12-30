@@ -9,17 +9,14 @@ from app.domain.jobs.stored_transcriptions import TranscriptionCacheKey, Transcr
 from app.llm.calls.call_provenance import LlmCallProvenance
 from app.llm.calls.client import LlmProvider, PromptVersion
 from app.llm.calls.reasoning_effort import reasoning_effort_name
-from app.llm.calls.stage_call import validated_output_from_text
-from app.llm.transcription.lyrics.lyrics_output_schema import (
-    LYRICS_SCHEMA_VERSION,
-    LyricsPageOutput,
-)
 from app.llm.transcription.lyrics.lyrics_request import (
-    LYRICS_PROMPT_VERSION,
+    SHORT_LYRICS_PROMPT_VERSION,
     SungPage,
     lyrics_prompt_addition,
+    lyrics_prompt_version,
+    lyrics_schema_version,
 )
-from app.llm.transcription.lyrics.lyrics_stage import PageLyrics
+from app.llm.transcription.lyrics.lyrics_stage import PageLyrics, lyrics_answer_from_text
 from app.llm.transcription.notes.settings import TranscriptionSettings
 
 
@@ -33,8 +30,8 @@ def lyrics_cache_key(
         provider=provider.value,
         model=settings.model,
         temperature=settings.temperature,
-        prompt_version=LYRICS_PROMPT_VERSION,
-        schema_version=LYRICS_SCHEMA_VERSION,
+        prompt_version=lyrics_prompt_version(settings),
+        schema_version=lyrics_schema_version(settings),
         reasoning_effort=reasoning_effort_name(reasoning_effort=settings.reasoning_effort),
         # What the call adds to its prompt takes the place of the layout hint.
         layout_hint_hash=content_hash_of_bytes(addition.encode()),
@@ -48,7 +45,7 @@ def record_from_lyrics(
     provenance = lyrics.provenance
     return TranscriptionRecord(
         cache_key=cache_key,
-        output_json=lyrics.output.model_dump_json(),
+        output_json=(lyrics.short_answer or lyrics.output).model_dump_json(),
         called_at=provenance.timestamp,
         input_tokens=provenance.input_tokens,
         output_tokens=provenance.output_tokens,
@@ -72,7 +69,7 @@ def lyrics_from_record(*, record: TranscriptionRecord) -> PageLyrics:
         output_tokens=record.output_tokens,
         call_duration_seconds=record.call_duration_seconds,
     )
-    output = validated_output_from_text(
-        output_text=record.output_json, output_model=LyricsPageOutput
+    answer = lyrics_answer_from_text(
+        record.output_json, is_short=cache_key.prompt_version == SHORT_LYRICS_PROMPT_VERSION
     )
-    return PageLyrics(output=output, provenance=provenance)
+    return PageLyrics(output=answer.output, provenance=provenance, short_answer=answer.short_answer)

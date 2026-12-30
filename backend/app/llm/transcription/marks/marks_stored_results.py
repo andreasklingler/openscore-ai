@@ -11,10 +11,13 @@ from app.domain.jobs.stored_transcriptions import TranscriptionCacheKey, Transcr
 from app.llm.calls.call_provenance import LlmCallProvenance
 from app.llm.calls.client import LlmProvider, PromptVersion
 from app.llm.calls.reasoning_effort import reasoning_effort_name
-from app.llm.calls.stage_call import validated_output_from_text
-from app.llm.transcription.marks.marks_output_schema import MARKS_SCHEMA_VERSION, MarksPageOutput
-from app.llm.transcription.marks.marks_request import MARKS_PROMPT_VERSION, notes_listing
-from app.llm.transcription.marks.marks_stage import PageMarks
+from app.llm.transcription.marks.marks_request import (
+    SHORT_MARKS_PROMPT_VERSION,
+    marks_prompt_version,
+    marks_schema_version,
+    notes_listing,
+)
+from app.llm.transcription.marks.marks_stage import PageMarks, marks_answer_from_text
 from app.llm.transcription.notes.settings import TranscriptionSettings
 from app.llm.transcription.schemas.voiced_output_schema import VoicedPageOutput
 
@@ -41,8 +44,8 @@ def marks_cache_key(
         provider=provider.value,
         model=settings.model,
         temperature=settings.temperature,
-        prompt_version=MARKS_PROMPT_VERSION,
-        schema_version=MARKS_SCHEMA_VERSION,
+        prompt_version=marks_prompt_version(settings),
+        schema_version=marks_schema_version(settings),
         reasoning_effort=reasoning_effort_name(reasoning_effort=settings.reasoning_effort),
         # The note list takes the place of the layout hint: it is what this call adds to its
         # prompt.
@@ -55,7 +58,7 @@ def record_from_marks(*, cache_key: TranscriptionCacheKey, marks: PageMarks) -> 
     provenance = marks.provenance
     return TranscriptionRecord(
         cache_key=cache_key,
-        output_json=marks.output.model_dump_json(),
+        output_json=(marks.short_answer or marks.output).model_dump_json(),
         called_at=provenance.timestamp,
         input_tokens=provenance.input_tokens,
         output_tokens=provenance.output_tokens,
@@ -79,7 +82,7 @@ def marks_from_record(*, record: TranscriptionRecord) -> PageMarks:
         output_tokens=record.output_tokens,
         call_duration_seconds=record.call_duration_seconds,
     )
-    output = validated_output_from_text(
-        output_text=record.output_json, output_model=MarksPageOutput
+    answer = marks_answer_from_text(
+        record.output_json, is_short=cache_key.prompt_version == SHORT_MARKS_PROMPT_VERSION
     )
-    return PageMarks(output=output, provenance=provenance)
+    return PageMarks(output=answer.output, provenance=provenance, short_answer=answer.short_answer)

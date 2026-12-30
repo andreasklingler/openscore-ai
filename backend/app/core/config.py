@@ -182,6 +182,9 @@ class AppSettings(BaseSettings):
     # Ask for the notes in the short answer format, which costs about a third and is about three
     # times as fast. False asks for the long format.
     transcription_short_answers: bool = False
+    # Ask for marks and sung words in a short answer format too. False until a real test shows
+    # it reads them no worse.
+    transcription_short_marks_and_lyrics: bool = False
     # Tell the model to count the short lines of notes above and below the staff instead of
     # judging their distance from it.
     transcription_ledger_line_rule: bool = False
