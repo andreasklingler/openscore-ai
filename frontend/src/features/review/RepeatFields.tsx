@@ -38,10 +38,14 @@ function RepeatTick({
 export function RepeatFields({ signs, onChange }: RepeatFieldsProps) {
   const shownEnding = signs.ending_numbers.join(', ')
 
-  function changeEnding(typed: string): void {
-    const numbers = endingNumbersOf(typed)
-    // Anything but ending numbers leaves the bar as it is.
-    if (numbers !== null && numbers.join(', ') !== shownEnding) {
+  function changeEnding(field: HTMLInputElement): void {
+    const numbers = endingNumbersOf(field.value)
+    // Anything but ending numbers leaves the bar as it is, and the field says so.
+    if (numbers === null) {
+      field.value = shownEnding
+      return
+    }
+    if (numbers.join(', ') !== shownEnding) {
       onChange({ ...signs, ending_numbers: numbers })
     }
   }
@@ -71,7 +75,7 @@ export function RepeatFields({ signs, onChange }: RepeatFieldsProps) {
           key={shownEnding}
           defaultValue={shownEnding}
           maxLength={MAXIMUM_ENDING_LENGTH}
-          onBlur={(event) => changeEnding(event.currentTarget.value)}
+          onBlur={(event) => changeEnding(event.currentTarget)}
         />
       </label>
     </form>

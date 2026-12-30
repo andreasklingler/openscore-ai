@@ -10,6 +10,7 @@ from itertools import chain
 from app.domain.review.corrections.user.sign_undo import (
     dynamic_at_edit,
     end_of_spanner,
+    measure_of,
     score_with_dynamics_of,
     score_with_repeat_signs_of,
     score_with_spanners_of,
@@ -275,7 +276,7 @@ def _undone_sign(
 
 
 def _shown_repeat_marks(*, score: Score, edit: SetRepeatSigns) -> RepeatMarks:
-    measure = next(each for each in _measures(score) if each.element_id == edit.measure_id)
+    measure = measure_of(score=score, measure_id=edit.measure_id)
     return repeat_marks_of_parts(score.parts)[measure.index]
 
 

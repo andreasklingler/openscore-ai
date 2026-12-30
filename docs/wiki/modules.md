@@ -29,7 +29,7 @@ Routes of the review: its state, the notes and the changes of them.
 
 | Module | What it does |
 |---|---|
-| [reading_models.py](../../backend/app/api/review/reading_models.py) | What a note or rest says, as the API takes and gives it. |
+| [reading_models.py](../../backend/app/api/review/reading_models.py) | What a note, a rest or the signs of a bar say, as the API takes and gives it. |
 | [chord_notes.py](../../backend/app/api/review/chord_notes.py) | Add a note to a chord. |
 | [history.py](../../backend/app/api/review/history.py) | The route of the score's history: who changed which bar. |
 | [notes.py](../../backend/app/api/review/notes.py) | Routes for single notes: where each is on the pages, and the user's correction of one. |

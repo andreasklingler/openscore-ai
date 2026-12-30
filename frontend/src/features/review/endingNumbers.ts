@@ -1,3 +1,4 @@
+/** As `ALLOWED_ENDING_NUMBERS` of the backend. */
 const HIGHEST_ENDING_NUMBER = 8
 
 /** `1` or `2, 3` as ending numbers; none for an empty text, null for anything else. */

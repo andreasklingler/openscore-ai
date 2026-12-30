@@ -4,6 +4,7 @@ Dynamics, words and repeat signs stand in the bar, slurs and hairpins in the par
 brings them back.
 """
 
+from collections.abc import Iterator
 from dataclasses import replace
 from itertools import chain
 
@@ -79,15 +80,27 @@ def score_with_repeat_signs_of(
     restored_score = score
     edits = [edit for edit in correction.accepted_edits if isinstance(edit, SetRepeatSigns)]
     for edit in edits:
-        index = _measure_of(score=scores.current, measure_id=edit.measure_id).index
+        index = measure_of(score=scores.current, measure_id=edit.measure_id).index
         if repeat_marks_of_parts(scores.current.parts)[index] != edit.repeat_marks:
             message = "The repeat signs changed again after your last change."
             raise NothingToUndoError(message=message)
-        for part, old_part in zip(score.parts, scores.before.parts, strict=True):
-            old_marks = old_part.measures[index].repeat_marks
-            measure = replace(part.measures[index], repeat_marks=old_marks)
+        for measure in _bars_with_their_old_signs(score=score, before=scores.before, index=index):
             restored_score = score_with_measure_replaced(score=restored_score, new_measure=measure)
     return restored_score
+
+
+def _bars_with_their_old_signs(*, score: Score, before: Score, index: int) -> Iterator[Measure]:
+    """The bar at this place in every part, with the signs it had before the correction.
+
+    Bars are found by their id: a scan or a page read again since may have added bars or parts.
+    One that was not there before stays as it is.
+    """
+    measures = chain.from_iterable(part.measures for part in before.parts)
+    old_marks = {measure.element_id: measure.repeat_marks for measure in measures}
+    for part in score.parts:
+        measure = part.measures[index]
+        if measure.element_id in old_marks:
+            yield replace(measure, repeat_marks=old_marks[measure.element_id])
 
 
 def score_with_spanners_of(
@@ -122,15 +135,16 @@ def end_of_spanner(*, score: Score, edit: SetSpanner) -> ElementId | None:
 
 def dynamic_at_edit(*, score: Score, edit: SetDynamic) -> Dynamic | None:
     """The dynamic that stands where the edit puts one."""
-    measure = _measure_of(score=score, measure_id=edit.measure_id)
+    measure = measure_of(score=score, measure_id=edit.measure_id)
     return dynamic_at(measure=measure, place=edit.place)
 
 
 def words_at_edit(*, score: Score, edit: SetWords) -> str:
     """The words that stand where the edit puts them."""
-    return words_at(measure=_measure_of(score=score, measure_id=edit.measure_id), place=edit.place)
+    return words_at(measure=measure_of(score=score, measure_id=edit.measure_id), place=edit.place)
 
 
-def _measure_of(*, score: Score, measure_id: ElementId) -> Measure:
+def measure_of(*, score: Score, measure_id: ElementId) -> Measure:
+    """The bar of the score with this id."""
     measures = chain.from_iterable(part.measures for part in score.parts)
     return next(each for each in measures if each.element_id == measure_id)

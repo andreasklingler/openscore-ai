@@ -1,4 +1,4 @@
-"""What a note or rest says, as the API takes and gives it."""
+"""What a note, a rest or the signs of a bar say, as the API takes and gives it."""
 
 from typing import Annotated, Literal
 
