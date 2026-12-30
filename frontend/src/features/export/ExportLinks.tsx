@@ -13,15 +13,21 @@ const EXPORT_FORMATS_IN_LINK_ORDER: readonly ExportFormat[] = ['musicxml', 'midi
 
 type ExportLinksProps = {
   jobId: string
+  /** How far the files are transposed; left out, they are as on the sheet. */
+  semitones?: number
 }
 
 /** Download links for a job that is read, one per file format, shown as secondary buttons. */
-export function ExportLinks({ jobId }: ExportLinksProps) {
+export function ExportLinks({ jobId, semitones = 0 }: ExportLinksProps) {
   return (
     <ul className={styles.links} aria-label="Downloads">
       {EXPORT_FORMATS_IN_LINK_ORDER.map((exportFormat) => (
         <li key={exportFormat}>
-          <ButtonLink variant="secondary" href={exportFileUrl({ jobId, exportFormat })} download>
+          <ButtonLink
+            variant="secondary"
+            href={exportFileUrl({ jobId, exportFormat, semitones })}
+            download
+          >
             {EXPORT_LINK_LABELS[exportFormat]}
           </ButtonLink>
         </li>

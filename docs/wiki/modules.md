@@ -451,8 +451,12 @@ Scores made from the stored score for printing and playing, such as a sheet per 
 | Module | What it does |
 |---|---|
 | [calm_turns.py](../../backend/app/domain/score/derived/calm_turns.py) | Where a player has a free hand to turn the page. |
+| [instrument_part.py](../../backend/app/domain/score/derived/instrument_part.py) | One part written for another instrument: it sounds the same, with that instrument's notes. |
 | [long_rests.py](../../backend/app/domain/score/derived/long_rests.py) | Runs of rest bars that a voice sheet prints as one bar with their number. |
+| [moved_part.py](../../backend/app/domain/score/derived/moved_part.py) | A part with every note and key signature moved by one interval. |
+| [range_warnings.py](../../backend/app/domain/score/derived/range_warnings.py) | Whether a voice or instrument can still sing or play its notes. |
 | [tempo_words.py](../../backend/app/domain/score/derived/tempo_words.py) | Which words over the music set the speed, and so concern every player. |
+| [transposed_score.py](../../backend/app/domain/score/derived/transposed_score.py) | The whole piece, moved up or down. |
 | [voice_sheet_score.py](../../backend/app/domain/score/derived/voice_sheet_score.py) | The score of one voice sheet: the chosen parts, with the signs that concern everyone. |
 
 ## [app/domain/score/basics](../../backend/app/domain/score/basics)

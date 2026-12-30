@@ -19,6 +19,13 @@ once it is `ready_for_review`. Nothing is stored. MIDI and PDF are made again fo
 | MIDI | [`midi_from_score`](../../backend/app/exporters/musicxml/music21_export.py): one track per voice line ([midi_tracks.py](../../backend/app/exporters/sound/midi_tracks.py)), ties joined, repeats and endings played out ([sounding_notes.py](../../backend/app/exporters/sound/sounding_notes.py), [playback_order.py](../../backend/app/domain/score/views/playback_order.py)) |
 | PDF | [`musicxml_for_engraving_from_score`](../../backend/app/exporters/musicxml/music21_export.py), then [`pdf_from_musicxml`](../../backend/app/exporters/pdf/pdf_export.py): Verovio draws SVG pages, Typst makes the PDF. Automatically corrected notes nobody decided on are orange ([`unconfirmed_corrected_element_ids`](../../backend/app/domain/review/corrections/automatic/pre_correction.py)) |
 
+**Transposing.** With `semitones` the export first makes a
+[transposed score](../../backend/app/domain/score/derived/transposed_score.py) from the stored one;
+everything after that is unchanged. The preview's
+[range warnings](../../backend/app/domain/score/derived/range_warnings.py) come from the same score.
+A sheet [for another instrument](../../backend/app/domain/score/derived/instrument_part.py) rewrites
+one part's notes, key and clef.
+
 **Voice sheets.** `GET /api/v1/jobs/{id}/voice-sheets` answers with a ZIP of one PDF per chosen part
 ([`VoiceSheetService`](../../backend/app/services/export/voice_sheet_service.py),
 [voice_sheets.py](../../backend/app/services/export/voice_sheets.py)). Each sheet is made like this:

@@ -3,7 +3,7 @@
 import io
 import zipfile
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from app.domain.jobs.export_files import (
     voice_sheet_archive_name,
@@ -11,7 +11,9 @@ from app.domain.jobs.export_files import (
 )
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.derived.calm_turns import measure_ids_of_calm_turns
+from app.domain.score.derived.instrument_part import InstrumentChoice, part_for_instrument
 from app.domain.score.derived.long_rests import long_rests_of_part
+from app.domain.score.derived.transposed_score import transposed_score
 from app.domain.score.derived.voice_sheet_score import voice_sheet_score
 from app.domain.score.model.score import Part, Score
 from app.exporters.musicxml.multiple_rests import musicxml_with_long_rests
@@ -28,11 +30,21 @@ class VoiceSheetOptions:
         turns_pages_at_rests: A page ends where the player rests, where possible.
         puts_shared_staff_on_one_sheet: Two voices that share a staff on the scan get one
             sheet between them.
+        semitones: How far up (positive) or down the sheets are transposed.
     """
 
     combines_long_rests: bool
     turns_pages_at_rests: bool
     puts_shared_staff_on_one_sheet: bool
+    semitones: int = 0
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class InstrumentSheet:
+    """One more sheet: a part written for another instrument."""
+
+    part_id: ElementId
+    choice: InstrumentChoice
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -42,10 +54,12 @@ class VoiceSheetRequest:
     Attributes:
         part_ids: The parts that get a sheet, all of them in the score.
         options: How the sheets are printed.
+        instrument_sheets: Parts that also get a sheet for another instrument.
     """
 
     part_ids: tuple[ElementId, ...]
     options: VoiceSheetOptions
+    instrument_sheets: tuple[InstrumentSheet, ...] = ()
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -80,11 +94,28 @@ def voice_sheet(
     """Engrave the sheet of the given parts.
 
     Args:
-        score: The whole piece.
+        score: The whole piece as stored.
         part_ids: The parts on the sheet, all of them in the score.
         options: How it is printed.
     """
-    sheet_score = voice_sheet_score(score=score, part_ids=part_ids)
+    moved_score = transposed_score(score=score, semitones=options.semitones)
+    sheet_score = voice_sheet_score(score=moved_score, part_ids=part_ids)
+    return _engraved_sheet(sheet_score=sheet_score, options=options)
+
+
+def _instrument_sheet(
+    *, score: Score, instrument_sheet: InstrumentSheet, options: VoiceSheetOptions
+) -> VoiceSheet:
+    """Engrave one part rewritten for another instrument."""
+    moved_score = transposed_score(score=score, semitones=options.semitones)
+    sheet_score = voice_sheet_score(score=moved_score, part_ids=(instrument_sheet.part_id,))
+    (part,) = sheet_score.parts
+    instrument_part = part_for_instrument(part=part, choice=instrument_sheet.choice)
+    instrument_score = replace(sheet_score, parts=(instrument_part,))
+    return _engraved_sheet(sheet_score=instrument_score, options=options)
+
+
+def _engraved_sheet(*, sheet_score: Score, options: VoiceSheetOptions) -> VoiceSheet:
     voice_name = ", ".join(part.name for part in sheet_score.parts)
     musicxml = musicxml_for_voice_sheet_from_score(score=sheet_score, voice_name=voice_name)
     # Bars are combined only on a sheet of one part: two players rarely rest the same bars.
@@ -115,6 +146,12 @@ def voice_sheet_archive(
         voice_sheet(score=score, part_ids=sheet_part_ids, options=request.options)
         for sheet_part_ids in _part_ids_of_sheets(score=score, request=request)
     ]
+    for instrument_sheet in request.instrument_sheets:
+        sheets.append(
+            _instrument_sheet(
+                score=score, instrument_sheet=instrument_sheet, options=request.options
+            )
+        )
     file_names = voice_sheet_file_names(
         upload_file_name=upload_file_name, voice_names=[sheet.voice_name for sheet in sheets]
     )

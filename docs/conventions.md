@@ -122,7 +122,7 @@ openscore-ai/
     └── src/
         ├── main.tsx     starts the app (with testSetup.ts, the only loose files)
         ├── app/         root component, routing, start page
-        ├── features/    one folder per screen or task (jobs, confirm, piece, review, partSheets, history, export)
+        ├── features/    one folder per screen or task (jobs, confirm, piece, review, partSheets, history, export, share)
         ├── components/  shared, presentational UI components
         ├── lib/         framework-free helpers that several areas share
         ├── api/         typed API client and DTO types

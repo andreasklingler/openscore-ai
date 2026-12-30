@@ -748,6 +748,26 @@
         "title": "Instrument",
         "type": "string"
       },
+      "InstrumentChoice": {
+        "description": "The instruments a part can be rewritten for.",
+        "enum": [
+          "flute",
+          "oboe",
+          "clarinet_in_b_flat",
+          "alto_saxophone",
+          "tenor_saxophone",
+          "horn_in_f",
+          "trumpet_in_b_flat",
+          "trombone",
+          "bassoon",
+          "violin",
+          "viola",
+          "cello",
+          "double_bass"
+        ],
+        "title": "InstrumentChoice",
+        "type": "string"
+      },
       "InstrumentKey": {
         "description": "The key an instrument is in: the note that sounds when it reads a C.",
         "enum": [
@@ -3207,6 +3227,33 @@
         "title": "TimeSignatureRequest",
         "type": "object"
       },
+      "TranspositionResponse": {
+        "description": "What moving the piece up or down would give.\n\nAttributes:\n    key_before: Sharps (positive) or flats of the key the piece starts in.\n    key_after: The same after the move.\n    warnings: The voices that would leave their usual range, one sentence each.",
+        "properties": {
+          "key_after": {
+            "title": "Key After",
+            "type": "integer"
+          },
+          "key_before": {
+            "title": "Key Before",
+            "type": "integer"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "key_before",
+          "key_after",
+          "warnings"
+        ],
+        "title": "TranspositionResponse",
+        "type": "object"
+      },
       "TupletModel": {
         "additionalProperties": false,
         "description": "How many notes are played in the time of how many.",
@@ -3792,8 +3839,12 @@
         "type": "object"
       },
       "VoiceResponse": {
-        "description": "A part of the score that can get its own sheet.\n\nAttributes:\n    part_id: The part's id.\n    name: The voice's name.\n    shares_staff_with: The id of the voice written on the same staff, or null.",
+        "description": "A part of the score that can get its own sheet.\n\nAttributes:\n    part_id: The part's id.\n    name: The voice's name.\n    can_change_instrument: Whether the voice can be written for another instrument: it is on\n        one staff and it is known how it sounds.\n    shares_staff_with: The id of the voice written on the same staff, or null.",
         "properties": {
+          "can_change_instrument": {
+            "title": "Can Change Instrument",
+            "type": "boolean"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -3817,7 +3868,8 @@
         "required": [
           "part_id",
           "name",
-          "shares_staff_with"
+          "shares_staff_with",
+          "can_change_instrument"
         ],
         "title": "VoiceResponse",
         "type": "object"
@@ -4349,7 +4401,7 @@
     },
     "/api/v1/jobs/{job_id}/export/{export_format}": {
       "get": {
-        "description": "Download the job's last score version as MusicXML, MIDI or PDF.\n\nAnswers 409 `job_state_conflict` unless the job is `ready_for_review`.\nOpen issues are exported as transcribed; downloading changes nothing.",
+        "description": "Download the job's last score version as MusicXML, MIDI or PDF.\n\nAnswers 409 `job_state_conflict` unless the job is `ready_for_review`.\nOpen issues are exported as transcribed; downloading changes nothing. With `semitones`\nthe piece is moved up or down in the file.",
         "operationId": "export_job_api_v1_jobs__job_id__export__export_format__get",
         "parameters": [
           {
@@ -4368,6 +4420,18 @@
             "required": true,
             "schema": {
               "$ref": "#/components/schemas/ExportFormat"
+            }
+          },
+          {
+            "in": "query",
+            "name": "semitones",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 6,
+              "minimum": -6,
+              "title": "Semitones",
+              "type": "integer"
             }
           }
         ],
@@ -6164,9 +6228,64 @@
         ]
       }
     },
+    "/api/v1/jobs/{job_id}/transposition": {
+      "get": {
+        "description": "Say what moving the piece would give: the key and the voices that leave their range.\n\nAnswers 409 `job_state_conflict` unless the job is `ready_for_review`.",
+        "operationId": "show_transposition_api_v1_jobs__job_id__transposition_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "semitones",
+            "required": true,
+            "schema": {
+              "maximum": 6,
+              "minimum": -6,
+              "title": "Semitones",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TranspositionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Show Transposition",
+        "tags": [
+          "export"
+        ]
+      }
+    },
     "/api/v1/jobs/{job_id}/voice-sheets": {
       "get": {
-        "description": "Download one PDF for each asked-for voice, together in a ZIP file.",
+        "description": "Download one PDF for each asked-for voice, together in a ZIP file.\n\nWith `instrument_part_id` and `instrument`, that voice also gets a sheet written for the\ninstrument.",
         "operationId": "download_voice_sheets_api_v1_jobs__job_id__voice_sheets_get",
         "parameters": [
           {
@@ -6220,6 +6339,50 @@
               "default": false,
               "title": "Put Shared Staff On One Sheet",
               "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "semitones",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 6,
+              "minimum": -6,
+              "title": "Semitones",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "instrument_part_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Instrument Part Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "instrument",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/InstrumentChoice"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Instrument"
             }
           }
         ],
@@ -6299,6 +6462,50 @@
               "default": false,
               "title": "Put Shared Staff On One Sheet",
               "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "semitones",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 6,
+              "minimum": -6,
+              "title": "Semitones",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "instrument_part_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Instrument Part Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "instrument",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/InstrumentChoice"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Instrument"
             }
           }
         ],
