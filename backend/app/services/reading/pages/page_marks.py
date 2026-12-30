@@ -5,7 +5,7 @@ stores nothing, so the next reading asks again.
 """
 
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -48,9 +48,20 @@ class PageMarksReader:
     def stored_marks(
         self, *, page: NotesOfPage, settings: TranscriptionSettings
     ) -> PageMarks | None:
-        """Return the usable marks stored for exactly these notes, or None. Never calls the AI."""
+        """Return the usable marks stored for exactly these notes, or None. Never calls the AI.
+
+        A page may have been read in the other answer format, so that one is looked up too.
+        """
+        for short_format in (settings.short_marks_and_lyrics, not settings.short_marks_and_lyrics):
+            tried_settings = replace(settings, short_marks_and_lyrics=short_format)
+            stored = self._usable_marks(self._cache_key(page=page, settings=tried_settings))
+            if stored is not None:
+                return stored
+        return None
+
+    def _usable_marks(self, cache_key: TranscriptionCacheKey) -> PageMarks | None:
         try:
-            return self._find(self._cache_key(page=page, settings=settings))
+            return self._find(cache_key)
         except InvalidLlmOutputError:
             logger.warning("Stored marks no longer match the schema and are not used")
             return None
@@ -64,7 +75,7 @@ class PageMarksReader:
         read again.
         """
         cache_key = self._cache_key(page=page, settings=request.settings)
-        stored = self.stored_marks(page=page, settings=request.settings)
+        stored = self._usable_marks(cache_key)
         if stored is not None:
             return ReadMarks(marks=stored, from_stored_result=True)
         try:
