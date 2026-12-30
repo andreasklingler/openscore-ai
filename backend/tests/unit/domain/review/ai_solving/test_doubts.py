@@ -2,7 +2,8 @@ from dataclasses import replace
 
 from app.domain.review.ai_solving.doubts import doubtful_bars
 from app.domain.review.harmony.findings import HarmonyFinding, HarmonyFindingKind
-from app.domain.review.model.issues import SuggestedFix
+from app.domain.review.model.issue_id import issue_id_for_element
+from app.domain.review.model.issues import BROKEN_WORDS_CHECK_NAME, SuggestedFix
 from app.domain.score.basics.element_id import element_id_from_text
 from app.domain.score.basics.pitch import Step
 from tests.unit.domain.review.ai_solving.builders import (
@@ -75,3 +76,21 @@ def test_a_settled_issue_is_no_doubt() -> None:
     settled = replace(issue_about(SOPRANO_NOTE), is_settled=True)
 
     assert doubtful_bars(score=two_part_score(), issues=(settled,), findings=()) == ()
+
+
+def test_a_case_about_words_leaves_the_question_about_the_pitch() -> None:
+    words_case = replace(
+        issue_about(SOPRANO_NOTE),
+        check_name=BROKEN_WORDS_CHECK_NAME,
+        issue_id=issue_id_for_element(
+            check_name=BROKEN_WORDS_CHECK_NAME,
+            target_id=element_id_from_text(SOPRANO_NOTE),
+            finding_key="verse1-unfinished",
+        ),
+    )
+
+    (bar,) = doubtful_bars(
+        score=two_part_score(), issues=(words_case,), findings=(_finding(SOPRANO_NOTE),)
+    )
+
+    assert [doubt.issue for doubt in bar.doubts] == [None]
