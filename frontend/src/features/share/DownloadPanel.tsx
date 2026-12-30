@@ -4,6 +4,7 @@ import { Button } from '../../components/Button.tsx'
 import { Notice } from '../../components/Notice.tsx'
 import { ExportLinks } from '../export/ExportLinks.tsx'
 import styles from './Share.module.css'
+import { TransposeCard } from './TransposeCard.tsx'
 import { useOpenIssues, useVoices } from './useShareData.ts'
 import { VoiceSheetsForm } from './VoiceSheetsForm.tsx'
 
@@ -23,6 +24,8 @@ type DownloadPanelProps = {
 /** Everything that can be downloaded from a piece: the score, or a sheet for every voice. */
 export function DownloadPanel({ jobId }: DownloadPanelProps) {
   const [shownTab, setShownTab] = useState<DownloadTab>('score')
+  // Applies to everything downloaded from here; the stored score stays as the sheet has it.
+  const [semitones, setSemitones] = useState(0)
   const voicesQuery = useVoices(jobId)
   const openIssuesQuery = useOpenIssues(jobId)
   const loadError = voicesQuery.error ?? openIssuesQuery.error
@@ -41,10 +44,11 @@ export function DownloadPanel({ jobId }: DownloadPanelProps) {
           </Button>
         ))}
       </div>
+      <TransposeCard jobId={jobId} semitones={semitones} onChange={setSemitones} />
       {shownTab === 'score' && (
         <div className={styles.card}>
           <h2 className={styles.heading}>Full score</h2>
-          <ExportLinks jobId={jobId} />
+          <ExportLinks jobId={jobId} semitones={semitones} />
         </div>
       )}
       {shownTab === 'voiceSheets' && loadError !== null && (
@@ -57,6 +61,7 @@ export function DownloadPanel({ jobId }: DownloadPanelProps) {
           jobId={jobId}
           voices={voicesQuery.data}
           openIssues={openIssuesQuery.data}
+          semitones={semitones}
         />
       )}
     </>

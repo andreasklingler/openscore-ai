@@ -291,10 +291,13 @@ Listed in [work packages](work-packages.md): 27 tokens and base styles,
 ## Download screen
 
 `/jobs/<job id>/download`, with "Back to the score" in the top bar and the `h1` "Download". One
-card per tab:
+card per tab.
+Above the tabs a "Transpose" card has the list "Whole piece" (six semitones down to six up), the
+line "Key: ... becomes ..." and a `warning` `Notice` per part out of range.
 
 - **Score:** the download links of the whole score.
 - **Voice sheets:** a ticked box per voice with a link "Look at it", boxes for "Combine long
   rests", "Turn pages at a rest" and, if voices share a staff, "Voices that share a staff on one
   sheet", a `warning` `Notice` per ticked voice with places still to decide, and the primary
-  button "Download voice sheets".
+  button "Download voice sheets". The list "Also write one voice for another instrument" adds one more
+  sheet; once a voice is chosen there, a second list "Instrument" appears.

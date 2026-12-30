@@ -65,7 +65,10 @@ class VoiceSheetService:
             UnknownPartError: If the score lacks one of the parts.
         """
         score_to_export = self._export_service.score_of_job(job_id)
-        _require_parts(score=score_to_export.score, part_ids=request.part_ids)
+        instrument_part_ids = [sheet.part_id for sheet in request.instrument_sheets]
+        _require_parts(
+            score=score_to_export.score, part_ids=(*request.part_ids, *instrument_part_ids)
+        )
         return voice_sheet_archive(
             score=score_to_export.score,
             request=request,

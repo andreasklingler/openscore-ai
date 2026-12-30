@@ -51,7 +51,9 @@ the review screen's Download button opens. [`DownloadPanel`](../../frontend/src/
 has a tab for the score files ([`ExportLinks`](../../frontend/src/features/export/ExportLinks.tsx)) and one
 for the voice sheets ([`VoiceSheetsForm`](../../frontend/src/features/share/VoiceSheetsForm.tsx)). The sheets
 are plain links to the backend; the panel warns about chosen voices with places still to decide
-([doubtfulVoices.ts](../../frontend/src/features/share/doubtfulVoices.ts)).
+([doubtfulVoices.ts](../../frontend/src/features/share/doubtfulVoices.ts)). Above the tabs,
+[`TransposeCard`](../../frontend/src/features/share/TransposeCard.tsx) picks the transposition that
+every link below carries.
 
 ## Confirm page
 
