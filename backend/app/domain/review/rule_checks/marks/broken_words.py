@@ -114,9 +114,11 @@ def _verse_issues(
         is_open = previous is not None and previous.lyric.syllabic in _OPENING
         continues = syllable.lyric.syllabic in _CONTINUING
         is_explained = surroundings.explains_break(earlier=previous, later=syllable)
-        if previous is not None and is_open and not continues and not is_explained:
+        is_left_unfinished = is_open and not continues
+        is_missing_its_start = continues and not is_open
+        if previous is not None and is_left_unfinished and not is_explained:
             yield _unfinished_issue(previous)
-        if continues and not is_open and not is_explained:
+        if is_missing_its_start and not is_explained:
             yield _unstarted_issue(syllable)
         previous = syllable
     if previous is None or previous.lyric.syllabic not in _OPENING:
