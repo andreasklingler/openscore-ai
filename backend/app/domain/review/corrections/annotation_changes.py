@@ -24,10 +24,11 @@ from app.domain.shared.validation import InvalidDomainValueError
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class SyllableChange:
-    """The syllable a note is sung on, first verse, written with its hyphens."""
+    """The syllable a note is sung on in one verse, written with its hyphens."""
 
     element_id: ElementId
     expected: EventReading
+    verse_number: int
     expected_syllable: str
     syllable: str
     """Empty removes the syllable."""
@@ -90,10 +91,13 @@ def _syllable_edit(*, element: Note | Rest, change: SyllableChange) -> SetLyrics
     if not isinstance(element, Note):
         message = "Only a note can have a syllable."
         raise ImpossibleCorrectionError(message=message)
-    if written_syllable(element.lyrics) != change.expected_syllable:
+    shown = written_syllable(lyrics=element.lyrics, verse_number=change.verse_number)
+    if shown != change.expected_syllable:
         raise changed_note_error()
     try:
-        lyrics = lyrics_with_written_syllable(lyrics=element.lyrics, syllable=change.syllable)
+        lyrics = lyrics_with_written_syllable(
+            lyrics=element.lyrics, syllable=change.syllable, verse_number=change.verse_number
+        )
     except InvalidDomainValueError as error:
         message = "A syllable needs letters, not only hyphens."
         raise ImpossibleCorrectionError(message=message) from error

@@ -6,9 +6,11 @@ const MAXIMUM_SYLLABLE_LENGTH = 50
 
 /** Enter or leaving the field saves; hyphens join the syllable to its word. */
 export function SyllableField({
+  label,
   syllable,
   onChange,
 }: {
+  label: string
   syllable: string
   onChange: (syllable: string) => void
 }) {
@@ -22,7 +24,7 @@ export function SyllableField({
       }}
     >
       <label>
-        Syllable (L){' '}
+        {label}{' '}
         <input
           {...{ [SYLLABLE_FIELD_ATTRIBUTE]: true }}
           // A new syllable from the server replaces what was typed.

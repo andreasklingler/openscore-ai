@@ -76,7 +76,7 @@ They work on a pinned note box and go before the review shortcuts, so there `A` 
 | `0`, Delete | the note becomes a rest |
 | `T` | tie to the next note; tied notes change pitch together |
 | Left, Right | the previous or next note of the voice (a chord's notes one by one) |
-| Ctrl+`L`, `L` | edit the syllable |
+| Ctrl+`L`, `L` | edit the syllable; in its field Down and Up go to the next and previous verse |
 | Shift+`S`, `N`, `V`, `O` | staccato, tenuto, accent, marcato, on or off |
 | Enter | it is right |
 | Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y | undo, redo |

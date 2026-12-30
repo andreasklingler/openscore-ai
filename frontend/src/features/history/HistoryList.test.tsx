@@ -14,7 +14,7 @@ const QUARTER = { note_value: 'quarter', dots: 0, tuplet: null } as const
 
 function rest(syllable: string) {
   const reading = { kind: 'rest', duration: QUARTER, is_full_measure: false } as const
-  return { reading, syllable, articulations: [] }
+  return { reading, syllable, further_syllables: [], articulations: [] }
 }
 
 const ENTRY: HistoryEntry = {

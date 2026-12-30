@@ -28,7 +28,7 @@ export function useArticulations({
   const sent = useSentValues<Articulation[]>({ placesVersion, noteSteps })
 
   function articulationsOf(place: NotePlace): Articulation[] {
-    return sent.shownValue({ elementId: place.element_id, loaded: place.articulations })
+    return sent.shownValue({ key: place.element_id, loaded: place.articulations })
   }
 
   /** Put the mark on the note, or take it off. A rest takes only a fermata. */
@@ -54,7 +54,7 @@ export function useArticulations({
       : [...expectedArticulations, articulation]
     const change = { jobId, elementId, expected, expectedArticulations, articulations }
     const save = (scoreVersion: number) => setArticulations({ ...change, scoreVersion })
-    sent.send({ elementId, value: articulations, save })
+    sent.send({ key: elementId, value: articulations, save })
   }
 
   return { articulationsOf, toggleArticulation, forgetAll: sent.forgetAll }

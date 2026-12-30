@@ -5,7 +5,12 @@ import type { NotePlace } from '../../api/review.ts'
 import type { NoteSteps } from './noteSteps.ts'
 import { useSyllables } from './useSyllables.ts'
 
-const PLACE = { element_id: 'P1-pg1-m1-v1-e1', syllable: '' } as NotePlace
+const PLACE = {
+  element_id: 'P1-pg1-m1-v1-e1',
+  syllable: '',
+  further_syllables: [] as string[],
+} as NotePlace
+const VERSE = { place: PLACE, verseNumber: 1 }
 const REST = {
   kind: 'rest',
   duration: { note_value: 'quarter', dots: 0, tuplet: null },
@@ -21,9 +26,9 @@ describe('useSyllables', () => {
       { initialProps: 1 },
     )
 
-    act(() => result.current.changeSyllable({ place: PLACE, expected: REST, syllable: ' - ri - ' }))
+    act(() => result.current.changeSyllable({ ...VERSE, expected: REST, syllable: ' - ri - ' }))
     rerender(2)
 
-    expect(result.current.syllableOf(PLACE)).toBe('-ri-')
+    expect(result.current.syllableOf(VERSE)).toBe('-ri-')
   })
 })

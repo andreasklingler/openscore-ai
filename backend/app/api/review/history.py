@@ -30,6 +30,7 @@ class NoteTextResponse(BaseModel):
 
     reading: ReadingModel
     syllable: str
+    further_syllables: list[str]
     articulations: list[Articulation]
 
 
@@ -154,5 +155,6 @@ def _note_response(note: NoteText) -> NoteTextResponse:
     return NoteTextResponse(
         reading=reading_model(note.reading),
         syllable=note.syllable,
+        further_syllables=list(note.further_syllables),
         articulations=list(note.articulations),
     )

@@ -48,9 +48,9 @@ export type NoteCorrections = {
   markAsSheetMistake: (place: NotePlace) => void
   /** Asked for and not taken back or refused: the tick shows at once and stays. */
   isBeingMarked: (elementId: string) => boolean
-  /** The first verse's syllable with its hyphens, saved or not. */
-  syllableOf: (place: NotePlace) => string
-  changeSyllable: (input: { place: NotePlace; syllable: string }) => void
+  /** A verse's syllable with its hyphens, saved or not. */
+  syllableOf: (input: { place: NotePlace; verseNumber: number }) => string
+  changeSyllable: (input: { place: NotePlace; verseNumber: number; syllable: string }) => void
   /** The marks on a note, saved or not. */
   articulationsOf: (place: NotePlace) => Articulation[]
   toggleArticulation: (input: { place: NotePlace; articulation: Articulation }) => void
