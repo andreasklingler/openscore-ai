@@ -109,7 +109,7 @@ def _taking_over_from(*, bar: Measure, removed: Measure) -> Measure:
     That is its signs, its last clef, its repeat start, its segno and its coda.
     """
     repeat_marks = bar.repeat_marks
-    if removed.repeat_marks.starts_repeat and not removed.repeat_marks.ends_repeat:
+    if removed.repeat_marks.starts_repeat and not _is_one_bar_repeat(removed):
         repeat_marks = replace(repeat_marks, starts_repeat=True)
     jump_marks = replace(
         bar.jump_marks,
@@ -144,7 +144,7 @@ def _closing_for(*, bar: Measure, removed: Measure) -> Measure:
     That is its repeat end, its bar line, its "To Coda", "Fine" and D.C. or D.S.
     """
     repeat_marks = bar.repeat_marks
-    if removed.repeat_marks.ends_repeat and not removed.repeat_marks.starts_repeat:
+    if removed.repeat_marks.ends_repeat and not _is_one_bar_repeat(removed):
         repeat_marks = replace(repeat_marks, ends_repeat=True)
     jump_marks = replace(
         bar.jump_marks,
@@ -152,13 +152,9 @@ def _closing_for(*, bar: Measure, removed: Measure) -> Measure:
         ends_at_fine=bar.jump_marks.ends_at_fine or removed.jump_marks.ends_at_fine,
         jump=removed.jump_marks.jump or bar.jump_marks.jump,
     )
-    sounding_voices = {
-        voice.voice_number
-        for voice in removed.voices
-        if voice.events and not isinstance(voice.events[0], Rest)
-    }
+    tied_into = _voice_numbers_starting_with_a_note(removed)
     voices = tuple(
-        _voice_without_last_ties(voice) if voice.voice_number in sounding_voices else voice
+        _voice_without_last_ties(voice) if voice.voice_number in tied_into else voice
         for voice in bar.voices
     )
     return replace(
@@ -168,6 +164,20 @@ def _closing_for(*, bar: Measure, removed: Measure) -> Measure:
         jump_marks=jump_marks,
         closing_bar_line=removed.closing_bar_line or bar.closing_bar_line,
     )
+
+
+def _is_one_bar_repeat(measure: Measure) -> bool:
+    """Such a repeat goes with its bar: its signs would repeat other bars on a neighbour."""
+    return measure.repeat_marks.starts_repeat and measure.repeat_marks.ends_repeat
+
+
+def _voice_numbers_starting_with_a_note(measure: Measure) -> set[int]:
+    """The voices a tie from the bar before can lead into."""
+    return {
+        voice.voice_number
+        for voice in measure.voices
+        if voice.events and isinstance(voice.events[0], Note | Chord)
+    }
 
 
 def _voice_without_last_ties(voice: Voice) -> Voice:
