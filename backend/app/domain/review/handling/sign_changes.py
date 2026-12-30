@@ -1,7 +1,7 @@
 """Apply an edit of a sign that stands beside the notes, such as a dynamic, repeat sign or slur."""
 
-from dataclasses import dataclass, replace
-from itertools import chain, pairwise
+from dataclasses import replace
+from itertools import chain
 
 from app.domain.review.handling.score_replacement import StaleEditError, score_with_measure_replaced
 from app.domain.review.model.edits.sign_edit_types import (
@@ -13,8 +13,7 @@ from app.domain.review.model.edits.sign_edit_types import (
     SetTimeSignature,
     SetWords,
 )
-from app.domain.score.basics.signatures import ALLOWED_FIFTHS, KeySignature, TimeSignature
-from app.domain.score.instruments.transposition import written_key_offset
+from app.domain.score.basics.signatures import TimeSignature
 from app.domain.score.marks.spanners import Spanner
 from app.domain.score.model.measure import Measure
 from app.domain.score.model.score import Part, Score
@@ -22,8 +21,6 @@ from app.domain.score.views.direction_places import measure_with_dynamic, measur
 from app.domain.score.views.effective_signatures import effective_signatures
 from app.domain.score.views.playback_order import bar_index_of
 from app.domain.score.views.spanners_at import chord_ids_of, part_with_element, spanner_from
-
-PITCH_CLASSES_PER_OCTAVE = 12
 
 
 def score_with_sign(*, score: Score, edit: MarkBesideNotes) -> Score:
@@ -79,96 +76,15 @@ def _measure_in_the_new_time(*, part: Part, index: int, new_time: TimeSignature)
     return replace(part.measures[index], printed_time_signature=printed_time)
 
 
-@dataclass(frozen=True, slots=True, kw_only=True)
-class KeyRun:
-    """The bars of one part a new key holds for.
-
-    Attributes:
-        measures: The bars, from the one where it starts.
-        old_fifths: The sharps or flats in force there before.
-        new_fifths: The sharps or flats the part writes now.
-        printed_keys: What each bar prints afterwards.
-    """
-
-    measures: tuple[Measure, ...]
-    old_fifths: int
-    new_fifths: int
-    printed_keys: tuple[KeySignature | None, ...]
-
-
 def _score_with_key_signature(*, score: Score, edit: SetKeySignature) -> Score:
-    changed_score = score
-    for run in key_runs(score=score, edit=edit):
-        for measure, printed_key in zip(run.measures, run.printed_keys, strict=True):
-            new_measure = replace(measure, printed_key_signature=printed_key)
-            changed_score = score_with_measure_replaced(
-                score=changed_score, new_measure=new_measure
-            )
-    return changed_score
-
-
-def key_runs(*, score: Score, edit: SetKeySignature) -> list[KeyRun]:
-    """Where the new key holds in each part, transposed as the part writes it.
-
-    Raises:
-        StaleEditError: If the bar no longer exists.
-    """
-    index = bar_index_of(score=score, measure_id=edit.measure_id)
-    own_part = part_with_element(score=score, element_id=edit.element_id)
-    if index is None or own_part is None:
-        message = f"no note or rest with id {edit.element_id!r} in the score"
+    """The user's own bar; the other bars the change reaches have edits of their own."""
+    measures = chain.from_iterable(part.measures for part in score.parts)
+    old_measure = next((each for each in measures if each.element_id == edit.measure_id), None)
+    if old_measure is None:
+        message = f"no measure with id {edit.measure_id!r} in the score"
         raise StaleEditError(message)
-    own_offset = written_key_offset(own_part.transposition)
-    concert_fifths = edit.key_signature.fifths - own_offset
-    return [
-        _key_run(
-            part=part,
-            index=index,
-            new_key=_writable_key(concert_fifths + written_key_offset(part.transposition)),
-        )
-        for part in score.parts
-    ]
-
-
-def _writable_key(fifths: int) -> KeySignature:
-    """Past seven sharps or flats, the key that sounds the same is written."""
-    if fifths > ALLOWED_FIFTHS[-1]:
-        return KeySignature(fifths=fifths - PITCH_CLASSES_PER_OCTAVE)
-    if fifths < ALLOWED_FIFTHS[0]:
-        return KeySignature(fifths=fifths + PITCH_CLASSES_PER_OCTAVE)
-    return KeySignature(fifths=fifths)
-
-
-def _key_run(*, part: Part, index: int, new_key: KeySignature) -> KeyRun:
-    """The bar, and those after it up to the next other key written in the part."""
-    signatures = effective_signatures(part)
-    old_key = signatures[index].key_signature
-    key_before = None if index == 0 else signatures[index - 1].key_signature
-    fifths_before = 0 if key_before is None else key_before.fifths
-    measures = [part.measures[index]]
-    printed_keys = [None if new_key.fifths == fifths_before else new_key]
-    for previous, measure in pairwise(part.measures[index:]):
-        printed_key = measure.printed_key_signature
-        repeats_the_old_key = printed_key == old_key and _starts_a_system(
-            measure=measure, previous=previous
-        )
-        if printed_key is not None and not repeats_the_old_key:
-            break
-        measures.append(measure)
-        printed_keys.append(None if printed_key is None else new_key)
-    return KeyRun(
-        measures=tuple(measures),
-        old_fifths=0 if old_key is None else old_key.fifths,
-        new_fifths=new_key.fifths,
-        printed_keys=tuple(printed_keys),
-    )
-
-
-def _starts_a_system(*, measure: Measure, previous: Measure) -> bool:
-    """A key written again at the start of a line is the same key, not a change."""
-    place = (measure.provenance.page_number, measure.provenance.system_number)
-    previous_place = (previous.provenance.page_number, previous.provenance.system_number)
-    return place != previous_place
+    new_measure = replace(old_measure, printed_key_signature=edit.key_signature)
+    return score_with_measure_replaced(score=score, new_measure=new_measure)
 
 
 def _score_with_direction(*, score: Score, edit: SetDynamic | SetWords) -> Score:

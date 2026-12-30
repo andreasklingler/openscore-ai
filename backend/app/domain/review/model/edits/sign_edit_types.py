@@ -136,9 +136,10 @@ class SetTimeSignature:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class SetKeySignature:
-    """Let a key hold from a bar to the next one written there, in every part.
+    """The key the user set from a bar on.
 
-    Transposing parts get it transposed. The notes are changed by their own edits.
+    It prints it in that bar; the other bars and the notes the change reaches have edits of
+    their own.
 
     Attributes:
         element_id: The note or rest at which the user set it.

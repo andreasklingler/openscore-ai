@@ -13,10 +13,15 @@ from itertools import chain
 from app.domain.review.corrections.automatic.missing_pages import page_gaps, page_numbers_of
 from app.domain.review.model.edits.bar_edit_types import SetPrintedKeySignature, SetVoice
 from app.domain.review.model.edits.note_edit_types import AddChordNote, InsertEvent, ReplaceEvent
+from app.domain.review.model.edits.sign_edit_types import SetKeySignature
 from app.domain.review.model.issues.issue_id import IssueId, issue_id_for_score
 from app.domain.review.model.issues.review_issue import IssueLevel, ReviewIssue, SuggestedFix
 from app.domain.review.model.records.corrected_score import AutomaticCorrections
-from app.domain.review.model.records.recorded_decisions import RecordedDecision, accepted_issue_ids
+from app.domain.review.model.records.recorded_decisions import (
+    RecordedDecision,
+    accepted_issue_ids,
+    is_user_correction,
+)
 from app.domain.review.rule_checks.basics.check_context import part_views_of
 from app.domain.review.rule_checks.basics.descriptions import describe_key_signature
 from app.domain.review.rule_checks.structure.page_break_signatures import (
@@ -63,10 +68,20 @@ class _KeyChange:
     Attributes:
         key_repitch: From the key that was read to the key in force.
         end_index: The first measure the slip no longer reaches, or None for the score's end.
+        keyed_bar_ids: The bars whose key the user set; the slip ends before them.
     """
 
     key_repitch: KeyRepitch
     end_index: int | None
+    keyed_bar_ids: frozenset[ElementId]
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _Kept:
+    """What the user said, which a correction leaves alone."""
+
+    element_ids: frozenset[ElementId]
+    keyed_bar_ids: frozenset[ElementId]
 
 
 def correct_page_key_slips(
@@ -83,38 +98,57 @@ def correct_page_key_slips(
         decisions: The job's decisions; an accepted correction issue undoes the correction.
     """
     undone_issue_ids = accepted_issue_ids(decisions)
+    keyed_bar_ids = _bar_ids_keyed_by_user(decisions)
     confirmed_ids = confirmed_element_ids(decisions)
     corrected_score = score
     issues: list[ReviewIssue] = []
     for page_number in _later_page_numbers(score):
-        slip = _slip_of_page(score=corrected_score, page_number=page_number)
+        page_starts = _page_starts(score=corrected_score, page_number=page_number)
+        is_keyed_by_user = any(
+            start.page_break.first_measure.element_id in keyed_bar_ids for start in page_starts
+        )
+        slip = None
+        if not is_keyed_by_user:
+            slip = _slip_of_page(page_starts=page_starts, page_number=page_number)
         issue_id = issue_id_for_score(
             check_name=PAGE_KEY_SLIP_CHECK_NAME, finding_key=f"page{page_number}"
         )
         is_undone = issue_id in undone_issue_ids
         if slip is not None and not is_undone:
             before = corrected_score
-            corrected_score = _score_without_slip(
-                score=before, slip=slip, confirmed_ids=confirmed_ids
-            )
+            kept = _Kept(element_ids=confirmed_ids, keyed_bar_ids=keyed_bar_ids)
+            corrected_score = _score_without_slip(score=before, slip=slip, kept=kept)
             note_count = _count_changed_notes(before=before, after=corrected_score)
             issues.append(_slip_issue(slip=slip, issue_id=issue_id, note_count=note_count))
     return AutomaticCorrections(score=corrected_score, issues=tuple(issues))
 
 
-def _score_without_slip(*, score: Score, slip: _Slip, confirmed_ids: frozenset[ElementId]) -> Score:
+def _score_without_slip(*, score: Score, slip: _Slip, kept: _Kept) -> Score:
     key_change = _KeyChange(
         key_repitch=KeyRepitch(
-            old_fifths=slip.wrong_key.fifths,
-            new_fifths=slip.right_key.fifths,
-            kept_ids=confirmed_ids,
+            old_key=slip.wrong_key,
+            new_key=slip.right_key,
+            kept_ids=kept.element_ids,
         ),
         end_index=_end_of_slip(score=score, slip=slip),
+        keyed_bar_ids=kept.keyed_bar_ids,
     )
     parts = tuple(
         _corrected_part(part=part, slip=slip, key_change=key_change) for part in score.parts
     )
     return replace(score, parts=parts)
+
+
+def _bar_ids_keyed_by_user(decisions: tuple[RecordedDecision, ...]) -> frozenset[ElementId]:
+    """The bars whose printed key the user set with a change of the key."""
+    bar_ids: set[ElementId] = set()
+    for decision in filter(is_user_correction, decisions):
+        for edit in decision.accepted_edits:
+            if isinstance(edit, SetPrintedKeySignature):
+                bar_ids.add(edit.element_id)
+            elif isinstance(edit, SetKeySignature):
+                bar_ids.add(edit.measure_id)
+    return frozenset(bar_ids)
 
 
 def confirmed_element_ids(decisions: tuple[RecordedDecision, ...]) -> frozenset[ElementId]:
@@ -191,7 +225,7 @@ class _PageStart:
         return page_number - 1 not in page_numbers_of(self.part)
 
 
-def _slip_of_page(*, score: Score, page_number: int) -> _Slip | None:
+def _slip_of_page(*, page_starts: list[_PageStart], page_number: int) -> _Slip | None:
     """A page was read in a wrong key if only some non-transposing parts changed key there.
 
     A transposing part that kept its key is the witness. A transposing part that changed it
@@ -199,7 +233,6 @@ def _slip_of_page(*, score: Score, page_number: int) -> _Slip | None:
     to one same other key. A page after a gap is left alone: the missing page may have changed
     the key.
     """
-    page_starts = _page_starts(score=score, page_number=page_number)
     is_after_a_gap = any(start.follows_a_gap(page_number=page_number) for start in page_starts)
     if is_after_a_gap:
         return None
@@ -269,7 +302,8 @@ def _corrected_part(*, part: Part, slip: _Slip, key_change: _KeyChange) -> Part:
         measure = measures[index]
         printed_key = measure.printed_key_signature
         prints_another_key = printed_key is not None and printed_key != slip.wrong_key
-        if index > first_index and prints_another_key:
+        is_keyed_by_user = measure.element_id in key_change.keyed_bar_ids
+        if is_keyed_by_user or (index > first_index and prints_another_key):
             break
         measures[index] = _corrected_measure(measure=measure, key_repitch=key_change.key_repitch)
     return replace(part, measures=tuple(measures))

@@ -88,7 +88,12 @@ def written_key_offset(transposition: Transposition | None) -> int:
     """How many sharps a part writes more than sounds: 2 for a trumpet in B flat."""
     if transposition is None:
         return 0
-    return 12 * transposition.diatonic_steps - 7 * transposition.semitones
+    # A fifth is 7 semitones over 4 letters: 12 letters' worth less 7 semitones' worth of an
+    # interval is how far it goes round the circle of fifths, downwards.
+    return (
+        _SEMITONES_PER_OCTAVE * transposition.diatonic_steps
+        - _STEPS_PER_OCTAVE * transposition.semitones
+    )
 
 
 def concert_pitch(pitch: Pitch, *, transposition: Transposition | None) -> Pitch:

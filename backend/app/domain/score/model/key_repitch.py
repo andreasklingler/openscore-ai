@@ -7,12 +7,12 @@ stays.
 from dataclasses import dataclass, replace
 
 from app.domain.score.basics.element_id import ElementId
-from app.domain.score.basics.pitch import Pitch, Step
+from app.domain.score.basics.pitch import Pitch
 from app.domain.score.basics.provenance import NoteReading
+from app.domain.score.basics.signatures import KeySignature
+from app.domain.score.instruments.staff_position import alteration_in_key
 from app.domain.score.model.events import Chord, Event, Note, Rest
 from app.domain.score.model.measure import Measure, Voice
-
-_STEPS_IN_ORDER_OF_SHARPS = (Step.F, Step.C, Step.G, Step.D, Step.A, Step.E, Step.B)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -20,21 +20,14 @@ class KeyRepitch:
     """From which key to which the notes go.
 
     Attributes:
-        old_fifths: The sharps or flats the notes were read with.
-        new_fifths: The sharps or flats of the key they get.
+        old_key: The key the notes were read with; none is as no sharps or flats.
+        new_key: The key they get.
         kept_ids: The notes to leave alone.
     """
 
-    old_fifths: int
-    new_fifths: int
+    old_key: KeySignature | None
+    new_key: KeySignature
     kept_ids: frozenset[ElementId]
-
-
-def alteration_in_key(*, step: Step, fifths: int) -> int:
-    """What the key signature does to a step, also past seven sharps or flats."""
-    step_count = len(_STEPS_IN_ORDER_OF_SHARPS)
-    position = _STEPS_IN_ORDER_OF_SHARPS.index(step)
-    return (fifths - position + step_count - 1) // step_count
 
 
 def measure_in_key(*, measure: Measure, key_repitch: KeyRepitch) -> Measure:
@@ -44,8 +37,16 @@ def measure_in_key(*, measure: Measure, key_repitch: KeyRepitch) -> Measure:
 
 
 def _voice_in_key(*, voice: Voice, key_repitch: KeyRepitch) -> Voice:
-    events = tuple(_event_in_key(event=event, key_repitch=key_repitch) for event in voice.events)
-    return replace(voice, events=events)
+    """Also what was read before an automatic correction, so that it can be restored."""
+    events_as_read = voice.events_as_read
+    if events_as_read is not None:
+        events_as_read = _events_in_key(events=events_as_read, key_repitch=key_repitch)
+    events = _events_in_key(events=voice.events, key_repitch=key_repitch)
+    return replace(voice, events=events, events_as_read=events_as_read)
+
+
+def _events_in_key(*, events: tuple[Event, ...], key_repitch: KeyRepitch) -> tuple[Event, ...]:
+    return tuple(_event_in_key(event=event, key_repitch=key_repitch) for event in events)
 
 
 def _event_in_key(*, event: Event, key_repitch: KeyRepitch) -> Event:
@@ -82,8 +83,8 @@ def _note_in_key(*, note: Note, key_repitch: KeyRepitch) -> Note:
 
 
 def _pitch_in_key(*, pitch: Pitch, key_repitch: KeyRepitch) -> Pitch:
-    old_alteration = alteration_in_key(step=pitch.step, fifths=key_repitch.old_fifths)
+    old_alteration = alteration_in_key(step=pitch.step, key_signature=key_repitch.old_key)
     if pitch.alteration != old_alteration:
         return pitch
-    new_alteration = alteration_in_key(step=pitch.step, fifths=key_repitch.new_fifths)
+    new_alteration = alteration_in_key(step=pitch.step, key_signature=key_repitch.new_key)
     return replace(pitch, alteration=new_alteration)

@@ -1,23 +1,29 @@
 """A change of the key signature by the user: the printed keys, and the notes that follow it."""
 
 from dataclasses import dataclass
+from itertools import chain, pairwise
 
 from app.domain.review.corrections.user.annotation_changes import (
     ImpossibleCorrectionError,
     changed_note_error,
 )
-from app.domain.review.handling.sign_changes import KeyRun, key_runs, score_with_sign
-from app.domain.review.model.edits.bar_edit_types import SetVoice
+from app.domain.review.model.edits.bar_edit_types import SetPrintedKeySignature, SetVoice
 from app.domain.review.model.edits.score_edit import ScoreEdit
 from app.domain.review.model.edits.sign_edit_types import SetKeySignature
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.basics.provenance import EventReading
-from app.domain.score.basics.signatures import KeySignature
+from app.domain.score.basics.signatures import ALLOWED_FIFTHS, KeySignature
+from app.domain.score.instruments.transposition import written_key_offset
 from app.domain.score.model.key_repitch import KeyRepitch, measure_in_key
-from app.domain.score.model.score import Score
+from app.domain.score.model.measure import Measure, notes_and_rests_of_measure
+from app.domain.score.model.score import Part, Score
 from app.domain.score.views.direction_places import direction_place_of
 from app.domain.score.views.effective_signatures import effective_signatures
+from app.domain.score.views.playback_order import bar_index_of
 from app.domain.score.views.spanners_at import part_with_element
+from app.domain.score.views.tie_chains import links_of_score, tied_with
+
+NO_ACCIDENTALS = KeySignature(fifths=0)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -30,22 +36,53 @@ class KeySignatureChange:
     key_signature: KeySignature
 
 
-def key_change_edits(*, shown_score: Score, change: KeySignatureChange) -> tuple[ScoreEdit, ...]:
-    """The bars whose notes follow the new key, then the key itself.
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _KeyRun:
+    """The bars of one part a new key holds for.
 
-    The bars are the user's from then on, like any bar with a note they corrected.
+    Attributes:
+        measures: The bars as shown, from the one where it starts.
+        old_key: The key in force there before.
+        new_key: The key the part writes now.
+        printed_keys: What each bar prints afterwards.
+    """
+
+    measures: tuple[Measure, ...]
+    old_key: KeySignature | None
+    new_key: KeySignature
+    printed_keys: tuple[KeySignature | None, ...]
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class KeyChangeScores:
+    """The score the user sees and the stored one, which may hold a key slip the app corrects."""
+
+    shown: Score
+    saved: Score
+
+
+def key_change_edits(
+    *, scores: KeyChangeScores, change: KeySignatureChange
+) -> tuple[ScoreEdit, ...]:
+    """The bars whose notes follow the new key, the bars that print it, then the key itself.
+
+    Every bar is named, so that a page read again later cannot move the change to other bars.
+    The bars with other notes are the user's from then on, like any bar with a corrected note.
 
     Raises:
         ScoreVersionConflictError: If the key changed in the meantime.
-        ImpossibleCorrectionError: If every part has this key already.
+        ImpossibleCorrectionError: If every part has this key already, or a transposing part
+            cannot write it.
     """
-    edit = _key_edit(shown_score=shown_score, change=change)
-    if score_with_sign(score=shown_score, edit=edit) == shown_score:
+    edit = _key_edit(shown_score=scores.shown, change=change)
+    runs = _key_runs(score=scores.shown, edit=edit)
+    if all(run.new_key == (run.old_key or NO_ACCIDENTALS) for run in runs):
         message = "The bar already has this key signature."
         raise ImpossibleCorrectionError(message=message)
     # To keep the notes as they are instead, leave these out.
-    voice_edits = _voice_edits_following_the_key(runs=key_runs(score=shown_score, edit=edit))
-    return (*voice_edits, edit)
+    voice_edits = _voice_edits_following_the_key(scores=scores, runs=runs)
+    print_edits = _print_edits(saved_score=scores.saved, runs=runs, own_edit=edit)
+    return (*voice_edits, *print_edits, edit)
 
 
 def _key_edit(*, shown_score: Score, change: KeySignatureChange) -> SetKeySignature:
@@ -63,18 +100,127 @@ def _key_edit(*, shown_score: Score, change: KeySignatureChange) -> SetKeySignat
     )
 
 
-def _voice_edits_following_the_key(*, runs: list[KeyRun]) -> list[SetVoice]:
+def _key_runs(*, score: Score, edit: SetKeySignature) -> list[_KeyRun]:
+    """Where the new key holds in each part, transposed as the part writes it."""
+    index = bar_index_of(score=score, measure_id=edit.measure_id)
+    own_part = part_with_element(score=score, element_id=edit.element_id)
+    if index is None or own_part is None:
+        raise changed_note_error()
+    own_offset = written_key_offset(own_part.transposition)
+    concert_fifths = edit.key_signature.fifths - own_offset
+    return [
+        _key_run(
+            part=part,
+            index=index,
+            new_key=_writable_key(concert_fifths + written_key_offset(part.transposition)),
+        )
+        for part in score.parts
+    ]
+
+
+def _writable_key(fifths: int) -> KeySignature:
+    if fifths not in ALLOWED_FIFTHS:
+        message = "A transposing part cannot write this key: it needs more than seven signs."
+        raise ImpossibleCorrectionError(message=message)
+    return KeySignature(fifths=fifths)
+
+
+def _key_run(*, part: Part, index: int, new_key: KeySignature) -> _KeyRun:
+    """The bar, and those after it up to the next other key written in the part."""
+    signatures = effective_signatures(part)
+    old_key = signatures[index].key_signature
+    key_before = None if index == 0 else signatures[index - 1].key_signature
+    holds_anyway = new_key == (key_before or NO_ACCIDENTALS)
+    measures = [part.measures[index]]
+    printed_keys = [None if holds_anyway else new_key]
+    for previous, measure in pairwise(part.measures[index:]):
+        printed_key = measure.printed_key_signature
+        is_another_key = printed_key not in (None, old_key)
+        is_old_key_mid_line = printed_key is not None and not _starts_a_system(
+            measure=measure, previous=previous
+        )
+        if is_another_key or is_old_key_mid_line:
+            break
+        measures.append(measure)
+        printed_keys.append(None if printed_key is None else new_key)
+    return _KeyRun(
+        measures=tuple(measures),
+        old_key=old_key,
+        new_key=new_key,
+        printed_keys=tuple(printed_keys),
+    )
+
+
+def _starts_a_system(*, measure: Measure, previous: Measure) -> bool:
+    """A key written again at the start of a line is the same key, not a change."""
+    place = (measure.provenance.page_number, measure.provenance.system_number)
+    previous_place = (previous.provenance.page_number, previous.provenance.system_number)
+    return place != previous_place
+
+
+def _print_edits(
+    *, saved_score: Score, runs: list[_KeyRun], own_edit: SetKeySignature
+) -> list[SetPrintedKeySignature]:
+    """What the stored bars must print. The first bar of each part is always named.
+
+    The user's own bar is left to `own_edit`.
+    """
+    saved_bars = _bars_by_id(saved_score)
+    edits: list[SetPrintedKeySignature] = []
+    for run in runs:
+        for position, measure in enumerate(run.measures):
+            printed_key = run.printed_keys[position]
+            is_own_bar = measure.element_id == own_edit.measure_id
+            is_first = position == 0
+            is_printed_otherwise = (
+                saved_bars[measure.element_id].printed_key_signature != printed_key
+            )
+            if not is_own_bar and (is_first or is_printed_otherwise):
+                edit = SetPrintedKeySignature(
+                    element_id=measure.element_id, key_signature=printed_key
+                )
+                edits.append(edit)
+    return edits
+
+
+def _voice_edits_following_the_key(
+    *, scores: KeyChangeScores, runs: list[_KeyRun]
+) -> list[SetVoice]:
     """One edit for each voice of a bar whose notes are others in the new key."""
+    kept_ids = _ids_tied_beyond_the_runs(score=scores.shown, runs=runs)
+    saved_bars = _bars_by_id(scores.saved)
     edits: list[SetVoice] = []
     for run in runs:
-        key_repitch = KeyRepitch(
-            old_fifths=run.old_fifths, new_fifths=run.new_fifths, kept_ids=frozenset()
-        )
+        key_repitch = KeyRepitch(old_key=run.old_key, new_key=run.new_key, kept_ids=kept_ids)
         for measure in run.measures:
             new_measure = measure_in_key(measure=measure, key_repitch=key_repitch)
+            saved_bar = saved_bars[measure.element_id]
+            # A key the app corrects on this page goes, so its corrected notes must be stored.
+            holds_a_slip = saved_bar.printed_key_signature != measure.printed_key_signature
+            compared = saved_bar if holds_a_slip else measure
             edits.extend(
                 SetVoice(element_id=measure.element_id, voice=new_voice)
-                for old_voice, new_voice in zip(measure.voices, new_measure.voices, strict=True)
+                for old_voice, new_voice in zip(compared.voices, new_measure.voices, strict=True)
                 if new_voice != old_voice
             )
     return edits
+
+
+def _ids_tied_beyond_the_runs(*, score: Score, runs: list[_KeyRun]) -> frozenset[ElementId]:
+    """Tied notes are one sound: a tie into or out of the changed bars keeps its pitch."""
+    run_measures = chain.from_iterable(run.measures for run in runs)
+    elements = chain.from_iterable(map(notes_and_rests_of_measure, run_measures))
+    run_ids = {element.element_id for element in elements}
+    links = tuple(links_of_score(score))
+    kept_ids: set[ElementId] = set()
+    for link in links:
+        crosses_the_edge = (link.from_id in run_ids) != (link.to_id in run_ids)
+        if crosses_the_edge:
+            kept_ids.add(link.from_id)
+            kept_ids.update(tied_with(links=links, element_id=link.from_id))
+    return frozenset(kept_ids)
+
+
+def _bars_by_id(score: Score) -> dict[ElementId, Measure]:
+    measures = chain.from_iterable(part.measures for part in score.parts)
+    return {measure.element_id: measure for measure in measures}

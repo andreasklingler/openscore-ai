@@ -7,7 +7,6 @@ from app.domain.review.harmony.findings import HarmonyFinding, HarmonyFindingKin
 from app.domain.review.harmony.note_lines import SoundingNote
 from app.domain.review.harmony.pitches import pitch_class
 from app.domain.score.basics.pitch import Step, semitones_above_c0
-from app.domain.score.model.key_repitch import alteration_in_key
 
 _SEVENTH_LEAPS = frozenset({10, 11})
 _SHARPENED_IN_ORDER = (Step.F, Step.C, Step.G, Step.D, Step.A, Step.E, Step.B)
@@ -37,6 +36,12 @@ def _is_outside_key(note: SoundingNote) -> bool:
     if note.key_fifths is None:
         return False
     return note.pitch.alteration != alteration_in_key(step=note.pitch.step, fifths=note.key_fifths)
+
+
+def alteration_in_key(*, step: Step, fifths: int) -> int:
+    """What the key signature does to a step, also past seven sharps or flats."""
+    position = _SHARPENED_IN_ORDER.index(step)
+    return (fifths - position + len(_SHARPENED_IN_ORDER) - 1) // len(_SHARPENED_IN_ORDER)
 
 
 def _is_reached_by_unusual_leap(note: SoundingNote) -> bool:
