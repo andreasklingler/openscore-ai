@@ -5,7 +5,11 @@ from fastapi.testclient import TestClient
 from app.core.config import AppSettings
 from app.main import create_app
 from tests.integration.api.stored_jobs import StoredJobs
-from tests.support.sample_scores import score_with_a_tie_into_a_rest
+from tests.support.sample_scores import (
+    score_with_a_slurred_chord,
+    score_with_a_tie_between_two_notes,
+    score_with_a_tie_into_a_rest,
+)
 
 NOTE_ID = "P1-pg1-m1-v1-e1"
 REST_ID = "P1-pg1-m1-v1-e2"
@@ -446,3 +450,76 @@ def test_undoing_a_removal_brings_back_the_slur_to_the_removed_note(
 
     assert shown == [{"kind": "slur", "end_element_id": REST_ID}]
     assert second.status_code == HTTPStatus.OK
+
+
+def test_a_new_pitch_goes_to_the_tied_note_too(
+    app_settings: AppSettings, stored_jobs: StoredJobs
+) -> None:
+    job = stored_jobs.create_job_ready_for_review(score=score_with_a_tie_between_two_notes())
+    client = TestClient(create_app(settings=app_settings))
+    correction = {
+        "element_id": NOTE_ID,
+        "score_version": 1,
+        "expected": _reading("C"),
+        "replacement": _reading("D"),
+    }
+    path = f"/api/v1/jobs/{job.id}"
+
+    client.post(f"{path}/note-corrections", json=correction)
+
+    places = client.get(f"{path}/note-places?version=2").json()["notes"]
+    assert [place["reading"]["pitch"]["step"] for place in places] == ["D", "D"]
+
+
+def test_a_removed_chord_note_leaves_its_slur_to_the_other_note_until_the_undo(
+    app_settings: AppSettings, stored_jobs: StoredJobs
+) -> None:
+    job = stored_jobs.create_job_ready_for_review(score=score_with_a_slurred_chord())
+    client = TestClient(create_app(settings=app_settings))
+    path = f"/api/v1/jobs/{job.id}"
+    removed_note = {**_reading("C"), "tied_to_next": False}
+    removal = {"element_id": f"{NOTE_ID}-n1", "score_version": 1, "expected": removed_note}
+    slur = {"kind": "slur", "end_element_id": REST_ID}
+
+    client.post(f"{path}/note-removals", json=removal)
+    left = client.get(f"{path}/note-places?version=2").json()["notes"]
+    client.post(f"{path}/note-corrections/undo", json={"score_version": 2})
+    restored = client.get(f"{path}/note-places?version=3").json()["notes"]
+
+    assert [note["element_id"] for note in left] == [f"{NOTE_ID}-n2", REST_ID]
+    assert left[0]["spanners"] == [slur]
+    assert [note["spanners"] for note in restored[:2]] == [[slur], [slur]]
+
+
+def test_a_tie_into_a_removed_note_goes_with_it(
+    app_settings: AppSettings, stored_jobs: StoredJobs
+) -> None:
+    job = stored_jobs.create_job_ready_for_review(score=score_with_a_tie_between_two_notes())
+    client = TestClient(create_app(settings=app_settings))
+    path = f"/api/v1/jobs/{job.id}"
+    second_note = {**_reading("C"), "tied_to_next": False}
+    removal = {"element_id": REST_ID, "score_version": 1, "expected": second_note}
+
+    client.post(f"{path}/note-removals", json=removal)
+
+    places = client.get(f"{path}/note-places?version=2").json()["notes"]
+    assert [place["reading"]["tied_to_next"] for place in places] == [False]
+
+
+def test_a_new_pitch_with_the_tie_removed_leaves_the_next_note_alone(
+    app_settings: AppSettings, stored_jobs: StoredJobs
+) -> None:
+    job = stored_jobs.create_job_ready_for_review(score=score_with_a_tie_between_two_notes())
+    client = TestClient(create_app(settings=app_settings))
+    correction = {
+        "element_id": NOTE_ID,
+        "score_version": 1,
+        "expected": _reading("C"),
+        "replacement": {**_reading("D"), "tied_to_next": False},
+    }
+    path = f"/api/v1/jobs/{job.id}"
+
+    client.post(f"{path}/note-corrections", json=correction)
+
+    places = client.get(f"{path}/note-places?version=2").json()["notes"]
+    assert [place["reading"]["pitch"]["step"] for place in places] == ["D", "C"]

@@ -242,6 +242,23 @@ class RemoveEvent:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class RemoveChordNote:
+    """Take one note out of a chord; the other notes stay.
+
+    A slur or hairpin at the note moves to one that stays.
+
+    Attributes:
+        element_id: The note of the chord.
+    """
+
+    element_id: ElementId
+
+    def __post_init__(self) -> None:
+        """Check the element id format."""
+        require_valid_element_id(self.element_id)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class InsertEvent:
     """Add a note or rest inside one voice of a measure, e.g. one the reader missed.
 
@@ -326,6 +343,7 @@ type ScoreEdit = (
     | SetPrintedClef
     | AppendRest
     | RemoveEvent
+    | RemoveChordNote
     | InsertEvent
     | RestoreReadEvents
     | SetVoice
@@ -341,7 +359,14 @@ def voice_id_of_edit(edit: ScoreEdit) -> VoiceId | None:
         case SetVoice():
             number = edit.voice.voice_number
             return voice_id_of_bar(measure_id=edit.element_id, voice_number=number)
-        case ReplaceEvent() | SetLyrics() | SetArticulations() | RemoveTie() | RemoveEvent():
+        case (
+            ReplaceEvent()
+            | SetLyrics()
+            | SetArticulations()
+            | RemoveTie()
+            | RemoveEvent()
+            | RemoveChordNote()
+        ):
             return voice_id_of_element(edit.element_id)
         case (
             SetPrintedKeySignature() | SetPrintedClef() | SetDynamic() | SetSpanner() | KeepAsRead()

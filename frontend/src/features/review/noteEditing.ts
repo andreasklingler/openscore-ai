@@ -73,7 +73,7 @@ export function effectOfKey({
     return { kind: 'refused', message: 'Adding a note to a chord is not possible yet.' }
   }
   if (isRemoveOrInsertKey(key)) {
-    return effectOfRemoveOrInsertKey({ note, allNotes, key })
+    return effectOfRemoveOrInsertKey({ note, key })
   }
   if (isRestOrTieKey(key)) {
     return effectOfRestOrTieKey({ note, allNotes, key })

@@ -15,6 +15,7 @@ from app.domain.review.handling.score_replacement import (
     StaleEditError,
     score_with_element_replaced,
     score_with_measure_replaced,
+    score_without_chord_note,
     score_without_event,
 )
 from app.domain.review.handling.sign_changes import score_with_sign
@@ -22,6 +23,7 @@ from app.domain.review.model.edits import (
     AppendRest,
     InsertEvent,
     KeepAsRead,
+    RemoveChordNote,
     RemoveEvent,
     RemoveTie,
     ReplaceEvent,
@@ -102,6 +104,8 @@ def apply_score_edit(*, score: Score, edit: ScoreEdit) -> Score:
         case RemoveEvent():
             _find_note_or_rest(score=score, element_id=edit.element_id)
             return score_without_event(score=score, element_id=edit.element_id)
+        case RemoveChordNote():
+            return score_without_chord_note(score=score, element_id=edit.element_id)
         case InsertEvent():
             old_measure = _find_measure(score=score, element_id=edit.element_id)
             new_measure = _measure_with_event_inserted(score=score, measure=old_measure, edit=edit)
