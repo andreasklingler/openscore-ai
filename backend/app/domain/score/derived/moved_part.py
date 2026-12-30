@@ -9,6 +9,7 @@ from collections.abc import Mapping
 from dataclasses import replace
 
 from app.domain.score.basics.pitch import Pitch
+from app.domain.score.basics.score_position import FIRST_MEASURE_INDEX
 from app.domain.score.basics.signatures import KeySignature
 from app.domain.score.instruments.transposition import Interval, moved_pitch
 from app.domain.score.model.events import Chord, Event, Note, Rest, notes_of_event
@@ -44,7 +45,7 @@ def part_moved_by(*, part: Part, interval: Interval) -> Part:
         key = signatures.key_signature or NO_SHARPS_OR_FLATS
         readable = _readable_interval(key=key, interval=interval)
         # C needs a signature of its own once it is moved.
-        if measure.index == 0:
+        if measure.index == FIRST_MEASURE_INDEX:
             measure = replace(measure, printed_key_signature=key)
             tied_spellings: Mapping[int, Spellings] = {}
         else:
