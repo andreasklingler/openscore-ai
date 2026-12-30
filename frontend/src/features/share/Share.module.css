@@ -47,3 +47,13 @@
   align-items: center;
   min-height: var(--control-height);
 }
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.field select {
+  min-height: var(--control-height);
+}

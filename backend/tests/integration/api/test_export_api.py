@@ -13,6 +13,7 @@ from app.domain.jobs.job import JobState
 from app.domain.jobs.part_sheet import PartSheetKey
 from app.domain.review.corrections.automatic.pre_correction import pre_correct_bars
 from app.domain.score.basics.element_id import ElementId
+from app.domain.score.instruments.voice_type import VoiceType
 from app.domain.score.marks.lyrics import Lyric, Syllabic
 from app.domain.score.model.events import notes_of_event
 from app.domain.score.model.score import Score
@@ -185,3 +186,77 @@ def test_a_voice_sheet_for_an_unknown_voice_is_not_found(
 
     assert response.status_code == HTTPStatus.NOT_FOUND
     assert read_error_code(response.content) == ErrorCode.NOT_FOUND
+
+
+def test_a_transposed_export_has_the_new_notes_and_leaves_the_stored_score(
+    client: TestClient, stored_jobs: StoredJobs
+) -> None:
+    score = score_of_parts(PartNotes(part_id="P1", name="Soprano", measures=("CC",)))
+    job = stored_jobs.create_job_ready_for_review(score=score)
+
+    transposed = client.get(f"{JOBS_URL}/{job.id}/export/musicxml?semitones=2")
+    stored = client.get(f"{JOBS_URL}/{job.id}/export/musicxml")
+
+    assert b"<step>D</step>" in transposed.content
+    assert b"<step>D</step>" not in stored.content
+
+
+def test_the_transposition_preview_names_both_keys_and_who_leaves_their_range(
+    client: TestClient, stored_jobs: StoredJobs
+) -> None:
+    score = score_of_parts(PartNotes(part_id="P1", name="Soprano", measures=("C",)))
+    soprano = replace(score.parts[0], voice_type=VoiceType.SOPRANO)
+    job = stored_jobs.create_job_ready_for_review(score=replace(score, parts=(soprano,)))
+
+    response = client.get(f"{JOBS_URL}/{job.id}/transposition?semitones=-6")
+
+    assert response.json() == {
+        "key_before": 0,
+        "key_after": 6,
+        "warnings": ["Soprano goes down to F♯3, below its usual range."],
+    }
+
+
+def test_voice_sheets_include_one_voice_written_for_an_instrument(
+    client: TestClient, stored_jobs: StoredJobs
+) -> None:
+    score = score_of_parts(PartNotes(part_id="P1", name="Alto", measures=("CD",)))
+    job = stored_jobs.create_job_ready_for_review(score=score)
+
+    response = client.get(
+        f"{JOBS_URL}/{job.id}/voice-sheets?part_id=P1&instrument_part_id=P1&instrument=cello"
+    )
+
+    with zipfile.ZipFile(io.BytesIO(response.content)) as archive:
+        assert archive.namelist() == ["etude-Alto.pdf", "etude-Alto-for-cello.pdf"]
+
+
+@pytest.mark.parametrize("query", ["instrument=cello", "instrument_part_id=P1"])
+def test_an_instrument_sheet_needs_both_the_voice_and_the_instrument(
+    client: TestClient, stored_jobs: StoredJobs, query: str
+) -> None:
+    job = stored_jobs.create_job_ready_for_review(score=smallest_score())
+
+    response = client.get(f"{JOBS_URL}/{job.id}/voice-sheets?part_id=P1&{query}")
+
+    assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+    assert read_error_code(response.content) == ErrorCode.INVALID_REQUEST
+
+
+def test_a_part_on_two_staves_cannot_be_written_for_another_instrument(
+    client: TestClient, stored_jobs: StoredJobs
+) -> None:
+    score = score_of_parts(PartNotes(part_id="P1", name="Organ", measures=("C",)))
+    (organ,) = score.parts
+    measure = organ.measures[0]
+    lower_voice = replace(measure.voices[0], voice_number=2, staff_number=2, events=())
+    measure = replace(measure, voices=(*measure.voices, lower_voice))
+    score = replace(score, parts=(replace(organ, measures=(measure,)),))
+    job = stored_jobs.create_job_ready_for_review(score=score)
+
+    response = client.get(
+        f"{JOBS_URL}/{job.id}/voice-sheets?part_id=P1&instrument_part_id=P1&instrument=cello"
+    )
+
+    assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+    assert read_error_code(response.content) == ErrorCode.INVALID_REQUEST

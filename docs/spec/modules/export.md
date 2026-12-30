@@ -179,3 +179,17 @@ One PDF per voice, for every singer or player, downloaded together in a ZIP
   Fine, To Coda, D.C., D.S.) is never hidden in such a run.
 - A page ends early where the players rest just before or after the turn, if that needs no extra page.
 - Title, composer, voice name, bar numbers, words and dynamics are printed, all in black.
+
+## Transposing
+
+A download can be transposed; the stored score stays as the sheet has it.
+
+- The whole piece moves up or down by at most six semitones, which reaches every key. Notes and
+  key signatures move together. A key that would need more than six sharps or flats is written as
+  its neighbour, notes and all.
+- `GET /api/v1/jobs/{id}/transposition` names the key before and after and warns about every part
+  that leaves the usual range of its voice or instrument, each voice of a shared part against its
+  own range. Unknown voices are not checked, nor instruments whose transposition is unknown.
+- MusicXML, MIDI, PDF and voice sheets take `semitones`.
+- One voice on a staff of its own, whose sound is known, can get an extra sheet for another instrument: it sounds the
+  same, with that instrument's written notes and clef. Notes are not moved by octaves to suit it.

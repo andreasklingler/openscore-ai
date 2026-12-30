@@ -112,9 +112,33 @@ def concert_pitch(pitch: Pitch, *, transposition: Transposition | None) -> Pitch
     """
     if transposition is None:
         return pitch
-    written_position = pitch.octave * _STEPS_PER_OCTAVE + _STEPS.index(pitch.step)
-    position = written_position + transposition.diatonic_steps
-    semitones = semitones_above_c0(pitch) + transposition.semitones
+    interval = Interval(
+        diatonic_steps=transposition.diatonic_steps, semitones=transposition.semitones
+    )
+    return moved_pitch(pitch, interval=interval)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Interval:
+    """How far a note is moved, in letter names and in semitones.
+
+    Unlike a `Transposition` of an instrument, any interval: a transposed piece may need an
+    augmented or diminished one to stay in a readable key.
+    """
+
+    diatonic_steps: int
+    semitones: int
+
+
+def moved_pitch(pitch: Pitch, *, interval: Interval) -> Pitch:
+    """Return a pitch moved by an interval, spelled by it.
+
+    Where that needs more than a double sharp or flat, the next letter name is used; a result
+    outside the octaves 0 to 9 is moved into them, so a misread note can't stop an export.
+    """
+    position_before = pitch.octave * _STEPS_PER_OCTAVE + _STEPS.index(pitch.step)
+    position = position_before + interval.diatonic_steps
+    semitones = semitones_above_c0(pitch) + interval.semitones
     spelled = _spelled_pitch(position=position, semitones=semitones)
     while spelled.alteration not in ALLOWED_ALTERATIONS:
         position += 1 if spelled.alteration > 0 else -1

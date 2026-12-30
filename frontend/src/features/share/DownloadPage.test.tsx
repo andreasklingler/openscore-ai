@@ -8,8 +8,8 @@ import { renderWithQueryClient } from '../../testing/renderWithQueryClient.tsx'
 import { sampleReviewState } from '../../testing/sampleReview.ts'
 
 const VOICES = [
-  { part_id: 'P1', name: 'Soprano', shares_staff_with: null },
-  { part_id: 'P2', name: 'Alto', shares_staff_with: null },
+  { part_id: 'P1', name: 'Soprano', shares_staff_with: null, can_change_instrument: true },
+  { part_id: 'P2', name: 'Alto', shares_staff_with: null, can_change_instrument: true },
 ]
 
 async function openVoiceSheets() {
@@ -44,5 +44,44 @@ describe('DownloadPage voice sheets', () => {
 
     expect(screen.getByText('Tick at least one voice.')).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Download voice sheets' })).not.toBeInTheDocument()
+  })
+})
+
+describe('DownloadPage instrument sheet', () => {
+  it('adds the chosen voice and instrument to the download link', async () => {
+    await openVoiceSheets()
+
+    await userEvent.selectOptions(
+      screen.getByRole('combobox', { name: 'Also write one voice for another instrument' }),
+      'P2',
+    )
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Instrument' }), 'cello')
+
+    expect(screen.getByRole('link', { name: 'Download voice sheets' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('&instrument_part_id=P2&instrument=cello'),
+    )
+  })
+})
+
+describe('DownloadPage transposing', () => {
+  it('shows the new key and moves the downloaded files', async () => {
+    stubFetchByPath({
+      '/api/v1/jobs/1/voices': { status: 200, body: VOICES },
+      '/api/v1/jobs/1/review': { status: 200, body: sampleReviewState({ open_issues: [] }) },
+      '/api/v1/jobs/1/transposition?semitones=2': {
+        status: 200,
+        body: { key_before: -1, key_after: 1, warnings: [] },
+      },
+    })
+    renderWithQueryClient(<DownloadPage jobId="1" />)
+
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Whole piece' }), '2')
+
+    expect(await screen.findByText('Key: 1 flat becomes 1 sharp.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Download PDF' })).toHaveAttribute(
+      'href',
+      '/api/v1/jobs/1/export/pdf?semitones=2',
+    )
   })
 })

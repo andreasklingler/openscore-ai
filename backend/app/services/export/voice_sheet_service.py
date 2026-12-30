@@ -7,6 +7,7 @@ from http import HTTPStatus
 from app.domain.jobs.export_files import voice_sheet_file_names
 from app.domain.jobs.job import JobId
 from app.domain.score.basics.element_id import ElementId
+from app.domain.score.derived.instrument_part import can_be_written_for_another_instrument
 from app.domain.score.model.score import Part, Score
 from app.domain.shared.errors import ErrorCode, OpenScoreError
 from app.services.export.export_service import ExportService
@@ -25,6 +26,13 @@ class UnknownPartError(OpenScoreError):
 
     error_code = ErrorCode.NOT_FOUND
     http_status = HTTPStatus.NOT_FOUND
+
+
+class UnsuitablePartError(OpenScoreError):
+    """The part cannot be written for another instrument."""
+
+    error_code = ErrorCode.INVALID_REQUEST
+    http_status = HTTPStatus.UNPROCESSABLE_ENTITY
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -63,9 +71,14 @@ class VoiceSheetService:
             JobNotFoundError: If there is no job with `job_id`.
             JobStateConflictError: If the job is not `ready_for_review`.
             UnknownPartError: If the score lacks one of the parts.
+            UnsuitablePartError: If a part cannot be written for another instrument.
         """
         score_to_export = self._export_service.score_of_job(job_id)
-        _require_parts(score=score_to_export.score, part_ids=request.part_ids)
+        instrument_part_ids = [sheet.part_id for sheet in request.instrument_sheets]
+        _require_parts(
+            score=score_to_export.score, part_ids=(*request.part_ids, *instrument_part_ids)
+        )
+        _require_rewritable_parts(score=score_to_export.score, part_ids=instrument_part_ids)
         return voice_sheet_archive(
             score=score_to_export.score,
             request=request,
@@ -99,3 +112,11 @@ def _require_parts(*, score: Score, part_ids: Sequence[ElementId]) -> None:
     if known_ids.issuperset(part_ids):
         return
     raise UnknownPartError(message="The score has no such voice. Reload the page.")
+
+
+def _require_rewritable_parts(*, score: Score, part_ids: Sequence[ElementId]) -> None:
+    for part in score.parts:
+        is_asked_for = part.element_id in part_ids
+        if is_asked_for and not can_be_written_for_another_instrument(part):
+            message = f"{part.name} cannot be written for another instrument."
+            raise UnsuitablePartError(message=message)
