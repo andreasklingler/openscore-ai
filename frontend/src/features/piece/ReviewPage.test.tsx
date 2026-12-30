@@ -86,6 +86,7 @@ const NOTE_PLACE = {
   is_tied_over_bar_line: false,
   next_element_ids: [],
   syllable: '',
+  articulations: [],
 }
 
 function noteIn(drawnScore: HTMLElement): Element {
@@ -363,6 +364,21 @@ describe('ReviewPage', () => {
       const paths = fakeFetch.mock.calls.map(([request]) => new URL(request.url).pathname)
       expect(paths).toContain(`/api/v1/jobs/${JOB.id}/note-syllables`)
     })
+  })
+
+  it('saves a staccato put on with Shift+S', async () => {
+    const { fakeFetch } = renderReviewPage({ reviewState: sampleReviewState() })
+    const drawnScore = await screen.findByTestId('rendered-score')
+    await userEvent.click(noteIn(drawnScore))
+    await screen.findByRole('button', { name: 'Staccato' })
+
+    await userEvent.keyboard('S')
+
+    await vi.waitFor(() => {
+      const paths = fakeFetch.mock.calls.map(([request]) => new URL(request.url).pathname)
+      expect(paths).toContain(`/api/v1/jobs/${JOB.id}/note-articulations`)
+    })
+    expect(screen.getByRole('button', { name: 'Staccato' })).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('says when the server refuses a changed note', async () => {

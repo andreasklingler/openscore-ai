@@ -1,4 +1,5 @@
 import type { NotePlace } from '../../api/review.ts'
+import { ArticulationButtons } from './ArticulationButtons.tsx'
 import styles from './NoteBox.module.css'
 import { describeReading } from '../../lib/readingText.ts'
 import { SyllableField } from './SyllableField.tsx'
@@ -44,7 +45,7 @@ export function NoteEditLine({ place, isPinned, corrections, isSheetMistake }: N
       </p>
       <p className={styles.editHint}>
         {isPinned
-          ? 'Arrows: pitch. # b n. 1 2 4 8 6 3: length. Dot. R: rest. T: tie. Delete. I: insert. L: syllable. Enter: it is right.'
+          ? 'Arrows: pitch. # b n. 1 2 4 8 6 3: length. Dot. R: rest. T: tie. Delete. I: insert. L: syllable. Shift+S N V O: staccato, tenuto, accent, marcato. Enter: it is right.'
           : 'Click to change.'}
       </p>
       {isPinned && readingOf(place).kind === 'note' && (
@@ -53,6 +54,13 @@ export function NoteEditLine({ place, isPinned, corrections, isSheetMistake }: N
           key={place.element_id}
           syllable={corrections.syllableOf(place)}
           onChange={(syllable) => corrections.changeSyllable({ place, syllable })}
+        />
+      )}
+      {isPinned && (
+        <ArticulationButtons
+          chosen={corrections.articulationsOf(place)}
+          isRest={readingOf(place).kind === 'rest'}
+          onToggle={(articulation) => corrections.toggleArticulation({ place, articulation })}
         />
       )}
       {isPinned && (

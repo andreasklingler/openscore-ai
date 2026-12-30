@@ -180,3 +180,14 @@ def reading_of(element: Note | Rest) -> EventReading:
             return RestReading(duration=element.duration, is_full_measure=element.is_full_measure)
         case _:
             assert_never(element)
+
+
+def articulations_of(element: Note | Rest) -> tuple[Articulation, ...]:
+    """The marks on a note or rest; a rest can only have a fermata."""
+    match element:
+        case Note():
+            return element.articulations
+        case Rest():
+            return (Articulation.FERMATA,) if element.has_fermata else ()
+        case _:
+            assert_never(element)

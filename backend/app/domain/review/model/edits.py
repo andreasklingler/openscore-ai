@@ -18,6 +18,7 @@ from app.domain.score.basics.element_id import (
 )
 from app.domain.score.basics.provenance import EventReading
 from app.domain.score.basics.signatures import FIRST_STAFF_NUMBER, Clef, KeySignature
+from app.domain.score.marks.articulation import Articulation
 from app.domain.score.marks.lyrics import Lyric
 from app.domain.score.model.measure import FIRST_VOICE_NUMBER, Voice
 from app.domain.shared.validation import require_at_least
@@ -69,6 +70,23 @@ class SetLyrics:
 
     element_id: ElementId
     lyrics: tuple[Lyric, ...]
+
+    def __post_init__(self) -> None:
+        """Check the element id format."""
+        require_valid_element_id(self.element_id)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class SetArticulations:
+    """Put these marks on a note, in place of the ones it has; of a rest, only a fermata.
+
+    Attributes:
+        element_id: The note or rest.
+        articulations: The marks, each at most once.
+    """
+
+    element_id: ElementId
+    articulations: tuple[Articulation, ...]
 
     def __post_init__(self) -> None:
         """Check the element id format."""
@@ -246,6 +264,7 @@ type ScoreEdit = (
     | KeepAsRead
     | RemoveTie
     | SetLyrics
+    | SetArticulations
     | SetPrintedKeySignature
     | SetPrintedClef
     | AppendRest
@@ -265,7 +284,7 @@ def voice_id_of_edit(edit: ScoreEdit) -> VoiceId | None:
         case SetVoice():
             number = edit.voice.voice_number
             return voice_id_of_bar(measure_id=edit.element_id, voice_number=number)
-        case ReplaceEvent() | SetLyrics() | RemoveTie() | RemoveEvent():
+        case ReplaceEvent() | SetLyrics() | SetArticulations() | RemoveTie() | RemoveEvent():
             return voice_id_of_element(edit.element_id)
         case SetPrintedKeySignature() | SetPrintedClef() | KeepAsRead():
             return None

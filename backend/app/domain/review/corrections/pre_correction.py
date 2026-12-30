@@ -22,6 +22,7 @@ from app.domain.review.model.edits import (
     ReplaceEvent,
     RestoreReadEvents,
     ScoreEdit,
+    SetArticulations,
     SetLyrics,
     SetPrintedClef,
     SetPrintedKeySignature,
@@ -195,7 +196,7 @@ def _edit_changes_voice(*, edit: ScoreEdit, decided_voice: DurationIssueTarget) 
                 decided_voice.measure_id,
                 decided_voice.voice_number,
             )
-        case ReplaceEvent() | SetLyrics() | RemoveTie() | RemoveEvent():
+        case ReplaceEvent() | SetLyrics() | SetArticulations() | RemoveTie() | RemoveEvent():
             return is_event_of_voice(
                 element_id=edit.element_id,
                 measure_id=decided_voice.measure_id,

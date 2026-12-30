@@ -1,7 +1,7 @@
-/** Removing, inserting and marking notes, setting syllables and putting bars back. */
+/** Removing, inserting and marking notes, setting their marks and putting bars back. */
 import { apiClient } from './apiClient.ts'
 import { apiRequestErrorFromResponseBody } from './apiRequestError.ts'
-import type { NoteCorrection, NoteReading } from './review.ts'
+import type { NoteCorrection, NotePlace, NoteReading } from './review.ts'
 
 export type NoteRemoval = Omit<NoteCorrection, 'replacement'>
 
@@ -85,6 +85,37 @@ export async function setSyllable({
       expected,
       expected_syllable: expectedSyllable,
       syllable,
+    },
+  })
+  if (error !== undefined) {
+    throw apiRequestErrorFromResponseBody(error)
+  }
+}
+
+export type Articulation = NotePlace['articulations'][number]
+
+export type ArticulationChange = NoteRemoval & {
+  expectedArticulations: Articulation[]
+  articulations: Articulation[]
+}
+
+/** Set the articulations of a note; of a rest, only a fermata. */
+export async function setArticulations({
+  jobId,
+  elementId,
+  scoreVersion,
+  expected,
+  expectedArticulations,
+  articulations,
+}: ArticulationChange): Promise<void> {
+  const { error } = await apiClient.POST('/api/v1/jobs/{job_id}/note-articulations', {
+    params: { path: { job_id: jobId } },
+    body: {
+      element_id: elementId,
+      score_version: scoreVersion,
+      expected,
+      expected_articulations: expectedArticulations,
+      articulations,
     },
   })
   if (error !== undefined) {

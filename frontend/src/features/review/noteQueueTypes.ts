@@ -1,4 +1,5 @@
 /** What the queue of changes is given and tells. */
+import type { Articulation } from '../../api/noteShapes.ts'
 import type { NoteCorrection, NotePlace, NoteReading } from '../../api/review.ts'
 
 export const RETRY_DELAY_MILLISECONDS = 2000
@@ -50,6 +51,9 @@ export type NoteCorrections = {
   /** The first verse's syllable with its hyphens, saved or not. */
   syllableOf: (place: NotePlace) => string
   changeSyllable: (input: { place: NotePlace; syllable: string }) => void
+  /** The marks on a note, saved or not. */
+  articulationsOf: (place: NotePlace) => Articulation[]
+  toggleArticulation: (input: { place: NotePlace; articulation: Articulation }) => void
   /** Take back the last saved change, also one made before a reload. */
   undo: () => void
   redo: () => void
