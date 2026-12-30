@@ -14,6 +14,7 @@ from app.domain.jobs.content_hash import ContentHash
 from app.domain.part_sheets.reviewing.review_layer import PartSheetComparisonLayer
 from app.domain.review.ai_solving.applying import resolved_issues
 from app.domain.review.ai_solving.resolutions import Resolution
+from app.domain.review.comparisons.twin_check import find_twin_passage_issues
 from app.domain.review.corrections.automatic_corrections import apply_automatic_corrections
 from app.domain.review.corrections.confirmed_doubts import without_confirmed_doubts
 from app.domain.review.corrections.page_issues import (
@@ -65,7 +66,8 @@ class ScoreChecker:
             score=score, page_image_hashes=inputs.page_image_hashes
         )
         part_sheet_issues = await _compare_part_sheets(score=score, inputs=inputs)
-        music_issues = (*rule_check_issues, *note_heads.issues, *part_sheet_issues)
+        twin_issues = await anyio.to_thread.run_sync(find_twin_passage_issues, score)
+        music_issues = (*rule_check_issues, *note_heads.issues, *part_sheet_issues, *twin_issues)
         found_issues = resolved_issues(
             issues=without_confirmed_doubts(issues=music_issues, score=score),
             resolutions=inputs.resolutions,

@@ -167,6 +167,21 @@ The review should ask only what the user has to decide. Before the issues are so
 - **Confirmed doubts** are dropped (`confirmed_doubts.py`): a "hard to read" or note head issue whose pitch is read in two other places at the same moment, unless a fix changes the note value, goes to another octave or sounds in more places. A real mistake can be hidden this way when the other parts double the wrong pitch.
 - **Part sheet lines** that differ in at least 4 places and 30 % of their notes and rests are one issue (`part_sheets/reviewing/line_grouping.py`).
 
+## Twin passages
+
+Two voices that sing the same melody, and a passage that comes again, should
+read the same. The check finds notes read one step off this way, with no AI
+call. It changes nothing: it colours the note and offers the other reading.
+
+- A passage is two or more bars in a row with at least eight note pairs. Bars
+  match when the rhythm is the same, no two notes are more than one step apart
+  (octaves aside) and at least three fifths of them are the same.
+- A repeat is judged on all voices together, so a voice read badly in the
+  repeat is still found when the others show that it is a repeat.
+- A note is doubted when more places on the sheet speak against it than for it.
+  One against one doubts both. A note copied into two parts is one place.
+- Bars with a chord in the line are not compared.
+
 ## Applying a decision
 
 ```mermaid
