@@ -169,7 +169,7 @@ flowchart TD
   the worker process, the overnight lane, claims only these jobs once confirmed,
   and reads them with [delayed requests](transcription.md); the main lane claims
   every other confirmed job. A reading cut off by a restart goes back to
-  `awaiting_choice` without counting as a recovery. If the lane ends on an error,
+  `awaiting_choice`; it may be cut off ten times before the job fails. If the lane ends on an error,
   the whole worker stops and is restarted. If the first look finds nothing to
   confirm, the job is read at once at the normal price.
 - **Crash recovery** on worker start:
@@ -182,7 +182,8 @@ flowchart TD
     `internal_error` at the recovery limit of a job.
   - **Recovery limit.** Each recovery of a `preparing`, `surveying` or `transcribing` job
     raises `jobs.recovery_count`; a job that would be recovered a third time
-    fails with `internal_error` instead. Each recovery of a retried page raises
+    fails with `internal_error` instead (a confirmed overnight reading only after
+    ten, see above). Each recovery of a retried page raises
     that page's retry recovery count; at the third, the page goes back to
     `failed` with `worker_crashed` and the job returns to `ready_for_review`,
     keeping its score and decisions. Queueing a new retry of the page resets

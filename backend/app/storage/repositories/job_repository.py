@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.domain.jobs.job import (
     MAXIMUM_JOB_RECOVERIES,
+    MAXIMUM_OVERNIGHT_READ_RECOVERIES,
     MINIMUM_PAGE_COUNT,
     RUNNING_JOB_STATES,
     Job,
@@ -293,17 +294,13 @@ class JobRepository:
     def recover_interrupted_jobs(self, *, interrupted_states: frozenset[JobState]) -> JobRecovery:
         """Restart every job a crash left in one of `interrupted_states`, up to the limit.
 
-        Run when the worker starts: a job is only in a running state while a worker runs it, so
-        one found at start was interrupted. A job recovered fewer than `MAXIMUM_JOB_RECOVERIES`
-        times goes back to `uploaded` and its recovery count goes up by one. A job that would be
-        recovered once more fails with `internal_error` instead, so a job that keeps crashing
-        the worker does not loop forever.
-
-        Args:
-            interrupted_states: The running states to recover, each `preparing`, `surveying`
-                or `transcribing`.
+        Run when the worker starts, when any running job was interrupted. It goes back to
+        `uploaded` (an overnight reading to waiting) and its recovery count goes up, until it
+        reaches its limit and fails, so a job that crashes the worker does not loop forever.
+        `interrupted_states` are among `preparing`, `surveying` and `transcribing`.
         """
         _require_running_states(interrupted_states)
+        # First: the two steps below would otherwise take these rows too.
         overnight_rows = self._return_overnight_reads_to_waiting()
         failed_rows = self._fail_jobs_at_the_recovery_limit(interrupted_states)
         restarted_rows = self._return_jobs_to_uploaded(interrupted_states)
@@ -313,15 +310,20 @@ class JobRepository:
         )
 
     def _return_overnight_reads_to_waiting(self) -> Sequence[JobRow]:
-        """Put cut off overnight readings back in line, uncounted: a restart is no surprise."""
+        """Put cut off overnight readings back in line, up to their own limit."""
         statement = (
             update(JobRow)
             .where(
                 JobRow.state == JobState.TRANSCRIBING,
                 JobRow.read_overnight,
                 JobRow.id.in_(select(ReadingChoiceRow.job_id)),
+                JobRow.recovery_count < MAXIMUM_OVERNIGHT_READ_RECOVERIES,
             )
-            .values(state=JobState.AWAITING_CHOICE, updated_at=self._clock())
+            .values(
+                state=JobState.AWAITING_CHOICE,
+                recovery_count=JobRow.recovery_count + 1,
+                updated_at=self._clock(),
+            )
             .returning(JobRow)
         )
         return self._session.scalars(statement).all()
@@ -329,7 +331,7 @@ class JobRepository:
     def _fail_jobs_at_the_recovery_limit(
         self, interrupted_states: frozenset[JobState]
     ) -> Sequence[JobRow]:
-        """Fail the interrupted jobs that were recovered `MAXIMUM_JOB_RECOVERIES` times."""
+        """Fail the interrupted jobs that reached their recovery limit."""
         fail_statement = (
             update(JobRow)
             .where(

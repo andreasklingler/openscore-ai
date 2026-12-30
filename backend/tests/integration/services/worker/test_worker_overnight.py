@@ -8,7 +8,7 @@ import pytest
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import AppSettings
-from app.domain.jobs.job import Job, JobState
+from app.domain.jobs.job import MAXIMUM_OVERNIGHT_READ_RECOVERIES, Job, JobState
 from app.domain.sheet.pages import PageMetadata
 from app.domain.sheet.reading_choice import PerformerChoice, ReadingChoice, ReadingStaffChoice
 from app.llm.calls.client import CompletionWindow
@@ -133,3 +133,21 @@ def test_an_upload_is_read_overnight_only_where_that_is_offered(
     JobWorker(dependencies=daytime).run_next_work()
     expected_state = JobState.AWAITING_CHOICE if is_offered else JobState.READY_FOR_REVIEW
     assert _state_of(dependencies=daytime, job=job) is expected_state
+
+
+def test_an_overnight_reading_that_keeps_being_cut_off_fails_in_the_end(
+    daytime: WorkerDependencies,
+) -> None:
+    job = _confirmed_overnight_job(daytime)
+    worker = JobWorker(dependencies=daytime)
+    states: list[JobState] = []
+
+    for _ in range(MAXIMUM_OVERNIGHT_READ_RECOVERIES + 1):
+        with daytime.session_factory() as session:
+            JobRepository(session=session).set_job_state(job_id=job.id, state=JobState.TRANSCRIBING)
+            session.commit()
+        worker.recover_interrupted_jobs()
+        states.append(_state_of(dependencies=daytime, job=job))
+
+    expected = [JobState.AWAITING_CHOICE] * MAXIMUM_OVERNIGHT_READ_RECOVERIES
+    assert states == [*expected, JobState.FAILED]
