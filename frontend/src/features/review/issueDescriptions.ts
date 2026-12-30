@@ -1,5 +1,7 @@
 import type { ReviewIssueResponse } from '../../api/apiClient.ts'
 
+const FILLED_WORDS_CHECK_NAME = 'part_sheet_words_filled'
+
 /**
  * Where the issue is, in words: "Alto · Page 2, measure 5". The part and voice are left out
  * where there is nothing to tell apart. Measures are counted from 1 for people.
@@ -29,6 +31,9 @@ function describePageAndMeasure(issue: ReviewIssueResponse): string {
 
 /** What the user can do about the issue, in words. */
 export function describeSuggestedAction(issue: ReviewIssueResponse): string {
+  if (issue.check_name === FILLED_WORDS_CHECK_NAME) {
+    return 'Already handled: the export has the words of the part sheet.'
+  }
   if (issue.is_handled_automatically && !issue.is_pre_corrected) {
     return 'Already handled: the export stays as read.'
   }

@@ -61,12 +61,37 @@ def score_with_words_from_sheets(*, score: Score, comparisons: tuple[PartCompari
     Returns:
         The score with the filled bars; the score itself is not changed.
     """
+    return fill_words_from_sheets(score=score, comparisons=comparisons).score
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class SheetFill:
+    """A score with words from part sheets.
+
+    Attributes:
+        score: The filled score.
+        bar_ids_by_sheet: The bars each sheet gave words to, by its number within the job.
+    """
+
+    score: Score
+    bar_ids_by_sheet: Mapping[int, tuple[ElementId, ...]]
+
+
+def fill_words_from_sheets(*, score: Score, comparisons: tuple[PartComparison, ...]) -> SheetFill:
+    """As `score_with_words_from_sheets`, and tell which bars each sheet filled."""
+    bar_ids_by_sheet: dict[int, tuple[ElementId, ...]] = {}
     for comparison in comparisons:
         lyrics_by_note_id: dict[ElementId, tuple[Lyric, ...]] = {}
+        filled_bar_ids: list[ElementId] = []
         for bar in _bars_without_words(replace(comparison, score=score)):
-            lyrics_by_note_id.update(_sheet_lyrics_by_note_id(bar))
+            bar_lyrics = _sheet_lyrics_by_note_id(bar)
+            if bar_lyrics:
+                lyrics_by_note_id.update(bar_lyrics)
+                filled_bar_ids.append(bar.measure_id)
         score = _score_with_lyrics(score=score, lyrics_by_note_id=lyrics_by_note_id)
-    return score
+        if filled_bar_ids:
+            bar_ids_by_sheet[comparison.sheet_source_number] = tuple(filled_bar_ids)
+    return SheetFill(score=score, bar_ids_by_sheet=bar_ids_by_sheet)
 
 
 def _bars_without_words(comparison: PartComparison) -> list[PairedBar]:

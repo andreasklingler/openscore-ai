@@ -1,4 +1,7 @@
-from app.domain.review.corrections.confirmed_doubts import without_confirmed_doubts
+from app.domain.review.corrections.confirmed_doubts import (
+    confirmed_doubts_as_settled,
+    without_confirmed_doubts,
+)
 from app.domain.review.model.edits import ReplaceEvent
 from app.domain.review.model.issue_id import issue_id_for_element
 from app.domain.review.model.issues import IssueLevel, ReviewIssue, SuggestedFix
@@ -51,3 +54,19 @@ def test_a_fix_to_another_octave_keeps_the_doubt() -> None:
     fix = SuggestedFix(description="Change", edits=(edit,))
 
     assert is_left(score=parts_singing("C", "C", "C"), issue=doubt(fix=fix))
+
+
+def test_a_dropped_doubt_is_still_listed_as_settled() -> None:
+    issue = doubt()
+
+    (settled,) = confirmed_doubts_as_settled(issues=(issue,), kept_issues=())
+
+    assert settled.is_settled
+    assert settled.issue_id == issue.issue_id
+    assert settled.message.startswith("Kept, because other parts")
+
+
+def test_a_kept_doubt_is_not_listed_twice() -> None:
+    issue = doubt()
+
+    assert confirmed_doubts_as_settled(issues=(issue,), kept_issues=(issue,)) == ()

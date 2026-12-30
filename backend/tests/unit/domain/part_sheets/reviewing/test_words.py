@@ -3,6 +3,7 @@ from dataclasses import replace
 from app.domain.part_sheets.reviewing.issue_builder import ConfirmedPartSheet
 from app.domain.part_sheets.reviewing.review_layer import (
     PartSheetComparisonLayer,
+    filled_words_issues,
     score_with_sheet_words,
 )
 from app.domain.review.handling.apply_fix import apply_suggested_fix
@@ -133,3 +134,20 @@ def test_a_one_verse_sheet_leaves_the_second_verse_alone() -> None:
     assert isinstance(issue.suggested_action, SuggestedFix)
     fixed = apply_suggested_fix(score=score, fix=issue.suggested_action)
     assert words_of(fixed) == ["ezwo wi"]
+
+
+def test_the_filled_bars_are_listed_once_per_sheet() -> None:
+    score = sung_score(". .", "A men", ". .")
+
+    (issue,) = filled_words_issues(
+        score=score, sheets=(sheet(sung_score("Ky ri", "A men", "e le")),)
+    )
+
+    assert issue.message == "Words of bars 1, 3 come from part sheet 'bass.pdf'."
+    assert issue.is_settled
+
+
+def test_a_score_with_its_own_words_lists_nothing_filled() -> None:
+    score = sung_score("A men")
+
+    assert filled_words_issues(score=score, sheets=(sheet(sung_score("A men")),)) == ()

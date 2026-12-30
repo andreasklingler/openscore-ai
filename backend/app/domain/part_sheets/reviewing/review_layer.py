@@ -20,11 +20,16 @@ from app.domain.part_sheets.reviewing.line_grouping import (
     SheetOnScore,
     grouped_by_line,
 )
-from app.domain.part_sheets.reviewing.words import score_with_words_from_sheets, word_differences
+from app.domain.part_sheets.reviewing.words import (
+    fill_words_from_sheets,
+    score_with_words_from_sheets,
+    word_differences,
+)
 from app.domain.review.model.edits import ReplaceEvent
-from app.domain.review.model.issue_id import IssueId, parts_of_issue_id
-from app.domain.review.model.issues import ReviewIssue, SuggestedFix
+from app.domain.review.model.issue_id import IssueId, issue_id_for_score, parts_of_issue_id
+from app.domain.review.model.issues import IssueLevel, ReviewIssue, SuggestedFix
 from app.domain.score.basics.element_id import ElementId
+from app.domain.score.basics.score_position import MEASURE_START, ScorePosition
 from app.domain.score.model.measure import Measure
 from app.domain.score.model.score import Part, Score
 
@@ -33,6 +38,45 @@ def score_with_sheet_words(*, score: Score, sheets: tuple[ConfirmedPartSheet, ..
     """The score with the sheets' words in every bar that has none of its own."""
     comparisons = tuple(_comparison_of_sheet(score=score, sheet=sheet) for sheet in sheets)
     return score_with_words_from_sheets(score=score, comparisons=comparisons)
+
+
+FILLED_WORDS_CHECK_NAME = "part_sheet_words_filled"
+
+
+def filled_words_issues(
+    *, score: Score, sheets: tuple[ConfirmedPartSheet, ...]
+) -> tuple[ReviewIssue, ...]:
+    """One settled entry per sheet whose words fill bars, so the user sees where they are from."""
+    comparisons = tuple(_comparison_of_sheet(score=score, sheet=sheet) for sheet in sheets)
+    fill = fill_words_from_sheets(score=score, comparisons=comparisons)
+    return tuple(
+        _filled_words_issue(score=score, sheet=sheet, bar_ids=fill.bar_ids_by_sheet[number])
+        for sheet in sheets
+        if (number := sheet.source_number) in fill.bar_ids_by_sheet
+    )
+
+
+def _filled_words_issue(
+    *, score: Score, sheet: ConfirmedPartSheet, bar_ids: tuple[ElementId, ...]
+) -> ReviewIssue:
+    measures_by_id = {
+        measure.element_id: measure for part in score.parts for measure in part.measures
+    }
+    filled_measures = [measures_by_id[bar_id] for bar_id in bar_ids]
+    first_measure = filled_measures[0]
+    bar_numbers = ", ".join(str(measure.index + 1) for measure in filled_measures)
+    bars = "bar" if len(filled_measures) == 1 else "bars"
+    return ReviewIssue(
+        issue_id=issue_id_for_score(
+            check_name=FILLED_WORDS_CHECK_NAME, finding_key=f"s{sheet.source_number}"
+        ),
+        check_name=FILLED_WORDS_CHECK_NAME,
+        level=IssueLevel.SCORE,
+        page_number=first_measure.provenance.page_number,
+        position=ScorePosition(measure_index=first_measure.index, offset=MEASURE_START),
+        message=f"Words of {bars} {bar_numbers} come from part sheet '{sheet.name}'.",
+        is_settled=True,
+    )
 
 
 class PartSheetComparisonLayer:

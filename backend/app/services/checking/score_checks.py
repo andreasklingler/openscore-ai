@@ -11,11 +11,17 @@ from dataclasses import dataclass
 import anyio.to_thread
 
 from app.domain.jobs.content_hash import ContentHash
-from app.domain.part_sheets.reviewing.review_layer import PartSheetComparisonLayer
+from app.domain.part_sheets.reviewing.review_layer import (
+    PartSheetComparisonLayer,
+    filled_words_issues,
+)
 from app.domain.review.ai_solving.applying import resolved_issues
 from app.domain.review.ai_solving.resolutions import Resolution
 from app.domain.review.corrections.automatic_corrections import apply_automatic_corrections
-from app.domain.review.corrections.confirmed_doubts import without_confirmed_doubts
+from app.domain.review.corrections.confirmed_doubts import (
+    confirmed_doubts_as_settled,
+    without_confirmed_doubts,
+)
 from app.domain.review.corrections.page_issues import (
     guessed_part_issues,
     survey_issues,
@@ -66,13 +72,19 @@ class ScoreChecker:
         )
         part_sheet_issues = await _compare_part_sheets(score=score, inputs=inputs)
         music_issues = (*rule_check_issues, *note_heads.issues, *part_sheet_issues)
+        doubts = without_confirmed_doubts(issues=music_issues, score=score)
         found_issues = resolved_issues(
-            issues=without_confirmed_doubts(issues=music_issues, score=score),
-            resolutions=inputs.resolutions,
-            corrections=corrections,
+            issues=doubts, resolutions=inputs.resolutions, corrections=corrections
+        )
+        listed_issues = (
+            *page_issues_of(inputs),
+            *corrections.issues,
+            *found_issues,
+            *confirmed_doubts_as_settled(issues=music_issues, kept_issues=doubts),
+            *filled_words_issues(score=score, sheets=inputs.part_sheets),
         )
         issues = open_issues_in_review_order(
-            issues=(*page_issues_of(inputs), *corrections.issues, *found_issues),
+            issues=listed_issues,
             decided_issue_ids=frozenset(),
         )
         return CheckResult(
