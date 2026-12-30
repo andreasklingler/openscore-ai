@@ -714,7 +714,8 @@ LLM providers: the only modules that import a vendor SDK.
 
 | Module | What it does |
 |---|---|
-| [openai_provider.py](../../backend/app/llm/providers/openai_provider.py) | The OpenAI provider: the only module that imports the OpenAI SDK. |
+| [openai_answers.py](../../backend/app/llm/providers/openai_answers.py) | What OpenAI answers, in our own terms: errors, finished responses and delayed ones. |
+| [openai_provider.py](../../backend/app/llm/providers/openai_provider.py) | The OpenAI provider: with openai_answers.py, the only modules that import the OpenAI SDK. |
 | [unconfigured_client.py](../../backend/app/llm/providers/unconfigured_client.py) | The client the worker uses while no API key is configured. |
 
 ## [app/llm/review](../../backend/app/llm/review)
