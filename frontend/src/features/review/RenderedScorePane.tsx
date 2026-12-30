@@ -42,7 +42,8 @@ export function RenderedScorePane({
   selectedPartIds,
   onClickBar,
 }: RenderedScorePaneProps) {
-  const [showsAutomaticChanges, setShowsAutomaticChanges] = useState(false)
+  // Ticked at first: these are guesses, so they must not stay hidden until someone looks.
+  const [showsAutomaticChanges, setShowsAutomaticChanges] = useState(true)
   const renderedScoreQuery = useRenderedScore({ jobId, scoreVersion, aiRevision })
   const sheetMistakeElementIds = useSheetMistakes({ jobId, scoreVersion }).data ?? NO_ELEMENT_IDS
   if (renderedScoreQuery.isError) {

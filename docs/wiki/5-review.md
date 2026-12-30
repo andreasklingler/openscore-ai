@@ -90,8 +90,8 @@ Checks read derived views of the score:
 
 The browser colours every open note and bar case, not only the selected one
 ([doubtMarks.ts](../../frontend/src/features/review/doubtMarks.ts)): the notes of an element case,
-and the bar of a measure case. Automatic corrections are orange only while "Show automatic
-changes" is ticked. See the [workspace spec](../spec/workspace.md#colours).
+and the bar of a measure case. Automatic corrections are orange while "Show automatic
+changes" is ticked, which it is at first. See the [workspace spec](../spec/workspace.md#colours).
 
 ## Fewer cases
 
