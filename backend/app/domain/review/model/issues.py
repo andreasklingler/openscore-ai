@@ -38,6 +38,10 @@ class IssueLevel(StrEnum):
     SCORE = "score"
 
 
+PITCH_DOUBT_CHECK_NAMES = frozenset({"low_confidence", "note_head_position"})
+"""The checks that only say a note was hard to read, not that it breaks a rule."""
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class SuggestedFix:
     """A change the user can accept with one click.

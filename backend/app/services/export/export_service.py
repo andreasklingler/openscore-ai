@@ -10,7 +10,11 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.domain.jobs.export_files import ExportFormat, export_file_name
 from app.domain.jobs.job import JobId, JobState, require_job_state_in
-from app.domain.review.corrections.pre_correction import unconfirmed_corrected_element_ids
+from app.domain.review.corrections.automatic_corrections import (
+    apply_automatic_corrections,
+    marked_element_ids,
+)
+from app.domain.review.model.recorded_decisions import RecordedDecision
 from app.domain.score.basics.element_id import ElementId
 from app.exporters.musicxml.music21_export import midi_from_score, musicxml_for_engraving_from_score
 from app.exporters.pdf.pdf_export import pdf_from_musicxml
@@ -56,7 +60,7 @@ class _ExportSource:
     job_id: JobId
     upload_file_name: str
     musicxml_inputs: MusicXmlInputs
-    marked_element_ids: frozenset[ElementId]
+    decisions: tuple[RecordedDecision, ...]
 
 
 class ExportService:
@@ -109,9 +113,7 @@ class ExportService:
                 resolutions=resolutions,
                 part_sheets=part_sheets,
             ),
-            marked_element_ids=unconfirmed_corrected_element_ids(
-                score=last_version.score, decisions=decisions
-            ),
+            decisions=decisions,
         )
 
     def _file_content(self, *, export_source: _ExportSource, export_format: ExportFormat) -> bytes:
@@ -127,8 +129,21 @@ class ExportService:
             case ExportFormat.PDF:
                 engraving_musicxml = musicxml_for_engraving_from_score(
                     corrected_score_with_words(export_source.musicxml_inputs),
-                    marked_element_ids=export_source.marked_element_ids,
+                    marked_element_ids=_marked_ids_of(export_source),
                 )
                 return pdf_from_musicxml(engraving_musicxml)
             case _:
                 assert_never(export_format)
+
+
+def _marked_ids_of(export_source: _ExportSource) -> frozenset[ElementId]:
+    """The notes and rests the PDF draws in colour."""
+    inputs = export_source.musicxml_inputs
+    corrections = apply_automatic_corrections(
+        score=inputs.score,
+        decisions=inputs.accepted_decisions,
+        resolutions=inputs.resolutions,
+    )
+    return marked_element_ids(
+        score=inputs.score, decisions=export_source.decisions, corrections=corrections
+    )

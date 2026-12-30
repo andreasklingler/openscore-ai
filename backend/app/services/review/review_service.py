@@ -39,9 +39,11 @@ from app.domain.part_sheets.reviewing.issue_builder import ConfirmedPartSheet
 from app.domain.part_sheets.reviewing.review_layer import differences_to_judge
 from app.domain.parts.model.part_assignment import PartAssignment, StaffPosition, SurveyNotice
 from app.domain.review.ai_solving.resolutions import Resolution
-from app.domain.review.corrections.automatic_corrections import apply_automatic_corrections
+from app.domain.review.corrections.automatic_corrections import (
+    apply_automatic_corrections,
+    marked_element_ids,
+)
 from app.domain.review.corrections.confirmed_doubts import without_confirmed_doubts
-from app.domain.review.corrections.pre_correction import unconfirmed_corrected_element_ids
 from app.domain.review.handling.apply_fix import apply_suggested_fix
 from app.domain.review.handling.deciding import (
     open_issue_with_id,
@@ -500,8 +502,10 @@ class ReviewService:
             open_issues=open_issues,
             decided_count=len(decided_on_issues(stored_input.decisions)),
             missing_page_numbers=stored_input.missing_page_numbers,
-            corrected_element_ids=unconfirmed_corrected_element_ids(
-                score=stored_input.current_version.score, decisions=stored_input.decisions
+            corrected_element_ids=marked_element_ids(
+                score=stored_input.current_version.score,
+                decisions=stored_input.decisions,
+                corrections=check.corrections,
             ),
             is_checking_part_sheets=stored_input.is_checking_part_sheets,
             ai_revision=_revision_of(stored_input.resolutions),

@@ -138,7 +138,7 @@ def _sure_changes(*, sure_answers: list[Verdict], results: RoundResults) -> "_Su
     for answer in sure_answers:
         for edit in answer.edits:
             edits[edit.element_id] = edit
-    notes_as_read = _notes(results.score_as_read)
+    notes_as_read = note_readings_by_id(results.score_as_read)
     back_to_read = frozenset(
         element_id
         for element_id, edit in edits.items()
@@ -146,7 +146,7 @@ def _sure_changes(*, sure_answers: list[Verdict], results: RoundResults) -> "_Su
     )
     return _SureChanges(
         edits=edits,
-        notes_after_first=_notes(results.score_after_first),
+        notes_after_first=note_readings_by_id(results.score_after_first),
         back_to_read=back_to_read,
     )
 
@@ -251,7 +251,8 @@ def _is_as_read(*, edit: ScoreEdit, notes: dict[ElementId, NoteReading]) -> bool
     return isinstance(edit, ReplaceEvent) and edit.replacement == notes.get(edit.element_id)
 
 
-def _notes(score: Score) -> dict[ElementId, NoteReading]:
+def note_readings_by_id(score: Score) -> dict[ElementId, NoteReading]:
+    """Every note of the score as its pitch and length, by id."""
     elements = chain.from_iterable(
         notes_and_rests_of_measure(measure) for measure in _measures(score)
     )

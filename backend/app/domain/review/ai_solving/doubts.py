@@ -4,6 +4,7 @@ from collections import defaultdict
 from dataclasses import dataclass
 
 from app.domain.review.ai_solving.resolutions import Doubt, DoubtfulBar
+from app.domain.review.comparisons.twin_check import TWIN_PASSAGE_CHECK_NAME
 from app.domain.review.harmony.findings import HarmonyFinding, HarmonyFindingKind
 from app.domain.review.model.edits import RemoveTie, ReplaceEvent, ScoreEdit
 from app.domain.review.model.issues import IssueLevel, ReviewIssue, SuggestedFix
@@ -118,7 +119,16 @@ def _grouped_by_bar(located: list[_LocatedDoubt]) -> tuple[DoubtfulBar, ...]:
 
 
 def can_be_judged(issue: ReviewIssue) -> bool:
-    """Whether the issue is an open case about one note, rest or bar."""
+    """Whether the issue is an open case about one note, rest or bar that the AI may settle.
+
+    A note that differs from its twin passage stays with the user: the AI alone is no proof.
+    """
+    if issue.check_name == TWIN_PASSAGE_CHECK_NAME:
+        return False
+    return _is_open_element_case(issue)
+
+
+def _is_open_element_case(issue: ReviewIssue) -> bool:
     is_about_an_element = issue.level in (IssueLevel.ELEMENT, IssueLevel.MEASURE)
     return is_about_an_element and not issue.is_handled_automatically
 
@@ -165,11 +175,11 @@ def _harmony_doubts(
     findings: tuple[HarmonyFinding, ...],
     places: dict[ElementId, _ElementPlace],
 ) -> list[_LocatedDoubt]:
-    """A harmony finding is its own question, unless an issue already asks about that note."""
+    """A harmony finding is its own question, unless a case is already open about that note."""
     described_by_element: defaultdict[ElementId, list[str]] = defaultdict(list)
     for finding in findings:
         described_by_element[finding.element_id].append(_FINDING_DESCRIPTIONS[finding.kind])
-    element_ids_with_issue = {issue.target_id for issue in issues if can_be_judged(issue)}
+    element_ids_with_issue = {issue.target_id for issue in issues if _is_open_element_case(issue)}
     doubts: list[_LocatedDoubt] = []
     for element_id, descriptions in described_by_element.items():
         has_issue = element_id in element_ids_with_issue

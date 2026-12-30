@@ -58,27 +58,41 @@ class HarmonyProof:
         if is_about_review_issue:
             return True
         is_sure = resolution.certainty is Certainty.SURE
-        return is_sure and all(self._is_heard_elsewhere(edit) for edit in resolution.edits)
+        return is_sure and all(self.is_heard_elsewhere(edit) for edit in resolution.edits)
 
-    def _is_heard_elsewhere(self, edit: ScoreEdit) -> bool:
+    def is_heard_elsewhere(self, edit: ScoreEdit) -> bool:
         """Whether the new pitch is close and another part sounds it as the note starts."""
         if not isinstance(edit, ReplaceEvent) or not isinstance(edit.replacement, NoteReading):
             return False
         note = self._sounding_note(edit.element_id)
         if note is None:
             return False
-        part = self._part_with_id(note.line.part_id)
-        new_pitch = concert_pitch(edit.replacement.pitch, transposition=part.transposition)
+        new_pitch = self._concert_pitch_of(note=note, written_pitch=edit.replacement.pitch)
         distance = abs(semitones_above_c0(new_pitch) - semitones_above_c0(note.pitch))
         # No distance means only the spelling changes, which no other part can speak for.
         is_plausible_misreading = 0 < distance <= LARGEST_MISREADING_IN_SEMITONES
         if not is_plausible_misreading:
             return False
+        return self._sounds_in_another_part(note=note, pitch=new_pitch)
+
+    def is_pitch_heard_elsewhere(self, *, element_id: ElementId, pitch: Pitch) -> bool:
+        """Whether another part sounds this written pitch of a note as the note starts."""
+        note = self._sounding_note(element_id)
+        if note is None:
+            return False
+        sounding_pitch = self._concert_pitch_of(note=note, written_pitch=pitch)
+        return self._sounds_in_another_part(note=note, pitch=sounding_pitch)
+
+    def _sounds_in_another_part(self, *, note: SoundingNote, pitch: Pitch) -> bool:
         return any(
-            _sounds_at_start(other=other, note=note, pitch=new_pitch)
+            _sounds_at_start(other=other, note=note, pitch=pitch)
             for other in self._sounding_notes
             if self._is_as_read(other.element_id)
         )
+
+    def _concert_pitch_of(self, *, note: SoundingNote, written_pitch: Pitch) -> Pitch:
+        part = self._part_with_id(note.line.part_id)
+        return concert_pitch(written_pitch, transposition=part.transposition)
 
     def _is_as_read(self, element_id: ElementId) -> bool:
         is_edited = element_id in self._edited_element_ids
@@ -125,13 +139,22 @@ def suggestion_issue(*, score: Score, resolution: Resolution) -> ReviewIssue:
         target_id=resolution.element_id,
         page_number=measure.provenance.page_number,
         position=ScorePosition(measure_index=measure.index, offset=MEASURE_START),
-        message=(
-            "This note does not fit the other parts. The AI suggests another pitch, but the "
-            "app does not make this change by itself."
-        ),
+        message=_suggestion_message(resolution),
         suggested_action=SuggestedFix(
             description=_describe_change(resolution.edits[0]), edits=resolution.edits
         ),
+    )
+
+
+def _suggestion_message(resolution: Resolution) -> str:
+    if resolution.sheet_source_number is not None:
+        return (
+            "A part sheet has this differently, but the note heads on the page do not confirm "
+            "it, so the app does not make this change by itself."
+        )
+    return (
+        "This note does not fit the other parts. The AI suggests another pitch, but the "
+        "app does not make this change by itself."
     )
 
 

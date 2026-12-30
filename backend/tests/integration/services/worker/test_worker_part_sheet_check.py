@@ -14,7 +14,12 @@ from app.domain.jobs.job import Job
 from app.domain.jobs.part_sheet import PartSheetCheckState, PartSheetKey
 from app.domain.review.ai_solving.applying import AI_SOLVED_CHECK_NAME
 from app.domain.review.model.decisions import DecisionKind, ReviewDecision
+from app.domain.review.model.edits import ReplaceEvent
+from app.domain.review.model.issue_id import issue_id_for_element
+from app.domain.review.model.issues import IssueLevel, ReviewIssue, SuggestedFix
 from app.domain.score.basics.element_id import ElementId
+from app.domain.score.basics.pitch import Pitch, Step
+from app.domain.score.basics.provenance import NoteReading
 from app.domain.score.model.events import Note
 from app.llm.calls.client import LlmResponse
 from app.llm.calls.errors import LlmRefusalError
@@ -26,6 +31,7 @@ from app.services.part_sheets.part_sheet_service import (
     PartSheetService,
     PartSheetUpload,
 )
+from app.services.review.measured_answers import ScoredPages
 from app.services.review.review_service import (
     IssueDecision,
     ReviewService,
@@ -53,6 +59,43 @@ def session_factory(app_settings: AppSettings) -> Iterator[sessionmaker[Session]
     engine = create_database_engine(app_settings.database_url)
     yield create_session_factory(engine)
     engine.dispose()
+
+
+@pytest.fixture(autouse=True)
+def page_measuring_the_sheet_note(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The blank test page has no note head; measure the score's note as the sheet reads it."""
+    monkeypatch.setattr(
+        "app.services.review.measured_answers._note_head_issues", _issues_measuring_a_d
+    )
+
+
+def _issues_measuring_a_d(**arguments: object) -> tuple[ReviewIssue, ...]:
+    pages = arguments["pages"]
+    assert isinstance(pages, ScoredPages)
+    note = pages.score.parts[0].measures[0].voices[0].events[0]
+    assert isinstance(note, Note)
+    reading = NoteReading(
+        pitch=Pitch(step=Step.D, alteration=0, octave=4),
+        duration=note.duration,
+        tied_to_next=note.tied_to_next,
+    )
+    fix = SuggestedFix(
+        description="Change to D4",
+        edits=(ReplaceEvent(element_id=note.element_id, replacement=reading),),
+    )
+    issue_id = issue_id_for_element(
+        check_name="note_head_position", target_id=note.element_id, finding_key="position"
+    )
+    return (
+        ReviewIssue(
+            issue_id=issue_id,
+            check_name="note_head_position",
+            level=IssueLevel.ELEMENT,
+            target_id=note.element_id,
+            message="Measured as D4.",
+            suggested_action=fix,
+        ),
+    )
 
 
 def _page_with_another_note() -> LlmResponse:
