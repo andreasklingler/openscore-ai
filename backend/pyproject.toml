@@ -146,7 +146,7 @@ layers = [
     "comparison | part_sheets | placement",
     "proposals",
     "history",
-    "assembly | review",
+    "assembly | library | review",
     "parts",
     "sheet",
     "jobs",
@@ -299,7 +299,7 @@ layers = [
     "part_sheets",
     "review",
     "checking",
-    "export | jobs | survey",
+    "export | jobs | library | survey",
     "common | reading",
 ]
 exhaustive = true
@@ -319,7 +319,7 @@ name = "Layers of app.storage"
 type = "layers"
 containers = ["app.storage"]
 layers = [
-    "repositories",
+    "labels | repositories",
     "engine | formats",
 ]
 exhaustive = true
