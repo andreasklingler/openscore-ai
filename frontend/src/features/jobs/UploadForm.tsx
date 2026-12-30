@@ -156,7 +156,7 @@ export function UploadForm({ offersOvernightReading = false }: UploadFormProps) 
               setReadOvernight(event.target.checked)
             }}
           />
-          Read overnight: cheaper, ready within hours. The PC has to stay on.
+          Read overnight: cheaper, but takes hours. The PC has to stay on.
         </label>
       )}
       <div className={styles.actions}>

@@ -13,6 +13,7 @@ from app.domain.sheet.pages import PageMetadata
 from app.domain.sheet.reading_choice import PerformerChoice, ReadingChoice, ReadingStaffChoice
 from app.llm.calls.client import CompletionWindow
 from app.llm.calls.delayed_client import DelayedLlmClient
+from app.services.jobs.job_service import JobService, PdfUpload
 from app.services.worker.worker import JobWorker, WorkerDependencies, WorkerLane
 from app.storage.engine.database import create_database_engine, create_session_factory
 from app.storage.engine.file_store import FileStore
@@ -98,3 +99,37 @@ def test_the_overnight_lane_reads_it_with_delayed_requests(daytime: WorkerDepend
     assert _state_of(dependencies=daytime, job=job) is JobState.READY_FOR_REVIEW
     windows = {request.completion_window for request in llm_client.requests}
     assert windows == {CompletionWindow.EIGHT_HOURS}
+
+
+def test_a_cut_off_overnight_reading_waits_for_its_lane_again(
+    daytime: WorkerDependencies,
+) -> None:
+    job = _confirmed_overnight_job(daytime)
+    with daytime.session_factory() as session:
+        JobRepository(session=session).set_job_state(job_id=job.id, state=JobState.TRANSCRIBING)
+        session.commit()
+    worker = JobWorker(dependencies=daytime)
+
+    worker.recover_interrupted_jobs()
+
+    assert not worker.run_next_work()
+    assert _state_of(dependencies=daytime, job=job) is JobState.AWAITING_CHOICE
+
+
+@pytest.mark.parametrize("is_offered", [False, True])
+def test_an_upload_is_read_overnight_only_where_that_is_offered(
+    daytime: WorkerDependencies, *, is_offered: bool
+) -> None:
+    settings = daytime.settings.model_copy(update={"overnight_reading_enabled": is_offered})
+    job_service = JobService(
+        session_factory=daytime.session_factory, file_store=daytime.file_store, settings=settings
+    )
+    upload = PdfUpload(
+        file_name="etude.pdf", content=pdf_with_ink_pages(page_count=1), read_overnight=True
+    )
+
+    job = job_service.create_job_from_upload(upload).job
+
+    JobWorker(dependencies=daytime).run_next_work()
+    expected_state = JobState.AWAITING_CHOICE if is_offered else JobState.READY_FOR_REVIEW
+    assert _state_of(dependencies=daytime, job=job) is expected_state

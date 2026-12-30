@@ -50,7 +50,7 @@ the image hashes, which would make stored AI results miss and cost new calls.
 
 | Table | Holds |
 |---|---|
-| `jobs` | id, upload file name, PDF hash, `JobState`, `JobFailureReason`, page count, tokens used, recovery count, created and updated times, the sheet's [part assignment](layout.md#part-assignment) as JSON, the key of its [stored survey](survey.md#in-the-worker), whether to check the parts first, the coloured note count at the last check |
+| `jobs` | id, upload file name, PDF hash, `JobState`, `JobFailureReason`, page count, tokens used, recovery count, created and updated times, the sheet's [part assignment](layout.md#part-assignment) as JSON, the key of its [stored survey](survey.md#in-the-worker), whether to check the parts first, whether to read overnight, the coloured note count at the last check |
 | `pages` | job id, page number (unique together), image hash, `PageStatus`, `PageFailureReason`, retry recovery count, [page layout](layout.md#stored-layout) as JSON (empty until stored) |
 | `job_ai_usage` | job id, model (unique together), input tokens, output tokens, see [reading cost](#reading-cost) |
 | `stored_transcriptions` | cache key (unique), AI output JSON text, schema version, provenance |
@@ -164,6 +164,14 @@ flowchart TD
   runs, then `ok` or `failed`. Several pages can be `reading` at once.
 - **Idempotent steps:** pages are upserted on (job, page number); saving
   version 1 and setting `ready_for_review` happen in one transaction.
+- **Overnight reading** (off unless `OPENSCORE_OVERNIGHT_READING_ENABLED`): a job
+  uploaded with `read_overnight` always checks the parts first. A second thread of
+  the worker process, the overnight lane, claims only these jobs once confirmed,
+  and reads them with [delayed requests](transcription.md); the main lane claims
+  every other confirmed job. A reading cut off by a restart goes back to
+  `awaiting_choice` without counting as a recovery. If the lane ends on an error,
+  the whole worker stops and is restarted. If the first look finds nothing to
+  confirm, the job is read at once at the normal price.
 - **Crash recovery** on worker start:
   - `preparing`, `surveying` and `transcribing` go back to `uploaded`. A
     stored survey and the pages already read come from stored AI results, so
@@ -210,7 +218,8 @@ flowchart TD
 
 | Route | Does | Returns |
 |---|---|---|
-| `POST /api/v1/jobs` | upload a PDF (multipart), with `check_parts_first` (default false) | `JobResponse` |
+| `POST /api/v1/jobs` | upload a PDF (multipart), with `check_parts_first` and `read_overnight` (default false) | `JobResponse` |
+| `GET /api/v1/upload-options` | what an upload can ask for: whether overnight reading is offered | `UploadOptionsResponse` |
 | `GET /api/v1/jobs` | list jobs, newest first; each with its number of scans, the coloured notes left (null before the first check) and when it last changed | `JobListResponse` |
 | `GET /api/v1/jobs/{job_id}` | state, failure reason and status per page | `JobResponse` |
 | `DELETE /api/v1/jobs/{job_id}` | delete a job | 204, no body |

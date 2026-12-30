@@ -102,10 +102,10 @@ class WorkerLane(StrEnum):
     """Only reading the overnight jobs whose parts are confirmed."""
 
 
-_CLAIMS_OVERNIGHT_JOBS: dict[WorkerLane, bool | None] = {
-    WorkerLane.EVERYTHING: None,
-    WorkerLane.DAYTIME: False,
-    WorkerLane.OVERNIGHT: True,
+_READ_OVERNIGHT_VALUES_BY_LANE: dict[WorkerLane, frozenset[bool]] = {
+    WorkerLane.EVERYTHING: frozenset({False, True}),
+    WorkerLane.DAYTIME: frozenset({False}),
+    WorkerLane.OVERNIGHT: frozenset({True}),
 }
 
 
@@ -283,7 +283,8 @@ class JobWorker:
         Page retries go first: the user waits for them on the review screen, and one retry
         reads a single page. Confirmed jobs go before new ones, because the user just asked
         for them. Part sheets come before new jobs too: they belong to a job under review.
-        Return whether there was anything to run.
+        The overnight lane takes only confirmed overnight jobs. Return whether there was
+        anything to run.
         """
         if self._lane is WorkerLane.OVERNIGHT:
             return self.run_next_confirmed_job()
@@ -398,7 +399,7 @@ class JobWorker:
         """Claim the oldest confirmed job in its own committed transaction."""
         with self._session_factory() as session:
             job = JobRepository(session=session).claim_oldest_confirmed_job(
-                read_overnight=_CLAIMS_OVERNIGHT_JOBS[self._lane]
+                read_overnight_values=_READ_OVERNIGHT_VALUES_BY_LANE[self._lane]
             )
             session.commit()
         return job

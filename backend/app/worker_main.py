@@ -68,18 +68,23 @@ def start_overnight_lane(*, dependencies: WorkerDependencies, stop_event: thread
 
 def run_overnight_lane(*, dependencies: WorkerDependencies, stop_event: threading.Event) -> None:
     """Run overnight jobs until `stop_event` is set, with a delayed AI client of its own."""
-    delayed_client = DelayedLlmClient(
-        client=create_llm_client_or_stand_in(settings=dependencies.settings),
-        completion_window=CompletionWindow.EIGHT_HOURS,
-    )
-    with asyncio.Runner() as event_loop_runner:
-        overnight_dependencies = replace(
-            dependencies,
-            llm_client=delayed_client,
-            event_loop_runner=event_loop_runner,
-            lane=WorkerLane.OVERNIGHT,
+    try:
+        delayed_client = DelayedLlmClient(
+            client=create_llm_client_or_stand_in(settings=dependencies.settings),
+            completion_window=CompletionWindow.EIGHT_HOURS,
         )
-        JobWorker(dependencies=overnight_dependencies).run_until_stopped(stop_event=stop_event)
+        with asyncio.Runner() as event_loop_runner:
+            overnight_dependencies = replace(
+                dependencies,
+                llm_client=delayed_client,
+                event_loop_runner=event_loop_runner,
+                lane=WorkerLane.OVERNIGHT,
+            )
+            JobWorker(dependencies=overnight_dependencies).run_until_stopped(stop_event=stop_event)
+    finally:
+        # A lane that ends on its own, e.g. on a database error, stops the whole worker, so it
+        # is restarted instead of leaving overnight jobs waiting for good.
+        stop_event.set()
 
 
 def stop_on_termination_signals(*, stop_event: threading.Event) -> None:
