@@ -71,6 +71,8 @@ export type NoteCorrections = {
   changeRepeatSigns: (input: { place: NotePlace; signs: RepeatSigns }) => void
   timeSignatureOf: (place: NotePlace) => TimeSignature | null
   changeTimeSignature: (input: { place: NotePlace; timeSignature: TimeSignature }) => void
+  keyFifthsOf: (place: NotePlace) => number | null
+  changeKeySignature: (input: { place: NotePlace; fifths: number }) => void
   changeWords: (input: { place: NotePlace; words: string }) => void
   /** Where the slur or hairpin that starts at the note ends, saved or not; null without one. */
   spannerEndOf: (input: { place: NotePlace; kind: SpannerKind }) => string | null

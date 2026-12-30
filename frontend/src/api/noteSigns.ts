@@ -126,6 +126,35 @@ export async function setTimeSignature({
   }
 }
 
+export type KeySignatureChange = NoteRemoval & {
+  expectedFifths: number | null
+  fifths: number
+}
+
+/** Set the key from a note's bar, in every part; the notes follow it. */
+export async function setKeySignature({
+  jobId,
+  elementId,
+  scoreVersion,
+  expected,
+  expectedFifths,
+  fifths,
+}: KeySignatureChange): Promise<void> {
+  const { error } = await apiClient.POST('/api/v1/jobs/{job_id}/note-key-signature', {
+    params: { path: { job_id: jobId } },
+    body: {
+      element_id: elementId,
+      score_version: scoreVersion,
+      expected,
+      expected_key_fifths: expectedFifths,
+      key_fifths: fifths,
+    },
+  })
+  if (error !== undefined) {
+    throw apiRequestErrorFromResponseBody(error)
+  }
+}
+
 export type SpannerKind = NotePlace['spanners'][number]['kind']
 
 export type SpannerChange = NoteRemoval & {

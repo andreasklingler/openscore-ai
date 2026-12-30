@@ -32,6 +32,7 @@ from app.domain.review.model.edits.score_edit import ScoreEdit
 from app.domain.review.model.edits.sign_edit_types import (
     SetArticulations,
     SetDynamic,
+    SetKeySignature,
     SetLyrics,
     SetRepeatSigns,
     SetSpanner,
@@ -228,6 +229,7 @@ def _edit_changes_voice(*, edit: ScoreEdit, decided_voice: DurationIssueTarget) 
             | SetRepeatSigns()
             | SetSpanner()
             | SetTimeSignature()
+            | SetKeySignature()
             | KeepAsRead()
         ):
             return False

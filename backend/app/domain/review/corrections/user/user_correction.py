@@ -14,11 +14,17 @@ from app.domain.review.ai_solving.resolutions import Resolution
 from app.domain.review.corrections.automatic.automatic_corrections import (
     apply_automatic_corrections,
 )
+from app.domain.review.corrections.automatic.page_key_slip import correct_page_key_slips
 from app.domain.review.corrections.user.annotation_changes import (
     AnnotationChange,
     ImpossibleCorrectionError,
     annotation_edit,
     changed_note_error,
+)
+from app.domain.review.corrections.user.key_change import (
+    KeyChangeScores,
+    KeySignatureChange,
+    key_change_edits,
 )
 from app.domain.review.handling.apply_fix import apply_score_edit
 from app.domain.review.handling.note_edits import (
@@ -112,6 +118,7 @@ UserNoteChange = (
     | ChordNoteAddition
     | SheetMistake
     | AnnotationChange
+    | KeySignatureChange
 )
 
 
@@ -277,6 +284,12 @@ def _user_edits(
             )
         case NoteRemoval():
             return removal_edits(score=shown_score, element_id=correction.element_id)
+        case KeySignatureChange():
+            slips = correct_page_key_slips(score=review.saved_score, decisions=review.decisions)
+            scores = KeyChangeScores(
+                shown=shown_score, saved=review.saved_score, slip_corrected=slips.score
+            )
+            return key_change_edits(scores=scores, change=correction)
         case _:
             return (_user_edit(review=review, shown_score=shown_score, correction=correction),)
 

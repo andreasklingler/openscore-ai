@@ -25,6 +25,8 @@ _PERFECT_STEPS = frozenset({0, 3, 4})
 """Unison, fourth and fifth, which have no minor form."""
 
 _STEPS = tuple(Step)
+_FIFTHS_PER_LETTER = 12
+_FIFTHS_PER_SEMITONE = 7
 _STEPS_PER_OCTAVE = len(_STEPS)
 _SEMITONES_PER_OCTAVE = 12
 
@@ -82,6 +84,18 @@ def _usual_semitones(diatonic_steps: int) -> tuple[int, ...]:
     sizes = (largest,) if steps_above_octave in _PERFECT_STEPS else (largest - 1, largest)
     direction = -1 if diatonic_steps < 0 else 1
     return tuple(direction * size for size in sizes)
+
+
+def written_key_offset(transposition: Transposition | None) -> int:
+    """How many sharps a part writes more than sounds: 2 for a trumpet in B flat."""
+    if transposition is None:
+        return 0
+    # On the circle of fifths each letter an interval goes up adds 12 and each semitone takes
+    # away 7. What a part writes goes the other way than what it sounds.
+    return (
+        _FIFTHS_PER_LETTER * transposition.diatonic_steps
+        - _FIFTHS_PER_SEMITONE * transposition.semitones
+    )
 
 
 def concert_pitch(pitch: Pitch, *, transposition: Transposition | None) -> Pitch:

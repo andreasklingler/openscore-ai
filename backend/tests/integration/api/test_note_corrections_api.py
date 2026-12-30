@@ -508,6 +508,33 @@ def test_a_time_signature_is_saved_shown_and_undone(
     )
 
 
+def test_a_key_signature_is_saved_shown_and_undone(
+    app_settings: AppSettings, stored_jobs: StoredJobs
+) -> None:
+    job = stored_jobs.create_job_ready_for_review(score=score_with_a_tie_into_a_rest())
+    client = TestClient(create_app(settings=app_settings))
+    places_path = f"/api/v1/jobs/{job.id}/note-places"
+    before = client.get(f"{places_path}?version=1").json()["notes"][0]["key_fifths"]
+    change = {
+        "element_id": NOTE_ID,
+        "score_version": 1,
+        "expected": _reading("C"),
+        "expected_key_fifths": before,
+        "key_fifths": 2,
+    }
+
+    changed = client.post(f"/api/v1/jobs/{job.id}/note-key-signature", json=change)
+    shown = client.get(f"{places_path}?version=2").json()["notes"][0]["key_fifths"]
+    undone = client.post(
+        f"/api/v1/jobs/{job.id}/note-corrections/undo", json={"score_version": 2}
+    ).json()
+    restored = client.get(f"{places_path}?version=3").json()["notes"][0]["key_fifths"]
+
+    assert changed.status_code == HTTPStatus.NO_CONTENT
+    assert (shown, restored) == (2, before)
+    assert (undone["undone_key_fifths"], undone["restored_key_fifths"]) == (2, before)
+
+
 def test_a_slur_is_added_shown_and_undone(
     app_settings: AppSettings, stored_jobs: StoredJobs
 ) -> None:

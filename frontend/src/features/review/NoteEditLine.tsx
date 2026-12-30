@@ -1,6 +1,7 @@
 import type { NotePlace } from '../../api/review.ts'
 import { ArticulationButtons } from './ArticulationButtons.tsx'
 import { DynamicSelect } from './DynamicSelect.tsx'
+import { KeySignatureSelect } from './KeySignatureSelect.tsx'
 import { RepeatFields } from './RepeatFields.tsx'
 import { SpannerButtons } from './SpannerButtons.tsx'
 import { SPANNER_KINDS } from './useSpanners.ts'
@@ -108,6 +109,12 @@ export function NoteEditLine({
           key={place.element_id}
           timeSignature={corrections.timeSignatureOf(place)}
           onChange={(timeSignature) => corrections.changeTimeSignature({ place, timeSignature })}
+        />
+      )}
+      {isPinned && (
+        <KeySignatureSelect
+          fifths={corrections.keyFifthsOf(place)}
+          onChange={(fifths) => corrections.changeKeySignature({ place, fifths })}
         />
       )}
       {isPinned && (

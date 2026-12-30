@@ -867,6 +867,70 @@
         "title": "JobState",
         "type": "string"
       },
+      "KeySignatureRequest": {
+        "additionalProperties": false,
+        "description": "Set the key from the bar a note or rest stands in, as its part writes it.",
+        "properties": {
+          "element_id": {
+            "maxLength": 100,
+            "pattern": "^[A-Za-z][A-Za-z0-9-]*$",
+            "title": "Element Id",
+            "type": "string"
+          },
+          "expected": {
+            "discriminator": {
+              "mapping": {
+                "note": "#/components/schemas/NoteReadingModel-Input",
+                "rest": "#/components/schemas/RestReadingModel-Input"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/NoteReadingModel-Input"
+              },
+              {
+                "$ref": "#/components/schemas/RestReadingModel-Input"
+              }
+            ],
+            "title": "Expected"
+          },
+          "expected_key_fifths": {
+            "anyOf": [
+              {
+                "maximum": 7.0,
+                "minimum": -7.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Key Fifths"
+          },
+          "key_fifths": {
+            "maximum": 7.0,
+            "minimum": -7.0,
+            "title": "Key Fifths",
+            "type": "integer"
+          },
+          "score_version": {
+            "description": "The score version the user was looking at.",
+            "minimum": 1.0,
+            "title": "Score Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "element_id",
+          "score_version",
+          "expected",
+          "expected_key_fifths",
+          "key_fifths"
+        ],
+        "title": "KeySignatureRequest",
+        "type": "object"
+      },
       "LyricsLanguage": {
         "description": "The language of the words written to the notes.",
         "enum": [
@@ -1082,6 +1146,17 @@
             "title": "Key Alterations",
             "type": "object"
           },
+          "key_fifths": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key Fifths"
+          },
           "next_element_ids": {
             "items": {
               "type": "string"
@@ -1155,6 +1230,7 @@
           "words",
           "repeat_marks",
           "time_signature",
+          "key_fifths",
           "spanners",
           "articulations"
         ],
@@ -3126,6 +3202,47 @@
         "title": "UndoneInsertionResponse",
         "type": "object"
       },
+      "UndoneKeySignatureResponse": {
+        "description": "A key that is as before, to redo the change from.",
+        "properties": {
+          "element_id": {
+            "title": "Element Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "key_signature",
+            "default": "key_signature",
+            "title": "Kind",
+            "type": "string"
+          },
+          "restored": {
+            "$ref": "#/components/schemas/ReadingModel"
+          },
+          "restored_key_fifths": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Restored Key Fifths"
+          },
+          "undone_key_fifths": {
+            "title": "Undone Key Fifths",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "element_id",
+          "restored",
+          "undone_key_fifths",
+          "restored_key_fifths"
+        ],
+        "title": "UndoneKeySignatureResponse",
+        "type": "object"
+      },
       "UndoneMarkResponse": {
         "description": "A mistake of the sheet that is no longer marked.",
         "properties": {
@@ -4284,6 +4401,9 @@
                       "$ref": "#/components/schemas/UndoneTimeSignatureResponse"
                     },
                     {
+                      "$ref": "#/components/schemas/UndoneKeySignatureResponse"
+                    },
+                    {
                       "$ref": "#/components/schemas/UndoneSpannerResponse"
                     },
                     {
@@ -4402,6 +4522,53 @@
           }
         },
         "summary": "Insert Note",
+        "tags": [
+          "review"
+        ]
+      }
+    },
+    "/api/v1/jobs/{job_id}/note-key-signature": {
+      "post": {
+        "description": "Change the key from a note's bar in every part; the notes follow it.",
+        "operationId": "set_key_signature_api_v1_jobs__job_id__note_key_signature_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KeySignatureRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Key Signature",
         "tags": [
           "review"
         ]

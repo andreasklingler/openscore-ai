@@ -7,6 +7,7 @@ from app.domain.review.handling.score_replacement import StaleEditError, score_w
 from app.domain.review.model.edits.sign_edit_types import (
     MarkBesideNotes,
     SetDynamic,
+    SetKeySignature,
     SetRepeatSigns,
     SetSpanner,
     SetTimeSignature,
@@ -30,6 +31,8 @@ def score_with_sign(*, score: Score, edit: MarkBesideNotes) -> Score:
     """
     if isinstance(edit, SetTimeSignature):
         return _score_with_time_signature(score=score, edit=edit)
+    if isinstance(edit, SetKeySignature):
+        return _score_with_key_signature(score=score, edit=edit)
     if isinstance(edit, SetRepeatSigns):
         return _score_with_repeat_signs(score=score, edit=edit)
     if isinstance(edit, SetDynamic | SetWords):
@@ -71,6 +74,17 @@ def _measure_in_the_new_time(*, part: Part, index: int, new_time: TimeSignature)
     time_before = None if index == 0 else effective_signatures(part)[index - 1].time_signature
     printed_time = None if new_time == time_before else new_time
     return replace(part.measures[index], printed_time_signature=printed_time)
+
+
+def _score_with_key_signature(*, score: Score, edit: SetKeySignature) -> Score:
+    """The user's own bar; the other bars the change reaches have edits of their own."""
+    measures = chain.from_iterable(part.measures for part in score.parts)
+    old_measure = next((each for each in measures if each.element_id == edit.measure_id), None)
+    if old_measure is None:
+        message = f"no measure with id {edit.measure_id!r} in the score"
+        raise StaleEditError(message)
+    new_measure = replace(old_measure, printed_key_signature=edit.printed_key_signature)
+    return score_with_measure_replaced(score=score, new_measure=new_measure)
 
 
 def _score_with_direction(*, score: Score, edit: SetDynamic | SetWords) -> Score:
