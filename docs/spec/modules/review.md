@@ -168,6 +168,25 @@ The review should ask only what the user has to decide. Before the issues are so
 - **Words from part sheets** are listed there too, one entry per sheet with the bars it filled (`part_sheets/reviewing/review_layer.py`).
 - **Part sheet lines** that differ in at least 4 places and 30 % of their notes and rests are one issue (`part_sheets/reviewing/line_grouping.py`).
 
+## Twin passages
+
+Two voices that sing the same melody, and a passage that comes again, should
+read the same. The check finds notes read one step off this way, with no AI
+call. It changes nothing: it colours the note and offers the other reading.
+
+- A passage is two or more bars in a row with at least eight note pairs. Bars
+  match when the rhythm is the same and no two notes are more than one step
+  apart (octaves aside); in a repeat, lines that differ by more are left out
+  while at least two thirds of the bar's notes still fit. Over the whole
+  passage at least three fifths of the pairs are the same note.
+- A note the user has put into the score by a fix or a correction is not
+  doubted, but still speaks for or against its twins.
+- A repeat is judged on all voices together, so a voice read badly in the
+  repeat is still found when the others show that it is a repeat.
+- A note is doubted when more places on the sheet speak against it than for it.
+  One against one doubts both. A note copied into two parts is one place.
+- Bars with a chord in the line are not compared.
+
 ## Applying a decision
 
 ```mermaid

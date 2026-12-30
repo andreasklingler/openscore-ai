@@ -96,7 +96,7 @@ def correct_page_key_slips(
         decisions: The job's decisions; an accepted correction issue undoes the correction.
     """
     undone_issue_ids = accepted_issue_ids(decisions)
-    confirmed_ids = _confirmed_element_ids(decisions)
+    confirmed_ids = confirmed_element_ids(decisions)
     corrected_score = score
     issues: list[ReviewIssue] = []
     for page_number in _later_page_numbers(score):
@@ -128,7 +128,7 @@ def _score_without_slip(*, score: Score, slip: _Slip, confirmed_ids: frozenset[E
     return replace(score, parts=parts)
 
 
-def _confirmed_element_ids(decisions: tuple[RecordedDecision, ...]) -> frozenset[ElementId]:
+def confirmed_element_ids(decisions: tuple[RecordedDecision, ...]) -> frozenset[ElementId]:
     """The notes and rests the user put into the score: by a fix, a correction or a put back."""
     confirmed_ids: set[ElementId] = set()
     for decision in decisions:
