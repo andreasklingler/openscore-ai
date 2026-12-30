@@ -44,6 +44,15 @@ per page the suggested bars for the user to adapt; [`TakeScanOut`](../../fronten
 In the review, an issue that comes from a part sheet shows that sheet's page below the uploaded
 sheet's page ([`PartSheetPane`](../../frontend/src/features/review/PartSheetPane.tsx)).
 
+## Download
+
+`/jobs/<job id>/download` ([`DownloadPage`](../../frontend/src/features/share/DownloadPage.tsx)) is what
+the review screen's Download button opens. [`DownloadPanel`](../../frontend/src/features/share/DownloadPanel.tsx)
+has a tab for the score files ([`ExportLinks`](../../frontend/src/features/export/ExportLinks.tsx)) and one
+for the voice sheets ([`VoiceSheetsForm`](../../frontend/src/features/share/VoiceSheetsForm.tsx)). The sheets
+are plain links to the backend; the panel warns about chosen voices with places still to decide
+([doubtfulVoices.ts](../../frontend/src/features/share/doubtfulVoices.ts)).
+
 ## Confirm page
 
 [`ConfirmPage`](../../frontend/src/features/confirm/ConfirmPage.tsx) loads job and survey
