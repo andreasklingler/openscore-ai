@@ -19,6 +19,19 @@ once it is `ready_for_review`. Nothing is stored. MIDI and PDF are made again fo
 | MIDI | [`midi_from_score`](../../backend/app/exporters/musicxml/music21_export.py): one track per voice line ([midi_tracks.py](../../backend/app/exporters/sound/midi_tracks.py)), ties joined, repeats and endings played out ([sounding_notes.py](../../backend/app/exporters/sound/sounding_notes.py), [playback_order.py](../../backend/app/domain/score/views/playback_order.py)) |
 | PDF | [`musicxml_for_engraving_from_score`](../../backend/app/exporters/musicxml/music21_export.py), then [`pdf_from_musicxml`](../../backend/app/exporters/pdf/pdf_export.py): Verovio draws SVG pages, Typst makes the PDF. Automatically corrected notes nobody decided on are orange ([`unconfirmed_corrected_element_ids`](../../backend/app/domain/review/corrections/automatic/pre_correction.py)) |
 
+**Voice sheets.** `GET /api/v1/jobs/{id}/voice-sheets` answers with a ZIP of one PDF per chosen part
+([`VoiceSheetService`](../../backend/app/services/export/voice_sheet_service.py),
+[voice_sheets.py](../../backend/app/services/export/voice_sheets.py)). Each sheet is made like this:
+
+1. [`voice_sheet_score`](../../backend/app/domain/score/derived/voice_sheet_score.py) takes the chosen
+   part and adds what concerns everyone: repeats, jumps, rehearsal letters, and the
+   [tempo words](../../backend/app/domain/score/derived/tempo_words.py) above the top part.
+2. The MusicXML is written with the voice name on top.
+3. Rest bars in a row are marked as one [long rest](../../backend/app/domain/score/derived/long_rests.py).
+4. The pages are engraved. If a page can end before a system that
+   [starts at a rest](../../backend/app/domain/score/derived/calm_turns.py) without overfilling a later
+   page, it does ([page_turns.py](../../backend/app/exporters/pdf/page_turns.py)).
+
 A transposing part plays at concert pitch in MIDI ([`concert_pitch`](../../backend/app/domain/score/instruments/transposition.py)). MusicXML and PDF keep the written notes, and the MusicXML names the transposition.
 
 Smaller decisions live next to them: [tie_marks.py](../../backend/app/exporters/sound/tie_marks.py),

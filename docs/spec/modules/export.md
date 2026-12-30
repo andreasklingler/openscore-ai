@@ -166,3 +166,16 @@ title, because Verovio would let long texts overlap or leave the page.
 ## Open
 
 - Tempo and sound as user settings, once tempo marks are read.
+
+## Voice sheets
+
+One PDF per voice, for every singer or player, downloaded together in a ZIP
+(`GET /api/v1/jobs/{id}/voice-sheets`, one sheet to look at under `.../voice-sheets/{part_id}`).
+
+- A sheet holds one part. Two voices of a shared staff get one sheet if the user asks.
+- Every sheet gets what concerns all players: repeat signs, endings, jumps, rehearsal letters and the
+  tempo words above the top part. Words that are not tempo words stay with their own part.
+- Rest bars in a row are printed as one bar with their number. A bar with a sign of its own (ending,
+  Fine, To Coda, D.C., D.S.) is never hidden in such a run.
+- A page ends early where the players rest just before or after the turn, if that needs no extra page.
+- Title, composer, voice name, bar numbers, words and dynamics are printed, all in black.
