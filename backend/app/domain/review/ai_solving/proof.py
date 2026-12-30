@@ -139,13 +139,22 @@ def suggestion_issue(*, score: Score, resolution: Resolution) -> ReviewIssue:
         target_id=resolution.element_id,
         page_number=measure.provenance.page_number,
         position=ScorePosition(measure_index=measure.index, offset=MEASURE_START),
-        message=(
-            "This note does not fit the other parts. The AI suggests another pitch, but the "
-            "app does not make this change by itself."
-        ),
+        message=_suggestion_message(resolution),
         suggested_action=SuggestedFix(
             description=_describe_change(resolution.edits[0]), edits=resolution.edits
         ),
+    )
+
+
+def _suggestion_message(resolution: Resolution) -> str:
+    if resolution.sheet_source_number is not None:
+        return (
+            "A part sheet has this differently, but the note heads on the page do not confirm "
+            "it, so the app does not make this change by itself."
+        )
+    return (
+        "This note does not fit the other parts. The AI suggests another pitch, but the "
+        "app does not make this change by itself."
     )
 
 

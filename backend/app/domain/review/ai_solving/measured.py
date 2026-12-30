@@ -137,7 +137,7 @@ def _held_back(resolution: Resolution) -> Resolution:
     """Make the change a case.
 
     An answer to a review issue leaves that issue to the user. One without an issue, from the
-    second round, is offered as a suggestion because it is not sure.
+    second round, is marked likely, so that `HarmonyProof.is_proven` makes it a suggestion.
     """
     if resolution.issue_id is None:
         return replace(resolution, certainty=Certainty.LIKELY)
