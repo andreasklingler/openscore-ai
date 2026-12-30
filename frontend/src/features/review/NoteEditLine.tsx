@@ -67,7 +67,7 @@ export function NoteEditLine({
       {isPinned && readingOf(place).kind === 'note' && (
         <VerseFields
           // Another note gets its own fields.
-          key={place.element_id}
+          key={`verses-${place.element_id}`}
           verseCount={1 + place.further_syllables.length}
           syllableOf={(verseNumber) => corrections.syllableOf({ place, verseNumber })}
           onChange={({ verseNumber, syllable }) =>
@@ -91,7 +91,7 @@ export function NoteEditLine({
       {isPinned && (
         <WordsField
           // Another note gets its own field.
-          key={place.element_id}
+          key={`words-${place.element_id}`}
           words={corrections.wordsOf(place)}
           onChange={(words) => corrections.changeWords({ place, words })}
         />
@@ -99,7 +99,7 @@ export function NoteEditLine({
       {isPinned && (
         <RepeatFields
           // Another note gets its own fields.
-          key={place.element_id}
+          key={`repeats-${place.element_id}`}
           signs={corrections.repeatSignsOf(place)}
           onChange={(signs) => corrections.changeRepeatSigns({ place, signs })}
         />
@@ -107,7 +107,7 @@ export function NoteEditLine({
       {isPinned && (
         <TimeSignatureField
           // Another note gets its own field.
-          key={place.element_id}
+          key={`time-${place.element_id}`}
           timeSignature={corrections.timeSignatureOf(place)}
           onChange={(timeSignature) => corrections.changeTimeSignature({ place, timeSignature })}
         />

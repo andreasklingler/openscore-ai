@@ -29,6 +29,7 @@ function CutOutOfState({ jobId, placeState }: { jobId: string; placeState: NoteP
 type NoteBoxProps = {
   jobId: string
   note: PointedNote
+  isPinned: boolean
   placeState: NotePlaceState
   reasons: readonly string[]
   /** What the note says and how to change it. */
@@ -36,11 +37,11 @@ type NoteBoxProps = {
 }
 
 /** The scan of the pointed note's bar, and why the note is coloured. */
-export function NoteBox({ jobId, note, placeState, reasons, children }: NoteBoxProps) {
+export function NoteBox({ jobId, note, isPinned, placeState, reasons, children }: NoteBoxProps) {
   return (
     <div
       className={styles.box}
-      style={{ ...boxPosition(note), width: BOX_WIDTH_IN_PIXELS }}
+      style={{ ...boxPosition({ note, isPinned }), width: BOX_WIDTH_IN_PIXELS }}
       role="dialog"
       aria-label="Note on scan"
       data-note-box

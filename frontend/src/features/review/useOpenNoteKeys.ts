@@ -16,7 +16,7 @@ const SYLLABLE_KEYS: ReadonlySet<string> = new Set(['l', 'Ctrl+l'])
 /** Whether there is such a field: a rest has none for a syllable. */
 function focusField({ area, attribute }: { area: HTMLElement | null; attribute: string }): boolean {
   const field = area?.querySelector<HTMLInputElement>(`input[${attribute}]`)
-  field?.focus({ preventScroll: true })
+  field?.focus()
   field?.select()
   return Boolean(field)
 }

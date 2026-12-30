@@ -60,7 +60,8 @@ There is no limit on the number of coloured places. N and P jump between them.
 
 Pointing at a note for 0.3 s opens the note box: the scan of that bar with the note marked, and why
 it is coloured. A click keeps the box open. The box floats beside the note and never covers the
-note or its bar.
+note or its bar. A box kept open holds the edit controls, takes the window's height beside the bar
+and scrolls if they do not fit.
 
 The keys are MuseScore's ([handbook](https://handbook.musescore.org/basics/default-keyboard-shortcuts)).
 They work on a pinned note box and go before the review shortcuts, so there `A` enters the note A.
