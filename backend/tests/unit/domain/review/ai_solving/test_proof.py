@@ -105,3 +105,12 @@ def test_a_note_the_user_put_in_is_no_proof() -> None:
     corrections = _applied(_harmony_change(change_to_e()), user_changes=edited)
 
     assert _is_offered_as_a_case(corrections)
+
+
+def test_another_part_cannot_prove_a_jump_beyond_a_third() -> None:
+    far_e = NoteReading(pitch=Pitch(step=Step.E, alteration=0, octave=5), duration=QUARTER)
+    jump = ReplaceEvent(element_id=SOPRANO_NOTE, replacement=far_e)
+
+    corrections = _applied(_harmony_change(jump))
+
+    assert _is_offered_as_a_case(corrections)

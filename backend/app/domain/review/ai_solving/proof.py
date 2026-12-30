@@ -1,8 +1,9 @@
 """Whether a change the AI wants to make after a harmony finding is proven.
 
 No check saw anything wrong with such a note on the page: only the harmony of the parts did.
-The AI alone is not enough to change it. It must be sure, and another part must sound the new
-pitch at the same moment with a note as it was read.
+The AI alone is not enough to change it. It must be sure, the new pitch must be close to the
+read one, and another part must sound it at the same moment, in any octave, with a note as it
+was read.
 """
 
 from functools import cached_property
@@ -16,7 +17,7 @@ from app.domain.review.model.issue_id import issue_id_for_element
 from app.domain.review.model.issues import IssueLevel, ReviewIssue, SuggestedFix
 from app.domain.review.rule_checks.basics.descriptions import describe_reading
 from app.domain.score.basics.element_id import ElementId, VoiceId, voice_id_of_element
-from app.domain.score.basics.pitch import Pitch
+from app.domain.score.basics.pitch import Pitch, semitones_above_c0
 from app.domain.score.basics.provenance import NoteReading
 from app.domain.score.basics.score_position import MEASURE_START, ScorePosition
 from app.domain.score.instruments.transposition import concert_pitch
@@ -24,6 +25,9 @@ from app.domain.score.model.measure import Measure, notes_and_rests_of_measure
 from app.domain.score.model.score import Part, Score
 
 AI_SUGGESTION_CHECK_NAME = "ai_suggestion"
+
+LARGEST_MISREADING_IN_SEMITONES = 4
+"""A third. A note is usually misread by a step; another part cannot prove a jump further."""
 
 
 class HarmonyProof:
@@ -46,7 +50,7 @@ class HarmonyProof:
         self._locked_voice_ids = locked_voice_ids
 
     def is_proven(self, resolution: Resolution) -> bool:
-        """A harmony change needs a sure AI and another part that sounds the new pitch.
+        """A harmony change needs a sure AI and another part that sounds a pitch close by.
 
         Every other resolution answers a review issue, which is why it was asked about.
         """
@@ -57,7 +61,7 @@ class HarmonyProof:
         return is_sure and all(self._is_heard_elsewhere(edit) for edit in resolution.edits)
 
     def _is_heard_elsewhere(self, edit: ScoreEdit) -> bool:
-        """Whether another part sounds the new pitch as the changed note starts."""
+        """Whether the new pitch is close and another part sounds it as the note starts."""
         if not isinstance(edit, ReplaceEvent) or not isinstance(edit.replacement, NoteReading):
             return False
         note = self._sounding_note(edit.element_id)
@@ -65,8 +69,10 @@ class HarmonyProof:
             return False
         part = self._part_with_id(note.line.part_id)
         new_pitch = concert_pitch(edit.replacement.pitch, transposition=part.transposition)
-        # A part that doubles the read pitch speaks for it, not for another octave of it.
-        if pitch_class(new_pitch) == pitch_class(note.pitch):
+        distance = abs(semitones_above_c0(new_pitch) - semitones_above_c0(note.pitch))
+        # No distance means only the spelling changes, which no other part can speak for.
+        is_plausible_misreading = 0 < distance <= LARGEST_MISREADING_IN_SEMITONES
+        if not is_plausible_misreading:
             return False
         return any(
             _sounds_at_start(other=other, note=note, pitch=new_pitch)
