@@ -106,7 +106,7 @@ def changed_note_error() -> ScoreVersionConflictError:
 def annotation_edit(
     *, shown_score: Score, change: AnnotationChange
 ) -> SetLyrics | SetArticulations | SetDynamic | SetWords | SetSpanner:
-    """The edit for a change of a syllable, mark, dynamic or slur, if it is still as seen.
+    """The edit for a change of a syllable, mark, dynamic, words or slur, if it is still as seen.
 
     Raises:
         ScoreVersionConflictError: If it changed in the meantime.

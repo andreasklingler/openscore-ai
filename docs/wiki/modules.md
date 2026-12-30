@@ -939,7 +939,7 @@ The shapes in which scores, layouts and choices are stored, and their conversion
 | Module | What it does |
 |---|---|
 | [stored_elements.py](../../backend/app/storage/formats/stored_elements.py) | The stored JSON models of notes, rests and chords and of where they were read. |
-| [stored_mark_edit.py](../../backend/app/storage/formats/stored_mark_edit.py) | The stored forms of the edits of words, articulations, dynamics, words, slurs and hairpins. |
+| [stored_mark_edit.py](../../backend/app/storage/formats/stored_mark_edit.py) | The stored forms of the edits of signs under, over and beside notes. |
 | [stored_page_layout.py](../../backend/app/storage/formats/stored_page_layout.py) | The layout of a page as it is stored in the database: Pydantic models and conversions. |
 | [stored_part_assignment.py](../../backend/app/storage/formats/stored_part_assignment.py) | The part assignment of a sheet as it is stored with its job: Pydantic models and conversions. |
 | [stored_reading_choice.py](../../backend/app/storage/formats/stored_reading_choice.py) | A reading choice as it is stored for its job: Pydantic models and conversions. |

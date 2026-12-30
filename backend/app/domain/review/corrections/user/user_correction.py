@@ -371,7 +371,7 @@ def _ai_edits_to_keep(
 ) -> list[ScoreEdit]:
     """The AI's changes to the bars the user's edits lock.
 
-    A dynamic or slur edit is of no voice, so it keeps none.
+    A dynamic, words or slur edit is of no voice, so it keeps none.
     """
     voice_ids = {voice_id_of_edit(edit) for edit in user_edits}
     return _ai_edits_in_voices(voice_ids=voice_ids, ai_changes=ai_changes)

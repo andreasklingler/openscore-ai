@@ -370,6 +370,17 @@ describe('ReviewPage', () => {
     })
   })
 
+  it('goes to the words field with Alt+Shift+T', async () => {
+    renderReviewPage({ reviewState: sampleReviewState() })
+    const drawnScore = await screen.findByTestId('rendered-score')
+    await userEvent.click(noteIn(drawnScore))
+    const field = await screen.findByRole('textbox', { name: /Words/ })
+
+    await userEvent.keyboard('{Alt>}{Shift>}T{/Shift}{/Alt}')
+
+    expect(field).toHaveFocus()
+  })
+
   it('saves a staccato put on with Shift+S', async () => {
     const { fakeFetch } = renderReviewPage({ reviewState: sampleReviewState() })
     const drawnScore = await screen.findByTestId('rendered-score')

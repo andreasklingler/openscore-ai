@@ -2,6 +2,7 @@ import type { RefObject } from 'react'
 
 import type { ReviewIssueResponse } from '../../api/apiClient.ts'
 import type { NotePlace } from '../../api/review.ts'
+import { WORDS_KEY } from './keyName.ts'
 import { isStepKey, neighbourNoteOf } from './neighbourNote.ts'
 import { isNoteKey } from './noteEditing.ts'
 import type { NoteCorrections } from './noteQueueTypes.ts'
@@ -11,9 +12,6 @@ import { useNoteKeys } from './useNoteKeys.ts'
 import { WORDS_FIELD_ATTRIBUTE } from './WordsField.tsx'
 
 const SYLLABLE_KEYS: ReadonlySet<string> = new Set(['l', 'Ctrl+l'])
-
-/** MuseScore's key for tempo words; its Ctrl+T for staff text opens a browser tab. */
-const WORDS_KEY = 'Alt+Shift+T'
 
 /** Whether there is such a field: a rest has none for a syllable. */
 function focusField({ area, attribute }: { area: HTMLElement | null; attribute: string }): boolean {

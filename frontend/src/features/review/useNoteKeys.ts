@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent } from 'react'
 
-import { keyNameOf } from './keyName.ts'
+import { keyNameOf, WORDS_KEY } from './keyName.ts'
 import { isRemoveOrInsertKey } from './noteRemoveAndInsert.ts'
 import { isTypingTarget } from './reviewShortcuts.ts'
 import { articulationOfKey } from './useArticulations.ts'
@@ -21,12 +21,14 @@ export function useNoteKeys(pressKey: (key: string) => boolean): void {
     // AltGr, which some keyboards need for some signs, counts as Alt.
     const hasAltKey = !event.getModifierState('AltGraph') && event.altKey
     const keyName = keyNameOf(event)
+    // Other keys with Alt stay the browser's.
+    const isOtherAltKey = hasAltKey && keyName !== WORDS_KEY
     // A held key would remove or insert note after note.
     const isEnter = event.key === 'Enter'
     const isToggle = articulationOfKey(event.key) !== undefined || isSpannerToggleKey(keyName)
     const isHeldOnceOnlyKey = event.repeat && (isEnter || isToggle || isRemoveOrInsertKey(keyName))
     const isPressingAControl = isEnter && isControl(event.target)
-    const isForTheNote = !hasAltKey && !isHeldOnceOnlyKey && !isPressingAControl
+    const isForTheNote = !isOtherAltKey && !isHeldOnceOnlyKey && !isPressingAControl
     if (!isForTheNote || isTypingTarget(event.target)) {
       return
     }

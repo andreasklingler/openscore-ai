@@ -84,14 +84,14 @@ class SpannerRequest(NoteRequest):
     end_element_id: str | None
 
 
-MAXIMUM_WORDS_LENGTH = 100
-
-
 class DynamicRequest(NoteRequest):
     """Set the dynamic where a note or rest stands."""
 
     expected_dynamic: Dynamic | None
     dynamic: Dynamic | None
+
+
+MAXIMUM_WORDS_LENGTH = 100
 
 
 class WordsRequest(NoteRequest):

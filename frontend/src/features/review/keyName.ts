@@ -1,3 +1,6 @@
+/** MuseScore's key for tempo words; its Ctrl+T for staff text opens a browser tab. */
+export const WORDS_KEY = 'Alt+Shift+T'
+
 /** Keys that mean something else with Shift held. */
 const SHIFTED_KEYS: ReadonlySet<string> = new Set(['Delete', 'ArrowLeft', 'ArrowRight'])
 /** The letters that name a step: A to G. */
@@ -18,7 +21,7 @@ export function keyNameOf(event: KeyboardEvent): string {
   }
   // Read by its place on the keyboard: with Alt, a Mac types another sign.
   if (event.altKey && event.shiftKey && event.code === 'KeyT') {
-    return 'Alt+Shift+T'
+    return WORDS_KEY
   }
   if (STEP_LETTER.test(event.key)) {
     return event.shiftKey ? `Shift+${event.key.toUpperCase()}` : event.key.toLowerCase()

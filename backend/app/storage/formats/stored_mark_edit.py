@@ -1,4 +1,4 @@
-"""The stored forms of the edits of signs: words, articulations, dynamics, slurs and hairpins."""
+"""The stored forms of the edits of signs under, over and beside notes."""
 
 from typing import Literal
 
