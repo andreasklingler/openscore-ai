@@ -8,6 +8,7 @@ from app.domain.score.basics.instrument import Instrument
 from app.domain.score.instruments.voice_type import VoiceType, voice_type_from_part_name
 from app.domain.score.marks.lyrics import FIRST_VERSE_NUMBER, Lyric, Syllabic
 from app.domain.score.model.events import Event, Note, notes_and_rests_of_event
+from app.domain.score.model.measure import Measure, Voice
 from app.domain.score.model.score import Part, Score
 
 FIRST_WORDS_COUNT = 6
@@ -77,9 +78,10 @@ def _sung_lines_of_part(part: Part) -> Iterator[_SungLine]:
     """The sung voice lines of a part, the lowest voice number (the upper voice) first."""
     syllables_by_voice_number: dict[int, list[Lyric]] = {}
     first_measure_by_voice_number: dict[int, int] = {}
-    for measure_index, voice_number, syllable in _first_verse_of_part(part):
-        first_measure_by_voice_number.setdefault(voice_number, measure_index)
-        syllables_by_voice_number.setdefault(voice_number, []).append(syllable)
+    for measure, voice in _voices_of_part(part):
+        for syllable in _first_verse_of_events(voice.events):
+            first_measure_by_voice_number.setdefault(voice.voice_number, measure.index)
+            syllables_by_voice_number.setdefault(voice.voice_number, []).append(syllable)
     for voice_number in sorted(syllables_by_voice_number):
         yield _SungLine(
             first_measure_index=first_measure_by_voice_number[voice_number],
@@ -87,12 +89,11 @@ def _sung_lines_of_part(part: Part) -> Iterator[_SungLine]:
         )
 
 
-def _first_verse_of_part(part: Part) -> Iterator[tuple[int, int, Lyric]]:
-    """Each first-verse syllable with its measure index and voice number, in time order."""
+def _voices_of_part(part: Part) -> Iterator[tuple[Measure, Voice]]:
+    """Every voice with its measure, in time order."""
     for measure in part.measures:
         for voice in measure.voices:
-            for syllable in _first_verse_of_events(voice.events):
-                yield measure.index, voice.voice_number, syllable
+            yield measure, voice
 
 
 def _first_verse_of_events(events: tuple[Event, ...]) -> Iterator[Lyric]:
