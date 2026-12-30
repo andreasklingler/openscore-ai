@@ -46,6 +46,8 @@ def _part_with_dropped_spanners(
         )
         # The other end may be gone for good, such as when a later scan replaced its bar.
         has_both_ends = ends <= present_ids
-        if is_at_restored_note and has_both_ends and spanner not in part.spanners:
+        is_restorable = is_at_restored_note and has_both_ends
+        is_missing = spanner not in part.spanners
+        if is_restorable and is_missing:
             dropped.append(spanner)
     return replace(part, spanners=(*part.spanners, *dropped))
