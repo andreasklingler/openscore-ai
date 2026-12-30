@@ -232,6 +232,11 @@
             "format": "binary",
             "title": "File",
             "type": "string"
+          },
+          "read_overnight": {
+            "default": false,
+            "title": "Read Overnight",
+            "type": "boolean"
           }
         },
         "required": [
@@ -3751,6 +3756,20 @@
         "title": "UndoneWordsResponse",
         "type": "object"
       },
+      "UploadOptionsResponse": {
+        "description": "What this installation offers when a piece is uploaded.",
+        "properties": {
+          "offers_overnight_reading": {
+            "title": "Offers Overnight Reading",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "offers_overnight_reading"
+        ],
+        "title": "UploadOptionsResponse",
+        "type": "object"
+      },
       "ValidationError": {
         "properties": {
           "ctx": {
@@ -3972,7 +3991,7 @@
         ]
       },
       "post": {
-        "description": "Upload a PDF and create a job for it. The worker starts on it within seconds.\n\nReading stops one byte past the limit, which bounds memory. Starlette has already\nspooled the whole upload to a temporary file by then, so the server or proxy in front\nmust limit the request body size to bound disk use.\n\nWith `check_parts_first`, reading waits until the user confirms what the first look\nat the sheet found.",
+        "description": "Upload a PDF and create a job for it. The worker starts on it within seconds.\n\nReading stops one byte past the limit, which bounds memory. Starlette has already\nspooled the whole upload to a temporary file by then, so the server or proxy in front\nmust limit the request body size to bound disk use.\n\nWith `check_parts_first`, reading waits until the user confirms what the first look\nat the sheet found. With `read_overnight`, the reading is delayed and cheaper; it\nalways waits for that confirmation first. Ignored while overnight reading is off.",
         "operationId": "upload_job_api_v1_jobs_post",
         "requestBody": {
           "content": {
@@ -6304,6 +6323,28 @@
         "summary": "List Pieces",
         "tags": [
           "library"
+        ]
+      }
+    },
+    "/api/v1/upload-options": {
+      "get": {
+        "description": "What the upload form can offer.",
+        "operationId": "get_upload_options_api_v1_upload_options_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadOptionsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Upload Options",
+        "tags": [
+          "jobs"
         ]
       }
     }

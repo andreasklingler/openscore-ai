@@ -18,6 +18,7 @@ import threading
 from collections.abc import Generator
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
+from enum import StrEnum
 from typing import assert_never
 
 from sqlalchemy.orm import Session, sessionmaker
@@ -91,6 +92,23 @@ logger = logging.getLogger(__name__)
 RECOVERED_JOB_STATES = frozenset({JobState.PREPARING, JobState.SURVEYING, JobState.TRANSCRIBING})
 
 
+class WorkerLane(StrEnum):
+    """Which work a worker takes. Overnight jobs wait hours, so they have a lane of their own."""
+
+    EVERYTHING = "everything"
+    DAYTIME = "daytime"
+    """Everything except reading overnight jobs."""
+    OVERNIGHT = "overnight"
+    """Only reading the overnight jobs whose parts are confirmed."""
+
+
+_CLAIMS_OVERNIGHT_JOBS: dict[WorkerLane, bool | None] = {
+    WorkerLane.EVERYTHING: None,
+    WorkerLane.DAYTIME: False,
+    WorkerLane.OVERNIGHT: True,
+}
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class WorkerDependencies:
     """What the worker needs to reach the database, the files and the AI.
@@ -104,6 +122,7 @@ class WorkerDependencies:
         event_loop_runner: Runs the async page reading. One event loop for the life of the
             worker, because the AI client's connection pool belongs to the loop it was first
             used on. The caller closes it when the worker stops.
+        lane: Which work this worker takes.
     """
 
     session_factory: sessionmaker[Session]
@@ -111,6 +130,7 @@ class WorkerDependencies:
     settings: AppSettings
     llm_client: LlmClient
     event_loop_runner: asyncio.Runner
+    lane: WorkerLane = WorkerLane.EVERYTHING
 
 
 class JobWorker:
@@ -123,6 +143,7 @@ class JobWorker:
         self._settings = dependencies.settings
         self._event_loop_runner = dependencies.event_loop_runner
         self._llm_client = dependencies.llm_client
+        self._lane = dependencies.lane
         self._sheet_transcription = SheetTranscriptionService(
             client=dependencies.llm_client, session_factory=dependencies.session_factory
         )
@@ -264,6 +285,8 @@ class JobWorker:
         for them. Part sheets come before new jobs too: they belong to a job under review.
         Return whether there was anything to run.
         """
+        if self._lane is WorkerLane.OVERNIGHT:
+            return self.run_next_confirmed_job()
         if self.run_next_page_retry():
             return True
         if self.run_next_confirmed_job():
@@ -374,7 +397,9 @@ class JobWorker:
     def _claim_oldest_confirmed_job(self) -> Job | None:
         """Claim the oldest confirmed job in its own committed transaction."""
         with self._session_factory() as session:
-            job = JobRepository(session=session).claim_oldest_confirmed_job()
+            job = JobRepository(session=session).claim_oldest_confirmed_job(
+                read_overnight=_CLAIMS_OVERNIGHT_JOBS[self._lane]
+            )
             session.commit()
         return job
 

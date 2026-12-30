@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from uuid import uuid4
 
-from sqlalchemy import select, update
+from sqlalchemy import select, true, update
 from sqlalchemy.orm import Session
 
 from app.domain.jobs.job import (
@@ -45,11 +45,13 @@ class NewJob:
         pdf_sha256: Hex SHA-256 of the stored PDF.
         check_parts_first: Whether reading waits until the user confirmed what the sheet survey
             found.
+        read_overnight: Whether the pages are read at the cheaper delayed price.
     """
 
     upload_file_name: str
     pdf_sha256: str
     check_parts_first: bool = False
+    read_overnight: bool = False
 
     def __post_init__(self) -> None:
         """Check the PDF hash, so no invalid job reaches the database."""
@@ -90,6 +92,7 @@ class JobRepository:
             tokens_used=0,
             recovery_count=0,
             check_parts_first=new_job.check_parts_first,
+            read_overnight=new_job.read_overnight,
             created_at=now,
             updated_at=now,
         )
@@ -234,16 +237,18 @@ class JobRepository:
         """Whether the user asked to check the parts before the sheet is read."""
         return self._load_row(job_id).check_parts_first
 
-    def claim_oldest_confirmed_job(self) -> Job | None:
+    def claim_oldest_confirmed_job(self, *, read_overnight: bool | None = None) -> Job | None:
         """Move the oldest waiting job with a stored choice to `transcribing` and return it.
 
         Returns None if no waiting job has a choice. Claiming is one conditional `UPDATE`, as
-        in `claim_oldest_uploaded_job`.
+        in `claim_oldest_uploaded_job`. `read_overnight` narrows to jobs read that way; `None`
+        takes either.
         """
+        is_wanted = true() if read_overnight is None else JobRow.read_overnight == read_overnight
         oldest_confirmed_job_id = (
             select(JobRow.id)
             .join(ReadingChoiceRow, ReadingChoiceRow.job_id == JobRow.id)
-            .where(JobRow.state == JobState.AWAITING_CHOICE)
+            .where(JobRow.state == JobState.AWAITING_CHOICE, is_wanted)
             .order_by(JobRow.created_at, JobRow.id)
             .limit(1)
             .scalar_subquery()

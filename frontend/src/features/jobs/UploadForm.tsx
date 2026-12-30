@@ -11,13 +11,19 @@ import { useUploadPdfs } from './useUploadPdfs.ts'
 const FILE_INPUT_ID = 'sheet-pdf'
 const PICKED_FILE_NAME_ID = 'sheet-pdf-name'
 
+type UploadFormProps = {
+  /** Whether this installation can read pieces overnight. */
+  offersOvernightReading?: boolean
+}
+
 /**
  * Pick PDFs of music sheets, with the file picker or by dropping them on the drop zone, and upload
  * them, each as its own piece; shows the backend's message for each rejected one.
  */
-export function UploadForm() {
+export function UploadForm({ offersOvernightReading = false }: UploadFormProps) {
   const [selectedFiles, setSelectedFiles] = useState<File[]>([])
   const [checkPartsFirst, setCheckPartsFirst] = useState(true)
+  const [readOvernight, setReadOvernight] = useState(false)
   // A new key mounts a fresh, empty file input after an upload or a drop.
   const [fileInputKey, setFileInputKey] = useState(0)
   const [isFileDraggedOver, setIsFileDraggedOver] = useState(false)
@@ -73,7 +79,7 @@ export function UploadForm() {
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     uploadMutation.mutate(
-      { files: selectedFiles, checkPartsFirst },
+      { files: selectedFiles, checkPartsFirst, readOvernight },
       {
         onSuccess: (failedUploads) => {
           // What was rejected stays picked.
@@ -132,13 +138,27 @@ export function UploadForm() {
       <label className={styles.checkFirst}>
         <input
           type="checkbox"
-          checked={checkPartsFirst}
+          // An overnight reading always waits for this check.
+          checked={checkPartsFirst || readOvernight}
+          disabled={readOvernight}
           onChange={(event) => {
             setCheckPartsFirst(event.target.checked)
           }}
         />
         Check title and parts before reading
       </label>
+      {offersOvernightReading && (
+        <label className={styles.checkFirst}>
+          <input
+            type="checkbox"
+            checked={readOvernight}
+            onChange={(event) => {
+              setReadOvernight(event.target.checked)
+            }}
+          />
+          Read overnight: cheaper, ready within hours. The PC has to stay on.
+        </label>
+      )}
       <div className={styles.actions}>
         <Button variant="primary" type="submit" isMainAction disabled={isUploadDisabled}>
           {uploadMutation.isPending

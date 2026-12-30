@@ -148,6 +148,7 @@ def create_jobs_router(*, job_service: JobService, settings: AppSettings) -> API
         file: Annotated[UploadFile, File()],
         *,
         check_parts_first: Annotated[bool, Form()] = False,
+        read_overnight: Annotated[bool, Form()] = False,
     ) -> JobResponse:
         """Upload a PDF and create a job for it. The worker starts on it within seconds.
 
@@ -156,11 +157,15 @@ def create_jobs_router(*, job_service: JobService, settings: AppSettings) -> API
         must limit the request body size to bound disk use.
 
         With `check_parts_first`, reading waits until the user confirms what the first look
-        at the sheet found.
+        at the sheet found. With `read_overnight`, the reading is delayed and cheaper; it
+        always waits for that confirmation first. Ignored while overnight reading is off.
         """
         content = file.file.read(max_upload_bytes + BYTES_READ_PAST_THE_LIMIT)
         upload = PdfUpload(
-            file_name=file.filename, content=content, check_parts_first=check_parts_first
+            file_name=file.filename,
+            content=content,
+            check_parts_first=check_parts_first,
+            read_overnight=read_overnight,
         )
         job_with_pages = job_service.create_job_from_upload(upload)
         return job_response_from_job_with_pages(

@@ -71,6 +71,22 @@ describe('UploadForm with several PDFs', () => {
   })
 })
 
+describe('UploadForm overnight', () => {
+  it('asks for an overnight reading only where it is offered', async () => {
+    const fakeFetch = stubFetchWithResponses([{ status: 201, body: sampleJob() }])
+    const user = userEvent.setup()
+    renderWithQueryClient(<UploadForm offersOvernightReading />)
+
+    await user.upload(screen.getByLabelText('PDF of a music sheet'), SAMPLE_PDF)
+    await user.click(screen.getByRole('checkbox', { name: /Read overnight/ }))
+    await user.click(screen.getByRole('button', { name: 'Upload' }))
+
+    await waitFor(() => expect(fakeFetch.mock.calls).toHaveLength(1))
+    const sent = await fakeFetch.mock.calls[0]?.[0].formData()
+    expect(sent?.get('read_overnight')).toBe('true')
+  })
+})
+
 describe('UploadForm drop zone', () => {
   it('picks a dropped PDF and uploads it', async () => {
     const fakeFetch = stubFetchWithResponses([{ status: 201, body: sampleJob() }])

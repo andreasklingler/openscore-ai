@@ -49,6 +49,7 @@ Routes of uploads: jobs, their confirm step, part sheets and downloads.
 | [export.py](../../backend/app/api/uploads/export.py) | Export route: a job's score as a MusicXML, MIDI or PDF file to download. |
 | [jobs.py](../../backend/app/api/uploads/jobs.py) | Job routes: upload a PDF, list jobs, read one job with its page statuses, delete a job. |
 | [library.py](../../backend/app/api/uploads/library.py) | Library routes: list the pieces, and change what a piece is called and tagged. |
+| [options.py](../../backend/app/api/uploads/options.py) | The route that says what an upload can ask for. |
 | [part_sheets.py](../../backend/app/api/uploads/part_sheets.py) | Part sheet routes: upload further scans for a job, list, match and remove them. |
 | [scan_placement.py](../../backend/app/api/uploads/scan_placement.py) | Routes that put an added scan into the score and take it out again. |
 | [reading_choice.py](../../backend/app/api/uploads/reading_choice.py) | Confirm step routes: what the sheet survey found, and the user's answer to it. |
@@ -700,6 +701,7 @@ How an AI call is made: the client interface, retries, budget, prompts and prove
 |---|---|
 | [call_provenance.py](../../backend/app/llm/calls/call_provenance.py) | Where an AI result came from: recorded with every stored result, for every stage. |
 | [client.py](../../backend/app/llm/calls/client.py) | The provider-agnostic LLM client interface (see docs/spec/modules/transcription.md). |
+| [delayed_client.py](../../backend/app/llm/calls/delayed_client.py) | An `LlmClient` that asks for every answer at the cheaper, delayed price. |
 | [errors.py](../../backend/app/llm/calls/errors.py) | Errors of LLM calls and stages (see the errors table in docs/spec/modules/transcription.md). |
 | [output_model.py](../../backend/app/llm/calls/output_model.py) | What the output schemas of all AI stages share: the base model and how blank text is read. |
 | [prompt_files.py](../../backend/app/llm/calls/prompt_files.py) | Versioned prompt files (docs/conventions.md, section 6). |

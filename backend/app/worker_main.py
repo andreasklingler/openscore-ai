@@ -9,12 +9,15 @@ import asyncio
 import logging
 import signal
 import threading
+from dataclasses import replace
 from types import FrameType
 
 from app.core.config import AppSettings, load_settings
 from app.core.logging_setup import configure_logging
+from app.llm.calls.client import CompletionWindow
+from app.llm.calls.delayed_client import DelayedLlmClient
 from app.llm.providers.unconfigured_client import create_llm_client_or_stand_in
-from app.services.worker.worker import JobWorker, WorkerDependencies
+from app.services.worker.worker import JobWorker, WorkerDependencies, WorkerLane
 from app.storage.engine.database import create_database_engine, create_session_factory
 from app.storage.engine.file_store import FileStore
 
@@ -35,13 +38,48 @@ def run_worker(*, settings: AppSettings, stop_event: threading.Event) -> None:
             settings=settings,
             llm_client=create_llm_client_or_stand_in(settings=settings),
             event_loop_runner=event_loop_runner,
+            lane=WorkerLane.DAYTIME
+            if settings.overnight_reading_enabled
+            else WorkerLane.EVERYTHING,
         )
         worker = JobWorker(dependencies=dependencies)
         logger.info("Worker started")
         worker.recover_interrupted_jobs()
+        if settings.overnight_reading_enabled:
+            start_overnight_lane(dependencies=dependencies, stop_event=stop_event)
         worker.run_until_stopped(stop_event=stop_event)
     engine.dispose()
     logger.info("Worker stopped")
+
+
+def start_overnight_lane(*, dependencies: WorkerDependencies, stop_event: threading.Event) -> None:
+    """Read the overnight jobs beside the other work, on a thread of their own.
+
+    The thread is a daemon: a stop must not wait hours for an answer. A job cut off this way is
+    recovered, and its open requests are sent again, at the next start.
+    """
+    thread = threading.Thread(
+        target=run_overnight_lane,
+        kwargs={"dependencies": dependencies, "stop_event": stop_event},
+        daemon=True,
+    )
+    thread.start()
+
+
+def run_overnight_lane(*, dependencies: WorkerDependencies, stop_event: threading.Event) -> None:
+    """Run overnight jobs until `stop_event` is set, with a delayed AI client of its own."""
+    delayed_client = DelayedLlmClient(
+        client=create_llm_client_or_stand_in(settings=dependencies.settings),
+        completion_window=CompletionWindow.EIGHT_HOURS,
+    )
+    with asyncio.Runner() as event_loop_runner:
+        overnight_dependencies = replace(
+            dependencies,
+            llm_client=delayed_client,
+            event_loop_runner=event_loop_runner,
+            lane=WorkerLane.OVERNIGHT,
+        )
+        JobWorker(dependencies=overnight_dependencies).run_until_stopped(stop_event=stop_event)
 
 
 def stop_on_termination_signals(*, stop_event: threading.Event) -> None:

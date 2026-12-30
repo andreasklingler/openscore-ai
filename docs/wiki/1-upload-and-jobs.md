@@ -88,3 +88,13 @@ contain sheet contents.
 puts half-done jobs back to `uploaded`, half-done retries back into the queue and half-read part
 sheets back to `uploaded`. After two
 recoveries the job or page fails instead. What the AI answered before the crash is stored and not paid again.
+
+## Overnight reading
+
+With `OPENSCORE_OVERNIGHT_READING_ENABLED` (off) an upload can ask to be read overnight, at the
+AI provider's cheaper delayed price. Such a job always pauses for the user to check the parts,
+so the first look stays prompt. [worker_main.py](../../backend/app/worker_main.py) then runs a
+second thread, the overnight lane: it only reads these confirmed jobs, through
+[`DelayedLlmClient`](../../backend/app/llm/calls/delayed_client.py) (eight hour window), so
+they do not hold up other work. The PC has to stay on. A job cut off by a restart is read again
+and its open requests are sent anew. The shown AI cost uses the normal prices.
