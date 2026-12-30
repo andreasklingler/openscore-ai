@@ -4,6 +4,7 @@ import { keyNameOf } from './keyName.ts'
 import { isRemoveOrInsertKey } from './noteRemoveAndInsert.ts'
 import { isTypingTarget } from './reviewShortcuts.ts'
 import { articulationOfKey } from './useArticulations.ts'
+import { isSpannerToggleKey } from './useSpanners.ts'
 
 /** Enter on a focused button or link presses it, not the note. */
 function isControl(target: EventTarget | null): boolean {
@@ -22,7 +23,7 @@ export function useNoteKeys(pressKey: (key: string) => boolean): void {
     const keyName = keyNameOf(event)
     // A held key would remove or insert note after note.
     const isEnter = event.key === 'Enter'
-    const isToggle = articulationOfKey(event.key) !== undefined
+    const isToggle = articulationOfKey(event.key) !== undefined || isSpannerToggleKey(keyName)
     const isHeldOnceOnlyKey = event.repeat && (isEnter || isToggle || isRemoveOrInsertKey(keyName))
     const isPressingAControl = isEnter && isControl(event.target)
     const isForTheNote = !hasAltKey && !isHeldOnceOnlyKey && !isPressingAControl

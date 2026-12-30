@@ -20,6 +20,12 @@ export function spannerActionOfKey(key: string): SpannerAction['action'] | undef
   return ACTIONS_BY_KEY[key]
 }
 
+/** S, < and > switch one on or off, so a held key must not repeat them. */
+export function isSpannerToggleKey(key: string): boolean {
+  const action = spannerActionOfKey(key)
+  return action !== undefined && action !== 'longer' && action !== 'shorter'
+}
+
 type Start = { place: NotePlace; kind: SpannerKind }
 
 export function useSpanners({
@@ -51,21 +57,18 @@ export function useSpanners({
     sent.send({ key: keyOf({ place, kind }), value: end, save })
   }
 
-  /** A new one reaches the next note; lengthening and shortening move its end by a note. */
-  function changeSpanner({
-    place,
-    places,
-    action,
-    expected,
-  }: SpannerAction & { expected: NoteReading }): void {
-    const moments = momentsFrom({ place, places })
-    if (action !== 'longer' && action !== 'shorter') {
-      const next = moments[1]?.element_id ?? null
-      const end = spannerEndOf({ place, kind: action }) === null ? next : null
-      send({ place, kind: action, expected, end })
-      return
+  /** A new one reaches the next note; one that is there is taken off. */
+  function toggle({ place, kind, expected, moments }: Start & Reach): void {
+    const current = spannerEndOf({ place, kind })
+    const next = moments[1]?.element_id ?? null
+    const end = current === null ? next : null
+    if (end !== current) {
+      send({ place, kind, expected, end })
     }
-    const step = action === 'longer' ? 1 : -1
+  }
+
+  /** Lengthening and shortening move the end of each one that starts here by a note. */
+  function moveEnds({ place, step, expected, moments }: Move & Reach): void {
     for (const kind of SPANNER_KINDS) {
       const current = spannerEndOf({ place, kind })
       const position = moments.findIndex((moment) => moment.element_id === current)
@@ -77,7 +80,23 @@ export function useSpanners({
     }
   }
 
+  function changeSpanner({
+    place,
+    places,
+    action,
+    expected,
+  }: SpannerAction & { expected: NoteReading }): void {
+    const moments = momentsFrom({ place, places })
+    if (action === 'longer' || action === 'shorter') {
+      moveEnds({ place, step: action === 'longer' ? 1 : -1, expected, moments })
+    } else {
+      toggle({ place, kind: action, expected, moments })
+    }
+  }
+
   return { spannerEndOf, changeSpanner, forgetAll: sent.forgetAll }
 }
 
 type Ends = { expected: NoteReading; end: string | null }
+type Reach = { expected: NoteReading; moments: readonly NotePlace[] }
+type Move = { place: NotePlace; step: 1 | -1 }

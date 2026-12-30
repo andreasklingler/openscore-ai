@@ -17,7 +17,7 @@ export function momentsFrom({
   const voice = voiceOf(place.element_id)
   const ofVoice = places.filter((other) => voiceOf(other.element_id) === voice)
   const start = ofVoice.findIndex((other) => momentOf(other) === momentOf(place))
-  const fromStart = start === -1 ? [] : ofVoice.slice(start)
+  const fromStart = ofVoice.slice(start)
   return fromStart.filter((other, index) => {
     const before = fromStart[index - 1]
     return before === undefined || momentOf(before) !== momentOf(other)

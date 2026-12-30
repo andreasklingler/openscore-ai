@@ -255,6 +255,7 @@ What the app settles without the user, and the issues it adds or drops.
 | [automatic_corrections.py](../../backend/app/domain/review/corrections/automatic_corrections.py) | Every correction the app makes on a stored score, in one place. |
 | [confirmed_doubts.py](../../backend/app/domain/review/corrections/confirmed_doubts.py) | Drop doubts about a pitch that other parts play or sing at the same moment. |
 | [correction_undo.py](../../backend/app/domain/review/corrections/correction_undo.py) | Takes back the user's own last correction of a note. |
+| [dropped_spanners.py](../../backend/app/domain/review/corrections/dropped_spanners.py) | Brings back the slurs and hairpins that went with a removed note. |
 | [put_back.py](../../backend/app/domain/review/corrections/put_back.py) | Puts one bar of one voice back to what it was before a change, as a correction of the user. |
 | [user_correction.py](../../backend/app/domain/review/corrections/user_correction.py) | The user's own correction of one note or rest, stored like an accepted fix. |
 | [page_issues.py](../../backend/app/domain/review/corrections/page_issues.py) | Issues about a whole page, added by the review service after every check run. |

@@ -135,6 +135,9 @@ def _spanner_edit(*, shown_score: Score, change: SpannerChange) -> SetSpanner:
     if shown_end_id != change.expected_end_element_id:
         raise changed_note_error()
     end_id = change.end_element_id
+    if end_id == shown_end_id:
+        message = "The slur or hairpin is already like this."
+        raise ImpossibleCorrectionError(message=message)
     if end_id is not None and not is_later(part=part, element_id=end_id, than=change.element_id):
         message = "A slur or hairpin has to end on a later note of the same voice."
         raise ImpossibleCorrectionError(message=message)

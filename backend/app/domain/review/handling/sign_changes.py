@@ -11,7 +11,7 @@ from app.domain.review.model.edits import SetDynamic, SetSpanner
 from app.domain.score.marks.spanners import Spanner
 from app.domain.score.model.score import Score
 from app.domain.score.views.direction_places import measure_with_dynamic
-from app.domain.score.views.spanners_at import part_with_element, spanner_from
+from app.domain.score.views.spanners_at import chord_ids_of, part_with_element, spanner_from
 
 
 def score_with_sign(*, score: Score, edit: SetDynamic | SetSpanner) -> Score:
@@ -43,6 +43,9 @@ def _score_with_spanner(*, score: Score, edit: SetSpanner) -> Score:
     old_spanner = spanner_from(score=score, element_id=edit.element_id, kind=edit.kind)
     new_spanners = tuple(spanner for spanner in part.spanners if spanner != old_spanner)
     if edit.end_element_id is not None:
+        if not chord_ids_of(part=part, element_id=edit.end_element_id):
+            message = f"no note or rest with id {edit.end_element_id!r} to end the {edit.kind}"
+            raise StaleEditError(message)
         added = Spanner(
             kind=edit.kind,
             start_element_id=edit.element_id,

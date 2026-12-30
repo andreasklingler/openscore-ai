@@ -23,7 +23,13 @@ from app.domain.score.model.events import notes_and_rests_of_event
 from app.domain.score.views.timed_events import TimedEvent
 
 SPANNER_ENDS_CHECK_NAME = "spanner_ends"
-_SLUR_END_KINDS = frozenset({SpannerEndKind.SLUR_START, SpannerEndKind.SLUR_END})
+_JOINING_SPANNER_KINDS: dict[SpannerEndKind, frozenset[SpannerKind]] = {
+    SpannerEndKind.SLUR_START: frozenset({SpannerKind.SLUR}),
+    SpannerEndKind.SLUR_END: frozenset({SpannerKind.SLUR}),
+    SpannerEndKind.CRESCENDO_START: frozenset({SpannerKind.CRESCENDO}),
+    SpannerEndKind.DIMINUENDO_START: frozenset({SpannerKind.DIMINUENDO}),
+    SpannerEndKind.HAIRPIN_END: frozenset({SpannerKind.CRESCENDO, SpannerKind.DIMINUENDO}),
+}
 _START_KINDS = frozenset(
     {
         SpannerEndKind.SLUR_START,
@@ -117,11 +123,9 @@ def _has_spanner_at(*, part_views: PartViews, unpaired_end: UnpairedSpannerEnd) 
     """A slur or hairpin the user added gives the lone end its partner."""
     is_start = unpaired_end.kind in _START_KINDS
     for spanner in part_views.part.spanners:
-        is_same_family = (spanner.kind == SpannerKind.SLUR) == (
-            unpaired_end.kind in _SLUR_END_KINDS
-        )
+        can_join = spanner.kind in _JOINING_SPANNER_KINDS[unpaired_end.kind]
         end_at_note = spanner.start_element_id if is_start else spanner.end_element_id
-        if is_same_family and end_at_note == unpaired_end.element_id:
+        if can_join and end_at_note == unpaired_end.element_id:
             return True
     return False
 

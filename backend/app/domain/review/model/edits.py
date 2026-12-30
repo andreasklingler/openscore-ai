@@ -314,7 +314,7 @@ class SetVoice:
 MarkBesideNotes = SetDynamic | SetSpanner
 """Edits of signs that say nothing about a note: they claim nothing from the AI."""
 
-ScoreEdit = (
+type ScoreEdit = (
     ReplaceEvent
     | KeepAsRead
     | RemoveTie
