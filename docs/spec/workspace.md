@@ -26,7 +26,7 @@ disabled because something else is running.
 | Start an AI check | a progress line with Cancel | the AI calls | finished bars stay, the rest is marked not checked |
 | Download | "Preparing…" on the button | making the file as the score was at the click | message with Retry |
 
-Not built yet (possible follow-ups): undo, redo, Delete and `I` show their result only after the
+Not built yet (possible follow-ups): undo, redo, Shift+Delete and `I` show their result only after the
 server has answered, not at once. Notes of chords and tied notes cannot be removed yet.
 
 If background work returns a result for a bar the user changed meanwhile, the user's change wins.
@@ -62,20 +62,26 @@ Pointing at a note for 0.3 s opens the note box: the scan of that bar with the n
 it is coloured. A click keeps the box open. The box floats beside the note and never covers the
 note or its bar.
 
+The keys are MuseScore's ([handbook](https://handbook.musescore.org/basics/default-keyboard-shortcuts)).
+They work on a pinned note box and go before the review shortcuts, so there `A` enters the note A.
+
 | Key | Effect |
 |---|---|
+| `A` to `G` | this step, in the nearest octave; turns a rest into a note |
 | Up, Down | one staff step; the accidental follows the key and the bar |
-| `#`, `b`, `n` | sharp, flat, natural |
-| `1` `2` `4` `8` `6` `3` | whole to 32nd |
+| Ctrl+Up, Ctrl+Down | one octave, keeping the accidental |
+| `-`, `=`, `+` | flat, natural, sharp |
+| `1` to `7` | 64th to whole (`5` is a quarter) |
 | `.` | dot: none, one, two |
-| `R` | note or rest |
+| `0`, Delete | the note becomes a rest |
 | `T` | tie to the next note; tied notes change pitch together |
-| Delete | remove the note or rest |
-| `I` | insert a note after this one |
-| `L` | edit the syllable |
-| Shift+`S`, `N`, `V`, `O` | staccato, tenuto, accent, marcato (MuseScore's keys), on or off |
+| Left, Right | the previous or next note of the voice (a chord's notes one by one) |
+| Ctrl+`L`, `L` | edit the syllable |
+| Shift+`S`, `N`, `V`, `O` | staccato, tenuto, accent, marcato, on or off |
 | Enter | it is right |
-| Ctrl+Z, Ctrl+Y | undo, redo |
+| Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y | undo, redo |
+| `I` | insert a note after this one (not in MuseScore) |
+| Shift+Delete | take the note or rest out of the bar (not in MuseScore) |
 
 A bar that no longer adds up is allowed; it turns magenta and downloads as it is. Not at first:
 time signatures, adding a note to a chord, adding or removing bars, slurs, dynamics (these are

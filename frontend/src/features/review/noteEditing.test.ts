@@ -57,7 +57,7 @@ describe('effectOfKey', () => {
   })
 
   it('sets accidental, length and dots', () => {
-    expect(after('b', '2', '.')).toBe('B♭4, half, 1 dot')
+    expect(after('-', '6', '.')).toBe('B♭4, half, 1 dot')
     expect(after('.', '.', '.')).toBe('B4, quarter')
   })
 
@@ -75,7 +75,7 @@ describe('effectOfKey', () => {
   })
 
   it('does nothing for a change that changes nothing', () => {
-    expect(effect(B_QUARTER, 'n')).toBeNull()
+    expect(effect(B_QUARTER, '=')).toBeNull()
   })
 
   it('refuses a new pitch for a tied note and a new length for a chord', () => {
@@ -83,12 +83,23 @@ describe('effectOfKey', () => {
     const inChord = { ...PLACE, is_in_chord: true }
 
     expect(effect(B_QUARTER, 'ArrowUp', tied)?.kind).toBe('refused')
-    expect(effect(B_QUARTER, '2', inChord)?.kind).toBe('refused')
+    expect(effect(B_QUARTER, '6', inChord)?.kind).toBe('refused')
   })
 
-  it('turns a note into a rest and back into the pitch of the note before it', () => {
-    expect(after('r')).toBe('Rest, quarter')
-    expect(after('r', 'r')).toBe('C♯5, quarter')
+  it('enters a letter in the nearest octave and moves by octaves', () => {
+    expect(after('c')).toBe('C♯5, quarter')
+    expect(after('e')).toBe('E5, quarter')
+    expect(after('Ctrl+ArrowDown')).toBe('B3, quarter')
+    expect(after('+', 'Ctrl+ArrowUp')).toBe('B♯5, quarter')
+    expect(effect(B_QUARTER, 'Shift+A')?.kind).toBe('refused')
+  })
+
+  it.each(['0', 'Delete'])('turns a note into a rest with %s', (key) => {
+    expect(after(key)).toBe('Rest, quarter')
+  })
+
+  it('turns a rest into the letter near the note before it', () => {
+    expect(after('0', 'd')).toBe('D5, quarter')
   })
 
   it('ties only to a following note of the same pitch', () => {
@@ -114,7 +125,7 @@ describe('effectOfKey', () => {
       reading: { ...B_QUARTER, tied_to_next: true },
     }
 
-    const change = effectOfKey({ note: end, allNotes: [start, end], key: 'r' })
+    const change = effectOfKey({ note: end, allNotes: [start, end], key: '0' })
 
     expect(change?.kind).toBe('refused')
   })
@@ -122,7 +133,7 @@ describe('effectOfKey', () => {
   it('removes a note that is free and copies it as a new one', () => {
     const note = { place: PLACE, reading: B_QUARTER }
 
-    const removed = effectOfKey({ note, allNotes: [note], key: 'Delete' })
+    const removed = effectOfKey({ note, allNotes: [note], key: 'Shift+Delete' })
     const inserted = effectOfKey({ note, allNotes: [note], key: 'i' })
 
     expect(removed).toEqual({ kind: 'removed' })

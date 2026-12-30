@@ -33,6 +33,13 @@ export function pointedNoteOf(target: EventTarget | null): PointedNote | null {
   }
 }
 
+/** Whether the note is no longer drawn where it was when its box was placed. */
+export function hasMoved({ area, note }: { area: HTMLElement; note: PointedNote }): boolean {
+  const drawn = area.querySelector(`[data-id="${note.elementId}"]`)
+  const now = drawn?.getBoundingClientRect()
+  return now === undefined || now.x !== note.noteRect.x || now.y !== note.noteRect.y
+}
+
 /** An issue explains a note's colour if it names the note, or is about the note's whole bar. */
 function isReasonFor({ issue, note }: { issue: ReviewIssueResponse; note: PointedNote }): boolean {
   const namedIds = scoreHighlightIdsOfIssue(issue)

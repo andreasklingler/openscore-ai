@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent } from 'react'
 
+import { keyNameOf } from './keyName.ts'
 import { isRemoveOrInsertKey } from './noteRemoveAndInsert.ts'
 import { isTypingTarget } from './reviewShortcuts.ts'
 import { articulationOfKey } from './useArticulations.ts'
@@ -12,24 +13,23 @@ function isControl(target: EventTarget | null): boolean {
 
 /**
  * Offer key presses to the pinned note first: a key it uses does not scroll the page or act as a
- * review shortcut, so `n` means natural while a note is open.
+ * review shortcut, so `a` enters the note A while a note is open.
  */
 export function useNoteKeys(pressKey: (key: string) => boolean): void {
   const offerKey = useEffectEvent((event: KeyboardEvent) => {
-    // AltGr, which some keyboards need for `#`, counts as Ctrl and Alt.
-    const isAltGraph = event.getModifierState('AltGraph')
-    const hasModifier = !isAltGraph && (event.altKey || event.ctrlKey || event.metaKey)
+    // AltGr, which some keyboards need for some signs, counts as Alt.
+    const hasAltKey = !event.getModifierState('AltGraph') && event.altKey
+    const keyName = keyNameOf(event)
     // A held key would remove or insert note after note.
     const isEnter = event.key === 'Enter'
     const isToggle = articulationOfKey(event.key) !== undefined
-    const isHeldOnceOnlyKey =
-      event.repeat && (isEnter || isToggle || isRemoveOrInsertKey(event.key))
+    const isHeldOnceOnlyKey = event.repeat && (isEnter || isToggle || isRemoveOrInsertKey(keyName))
     const isPressingAControl = isEnter && isControl(event.target)
-    const isForTheNote = !hasModifier && !isHeldOnceOnlyKey && !isPressingAControl
+    const isForTheNote = !hasAltKey && !isHeldOnceOnlyKey && !isPressingAControl
     if (!isForTheNote || isTypingTarget(event.target)) {
       return
     }
-    if (pressKey(event.key)) {
+    if (pressKey(keyName)) {
       event.preventDefault()
       event.stopPropagation()
     }
