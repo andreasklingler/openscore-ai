@@ -6,7 +6,7 @@ from app.domain.score.basics.element_id import element_id_from_text
 from app.domain.score.basics.instrument import Instrument
 from app.domain.score.basics.pitch import Pitch, Step
 from app.domain.score.basics.provenance import BoundingBox, Provenance
-from app.domain.score.basics.signatures import TimeSignature
+from app.domain.score.basics.signatures import KeySignature, TimeSignature
 from app.domain.score.instruments.transposition import Transposition
 from app.domain.score.model.events import Note
 from app.domain.score.model.measure import Measure, Voice
@@ -22,7 +22,9 @@ def _note(*, element_id: str, name: str, row: int) -> Note:
     box = BoundingBox(x0=left, y0=row * 0.1, x1=left + 0.01, y1=row * 0.1 + 0.05)
     return Note(
         element_id=element_id_from_text(element_id),
-        pitch=Pitch(step=Step(name[0]), alteration=name.count("#"), octave=int(name[-1])),
+        pitch=Pitch(
+            step=Step(name[0]), alteration=name.count("#") - name.count("b"), octave=int(name[-1])
+        ),
         duration=QUARTER,
         provenance=Provenance(page_number=1, bounding_box=box, confidence=0.9),
     )
@@ -119,3 +121,17 @@ def test_the_offered_note_is_the_written_one_of_a_transposing_part() -> None:
     concert = _part("P2", *MELODY, row=2)
 
     assert _doubts(in_b_flat, concert)["P1-m1-e2"] == "Change to E4"
+
+
+def test_a_transposing_twin_without_a_key_signature_offers_no_extra_accidental() -> None:
+    # Written in C for B flat, the trumpet sounds in B flat major like the concert part's key.
+    in_b_flat = replace(
+        _part("P1", "E4 E4 F4 F4", "A4 B4 B4 E4", row=1),
+        instrument=Instrument.TRUMPET,
+        transposition=Transposition(diatonic_steps=-1, semitones=-2),
+    )
+    concert = _part("P2", "D4 C4 Eb4 Eb4", "G4 A4 A4 D4", row=2)
+    first_bar = replace(concert.measures[0], printed_key_signature=KeySignature(fifths=-2))
+    concert = replace(concert, measures=(first_bar, *concert.measures[1:]))
+
+    assert _doubts(concert, in_b_flat)["P2-m1-e2"] == "Change to D4"

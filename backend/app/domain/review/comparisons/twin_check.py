@@ -91,10 +91,12 @@ def _evidence_by_note(
 ) -> dict[ElementId, _Evidence]:
     evidence: defaultdict[ElementId, _Evidence] = defaultdict(_Evidence)
     for note, twin in _both_ways_around(twin_note_pairs(sounding_notes(score))):
-        note_place = written_notes[note.element_id].read_place()
-        twin_place = written_notes[twin.element_id].read_place()
-        if twin_place != note_place:
-            _record(evidence=evidence[note.element_id], pair=(note, twin), place=twin_place)
+        written_twin = written_notes[twin.element_id]
+        twin_place = written_twin.read_place()
+        if twin_place == written_notes[note.element_id].read_place():
+            continue
+        steps = steps_between(first=note, second=twin)
+        _record(evidence=evidence[note.element_id], steps=steps, written_twin=written_twin)
     return dict(evidence)
 
 
@@ -105,16 +107,15 @@ def _both_ways_around(pairs: Iterator[NotePair]) -> Iterator[NotePair]:
         yield second, first
 
 
-def _record(*, evidence: _Evidence, pair: NotePair, place: _ReadPlace) -> None:
-    """Take down what the twin, read at `place`, says about the note."""
-    note, twin = pair
-    steps = steps_between(first=note, second=twin)
+def _record(*, evidence: _Evidence, steps: int, written_twin: _WrittenNote) -> None:
+    """Take down what one twin says: `steps` from the note to it, 0 for the same."""
+    place = written_twin.read_place()
     if steps == 0:
         evidence.places_that_agree.add(place)
         return
-    key_fifths = 0 if twin.key_fifths is None else twin.key_fifths
-    in_key = alteration_in_key(step=twin.pitch.step, fifths=key_fifths)
-    accidental = twin.pitch.alteration - in_key
+    twin_pitch = written_twin.note.pitch
+    in_key = alteration_in_key(step=twin_pitch.step, fifths=written_twin.key_fifths)
+    accidental = twin_pitch.alteration - in_key
     evidence.places_that_differ[place] = _Difference(steps=steps, accidental=accidental)
 
 
