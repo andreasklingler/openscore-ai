@@ -5,13 +5,11 @@ to an `LlmResponse` or an `LlmCallError` subclass. The SDK's own retries are tur
 `app.llm.calls.stage_call` owns the retry loop and the budget check before each attempt.
 """
 
-import asyncio
 import base64
 import json
 import logging
 import time
 from dataclasses import dataclass
-from http import HTTPStatus
 from typing import Literal, assert_never, override
 
 from openai import APIConnectionError, APIError, APIStatusError, AsyncOpenAI, Omit, omit
@@ -38,32 +36,18 @@ from app.llm.calls.client import (
 from app.llm.calls.errors import (
     LlmCallError,
     LlmNotConfiguredError,
-    LlmOutputTruncatedError,
-    LlmRefusalError,
-    LlmRequestRejectedError,
     TransientLlmError,
+)
+from app.llm.providers.openai_answers import (
+    finished_response,
+    llm_error_from_status_error,
+    llm_response_from_api_response,
 )
 
 logger = logging.getLogger(__name__)
 
 NO_SDK_RETRIES = 0
 SUCCESS_OUTCOME = "success"
-
-# OpenAI answers 429 with this marker when the account's quota or credits are used up: waiting
-# won't help. It comes as the error code, or as the error type with a more specific code such
-# as "credit_balance_exhausted" (seen on a prepaid account with no credits left).
-QUOTA_EXHAUSTED_MARKER = "insufficient_quota"
-
-# A delayed answer is asked for this often, for as long as the longest window and then as long
-# again: the provider only aims for the window.
-DELAYED_ANSWER_POLL_SECONDS = 60.0
-LONGEST_DELAYED_ANSWER_SECONDS = 16 * 60 * 60
-UNFINISHED_STATUSES = frozenset({"queued", "in_progress"})
-
-# Statuses that may succeed when sent again; every other 4xx means the request itself is wrong.
-TRANSIENT_HTTP_STATUSES = frozenset(
-    {HTTPStatus.REQUEST_TIMEOUT, HTTPStatus.CONFLICT, HTTPStatus.TOO_MANY_REQUESTS}
-)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -106,7 +90,9 @@ class OpenAiLlmClient:
         started_at = time.monotonic()
         try:
             sent_response = await self._send_request(request=request)
-            api_response = await self._finished_response(response=sent_response)
+            api_response = await finished_response(
+                sdk_client=self._sdk_client, response=sent_response
+            )
             llm_response = llm_response_from_api_response(api_response=api_response)
         except LlmCallError as error:
             self._log_call(
@@ -145,6 +131,9 @@ class OpenAiLlmClient:
                 reasoning=reasoning,
                 max_output_tokens=request.max_output_tokens,
                 timeout=request.timeout_seconds,
+                # OpenAI keeps a background answer only for a short while when nothing is
+                # stored, so it may be gone after a long sleep of the PC. Storing would keep
+                # the sheet's picture at OpenAI for weeks: not done without the user's yes.
                 store=False,
                 background=True if is_delayed else omit,
                 background_options=api_background_options_from_window(window=window),
@@ -165,38 +154,6 @@ class OpenAiLlmClient:
             raise TransientLlmError(
                 message="OpenAI sent an answer the SDK could not read.", usage=NO_TOKENS_USED
             ) from error
-
-    async def _finished_response(self, *, response: Response) -> Response:
-        """Ask again until a delayed answer is there; an immediate one already is."""
-        deadline = time.monotonic() + LONGEST_DELAYED_ANSWER_SECONDS
-        while response.status in UNFINISHED_STATUSES:
-            if time.monotonic() > deadline:
-                raise TransientLlmError(
-                    message="The delayed answer did not arrive in time.", usage=NO_TOKENS_USED
-                )
-            await asyncio.sleep(DELAYED_ANSWER_POLL_SECONDS)
-            response = await self._asked_again(response=response)
-        return response
-
-    async def _asked_again(self, *, response: Response) -> Response:
-        """The answer as it is now; unchanged while OpenAI cannot be reached.
-
-        A failed question must not fail the call, which would send and pay for it anew: a PC
-        that just woke up may have no network yet.
-        """
-        try:
-            return await self._sdk_client.responses.retrieve(response.id)
-        except APIConnectionError:
-            return response
-        except APIStatusError as error:
-            if error.status_code == HTTPStatus.NOT_FOUND:
-                raise TransientLlmError(
-                    message="The delayed answer is no longer kept.", usage=NO_TOKENS_USED
-                ) from error
-            status_error = llm_error_from_status_error(error=error)
-            if isinstance(status_error, TransientLlmError):
-                return response
-            raise status_error from error
 
     def _log_call(self, *, call: _FinishedCall) -> None:
         """Log provider, model, prompt version, tokens, outcome and duration.
@@ -313,76 +270,3 @@ def api_text_config_from_request(*, request: LlmRequest) -> ResponseTextConfigPa
         "strict": True,
     }
     return {"format": json_schema_format}
-
-
-def llm_error_from_status_error(*, error: APIStatusError) -> LlmCallError:
-    """Map an HTTP error answer to a transient or a rejected-request error. Nothing was charged."""
-    status_code = error.status_code
-    is_server_error = status_code >= HTTPStatus.INTERNAL_SERVER_ERROR
-    is_quota_exhausted_code = error.code == QUOTA_EXHAUSTED_MARKER
-    is_quota_exhausted_type = error.type == QUOTA_EXHAUSTED_MARKER
-    is_quota_exhausted = is_quota_exhausted_code or is_quota_exhausted_type
-    if is_quota_exhausted:
-        return LlmRequestRejectedError(
-            message="The OpenAI account's quota is used up.", usage=NO_TOKENS_USED
-        )
-    if is_server_error or status_code in TRANSIENT_HTTP_STATUSES:
-        return TransientLlmError(
-            message=f"OpenAI answered HTTP {status_code}; the call may succeed later.",
-            usage=NO_TOKENS_USED,
-        )
-    return LlmRequestRejectedError(
-        message=f"OpenAI rejected the request with HTTP {status_code}.",
-        usage=NO_TOKENS_USED,
-    )
-
-
-def token_usage_from_api_response(*, api_response: Response) -> LlmTokenUsage:
-    """Read the tokens the response used; zero when OpenAI reports none."""
-    if api_response.usage is None:
-        return NO_TOKENS_USED
-    return LlmTokenUsage(
-        input_tokens=api_response.usage.input_tokens,
-        output_tokens=api_response.usage.output_tokens,
-    )
-
-
-def refusal_text_from_api_response(*, api_response: Response) -> str | None:
-    """Return the model's refusal, if the output contains one."""
-    for output_item in api_response.output:
-        if output_item.type != "message":
-            continue
-        for content_part in output_item.content:
-            if content_part.type == "refusal":
-                return content_part.refusal
-    return None
-
-
-def llm_response_from_api_response(*, api_response: Response) -> LlmResponse:
-    """Turn a finished API response into an `LlmResponse`, or raise the matching error.
-
-    Raises:
-        LlmOutputTruncatedError: The output hit `max_output_tokens`.
-        LlmRefusalError: The model refused or the content filter stopped the output.
-        TransientLlmError: The response failed on OpenAI's side.
-    """
-    usage = token_usage_from_api_response(api_response=api_response)
-    incomplete_reason = (
-        api_response.incomplete_details.reason
-        if api_response.incomplete_details is not None
-        else None
-    )
-    if incomplete_reason == "max_output_tokens":
-        raise LlmOutputTruncatedError(
-            message="The output was cut off at the token limit.", usage=usage
-        )
-    if incomplete_reason == "content_filter":
-        raise LlmRefusalError(message="OpenAI's content filter stopped the output.", usage=usage)
-    if refusal_text_from_api_response(api_response=api_response) is not None:
-        # The refusal text is not put in the message: it may describe the sheet.
-        raise LlmRefusalError(message="The model refused to read the page.", usage=usage)
-    if api_response.status != "completed":
-        raise TransientLlmError(
-            message=f"OpenAI returned status {api_response.status}.", usage=usage
-        )
-    return LlmResponse(output_text=api_response.output_text, usage=usage)

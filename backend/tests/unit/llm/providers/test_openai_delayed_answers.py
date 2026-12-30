@@ -1,5 +1,6 @@
 """Delayed answers: the client sends once, then asks until the answer is there."""
 
+import json
 from collections.abc import Iterator
 from dataclasses import replace
 
@@ -8,7 +9,7 @@ import pytest
 
 from app.llm.calls.client import CompletionWindow, LlmResponse
 from app.llm.calls.errors import TransientLlmError
-from app.llm.providers import openai_provider
+from app.llm.providers import openai_answers
 from tests.unit.llm.providers.test_openai_provider import (
     OUTPUT_TEXT,
     api_response_json,
@@ -22,7 +23,7 @@ pytestmark = pytest.mark.anyio
 
 @pytest.fixture(autouse=True)
 def no_waiting(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(openai_provider, "DELAYED_ANSWER_POLL_SECONDS", 0)
+    monkeypatch.setattr(openai_answers, "DELAYED_ANSWER_POLL_SECONDS", 0)
 
 
 def still_working() -> httpx2.Response:
@@ -64,9 +65,10 @@ async def test_delayed_answer_is_sent_once_and_asked_for_until_it_is_there() -> 
 
     assert response.output_text == OUTPUT_TEXT
     assert [request.method for request in server.received_requests] == ["POST", "GET", "GET"]
-    sent = server.received_requests[0].read().decode()
-    assert '"background":true' in sent
-    assert '"completion_window":"8h"' in sent
+    sent = json.loads(server.received_requests[0].read())
+    assert sent["background"] is True
+    assert sent["background_options"] == {"completion_window": "8h"}
+    assert sent["service_tier"] == "default"
 
 
 async def test_lost_connection_and_server_error_while_waiting_send_nothing_anew() -> None:
@@ -76,6 +78,27 @@ async def test_lost_connection_and_server_error_while_waiting_send_nothing_anew(
 
     assert response.output_text == OUTPUT_TEXT
     assert [request.method for request in server.received_requests] == ["POST", "GET", "GET", "GET"]
+
+
+async def test_unreadable_status_answer_is_asked_for_again() -> None:
+    broken = httpx2.Response(200, content=b"{", headers={"content-type": "application/json"})
+    server = ScriptedServer(still_working(), broken, finished())
+
+    response = await complete_delayed(server=server)
+
+    assert response.output_text == OUTPUT_TEXT
+
+
+async def test_overdue_request_is_cancelled_before_it_fails(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(openai_answers, "DELAYED_ANSWER_DEADLINE_SECONDS", -1)
+    server = ScriptedServer(still_working(), still_working(), still_working())
+
+    with pytest.raises(TransientLlmError):
+        await complete_delayed(server=server)
+
+    assert server.received_requests[-1].url.path.endswith("/resp_1/cancel")
 
 
 async def test_answer_no_longer_kept_is_a_transient_error() -> None:

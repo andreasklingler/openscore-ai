@@ -92,6 +92,7 @@ convention = "google"
 # The provider is the one place that talks to the OpenAI SDK (docs/spec/modules/transcription.md).
 # Ruff ignores the whole rule per file, so the cast and os.environ bans are off there too.
 "app/llm/providers/openai_provider.py" = ["TID251"]
+"app/llm/providers/openai_answers.py" = ["TID251"]
 "tests/unit/llm/providers/test_openai_provider.py" = ["TID251"]
 
 [tool.pyright]
