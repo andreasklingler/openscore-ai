@@ -1,5 +1,6 @@
 from http import HTTPStatus
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app.core.config import AppSettings
@@ -418,6 +419,62 @@ def test_words_that_changed_meanwhile_are_not_overwritten(
     refused = client.post(f"/api/v1/jobs/{job.id}/note-words", json=change)
 
     assert refused.status_code == HTTPStatus.CONFLICT
+
+
+def test_repeat_signs_are_saved_shown_and_undone(
+    app_settings: AppSettings, stored_jobs: StoredJobs
+) -> None:
+    job = stored_jobs.create_job_ready_for_review(score=score_with_a_tie_into_a_rest())
+    client = TestClient(create_app(settings=app_settings))
+    none: dict[str, bool | list[int]] = {
+        "starts_repeat": False,
+        "ends_repeat": False,
+        "ending_numbers": [],
+    }
+    ending = {"starts_repeat": False, "ends_repeat": True, "ending_numbers": [1]}
+    change = {
+        "element_id": NOTE_ID,
+        "score_version": 1,
+        "expected": _reading("C"),
+        "expected_repeat_marks": none,
+        "repeat_marks": ending,
+    }
+    places_path = f"/api/v1/jobs/{job.id}/note-places"
+
+    changed = client.post(f"/api/v1/jobs/{job.id}/note-repeat-signs", json=change)
+    shown = client.get(f"{places_path}?version=2").json()["notes"][0]["repeat_marks"]
+    undone = client.post(
+        f"/api/v1/jobs/{job.id}/note-corrections/undo", json={"score_version": 2}
+    ).json()
+    restored = client.get(f"{places_path}?version=3").json()["notes"][0]["repeat_marks"]
+
+    assert changed.status_code == HTTPStatus.NO_CONTENT
+    assert (shown, restored) == (ending, none)
+    assert (undone["undone_repeat_marks"], undone["restored_repeat_marks"]) == (ending, none)
+
+
+@pytest.mark.parametrize("ending_numbers", [[0], [1, 1]])
+def test_an_ending_that_cannot_be_is_refused(
+    app_settings: AppSettings, stored_jobs: StoredJobs, ending_numbers: list[int]
+) -> None:
+    job = stored_jobs.create_job_ready_for_review(score=score_with_a_tie_into_a_rest())
+    client = TestClient(create_app(settings=app_settings))
+    none: dict[str, bool | list[int]] = {
+        "starts_repeat": False,
+        "ends_repeat": False,
+        "ending_numbers": [],
+    }
+    change = {
+        "element_id": NOTE_ID,
+        "score_version": 1,
+        "expected": _reading("C"),
+        "expected_repeat_marks": none,
+        "repeat_marks": {**none, "ending_numbers": ending_numbers},
+    }
+
+    refused = client.post(f"/api/v1/jobs/{job.id}/note-repeat-signs", json=change)
+
+    assert refused.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
 
 
 def test_a_slur_is_added_shown_and_undone(

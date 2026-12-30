@@ -42,7 +42,8 @@ issues about it and locking its bar of that voice against the AI. A tick "The sh
 written and colours the note teal. Buttons in the box, and MuseScore's keys (Shift+`S`, `N`, `V`, `O`), put articulations on a note
 and take them off. A list in the box sets the dynamic at the note, which stands in the bar, not in
 a voice: it locks nothing and the history does not list it. A field in the box (Alt+Shift+T) does the
-same for the tempo or other words there. `S`, `<` and `>` put a slur or hairpin
+same for the tempo or other words there. Two ticks and an ending field set the repeat signs of the
+bar in every part; an undo gives each part back what it had. `S`, `<` and `>` put a slur or hairpin
 from the note to the next one of its voice (and take it off), Shift with Left or Right moves its
 end; these lock and list nothing either. Ctrl+`L` or `L` edits the syllable (in the field, Down and Up move between verses); hyphens (`Ky-`, `-ri-`, `-e`)
 join it to its word. The box shows the new reading

@@ -165,7 +165,7 @@ def _measure_from_stored_measure(stored_measure: StoredMeasure) -> Measure:
         printed_clefs=clefs,
         voices=voices,
         directions=directions,
-        repeat_marks=_repeat_marks_from_stored(stored_measure.repeat_marks),
+        repeat_marks=repeat_marks_from_stored(stored_measure.repeat_marks),
         closing_bar_line=stored_measure.closing_bar_line,
         jump_marks=_jump_marks_from_stored(stored_measure.jump_marks),
         provenance=_provenance_from_stored_provenance(stored_measure.provenance),
@@ -303,7 +303,8 @@ def event_reading_from_stored_event_reading(
             assert_never(stored_reading)
 
 
-def _repeat_marks_from_stored(stored_marks: StoredRepeatMarks | None) -> RepeatMarks:
+def repeat_marks_from_stored(stored_marks: StoredRepeatMarks | None) -> RepeatMarks:
+    """Convert stored repeat signs, or their absence, back to domain ones."""
     if stored_marks is None:
         return NO_REPEAT_MARKS
     return RepeatMarks(

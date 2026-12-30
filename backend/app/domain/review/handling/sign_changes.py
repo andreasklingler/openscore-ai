@@ -1,4 +1,4 @@
-"""Apply an edit of a sign that stands beside the notes: a dynamic, slur or hairpin."""
+"""Apply an edit of a sign that stands beside the notes, such as a dynamic, repeat sign or slur."""
 
 from dataclasses import replace
 from itertools import chain
@@ -7,6 +7,7 @@ from app.domain.review.handling.score_replacement import StaleEditError, score_w
 from app.domain.review.model.edits.sign_edit_types import (
     MarkBesideNotes,
     SetDynamic,
+    SetRepeatSigns,
     SetSpanner,
     SetWords,
 )
@@ -14,6 +15,7 @@ from app.domain.score.marks.spanners import Spanner
 from app.domain.score.model.measure import Measure
 from app.domain.score.model.score import Score
 from app.domain.score.views.direction_places import measure_with_dynamic, measure_with_words
+from app.domain.score.views.playback_order import bar_index_of
 from app.domain.score.views.spanners_at import chord_ids_of, part_with_element, spanner_from
 
 
@@ -23,9 +25,24 @@ def score_with_sign(*, score: Score, edit: MarkBesideNotes) -> Score:
     Raises:
         StaleEditError: If the bar or note the sign stands at no longer exists.
     """
+    if isinstance(edit, SetRepeatSigns):
+        return _score_with_repeat_signs(score=score, edit=edit)
     if isinstance(edit, SetDynamic | SetWords):
         return _score_with_direction(score=score, edit=edit)
     return _score_with_spanner(score=score, edit=edit)
+
+
+def _score_with_repeat_signs(*, score: Score, edit: SetRepeatSigns) -> Score:
+    """All parts repeat together, so the same bar of every part gets the signs."""
+    index = bar_index_of(score=score, measure_id=edit.measure_id)
+    if index is None:
+        message = f"no measure with id {edit.measure_id!r} in the score"
+        raise StaleEditError(message)
+    changed_score = score
+    for part in score.parts:
+        new_measure = replace(part.measures[index], repeat_marks=edit.repeat_marks)
+        changed_score = score_with_measure_replaced(score=changed_score, new_measure=new_measure)
+    return changed_score
 
 
 def _score_with_direction(*, score: Score, edit: SetDynamic | SetWords) -> Score:

@@ -1,8 +1,10 @@
 """Set back the signs beside the notes that the undone correction changed.
 
-Dynamics and words stand in the bar, slurs and hairpins in the part, so no voice brings them back.
+Dynamics, words and repeat signs stand in the bar, slurs and hairpins in the part, so no voice
+brings them back.
 """
 
+from collections.abc import Iterator
 from dataclasses import replace
 from itertools import chain
 
@@ -11,14 +13,20 @@ from app.domain.review.corrections.user.undo_basics import (
     ScoresAroundCorrection,
 )
 from app.domain.review.handling.apply_fix import apply_score_edit
-from app.domain.review.handling.score_replacement import StaleEditError
-from app.domain.review.model.edits.sign_edit_types import SetDynamic, SetSpanner, SetWords
+from app.domain.review.handling.score_replacement import StaleEditError, score_with_measure_replaced
+from app.domain.review.model.edits.sign_edit_types import (
+    SetDynamic,
+    SetRepeatSigns,
+    SetSpanner,
+    SetWords,
+)
 from app.domain.review.model.records.recorded_decisions import RecordedDecision
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.marks.directions import Dynamic
 from app.domain.score.model.measure import Measure
 from app.domain.score.model.score import Score
 from app.domain.score.views.direction_places import dynamic_at, words_at
+from app.domain.score.views.playback_order import repeat_marks_of_parts
 from app.domain.score.views.spanners_at import spanner_from
 
 
@@ -61,6 +69,40 @@ def score_with_words_of(
     return restored_score
 
 
+def score_with_repeat_signs_of(
+    *, score: Score, scores: ScoresAroundCorrection, correction: RecordedDecision
+) -> Score:
+    """Each part gets back the signs it had; they may have differed between parts.
+
+    Raises:
+        NothingToUndoError: If they changed again since.
+    """
+    restored_score = score
+    edits = [edit for edit in correction.accepted_edits if isinstance(edit, SetRepeatSigns)]
+    for edit in edits:
+        index = measure_of(score=scores.current, measure_id=edit.measure_id).index
+        if repeat_marks_of_parts(scores.current.parts)[index] != edit.repeat_marks:
+            message = "The repeat signs changed again after your last change."
+            raise NothingToUndoError(message=message)
+        for measure in _bars_with_their_old_signs(score=score, before=scores.before, index=index):
+            restored_score = score_with_measure_replaced(score=restored_score, new_measure=measure)
+    return restored_score
+
+
+def _bars_with_their_old_signs(*, score: Score, before: Score, index: int) -> Iterator[Measure]:
+    """The bar at this place in every part, with the signs it had before the correction.
+
+    Bars are found by their id: a scan or a page read again since may have added bars or parts.
+    One that was not there before stays as it is.
+    """
+    measures = chain.from_iterable(part.measures for part in before.parts)
+    old_marks = {measure.element_id: measure.repeat_marks for measure in measures}
+    for part in score.parts:
+        measure = part.measures[index]
+        if measure.element_id in old_marks:
+            yield replace(measure, repeat_marks=old_marks[measure.element_id])
+
+
 def score_with_spanners_of(
     *, score: Score, scores: ScoresAroundCorrection, correction: RecordedDecision
 ) -> Score:
@@ -93,15 +135,24 @@ def end_of_spanner(*, score: Score, edit: SetSpanner) -> ElementId | None:
 
 def dynamic_at_edit(*, score: Score, edit: SetDynamic) -> Dynamic | None:
     """The dynamic that stands where the edit puts one."""
-    measure = _measure_of(score=score, measure_id=edit.measure_id)
+    measure = measure_of(score=score, measure_id=edit.measure_id)
     return dynamic_at(measure=measure, place=edit.place)
 
 
 def words_at_edit(*, score: Score, edit: SetWords) -> str:
     """The words that stand where the edit puts them."""
-    return words_at(measure=_measure_of(score=score, measure_id=edit.measure_id), place=edit.place)
+    return words_at(measure=measure_of(score=score, measure_id=edit.measure_id), place=edit.place)
 
 
-def _measure_of(*, score: Score, measure_id: ElementId) -> Measure:
+def measure_of(*, score: Score, measure_id: ElementId) -> Measure:
+    """The bar of the score with this id.
+
+    Raises:
+        NothingToUndoError: If a scan or a page read again has removed it since.
+    """
     measures = chain.from_iterable(part.measures for part in score.parts)
-    return next(each for each in measures if each.element_id == measure_id)
+    found = next((each for each in measures if each.element_id == measure_id), None)
+    if found is None:
+        message = "The bar is gone, so this cannot be undone."
+        raise NothingToUndoError(message=message)
+    return found

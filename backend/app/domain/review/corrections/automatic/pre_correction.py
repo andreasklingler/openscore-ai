@@ -33,6 +33,7 @@ from app.domain.review.model.edits.sign_edit_types import (
     SetArticulations,
     SetDynamic,
     SetLyrics,
+    SetRepeatSigns,
     SetSpanner,
     SetWords,
 )
@@ -223,6 +224,7 @@ def _edit_changes_voice(*, edit: ScoreEdit, decided_voice: DurationIssueTarget) 
             | SetPrintedClef()
             | SetDynamic()
             | SetWords()
+            | SetRepeatSigns()
             | SetSpanner()
             | KeepAsRead()
         ):

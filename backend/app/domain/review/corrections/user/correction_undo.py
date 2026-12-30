@@ -10,7 +10,9 @@ from itertools import chain
 from app.domain.review.corrections.user.sign_undo import (
     dynamic_at_edit,
     end_of_spanner,
+    measure_of,
     score_with_dynamics_of,
+    score_with_repeat_signs_of,
     score_with_spanners_of,
     score_with_words_of,
     words_at_edit,
@@ -36,6 +38,7 @@ from app.domain.review.model.edits.sign_edit_types import (
     SetArticulations,
     SetDynamic,
     SetLyrics,
+    SetRepeatSigns,
     SetSpanner,
     SetWords,
 )
@@ -56,6 +59,7 @@ from app.domain.review.model.records.undone_changes import (
     UndoneNote,
     UndonePutBack,
     UndoneRemoval,
+    UndoneRepeatSigns,
     UndoneReplacement,
     UndoneSpanner,
     UndoneSyllable,
@@ -70,6 +74,7 @@ from app.domain.score.basics.element_id import (
 from app.domain.score.basics.provenance import EventReading
 from app.domain.score.marks.articulation import Articulation
 from app.domain.score.marks.lyrics import Lyric, changed_verse, written_syllable
+from app.domain.score.marks.repeats import RepeatMarks
 from app.domain.score.model.events import (
     Event,
     Note,
@@ -80,6 +85,7 @@ from app.domain.score.model.events import (
 )
 from app.domain.score.model.measure import Measure, Voice, notes_and_rests_of_measure
 from app.domain.score.model.score import Score, voices_by_id
+from app.domain.score.views.playback_order import repeat_marks_of_parts
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -124,6 +130,7 @@ def undo_correction(*, scores: ScoresAroundCorrection, correction: RecordedDecis
     score = score_with_dropped_spanners(score=score, undone=undone)
     score = score_with_dynamics_of(score=score, scores=scores, correction=correction)
     score = score_with_words_of(score=score, scores=scores, correction=correction)
+    score = score_with_repeat_signs_of(score=score, scores=scores, correction=correction)
     score = score_with_spanners_of(score=score, scores=scores, correction=correction)
     return UndoneScore(score=score, voice_ids=voice_ids)
 
@@ -205,7 +212,7 @@ def undone_note(
     match edit:
         case SetLyrics() | SetArticulations():
             return _undone_annotation(edit=edit, scores=scores)
-        case SetDynamic() | SetWords() | SetSpanner():
+        case SetDynamic() | SetWords() | SetRepeatSigns() | SetSpanner():
             return _undone_sign(edit=edit, scores=scores)
         case ReplaceEvent():
             return UndoneReplacement(
@@ -235,8 +242,8 @@ def undone_note(
 
 
 def _undone_sign(
-    *, edit: SetDynamic | SetWords | SetSpanner, scores: "_UndoneScores"
-) -> UndoneDynamic | UndoneWords | UndoneSpanner:
+    *, edit: SetDynamic | SetWords | SetRepeatSigns | SetSpanner, scores: "_UndoneScores"
+) -> UndoneDynamic | UndoneWords | UndoneRepeatSigns | UndoneSpanner:
     restored = scores.shown_reading_of(edit.element_id)
     if isinstance(edit, SetSpanner):
         return UndoneSpanner(
@@ -245,6 +252,13 @@ def _undone_sign(
             kind=edit.kind,
             undone_end_element_id=edit.end_element_id,
             restored_end_element_id=end_of_spanner(score=scores.shown, edit=edit),
+        )
+    if isinstance(edit, SetRepeatSigns):
+        return UndoneRepeatSigns(
+            element_id=edit.element_id,
+            restored=restored,
+            undone_repeat_marks=edit.repeat_marks,
+            restored_repeat_marks=_shown_repeat_marks(score=scores.shown, edit=edit),
         )
     if isinstance(edit, SetWords):
         return UndoneWords(
@@ -259,6 +273,11 @@ def _undone_sign(
         undone_dynamic=edit.dynamic,
         restored_dynamic=dynamic_at_edit(score=scores.shown, edit=edit),
     )
+
+
+def _shown_repeat_marks(*, score: Score, edit: SetRepeatSigns) -> RepeatMarks:
+    measure = measure_of(score=score, measure_id=edit.measure_id)
+    return repeat_marks_of_parts(score.parts)[measure.index]
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

@@ -42,6 +42,7 @@ from app.domain.review.model.edits.sign_edit_types import (
     SetArticulations,
     SetDynamic,
     SetLyrics,
+    SetRepeatSigns,
     SetSpanner,
     SetWords,
 )
@@ -91,7 +92,7 @@ def apply_score_edit(*, score: Score, edit: ScoreEdit) -> Score:
             return score
         case SetArticulations():
             return _score_with_articulations(score=score, edit=edit)
-        case SetDynamic() | SetWords() | SetSpanner():
+        case SetDynamic() | SetWords() | SetRepeatSigns() | SetSpanner():
             return score_with_sign(score=score, edit=edit)
         case ReplaceEvent() | SetLyrics() | RemoveTie():
             old_element = _find_note_or_rest(score=score, element_id=edit.element_id)

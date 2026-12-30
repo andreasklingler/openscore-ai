@@ -1,12 +1,21 @@
 """Routes for single notes: where each is on the pages, and the user's own correction of one."""
 
 from http import HTTPStatus
-from typing import Literal, Self
+from typing import Self
 from uuid import UUID
 
 from fastapi import APIRouter, Query
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from app.api.review.reading_models import (
+    ELEMENT_ID_MAX_LENGTH,
+    ReadingModel,
+    RepeatMarksModel,
+    StrictModel,
+    reading_model,
+    reading_of_model,
+    repeat_marks_model,
+)
 from app.api.review.review import BoxResponse, box_response_from_bounding_box
 from app.domain.jobs.job import JobId
 from app.domain.jobs.score_versions import FIRST_SCORE_VERSION, ScoreVersion
@@ -16,105 +25,14 @@ from app.domain.review.corrections.user.user_correction import (
     NoteRemoval,
     SubmittedCorrection,
 )
-from app.domain.score.basics.duration import (
-    ALLOWED_DOTS,
-    ALLOWED_TUPLET_NOTE_COUNTS,
-    Duration,
-    NoteValue,
-    TupletRatio,
-)
 from app.domain.score.basics.element_id import element_id_from_text
-from app.domain.score.basics.pitch import ALLOWED_ALTERATIONS, ALLOWED_OCTAVES, Pitch, Step
-from app.domain.score.basics.provenance import EventReading, NoteReading, RestReading
+from app.domain.score.basics.pitch import Step
 from app.domain.score.marks.articulation import Articulation
 from app.domain.score.marks.directions import Dynamic
 from app.domain.score.marks.spanners import SpannerKind
 from app.domain.score.views.note_places import NotePlace, places_of_notes
 from app.services.review.note_corrections import NoteCorrectionService
 from app.services.review.review_service import ReviewService, ScoreVersionKey
-
-ELEMENT_ID_MAX_LENGTH = 100
-
-
-class StrictModel(BaseModel):
-    """A part of a note: unknown fields are refused."""
-
-    model_config = ConfigDict(
-        frozen=True, extra="forbid", json_schema_serialization_defaults_required=True
-    )
-
-
-class PitchModel(StrictModel):
-    """A written pitch."""
-
-    step: Step
-    alteration: int = Field(ge=ALLOWED_ALTERATIONS[0], le=ALLOWED_ALTERATIONS[-1])
-    octave: int = Field(ge=ALLOWED_OCTAVES[0], le=ALLOWED_OCTAVES[-1])
-
-
-class TupletModel(StrictModel):
-    """How many notes are played in the time of how many."""
-
-    actual_notes: int = Field(ge=ALLOWED_TUPLET_NOTE_COUNTS[0], le=ALLOWED_TUPLET_NOTE_COUNTS[-1])
-    normal_notes: int = Field(ge=ALLOWED_TUPLET_NOTE_COUNTS[0], le=ALLOWED_TUPLET_NOTE_COUNTS[-1])
-
-
-class DurationModel(StrictModel):
-    """A written duration."""
-
-    note_value: NoteValue
-    dots: int = Field(ge=ALLOWED_DOTS[0], le=ALLOWED_DOTS[-1])
-    tuplet: TupletModel | None = None
-
-
-class NoteReadingModel(StrictModel):
-    """What a note says."""
-
-    kind: Literal["note"]
-    pitch: PitchModel
-    duration: DurationModel
-    tied_to_next: bool
-
-
-class RestReadingModel(StrictModel):
-    """What a rest says."""
-
-    kind: Literal["rest"]
-    duration: DurationModel
-    is_full_measure: bool
-
-
-type ReadingModel = NoteReadingModel | RestReadingModel
-
-
-def _duration_of(request: DurationModel) -> Duration:
-    tuplet = None
-    if request.tuplet is not None:
-        tuplet = TupletRatio(
-            actual_notes=request.tuplet.actual_notes, normal_notes=request.tuplet.normal_notes
-        )
-    return Duration(note_value=request.note_value, dots=request.dots, tuplet=tuplet)
-
-
-def reading_of_model(request: ReadingModel) -> EventReading:
-    """The reading the request asks for."""
-    match request:
-        case NoteReadingModel():
-            pitch = Pitch(
-                step=request.pitch.step,
-                alteration=request.pitch.alteration,
-                octave=request.pitch.octave,
-            )
-            return NoteReading(
-                pitch=pitch,
-                duration=_duration_of(request.duration),
-                tied_to_next=request.tied_to_next,
-            )
-        case RestReadingModel():
-            return RestReading(
-                duration=_duration_of(request.duration),
-                is_full_measure=request.is_full_measure,
-            )
 
 
 class NoteCorrectionRequest(StrictModel):
@@ -173,6 +91,8 @@ class NotePlaceResponse(BaseModel):
     """The dynamic at its time and staff."""
     words: str
     """The tempo or other words there; empty without any."""
+    repeat_marks: RepeatMarksModel
+    """The repeat signs and ending of its bar, in any part."""
     spanners: list[SpannerResponse]
     """The slurs and hairpins that start at it or its chord."""
     articulations: list[Articulation]
@@ -184,38 +104,6 @@ class NotePlacesResponse(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     notes: list[NotePlaceResponse]
-
-
-def _duration_model(duration: Duration) -> DurationModel:
-    tuplet = None
-    if duration.tuplet is not None:
-        tuplet = TupletModel(
-            actual_notes=duration.tuplet.actual_notes, normal_notes=duration.tuplet.normal_notes
-        )
-    return DurationModel(note_value=duration.note_value, dots=duration.dots, tuplet=tuplet)
-
-
-def reading_model(reading: EventReading) -> ReadingModel:
-    """The reading as the API writes it."""
-    match reading:
-        case NoteReading():
-            pitch = PitchModel(
-                step=reading.pitch.step,
-                alteration=reading.pitch.alteration,
-                octave=reading.pitch.octave,
-            )
-            return NoteReadingModel(
-                kind="note",
-                pitch=pitch,
-                duration=_duration_model(reading.duration),
-                tied_to_next=reading.tied_to_next,
-            )
-        case RestReading():
-            return RestReadingModel(
-                kind="rest",
-                duration=_duration_model(reading.duration),
-                is_full_measure=reading.is_full_measure,
-            )
 
 
 def _place_response(place: NotePlace) -> NotePlaceResponse:
@@ -231,6 +119,7 @@ def _place_response(place: NotePlace) -> NotePlaceResponse:
         further_syllables=list(place.further_syllables),
         dynamic=place.dynamic,
         words=place.words,
+        repeat_marks=repeat_marks_model(place.repeat_marks),
         spanners=[
             SpannerResponse(kind=spanner.kind, end_element_id=spanner.end_element_id)
             for spanner in place.spanners

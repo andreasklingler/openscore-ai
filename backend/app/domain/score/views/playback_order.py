@@ -3,6 +3,7 @@
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 
+from app.domain.score.basics.element_id import ElementId
 from app.domain.score.marks.jumps import (
     AL_CODA_INSTRUCTIONS,
     AL_FINE_INSTRUCTIONS,
@@ -13,7 +14,7 @@ from app.domain.score.marks.jumps import (
     combined_jump_marks,
 )
 from app.domain.score.marks.repeats import FIRST_ENDING_NUMBER, RepeatMarks, combined_repeat_marks
-from app.domain.score.model.score import Part
+from app.domain.score.model.score import Part, Score
 
 PLAYS_OF_A_PLAIN_REPEAT = 2
 
@@ -28,6 +29,15 @@ def repeat_marks_of_parts(parts: Sequence[Part]) -> tuple[RepeatMarks, ...]:
         combined_repeat_marks([measure.repeat_marks for measure in measures])
         for measures in measures_by_index
     )
+
+
+def bar_index_of(*, score: Score, measure_id: ElementId) -> int | None:
+    """The place of a bar in its part, shared by all parts; None if the score lacks it."""
+    for part in score.parts:
+        for measure in part.measures:
+            if measure.element_id == measure_id:
+                return measure.index
+    return None
 
 
 def jump_marks_of_parts(parts: Sequence[Part]) -> tuple[JumpMarks, ...]:

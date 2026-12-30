@@ -9,6 +9,7 @@ from app.domain.review.model.edits.sign_edit_types import (
     SetArticulations,
     SetDynamic,
     SetLyrics,
+    SetRepeatSigns,
     SetSpanner,
     SetWords,
 )
@@ -17,6 +18,7 @@ from app.domain.score.basics.provenance import EventReading
 from app.domain.score.marks.articulation import Articulation, can_stand_on_a_rest
 from app.domain.score.marks.directions import Dynamic
 from app.domain.score.marks.lyrics import lyrics_with_written_syllable, written_syllable
+from app.domain.score.marks.repeats import RepeatMarks
 from app.domain.score.marks.spanners import SpannerKind
 from app.domain.score.model.events import (
     Event,
@@ -27,6 +29,7 @@ from app.domain.score.model.events import (
 )
 from app.domain.score.model.score import Score
 from app.domain.score.views.direction_places import direction_place_of, dynamic_at, words_at
+from app.domain.score.views.playback_order import repeat_marks_of_parts
 from app.domain.score.views.spanners_at import is_later, part_with_element, spanner_from
 from app.domain.shared.errors import ErrorCode, OpenScoreError
 from app.domain.shared.validation import InvalidDomainValueError
@@ -76,6 +79,16 @@ class WordsChange:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class RepeatChange:
+    """The repeat signs and ending of the bar a note or rest stands in."""
+
+    element_id: ElementId
+    expected: EventReading
+    expected_repeat_marks: RepeatMarks
+    repeat_marks: RepeatMarks
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class SpannerChange:
     """Where the slur or hairpin that starts at a note or rest ends."""
 
@@ -87,7 +100,9 @@ class SpannerChange:
     """None removes it."""
 
 
-AnnotationChange = SyllableChange | ArticulationChange | DynamicChange | WordsChange | SpannerChange
+AnnotationChange = (
+    SyllableChange | ArticulationChange | DynamicChange | WordsChange | RepeatChange | SpannerChange
+)
 
 
 class ImpossibleCorrectionError(OpenScoreError):
@@ -105,7 +120,7 @@ def changed_note_error() -> ScoreVersionConflictError:
 
 def annotation_edit(
     *, shown_score: Score, change: AnnotationChange
-) -> SetLyrics | SetArticulations | SetDynamic | SetWords | SetSpanner:
+) -> SetLyrics | SetArticulations | SetDynamic | SetWords | SetRepeatSigns | SetSpanner:
     """The edit for a change of a syllable, mark, dynamic, words or slur, if it is still as seen.
 
     Raises:
@@ -116,6 +131,8 @@ def annotation_edit(
         return _dynamic_edit(shown_score=shown_score, change=change)
     if isinstance(change, WordsChange):
         return _words_edit(shown_score=shown_score, change=change)
+    if isinstance(change, RepeatChange):
+        return _repeat_edit(shown_score=shown_score, change=change)
     if isinstance(change, SpannerChange):
         return _spanner_edit(shown_score=shown_score, change=change)
     event = _event_of(score=shown_score, element_id=change.element_id)
@@ -151,6 +168,20 @@ def _words_edit(*, shown_score: Score, change: WordsChange) -> SetWords:
         measure_id=found.measure.element_id,
         place=found.place,
         words=change.words,
+    )
+
+
+def _repeat_edit(*, shown_score: Score, change: RepeatChange) -> SetRepeatSigns:
+    found = direction_place_of(score=shown_score, element_id=change.element_id)
+    if found is None:
+        raise changed_note_error()
+    shown = repeat_marks_of_parts(shown_score.parts)[found.measure.index]
+    if shown != change.expected_repeat_marks:
+        raise changed_note_error()
+    return SetRepeatSigns(
+        element_id=change.element_id,
+        measure_id=found.measure.element_id,
+        repeat_marks=change.repeat_marks,
     )
 
 

@@ -27,13 +27,6 @@ from app.domain.review.model.edits.note_edit_types import (
     ReplaceEvent,
 )
 from app.domain.review.model.edits.score_edit import ScoreEdit
-from app.domain.review.model.edits.sign_edit_types import (
-    SetArticulations,
-    SetDynamic,
-    SetLyrics,
-    SetSpanner,
-    SetWords,
-)
 from app.domain.score.basics.element_id import element_id_from_text
 from app.domain.score.basics.pitch import Pitch
 from app.domain.score.basics.signatures import Clef
@@ -44,6 +37,7 @@ from app.storage.formats.stored_elements import (
     StoredPitch,
 )
 from app.storage.formats.stored_mark_edit import (
+    MarkEdit,
     StoredMarkEdit,
     mark_edit_from_stored_mark_edit,
     stored_mark_edit_from_mark_edit,
@@ -266,14 +260,14 @@ def stored_score_edit_from_score_edit(
     edit: ScoreEdit,
 ) -> StoredScoreEditMember:
     """Convert one domain edit to its stored model."""
+    if isinstance(edit, MarkEdit):
+        return stored_mark_edit_from_mark_edit(edit)
     match edit:
         case ReplaceEvent():
             stored_replacement = stored_event_reading_from_event_reading(edit.replacement)
             return StoredReplaceEvent(element_id=edit.element_id, replacement=stored_replacement)
         case KeepAsRead():
             return StoredKeepAsRead(element_id=edit.element_id)
-        case SetLyrics() | SetArticulations() | SetDynamic() | SetWords() | SetSpanner():
-            return stored_mark_edit_from_mark_edit(edit)
         case RemoveTie():
             return StoredRemoveTie(element_id=edit.element_id)
         case SetPrintedKeySignature() | SetPrintedClef():

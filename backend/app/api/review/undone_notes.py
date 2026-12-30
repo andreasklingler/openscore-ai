@@ -4,7 +4,13 @@ from typing import Literal, assert_never
 
 from pydantic import BaseModel, ConfigDict
 
-from app.api.review.notes import PitchModel, ReadingModel, reading_model
+from app.api.review.reading_models import (
+    PitchModel,
+    ReadingModel,
+    RepeatMarksModel,
+    reading_model,
+    repeat_marks_model,
+)
 from app.domain.review.model.records.undone_changes import (
     UndoneArticulations,
     UndoneChange,
@@ -14,6 +20,7 @@ from app.domain.review.model.records.undone_changes import (
     UndoneMark,
     UndonePutBack,
     UndoneRemoval,
+    UndoneRepeatSigns,
     UndoneReplacement,
     UndoneSpanner,
     UndoneSyllable,
@@ -102,6 +109,18 @@ class UndoneArticulationsResponse(BaseModel):
     restored_articulations: list[Articulation]
 
 
+class UndoneRepeatSignsResponse(BaseModel):
+    """Repeat signs that are as before, to redo the change from."""
+
+    model_config = ConfigDict(frozen=True)
+
+    kind: Literal["repeat_signs"] = "repeat_signs"
+    element_id: str
+    restored: ReadingModel
+    undone_repeat_marks: RepeatMarksModel
+    restored_repeat_marks: RepeatMarksModel
+
+
 class UndoneWordsResponse(BaseModel):
     """Words that are as before, to redo the change from."""
 
@@ -159,6 +178,7 @@ UndoneNoteResponse = (
     | UndoneArticulationsResponse
     | UndoneDynamicResponse
     | UndoneWordsResponse
+    | UndoneRepeatSignsResponse
     | UndoneSpannerResponse
     | UndonePutBackResponse
 )
@@ -179,7 +199,13 @@ def undone_response(undone: UndoneChange) -> UndoneNoteResponse:
             )
         case UndonePutBack():
             return UndonePutBackResponse(element_id=undone.element_id)
-        case UndoneSyllable() | UndoneArticulations() | UndoneDynamic() | UndoneWords():
+        case (
+            UndoneSyllable()
+            | UndoneArticulations()
+            | UndoneDynamic()
+            | UndoneWords()
+            | UndoneRepeatSigns()
+        ):
             return _undone_annotation_response(undone)
         case UndoneSpanner():
             return UndoneSpannerResponse(
@@ -222,12 +248,13 @@ def _undone_addition_response(
 
 
 def _undone_annotation_response(
-    undone: UndoneSyllable | UndoneArticulations | UndoneDynamic | UndoneWords,
+    undone: UndoneSyllable | UndoneArticulations | UndoneDynamic | UndoneWords | UndoneRepeatSigns,
 ) -> (
     UndoneSyllableResponse
     | UndoneArticulationsResponse
     | UndoneDynamicResponse
     | UndoneWordsResponse
+    | UndoneRepeatSignsResponse
 ):
     restored = reading_model(undone.restored)
     match undone:
@@ -245,6 +272,13 @@ def _undone_annotation_response(
                 restored=restored,
                 undone_articulations=list(undone.undone_articulations),
                 restored_articulations=list(undone.restored_articulations),
+            )
+        case UndoneRepeatSigns():
+            return UndoneRepeatSignsResponse(
+                element_id=undone.element_id,
+                restored=restored,
+                undone_repeat_marks=repeat_marks_model(undone.undone_repeat_marks),
+                restored_repeat_marks=repeat_marks_model(undone.restored_repeat_marks),
             )
         case UndoneWords():
             return UndoneWordsResponse(

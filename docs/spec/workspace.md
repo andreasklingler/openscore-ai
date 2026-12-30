@@ -83,6 +83,7 @@ They work on a pinned note box and go before the review shortcuts, so there `A` 
 | Shift+Left, Shift+Right | move their end a note earlier or later |
 | list in the box | dynamic at the note (`ppp` to `fff`, `sf`, `sfz`, `fp`), or none |
 | Alt+Shift+`T`, or the field in the box | tempo or other words at the note; emptied, they go. MuseScore's Ctrl+`T` for staff text opens a browser tab, so the one field serves both |
+| ticks and a field in the box | repeat signs at the note's bar, and its ending (`1` or `2, 3`), in every part; no key, as MuseScore has none by default |
 | Enter | it is right |
 | Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y | undo, redo |
 | `I` | insert a note after this one (not in MuseScore) |
@@ -92,7 +93,7 @@ A new pitch of a tied note goes to all the notes tied with it. Removing a note a
 into it; a slur at a removed chord note moves to a note that stays.
 
 A bar that no longer adds up is allowed; it turns magenta and downloads as it is. Not at first:
-time signatures, adding or removing bars. A dynamic, words, slur or hairpin locks no notes against the AI, undo takes it
+time signatures, adding or removing bars. A dynamic, words, repeat sign, slur or hairpin locks no notes against the AI, undo takes it
 back, and the history does not list it. The pinned box has a button per articulation; a rest
 takes only a fermata. A tick
 "The sheet is wrong here" marks a correction of the sheet's own mistake and keeps what was written.

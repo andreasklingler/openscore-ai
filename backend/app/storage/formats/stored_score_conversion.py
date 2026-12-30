@@ -160,7 +160,7 @@ def _stored_measure_from_measure(measure: Measure) -> StoredMeasure:
         printed_clefs=stored_clefs,
         voices=stored_voices,
         directions=stored_directions,
-        repeat_marks=_stored_repeat_marks_from_repeat_marks(measure.repeat_marks),
+        repeat_marks=_stored_marks_of_measure(measure.repeat_marks),
         closing_bar_line=measure.closing_bar_line,
         jump_marks=_stored_jump_marks_from_jump_marks(measure.jump_marks),
         provenance=_stored_provenance_from_provenance(measure.provenance),
@@ -317,9 +317,14 @@ def stored_event_reading_from_event_reading(
 # Repeat marks, in both directions
 
 
-def _stored_repeat_marks_from_repeat_marks(repeat_marks: RepeatMarks) -> StoredRepeatMarks | None:
+def _stored_marks_of_measure(repeat_marks: RepeatMarks) -> StoredRepeatMarks | None:
     if repeat_marks == NO_REPEAT_MARKS:
         return None
+    return stored_repeat_marks_from_repeat_marks(repeat_marks)
+
+
+def stored_repeat_marks_from_repeat_marks(repeat_marks: RepeatMarks) -> StoredRepeatMarks:
+    """Convert repeat signs to their stored model."""
     return StoredRepeatMarks(
         starts_repeat=repeat_marks.starts_repeat,
         ends_repeat=repeat_marks.ends_repeat,

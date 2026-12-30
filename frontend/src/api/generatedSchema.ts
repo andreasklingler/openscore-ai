@@ -403,6 +403,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs/{job_id}/note-repeat-signs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set Repeat Signs
+         * @description Change the repeat signs of a note's bar in every part, as the next score version.
+         */
+        post: operations["set_repeat_signs_api_v1_jobs__job_id__note_repeat_signs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs/{job_id}/note-spanners": {
         parameters: {
             query?: never;
@@ -1181,6 +1201,7 @@ export interface components {
             /** Page Number */
             page_number: number;
             reading: components["schemas"]["ReadingModel"];
+            repeat_marks: components["schemas"]["RepeatMarksModel"];
             /** Spanners */
             spanners: components["schemas"]["SpannerResponse"][];
             /** Staff Bar Id */
@@ -1469,6 +1490,35 @@ export interface components {
             title?: string | null;
         };
         ReadingModel: components["schemas"]["NoteReadingModel-Output"] | components["schemas"]["RestReadingModel-Output"];
+        /**
+         * RepeatMarksModel
+         * @description The repeat signs at the bar lines of a bar, and the ending bracket over it.
+         */
+        RepeatMarksModel: {
+            /** Ending Numbers */
+            ending_numbers: number[];
+            /** Ends Repeat */
+            ends_repeat: boolean;
+            /** Starts Repeat */
+            starts_repeat: boolean;
+        };
+        /**
+         * RepeatRequest
+         * @description Set the repeat signs and ending of the bar a note or rest stands in.
+         */
+        RepeatRequest: {
+            /** Element Id */
+            element_id: string;
+            /** Expected */
+            expected: components["schemas"]["NoteReadingModel-Input"] | components["schemas"]["RestReadingModel-Input"];
+            expected_repeat_marks: components["schemas"]["RepeatMarksModel"];
+            repeat_marks: components["schemas"]["RepeatMarksModel"];
+            /**
+             * Score Version
+             * @description The score version the user was looking at.
+             */
+            score_version: number;
+        };
         /**
          * RestReadingModel
          * @description What a rest says.
@@ -1904,6 +1954,23 @@ export interface components {
              */
             kind: "removed";
             restored: components["schemas"]["ReadingModel"];
+        };
+        /**
+         * UndoneRepeatSignsResponse
+         * @description Repeat signs that are as before, to redo the change from.
+         */
+        UndoneRepeatSignsResponse: {
+            /** Element Id */
+            element_id: string;
+            /**
+             * Kind
+             * @default repeat_signs
+             * @constant
+             */
+            kind: "repeat_signs";
+            restored: components["schemas"]["ReadingModel"];
+            restored_repeat_marks: components["schemas"]["RepeatMarksModel"];
+            undone_repeat_marks: components["schemas"]["RepeatMarksModel"];
         };
         /**
          * UndoneReplacementResponse
@@ -2546,7 +2613,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["UndoneReplacementResponse"] | components["schemas"]["UndoneRemovalResponse"] | components["schemas"]["UndoneInsertionResponse"] | components["schemas"]["UndoneChordNoteResponse"] | components["schemas"]["UndoneMarkResponse"] | components["schemas"]["UndoneSyllableResponse"] | components["schemas"]["UndoneArticulationsResponse"] | components["schemas"]["UndoneDynamicResponse"] | components["schemas"]["UndoneWordsResponse"] | components["schemas"]["UndoneSpannerResponse"] | components["schemas"]["UndonePutBackResponse"];
+                    "application/json": components["schemas"]["UndoneReplacementResponse"] | components["schemas"]["UndoneRemovalResponse"] | components["schemas"]["UndoneInsertionResponse"] | components["schemas"]["UndoneChordNoteResponse"] | components["schemas"]["UndoneMarkResponse"] | components["schemas"]["UndoneSyllableResponse"] | components["schemas"]["UndoneArticulationsResponse"] | components["schemas"]["UndoneDynamicResponse"] | components["schemas"]["UndoneWordsResponse"] | components["schemas"]["UndoneRepeatSignsResponse"] | components["schemas"]["UndoneSpannerResponse"] | components["schemas"]["UndonePutBackResponse"];
                 };
             };
             /** @description Validation Error */
@@ -2671,6 +2738,39 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["NoteRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_repeat_signs_api_v1_jobs__job_id__note_repeat_signs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RepeatRequest"];
             };
         };
         responses: {

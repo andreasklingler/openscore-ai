@@ -24,6 +24,7 @@ from app.domain.score.marks.lyrics import (
     further_syllables,
     written_syllable,
 )
+from app.domain.score.marks.repeats import RepeatMarks
 from app.domain.score.marks.spanners import Spanner
 from app.domain.score.model.events import (
     Chord,
@@ -37,6 +38,7 @@ from app.domain.score.model.events import (
 from app.domain.score.model.score import Part, Score
 from app.domain.score.views.direction_places import dynamic_at, words_at
 from app.domain.score.views.effective_signatures import EffectiveSignatures, effective_signatures
+from app.domain.score.views.playback_order import repeat_marks_of_parts
 from app.domain.score.views.tie_chains import tie_links
 from app.domain.score.views.timed_events import TimedEvent, TimedVoiceLine, timed_events
 
@@ -64,6 +66,7 @@ class NotePlace:
         further_syllables: The verses from the second to the note's last one.
         dynamic: The dynamic at its time and staff.
         words: The tempo or other words there.
+        repeat_marks: The repeat signs and ending of its bar, in any part.
         spanners: The slurs and hairpins that start at it or its chord.
         articulations: The marks on it, of its whole chord; of a rest, at most a fermata.
     """
@@ -84,6 +87,7 @@ class NotePlace:
     further_syllables: tuple[str, ...]
     dynamic: Dynamic | None
     words: str
+    repeat_marks: RepeatMarks
     spanners: tuple[Spanner, ...]
     articulations: tuple[Articulation, ...]
 
@@ -102,20 +106,23 @@ class _PartContext:
     """What the places of one part's notes are worked out from."""
 
     part: Part
+    bar_repeats: tuple[RepeatMarks, ...]
     tie_end_ids: frozenset[ElementId]
     signatures: tuple[EffectiveSignatures, ...]
 
 
 def places_of_notes(score: Score) -> Iterator[NotePlace]:
     """A note or rest has a place only if it was read from the full score."""
+    bar_repeats = repeat_marks_of_parts(score.parts)
     for part in score.parts:
-        yield from _places_in_part(part)
+        yield from _places_in_part(part=part, bar_repeats=bar_repeats)
 
 
-def _places_in_part(part: Part) -> Iterator[NotePlace]:
+def _places_in_part(*, part: Part, bar_repeats: tuple[RepeatMarks, ...]) -> Iterator[NotePlace]:
     voice_lines = timed_events(part)
     context = _PartContext(
         part=part,
+        bar_repeats=bar_repeats,
         tie_end_ids=_ids_where_a_tie_ends(voice_lines),
         signatures=effective_signatures(part),
     )
@@ -152,6 +159,7 @@ def _place_of(*, element: Note | Rest, placed: _PlacedEvent, context: _PartConte
         articulations=articulations_of_event(placed.timed_event.event),
         dynamic=dynamic_at(measure=measure, place=direction_place),
         words=words_at(measure=measure, place=direction_place),
+        repeat_marks=context.bar_repeats[position.measure_index],
         spanners=_spanners_from(event=placed.timed_event.event, part=context.part),
     )
 
