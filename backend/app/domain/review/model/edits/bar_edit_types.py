@@ -1,11 +1,20 @@
 """Edits of what a bar prints, of a whole voice of it, and of which bars there are."""
 
 from dataclasses import dataclass
+from enum import StrEnum
 
 from app.domain.score.basics.element_id import ElementId, require_valid_element_id
 from app.domain.score.basics.signatures import FIRST_STAFF_NUMBER, Clef, KeySignature
 from app.domain.score.model.measure import FIRST_VOICE_NUMBER, Voice
 from app.domain.shared.validation import require_at_least
+
+
+class BarAction(StrEnum):
+    """What happens to the bars at the user's note."""
+
+    INSERT_BEFORE = "insert_before"
+    INSERT_AFTER = "insert_after"
+    REMOVE = "remove"
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

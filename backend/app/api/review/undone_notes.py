@@ -13,7 +13,7 @@ from app.api.review.reading_models import (
     repeat_marks_model,
     time_signature_model,
 )
-from app.domain.review.corrections.user.bar_change import BarAction
+from app.domain.review.model.edits.bar_edit_types import BarAction
 from app.domain.review.model.records.undone_changes import (
     UndoneArticulations,
     UndoneBarChange,
@@ -277,9 +277,8 @@ def _undone_whole_bar_response(
     """A change of what holds for a whole bar, or of the bars themselves."""
     restored = reading_model(undone.restored)
     if isinstance(undone, UndoneBarChange):
-        action = BarAction(undone.action)
         return UndoneBarChangeResponse(
-            element_id=undone.element_id, restored=restored, action=action
+            element_id=undone.element_id, restored=restored, action=undone.action
         )
     if isinstance(undone, UndoneKeySignature):
         old_key = undone.restored_key_signature

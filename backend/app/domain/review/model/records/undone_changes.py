@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 
+from app.domain.review.model.edits.bar_edit_types import BarAction
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.basics.pitch import Pitch
 from app.domain.score.basics.provenance import EventReading
@@ -130,7 +131,7 @@ class UndoneBarChange:
 
     element_id: ElementId
     restored: EventReading
-    action: str
+    action: BarAction
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

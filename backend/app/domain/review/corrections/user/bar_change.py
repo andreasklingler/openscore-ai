@@ -1,14 +1,13 @@
 """Adding and removing a bar, which the user asks for at a note or rest of it."""
 
 from dataclasses import dataclass
-from enum import StrEnum
 from itertools import chain, count
 
 from app.domain.review.corrections.user.annotation_changes import (
     ImpossibleCorrectionError,
     changed_note_error,
 )
-from app.domain.review.model.edits.bar_edit_types import InsertBar, RemoveBar
+from app.domain.review.model.edits.bar_edit_types import BarAction, InsertBar, RemoveBar
 from app.domain.review.model.records.recorded_decisions import RecordedDecision
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.basics.provenance import EventReading
@@ -17,14 +16,6 @@ from app.domain.score.views.direction_places import direction_place_of
 
 FIRST_ADDED_BAR_NUMBER = 901
 """Above every bar number a page is read with, so an added bar never takes a read one's id."""
-
-
-class BarAction(StrEnum):
-    """What happens to the bars at the user's note."""
-
-    INSERT_BEFORE = "insert_before"
-    INSERT_AFTER = "insert_after"
-    REMOVE = "remove"
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

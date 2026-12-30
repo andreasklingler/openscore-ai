@@ -87,7 +87,7 @@ They work on a pinned note box and go before the review shortcuts, so there `A` 
 | field in the box | time signature from the note's bar on (`3/4`), in every part, up to the next one written there; a better scan that drops that bar drops it; no key, as MuseScore sets it from a palette |
 | list in the box | key from the note's bar on, up to the next other key written there, in every part (transposing parts get it transposed; refused if one would need more than seven signs); a page added into those bars later keeps its notes as read; a wrongly read key the app had corrected on any page is stored as the user's with the change (locked, no longer listed; undo brings it back); the notes follow the new key (also a natural that cancelled the old one), unlike MuseScore, which keeps their sound; tied notes reaching past the change keep their pitch; those bars are then locked against the AI; a better scan that drops one of them drops the whole change |
 | Insert, button | a bar of rests before the note's bar (the button also adds one after), in every part |
-| Ctrl+Delete, button | remove the note's bar in every part; its printed signs and repeat bar lines stay with its neighbours; a better scan may drop or move an added bar |
+| Ctrl+Delete, button | remove the note's bar in every part; its printed signs, last clef, repeat bar lines and jump signs (segno, coda, Fine, D.C./D.S.) stay with its neighbours; undo only while nothing else has changed the score since; a better scan may drop or move an added bar |
 | Enter | it is right |
 | Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y | undo, redo |
 | `I` | insert a note after this one (not in MuseScore) |

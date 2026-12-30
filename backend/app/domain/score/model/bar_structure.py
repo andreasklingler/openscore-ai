@@ -4,8 +4,10 @@ from dataclasses import dataclass, replace
 
 from app.domain.score.basics.duration import Duration, NoteValue
 from app.domain.score.basics.element_id import element_id_from_text, voice_id_of_bar
+from app.domain.score.basics.provenance import ProvenanceOrigin
+from app.domain.score.marks.directions import ClefChange
 from app.domain.score.model.events import Chord, Event, Note, Rest
-from app.domain.score.model.measure import Measure, Voice
+from app.domain.score.model.measure import Measure, StaffClef, Voice
 from app.domain.score.model.score import Part, Score, part_with_measures
 
 
@@ -42,18 +44,17 @@ def score_with_bar_removed(*, score: Score, index: int) -> Score:
 def _part_with_bar_inserted(*, part: Part, new_bar: NewBar) -> Part:
     measures = list(part.measures)
     bar = _empty_bar(neighbour=measures[new_bar.neighbour_index], number=new_bar.number)
-    is_new_start = new_bar.index == 0
     is_new_end = new_bar.index == len(measures)
-    if is_new_start:
-        # The piece still starts with its signs.
-        first = measures[0]
+    if _is_new_page_start(measures=measures, new_bar=new_bar):
+        # The piece and each page still start with their signs, which the key checks read.
+        first = measures[new_bar.index]
         bar = replace(
             bar,
             printed_time_signature=first.printed_time_signature,
             printed_key_signature=first.printed_key_signature,
             printed_clefs=first.printed_clefs,
         )
-        measures[0] = replace(
+        measures[new_bar.index] = replace(
             first, printed_time_signature=None, printed_key_signature=None, printed_clefs=()
         )
     if is_new_end:
@@ -63,10 +64,21 @@ def _part_with_bar_inserted(*, part: Part, new_bar: NewBar) -> Part:
     return _part_numbered_anew(part=part, measures=measures)
 
 
+def _is_new_page_start(*, measures: list[Measure], new_bar: NewBar) -> bool:
+    """Whether the new bar goes before the bar it stands next to, which starts a page."""
+    if new_bar.index != new_bar.neighbour_index:
+        return False
+    if new_bar.index == 0:
+        return True
+    page_before = measures[new_bar.index - 1].provenance.page_number
+    return page_before != measures[new_bar.index].provenance.page_number
+
+
 def _empty_bar(*, neighbour: Measure, number: int) -> Measure:
     part_and_page = neighbour.element_id.rsplit("-", maxsplit=1)[0]
     measure_id = element_id_from_text(f"{part_and_page}-m{number}")
-    provenance = replace(neighbour.provenance, confidence=1.0)
+    # Nothing was padded here: the user added the bar, and can enter notes in it.
+    provenance = replace(neighbour.provenance, confidence=1.0, origin=ProvenanceOrigin.READ)
     voices: list[Voice] = []
     for voice in neighbour.voices:
         voice_id = voice_id_of_bar(measure_id=measure_id, voice_number=voice.voice_number)
@@ -92,33 +104,68 @@ def _part_with_bar_removed(*, part: Part, index: int) -> Part:
 
 
 def _taking_over_from(*, bar: Measure, removed: Measure) -> Measure:
-    """The next bar prints the signs the removed one did, unless it prints its own."""
+    """The next bar takes what held from the removed one on, unless it prints its own.
+
+    That is its signs, its last clef, its repeat start, its segno and its coda.
+    """
     repeat_marks = bar.repeat_marks
-    if removed.repeat_marks.starts_repeat:
+    if removed.repeat_marks.starts_repeat and not removed.repeat_marks.ends_repeat:
         repeat_marks = replace(repeat_marks, starts_repeat=True)
-    staff_numbers = {clef.staff_number for clef in bar.printed_clefs}
-    kept_clefs = tuple(
-        clef for clef in removed.printed_clefs if clef.staff_number not in staff_numbers
+    jump_marks = replace(
+        bar.jump_marks,
+        has_segno=bar.jump_marks.has_segno or removed.jump_marks.has_segno,
+        starts_coda=bar.jump_marks.starts_coda or removed.jump_marks.starts_coda,
     )
     return replace(
         bar,
         printed_time_signature=bar.printed_time_signature or removed.printed_time_signature,
         printed_key_signature=bar.printed_key_signature or removed.printed_key_signature,
-        printed_clefs=(*kept_clefs, *bar.printed_clefs),
+        printed_clefs=_clefs_taken_over(bar=bar, removed=removed),
         repeat_marks=repeat_marks,
+        jump_marks=jump_marks,
     )
 
 
+def _clefs_taken_over(*, bar: Measure, removed: Measure) -> tuple[StaffClef, ...]:
+    """Per staff the next bar's own clef, else the one in force where the removed bar ends."""
+    clefs = {clef.staff_number: clef for clef in removed.printed_clefs}
+    changes = [mark for mark in removed.directions if isinstance(mark, ClefChange)]
+    for change in sorted(changes, key=lambda mark: mark.place.offset):
+        staff_number = change.place.staff_number
+        clefs[staff_number] = StaffClef(staff_number=staff_number, clef=change.clef)
+    for clef in bar.printed_clefs:
+        clefs[clef.staff_number] = clef
+    return tuple(clefs[staff_number] for staff_number in sorted(clefs))
+
+
 def _closing_for(*, bar: Measure, removed: Measure) -> Measure:
-    """The bar before closes what the removed one closed, and ties to it no longer."""
+    """The bar before closes what the removed one closed, and ties to its notes no longer.
+
+    That is its repeat end, its bar line, its "To Coda", "Fine" and D.C. or D.S.
+    """
     repeat_marks = bar.repeat_marks
-    if removed.repeat_marks.ends_repeat:
+    if removed.repeat_marks.ends_repeat and not removed.repeat_marks.starts_repeat:
         repeat_marks = replace(repeat_marks, ends_repeat=True)
-    voices = tuple(_voice_without_last_ties(voice) for voice in bar.voices)
+    jump_marks = replace(
+        bar.jump_marks,
+        leaves_for_coda=bar.jump_marks.leaves_for_coda or removed.jump_marks.leaves_for_coda,
+        ends_at_fine=bar.jump_marks.ends_at_fine or removed.jump_marks.ends_at_fine,
+        jump=removed.jump_marks.jump or bar.jump_marks.jump,
+    )
+    sounding_voices = {
+        voice.voice_number
+        for voice in removed.voices
+        if voice.events and not isinstance(voice.events[0], Rest)
+    }
+    voices = tuple(
+        _voice_without_last_ties(voice) if voice.voice_number in sounding_voices else voice
+        for voice in bar.voices
+    )
     return replace(
         bar,
         voices=voices,
         repeat_marks=repeat_marks,
+        jump_marks=jump_marks,
         closing_bar_line=removed.closing_bar_line or bar.closing_bar_line,
     )
 

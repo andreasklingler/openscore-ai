@@ -21,9 +21,10 @@ from app.domain.review.corrections.user.annotation_changes import (
     RepeatChange,
     TimeSignatureChange,
 )
-from app.domain.review.corrections.user.bar_change import BarAction, BarStructureChange
+from app.domain.review.corrections.user.bar_change import BarStructureChange
 from app.domain.review.corrections.user.key_change import KeySignatureChange
 from app.domain.review.corrections.user.user_correction import SubmittedCorrection
+from app.domain.review.model.edits.bar_edit_types import BarAction
 from app.domain.score.basics.element_id import element_id_from_text
 from app.domain.score.basics.signatures import ALLOWED_FIFTHS, KeySignature
 from app.services.review.note_corrections import NoteCorrectionService

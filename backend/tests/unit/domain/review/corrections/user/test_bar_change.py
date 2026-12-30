@@ -1,4 +1,5 @@
 from dataclasses import replace
+from fractions import Fraction
 from uuid import uuid4
 
 import pytest
@@ -6,7 +7,7 @@ import pytest
 from app.domain.jobs.job import JobId
 from app.domain.jobs.score_versions import FIRST_SCORE_VERSION
 from app.domain.review.corrections.user.annotation_changes import ImpossibleCorrectionError
-from app.domain.review.corrections.user.bar_change import BarAction, BarStructureChange
+from app.domain.review.corrections.user.bar_change import BarStructureChange
 from app.domain.review.corrections.user.correction_undo import (
     NothingToUndoError,
     ScoresAroundCorrection,
@@ -18,14 +19,21 @@ from app.domain.review.corrections.user.user_correction import (
     SubmittedCorrection,
     correct_note,
 )
+from app.domain.review.model.edits.bar_edit_types import BarAction
 from app.domain.score.basics.element_id import element_id_from_text
 from app.domain.score.basics.pitch import Pitch, Step
 from app.domain.score.basics.provenance import NoteReading
-from app.domain.score.basics.signatures import TimeSignature
+from app.domain.score.basics.signatures import Clef, TimeSignature
+from app.domain.score.marks.directions import ClefChange, DirectionPlace
+from app.domain.score.marks.jumps import JumpMarks
 from app.domain.score.marks.repeats import RepeatMarks
 from app.domain.score.model.events import Note
-from app.domain.score.model.measure import Measure
+from app.domain.score.model.measure import Measure, StaffClef
 from app.domain.score.model.score import Score
+from app.storage.formats.stored_score_edit import (
+    score_edit_from_stored_score_edit,
+    stored_score_edit_from_score_edit,
+)
 from tests.support.sample_part_scores import QUARTER
 from tests.unit.domain.placement.sample_scans import Bar, score_of_parts
 
@@ -133,3 +141,56 @@ def test_an_undo_is_refused_once_the_score_changed() -> None:
 
     with pytest.raises(NothingToUndoError):
         undo_correction(scores=scores, correction=corrected.decision)
+
+
+def test_a_bar_added_before_a_page_takes_over_its_signs() -> None:
+    score = _score(bar_count=2)
+    first, second = score.parts[0].measures
+    second = replace(
+        second,
+        provenance=replace(second.provenance, page_number=2),
+        printed_time_signature=FOUR_FOUR,
+    )
+    parts = (replace(score.parts[0], measures=(first, second)), score.parts[1])
+
+    corrected = _change(
+        score=replace(score, parts=parts), bar_number=2, action=BarAction.INSERT_BEFORE
+    )
+
+    measures = corrected.score.parts[0].measures
+    assert [measure.printed_time_signature for measure in measures] == [None, FOUR_FOUR, None]
+
+
+def test_a_removed_one_bar_repeat_leaves_no_repeat_signs() -> None:
+    score = _score(bar_count=3)
+    first, second, third = score.parts[0].measures
+    repeated = replace(second, repeat_marks=RepeatMarks(starts_repeat=True, ends_repeat=True))
+    parts = (replace(score.parts[0], measures=(first, repeated, third)), score.parts[1])
+
+    corrected = _change(score=replace(score, parts=parts), bar_number=2, action=BarAction.REMOVE)
+
+    marks = [measure.repeat_marks for measure in corrected.score.parts[0].measures]
+    assert marks == [RepeatMarks(), RepeatMarks()]
+
+
+def test_a_removed_bar_leaves_its_clef_change_and_fine_behind() -> None:
+    score = _score(bar_count=3)
+    first, second, third = score.parts[0].measures
+    change = ClefChange(place=DirectionPlace(offset=Fraction(1, 2)), clef=Clef.BASS)
+    changing = replace(second, directions=(change,), jump_marks=JumpMarks(ends_at_fine=True))
+    parts = (replace(score.parts[0], measures=(first, changing, third)), score.parts[1])
+
+    corrected = _change(score=replace(score, parts=parts), bar_number=2, action=BarAction.REMOVE)
+
+    before, after = corrected.score.parts[0].measures
+    assert before.jump_marks.ends_at_fine
+    assert after.printed_clefs == (StaffClef(staff_number=1, clef=Clef.BASS),)
+
+
+def test_a_removed_bar_is_stored_and_read_back() -> None:
+    corrected = _change(score=_score(bar_count=2), bar_number=2, action=BarAction.REMOVE)
+    edit = corrected.decision.accepted_edits[-1]
+
+    stored = stored_score_edit_from_score_edit(edit)
+
+    assert score_edit_from_stored_score_edit(stored) == edit

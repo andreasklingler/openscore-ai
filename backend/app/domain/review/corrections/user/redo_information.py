@@ -3,7 +3,6 @@
 from dataclasses import dataclass
 from itertools import chain
 
-from app.domain.review.corrections.user.bar_change import BarAction
 from app.domain.review.corrections.user.correction_undo import measures_of, voices_of
 from app.domain.review.corrections.user.sign_undo import (
     dynamic_at_edit,
@@ -14,7 +13,7 @@ from app.domain.review.corrections.user.sign_undo import (
 from app.domain.review.corrections.user.undo_basics import (
     NothingToUndoError,
 )
-from app.domain.review.model.edits.bar_edit_types import InsertBar, RemoveBar
+from app.domain.review.model.edits.bar_edit_types import BarAction, InsertBar, RemoveBar
 from app.domain.review.model.edits.note_edit_types import (
     AddChordNote,
     InsertEvent,
