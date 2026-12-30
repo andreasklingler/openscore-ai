@@ -185,9 +185,11 @@ One PDF per voice, for every singer or player, downloaded together in a ZIP
 A download can be transposed; the stored score stays as the sheet has it.
 
 - The whole piece moves up or down by at most six semitones, which reaches every key. Notes and
-  key signatures move together, spelled so that no key needs more sharps or flats than it has to.
+  key signatures move together. A key that would need more than six sharps or flats is written as
+  its neighbour, notes and all.
 - `GET /api/v1/jobs/{id}/transposition` names the key before and after and warns about every part
-  that leaves the usual range of its voice or instrument. Parts of unknown voice are not checked.
+  that leaves the usual range of its voice or instrument, each voice of a shared part against its
+  own range. Unknown voices are not checked, nor instruments whose transposition is unknown.
 - MusicXML, MIDI, PDF and voice sheets take `semitones`.
-- One voice on a staff of its own can get an extra sheet for another instrument: it sounds the
+- One voice on a staff of its own, whose sound is known, can get an extra sheet for another instrument: it sounds the
   same, with that instrument's written notes and clef. Notes are not moved by octaves to suit it.

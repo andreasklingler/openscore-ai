@@ -1,4 +1,8 @@
-"""A part with every note and key signature moved by one interval."""
+"""A part with every note and key signature moved by one interval.
+
+Where a key would need more than six sharps or flats, the move is spelled with the neighbouring
+letter name, for the key and its notes alike: E major down a semitone is E flat, not D sharp.
+"""
 
 from dataclasses import replace
 
@@ -7,8 +11,12 @@ from app.domain.score.instruments.transposition import Interval, moved_pitch
 from app.domain.score.model.events import Chord, Event, Note, Rest
 from app.domain.score.model.measure import Measure, Voice
 from app.domain.score.model.score import Part, part_with_measures
+from app.domain.score.views.effective_signatures import effective_signatures
 
 NO_SHARPS_OR_FLATS = KeySignature(fifths=0)
+
+_MOST_SIGNS = 6
+"""Six sharps or flats reach every key; a key with seven has a simpler name."""
 
 _FIFTHS_PER_LETTER = 12
 _FIFTHS_PER_SEMITONE = 7
@@ -24,36 +32,41 @@ def part_moved_by(*, part: Part, interval: Interval) -> Part:
     Returns:
         The moved part, with the same element ids.
     """
-    first_measure = part.measures[0]
-    # A sheet without a key signature is in C, which needs one once it is moved.
-    if first_measure.printed_key_signature is None:
-        first_measure = replace(first_measure, printed_key_signature=NO_SHARPS_OR_FLATS)
-    measures = (first_measure, *part.measures[1:])
-    moved_measures = tuple(
-        _moved_measure(measure=measure, interval=interval) for measure in measures
-    )
-    return part_with_measures(part=part, measures=moved_measures)
+    moved_measures: list[Measure] = []
+    for measure, signatures in zip(part.measures, effective_signatures(part), strict=True):
+        # A sheet without a key signature is in C.
+        key = signatures.key_signature or NO_SHARPS_OR_FLATS
+        readable = _readable_interval(key=key, interval=interval)
+        is_first_measure = not moved_measures
+        # C needs a signature of its own once it is moved.
+        if is_first_measure:
+            measure = replace(measure, printed_key_signature=key)
+        moved_measures.append(_moved_measure(measure=measure, interval=readable))
+    return part_with_measures(part=part, measures=tuple(moved_measures))
 
 
-def key_moved_by(*, key: KeySignature, interval: Interval) -> KeySignature:
-    """The key signature after a move, rewritten if it would need more than seven signs."""
-    fifths = (
-        key.fifths
-        + _FIFTHS_PER_SEMITONE * interval.semitones
-        - _FIFTHS_PER_LETTER * interval.diatonic_steps
-    )
-    # Seven flats or sharps is the most; past that, the same key has a name 12 signs away.
-    if fifths > 7:
-        fifths -= _FIFTHS_PER_LETTER
-    if fifths < -7:
-        fifths += _FIFTHS_PER_LETTER
-    return KeySignature(fifths=fifths)
+def _readable_interval(*, key: KeySignature, interval: Interval) -> Interval:
+    """The same number of semitones, spelled so that the moved key has at most six signs."""
+    letters = interval.diatonic_steps
+    while _fifths_after(key=key, semitones=interval.semitones, letters=letters) > _MOST_SIGNS:
+        letters += 1
+    while _fifths_after(key=key, semitones=interval.semitones, letters=letters) < -_MOST_SIGNS:
+        letters -= 1
+    return Interval(diatonic_steps=letters, semitones=interval.semitones)
+
+
+def _fifths_after(*, key: KeySignature, semitones: int, letters: int) -> int:
+    """Sharps (positive) or flats of the key after a move."""
+    return key.fifths + _FIFTHS_PER_SEMITONE * semitones - _FIFTHS_PER_LETTER * letters
 
 
 def _moved_measure(*, measure: Measure, interval: Interval) -> Measure:
     key = measure.printed_key_signature
     if key is not None:
-        key = key_moved_by(key=key, interval=interval)
+        fifths = _fifths_after(
+            key=key, semitones=interval.semitones, letters=interval.diatonic_steps
+        )
+        key = KeySignature(fifths=fifths)
     voices = tuple(_moved_voice(voice=voice, interval=interval) for voice in measure.voices)
     return replace(measure, printed_key_signature=key, voices=voices)
 

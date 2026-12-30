@@ -229,3 +229,15 @@ def test_voice_sheets_include_one_voice_written_for_an_instrument(
 
     with zipfile.ZipFile(io.BytesIO(response.content)) as archive:
         assert archive.namelist() == ["etude-Alto.pdf", "etude-Alto-for-cello.pdf"]
+
+
+@pytest.mark.parametrize("query", ["instrument=cello", "instrument_part_id=P1"])
+def test_an_instrument_sheet_needs_both_the_voice_and_the_instrument(
+    client: TestClient, stored_jobs: StoredJobs, query: str
+) -> None:
+    job = stored_jobs.create_job_ready_for_review(score=smallest_score())
+
+    response = client.get(f"{JOBS_URL}/{job.id}/voice-sheets?part_id=P1&{query}")
+
+    assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+    assert read_error_code(response.content) == ErrorCode.INVALID_REQUEST

@@ -3708,7 +3708,7 @@
         "type": "object"
       },
       "VoiceResponse": {
-        "description": "A part of the score that can get its own sheet.\n\nAttributes:\n    part_id: The part's id.\n    name: The voice's name.\n    can_change_instrument: Whether the voice can be written for another instrument: it is on\n        one staff.\n    shares_staff_with: The id of the voice written on the same staff, or null.",
+        "description": "A part of the score that can get its own sheet.\n\nAttributes:\n    part_id: The part's id.\n    name: The voice's name.\n    can_change_instrument: Whether the voice can be written for another instrument: it is on\n        one staff and it is known how it sounds.\n    shares_staff_with: The id of the voice written on the same staff, or null.",
         "properties": {
           "can_change_instrument": {
             "title": "Can Change Instrument",

@@ -2373,7 +2373,7 @@ export interface components {
          *         part_id: The part's id.
          *         name: The voice's name.
          *         can_change_instrument: Whether the voice can be written for another instrument: it is on
-         *             one staff.
+         *             one staff and it is known how it sounds.
          *         shares_staff_with: The id of the voice written on the same staff, or null.
          */
         VoiceResponse: {

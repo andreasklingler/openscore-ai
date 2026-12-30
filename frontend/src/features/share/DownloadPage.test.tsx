@@ -47,6 +47,23 @@ describe('DownloadPage voice sheets', () => {
   })
 })
 
+describe('DownloadPage instrument sheet', () => {
+  it('adds the chosen voice and instrument to the download link', async () => {
+    await openVoiceSheets()
+
+    await userEvent.selectOptions(
+      screen.getByRole('combobox', { name: 'Also write one voice for another instrument' }),
+      'P2',
+    )
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Instrument' }), 'cello')
+
+    expect(screen.getByRole('link', { name: 'Download voice sheets' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('&instrument_part_id=P2&instrument=cello'),
+    )
+  })
+})
+
 describe('DownloadPage transposing', () => {
   it('shows the new key and moves the downloaded files', async () => {
     stubFetchByPath({

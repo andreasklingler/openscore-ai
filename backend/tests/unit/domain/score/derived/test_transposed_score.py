@@ -2,6 +2,8 @@
 
 from dataclasses import replace
 
+import pytest
+
 from app.domain.score.basics.pitch import Pitch, Step
 from app.domain.score.basics.signatures import KeySignature
 from app.domain.score.derived.transposed_score import key_of_score, transposed_score
@@ -50,3 +52,23 @@ def test_no_move_leaves_the_score_as_it_is() -> None:
     score = score_in_key(fifths=3)
 
     assert transposed_score(score=score, semitones=0) == score
+
+
+def test_a_key_that_would_need_too_many_signs_is_respelled_together_with_its_notes() -> None:
+    score = score_in_key(fifths=4)
+
+    moved = transposed_score(score=score, semitones=-1)
+
+    # E major down a semitone is E flat major, not D sharp major, and its C becomes C flat.
+    assert key_of_score(moved) == KeySignature(fifths=-3)
+    assert pitches_of_first_measure(moved.parts[0])[0] == Pitch(
+        step=Step.C, alteration=-1, octave=4
+    )
+
+
+@pytest.mark.parametrize("fifths", range(-7, 8))
+def test_every_key_can_be_moved_by_every_distance(fifths: int) -> None:
+    for semitones in (-6, -5, -4, -3, -2, -1, 1, 2, 3, 4, 5, 6):
+        moved = transposed_score(score=score_in_key(fifths=fifths), semitones=semitones)
+
+        assert abs(key_of_score(moved).fifths) <= 6
