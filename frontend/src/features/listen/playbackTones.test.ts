@@ -9,6 +9,7 @@ const HIGH_HALF = { element_ids: ['b'], start: 1, length: 2, midi_pitch: 81, vel
 const PLAYBACK: Playback = {
   quarter_notes_per_minute: 60,
   measures: [],
+  measure_element_ids: [],
   lines: [
     { part_id: 'P1', part_name: 'Soprano', voice_number: 1, notes: [A_QUARTER] },
     { part_id: 'P2', part_name: 'Alto', voice_number: 1, notes: [HIGH_HALF] },

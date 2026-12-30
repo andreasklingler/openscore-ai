@@ -1895,6 +1895,16 @@
             "title": "Lines",
             "type": "array"
           },
+          "measure_element_ids": {
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Measure Element Ids",
+            "type": "array"
+          },
           "measures": {
             "items": {
               "$ref": "#/components/schemas/PlayedMeasureResponse"
@@ -1910,7 +1920,8 @@
         "required": [
           "quarter_notes_per_minute",
           "lines",
-          "measures"
+          "measures",
+          "measure_element_ids"
         ],
         "title": "PlaybackResponse",
         "type": "object"

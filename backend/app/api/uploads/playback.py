@@ -54,6 +54,7 @@ class PlaybackResponse(BaseModel):
     quarter_notes_per_minute: int
     lines: list[PlayedLineResponse]
     measures: list[PlayedMeasureResponse]
+    measure_element_ids: list[list[str]]
 
 
 def playback_response_from_playback(playback: Playback) -> PlaybackResponse:
@@ -62,6 +63,7 @@ def playback_response_from_playback(playback: Playback) -> PlaybackResponse:
         quarter_notes_per_minute=playback.quarter_notes_per_minute,
         lines=[_line_response(line) for line in playback.lines],
         measures=[_measure_response(measure) for measure in playback.measures],
+        measure_element_ids=[list(element_ids) for element_ids in playback.measure_element_ids],
     )
 
 

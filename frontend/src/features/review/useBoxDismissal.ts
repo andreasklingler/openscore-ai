@@ -16,9 +16,10 @@ export function useBoxDismissal({ areaRef, note, onDismiss }: BoxDismissal): voi
   const dismissOnClickElsewhere = useEffectEvent((event: MouseEvent) => {
     const isInArea = event.target instanceof Node && areaRef.current?.contains(event.target)
     // The player bar plays from the note of the box, which therefore stays.
-    const keepsBox =
+    const isOnPlayerBar =
       event.target instanceof Element && event.target.closest('[data-keeps-note-box]') !== null
-    if (!isInArea && !keepsBox) {
+    const isKeepingClick = isInArea || isOnPlayerBar
+    if (!isKeepingClick) {
       onDismiss()
     }
   })

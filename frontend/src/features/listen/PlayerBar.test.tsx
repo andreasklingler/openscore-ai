@@ -5,7 +5,7 @@ import { type ReactNode, useContext } from 'react'
 import { describe, expect, it } from 'vitest'
 
 import type { ReviewStateResponse } from '../../api/apiClient.ts'
-import { ListeningContext } from '../../lib/listeningContext.ts'
+import { ListeningContext } from '../../listening/listeningContext.ts'
 import { stubAudioContext } from '../../testing/fakeAudio.ts'
 import { stubFetchByPath } from '../../testing/fakeFetch.ts'
 import { sampleJob } from '../../testing/sampleJobs.ts'
@@ -21,6 +21,7 @@ function playbackWithSecondPitch(secondPitch: number) {
   const second = { element_ids: ['b'], start: 4, length: 4, midi_pitch: secondPitch, velocity: 80 }
   return {
     quarter_notes_per_minute: 60,
+    measure_element_ids: [['a'], ['b']],
     measures: [
       { measure_index: 0, start: 0, length: 4 },
       { measure_index: 1, start: 4, length: 4 },
@@ -33,11 +34,11 @@ const PLAYBACK = playbackWithSecondPitch(81)
 
 /** Stands in for the drawn score and the note box. */
 function ScoreStandIn() {
-  const { soundingElementIds, chooseStartNote, playBarOf } = useContext(ListeningContext)
+  const { soundingElementIds, selectNote, playBarOf } = useContext(ListeningContext)
   return (
     <>
       <output data-testid="sounding">{soundingElementIds.join(' ')}</output>
-      <button type="button" data-keeps-note-box onClick={() => chooseStartNote('b')}>
+      <button type="button" data-keeps-note-box onClick={() => selectNote('b')}>
         Select the second note
       </button>
       <button type="button" onClick={() => playBarOf('b')}>
@@ -150,6 +151,22 @@ describe('PlayerBar', () => {
 
     await waitFor(() => expect(audio.tones).toHaveLength(1))
     expect(audio.tones[0]?.frequencyHertz).toBe(440)
+  })
+
+  it('shows the scan of the bar when asked to', async () => {
+    const { responsesByPath } = await renderLoadedPlayerBar()
+    const box = { x0: 0.1, y0: 0.1, x1: 0.4, y1: 0.3 }
+    const place = { element_id: 'a', page_number: 2, bar_box: box, note_box: box }
+    responsesByPath.set('/api/v1/jobs/job-1/note-places?version=1', {
+      status: 200,
+      body: { notes: [{ ...place, reading: null }] },
+    })
+
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Show the scan of the bar' }))
+
+    expect(
+      await screen.findByRole('img', { name: 'The bar on page 2 of the uploaded sheet' }),
+    ).toBeInTheDocument()
   })
 
   it('stays playable while the sound of a changed score loads', async () => {

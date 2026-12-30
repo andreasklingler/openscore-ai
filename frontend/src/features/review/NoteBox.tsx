@@ -2,7 +2,7 @@ import { type ReactNode, useContext } from 'react'
 
 import type { NotePlace } from '../../api/review.ts'
 import { Button } from '../../components/Button.tsx'
-import { ListeningContext } from '../../lib/listeningContext.ts'
+import { ListeningContext } from '../../listening/listeningContext.ts'
 import { boxPosition, BOX_WIDTH_IN_PIXELS } from './boxPosition.ts'
 import styles from './NoteBox.module.css'
 import type { PointedNote } from './pointedNote.ts'
@@ -25,7 +25,16 @@ function CutOutOfState({ jobId, placeState }: { jobId: string; placeState: NoteP
     return <p className={styles.placeholder}>This note was not read from the score pages.</p>
   }
   // A new page starts afresh, so one that failed does not hide the next.
-  return <ScanCutOut key={placeState.place.page_number} jobId={jobId} place={placeState.place} />
+  const { place } = placeState
+  return (
+    <ScanCutOut
+      key={place.page_number}
+      jobId={jobId}
+      place={place}
+      markedBox={place.note_box}
+      description={`The note on page ${place.page_number} of the uploaded sheet`}
+    />
+  )
 }
 
 function PlayBarButton({ elementId }: { elementId: string }) {

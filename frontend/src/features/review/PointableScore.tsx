@@ -2,7 +2,7 @@ import { type ReactNode, useContext, useEffect, useRef, useState } from 'react'
 
 import type { ReviewIssueResponse } from '../../api/apiClient.ts'
 import type { NotePlace } from '../../api/review.ts'
-import { ListeningContext } from '../../lib/listeningContext.ts'
+import { ListeningContext } from '../../listening/listeningContext.ts'
 import { EditControls } from './EditControls.tsx'
 import { NoteBox, type NotePlaceState } from './NoteBox.tsx'
 import styles from './NoteBox.module.css'
@@ -59,9 +59,9 @@ export function PointableScore({
   const pointedElementId = useRef<string | null>(null)
   const pointingTimer = useRef<number | undefined>(undefined)
   const notePlacesQuery = useNotePlaces({ jobId, scoreVersion, aiRevision })
-  const { chooseStartNote } = useContext(ListeningContext)
+  const { selectNote } = useContext(ListeningContext)
   const selectedElementId = openBox?.isPinned ? openBox.note.elementId : null
-  useEffect(() => chooseStartNote(selectedElementId), [chooseStartNote, selectedElementId])
+  useEffect(() => selectNote(selectedElementId), [selectNote, selectedElementId])
 
   function forgetPointing(): void {
     pointedElementId.current = null

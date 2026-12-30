@@ -24,23 +24,23 @@ function widened(box: Box): Box {
   }
 }
 
-/** The part of the page image around the bar, with the note marked. */
-export function ScanCutOut({
-  jobId,
-  place,
-  isNoteMarked = true,
-}: {
+type ScanCutOutProps = {
   jobId: string
   place: NotePlace
-  isNoteMarked?: boolean
-}) {
+  /** The note to frame on the page, or `null` to show the bar alone. */
+  markedBox: Box | null
+  /** What the picture shows, for those who cannot see it. */
+  description: string
+}
+
+/** The part of the page image around the bar. */
+export function ScanCutOut({ jobId, place, markedBox, description }: ScanCutOutProps) {
   const [pageAspectRatio, setPageAspectRatio] = useState<number | null>(null)
   const [attempt, setAttempt] = useState(0)
   const [hasFailed, setHasFailed] = useState(false)
   const cropBox = widened(place.bar_box)
   const cropWidth = cropBox.x1 - cropBox.x0
   const cropHeight = cropBox.y1 - cropBox.y0
-  const note = place.note_box
   const cutOutAspectRatio = ((pageAspectRatio ?? 1) * cropWidth) / cropHeight
 
   function loadAgain(): void {
@@ -63,7 +63,7 @@ export function ScanCutOut({
         key={attempt}
         className={styles.page}
         src={pageImageUrl({ jobId, pageNumber: place.page_number })}
-        alt={`The note on page ${place.page_number} of the uploaded sheet`}
+        alt={description}
         style={{
           width: `${PERCENT / cropWidth}%`,
           transform: `translate(${-cropBox.x0 * PERCENT}%, ${-cropBox.y0 * PERCENT}%)`,
@@ -73,14 +73,14 @@ export function ScanCutOut({
         }
         onError={() => setHasFailed(true)}
       />
-      {isNoteMarked && (
+      {markedBox !== null && (
         <div
           className={styles.noteMark}
           style={{
-            left: `${((note.x0 - cropBox.x0) / cropWidth) * PERCENT}%`,
-            top: `${((note.y0 - cropBox.y0) / cropHeight) * PERCENT}%`,
-            width: `${((note.x1 - note.x0) / cropWidth) * PERCENT}%`,
-            height: `${((note.y1 - note.y0) / cropHeight) * PERCENT}%`,
+            left: `${((markedBox.x0 - cropBox.x0) / cropWidth) * PERCENT}%`,
+            top: `${((markedBox.y0 - cropBox.y0) / cropHeight) * PERCENT}%`,
+            width: `${((markedBox.x1 - markedBox.x0) / cropWidth) * PERCENT}%`,
+            height: `${((markedBox.y1 - markedBox.y0) / cropHeight) * PERCENT}%`,
           }}
         />
       )}

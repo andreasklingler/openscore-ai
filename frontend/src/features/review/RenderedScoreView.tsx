@@ -1,6 +1,6 @@
 import { useContext, useEffect, useRef } from 'react'
 
-import { ListeningContext } from '../../lib/listeningContext.ts'
+import { ListeningContext } from '../../listening/listeningContext.ts'
 
 import { type DoubtfulElements, markDoubts } from './doubtMarks.ts'
 import { findDrawnElement, keepInView, removeAttributeFromAll } from './drawnElements.ts'

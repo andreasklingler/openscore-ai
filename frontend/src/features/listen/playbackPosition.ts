@@ -4,6 +4,7 @@ import { lineKey, type Stretch } from './playbackTones.ts'
 /** Times are fractions of quarter notes, such as thirds, which do not add up exactly. */
 const ROUNDING_QUARTERS = 0.001
 
+/** A note or bar sounds from its start until just before its end. */
 function isSoundingAt({ start, length }: { start: number; length: number }, quarter: number) {
   return start <= quarter + ROUNDING_QUARTERS && quarter < start + length - ROUNDING_QUARTERS
 }
@@ -32,7 +33,7 @@ export function playedNoteOf({ playback, elementId }: { playback: Playback; elem
   return playings[0] ?? null
 }
 
-/** The first playing of the measure with a written element, or `null` for a rest. */
+/** The first playing of the measure a note or rest is written in. */
 export function measureStretchOf({
   playback,
   elementId,
@@ -40,21 +41,15 @@ export function measureStretchOf({
   playback: Playback
   elementId: string
 }): Stretch | null {
-  const note = playedNoteOf({ playback, elementId })
-  if (note === null) {
-    return null
-  }
-  const measure = measureAt({ playback, quarter: note.start })
-  if (measure === null) {
+  const measureIndex = playback.measure_element_ids.findIndex((ids) => ids.includes(elementId))
+  const measure = playback.measures.find((played) => played.measure_index === measureIndex)
+  if (measure === undefined) {
     return null
   }
   return { fromQuarter: measure.start, untilQuarter: measure.start + measure.length }
 }
 
-/**
- * The elements written in one measure that start to sound while it is played, those of the
- * picked voice first.
- */
+/** The notes and rests written in one measure, those of the picked voice first. */
 export function elementIdsOfMeasure({
   playback,
   measureIndex,
@@ -64,12 +59,10 @@ export function elementIdsOfMeasure({
   measureIndex: number
   pickedLineKey: string | null
 }): string[] {
-  const measure = playback.measures.find((played) => played.measure_index === measureIndex)
-  if (measure === undefined) {
-    return []
-  }
-  const pickedLines = playback.lines.filter((line) => lineKey(line) === pickedLineKey)
-  const notes = [...pickedLines, ...playback.lines].flatMap((line) => line.notes)
-  const notesStartingThere = notes.filter((note) => isSoundingAt(measure, note.start))
-  return notesStartingThere.flatMap((note) => note.element_ids.slice(0, 1))
+  const writtenThere = playback.measure_element_ids[measureIndex] ?? []
+  const pickedNotes = playback.lines.find((line) => lineKey(line) === pickedLineKey)?.notes ?? []
+  const pickedIds = new Set(pickedNotes.flatMap((note) => note.element_ids))
+  const ofPickedVoice = writtenThere.filter((elementId) => pickedIds.has(elementId))
+  const ofOtherVoices = writtenThere.filter((elementId) => !pickedIds.has(elementId))
+  return [...ofPickedVoice, ...ofOtherVoices]
 }

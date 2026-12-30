@@ -82,6 +82,20 @@ export type Stretch = {
   untilQuarter: number | null
 }
 
+function isHeardBetween({
+  note,
+  fromQuarter,
+  untilQuarter,
+}: {
+  note: { start: number; length: number }
+  fromQuarter: number
+  untilQuarter: number
+}): boolean {
+  const endsAfterTheStart = note.start + note.length > fromQuarter
+  const startsBeforeTheEnd = note.start < untilQuarter
+  return endsAfterTheStart && startsBeforeTheEnd
+}
+
 /** The tones of a stretch. A note sounding across one of its ends is heard only inside it. */
 export function tonesOfPlayback({
   playback,
@@ -100,8 +114,8 @@ export function tonesOfPlayback({
   for (const line of playback.lines) {
     // Shared between the lines, so that more voices do not mean more noise.
     const lineGain = levelOfLine({ line, loudLineKey }) / playback.lines.length
-    const notesToBeHeard = line.notes.filter(
-      (note) => note.start + note.length > fromQuarter && note.start < untilQuarter,
+    const notesToBeHeard = line.notes.filter((note) =>
+      isHeardBetween({ note, fromQuarter, untilQuarter }),
     )
     for (const note of notesToBeHeard) {
       const start = Math.max(note.start, fromQuarter)
