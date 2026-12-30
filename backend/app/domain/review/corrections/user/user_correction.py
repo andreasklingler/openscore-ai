@@ -14,6 +14,7 @@ from app.domain.review.ai_solving.resolutions import Resolution
 from app.domain.review.corrections.automatic.automatic_corrections import (
     apply_automatic_corrections,
 )
+from app.domain.review.corrections.automatic.page_key_slip import correct_page_key_slips
 from app.domain.review.corrections.user.annotation_changes import (
     AnnotationChange,
     ImpossibleCorrectionError,
@@ -284,7 +285,10 @@ def _user_edits(
         case NoteRemoval():
             return removal_edits(score=shown_score, element_id=correction.element_id)
         case KeySignatureChange():
-            scores = KeyChangeScores(shown=shown_score, saved=review.saved_score)
+            slips = correct_page_key_slips(score=review.saved_score, decisions=review.decisions)
+            scores = KeyChangeScores(
+                shown=shown_score, saved=review.saved_score, slip_corrected=slips.score
+            )
             return key_change_edits(scores=scores, change=correction)
         case _:
             return (_user_edit(review=review, shown_score=shown_score, correction=correction),)

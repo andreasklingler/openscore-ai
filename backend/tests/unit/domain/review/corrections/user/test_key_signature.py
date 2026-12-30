@@ -75,6 +75,14 @@ def _score(keys: tuple[KeySignature | None, ...]) -> Score:
     return replace(score, parts=(choir, replace(trumpet, transposition=B_FLAT_TRUMPET)))
 
 
+def _with_last_note_flat(measure: Measure) -> Measure:
+    voice = measure.voices[0]
+    last = voice.events[-1]
+    assert isinstance(last, Note)
+    flat = replace(last, pitch=replace(last.pitch, alteration=-1))
+    return replace(measure, voices=(replace(voice, events=(*voice.events[:-1], flat)),))
+
+
 def _with_last_note_tied(measure: Measure) -> Measure:
     """The bar's last note made an F that is tied over."""
     voice = measure.voices[0]
@@ -198,20 +206,28 @@ def test_a_page_read_again_keeps_the_change_on_the_bars_it_was_made_for() -> Non
     assert _printed_keys(replayed.parts[0]) == [G_MAJOR, None, C_MAJOR]
 
 
-def test_a_key_set_on_a_page_read_in_a_wrong_key_stays() -> None:
-    bars = (Bar(steps="FC"), Bar(steps="FC", page_number=2), Bar(steps="FC", page_number=2))
+def _score_with_a_page_read_in_a_wrong_key() -> Score:
+    """The choir's second page was read in one flat, so its B is read as B flat."""
+    first, later = Bar(steps="FB"), Bar(steps="FB", page_number=2)
+    bars = (first, later, later)
     score = score_of_parts(bars, bars)
     choir = _with_keys(score.parts[0], (C_MAJOR, F_MAJOR, None))
+    measures = (choir.measures[0], *map(_with_last_note_flat, choir.measures[1:]))
     trumpet = _with_keys(score.parts[1], (D_MAJOR, D_MAJOR, None))
-    score = replace(score, parts=(choir, replace(trumpet, transposition=B_FLAT_TRUMPET)))
-    shown = apply_automatic_corrections(score=score, decisions=()).score
-    note = element_id_from_text("P1-pg2-m3-v1-e1")
+    parts = (replace(choir, measures=measures), replace(trumpet, transposition=B_FLAT_TRUMPET))
+    return replace(score, parts=parts)
 
-    corrected = _set_key_at(score=score, note=note, wanted=F_MAJOR)
+
+@pytest.mark.parametrize("note", ["P1-pg1-m1-v1-e1", "P1-pg2-m2-v1-e1", "P1-pg2-m3-v1-e1"])
+def test_a_key_set_around_a_wrongly_read_page_keeps_its_notes_corrected(note: str) -> None:
+    score = _score_with_a_page_read_in_a_wrong_key()
+
+    corrected = _set_key_at(score=score, note=element_id_from_text(note), wanted=G_MAJOR)
     reshown = apply_automatic_corrections(score=corrected.score, decisions=(corrected.decision,))
 
-    assert effective_signatures(shown.parts[0])[2].key_signature == C_MAJOR
-    assert effective_signatures(reshown.score.parts[0])[2].key_signature == F_MAJOR
+    choir = reshown.score.parts[0]
+    assert effective_signatures(choir)[2].key_signature == G_MAJOR
+    assert [alterations[1] for alterations in _alterations(choir)] == [0, 0, 0]
 
 
 def test_the_key_the_bar_already_has_is_refused() -> None:

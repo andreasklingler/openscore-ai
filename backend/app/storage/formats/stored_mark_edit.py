@@ -97,6 +97,7 @@ class StoredSetKeySignature(StoredModel):
     element_id: str
     measure_id: str
     fifths: int
+    printed_fifths: int | None
 
 
 class StoredSetSpanner(StoredModel):
@@ -216,6 +217,9 @@ def _stored_signature_edit(
             element_id=edit.element_id,
             measure_id=edit.measure_id,
             fifths=edit.key_signature.fifths,
+            printed_fifths=(
+                None if edit.printed_key_signature is None else edit.printed_key_signature.fifths
+            ),
         )
     return StoredSetTimeSignature(
         element_id=edit.element_id,
@@ -235,6 +239,11 @@ def _signature_edit(
             element_id=element_id,
             measure_id=measure_id,
             key_signature=KeySignature(fifths=stored_edit.fifths),
+            printed_key_signature=(
+                None
+                if stored_edit.printed_fifths is None
+                else KeySignature(fifths=stored_edit.printed_fifths)
+            ),
         )
     stored_time = stored_edit.time_signature
     return SetTimeSignature(

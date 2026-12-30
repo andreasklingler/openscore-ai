@@ -83,7 +83,7 @@ def _score_with_key_signature(*, score: Score, edit: SetKeySignature) -> Score:
     if old_measure is None:
         message = f"no measure with id {edit.measure_id!r} in the score"
         raise StaleEditError(message)
-    new_measure = replace(old_measure, printed_key_signature=edit.key_signature)
+    new_measure = replace(old_measure, printed_key_signature=edit.printed_key_signature)
     return score_with_measure_replaced(score=score, new_measure=new_measure)
 
 

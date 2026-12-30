@@ -138,18 +138,20 @@ class SetTimeSignature:
 class SetKeySignature:
     """The key the user set from a bar on.
 
-    It prints it in that bar; the other bars and the notes the change reaches have edits of
-    their own.
+    It says what that bar prints; the other bars and the notes the change reaches have edits
+    of their own.
 
     Attributes:
         element_id: The note or rest at which the user set it.
         measure_id: The bar of its part where it starts.
         key_signature: The key as that part writes it.
+        printed_key_signature: What the bar prints; none where the key holds there anyway.
     """
 
     element_id: ElementId
     measure_id: ElementId
     key_signature: KeySignature
+    printed_key_signature: KeySignature | None
 
     def __post_init__(self) -> None:
         """Check the element id formats."""
