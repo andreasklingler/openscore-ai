@@ -2,6 +2,7 @@ import { useState } from 'react'
 
 import type { JobResponse, PieceResponse } from '../../api/apiClient.ts'
 import { Button } from '../../components/Button.tsx'
+import { isPlayable } from './isPlayable.ts'
 import { PieceLabelsForm } from './PieceLabelsForm.tsx'
 import { describeComposerAndVoices } from './pieceText.ts'
 import styles from './Library.module.css'
@@ -23,7 +24,6 @@ type PieceHeadingProps = {
 export function PieceHeading({ job, piece, listening }: PieceHeadingProps) {
   const [isEditing, setIsEditing] = useState(false)
   const composerAndVoices = describeComposerAndVoices(piece)
-  const isPlayable = job.state === 'ready_for_review'
 
   return (
     <div className={styles.heading}>
@@ -41,7 +41,7 @@ export function PieceHeading({ job, piece, listening }: PieceHeadingProps) {
       )}
       {piece.title !== null && <span className={styles.details}>{job.upload_file_name}</span>}
       <div className={styles.buttons}>
-        {isPlayable && (
+        {isPlayable(job) && (
           <Button
             variant="secondary"
             aria-label={`${listening.isPlaying ? 'Stop' : 'Listen to'} ${job.upload_file_name}`}

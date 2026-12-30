@@ -8,6 +8,7 @@ import { usePiecePlayer } from '../listen/usePiecePlayer.ts'
 import { filtersOfEntry, matchesSearch, type LibraryEntry } from './pieceFilter.ts'
 import { PieceFilters } from './PieceFilters.tsx'
 import { PieceHeading } from './PieceHeading.tsx'
+import { isPlayable } from './isPlayable.ts'
 import { usePieces } from './usePieces.ts'
 import styles from './Library.module.css'
 
@@ -36,11 +37,15 @@ export function Library() {
     return passesFilters && matchesSearch(entry, search)
   }
 
-  // A piece is stopped on its card, so it falls silent once the card cannot do that any more.
-  const hasStopButton = jobs.some(
-    (job) => job.id === player.playingJobId && job.state === 'ready_for_review' && isShown(job),
-  )
-  const isUnstoppable = player.playingJobId !== null && !hasStopButton
+  function hasStopButton(job: JobResponse): boolean {
+    const hasHeading = pieceByJobId.has(job.id)
+    const isOnScreen = hasHeading && isShown(job)
+    return isPlayable(job) && isOnScreen
+  }
+
+  // A piece is stopped on its card, so it falls silent once no card can do that any more.
+  const isStoppable = jobs.some((job) => job.id === player.playingJobId && hasStopButton(job))
+  const isUnstoppable = player.playingJobId !== null && !isStoppable
   const { stop } = player
   useEffect(() => {
     if (isUnstoppable) {
