@@ -41,6 +41,7 @@ flowchart LR
   heard in another part and the AI's is not, the measured one is taken and the note is orange.
   A part sheet changes a score note silently only if the measurement says the same; otherwise
   the difference stays a case.
+- A `twin_passage` doubt is not put to the AI; it stays with the user.
 - A change that would make a bar add up less well than before, or too long, is not made; its
   case stays.
 - A failed call leaves that bar's cases as they are. A page read again later is not solved.

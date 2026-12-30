@@ -4,6 +4,7 @@ from collections import defaultdict
 from dataclasses import dataclass
 
 from app.domain.review.ai_solving.resolutions import Doubt, DoubtfulBar
+from app.domain.review.comparisons.twin_check import TWIN_PASSAGE_CHECK_NAME
 from app.domain.review.harmony.findings import HarmonyFinding, HarmonyFindingKind
 from app.domain.review.model.edits import RemoveTie, ReplaceEvent, ScoreEdit
 from app.domain.review.model.issues import IssueLevel, ReviewIssue, SuggestedFix
@@ -118,9 +119,13 @@ def _grouped_by_bar(located: list[_LocatedDoubt]) -> tuple[DoubtfulBar, ...]:
 
 
 def can_be_judged(issue: ReviewIssue) -> bool:
-    """Whether the issue is an open case about one note, rest or bar."""
+    """Whether the issue is an open case about one note, rest or bar that the AI may settle.
+
+    A note that differs from its twin passage stays with the user: the AI alone is no proof.
+    """
     is_about_an_element = issue.level in (IssueLevel.ELEMENT, IssueLevel.MEASURE)
-    return is_about_an_element and not issue.is_handled_automatically
+    is_left_to_user = issue.check_name == TWIN_PASSAGE_CHECK_NAME
+    return is_about_an_element and not issue.is_handled_automatically and not is_left_to_user
 
 
 def _issue_doubts(

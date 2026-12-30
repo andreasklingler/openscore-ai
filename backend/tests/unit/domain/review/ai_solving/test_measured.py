@@ -1,8 +1,13 @@
+from dataclasses import replace
+
 from app.domain.review.ai_solving.applying import UserChanges, apply_ai_resolutions
+from app.domain.review.ai_solving.doubts import can_be_judged
 from app.domain.review.ai_solving.measured import PageEvidence, resolutions_checked_against_page
 from app.domain.review.ai_solving.proof import HarmonyProof
 from app.domain.review.ai_solving.resolutions import Certainty, Resolution
+from app.domain.review.comparisons.twin_check import TWIN_PASSAGE_CHECK_NAME
 from app.domain.review.model.edits import ReplaceEvent, ScoreEdit
+from app.domain.review.model.issue_id import issue_id_for_element
 from app.domain.review.model.issues import SuggestedFix
 from app.domain.score.basics.pitch import Pitch, Step
 from app.domain.score.basics.provenance import NoteReading
@@ -71,3 +76,15 @@ def test_a_sheet_change_the_page_measures_the_same_stays_silent() -> None:
     checked = _checked(measured=change_to_d(), edits=(change_to_d(),), sheet=1)
 
     assert not checked.is_left_to_user
+
+
+def test_a_twin_passage_doubt_is_not_put_to_the_ai() -> None:
+    issue = replace(
+        issue_about(SOPRANO_NOTE),
+        check_name=TWIN_PASSAGE_CHECK_NAME,
+        issue_id=issue_id_for_element(
+            check_name=TWIN_PASSAGE_CHECK_NAME, target_id=SOPRANO_NOTE, finding_key="twin"
+        ),
+    )
+
+    assert not can_be_judged(issue)
