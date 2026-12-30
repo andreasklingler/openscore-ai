@@ -201,7 +201,8 @@ export interface paths {
          * @description Download the job's last score version as MusicXML, MIDI or PDF.
          *
          *     Answers 409 `job_state_conflict` unless the job is `ready_for_review`.
-         *     Open issues are exported as transcribed; downloading changes nothing.
+         *     Open issues are exported as transcribed; downloading changes nothing. With `semitones`
+         *     the piece is moved up or down in the file.
          */
         get: operations["export_job_api_v1_jobs__job_id__export__export_format__get"];
         put?: never;
@@ -867,6 +868,93 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs/{job_id}/transposition": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Show Transposition
+         * @description Say what moving the piece would give: the key and the voices that leave their range.
+         *
+         *     Answers 409 `job_state_conflict` unless the job is `ready_for_review`.
+         */
+        get: operations["show_transposition_api_v1_jobs__job_id__transposition_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/{job_id}/voice-sheets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download Voice Sheets
+         * @description Download one PDF for each asked-for voice, together in a ZIP file.
+         *
+         *     With `instrument_part_id` and `instrument`, that voice also gets a sheet written for the
+         *     instrument.
+         */
+        get: operations["download_voice_sheets_api_v1_jobs__job_id__voice_sheets_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/{job_id}/voice-sheets/{part_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Show Voice Sheet
+         * @description Show one voice's sheet in the browser.
+         */
+        get: operations["show_voice_sheet_api_v1_jobs__job_id__voice_sheets__part_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/{job_id}/voices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Voices
+         * @description List the voices of the job's score, in score order.
+         *
+         *     Answers 409 `job_state_conflict` unless the job is `ready_for_review`.
+         */
+        get: operations["list_voices_api_v1_jobs__job_id__voices_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/library": {
         parameters: {
             query?: never;
@@ -1174,6 +1262,12 @@ export interface components {
          * @enum {string}
          */
         Instrument: "piccolo" | "flute" | "recorder" | "oboe" | "english_horn" | "clarinet" | "bass_clarinet" | "bassoon" | "contrabassoon" | "saxophone" | "horn" | "trumpet" | "flugelhorn" | "trombone" | "euphonium" | "tuba" | "timpani" | "percussion" | "harp" | "guitar" | "piano" | "harpsichord" | "organ" | "harmonium" | "celesta" | "accordion" | "violin" | "viola" | "cello" | "double_bass" | "other";
+        /**
+         * InstrumentChoice
+         * @description The instruments a part can be rewritten for.
+         * @enum {string}
+         */
+        InstrumentChoice: "flute" | "oboe" | "clarinet_in_b_flat" | "alto_saxophone" | "tenor_saxophone" | "horn_in_f" | "trumpet_in_b_flat" | "trombone" | "bassoon" | "violin" | "viola" | "cello" | "double_bass";
         /**
          * InstrumentKey
          * @description The key an instrument is in: the note that sounds when it reads a C.
@@ -2049,6 +2143,23 @@ export interface components {
             time_signature: components["schemas"]["NewTimeSignatureModel"];
         };
         /**
+         * TranspositionResponse
+         * @description What moving the piece up or down would give.
+         *
+         *     Attributes:
+         *         key_before: Sharps (positive) or flats of the key the piece starts in.
+         *         key_after: The same after the move.
+         *         warnings: The voices that would leave their usual range, one sentence each.
+         */
+        TranspositionResponse: {
+            /** Key After */
+            key_after: number;
+            /** Key Before */
+            key_before: number;
+            /** Warnings */
+            warnings: string[];
+        };
+        /**
          * TupletModel
          * @description How many notes are played in the time of how many.
          */
@@ -2338,6 +2449,27 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /**
+         * VoiceResponse
+         * @description A part of the score that can get its own sheet.
+         *
+         *     Attributes:
+         *         part_id: The part's id.
+         *         name: The voice's name.
+         *         can_change_instrument: Whether the voice can be written for another instrument: it is on
+         *             one staff and it is known how it sounds.
+         *         shares_staff_with: The id of the voice written on the same staff, or null.
+         */
+        VoiceResponse: {
+            /** Can Change Instrument */
+            can_change_instrument: boolean;
+            /** Name */
+            name: string;
+            /** Part Id */
+            part_id: string;
+            /** Shares Staff With */
+            shares_staff_with: string | null;
         };
         /**
          * VoiceType
@@ -2708,7 +2840,9 @@ export interface operations {
     };
     export_job_api_v1_jobs__job_id__export__export_format__get: {
         parameters: {
-            query?: never;
+            query?: {
+                semitones?: number;
+            };
             header?: never;
             path: {
                 job_id: string;
@@ -3877,6 +4011,148 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SurveyResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    show_transposition_api_v1_jobs__job_id__transposition_get: {
+        parameters: {
+            query: {
+                semitones: number;
+            };
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TranspositionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_voice_sheets_api_v1_jobs__job_id__voice_sheets_get: {
+        parameters: {
+            query: {
+                part_id: string[];
+                combine_long_rests?: boolean;
+                turn_pages_at_rests?: boolean;
+                put_shared_staff_on_one_sheet?: boolean;
+                semitones?: number;
+                instrument_part_id?: string | null;
+                instrument?: components["schemas"]["InstrumentChoice"] | null;
+            };
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    show_voice_sheet_api_v1_jobs__job_id__voice_sheets__part_id__get: {
+        parameters: {
+            query?: {
+                combine_long_rests?: boolean;
+                turn_pages_at_rests?: boolean;
+                put_shared_staff_on_one_sheet?: boolean;
+                semitones?: number;
+                instrument_part_id?: string | null;
+                instrument?: components["schemas"]["InstrumentChoice"] | null;
+            };
+            header?: never;
+            path: {
+                job_id: string;
+                part_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_voices_api_v1_jobs__job_id__voices_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceResponse"][];
                 };
             };
             /** @description Validation Error */

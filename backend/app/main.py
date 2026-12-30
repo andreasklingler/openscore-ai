@@ -23,12 +23,14 @@ from app.api.uploads.library import create_library_router
 from app.api.uploads.part_sheets import create_part_sheets_router
 from app.api.uploads.reading_choice import create_reading_choice_router
 from app.api.uploads.scan_placement import create_scan_placement_router
+from app.api.uploads.voice_sheets import create_voice_sheet_router
 from app.core.config import AppSettings, load_settings
 from app.core.logging_setup import configure_logging
 from app.exporters.sound.midi_settings import midi_settings_from_app_settings
 from app.llm.providers.unconfigured_client import create_llm_client_or_stand_in
 from app.services.checking.check_settings import review_check_settings_from_app_settings
 from app.services.export.export_service import ExportService
+from app.services.export.voice_sheet_service import VoiceSheetService
 from app.services.jobs.job_service import JobService
 from app.services.library.library_service import LibraryService
 from app.services.part_sheets.part_sheet_service import PartSheetService
@@ -81,6 +83,8 @@ def create_app(*, settings: AppSettings) -> FastAPI:
     )
     _include_score_routes(application=application, services=services)
     application.include_router(create_export_router(services.export_service))
+    voice_sheet_service = VoiceSheetService(export_service=services.export_service)
+    application.include_router(create_voice_sheet_router(voice_sheet_service))
     application.include_router(
         create_reading_choice_router(
             reading_choice_service=services.reading_choice_service,

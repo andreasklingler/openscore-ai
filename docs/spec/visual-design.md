@@ -246,9 +246,9 @@ page.
   errors as an `error` `Notice` with `role="alert"`.
 - **Score header**: one line that wraps: the number of coloured notes, the legend of the
   colours, "Saved", "Saving…" or "Not saved", **Undo**, **Redo**, "1 scan to place" (while a read scan
-  is neither in the score nor matched to a part), **Add scan**, and the download links (there is
+  is neither in the score nor matched to a part), **Add scan**, and **Download** (there is
   no finishing, see [workspace](workspace.md)) with a warn line naming failed pages. Both scan
-  buttons open the panel on **Scans**.
+  buttons open the panel on **Scans**. **Download** opens the [download screen](#download-screen).
 - **Whole doubts**: a doubt about a whole page, part or score is a line above the score; clicking
   it opens the doubt in the panel.
 - **Score**: takes all the width the panel leaves, under the header "Transcribed score" (`h2`).
@@ -287,3 +287,17 @@ Listed in [work packages](work-packages.md): 27 tokens and base styles,
 - **Dark mode**: a second set of token values under
   `@media (prefers-color-scheme: dark)`; components need no change. Until then
   `base.css` sets `color-scheme: light`.
+
+## Download screen
+
+`/jobs/<job id>/download`, with "Back to the score" in the top bar and the `h1` "Download". One
+card per tab.
+Above the tabs a "Transpose" card has the list "Whole piece" (six semitones down to six up), the
+line "Key: ... becomes ..." and a `warning` `Notice` per part out of range.
+
+- **Score:** the download links of the whole score.
+- **Voice sheets:** a ticked box per voice with a link "Look at it", boxes for "Combine long
+  rests", "Turn pages at a rest" and, if voices share a staff, "Voices that share a staff on one
+  sheet", a `warning` `Notice` per ticked voice with places still to decide, and the primary
+  button "Download voice sheets". The list "Also write one voice for another instrument" adds one more
+  sheet; once a voice is chosen there, a second list "Instrument" appears.
