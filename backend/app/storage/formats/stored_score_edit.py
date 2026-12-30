@@ -11,6 +11,7 @@ from typing import Annotated, Literal, assert_never
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.domain.review.model.edits import (
+    AddChordNote,
     AppendRest,
     InsertEvent,
     KeepAsRead,
@@ -29,11 +30,13 @@ from app.domain.review.model.edits import (
     SetVoice,
 )
 from app.domain.score.basics.element_id import element_id_from_text
+from app.domain.score.basics.pitch import Pitch
 from app.domain.score.basics.signatures import Clef
 from app.storage.formats.stored_elements import (
     StoredDuration,
     StoredEventReading,
     StoredModel,
+    StoredPitch,
 )
 from app.storage.formats.stored_mark_edit import (
     StoredSetArticulations,
@@ -128,6 +131,15 @@ class StoredRemoveChordNote(StoredModel):
     element_id: str
 
 
+class StoredAddChordNote(StoredModel):
+    """A stored `AddChordNote`."""
+
+    kind: Literal["add_chord_note"] = "add_chord_note"
+    element_id: str
+    note_id: str
+    pitch: StoredPitch
+
+
 class StoredInsertEvent(StoredModel):
     """A stored `InsertEvent`."""
 
@@ -168,6 +180,7 @@ type StoredScoreEditMember = (
     | StoredAppendRest
     | StoredRemoveEvent
     | StoredRemoveChordNote
+    | StoredAddChordNote
     | StoredInsertEvent
     | StoredRestoreReadEvents
     | StoredSetVoice
@@ -273,10 +286,8 @@ def stored_score_edit_from_score_edit(
                 rest_id=edit.rest_id,
                 duration=stored_duration_from_duration(edit.duration),
             )
-        case RemoveEvent():
-            return StoredRemoveEvent(element_id=edit.element_id)
-        case RemoveChordNote():
-            return StoredRemoveChordNote(element_id=edit.element_id)
+        case RemoveEvent() | RemoveChordNote() | AddChordNote():
+            return _stored_note_set_edit(edit)
         case InsertEvent():
             return StoredInsertEvent(
                 element_id=edit.element_id,
@@ -327,6 +338,8 @@ def score_edit_from_stored_score_edit(
             )
         case StoredRemoveEvent():
             return RemoveEvent(element_id=element_id)
+        case StoredAddChordNote():
+            return _add_chord_note_from_stored(stored_edit)
         case StoredRemoveChordNote():
             return RemoveChordNote(element_id=element_id)
         case StoredInsertEvent():
@@ -338,6 +351,40 @@ def score_edit_from_stored_score_edit(
             return SetVoice(element_id=element_id, voice=voice)
         case _:
             assert_never(stored_edit)
+
+
+def _stored_note_set_edit(
+    edit: RemoveEvent | RemoveChordNote | AddChordNote,
+) -> StoredRemoveEvent | StoredRemoveChordNote | StoredAddChordNote:
+    """An edit that changes which notes and rests there are."""
+    match edit:
+        case RemoveEvent():
+            return StoredRemoveEvent(element_id=edit.element_id)
+        case RemoveChordNote():
+            return StoredRemoveChordNote(element_id=edit.element_id)
+        case AddChordNote():
+            return _stored_add_chord_note(edit)
+        case _:
+            assert_never(edit)
+
+
+def _stored_add_chord_note(edit: AddChordNote) -> StoredAddChordNote:
+    pitch = StoredPitch(
+        step=edit.pitch.step, alteration=edit.pitch.alteration, octave=edit.pitch.octave
+    )
+    return StoredAddChordNote(element_id=edit.element_id, note_id=edit.note_id, pitch=pitch)
+
+
+def _add_chord_note_from_stored(stored_edit: StoredAddChordNote) -> AddChordNote:
+    stored_pitch = stored_edit.pitch
+    pitch = Pitch(
+        step=stored_pitch.step, alteration=stored_pitch.alteration, octave=stored_pitch.octave
+    )
+    return AddChordNote(
+        element_id=element_id_from_text(stored_edit.element_id),
+        note_id=element_id_from_text(stored_edit.note_id),
+        pitch=pitch,
+    )
 
 
 def _insert_event_from_stored(stored_edit: StoredInsertEvent) -> InsertEvent:

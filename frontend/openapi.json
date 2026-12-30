@@ -340,6 +340,54 @@
         "title": "ChecksResponse",
         "type": "object"
       },
+      "ChordNoteRequest": {
+        "additionalProperties": false,
+        "description": "A note to sound together with the one the user saw.",
+        "properties": {
+          "element_id": {
+            "maxLength": 100,
+            "pattern": "^[A-Za-z][A-Za-z0-9-]*$",
+            "title": "Element Id",
+            "type": "string"
+          },
+          "expected": {
+            "discriminator": {
+              "mapping": {
+                "note": "#/components/schemas/NoteReadingModel-Input",
+                "rest": "#/components/schemas/RestReadingModel-Input"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/NoteReadingModel-Input"
+              },
+              {
+                "$ref": "#/components/schemas/RestReadingModel-Input"
+              }
+            ],
+            "title": "Expected"
+          },
+          "pitch": {
+            "$ref": "#/components/schemas/PitchModel",
+            "description": "The pitch of the new note."
+          },
+          "score_version": {
+            "description": "The score version the user was looking at.",
+            "minimum": 1.0,
+            "title": "Score Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "element_id",
+          "score_version",
+          "expected",
+          "pitch"
+        ],
+        "title": "ChordNoteRequest",
+        "type": "object"
+      },
       "DecisionKind": {
         "description": "What the user decided about an issue.",
         "enum": [
@@ -2774,6 +2822,34 @@
         "title": "UndoneArticulationsResponse",
         "type": "object"
       },
+      "UndoneChordNoteResponse": {
+        "description": "A note added to a chord that is gone again, to redo the adding from.",
+        "properties": {
+          "element_id": {
+            "title": "Element Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "chord_note",
+            "default": "chord_note",
+            "title": "Kind",
+            "type": "string"
+          },
+          "pitch": {
+            "$ref": "#/components/schemas/PitchModel"
+          },
+          "restored": {
+            "$ref": "#/components/schemas/ReadingModel"
+          }
+        },
+        "required": [
+          "element_id",
+          "restored",
+          "pitch"
+        ],
+        "title": "UndoneChordNoteResponse",
+        "type": "object"
+      },
       "UndoneDynamicResponse": {
         "description": "A dynamic that is as before, to redo the change from.",
         "properties": {
@@ -3445,6 +3521,53 @@
         ]
       }
     },
+    "/api/v1/jobs/{job_id}/chord-notes": {
+      "post": {
+        "description": "Add a note to a note or chord, as the next score version.\n\nAnswers like a correction; 422 also for a rest, or a pitch the chord has already.",
+        "operationId": "add_chord_note_api_v1_jobs__job_id__chord_notes_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChordNoteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Chord Note",
+        "tags": [
+          "review"
+        ]
+      }
+    },
     "/api/v1/jobs/{job_id}/decisions": {
       "post": {
         "description": "Accept or keep one open issue on the version the user saw; return the new state.\n\nAnswers 409 `job_state_conflict` unless the job is `ready_for_review`, 409\n`score_version_conflict` for an old version, 409 `issue_not_open`, 422\n`no_suggested_fix` and 422 `use_page_retry`.",
@@ -3774,6 +3897,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/UndoneInsertionResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UndoneChordNoteResponse"
                     },
                     {
                       "$ref": "#/components/schemas/UndoneMarkResponse"

@@ -93,6 +93,7 @@ export type UndoneNote =
   | components['schemas']['UndoneArticulationsResponse']
   | components['schemas']['UndoneDynamicResponse']
   | components['schemas']['UndoneSpannerResponse']
+  | components['schemas']['UndoneChordNoteResponse']
 
 /** What an undo took back; a put back bar has no redo. */
 export type UndoneChange = UndoneNote | components['schemas']['UndonePutBackResponse']

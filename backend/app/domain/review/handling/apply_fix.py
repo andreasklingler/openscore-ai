@@ -13,6 +13,7 @@ from typing import assert_never
 from app.domain.review.handling.element_changes import changed_element, confirmed_provenance
 from app.domain.review.handling.score_replacement import (
     StaleEditError,
+    score_with_chord_note,
     score_with_element_replaced,
     score_with_measure_replaced,
     score_without_chord_note,
@@ -20,6 +21,7 @@ from app.domain.review.handling.score_replacement import (
 )
 from app.domain.review.handling.sign_changes import score_with_sign
 from app.domain.review.model.edits import (
+    AddChordNote,
     AppendRest,
     InsertEvent,
     KeepAsRead,
@@ -104,6 +106,8 @@ def apply_score_edit(*, score: Score, edit: ScoreEdit) -> Score:
         case RemoveEvent():
             _find_note_or_rest(score=score, element_id=edit.element_id)
             return score_without_event(score=score, element_id=edit.element_id)
+        case AddChordNote():
+            return score_with_chord_note(score=score, edit=edit)
         case RemoveChordNote():
             return score_without_chord_note(score=score, element_id=edit.element_id)
         case InsertEvent():

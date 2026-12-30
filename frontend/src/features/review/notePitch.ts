@@ -37,7 +37,7 @@ export function isPitchKey(key: string): boolean {
  * An accidental holds for its step and octave on its staff until the bar ends; without one the
  * key decides.
  */
-function alterationInForce({
+export function alterationInForce({
   note,
   allNotes,
   line,

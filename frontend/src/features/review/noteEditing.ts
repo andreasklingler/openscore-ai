@@ -1,6 +1,7 @@
 /** What a key does to a note or rest, and how a reading is written out. */
 import type { NoteReading } from '../../api/review.ts'
 import { changeOf, type CurrentNote, type KeyEffect } from './currentNote.ts'
+import { effectOfChordNoteKey, isChordNoteKey } from './chordNote.ts'
 import { effectOfPitchKey, isPitchKey } from './notePitch.ts'
 import { effectOfRemoveOrInsertKey, isRemoveOrInsertKey } from './noteRemoveAndInsert.ts'
 import { effectOfRestOrTieKey, isRestOrTieKey } from './noteRestAndTie.ts'
@@ -19,8 +20,6 @@ const NOTE_VALUES_BY_KEY: Readonly<Record<string, NoteValue>> = {
   '7': 'whole',
 }
 const DOT_KEY = '.'
-/** In MuseScore these add a note to a chord. */
-const CHORD_NOTE_KEY = /^Shift\+[A-G]$/
 
 function isLengthKey(key: string): boolean {
   return key in NOTE_VALUES_BY_KEY || key === DOT_KEY
@@ -29,7 +28,7 @@ function isLengthKey(key: string): boolean {
 /** Whether an open note takes the key, even where it changes nothing. */
 export function isNoteKey(key: string): boolean {
   const isShapeKey = isRestOrTieKey(key) || isRemoveOrInsertKey(key)
-  return isPitchKey(key) || isLengthKey(key) || isShapeKey || CHORD_NOTE_KEY.test(key)
+  return isPitchKey(key) || isLengthKey(key) || isShapeKey || isChordNoteKey(key)
 }
 
 function withDuration({
@@ -69,8 +68,8 @@ export function effectOfKey({
   allNotes: readonly CurrentNote[]
   key: string
 }): KeyEffect | null {
-  if (CHORD_NOTE_KEY.test(key)) {
-    return { kind: 'refused', message: 'Adding a note to a chord is not possible yet.' }
+  if (isChordNoteKey(key)) {
+    return effectOfChordNoteKey({ note, allNotes, key })
   }
   if (isRemoveOrInsertKey(key)) {
     return effectOfRemoveOrInsertKey({ note, key })

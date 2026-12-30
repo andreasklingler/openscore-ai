@@ -143,6 +143,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs/{job_id}/chord-notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Chord Note
+         * @description Add a note to a note or chord, as the next score version.
+         *
+         *     Answers like a correction; 422 also for a rest, or a pitch the chord has already.
+         */
+        post: operations["add_chord_note_api_v1_jobs__job_id__chord_notes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs/{job_id}/decisions": {
         parameters: {
             query?: never;
@@ -872,6 +894,23 @@ export interface components {
             progress: components["schemas"]["CheckProgressResponse"] | null;
             /** Proposals */
             proposals: components["schemas"]["ProposalResponse"][];
+        };
+        /**
+         * ChordNoteRequest
+         * @description A note to sound together with the one the user saw.
+         */
+        ChordNoteRequest: {
+            /** Element Id */
+            element_id: string;
+            /** Expected */
+            expected: components["schemas"]["NoteReadingModel-Input"] | components["schemas"]["RestReadingModel-Input"];
+            /** @description The pitch of the new note. */
+            pitch: components["schemas"]["PitchModel"];
+            /**
+             * Score Version
+             * @description The score version the user was looking at.
+             */
+            score_version: number;
         };
         /**
          * DecisionKind
@@ -1752,6 +1791,22 @@ export interface components {
             undone_articulations: components["schemas"]["Articulation"][];
         };
         /**
+         * UndoneChordNoteResponse
+         * @description A note added to a chord that is gone again, to redo the adding from.
+         */
+        UndoneChordNoteResponse: {
+            /** Element Id */
+            element_id: string;
+            /**
+             * Kind
+             * @default chord_note
+             * @constant
+             */
+            kind: "chord_note";
+            pitch: components["schemas"]["PitchModel"];
+            restored: components["schemas"]["ReadingModel"];
+        };
+        /**
          * UndoneDynamicResponse
          * @description A dynamic that is as before, to redo the change from.
          */
@@ -2178,6 +2233,39 @@ export interface operations {
             };
         };
     };
+    add_chord_note_api_v1_jobs__job_id__chord_notes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChordNoteRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     decide_issue_api_v1_jobs__job_id__decisions_post: {
         parameters: {
             query?: never;
@@ -2398,7 +2486,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["UndoneReplacementResponse"] | components["schemas"]["UndoneRemovalResponse"] | components["schemas"]["UndoneInsertionResponse"] | components["schemas"]["UndoneMarkResponse"] | components["schemas"]["UndoneSyllableResponse"] | components["schemas"]["UndoneArticulationsResponse"] | components["schemas"]["UndoneDynamicResponse"] | components["schemas"]["UndoneSpannerResponse"] | components["schemas"]["UndonePutBackResponse"];
+                    "application/json": components["schemas"]["UndoneReplacementResponse"] | components["schemas"]["UndoneRemovalResponse"] | components["schemas"]["UndoneInsertionResponse"] | components["schemas"]["UndoneChordNoteResponse"] | components["schemas"]["UndoneMarkResponse"] | components["schemas"]["UndoneSyllableResponse"] | components["schemas"]["UndoneArticulationsResponse"] | components["schemas"]["UndoneDynamicResponse"] | components["schemas"]["UndoneSpannerResponse"] | components["schemas"]["UndonePutBackResponse"];
                 };
             };
             /** @description Validation Error */

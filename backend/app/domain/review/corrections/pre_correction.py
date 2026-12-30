@@ -14,6 +14,7 @@ from app.domain.review.handling.apply_fix import apply_suggested_fix
 from app.domain.review.handling.replay import DecisionReplay, replay_accepted_decisions
 from app.domain.review.model.duration_issue_target import DurationIssueTarget, duration_issue_target
 from app.domain.review.model.edits import (
+    AddChordNote,
     AppendRest,
     InsertEvent,
     KeepAsRead,
@@ -206,6 +207,7 @@ def _edit_changes_voice(*, edit: ScoreEdit, decided_voice: DurationIssueTarget) 
             | RemoveTie()
             | RemoveEvent()
             | RemoveChordNote()
+            | AddChordNote()
         ):
             return is_event_of_voice(
                 element_id=edit.element_id,

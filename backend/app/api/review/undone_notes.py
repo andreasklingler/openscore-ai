@@ -4,10 +4,11 @@ from typing import Literal, assert_never
 
 from pydantic import BaseModel, ConfigDict
 
-from app.api.review.notes import ReadingModel, reading_model
+from app.api.review.notes import PitchModel, ReadingModel, reading_model
 from app.domain.review.model.undone_changes import (
     UndoneArticulations,
     UndoneChange,
+    UndoneChordNote,
     UndoneDynamic,
     UndoneInsertion,
     UndoneMark,
@@ -52,6 +53,17 @@ class UndoneInsertionResponse(BaseModel):
     element_id: str
     restored: ReadingModel
     content: ReadingModel
+
+
+class UndoneChordNoteResponse(BaseModel):
+    """A note added to a chord that is gone again, to redo the adding from."""
+
+    model_config = ConfigDict(frozen=True)
+
+    kind: Literal["chord_note"] = "chord_note"
+    element_id: str
+    restored: ReadingModel
+    pitch: PitchModel
 
 
 class UndoneMarkResponse(BaseModel):
@@ -128,6 +140,7 @@ UndoneNoteResponse = (
     UndoneReplacementResponse
     | UndoneRemovalResponse
     | UndoneInsertionResponse
+    | UndoneChordNoteResponse
     | UndoneMarkResponse
     | UndoneSyllableResponse
     | UndoneArticulationsResponse
@@ -166,10 +179,28 @@ def undone_response(undone: UndoneChange) -> UndoneNoteResponse:
             return UndoneMarkResponse(
                 element_id=undone.element_id, restored=reading_model(undone.restored)
             )
+        case UndoneChordNote() | UndoneInsertion():
+            return _undone_addition_response(undone)
+        case _:
+            assert_never(undone)
+
+
+def _undone_addition_response(
+    undone: UndoneChordNote | UndoneInsertion,
+) -> UndoneChordNoteResponse | UndoneInsertionResponse:
+    restored = reading_model(undone.restored)
+    match undone:
+        case UndoneChordNote():
+            pitch = undone.pitch
+            return UndoneChordNoteResponse(
+                element_id=undone.element_id,
+                restored=restored,
+                pitch=PitchModel(step=pitch.step, alteration=pitch.alteration, octave=pitch.octave),
+            )
         case UndoneInsertion():
             return UndoneInsertionResponse(
                 element_id=undone.element_id,
-                restored=reading_model(undone.restored),
+                restored=restored,
                 content=reading_model(undone.content),
             )
         case _:

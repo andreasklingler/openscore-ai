@@ -3,6 +3,7 @@ import json
 import pytest
 
 from app.domain.review.model.edits import (
+    AddChordNote,
     AppendRest,
     InsertEvent,
     RemoveChordNote,
@@ -118,6 +119,9 @@ def test_duration_fix_edits_survive_the_way_through_json() -> None:
         ),
         RemoveEvent(element_id=NOTE_ID),
         RemoveChordNote(element_id=NOTE_ID),
+        AddChordNote(
+            element_id=NOTE_ID, note_id=NOTE_ID, pitch=Pitch(step=Step.E, alteration=0, octave=4)
+        ),
     )
     json_text = stored_accepted_edits_from_edits(edits_of_duration_fixes).model_dump_json()
 

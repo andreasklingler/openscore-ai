@@ -12,6 +12,8 @@ export type KeyEffect =
   /** A new note or rest follows the open one. */
   | { kind: 'inserted'; content: NoteReading }
   | { kind: 'refused'; message: string }
+  /** A note joins the open one. */
+  | { kind: 'chord_note'; pitch: Extract<NoteReading, { kind: 'note' }>['pitch'] }
 
 /** The change to `reading`; null if the note already says it. */
 export function changeOf({

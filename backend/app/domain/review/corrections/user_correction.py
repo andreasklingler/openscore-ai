@@ -26,10 +26,18 @@ from app.domain.review.corrections.annotation_changes import (
 )
 from app.domain.review.corrections.automatic_corrections import apply_automatic_corrections
 from app.domain.review.handling.apply_fix import apply_score_edit
-from app.domain.review.handling.note_edits import removal_edits, replacement_edits, stands_alone
+from app.domain.review.handling.note_edits import (
+    can_take_chord_note,
+    first_unused_id,
+    is_chord_note,
+    removal_edits,
+    replacement_edits,
+    stands_alone,
+)
 from app.domain.review.handling.score_replacement import StaleEditError
 from app.domain.review.model.decisions import DecisionKind
 from app.domain.review.model.edits import (
+    AddChordNote,
     InsertEvent,
     ReplaceEvent,
     ScoreEdit,
@@ -50,10 +58,11 @@ from app.domain.score.basics.element_id import (
     measure_and_voice_of,
     voice_id_of_element,
 )
+from app.domain.score.basics.pitch import Pitch
 from app.domain.score.basics.provenance import EventReading, RestReading
-from app.domain.score.model.events import notes_and_rests_of_event, reading_of
+from app.domain.score.model.events import reading_of
 from app.domain.score.model.measure import notes_and_rests_of_measure
-from app.domain.score.model.score import Score, events_now_and_as_read
+from app.domain.score.model.score import Score
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -91,6 +100,15 @@ class NoteInsertion:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class ChordNoteAddition:
+    """Add a note to sound together with one the user saw."""
+
+    element_id: ElementId
+    expected: EventReading
+    pitch: Pitch
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class SheetMistake:
     """The note reads as written, but the sheet itself is wrong there."""
 
@@ -98,7 +116,14 @@ class SheetMistake:
     expected: EventReading
 
 
-UserNoteChange = NoteCorrection | NoteRemoval | NoteInsertion | SheetMistake | AnnotationChange
+UserNoteChange = (
+    NoteCorrection
+    | NoteRemoval
+    | NoteInsertion
+    | ChordNoteAddition
+    | SheetMistake
+    | AnnotationChange
+)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -271,7 +296,7 @@ def _user_edit(
     *,
     review: StoredReview,
     shown_score: Score,
-    correction: SheetMistake | NoteInsertion | AnnotationChange,
+    correction: SheetMistake | NoteInsertion | ChordNoteAddition | AnnotationChange,
 ) -> ScoreEdit:
     match correction:
         case SheetMistake():
@@ -282,6 +307,8 @@ def _user_edit(
             return annotation_edit(shown_score=shown_score, change=correction)
         case NoteInsertion():
             return _insertion_edit(review=review, insertion=correction)
+        case ChordNoteAddition():
+            return _chord_note_edit(review=review, shown_score=shown_score, addition=correction)
         case _:
             assert_never(correction)
 
@@ -298,27 +325,37 @@ def _insertion_edit(*, review: StoredReview, insertion: NoteInsertion) -> Insert
     )
 
 
+def _chord_note_edit(
+    *, review: StoredReview, shown_score: Score, addition: ChordNoteAddition
+) -> AddChordNote:
+    element_id = addition.element_id
+    if not can_take_chord_note(score=shown_score, element_id=element_id, pitch=addition.pitch):
+        message = "A note can join a note or a chord that does not have it yet."
+        raise ImpossibleCorrectionError(message=message)
+    event_id = event_id_of_element(element_id)
+    candidates = (ElementId(f"{event_id}-n{number}") for number in count(1))
+    note_id = first_unused_id(review.saved_score, decisions=review.decisions, candidates=candidates)
+    return AddChordNote(element_id=element_id, note_id=note_id, pitch=addition.pitch)
+
+
 def _free_event_id(*, review: StoredReview, voice_id: VoiceId) -> ElementId:
     """The lowest free id of the bar's voice.
 
     After an undo the same id is free again, so a redo makes the same note, and later changes
     of it can be redone too.
     """
-    # A mark of a removed note must not pass on to a new one.
-    used_ids = set(sheet_mistake_element_ids(review.decisions))
-    for part in review.saved_score.parts:
-        for event in events_now_and_as_read(part.measures):
-            used_ids.update(element.element_id for element in notes_and_rests_of_event(event))
     candidates = (ElementId(f"{voice_id}-own{number}") for number in count(1))
-    return next(candidate for candidate in candidates if candidate not in used_ids)
+    return first_unused_id(review.saved_score, decisions=review.decisions, candidates=candidates)
 
 
 def _require_chord_stays_whole(*, shown_score: Score, correction: NoteCorrection) -> None:
     """One note of a chord keeps the chord's length and cannot become a rest."""
-    if event_id_of_element(correction.element_id) == correction.element_id:
-        return
     # A note left over from a chord keeps its id, yet is a note like any other.
     if stands_alone(score=shown_score, element_id=correction.element_id):
+        return
+    has_chord_id = event_id_of_element(correction.element_id) != correction.element_id
+    # A note that got a second one added keeps its id too.
+    if not has_chord_id and not is_chord_note(score=shown_score, element_id=correction.element_id):
         return
     replacement = correction.replacement
     if isinstance(replacement, RestReading):

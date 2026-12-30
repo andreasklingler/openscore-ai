@@ -40,6 +40,27 @@ export async function insertNote({
   }
 }
 
+type Pitch = Extract<NoteReading, { kind: 'note' }>['pitch']
+
+export type ChordNote = NoteRemoval & { pitch: Pitch }
+
+/** Add a note to sound together with one, as the next score version. */
+export async function addChordNote({
+  jobId,
+  elementId,
+  scoreVersion,
+  expected,
+  pitch,
+}: ChordNote): Promise<void> {
+  const { error } = await apiClient.POST('/api/v1/jobs/{job_id}/chord-notes', {
+    params: { path: { job_id: jobId } },
+    body: { element_id: elementId, score_version: scoreVersion, expected, pitch },
+  })
+  if (error !== undefined) {
+    throw apiRequestErrorFromResponseBody(error)
+  }
+}
+
 /** Mark a note as wrong on the sheet itself; what was written stays. */
 export async function markSheetMistake({
   jobId,

@@ -3,6 +3,7 @@
 from dataclasses import dataclass, replace
 from typing import assert_never
 
+from app.domain.review.model.edits import AddChordNote
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.marks.spanners import Spanner
 from app.domain.score.model.events import Chord, Event, Note, Rest, notes_and_rests_of_event
@@ -27,6 +28,56 @@ def score_without_event(*, score: Score, element_id: ElementId) -> Score:
     """Return the score with one note or rest removed from its voice."""
     new_parts = tuple(_part_without_event(part=part, element_id=element_id) for part in score.parts)
     return replace(score, parts=new_parts)
+
+
+def score_with_chord_note(*, score: Score, edit: AddChordNote) -> Score:
+    """Return the score with a note added to one, which makes or widens its chord.
+
+    Raises:
+        StaleEditError: If there is no note to join.
+    """
+    new_score = replace(
+        score, parts=tuple(_part_with_chord_note(part=part, edit=edit) for part in score.parts)
+    )
+    if new_score == score:
+        message = f"no note with id {edit.element_id!r} in the score"
+        raise StaleEditError(message)
+    return new_score
+
+
+def _part_with_chord_note(*, part: Part, edit: AddChordNote) -> Part:
+    measures = tuple(
+        _measure_with_chord_note(measure=measure, edit=edit) for measure in part.measures
+    )
+    return _part_with_new_measures(part=part, measures=measures)
+
+
+def _measure_with_chord_note(*, measure: Measure, edit: AddChordNote) -> Measure:
+    voices = tuple(_voice_with_chord_note(voice=voice, edit=edit) for voice in measure.voices)
+    return _measure_with_voices(measure=measure, voices=voices)
+
+
+def _voice_with_chord_note(*, voice: Voice, edit: AddChordNote) -> Voice:
+    events = _events_with_chord_note(events=voice.events, edit=edit)
+    events_as_read = None
+    if voice.events_as_read is not None:
+        events_as_read = _events_with_chord_note(events=voice.events_as_read, edit=edit)
+    if events == voice.events and events_as_read == voice.events_as_read:
+        return voice
+    return replace(voice, events=events, events_as_read=events_as_read)
+
+
+def _events_with_chord_note(*, events: tuple[Event, ...], edit: AddChordNote) -> tuple[Event, ...]:
+    return tuple(_event_with_chord_note(event=event, edit=edit) for event in events)
+
+
+def _event_with_chord_note(*, event: Event, edit: AddChordNote) -> Event:
+    notes = [each for each in notes_and_rests_of_event(event) if isinstance(each, Note)]
+    joined = next((note for note in notes if note.element_id == edit.element_id), None)
+    if joined is None:
+        return event
+    added = replace(joined, element_id=edit.note_id, pitch=edit.pitch, tied_to_next=False)
+    return Chord(notes=(*notes, added))
 
 
 def score_without_chord_note(*, score: Score, element_id: ElementId) -> Score:

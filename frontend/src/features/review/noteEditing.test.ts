@@ -100,7 +100,12 @@ describe('effectOfKey', () => {
     expect(after('e')).toBe('E5, quarter')
     expect(after('Ctrl+ArrowDown')).toBe('B3, quarter')
     expect(after('+', 'Ctrl+ArrowUp')).toBe('B♯5, quarter')
-    expect(effect(B_QUARTER, 'Shift+A')?.kind).toBe('refused')
+  })
+
+  it('adds the note of a letter above with Shift', () => {
+    const added = effect(B_QUARTER, 'Shift+D')
+
+    expect(added).toEqual({ kind: 'chord_note', pitch: { step: 'D', alteration: 0, octave: 5 } })
   })
 
   it.each(['0', 'Delete'])('turns a note into a rest with %s', (key) => {

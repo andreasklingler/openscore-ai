@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 
 from app.domain.score.basics.element_id import ElementId
+from app.domain.score.basics.pitch import Pitch
 from app.domain.score.basics.provenance import EventReading
 from app.domain.score.marks.articulation import Articulation
 from app.domain.score.marks.directions import Dynamic
@@ -38,6 +39,18 @@ class UndoneInsertion:
     """What that one says."""
     content: EventReading
     """The note or rest that was added."""
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class UndoneChordNote:
+    """A note added to a chord that is gone again."""
+
+    element_id: ElementId
+    """The note it joined."""
+    restored: EventReading
+    """What that one says."""
+    pitch: Pitch
+    """The pitch of the note that was added."""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -105,6 +118,7 @@ UndoneNote = (
     UndoneReplacement
     | UndoneRemoval
     | UndoneInsertion
+    | UndoneChordNote
     | UndoneMark
     | UndoneSyllable
     | UndoneArticulations

@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from fastapi import FastAPI
 
 from app.api.review.checks import create_checks_router
+from app.api.review.chord_notes import create_chord_notes_router
 from app.api.review.history import create_history_router
 from app.api.review.note_marks import create_note_marks_router
 from app.api.review.notes import create_note_corrections_router, create_note_places_router
@@ -90,6 +91,7 @@ def _include_score_routes(*, application: FastAPI, services: "AppServices") -> N
     """The routes that read and change the score itself."""
     application.include_router(create_note_places_router(services.review_service))
     application.include_router(create_note_corrections_router(services.note_correction_service))
+    application.include_router(create_chord_notes_router(services.note_correction_service))
     application.include_router(create_note_marks_router(services.note_correction_service))
     application.include_router(
         create_history_router(

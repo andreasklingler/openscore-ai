@@ -16,6 +16,7 @@ from app.domain.score.basics.element_id import (
     voice_id_of_bar,
     voice_id_of_element,
 )
+from app.domain.score.basics.pitch import Pitch
 from app.domain.score.basics.provenance import EventReading
 from app.domain.score.basics.signatures import FIRST_STAFF_NUMBER, Clef, KeySignature
 from app.domain.score.marks.articulation import Articulation
@@ -259,6 +260,26 @@ class RemoveChordNote:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class AddChordNote:
+    """Add a note to sound with one: it has the other's length, words and marks, and no tie.
+
+    Attributes:
+        element_id: The note it joins.
+        note_id: The id of the new note.
+        pitch: The pitch of the new note.
+    """
+
+    element_id: ElementId
+    note_id: ElementId
+    pitch: Pitch
+
+    def __post_init__(self) -> None:
+        """Check the element id formats."""
+        require_valid_element_id(self.element_id)
+        require_valid_element_id(self.note_id)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class InsertEvent:
     """Add a note or rest inside one voice of a measure, e.g. one the reader missed.
 
@@ -344,6 +365,7 @@ type ScoreEdit = (
     | AppendRest
     | RemoveEvent
     | RemoveChordNote
+    | AddChordNote
     | InsertEvent
     | RestoreReadEvents
     | SetVoice
@@ -366,6 +388,7 @@ def voice_id_of_edit(edit: ScoreEdit) -> VoiceId | None:
             | RemoveTie()
             | RemoveEvent()
             | RemoveChordNote()
+            | AddChordNote()
         ):
             return voice_id_of_element(edit.element_id)
         case (
