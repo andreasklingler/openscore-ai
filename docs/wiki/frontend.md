@@ -31,7 +31,8 @@ CI fails when the two differ.
   title, composer, first words and file name, and filters for choir, instruments, tags and open
   notes ([`filtersOfEntry`](../../frontend/src/features/library/pieceFilter.ts)). What a piece is
   found by comes from `GET /api/v1/library`; the user changes it with
-  [`PieceLabelsForm`](../../frontend/src/features/library/PieceLabelsForm.tsx).
+  [`PieceLabelsForm`](../../frontend/src/features/library/PieceLabelsForm.tsx). A card plays its
+  whole piece with [`usePiecePlayer`](../../frontend/src/features/listen/usePiecePlayer.ts).
 - [`JobList`](../../frontend/src/features/jobs/JobList.tsx) uses
   [`useJobs`](../../frontend/src/features/jobs/useJobs.ts), which asks every 2 seconds while a
   job is in progress. There is no push from the server.

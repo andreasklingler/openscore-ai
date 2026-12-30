@@ -27,5 +27,17 @@ Smaller decisions live next to them: [tie_marks.py](../../backend/app/exporters/
 [title_credits.py](../../backend/app/exporters/musicxml/title_credits.py). File names:
 [`export_file_name`](../../backend/app/domain/jobs/export_files.py).
 
+Listening uses the MIDI export's rules: `GET /api/v1/jobs/{id}/playback`
+([`create_playback_router`](../../backend/app/api/uploads/playback.py)) answers the sounding notes and the
+bars as played ([`playback_of_score`](../../backend/app/exporters/sound/playback.py),
+types in [playback.py](../../backend/app/domain/jobs/playback.py)). The browser makes the sound:
+the player under the score ([PlayerBar.tsx](../../frontend/src/features/listen/PlayerBar.tsx))
+turns the notes into tones ([playbackTones.ts](../../frontend/src/features/listen/playbackTones.ts))
+and sounds them with Web Audio ([tonePlayer.ts](../../frontend/src/features/listen/tonePlayer.ts)).
+The drawn score and the note box know the player only through
+[listeningContext.ts](../../frontend/src/listening/listeningContext.ts), provided by
+[ListeningProvider.tsx](../../frontend/src/features/listen/ListeningProvider.tsx): it marks the
+sounding notes, plays from the selected note or only its bar (the server lists what is written in each bar), and sounds a changed pitch.
+
 The review screen uses the same MusicXML writer through
 `GET /api/v1/jobs/{id}/score.musicxml`, for any score version.

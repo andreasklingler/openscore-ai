@@ -1,6 +1,7 @@
 from dataclasses import replace
 from fractions import Fraction
 
+from app.domain.score.basics.element_id import element_id_from_text
 from app.domain.score.basics.signatures import TimeSignature
 from app.domain.score.model.measure import Voice
 from app.exporters.sound.sounding_notes import (
@@ -52,8 +53,22 @@ def test_tied_notes_sound_as_one_note_across_the_bar_line() -> None:
     voice_lines = sounding_voice_lines(score.parts[0])
 
     expected_notes = (
-        SoundingNote(pitch=C4, start=Fraction(0), length=Fraction(1, 2)),
-        SoundingNote(pitch=G4, start=Fraction(1, 2), length=Fraction(1)),
+        SoundingNote(
+            pitch=C4,
+            start=Fraction(0),
+            length=Fraction(1, 2),
+            element_ids=(element_id_from_text("P1-pg1-m1-v1-e1"),),
+        ),
+        SoundingNote(
+            pitch=G4,
+            start=Fraction(1, 2),
+            length=Fraction(1),
+            element_ids=(
+                element_id_from_text("P1-pg1-m1-v1-e2"),
+                element_id_from_text("P1-pg1-m2-v1-e1"),
+                element_id_from_text("P1-pg1-m2-v1-e2"),
+            ),
+        ),
     )
     assert voice_lines[0].notes == expected_notes
 

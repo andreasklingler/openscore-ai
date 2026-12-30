@@ -1,4 +1,4 @@
-"""Export use case of the API: a job's score as a MusicXML, MIDI or PDF file to download.
+"""Export use case of the API: a job's score as a file to download, or as what it sounds like.
 
 Files are made on demand from the job's last score version and not stored; making them is fast.
 """
@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.domain.jobs.export_files import ExportFormat, export_file_name
 from app.domain.jobs.job import JobId, JobState, require_job_state_in
+from app.domain.jobs.playback import Playback
 from app.domain.review.corrections.automatic.automatic_corrections import (
     apply_automatic_corrections,
     marked_element_ids,
@@ -19,6 +20,7 @@ from app.domain.score.basics.element_id import ElementId
 from app.exporters.musicxml.music21_export import midi_from_score, musicxml_for_engraving_from_score
 from app.exporters.pdf.pdf_export import pdf_from_musicxml
 from app.exporters.sound.midi_settings import MidiSettings
+from app.exporters.sound.playback import playback_of_score
 from app.services.common.confirmed_part_sheets import load_confirmed_part_sheets
 from app.services.common.musicxml_cache import (
     MusicXmlCache,
@@ -64,7 +66,7 @@ class _ExportSource:
 
 
 class ExportService:
-    """Makes the files a job can be downloaded as."""
+    """Makes the files a job can be downloaded as, and its playback."""
 
     def __init__(
         self,
@@ -94,6 +96,18 @@ class ExportService:
             upload_file_name=export_source.upload_file_name, export_format=export_format
         )
         return ExportedFile(export_format=export_format, file_name=file_name, content=content)
+
+    def playback_of_job(self, *, job_id: JobId) -> Playback:
+        """What the job's last score version sounds like, as its MIDI file would.
+
+        Raises:
+            JobNotFoundError: If there is no job with `job_id`.
+            JobStateConflictError: If the job is not `ready_for_review`.
+        """
+        export_source = self._load_export_source(job_id)
+        score = corrected_score_with_words(export_source.musicxml_inputs)
+        tempo = self._midi_settings.tempo_in_quarter_notes_per_minute
+        return playback_of_score(score, quarter_notes_per_minute=tempo)
 
     def _load_export_source(self, job_id: JobId) -> _ExportSource:
         """Load the job's upload name and last score version; the job must be exportable."""
