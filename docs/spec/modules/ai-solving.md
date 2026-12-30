@@ -38,7 +38,10 @@ flowchart LR
   (Andreas, 2026-12-30).
 - **Against the page** (Andreas, 2026-12-30), after reading and after a part sheet check, not in
   a check the user started. The note heads are measured in code. Where the measured pitch is
-  heard in another part and the AI's is not, the measured one is taken and the note is orange.
+  at most a third from the read one and heard in another part, and the AI's is not heard, the
+  measured one is taken and the note is orange until the user decides on it. Only pitch doubts
+  can be overruled this way. With the note head check off, or for a change of a duration or a
+  tie, a sheet difference always stays a case.
   A part sheet changes a score note silently only if the measurement says the same; otherwise
   the difference stays a case.
 - A `twin_passage` doubt is not put to the AI; it stays with the user.

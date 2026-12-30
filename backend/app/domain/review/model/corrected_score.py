@@ -1,6 +1,7 @@
 """A score with automatic corrections, and the list entries that let the user undo them."""
 
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 
 from app.domain.review.model.edits import ScoreEdit
 from app.domain.review.model.issue_id import IssueId
@@ -28,5 +29,7 @@ class AutomaticCorrections:
     """Notes and chords the user or the AI changed: an older suggestion would take that back."""
     applied_ai_changes: tuple[tuple[ScoreEdit, ...], ...] = ()
     """The edits of each AI change that was made, which only exist in the shown score."""
-    measured_element_ids: frozenset[ElementId] = frozenset()
-    """Notes changed to the measured pitch against the AI: the screen marks them."""
+    measured_element_ids_by_issue: Mapping[IssueId, frozenset[ElementId]] = field(
+        default_factory=dict[IssueId, frozenset[ElementId]]
+    )
+    """Notes changed to the measured pitch against the AI, by the entry that says so."""

@@ -4,6 +4,7 @@ import asyncio
 import logging
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
+from functools import partial
 from itertools import chain
 
 import anyio.to_thread
@@ -203,12 +204,15 @@ class AiSolver:
         )
         resolutions = resolutions_after_second_round(results)
         # In a check the user started, the answers are proposals the user decides on.
-        is_started_by_user = request.bars is not None
-        if not is_started_by_user:
-            page = ScoredPages(score=request.score, page_images=request.page_images)
-            resolutions = await anyio.to_thread.run_sync(
-                checked_against_measured_pages, resolutions, page, self._settings.note_head_check
+        is_automatic_check = request.bars is None
+        if is_automatic_check:
+            measure_and_check = partial(
+                checked_against_measured_pages,
+                resolutions=resolutions,
+                pages=ScoredPages(score=request.score, page_images=request.page_images),
+                settings=self._settings.note_head_check,
             )
+            resolutions = await anyio.to_thread.run_sync(measure_and_check)
         return SolvingResult(
             resolutions=resolutions,
             calls=tuple(judged.call for judged in (*first, *second)),

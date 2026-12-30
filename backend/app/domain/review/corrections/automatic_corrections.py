@@ -7,12 +7,15 @@ they see the same corrected score, and a correction the user undid is left out e
 from app.domain.review.ai_solving.applying import UserChanges, apply_ai_resolutions
 from app.domain.review.ai_solving.resolutions import Resolution
 from app.domain.review.corrections.page_key_slip import correct_page_key_slips
+from app.domain.review.corrections.pre_correction import unconfirmed_corrected_element_ids
 from app.domain.review.model.corrected_score import AutomaticCorrections
 from app.domain.review.model.recorded_decisions import (
     RecordedDecision,
     accepted_issue_ids,
+    decided_issue_ids,
     voices_corrected_by_user,
 )
+from app.domain.score.basics.element_id import ElementId
 from app.domain.score.model.score import Score
 
 
@@ -40,8 +43,28 @@ def apply_automatic_corrections(
         handled_issue_ids=ai_corrections.handled_issue_ids,
         changed_event_ids=ai_corrections.changed_event_ids,
         applied_ai_changes=ai_corrections.applied_ai_changes,
-        measured_element_ids=ai_corrections.measured_element_ids,
+        measured_element_ids_by_issue=ai_corrections.measured_element_ids_by_issue,
     )
+
+
+def marked_element_ids(
+    *, score: Score, decisions: tuple[RecordedDecision, ...], corrections: AutomaticCorrections
+) -> frozenset[ElementId]:
+    """The notes and rests changed automatically that the user has not decided on yet.
+
+    Args:
+        score: The stored version.
+        decisions: The user's decisions.
+        corrections: What `apply_automatic_corrections` made of the score.
+    """
+    decided = decided_issue_ids(decisions)
+    measured_ids = {
+        element_id
+        for issue_id, element_ids in corrections.measured_element_ids_by_issue.items()
+        if issue_id not in decided
+        for element_id in element_ids
+    }
+    return unconfirmed_corrected_element_ids(score=score, decisions=decisions) | measured_ids
 
 
 def _user_changes(decisions: tuple[RecordedDecision, ...]) -> UserChanges:

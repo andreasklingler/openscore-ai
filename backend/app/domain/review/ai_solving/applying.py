@@ -113,7 +113,7 @@ class _Changes:
         self._handled_issue_ids: set[IssueId] = set()
         self._applied_edits: set[ScoreEdit] = set()
         self.applied_changes: list[tuple[ScoreEdit, ...]] = []
-        self._measured_element_ids: set[ElementId] = set()
+        self._measured_element_ids: dict[IssueId, frozenset[ElementId]] = {}
 
     def has_made(self, resolution: Resolution) -> bool:
         return set(resolution.edits) <= self._applied_edits
@@ -148,9 +148,11 @@ class _Changes:
         self._applied_edits.update(resolution.edits)
         self.applied_changes.append(resolution.edits)
         self.mark_answered(resolution)
+        entry = _correction_issue(resolution)
         if resolution.is_measured:
-            self._measured_element_ids.update(edit.element_id for edit in resolution.edits)
-        self._issues.append(_correction_issue(resolution))
+            changed_notes = frozenset(edit.element_id for edit in resolution.edits)
+            self._measured_element_ids[entry.issue_id] = changed_notes
+        self._issues.append(entry)
 
     def corrections(self) -> AutomaticCorrections:
         return AutomaticCorrections(
@@ -159,7 +161,7 @@ class _Changes:
             handled_issue_ids=frozenset(self._handled_issue_ids),
             changed_event_ids=frozenset(self.claimed_events),
             applied_ai_changes=tuple(self.applied_changes),
-            measured_element_ids=frozenset(self._measured_element_ids),
+            measured_element_ids_by_issue=self._measured_element_ids,
         )
 
 

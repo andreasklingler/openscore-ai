@@ -12,7 +12,8 @@ from dataclasses import dataclass, replace
 from app.domain.review.ai_solving.proof import HarmonyProof
 from app.domain.review.ai_solving.resolutions import Certainty, Resolution
 from app.domain.review.model.edits import ReplaceEvent
-from app.domain.review.model.issues import ReviewIssue
+from app.domain.review.model.issue_id import parts_of_issue_id
+from app.domain.review.model.issues import PITCH_DOUBT_CHECK_NAMES, ReviewIssue
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.basics.provenance import NoteReading
 
@@ -73,25 +74,37 @@ def _checked(
             is_measured=True,
         )
     if _is_unconfirmed_sheet_change(resolution=resolution, measurement=measurement):
-        return replace(resolution, is_left_to_user=True)
+        return _held_back(resolution)
     return resolution
 
 
 def _is_outweighed(
     *, resolution: Resolution, measurement: _Measurement, evidence: PageEvidence
 ) -> bool:
-    """Whether the AI wants another pitch than the measured one that only the AI backs."""
+    """Whether the AI wants another pitch than the measured one that only the AI backs.
+
+    Only an answer about a note's pitch can be outweighed: the measurement says nothing about
+    a tie or a duration, so it must not close such a doubt.
+    """
+    if not _is_about_pitch(resolution):
+        return False
     ai_note = _note_after(resolution=resolution, read=measurement.read)
     if ai_note is None:
         return False
-    is_another_pitch = ai_note.pitch != measurement.measured.pitch
-    if not is_another_pitch:
+    is_same_pitch = ai_note.pitch == measurement.measured.pitch
+    if is_same_pitch:
         return False
-    element_id = measurement.edit.element_id
     is_ai_pitch_backed = evidence.other_parts.is_pitch_heard_elsewhere(
-        element_id=element_id, pitch=ai_note.pitch
+        element_id=measurement.edit.element_id, pitch=ai_note.pitch
     )
     return not is_ai_pitch_backed and evidence.other_parts.is_heard_elsewhere(measurement.edit)
+
+
+def _is_about_pitch(resolution: Resolution) -> bool:
+    """A pitch doubt of a check, or a harmony finding, which has no issue."""
+    if resolution.issue_id is None:
+        return True
+    return parts_of_issue_id(resolution.issue_id).check_name in PITCH_DOUBT_CHECK_NAMES
 
 
 def _note_after(*, resolution: Resolution, read: NoteReading) -> NoteReading | None:
@@ -108,27 +121,35 @@ def _note_after(*, resolution: Resolution, read: NoteReading) -> NoteReading | N
 def _is_unconfirmed_sheet_change(
     *, resolution: Resolution, measurement: _Measurement | None
 ) -> bool:
-    """A sheet change the app would make although the page was not measured to say the same.
-
-    Answers without a review issue need their proof where they are applied.
-    """
-    is_sheet_answer = resolution.sheet_source_number is not None
-    is_about_review_issue = resolution.issue_id is not None
-    is_silent_change = bool(resolution.edits) and not resolution.is_left_to_user
-    if not (is_sheet_answer and is_about_review_issue and is_silent_change):
+    """A sheet change the app would make although the page was not measured to say the same."""
+    if not _is_silent_sheet_change(resolution):
         return False
     return measurement is None or resolution.edits != (measurement.edit,)
 
 
+def _is_silent_sheet_change(resolution: Resolution) -> bool:
+    is_sheet_answer = resolution.sheet_source_number is not None
+    is_change = bool(resolution.edits)
+    return is_sheet_answer and is_change and not resolution.is_left_to_user
+
+
+def _held_back(resolution: Resolution) -> Resolution:
+    """Make the change a case.
+
+    An answer to a review issue leaves that issue to the user. One without an issue, from the
+    second round, is offered as a suggestion because it is not sure.
+    """
+    if resolution.issue_id is None:
+        return replace(resolution, certainty=Certainty.LIKELY)
+    return replace(resolution, is_left_to_user=True)
+
+
 def _measurements(evidence: PageEvidence) -> dict[ElementId, _Measurement]:
     measurements: dict[ElementId, _Measurement] = {}
-    for issue in evidence.issues:
-        for fix in issue.offered_fixes():
-            edit = fix.edits[0]
-            if isinstance(edit, ReplaceEvent) and isinstance(edit.replacement, NoteReading):
-                measurements[edit.element_id] = _Measurement(
-                    read=evidence.read_notes[edit.element_id],
-                    edit=edit,
-                    measured=edit.replacement,
-                )
+    offered_edits = (fix.edits[0] for issue in evidence.issues for fix in issue.offered_fixes())
+    for edit in offered_edits:
+        if isinstance(edit, ReplaceEvent) and isinstance(edit.replacement, NoteReading):
+            measurements[edit.element_id] = _Measurement(
+                read=evidence.read_notes[edit.element_id], edit=edit, measured=edit.replacement
+            )
     return measurements

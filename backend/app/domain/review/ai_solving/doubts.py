@@ -123,9 +123,14 @@ def can_be_judged(issue: ReviewIssue) -> bool:
 
     A note that differs from its twin passage stays with the user: the AI alone is no proof.
     """
+    if issue.check_name == TWIN_PASSAGE_CHECK_NAME:
+        return False
+    return _is_open_element_case(issue)
+
+
+def _is_open_element_case(issue: ReviewIssue) -> bool:
     is_about_an_element = issue.level in (IssueLevel.ELEMENT, IssueLevel.MEASURE)
-    is_left_to_user = issue.check_name == TWIN_PASSAGE_CHECK_NAME
-    return is_about_an_element and not issue.is_handled_automatically and not is_left_to_user
+    return is_about_an_element and not issue.is_handled_automatically
 
 
 def _issue_doubts(
@@ -170,11 +175,11 @@ def _harmony_doubts(
     findings: tuple[HarmonyFinding, ...],
     places: dict[ElementId, _ElementPlace],
 ) -> list[_LocatedDoubt]:
-    """A harmony finding is its own question, unless an issue already asks about that note."""
+    """A harmony finding is its own question, unless a case is already open about that note."""
     described_by_element: defaultdict[ElementId, list[str]] = defaultdict(list)
     for finding in findings:
         described_by_element[finding.element_id].append(_FINDING_DESCRIPTIONS[finding.kind])
-    element_ids_with_issue = {issue.target_id for issue in issues if can_be_judged(issue)}
+    element_ids_with_issue = {issue.target_id for issue in issues if _is_open_element_case(issue)}
     doubts: list[_LocatedDoubt] = []
     for element_id, descriptions in described_by_element.items():
         has_issue = element_id in element_ids_with_issue

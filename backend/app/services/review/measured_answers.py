@@ -3,16 +3,12 @@
 import logging
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from itertools import chain
 
 from app.domain.review.ai_solving.measured import PageEvidence, resolutions_checked_against_page
 from app.domain.review.ai_solving.proof import HarmonyProof
 from app.domain.review.ai_solving.resolutions import Resolution
+from app.domain.review.ai_solving.second_round import note_readings_by_id
 from app.domain.review.model.issues import ReviewIssue
-from app.domain.score.basics.element_id import ElementId
-from app.domain.score.basics.provenance import NoteReading
-from app.domain.score.model.events import Note
-from app.domain.score.model.measure import notes_and_rests_of_measure
 from app.domain.score.model.score import Score
 from app.imaging.notes.note_head_check import NoteHeadCheckSettings, NoteHeadPositionLayer
 from app.imaging.pixels.page_analysis import AnalyzedPage, analyzed_page_from_png
@@ -35,6 +31,7 @@ class ScoredPages:
 
 
 def checked_against_measured_pages(
+    *,
     resolutions: tuple[Resolution, ...],
     pages: ScoredPages,
     settings: NoteHeadCheckSettings | None,
@@ -45,7 +42,7 @@ def checked_against_measured_pages(
     """
     evidence = PageEvidence(
         issues=_note_head_issues(pages=pages, settings=settings),
-        read_notes=_read_notes(pages.score),
+        read_notes=note_readings_by_id(pages.score),
         other_parts=HarmonyProof(
             score=pages.score, edited_element_ids=frozenset(), locked_voice_ids=frozenset()
         ),
@@ -67,15 +64,3 @@ def _note_head_issues(
             logger.warning("Page %d not measured", page_number)
     layer = NoteHeadPositionLayer(settings=settings, pages=analyzed_pages)
     return layer.issues_of_score(pages.score)
-
-
-def _read_notes(score: Score) -> dict[ElementId, NoteReading]:
-    measures = chain.from_iterable(part.measures for part in score.parts)
-    elements = chain.from_iterable(map(notes_and_rests_of_measure, measures))
-    return {
-        element.element_id: NoteReading(
-            pitch=element.pitch, duration=element.duration, tied_to_next=element.tied_to_next
-        )
-        for element in elements
-        if isinstance(element, Note)
-    }
