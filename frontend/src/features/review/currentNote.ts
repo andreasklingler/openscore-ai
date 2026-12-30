@@ -13,6 +13,24 @@ export type KeyEffect =
   | { kind: 'inserted'; content: NoteReading }
   | { kind: 'refused'; message: string }
 
+/** The change to `reading`; null if the note already says it. */
+export function changeOf({
+  note,
+  reading,
+}: {
+  note: CurrentNote
+  reading: NoteReading
+}): KeyEffect | null {
+  const isUnchanged = JSON.stringify(reading) === JSON.stringify(note.reading)
+  return isUnchanged ? null : { kind: 'changed', reading }
+}
+
+/** The part and voice of an element id such as `P1-pg1-m1-v2-e3`. */
+export function voiceOf(elementId: string): string {
+  const [part, , , voice] = elementId.split('-')
+  return `${part}-${voice}`
+}
+
 type PitchReading = Extract<NoteReading, { kind: 'note' }>['pitch']
 
 export function isSamePitch(first: PitchReading, second: PitchReading): boolean {
