@@ -7,6 +7,7 @@ from app.domain.score.basics.pitch import Pitch
 from app.domain.score.basics.provenance import EventReading
 from app.domain.score.marks.articulation import Articulation
 from app.domain.score.marks.directions import Dynamic
+from app.domain.score.marks.repeats import RepeatMarks
 from app.domain.score.marks.spanners import SpannerKind
 
 
@@ -93,6 +94,16 @@ class UndoneWords:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class UndoneRepeatSigns:
+    """The repeat signs of a note's bar that are as before."""
+
+    element_id: ElementId
+    restored: EventReading
+    undone_repeat_marks: RepeatMarks
+    restored_repeat_marks: RepeatMarks
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class UndoneDynamic:
     """The dynamic at a note or rest that is as before."""
 
@@ -134,6 +145,7 @@ UndoneNote = (
     | UndoneArticulations
     | UndoneDynamic
     | UndoneWords
+    | UndoneRepeatSigns
     | UndoneSpanner
 )
 

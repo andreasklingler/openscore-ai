@@ -1,6 +1,7 @@
 import type { NotePlace } from '../../api/review.ts'
 import { ArticulationButtons } from './ArticulationButtons.tsx'
 import { DynamicSelect } from './DynamicSelect.tsx'
+import { RepeatFields } from './RepeatFields.tsx'
 import { SpannerButtons } from './SpannerButtons.tsx'
 import { SPANNER_KINDS } from './useSpanners.ts'
 import styles from './NoteBox.module.css'
@@ -90,6 +91,14 @@ export function NoteEditLine({
           key={place.element_id}
           words={corrections.wordsOf(place)}
           onChange={(words) => corrections.changeWords({ place, words })}
+        />
+      )}
+      {isPinned && (
+        <RepeatFields
+          // Another note gets its own fields.
+          key={place.element_id}
+          signs={corrections.repeatSignsOf(place)}
+          onChange={(signs) => corrections.changeRepeatSigns({ place, signs })}
         />
       )}
       {isPinned && (

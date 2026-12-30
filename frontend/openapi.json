@@ -1081,6 +1081,9 @@
           "reading": {
             "$ref": "#/components/schemas/ReadingModel"
           },
+          "repeat_marks": {
+            "$ref": "#/components/schemas/RepeatMarksModel"
+          },
           "spanners": {
             "items": {
               "$ref": "#/components/schemas/SpannerResponse"
@@ -1118,6 +1121,7 @@
           "further_syllables",
           "dynamic",
           "words",
+          "repeat_marks",
           "spanners",
           "articulations"
         ],
@@ -1859,6 +1863,87 @@
             "$ref": "#/components/schemas/RestReadingModel-Output"
           }
         ]
+      },
+      "RepeatMarksModel": {
+        "additionalProperties": false,
+        "description": "The repeat signs at the bar lines of a bar, and the ending bracket over it.",
+        "properties": {
+          "ending_numbers": {
+            "items": {
+              "maximum": 8.0,
+              "minimum": 1.0,
+              "type": "integer"
+            },
+            "title": "Ending Numbers",
+            "type": "array"
+          },
+          "ends_repeat": {
+            "title": "Ends Repeat",
+            "type": "boolean"
+          },
+          "starts_repeat": {
+            "title": "Starts Repeat",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "starts_repeat",
+          "ends_repeat",
+          "ending_numbers"
+        ],
+        "title": "RepeatMarksModel",
+        "type": "object"
+      },
+      "RepeatRequest": {
+        "additionalProperties": false,
+        "description": "Set the repeat signs and ending of the bar a note or rest stands in.",
+        "properties": {
+          "element_id": {
+            "maxLength": 100,
+            "pattern": "^[A-Za-z][A-Za-z0-9-]*$",
+            "title": "Element Id",
+            "type": "string"
+          },
+          "expected": {
+            "discriminator": {
+              "mapping": {
+                "note": "#/components/schemas/NoteReadingModel-Input",
+                "rest": "#/components/schemas/RestReadingModel-Input"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/NoteReadingModel-Input"
+              },
+              {
+                "$ref": "#/components/schemas/RestReadingModel-Input"
+              }
+            ],
+            "title": "Expected"
+          },
+          "expected_repeat_marks": {
+            "$ref": "#/components/schemas/RepeatMarksModel"
+          },
+          "repeat_marks": {
+            "$ref": "#/components/schemas/RepeatMarksModel"
+          },
+          "score_version": {
+            "description": "The score version the user was looking at.",
+            "minimum": 1.0,
+            "title": "Score Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "element_id",
+          "score_version",
+          "expected",
+          "expected_repeat_marks",
+          "repeat_marks"
+        ],
+        "title": "RepeatRequest",
+        "type": "object"
       },
       "RestReadingModel-Input": {
         "additionalProperties": false,
@@ -2997,6 +3082,38 @@
         "title": "UndoneRemovalResponse",
         "type": "object"
       },
+      "UndoneRepeatSignsResponse": {
+        "description": "Repeat signs that are as before, to redo the change from.",
+        "properties": {
+          "element_id": {
+            "title": "Element Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "repeat_signs",
+            "default": "repeat_signs",
+            "title": "Kind",
+            "type": "string"
+          },
+          "restored": {
+            "$ref": "#/components/schemas/ReadingModel"
+          },
+          "restored_repeat_marks": {
+            "$ref": "#/components/schemas/RepeatMarksModel"
+          },
+          "undone_repeat_marks": {
+            "$ref": "#/components/schemas/RepeatMarksModel"
+          }
+        },
+        "required": [
+          "element_id",
+          "restored",
+          "undone_repeat_marks",
+          "restored_repeat_marks"
+        ],
+        "title": "UndoneRepeatSignsResponse",
+        "type": "object"
+      },
       "UndoneReplacementResponse": {
         "description": "A changed note that is as before, to redo the change from.",
         "properties": {
@@ -4010,6 +4127,9 @@
                       "$ref": "#/components/schemas/UndoneWordsResponse"
                     },
                     {
+                      "$ref": "#/components/schemas/UndoneRepeatSignsResponse"
+                    },
+                    {
                       "$ref": "#/components/schemas/UndoneSpannerResponse"
                     },
                     {
@@ -4229,6 +4349,53 @@
           }
         },
         "summary": "Remove Note",
+        "tags": [
+          "review"
+        ]
+      }
+    },
+    "/api/v1/jobs/{job_id}/note-repeat-signs": {
+      "post": {
+        "description": "Change the repeat signs of a note's bar in every part, as the next score version.",
+        "operationId": "set_repeat_signs_api_v1_jobs__job_id__note_repeat_signs_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RepeatRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Repeat Signs",
         "tags": [
           "review"
         ]

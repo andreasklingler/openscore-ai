@@ -7,7 +7,8 @@ from uuid import UUID
 from fastapi import APIRouter
 from pydantic import Field, model_validator
 
-from app.api.review.notes import NoteRequest, PitchModel, reading_of_model
+from app.api.review.notes import NoteRequest
+from app.api.review.reading_models import PitchModel, reading_of_model
 from app.domain.jobs.job import JobId
 from app.domain.jobs.score_versions import ScoreVersion
 from app.domain.review.corrections.user.user_correction import (

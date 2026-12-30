@@ -6,6 +6,7 @@ from app.domain.review.model.edits.sign_edit_types import (
     SetArticulations,
     SetDynamic,
     SetLyrics,
+    SetRepeatSigns,
     SetSpanner,
     SetWords,
 )
@@ -14,14 +15,16 @@ from app.domain.score.marks.articulation import Articulation
 from app.domain.score.marks.directions import Dynamic
 from app.domain.score.marks.spanners import SpannerKind
 from app.storage.formats.stored_elements import StoredLyric
-from app.storage.formats.stored_score import StoredDirectionPlace, StoredModel
+from app.storage.formats.stored_score import StoredDirectionPlace, StoredModel, StoredRepeatMarks
 from app.storage.formats.stored_score_conversion import (
     stored_lyrics_from_lyrics,
     stored_place_from_place,
+    stored_repeat_marks_from_repeat_marks,
 )
 from app.storage.formats.stored_score_loading import (
     lyrics_from_stored_lyrics,
     place_from_stored_place,
+    repeat_marks_from_stored,
 )
 
 
@@ -61,6 +64,15 @@ class StoredSetWords(StoredModel):
     words: str
 
 
+class StoredSetRepeatSigns(StoredModel):
+    """A stored `SetRepeatSigns`."""
+
+    kind: Literal["set_repeat_signs"] = "set_repeat_signs"
+    element_id: str
+    measure_id: str
+    repeat_marks: StoredRepeatMarks
+
+
 class StoredSetSpanner(StoredModel):
     """A stored `SetSpanner`."""
 
@@ -70,9 +82,14 @@ class StoredSetSpanner(StoredModel):
     end_element_id: str | None
 
 
-MarkEdit = SetLyrics | SetArticulations | SetDynamic | SetWords | SetSpanner
+MarkEdit = SetLyrics | SetArticulations | SetDynamic | SetWords | SetRepeatSigns | SetSpanner
 StoredMarkEdit = (
-    StoredSetLyrics | StoredSetArticulations | StoredSetDynamic | StoredSetWords | StoredSetSpanner
+    StoredSetLyrics
+    | StoredSetArticulations
+    | StoredSetDynamic
+    | StoredSetWords
+    | StoredSetRepeatSigns
+    | StoredSetSpanner
 )
 
 
@@ -92,6 +109,12 @@ def stored_mark_edit_from_mark_edit(
             measure_id=edit.measure_id,
             place=stored_place_from_place(edit.place),
             dynamic=edit.dynamic,
+        )
+    if isinstance(edit, SetRepeatSigns):
+        return StoredSetRepeatSigns(
+            element_id=edit.element_id,
+            measure_id=edit.measure_id,
+            repeat_marks=stored_repeat_marks_from_repeat_marks(edit.repeat_marks),
         )
     if isinstance(edit, SetWords):
         return StoredSetWords(
@@ -127,6 +150,12 @@ def mark_edit_from_stored_mark_edit(
             measure_id=element_id_from_text(stored_edit.measure_id),
             place=place_from_stored_place(stored_edit.place),
             dynamic=stored_edit.dynamic,
+        )
+    if isinstance(stored_edit, StoredSetRepeatSigns):
+        return SetRepeatSigns(
+            element_id=element_id,
+            measure_id=element_id_from_text(stored_edit.measure_id),
+            repeat_marks=repeat_marks_from_stored(stored_edit.repeat_marks),
         )
     if isinstance(stored_edit, StoredSetWords):
         return SetWords(

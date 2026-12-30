@@ -7,7 +7,7 @@ from uuid import UUID
 from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.api.review.notes import ReadingModel, reading_model
+from app.api.review.reading_models import ReadingModel, reading_model
 from app.domain.history.bar_changes import BarChange
 from app.domain.history.entries import Author, HistoryEntry
 from app.domain.jobs.job import JobId

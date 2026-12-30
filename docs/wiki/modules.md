@@ -29,10 +29,11 @@ Routes of the review: its state, the notes and the changes of them.
 
 | Module | What it does |
 |---|---|
+| [reading_models.py](../../backend/app/api/review/reading_models.py) | What a note or rest says, as the API takes and gives it. |
 | [chord_notes.py](../../backend/app/api/review/chord_notes.py) | Add a note to a chord. |
 | [history.py](../../backend/app/api/review/history.py) | The route of the score's history: who changed which bar. |
 | [notes.py](../../backend/app/api/review/notes.py) | Routes for single notes: where each is on the pages, and the user's correction of one. |
-| [note_marks.py](../../backend/app/api/review/note_marks.py) | Takes back the user's last change, marks mistakes of the sheet and sets syllables, articulations, dynamics, words, slurs and hairpins. |
+| [note_marks.py](../../backend/app/api/review/note_marks.py) | Takes back the user's last change, marks mistakes of the sheet and sets syllables, articulations, dynamics, words, repeat signs, slurs and hairpins. |
 | [undone_notes.py](../../backend/app/api/review/undone_notes.py) | What an undo answers with: what was taken back, to redo it from. |
 | [review.py](../../backend/app/api/review/review.py) | Review routes: review state, decisions, page retry, page images and MusicXML. |
 | [checks.py](../../backend/app/api/review/checks.py) | The routes of the checks the user starts on selected bars, and of their proposals. |

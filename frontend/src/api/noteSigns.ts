@@ -64,6 +64,37 @@ export async function setWords({
   }
 }
 
+export type RepeatSigns = NotePlace['repeat_marks']
+
+export type RepeatChange = NoteRemoval & {
+  expectedSigns: RepeatSigns
+  signs: RepeatSigns
+}
+
+/** Set the repeat signs and ending of a note's bar, in every part. */
+export async function setRepeatSigns({
+  jobId,
+  elementId,
+  scoreVersion,
+  expected,
+  expectedSigns,
+  signs,
+}: RepeatChange): Promise<void> {
+  const { error } = await apiClient.POST('/api/v1/jobs/{job_id}/note-repeat-signs', {
+    params: { path: { job_id: jobId } },
+    body: {
+      element_id: elementId,
+      score_version: scoreVersion,
+      expected,
+      expected_repeat_marks: expectedSigns,
+      repeat_marks: signs,
+    },
+  })
+  if (error !== undefined) {
+    throw apiRequestErrorFromResponseBody(error)
+  }
+}
+
 export type SpannerKind = NotePlace['spanners'][number]['kind']
 
 export type SpannerChange = NoteRemoval & {

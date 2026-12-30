@@ -1,6 +1,7 @@
 """Set back the signs beside the notes that the undone correction changed.
 
-Dynamics and words stand in the bar, slurs and hairpins in the part, so no voice brings them back.
+Dynamics, words and repeat signs stand in the bar, slurs and hairpins in the part, so no voice
+brings them back.
 """
 
 from dataclasses import replace
@@ -11,14 +12,20 @@ from app.domain.review.corrections.user.undo_basics import (
     ScoresAroundCorrection,
 )
 from app.domain.review.handling.apply_fix import apply_score_edit
-from app.domain.review.handling.score_replacement import StaleEditError
-from app.domain.review.model.edits.sign_edit_types import SetDynamic, SetSpanner, SetWords
+from app.domain.review.handling.score_replacement import StaleEditError, score_with_measure_replaced
+from app.domain.review.model.edits.sign_edit_types import (
+    SetDynamic,
+    SetRepeatSigns,
+    SetSpanner,
+    SetWords,
+)
 from app.domain.review.model.records.recorded_decisions import RecordedDecision
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.marks.directions import Dynamic
 from app.domain.score.model.measure import Measure
 from app.domain.score.model.score import Score
 from app.domain.score.views.direction_places import dynamic_at, words_at
+from app.domain.score.views.playback_order import repeat_marks_of_parts
 from app.domain.score.views.spanners_at import spanner_from
 
 
@@ -58,6 +65,28 @@ def score_with_words_of(
             raise NothingToUndoError(message=message)
         old_edit = replace(edit, words=words_at_edit(score=scores.before, edit=edit))
         restored_score = apply_score_edit(score=restored_score, edit=old_edit)
+    return restored_score
+
+
+def score_with_repeat_signs_of(
+    *, score: Score, scores: ScoresAroundCorrection, correction: RecordedDecision
+) -> Score:
+    """Each part gets back the signs it had; they may have differed between parts.
+
+    Raises:
+        NothingToUndoError: If they changed again since.
+    """
+    restored_score = score
+    edits = [edit for edit in correction.accepted_edits if isinstance(edit, SetRepeatSigns)]
+    for edit in edits:
+        index = _measure_of(score=scores.current, measure_id=edit.measure_id).index
+        if repeat_marks_of_parts(scores.current.parts)[index] != edit.repeat_marks:
+            message = "The repeat signs changed again after your last change."
+            raise NothingToUndoError(message=message)
+        for part, old_part in zip(score.parts, scores.before.parts, strict=True):
+            old_marks = old_part.measures[index].repeat_marks
+            measure = replace(part.measures[index], repeat_marks=old_marks)
+            restored_score = score_with_measure_replaced(score=restored_score, new_measure=measure)
     return restored_score
 
 

@@ -19,6 +19,7 @@ from app.domain.review.corrections.user.annotation_changes import (
     ArticulationChange,
     DynamicChange,
     ImpossibleCorrectionError,
+    RepeatChange,
     SpannerChange,
     SyllableChange,
     WordsChange,
@@ -301,6 +302,7 @@ def _user_edit(
             | ArticulationChange()
             | DynamicChange()
             | WordsChange()
+            | RepeatChange()
             | SpannerChange()
         ):
             # The shown note: only an AI change may have made it a note.

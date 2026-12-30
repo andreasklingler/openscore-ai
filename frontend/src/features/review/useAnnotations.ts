@@ -3,6 +3,7 @@ import type { NoteSteps } from './noteSteps.ts'
 import type { NoteCorrections } from './noteQueueTypes.ts'
 import { useArticulations } from './useArticulations.ts'
 import { useDynamics } from './useDynamics.ts'
+import { useRepeatSigns } from './useRepeatSigns.ts'
 import { useSpanners } from './useSpanners.ts'
 import { useSyllables } from './useSyllables.ts'
 import { useWords } from './useWords.ts'
@@ -31,6 +32,7 @@ export function useAnnotations({
   const dynamics = useDynamics(input)
   const spanners = useSpanners(input)
   const words = useWords(input)
+  const repeats = useRepeatSigns(input)
 
   const changeSyllable: NoteCorrections['changeSyllable'] = (change) => {
     onChange()
@@ -50,6 +52,11 @@ export function useAnnotations({
     words.changeWords({ ...change, expected: readingOf(change.place) })
   }
 
+  const changeRepeatSigns: NoteCorrections['changeRepeatSigns'] = (change) => {
+    onChange()
+    repeats.changeRepeatSigns({ ...change, expected: readingOf(change.place) })
+  }
+
   const changeSpanner: NoteCorrections['changeSpanner'] = (change) => {
     onChange()
     spanners.changeSpanner({ ...change, expected: readingOf(change.place) })
@@ -67,6 +74,8 @@ export function useAnnotations({
     changeDynamic,
     wordsOf: words.wordsOf,
     changeWords,
+    repeatSignsOf: repeats.repeatSignsOf,
+    changeRepeatSigns,
   }
 
   return {
@@ -77,6 +86,7 @@ export function useAnnotations({
       dynamics.forgetAll()
       spanners.forgetAll()
       words.forgetAll()
+      repeats.forgetAll()
     },
   }
 }

@@ -6,6 +6,7 @@ from app.domain.score.basics.element_id import ElementId, require_valid_element_
 from app.domain.score.marks.articulation import Articulation
 from app.domain.score.marks.directions import DirectionPlace, Dynamic
 from app.domain.score.marks.lyrics import Lyric
+from app.domain.score.marks.repeats import RepeatMarks
 from app.domain.score.marks.spanners import SpannerKind
 
 
@@ -93,6 +94,26 @@ class SetWords:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class SetRepeatSigns:
+    """Give a bar these repeat signs and ending bracket, in every part.
+
+    Attributes:
+        element_id: The note or rest at which the user set them.
+        measure_id: The bar of its part; the same bar of every other part gets the same.
+        repeat_marks: The signs; without any, they are removed.
+    """
+
+    element_id: ElementId
+    measure_id: ElementId
+    repeat_marks: RepeatMarks
+
+    def __post_init__(self) -> None:
+        """Check the element id formats."""
+        require_valid_element_id(self.element_id)
+        require_valid_element_id(self.measure_id)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class SetSpanner:
     """Let a slur or hairpin start at a note or rest and end at another, or remove it.
 
@@ -115,5 +136,5 @@ class SetSpanner:
             require_valid_element_id(self.end_element_id)
 
 
-MarkBesideNotes = SetDynamic | SetWords | SetSpanner
+MarkBesideNotes = SetDynamic | SetWords | SetRepeatSigns | SetSpanner
 """Edits of signs that say nothing about a note: they claim nothing from the AI."""

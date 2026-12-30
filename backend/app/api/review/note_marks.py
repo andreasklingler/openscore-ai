@@ -1,4 +1,4 @@
-"""The routes for undo, mistakes of the sheet, syllables, articulations, dynamics and words."""
+"""The routes for undo, mistakes of the sheet and the signs under, over and beside notes."""
 
 from http import HTTPStatus
 from typing import Annotated
@@ -7,13 +7,20 @@ from uuid import UUID
 from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
-from app.api.review.notes import NoteRequest, StrictModel, reading_of_model
+from app.api.review.notes import NoteRequest
+from app.api.review.reading_models import (
+    RepeatMarksModel,
+    StrictModel,
+    reading_of_model,
+    repeat_marks_of_model,
+)
 from app.api.review.undone_notes import UndoneNoteResponse, undone_response
 from app.domain.jobs.job import JobId
 from app.domain.jobs.score_versions import FIRST_SCORE_VERSION, ScoreVersion
 from app.domain.review.corrections.user.annotation_changes import (
     ArticulationChange,
     DynamicChange,
+    RepeatChange,
     SpannerChange,
     WordsChange,
 )
@@ -102,6 +109,13 @@ class WordsRequest(NoteRequest):
     """Empty removes them."""
 
 
+class RepeatRequest(NoteRequest):
+    """Set the repeat signs and ending of the bar a note or rest stands in."""
+
+    expected_repeat_marks: RepeatMarksModel
+    repeat_marks: RepeatMarksModel
+
+
 def create_note_marks_router(note_correction_service: NoteCorrectionService) -> APIRouter:
     """Build the routes around `note_correction_service`.
 
@@ -135,6 +149,7 @@ def create_note_marks_router(note_correction_service: NoteCorrectionService) -> 
     _add_articulation_route(router=router, note_correction_service=note_correction_service)
     _add_dynamic_route(router=router, note_correction_service=note_correction_service)
     _add_words_route(router=router, note_correction_service=note_correction_service)
+    _add_repeat_route(router=router, note_correction_service=note_correction_service)
     _add_spanner_route(router=router, note_correction_service=note_correction_service)
     return router
 
@@ -282,6 +297,32 @@ def _add_words_route(*, router: APIRouter, note_correction_service: NoteCorrecti
     router.add_api_route(
         path="/api/v1/jobs/{job_id}/note-words",
         endpoint=set_words,
+        methods=["POST"],
+        status_code=HTTPStatus.NO_CONTENT,
+        response_model=None,
+    )
+
+
+def _add_repeat_route(*, router: APIRouter, note_correction_service: NoteCorrectionService) -> None:
+    def set_repeat_signs(job_id: UUID, repeat_request: RepeatRequest) -> None:
+        """Change the repeat signs of a note's bar in every part, as the next score version."""
+        change = RepeatChange(
+            element_id=element_id_from_text(repeat_request.element_id),
+            expected=reading_of_model(repeat_request.expected),
+            expected_repeat_marks=repeat_marks_of_model(repeat_request.expected_repeat_marks),
+            repeat_marks=repeat_marks_of_model(repeat_request.repeat_marks),
+        )
+        note_correction_service.correct(
+            SubmittedCorrection(
+                job_id=JobId(job_id),
+                correction=change,
+                seen_score_version=ScoreVersion(repeat_request.score_version),
+            )
+        )
+
+    router.add_api_route(
+        path="/api/v1/jobs/{job_id}/note-repeat-signs",
+        endpoint=set_repeat_signs,
         methods=["POST"],
         status_code=HTTPStatus.NO_CONTENT,
         response_model=None,
