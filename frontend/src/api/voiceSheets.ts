@@ -20,8 +20,15 @@ export type VoiceSheetOptions = {
   semitones: number
 }
 
-function optionParameters(options: VoiceSheetOptions): URLSearchParams {
-  return new URLSearchParams(Object.entries(options).map(([name, value]) => [name, String(value)]))
+function optionParameters({ semitones, ...layout }: VoiceSheetOptions): URLSearchParams {
+  const parameters = new URLSearchParams(
+    Object.entries(layout).map(([name, value]) => [name, String(value)]),
+  )
+  // As on the sheet needs no parameter, as for the score files.
+  if (semitones !== 0) {
+    parameters.set('semitones', String(semitones))
+  }
+  return parameters
 }
 
 /** One more sheet: a voice written for another instrument. */

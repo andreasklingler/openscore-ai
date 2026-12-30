@@ -32,7 +32,7 @@ describe('DownloadPage voice sheets', () => {
     expect(screen.getByRole('link', { name: 'Download voice sheets' })).toHaveAttribute(
       'href',
       '/api/v1/jobs/1/voice-sheets?combine_long_rests=true&turn_pages_at_rests=false' +
-        '&put_shared_staff_on_one_sheet=false&semitones=0&part_id=P2',
+        '&put_shared_staff_on_one_sheet=false&part_id=P2',
     )
   })
 
