@@ -9,7 +9,7 @@ type SentValue<Value> = {
   savedAsVersion: number | null
 }
 
-/** Values of notes that the user changed, shown at once and saved in order behind. */
+/** Values under a key, such as a note's id, that the user changed, shown at once and saved in order behind. */
 export function useSentValues<Value>({
   placesVersion,
   noteSteps,
@@ -19,8 +19,8 @@ export function useSentValues<Value>({
 }) {
   const [sent, setSent] = useState<ReadonlyMap<string, SentValue<Value>>>(new Map())
 
-  function shownValue({ elementId, loaded }: { elementId: string; loaded: Value }): Value {
-    const local = sent.get(elementId)
+  function shownValue({ key, loaded }: { key: string; loaded: Value }): Value {
+    const local = sent.get(key)
     if (local === undefined) {
       return loaded
     }
@@ -33,22 +33,22 @@ export function useSentValues<Value>({
   }
 
   function send({
-    elementId,
+    key,
     value,
     save,
   }: {
-    elementId: string
+    key: string
     value: Value
     save: (scoreVersion: number) => Promise<void>
   }): void {
-    setSent((values) => new Map(values).set(elementId, { value, savedAsVersion: null }))
+    setSent((values) => new Map(values).set(key, { value, savedAsVersion: null }))
     async function saveAndRemember(scoreVersion: number): Promise<void> {
       await save(scoreVersion)
       // A later entry may be waiting by now; it stays.
       setSent((values) => {
-        const isLatest = values.get(elementId)?.value === value
+        const isLatest = values.get(key)?.value === value
         const saved = { value, savedAsVersion: scoreVersion + 1 }
-        return isLatest ? new Map(values).set(elementId, saved) : values
+        return isLatest ? new Map(values).set(key, saved) : values
       })
     }
     noteSteps.sendInOrder(saveAndRemember, { onRefused: forgetAll })

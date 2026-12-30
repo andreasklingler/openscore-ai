@@ -39,7 +39,7 @@ export function useSyllables({
   function syllableOf({ place, verseNumber }: Verse): string {
     const written = [place.syllable, ...place.further_syllables]
     const key = keyOf({ place, verseNumber })
-    return sent.shownValue({ elementId: key, loaded: written[verseNumber - 1] ?? '' })
+    return sent.shownValue({ key, loaded: written[verseNumber - 1] ?? '' })
   }
 
   function changeSyllable({
@@ -57,7 +57,7 @@ export function useSyllables({
     const note = { jobId, elementId, expected, verseNumber }
     const change = { ...note, expectedSyllable, syllable: written }
     const save = (scoreVersion: number) => setSyllable({ ...change, scoreVersion })
-    sent.send({ elementId: keyOf({ place, verseNumber }), value: written, save })
+    sent.send({ key: keyOf({ place, verseNumber }), value: written, save })
   }
 
   return { syllableOf, changeSyllable, forgetAll: sent.forgetAll }

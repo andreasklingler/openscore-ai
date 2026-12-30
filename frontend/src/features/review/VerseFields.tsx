@@ -20,9 +20,10 @@ export function VerseFields({ verseCount, syllableOf, onChange }: VerseFieldsPro
   const shownCount = Math.max(verseCount, openedCount)
   const verseNumbers = Array.from({ length: shownCount }, (_, index) => index + 1)
 
-  function moveBetweenVerses(event: KeyboardEvent<HTMLDivElement>): void {
+  function moveOrAddVerse(event: KeyboardEvent<HTMLDivElement>): void {
     const step = STEPS_BY_KEY[event.key]
-    if (step === undefined) {
+    // With Shift or Ctrl the arrows select text as usual.
+    if (step === undefined || event.shiftKey || event.ctrlKey) {
       return
     }
     event.preventDefault()
@@ -37,7 +38,7 @@ export function VerseFields({ verseCount, syllableOf, onChange }: VerseFieldsPro
   }
 
   return (
-    <div onKeyDown={moveBetweenVerses}>
+    <div onKeyDown={moveOrAddVerse}>
       {verseNumbers.map((verseNumber) => (
         <SyllableField
           key={verseNumber}

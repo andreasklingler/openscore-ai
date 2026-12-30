@@ -22,14 +22,22 @@ export function describeBar(change: BarChange): string {
   return `${change.part_name}, bar ${change.bar_name}${voice}`
 }
 
+/** The words of each verse; from the second on with the verse's number. */
+function versesText(syllables: readonly string[]): string {
+  const texts = syllables.map((syllable, index) => {
+    const number = index === 0 ? '' : ` ${index + 1}:`
+    return syllable === '' ? '' : `${number} “${syllable}”`
+  })
+  return texts.join('')
+}
+
 /** The notes of a bar in words, each with its marks and syllable. */
 export function describeNotes(notes: BarChange['before']): string {
   if (notes.length === 0) {
     return 'nothing'
   }
   const texts = notes.map(({ reading, syllable, further_syllables, articulations }) => {
-    const verses = [syllable, ...further_syllables].filter((verse) => verse !== '')
-    const syllableText = verses.map((verse) => ` “${verse}”`).join('')
+    const syllableText = versesText([syllable, ...further_syllables])
     const marks = articulations.map((mark) => `, ${ARTICULATION_NAMES[mark].toLowerCase()}`)
     return `${describeReading(reading)}${marks.join('')}${syllableText}`
   })

@@ -34,7 +34,7 @@ class NoteText:
 
     @override
     def __repr__(self) -> str:
-        """Without marks and verses as before: stored fingerprints are hashes of this."""
+        """Leave out empty marks and verses: stored proposal fingerprints are hashes of this."""
         marks = f", articulations={self.articulations!r}" if self.articulations else ""
         verses = self.further_syllables
         further = f", further_syllables={verses!r}" if verses else ""
