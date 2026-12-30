@@ -50,8 +50,9 @@ export async function redoNote({
     return setRepeatSigns({ ...target, expected: note.restored, expectedSigns, signs })
   }
   if (note.kind === 'time_signature') {
-    const { restored_time_signature: expectedTime, undone_time_signature: time } = note
-    return setTimeSignature({ ...target, expected: note.restored, expectedTime, time })
+    const { restored_time_signature: expectedTimeSignature } = note
+    const change = { ...target, expected: note.restored, expectedTimeSignature }
+    return setTimeSignature({ ...change, timeSignature: note.undone_time_signature })
   }
   if (note.kind === 'spanner') {
     const change = { ...target, expected: note.restored, spannerKind: note.spanner_kind }

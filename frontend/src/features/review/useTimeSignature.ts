@@ -21,17 +21,17 @@ export function useTimeSignature({
   function changeTimeSignature({
     place,
     expected,
-    time,
+    timeSignature,
   }: {
     place: NotePlace
     expected: NoteReading
-    time: TimeSignature
+    timeSignature: TimeSignature
   }): void {
     const elementId = place.element_id
-    const expectedTime = timeSignatureOf(place)
-    const change = { jobId, elementId, expected, expectedTime, time }
+    const expectedTimeSignature = timeSignatureOf(place)
+    const change = { jobId, elementId, expected, expectedTimeSignature, timeSignature }
     const save = (scoreVersion: number) => setTimeSignature({ ...change, scoreVersion })
-    sent.send({ key: elementId, value: time, save })
+    sent.send({ key: elementId, value: timeSignature, save })
   }
 
   return { timeSignatureOf, changeTimeSignature, forgetAll: sent.forgetAll }

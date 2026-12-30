@@ -4,7 +4,7 @@ import { TimeSignatureField } from './TimeSignatureField.tsx'
 
 function typeTime(typed: string) {
   const onChange = vi.fn()
-  render(<TimeSignatureField time={{ beats: 4, beat_unit: 4 }} onChange={onChange} />)
+  render(<TimeSignatureField timeSignature={{ beats: 4, beat_unit: 4 }} onChange={onChange} />)
   const field = screen.getByRole('textbox')
   fireEvent.change(field, { target: { value: typed } })
   fireEvent.blur(field)

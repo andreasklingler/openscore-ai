@@ -123,7 +123,7 @@ class RepeatMarksModel(StrictModel):
 class TimeSignatureModel(StrictModel):
     """A time signature such as 3/4."""
 
-    beats: int = Field(ge=MINIMUM_BEATS, le=MAXIMUM_BEATS)
+    beats: int = Field(ge=MINIMUM_BEATS)
     beat_unit: int
 
     @field_validator("beat_unit")
@@ -134,6 +134,12 @@ class TimeSignatureModel(StrictModel):
             message = "The lower number must be 1, 2, 4, 8, 16, 32 or 64."
             raise ValueError(message)
         return beat_unit
+
+
+class NewTimeSignatureModel(TimeSignatureModel):
+    """A time signature the user sets. What was read from a sheet has no upper limit."""
+
+    beats: int = Field(ge=MINIMUM_BEATS, le=MAXIMUM_BEATS)
 
 
 def time_signature_of_model(model: TimeSignatureModel) -> TimeSignature:

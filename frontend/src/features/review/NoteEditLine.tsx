@@ -106,8 +106,8 @@ export function NoteEditLine({
         <TimeSignatureField
           // Another note gets its own field.
           key={place.element_id}
-          time={corrections.timeSignatureOf(place)}
-          onChange={(time) => corrections.changeTimeSignature({ place, time })}
+          timeSignature={corrections.timeSignatureOf(place)}
+          onChange={(timeSignature) => corrections.changeTimeSignature({ place, timeSignature })}
         />
       )}
       {isPinned && (

@@ -880,6 +880,28 @@
         "title": "LyricsLanguage",
         "type": "string"
       },
+      "NewTimeSignatureModel": {
+        "additionalProperties": false,
+        "description": "A time signature the user sets. What was read from a sheet has no upper limit.",
+        "properties": {
+          "beat_unit": {
+            "title": "Beat Unit",
+            "type": "integer"
+          },
+          "beats": {
+            "maximum": 64.0,
+            "minimum": 1.0,
+            "title": "Beats",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "beats",
+          "beat_unit"
+        ],
+        "title": "NewTimeSignatureModel",
+        "type": "object"
+      },
       "NoteCorrectionRequest": {
         "additionalProperties": false,
         "description": "What one note or rest has to say, and what the user saw there.",
@@ -2851,7 +2873,6 @@
             "type": "integer"
           },
           "beats": {
-            "maximum": 64.0,
             "minimum": 1.0,
             "title": "Beats",
             "type": "integer"
@@ -2909,7 +2930,7 @@
             "type": "integer"
           },
           "time_signature": {
-            "$ref": "#/components/schemas/TimeSignatureModel"
+            "$ref": "#/components/schemas/NewTimeSignatureModel"
           }
         },
         "required": [

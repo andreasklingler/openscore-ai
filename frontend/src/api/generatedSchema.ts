@@ -1157,6 +1157,16 @@ export interface components {
          */
         LyricsLanguage: "german" | "latin" | "english" | "italian" | "french" | "other";
         /**
+         * NewTimeSignatureModel
+         * @description A time signature the user sets. What was read from a sheet has no upper limit.
+         */
+        NewTimeSignatureModel: {
+            /** Beat Unit */
+            beat_unit: number;
+            /** Beats */
+            beats: number;
+        };
+        /**
          * NoteCorrectionRequest
          * @description What one note or rest has to say, and what the user saw there.
          */
@@ -1868,7 +1878,7 @@ export interface components {
              * @description The score version the user was looking at.
              */
             score_version: number;
-            time_signature: components["schemas"]["TimeSignatureModel"];
+            time_signature: components["schemas"]["NewTimeSignatureModel"];
         };
         /**
          * TupletModel

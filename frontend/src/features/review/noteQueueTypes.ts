@@ -70,7 +70,7 @@ export type NoteCorrections = {
   repeatSignsOf: (place: NotePlace) => RepeatSigns
   changeRepeatSigns: (input: { place: NotePlace; signs: RepeatSigns }) => void
   timeSignatureOf: (place: NotePlace) => TimeSignature | null
-  changeTimeSignature: (input: { place: NotePlace; time: TimeSignature }) => void
+  changeTimeSignature: (input: { place: NotePlace; timeSignature: TimeSignature }) => void
   changeWords: (input: { place: NotePlace; words: string }) => void
   /** Where the slur or hairpin that starts at the note ends, saved or not; null without one. */
   spannerEndOf: (input: { place: NotePlace; kind: SpannerKind }) => string | null

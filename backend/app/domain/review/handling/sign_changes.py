@@ -1,6 +1,5 @@
 """Apply an edit of a sign that stands beside the notes, such as a dynamic, repeat sign or slur."""
 
-from collections.abc import Iterator
 from dataclasses import replace
 from itertools import chain
 
@@ -59,28 +58,19 @@ def _score_with_time_signature(*, score: Score, edit: SetTimeSignature) -> Score
         raise StaleEditError(message)
     changed_score = score
     for part in score.parts:
-        for measure in _bars_in_the_new_time(part=part, index=index, new_time=edit.time_signature):
-            changed_score = score_with_measure_replaced(score=changed_score, new_measure=measure)
+        measure = _measure_in_the_new_time(part=part, index=index, new_time=edit.time_signature)
+        changed_score = score_with_measure_replaced(score=changed_score, new_measure=measure)
     return changed_score
 
 
-def _bars_in_the_new_time(*, part: Part, index: int, new_time: TimeSignature) -> Iterator[Measure]:
-    """The bars from this one to the next change of time, printing the new time where needed.
+def _measure_in_the_new_time(*, part: Part, index: int, new_time: TimeSignature) -> Measure:
+    """The bar prints the new time, unless it holds there anyway.
 
-    The first bar prints it unless it holds anyway. A later bar that printed the old time again,
-    as at the start of a line, prints the new one.
+    It then holds up to the next time signature written in the part, which stays.
     """
-    times = [signatures.time_signature for signatures in effective_signatures(part)]
-    old_time = times[index]
-    time_before = None if index == 0 else times[index - 1]
-    first_bar = part.measures[index]
+    time_before = None if index == 0 else effective_signatures(part)[index - 1].time_signature
     printed_time = None if new_time == time_before else new_time
-    yield replace(first_bar, printed_time_signature=printed_time)
-    for measure in part.measures[index + 1 :]:
-        if measure.printed_time_signature not in (None, old_time):
-            return
-        if measure.printed_time_signature == old_time and old_time is not None:
-            yield replace(measure, printed_time_signature=new_time)
+    return replace(part.measures[index], printed_time_signature=printed_time)
 
 
 def _score_with_direction(*, score: Score, edit: SetDynamic | SetWords) -> Score:

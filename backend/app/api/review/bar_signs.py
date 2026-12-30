@@ -7,6 +7,7 @@ from fastapi import APIRouter
 
 from app.api.review.notes import NoteRequest
 from app.api.review.reading_models import (
+    NewTimeSignatureModel,
     RepeatMarksModel,
     TimeSignatureModel,
     reading_of_model,
@@ -35,7 +36,7 @@ class TimeSignatureRequest(NoteRequest):
     """Set the time signature from the bar a note or rest stands in."""
 
     expected_time_signature: TimeSignatureModel | None
-    time_signature: TimeSignatureModel
+    time_signature: NewTimeSignatureModel
 
 
 def create_bar_signs_router(note_correction_service: NoteCorrectionService) -> APIRouter:

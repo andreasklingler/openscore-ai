@@ -10,6 +10,7 @@ from app.domain.review.corrections.user.correction_undo import (
     NothingToUndoError,
     ScoresAroundCorrection,
     undo_correction,
+    undone_change,
 )
 from app.domain.review.corrections.user.user_correction import (
     CorrectedByUser,
@@ -69,13 +70,31 @@ def _set_time(*, score: Score, note: ElementId, wanted: TimeSignature) -> Correc
     )
 
 
-def test_the_new_time_holds_in_every_part_up_to_the_next_change() -> None:
-    score = _score((FOUR_FOUR, None, FOUR_FOUR, TWO_FOUR, None))
+def test_the_new_time_holds_in_every_part_and_later_changes_stay() -> None:
+    score = _score((FOUR_FOUR, None, TWO_FOUR, None))
 
     corrected = _set_time(score=score, note=FIRST_NOTE, wanted=THREE_FOUR)
 
-    expected = [THREE_FOUR, None, THREE_FOUR, TWO_FOUR, None]
+    expected = [THREE_FOUR, None, TWO_FOUR, None]
     assert _printed_times(corrected.score) == [expected, expected]
+
+
+def test_setting_a_time_twice_keeps_a_later_change_of_the_sheet() -> None:
+    score = _score((FOUR_FOUR, None, THREE_FOUR))
+    first = _set_time(score=score, note=FIRST_NOTE, wanted=THREE_FOUR)
+
+    second = _set_time(score=first.score, note=FIRST_NOTE, wanted=TWO_FOUR)
+
+    assert _printed_times(second.score)[0] == [TWO_FOUR, None, THREE_FOUR]
+
+
+def test_a_time_only_one_part_is_missing_can_be_set() -> None:
+    score = _score((FOUR_FOUR,))
+    misread = replace(score, parts=(score.parts[0], _with_times(score.parts[1], (TWO_FOUR,))))
+
+    corrected = _set_time(score=misread, note=FIRST_NOTE, wanted=FOUR_FOUR)
+
+    assert _printed_times(corrected.score) == [[FOUR_FOUR], [FOUR_FOUR]]
 
 
 def test_the_time_that_holds_before_the_bar_is_not_printed_again() -> None:
@@ -94,6 +113,20 @@ def test_an_undo_prints_what_was_there_before() -> None:
     undone = undo_correction(scores=scores, correction=corrected.decision)
 
     assert _printed_times(undone.score) == _printed_times(before)
+
+
+def test_an_undo_is_refused_when_the_note_is_gone() -> None:
+    before = _score((FOUR_FOUR,))
+    corrected = _set_time(score=before, note=FIRST_NOTE, wanted=THREE_FOUR)
+    bars = (Bar(steps="", page_number=1),)
+    without_the_note = score_of_parts(bars, bars)
+
+    with pytest.raises(NothingToUndoError):
+        undone_change(
+            correction=corrected.decision,
+            shown_score=without_the_note,
+            saved_score=without_the_note,
+        )
 
 
 def test_an_undo_is_refused_when_the_time_changed_again() -> None:

@@ -44,7 +44,7 @@ and take them off. A list in the box sets the dynamic at the note, which stands 
 a voice: it locks nothing and the history does not list it. A field in the box (Alt+Shift+T) does the
 same for the tempo or other words there. Two ticks and an ending field set the repeat signs of the
 bar in every part; an undo gives each part back what it had. A field sets the time signature from
-the bar on, in every part up to the next change; the notes stay, so bars may stop adding up. `S`, `<` and `>` put a slur or hairpin
+the bar on, in every part up to the next one written there; the notes stay, so bars may stop adding up. `S`, `<` and `>` put a slur or hairpin
 from the note to the next one of its voice (and take it off), Shift with Left or Right moves its
 end; these lock and list nothing either. Ctrl+`L` or `L` edits the syllable (in the field, Down and Up move between verses); hyphens (`Ky-`, `-ri-`, `-e`)
 join it to its word. The box shows the new reading

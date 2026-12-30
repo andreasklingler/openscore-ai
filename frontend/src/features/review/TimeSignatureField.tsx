@@ -1,24 +1,24 @@
 import type { TimeSignature } from '../../api/noteSigns.ts'
 import styles from './NoteBox.module.css'
-import { timeSignatureOf, timeSignatureText } from './timeSignatureText.ts'
+import { parseTimeSignature, timeSignatureText } from './timeSignatureText.ts'
 
-const MAXIMUM_TIME_LENGTH = 8
+const MAXIMUM_TYPED_LENGTH = 8
 
 /** The time signature from the note's bar to the next change, in every part. */
 export function TimeSignatureField({
-  time,
+  timeSignature,
   onChange,
 }: {
-  time: TimeSignature | null
-  onChange: (time: TimeSignature) => void
+  timeSignature: TimeSignature | null
+  onChange: (timeSignature: TimeSignature) => void
 }) {
-  const shownTime = timeSignatureText(time)
+  const shownText = timeSignatureText(timeSignature)
 
-  function changeTime(field: HTMLInputElement): void {
-    const typed = timeSignatureOf(field.value)
-    // Anything but a time signature leaves the bar as it is, and the field says so.
-    if (typed === null || timeSignatureText(typed) === shownTime) {
-      field.value = shownTime
+  function changeTimeSignature(field: HTMLInputElement): void {
+    const typed = parseTimeSignature(field.value)
+    // Anything but a time signature leaves the bar as it is, and the field goes back.
+    if (typed === null || timeSignatureText(typed) === shownText) {
+      field.value = shownText
       return
     }
     onChange(typed)
@@ -36,10 +36,10 @@ export function TimeSignatureField({
         <input
           type="text"
           // A new time from the server replaces what was typed.
-          key={shownTime}
-          defaultValue={shownTime}
-          maxLength={MAXIMUM_TIME_LENGTH}
-          onBlur={(event) => changeTime(event.currentTarget)}
+          key={shownText}
+          defaultValue={shownText}
+          maxLength={MAXIMUM_TYPED_LENGTH}
+          onBlur={(event) => changeTimeSignature(event.currentTarget)}
         />
       </label>
     </form>

@@ -295,13 +295,12 @@ def _shown_repeat_marks(*, score: Score, edit: SetRepeatSigns) -> RepeatMarks:
 
 
 def _shown_time_signature(*, score: Score, edit: SetTimeSignature) -> TimeSignature | None:
-    part = next(
-        part
-        for part in score.parts
-        if edit.measure_id in (each.element_id for each in part.measures)
-    )
-    measure = measure_of(score=score, measure_id=edit.measure_id)
-    return effective_signatures(part)[measure.index].time_signature
+    for part in score.parts:
+        for measure, signatures in zip(part.measures, effective_signatures(part), strict=True):
+            if measure.element_id == edit.measure_id:
+                return signatures.time_signature
+    message = "The bar is gone, so this cannot be undone."
+    raise NothingToUndoError(message=message)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -330,8 +329,8 @@ class _UndoneScores:
         element = _element_of(score=self.shown, element_id=element_id)
         element = element or _element_of(score=self.saved, element_id=element_id)
         if element is None:
-            message = f"the undone score has no element {element_id}"
-            raise ValueError(message)
+            message = "The note is gone, so this cannot be undone."
+            raise NothingToUndoError(message=message)
         return reading_of(element)
 
 
