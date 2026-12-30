@@ -847,6 +847,68 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs/{job_id}/voice-sheets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download Voice Sheets
+         * @description Download one PDF for each asked-for voice, together in a ZIP file.
+         */
+        get: operations["download_voice_sheets_api_v1_jobs__job_id__voice_sheets_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/{job_id}/voice-sheets/{part_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Show Voice Sheet
+         * @description Show one voice's sheet in the browser.
+         */
+        get: operations["show_voice_sheet_api_v1_jobs__job_id__voice_sheets__part_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/{job_id}/voices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Voices
+         * @description List the voices of the job's score, in score order.
+         *
+         *     Answers 409 `job_state_conflict` unless the job is `ready_for_review`.
+         */
+        get: operations["list_voices_api_v1_jobs__job_id__voices_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2253,6 +2315,23 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /**
+         * VoiceResponse
+         * @description A part of the score that can get its own sheet.
+         *
+         *     Attributes:
+         *         part_id: The part's id.
+         *         name: The voice's name.
+         *         shares_staff_with: The id of the voice written on the same staff, or null.
+         */
+        VoiceResponse: {
+            /** Name */
+            name: string;
+            /** Part Id */
+            part_id: string;
+            /** Shares Staff With */
+            shares_staff_with: string | null;
         };
         /**
          * VoiceType
@@ -3757,6 +3836,109 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SurveyResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_voice_sheets_api_v1_jobs__job_id__voice_sheets_get: {
+        parameters: {
+            query: {
+                part_id: string[];
+                combine_long_rests?: boolean;
+                turn_pages_at_rests?: boolean;
+                one_sheet_per_shared_staff?: boolean;
+            };
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    show_voice_sheet_api_v1_jobs__job_id__voice_sheets__part_id__get: {
+        parameters: {
+            query?: {
+                combine_long_rests?: boolean;
+                turn_pages_at_rests?: boolean;
+                one_sheet_per_shared_staff?: boolean;
+            };
+            header?: never;
+            path: {
+                job_id: string;
+                part_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_voices_api_v1_jobs__job_id__voices_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceResponse"][];
                 };
             };
             /** @description Validation Error */

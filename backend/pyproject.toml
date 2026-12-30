@@ -227,6 +227,7 @@ name = "Layers of app.domain.score"
 type = "layers"
 containers = ["app.domain.score"]
 layers = [
+    "derived",
     "views",
     "model",
     "instruments | marks",

@@ -2,7 +2,7 @@
 
 import re
 import unicodedata
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from enum import StrEnum
 from types import MappingProxyType
 
@@ -52,13 +52,45 @@ def export_file_name(*, upload_file_name: str, export_format: ExportFormat) -> s
         100 characters long, and the format's extension. `score` stands in when nothing safe
         is left.
     """
-    stem = _remove_upload_extension(upload_file_name)
-    stem_without_accents = _remove_accents(stem)
-    safe_stem = UNSAFE_FILE_NAME_CHARACTERS.sub(UNSAFE_CHARACTER_REPLACEMENT, stem_without_accents)
-    shortened_stem = safe_stem[:FILE_NAME_STEM_MAX_LENGTH].strip(UNSAFE_CHARACTER_REPLACEMENT)
-    if shortened_stem == "":
-        shortened_stem = FALLBACK_FILE_NAME_STEM
-    return shortened_stem + FILE_EXTENSIONS[export_format]
+    stem = _safe_file_name_stem(_remove_upload_extension(upload_file_name))
+    return stem + FILE_EXTENSIONS[export_format]
+
+
+def voice_sheet_archive_name(upload_file_name: str) -> str:
+    """Name the ZIP file of all voice sheets, e.g. `choir-piece-voice-sheets.zip`."""
+    stem = _safe_file_name_stem(_remove_upload_extension(upload_file_name))
+    return f"{stem}-voice-sheets.zip"
+
+
+def voice_sheet_file_names(*, upload_file_name: str, voice_names: Sequence[str]) -> tuple[str, ...]:
+    """Name each voice sheet after the upload and its voice, e.g. `choir-piece-Alto.pdf`.
+
+    Args:
+        upload_file_name: The name of the uploaded PDF.
+        voice_names: The voice name of each sheet. Two parts can have the same name.
+
+    Returns:
+        One file name per voice name, in their order, all different.
+    """
+    piece_stem = _safe_file_name_stem(_remove_upload_extension(upload_file_name))
+    file_names: list[str] = []
+    for voice_name in voice_names:
+        stem = f"{piece_stem}-{_safe_file_name_stem(voice_name)}"
+        file_name = f"{stem}.pdf"
+        number = 1
+        while file_name in file_names:
+            number += 1
+            file_name = f"{stem}-{number}.pdf"
+        file_names.append(file_name)
+    return tuple(file_names)
+
+
+def _safe_file_name_stem(text: str) -> str:
+    """Keep only what is safe in a file name, see `export_file_name`."""
+    text_without_accents = _remove_accents(text)
+    safe_text = UNSAFE_FILE_NAME_CHARACTERS.sub(UNSAFE_CHARACTER_REPLACEMENT, text_without_accents)
+    shortened_text = safe_text[:FILE_NAME_STEM_MAX_LENGTH].strip(UNSAFE_CHARACTER_REPLACEMENT)
+    return shortened_text or FALLBACK_FILE_NAME_STEM
 
 
 def _remove_upload_extension(upload_file_name: str) -> str:

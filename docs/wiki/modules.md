@@ -50,6 +50,7 @@ Routes of uploads: jobs, their confirm step, part sheets and downloads.
 | [part_sheets.py](../../backend/app/api/uploads/part_sheets.py) | Part sheet routes: upload further scans for a job, list, match and remove them. |
 | [scan_placement.py](../../backend/app/api/uploads/scan_placement.py) | Routes that put an added scan into the score and take it out again. |
 | [reading_choice.py](../../backend/app/api/uploads/reading_choice.py) | Confirm step routes: what the sheet survey found, and the user's answer to it. |
+| [voice_sheets.py](../../backend/app/api/uploads/voice_sheets.py) | Voice sheet routes: a job's voices, and their sheets to look at or download. |
 
 ## [app/api/shared](../../backend/app/api/shared)
 
@@ -433,6 +434,16 @@ Checks of the piece's layout: signatures, jumps, rehearsal marks and spanners.
 
 The score model: our own typed model of a piece of music, from `Score` down to `Note`.
 
+## [app/domain/score/derived](../../backend/app/domain/score/derived)
+
+Scores made from the stored score for printing and playing, such as a sheet per voice.
+
+| Module | What it does |
+|---|---|
+| [calm_turns.py](../../backend/app/domain/score/derived/calm_turns.py) | Where a player has a free hand to turn the page. |
+| [long_rests.py](../../backend/app/domain/score/derived/long_rests.py) | Runs of rest bars that a voice sheet prints as one bar with their number. |
+| [voice_sheet_score.py](../../backend/app/domain/score/derived/voice_sheet_score.py) | The score of one voice sheet: the chosen parts, with the signs that concern everyone. |
+
 ## [app/domain/score/basics](../../backend/app/domain/score/basics)
 
 The smallest musical values: pitch, duration, signatures, ids and where they were read.
@@ -587,6 +598,7 @@ Writing a score as a MusicXML or MIDI file.
 | Module | What it does |
 |---|---|
 | [element_id_check.py](../../backend/app/exporters/musicxml/element_id_check.py) | Check that a written MusicXML file carries every element id exactly once. |
+| [multiple_rests.py](../../backend/app/exporters/musicxml/multiple_rests.py) | Print runs of rest bars as one bar with their number. |
 | [music21_export.py](../../backend/app/exporters/musicxml/music21_export.py) | Write a `Score` as MusicXML or MIDI with music21. |
 | [music21_notes.py](../../backend/app/exporters/musicxml/music21_notes.py) | The music21 objects of one part: its measures, notes, rests and chords. |
 | [part_rewrite.py](../../backend/app/exporters/musicxml/part_rewrite.py) | Write a changed score into the MusicXML file of an earlier version, part by part. |
@@ -612,6 +624,7 @@ Engraving a score as a PDF.
 
 | Module | What it does |
 |---|---|
+| [page_turns.py](../../backend/app/exporters/pdf/page_turns.py) | Choose where the pages of an engraved score break, so that a page can be turned at a rest. |
 | [pdf_export.py](../../backend/app/exporters/pdf/pdf_export.py) | PDF export: a MusicXML score engraved on A4 pages. |
 
 ## [app/exporters/sound](../../backend/app/exporters/sound)
@@ -831,6 +844,8 @@ Downloading a job's score as a file.
 | Module | What it does |
 |---|---|
 | [export_service.py](../../backend/app/services/export/export_service.py) | Export use case of the API: a job's score as a MusicXML, MIDI or PDF file to download. |
+| [voice_sheet_service.py](../../backend/app/services/export/voice_sheet_service.py) | The voice sheet use case of the API: list a job's voices and print their sheets. |
+| [voice_sheets.py](../../backend/app/services/export/voice_sheets.py) | A sheet for every singer or player: which parts go on which sheet, and each sheet's PDF. |
 
 ## [app/services/jobs](../../backend/app/services/jobs)
 

@@ -1,5 +1,7 @@
-"""The export route: a read job as a MusicXML, MIDI or PDF download."""
+"""The export routes: a read job as a MusicXML, MIDI or PDF download, and its voice sheets."""
 
+import io
+import zipfile
 from dataclasses import replace
 from http import HTTPStatus
 
@@ -152,3 +154,34 @@ def test_the_export_takes_words_the_score_lacks_from_a_matched_part_sheet(
     response = client.get(f"{JOBS_URL}/{job.id}/export/musicxml")
 
     assert response.content.count(b"<text>Herr</text>") == 2
+
+
+def test_voice_sheets_download_as_one_pdf_per_voice_in_a_zip(
+    client: TestClient, stored_jobs: StoredJobs
+) -> None:
+    score = score_of_parts(
+        PartNotes(part_id="P1", name="Soprano", measures=("CD",)),
+        PartNotes(part_id="P2", name="Alto", measures=("EF",)),
+    )
+    job = stored_jobs.create_job_ready_for_review(score=score)
+
+    response = client.get(f"{JOBS_URL}/{job.id}/voice-sheets?part_id=P1&part_id=P2")
+
+    assert response.status_code == HTTPStatus.OK
+    assert response.headers["content-disposition"] == (
+        'attachment; filename="etude-voice-sheets.zip"'
+    )
+    with zipfile.ZipFile(io.BytesIO(response.content)) as archive:
+        assert archive.namelist() == ["etude-Soprano.pdf", "etude-Alto.pdf"]
+        assert archive.read("etude-Alto.pdf").startswith(PDF_FILE_START)
+
+
+def test_a_voice_sheet_for_an_unknown_voice_is_not_found(
+    client: TestClient, stored_jobs: StoredJobs
+) -> None:
+    job = stored_jobs.create_job_ready_for_review(score=smallest_score())
+
+    response = client.get(f"{JOBS_URL}/{job.id}/voice-sheets/P9")
+
+    assert response.status_code == HTTPStatus.NOT_FOUND
+    assert read_error_code(response.content) == ErrorCode.NOT_FOUND
