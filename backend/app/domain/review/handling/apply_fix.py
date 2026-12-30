@@ -10,6 +10,7 @@ from dataclasses import replace
 from itertools import chain
 from typing import assert_never
 
+from app.domain.review.handling.element_changes import changed_element, confirmed_provenance
 from app.domain.review.handling.score_replacement import (
     StaleEditError,
     score_with_element_replaced,
@@ -25,6 +26,7 @@ from app.domain.review.model.edits import (
     ReplaceEvent,
     RestoreReadEvents,
     ScoreEdit,
+    SetArticulations,
     SetLyrics,
     SetPrintedClef,
     SetPrintedKeySignature,
@@ -32,15 +34,11 @@ from app.domain.review.model.edits import (
 )
 from app.domain.review.model.issues import SuggestedFix
 from app.domain.score.basics.element_id import ElementId
-from app.domain.score.basics.provenance import EventReading, NoteReading, Provenance, RestReading
+from app.domain.score.basics.provenance import NoteReading, RestReading
 from app.domain.score.basics.signatures import StaffClef
-from app.domain.score.marks.articulation import Articulation
 from app.domain.score.model.events import Event, Note, Rest, notes_and_rests_of_event
 from app.domain.score.model.measure import Measure, Voice
 from app.domain.score.model.score import Score
-
-CONFIRMED_CONFIDENCE = 1.0
-"""The confidence of an event the user confirmed by accepting a fix."""
 
 
 def apply_suggested_fix(*, score: Score, fix: SuggestedFix) -> Score:
@@ -78,17 +76,11 @@ def apply_score_edit(*, score: Score, edit: ScoreEdit) -> Score:
     match edit:
         case KeepAsRead():
             return score
-        case ReplaceEvent():
+        case SetArticulations():
+            return _score_with_articulations(score=score, edit=edit)
+        case ReplaceEvent() | SetLyrics() | RemoveTie():
             old_element = _find_note_or_rest(score=score, element_id=edit.element_id)
-            new_element = _element_from_reading(old_element=old_element, reading=edit.replacement)
-            return score_with_element_replaced(score=score, new_element=new_element)
-        case SetLyrics():
-            old_element = _find_note_or_rest(score=score, element_id=edit.element_id)
-            new_element = _element_with_lyrics(element=old_element, edit=edit)
-            return score_with_element_replaced(score=score, new_element=new_element)
-        case RemoveTie():
-            old_element = _find_note_or_rest(score=score, element_id=edit.element_id)
-            new_element = _element_without_tie(old_element)
+            new_element = changed_element(element=old_element, edit=edit)
             return score_with_element_replaced(score=score, new_element=new_element)
         case SetPrintedKeySignature():
             old_measure = _find_measure(score=score, element_id=edit.element_id)
@@ -117,6 +109,15 @@ def apply_score_edit(*, score: Score, edit: ScoreEdit) -> Score:
             assert_never(edit)
 
 
+def _score_with_articulations(*, score: Score, edit: SetArticulations) -> Score:
+    """The marks of a chord are one, so every note of the chord gets them."""
+    edited_score = score
+    for element in _chord_of(score=score, element_id=edit.element_id):
+        new_element = changed_element(element=element, edit=edit)
+        edited_score = score_with_element_replaced(score=edited_score, new_element=new_element)
+    return edited_score
+
+
 # Step 1: find the target.
 
 
@@ -124,6 +125,16 @@ def _find_note_or_rest(*, score: Score, element_id: ElementId) -> Note | Rest:
     for element in _elements_of_events(_all_events(score)):
         if element.element_id == element_id:
             return element
+    message = f"no note or rest with id {element_id!r} in the score"
+    raise StaleEditError(message)
+
+
+def _chord_of(*, score: Score, element_id: ElementId) -> tuple[Note | Rest, ...]:
+    """The notes of the chord the element is in, or the element alone."""
+    for event in _all_events(score):
+        elements = notes_and_rests_of_event(event)
+        if element_id in (element.element_id for element in elements):
+            return elements
     message = f"no note or rest with id {element_id!r} in the score"
     raise StaleEditError(message)
 
@@ -150,77 +161,6 @@ def _all_events(score: Score) -> Iterator[Event]:
 # Step 2: build the changed element.
 
 
-def _marks_to_keep(old_element: Note | Rest) -> tuple[tuple[Articulation, ...], bool]:
-    """The marks a new note keeps, and whether a new rest keeps a fermata."""
-    match old_element:
-        case Note():
-            return old_element.articulations, Articulation.FERMATA in old_element.articulations
-        case Rest():
-            fermata = (Articulation.FERMATA,) if old_element.has_fermata else ()
-            return fermata, old_element.has_fermata
-        case _:
-            assert_never(old_element)
-
-
-def _element_from_reading(*, old_element: Note | Rest, reading: EventReading) -> Note | Rest:
-    """Keep the old id, page and box; the user confirmed it, so confidence is 1."""
-    confirmed_provenance = _confirmed_provenance(old_element.provenance)
-    # A reading holds no marks and no words, so a note that stays a note keeps its own. A
-    # fermata can stand over a note or a rest, so it also stays when the one becomes the other.
-    articulations, has_fermata = _marks_to_keep(old_element)
-    match reading:
-        case NoteReading():
-            return Note(
-                element_id=old_element.element_id,
-                pitch=reading.pitch,
-                duration=reading.duration,
-                tied_to_next=reading.tied_to_next,
-                articulations=articulations,
-                lyrics=old_element.lyrics if isinstance(old_element, Note) else (),
-                provenance=confirmed_provenance,
-            )
-        case RestReading():
-            return Rest(
-                element_id=old_element.element_id,
-                duration=reading.duration,
-                is_full_measure=reading.is_full_measure,
-                has_fermata=has_fermata,
-                provenance=confirmed_provenance,
-            )
-        case _:
-            assert_never(reading)
-
-
-def _confirmed_provenance(old_provenance: Provenance) -> Provenance:
-    """Keep where the event was read; drop the alternatives, which were for the old reading.
-
-    `replace` on purpose: page, box, system number and origin (also `padded`) carry over.
-    """
-    return replace(old_provenance, confidence=CONFIRMED_CONFIDENCE, alternative_readings=())
-
-
-def _element_with_lyrics(*, element: Note | Rest, edit: SetLyrics) -> Note:
-    match element:
-        case Note():
-            return replace(element, lyrics=edit.lyrics)
-        case Rest():
-            message = f"cannot put words on rest {element.element_id!r}"
-            raise StaleEditError(message)
-        case _:
-            assert_never(element)
-
-
-def _element_without_tie(element: Note | Rest) -> Note:
-    match element:
-        case Note():
-            return replace(element, tied_to_next=False)
-        case Rest():
-            message = f"cannot remove a tie from rest {element.element_id!r}"
-            raise StaleEditError(message)
-        case _:
-            assert_never(element)
-
-
 def _measure_with_printed_clef_set(*, measure: Measure, edit: SetPrintedClef) -> Measure:
     """Replace or remove the clef printed on the edit's staff; other staves keep theirs."""
     clefs_on_other_staves = [
@@ -244,7 +184,7 @@ def _measure_with_rest_appended(*, score: Score, measure: Measure, edit: AppendR
     rest = Rest(
         element_id=edit.rest_id,
         duration=edit.duration,
-        provenance=_confirmed_provenance(measure.provenance),
+        provenance=confirmed_provenance(measure.provenance),
     )
     voice = _voice_of_measure(measure=measure, voice_number=edit.voice_number)
     return _measure_with_voice(measure=measure, voice=replace(voice, events=(*voice.events, rest)))
@@ -336,7 +276,7 @@ def _measure_with_voice(*, measure: Measure, voice: Voice) -> Measure:
 
 
 def _inserted_element(*, measure: Measure, edit: InsertEvent) -> Note | Rest:
-    provenance = _confirmed_provenance(measure.provenance)
+    provenance = confirmed_provenance(measure.provenance)
     match edit.content:
         case NoteReading():
             return Note(

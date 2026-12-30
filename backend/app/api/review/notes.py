@@ -26,6 +26,7 @@ from app.domain.score.basics.duration import (
 from app.domain.score.basics.element_id import element_id_from_text
 from app.domain.score.basics.pitch import ALLOWED_ALTERATIONS, ALLOWED_OCTAVES, Pitch, Step
 from app.domain.score.basics.provenance import EventReading, NoteReading, RestReading
+from app.domain.score.marks.articulation import Articulation
 from app.domain.score.views.note_places import NotePlace, places_of_notes
 from app.services.review.note_corrections import NoteCorrectionService
 from app.services.review.review_service import ReviewService, ScoreVersionKey
@@ -155,6 +156,7 @@ class NotePlaceResponse(BaseModel):
     next_element_ids: list[str]
     syllable: str
     """The first verse with its hyphens; empty if none."""
+    articulations: list[Articulation]
 
 
 class NotePlacesResponse(BaseModel):
@@ -207,6 +209,7 @@ def _place_response(place: NotePlace) -> NotePlaceResponse:
         key_alterations=dict(place.key_alterations),
         next_element_ids=list(place.next_element_ids),
         syllable=place.syllable,
+        articulations=list(place.articulations),
         staff_bar_id=place.staff_bar_id,
         onset=float(place.onset),
         is_in_chord=place.is_in_chord,

@@ -1,11 +1,11 @@
-"""The routes for undo, mistakes of the sheet and syllables."""
+"""The routes for undo, mistakes of the sheet, syllables and articulations."""
 
 from http import HTTPStatus
 from typing import Literal, assert_never
 from uuid import UUID
 
 from fastapi import APIRouter
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.api.review.notes import (
     NoteRequest,
@@ -16,7 +16,9 @@ from app.api.review.notes import (
 )
 from app.domain.jobs.job import JobId
 from app.domain.jobs.score_versions import FIRST_SCORE_VERSION, ScoreVersion
+from app.domain.review.corrections.annotation_changes import ArticulationChange
 from app.domain.review.corrections.correction_undo import (
+    UndoneArticulations,
     UndoneChange,
     UndoneInsertion,
     UndoneMark,
@@ -31,6 +33,7 @@ from app.domain.review.corrections.user_correction import (
     SyllableChange,
 )
 from app.domain.score.basics.element_id import element_id_from_text
+from app.domain.score.marks.articulation import Articulation
 from app.services.review.note_corrections import NoteCorrectionService, UndoRequest
 
 
@@ -104,6 +107,18 @@ class UndoneSyllableResponse(BaseModel):
     restored_syllable: str
 
 
+class UndoneArticulationsResponse(BaseModel):
+    """Articulations that are as before, to redo the change from."""
+
+    model_config = ConfigDict(frozen=True)
+
+    kind: Literal["articulations"] = "articulations"
+    element_id: str
+    restored: ReadingModel
+    undone_articulations: list[Articulation]
+    restored_articulations: list[Articulation]
+
+
 class UndonePutBackResponse(BaseModel):
     """A put back bar that is as before; there is nothing to redo it from."""
 
@@ -124,12 +139,29 @@ class SyllableRequest(NoteRequest):
     syllable: str = Field(max_length=MAXIMUM_SYLLABLE_LENGTH)
 
 
+class ArticulationRequest(NoteRequest):
+    """Set the articulations of a note; of a rest, only a fermata."""
+
+    expected_articulations: list[Articulation]
+    articulations: list[Articulation]
+
+    @field_validator("articulations")
+    @classmethod
+    def each_mark_once(cls, articulations: list[Articulation]) -> list[Articulation]:
+        """Refuse a mark listed twice, as part of request validation."""
+        if len(set(articulations)) != len(articulations):
+            message = "each articulation may be listed once"
+            raise ValueError(message)
+        return articulations
+
+
 UndoneNoteResponse = (
     UndoneReplacementResponse
     | UndoneRemovalResponse
     | UndoneInsertionResponse
     | UndoneMarkResponse
     | UndoneSyllableResponse
+    | UndoneArticulationsResponse
     | UndonePutBackResponse
 )
 
@@ -164,6 +196,7 @@ def create_note_marks_router(note_correction_service: NoteCorrectionService) -> 
     )
     _add_sheet_mistake_routes(router=router, note_correction_service=note_correction_service)
     _add_syllable_route(router=router, note_correction_service=note_correction_service)
+    _add_articulation_route(router=router, note_correction_service=note_correction_service)
     return router
 
 
@@ -189,6 +222,34 @@ def _add_syllable_route(
     router.add_api_route(
         path="/api/v1/jobs/{job_id}/note-syllables",
         endpoint=set_syllable,
+        methods=["POST"],
+        status_code=HTTPStatus.NO_CONTENT,
+        response_model=None,
+    )
+
+
+def _add_articulation_route(
+    *, router: APIRouter, note_correction_service: NoteCorrectionService
+) -> None:
+    def set_articulations(job_id: UUID, articulation_request: ArticulationRequest) -> None:
+        """Change the articulations of a note or rest, as the next score version."""
+        change = ArticulationChange(
+            element_id=element_id_from_text(articulation_request.element_id),
+            expected=reading_of_model(articulation_request.expected),
+            expected_articulations=tuple(articulation_request.expected_articulations),
+            articulations=tuple(articulation_request.articulations),
+        )
+        note_correction_service.correct(
+            SubmittedCorrection(
+                job_id=JobId(job_id),
+                correction=change,
+                seen_score_version=ScoreVersion(articulation_request.score_version),
+            )
+        )
+
+    router.add_api_route(
+        path="/api/v1/jobs/{job_id}/note-articulations",
+        endpoint=set_articulations,
         methods=["POST"],
         status_code=HTTPStatus.NO_CONTENT,
         response_model=None,
@@ -253,6 +314,13 @@ def _undone_response(undone: UndoneChange) -> UndoneNoteResponse:
                 restored=reading_model(undone.restored),
                 undone_syllable=undone.undone_syllable,
                 restored_syllable=undone.restored_syllable,
+            )
+        case UndoneArticulations():
+            return UndoneArticulationsResponse(
+                element_id=undone.element_id,
+                restored=reading_model(undone.restored),
+                undone_articulations=list(undone.undone_articulations),
+                restored_articulations=list(undone.restored_articulations),
             )
         case UndoneMark():
             return UndoneMarkResponse(

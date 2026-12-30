@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent } from 'react'
 
 import { isRemoveOrInsertKey } from './noteRemoveAndInsert.ts'
 import { isTypingTarget } from './reviewShortcuts.ts'
+import { articulationOfKey } from './useArticulations.ts'
 
 /** Enter on a focused button or link presses it, not the note. */
 function isControl(target: EventTarget | null): boolean {
@@ -20,7 +21,9 @@ export function useNoteKeys(pressKey: (key: string) => boolean): void {
     const hasModifier = !isAltGraph && (event.altKey || event.ctrlKey || event.metaKey)
     // A held key would remove or insert note after note.
     const isEnter = event.key === 'Enter'
-    const isHeldOnceOnlyKey = event.repeat && (isEnter || isRemoveOrInsertKey(event.key))
+    const isToggle = articulationOfKey(event.key) !== undefined
+    const isHeldOnceOnlyKey =
+      event.repeat && (isEnter || isToggle || isRemoveOrInsertKey(event.key))
     const isPressingAControl = isEnter && isControl(event.target)
     const isForTheNote = !hasModifier && !isHeldOnceOnlyKey && !isPressingAControl
     if (!isForTheNote || isTypingTarget(event.target)) {

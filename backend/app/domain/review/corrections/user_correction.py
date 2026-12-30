@@ -5,17 +5,23 @@ does later changes it.
 """
 
 from dataclasses import dataclass
-from http import HTTPStatus
 from itertools import chain, count
 from typing import assert_never
 
 from app.domain.jobs.job import JobId
 from app.domain.jobs.score_versions import (
     ScoreVersion,
-    ScoreVersionConflictError,
     next_score_version,
 )
 from app.domain.review.ai_solving.resolutions import Resolution
+from app.domain.review.corrections.annotation_changes import (
+    AnnotationChange,
+    ArticulationChange,
+    ImpossibleCorrectionError,
+    SyllableChange,
+    annotation_edit,
+    changed_note_error,
+)
 from app.domain.review.corrections.automatic_corrections import apply_automatic_corrections
 from app.domain.review.handling.apply_fix import apply_score_edit
 from app.domain.review.handling.score_replacement import StaleEditError
@@ -25,7 +31,6 @@ from app.domain.review.model.edits import (
     RemoveEvent,
     ReplaceEvent,
     ScoreEdit,
-    SetLyrics,
     voice_id_of_edit,
 )
 from app.domain.review.model.issue_id import IssueId
@@ -44,12 +49,9 @@ from app.domain.score.basics.element_id import (
     voice_id_of_element,
 )
 from app.domain.score.basics.provenance import EventReading, RestReading
-from app.domain.score.marks.lyrics import lyrics_with_written_syllable, written_syllable
-from app.domain.score.model.events import Note, notes_and_rests_of_event, reading_of
+from app.domain.score.model.events import notes_and_rests_of_event, reading_of
 from app.domain.score.model.measure import notes_and_rests_of_measure
 from app.domain.score.model.score import Score, events_now_and_as_read
-from app.domain.shared.errors import ErrorCode, OpenScoreError
-from app.domain.shared.validation import InvalidDomainValueError
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -94,18 +96,7 @@ class SheetMistake:
     expected: EventReading
 
 
-@dataclass(frozen=True, slots=True, kw_only=True)
-class SyllableChange:
-    """The syllable a note is sung on, first verse, written with its hyphens."""
-
-    element_id: ElementId
-    expected: EventReading
-    expected_syllable: str
-    syllable: str
-    """Empty removes the syllable."""
-
-
-UserNoteChange = NoteCorrection | NoteRemoval | NoteInsertion | SheetMistake | SyllableChange
+UserNoteChange = NoteCorrection | NoteRemoval | NoteInsertion | SheetMistake | AnnotationChange
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -132,13 +123,6 @@ class CorrectedByUser:
 
     score: Score
     decision: RecordedDecision
-
-
-class ImpossibleCorrectionError(OpenScoreError):
-    """The score cannot hold what was asked for."""
-
-    error_code = ErrorCode.INVALID_REQUEST
-    http_status = HTTPStatus.UNPROCESSABLE_ENTITY
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -189,8 +173,6 @@ def correct_note(*, review: StoredReview, submitted: SubmittedCorrection) -> Cor
         score=review.saved_score, decisions=review.decisions, resolutions=review.resolutions
     )
     _require_note_says_what_was_seen(shown_score=shown.score, correction=correction)
-    if isinstance(correction, SyllableChange):
-        _require_syllable_says_what_was_seen(shown_score=shown.score, change=correction)
     if isinstance(correction, SheetMistake):
         _require_not_marked_yet(decisions=review.decisions, mistake=correction)
     if isinstance(correction, NoteRemoval):
@@ -254,33 +236,7 @@ def _require_note_says_what_was_seen(*, shown_score: Score, correction: UserNote
         is_the_note = element.element_id == correction.element_id
         if is_the_note and reading_of(element) == correction.expected:
             return
-    raise _changed_note_error()
-
-
-def _require_syllable_says_what_was_seen(*, shown_score: Score, change: SyllableChange) -> None:
-    note = _find_note(score=shown_score, element_id=change.element_id)
-    if written_syllable(note.lyrics) != change.expected_syllable:
-        raise _changed_note_error()
-
-
-def _find_note(*, score: Score, element_id: ElementId) -> Note:
-    """Words stand under notes only."""
-    measures = chain.from_iterable(part.measures for part in score.parts)
-    for element in chain.from_iterable(map(notes_and_rests_of_measure, measures)):
-        if element.element_id == element_id and isinstance(element, Note):
-            return element
-    message = "Only a note can have a syllable."
-    raise ImpossibleCorrectionError(message=message)
-
-
-def _syllable_edit(*, shown_score: Score, change: SyllableChange) -> SetLyrics:
-    note = _find_note(score=shown_score, element_id=change.element_id)
-    try:
-        lyrics = lyrics_with_written_syllable(lyrics=note.lyrics, syllable=change.syllable)
-    except InvalidDomainValueError as error:
-        message = "A syllable needs letters, not only hyphens."
-        raise ImpossibleCorrectionError(message=message) from error
-    return SetLyrics(element_id=change.element_id, lyrics=lyrics)
+    raise changed_note_error()
 
 
 def _require_removable(*, shown_score: Score, removal: NoteRemoval) -> None:
@@ -308,9 +264,9 @@ def _user_edit(
         case SheetMistake():
             # What was written stays; the record keeps the mark and locks the bar.
             return ReplaceEvent(element_id=correction.element_id, replacement=correction.expected)
-        case SyllableChange():
+        case SyllableChange() | ArticulationChange():
             # The shown note: only an AI change may have made it a note.
-            return _syllable_edit(shown_score=shown_score, change=correction)
+            return annotation_edit(shown_score=shown_score, change=correction)
         case NoteRemoval():
             return RemoveEvent(element_id=correction.element_id)
         case NoteInsertion():
@@ -377,10 +333,5 @@ def _score_with_edits(*, score: Score, edits: tuple[ScoreEdit, ...]) -> Score:
         try:
             edited_score = apply_score_edit(score=edited_score, edit=edit)
         except StaleEditError as error:
-            raise _changed_note_error() from error
+            raise changed_note_error() from error
     return edited_score
-
-
-def _changed_note_error() -> ScoreVersionConflictError:
-    message = "This note changed in the meantime; reload the review."
-    return ScoreVersionConflictError(message=message)

@@ -1,0 +1,32 @@
+import type { Articulation } from '../../api/noteShapes.ts'
+import { ARTICULATION_NAMES, articulationsFor } from '../../lib/articulationText.ts'
+import styles from './NoteBox.module.css'
+
+type ArticulationButtonsProps = {
+  chosen: readonly Articulation[]
+  readingKind: 'note' | 'rest'
+  onToggle: (articulation: Articulation) => void
+}
+
+/** The marks on a note; a pressed button is a mark it has. */
+export function ArticulationButtons({ chosen, readingKind, onToggle }: ArticulationButtonsProps) {
+  return (
+    <div role="group" aria-label="Marks on the note" className={styles.marks}>
+      {articulationsFor(readingKind).map((articulation) => (
+        <button
+          key={articulation}
+          type="button"
+          className={styles.mark}
+          aria-pressed={chosen.includes(articulation)}
+          onClick={(event) => {
+            // A focused button would keep Enter to itself instead of the note.
+            event.currentTarget.blur()
+            onToggle(articulation)
+          }}
+        >
+          {ARTICULATION_NAMES[articulation]}
+        </button>
+      ))}
+    </div>
+  )
+}
