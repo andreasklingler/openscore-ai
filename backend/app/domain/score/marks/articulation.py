@@ -12,3 +12,8 @@ class Articulation(StrEnum):
     MARCATO = "marcato"
     FERMATA = "fermata"
     BREATH_MARK = "breath_mark"
+
+
+def can_stand_on_a_rest(articulations: tuple[Articulation, ...]) -> bool:
+    """A rest can only be held with a fermata."""
+    return set(articulations) <= {Articulation.FERMATA}

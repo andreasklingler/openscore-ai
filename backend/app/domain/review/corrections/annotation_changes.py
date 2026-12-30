@@ -1,0 +1,109 @@
+"""The user's changes of what stands under or over a note: its syllable and its articulations."""
+
+from dataclasses import dataclass
+from http import HTTPStatus
+from itertools import chain
+
+from app.domain.jobs.score_versions import ScoreVersionConflictError
+from app.domain.review.model.edits import SetArticulations, SetLyrics
+from app.domain.score.basics.element_id import ElementId
+from app.domain.score.basics.provenance import EventReading
+from app.domain.score.marks.articulation import Articulation, can_stand_on_a_rest
+from app.domain.score.marks.lyrics import lyrics_with_written_syllable, written_syllable
+from app.domain.score.model.events import (
+    Event,
+    Note,
+    Rest,
+    articulations_of_event,
+    notes_and_rests_of_event,
+)
+from app.domain.score.model.score import Score
+from app.domain.shared.errors import ErrorCode, OpenScoreError
+from app.domain.shared.validation import InvalidDomainValueError
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class SyllableChange:
+    """The syllable a note is sung on, first verse, written with its hyphens."""
+
+    element_id: ElementId
+    expected: EventReading
+    expected_syllable: str
+    syllable: str
+    """Empty removes the syllable."""
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ArticulationChange:
+    """The articulations of a note; of a rest, only a fermata."""
+
+    element_id: ElementId
+    expected: EventReading
+    expected_articulations: tuple[Articulation, ...]
+    articulations: tuple[Articulation, ...]
+
+
+AnnotationChange = SyllableChange | ArticulationChange
+
+
+class ImpossibleCorrectionError(OpenScoreError):
+    """The score cannot hold what was asked for."""
+
+    error_code = ErrorCode.INVALID_REQUEST
+    http_status = HTTPStatus.UNPROCESSABLE_ENTITY
+
+
+def changed_note_error() -> ScoreVersionConflictError:
+    """What to raise when the note no longer says what the user saw."""
+    message = "This note changed in the meantime; reload the review."
+    return ScoreVersionConflictError(message=message)
+
+
+def annotation_edit(
+    *, shown_score: Score, change: AnnotationChange
+) -> SetLyrics | SetArticulations:
+    """The edit for a change of a syllable or articulation, if it is still as the user saw it.
+
+    Raises:
+        ScoreVersionConflictError: If it changed in the meantime.
+        ImpossibleCorrectionError: If the note or rest cannot carry what was asked for.
+    """
+    event = _event_of(score=shown_score, element_id=change.element_id)
+    if isinstance(change, ArticulationChange):
+        return _articulation_edit(event=event, change=change)
+    elements = notes_and_rests_of_event(event)
+    element = next(each for each in elements if each.element_id == change.element_id)
+    return _syllable_edit(element=element, change=change)
+
+
+def _event_of(*, score: Score, element_id: ElementId) -> Event:
+    measures = chain.from_iterable(part.measures for part in score.parts)
+    voices = chain.from_iterable(measure.voices for measure in measures)
+    for event in chain.from_iterable(voice.events for voice in voices):
+        if element_id in (element.element_id for element in notes_and_rests_of_event(event)):
+            return event
+    raise changed_note_error()
+
+
+def _syllable_edit(*, element: Note | Rest, change: SyllableChange) -> SetLyrics:
+    """Words stand under notes only."""
+    if not isinstance(element, Note):
+        message = "Only a note can have a syllable."
+        raise ImpossibleCorrectionError(message=message)
+    if written_syllable(element.lyrics) != change.expected_syllable:
+        raise changed_note_error()
+    try:
+        lyrics = lyrics_with_written_syllable(lyrics=element.lyrics, syllable=change.syllable)
+    except InvalidDomainValueError as error:
+        message = "A syllable needs letters, not only hyphens."
+        raise ImpossibleCorrectionError(message=message) from error
+    return SetLyrics(element_id=change.element_id, lyrics=lyrics)
+
+
+def _articulation_edit(*, event: Event, change: ArticulationChange) -> SetArticulations:
+    if set(articulations_of_event(event)) != set(change.expected_articulations):
+        raise changed_note_error()
+    if isinstance(event, Rest) and not can_stand_on_a_rest(change.articulations):
+        message = "A rest can only have a fermata."
+        raise ImpossibleCorrectionError(message=message)
+    return SetArticulations(element_id=change.element_id, articulations=change.articulations)

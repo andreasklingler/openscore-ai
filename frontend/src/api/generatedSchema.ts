@@ -233,6 +233,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs/{job_id}/note-articulations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set Articulations
+         * @description Change the articulations of a note or rest, as the next score version.
+         */
+        post: operations["set_articulations_api_v1_jobs__job_id__note_articulations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs/{job_id}/note-corrections": {
         parameters: {
             query?: never;
@@ -682,6 +702,31 @@ export interface components {
             output_tokens: number;
         };
         /**
+         * Articulation
+         * @description A mark on a note that says how to sing or play it.
+         * @enum {string}
+         */
+        Articulation: "accent" | "staccato" | "tenuto" | "marcato" | "fermata" | "breath_mark";
+        /**
+         * ArticulationRequest
+         * @description Set the articulations of a note; of a rest, only a fermata.
+         */
+        ArticulationRequest: {
+            /** Articulations */
+            articulations: components["schemas"]["Articulation"][];
+            /** Element Id */
+            element_id: string;
+            /** Expected */
+            expected: components["schemas"]["NoteReadingModel-Input"] | components["schemas"]["RestReadingModel-Input"];
+            /** Expected Articulations */
+            expected_articulations: components["schemas"]["Articulation"][];
+            /**
+             * Score Version
+             * @description The score version the user was looking at.
+             */
+            score_version: number;
+        };
+        /**
          * Author
          * @description Who changed the score.
          * @enum {string}
@@ -988,6 +1033,8 @@ export interface components {
          * @description Where one note or rest is on a page of the uploaded sheet, and what it says.
          */
         NotePlaceResponse: {
+            /** Articulations */
+            articulations: components["schemas"]["Articulation"][];
             bar_box: components["schemas"]["BoxResponse"];
             /** Element Id */
             element_id: string;
@@ -1069,9 +1116,11 @@ export interface components {
         };
         /**
          * NoteTextResponse
-         * @description What one note or rest says, with its syllable.
+         * @description What one note or rest says, with its syllable and articulations.
          */
         NoteTextResponse: {
+            /** Articulations */
+            articulations: components["schemas"]["Articulation"][];
             reading: components["schemas"]["ReadingModel"];
             /** Syllable */
             syllable: string;
@@ -1572,6 +1621,25 @@ export interface components {
              * @description The score version the user was looking at.
              */
             score_version: number;
+        };
+        /**
+         * UndoneArticulationsResponse
+         * @description Articulations that are as before, to redo the change from.
+         */
+        UndoneArticulationsResponse: {
+            /** Element Id */
+            element_id: string;
+            /**
+             * Kind
+             * @default articulations
+             * @constant
+             */
+            kind: "articulations";
+            restored: components["schemas"]["ReadingModel"];
+            /** Restored Articulations */
+            restored_articulations: components["schemas"]["Articulation"][];
+            /** Undone Articulations */
+            undone_articulations: components["schemas"]["Articulation"][];
         };
         /**
          * UndoneInsertionResponse
@@ -2094,6 +2162,39 @@ export interface operations {
             };
         };
     };
+    set_articulations_api_v1_jobs__job_id__note_articulations_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArticulationRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     correct_note_api_v1_jobs__job_id__note_corrections_post: {
         parameters: {
             query?: never;
@@ -2148,7 +2249,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["UndoneReplacementResponse"] | components["schemas"]["UndoneRemovalResponse"] | components["schemas"]["UndoneInsertionResponse"] | components["schemas"]["UndoneMarkResponse"] | components["schemas"]["UndoneSyllableResponse"] | components["schemas"]["UndonePutBackResponse"];
+                    "application/json": components["schemas"]["UndoneReplacementResponse"] | components["schemas"]["UndoneRemovalResponse"] | components["schemas"]["UndoneInsertionResponse"] | components["schemas"]["UndoneMarkResponse"] | components["schemas"]["UndoneSyllableResponse"] | components["schemas"]["UndoneArticulationsResponse"] | components["schemas"]["UndonePutBackResponse"];
                 };
             };
             /** @description Validation Error */

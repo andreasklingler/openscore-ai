@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 
-import { insertNote, markSheetMistake, removeNote } from '../../api/noteShapes.ts'
+import { type Articulation, insertNote, removeNote } from '../../api/noteShapes.ts'
 import { type NotePlace, type NoteReading, undoNoteCorrection } from '../../api/review.ts'
 import type { CurrentNote } from './currentNote.ts'
 import { confirmationOf } from './confirmNote.ts'
@@ -11,6 +11,8 @@ import { NOT_SAVED_NOTICE, type NoteCorrections } from './noteQueueTypes.ts'
 import { NoteSaveQueue } from './noteSaveQueue.ts'
 import { redoNote } from './redoNote.ts'
 import { NoteSteps, type NoteStepEvents } from './noteSteps.ts'
+import { articulationOfKey, useArticulations } from './useArticulations.ts'
+import { useSheetMistakeMarks } from './useSheetMistakeMarks.ts'
 import { useSyllables } from './useSyllables.ts'
 
 type CorrectionsInput = {
@@ -48,7 +50,6 @@ export function useNoteCorrections({
   const [queue] = useState(() => new NoteSaveQueue(events))
   useEffect(() => queue.listen(events))
   const [isStepRunning, setIsStepRunning] = useState(false)
-  const [markingIds, setMarkingIds] = useState<readonly string[]>([])
   // The issues stay on the screen until the server answers; a second Enter must not send them.
   const [beingConfirmed] = useState(() => new Set<string>())
   const stepEvents: NoteStepEvents = {
@@ -70,10 +71,23 @@ export function useNoteCorrections({
   useEffect(() => noteSteps.recordNewChange(), [noteSteps, otherChangeCount])
 
   const syllables = useSyllables({ jobId, placesVersion, noteSteps })
+  const articulations = useArticulations({ jobId, placesVersion, noteSteps })
+  const sheetMistakes = useSheetMistakeMarks({ jobId, noteSteps })
 
   function changeSyllable({ place, syllable }: { place: NotePlace; syllable: string }): void {
     setErrorMessage(null)
     syllables.changeSyllable({ place, expected: readingOf(place), syllable })
+  }
+
+  function toggleArticulation({
+    place,
+    articulation,
+  }: {
+    place: NotePlace
+    articulation: Articulation
+  }): void {
+    setErrorMessage(null)
+    articulations.toggleArticulation({ place, expected: readingOf(place), articulation })
   }
 
   function readingOf(place: NotePlace): NoteReading {
@@ -98,6 +112,11 @@ export function useNoteCorrections({
     places: readonly NotePlace[]
     key: string
   }): boolean {
+    const articulation = articulationOfKey(key)
+    if (articulation !== undefined) {
+      toggleArticulation({ place, articulation })
+      return true
+    }
     if (!isNoteKey(key)) {
       return false
     }
@@ -137,27 +156,23 @@ export function useNoteCorrections({
   }
 
   function markAsSheetMistake(place: NotePlace): void {
-    const elementId = place.element_id
     setErrorMessage(null)
-    setMarkingIds((ids) => [...ids, elementId])
-    const target = { jobId, elementId, expected: readingOf(place) }
-    const onRefused = () => setMarkingIds((ids) => ids.filter((id) => id !== elementId))
-    noteSteps.sendInOrder((scoreVersion) => markSheetMistake({ ...target, scoreVersion }), {
-      onRefused,
-    })
+    sheetMistakes.mark({ place, expected: readingOf(place) })
   }
 
   function undo(): void {
     setErrorMessage(null)
     // The server's marks say what is left after the undo.
-    setMarkingIds([])
+    sheetMistakes.forgetAll()
     syllables.forgetAll()
+    articulations.forgetAll()
     noteSteps.undo()
   }
 
   function redo(): void {
     setErrorMessage(null)
     syllables.forgetAll()
+    articulations.forgetAll()
     noteSteps.redo()
   }
 
@@ -167,9 +182,11 @@ export function useNoteCorrections({
     pressKey,
     confirm,
     markAsSheetMistake,
-    isBeingMarked: (elementId) => markingIds.includes(elementId),
+    isBeingMarked: sheetMistakes.isBeingMarked,
     syllableOf: syllables.syllableOf,
     changeSyllable,
+    articulationsOf: articulations.articulationsOf,
+    toggleArticulation,
     undo,
     redo,
     isSaving,

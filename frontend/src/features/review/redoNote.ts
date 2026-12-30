@@ -1,5 +1,11 @@
 /** Send the change an undo took back once more. */
-import { insertNote, markSheetMistake, removeNote, setSyllable } from '../../api/noteShapes.ts'
+import {
+  insertNote,
+  markSheetMistake,
+  removeNote,
+  setArticulations,
+  setSyllable,
+} from '../../api/noteShapes.ts'
 import { correctNote, type UndoneNote } from '../../api/review.ts'
 
 export async function redoNote({
@@ -15,6 +21,12 @@ export async function redoNote({
   if (note.kind === 'syllable') {
     const { restored_syllable: expectedSyllable, undone_syllable: syllable } = note
     return setSyllable({ ...target, expected: note.restored, expectedSyllable, syllable })
+  }
+  if (note.kind === 'articulations') {
+    const { restored_articulations: expectedArticulations, undone_articulations: articulations } =
+      note
+    const change = { ...target, expected: note.restored, expectedArticulations, articulations }
+    return setArticulations(change)
   }
   if (note.kind === 'marked') {
     return markSheetMistake({ ...target, expected: note.restored })

@@ -73,11 +73,14 @@ note or its bar.
 | Delete | remove the note or rest |
 | `I` | insert a note after this one |
 | `L` | edit the syllable |
+| Shift+`S`, `N`, `V`, `O` | staccato, tenuto, accent, marcato (MuseScore's keys), on or off |
 | Enter | it is right |
 | Ctrl+Z, Ctrl+Y | undo, redo |
 
 A bar that no longer adds up is allowed; it turns magenta and downloads as it is. Not at first:
-time signatures, adding a note to a chord, adding or removing bars, slurs, dynamics. A tick
+time signatures, adding a note to a chord, adding or removing bars, slurs, dynamics (these are
+wanted since 30 December and come next). The pinned box has a button per articulation; a rest
+takes only a fermata. A tick
 "The sheet is wrong here" marks a correction of the sheet's own mistake and keeps what was written.
 
 ## History

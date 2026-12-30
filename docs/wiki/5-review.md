@@ -37,7 +37,8 @@ reload, and Ctrl+Y makes it again. On the review screen a clicked note box takes
 `#` `b` `n`, `1` `2` `4` `8` `6` `3` for the length, `.` for dots, `R` for note or rest and
 `T` for a tie to the next note, Delete to remove, `I` to insert a note after it and Enter to keep it as read, closing the
 issues about it and locking its bar of that voice against the AI. A tick "The sheet is wrong here" keeps what was
-written and colours the note teal. `L` edits the syllable of the first verse; hyphens (`Ky-`, `-ri-`, `-e`)
+written and colours the note teal. Buttons in the box, and MuseScore's keys (Shift+`S`, `N`, `V`, `O`), put articulations on a note
+and take them off. `L` edits the syllable of the first verse; hyphens (`Ky-`, `-ri-`, `-e`)
 join it to its word. The box shows the new reading
 at once and saves behind. Tied notes keep their pitch and chords their length for now; neither can be removed.
 

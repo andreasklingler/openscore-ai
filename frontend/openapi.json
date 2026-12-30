@@ -32,6 +32,78 @@
         "title": "AiUsageResponse",
         "type": "object"
       },
+      "Articulation": {
+        "description": "A mark on a note that says how to sing or play it.",
+        "enum": [
+          "accent",
+          "staccato",
+          "tenuto",
+          "marcato",
+          "fermata",
+          "breath_mark"
+        ],
+        "title": "Articulation",
+        "type": "string"
+      },
+      "ArticulationRequest": {
+        "additionalProperties": false,
+        "description": "Set the articulations of a note; of a rest, only a fermata.",
+        "properties": {
+          "articulations": {
+            "items": {
+              "$ref": "#/components/schemas/Articulation"
+            },
+            "title": "Articulations",
+            "type": "array"
+          },
+          "element_id": {
+            "maxLength": 100,
+            "pattern": "^[A-Za-z][A-Za-z0-9-]*$",
+            "title": "Element Id",
+            "type": "string"
+          },
+          "expected": {
+            "discriminator": {
+              "mapping": {
+                "note": "#/components/schemas/NoteReadingModel-Input",
+                "rest": "#/components/schemas/RestReadingModel-Input"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/NoteReadingModel-Input"
+              },
+              {
+                "$ref": "#/components/schemas/RestReadingModel-Input"
+              }
+            ],
+            "title": "Expected"
+          },
+          "expected_articulations": {
+            "items": {
+              "$ref": "#/components/schemas/Articulation"
+            },
+            "title": "Expected Articulations",
+            "type": "array"
+          },
+          "score_version": {
+            "description": "The score version the user was looking at.",
+            "minimum": 1.0,
+            "title": "Score Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "element_id",
+          "score_version",
+          "expected",
+          "expected_articulations",
+          "articulations"
+        ],
+        "title": "ArticulationRequest",
+        "type": "object"
+      },
       "Author": {
         "description": "Who changed the score.",
         "enum": [
@@ -804,6 +876,13 @@
       "NotePlaceResponse": {
         "description": "Where one note or rest is on a page of the uploaded sheet, and what it says.",
         "properties": {
+          "articulations": {
+            "items": {
+              "$ref": "#/components/schemas/Articulation"
+            },
+            "title": "Articulations",
+            "type": "array"
+          },
           "bar_box": {
             "$ref": "#/components/schemas/BoxResponse"
           },
@@ -876,7 +955,8 @@
           "is_tied_over_bar_line",
           "key_alterations",
           "next_element_ids",
-          "syllable"
+          "syllable",
+          "articulations"
         ],
         "title": "NotePlaceResponse",
         "type": "object"
@@ -1000,8 +1080,15 @@
         "type": "object"
       },
       "NoteTextResponse": {
-        "description": "What one note or rest says, with its syllable.",
+        "description": "What one note or rest says, with its syllable and articulations.",
         "properties": {
+          "articulations": {
+            "items": {
+              "$ref": "#/components/schemas/Articulation"
+            },
+            "title": "Articulations",
+            "type": "array"
+          },
           "reading": {
             "$ref": "#/components/schemas/ReadingModel"
           },
@@ -1012,7 +1099,8 @@
         },
         "required": [
           "reading",
-          "syllable"
+          "syllable",
+          "articulations"
         ],
         "title": "NoteTextResponse",
         "type": "object"
@@ -2422,6 +2510,46 @@
         "title": "UndoCorrectionRequest",
         "type": "object"
       },
+      "UndoneArticulationsResponse": {
+        "description": "Articulations that are as before, to redo the change from.",
+        "properties": {
+          "element_id": {
+            "title": "Element Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "articulations",
+            "default": "articulations",
+            "title": "Kind",
+            "type": "string"
+          },
+          "restored": {
+            "$ref": "#/components/schemas/ReadingModel"
+          },
+          "restored_articulations": {
+            "items": {
+              "$ref": "#/components/schemas/Articulation"
+            },
+            "title": "Restored Articulations",
+            "type": "array"
+          },
+          "undone_articulations": {
+            "items": {
+              "$ref": "#/components/schemas/Articulation"
+            },
+            "title": "Undone Articulations",
+            "type": "array"
+          }
+        },
+        "required": [
+          "element_id",
+          "restored",
+          "undone_articulations",
+          "restored_articulations"
+        ],
+        "title": "UndoneArticulationsResponse",
+        "type": "object"
+      },
       "UndoneInsertionResponse": {
         "description": "An added note that is gone again; `element_id` is the note it followed.",
         "properties": {
@@ -3185,6 +3313,53 @@
         ]
       }
     },
+    "/api/v1/jobs/{job_id}/note-articulations": {
+      "post": {
+        "description": "Change the articulations of a note or rest, as the next score version.",
+        "operationId": "set_articulations_api_v1_jobs__job_id__note_articulations_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArticulationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Articulations",
+        "tags": [
+          "review"
+        ]
+      }
+    },
     "/api/v1/jobs/{job_id}/note-corrections": {
       "post": {
         "description": "Save a correction as the next score version, while the job is `ready_for_review`.\n\nAnswers 409 `score_version_conflict` if the score or the note changed in the meantime,\nand 422 for a pitch or duration that cannot be written.",
@@ -3278,6 +3453,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/UndoneSyllableResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UndoneArticulationsResponse"
                     },
                     {
                       "$ref": "#/components/schemas/UndonePutBackResponse"
