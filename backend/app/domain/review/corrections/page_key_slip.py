@@ -13,6 +13,7 @@ from itertools import chain
 from app.domain.review.corrections.missing_pages import page_gaps, page_numbers_of
 from app.domain.review.model.corrected_score import AutomaticCorrections
 from app.domain.review.model.edits import (
+    AddChordNote,
     InsertEvent,
     ReplaceEvent,
     SetPrintedKeySignature,
@@ -137,6 +138,8 @@ def confirmed_element_ids(decisions: tuple[RecordedDecision, ...]) -> frozenset[
                 confirmed_ids.add(edit.element_id)
             elif isinstance(edit, InsertEvent):
                 confirmed_ids.add(edit.event_id)
+            elif isinstance(edit, AddChordNote):
+                confirmed_ids.add(edit.note_id)
             elif isinstance(edit, SetVoice):
                 confirmed_ids.update(_element_ids(edit.voice))
     return frozenset(confirmed_ids)

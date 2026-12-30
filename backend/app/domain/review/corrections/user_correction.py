@@ -29,7 +29,6 @@ from app.domain.review.handling.apply_fix import apply_score_edit
 from app.domain.review.handling.note_edits import (
     can_take_chord_note,
     first_unused_id,
-    is_chord_note,
     removal_edits,
     replacement_edits,
     stands_alone,
@@ -334,7 +333,9 @@ def _chord_note_edit(
         raise ImpossibleCorrectionError(message=message)
     event_id = event_id_of_element(element_id)
     candidates = (ElementId(f"{event_id}-n{number}") for number in count(1))
-    note_id = first_unused_id(review.saved_score, decisions=review.decisions, candidates=candidates)
+    note_id = first_unused_id(
+        score=review.saved_score, decisions=review.decisions, candidates=candidates
+    )
     return AddChordNote(element_id=element_id, note_id=note_id, pitch=addition.pitch)
 
 
@@ -345,17 +346,15 @@ def _free_event_id(*, review: StoredReview, voice_id: VoiceId) -> ElementId:
     of it can be redone too.
     """
     candidates = (ElementId(f"{voice_id}-own{number}") for number in count(1))
-    return first_unused_id(review.saved_score, decisions=review.decisions, candidates=candidates)
+    return first_unused_id(
+        score=review.saved_score, decisions=review.decisions, candidates=candidates
+    )
 
 
 def _require_chord_stays_whole(*, shown_score: Score, correction: NoteCorrection) -> None:
     """One note of a chord keeps the chord's length and cannot become a rest."""
     # A note left over from a chord keeps its id, yet is a note like any other.
     if stands_alone(score=shown_score, element_id=correction.element_id):
-        return
-    has_chord_id = event_id_of_element(correction.element_id) != correction.element_id
-    # A note that got a second one added keeps its id too.
-    if not has_chord_id and not is_chord_note(score=shown_score, element_id=correction.element_id):
         return
     replacement = correction.replacement
     if isinstance(replacement, RestReading):

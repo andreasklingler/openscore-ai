@@ -56,7 +56,7 @@ export function NoteEditLine({
       </p>
       <p className={styles.editHint}>
         {isPinned
-          ? 'Keys as in MuseScore. A to G, Up, Down (Ctrl: octave): pitch. - = +: flat, natural, sharp. 1 to 7: length, 5 is a quarter. Dot. 0 or Delete: rest. T: tie. Left, Right: next note. Ctrl+L: syllable (Down: next verse). Shift+S N V O: staccato, tenuto, accent, marcato. S, <, >: slur, hairpins; Shift+Left, Right: their end. I: insert. Shift+Delete: remove. Enter: it is right.'
+          ? 'Keys as in MuseScore. A to G, Up, Down (Ctrl: octave): pitch. Shift+A to G: add to chord. - = +: flat, natural, sharp. 1 to 7: length, 5 is a quarter. Dot. 0 or Delete: rest. T: tie. Left, Right: next note. Ctrl+L: syllable (Down: next verse). Shift+S N V O: staccato, tenuto, accent, marcato. S, <, >: slur, hairpins; Shift+Left, Right: their end. I: insert. Shift+Delete: remove. Enter: it is right.'
           : 'Click to change.'}
       </p>
       {isPinned && readingOf(place).kind === 'note' && (

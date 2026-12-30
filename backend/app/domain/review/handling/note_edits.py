@@ -79,7 +79,7 @@ def removal_edits(*, score: Score, element_id: ElementId) -> tuple[ScoreEdit, ..
 
 
 def first_unused_id(
-    score: Score, *, decisions: tuple[RecordedDecision, ...], candidates: Iterator[ElementId]
+    *, score: Score, decisions: tuple[RecordedDecision, ...], candidates: Iterator[ElementId]
 ) -> ElementId:
     """The first candidate that no note or rest of the saved score had."""
     # A mark of a removed note must not pass on to a new one.
@@ -97,7 +97,9 @@ def can_take_chord_note(*, score: Score, element_id: ElementId, pitch: Pitch) ->
         chord_ids |= chord_ids_of(part=part, element_id=element_id)
     notes = [_element_of(score=score, element_id=each) for each in chord_ids]
     pitches = [note.pitch for note in notes if isinstance(note, Note)]
-    return bool(pitches) and pitch not in pitches
+    is_a_note = bool(pitches)
+    has_pitch_already = pitch in pitches
+    return is_a_note and not has_pitch_already
 
 
 def is_chord_note(*, score: Score, element_id: ElementId) -> bool:

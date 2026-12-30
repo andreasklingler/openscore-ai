@@ -5,6 +5,7 @@ from typing import assert_never
 
 from app.domain.review.model.edits import AddChordNote
 from app.domain.score.basics.element_id import ElementId
+from app.domain.score.basics.provenance import Provenance
 from app.domain.score.marks.spanners import Spanner
 from app.domain.score.model.events import Chord, Event, Note, Rest, notes_and_rests_of_event
 from app.domain.score.model.measure import Measure, Voice
@@ -28,6 +29,17 @@ def score_without_event(*, score: Score, element_id: ElementId) -> Score:
     """Return the score with one note or rest removed from its voice."""
     new_parts = tuple(_part_without_event(part=part, element_id=element_id) for part in score.parts)
     return replace(score, parts=new_parts)
+
+
+CONFIRMED_CONFIDENCE = 1.0
+
+
+def confirmed_provenance(old_provenance: Provenance) -> Provenance:
+    """Keep where the event was read; drop the alternatives, which were for the old reading.
+
+    `replace` on purpose: page, box, system number and origin (also `padded`) carry over.
+    """
+    return replace(old_provenance, confidence=CONFIRMED_CONFIDENCE, alternative_readings=())
 
 
 def score_with_chord_note(*, score: Score, edit: AddChordNote) -> Score:
@@ -76,7 +88,15 @@ def _event_with_chord_note(*, event: Event, edit: AddChordNote) -> Event:
     joined = next((note for note in notes if note.element_id == edit.element_id), None)
     if joined is None:
         return event
-    added = replace(joined, element_id=edit.note_id, pitch=edit.pitch, tied_to_next=False)
+    # A chord sings the words any of its notes has, so the new one needs none of its own.
+    added = replace(
+        joined,
+        element_id=edit.note_id,
+        pitch=edit.pitch,
+        tied_to_next=False,
+        lyrics=(),
+        provenance=confirmed_provenance(joined.provenance),
+    )
     return Chord(notes=(*notes, added))
 
 
@@ -153,6 +173,10 @@ def _event_without_note(*, event: Event, element_id: ElementId) -> Event:
     notes = tuple(note for note in event.notes if note.element_id != element_id)
     if len(notes) == len(event.notes):
         return event
+    removed = next(note for note in event.notes if note.element_id == element_id)
+    if not any(note.lyrics for note in notes):
+        # The words stay with the chord.
+        notes = (replace(notes[0], lyrics=removed.lyrics), *notes[1:])
     return notes[0] if len(notes) == 1 else Chord(notes=notes)
 
 
