@@ -18,6 +18,8 @@ from app.llm.transcription.conversion.page_conversion import UnconvertibleAiOutp
 from app.llm.transcription.marks.marks_merge import marked_output_of_notes_and_marks
 from app.llm.transcription.marks.marks_output_schema import MarksPageOutput
 from app.llm.transcription.marks.marks_request import marks_llm_request_for_page
+from app.llm.transcription.marks.short_marks_conversion import marks_output_from_short_answer
+from app.llm.transcription.marks.short_marks_schema import ShortMarksPageOutput
 from app.llm.transcription.notes.page_request import PageTranscriptionRequest
 from app.llm.transcription.schemas.voiced_output_schema import VoicedPageOutput
 
@@ -33,10 +35,20 @@ class PageMarks:
     Attributes:
         output: The validated AI output.
         provenance: The call that produced the output.
+        short_answer: The short answer the output was converted from, if it was one.
     """
 
     output: MarksPageOutput
     provenance: LlmCallProvenance
+    short_answer: ShortMarksPageOutput | None = None
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class MarksAnswer:
+    """A validated marks answer of either format."""
+
+    output: MarksPageOutput
+    short_answer: ShortMarksPageOutput | None
 
 
 async def run_marks_stage(
@@ -52,10 +64,12 @@ async def run_marks_stage(
         LlmCallError: Any other failed call, for example a refusal, raised at once.
     """
 
-    def marks_from_text(output_text: str) -> MarksPageOutput:
-        marks = validated_output_from_text(output_text=output_text, output_model=MarksPageOutput)
-        _require_marks_convert(notes=notes, marks=marks)
-        return marks
+    def marks_from_text(output_text: str) -> MarksAnswer:
+        answer = marks_answer_from_text(
+            output_text, is_short=request.settings.short_marks_and_lyrics
+        )
+        _require_marks_convert(notes=notes, marks=answer.output)
+        return answer
 
     stage_call = StageCall(
         llm_request=marks_llm_request_for_page(page_request=request, notes=notes),
@@ -72,7 +86,28 @@ async def run_marks_stage(
         ),
     )
     answer = await run_stage_call(stage_call=stage_call, client=client)
-    return PageMarks(output=answer.output, provenance=answer.provenance)
+    return PageMarks(
+        output=answer.output.output,
+        provenance=answer.provenance,
+        short_answer=answer.output.short_answer,
+    )
+
+
+def marks_answer_from_text(output_text: str, *, is_short: bool) -> MarksAnswer:
+    """Validate the raw JSON of a marks answer in the format that was asked for.
+
+    Raises:
+        InvalidLlmOutputError: The text is not JSON, does not match the schema, or holds too many
+            parts that cannot be understood.
+    """
+    if not is_short:
+        marks = validated_output_from_text(output_text=output_text, output_model=MarksPageOutput)
+        return MarksAnswer(output=marks, short_answer=None)
+    short_answer = validated_output_from_text(
+        output_text=output_text, output_model=ShortMarksPageOutput
+    )
+    marks = marks_output_from_short_answer(short_answer)
+    return MarksAnswer(output=marks, short_answer=short_answer)
 
 
 def _require_marks_convert(*, notes: VoicedPageOutput, marks: MarksPageOutput) -> None:

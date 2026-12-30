@@ -1,4 +1,6 @@
-"""Build the AI call that adds the marks to a page's notes: prompt marks/v3.
+"""Build the AI call that adds the marks to a page's notes.
+
+The prompt is marks/v3, or marks/v4 for short answers.
 
 The call gets the page image and a list of the notes already read, so it only has to say where
 the marks are.
@@ -9,7 +11,13 @@ from app.llm.calls.client import ImageMediaType, LlmImage, LlmRequest, PromptVer
 from app.llm.calls.prompt_files import load_prompt_instructions
 from app.llm.transcription.marks.marks_output_schema import (
     MARKS_SCHEMA_NAME,
+    MARKS_SCHEMA_VERSION,
     marks_page_json_schema,
+)
+from app.llm.transcription.marks.short_marks_schema import (
+    SHORT_MARKS_SCHEMA_NAME,
+    SHORT_MARKS_SCHEMA_VERSION,
+    short_marks_page_json_schema,
 )
 from app.llm.transcription.notes.page_request import PageTranscriptionRequest
 from app.llm.transcription.notes.settings import TranscriptionSettings
@@ -23,6 +31,8 @@ from app.llm.transcription.schemas.voiced_output_schema import (
 )
 
 MARKS_PROMPT_VERSION = PromptVersion("marks/v3")
+SHORT_MARKS_PROMPT_VERSION = PromptVersion("marks/v4")
+"""The prompt for the short answer format; it goes with marks schema version 4."""
 NOTES_HEADING = "## Notes read on this page"
 
 
@@ -31,7 +41,17 @@ def prompt_version_with_marks(
 ) -> PromptVersion:
     """Name the prompts of a reading with marks: the one for the notes and the one for marks."""
     notes_version = voiced_prompt_version(reading_choice=reading_choice, settings=settings)
-    return PromptVersion(f"{notes_version}+{MARKS_PROMPT_VERSION}")
+    return PromptVersion(f"{notes_version}+{marks_prompt_version(settings)}")
+
+
+def marks_prompt_version(settings: TranscriptionSettings) -> PromptVersion:
+    """Name the marks prompt of a reading with these settings."""
+    return SHORT_MARKS_PROMPT_VERSION if settings.short_marks_and_lyrics else MARKS_PROMPT_VERSION
+
+
+def marks_schema_version(settings: TranscriptionSettings) -> int:
+    """The version of the marks schema a reading with these settings is asked with."""
+    return SHORT_MARKS_SCHEMA_VERSION if settings.short_marks_and_lyrics else MARKS_SCHEMA_VERSION
 
 
 def marks_llm_request_for_page(
@@ -39,16 +59,20 @@ def marks_llm_request_for_page(
 ) -> LlmRequest:
     """Build the request from the prompt, the notes, the schema and the settings."""
     settings = page_request.settings
-    prompt = load_prompt_instructions(prompt_version=MARKS_PROMPT_VERSION)
+    prompt_version = marks_prompt_version(settings)
+    prompt = load_prompt_instructions(prompt_version=prompt_version)
+    schema_name, schema = MARKS_SCHEMA_NAME, marks_page_json_schema()
+    if settings.short_marks_and_lyrics:
+        schema_name, schema = SHORT_MARKS_SCHEMA_NAME, short_marks_page_json_schema()
     return LlmRequest(
         model=settings.model,
         temperature=settings.temperature,
         reasoning_effort=settings.reasoning_effort,
-        prompt_version=MARKS_PROMPT_VERSION,
+        prompt_version=prompt_version,
         instructions=f"{prompt}\n{notes_listing(notes)}\n",
         page_image=LlmImage(media_type=ImageMediaType.PNG, data=page_request.page_image_png),
-        output_schema_name=MARKS_SCHEMA_NAME,
-        output_json_schema=marks_page_json_schema(),
+        output_schema_name=schema_name,
+        output_json_schema=schema,
         max_output_tokens=settings.max_output_tokens,
         timeout_seconds=settings.timeout_seconds,
     )

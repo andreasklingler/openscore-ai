@@ -6,7 +6,6 @@ out and its measure is marked as doubtful, so the review shows the place; an ans
 such events is rejected as a whole. Pure, without I/O.
 """
 
-import logging
 import re
 from dataclasses import dataclass
 
@@ -14,6 +13,7 @@ from pydantic import ValidationError
 
 from app.domain.score.basics.duration import NoteValue
 from app.llm.calls.errors import InvalidLlmOutputError
+from app.llm.calls.short_answer_parts import ReadablePartCounts, require_mostly_readable
 from app.llm.transcription.schemas.output_schema import (
     BoundingBoxOutput,
     KeySignatureOutput,
@@ -39,15 +39,9 @@ from app.llm.transcription.schemas.voiced_output_schema import (
     VoiceOutput,
 )
 
-logger = logging.getLogger(__name__)
-
 SURE_CONFIDENCE = 0.95
 UNSURE_CONFIDENCE = 0.5
 UNREADABLE_CONFIDENCE = 0.0
-MAXIMUM_UNREADABLE_SHARE = 0.05
-MINIMUM_UNREADABLE_COUNT = 3
-"""An answer is not used when at least this many events, and more than this share of them,
-cannot be understood. A page with few events is not rejected for one bad one."""
 
 MAXIMUM_VOICES = 2
 PAGE_THOUSANDTHS = 1000
@@ -142,24 +136,17 @@ def voiced_output_from_short_answer(answer: ShortPageOutput) -> VoicedPageOutput
     unreadable_count = sum(
         measure.unreadable_count for _, measures in converted_staves for measure in measures
     )
-    _require_mostly_readable(answer=answer, unreadable_count=unreadable_count)
-    return output
-
-
-def _require_mostly_readable(*, answer: ShortPageOutput, unreadable_count: int) -> None:
-    if unreadable_count == 0:
-        return
     event_count = sum(
         len(voice.split())
         for staff in answer.staves
         for measure in staff.measures
         for voice in measure.voices
     )
-    logger.warning("AI output has %d unreadable events of %d", unreadable_count, event_count)
-    is_too_many = unreadable_count > event_count * MAXIMUM_UNREADABLE_SHARE
-    if unreadable_count >= MINIMUM_UNREADABLE_COUNT and is_too_many:
-        message = "Too many events of the AI output could not be understood."
-        raise InvalidLlmOutputError(message=message)
+    readable_count = event_count - unreadable_count
+    require_mostly_readable(
+        ReadablePartCounts(readable=readable_count, unreadable=unreadable_count)
+    )
+    return output
 
 
 def _staff(*, staff: ShortStaffOutput, measures: list[_ConvertedMeasure]) -> VoicedStaffOutput:

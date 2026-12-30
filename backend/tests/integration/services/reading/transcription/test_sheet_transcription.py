@@ -626,3 +626,46 @@ async def test_a_page_with_a_system_that_leaves_staves_out_is_read_in_full(
 
     (call,) = client.requests
     assert "do not read" not in call.instructions
+
+
+def short_marks_response() -> LlmResponse:
+    """The marks of `marks_response`, written short."""
+    measure = {
+        "place": "1.1.1",
+        "voices": ["1:staccato"],
+        "directions": ["1 dynamic mf"],
+        "signs": "",
+    }
+    return LlmResponse(output_text=json.dumps({"measures": [measure]}), usage=SCRIPTED_USAGE)
+
+
+def short_lyrics_response() -> LlmResponse:
+    """The words of `lyrics_response`, written short."""
+    measure = {"place": "1.1.1", "voices": [1], "verse": 1, "syllables": ["1 Herr"]}
+    return LlmResponse(output_text=json.dumps({"measures": [measure]}), usage=SCRIPTED_USAGE)
+
+
+async def test_short_marks_and_words_reach_the_score_and_survive_switching_back(
+    session_factory: sessionmaker[Session],
+) -> None:
+    client = ScriptedLlmClient(
+        outcomes=[one_note_page_response(), short_marks_response(), short_lyrics_response()]
+    )
+    service = SheetTranscriptionService(client=client, session_factory=session_factory)
+    page = sheet_page(page_number=1)
+    long_settings = replace(SETTINGS, read_marks=True, read_lyrics=True)
+    short_settings = replace(long_settings, short_marks_and_lyrics=True)
+    request = replace(sheet_request(pages=(page,)), settings=short_settings)
+
+    result = await service.transcribe_sheet_pages(request=request)
+    stored_pages = service.transcribed_pages_from_stored_results(
+        pages=(stored_image_of(page),), settings=long_settings
+    )
+
+    assert_first_note_has_the_marks(result.pages)
+    assert_first_note_is_sung(result.pages)
+    assert stored_pages == result.pages
+    assert [call.output_schema_name for call in client.requests[1:]] == [
+        "short_page_marks",
+        "short_page_lyrics",
+    ]
