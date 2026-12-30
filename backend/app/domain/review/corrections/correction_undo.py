@@ -13,6 +13,7 @@ from app.domain.review.model.edits import (
     InsertEvent,
     RemoveEvent,
     ReplaceEvent,
+    SetArticulations,
     SetLyrics,
     voice_id_of_edit,
 )
@@ -30,8 +31,16 @@ from app.domain.score.basics.element_id import (
     voice_id_of_bar,
 )
 from app.domain.score.basics.provenance import EventReading
+from app.domain.score.marks.articulation import Articulation
 from app.domain.score.marks.lyrics import written_syllable
-from app.domain.score.model.events import Note, Rest, reading_of
+from app.domain.score.model.events import (
+    Event,
+    Note,
+    Rest,
+    articulations_of_event,
+    notes_and_rests_of_event,
+    reading_of,
+)
 from app.domain.score.model.measure import Measure, Voice, notes_and_rests_of_measure
 from app.domain.score.model.score import Score, voices_by_id
 from app.domain.shared.errors import ErrorCode, OpenScoreError
@@ -103,6 +112,16 @@ class UndoneSyllable:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class UndoneArticulations:
+    """The articulations of a note or rest that are as before."""
+
+    element_id: ElementId
+    restored: EventReading
+    undone_articulations: tuple[Articulation, ...]
+    restored_articulations: tuple[Articulation, ...]
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class UndonePutBack:
     """A put back bar, or one changed as a check proposed, that is as before.
 
@@ -113,7 +132,14 @@ class UndonePutBack:
     """The measure."""
 
 
-UndoneNote = UndoneReplacement | UndoneRemoval | UndoneInsertion | UndoneMark | UndoneSyllable
+UndoneNote = (
+    UndoneReplacement
+    | UndoneRemoval
+    | UndoneInsertion
+    | UndoneMark
+    | UndoneSyllable
+    | UndoneArticulations
+)
 
 
 UndoneChange = UndoneNote | UndonePutBack
@@ -235,13 +261,8 @@ def undone_note(
             element_id=edit.element_id, restored=scores.shown_reading_of(edit.element_id)
         )
     match edit:
-        case SetLyrics():
-            return UndoneSyllable(
-                element_id=edit.element_id,
-                restored=scores.shown_reading_of(edit.element_id),
-                undone_syllable=written_syllable(edit.lyrics),
-                restored_syllable=scores.shown_syllable_of(edit.element_id),
-            )
+        case SetLyrics() | SetArticulations():
+            return _undone_annotation(edit=edit, scores=scores)
         case ReplaceEvent():
             return UndoneReplacement(
                 element_id=edit.element_id,
@@ -274,6 +295,12 @@ class _UndoneScores:
         element = element or _element_of(score=self.saved, element_id=element_id)
         return written_syllable(element.lyrics) if isinstance(element, Note) else ""
 
+    def shown_articulations_of(self, element_id: ElementId) -> tuple[Articulation, ...]:
+        """The marks of its chord on the screen."""
+        event = _event_of(score=self.shown, element_id=element_id)
+        event = event or _event_of(score=self.saved, element_id=element_id)
+        return () if event is None else articulations_of_event(event)
+
     def shown_reading_of(self, element_id: ElementId) -> EventReading:
         """What the note says on the screen.
 
@@ -288,6 +315,33 @@ class _UndoneScores:
         return reading_of(element)
 
 
+def _event_of(*, score: Score, element_id: ElementId) -> Event | None:
+    voices = chain.from_iterable(measure.voices for measure in _measures(score))
+    for event in chain.from_iterable(voice.events for voice in voices):
+        if element_id in (element.element_id for element in notes_and_rests_of_event(event)):
+            return event
+    return None
+
+
 def _element_of(*, score: Score, element_id: ElementId) -> Note | Rest | None:
     elements = chain.from_iterable(map(notes_and_rests_of_measure, _measures(score)))
     return next((element for element in elements if element.element_id == element_id), None)
+
+
+def _undone_annotation(
+    *, edit: SetLyrics | SetArticulations, scores: _UndoneScores
+) -> UndoneSyllable | UndoneArticulations:
+    restored = scores.shown_reading_of(edit.element_id)
+    if isinstance(edit, SetArticulations):
+        return UndoneArticulations(
+            element_id=edit.element_id,
+            restored=restored,
+            undone_articulations=edit.articulations,
+            restored_articulations=scores.shown_articulations_of(edit.element_id),
+        )
+    return UndoneSyllable(
+        element_id=edit.element_id,
+        restored=restored,
+        undone_syllable=written_syllable(edit.lyrics),
+        restored_syllable=scores.shown_syllable_of(edit.element_id),
+    )

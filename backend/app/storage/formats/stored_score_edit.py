@@ -19,6 +19,7 @@ from app.domain.review.model.edits import (
     ReplaceEvent,
     RestoreReadEvents,
     ScoreEdit,
+    SetArticulations,
     SetLyrics,
     SetPrintedClef,
     SetPrintedKeySignature,
@@ -26,6 +27,7 @@ from app.domain.review.model.edits import (
 )
 from app.domain.score.basics.element_id import element_id_from_text
 from app.domain.score.basics.signatures import Clef
+from app.domain.score.marks.articulation import Articulation
 from app.storage.formats.stored_elements import (
     StoredDuration,
     StoredEventReading,
@@ -77,6 +79,14 @@ class StoredSetLyrics(StoredModel):
     kind: Literal["set_lyrics"] = "set_lyrics"
     element_id: str
     lyrics: tuple[StoredLyric, ...]
+
+
+class StoredSetArticulations(StoredModel):
+    """A stored `SetArticulations`."""
+
+    kind: Literal["set_articulations"] = "set_articulations"
+    element_id: str
+    articulations: tuple[Articulation, ...]
 
 
 class StoredRemoveTie(StoredModel):
@@ -152,6 +162,7 @@ type StoredScoreEditMember = (
     | StoredRemoveTie
     | StoredKeepAsRead
     | StoredSetLyrics
+    | StoredSetArticulations
     | StoredSetPrintedKeySignature
     | StoredSetPrintedClef
     | StoredAppendRest
@@ -238,6 +249,16 @@ def _stored_signature_edit(
     )
 
 
+def _stored_annotation_edit(
+    edit: SetLyrics | SetArticulations,
+) -> StoredSetLyrics | StoredSetArticulations:
+    """Convert an edit of what stands under or over a note to its stored model."""
+    if isinstance(edit, SetArticulations):
+        return StoredSetArticulations(element_id=edit.element_id, articulations=edit.articulations)
+    stored_lyrics = stored_lyrics_from_lyrics(edit.lyrics)
+    return StoredSetLyrics(element_id=edit.element_id, lyrics=stored_lyrics)
+
+
 def stored_score_edit_from_score_edit(
     edit: ScoreEdit,
 ) -> StoredScoreEditMember:
@@ -246,11 +267,10 @@ def stored_score_edit_from_score_edit(
         case ReplaceEvent():
             stored_replacement = stored_event_reading_from_event_reading(edit.replacement)
             return StoredReplaceEvent(element_id=edit.element_id, replacement=stored_replacement)
-        case SetLyrics():
-            stored_lyrics = stored_lyrics_from_lyrics(edit.lyrics)
-            return StoredSetLyrics(element_id=edit.element_id, lyrics=stored_lyrics)
         case KeepAsRead():
             return StoredKeepAsRead(element_id=edit.element_id)
+        case SetLyrics() | SetArticulations():
+            return _stored_annotation_edit(edit)
         case RemoveTie():
             return StoredRemoveTie(element_id=edit.element_id)
         case SetPrintedKeySignature() | SetPrintedClef():
@@ -297,6 +317,8 @@ def score_edit_from_stored_score_edit(
             return SetLyrics(element_id=element_id, lyrics=lyrics)
         case StoredKeepAsRead():
             return KeepAsRead(element_id=element_id)
+        case StoredSetArticulations():
+            return SetArticulations(element_id=element_id, articulations=stored_edit.articulations)
         case StoredRemoveTie():
             return RemoveTie(element_id=element_id)
         case StoredSetPrintedKeySignature():

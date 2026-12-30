@@ -17,8 +17,16 @@ from app.domain.score.basics.provenance import (
     ProvenanceOrigin,
 )
 from app.domain.score.instruments.staff_position import alteration_in_key
+from app.domain.score.marks.articulation import Articulation
 from app.domain.score.marks.lyrics import written_syllable
-from app.domain.score.model.events import Chord, Note, Rest, notes_and_rests_of_event, reading_of
+from app.domain.score.model.events import (
+    Chord,
+    Note,
+    Rest,
+    articulations_of_event,
+    notes_and_rests_of_event,
+    reading_of,
+)
 from app.domain.score.model.score import Part, Score
 from app.domain.score.views.effective_signatures import EffectiveSignatures, effective_signatures
 from app.domain.score.views.timed_events import TimedEvent, TimedVoiceLine, timed_events
@@ -44,6 +52,7 @@ class NotePlace:
         next_element_ids: The notes or rest that directly follow in its voice: where a tie
             from it can lead. Empty at the end of the voice.
         syllable: The syllable of the first verse with its hyphens; empty if none.
+        articulations: The marks on it, of its whole chord; of a rest, at most a fermata.
     """
 
     element_id: ElementId
@@ -59,6 +68,7 @@ class NotePlace:
     key_alterations: Mapping[Step, int]
     next_element_ids: tuple[ElementId, ...]
     syllable: str
+    articulations: tuple[Articulation, ...]
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -119,6 +129,7 @@ def _place_of(*, element: Note | Rest, placed: _PlacedEvent, context: _PartConte
         },
         next_element_ids=placed.next_element_ids,
         syllable=written_syllable(element.lyrics) if isinstance(element, Note) else "",
+        articulations=articulations_of_event(placed.timed_event.event),
     )
 
 

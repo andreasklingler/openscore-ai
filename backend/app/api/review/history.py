@@ -14,6 +14,7 @@ from app.domain.jobs.job import JobId
 from app.domain.jobs.score_versions import ScoreVersion
 from app.domain.review.corrections.put_back import SubmittedPutBack
 from app.domain.score.basics.element_id import VoiceId
+from app.domain.score.marks.articulation import Articulation
 from app.domain.score.model.note_texts import NoteText
 from app.services.review.note_corrections import NoteCorrectionService
 from app.services.review.score_history import ScoreHistoryService
@@ -23,12 +24,13 @@ FIRST_CHANGED_VERSION = 2
 
 
 class NoteTextResponse(BaseModel):
-    """What one note or rest says, with its syllable."""
+    """What one note or rest says, with its syllable and articulations."""
 
     model_config = ConfigDict(frozen=True)
 
     reading: ReadingModel
     syllable: str
+    articulations: list[Articulation]
 
 
 class BarChangeResponse(BaseModel):
@@ -149,4 +151,8 @@ def bar_change_response(change: BarChange) -> BarChangeResponse:
 
 
 def _note_response(note: NoteText) -> NoteTextResponse:
-    return NoteTextResponse(reading=reading_model(note.reading), syllable=note.syllable)
+    return NoteTextResponse(
+        reading=reading_model(note.reading),
+        syllable=note.syllable,
+        articulations=list(note.articulations),
+    )

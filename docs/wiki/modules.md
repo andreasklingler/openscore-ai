@@ -31,7 +31,7 @@ Routes of the review: its state, the notes and the changes of them.
 |---|---|
 | [history.py](../../backend/app/api/review/history.py) | The route of the score's history: who changed which bar. |
 | [notes.py](../../backend/app/api/review/notes.py) | Routes for single notes: where each is on the pages, and the user's correction of one. |
-| [note_marks.py](../../backend/app/api/review/note_marks.py) | Takes back the user's last change and marks mistakes of the sheet. |
+| [note_marks.py](../../backend/app/api/review/note_marks.py) | Takes back the user's last change, marks mistakes of the sheet and sets syllables and articulations. |
 | [review.py](../../backend/app/api/review/review.py) | Review routes: review state, decisions, page retry, page images and MusicXML. |
 | [checks.py](../../backend/app/api/review/checks.py) | The routes of the checks the user starts on selected bars, and of their proposals. |
 
@@ -248,6 +248,7 @@ What the app settles without the user, and the issues it adds or drops.
 | [put_back.py](../../backend/app/domain/review/corrections/put_back.py) | Puts one bar of one voice back to what it was before a change, as a correction of the user. |
 | [user_correction.py](../../backend/app/domain/review/corrections/user_correction.py) | The user's own correction of one note or rest, stored like an accepted fix. |
 | [page_issues.py](../../backend/app/domain/review/corrections/page_issues.py) | Issues about a whole page, added by the review service after every check run. |
+| [annotation_changes.py](../../backend/app/domain/review/corrections/annotation_changes.py) | The user's changes of what stands under or over a note: its syllable and its articulations. |
 | [missing_pages.py](../../backend/app/domain/review/corrections/missing_pages.py) | Which pages a part's bars miss, telling them apart from pages of an added scan. |
 | [page_key_slip.py](../../backend/app/domain/review/corrections/page_key_slip.py) | Correct a key signature that was read wrong at the start of a page. |
 | [pre_correction.py](../../backend/app/domain/review/corrections/pre_correction.py) | Correct the bars that cannot be right before the user reviews the score. |
@@ -260,6 +261,7 @@ Deciding on issues: checking a decision, applying its fix and replaying it.
 |---|---|
 | [apply_fix.py](../../backend/app/domain/review/handling/apply_fix.py) | Apply a suggested fix to a score, giving a new score. |
 | [deciding.py](../../backend/app/domain/review/handling/deciding.py) | Rules for deciding on one open issue: which issue it is, and whether the decision fits it. |
+| [element_changes.py](../../backend/app/domain/review/handling/element_changes.py) | Build the changed note or rest of an edit; the old one stays as it was. |
 | [earlier_issues.py](../../backend/app/domain/review/handling/earlier_issues.py) | Which issues of an earlier check can still be shown after the score changed. |
 | [issue_place.py](../../backend/app/domain/review/handling/issue_place.py) | Name the part and voice an issue is about, for the issue list: "Alto" or "S/A voice 2". |
 | [replay.py](../../backend/app/domain/review/handling/replay.py) | Replaying accepted fixes on a score assembled again after a page retry. |

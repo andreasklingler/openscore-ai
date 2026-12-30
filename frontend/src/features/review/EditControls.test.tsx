@@ -16,6 +16,8 @@ function correctionsWith(state: Pick<NoteCorrections, 'isSaving' | 'isNotSaved'>
     isBeingMarked: () => false,
     syllableOf: () => '',
     changeSyllable: () => undefined,
+    articulationsOf: () => [],
+    toggleArticulation: () => undefined,
     undo: () => undefined,
     redo: () => undefined,
   } satisfies NoteCorrections

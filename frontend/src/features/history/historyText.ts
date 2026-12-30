@@ -1,4 +1,5 @@
 import type { BarChange, HistoryEntry } from '../../api/review.ts'
+import { ARTICULATION_NAMES } from '../../lib/articulationText.ts'
 import { describeReading } from '../../lib/readingText.ts'
 
 const AUTHOR_TEXTS: Readonly<Record<HistoryEntry['author'], string>> = {
@@ -21,14 +22,15 @@ export function describeBar(change: BarChange): string {
   return `${change.part_name}, bar ${change.bar_name}${voice}`
 }
 
-/** The notes of a bar in words, each with its syllable. */
+/** The notes of a bar in words, each with its marks and syllable. */
 export function describeNotes(notes: BarChange['before']): string {
   if (notes.length === 0) {
     return 'nothing'
   }
-  const texts = notes.map(({ reading, syllable }) => {
+  const texts = notes.map(({ reading, syllable, articulations }) => {
     const syllableText = syllable === '' ? '' : ` “${syllable}”`
-    return `${describeReading(reading)}${syllableText}`
+    const marks = articulations.map((mark) => `, ${ARTICULATION_NAMES[mark].toLowerCase()}`)
+    return `${describeReading(reading)}${marks.join('')}${syllableText}`
   })
   return texts.join(' · ')
 }
