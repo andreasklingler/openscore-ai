@@ -236,6 +236,15 @@ The AI settles the doubts of a review, and leaves what it is unsure of to the us
 | [resolutions.py](../../backend/app/domain/review/ai_solving/resolutions.py) | A doubt put to the AI, its verdict and what becomes of it. |
 | [second_round.py](../../backend/app/domain/review/ai_solving/second_round.py) | Check changed bars again: a change can make a note clash that did not before. |
 
+## [app/domain/review/comparisons](../../backend/app/domain/review/comparisons)
+
+Compare passages that should be the same, to catch notes read one step off.
+
+| Module | What it does |
+|---|---|
+| [passages.py](../../backend/app/domain/review/comparisons/passages.py) | Find the passages that two voices sing alike, and the passages that are repeated. |
+| [twin_check.py](../../backend/app/domain/review/comparisons/twin_check.py) | Doubt the notes that differ from their twin passage by one step. |
+
 ## [app/domain/review/corrections](../../backend/app/domain/review/corrections)
 
 What the app settles without the user, and the issues it adds or drops.

@@ -31,6 +31,7 @@ describe('redoNote', () => {
       element_id: 'P1-pg1-m1-v1-e1',
       restored: REST,
       restored_syllable: '',
+      verse_number: 1,
       undone_syllable: 'Ky-',
     } as const
 
@@ -42,6 +43,7 @@ describe('redoNote', () => {
       scoreVersion: 3,
       expected: REST,
       expectedSyllable: '',
+      verseNumber: 1,
       syllable: 'Ky-',
     })
   })

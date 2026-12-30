@@ -890,6 +890,13 @@
             "title": "Element Id",
             "type": "string"
           },
+          "further_syllables": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Further Syllables",
+            "type": "array"
+          },
           "is_in_chord": {
             "title": "Is In Chord",
             "type": "boolean"
@@ -956,6 +963,7 @@
           "key_alterations",
           "next_element_ids",
           "syllable",
+          "further_syllables",
           "articulations"
         ],
         "title": "NotePlaceResponse",
@@ -1089,6 +1097,13 @@
             "title": "Articulations",
             "type": "array"
           },
+          "further_syllables": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Further Syllables",
+            "type": "array"
+          },
           "reading": {
             "$ref": "#/components/schemas/ReadingModel"
           },
@@ -1100,6 +1115,7 @@
         "required": [
           "reading",
           "syllable",
+          "further_syllables",
           "articulations"
         ],
         "title": "NoteTextResponse",
@@ -2417,7 +2433,7 @@
       },
       "SyllableRequest": {
         "additionalProperties": false,
-        "description": "Set the syllable of a note, first verse, written with its hyphens.",
+        "description": "Set the syllable of a note in one verse, written with its hyphens.",
         "properties": {
           "element_id": {
             "maxLength": 100,
@@ -2457,6 +2473,13 @@
             "maxLength": 50,
             "title": "Syllable",
             "type": "string"
+          },
+          "verse_number": {
+            "default": 1,
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Verse Number",
+            "type": "integer"
           }
         },
         "required": [
@@ -2697,11 +2720,16 @@
           "undone_syllable": {
             "title": "Undone Syllable",
             "type": "string"
+          },
+          "verse_number": {
+            "title": "Verse Number",
+            "type": "integer"
           }
         },
         "required": [
           "element_id",
           "restored",
+          "verse_number",
           "undone_syllable",
           "restored_syllable"
         ],

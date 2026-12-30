@@ -6,7 +6,11 @@ from typing import override
 
 from app.domain.score.basics.provenance import EventReading
 from app.domain.score.marks.articulation import Articulation
-from app.domain.score.marks.lyrics import written_syllable
+from app.domain.score.marks.lyrics import (
+    FIRST_VERSE_NUMBER,
+    further_syllables,
+    written_syllable,
+)
 from app.domain.score.model.events import (
     Note,
     Rest,
@@ -24,13 +28,18 @@ class NoteText:
     reading: EventReading
     syllable: str
     """The first verse with its hyphens; empty if none."""
+    further_syllables: tuple[str, ...]
+    """The verses from the second on."""
     articulations: tuple[Articulation, ...]
 
     @override
     def __repr__(self) -> str:
-        """Without marks as before there were any: stored fingerprints are hashes of this."""
+        """Leave out empty marks and verses: stored proposal fingerprints are hashes of this."""
         marks = f", articulations={self.articulations!r}" if self.articulations else ""
-        return f"NoteText(reading={self.reading!r}, syllable={self.syllable!r}{marks})"
+        verses = self.further_syllables
+        further = f", further_syllables={verses!r}" if verses else ""
+        words = f"syllable={self.syllable!r}{further}"
+        return f"NoteText(reading={self.reading!r}, {words}{marks})"
 
 
 def note_texts(voice: Voice) -> tuple[NoteText, ...]:
@@ -43,6 +52,7 @@ def _note_text(element: Note | Rest) -> NoteText:
     lyrics = element.lyrics if isinstance(element, Note) else ()
     return NoteText(
         reading=reading_of(element),
-        syllable=written_syllable(lyrics),
+        syllable=written_syllable(lyrics=lyrics, verse_number=FIRST_VERSE_NUMBER),
+        further_syllables=further_syllables(lyrics),
         articulations=articulations_of(element),
     )

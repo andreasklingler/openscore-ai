@@ -40,7 +40,7 @@ and Right to the neighbouring note, `I` to insert a note after it, Shift+Delete 
 Enter to keep it as read, closing the
 issues about it and locking its bar of that voice against the AI. A tick "The sheet is wrong here" keeps what was
 written and colours the note teal. Buttons in the box, and MuseScore's keys (Shift+`S`, `N`, `V`, `O`), put articulations on a note
-and take them off. Ctrl+`L` or `L` edits the syllable of the first verse; hyphens (`Ky-`, `-ri-`, `-e`)
+and take them off. Ctrl+`L` or `L` edits the syllable (in the field, Down and Up move between verses); hyphens (`Ky-`, `-ri-`, `-e`)
 join it to its word. The box shows the new reading
 at once and saves behind. Tied notes keep their pitch and chords their length for now; neither can be removed.
 
@@ -49,6 +49,7 @@ at once and saves behind. Tied notes keep their pitch and chords their length fo
 | Rule checks | [`RuleCheckLayer`](../../backend/app/domain/review/rule_checks/layer/rule_check_layer.py) |
 | Note head position on the page image | [`NoteHeadPositionLayer`](../../backend/app/imaging/notes/note_head_check.py) |
 | Differences to confirmed part sheets | [`PartSheetComparisonLayer`](../../backend/app/domain/part_sheets/reviewing/review_layer.py) |
+| Notes a step off their twin passage | [`find_twin_passage_issues`](../../backend/app/domain/review/comparisons/twin_check.py) |
 | Failed pages, guessed parts, unused survey | [page_issues.py](../../backend/app/domain/review/corrections/page_issues.py) |
 
 Words are treated differently from notes ([words.py](../../backend/app/domain/part_sheets/reviewing/words.py)).

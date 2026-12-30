@@ -74,9 +74,9 @@ export function useNoteCorrections({
   const articulations = useArticulations({ jobId, placesVersion, noteSteps })
   const sheetMistakes = useSheetMistakeMarks({ jobId, noteSteps })
 
-  function changeSyllable({ place, syllable }: { place: NotePlace; syllable: string }): void {
+  function changeSyllable(input: Parameters<NoteCorrections['changeSyllable']>[0]): void {
     setErrorMessage(null)
-    syllables.changeSyllable({ place, expected: readingOf(place), syllable })
+    syllables.changeSyllable({ ...input, expected: readingOf(input.place) })
   }
 
   function toggleArticulation({

@@ -284,3 +284,27 @@ def test_a_rest_takes_no_syllable(app_settings: AppSettings, stored_jobs: Stored
     status = _status_of_syllable_change(stored_jobs=stored_jobs, client=client, note=REST_ID)
 
     assert status == HTTPStatus.UNPROCESSABLE_ENTITY
+
+
+def test_a_syllable_of_the_second_verse_is_saved_shown_and_undone(
+    app_settings: AppSettings, stored_jobs: StoredJobs
+) -> None:
+    job = stored_jobs.create_job_ready_for_review(score=score_with_a_tie_into_a_rest())
+    client = TestClient(create_app(settings=app_settings))
+    change = {
+        "element_id": NOTE_ID,
+        "score_version": 1,
+        "expected": _reading("C"),
+        "verse_number": 2,
+        "expected_syllable": "",
+        "syllable": "lux",
+    }
+
+    client.post(f"/api/v1/jobs/{job.id}/note-syllables", json=change)
+    places = client.get(f"/api/v1/jobs/{job.id}/note-places?version=2").json()["notes"]
+    undone = client.post(
+        f"/api/v1/jobs/{job.id}/note-corrections/undo", json={"score_version": 2}
+    ).json()
+
+    assert (places[0]["syllable"], places[0]["further_syllables"]) == ("", ["lux"])
+    assert (undone["verse_number"], undone["undone_syllable"]) == (2, "lux")
