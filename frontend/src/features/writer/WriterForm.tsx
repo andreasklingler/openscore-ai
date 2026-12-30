@@ -4,6 +4,9 @@ import type { WriterOverview } from '../../api/writer.ts'
 import { Button } from '../../components/Button.tsx'
 import styles from './WriterForm.module.css'
 
+// As long as the server stores a name.
+const WRITER_NAME_MAX_LENGTH = 100
+
 type WriterFormProps = {
   overview: WriterOverview
   isSaving: boolean
@@ -28,7 +31,7 @@ export function WriterForm({ overview, isSaving, onSave }: WriterFormProps) {
         <input
           className={styles.input}
           list={namesId}
-          maxLength={100}
+          maxLength={WRITER_NAME_MAX_LENGTH}
           value={name}
           onChange={(event) => setName(event.target.value)}
         />

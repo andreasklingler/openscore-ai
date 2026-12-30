@@ -125,9 +125,11 @@ class ScoreChecker:
         note_head_layer = NoteHeadPositionLayer(
             settings=note_head_check_settings, pages=analyzed_pages
         )
-        writer_habit_layer = WriterHabitLayer(habits=inputs.writer_habits, pages=analyzed_pages)
+        habit_issues = await _check_writer_habits(
+            score=score, inputs=inputs, analyzed_pages=analyzed_pages
+        )
         return _NoteHeadFindings(
-            issues=(*await note_head_layer.run(score), *await writer_habit_layer.run(score)),
+            issues=(*await note_head_layer.run(score), *habit_issues),
             skipped_a_page=len(analyzed_pages) < len(page_image_hashes),
         )
 
@@ -148,6 +150,16 @@ class ScoreChecker:
                     "Note head check skips page %d: %s", page_number, type(error).__name__
                 )
         return analyzed_pages
+
+
+async def _check_writer_habits(
+    *, score: Score, inputs: CheckInputs, analyzed_pages: Mapping[int, AnalyzedPage]
+) -> tuple[ReviewIssue, ...]:
+    """A note the user put there is not doubted."""
+    layer = WriterHabitLayer(habits=inputs.writer_habits, pages=analyzed_pages)
+    issues = await layer.run(score)
+    confirmed_ids = confirmed_element_ids(inputs.accepted_decisions)
+    return tuple(issue for issue in issues if issue.target_id not in confirmed_ids)
 
 
 async def _compare_part_sheets(*, score: Score, inputs: CheckInputs) -> tuple[ReviewIssue, ...]:

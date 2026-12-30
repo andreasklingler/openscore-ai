@@ -1,4 +1,4 @@
-"""The clef at a time within a measure, after the clef changes inside it."""
+"""The clef at a time within a measure, and every note of a part with the clef it stands under."""
 
 from collections.abc import Iterator
 from dataclasses import dataclass

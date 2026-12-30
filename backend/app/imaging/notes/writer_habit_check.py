@@ -6,7 +6,7 @@ a head it cannot measure. For notes that look like one of the writer's habits (s
 can be measured is left to the note head check.
 """
 
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 
 import anyio.to_thread
@@ -52,11 +52,9 @@ class WriterHabitLayer:
     def issues_of_score(self, score: Score) -> tuple[ReviewIssue, ...]:
         """One issue per unmeasurable note read where a habit would put it, in score order."""
         issues: list[ReviewIssue] = []
-        for part in score.parts:
-            for note_with_clef in notes_with_clefs(part):
-                habit = self._habit_behind(note_with_clef)
-                if habit is None or not self._is_unmeasurable(note_with_clef):
-                    continue
+        for note_with_clef in _notes_of_score(score):
+            habit = self._habit_behind(note_with_clef)
+            if habit is not None and self._is_unmeasurable(note_with_clef):
                 issues.append(_habit_issue(note_with_clef=note_with_clef, habit=habit))
         return tuple(issues)
 
@@ -76,6 +74,11 @@ class WriterHabitLayer:
         if note not in notes_with_their_own_box(note_with_clef.timed_note.event):
             return True
         return measured_position_on_page(note=note, page=page) is None
+
+
+def _notes_of_score(score: Score) -> Iterator[NoteWithClef]:
+    for part in score.parts:
+        yield from notes_with_clefs(part)
 
 
 def _habit_issue(*, note_with_clef: NoteWithClef, habit: MisreadKind) -> ReviewIssue:

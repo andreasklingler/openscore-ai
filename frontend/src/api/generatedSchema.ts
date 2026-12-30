@@ -2396,7 +2396,7 @@ export interface components {
             /** Checks Habits */
             checks_habits: boolean;
             /** Writer */
-            writer: string | null;
+            writer: string;
         };
         /**
          * WriterResponse

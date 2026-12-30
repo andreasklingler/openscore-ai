@@ -3865,16 +3865,9 @@
             "type": "boolean"
           },
           "writer": {
-            "anyOf": [
-              {
-                "maxLength": 100,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Writer"
+            "maxLength": 100,
+            "title": "Writer",
+            "type": "string"
           }
         },
         "required": [

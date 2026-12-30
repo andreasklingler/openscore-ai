@@ -1,12 +1,15 @@
 """Which misreadings of one writer the user keeps correcting.
 
-A misreading is a note whose pitch the user moved one or two lines or spaces. Its kind is where
-the note really sits and how far off it was read. The clef does not matter: the handwriting
-that causes the mistake looks the same under every clef.
+A misreading is a note in a bar the user settled that now sits one or two lines or spaces from
+where it was first read. That includes what the AI changed there and the user kept. Every note
+head counts, so tied notes moved together count one each.
+
+Its kind is where the note really sits and how far off it was read. The clef does not matter:
+the handwriting that causes the mistake looks the same under every clef.
 """
 
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 
 from app.domain.review.model.edits.note_edit_types import ReplaceEvent
@@ -15,7 +18,7 @@ from app.domain.score.basics.element_id import ElementId
 from app.domain.score.basics.pitch import Pitch
 from app.domain.score.instruments.staff_position import staff_position
 from app.domain.score.model.score import Score
-from app.domain.score.views.clef_in_force import notes_with_clefs
+from app.domain.score.views.clef_in_force import NoteWithClef, notes_with_clefs
 
 LARGEST_MISREAD_STEPS = 2
 """A note moved further was rewritten rather than misread."""
@@ -57,21 +60,21 @@ class CorrectedPiece:
 
 
 def misreads_of_piece(piece: CorrectedPiece) -> tuple[MisreadKind, ...]:
-    """One entry for every note of the piece the user moved."""
+    """One entry for every misread note of the piece."""
     replaced_ids = _replaced_element_ids(piece.accepted_decisions)
     read_pitches = _pitches_by_id(piece.first_reading)
     misreads: list[MisreadKind] = []
-    for part in piece.latest.parts:
-        for note_with_clef in notes_with_clefs(part):
-            element_id = note_with_clef.note.element_id
-            if element_id not in replaced_ids or element_id not in read_pitches:
-                continue
-            clef = note_with_clef.clef
-            written_position = staff_position(pitch=note_with_clef.note.pitch, clef=clef)
-            read_position = staff_position(pitch=read_pitches[element_id], clef=clef)
-            steps = read_position - written_position
-            if 0 < abs(steps) <= LARGEST_MISREAD_STEPS:
-                misreads.append(MisreadKind(written_position=written_position, steps=steps))
+    for note_with_clef in _notes_of_score(piece.latest):
+        element_id = note_with_clef.note.element_id
+        is_replaced_note = element_id in replaced_ids and element_id in read_pitches
+        if not is_replaced_note:
+            continue
+        clef = note_with_clef.clef
+        written_position = staff_position(pitch=note_with_clef.note.pitch, clef=clef)
+        read_position = staff_position(pitch=read_pitches[element_id], clef=clef)
+        steps = read_position - written_position
+        if 0 < abs(steps) <= LARGEST_MISREAD_STEPS:
+            misreads.append(MisreadKind(written_position=written_position, steps=steps))
     return tuple(misreads)
 
 
@@ -84,17 +87,21 @@ def habits_among(misreads: Iterable[MisreadKind]) -> frozenset[MisreadKind]:
 
 
 def _replaced_element_ids(decisions: tuple[RecordedDecision, ...]) -> frozenset[ElementId]:
-    return frozenset(
-        edit.element_id
-        for decision in decisions
-        for edit in decision.accepted_edits
-        if isinstance(edit, ReplaceEvent)
-    )
+    replaced_ids: set[ElementId] = set()
+    for decision in decisions:
+        for edit in decision.accepted_edits:
+            if isinstance(edit, ReplaceEvent):
+                replaced_ids.add(edit.element_id)
+    return frozenset(replaced_ids)
+
+
+def _notes_of_score(score: Score) -> Iterator[NoteWithClef]:
+    for part in score.parts:
+        yield from notes_with_clefs(part)
 
 
 def _pitches_by_id(score: Score) -> dict[ElementId, Pitch]:
     return {
         note_with_clef.note.element_id: note_with_clef.note.pitch
-        for part in score.parts
-        for note_with_clef in notes_with_clefs(part)
+        for note_with_clef in _notes_of_score(score)
     }

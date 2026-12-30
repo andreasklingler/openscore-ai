@@ -30,7 +30,7 @@ class WriterRequest(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    writer: str | None = Field(max_length=WRITER_NAME_MAX_LENGTH)
+    writer: str = Field(max_length=WRITER_NAME_MAX_LENGTH)
     """A blank name is stored as no writer."""
     checks_habits: bool
 
@@ -51,7 +51,7 @@ def create_writer_router(*, writer_service: WriterService) -> APIRouter:
 
     def set_writer(job_id: UUID, writer_request: WriterRequest) -> None:
         """Save the job's writer."""
-        name = (writer_request.writer or "").strip()
+        name = writer_request.writer.strip()
         writer = JobWriter(name=name or None, checks_habits=writer_request.checks_habits)
         writer_service.set_writer(job_id=JobId(job_id), writer=writer)
 

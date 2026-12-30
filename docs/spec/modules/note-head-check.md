@@ -97,8 +97,10 @@ to). Measurable heads stay with the check above. The writer's habits can be
 switched off per piece, and they are off with this check.
 
 - `domain/learning/`: compares the first reading with the current score for the
-  notes the user replaced. Nothing is stored beyond the corrections, so a
-  deleted piece no longer teaches anything.
+  notes replaced in bars the user settled, so AI changes the user kept there
+  count too, and tied notes count one each. Nothing is stored beyond the
+  corrections, so a deleted piece no longer teaches anything.
+- A note the user put in or changed is never shown as a habit.
 - `imaging/notes/writer_habit_check.py`: the layer.
 - `services/review/writer_habits.py`: gathers the habits per writer; each
   piece's result is kept in memory until its score changes.
