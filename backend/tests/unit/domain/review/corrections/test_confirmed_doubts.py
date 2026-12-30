@@ -56,17 +56,26 @@ def test_a_fix_to_another_octave_keeps_the_doubt() -> None:
     assert is_left(score=parts_singing("C", "C", "C"), issue=doubt(fix=fix))
 
 
-def test_a_dropped_doubt_is_still_listed_as_settled() -> None:
-    issue = doubt()
+def settled_doubts(
+    *, kept: tuple[ReviewIssue, ...] = (), answered: frozenset[IssueId] = frozenset()
+) -> tuple[ReviewIssue, ...]:
+    """What is listed as settled of the one doubt."""
+    return confirmed_doubts_as_settled(
+        issues=(doubt(),), kept_issues=kept, answered_issue_ids=answered
+    )
 
-    (settled,) = confirmed_doubts_as_settled(issues=(issue,), kept_issues=())
+
+def test_a_dropped_doubt_is_still_listed_as_settled() -> None:
+    (settled,) = settled_doubts()
 
     assert settled.is_settled
-    assert settled.issue_id == issue.issue_id
-    assert settled.message.startswith("Kept, because other parts")
+    assert settled.issue_id == doubt().issue_id
+    assert settled.message.startswith("Not asked, because other parts")
 
 
 def test_a_kept_doubt_is_not_listed_twice() -> None:
-    issue = doubt()
+    assert settled_doubts(kept=(doubt(),)) == ()
 
-    assert confirmed_doubts_as_settled(issues=(issue,), kept_issues=(issue,)) == ()
+
+def test_a_doubt_the_ai_answered_is_not_listed_again() -> None:
+    assert settled_doubts(answered=frozenset({doubt().issue_id})) == ()
