@@ -37,16 +37,18 @@ function soundTone({ context, tone, output }: ToneRequest): OscillatorNode {
 
 /**
  * Sound `tones`, which must not be empty, and call `onEnded` after the last one. Call it
- * from a click or key press: browsers allow sound only then.
+ * from a click or key press: browsers allow sound only then. Where the tones are only known
+ * later, create the `context` during the click and hand it over.
  */
 export function playTones({
   tones,
   onEnded,
+  context = new AudioContext(),
 }: {
   tones: readonly Tone[]
   onEnded: () => void
+  context?: AudioContext
 }): TonePlayer {
-  const context = new AudioContext()
   const startedAt = context.currentTime
   // Chords can add up to more than full volume; the compressor keeps them from distorting.
   const output = context.createDynamicsCompressor()

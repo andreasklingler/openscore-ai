@@ -1,11 +1,27 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
-import { fetchPlayback } from '../../api/playback.ts'
+import { fetchPlayback, type Playback } from '../../api/playback.ts'
 import { tonesOfPlayback } from './playbackTones.ts'
 import { playTones, type TonePlayer } from './tonePlayer.ts'
 
 const AS_WRITTEN = { speedPercent: 100, loudLineKey: null }
 const WHOLE_PIECE = { fromQuarter: 0, untilQuarter: null }
+
+/** One press of a play button. Its audio is opened during the press, as browsers demand. */
+type PlayRequest = {
+  jobId: string
+  context: AudioContext
+  /** Missing while the piece is still loading. */
+  player: TonePlayer | null
+}
+
+function silence({ player, context }: PlayRequest): void {
+  if (player === null) {
+    void context.close()
+  } else {
+    player.stop()
+  }
+}
 
 /**
  * Play whole pieces from the start, one at a time, where no score is shown. Voice and speed are
@@ -14,36 +30,44 @@ const WHOLE_PIECE = { fromQuarter: 0, untilQuarter: null }
 export function usePiecePlayer() {
   const [playingJobId, setPlayingJobId] = useState<string | null>(null)
   const [failedJobId, setFailedJobId] = useState<string | null>(null)
-  const playerRef = useRef<TonePlayer | null>(null)
-  // The piece asked for last, so that one that loads late does not start over it.
-  const wantedJobIdRef = useRef<string | null>(null)
+  // The latest press; what loads for an earlier one is dropped.
+  const requestRef = useRef<PlayRequest | null>(null)
 
-  function stop(): void {
-    wantedJobIdRef.current = null
-    playerRef.current?.stop()
-    playerRef.current = null
+  const stop = useCallback((): void => {
+    if (requestRef.current !== null) {
+      silence(requestRef.current)
+      requestRef.current = null
+    }
     setPlayingJobId(null)
+  }, [])
+
+  function sound({ request, playback }: { request: PlayRequest; playback: Playback }): void {
+    const tones = tonesOfPlayback({ playback, choice: AS_WRITTEN, stretch: WHOLE_PIECE })
+    if (tones.length === 0) {
+      stop()
+      return
+    }
+    request.player = playTones({ tones, onEnded: stop, context: request.context })
   }
 
   async function play(jobId: string): Promise<void> {
     stop()
     setFailedJobId(null)
     setPlayingJobId(jobId)
-    wantedJobIdRef.current = jobId
+    const request: PlayRequest = { jobId, context: new AudioContext(), player: null }
+    requestRef.current = request
+    let playback: Playback
     try {
-      const playback = await fetchPlayback(jobId)
-      if (wantedJobIdRef.current !== jobId) {
-        return
-      }
-      const tones = tonesOfPlayback({ playback, choice: AS_WRITTEN, stretch: WHOLE_PIECE })
-      if (tones.length === 0) {
-        stop()
-        return
-      }
-      playerRef.current = playTones({ tones, onEnded: stop })
+      playback = await fetchPlayback(jobId)
     } catch {
-      stop()
-      setFailedJobId(jobId)
+      if (requestRef.current === request) {
+        stop()
+        setFailedJobId(jobId)
+      }
+      return
+    }
+    if (requestRef.current === request) {
+      sound({ request, playback })
     }
   }
 
@@ -56,13 +80,7 @@ export function usePiecePlayer() {
   }
 
   // Leaving the page silences the piece, also one that is still loading.
-  useEffect(
-    () => () => {
-      wantedJobIdRef.current = null
-      playerRef.current?.stop()
-    },
-    [],
-  )
+  useEffect(() => stop, [stop])
 
-  return { playingJobId, failedJobId, playOrStop }
+  return { playingJobId, failedJobId, playOrStop, stop }
 }

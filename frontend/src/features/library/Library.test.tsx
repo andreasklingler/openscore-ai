@@ -101,4 +101,20 @@ describe('Library', () => {
     expect(screen.getByRole('button', { name: 'Listen to one.pdf' })).toBeInTheDocument()
     expect(audio.closedContextCount).toBe(1)
   })
+
+  it('plays once after quick presses, and stops when the card is searched away', async () => {
+    const audio = stubAudioContext()
+    const { responsesByPath } = stubLibrary()
+    responsesByPath.set('/api/v1/jobs/a/playback', { status: 200, body: PLAYBACK })
+    renderWithQueryClient(<Library />)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Listen to one.pdf' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Stop one.pdf' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Listen to one.pdf' }))
+    await waitFor(() => expect(audio.tones).toHaveLength(1))
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'introitus' } })
+
+    await waitFor(() => expect(audio.closedContextCount).toBe(2))
+    expect(audio.tones).toHaveLength(1)
+  })
 })

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import type { JobResponse } from '../../api/apiClient.ts'
 import { Notice } from '../../components/Notice.tsx'
@@ -35,6 +35,18 @@ export function Library() {
     const passesFilters = [...chosenFilters].every((filter) => filtersOfJob.includes(filter))
     return passesFilters && matchesSearch(entry, search)
   }
+
+  // A piece is stopped on its card, so it falls silent once the card cannot do that any more.
+  const hasStopButton = jobs.some(
+    (job) => job.id === player.playingJobId && job.state === 'ready_for_review' && isShown(job),
+  )
+  const isUnstoppable = player.playingJobId !== null && !hasStopButton
+  const { stop } = player
+  useEffect(() => {
+    if (isUnstoppable) {
+      stop()
+    }
+  }, [isUnstoppable, stop])
 
   function toggleFilter(filter: string): void {
     const nextFilters = new Set(chosenFilters)
