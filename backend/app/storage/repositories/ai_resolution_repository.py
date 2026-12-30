@@ -35,6 +35,7 @@ class StoredResolution(StoredModel):
     certainty: Literal["sure", "likely", "unsure"]
     is_left_to_user: bool
     sheet_source_number: int | None = None
+    is_measured: bool = False
 
 
 class StoredCall(StoredModel):
@@ -141,6 +142,7 @@ def _stored_resolution(resolution: Resolution) -> StoredResolution:
         certainty=resolution.certainty.value,
         is_left_to_user=resolution.is_left_to_user,
         sheet_source_number=resolution.sheet_source_number,
+        is_measured=resolution.is_measured,
     )
 
 
@@ -163,4 +165,5 @@ def _resolution(stored: StoredResolution) -> Resolution:
         certainty=Certainty(stored.certainty),
         is_left_to_user=stored.is_left_to_user,
         sheet_source_number=stored.sheet_source_number,
+        is_measured=stored.is_measured,
     )

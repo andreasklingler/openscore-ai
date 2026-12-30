@@ -13,7 +13,7 @@ from itertools import chain
 
 from app.domain.review.model.edits import ReplaceEvent, ScoreEdit
 from app.domain.review.model.issue_id import IssueId
-from app.domain.review.model.issues import IssueLevel, ReviewIssue
+from app.domain.review.model.issues import PITCH_DOUBT_CHECK_NAMES, IssueLevel, ReviewIssue
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.basics.pitch import Pitch, semitones_above_c0
 from app.domain.score.basics.provenance import BoundingBox, NoteReading
@@ -21,9 +21,6 @@ from app.domain.score.instruments.instrument_transposition import INSTRUMENTS_TH
 from app.domain.score.model.events import Note, notes_and_rests_of_event
 from app.domain.score.model.score import Part, Score
 from app.domain.score.views.timed_events import TimedEvent, timed_events
-
-PITCH_DOUBT_CHECK_NAMES = frozenset({"low_confidence", "note_head_position"})
-"""The checks that only say a note was hard to read, not that it breaks a rule."""
 
 CONFIRMING_PLACES_NEEDED = 2
 
