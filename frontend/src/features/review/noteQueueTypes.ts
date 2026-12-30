@@ -1,5 +1,6 @@
 /** What the queue of changes is given and tells. */
-import type { Articulation, Dynamic } from '../../api/noteShapes.ts'
+import type { Articulation } from '../../api/noteShapes.ts'
+import type { Dynamic, SpannerKind } from '../../api/noteSigns.ts'
 import type { NoteCorrection, NotePlace, NoteReading } from '../../api/review.ts'
 
 export const RETRY_DELAY_MILLISECONDS = 2000
@@ -36,6 +37,14 @@ export type QueueStep = {
   isDroppedOnRefusal: boolean
 }
 
+export type SpannerAction = {
+  place: NotePlace
+  /** All notes of the score, to find the ones that follow. */
+  places: readonly NotePlace[]
+  /** A kind is put on or taken off; `longer` and `shorter` move the ends of those there. */
+  action: SpannerKind | 'longer' | 'shorter'
+}
+
 /** What the drawn score can do with the user's changes. */
 export type NoteCorrections = {
   /** What a note says after the user's changes, saved or not. */
@@ -57,6 +66,10 @@ export type NoteCorrections = {
   /** The dynamic at a note or rest, saved or not. */
   dynamicOf: (place: NotePlace) => Dynamic | null
   changeDynamic: (input: { place: NotePlace; dynamic: Dynamic | null }) => void
+  /** Where the slur or hairpin that starts at the note ends, saved or not; null without one. */
+  spannerEndOf: (input: { place: NotePlace; kind: SpannerKind }) => string | null
+  /** Add, remove, lengthen or shorten a slur or hairpin that starts at the note. */
+  changeSpanner: (input: SpannerAction) => void
   /** Take back the last saved change, also one made before a reload. */
   undo: () => void
   redo: () => void

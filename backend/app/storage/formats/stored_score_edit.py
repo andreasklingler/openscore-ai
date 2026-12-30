@@ -24,23 +24,28 @@ from app.domain.review.model.edits import (
     SetLyrics,
     SetPrintedClef,
     SetPrintedKeySignature,
+    SetSpanner,
     SetVoice,
 )
 from app.domain.score.basics.element_id import element_id_from_text
 from app.domain.score.basics.signatures import Clef
-from app.domain.score.marks.articulation import Articulation
-from app.domain.score.marks.directions import Dynamic
 from app.storage.formats.stored_elements import (
     StoredDuration,
     StoredEventReading,
-    StoredLyric,
     StoredModel,
+)
+from app.storage.formats.stored_mark_edit import (
+    StoredSetArticulations,
+    StoredSetDynamic,
+    StoredSetLyrics,
+    StoredSetSpanner,
+    mark_edit_from_stored_mark_edit,
+    stored_mark_edit_from_mark_edit,
 )
 from app.storage.formats.stored_score import (
     CURRENT_SCORE_FORMAT_VERSION,
     READABLE_SCORE_FORMAT_VERSIONS,
     ReadableScoreFormatVersion,
-    StoredDirectionPlace,
     StoredKeySignature,
     StoredVoice,
     UnsupportedScoreFormatError,
@@ -49,16 +54,12 @@ from app.storage.formats.stored_score_conversion import (
     stored_duration_from_duration,
     stored_event_reading_from_event_reading,
     stored_key_signature_from_key_signature,
-    stored_lyrics_from_lyrics,
-    stored_place_from_place,
     stored_voice_from_voice,
 )
 from app.storage.formats.stored_score_loading import (
     duration_from_stored_duration,
     event_reading_from_stored_event_reading,
     key_signature_from_stored_key_signature,
-    lyrics_from_stored_lyrics,
-    place_from_stored_place,
     voice_from_stored_voice,
 )
 
@@ -78,37 +79,11 @@ class StoredKeepAsRead(StoredModel):
     element_id: str
 
 
-class StoredSetLyrics(StoredModel):
-    """A stored `SetLyrics`."""
-
-    kind: Literal["set_lyrics"] = "set_lyrics"
-    element_id: str
-    lyrics: tuple[StoredLyric, ...]
-
-
-class StoredSetArticulations(StoredModel):
-    """A stored `SetArticulations`."""
-
-    kind: Literal["set_articulations"] = "set_articulations"
-    element_id: str
-    articulations: tuple[Articulation, ...]
-
-
 class StoredRemoveTie(StoredModel):
     """A stored `RemoveTie`."""
 
     kind: Literal["remove_tie"] = "remove_tie"
     element_id: str
-
-
-class StoredSetDynamic(StoredModel):
-    """A stored `SetDynamic`."""
-
-    kind: Literal["set_dynamic"] = "set_dynamic"
-    element_id: str
-    measure_id: str
-    place: StoredDirectionPlace
-    dynamic: Dynamic | None
 
 
 class StoredSetPrintedKeySignature(StoredModel):
@@ -179,6 +154,7 @@ type StoredScoreEditMember = (
     | StoredSetLyrics
     | StoredSetArticulations
     | StoredSetDynamic
+    | StoredSetSpanner
     | StoredSetPrintedKeySignature
     | StoredSetPrintedClef
     | StoredAppendRest
@@ -265,23 +241,6 @@ def _stored_signature_edit(
     )
 
 
-def _stored_annotation_edit(
-    edit: SetLyrics | SetArticulations | SetDynamic,
-) -> StoredSetLyrics | StoredSetArticulations | StoredSetDynamic:
-    """Convert an edit of what stands under or over a note to its stored model."""
-    if isinstance(edit, SetDynamic):
-        return StoredSetDynamic(
-            element_id=edit.element_id,
-            measure_id=edit.measure_id,
-            place=stored_place_from_place(edit.place),
-            dynamic=edit.dynamic,
-        )
-    if isinstance(edit, SetArticulations):
-        return StoredSetArticulations(element_id=edit.element_id, articulations=edit.articulations)
-    stored_lyrics = stored_lyrics_from_lyrics(edit.lyrics)
-    return StoredSetLyrics(element_id=edit.element_id, lyrics=stored_lyrics)
-
-
 def stored_score_edit_from_score_edit(
     edit: ScoreEdit,
 ) -> StoredScoreEditMember:
@@ -292,8 +251,8 @@ def stored_score_edit_from_score_edit(
             return StoredReplaceEvent(element_id=edit.element_id, replacement=stored_replacement)
         case KeepAsRead():
             return StoredKeepAsRead(element_id=edit.element_id)
-        case SetLyrics() | SetArticulations() | SetDynamic():
-            return _stored_annotation_edit(edit)
+        case SetLyrics() | SetArticulations() | SetDynamic() | SetSpanner():
+            return stored_mark_edit_from_mark_edit(edit)
         case RemoveTie():
             return StoredRemoveTie(element_id=edit.element_id)
         case SetPrintedKeySignature() | SetPrintedClef():
@@ -335,13 +294,10 @@ def score_edit_from_stored_score_edit(
         case StoredReplaceEvent():
             replacement = event_reading_from_stored_event_reading(stored_edit.replacement)
             return ReplaceEvent(element_id=element_id, replacement=replacement)
-        case StoredSetLyrics():
-            lyrics = lyrics_from_stored_lyrics(stored_edit.lyrics)
-            return SetLyrics(element_id=element_id, lyrics=lyrics)
         case StoredKeepAsRead():
             return KeepAsRead(element_id=element_id)
-        case StoredSetArticulations() | StoredSetDynamic():
-            return _mark_edit_from_stored(stored_edit)
+        case StoredSetLyrics() | StoredSetArticulations() | StoredSetDynamic() | StoredSetSpanner():
+            return mark_edit_from_stored_mark_edit(stored_edit)
         case StoredRemoveTie():
             return RemoveTie(element_id=element_id)
         case StoredSetPrintedKeySignature():
@@ -369,20 +325,6 @@ def score_edit_from_stored_score_edit(
             return SetVoice(element_id=element_id, voice=voice)
         case _:
             assert_never(stored_edit)
-
-
-def _mark_edit_from_stored(
-    stored_edit: StoredSetArticulations | StoredSetDynamic,
-) -> SetArticulations | SetDynamic:
-    element_id = element_id_from_text(stored_edit.element_id)
-    if isinstance(stored_edit, StoredSetDynamic):
-        return SetDynamic(
-            element_id=element_id,
-            measure_id=element_id_from_text(stored_edit.measure_id),
-            place=place_from_stored_place(stored_edit.place),
-            dynamic=stored_edit.dynamic,
-        )
-    return SetArticulations(element_id=element_id, articulations=stored_edit.articulations)
 
 
 def _insert_event_from_stored(stored_edit: StoredInsertEvent) -> InsertEvent:

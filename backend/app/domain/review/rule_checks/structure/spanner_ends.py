@@ -13,11 +13,17 @@ from app.domain.review.model.issues import IssueLevel, ReviewIssue
 from app.domain.review.rule_checks.basics.check_context import CheckContext, PartViews
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.basics.score_position import ScorePosition
-from app.domain.score.marks.spanners import Spanner, SpannerEndKind, UnpairedSpannerEnd
+from app.domain.score.marks.spanners import (
+    Spanner,
+    SpannerEndKind,
+    SpannerKind,
+    UnpairedSpannerEnd,
+)
 from app.domain.score.model.events import notes_and_rests_of_event
 from app.domain.score.views.timed_events import TimedEvent
 
 SPANNER_ENDS_CHECK_NAME = "spanner_ends"
+_SLUR_END_KINDS = frozenset({SpannerEndKind.SLUR_START, SpannerEndKind.SLUR_END})
 _START_KINDS = frozenset(
     {
         SpannerEndKind.SLUR_START,
@@ -102,8 +108,22 @@ def _unpaired_end_issues(
         is_partner_maybe_missing = (
             place.page_number + partner_page_step in context.failed_page_numbers
         )
-        if not is_partner_maybe_missing:
+        is_joined_by_now = _has_spanner_at(part_views=part_views, unpaired_end=unpaired_end)
+        if not is_partner_maybe_missing and not is_joined_by_now:
             yield _unpaired_end_issue(unpaired_end=unpaired_end, place=place)
+
+
+def _has_spanner_at(*, part_views: PartViews, unpaired_end: UnpairedSpannerEnd) -> bool:
+    """A slur or hairpin the user added gives the lone end its partner."""
+    is_start = unpaired_end.kind in _START_KINDS
+    for spanner in part_views.part.spanners:
+        is_same_family = (spanner.kind == SpannerKind.SLUR) == (
+            unpaired_end.kind in _SLUR_END_KINDS
+        )
+        end_at_note = spanner.start_element_id if is_start else spanner.end_element_id
+        if is_same_family and end_at_note == unpaired_end.element_id:
+            return True
+    return False
 
 
 def _unpaired_end_issue(*, unpaired_end: UnpairedSpannerEnd, place: _ElementPlace) -> ReviewIssue:

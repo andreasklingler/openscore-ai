@@ -17,6 +17,7 @@ from app.domain.review.model.edits import (
     SetArticulations,
     SetDynamic,
     SetLyrics,
+    SetSpanner,
     voice_id_of_edit,
 )
 from app.domain.review.model.recorded_decisions import (
@@ -25,6 +26,19 @@ from app.domain.review.model.recorded_decisions import (
     is_put_back,
     is_sheet_mistake,
     is_user_correction,
+)
+from app.domain.review.model.undone_changes import (
+    UndoneArticulations,
+    UndoneChange,
+    UndoneDynamic,
+    UndoneInsertion,
+    UndoneMark,
+    UndoneNote,
+    UndonePutBack,
+    UndoneRemoval,
+    UndoneReplacement,
+    UndoneSpanner,
+    UndoneSyllable,
 )
 from app.domain.score.basics.element_id import (
     ElementId,
@@ -47,6 +61,7 @@ from app.domain.score.model.events import (
 from app.domain.score.model.measure import Measure, Voice, notes_and_rests_of_measure
 from app.domain.score.model.score import Score, voices_by_id
 from app.domain.score.views.direction_places import dynamic_at
+from app.domain.score.views.spanners_at import spanner_from
 from app.domain.shared.errors import ErrorCode, OpenScoreError
 
 
@@ -64,101 +79,6 @@ class UndoneScore:
     score: Score
     voice_ids: frozenset[VoiceId]
     """The voices that are as before the correction again."""
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class UndoneReplacement:
-    """A changed note that is as before, and what redo needs."""
-
-    element_id: ElementId
-    undone: EventReading
-    """What the user had made it."""
-    restored: EventReading
-    """What it says now."""
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class UndoneRemoval:
-    """A removed note that is back."""
-
-    element_id: ElementId
-    restored: EventReading
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class UndoneInsertion:
-    """An added note that is gone again."""
-
-    element_id: ElementId
-    """The note or rest it followed."""
-    restored: EventReading
-    """What that one says."""
-    content: EventReading
-    """The note or rest that was added."""
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class UndoneMark:
-    """A mistake of the sheet that is no longer marked."""
-
-    element_id: ElementId
-    restored: EventReading
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class UndoneSyllable:
-    """A syllable that is as before; syllables are written with their hyphens."""
-
-    element_id: ElementId
-    restored: EventReading
-    verse_number: int
-    undone_syllable: str
-    restored_syllable: str
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class UndoneArticulations:
-    """The articulations of a note or rest that are as before."""
-
-    element_id: ElementId
-    restored: EventReading
-    undone_articulations: tuple[Articulation, ...]
-    restored_articulations: tuple[Articulation, ...]
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class UndoneDynamic:
-    """The dynamic at a note or rest that is as before."""
-
-    element_id: ElementId
-    restored: EventReading
-    undone_dynamic: Dynamic | None
-    restored_dynamic: Dynamic | None
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class UndonePutBack:
-    """A put back bar, or one changed as a check proposed, that is as before.
-
-    It is not redone: the history can put it back.
-    """
-
-    element_id: ElementId
-    """The measure."""
-
-
-UndoneNote = (
-    UndoneReplacement
-    | UndoneRemoval
-    | UndoneInsertion
-    | UndoneMark
-    | UndoneSyllable
-    | UndoneArticulations
-    | UndoneDynamic
-)
-
-
-UndoneChange = UndoneNote | UndonePutBack
 
 
 def last_correction(decisions: tuple[RecordedDecision, ...]) -> RecordedDecision:
@@ -200,6 +120,7 @@ def undo_correction(*, scores: ScoresAroundCorrection, correction: RecordedDecis
         score=scores.current, old_score=scores.before, voice_ids=voice_ids
     )
     score = _score_with_dynamics_of(score=score, scores=scores, correction=correction)
+    score = _score_with_spanners_of(score=score, scores=scores, correction=correction)
     return UndoneScore(score=score, voice_ids=voice_ids)
 
 
@@ -221,6 +142,31 @@ def _score_with_dynamics_of(
         old_edit = replace(edit, dynamic=dynamic)
         restored_score = apply_score_edit(score=restored_score, edit=old_edit)
     return restored_score
+
+
+def _score_with_spanners_of(
+    *, score: Score, scores: ScoresAroundCorrection, correction: RecordedDecision
+) -> Score:
+    """Slurs and hairpins stand in the part: each changed one is set back on its own.
+
+    Raises:
+        NothingToUndoError: If it changed again since.
+    """
+    restored_score = score
+    spanner_edits = [edit for edit in correction.accepted_edits if isinstance(edit, SetSpanner)]
+    for edit in spanner_edits:
+        if _end_of_spanner(score=scores.current, edit=edit) != edit.end_element_id:
+            message = "The slur or hairpin changed again after your last change."
+            raise NothingToUndoError(message=message)
+        end_id = _end_of_spanner(score=scores.before, edit=edit)
+        old_edit = replace(edit, end_element_id=end_id)
+        restored_score = apply_score_edit(score=restored_score, edit=old_edit)
+    return restored_score
+
+
+def _end_of_spanner(*, score: Score, edit: SetSpanner) -> ElementId | None:
+    spanner = spanner_from(score=score, element_id=edit.element_id, kind=edit.kind)
+    return None if spanner is None else spanner.end_element_id
 
 
 def _dynamic_at_edit(*, score: Score, edit: SetDynamic) -> Dynamic | None:
@@ -306,13 +252,8 @@ def undone_note(
     match edit:
         case SetLyrics() | SetArticulations():
             return _undone_annotation(edit=edit, scores=scores)
-        case SetDynamic():
-            return UndoneDynamic(
-                element_id=edit.element_id,
-                restored=scores.shown_reading_of(edit.element_id),
-                undone_dynamic=edit.dynamic,
-                restored_dynamic=_dynamic_at_edit(score=scores.shown, edit=edit),
-            )
+        case SetDynamic() | SetSpanner():
+            return _undone_sign(edit=edit, scores=scores)
         case ReplaceEvent():
             return UndoneReplacement(
                 element_id=edit.element_id,
@@ -332,6 +273,26 @@ def undone_note(
         case _:
             message = f"{correction.issue_id} does not end with an edit of the user"
             raise ValueError(message)
+
+
+def _undone_sign(
+    *, edit: SetDynamic | SetSpanner, scores: "_UndoneScores"
+) -> UndoneDynamic | UndoneSpanner:
+    restored = scores.shown_reading_of(edit.element_id)
+    if isinstance(edit, SetSpanner):
+        return UndoneSpanner(
+            element_id=edit.element_id,
+            restored=restored,
+            kind=edit.kind,
+            undone_end_element_id=edit.end_element_id,
+            restored_end_element_id=_end_of_spanner(score=scores.shown, edit=edit),
+        )
+    return UndoneDynamic(
+        element_id=edit.element_id,
+        restored=restored,
+        undone_dynamic=edit.dynamic,
+        restored_dynamic=_dynamic_at_edit(score=scores.shown, edit=edit),
+    )
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

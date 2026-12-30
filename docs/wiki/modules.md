@@ -31,7 +31,7 @@ Routes of the review: its state, the notes and the changes of them.
 |---|---|
 | [history.py](../../backend/app/api/review/history.py) | The route of the score's history: who changed which bar. |
 | [notes.py](../../backend/app/api/review/notes.py) | Routes for single notes: where each is on the pages, and the user's correction of one. |
-| [note_marks.py](../../backend/app/api/review/note_marks.py) | Takes back the user's last change, marks mistakes of the sheet and sets syllables, articulations and dynamics. |
+| [note_marks.py](../../backend/app/api/review/note_marks.py) | Takes back the user's last change, marks mistakes of the sheet and sets syllables, articulations, dynamics, slurs and hairpins. |
 | [undone_notes.py](../../backend/app/api/review/undone_notes.py) | What an undo answers with: what was taken back, to redo it from. |
 | [review.py](../../backend/app/api/review/review.py) | Review routes: review state, decisions, page retry, page images and MusicXML. |
 | [checks.py](../../backend/app/api/review/checks.py) | The routes of the checks the user starts on selected bars, and of their proposals. |
@@ -276,6 +276,7 @@ Deciding on issues: checking a decision, applying its fix and replaying it.
 | [issue_place.py](../../backend/app/domain/review/handling/issue_place.py) | Name the part and voice an issue is about, for the issue list: "Alto" or "S/A voice 2". |
 | [replay.py](../../backend/app/domain/review/handling/replay.py) | Replaying accepted fixes on a score assembled again after a page retry. |
 | [score_replacement.py](../../backend/app/domain/review/handling/score_replacement.py) | Build a new score with one event or measure replaced or removed. |
+| [sign_changes.py](../../backend/app/domain/review/handling/sign_changes.py) | Apply an edit of a sign that stands beside the notes: a dynamic, slur or hairpin. |
 
 ## [app/domain/review/harmony](../../backend/app/domain/review/harmony)
 
@@ -309,6 +310,7 @@ What a review consists of: issues, their ids and order, edits and decisions.
 | [issues.py](../../backend/app/domain/review/model/issues.py) | Review issues: doubtful places in a score, each with what the user can do about it. |
 | [recorded_decisions.py](../../backend/app/domain/review/model/recorded_decisions.py) | Stored review decisions: what the user decided on which issue, on which score version. |
 | [review_layer.py](../../backend/app/domain/review/model/review_layer.py) | The protocol every review layer implements: rule checks now, AI review layers later. |
+| [undone_changes.py](../../backend/app/domain/review/model/undone_changes.py) | What an undo took back, to redo it from. |
 
 ## [app/domain/review/rule_checks](../../backend/app/domain/review/rule_checks)
 
@@ -442,6 +444,7 @@ Views derived from a score: computed on demand, never stored, so they cannot dis
 | [effective_signatures.py](../../backend/app/domain/score/views/effective_signatures.py) | The time signature, key signature and clefs in force at each measure of a part. |
 | [note_places.py](../../backend/app/domain/score/views/note_places.py) | Where each note and rest of a score is on the pages of the uploaded sheet. |
 | [playback_order.py](../../backend/app/domain/score/views/playback_order.py) | The order in which the measures are played, with repeats, endings and jumps taken. |
+| [spanners_at.py](../../backend/app/domain/score/views/spanners_at.py) | The slurs and hairpins that start at a note or rest; a chord counts as one place. |
 | [staff_numbers.py](../../backend/app/domain/score/views/staff_numbers.py) | Which staves a part is written on. |
 | [timed_events.py](../../backend/app/domain/score/views/timed_events.py) | Every event of a part placed in time, grouped by voice line and measure. |
 | [tuplet_groups.py](../../backend/app/domain/score/views/tuplet_groups.py) | Which notes of a voice belong to one tuplet. |
@@ -885,6 +888,7 @@ The shapes in which scores, layouts and choices are stored, and their conversion
 | Module | What it does |
 |---|---|
 | [stored_elements.py](../../backend/app/storage/formats/stored_elements.py) | The stored JSON models of notes, rests and chords and of where they were read. |
+| [stored_mark_edit.py](../../backend/app/storage/formats/stored_mark_edit.py) | The stored forms of the edits of words, articulations, dynamics, slurs and hairpins. |
 | [stored_page_layout.py](../../backend/app/storage/formats/stored_page_layout.py) | The layout of a page as it is stored in the database: Pydantic models and conversions. |
 | [stored_part_assignment.py](../../backend/app/storage/formats/stored_part_assignment.py) | The part assignment of a sheet as it is stored with its job: Pydantic models and conversions. |
 | [stored_reading_choice.py](../../backend/app/storage/formats/stored_reading_choice.py) | A reading choice as it is stored for its job: Pydantic models and conversions. |

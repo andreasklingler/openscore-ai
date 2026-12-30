@@ -162,6 +162,7 @@ export function PointableScore({
         >
           <NoteEditLine
             place={placeOf(openBox.note.elementId)}
+            places={notePlacesQuery.data ?? []}
             isPinned={openBox.isPinned}
             corrections={corrections}
             isSheetMistake={sheetMistakeElementIds.includes(openBox.note.elementId)}

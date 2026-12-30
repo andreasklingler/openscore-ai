@@ -17,6 +17,7 @@ from app.domain.review.handling.score_replacement import (
     score_with_measure_replaced,
     score_without_event,
 )
+from app.domain.review.handling.sign_changes import score_with_sign
 from app.domain.review.model.edits import (
     AppendRest,
     InsertEvent,
@@ -31,6 +32,7 @@ from app.domain.review.model.edits import (
     SetLyrics,
     SetPrintedClef,
     SetPrintedKeySignature,
+    SetSpanner,
     SetVoice,
 )
 from app.domain.review.model.issues import SuggestedFix
@@ -40,7 +42,6 @@ from app.domain.score.basics.signatures import StaffClef
 from app.domain.score.model.events import Event, Note, Rest, notes_and_rests_of_event
 from app.domain.score.model.measure import Measure, Voice
 from app.domain.score.model.score import Score
-from app.domain.score.views.direction_places import measure_with_dynamic
 
 
 def apply_suggested_fix(*, score: Score, fix: SuggestedFix) -> Score:
@@ -80,12 +81,8 @@ def apply_score_edit(*, score: Score, edit: ScoreEdit) -> Score:
             return score
         case SetArticulations():
             return _score_with_articulations(score=score, edit=edit)
-        case SetDynamic():
-            old_measure = _find_measure(score=score, element_id=edit.measure_id)
-            new_measure = measure_with_dynamic(
-                measure=old_measure, place=edit.place, dynamic=edit.dynamic
-            )
-            return score_with_measure_replaced(score=score, new_measure=new_measure)
+        case SetDynamic() | SetSpanner():
+            return score_with_sign(score=score, edit=edit)
         case ReplaceEvent() | SetLyrics() | RemoveTie():
             old_element = _find_note_or_rest(score=score, element_id=edit.element_id)
             new_element = changed_element(element=old_element, edit=edit)

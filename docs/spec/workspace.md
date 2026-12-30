@@ -78,6 +78,8 @@ They work on a pinned note box and go before the review shortcuts, so there `A` 
 | Left, Right | the previous or next note of the voice (a chord's notes one by one) |
 | Ctrl+`L`, `L` | edit the syllable; in its field Down and Up go to the next and previous verse |
 | Shift+`S`, `N`, `V`, `O` | staccato, tenuto, accent, marcato, on or off |
+| `S`, `<`, `>` | slur, crescendo, diminuendo from the note to the next one, on or off |
+| Shift+Left, Shift+Right | move their end a note earlier or later |
 | list in the box | dynamic at the note (`ppp` to `fff`, `sf`, `sfz`, `fp`), or none |
 | Enter | it is right |
 | Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y | undo, redo |
@@ -85,9 +87,8 @@ They work on a pinned note box and go before the review shortcuts, so there `A` 
 | Shift+Delete | take the note or rest out of the bar (not in MuseScore) |
 
 A bar that no longer adds up is allowed; it turns magenta and downloads as it is. Not at first:
-time signatures, adding a note to a chord, adding or removing bars, slurs (these are wanted since
-30 December and come next). A dynamic locks no notes against the AI, undo takes it back, and the
-history does not list it. The pinned box has a button per articulation; a rest
+time signatures, adding a note to a chord, adding or removing bars. A dynamic, slur or hairpin locks no notes against the AI, undo takes it
+back, and the history does not list it. The pinned box has a button per articulation; a rest
 takes only a fermata. A tick
 "The sheet is wrong here" marks a correction of the sheet's own mistake and keeps what was written.
 

@@ -370,3 +370,48 @@ def test_a_removed_dynamic_comes_back_with_an_undo(
 
     places = client.get(f"/api/v1/jobs/{job.id}/note-places?version=4").json()["notes"]
     assert places[0]["dynamic"] == "p"
+
+
+def test_a_slur_is_added_shown_and_undone(
+    app_settings: AppSettings, stored_jobs: StoredJobs
+) -> None:
+    job = stored_jobs.create_job_ready_for_review(score=score_with_a_tie_into_a_rest())
+    client = TestClient(create_app(settings=app_settings))
+    change = {
+        "element_id": NOTE_ID,
+        "score_version": 1,
+        "expected": _reading("C"),
+        "spanner_kind": "slur",
+        "expected_end_element_id": None,
+        "end_element_id": REST_ID,
+    }
+    places_path = f"/api/v1/jobs/{job.id}/note-places"
+
+    changed = client.post(f"/api/v1/jobs/{job.id}/note-spanners", json=change)
+    shown = client.get(f"{places_path}?version=2").json()["notes"][0]["spanners"]
+    undone = client.post(
+        f"/api/v1/jobs/{job.id}/note-corrections/undo", json={"score_version": 2}
+    ).json()
+
+    assert changed.status_code == HTTPStatus.NO_CONTENT
+    assert shown == [{"kind": "slur", "end_element_id": REST_ID}]
+    assert (undone["undone_end_element_id"], undone["restored_end_element_id"]) == (REST_ID, None)
+
+
+def test_a_slur_cannot_end_on_its_own_note(
+    app_settings: AppSettings, stored_jobs: StoredJobs
+) -> None:
+    job = stored_jobs.create_job_ready_for_review(score=score_with_a_tie_into_a_rest())
+    client = TestClient(create_app(settings=app_settings))
+    change = {
+        "element_id": NOTE_ID,
+        "score_version": 1,
+        "expected": _reading("C"),
+        "spanner_kind": "slur",
+        "expected_end_element_id": None,
+        "end_element_id": NOTE_ID,
+    }
+
+    refused = client.post(f"/api/v1/jobs/{job.id}/note-spanners", json=change)
+
+    assert refused.status_code == HTTPStatus.UNPROCESSABLE_ENTITY

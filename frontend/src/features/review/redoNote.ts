@@ -4,9 +4,9 @@ import {
   markSheetMistake,
   removeNote,
   setArticulations,
-  setDynamic,
   setSyllable,
 } from '../../api/noteShapes.ts'
+import { setDynamic, setSpanner } from '../../api/noteSigns.ts'
 import { correctNote, type UndoneNote } from '../../api/review.ts'
 
 export async function redoNote({
@@ -33,6 +33,15 @@ export async function redoNote({
   if (note.kind === 'dynamic') {
     const { restored_dynamic: expectedDynamic, undone_dynamic: dynamic } = note
     return setDynamic({ ...target, expected: note.restored, expectedDynamic, dynamic })
+  }
+  if (note.kind === 'spanner') {
+    const change = { ...target, expected: note.restored, spannerKind: note.spanner_kind }
+    const expectedEndElementId = note.restored_end_element_id
+    return setSpanner({
+      ...change,
+      expectedEndElementId,
+      endElementId: note.undone_end_element_id,
+    })
   }
   if (note.kind === 'marked') {
     return markSheetMistake({ ...target, expected: note.restored })

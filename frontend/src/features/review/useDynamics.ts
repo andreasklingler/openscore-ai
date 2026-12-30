@@ -1,4 +1,4 @@
-import { type Dynamic, setDynamic } from '../../api/noteShapes.ts'
+import { type Dynamic, setDynamic } from '../../api/noteSigns.ts'
 import type { NotePlace, NoteReading } from '../../api/review.ts'
 import type { NoteSteps } from './noteSteps.ts'
 import { useSentValues } from './useSentValues.ts'
