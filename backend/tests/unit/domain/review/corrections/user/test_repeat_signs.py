@@ -110,7 +110,10 @@ def test_an_undo_is_refused_when_a_scan_removed_the_bar() -> None:
     corrected = _set_signs(score=before, seen=NO_REPEAT_MARKS, wanted=END_REPEAT)
     without_the_bar = replace(
         corrected.score,
-        parts=tuple(replace(part, measures=part.measures[1:]) for part in corrected.score.parts),
+        parts=tuple(
+            replace(part, measures=(replace(part.measures[1], index=0),))
+            for part in corrected.score.parts
+        ),
     )
     scores = ScoresAroundCorrection(current=without_the_bar, before=before, after=corrected.score)
 
