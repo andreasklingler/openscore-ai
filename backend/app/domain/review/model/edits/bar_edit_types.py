@@ -1,11 +1,60 @@
-"""Edits of what a bar prints, and of a whole voice of it."""
+"""Edits of what a bar prints, of a whole voice of it, and of which bars there are."""
 
 from dataclasses import dataclass
+from enum import StrEnum
 
 from app.domain.score.basics.element_id import ElementId, require_valid_element_id
 from app.domain.score.basics.signatures import FIRST_STAFF_NUMBER, Clef, KeySignature
 from app.domain.score.model.measure import FIRST_VOICE_NUMBER, Voice
 from app.domain.shared.validation import require_at_least
+
+
+class BarAction(StrEnum):
+    """What happens to the bars at the user's note."""
+
+    INSERT_BEFORE = "insert_before"
+    INSERT_AFTER = "insert_after"
+    REMOVE = "remove"
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class InsertBar:
+    """Add a bar of rests to every part, before or after a bar.
+
+    Attributes:
+        element_id: The bar it stands next to.
+        note_id: The note or rest at which the user added it.
+        is_after: Whether it follows that bar.
+        bar_number: The number in the new bar's id.
+    """
+
+    element_id: ElementId
+    note_id: ElementId
+    is_after: bool
+    bar_number: int
+
+    def __post_init__(self) -> None:
+        """Check the element id formats."""
+        require_valid_element_id(self.element_id)
+        require_valid_element_id(self.note_id)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class RemoveBar:
+    """Take a bar out of every part.
+
+    Attributes:
+        element_id: The bar.
+        note_id: The note or rest at which the user removed it.
+    """
+
+    element_id: ElementId
+    note_id: ElementId
+
+    def __post_init__(self) -> None:
+        """Check the element id formats."""
+        require_valid_element_id(self.element_id)
+        require_valid_element_id(self.note_id)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -84,3 +133,7 @@ class SetVoice:
     def __post_init__(self) -> None:
         """Check the element id format."""
         require_valid_element_id(self.element_id)
+
+
+BarEdit = SetPrintedKeySignature | SetPrintedClef | InsertBar | RemoveBar
+"""Edits of a bar as a whole: what it prints, or whether it is there."""

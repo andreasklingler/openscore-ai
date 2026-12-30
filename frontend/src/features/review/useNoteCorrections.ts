@@ -1,7 +1,7 @@
+import { useBarChanges } from './useBarChanges.ts'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 
-import { addChordNote, insertNote, removeNote } from '../../api/noteShapes.ts'
 import { type NotePlace, type NoteReading, undoNoteCorrection } from '../../api/review.ts'
 import type { CurrentNote } from './currentNote.ts'
 import { confirmationOf } from './confirmNote.ts'
@@ -10,6 +10,7 @@ import { type LocalReadings, queueEvents, withoutReading } from './noteQueueEven
 import { NOT_SAVED_NOTICE, type NoteCorrections } from './noteQueueTypes.ts'
 import { NoteSaveQueue } from './noteSaveQueue.ts'
 import { redoNote } from './redoNote.ts'
+import { sendShapeChange } from './sendShapeChange.ts'
 import { NoteSteps, type NoteStepEvents } from './noteSteps.ts'
 import { useAnnotations } from './useAnnotations.ts'
 import { spannerActionOfKey } from './useSpanners.ts'
@@ -89,6 +90,14 @@ export function useNoteCorrections({
     return placesHoldIt ? place.reading : local.reading
   }
 
+  const { changeBar, pressBarKey } = useBarChanges({
+    jobId,
+    noteSteps,
+    readingOf,
+    onRemoved,
+    setErrorMessage,
+  })
+
   function currentNote(place: NotePlace): CurrentNote {
     return { place, reading: readingOf(place) }
   }
@@ -112,6 +121,9 @@ export function useNoteCorrections({
       annotations.forNoteBox.changeSpanner({ place, places, action })
       return true
     }
+    if (pressBarKey({ place, key })) {
+      return true
+    }
     if (!isNoteKey(key)) {
       return false
     }
@@ -119,17 +131,11 @@ export function useNoteCorrections({
     const effect = effectOfKey({ note, allNotes: places.map(currentNote), key })
     setErrorMessage(effect?.kind === 'refused' ? effect.message : null)
     const target = { jobId, elementId: place.element_id, expected: note.reading }
+    if (effect !== null) {
+      sendShapeChange({ effect, target, noteSteps })
+    }
     if (effect?.kind === 'removed') {
-      noteSteps.sendInOrder((scoreVersion) => removeNote({ ...target, scoreVersion }))
       onRemoved()
-    }
-    if (effect?.kind === 'chord_note') {
-      const { pitch } = effect
-      noteSteps.sendInOrder((scoreVersion) => addChordNote({ ...target, scoreVersion, pitch }))
-    }
-    if (effect?.kind === 'inserted') {
-      const { content } = effect
-      noteSteps.sendInOrder((scoreVersion) => insertNote({ ...target, scoreVersion, content }))
     }
     if (effect?.kind === 'changed') {
       const local = { reading: effect.reading, savedAsVersion: null }
@@ -181,6 +187,7 @@ export function useNoteCorrections({
     markAsSheetMistake,
     isBeingMarked: sheetMistakes.isBeingMarked,
     ...annotations.forNoteBox,
+    changeBar,
     undo,
     redo,
     isSaving,

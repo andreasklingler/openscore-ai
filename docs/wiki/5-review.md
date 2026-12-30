@@ -46,7 +46,9 @@ same for the tempo or other words there. Two ticks and an ending field set the r
 bar in every part; an undo gives each part back what it had. A field sets the time signature from
 the bar on, in every part up to the next one written there; the notes stay, so bars may stop adding up. A list sets the key from the bar on: transposing parts get
 it transposed, a key written again at the start of a line changes with it, and notes altered by the old
-key take the new one's (their bars then count as corrected by the user). `S`, `<` and `>` put a slur or hairpin
+key take the new one's (their bars then count as corrected by the user). Buttons (and Insert, Ctrl+Delete)
+add a bar of rests to every part or remove the note's bar; undo of those works only while nothing else
+changed the score. `S`, `<` and `>` put a slur or hairpin
 from the note to the next one of its voice (and take it off), Shift with Left or Right moves its
 end; these lock and list nothing either. Ctrl+`L` or `L` edits the syllable (in the field, Down and Up move between verses); hyphens (`Ky-`, `-ri-`, `-e`)
 join it to its word. The box shows the new reading

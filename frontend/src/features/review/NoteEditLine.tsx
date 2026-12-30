@@ -1,5 +1,6 @@
 import type { NotePlace } from '../../api/review.ts'
 import { ArticulationButtons } from './ArticulationButtons.tsx'
+import { BarButtons } from './BarButtons.tsx'
 import { DynamicSelect } from './DynamicSelect.tsx'
 import { KeySignatureSelect } from './KeySignatureSelect.tsx'
 import { RepeatFields } from './RepeatFields.tsx'
@@ -60,7 +61,7 @@ export function NoteEditLine({
       </p>
       <p className={styles.editHint}>
         {isPinned
-          ? 'Keys as in MuseScore. A to G, Up, Down (Ctrl: octave): pitch. Shift+A to G: add to chord. - = +: flat, natural, sharp. 1 to 7: length, 5 is a quarter. Dot. 0 or Delete: rest. T: tie. Left, Right: next note. Ctrl+L: syllable (Down: next verse). Alt+Shift+T: tempo or other words. Shift+S N V O: staccato, tenuto, accent, marcato. S, <, >: slur, hairpins; Shift+Left, Right: their end. I: insert. Shift+Delete: remove. Enter: it is right.'
+          ? 'Keys as in MuseScore. A to G, Up, Down (Ctrl: octave): pitch. Shift+A to G: add to chord. - = +: flat, natural, sharp. 1 to 7: length, 5 is a quarter. Dot. 0 or Delete: rest. T: tie. Left, Right: next note. Ctrl+L: syllable (Down: next verse). Alt+Shift+T: tempo or other words. Shift+S N V O: staccato, tenuto, accent, marcato. S, <, >: slur, hairpins; Shift+Left, Right: their end. I: insert. Shift+Delete: remove. Insert: bar before. Ctrl+Delete: remove bar. Enter: it is right.'
           : 'Click to change.'}
       </p>
       {isPinned && readingOf(place).kind === 'note' && (
@@ -117,6 +118,7 @@ export function NoteEditLine({
           onChange={(fifths) => corrections.changeKeySignature({ place, fifths })}
         />
       )}
+      {isPinned && <BarButtons onChange={(action) => corrections.changeBar({ place, action })} />}
       {isPinned && (
         <SpannerButtons
           chosen={SPANNER_KINDS.filter(

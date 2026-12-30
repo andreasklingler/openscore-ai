@@ -1,4 +1,4 @@
-"""The routes that change what holds for a whole bar: repeat signs, time and key."""
+"""The routes that change what holds for a whole bar: repeat signs, time, key, the bars."""
 
 from http import HTTPStatus
 from uuid import UUID
@@ -21,8 +21,10 @@ from app.domain.review.corrections.user.annotation_changes import (
     RepeatChange,
     TimeSignatureChange,
 )
+from app.domain.review.corrections.user.bar_change import BarStructureChange
 from app.domain.review.corrections.user.key_change import KeySignatureChange
 from app.domain.review.corrections.user.user_correction import SubmittedCorrection
+from app.domain.review.model.edits.bar_edit_types import BarAction
 from app.domain.score.basics.element_id import element_id_from_text
 from app.domain.score.basics.signatures import ALLOWED_FIFTHS, KeySignature
 from app.services.review.note_corrections import NoteCorrectionService
@@ -49,6 +51,12 @@ class KeySignatureRequest(NoteRequest):
     key_fifths: int = Field(ge=ALLOWED_FIFTHS[0], le=ALLOWED_FIFTHS[-1])
 
 
+class BarRequest(NoteRequest):
+    """Add a bar next to the bar of a note or rest, or remove that bar."""
+
+    action: BarAction
+
+
 def create_bar_signs_router(note_correction_service: NoteCorrectionService) -> APIRouter:
     """Build the routes around `note_correction_service`.
 
@@ -59,6 +67,7 @@ def create_bar_signs_router(note_correction_service: NoteCorrectionService) -> A
     _add_repeat_route(router=router, note_correction_service=note_correction_service)
     _add_time_signature_route(router=router, note_correction_service=note_correction_service)
     _add_key_signature_route(router=router, note_correction_service=note_correction_service)
+    _add_bar_route(router=router, note_correction_service=note_correction_service)
     return router
 
 
@@ -144,6 +153,31 @@ def _add_key_signature_route(
     router.add_api_route(
         path="/api/v1/jobs/{job_id}/note-key-signature",
         endpoint=set_key_signature,
+        methods=["POST"],
+        status_code=HTTPStatus.NO_CONTENT,
+        response_model=None,
+    )
+
+
+def _add_bar_route(*, router: APIRouter, note_correction_service: NoteCorrectionService) -> None:
+    def change_bars(job_id: UUID, bar_request: BarRequest) -> None:
+        """Add or remove a bar in every part, as the next version."""
+        change = BarStructureChange(
+            element_id=element_id_from_text(bar_request.element_id),
+            expected=reading_of_model(bar_request.expected),
+            action=bar_request.action,
+        )
+        note_correction_service.correct(
+            SubmittedCorrection(
+                job_id=JobId(job_id),
+                correction=change,
+                seen_score_version=ScoreVersion(bar_request.score_version),
+            )
+        )
+
+    router.add_api_route(
+        path="/api/v1/jobs/{job_id}/note-bars",
+        endpoint=change_bars,
         methods=["POST"],
         status_code=HTTPStatus.NO_CONTENT,
         response_model=None,

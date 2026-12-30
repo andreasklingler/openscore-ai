@@ -28,6 +28,7 @@ function correctionsWith(state: Pick<NoteCorrections, 'isSaving' | 'isNotSaved'>
     changeTimeSignature: () => undefined,
     keyFifthsOf: () => null,
     changeKeySignature: () => undefined,
+    changeBar: () => undefined,
     spannerEndOf: () => null,
     changeSpanner: () => undefined,
     undo: () => undefined,

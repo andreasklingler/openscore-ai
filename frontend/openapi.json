@@ -118,6 +118,16 @@
         "title": "Author",
         "type": "string"
       },
+      "BarAction": {
+        "description": "What happens to the bars at the user's note.",
+        "enum": [
+          "insert_before",
+          "insert_after",
+          "remove"
+        ],
+        "title": "BarAction",
+        "type": "string"
+      },
       "BarChangeResponse": {
         "description": "What one bar of one voice said before and after.",
         "properties": {
@@ -161,6 +171,53 @@
           "after"
         ],
         "title": "BarChangeResponse",
+        "type": "object"
+      },
+      "BarRequest": {
+        "additionalProperties": false,
+        "description": "Add a bar next to the bar of a note or rest, or remove that bar.",
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/BarAction"
+          },
+          "element_id": {
+            "maxLength": 100,
+            "pattern": "^[A-Za-z][A-Za-z0-9-]*$",
+            "title": "Element Id",
+            "type": "string"
+          },
+          "expected": {
+            "discriminator": {
+              "mapping": {
+                "note": "#/components/schemas/NoteReadingModel-Input",
+                "rest": "#/components/schemas/RestReadingModel-Input"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/NoteReadingModel-Input"
+              },
+              {
+                "$ref": "#/components/schemas/RestReadingModel-Input"
+              }
+            ],
+            "title": "Expected"
+          },
+          "score_version": {
+            "description": "The score version the user was looking at.",
+            "minimum": 1.0,
+            "title": "Score Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "element_id",
+          "score_version",
+          "expected",
+          "action"
+        ],
+        "title": "BarRequest",
         "type": "object"
       },
       "Body_upload_job_api_v1_jobs_post": {
@@ -3100,6 +3157,34 @@
         "title": "UndoneArticulationsResponse",
         "type": "object"
       },
+      "UndoneBarChangeResponse": {
+        "description": "A bar that was added or removed and is as before, to redo the change from.",
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/BarAction"
+          },
+          "element_id": {
+            "title": "Element Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "bars",
+            "default": "bars",
+            "title": "Kind",
+            "type": "string"
+          },
+          "restored": {
+            "$ref": "#/components/schemas/ReadingModel"
+          }
+        },
+        "required": [
+          "element_id",
+          "restored",
+          "action"
+        ],
+        "title": "UndoneBarChangeResponse",
+        "type": "object"
+      },
       "UndoneChordNoteResponse": {
         "description": "A note added to a chord that is gone again, to redo the adding from.",
         "properties": {
@@ -4288,6 +4373,53 @@
         ]
       }
     },
+    "/api/v1/jobs/{job_id}/note-bars": {
+      "post": {
+        "description": "Add or remove a bar in every part, as the next version.",
+        "operationId": "change_bars_api_v1_jobs__job_id__note_bars_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BarRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Bars",
+        "tags": [
+          "review"
+        ]
+      }
+    },
     "/api/v1/jobs/{job_id}/note-corrections": {
       "post": {
         "description": "Save a correction as the next score version, while the job is `ready_for_review`.\n\nAnswers 409 `score_version_conflict` if the score or the note changed in the meantime,\nand 422 for a pitch or duration that cannot be written.",
@@ -4402,6 +4534,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/UndoneKeySignatureResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UndoneBarChangeResponse"
                     },
                     {
                       "$ref": "#/components/schemas/UndoneSpannerResponse"

@@ -22,6 +22,8 @@ from app.domain.review.handling.score_replacement import (
 )
 from app.domain.review.handling.sign_changes import score_with_sign
 from app.domain.review.model.edits.bar_edit_types import (
+    InsertBar,
+    RemoveBar,
     RestoreReadEvents,
     SetPrintedClef,
     SetPrintedKeySignature,
@@ -47,9 +49,15 @@ from app.domain.review.model.issues.review_issue import SuggestedFix
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.basics.provenance import NoteReading, RestReading
 from app.domain.score.basics.signatures import StaffClef
+from app.domain.score.model.bar_structure import (
+    NewBar,
+    score_with_bar_inserted,
+    score_with_bar_removed,
+)
 from app.domain.score.model.events import Event, Note, Rest, notes_and_rests_of_event
 from app.domain.score.model.measure import Measure, Voice
 from app.domain.score.model.score import Score
+from app.domain.score.views.playback_order import bar_index_of
 
 
 def apply_suggested_fix(*, score: Score, fix: SuggestedFix) -> Score:
@@ -86,6 +94,8 @@ def apply_score_edit(*, score: Score, edit: ScoreEdit) -> Score:
     """
     if isinstance(edit, MarkBesideNotes):
         return score_with_sign(score=score, edit=edit)
+    if isinstance(edit, InsertBar | RemoveBar):
+        return _score_with_bars_changed(score=score, edit=edit)
     match edit:
         case KeepAsRead():
             return score
@@ -273,6 +283,18 @@ def _voice_of_measure(*, measure: Measure, voice_number: int) -> Voice:
             return voice
     message = f"measure {measure.element_id!r} has no voice {voice_number}"
     raise StaleEditError(message)
+
+
+def _score_with_bars_changed(*, score: Score, edit: InsertBar | RemoveBar) -> Score:
+    index = bar_index_of(score=score, measure_id=edit.element_id)
+    if index is None:
+        message = f"no measure with id {edit.element_id!r} in the score"
+        raise StaleEditError(message)
+    if isinstance(edit, RemoveBar):
+        return score_with_bar_removed(score=score, index=index)
+    new_index = index + 1 if edit.is_after else index
+    new_bar = NewBar(index=new_index, neighbour_index=index, number=edit.bar_number)
+    return score_with_bar_inserted(score=score, new_bar=new_bar)
 
 
 def _score_with_set_voice(*, score: Score, edit: SetVoice) -> Score:

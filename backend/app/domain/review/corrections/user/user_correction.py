@@ -15,11 +15,17 @@ from app.domain.review.corrections.automatic.automatic_corrections import (
     apply_automatic_corrections,
 )
 from app.domain.review.corrections.automatic.page_key_slip import correct_page_key_slips
+from app.domain.review.corrections.user.ai_edits import ai_edits_in_voices, ai_edits_to_keep
 from app.domain.review.corrections.user.annotation_changes import (
     AnnotationChange,
     ImpossibleCorrectionError,
     annotation_edit,
     changed_note_error,
+)
+from app.domain.review.corrections.user.bar_change import (
+    BarHistory,
+    BarStructureChange,
+    bar_change_edit,
 )
 from app.domain.review.corrections.user.key_change import (
     KeyChangeScores,
@@ -119,6 +125,7 @@ UserNoteChange = (
     | SheetMistake
     | AnnotationChange
     | KeySignatureChange
+    | BarStructureChange
 )
 
 
@@ -169,7 +176,7 @@ def accept_edits(*, review: StoredReview, submitted: SubmittedEdits) -> Correcte
     last_edit = submitted.edits[-1]
     voice_id = voice_id_of_edit(last_edit)
     edits = (
-        *_ai_edits_in_voices(voice_ids={voice_id}, ai_changes=shown.applied_ai_changes),
+        *ai_edits_in_voices(voice_ids={voice_id}, ai_changes=shown.applied_ai_changes),
         *submitted.edits,
     )
     version = submitted.seen_score_version
@@ -203,7 +210,7 @@ def correct_note(*, review: StoredReview, submitted: SubmittedCorrection) -> Cor
     version = submitted.seen_score_version
     user_edits = _user_edits(review=review, shown_score=shown.score, correction=correction)
     edits = (
-        *_ai_edits_to_keep(user_edits=user_edits, ai_changes=shown.applied_ai_changes),
+        *ai_edits_to_keep(user_edits=user_edits, ai_changes=shown.applied_ai_changes),
         *user_edits,
     )
     issue_id = IssueId(f"{_check_name_of(correction)}:{correction.element_id}:version{version}")
@@ -284,6 +291,9 @@ def _user_edits(
             )
         case NoteRemoval():
             return removal_edits(score=shown_score, element_id=correction.element_id)
+        case BarStructureChange():
+            history = BarHistory(score=review.saved_score, decisions=review.decisions)
+            return (bar_change_edit(history=history, shown_score=shown_score, change=correction),)
         case KeySignatureChange():
             slips = correct_page_key_slips(score=review.saved_score, decisions=review.decisions)
             scores = KeyChangeScores(
@@ -366,28 +376,6 @@ def _require_chord_stays_whole(*, shown_score: Score, correction: NoteCorrection
     if replacement.duration != correction.expected.duration:
         message = "All notes of a chord have the same length."
         raise ImpossibleCorrectionError(message=message)
-
-
-def _ai_edits_to_keep(
-    *, user_edits: tuple[ScoreEdit, ...], ai_changes: tuple[tuple[ScoreEdit, ...], ...]
-) -> list[ScoreEdit]:
-    """The AI's changes to the bars the user's edits lock.
-
-    A dynamic, words or slur edit is of no voice, so it keeps none.
-    """
-    voice_ids = {voice_id_of_edit(edit) for edit in user_edits}
-    return _ai_edits_in_voices(voice_ids=voice_ids, ai_changes=ai_changes)
-
-
-def _ai_edits_in_voices(
-    *, voice_ids: set[VoiceId | None], ai_changes: tuple[tuple[ScoreEdit, ...], ...]
-) -> list[ScoreEdit]:
-    """Every edit of each AI change that touches one of these bars of a voice."""
-    edits: list[ScoreEdit] = []
-    for change in ai_changes:
-        if not voice_ids.isdisjoint(map(voice_id_of_edit, change)):
-            edits.extend(change)
-    return edits
 
 
 def _score_with_edits(*, score: Score, edits: tuple[ScoreEdit, ...]) -> Score:

@@ -11,9 +11,8 @@ from typing import Annotated, Literal, assert_never
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.domain.review.model.edits.bar_edit_types import (
+    BarEdit,
     RestoreReadEvents,
-    SetPrintedClef,
-    SetPrintedKeySignature,
     SetVoice,
 )
 from app.domain.review.model.edits.note_edit_types import (
@@ -29,7 +28,11 @@ from app.domain.review.model.edits.note_edit_types import (
 from app.domain.review.model.edits.score_edit import ScoreEdit
 from app.domain.score.basics.element_id import element_id_from_text
 from app.domain.score.basics.pitch import Pitch
-from app.domain.score.basics.signatures import Clef
+from app.storage.formats.stored_bar_edit import (
+    StoredBarEdit,
+    bar_edit_from_stored_bar_edit,
+    stored_bar_edit_from_bar_edit,
+)
 from app.storage.formats.stored_elements import (
     StoredDuration,
     StoredEventReading,
@@ -46,20 +49,17 @@ from app.storage.formats.stored_score import (
     CURRENT_SCORE_FORMAT_VERSION,
     READABLE_SCORE_FORMAT_VERSIONS,
     ReadableScoreFormatVersion,
-    StoredKeySignature,
     StoredVoice,
     UnsupportedScoreFormatError,
 )
 from app.storage.formats.stored_score_conversion import (
     stored_duration_from_duration,
     stored_event_reading_from_event_reading,
-    stored_key_signature_from_key_signature,
     stored_voice_from_voice,
 )
 from app.storage.formats.stored_score_loading import (
     duration_from_stored_duration,
     event_reading_from_stored_event_reading,
-    key_signature_from_stored_key_signature,
     voice_from_stored_voice,
 )
 
@@ -84,23 +84,6 @@ class StoredRemoveTie(StoredModel):
 
     kind: Literal["remove_tie"] = "remove_tie"
     element_id: str
-
-
-class StoredSetPrintedKeySignature(StoredModel):
-    """A stored `SetPrintedKeySignature`."""
-
-    kind: Literal["set_printed_key_signature"] = "set_printed_key_signature"
-    element_id: str
-    key_signature: StoredKeySignature | None
-
-
-class StoredSetPrintedClef(StoredModel):
-    """A stored `SetPrintedClef`."""
-
-    kind: Literal["set_printed_clef"] = "set_printed_clef"
-    element_id: str
-    staff_number: int
-    clef: Clef | None
 
 
 class StoredAppendRest(StoredModel):
@@ -168,8 +151,6 @@ type StoredScoreEditMember = (
     | StoredRemoveTie
     | StoredKeepAsRead
     | StoredMarkEdit
-    | StoredSetPrintedKeySignature
-    | StoredSetPrintedClef
     | StoredAppendRest
     | StoredRemoveEvent
     | StoredRemoveChordNote
@@ -177,6 +158,7 @@ type StoredScoreEditMember = (
     | StoredInsertEvent
     | StoredRestoreReadEvents
     | StoredSetVoice
+    | StoredBarEdit
 )
 """A stored `ScoreEdit`. New edit kinds join this union, with their own `kind`."""
 
@@ -242,26 +224,14 @@ def edits_from_stored_accepted_edits(
     )
 
 
-def _stored_signature_edit(
-    edit: SetPrintedKeySignature | SetPrintedClef,
-) -> StoredSetPrintedKeySignature | StoredSetPrintedClef:
-    """Convert an edit of a printed signature to its stored model."""
-    if isinstance(edit, SetPrintedClef):
-        return StoredSetPrintedClef(
-            element_id=edit.element_id, staff_number=edit.staff_number, clef=edit.clef
-        )
-    stored_key_signature = stored_key_signature_from_key_signature(edit.key_signature)
-    return StoredSetPrintedKeySignature(
-        element_id=edit.element_id, key_signature=stored_key_signature
-    )
-
-
 def stored_score_edit_from_score_edit(
     edit: ScoreEdit,
 ) -> StoredScoreEditMember:
     """Convert one domain edit to its stored model."""
     if isinstance(edit, MarkEdit):
         return stored_mark_edit_from_mark_edit(edit)
+    if isinstance(edit, BarEdit):
+        return stored_bar_edit_from_bar_edit(edit)
     match edit:
         case ReplaceEvent():
             stored_replacement = stored_event_reading_from_event_reading(edit.replacement)
@@ -270,8 +240,6 @@ def stored_score_edit_from_score_edit(
             return StoredKeepAsRead(element_id=edit.element_id)
         case RemoveTie():
             return StoredRemoveTie(element_id=edit.element_id)
-        case SetPrintedKeySignature() | SetPrintedClef():
-            return _stored_signature_edit(edit)
         case AppendRest():
             return StoredAppendRest(
                 element_id=edit.element_id,
@@ -307,6 +275,8 @@ def score_edit_from_stored_score_edit(
     if isinstance(stored_edit, StoredMarkEdit):
         return mark_edit_from_stored_mark_edit(stored_edit)
     element_id = element_id_from_text(stored_edit.element_id)
+    if isinstance(stored_edit, StoredBarEdit):
+        return bar_edit_from_stored_bar_edit(stored_edit)
     match stored_edit:
         case StoredReplaceEvent():
             replacement = event_reading_from_stored_event_reading(stored_edit.replacement)
@@ -315,13 +285,6 @@ def score_edit_from_stored_score_edit(
             return KeepAsRead(element_id=element_id)
         case StoredRemoveTie():
             return RemoveTie(element_id=element_id)
-        case StoredSetPrintedKeySignature():
-            key_signature = key_signature_from_stored_key_signature(stored_edit.key_signature)
-            return SetPrintedKeySignature(element_id=element_id, key_signature=key_signature)
-        case StoredSetPrintedClef():
-            return SetPrintedClef(
-                element_id=element_id, staff_number=stored_edit.staff_number, clef=stored_edit.clef
-            )
         case StoredAppendRest():
             return AppendRest(
                 element_id=element_id,

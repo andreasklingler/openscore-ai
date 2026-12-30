@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 
+from app.domain.review.model.edits.bar_edit_types import BarAction
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.basics.pitch import Pitch
 from app.domain.score.basics.provenance import EventReading
@@ -125,6 +126,15 @@ class UndoneKeySignature:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class UndoneBarChange:
+    """A bar that was added or removed and is as before."""
+
+    element_id: ElementId
+    restored: EventReading
+    action: BarAction
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class UndoneDynamic:
     """The dynamic at a note or rest that is as before."""
 
@@ -169,6 +179,7 @@ UndoneNote = (
     | UndoneRepeatSigns
     | UndoneTimeSignature
     | UndoneKeySignature
+    | UndoneBarChange
     | UndoneSpanner
 )
 

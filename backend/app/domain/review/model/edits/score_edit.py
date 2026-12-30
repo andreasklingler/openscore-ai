@@ -8,6 +8,8 @@ pyright then points at every `match` that has to handle them.
 from typing import assert_never
 
 from app.domain.review.model.edits.bar_edit_types import (
+    InsertBar,
+    RemoveBar,
     RestoreReadEvents,
     SetPrintedClef,
     SetPrintedKeySignature,
@@ -56,6 +58,8 @@ type ScoreEdit = (
     | InsertEvent
     | RestoreReadEvents
     | SetVoice
+    | InsertBar
+    | RemoveBar
 )
 """One change to a score. New fix kinds join this union."""
 
@@ -88,6 +92,8 @@ def voice_id_of_edit(edit: ScoreEdit) -> VoiceId | None:
             | SetTimeSignature()
             | SetKeySignature()
             | KeepAsRead()
+            | InsertBar()
+            | RemoveBar()
         ):
             return None
         case _:

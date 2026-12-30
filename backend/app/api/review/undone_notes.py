@@ -13,8 +13,10 @@ from app.api.review.reading_models import (
     repeat_marks_model,
     time_signature_model,
 )
+from app.domain.review.model.edits.bar_edit_types import BarAction
 from app.domain.review.model.records.undone_changes import (
     UndoneArticulations,
+    UndoneBarChange,
     UndoneChange,
     UndoneChordNote,
     UndoneDynamic,
@@ -149,6 +151,17 @@ class UndoneKeySignatureResponse(BaseModel):
     restored_key_fifths: int | None
 
 
+class UndoneBarChangeResponse(BaseModel):
+    """A bar that was added or removed and is as before, to redo the change from."""
+
+    model_config = ConfigDict(frozen=True)
+
+    kind: Literal["bars"] = "bars"
+    element_id: str
+    restored: ReadingModel
+    action: BarAction
+
+
 class UndoneWordsResponse(BaseModel):
     """Words that are as before, to redo the change from."""
 
@@ -209,6 +222,7 @@ UndoneNoteResponse = (
     | UndoneRepeatSignsResponse
     | UndoneTimeSignatureResponse
     | UndoneKeySignatureResponse
+    | UndoneBarChangeResponse
     | UndoneSpannerResponse
     | UndonePutBackResponse
 )
@@ -237,8 +251,8 @@ def undone_response(undone: UndoneChange) -> UndoneNoteResponse:
             | UndoneRepeatSigns()
         ):
             return _undone_annotation_response(undone)
-        case UndoneTimeSignature() | UndoneKeySignature():
-            return _undone_signature_response(undone)
+        case UndoneTimeSignature() | UndoneKeySignature() | UndoneBarChange():
+            return _undone_whole_bar_response(undone)
         case UndoneSpanner():
             return UndoneSpannerResponse(
                 element_id=undone.element_id,
@@ -257,10 +271,15 @@ def undone_response(undone: UndoneChange) -> UndoneNoteResponse:
             assert_never(undone)
 
 
-def _undone_signature_response(
-    undone: UndoneTimeSignature | UndoneKeySignature,
-) -> UndoneTimeSignatureResponse | UndoneKeySignatureResponse:
+def _undone_whole_bar_response(
+    undone: UndoneTimeSignature | UndoneKeySignature | UndoneBarChange,
+) -> UndoneTimeSignatureResponse | UndoneKeySignatureResponse | UndoneBarChangeResponse:
+    """A change of what holds for a whole bar, or of the bars themselves."""
     restored = reading_model(undone.restored)
+    if isinstance(undone, UndoneBarChange):
+        return UndoneBarChangeResponse(
+            element_id=undone.element_id, restored=restored, action=undone.action
+        )
     if isinstance(undone, UndoneKeySignature):
         old_key = undone.restored_key_signature
         return UndoneKeySignatureResponse(

@@ -277,6 +277,8 @@ The user's own changes.
 | [correction_undo.py](../../backend/app/domain/review/corrections/user/correction_undo.py) | Takes back the user's own last correction of a note. |
 | [redo_information.py](../../backend/app/domain/review/corrections/user/redo_information.py) | What an undo took back, so that it can be made again. |
 | [key_change.py](../../backend/app/domain/review/corrections/user/key_change.py) | A new key signature and the notes that follow it. |
+| [bar_change.py](../../backend/app/domain/review/corrections/user/bar_change.py) | Adding and removing a bar. |
+| [ai_edits.py](../../backend/app/domain/review/corrections/user/ai_edits.py) | The AI's changes a correction of the user saves with it. |
 | [put_back.py](../../backend/app/domain/review/corrections/user/put_back.py) | Puts one bar of one voice back to what it was before a change, as a correction of the user. |
 | [sign_undo.py](../../backend/app/domain/review/corrections/user/sign_undo.py) | Set back the signs beside the notes that the undone correction changed. |
 | [undo_basics.py](../../backend/app/domain/review/corrections/user/undo_basics.py) | What every part of an undo works with. |
@@ -482,6 +484,7 @@ The score itself: a score of parts, measures and events, built from the basics a
 | [events.py](../../backend/app/domain/score/model/events.py) | The events of a voice: notes, rests and chords. |
 | [measure.py](../../backend/app/domain/score/model/measure.py) | Measures and the voices inside them. |
 | [key_repitch.py](../../backend/app/domain/score/model/key_repitch.py) | The notes of a bar read in one key, as they are in another. |
+| [bar_structure.py](../../backend/app/domain/score/model/bar_structure.py) | A bar added to or taken out of every part. |
 | [note_texts.py](../../backend/app/domain/score/model/note_texts.py) | What the notes and rests of a voice say, without how sure the reading was. |
 | [part_voice_types.py](../../backend/app/domain/score/model/part_voice_types.py) | Who sings the voice lines of a part, as far as it is known. |
 | [score.py](../../backend/app/domain/score/model/score.py) | The whole piece: a score made of parts, each made of measures. |
@@ -945,6 +948,7 @@ The shapes in which scores, layouts and choices are stored, and their conversion
 |---|---|
 | [stored_elements.py](../../backend/app/storage/formats/stored_elements.py) | The stored JSON models of notes, rests and chords and of where they were read. |
 | [stored_mark_edit.py](../../backend/app/storage/formats/stored_mark_edit.py) | The stored forms of the edits of signs under, over and beside notes. |
+| [stored_bar_edit.py](../../backend/app/storage/formats/stored_bar_edit.py) | The stored form of edits of a bar as a whole. |
 | [stored_page_layout.py](../../backend/app/storage/formats/stored_page_layout.py) | The layout of a page as it is stored in the database: Pydantic models and conversions. |
 | [stored_part_assignment.py](../../backend/app/storage/formats/stored_part_assignment.py) | The part assignment of a sheet as it is stored with its job: Pydantic models and conversions. |
 | [stored_reading_choice.py](../../backend/app/storage/formats/stored_reading_choice.py) | A reading choice as it is stored for its job: Pydantic models and conversions. |
