@@ -85,6 +85,11 @@ them is one issue. The order comes from
 | [`check_spanner_ends`](../../backend/app/domain/review/rule_checks/structure/spanner_ends.py) | slurs and hairpins that miss an end or run backwards |
 | [`check_jump_targets`](../../backend/app/domain/review/rule_checks/structure/jump_targets.py) | a D.C., D.S. or "To Coda" without its segno, coda or Fine |
 | [`check_rehearsal_order`](../../backend/app/domain/review/rule_checks/structure/rehearsal_order.py) | rehearsal marks out of order |
+| [`check_broken_words`](../../backend/app/domain/review/rule_checks/marks/broken_words.py) | a word with a missing syllable |
+| [`check_slurred_syllable`](../../backend/app/domain/review/rule_checks/marks/slurred_syllable.py) | a new syllable inside a slur |
+| [`check_odd_dynamic`](../../backend/app/domain/review/rule_checks/marks/odd_dynamic.py) | one dynamic that differs from what all other parts have there |
+
+The cases of these last three are yours alone: the AI is not asked about them, so they cost nothing.
 
 Checks read derived views of the score:
 [`effective_signatures`](../../backend/app/domain/score/views/effective_signatures.py) and

@@ -336,6 +336,17 @@ The review layer that runs every rule check.
 |---|---|
 | [rule_check_layer.py](../../backend/app/domain/review/rule_checks/layer/rule_check_layer.py) | The review layer that runs every rule check on a score. |
 
+## [app/domain/review/rule_checks/marks](../../backend/app/domain/review/rule_checks/marks)
+
+Checks of the words and marks beside the notes.
+
+| Module | What it does |
+|---|---|
+| [broken_words.py](../../backend/app/domain/review/rule_checks/marks/broken_words.py) | Check: the syllables of a word must follow each other. |
+| [odd_dynamic.py](../../backend/app/domain/review/rule_checks/marks/odd_dynamic.py) | Check: where several parts print a dynamic at the same time, one alone should not differ. |
+| [slurred_syllable.py](../../backend/app/domain/review/rule_checks/marks/slurred_syllable.py) | Check: a slur holds one syllable, so no new one should start inside it. |
+| [sung_notes.py](../../backend/app/domain/review/rule_checks/marks/sung_notes.py) | The notes of a voice line in the order they are sung. |
+
 ## [app/domain/review/rule_checks/pitch](../../backend/app/domain/review/rule_checks/pitch)
 
 Checks of single notes: range, clef, ties, voice crossings and low confidence.

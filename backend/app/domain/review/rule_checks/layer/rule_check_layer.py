@@ -10,6 +10,9 @@ from dataclasses import dataclass, field, replace
 from app.domain.review.model.issues import ReviewIssue
 from app.domain.review.rule_checks.basics.check_context import CheckContext, build_check_context
 from app.domain.review.rule_checks.basics.settings import RuleCheckSettings
+from app.domain.review.rule_checks.marks.broken_words import check_broken_words
+from app.domain.review.rule_checks.marks.odd_dynamic import check_odd_dynamic
+from app.domain.review.rule_checks.marks.slurred_syllable import check_slurred_syllable
 from app.domain.review.rule_checks.pitch.crossing_voices import check_crossing_voices
 from app.domain.review.rule_checks.pitch.extreme_pitch import check_extreme_pitch
 from app.domain.review.rule_checks.pitch.low_confidence import check_low_confidence
@@ -51,6 +54,9 @@ ALL_RULE_CHECKS: tuple[RuleCheck, ...] = (
     check_part_signatures,
     check_measure_count,
     check_note_alignment,
+    check_broken_words,
+    check_slurred_syllable,
+    check_odd_dynamic,
 )
 """Every rule check, in the order they run. The review service sorts the issues afterwards."""
 

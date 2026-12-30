@@ -196,7 +196,7 @@ type = "layers"
 containers = ["app.domain.review.rule_checks"]
 layers = [
     "layer",
-    "pitch | rhythm | structure",
+    "marks | pitch | rhythm | structure",
     "basics",
 ]
 exhaustive = true

@@ -7,7 +7,7 @@ from app.domain.review.ai_solving.resolutions import Doubt, DoubtfulBar
 from app.domain.review.comparisons.twin_check import TWIN_PASSAGE_CHECK_NAME
 from app.domain.review.harmony.findings import HarmonyFinding, HarmonyFindingKind
 from app.domain.review.model.edits import RemoveTie, ReplaceEvent, ScoreEdit
-from app.domain.review.model.issues import IssueLevel, ReviewIssue, SuggestedFix
+from app.domain.review.model.issues import MARK_CHECK_NAMES, IssueLevel, ReviewIssue, SuggestedFix
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.basics.pitch import ALLOWED_OCTAVES, Pitch, Step
 from app.domain.score.model.events import Note, Rest
@@ -122,8 +122,9 @@ def can_be_judged(issue: ReviewIssue) -> bool:
     """Whether the issue is an open case about one note, rest or bar that the AI may settle.
 
     A note that differs from its twin passage stays with the user: the AI alone is no proof.
+    So do words and marks: the AI is asked about notes only.
     """
-    if issue.check_name == TWIN_PASSAGE_CHECK_NAME:
+    if issue.check_name == TWIN_PASSAGE_CHECK_NAME or issue.check_name in MARK_CHECK_NAMES:
         return False
     return _is_open_element_case(issue)
 

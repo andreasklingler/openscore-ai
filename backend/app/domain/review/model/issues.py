@@ -41,6 +41,15 @@ class IssueLevel(StrEnum):
 PITCH_DOUBT_CHECK_NAMES = frozenset({"low_confidence", "note_head_position"})
 """The checks that only say a note was hard to read, not that it breaks a rule."""
 
+BROKEN_WORDS_CHECK_NAME = "broken_words"
+SLURRED_SYLLABLE_CHECK_NAME = "slurred_syllable"
+ODD_DYNAMIC_CHECK_NAME = "odd_dynamic"
+
+MARK_CHECK_NAMES = frozenset(
+    {BROKEN_WORDS_CHECK_NAME, SLURRED_SYLLABLE_CHECK_NAME, ODD_DYNAMIC_CHECK_NAME}
+)
+"""The checks about words and marks beside the notes. Only the user settles their cases."""
+
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class SuggestedFix:
