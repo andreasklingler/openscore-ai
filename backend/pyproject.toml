@@ -183,8 +183,9 @@ containers = ["app.domain.review"]
 layers = [
     "corrections",
     "ai_solving",
+    "comparisons",
     "rule_checks",
-    "handling | comparisons",
+    "handling",
     "harmony | model",
 ]
 exhaustive = true

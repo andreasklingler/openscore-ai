@@ -22,6 +22,7 @@ from app.domain.review.corrections.page_issues import (
     survey_issues,
     transcription_failed_issues,
 )
+from app.domain.review.corrections.page_key_slip import confirmed_element_ids
 from app.domain.review.model.issue_id import IssueId
 from app.domain.review.model.issue_order import open_issues_in_review_order
 from app.domain.review.model.issues import ReviewIssue
@@ -66,7 +67,7 @@ class ScoreChecker:
             score=score, page_image_hashes=inputs.page_image_hashes
         )
         part_sheet_issues = await _compare_part_sheets(score=score, inputs=inputs)
-        twin_issues = await anyio.to_thread.run_sync(find_twin_passage_issues, score)
+        twin_issues = await _compare_twin_passages(score=score, inputs=inputs)
         music_issues = (*rule_check_issues, *note_heads.issues, *part_sheet_issues, *twin_issues)
         found_issues = resolved_issues(
             issues=without_confirmed_doubts(issues=music_issues, score=score),
@@ -134,6 +135,13 @@ async def _compare_part_sheets(*, score: Score, inputs: CheckInputs) -> tuple[Re
         judged_issue_ids=_judged_part_sheet_issue_ids(inputs.resolutions),
     )
     return await anyio.to_thread.run_sync(part_sheet_layer.find_issues, score)
+
+
+async def _compare_twin_passages(*, score: Score, inputs: CheckInputs) -> tuple[ReviewIssue, ...]:
+    """Twin passages are compared with each other; a note the user put there is not doubted."""
+    issues = await anyio.to_thread.run_sync(find_twin_passage_issues, score)
+    confirmed_ids = confirmed_element_ids(inputs.accepted_decisions)
+    return tuple(issue for issue in issues if issue.target_id not in confirmed_ids)
 
 
 def _judged_part_sheet_issue_ids(resolutions: tuple[Resolution, ...]) -> frozenset[IssueId]:

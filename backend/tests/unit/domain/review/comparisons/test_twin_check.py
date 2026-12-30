@@ -1,9 +1,14 @@
+from dataclasses import replace
+
+from app.domain.score.instruments.instrument import Instrument
+
 from app.domain.review.comparisons.twin_check import find_twin_passage_issues
 from app.domain.score.basics.duration import Duration, NoteValue
 from app.domain.score.basics.element_id import element_id_from_text
 from app.domain.score.basics.pitch import Pitch, Step
 from app.domain.score.basics.provenance import BoundingBox, Provenance
 from app.domain.score.basics.signatures import TimeSignature
+from app.domain.score.instruments.transposition import Transposition
 from app.domain.score.model.events import Note
 from app.domain.score.model.measure import Measure, Voice
 from app.domain.score.model.score import Part, Score
@@ -18,7 +23,7 @@ def _note(*, element_id: str, name: str, row: int) -> Note:
     box = BoundingBox(x0=left, y0=row * 0.1, x1=left + 0.01, y1=row * 0.1 + 0.05)
     return Note(
         element_id=element_id_from_text(element_id),
-        pitch=Pitch(step=Step(name[0]), alteration=0, octave=int(name[1])),
+        pitch=Pitch(step=Step(name[0]), alteration=name.count("#"), octave=int(name[-1])),
         duration=QUARTER,
         provenance=Provenance(page_number=1, bounding_box=box, confidence=0.9),
     )
@@ -97,3 +102,21 @@ def test_a_note_read_once_and_copied_into_two_parts_speaks_once() -> None:
     doubts = _doubts(_part("P1", *ONE_STEP_OFF, row=1), copied, other_copy)
 
     assert set(doubts) == {"P1-m1-e2", "P2-m1-e2", "P3-m1-e2"}
+
+
+def test_the_offered_note_carries_the_accidental_of_its_twin() -> None:
+    plain = _part("P1", "D4 D4 E4 E4", "G4 A4 A4 D4", row=1)
+    sharpened = _part("P2", "D4 D4 E4 F#4", "G4 A4 A4 D4", row=2)
+
+    assert _doubts(plain, sharpened)["P1-m1-e4"] == "Change to F#4"
+
+
+def test_the_offered_note_is_the_written_one_of_a_transposing_part() -> None:
+    in_b_flat = replace(
+        _part("P1", "E4 D4 F#4 G4", "A4 B4 B4 E4", row=1),
+        instrument=Instrument.TRUMPET,
+        transposition=Transposition(diatonic_steps=-1, semitones=-2),
+    )
+    concert = _part("P2", *MELODY, row=2)
+
+    assert _doubts(in_b_flat, concert)["P1-m1-e2"] == "Change to E4"

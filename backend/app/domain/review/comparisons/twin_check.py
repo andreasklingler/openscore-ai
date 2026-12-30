@@ -9,17 +9,19 @@ from collections import defaultdict
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 
-from app.domain.review.comparisons.passages import steps_between, twin_note_pairs
+from app.domain.review.comparisons.passages import NotePair, steps_between, twin_note_pairs
 from app.domain.review.harmony.note_lines import sounding_notes
 from app.domain.review.harmony.pitches import letter_position
 from app.domain.review.harmony.single_notes import alteration_in_key
 from app.domain.review.model.edits import ReplaceEvent
 from app.domain.review.model.issue_id import issue_id_for_element
 from app.domain.review.model.issues import IssueLevel, ReviewIssue, SuggestedFix
+from app.domain.review.rule_checks.basics.descriptions import describe_pitch
 from app.domain.score.basics.element_id import ElementId
-from app.domain.score.basics.pitch import ALLOWED_OCTAVES, Pitch, Step
+from app.domain.score.basics.pitch import ALLOWED_ALTERATIONS, ALLOWED_OCTAVES, Pitch, Step
 from app.domain.score.basics.provenance import BoundingBox, NoteReading
-from app.domain.score.model.events import Note, notes_and_rests_of_event
+from app.domain.score.model.events import Note
+from app.domain.score.model.measure import notes_and_rests_of_measure
 from app.domain.score.model.score import Part, Score
 from app.domain.score.views.effective_signatures import effective_signatures
 
@@ -47,8 +49,19 @@ class _Evidence:
     """What the twins of one note say about it."""
 
     places_that_agree: set[_ReadPlace] = field(default_factory=set[_ReadPlace])
-    places_that_differ: dict[_ReadPlace, int] = field(default_factory=dict[_ReadPlace, int])
-    """Each with the steps from the note to what is read there: 1 up, -1 down."""
+    places_that_differ: dict[_ReadPlace, "_Difference"] = field(
+        default_factory=dict[_ReadPlace, "_Difference"]
+    )
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _Difference:
+    """What another place reads instead of the note."""
+
+    steps: int
+    """1 for the letter above the note's, -1 for the one below."""
+    accidental: int
+    """Semitones the twin adds to its own key, so that it carries across transposing parts."""
 
 
 def find_twin_passage_issues(score: Score) -> tuple[ReviewIssue, ...]:
@@ -77,34 +90,47 @@ def _evidence_by_note(
     *, score: Score, written_notes: dict[ElementId, _WrittenNote]
 ) -> dict[ElementId, _Evidence]:
     evidence: defaultdict[ElementId, _Evidence] = defaultdict(_Evidence)
-    for first, second in twin_note_pairs(sounding_notes(score)):
-        for note, twin in ((first, second), (second, first)):
-            twin_place = written_notes[twin.element_id].read_place()
-            if twin_place != written_notes[note.element_id].read_place():
-                steps = steps_between(first=note, second=twin)
-                _record(evidence=evidence[note.element_id], steps=steps, place=twin_place)
+    for note, twin in _both_ways_around(twin_note_pairs(sounding_notes(score))):
+        note_place = written_notes[note.element_id].read_place()
+        twin_place = written_notes[twin.element_id].read_place()
+        if twin_place != note_place:
+            _record(evidence=evidence[note.element_id], pair=(note, twin), place=twin_place)
     return dict(evidence)
 
 
-def _record(*, evidence: _Evidence, steps: int, place: _ReadPlace) -> None:
-    """Note what is read at one other place: `steps` from the note, 0 for the same."""
+def _both_ways_around(pairs: Iterator[NotePair]) -> Iterator[NotePair]:
+    """Each note of a pair speaks about the other."""
+    for first, second in pairs:
+        yield first, second
+        yield second, first
+
+
+def _record(*, evidence: _Evidence, pair: NotePair, place: _ReadPlace) -> None:
+    """Take down what the twin, read at `place`, says about the note."""
+    note, twin = pair
+    steps = steps_between(first=note, second=twin)
     if steps == 0:
         evidence.places_that_agree.add(place)
-    else:
-        evidence.places_that_differ[place] = steps
+        return
+    key_fifths = 0 if twin.key_fifths is None else twin.key_fifths
+    in_key = alteration_in_key(step=twin.pitch.step, fifths=key_fifths)
+    accidental = twin.pitch.alteration - in_key
+    evidence.places_that_differ[place] = _Difference(steps=steps, accidental=accidental)
 
 
 def _issues_of_note(*, written: _WrittenNote, evidence: _Evidence) -> Iterator[ReviewIssue]:
     """The issue, unless the twins disagree on which way the note is off."""
-    directions = list(evidence.places_that_differ.values())
-    balance = sum(directions)
+    differences = list(evidence.places_that_differ.values())
+    balance = sum(difference.steps for difference in differences)
     if balance == 0:
         return
-    offered = _one_step_from(written=written, direction=1 if balance > 0 else -1)
+    direction = 1 if balance > 0 else -1
+    twin_reading = next(found for found in differences if found.steps == direction)
+    offered = _offered_pitch(written=written, difference=twin_reading)
     if offered is None:
         return
     note = written.note
-    name = f"{offered.step.value}{offered.octave}"
+    name = describe_pitch(offered)
     replacement = NoteReading(pitch=offered, duration=note.duration, tied_to_next=note.tied_to_next)
     fix = SuggestedFix(
         description=f"Change to {name}",
@@ -128,14 +154,16 @@ def _issues_of_note(*, written: _WrittenNote, evidence: _Evidence) -> Iterator[R
     )
 
 
-def _one_step_from(*, written: _WrittenNote, direction: int) -> Pitch | None:
-    """The written note a step up or down, as the key signature has it."""
-    position = letter_position(written.note.pitch) + direction
+def _offered_pitch(*, written: _WrittenNote, difference: _Difference) -> Pitch | None:
+    """The written note a step up or down, with the twin's accidental."""
+    position = letter_position(written.note.pitch) + difference.steps
     octave, step_index = divmod(position, len(_STEPS))
     if octave not in ALLOWED_OCTAVES:
         return None
     step = _STEPS[step_index]
-    alteration = alteration_in_key(step=step, fifths=written.key_fifths)
+    alteration = alteration_in_key(step=step, fifths=written.key_fifths) + difference.accidental
+    if alteration not in ALLOWED_ALTERATIONS:
+        return None
     return Pitch(step=step, alteration=alteration, octave=octave)
 
 
@@ -150,9 +178,6 @@ def _written_notes_of_part(part: Part) -> Iterator[tuple[ElementId, _WrittenNote
     for measure, signatures in zip(part.measures, effective_signatures(part), strict=True):
         key_signature = signatures.key_signature
         key_fifths = 0 if key_signature is None else key_signature.fifths
-        for voice in measure.voices:
-            for event in voice.events:
-                for element in notes_and_rests_of_event(event):
-                    if isinstance(element, Note):
-                        written = _WrittenNote(note=element, key_fifths=key_fifths)
-                        yield element.element_id, written
+        for element in notes_and_rests_of_measure(measure):
+            if isinstance(element, Note):
+                yield element.element_id, _WrittenNote(note=element, key_fifths=key_fifths)

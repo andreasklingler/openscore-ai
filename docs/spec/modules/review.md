@@ -174,8 +174,12 @@ read the same. The check finds notes read one step off this way, with no AI
 call. It changes nothing: it colours the note and offers the other reading.
 
 - A passage is two or more bars in a row with at least eight note pairs. Bars
-  match when the rhythm is the same, no two notes are more than one step apart
-  (octaves aside) and at least three fifths of them are the same.
+  match when the rhythm is the same and no two notes are more than one step
+  apart (octaves aside); in a repeat, lines that differ by more are left out
+  while at least two thirds of the bar's notes still fit. Over the whole
+  passage at least three fifths of the pairs are the same note.
+- A note the user has put into the score by a fix or a correction is not
+  doubted, but still speaks for or against its twins.
 - A repeat is judged on all voices together, so a voice read badly in the
   repeat is still found when the others show that it is a repeat.
 - A note is doubted when more places on the sheet speak against it than for it.

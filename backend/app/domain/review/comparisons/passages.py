@@ -35,9 +35,7 @@ class _Bar:
     """The single notes of one voice line in one bar, in time order."""
 
     notes: tuple[SoundingNote, ...]
-
-    def rhythm(self) -> _Rhythm:
-        return tuple((note.start, note.end) for note in self.notes)
+    rhythm: _Rhythm
 
 
 type _Line = dict[int, _Bar]
@@ -69,7 +67,8 @@ def _lines_of(notes: tuple[SoundingNote, ...]) -> dict[VoiceLineId, _Line]:
         has_chord = len(starts) < len(bar_notes)
         if not has_chord:
             in_time_order = sorted(bar_notes, key=lambda note: note.start)
-            lines[line][measure_index] = _Bar(notes=tuple(in_time_order))
+            rhythm = tuple((note.start, note.end) for note in in_time_order)
+            lines[line][measure_index] = _Bar(notes=tuple(in_time_order), rhythm=rhythm)
     return dict(lines)
 
 
@@ -109,11 +108,13 @@ def _matching_pairs(bars_to_compare: list[tuple[_Bar, _Bar]]) -> list[NotePair]:
     compared_count = 0
     fitting: list[NotePair] = []
     for first, second in bars_to_compare:
-        if first.rhythm() != second.rhythm():
+        if first.rhythm != second.rhythm:
             continue
         pairs = list(zip(first.notes, second.notes, strict=True))
         compared_count += len(pairs)
-        is_within_one_step = all(abs(steps_between(first=a, second=b)) <= 1 for a, b in pairs)
+        is_within_one_step = all(
+            abs(steps_between(first=one, second=other)) <= 1 for one, other in pairs
+        )
         if is_within_one_step:
             fitting.extend(pairs)
     is_matching = len(fitting) >= compared_count * _SMALLEST_SHARE_OF_FITTING_NOTES
@@ -124,7 +125,7 @@ def _pairs_of_passages(bars: dict[int, list[NotePair]]) -> Iterator[NotePair]:
     """The pairs of every run of matching bars that is long and alike enough."""
     for passage in _runs_of_matching_bars(bars):
         pairs = [pair for bar_pairs in passage for pair in bar_pairs]
-        equal_count = sum(steps_between(first=a, second=b) == 0 for a, b in pairs)
+        equal_count = sum(steps_between(first=one, second=other) == 0 for one, other in pairs)
         is_long_enough = (
             len(passage) >= FEWEST_BARS_OF_A_PASSAGE and len(pairs) >= FEWEST_NOTES_OF_A_PASSAGE
         )
@@ -133,12 +134,14 @@ def _pairs_of_passages(bars: dict[int, list[NotePair]]) -> Iterator[NotePair]:
 
 
 def _runs_of_matching_bars(bars: dict[int, list[NotePair]]) -> Iterator[list[list[NotePair]]]:
+    """Matching bars that follow each other; a bar without pairs or a missing bar ends a run."""
     run: list[list[NotePair]] = []
     previous_measure_index: int | None = None
     for measure_index in sorted(bars):
         pairs = bars[measure_index]
         is_next_bar = previous_measure_index == measure_index - 1
-        if run and not (pairs and is_next_bar):
+        continues_run = bool(pairs) and is_next_bar
+        if run and not continues_run:
             yield run
             run = []
         if pairs:
