@@ -73,15 +73,19 @@ def apply_ai_resolutions(
         locked_voice_ids=user_changes.locked_voice_ids,
     )
     bar_lengths = BarLengths(score=score)
-    proof = HarmonyProof(score_as_read=score)
+    proof = HarmonyProof(
+        score=score,
+        edited_element_ids=user_changes.edited_element_ids,
+        locked_voice_ids=user_changes.locked_voice_ids,
+    )
     for resolution in _changes_for_the_app(resolutions):
         is_undone_by_user = _correction_issue_id(resolution) in user_changes.undone_issue_ids
         if is_undone_by_user or changes.has_made(resolution):
             changes.mark_answered(resolution)
-        elif proof.is_missing(resolution):
-            changes.try_suggestion(resolution=resolution, bar_lengths=bar_lengths)
-        else:
+        elif proof.is_proven(resolution):
             changes.try_change(resolution=resolution, bar_lengths=bar_lengths)
+        else:
+            changes.try_suggestion(resolution=resolution, bar_lengths=bar_lengths)
     return changes.corrections()
 
 
@@ -104,6 +108,7 @@ class _Changes:
         self.score = score
         self.locked_voice_ids = locked_voice_ids
         self.claimed_events = claimed_events
+        self.suggested_events: set[ElementId] = set()
         self._issues: list[ReviewIssue] = []
         self._handled_issue_ids: set[IssueId] = set()
         self._applied_edits: set[ScoreEdit] = set()
@@ -121,12 +126,16 @@ class _Changes:
             self.record(resolution=resolution, changed_score=changed_score)
 
     def try_suggestion(self, *, resolution: Resolution, bar_lengths: BarLengths) -> None:
-        """Leave the change to the user, unless it could not be made anyway."""
+        """Leave the change to the user, unless it could not be made anyway.
+
+        The note then takes no other change or suggestion.
+        """
         changed_score = _score_with_change(
             resolution=resolution, changes=self, bar_lengths=bar_lengths
         )
         if changed_score is not None:
             self._issues.append(suggestion_issue(score=self.score, resolution=resolution))
+            self.suggested_events |= _events_changed_by(resolution)
 
     def mark_answered(self, resolution: Resolution) -> None:
         if resolution.issue_id is not None:
@@ -160,7 +169,8 @@ def _score_with_change(
     *, resolution: Resolution, changes: _Changes, bar_lengths: BarLengths
 ) -> Score | None:
     """The score with this change; None if the change must not or cannot be made."""
-    is_note_already_claimed = bool(_events_changed_by(resolution) & changes.claimed_events)
+    taken_events = changes.claimed_events | changes.suggested_events
+    is_note_already_claimed = bool(_events_changed_by(resolution) & taken_events)
     if is_note_already_claimed or _is_in_locked_voice(resolution=resolution, changes=changes):
         return None
     fix = SuggestedFix(description="The AI's change", edits=resolution.edits)

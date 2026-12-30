@@ -2,9 +2,10 @@
 
 No check saw anything wrong with such a note on the page: only the harmony of the parts did.
 The AI alone is not enough to change it. It must be sure, and another part must sound the new
-pitch at the same moment in the score as it was read.
+pitch at the same moment with a note as it was read.
 """
 
+from functools import cached_property
 from itertools import chain
 
 from app.domain.review.ai_solving.resolutions import Certainty, Resolution
@@ -14,7 +15,8 @@ from app.domain.review.model.edits import ReplaceEvent, ScoreEdit
 from app.domain.review.model.issue_id import issue_id_for_element
 from app.domain.review.model.issues import IssueLevel, ReviewIssue, SuggestedFix
 from app.domain.review.rule_checks.basics.descriptions import describe_reading
-from app.domain.score.basics.element_id import ElementId
+from app.domain.score.basics.element_id import ElementId, VoiceId, voice_id_of_element
+from app.domain.score.basics.pitch import Pitch
 from app.domain.score.basics.provenance import NoteReading
 from app.domain.score.basics.score_position import MEASURE_START, ScorePosition
 from app.domain.score.instruments.transposition import concert_pitch
@@ -25,21 +27,34 @@ AI_SUGGESTION_CHECK_NAME = "ai_suggestion"
 
 
 class HarmonyProof:
-    """Judges harmony changes against the score as it was read."""
+    """Judges harmony changes against what was read.
 
-    def __init__(self, *, score_as_read: Score) -> None:
-        """Keep the score the second source is looked up in."""
-        self._score = score_as_read
-        self._notes: tuple[SoundingNote, ...] | None = None
+    A note the user has put in or confirmed since is no second source: otherwise a correction
+    elsewhere could turn a change the user kept out into one the app makes.
+    """
 
-    def is_missing(self, resolution: Resolution) -> bool:
-        """Only harmony findings need proof; they have no review issue and no part sheet."""
-        is_harmony_finding = resolution.issue_id is None and resolution.sheet_source_number is None
-        if not is_harmony_finding:
-            return False
-        if resolution.certainty is not Certainty.SURE:
+    def __init__(
+        self,
+        *,
+        score: Score,
+        edited_element_ids: frozenset[ElementId],
+        locked_voice_ids: frozenset[VoiceId],
+    ) -> None:
+        """Keep the score the second source is looked up in, and what the user touched."""
+        self._score = score
+        self._edited_element_ids = edited_element_ids
+        self._locked_voice_ids = locked_voice_ids
+
+    def is_proven(self, resolution: Resolution) -> bool:
+        """A harmony change needs a sure AI and another part that sounds the new pitch.
+
+        Every other resolution answers a review issue, which is why it was asked about.
+        """
+        is_about_review_issue = resolution.issue_id is not None
+        if is_about_review_issue:
             return True
-        return not all(self._is_heard_elsewhere(edit) for edit in resolution.edits)
+        is_sure = resolution.certainty is Certainty.SURE
+        return is_sure and all(self._is_heard_elsewhere(edit) for edit in resolution.edits)
 
     def _is_heard_elsewhere(self, edit: ScoreEdit) -> bool:
         """Whether another part sounds the new pitch as the changed note starts."""
@@ -50,26 +65,39 @@ class HarmonyProof:
             return False
         part = self._part_with_id(note.line.part_id)
         new_pitch = concert_pitch(edit.replacement.pitch, transposition=part.transposition)
+        # A part that doubles the read pitch speaks for it, not for another octave of it.
+        if pitch_class(new_pitch) == pitch_class(note.pitch):
+            return False
         return any(
-            other.line.part_id != note.line.part_id
-            and other.measure_index == note.measure_index
-            and other.start <= note.start < other.end
-            and pitch_class(other.pitch) == pitch_class(new_pitch)
-            for other in self._sounding_notes()
+            _sounds_at_start(other=other, note=note, pitch=new_pitch)
+            for other in self._sounding_notes
+            if self._is_as_read(other.element_id)
         )
+
+    def _is_as_read(self, element_id: ElementId) -> bool:
+        is_edited = element_id in self._edited_element_ids
+        is_locked = voice_id_of_element(element_id) in self._locked_voice_ids
+        return not (is_edited or is_locked)
 
     def _sounding_note(self, element_id: ElementId) -> SoundingNote | None:
-        return next(
-            (note for note in self._sounding_notes() if note.element_id == element_id), None
-        )
+        return next((note for note in self._sounding_notes if note.element_id == element_id), None)
 
+    @cached_property
     def _sounding_notes(self) -> tuple[SoundingNote, ...]:
-        if self._notes is None:
-            self._notes = sounding_notes(self._score)
-        return self._notes
+        return sounding_notes(self._score)
 
     def _part_with_id(self, part_id: ElementId) -> Part:
         return next(part for part in self._score.parts if part.element_id == part_id)
+
+
+def _sounds_at_start(*, other: SoundingNote, note: SoundingNote, pitch: Pitch) -> bool:
+    """Whether the other note, of another part, sounds that pitch as the note starts."""
+    is_other_part = other.line.part_id != note.line.part_id
+    is_sounding_at_start = (
+        other.measure_index == note.measure_index and other.start <= note.start < other.end
+    )
+    is_same_pitch = pitch_class(other.pitch) == pitch_class(pitch)
+    return is_other_part and is_sounding_at_start and is_same_pitch
 
 
 def suggestion_issue(*, score: Score, resolution: Resolution) -> ReviewIssue:
@@ -92,8 +120,8 @@ def suggestion_issue(*, score: Score, resolution: Resolution) -> ReviewIssue:
         page_number=measure.provenance.page_number,
         position=ScorePosition(measure_index=measure.index, offset=MEASURE_START),
         message=(
-            "This note does not fit the other parts. The AI suggests another pitch, but "
-            "nothing else confirms it."
+            "This note does not fit the other parts. The AI suggests another pitch, but the "
+            "app does not make this change by itself."
         ),
         suggested_action=SuggestedFix(
             description=_describe_change(resolution.edits[0]), edits=resolution.edits
@@ -104,11 +132,11 @@ def suggestion_issue(*, score: Score, resolution: Resolution) -> ReviewIssue:
 def _measure_of_element(*, score: Score, element_id: ElementId) -> Measure:
     """The bar a note or rest of the score is in."""
     measures = chain.from_iterable(part.measures for part in score.parts)
-    return next(
-        measure
-        for measure in measures
-        if any(element.element_id == element_id for element in notes_and_rests_of_measure(measure))
-    )
+    return next(measure for measure in measures if element_id in _element_ids(measure))
+
+
+def _element_ids(measure: Measure) -> set[ElementId]:
+    return {element.element_id for element in notes_and_rests_of_measure(measure)}
 
 
 def _describe_change(edit: ScoreEdit) -> str:
