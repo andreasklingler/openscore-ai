@@ -15,4 +15,14 @@ describe('useUndoKeys', () => {
     expect(keys.undo).toHaveBeenCalledTimes(1)
     expect(keys.redo).toHaveBeenCalledTimes(1)
   })
+
+  it('redoes with Ctrl+Shift+Z too', () => {
+    const keys = { undo: vi.fn(), redo: vi.fn() }
+    renderHook(() => useUndoKeys(keys))
+
+    fireEvent.keyDown(window, { key: 'Z', ctrlKey: true, shiftKey: true })
+
+    expect(keys.redo).toHaveBeenCalledTimes(1)
+    expect(keys.undo).not.toHaveBeenCalled()
+  })
 })

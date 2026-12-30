@@ -1,7 +1,7 @@
-/** What Delete and I (insert a note after this one) do to the open note. */
+/** What Shift+Delete (remove from the bar) and I (insert a note after this one) do to the open note. */
 import { type CurrentNote, isTied, type KeyEffect } from './currentNote.ts'
 
-const REMOVE_KEY = 'Delete'
+const REMOVE_KEY = 'Shift+Delete'
 const INSERT_KEY = 'i'
 
 export function isRemoveOrInsertKey(key: string): boolean {
