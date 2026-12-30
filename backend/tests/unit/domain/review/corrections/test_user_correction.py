@@ -137,7 +137,7 @@ def test_one_note_of_a_chord_keeps_the_chords_length() -> None:
         )
 
 
-def test_one_note_of_a_chord_is_not_removed() -> None:
+def test_removing_one_note_of_a_chord_keeps_the_other() -> None:
     score = two_part_score()
     measure = score.parts[0].measures[0]
     voice = measure.voices[0]
@@ -157,15 +157,17 @@ def test_one_note_of_a_chord_is_not_removed() -> None:
         element_id=element_id_from_text("P1-pg1-m1-v1-e1-n1"), expected=_reading(Step.C)
     )
 
-    with pytest.raises(ImpossibleCorrectionError):
-        correct_note(
-            review=StoredReview(saved_score=chord_score, decisions=(), resolutions=()),
-            submitted=SubmittedCorrection(
-                job_id=JobId(uuid4()),
-                correction=removal,
-                seen_score_version=FIRST_SCORE_VERSION,
-            ),
-        )
+    corrected = correct_note(
+        review=StoredReview(saved_score=chord_score, decisions=(), resolutions=()),
+        submitted=SubmittedCorrection(
+            job_id=JobId(uuid4()),
+            correction=removal,
+            seen_score_version=FIRST_SCORE_VERSION,
+        ),
+    )
+
+    left = corrected.score.parts[0].measures[0].voices[0].events[0]
+    assert left == replace(first, element_id=element_id_from_text("P1-pg1-m1-v1-e1-n2"))
 
 
 def test_a_removed_note_is_also_gone_from_what_was_read() -> None:

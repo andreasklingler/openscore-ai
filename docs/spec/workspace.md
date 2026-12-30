@@ -27,7 +27,7 @@ disabled because something else is running.
 | Download | "Preparing…" on the button | making the file as the score was at the click | message with Retry |
 
 Not built yet (possible follow-ups): undo, redo, Shift+Delete and `I` show their result only after the
-server has answered, not at once. Notes of chords and tied notes cannot be removed yet.
+server has answered, not at once.
 
 If background work returns a result for a bar the user changed meanwhile, the user's change wins.
 
@@ -73,7 +73,7 @@ They work on a pinned note box and go before the review shortcuts, so there `A` 
 | `-`, `=`, `+` | flat, natural, sharp |
 | `1` to `7` | 64th to whole (`5` is a quarter) |
 | `.` | dot: none, one, two |
-| `0`, Delete | the note becomes a rest |
+| `0`, Delete | the note becomes a rest; one note of a chord just goes |
 | `T` | tie to the next note; tied notes change pitch together |
 | Left, Right | the previous or next note of the voice (a chord's notes one by one) |
 | Ctrl+`L`, `L` | edit the syllable; in its field Down and Up go to the next and previous verse |
@@ -84,7 +84,10 @@ They work on a pinned note box and go before the review shortcuts, so there `A` 
 | Enter | it is right |
 | Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y | undo, redo |
 | `I` | insert a note after this one (not in MuseScore) |
-| Shift+Delete | take the note or rest out of the bar (not in MuseScore) |
+| Shift+Delete | take the note or rest out of the bar, or one note out of its chord (not in MuseScore) |
+
+A new pitch of a tied note goes to all the notes tied with it. Removing a note also removes the tie
+into it; a slur at a removed chord note moves to a note that stays.
 
 A bar that no longer adds up is allowed; it turns magenta and downloads as it is. Not at first:
 time signatures, adding a note to a chord, adding or removing bars. A dynamic, slur or hairpin locks no notes against the AI, undo takes it

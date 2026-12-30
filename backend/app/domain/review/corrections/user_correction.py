@@ -26,11 +26,11 @@ from app.domain.review.corrections.annotation_changes import (
 )
 from app.domain.review.corrections.automatic_corrections import apply_automatic_corrections
 from app.domain.review.handling.apply_fix import apply_score_edit
+from app.domain.review.handling.note_edits import removal_edits, replacement_edits, stands_alone
 from app.domain.review.handling.score_replacement import StaleEditError
 from app.domain.review.model.decisions import DecisionKind
 from app.domain.review.model.edits import (
     InsertEvent,
-    RemoveEvent,
     ReplaceEvent,
     ScoreEdit,
     voice_id_of_edit,
@@ -148,7 +148,7 @@ def accept_edits(*, review: StoredReview, submitted: SubmittedEdits) -> Correcte
     last_edit = submitted.edits[-1]
     voice_id = voice_id_of_edit(last_edit)
     edits = (
-        *_ai_edits_in_voice(voice_id=voice_id, ai_changes=shown.applied_ai_changes),
+        *_ai_edits_in_voices(voice_ids={voice_id}, ai_changes=shown.applied_ai_changes),
         *submitted.edits,
     )
     version = submitted.seen_score_version
@@ -165,24 +165,25 @@ def correct_note(*, review: StoredReview, submitted: SubmittedCorrection) -> Cor
 
     Raises:
         ScoreVersionConflictError: If the note is gone or says something else by now.
-        ImpossibleCorrectionError: If one note of a chord is to become a rest, change length or
-            be removed, or the only note or rest of a bar is to be removed.
+        ImpossibleCorrectionError: If one note of a chord is to become a rest or change length,
+            or the only note or rest of a bar is to be removed.
     """
     correction = submitted.correction
-    if isinstance(correction, NoteCorrection):
-        _require_chord_stays_whole(correction)
     shown = apply_automatic_corrections(
         score=review.saved_score, decisions=review.decisions, resolutions=review.resolutions
     )
+    if isinstance(correction, NoteCorrection):
+        _require_chord_stays_whole(shown_score=shown.score, correction=correction)
     _require_note_says_what_was_seen(shown_score=shown.score, correction=correction)
     if isinstance(correction, SheetMistake):
         _require_not_marked_yet(decisions=review.decisions, mistake=correction)
     if isinstance(correction, NoteRemoval):
         _require_removable(shown_score=shown.score, removal=correction)
     version = submitted.seen_score_version
+    user_edits = _user_edits(review=review, shown_score=shown.score, correction=correction)
     edits = (
-        *_ai_edits_to_keep(correction=correction, ai_changes=shown.applied_ai_changes),
-        _user_edit(review=review, shown_score=shown.score, correction=correction),
+        *_ai_edits_to_keep(user_edits=user_edits, ai_changes=shown.applied_ai_changes),
+        *user_edits,
     )
     issue_id = IssueId(f"{_check_name_of(correction)}:{correction.element_id}:version{version}")
     record = _Record(job_id=submitted.job_id, issue_id=issue_id, seen_score_version=version)
@@ -239,10 +240,7 @@ def _require_note_says_what_was_seen(*, shown_score: Score, correction: UserNote
 
 
 def _require_removable(*, shown_score: Score, removal: NoteRemoval) -> None:
-    """A bar keeps at least one note or rest of a voice, and a chord all of its notes."""
-    if event_id_of_element(removal.element_id) != removal.element_id:
-        message = "Notes of a chord cannot be removed yet."
-        raise ImpossibleCorrectionError(message=message)
+    """A bar keeps at least one note or rest of a voice."""
     voice_id = voice_id_of_element(removal.element_id)
     measures = chain.from_iterable(part.measures for part in shown_score.parts)
     elements = chain.from_iterable(map(notes_and_rests_of_measure, measures))
@@ -252,22 +250,36 @@ def _require_removable(*, shown_score: Score, removal: NoteRemoval) -> None:
         raise ImpossibleCorrectionError(message=message)
 
 
-def _user_edit(
+def _user_edits(
     *, review: StoredReview, shown_score: Score, correction: UserNoteChange
-) -> ScoreEdit:
+) -> tuple[ScoreEdit, ...]:
+    """What the user asked for, last, after what it takes along with it."""
     match correction:
         case NoteCorrection():
-            return ReplaceEvent(
-                element_id=correction.element_id, replacement=correction.replacement
+            return replacement_edits(
+                score=shown_score,
+                element_id=correction.element_id,
+                replacement=correction.replacement,
             )
+        case NoteRemoval():
+            return removal_edits(score=shown_score, element_id=correction.element_id)
+        case _:
+            return (_user_edit(review=review, shown_score=shown_score, correction=correction),)
+
+
+def _user_edit(
+    *,
+    review: StoredReview,
+    shown_score: Score,
+    correction: SheetMistake | NoteInsertion | AnnotationChange,
+) -> ScoreEdit:
+    match correction:
         case SheetMistake():
             # What was written stays; the record keeps the mark and locks the bar.
             return ReplaceEvent(element_id=correction.element_id, replacement=correction.expected)
         case SyllableChange() | ArticulationChange() | DynamicChange() | SpannerChange():
             # The shown note: only an AI change may have made it a note.
             return annotation_edit(shown_score=shown_score, change=correction)
-        case NoteRemoval():
-            return RemoveEvent(element_id=correction.element_id)
         case NoteInsertion():
             return _insertion_edit(review=review, insertion=correction)
         case _:
@@ -301,10 +313,11 @@ def _free_event_id(*, review: StoredReview, voice_id: VoiceId) -> ElementId:
     return next(candidate for candidate in candidates if candidate not in used_ids)
 
 
-def _require_chord_stays_whole(correction: NoteCorrection) -> None:
+def _require_chord_stays_whole(*, shown_score: Score, correction: NoteCorrection) -> None:
     """One note of a chord keeps the chord's length and cannot become a rest."""
-    is_chord_note = event_id_of_element(correction.element_id) != correction.element_id
-    if not is_chord_note:
+    has_chord_id = event_id_of_element(correction.element_id) != correction.element_id
+    # A note left over from a chord keeps its id, yet is a note like any other.
+    if not has_chord_id or stands_alone(score=shown_score, element_id=correction.element_id):
         return
     replacement = correction.replacement
     if isinstance(replacement, RestReading):
@@ -316,22 +329,23 @@ def _require_chord_stays_whole(correction: NoteCorrection) -> None:
 
 
 def _ai_edits_to_keep(
-    *, correction: UserNoteChange, ai_changes: tuple[tuple[ScoreEdit, ...], ...]
+    *, user_edits: tuple[ScoreEdit, ...], ai_changes: tuple[tuple[ScoreEdit, ...], ...]
 ) -> list[ScoreEdit]:
-    """A dynamic or slur locks no notes, so the AI's changes need no saving with it."""
-    if isinstance(correction, DynamicChange | SpannerChange):
-        return []
-    voice_id = voice_id_of_element(correction.element_id)
-    return _ai_edits_in_voice(voice_id=voice_id, ai_changes=ai_changes)
+    """The AI's changes to the bars the user's edits lock.
+
+    A dynamic or slur locks no notes, so it keeps none.
+    """
+    voice_ids = {voice_id_of_edit(edit) for edit in user_edits} - {None}
+    return _ai_edits_in_voices(voice_ids=voice_ids, ai_changes=ai_changes)
 
 
-def _ai_edits_in_voice(
-    *, voice_id: VoiceId | None, ai_changes: tuple[tuple[ScoreEdit, ...], ...]
+def _ai_edits_in_voices(
+    *, voice_ids: set[VoiceId | None], ai_changes: tuple[tuple[ScoreEdit, ...], ...]
 ) -> list[ScoreEdit]:
-    """Every edit of each AI change that touches this bar of the voice."""
+    """Every edit of each AI change that touches one of these bars of a voice."""
     edits: list[ScoreEdit] = []
     for change in ai_changes:
-        if voice_id in map(voice_id_of_edit, change):
+        if not voice_ids.isdisjoint(map(voice_id_of_edit, change)):
             edits.extend(change)
     return edits
 

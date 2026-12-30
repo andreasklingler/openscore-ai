@@ -14,6 +14,7 @@ from app.domain.review.model.edits import (
     AppendRest,
     InsertEvent,
     KeepAsRead,
+    RemoveChordNote,
     RemoveEvent,
     RemoveTie,
     ReplaceEvent,
@@ -120,6 +121,13 @@ class StoredRemoveEvent(StoredModel):
     element_id: str
 
 
+class StoredRemoveChordNote(StoredModel):
+    """A stored `RemoveChordNote`."""
+
+    kind: Literal["remove_chord_note"] = "remove_chord_note"
+    element_id: str
+
+
 class StoredInsertEvent(StoredModel):
     """A stored `InsertEvent`."""
 
@@ -159,6 +167,7 @@ type StoredScoreEditMember = (
     | StoredSetPrintedClef
     | StoredAppendRest
     | StoredRemoveEvent
+    | StoredRemoveChordNote
     | StoredInsertEvent
     | StoredRestoreReadEvents
     | StoredSetVoice
@@ -266,6 +275,8 @@ def stored_score_edit_from_score_edit(
             )
         case RemoveEvent():
             return StoredRemoveEvent(element_id=edit.element_id)
+        case RemoveChordNote():
+            return StoredRemoveChordNote(element_id=edit.element_id)
         case InsertEvent():
             return StoredInsertEvent(
                 element_id=edit.element_id,
@@ -316,6 +327,8 @@ def score_edit_from_stored_score_edit(
             )
         case StoredRemoveEvent():
             return RemoveEvent(element_id=element_id)
+        case StoredRemoveChordNote():
+            return RemoveChordNote(element_id=element_id)
         case StoredInsertEvent():
             return _insert_event_from_stored(stored_edit)
         case StoredRestoreReadEvents():

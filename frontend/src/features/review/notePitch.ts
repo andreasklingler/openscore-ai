@@ -3,7 +3,7 @@
  * `-`, `=`, `+` for flat, natural and sharp.
  */
 import type { NotePlace, NoteReading } from '../../api/review.ts'
-import { changeOf, type CurrentNote, isTied, type KeyEffect, voiceOf } from './currentNote.ts'
+import { changeOf, type CurrentNote, type KeyEffect, voiceOf } from './currentNote.ts'
 
 type Pitch = Extract<NoteReading, { kind: 'note' }>['pitch']
 /** A line or space of the staff, without accidental. */
@@ -171,9 +171,6 @@ export function effectOfPitchKey({
   allNotes: readonly CurrentNote[]
   key: string
 }): KeyEffect | null {
-  if (isTied({ note, allNotes })) {
-    return { kind: 'refused', message: 'Tied notes cannot change pitch yet.' }
-  }
   const { reading } = note
   if (reading.kind === 'rest') {
     return noteInPlaceOfRest({ note, allNotes, key })

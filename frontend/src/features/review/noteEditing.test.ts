@@ -81,12 +81,18 @@ describe('effectOfKey', () => {
     expect(effect(B_QUARTER, '=')).toBeNull()
   })
 
-  it('refuses a new pitch for a tied note and a new length for a chord', () => {
+  it('gives a tied note a new pitch and refuses a new length for a chord', () => {
     const tied = { ...PLACE, is_tied: true }
     const inChord = { ...PLACE, is_in_chord: true }
 
-    expect(effect(B_QUARTER, 'ArrowUp', tied)?.kind).toBe('refused')
+    expect(effect(B_QUARTER, 'ArrowUp', tied)?.kind).toBe('changed')
     expect(effect(B_QUARTER, '6', inChord)?.kind).toBe('refused')
+  })
+
+  it.each(['0', 'Delete', 'Shift+Delete'])('takes one note out of a chord with %s', (key) => {
+    const inChord = { ...PLACE, is_in_chord: true }
+
+    expect(effect(B_QUARTER, key, inChord)?.kind).toBe('removed')
   })
 
   it('enters a letter in the nearest octave and moves by octaves', () => {

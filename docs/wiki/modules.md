@@ -270,6 +270,7 @@ Deciding on issues: checking a decision, applying its fix and replaying it.
 
 | Module | What it does |
 |---|---|
+| [note_edits.py](../../backend/app/domain/review/handling/note_edits.py) | The edits one change of the user to a note or rest stands for. |
 | [dropped_spanners.py](../../backend/app/domain/review/handling/dropped_spanners.py) | Brings back the slurs and hairpins that went with a restored note. |
 | [apply_fix.py](../../backend/app/domain/review/handling/apply_fix.py) | Apply a suggested fix to a score, giving a new score. |
 | [deciding.py](../../backend/app/domain/review/handling/deciding.py) | Rules for deciding on one open issue: which issue it is, and whether the decision fits it. |
@@ -452,6 +453,7 @@ Views derived from a score: computed on demand, never stored, so they cannot dis
 
 | Module | What it does |
 |---|---|
+| [tie_chains.py](../../backend/app/domain/score/views/tie_chains.py) | Which notes a tie joins. |
 | [clef_in_force.py](../../backend/app/domain/score/views/clef_in_force.py) | The clef at a time within a measure, after the clef changes inside it. |
 | [direction_places.py](../../backend/app/domain/score/views/direction_places.py) | Where a direction of a note stands: at the note's time, on its staff. |
 | [effective_signatures.py](../../backend/app/domain/score/views/effective_signatures.py) | The time signature, key signature and clefs in force at each measure of a part. |

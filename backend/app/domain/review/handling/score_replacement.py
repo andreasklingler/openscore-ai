@@ -4,9 +4,15 @@ from dataclasses import dataclass, replace
 from typing import assert_never
 
 from app.domain.score.basics.element_id import ElementId
+from app.domain.score.marks.spanners import Spanner
 from app.domain.score.model.events import Chord, Event, Note, Rest, notes_and_rests_of_event
 from app.domain.score.model.measure import Measure, Voice
-from app.domain.score.model.score import Part, Score, part_with_measures
+from app.domain.score.model.score import (
+    Part,
+    Score,
+    events_now_and_as_read,
+    part_with_measures,
+)
 
 
 class StaleEditError(Exception):
@@ -21,6 +27,75 @@ def score_without_event(*, score: Score, element_id: ElementId) -> Score:
     """Return the score with one note or rest removed from its voice."""
     new_parts = tuple(_part_without_event(part=part, element_id=element_id) for part in score.parts)
     return replace(score, parts=new_parts)
+
+
+def score_without_chord_note(*, score: Score, element_id: ElementId) -> Score:
+    """Return the score with one note taken out of its chord."""
+    parts = tuple(
+        _part_without_chord_note(part=part, element_id=element_id) for part in score.parts
+    )
+    return replace(score, parts=parts)
+
+
+def _part_without_chord_note(*, part: Part, element_id: ElementId) -> Part:
+    staying_ids = _ids_staying_in_chord(part=part, element_id=element_id)
+    if not staying_ids:
+        return part
+    moved_spanners = tuple(
+        _spanner_moved(spanner=spanner, from_id=element_id, to_id=staying_ids[0])
+        for spanner in part.spanners
+    )
+    measures = tuple(
+        _measure_without_chord_note(measure=measure, element_id=element_id)
+        for measure in part.measures
+    )
+    part_with_moved = replace(part, spanners=tuple(dict.fromkeys(moved_spanners)))
+    return part_with_measures(part=part_with_moved, measures=measures)
+
+
+def _ids_staying_in_chord(*, part: Part, element_id: ElementId) -> tuple[ElementId, ...]:
+    for event in events_now_and_as_read(part.measures):
+        ids = [element.element_id for element in notes_and_rests_of_event(event)]
+        if element_id in ids:
+            return tuple(each for each in ids if each != element_id)
+    return ()
+
+
+def _spanner_moved(*, spanner: Spanner, from_id: ElementId, to_id: ElementId) -> Spanner:
+    start_id = to_id if spanner.start_element_id == from_id else spanner.start_element_id
+    end_id = to_id if spanner.end_element_id == from_id else spanner.end_element_id
+    return replace(spanner, start_element_id=start_id, end_element_id=end_id)
+
+
+def _measure_without_chord_note(*, measure: Measure, element_id: ElementId) -> Measure:
+    voices = tuple(
+        _voice_without_chord_note(voice=voice, element_id=element_id) for voice in measure.voices
+    )
+    return _measure_with_voices(measure=measure, voices=voices)
+
+
+def _voice_without_chord_note(*, voice: Voice, element_id: ElementId) -> Voice:
+    events = tuple(
+        _event_without_note(event=event, element_id=element_id) for event in voice.events
+    )
+    events_as_read = None
+    if voice.events_as_read is not None:
+        events_as_read = tuple(
+            _event_without_note(event=event, element_id=element_id)
+            for event in voice.events_as_read
+        )
+    if events == voice.events and events_as_read == voice.events_as_read:
+        return voice
+    return replace(voice, events=events, events_as_read=events_as_read)
+
+
+def _event_without_note(*, event: Event, element_id: ElementId) -> Event:
+    if not isinstance(event, Chord):
+        return event
+    notes = tuple(note for note in event.notes if note.element_id != element_id)
+    if len(notes) == len(event.notes):
+        return event
+    return notes[0] if len(notes) == 1 else Chord(notes=notes)
 
 
 def _part_without_event(*, part: Part, element_id: ElementId) -> Part:

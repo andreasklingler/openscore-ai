@@ -1,7 +1,7 @@
 """Bring back the slurs and hairpins that went with notes which an undo restores."""
 
 from collections.abc import Iterable, Iterator
-from dataclasses import replace
+from dataclasses import dataclass, replace
 
 from app.domain.score.basics.element_id import ElementId, VoiceId
 from app.domain.score.marks.spanners import Spanner
@@ -9,16 +9,40 @@ from app.domain.score.model.events import Event, notes_and_rests_of_event
 from app.domain.score.model.score import Part, Score, events_now_and_as_read, voices_by_id
 
 
-def score_with_dropped_spanners(
-    *, score: Score, score_before: Score, voice_ids: frozenset[VoiceId]
-) -> Score:
-    """Return the score with the spanners at the notes of the restored voices."""
-    restored_ids = _element_ids_of(score=score_before, voice_ids=voice_ids)
+@dataclass(frozen=True, slots=True, kw_only=True)
+class UndoneCorrection:
+    """The scores around a correction and the voices its undo restores."""
+
+    score_before: Score
+    score_after: Score
+    voice_ids: frozenset[VoiceId]
+
+
+def score_with_dropped_spanners(*, score: Score, undone: UndoneCorrection) -> Score:
+    """Return the score with the spanners at the notes of the restored voices.
+
+    One that the correction moved to another note goes back to where it was.
+    """
+    restored_ids = _element_ids_of(score=undone.score_before, voice_ids=undone.voice_ids)
     parts = tuple(
-        _part_with_dropped_spanners(part=part, part_before=part_before, restored_ids=restored_ids)
-        for part, part_before in zip(score.parts, score_before.parts, strict=True)
+        _part_with_dropped_spanners(
+            part=_part_without_moved_spanners(
+                part=part, part_before=part_before, part_after=part_after
+            ),
+            part_before=part_before,
+            restored_ids=restored_ids,
+        )
+        for part, part_before, part_after in zip(
+            score.parts, undone.score_before.parts, undone.score_after.parts, strict=True
+        )
     )
     return replace(score, parts=parts)
+
+
+def _part_without_moved_spanners(*, part: Part, part_before: Part, part_after: Part) -> Part:
+    made = set(part_after.spanners) - set(part_before.spanners)
+    spanners = tuple(spanner for spanner in part.spanners if spanner not in made)
+    return replace(part, spanners=spanners)
 
 
 def _element_ids_of(*, score: Score, voice_ids: frozenset[VoiceId]) -> frozenset[ElementId]:

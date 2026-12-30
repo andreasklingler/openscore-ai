@@ -1,0 +1,80 @@
+"""The edits one change of the user to a note or rest stands for.
+
+Ties and chords make a change of one note touch others too.
+"""
+
+from itertools import chain
+
+from app.domain.review.model.edits import (
+    RemoveChordNote,
+    RemoveEvent,
+    RemoveTie,
+    ReplaceEvent,
+    ScoreEdit,
+)
+from app.domain.score.basics.element_id import ElementId
+from app.domain.score.basics.pitch import Pitch
+from app.domain.score.basics.provenance import EventReading, NoteReading
+from app.domain.score.model.events import Note, Rest, reading_of
+from app.domain.score.model.measure import notes_and_rests_of_measure
+from app.domain.score.model.score import Score
+from app.domain.score.views.spanners_at import chord_ids_of
+from app.domain.score.views.tie_chains import ids_tied_into, tied_with
+
+
+def replacement_edits(
+    *, score: Score, element_id: ElementId, replacement: EventReading
+) -> tuple[ScoreEdit, ...]:
+    """Tied notes are one sound: a new pitch goes to all of them.
+
+    The edit of the note itself comes last.
+    """
+    own_edit = ReplaceEvent(element_id=element_id, replacement=replacement)
+    shown = reading_of(_element_of(score=score, element_id=element_id))
+    if not isinstance(shown, NoteReading) or not isinstance(replacement, NoteReading):
+        return (own_edit,)
+    if shown.pitch == replacement.pitch:
+        return (own_edit,)
+    tied_edits = tuple(
+        _pitch_edit(score=score, element_id=tied_id, pitch=replacement.pitch)
+        for tied_id in tied_with(score=score, element_id=element_id)
+    )
+    return (*tied_edits, own_edit)
+
+
+def removal_edits(*, score: Score, element_id: ElementId) -> tuple[ScoreEdit, ...]:
+    """A tie into the removed note goes with it; of a chord only the one note goes.
+
+    The removal comes last.
+    """
+    untied = tuple(
+        RemoveTie(element_id=tied_id)
+        for tied_id in ids_tied_into(score=score, element_id=element_id)
+    )
+    if is_chord_note(score=score, element_id=element_id):
+        return (*untied, RemoveChordNote(element_id=element_id))
+    return (*untied, RemoveEvent(element_id=element_id))
+
+
+def is_chord_note(*, score: Score, element_id: ElementId) -> bool:
+    """Whether the note is one of several that sound together on one stem."""
+    return any(len(chord_ids_of(part=part, element_id=element_id)) > 1 for part in score.parts)
+
+
+def stands_alone(*, score: Score, element_id: ElementId) -> bool:
+    """Whether the note or rest is there and no chord."""
+    return any(len(chord_ids_of(part=part, element_id=element_id)) == 1 for part in score.parts)
+
+
+def _pitch_edit(*, score: Score, element_id: ElementId, pitch: Pitch) -> ReplaceEvent:
+    """The tied note keeps its own length and tie."""
+    note = _element_of(score=score, element_id=element_id)
+    tied_to_next = isinstance(note, Note) and note.tied_to_next
+    reading = NoteReading(pitch=pitch, duration=note.duration, tied_to_next=tied_to_next)
+    return ReplaceEvent(element_id=element_id, replacement=reading)
+
+
+def _element_of(*, score: Score, element_id: ElementId) -> Note | Rest:
+    measures = chain.from_iterable(part.measures for part in score.parts)
+    elements = chain.from_iterable(map(notes_and_rests_of_measure, measures))
+    return next(element for element in elements if element.element_id == element_id)

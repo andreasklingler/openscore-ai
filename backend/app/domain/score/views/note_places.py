@@ -37,6 +37,7 @@ from app.domain.score.model.events import (
 from app.domain.score.model.score import Part, Score
 from app.domain.score.views.direction_places import dynamic_at
 from app.domain.score.views.effective_signatures import EffectiveSignatures, effective_signatures
+from app.domain.score.views.tie_chains import tie_links
 from app.domain.score.views.timed_events import TimedEvent, TimedVoiceLine, timed_events
 
 
@@ -190,23 +191,4 @@ def _starts_a_tie(element: Note | Rest) -> bool:
 
 
 def _ids_where_a_tie_ends(voice_lines: tuple[TimedVoiceLine, ...]) -> frozenset[ElementId]:
-    """A tie ends on the note of the same height in the event that follows in its voice."""
-    tie_end_ids: set[ElementId] = set()
-    for line in voice_lines:
-        for placed in _placed_events_of_line(line):
-            tie_end_ids.update(_ids_tied_from(line=line, timed_event=placed.timed_event))
-    return frozenset(tie_end_ids)
-
-
-def _ids_tied_from(*, line: TimedVoiceLine, timed_event: TimedEvent) -> Iterator[ElementId]:
-    next_event = line.next_event_after(timed_event)
-    if next_event is None:
-        return
-    tied_heights = {
-        (note.pitch.step, note.pitch.octave)
-        for note in notes_and_rests_of_event(timed_event.event)
-        if isinstance(note, Note) and note.tied_to_next
-    }
-    for note in notes_and_rests_of_event(next_event.event):
-        if isinstance(note, Note) and (note.pitch.step, note.pitch.octave) in tied_heights:
-            yield note.element_id
+    return frozenset(link.to_id for link in tie_links(voice_lines))

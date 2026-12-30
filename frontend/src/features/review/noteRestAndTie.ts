@@ -9,7 +9,7 @@ export function isRestOrTieKey(key: string): boolean {
   return REST_KEYS.has(key) || key.toLowerCase() === TIE_KEY
 }
 
-/** A note becomes a rest, unless it is in a chord or tied; a rest stays. */
+/** A note becomes a rest unless tied, one note of a chord just goes; a rest stays. */
 function restInPlaceOfNote({
   note,
   allNotes,
@@ -21,7 +21,7 @@ function restInPlaceOfNote({
     return null
   }
   if (note.place.is_in_chord) {
-    return { kind: 'refused', message: 'One note of a chord cannot become a rest.' }
+    return { kind: 'removed' }
   }
   if (isTied({ note, allNotes })) {
     return { kind: 'refused', message: 'Remove the tie first (T on its first note).' }

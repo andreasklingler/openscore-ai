@@ -9,13 +9,17 @@ from http import HTTPStatus
 from itertools import chain
 
 from app.domain.review.handling.apply_fix import apply_score_edit
-from app.domain.review.handling.dropped_spanners import score_with_dropped_spanners
+from app.domain.review.handling.dropped_spanners import (
+    UndoneCorrection,
+    score_with_dropped_spanners,
+)
 from app.domain.review.handling.score_replacement import (
     StaleEditError,
     score_with_measure_replaced,
 )
 from app.domain.review.model.edits import (
     InsertEvent,
+    RemoveChordNote,
     RemoveEvent,
     ReplaceEvent,
     SetArticulations,
@@ -123,9 +127,10 @@ def undo_correction(*, scores: ScoresAroundCorrection, correction: RecordedDecis
     score = _score_with_voices_of(
         score=scores.current, old_score=scores.before, voice_ids=voice_ids
     )
-    score = score_with_dropped_spanners(
-        score=score, score_before=scores.before, voice_ids=voice_ids
+    undone = UndoneCorrection(
+        score_before=scores.before, score_after=scores.after, voice_ids=voice_ids
     )
+    score = score_with_dropped_spanners(score=score, undone=undone)
     score = _score_with_dynamics_of(score=score, scores=scores, correction=correction)
     score = _score_with_spanners_of(score=score, scores=scores, correction=correction)
     return UndoneScore(score=score, voice_ids=voice_ids)
@@ -271,7 +276,7 @@ def undone_note(
                 undone=edit.replacement,
                 restored=scores.shown_reading_of(edit.element_id),
             )
-        case RemoveEvent():
+        case RemoveEvent() | RemoveChordNote():
             return UndoneRemoval(
                 element_id=edit.element_id, restored=scores.shown_reading_of(edit.element_id)
             )

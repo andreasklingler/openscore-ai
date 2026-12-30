@@ -186,6 +186,21 @@ def score_with_a_tie_into_a_rest() -> Score:
     return Score(parts=(part,))
 
 
+def score_with_a_tie_between_two_notes() -> Score:
+    """The measure of `score_with_a_tie_into_a_rest` with a second C4 where the rest was."""
+    part = score_with_a_tie_into_a_rest().parts[0]
+    (measure,) = part.measures
+    (voice,) = measure.voices
+    tied_note = voice.events[0]
+    assert isinstance(tied_note, Note)
+    second_note = replace(
+        tied_note, element_id=element_id_from_text("P1-pg1-m1-v1-e2"), tied_to_next=False
+    )
+    tied_voice = replace(voice, events=(tied_note, second_note))
+    tied_measure = replace(measure, voices=(tied_voice,))
+    return Score(parts=(replace(part, measures=(tied_measure,)),))
+
+
 def score_with_a_short_middle_measure() -> Score:
     """Three 4/4 measures of quarter notes; the second one has only three."""
     sure_provenance = _provenance(page_number=1, confidence=0.9)
