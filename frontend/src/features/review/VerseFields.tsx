@@ -34,7 +34,7 @@ export function VerseFields({ verseCount, syllableOf, onChange }: VerseFieldsPro
       // The new field has to be there before it can take the focus.
       flushSync(() => setOpenedCount(nextIndex + 1))
     }
-    area.querySelectorAll('input')[nextIndex]?.focus({ preventScroll: true })
+    area.querySelectorAll('input')[nextIndex]?.focus()
   }
 
   return (

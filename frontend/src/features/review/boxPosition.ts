@@ -4,7 +4,7 @@ import type { PointedNote } from './pointedNote.ts'
 
 export const CUT_OUT_WIDTH_IN_PIXELS = 320
 /** Room for the scrollbar of a box taller than the window. */
-const SCROLLBAR_WIDTH_IN_PIXELS = 16
+const SCROLLBAR_WIDTH_IN_PIXELS = 17
 /** The scan, with 8px of padding and 1px of border on each side, and the scrollbar. */
 export const BOX_WIDTH_IN_PIXELS = CUT_OUT_WIDTH_IN_PIXELS + 18 + SCROLLBAR_WIDTH_IN_PIXELS
 const GAP_IN_PIXELS = 12

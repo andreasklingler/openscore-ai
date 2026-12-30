@@ -155,6 +155,8 @@ export function PointableScore({
       )}
       {openBox !== null && (
         <NoteBox
+          // Another note starts at the top of the box, with its scan in sight.
+          key={openBox.note.elementId}
           jobId={jobId}
           note={openBox.note}
           isPinned={openBox.isPinned}
