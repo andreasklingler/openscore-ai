@@ -10,7 +10,10 @@ from pydantic import Field, model_validator
 from app.api.review.notes import NoteRequest, PitchModel, reading_of_model
 from app.domain.jobs.job import JobId
 from app.domain.jobs.score_versions import ScoreVersion
-from app.domain.review.corrections.user_correction import ChordNoteAddition, SubmittedCorrection
+from app.domain.review.corrections.user.user_correction import (
+    ChordNoteAddition,
+    SubmittedCorrection,
+)
 from app.domain.score.basics.element_id import element_id_from_text
 from app.domain.score.basics.pitch import Pitch
 from app.services.review.note_corrections import NoteCorrectionService

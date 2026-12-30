@@ -27,11 +27,11 @@ Pointing at a note of the drawn score shows its bar on the scan and why it is co
 ([note_places.py](../../backend/app/domain/score/views/note_places.py)).
 
 The user can correct one note or rest through `POST /api/v1/jobs/{id}/note-corrections`
-([user_correction.py](../../backend/app/domain/review/corrections/user_correction.py)). The request
+([user_correction.py](../../backend/app/domain/review/corrections/user/user_correction.py)). The request
 says what the user saw there, and is refused if the note says something else by now. A correction is
 stored like an accepted fix, so a page retry replays it. The AI's changes already in that bar of that
 voice are saved with it, and the AI changes nothing there afterwards. Ctrl+Z takes back the user's own last correction
-([correction_undo.py](../../backend/app/domain/review/corrections/correction_undo.py)), also after a
+([correction_undo.py](../../backend/app/domain/review/corrections/user/correction_undo.py)), also after a
 reload, and Ctrl+Shift+Z or Ctrl+Y makes it again. On the review screen a clicked note box takes keys
 ([noteEditing.ts](../../frontend/src/features/review/noteEditing.ts)), which are MuseScore's
 where it has one: `A` to `G`, arrows (with Ctrl an octave) and `-` `=` `+` for the pitch, `1` to
@@ -55,20 +55,20 @@ length for now.
 | Note head position on the page image | [`NoteHeadPositionLayer`](../../backend/app/imaging/notes/note_head_check.py) |
 | Differences to confirmed part sheets | [`PartSheetComparisonLayer`](../../backend/app/domain/part_sheets/reviewing/review_layer.py) |
 | Notes a step off their twin passage | [`find_twin_passage_issues`](../../backend/app/domain/review/comparisons/twin_check.py) |
-| Failed pages, guessed parts, unused survey | [page_issues.py](../../backend/app/domain/review/corrections/page_issues.py) |
+| Failed pages, guessed parts, unused survey | [page_issues.py](../../backend/app/domain/review/corrections/automatic/page_issues.py) |
 
 Words are treated differently from notes ([words.py](../../backend/app/domain/part_sheets/reviewing/words.py)).
 A bar of the score without any words takes those of the matched sheet, in the review's rendered
 score and in the export; this is not stored. Where both have words and they differ, it is an issue
 like any other. The review lists the filled bars, one entry per sheet, under "Handled automatically".
 
-All three layers follow the [`ReviewLayer`](../../backend/app/domain/review/model/review_layer.py)
+All three layers follow the [`ReviewLayer`](../../backend/app/domain/review/model/issues/review_layer.py)
 protocol, so a later AI review can be added the same way. Comparing part sheets runs in a worker
 thread. It offers a fix only if every voice of the bar still fits it afterwards
 ([fix_safety.py](../../backend/app/domain/part_sheets/reviewing/fix_safety.py)). Sheet and score need not
 cover the same stretch: the surplus bars of the longer one tend to stay at its ends, where a run of
 them is one issue. The order comes from
-[`open_issues_in_review_order`](../../backend/app/domain/review/model/issue_order.py).
+[`open_issues_in_review_order`](../../backend/app/domain/review/model/issues/issue_order.py).
 
 ### The rule checks
 
@@ -96,8 +96,8 @@ The cases of these last three are yours alone: the AI is not asked about them, s
 Checks read derived views of the score:
 [`effective_signatures`](../../backend/app/domain/score/views/effective_signatures.py) and
 [`timed_events`](../../backend/app/domain/score/views/timed_events.py). An issue is a
-[`ReviewIssue`](../../backend/app/domain/review/model/issues.py) with a stable
-[id](../../backend/app/domain/review/model/issue_id.py) built from check, element and finding.
+[`ReviewIssue`](../../backend/app/domain/review/model/issues/review_issue.py) with a stable
+[id](../../backend/app/domain/review/model/issues/issue_id.py) built from check, element and finding.
 
 ## Colours in the drawn score
 
@@ -188,7 +188,7 @@ flowchart TD
 1. The browser sends the issue id and the score version it showed. An old version is refused.
 2. The server finds the issue again by running the checks, so it applies its own fix, never
    one sent by the browser.
-3. An accept applies the [edits](../../backend/app/domain/review/model/edits.py) with
+3. An accept applies the [edits](../../backend/app/domain/review/model/edits/score_edit.py) with
    [`apply_suggested_fix`](../../backend/app/domain/review/handling/apply_fix.py), giving a new immutable
    `Score`. Decision and new version are saved in one transaction.
 4. After an accept the new version is checked. A keep changes nothing in the score, so the
@@ -215,7 +215,7 @@ flowchart TD
   own budget of 330,000 tokens. The other pages come from their stored answers, so they are free.
 - [`extended_part_assignment`](../../backend/app/domain/parts/assignment/part_assignment_extension.py) keeps the
   parts of the first reading and only adds the new staves.
-- [`replay_keeping_decided_bars`](../../backend/app/domain/review/corrections/pre_correction.py) applies
+- [`replay_keeping_decided_bars`](../../backend/app/domain/review/corrections/automatic/pre_correction.py) applies
   accepted fixes again ([replay.py](../../backend/app/domain/review/handling/replay.py)). Decisions that
   no longer fit are deleted.
 - If anything goes wrong, only the page fails; score and decisions stay.
@@ -235,6 +235,6 @@ bar to the latest saved one. That put back also records what the bar showed, so 
 it. Words from part sheets are not listed.
 
 "Put back" in the list sends `POST /api/v1/jobs/{id}/history/put-back`.
-[put_back.py](../../backend/app/domain/review/corrections/put_back.py) makes that bar of the voice
+[put_back.py](../../backend/app/domain/review/corrections/user/put_back.py) makes that bar of the voice
 what it was before the change and records it as a correction of the user, so it locks the bar and
 undo takes it back.

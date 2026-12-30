@@ -32,7 +32,7 @@ from app.domain.jobs.job import (
 )
 from app.domain.jobs.part_sheet import PartSheetCheckState, PartSheetState
 from app.domain.jobs.score_versions import ScoreChangeCause
-from app.domain.review.model.decisions import DecisionKind
+from app.domain.review.model.records.decisions import DecisionKind
 
 SHA256_HEX_LENGTH = 64
 PROVIDER_NAME_MAX_LENGTH = 50
@@ -325,7 +325,7 @@ class StoredSurveyRow(TableBase):
 class ReviewDecisionRow(TableBase):
     """A row of `review_decisions`.
 
-    See `app.domain.review.model.recorded_decisions.RecordedDecision`.
+    See `app.domain.review.model.records.recorded_decisions.RecordedDecision`.
 
     `decision_number` counts a job's decisions from 1 in the order they were made, which is
     the order a page retry replays accepted edits in. Job and number are the primary key, and

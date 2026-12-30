@@ -12,9 +12,10 @@ from itertools import chain
 from app.domain.review.ai_solving.resolutions import Certainty, Resolution
 from app.domain.review.harmony.note_lines import SoundingNote, sounding_notes
 from app.domain.review.harmony.pitches import pitch_class
-from app.domain.review.model.edits import ReplaceEvent, ScoreEdit
-from app.domain.review.model.issue_id import issue_id_for_element
-from app.domain.review.model.issues import IssueLevel, ReviewIssue, SuggestedFix
+from app.domain.review.model.edits.note_edit_types import ReplaceEvent
+from app.domain.review.model.edits.score_edit import ScoreEdit
+from app.domain.review.model.issues.issue_id import issue_id_for_element
+from app.domain.review.model.issues.review_issue import IssueLevel, ReviewIssue, SuggestedFix
 from app.domain.review.rule_checks.basics.descriptions import describe_reading
 from app.domain.score.basics.element_id import ElementId, VoiceId, voice_id_of_element
 from app.domain.score.basics.pitch import Pitch, semitones_above_c0

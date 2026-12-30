@@ -31,7 +31,7 @@ from app.domain.jobs.score_versions import ScoreChangeCause
 from app.domain.parts.assignment.part_assignment_extension import extended_part_assignment
 from app.domain.parts.assignment.reading_choice_application import choice_for_reading
 from app.domain.parts.model.part_assignment import PartAssignment
-from app.domain.review.corrections.pre_correction import replay_keeping_decided_bars
+from app.domain.review.corrections.automatic.pre_correction import replay_keeping_decided_bars
 from app.domain.score.model.score import Score
 from app.domain.shared.validation import InvalidDomainValueError
 from app.domain.sheet.pages import FailedPage

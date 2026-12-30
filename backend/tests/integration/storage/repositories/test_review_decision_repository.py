@@ -3,10 +3,10 @@ from sqlalchemy.orm import Session
 
 from app.domain.jobs.job import JobId
 from app.domain.jobs.score_versions import ScoreVersion, ScoreVersionConflictError
-from app.domain.review.model.decisions import DecisionKind
-from app.domain.review.model.edits import RemoveTie
-from app.domain.review.model.issue_id import IssueId
-from app.domain.review.model.recorded_decisions import RecordedDecision
+from app.domain.review.model.edits.note_edit_types import RemoveTie
+from app.domain.review.model.issues.issue_id import IssueId
+from app.domain.review.model.records.decisions import DecisionKind
+from app.domain.review.model.records.recorded_decisions import RecordedDecision
 from app.domain.score.basics.element_id import ElementId
 from app.storage.repositories.job_repository import JobRepository, NewJob
 from app.storage.repositories.review_decision_repository import ReviewDecisionRepository

@@ -7,7 +7,7 @@ from app.domain.part_sheets.reviewing.review_layer import (
     score_with_sheet_words,
 )
 from app.domain.review.handling.apply_fix import apply_suggested_fix
-from app.domain.review.model.issues import SuggestedFix
+from app.domain.review.model.issues.review_issue import SuggestedFix
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.marks.lyrics import Lyric, Syllabic
 from app.domain.score.model.events import notes_of_event

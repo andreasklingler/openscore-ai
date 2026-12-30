@@ -4,13 +4,9 @@ import pytest
 
 from app.domain.review.handling.apply_fix import apply_score_edit, apply_suggested_fix
 from app.domain.review.handling.score_replacement import StaleEditError
-from app.domain.review.model.edits import (
-    RemoveTie,
-    ReplaceEvent,
-    SetPrintedClef,
-    SetPrintedKeySignature,
-)
-from app.domain.review.model.issues import SuggestedFix
+from app.domain.review.model.edits.bar_edit_types import SetPrintedClef, SetPrintedKeySignature
+from app.domain.review.model.edits.note_edit_types import RemoveTie, ReplaceEvent
+from app.domain.review.model.issues.review_issue import SuggestedFix
 from app.domain.score.basics.duration import Duration, NoteValue
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.basics.pitch import Pitch, Step

@@ -12,7 +12,7 @@ from app.domain.history.bar_changes import BarChange
 from app.domain.history.entries import Author, HistoryEntry
 from app.domain.jobs.job import JobId
 from app.domain.jobs.score_versions import ScoreVersion
-from app.domain.review.corrections.put_back import SubmittedPutBack
+from app.domain.review.corrections.user.put_back import SubmittedPutBack
 from app.domain.score.basics.element_id import VoiceId
 from app.domain.score.marks.articulation import Articulation
 from app.domain.score.model.note_texts import NoteText

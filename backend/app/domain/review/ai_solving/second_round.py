@@ -13,8 +13,9 @@ from app.domain.review.ai_solving.doubts import doubtful_bars
 from app.domain.review.ai_solving.resolutions import Certainty, DoubtfulBar, Resolution, Verdict
 from app.domain.review.harmony.findings import HarmonyFinding
 from app.domain.review.harmony.harmony_check import find_harmony_findings
-from app.domain.review.model.corrected_score import AutomaticCorrections
-from app.domain.review.model.edits import RemoveTie, ReplaceEvent, ScoreEdit
+from app.domain.review.model.edits.note_edit_types import RemoveTie, ReplaceEvent
+from app.domain.review.model.edits.score_edit import ScoreEdit
+from app.domain.review.model.records.corrected_score import AutomaticCorrections
 from app.domain.score.basics.element_id import ElementId, event_id_of_element
 from app.domain.score.basics.provenance import NoteReading
 from app.domain.score.model.events import Note

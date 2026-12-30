@@ -13,30 +13,24 @@ from app.core.config import AppSettings
 from app.domain.jobs.job import Job
 from app.domain.jobs.part_sheet import PartSheetCheckState, PartSheetKey
 from app.domain.review.ai_solving.applying import AI_SOLVED_CHECK_NAME
-from app.domain.review.model.decisions import DecisionKind, ReviewDecision
-from app.domain.review.model.edits import ReplaceEvent
-from app.domain.review.model.issue_id import issue_id_for_element
-from app.domain.review.model.issues import IssueLevel, ReviewIssue, SuggestedFix
+from app.domain.review.model.edits.note_edit_types import ReplaceEvent
+from app.domain.review.model.issues.issue_id import issue_id_for_element
+from app.domain.review.model.issues.review_issue import IssueLevel, ReviewIssue, SuggestedFix
+from app.domain.review.model.records.decisions import DecisionKind, ReviewDecision
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.basics.pitch import Pitch, Step
 from app.domain.score.basics.provenance import NoteReading
 from app.domain.score.model.events import Note
 from app.llm.calls.client import LlmResponse
 from app.llm.calls.errors import LlmRefusalError
-from app.services.checking.check_settings import (
-    review_check_settings_from_app_settings,
-)
+from app.services.checking.check_settings import review_check_settings_from_app_settings
 from app.services.part_sheets.part_sheet_service import (
     PartChoice,
     PartSheetService,
     PartSheetUpload,
 )
 from app.services.review.measured_answers import ScoredPages
-from app.services.review.review_service import (
-    IssueDecision,
-    ReviewService,
-    ReviewState,
-)
+from app.services.review.review_service import IssueDecision, ReviewService, ReviewState
 from app.services.worker.worker import JobWorker, WorkerDependencies
 from app.storage.engine.database import create_database_engine, create_session_factory
 from app.storage.engine.file_store import FileStore

@@ -1,8 +1,8 @@
 from app.domain.review.ai_solving.applying import UserChanges, apply_ai_resolutions
 from app.domain.review.ai_solving.proof import AI_SUGGESTION_CHECK_NAME
 from app.domain.review.ai_solving.resolutions import Certainty, Resolution
-from app.domain.review.model.corrected_score import AutomaticCorrections
-from app.domain.review.model.edits import ReplaceEvent
+from app.domain.review.model.edits.note_edit_types import ReplaceEvent
+from app.domain.review.model.records.corrected_score import AutomaticCorrections
 from app.domain.score.basics.element_id import element_id_from_text
 from app.domain.score.basics.pitch import Pitch, Step
 from app.domain.score.basics.provenance import NoteReading

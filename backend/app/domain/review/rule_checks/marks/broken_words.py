@@ -12,8 +12,12 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from itertools import chain
 
-from app.domain.review.model.issue_id import issue_id_for_element
-from app.domain.review.model.issues import BROKEN_WORDS_CHECK_NAME, IssueLevel, ReviewIssue
+from app.domain.review.model.issues.issue_id import issue_id_for_element
+from app.domain.review.model.issues.review_issue import (
+    BROKEN_WORDS_CHECK_NAME,
+    IssueLevel,
+    ReviewIssue,
+)
 from app.domain.review.rule_checks.basics.check_context import CheckContext
 from app.domain.review.rule_checks.marks.sung_notes import SungNote, sung_notes_of_line
 from app.domain.score.marks.lyrics import Lyric, Syllabic, written_syllable

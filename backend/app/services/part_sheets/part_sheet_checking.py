@@ -15,8 +15,8 @@ from app.core.config import AppSettings
 from app.domain.jobs.content_hash import ContentHash
 from app.domain.jobs.part_sheet import PartSheet, PartSheetKey
 from app.domain.review.ai_solving.resolutions import Resolution
-from app.domain.review.model.issue_id import IssueId, parts_of_issue_id
-from app.domain.review.model.recorded_decisions import decided_issue_ids
+from app.domain.review.model.issues.issue_id import IssueId, parts_of_issue_id
+from app.domain.review.model.records.recorded_decisions import decided_issue_ids
 from app.llm.calls.client import LlmClient
 from app.services.checking.check_settings import review_check_settings_from_app_settings
 from app.services.reading.arrangement.job_transcription_progress import (

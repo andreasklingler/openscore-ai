@@ -25,9 +25,9 @@ from app.domain.part_sheets.reviewing.words import (
     score_with_words_from_sheets,
     word_differences,
 )
-from app.domain.review.model.edits import ReplaceEvent
-from app.domain.review.model.issue_id import IssueId, issue_id_for_score, parts_of_issue_id
-from app.domain.review.model.issues import IssueLevel, ReviewIssue, SuggestedFix
+from app.domain.review.model.edits.note_edit_types import ReplaceEvent
+from app.domain.review.model.issues.issue_id import IssueId, issue_id_for_score, parts_of_issue_id
+from app.domain.review.model.issues.review_issue import IssueLevel, ReviewIssue, SuggestedFix
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.basics.score_position import MEASURE_START, ScorePosition
 from app.domain.score.model.measure import Measure

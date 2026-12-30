@@ -27,7 +27,7 @@ from app.domain.parts.assignment.voice_assignment import part_assignment_from_ma
 from app.domain.parts.mapping.staff_mapping import staff_mapping_from_readings
 from app.domain.parts.model.part_assignment import PartAssignment
 from app.domain.parts.model.staff_readings import StaffReading
-from app.domain.review.corrections.pre_correction import PreCorrection, pre_correct_bars
+from app.domain.review.corrections.automatic.pre_correction import PreCorrection, pre_correct_bars
 from app.domain.score.model.score import Score
 from app.domain.sheet.layout import PageLayout
 from app.domain.sheet.pages import FailedPage, MultiStaffPage

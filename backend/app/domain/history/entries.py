@@ -13,7 +13,7 @@ from app.domain.jobs.score_versions import (
     next_score_version,
 )
 from app.domain.review.handling.apply_fix import apply_score_edit
-from app.domain.review.model.recorded_decisions import (
+from app.domain.review.model.records.recorded_decisions import (
     RecordedDecision,
     is_put_back,
     is_user_correction,

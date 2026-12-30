@@ -8,8 +8,8 @@ from app.domain.part_sheets.reviewing.review_layer import (
     differences_to_judge,
 )
 from app.domain.review.handling.apply_fix import apply_suggested_fix
-from app.domain.review.model.issue_id import IssueId
-from app.domain.review.model.issues import IssueLevel, ReviewIssue, SuggestedFix
+from app.domain.review.model.issues.issue_id import IssueId
+from app.domain.review.model.issues.review_issue import IssueLevel, ReviewIssue, SuggestedFix
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.model.score import Score
 from tests.support.sample_part_scores import PartNotes, score_of_parts

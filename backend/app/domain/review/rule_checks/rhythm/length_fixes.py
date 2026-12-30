@@ -5,8 +5,9 @@ from dataclasses import dataclass, replace
 from fractions import Fraction
 from itertools import chain
 
-from app.domain.review.model.edits import AppendRest, RemoveEvent, ScoreEdit
-from app.domain.review.model.issues import SuggestedFix
+from app.domain.review.model.edits.note_edit_types import AppendRest, RemoveEvent
+from app.domain.review.model.edits.score_edit import ScoreEdit
+from app.domain.review.model.issues.review_issue import SuggestedFix
 from app.domain.review.rule_checks.basics.descriptions import describe_duration
 from app.domain.review.rule_checks.rhythm.fix_candidates import (
     Candidate,

@@ -2,8 +2,8 @@ from dataclasses import replace
 
 from app.domain.review.ai_solving.doubts import doubtful_bars
 from app.domain.review.harmony.findings import HarmonyFinding, HarmonyFindingKind
-from app.domain.review.model.issue_id import issue_id_for_element
-from app.domain.review.model.issues import BROKEN_WORDS_CHECK_NAME, SuggestedFix
+from app.domain.review.model.issues.issue_id import issue_id_for_element
+from app.domain.review.model.issues.review_issue import BROKEN_WORDS_CHECK_NAME, SuggestedFix
 from app.domain.score.basics.element_id import element_id_from_text
 from app.domain.score.basics.pitch import Step
 from tests.unit.domain.review.ai_solving.builders import (

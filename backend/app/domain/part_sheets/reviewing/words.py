@@ -14,7 +14,7 @@ from app.domain.part_sheets.comparing.comparison import (
     PairedBar,
     paired_bars_from_scores,
 )
-from app.domain.review.model.edits import SetLyrics
+from app.domain.review.model.edits.sign_edit_types import SetLyrics
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.marks.lyrics import Lyric
 from app.domain.score.model.events import Chord, Event, Note, Rest, notes_of_event

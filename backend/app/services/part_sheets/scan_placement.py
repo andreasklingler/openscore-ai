@@ -25,7 +25,7 @@ from app.domain.jobs.score_versions import (
 from app.domain.placement.merging import MergeRequest, PagePlacement, merged_score
 from app.domain.placement.removal import ScoresAroundMerge, score_without_scan
 from app.domain.placement.suggestion import ScanSuggestion, suggest_placement
-from app.domain.review.model.recorded_decisions import voices_corrected_by_user
+from app.domain.review.model.records.recorded_decisions import voices_corrected_by_user
 from app.domain.score.model.score import Score
 from app.services.common.musicxml_cache import accepted_decisions_of
 from app.services.review.note_corrections import take_write_lock

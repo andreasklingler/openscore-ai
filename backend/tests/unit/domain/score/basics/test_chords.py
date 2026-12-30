@@ -2,12 +2,10 @@
 
 from dataclasses import replace
 
-from app.domain.comparison.compared_score import (
-    compared_score_from_score,
-)
+from app.domain.comparison.compared_score import compared_score_from_score
 from app.domain.comparison.score_comparison import compare_scores
 from app.domain.review.handling.apply_fix import apply_score_edit
-from app.domain.review.model.edits import ReplaceEvent
+from app.domain.review.model.edits.note_edit_types import ReplaceEvent
 from app.domain.review.rule_checks.pitch.low_confidence import check_low_confidence
 from app.domain.review.rule_checks.pitch.tie_target import check_tie_target
 from app.domain.review.rule_checks.rhythm.measure_duration import check_measure_duration

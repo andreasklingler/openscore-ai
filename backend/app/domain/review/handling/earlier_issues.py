@@ -2,7 +2,7 @@
 
 from collections.abc import Iterator
 
-from app.domain.review.model.issues import ReviewIssue
+from app.domain.review.model.issues.review_issue import ReviewIssue
 from app.domain.score.model.events import notes_and_rests_of_event
 from app.domain.score.model.measure import Measure
 from app.domain.score.model.score import Score

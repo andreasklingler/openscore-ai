@@ -5,8 +5,12 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from fractions import Fraction
 
-from app.domain.review.model.issue_id import issue_id_for_element
-from app.domain.review.model.issues import ODD_DYNAMIC_CHECK_NAME, IssueLevel, ReviewIssue
+from app.domain.review.model.issues.issue_id import issue_id_for_element
+from app.domain.review.model.issues.review_issue import (
+    ODD_DYNAMIC_CHECK_NAME,
+    IssueLevel,
+    ReviewIssue,
+)
 from app.domain.review.rule_checks.basics.check_context import CheckContext
 from app.domain.score.marks.directions import Dynamic, DynamicMark
 from app.domain.score.model.measure import Measure

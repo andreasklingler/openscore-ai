@@ -4,7 +4,7 @@ from app.domain.review.ai_solving.second_round import (
     resolutions_after_second_round,
     second_round,
 )
-from app.domain.review.model.edits import ScoreEdit
+from app.domain.review.model.edits.score_edit import ScoreEdit
 from app.domain.score.model.score import Score
 from tests.support.sample_part_scores import PartNotes, score_of_parts
 from tests.unit.domain.review.ai_solving.builders import (

@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 from app.core.config import AppSettings
 from app.domain.jobs.job import JobState
 from app.domain.jobs.part_sheet import PartSheetKey
-from app.domain.review.corrections.pre_correction import pre_correct_bars
+from app.domain.review.corrections.automatic.pre_correction import pre_correct_bars
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.marks.lyrics import Lyric, Syllabic
 from app.domain.score.model.events import notes_of_event

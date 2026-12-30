@@ -9,13 +9,14 @@ from app.domain.review.ai_solving.measured import PageEvidence, resolutions_chec
 from app.domain.review.ai_solving.proof import AI_SUGGESTION_CHECK_NAME, HarmonyProof
 from app.domain.review.ai_solving.resolutions import Certainty, Resolution
 from app.domain.review.comparisons.twin_check import TWIN_PASSAGE_CHECK_NAME
-from app.domain.review.corrections.automatic_corrections import marked_element_ids
+from app.domain.review.corrections.automatic.automatic_corrections import marked_element_ids
 from app.domain.review.harmony.findings import HarmonyFinding, HarmonyFindingKind
-from app.domain.review.model.decisions import DecisionKind
-from app.domain.review.model.edits import ReplaceEvent, ScoreEdit
-from app.domain.review.model.issue_id import IssueId, issue_id_for_element
-from app.domain.review.model.issues import ReviewIssue, SuggestedFix
-from app.domain.review.model.recorded_decisions import RecordedDecision
+from app.domain.review.model.edits.note_edit_types import ReplaceEvent
+from app.domain.review.model.edits.score_edit import ScoreEdit
+from app.domain.review.model.issues.issue_id import IssueId, issue_id_for_element
+from app.domain.review.model.issues.review_issue import ReviewIssue, SuggestedFix
+from app.domain.review.model.records.decisions import DecisionKind
+from app.domain.review.model.records.recorded_decisions import RecordedDecision
 from app.domain.score.basics.pitch import Pitch, Step
 from app.domain.score.basics.provenance import NoteReading
 from tests.support.sample_part_scores import QUARTER

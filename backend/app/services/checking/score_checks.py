@@ -18,20 +18,22 @@ from app.domain.part_sheets.reviewing.review_layer import (
 from app.domain.review.ai_solving.applying import resolved_issues
 from app.domain.review.ai_solving.resolutions import Resolution
 from app.domain.review.comparisons.twin_check import find_twin_passage_issues
-from app.domain.review.corrections.automatic_corrections import apply_automatic_corrections
-from app.domain.review.corrections.confirmed_doubts import (
+from app.domain.review.corrections.automatic.automatic_corrections import (
+    apply_automatic_corrections,
+)
+from app.domain.review.corrections.automatic.confirmed_doubts import (
     confirmed_doubts_as_settled,
     without_confirmed_doubts,
 )
-from app.domain.review.corrections.page_issues import (
+from app.domain.review.corrections.automatic.page_issues import (
     guessed_part_issues,
     survey_issues,
     transcription_failed_issues,
 )
-from app.domain.review.corrections.page_key_slip import confirmed_element_ids
-from app.domain.review.model.issue_id import IssueId
-from app.domain.review.model.issue_order import open_issues_in_review_order
-from app.domain.review.model.issues import ReviewIssue
+from app.domain.review.corrections.automatic.page_key_slip import confirmed_element_ids
+from app.domain.review.model.issues.issue_id import IssueId
+from app.domain.review.model.issues.issue_order import open_issues_in_review_order
+from app.domain.review.model.issues.review_issue import ReviewIssue
 from app.domain.review.rule_checks.layer.rule_check_layer import RuleCheckLayer
 from app.domain.score.model.score import Score
 from app.imaging.notes.note_head_check import NoteHeadPositionLayer

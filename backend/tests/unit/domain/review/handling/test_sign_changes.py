@@ -2,7 +2,7 @@ import pytest
 
 from app.domain.review.handling.score_replacement import StaleEditError
 from app.domain.review.handling.sign_changes import score_with_sign
-from app.domain.review.model.edits import SetSpanner
+from app.domain.review.model.edits.sign_edit_types import SetSpanner
 from app.domain.score.basics.element_id import element_id_from_text
 from app.domain.score.marks.spanners import SpannerKind
 from tests.support.sample_scores import score_with_a_tie_into_a_rest

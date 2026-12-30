@@ -1,7 +1,7 @@
 from dataclasses import replace
 
-from app.domain.review.model.edits import ReplaceEvent
-from app.domain.review.model.issues import IssueLevel, SuggestedFix
+from app.domain.review.model.edits.note_edit_types import ReplaceEvent
+from app.domain.review.model.issues.review_issue import IssueLevel, SuggestedFix
 from app.domain.review.rule_checks.rhythm.measure_duration import check_measure_duration
 from app.domain.score.basics.duration import Duration, NoteValue
 from app.domain.score.basics.element_id import ElementId

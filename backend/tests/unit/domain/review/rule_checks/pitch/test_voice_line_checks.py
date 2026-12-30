@@ -2,7 +2,7 @@
 
 from dataclasses import replace
 
-from app.domain.review.model.issues import IssueLevel
+from app.domain.review.model.issues.review_issue import IssueLevel
 from app.domain.review.rule_checks.basics.check_context import CheckContext
 from app.domain.review.rule_checks.pitch.extreme_pitch import check_extreme_pitch
 from app.domain.review.rule_checks.pitch.voice_clef import check_voice_clef

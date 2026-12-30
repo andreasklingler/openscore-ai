@@ -1,6 +1,6 @@
 from app.domain.review.ai_solving.doubts import doubtful_bars
 from app.domain.review.ai_solving.resolutions import DoubtfulBar
-from app.domain.review.model.issues import SuggestedFix
+from app.domain.review.model.issues.review_issue import SuggestedFix
 from app.domain.score.basics.pitch import Step
 from app.llm.review.bar_text import bar_question_text
 from app.llm.review.conversion import verdicts_from_output

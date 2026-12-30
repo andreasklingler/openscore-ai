@@ -9,9 +9,9 @@ from dataclasses import dataclass
 
 from app.domain.review.handling.apply_fix import apply_score_edit
 from app.domain.review.handling.score_replacement import StaleEditError
-from app.domain.review.model.decisions import DecisionKind
-from app.domain.review.model.edits import ScoreEdit
-from app.domain.review.model.recorded_decisions import RecordedDecision
+from app.domain.review.model.edits.score_edit import ScoreEdit
+from app.domain.review.model.records.decisions import DecisionKind
+from app.domain.review.model.records.recorded_decisions import RecordedDecision
 from app.domain.score.model.score import Score
 
 

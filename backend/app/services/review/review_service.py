@@ -39,11 +39,11 @@ from app.domain.part_sheets.reviewing.issue_builder import ConfirmedPartSheet
 from app.domain.part_sheets.reviewing.review_layer import differences_to_judge
 from app.domain.parts.model.part_assignment import PartAssignment, StaffPosition, SurveyNotice
 from app.domain.review.ai_solving.resolutions import Resolution
-from app.domain.review.corrections.automatic_corrections import (
+from app.domain.review.corrections.automatic.automatic_corrections import (
     apply_automatic_corrections,
     marked_element_ids,
 )
-from app.domain.review.corrections.confirmed_doubts import without_confirmed_doubts
+from app.domain.review.corrections.automatic.confirmed_doubts import without_confirmed_doubts
 from app.domain.review.handling.apply_fix import apply_suggested_fix
 from app.domain.review.handling.deciding import (
     open_issue_with_id,
@@ -51,9 +51,9 @@ from app.domain.review.handling.deciding import (
     suggested_fix_to_accept,
 )
 from app.domain.review.handling.score_replacement import StaleEditError
-from app.domain.review.model.decisions import DecisionKind, ReviewDecision
-from app.domain.review.model.issues import ReviewIssue, count_coloured_notes
-from app.domain.review.model.recorded_decisions import (
+from app.domain.review.model.issues.review_issue import ReviewIssue, count_coloured_notes
+from app.domain.review.model.records.decisions import DecisionKind, ReviewDecision
+from app.domain.review.model.records.recorded_decisions import (
     RecordedDecision,
     decided_issue_ids,
     decided_on_issues,

@@ -5,13 +5,13 @@ import pytest
 
 from app.domain.jobs.job import JobId
 from app.domain.jobs.score_versions import FIRST_SCORE_VERSION, next_score_version
-from app.domain.review.corrections.page_key_slip import confirmed_element_ids
+from app.domain.review.corrections.automatic.page_key_slip import confirmed_element_ids
 from app.domain.review.handling.apply_fix import apply_score_edit
 from app.domain.review.handling.score_replacement import StaleEditError
-from app.domain.review.model.decisions import DecisionKind
-from app.domain.review.model.edits import AddChordNote, RemoveChordNote
-from app.domain.review.model.issue_id import IssueId
-from app.domain.review.model.recorded_decisions import RecordedDecision
+from app.domain.review.model.edits.note_edit_types import AddChordNote, RemoveChordNote
+from app.domain.review.model.issues.issue_id import IssueId
+from app.domain.review.model.records.decisions import DecisionKind
+from app.domain.review.model.records.recorded_decisions import RecordedDecision
 from app.domain.score.basics.element_id import element_id_from_text
 from app.domain.score.basics.pitch import Pitch, Step
 from app.domain.score.marks.lyrics import Lyric, Syllabic

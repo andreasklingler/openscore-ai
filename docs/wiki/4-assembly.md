@@ -30,7 +30,7 @@ first reading's assignment and adds the new staves.
 | 3 | mapping → [`PartAssignment`](../../backend/app/domain/parts/model/part_assignment.py) | [`part_assignment_from_mapping`](../../backend/app/domain/parts/assignment/voice_assignment.py), [`part_assignment_for_pages`](../../backend/app/services/reading/arrangement/sheet_arrangement.py) |
 | 4 | page outputs → [`MultiStaffPage`](../../backend/app/domain/sheet/pages.py), ids numbered by staff | [`converted_pages`](../../backend/app/services/reading/arrangement/sheet_arrangement.py), [voiced_page_conversion.py](../../backend/app/llm/transcription/conversion/voiced_page_conversion.py) |
 | 5 | pages + assignment → `Score`, ids now naming part and voice line | [`assemble_score_from_voiced_pages`](../../backend/app/domain/assembly/voice_assembly.py) |
-| 6 | `Score` → corrected `Score` | [`pre_correct_bars`](../../backend/app/domain/review/corrections/pre_correction.py) |
+| 6 | `Score` → corrected `Score` | [`pre_correct_bars`](../../backend/app/domain/review/corrections/automatic/pre_correction.py) |
 
 ## Staves to lines (step 2)
 

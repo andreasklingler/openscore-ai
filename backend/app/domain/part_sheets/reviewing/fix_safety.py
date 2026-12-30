@@ -11,7 +11,7 @@ from typing import assert_never
 
 from app.domain.review.handling.apply_fix import apply_suggested_fix
 from app.domain.review.handling.score_replacement import StaleEditError
-from app.domain.review.model.issues import SuggestedFix
+from app.domain.review.model.issues.review_issue import SuggestedFix
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.basics.score_position import FIRST_MEASURE_INDEX
 from app.domain.score.basics.signatures import TimeSignature

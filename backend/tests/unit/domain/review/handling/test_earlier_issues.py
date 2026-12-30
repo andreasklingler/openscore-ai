@@ -1,8 +1,8 @@
 from dataclasses import replace
 
 from app.domain.review.handling.earlier_issues import issues_that_still_hold
-from app.domain.review.model.issue_id import IssueId
-from app.domain.review.model.issues import IssueLevel, ReviewIssue
+from app.domain.review.model.issues.issue_id import IssueId
+from app.domain.review.model.issues.review_issue import IssueLevel, ReviewIssue
 from app.domain.score.basics.element_id import element_id_from_text
 from app.domain.score.model.score import Score
 from tests.support.sample_scores import score_with_a_tie_into_a_rest

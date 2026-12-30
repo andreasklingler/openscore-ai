@@ -3,7 +3,7 @@ from fractions import Fraction
 
 import pytest
 
-from app.domain.review.model.issues import IssueLevel
+from app.domain.review.model.issues.review_issue import IssueLevel
 from app.domain.review.rule_checks.pitch.extreme_pitch import check_extreme_pitch
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.basics.instrument import Instrument

@@ -7,9 +7,9 @@ pitch or into nothing is a misreading, and the exporter leaves it out.
 from dataclasses import dataclass
 from typing import assert_never
 
-from app.domain.review.model.edits import RemoveTie
-from app.domain.review.model.issue_id import issue_id_for_element
-from app.domain.review.model.issues import IssueLevel, ReviewIssue, SuggestedFix
+from app.domain.review.model.edits.note_edit_types import RemoveTie
+from app.domain.review.model.issues.issue_id import issue_id_for_element
+from app.domain.review.model.issues.review_issue import IssueLevel, ReviewIssue, SuggestedFix
 from app.domain.review.rule_checks.basics.check_context import CheckContext, PartViews
 from app.domain.review.rule_checks.basics.descriptions import describe_pitch
 from app.domain.score.model.events import (

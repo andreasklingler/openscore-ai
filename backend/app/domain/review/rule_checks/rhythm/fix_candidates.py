@@ -5,8 +5,8 @@ from dataclasses import dataclass, replace
 from fractions import Fraction
 from typing import assert_never
 
-from app.domain.review.model.edits import RemoveTie
-from app.domain.review.model.issues import SuggestedFix
+from app.domain.review.model.edits.note_edit_types import RemoveTie
+from app.domain.review.model.issues.review_issue import SuggestedFix
 from app.domain.review.rule_checks.basics.descriptions import describe_reading
 from app.domain.review.rule_checks.rhythm.voice_fit import (
     EventFit,

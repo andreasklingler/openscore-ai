@@ -11,7 +11,7 @@ from app.domain.jobs.job import Job
 from app.domain.score.basics.signatures import KeySignature
 from app.main import create_app
 from tests.integration.api.stored_jobs import StoredJobs
-from tests.unit.domain.review.corrections.test_page_key_slip import two_pages
+from tests.unit.domain.review.corrections.automatic.test_page_key_slip import two_pages
 
 JOBS_URL = "/api/v1/jobs"
 SLIP_ISSUE_ID = "page_key_slip:whole score:page2"

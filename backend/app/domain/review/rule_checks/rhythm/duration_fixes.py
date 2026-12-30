@@ -13,8 +13,8 @@ from collections.abc import Iterator, Sequence
 from dataclasses import replace
 from fractions import Fraction
 
-from app.domain.review.model.edits import ReplaceEvent
-from app.domain.review.model.issues import SuggestedFix
+from app.domain.review.model.edits.note_edit_types import ReplaceEvent
+from app.domain.review.model.issues.review_issue import SuggestedFix
 from app.domain.review.rule_checks.basics.descriptions import describe_duration, describe_reading
 from app.domain.review.rule_checks.rhythm.fix_candidates import (
     Candidate,

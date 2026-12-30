@@ -12,8 +12,10 @@ from app.domain.proposals.proposal import (
     change_of_proposal,
     is_still_current,
 )
-from app.domain.review.corrections.automatic_corrections import apply_automatic_corrections
-from app.domain.review.corrections.user_correction import SubmittedEdits, accept_edits
+from app.domain.review.corrections.automatic.automatic_corrections import (
+    apply_automatic_corrections,
+)
+from app.domain.review.corrections.user.user_correction import SubmittedEdits, accept_edits
 from app.domain.score.model.score import Score
 from app.services.review.note_corrections import save_correction, stored_review, take_write_lock
 from app.storage.repositories.job_repository import JobRepository

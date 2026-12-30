@@ -1,0 +1,97 @@
+"""Edits of the signs under, over and beside notes."""
+
+from dataclasses import dataclass
+
+from app.domain.score.basics.element_id import ElementId, require_valid_element_id
+from app.domain.score.marks.articulation import Articulation
+from app.domain.score.marks.directions import DirectionPlace, Dynamic
+from app.domain.score.marks.lyrics import Lyric
+from app.domain.score.marks.spanners import SpannerKind
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class SetLyrics:
+    """Put these words on a note, in place of the ones it has; none removes them.
+
+    Attributes:
+        element_id: The note.
+        lyrics: The syllables of the note, at most one per verse.
+    """
+
+    element_id: ElementId
+    lyrics: tuple[Lyric, ...]
+
+    def __post_init__(self) -> None:
+        """Check the element id format."""
+        require_valid_element_id(self.element_id)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class SetArticulations:
+    """Put these marks on a note, in place of the ones it has; of a rest, only a fermata.
+
+    On one note of a chord they go on the whole chord.
+
+    Attributes:
+        element_id: The note or rest.
+        articulations: The marks, each at most once.
+    """
+
+    element_id: ElementId
+    articulations: tuple[Articulation, ...]
+
+    def __post_init__(self) -> None:
+        """Check the element id format."""
+        require_valid_element_id(self.element_id)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class SetDynamic:
+    """Put a dynamic at a place of a bar, in place of one there; none removes it.
+
+    The place is kept, not worked out again: the user saw it in a score that may hold the AI's
+    changes, and a new reading of the page may time the note differently.
+
+    Attributes:
+        element_id: The note or rest at which the user set it.
+        measure_id: The bar.
+        place: The time and staff in the bar.
+        dynamic: The mark.
+    """
+
+    element_id: ElementId
+    measure_id: ElementId
+    place: DirectionPlace
+    dynamic: Dynamic | None
+
+    def __post_init__(self) -> None:
+        """Check the element id formats."""
+        require_valid_element_id(self.element_id)
+        require_valid_element_id(self.measure_id)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class SetSpanner:
+    """Let a slur or hairpin start at a note or rest and end at another, or remove it.
+
+    It replaces the one of this kind that starts there.
+
+    Attributes:
+        element_id: The note or rest where it starts.
+        kind: Slur or hairpin.
+        end_element_id: The note or rest where it ends; none removes it.
+    """
+
+    element_id: ElementId
+    kind: SpannerKind
+    end_element_id: ElementId | None
+
+    def __post_init__(self) -> None:
+        """Check the element id formats."""
+        require_valid_element_id(self.element_id)
+        if self.end_element_id is not None:
+            require_valid_element_id(self.end_element_id)
+
+
+MarkBesideNotes = SetDynamic | SetSpanner
+"""Edits of signs that say nothing about a note: they claim nothing from the AI."""

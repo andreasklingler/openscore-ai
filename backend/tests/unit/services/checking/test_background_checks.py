@@ -8,7 +8,9 @@ from uuid import UUID
 import pytest
 
 from app.domain.jobs.job import JobId
-from app.domain.review.corrections.automatic_corrections import apply_automatic_corrections
+from app.domain.review.corrections.automatic.automatic_corrections import (
+    apply_automatic_corrections,
+)
 from app.domain.review.rule_checks.basics.settings import RuleCheckSettings
 from app.domain.score.model.score import Score
 from app.services.checking.background_checks import BackgroundChecks

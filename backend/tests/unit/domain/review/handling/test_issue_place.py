@@ -1,8 +1,8 @@
 from dataclasses import replace
 
 from app.domain.review.handling.issue_place import part_and_voice_of_issue
-from app.domain.review.model.issue_id import issue_id_for_element
-from app.domain.review.model.issues import IssueLevel, ReviewIssue
+from app.domain.review.model.issues.issue_id import issue_id_for_element
+from app.domain.review.model.issues.review_issue import IssueLevel, ReviewIssue
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.model.measure import Measure, Voice
 from app.domain.score.model.score import Part, Score

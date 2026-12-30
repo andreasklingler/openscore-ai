@@ -1,8 +1,8 @@
 """Check: notes, rests and measures the AI was unsure about."""
 
-from app.domain.review.model.edits import ReplaceEvent
-from app.domain.review.model.issue_id import issue_id_for_element
-from app.domain.review.model.issues import IssueLevel, ReviewIssue, SuggestedFix
+from app.domain.review.model.edits.note_edit_types import ReplaceEvent
+from app.domain.review.model.issues.issue_id import issue_id_for_element
+from app.domain.review.model.issues.review_issue import IssueLevel, ReviewIssue, SuggestedFix
 from app.domain.review.rule_checks.basics.check_context import CheckContext, PartViews
 from app.domain.review.rule_checks.basics.descriptions import describe_reading
 from app.domain.score.basics.provenance import AlternativeReading

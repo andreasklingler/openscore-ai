@@ -1,7 +1,8 @@
 """Turn the AI's answer about a bar into verdicts with score edits."""
 
 from app.domain.review.ai_solving.resolutions import Certainty, Doubt, DoubtfulBar, Verdict
-from app.domain.review.model.edits import ReplaceEvent, ScoreEdit
+from app.domain.review.model.edits.note_edit_types import ReplaceEvent
+from app.domain.review.model.edits.score_edit import ScoreEdit
 from app.domain.score.basics.pitch import Pitch
 from app.domain.score.basics.provenance import NoteReading
 from app.domain.score.model.events import Note, notes_and_rests_of_event

@@ -1,7 +1,7 @@
 from dataclasses import replace
 
-from app.domain.review.model.edits import RemoveTie
-from app.domain.review.model.issues import IssueLevel, ReviewIssue, SuggestedFix
+from app.domain.review.model.edits.note_edit_types import RemoveTie
+from app.domain.review.model.issues.review_issue import IssueLevel, ReviewIssue, SuggestedFix
 from app.domain.review.rule_checks.pitch.tie_target import check_tie_target
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.basics.pitch import Pitch, Step

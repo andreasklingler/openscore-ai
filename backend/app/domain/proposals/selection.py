@@ -7,7 +7,7 @@ from app.domain.proposals.proposal import Proposal
 from app.domain.review.ai_solving.doubts import doubtful_bars, note_doubts
 from app.domain.review.ai_solving.resolutions import DoubtfulBar
 from app.domain.review.harmony.harmony_check import find_harmony_findings
-from app.domain.review.model.issues import ReviewIssue
+from app.domain.review.model.issues.review_issue import ReviewIssue
 from app.domain.score.basics.element_id import ElementId, measure_and_voice_of
 from app.domain.score.model.measure import notes_and_rests_of_measure
 from app.domain.score.model.score import Part, Score

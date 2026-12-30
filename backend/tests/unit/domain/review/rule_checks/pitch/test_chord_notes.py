@@ -2,8 +2,8 @@
 
 from dataclasses import replace
 
-from app.domain.review.model.edits import RemoveTie, ReplaceEvent
-from app.domain.review.model.issues import SuggestedFix
+from app.domain.review.model.edits.note_edit_types import RemoveTie, ReplaceEvent
+from app.domain.review.model.issues.review_issue import SuggestedFix
 from app.domain.review.rule_checks.pitch.extreme_pitch import check_extreme_pitch
 from app.domain.review.rule_checks.pitch.tie_target import check_tie_target
 from app.domain.review.rule_checks.rhythm.measure_duration import check_measure_duration

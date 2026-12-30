@@ -7,7 +7,7 @@ with too many beats cannot be exported.
 from dataclasses import dataclass
 from fractions import Fraction
 
-from app.domain.review.model.edits import ScoreEdit
+from app.domain.review.model.edits.score_edit import ScoreEdit
 from app.domain.review.rule_checks.rhythm.voice_fit import fit_of_timed_event, total_length
 from app.domain.score.basics.element_id import ElementId, event_id_of_element
 from app.domain.score.basics.signatures import TimeSignature

@@ -4,7 +4,8 @@ import pytest
 
 from app.domain.review.handling.apply_fix import apply_score_edit
 from app.domain.review.handling.score_replacement import StaleEditError
-from app.domain.review.model.edits import InsertEvent, RestoreReadEvents
+from app.domain.review.model.edits.bar_edit_types import RestoreReadEvents
+from app.domain.review.model.edits.note_edit_types import InsertEvent
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.basics.pitch import Pitch, Step
 from app.domain.score.basics.provenance import NoteReading
