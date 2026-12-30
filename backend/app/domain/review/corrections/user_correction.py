@@ -17,6 +17,7 @@ from app.domain.review.ai_solving.resolutions import Resolution
 from app.domain.review.corrections.annotation_changes import (
     AnnotationChange,
     ArticulationChange,
+    DynamicChange,
     ImpossibleCorrectionError,
     SyllableChange,
     annotation_edit,
@@ -179,10 +180,7 @@ def correct_note(*, review: StoredReview, submitted: SubmittedCorrection) -> Cor
         _require_removable(shown_score=shown.score, removal=correction)
     version = submitted.seen_score_version
     edits = (
-        *_ai_edits_in_voice(
-            voice_id=voice_id_of_element(correction.element_id),
-            ai_changes=shown.applied_ai_changes,
-        ),
+        *_ai_edits_to_keep(correction=correction, ai_changes=shown.applied_ai_changes),
         _user_edit(review=review, shown_score=shown.score, correction=correction),
     )
     issue_id = IssueId(f"{_check_name_of(correction)}:{correction.element_id}:version{version}")
@@ -264,7 +262,7 @@ def _user_edit(
         case SheetMistake():
             # What was written stays; the record keeps the mark and locks the bar.
             return ReplaceEvent(element_id=correction.element_id, replacement=correction.expected)
-        case SyllableChange() | ArticulationChange():
+        case SyllableChange() | ArticulationChange() | DynamicChange():
             # The shown note: only an AI change may have made it a note.
             return annotation_edit(shown_score=shown_score, change=correction)
         case NoteRemoval():
@@ -314,6 +312,16 @@ def _require_chord_stays_whole(correction: NoteCorrection) -> None:
     if replacement.duration != correction.expected.duration:
         message = "All notes of a chord have the same length."
         raise ImpossibleCorrectionError(message=message)
+
+
+def _ai_edits_to_keep(
+    *, correction: UserNoteChange, ai_changes: tuple[tuple[ScoreEdit, ...], ...]
+) -> list[ScoreEdit]:
+    """A dynamic locks no notes, so the AI's changes of the bar need no saving with it."""
+    if isinstance(correction, DynamicChange):
+        return []
+    voice_id = voice_id_of_element(correction.element_id)
+    return _ai_edits_in_voice(voice_id=voice_id, ai_changes=ai_changes)
 
 
 def _ai_edits_in_voice(

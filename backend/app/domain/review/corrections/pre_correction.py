@@ -23,6 +23,7 @@ from app.domain.review.model.edits import (
     RestoreReadEvents,
     ScoreEdit,
     SetArticulations,
+    SetDynamic,
     SetLyrics,
     SetPrintedClef,
     SetPrintedKeySignature,
@@ -202,7 +203,7 @@ def _edit_changes_voice(*, edit: ScoreEdit, decided_voice: DurationIssueTarget) 
                 measure_id=decided_voice.measure_id,
                 voice_number=decided_voice.voice_number,
             )
-        case SetPrintedKeySignature() | SetPrintedClef() | KeepAsRead():
+        case SetPrintedKeySignature() | SetPrintedClef() | SetDynamic() | KeepAsRead():
             return False
         case _:
             assert_never(edit)
