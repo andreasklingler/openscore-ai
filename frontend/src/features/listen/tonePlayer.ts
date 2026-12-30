@@ -11,7 +11,14 @@ export type TonePlayer = {
   stop: () => void
 }
 
-function soundTone({ context, tone }: { context: AudioContext; tone: Tone }): OscillatorNode {
+type ToneRequest = {
+  context: AudioContext
+  tone: Tone
+  output: AudioNode
+}
+
+/** Returns the oscillator, which tells when its tone has ended. */
+function soundTone({ context, tone, output }: ToneRequest): OscillatorNode {
   const start = context.currentTime + tone.startSeconds
   const end = start + tone.lengthSeconds
   const oscillator = context.createOscillator()
@@ -22,7 +29,7 @@ function soundTone({ context, tone }: { context: AudioContext; tone: Tone }): Os
   volume.gain.linearRampToValueAtTime(tone.gain, start + ATTACK_SECONDS)
   volume.gain.setValueAtTime(tone.gain, Math.max(start + ATTACK_SECONDS, end - RELEASE_SECONDS))
   volume.gain.linearRampToValueAtTime(0, end)
-  oscillator.connect(volume).connect(context.destination)
+  oscillator.connect(volume).connect(output)
   oscillator.start(start)
   oscillator.stop(end)
   return oscillator
@@ -41,16 +48,16 @@ export function playTones({
 }): TonePlayer {
   const context = new AudioContext()
   const startedAt = context.currentTime
-  let lastOscillator: OscillatorNode | null = null
-  let lastEndSeconds = 0
-  for (const tone of tones) {
-    const oscillator = soundTone({ context, tone })
-    const endSeconds = tone.startSeconds + tone.lengthSeconds
-    if (endSeconds > lastEndSeconds) {
-      lastOscillator = oscillator
-      lastEndSeconds = endSeconds
-    }
-  }
+  // Chords can add up to more than full volume; the compressor keeps them from distorting.
+  const output = context.createDynamicsCompressor()
+  output.connect(context.destination)
+  const soundedTones = tones.map((tone) => ({
+    oscillator: soundTone({ context, tone, output }),
+    endSeconds: tone.startSeconds + tone.lengthSeconds,
+  }))
+  const lastToEnd = soundedTones.reduce((latest, sounded) =>
+    sounded.endSeconds > latest.endSeconds ? sounded : latest,
+  )
   let isStopped = false
   function stop(): void {
     if (!isStopped) {
@@ -58,7 +65,7 @@ export function playTones({
       void context.close()
     }
   }
-  lastOscillator?.addEventListener('ended', () => {
+  lastToEnd.oscillator.addEventListener('ended', () => {
     if (!isStopped) {
       stop()
       onEnded()

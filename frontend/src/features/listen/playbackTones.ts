@@ -4,6 +4,10 @@ import type { Playback, PlayedLine } from '../../api/playback.ts'
 const QUIET_LEVEL = 0.25
 const LOUDEST_VELOCITY = 127
 const SECONDS_PER_MINUTE = 60
+/** MIDI pitch 69 is the A above middle C; twelve steps double the frequency. */
+const A4_MIDI_PITCH = 69
+const A4_HERTZ = 440
+const SEMITONES_PER_OCTAVE = 12
 
 /** One tone for the browser to sound. */
 export type Tone = {
@@ -26,7 +30,7 @@ export type NamedLine = {
   name: string
 }
 
-export function lineKey(line: PlayedLine): string {
+function lineKey(line: PlayedLine): string {
   return `${line.part_id}-${line.voice_number}`
 }
 
@@ -40,6 +44,18 @@ export function namedLines(playback: Playback): NamedLine[] {
   })
 }
 
+/** The picked voice, or `null` where an edit has taken it out of the piece. */
+export function presentLineKey({
+  playback,
+  loudLineKey,
+}: {
+  playback: Playback
+  loudLineKey: string | null
+}): string | null {
+  const isPresent = playback.lines.some((line) => lineKey(line) === loudLineKey)
+  return isPresent ? loudLineKey : null
+}
+
 export function quarterNotesPerSecond({
   playback,
   speedPercent,
@@ -51,13 +67,12 @@ export function quarterNotesPerSecond({
 }
 
 function frequencyOfMidiPitch(midiPitch: number): number {
-  // MIDI pitch 69 is the A above middle C, 440 Hz; twelve steps double the frequency.
-  return 440 * 2 ** ((midiPitch - 69) / 12)
+  return A4_HERTZ * 2 ** ((midiPitch - A4_MIDI_PITCH) / SEMITONES_PER_OCTAVE)
 }
 
 function levelOfLine({ line, loudLineKey }: { line: PlayedLine; loudLineKey: string | null }) {
-  const isQuiet = loudLineKey !== null && lineKey(line) !== loudLineKey
-  return isQuiet ? QUIET_LEVEL : 1
+  const isHeardInFull = loudLineKey === null || lineKey(line) === loudLineKey
+  return isHeardInFull ? 1 : QUIET_LEVEL
 }
 
 /**
@@ -74,16 +89,15 @@ export function tonesOfPlayback({
   fromQuarter: number
 }): Tone[] {
   const perSecond = quarterNotesPerSecond({ playback, speedPercent: choice.speedPercent })
+  const loudLineKey = presentLineKey({ playback, loudLineKey: choice.loudLineKey })
   const tones: Tone[] = []
   for (const line of playback.lines) {
-    // Shared between the lines, so that all sounding together do not distort.
-    const lineGain = levelOfLine({ line, loudLineKey: choice.loudLineKey }) / playback.lines.length
-    for (const note of line.notes) {
+    // Shared between the lines, so that more voices do not mean more noise.
+    const lineGain = levelOfLine({ line, loudLineKey }) / playback.lines.length
+    const notesToBeHeard = line.notes.filter((note) => note.start + note.length > fromQuarter)
+    for (const note of notesToBeHeard) {
       const start = Math.max(note.start, fromQuarter)
       const end = note.start + note.length
-      if (end <= start) {
-        continue
-      }
       tones.push({
         startSeconds: (start - fromQuarter) / perSecond,
         lengthSeconds: (end - start) / perSecond,

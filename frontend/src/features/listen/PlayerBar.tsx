@@ -1,10 +1,10 @@
-import { useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 
 import type { JobResponse, ReviewStateResponse } from '../../api/apiClient.ts'
 import { fetchPlayback } from '../../api/playback.ts'
 import { Button } from '../../components/Button.tsx'
 import { playbackQueryKey } from '../../lib/queryKeys.ts'
-import { namedLines } from './playbackTones.ts'
+import { namedLines, presentLineKey } from './playbackTones.ts'
 import styles from './PlayerBar.module.css'
 import { usePlayback } from './usePlayback.ts'
 import { usePlayKey } from './usePlayKey.ts'
@@ -43,10 +43,15 @@ function PlayerControls({ jobId, scoreVersion, aiRevision }: PlayerControlsProps
   const playbackQuery = useQuery({
     queryKey: playbackQueryKey({ jobId, scoreVersion, aiRevision }),
     queryFn: () => fetchPlayback(jobId),
+    // The sound of the last version stays playable while the new one loads.
+    placeholderData: keepPreviousData,
   })
   const { choice, isPlaying, playOrStop, changeChoice } = usePlayback(playbackQuery.data)
   usePlayKey(playOrStop)
-  const lines = playbackQuery.data === undefined ? [] : namedLines(playbackQuery.data)
+  const playback = playbackQuery.data
+  const lines = playback === undefined ? [] : namedLines(playback)
+  const loudLineKey =
+    playback === undefined ? null : presentLineKey({ playback, loudLineKey: choice.loudLineKey })
   const canPlayOrStop = isPlaying || playbackQuery.data !== undefined
 
   return (
@@ -58,11 +63,11 @@ function PlayerControls({ jobId, scoreVersion, aiRevision }: PlayerControlsProps
         Louder{' '}
         <select
           className={styles.select}
-          value={choice.loudLineKey ?? ALL_VOICES}
+          value={loudLineKey ?? ALL_VOICES}
           onChange={(event) => {
             const value = event.target.value
-            const loudLineKey = value === ALL_VOICES ? null : value
-            changeChoice({ ...choice, loudLineKey })
+            const pickedLineKey = value === ALL_VOICES ? null : value
+            changeChoice({ ...choice, loudLineKey: pickedLineKey })
           }}
         >
           <option value={ALL_VOICES}>All voices alike</option>

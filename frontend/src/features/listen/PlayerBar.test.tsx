@@ -1,5 +1,7 @@
-import { act, screen, waitFor } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import type { ReactNode } from 'react'
 import { describe, expect, it } from 'vitest'
 
 import { stubAudioContext } from '../../testing/fakeAudio.ts'
@@ -28,14 +30,19 @@ const PLAYBACK = {
 async function renderLoadedPlayerBar() {
   const audio = stubAudioContext()
   stubFetchByPath({ '/api/v1/jobs/job-1/playback': { status: 200, body: PLAYBACK } })
-  renderWithQueryClient(PLAYER_BAR)
+  // A wrapper, so that a later render keeps the loaded queries.
+  const queryClient = new QueryClient()
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+  )
+  const { rerender } = render(PLAYER_BAR, { wrapper })
   await waitFor(() => expect(screen.getByRole('button', { name: 'Play' })).toBeEnabled())
-  return audio
+  return { audio, rerender }
 }
 
 describe('PlayerBar', () => {
   it('plays and stops with the button', async () => {
-    const audio = await renderLoadedPlayerBar()
+    const { audio } = await renderLoadedPlayerBar()
 
     await userEvent.click(screen.getByRole('button', { name: 'Play' }))
     expect(audio.tones).toEqual([{ frequencyHertz: 440, startSeconds: 0, endSeconds: 4 }])
@@ -46,7 +53,7 @@ describe('PlayerBar', () => {
   })
 
   it('plays and stops with Space', async () => {
-    const audio = await renderLoadedPlayerBar()
+    const { audio } = await renderLoadedPlayerBar()
 
     await userEvent.keyboard(' ')
     expect(screen.getByRole('button', { name: 'Stop' })).toBeInTheDocument()
@@ -56,7 +63,7 @@ describe('PlayerBar', () => {
   })
 
   it('goes on at a new speed from the place reached', async () => {
-    const audio = await renderLoadedPlayerBar()
+    const { audio } = await renderLoadedPlayerBar()
     await userEvent.click(screen.getByRole('button', { name: 'Play' }))
     act(() => audio.advanceSeconds(1))
 
@@ -67,12 +74,21 @@ describe('PlayerBar', () => {
   })
 
   it('offers to play again after the end', async () => {
-    const audio = await renderLoadedPlayerBar()
+    const { audio } = await renderLoadedPlayerBar()
     await userEvent.click(screen.getByRole('button', { name: 'Play' }))
 
     act(() => audio.endTones())
 
     expect(screen.getByRole('button', { name: 'Play' })).toBeInTheDocument()
+  })
+
+  it('stays playable while the sound of a changed score loads', async () => {
+    const { rerender } = await renderLoadedPlayerBar()
+    const changedScore = sampleReviewState({ score_version: 2 })
+
+    rerender(<PlayerBar job={JOB} reviewState={changedScore} />)
+
+    expect(screen.getByRole('button', { name: 'Play' })).toBeEnabled()
   })
 
   it('says when the sound cannot be loaded', async () => {

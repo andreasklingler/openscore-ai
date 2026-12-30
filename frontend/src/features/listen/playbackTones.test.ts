@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { Playback } from '../../api/playback.ts'
-import { namedLines, tonesOfPlayback } from './playbackTones.ts'
+import { namedLines, presentLineKey, tonesOfPlayback } from './playbackTones.ts'
 
 const A_QUARTER = { element_ids: ['a'], start: 0, length: 1, midi_pitch: 69, velocity: 127 }
 const HIGH_HALF = { element_ids: ['b'], start: 1, length: 2, midi_pitch: 81, velocity: 127 }
@@ -47,6 +47,13 @@ describe('tonesOfPlayback', () => {
     })
 
     expect(tones).toEqual([{ startSeconds: 0, lengthSeconds: 1, frequencyHertz: 880, gain: 0.5 }])
+  })
+})
+
+describe('presentLineKey', () => {
+  it('drops a picked voice that the piece no longer has', () => {
+    expect(presentLineKey({ playback: PLAYBACK, loudLineKey: 'P2-1' })).toBe('P2-1')
+    expect(presentLineKey({ playback: PLAYBACK, loudLineKey: 'P2-2' })).toBeNull()
   })
 })
 

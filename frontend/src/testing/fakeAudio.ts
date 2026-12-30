@@ -65,6 +65,8 @@ export function stubAudioContext(): FakeAudio {
 
     createOscillator = createOscillator
 
+    createDynamicsCompressor = () => ({ connect: <Node>(node: Node) => node })
+
     createGain = () => ({
       gain: { setValueAtTime: vi.fn(), linearRampToValueAtTime: vi.fn() },
       connect: <Node>(node: Node) => node,

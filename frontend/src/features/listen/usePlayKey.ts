@@ -8,7 +8,8 @@ const ELEMENTS_THAT_USE_SPACE =
 export function usePlayKey(onPress: () => void): void {
   const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
     const hasModifier = event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
-    if (event.key !== ' ' || hasModifier || event.repeat) {
+    const isPlainSpacePress = event.key === ' ' && !hasModifier && !event.repeat
+    if (!isPlainSpacePress) {
       return
     }
     const target = event.target
