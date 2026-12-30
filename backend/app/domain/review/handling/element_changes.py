@@ -13,7 +13,6 @@ from app.domain.score.marks.articulation import Articulation, can_stand_on_a_res
 from app.domain.score.model.events import Note, Rest
 
 
-
 def changed_element(
     *, element: Note | Rest, edit: ReplaceEvent | SetLyrics | SetArticulations | RemoveTie
 ) -> Note | Rest:
