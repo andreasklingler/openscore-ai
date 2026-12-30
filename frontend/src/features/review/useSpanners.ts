@@ -23,7 +23,7 @@ export function spannerActionOfKey(key: string): SpannerAction['action'] | undef
 /** S, < and > switch one on or off, so a held key must not repeat them. */
 export function isSpannerToggleKey(key: string): boolean {
   const action = spannerActionOfKey(key)
-  return action !== undefined && action !== 'longer' && action !== 'shorter'
+  return SPANNER_KINDS.some((kind) => kind === action)
 }
 
 type Start = { place: NotePlace; kind: SpannerKind }

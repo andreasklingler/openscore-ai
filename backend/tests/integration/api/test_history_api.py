@@ -86,3 +86,38 @@ def test_an_automatic_change_is_listed_first_and_can_be_put_back(
     assert change["author"] == "user"
     assert change["changes"][0]["before"] == entry["changes"][0]["after"]
     assert change["changes"][0]["after"] == entry["changes"][0]["before"]
+
+
+def test_undoing_a_put_back_brings_back_the_slur_to_an_inserted_note(
+    app_settings: AppSettings, stored_jobs: StoredJobs
+) -> None:
+    job = stored_jobs.create_job_ready_for_review(score=score_with_a_tie_into_a_rest())
+    client = TestClient(create_app(settings=app_settings))
+    base = f"/api/v1/jobs/{job.id}"
+    insertion = {
+        "element_id": NOTE_ID,
+        "score_version": 1,
+        "expected": _reading("C"),
+        "content": _reading("E"),
+    }
+    client.post(f"{base}/note-insertions", json=insertion)
+    voice_id = client.get(f"{base}/history").json()["entries"][0]["changes"][0]["voice_id"]
+    inserted_id = client.get(f"{base}/note-places?version=2").json()["notes"][1]["element_id"]
+    slur = {
+        "element_id": NOTE_ID,
+        "score_version": 2,
+        "expected": _reading("C"),
+        "spanner_kind": "slur",
+        "expected_end_element_id": None,
+        "end_element_id": inserted_id,
+    }
+    client.post(f"{base}/note-spanners", json=slur)
+    put_back = {"voice_id": voice_id, "changed_in_version": 2, "score_version": 3}
+    client.post(f"{base}/history/put-back", json=put_back)
+
+    client.post(f"{base}/note-corrections/undo", json={"score_version": 4})
+    shown = client.get(f"{base}/note-places?version=5").json()["notes"][0]["spanners"]
+    second = client.post(f"{base}/note-corrections/undo", json={"score_version": 5})
+
+    assert shown == [{"kind": "slur", "end_element_id": inserted_id}]
+    assert second.status_code == HTTPStatus.OK

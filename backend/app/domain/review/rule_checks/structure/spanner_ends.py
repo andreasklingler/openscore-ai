@@ -115,7 +115,8 @@ def _unpaired_end_issues(
             place.page_number + partner_page_step in context.failed_page_numbers
         )
         is_joined_by_now = _has_spanner_at(part_views=part_views, unpaired_end=unpaired_end)
-        if not is_partner_maybe_missing and not is_joined_by_now:
+        is_explained = is_partner_maybe_missing or is_joined_by_now
+        if not is_explained:
             yield _unpaired_end_issue(unpaired_end=unpaired_end, place=place)
 
 

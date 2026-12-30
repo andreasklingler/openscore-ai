@@ -8,9 +8,12 @@ from dataclasses import dataclass, replace
 from http import HTTPStatus
 from itertools import chain
 
-from app.domain.review.corrections.dropped_spanners import score_with_dropped_spanners
 from app.domain.review.handling.apply_fix import apply_score_edit
-from app.domain.review.handling.score_replacement import score_with_measure_replaced
+from app.domain.review.handling.dropped_spanners import score_with_dropped_spanners
+from app.domain.review.handling.score_replacement import (
+    StaleEditError,
+    score_with_measure_replaced,
+)
 from app.domain.review.model.edits import (
     InsertEvent,
     RemoveEvent,
@@ -121,7 +124,7 @@ def undo_correction(*, scores: ScoresAroundCorrection, correction: RecordedDecis
         score=scores.current, old_score=scores.before, voice_ids=voice_ids
     )
     score = score_with_dropped_spanners(
-        score=score, score_before=scores.before, correction=correction
+        score=score, score_before=scores.before, voice_ids=voice_ids
     )
     score = _score_with_dynamics_of(score=score, scores=scores, correction=correction)
     score = _score_with_spanners_of(score=score, scores=scores, correction=correction)
@@ -164,7 +167,11 @@ def _score_with_spanners_of(
             raise NothingToUndoError(message=message)
         end_id = _end_of_spanner(score=scores.before, edit=edit)
         old_edit = replace(edit, end_element_id=end_id)
-        restored_score = apply_score_edit(score=restored_score, edit=old_edit)
+        try:
+            restored_score = apply_score_edit(score=restored_score, edit=old_edit)
+        except StaleEditError as error:
+            message = "The note the slur or hairpin ended on is gone, so it cannot be undone."
+            raise NothingToUndoError(message=message) from error
     return restored_score
 
 
