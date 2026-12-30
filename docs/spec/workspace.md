@@ -133,6 +133,10 @@ go. A voice the user corrected stays, also in such a bar. A replaced bar keeps i
 signs and words above the staff. Removing a scan restores what is still as the scan left it, so
 later changes stay. Added bars keep their words above the staff.
 
+Dynamics and words the user set stand in the bar, so a better version keeps them. Not built yet:
+keeping them when the scan's page lacks that bar and the bar goes, and keeping a slur or hairpin
+the user added on a voice whose notes the scan replaces. Removing the scan brings both back.
+
 Only the scan added last can be removed, so an earlier one cannot come back with a later one's
 removal. Reading a failed page of the PDF again after a scan was added is not built yet; adding a
 scan of that page is the way round.
