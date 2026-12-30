@@ -113,6 +113,14 @@ class _Event:
     confidence: float
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ReadablePartCounts:
+    """How many parts of a short answer were understood, and how many were not."""
+
+    readable: int
+    unreadable: int
+
+
 class _UnreadableEventError(ValueError):
     """An event string that does not follow the format."""
 
@@ -142,23 +150,32 @@ def voiced_output_from_short_answer(answer: ShortPageOutput) -> VoicedPageOutput
     unreadable_count = sum(
         measure.unreadable_count for _, measures in converted_staves for measure in measures
     )
-    _require_mostly_readable(answer=answer, unreadable_count=unreadable_count)
-    return output
-
-
-def _require_mostly_readable(*, answer: ShortPageOutput, unreadable_count: int) -> None:
-    if unreadable_count == 0:
-        return
     event_count = sum(
         len(voice.split())
         for staff in answer.staves
         for measure in staff.measures
         for voice in measure.voices
     )
-    logger.warning("AI output has %d unreadable events of %d", unreadable_count, event_count)
-    is_too_many = unreadable_count > event_count * MAXIMUM_UNREADABLE_SHARE
-    if unreadable_count >= MINIMUM_UNREADABLE_COUNT and is_too_many:
-        message = "Too many events of the AI output could not be understood."
+    readable_count = event_count - unreadable_count
+    require_mostly_readable(
+        ReadablePartCounts(readable=readable_count, unreadable=unreadable_count)
+    )
+    return output
+
+
+def require_mostly_readable(counts: ReadablePartCounts) -> None:
+    """A short answer with many parts that cannot be understood is not used.
+
+    Raises:
+        InvalidLlmOutputError: Too many parts cannot be understood.
+    """
+    if counts.unreadable == 0:
+        return
+    part_count = counts.readable + counts.unreadable
+    logger.warning("AI output has %d unreadable parts of %d", counts.unreadable, part_count)
+    is_too_many = counts.unreadable > part_count * MAXIMUM_UNREADABLE_SHARE
+    if counts.unreadable >= MINIMUM_UNREADABLE_COUNT and is_too_many:
+        message = "Too many parts of the AI output could not be understood."
         raise InvalidLlmOutputError(message=message)
 
 

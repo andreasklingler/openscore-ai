@@ -252,6 +252,12 @@ the other format, also when the job was first read with the other one.
 The answer is stored as the AI gave it and converted again on reuse. A new reading uses the
 format that is set; a page retry also finds answers stored in the other one.
 
+With `OPENSCORE_TRANSCRIPTION_SHORT_MARKS_AND_LYRICS=true` (off by default, not yet tried with
+the real AI) the marks and lyrics calls are asked for in short strings too: prompt `marks/v4` with
+marks schema 4, and `lyrics/v2` with lyrics schema 2. Each answer is converted into the long
+format's output, stored as the AI gave it, and rejected under the same rule as short notes when
+too much of it cannot be understood. A page retry also finds answers stored in the other format.
+
 ### Notes above and below the staff, and full-size images
 
 Two switches make low and high notes read better. Both are off in the code and on in

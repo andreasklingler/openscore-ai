@@ -51,7 +51,7 @@ from app.evaluation.runs.survey_evaluation import SurveyEvaluator
 from app.llm.calls.client import LlmClient, PromptVersion, ReasoningEffort
 from app.llm.calls.reasoning_effort import reasoning_effort_from_setting
 from app.llm.providers.unconfigured_client import create_llm_client_or_stand_in
-from app.llm.transcription.lyrics.lyrics_request import LYRICS_PROMPT_VERSION
+from app.llm.transcription.lyrics.lyrics_request import lyrics_prompt_version
 from app.llm.transcription.marks.marks_request import prompt_version_with_marks
 from app.llm.transcription.notes.settings import transcription_settings_from_app_settings
 from app.llm.transcription.notes.voiced_request import (
@@ -221,7 +221,7 @@ def _prompt_version_of_run(settings: AppSettings) -> PromptVersion:
     if settings.transcription_read_by_system:
         version = PromptVersion(f"{version}+by-system")
     if settings.transcription_read_lyrics:
-        return PromptVersion(f"{version}+{LYRICS_PROMPT_VERSION}")
+        return PromptVersion(f"{version}+{lyrics_prompt_version(transcription_settings)}")
     return version
 
 

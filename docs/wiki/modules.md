@@ -676,6 +676,8 @@ The call that adds the sung words to notes that were already read.
 | [lyrics_request.py](../../backend/app/llm/transcription/lyrics/lyrics_request.py) | Build the AI call that adds the sung words to a page's notes: prompt lyrics/v1. |
 | [lyrics_stage.py](../../backend/app/llm/transcription/lyrics/lyrics_stage.py) | The lyrics stage: ask the AI for the sung words of a page whose notes were already read. |
 | [lyrics_stored_results.py](../../backend/app/llm/transcription/lyrics/lyrics_stored_results.py) | Store lyrics answers and find them again. |
+| [short_lyrics_conversion.py](../../backend/app/llm/transcription/lyrics/short_lyrics_conversion.py) | Turn a lyrics answer in the short format into the lyrics of schema 1. |
+| [short_lyrics_schema.py](../../backend/app/llm/transcription/lyrics/short_lyrics_schema.py) | What the AI returns for the sung words in the short answer format: lyrics schema 2. |
 
 ## [app/llm/transcription/marks](../../backend/app/llm/transcription/marks)
 
@@ -688,6 +690,8 @@ The second call that adds marks to notes that were already read.
 | [marks_request.py](../../backend/app/llm/transcription/marks/marks_request.py) | Build the AI call that adds the marks to a page's notes: prompt marks/v3. |
 | [marks_stage.py](../../backend/app/llm/transcription/marks/marks_stage.py) | The marks stage: ask the AI for the marks on a page whose notes were already read. |
 | [marks_stored_results.py](../../backend/app/llm/transcription/marks/marks_stored_results.py) | Store marks answers and find them again. |
+| [short_marks_conversion.py](../../backend/app/llm/transcription/marks/short_marks_conversion.py) | Turn a marks answer in the short format into the marks of schema 3. |
+| [short_marks_schema.py](../../backend/app/llm/transcription/marks/short_marks_schema.py) | What the AI returns for the marks of a page in the short answer format: marks schema 4. |
 
 ## [app/llm/transcription/notes](../../backend/app/llm/transcription/notes)
 

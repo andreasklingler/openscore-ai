@@ -5,7 +5,7 @@ stores nothing, so the next reading asks again.
 """
 
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -48,9 +48,20 @@ class PageLyricsReader:
     def stored_lyrics(
         self, *, page: SungPage, settings: TranscriptionSettings
     ) -> PageLyrics | None:
-        """Return the usable words stored for exactly these notes, or None. Never calls the AI."""
+        """Return the usable words stored for exactly these notes, or None. Never calls the AI.
+
+        A page may have been read in the other answer format, so that one is looked up too.
+        """
+        for short_format in (settings.short_marks_and_lyrics, not settings.short_marks_and_lyrics):
+            tried_settings = replace(settings, short_marks_and_lyrics=short_format)
+            stored = self._usable_lyrics(self._cache_key(page=page, settings=tried_settings))
+            if stored is not None:
+                return stored
+        return None
+
+    def _usable_lyrics(self, cache_key: TranscriptionCacheKey) -> PageLyrics | None:
         try:
-            return self._find(self._cache_key(page=page, settings=settings))
+            return self._find(cache_key)
         except InvalidLlmOutputError:
             logger.warning("Stored lyrics no longer match the schema and are not used")
             return None
@@ -60,7 +71,7 @@ class PageLyricsReader:
     ) -> ReadLyrics | None:
         """Return the words of the page, or None if they could not be read."""
         cache_key = self._cache_key(page=page, settings=request.settings)
-        stored = self.stored_lyrics(page=page, settings=request.settings)
+        stored = self._usable_lyrics(cache_key)
         if stored is not None:
             return ReadLyrics(lyrics=stored, from_stored_result=True)
         try:
