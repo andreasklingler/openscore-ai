@@ -27,14 +27,6 @@ export function DownloadPanel({ jobId }: DownloadPanelProps) {
   const openIssuesQuery = useOpenIssues(jobId)
   const loadError = voicesQuery.error ?? openIssuesQuery.error
 
-  if (loadError !== null) {
-    return (
-      <Notice tone="error" role="alert">
-        {loadError.message}
-      </Notice>
-    )
-  }
-
   return (
     <>
       <div className={styles.tabs}>
@@ -54,6 +46,11 @@ export function DownloadPanel({ jobId }: DownloadPanelProps) {
           <h2 className={styles.heading}>Full score</h2>
           <ExportLinks jobId={jobId} />
         </div>
+      )}
+      {shownTab === 'voiceSheets' && loadError !== null && (
+        <Notice tone="error" role="alert">
+          {loadError.message}
+        </Notice>
       )}
       {shownTab === 'voiceSheets' && voicesQuery.data && openIssuesQuery.data && (
         <VoiceSheetsForm

@@ -26,10 +26,11 @@ type VoiceSheetsFormProps = {
 
 /** Choose the voices and how their sheets are printed, then download one PDF for each. */
 export function VoiceSheetsForm({ jobId, voices, openIssues }: VoiceSheetsFormProps) {
+  // Kept as what the user unticked, so that a voice is ticked until then.
   const [leftOutIds, setLeftOutIds] = useState<readonly string[]>([])
   const [options, setOptions] = useState(DEFAULT_OPTIONS)
   const chosenVoices = voices.filter((voice) => !leftOutIds.includes(voice.part_id))
-  const partIds = chosenVoices.map((voice) => voice.part_id)
+  const chosenPartIds = chosenVoices.map((voice) => voice.part_id)
   const hasSharedStaff = voices.some((voice) => voice.shares_staff_with !== null)
 
   function chooseVoice(partId: string, isChosen: boolean) {
@@ -49,7 +50,7 @@ export function VoiceSheetsForm({ jobId, voices, openIssues }: VoiceSheetsFormPr
           <li key={voice.part_id} className={styles.voice}>
             <SheetOption
               label={voice.name}
-              isChecked={partIds.includes(voice.part_id)}
+              isChecked={chosenPartIds.includes(voice.part_id)}
               onChange={(isChosen) => chooseVoice(voice.part_id, isChosen)}
             />
             <a
@@ -80,18 +81,18 @@ export function VoiceSheetsForm({ jobId, voices, openIssues }: VoiceSheetsFormPr
           onChange={(isWanted) => setOption('put_shared_staff_on_one_sheet', isWanted)}
         />
       )}
-      {doubtWarnings({ chosenVoices, openIssues }).map((warning) => (
+      {doubtWarnings({ voices, chosenVoices, openIssues }).map((warning) => (
         <Notice key={warning} tone="warning">
           {warning}
         </Notice>
       ))}
-      {partIds.length === 0 ? (
+      {chosenPartIds.length === 0 ? (
         <p>Tick at least one voice.</p>
       ) : (
         <ButtonLink
           variant="primary"
           isMainAction
-          href={voiceSheetArchiveUrl({ jobId, partIds, options })}
+          href={voiceSheetArchiveUrl({ jobId, partIds: chosenPartIds, options })}
           download
         >
           Download voice sheets
