@@ -57,7 +57,7 @@ describe('Library', () => {
     expect(screen.queryByText('Abendlied')).not.toBeInTheDocument()
   })
 
-  it('saves a changed title and tags', async () => {
+  it('saves the piece details with a new tag', async () => {
     const { fakeFetch, responsesByPath } = stubLibrary()
     responsesByPath.set('/api/v1/jobs/a/piece-labels', { status: 200, body: piece({}) })
     renderWithQueryClient(<Library />)

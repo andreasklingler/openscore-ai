@@ -10,7 +10,8 @@ import { tagsFromText } from './tagsFromText.ts'
 import styles from './Library.module.css'
 
 const SAVE_FAILURE_MESSAGE =
-  'Not saved. A text may have at most 200 characters, and at most 10 tags of 30 each.'
+  'Not saved. Check that the backend is running. A text may have at most 200 characters, ' +
+  'and there may be at most 10 tags of 30 characters each.'
 
 type PieceLabelsFormProps = {
   piece: PieceResponse
