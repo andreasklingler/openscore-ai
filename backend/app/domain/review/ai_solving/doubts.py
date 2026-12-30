@@ -180,7 +180,12 @@ def _harmony_doubts(
     described_by_element: defaultdict[ElementId, list[str]] = defaultdict(list)
     for finding in findings:
         described_by_element[finding.element_id].append(_FINDING_DESCRIPTIONS[finding.kind])
-    element_ids_with_issue = {issue.target_id for issue in issues if _is_open_element_case(issue)}
+    # A case about words or marks asks nothing about the pitch.
+    element_ids_with_issue = {
+        issue.target_id
+        for issue in issues
+        if _is_open_element_case(issue) and issue.check_name not in MARK_CHECK_NAMES
+    }
     doubts: list[_LocatedDoubt] = []
     for element_id, descriptions in described_by_element.items():
         has_issue = element_id in element_ids_with_issue

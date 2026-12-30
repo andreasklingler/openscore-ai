@@ -104,7 +104,12 @@ classDiagram
 | `check_spanner_ends` (v4, WP97) | element (a note that is there) | kind and both end ids, or the kind of an unpaired end | a slur or hairpin whose start or end was not read (not reported where the partner may be on a failed page) or whose note was removed, or that ends before it starts; one that lost both notes is not reported | none |
 | `check_rehearsal_order` (v4, WP97) | measure | mark text | a rehearsal mark (a number, or one letter, also doubled) that does not come after the one before it in the same part; gaps are fine; reported once when several parts share it | none |
 | `jump_targets` | measure | a D.C., D.S. or "To Coda" whose segno, coda or Fine is marked nowhere it could be | none |
+| `check_broken_words` | element | verse and `unfinished` or `unstarted` | in the first voice of a part, a word that stops at its hyphen or a syllable that continues no word; not where a repeat sign, ending, jump or failed page lies between | none |
+| `check_slurred_syllable` | element | both end ids of the slur | a syllable of the first verse on a note after the first one of a slur; a chord is one note; one issue per slur | none |
+| `check_odd_dynamic` | measure | the time in the bar | at one time, three or more parts print a dynamic and all but one agree; `sf`, `sfz` and `fp` are left out | none |
 | `transcription_failed` (from the service) | page | page number | a page that could not be read | `RetryPage` |
+
+The AI is never asked about issues of the last three checks of words and marks.
 
 With chords (v3): a chord counts its one duration; a tie into a chord leads to
 the chord's note of the same pitch; and each chord note is an element of its

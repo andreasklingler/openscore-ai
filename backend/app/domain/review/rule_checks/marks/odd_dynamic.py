@@ -10,9 +10,12 @@ from app.domain.review.model.issues import ODD_DYNAMIC_CHECK_NAME, IssueLevel, R
 from app.domain.review.rule_checks.basics.check_context import CheckContext
 from app.domain.score.marks.directions import Dynamic, DynamicMark
 from app.domain.score.model.measure import Measure
+from app.domain.score.model.score import Part
 
 # With two parts, which of them is wrong can't be told.
 _PARTS_TO_COMPARE = 3
+# One part often has these alone.
+_ACCENTS = frozenset({Dynamic.SF, Dynamic.SFZ, Dynamic.FP})
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -47,18 +50,22 @@ def _dynamics_by_time(context: CheckContext) -> dict[_Time, list[_PartDynamic]]:
     """The first dynamic of every part at every time."""
     dynamics_by_time: defaultdict[_Time, list[_PartDynamic]] = defaultdict(list)
     for part in context.score.parts:
-        first_in_part: dict[_Time, _PartDynamic] = {}
-        for measure in part.measures:
-            for time, dynamic in _dynamics_of(measure):
-                first_in_part.setdefault(time, _PartDynamic(measure=measure, dynamic=dynamic))
-        for time, part_dynamic in first_in_part.items():
+        for time, part_dynamic in _first_dynamics_of(part).items():
             dynamics_by_time[time].append(part_dynamic)
     return dynamics_by_time
 
 
+def _first_dynamics_of(part: Part) -> dict[_Time, _PartDynamic]:
+    first_in_part: dict[_Time, _PartDynamic] = {}
+    for measure in part.measures:
+        for time, dynamic in _dynamics_of(measure):
+            first_in_part.setdefault(time, _PartDynamic(measure=measure, dynamic=dynamic))
+    return first_in_part
+
+
 def _dynamics_of(measure: Measure) -> Iterator[tuple[_Time, Dynamic]]:
     for direction in measure.directions:
-        if isinstance(direction, DynamicMark):
+        if isinstance(direction, DynamicMark) and direction.dynamic not in _ACCENTS:
             time = _Time(measure_index=measure.index, offset=direction.place.offset)
             yield time, direction.dynamic
 

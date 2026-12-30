@@ -5,8 +5,9 @@ from collections.abc import Iterator
 from app.domain.review.model.issue_id import issue_id_for_element
 from app.domain.review.model.issues import SLURRED_SYLLABLE_CHECK_NAME, IssueLevel, ReviewIssue
 from app.domain.review.rule_checks.basics.check_context import CheckContext, PartViews
-from app.domain.review.rule_checks.marks.sung_notes import notes_of_line
+from app.domain.review.rule_checks.marks.sung_notes import SungNote, sung_notes_of_line
 from app.domain.score.basics.element_id import ElementId
+from app.domain.score.marks.lyrics import FIRST_VERSE_NUMBER
 from app.domain.score.marks.spanners import Spanner, SpannerKind
 from app.domain.score.model.events import Note
 
@@ -32,7 +33,8 @@ def check_slurred_syllable(context: CheckContext) -> tuple[ReviewIssue, ...]:
 
 def _slur_issues(*, part_views: PartViews, slur: Spanner) -> Iterator[ReviewIssue]:
     for note in _notes_inside(part_views=part_views, slur=slur):
-        if note.lyrics:
+        # Further verses may split a slur, which is then printed dashed.
+        if any(lyric.verse_number == FIRST_VERSE_NUMBER for lyric in note.lyrics):
             yield _issue(note=note, slur=slur)
             return
 
@@ -40,19 +42,20 @@ def _slur_issues(*, part_views: PartViews, slur: Spanner) -> Iterator[ReviewIssu
 def _notes_inside(*, part_views: PartViews, slur: Spanner) -> list[Note]:
     """The notes after the slur's first one up to its last one, in the same voice."""
     for voice_line in part_views.voice_lines:
-        notes = list(notes_of_line(voice_line))
-        ids = [note.element_id for note in notes]
-        if _holds_in_order(ids=ids, slur=slur):
-            start = ids.index(slur.start_element_id)
-            end = ids.index(slur.end_element_id)
-            return notes[start + 1 : end + 1]
+        sung_notes = list(sung_notes_of_line(voice_line))
+        start = _position_of(element_id=slur.start_element_id, sung_notes=sung_notes)
+        end = _position_of(element_id=slur.end_element_id, sung_notes=sung_notes)
+        # A slur that runs backwards or misses an end has its own check.
+        if start is not None and end is not None:
+            return [sung.note for sung in sung_notes[start + 1 : end + 1]]
     return []
 
 
-def _holds_in_order(*, ids: list[ElementId], slur: Spanner) -> bool:
-    """Whether the line has both ends, the start first; other slurs have their own check."""
-    has_both_ends = slur.start_element_id in ids and slur.end_element_id in ids
-    return has_both_ends and ids.index(slur.start_element_id) < ids.index(slur.end_element_id)
+def _position_of(*, element_id: ElementId, sung_notes: list[SungNote]) -> int | None:
+    for position, sung in enumerate(sung_notes):
+        if element_id in sung.element_ids:
+            return position
+    return None
 
 
 def _issue(*, note: Note, slur: Spanner) -> ReviewIssue:
@@ -60,7 +63,7 @@ def _issue(*, note: Note, slur: Spanner) -> ReviewIssue:
         issue_id=issue_id_for_element(
             check_name=SLURRED_SYLLABLE_CHECK_NAME,
             target_id=note.element_id,
-            finding_key=slur.start_element_id,
+            finding_key=f"{slur.start_element_id}-{slur.end_element_id}",
         ),
         check_name=SLURRED_SYLLABLE_CHECK_NAME,
         level=IssueLevel.ELEMENT,
