@@ -219,7 +219,8 @@ def _time_signature_edit(*, shown_score: Score, change: TimeSignatureChange) -> 
     times_of_parts = {
         effective_signatures(each)[index].time_signature for each in shown_score.parts
     }
-    if times_of_parts == {change.time_signature}:
+    is_set_in_every_part = times_of_parts == {change.time_signature}
+    if is_set_in_every_part:
         message = "The bar already has this time signature."
         raise ImpossibleCorrectionError(message=message)
     return SetTimeSignature(

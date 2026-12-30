@@ -102,7 +102,7 @@ export type TimeSignatureChange = NoteRemoval & {
   timeSignature: TimeSignature
 }
 
-/** Set the time signature from a note's bar to the next change, in every part. */
+/** Set the time signature from a note's bar to the next one written there, in every part. */
 export async function setTimeSignature({
   jobId,
   elementId,

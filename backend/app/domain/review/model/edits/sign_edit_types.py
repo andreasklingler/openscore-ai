@@ -116,7 +116,7 @@ class SetRepeatSigns:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class SetTimeSignature:
-    """Let a time signature hold from a bar to the next change of it, in every part.
+    """Let a time signature hold from a bar to the next one written there, in every part.
 
     Attributes:
         element_id: The note or rest at which the user set it.

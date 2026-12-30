@@ -18,6 +18,15 @@ describe('TimeSignatureField', () => {
     expect(onChange).toHaveBeenCalledWith({ beats: 3, beat_unit: 8 })
   })
 
+  it('sends the shown one on Enter, for a part that differs', () => {
+    const onChange = vi.fn()
+    render(<TimeSignatureField timeSignature={{ beats: 4, beat_unit: 4 }} onChange={onChange} />)
+
+    fireEvent.submit(screen.getByRole('textbox'))
+
+    expect(onChange).toHaveBeenCalledWith({ beats: 4, beat_unit: 4 })
+  })
+
   it('keeps the old one for something that is none', () => {
     const { onChange, field } = typeTime('3/5')
 

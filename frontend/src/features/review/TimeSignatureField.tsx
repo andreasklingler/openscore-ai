@@ -4,7 +4,7 @@ import { parseTimeSignature, timeSignatureText } from './timeSignatureText.ts'
 
 const MAXIMUM_TYPED_LENGTH = 8
 
-/** The time signature from the note's bar to the next change, in every part. */
+/** The time signature from the note's bar to the next one written there, in every part. */
 export function TimeSignatureField({
   timeSignature,
   onChange,
@@ -24,11 +24,23 @@ export function TimeSignatureField({
     onChange(typed)
   }
 
+  // Enter sends the shown time too: another part may still have a different one.
+  function confirmShownTime(field: HTMLInputElement): void {
+    const typed = parseTimeSignature(field.value)
+    if (typed !== null && timeSignatureText(typed) === shownText) {
+      onChange(typed)
+    }
+    field.blur()
+  }
+
   return (
     <form
       onSubmit={(event) => {
         event.preventDefault()
-        event.currentTarget.querySelector<HTMLInputElement>('input')?.blur()
+        const field = event.currentTarget.querySelector<HTMLInputElement>('input')
+        if (field !== null) {
+          confirmShownTime(field)
+        }
       }}
     >
       <label className={styles.editHint}>

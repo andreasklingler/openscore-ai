@@ -296,9 +296,12 @@ def _shown_repeat_marks(*, score: Score, edit: SetRepeatSigns) -> RepeatMarks:
 
 def _shown_time_signature(*, score: Score, edit: SetTimeSignature) -> TimeSignature | None:
     for part in score.parts:
-        for measure, signatures in zip(part.measures, effective_signatures(part), strict=True):
-            if measure.element_id == edit.measure_id:
-                return signatures.time_signature
+        times = {
+            measure.element_id: signatures.time_signature
+            for measure, signatures in zip(part.measures, effective_signatures(part), strict=True)
+        }
+        if edit.measure_id in times:
+            return times[edit.measure_id]
     message = "The bar is gone, so this cannot be undone."
     raise NothingToUndoError(message=message)
 
