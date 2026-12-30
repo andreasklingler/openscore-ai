@@ -698,6 +698,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs/{job_id}/playback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Playback
+         * @description What the job's last score version sounds like.
+         *
+         *     Answers 409 `job_state_conflict` unless the job is `ready_for_review`.
+         */
+        get: operations["get_playback_api_v1_jobs__job_id__playback_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs/{job_id}/proposals/accept": {
         parameters: {
             query?: never;
@@ -1557,6 +1579,60 @@ export interface components {
             score_bar_count: number;
             /** Score Version */
             score_version: number;
+        };
+        /**
+         * PlaybackResponse
+         * @description A piece as it is played.
+         */
+        PlaybackResponse: {
+            /** Bars */
+            bars: components["schemas"]["PlayedBarResponse"][];
+            /** Lines */
+            lines: components["schemas"]["PlayedLineResponse"][];
+            /** Quarter Notes Per Minute */
+            quarter_notes_per_minute: number;
+        };
+        /**
+         * PlayedBarResponse
+         * @description One playing of a written bar; times in quarter notes from the start of the piece.
+         */
+        PlayedBarResponse: {
+            /** Length */
+            length: number;
+            /** Measure Index */
+            measure_index: number;
+            /** Start */
+            start: number;
+        };
+        /**
+         * PlayedLineResponse
+         * @description The notes of one voice line of a part.
+         */
+        PlayedLineResponse: {
+            /** Notes */
+            notes: components["schemas"]["PlayedNoteResponse"][];
+            /** Part Id */
+            part_id: string;
+            /** Part Name */
+            part_name: string;
+            /** Voice Number */
+            voice_number: number;
+        };
+        /**
+         * PlayedNoteResponse
+         * @description One sounding note; times in quarter notes from the start of the piece.
+         */
+        PlayedNoteResponse: {
+            /** Element Ids */
+            element_ids: string[];
+            /** Length */
+            length: number;
+            /** Midi Pitch */
+            midi_pitch: number;
+            /** Start */
+            start: number;
+            /** Velocity */
+            velocity: number;
         };
         /**
          * ProposalAnswerRequest
@@ -3498,6 +3574,37 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_playback_api_v1_jobs__job_id__playback_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaybackResponse"];
+                };
             };
             /** @description Validation Error */
             422: {

@@ -1885,6 +1885,129 @@
         "title": "PlacementSuggestionResponse",
         "type": "object"
       },
+      "PlaybackResponse": {
+        "description": "A piece as it is played.",
+        "properties": {
+          "bars": {
+            "items": {
+              "$ref": "#/components/schemas/PlayedBarResponse"
+            },
+            "title": "Bars",
+            "type": "array"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/PlayedLineResponse"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "quarter_notes_per_minute": {
+            "title": "Quarter Notes Per Minute",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "quarter_notes_per_minute",
+          "lines",
+          "bars"
+        ],
+        "title": "PlaybackResponse",
+        "type": "object"
+      },
+      "PlayedBarResponse": {
+        "description": "One playing of a written bar; times in quarter notes from the start of the piece.",
+        "properties": {
+          "length": {
+            "title": "Length",
+            "type": "number"
+          },
+          "measure_index": {
+            "title": "Measure Index",
+            "type": "integer"
+          },
+          "start": {
+            "title": "Start",
+            "type": "number"
+          }
+        },
+        "required": [
+          "measure_index",
+          "start",
+          "length"
+        ],
+        "title": "PlayedBarResponse",
+        "type": "object"
+      },
+      "PlayedLineResponse": {
+        "description": "The notes of one voice line of a part.",
+        "properties": {
+          "notes": {
+            "items": {
+              "$ref": "#/components/schemas/PlayedNoteResponse"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "part_id": {
+            "title": "Part Id",
+            "type": "string"
+          },
+          "part_name": {
+            "title": "Part Name",
+            "type": "string"
+          },
+          "voice_number": {
+            "title": "Voice Number",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "part_id",
+          "part_name",
+          "voice_number",
+          "notes"
+        ],
+        "title": "PlayedLineResponse",
+        "type": "object"
+      },
+      "PlayedNoteResponse": {
+        "description": "One sounding note; times in quarter notes from the start of the piece.",
+        "properties": {
+          "element_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Element Ids",
+            "type": "array"
+          },
+          "length": {
+            "title": "Length",
+            "type": "number"
+          },
+          "midi_pitch": {
+            "title": "Midi Pitch",
+            "type": "integer"
+          },
+          "start": {
+            "title": "Start",
+            "type": "number"
+          },
+          "velocity": {
+            "title": "Velocity",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "element_ids",
+          "start",
+          "length",
+          "midi_pitch",
+          "velocity"
+        ],
+        "title": "PlayedNoteResponse",
+        "type": "object"
+      },
       "ProposalAnswerRequest": {
         "additionalProperties": false,
         "description": "The proposals the user answers.",
@@ -5570,6 +5693,50 @@
         "summary": "Add To Score",
         "tags": [
           "part sheets"
+        ]
+      }
+    },
+    "/api/v1/jobs/{job_id}/playback": {
+      "get": {
+        "description": "What the job's last score version sounds like.\n\nAnswers 409 `job_state_conflict` unless the job is `ready_for_review`.",
+        "operationId": "get_playback_api_v1_jobs__job_id__playback_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaybackResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Playback",
+        "tags": [
+          "playback"
         ]
       }
     },
