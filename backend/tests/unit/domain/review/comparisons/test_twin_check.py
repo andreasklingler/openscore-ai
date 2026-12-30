@@ -1,10 +1,9 @@
 from dataclasses import replace
 
-from app.domain.score.instruments.instrument import Instrument
-
 from app.domain.review.comparisons.twin_check import find_twin_passage_issues
 from app.domain.score.basics.duration import Duration, NoteValue
 from app.domain.score.basics.element_id import element_id_from_text
+from app.domain.score.basics.instrument import Instrument
 from app.domain.score.basics.pitch import Pitch, Step
 from app.domain.score.basics.provenance import BoundingBox, Provenance
 from app.domain.score.basics.signatures import TimeSignature
