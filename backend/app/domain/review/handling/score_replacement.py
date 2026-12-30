@@ -32,6 +32,7 @@ def score_without_event(*, score: Score, element_id: ElementId) -> Score:
 
 
 CONFIRMED_CONFIDENCE = 1.0
+"""The confidence of an event the user confirmed by accepting a fix."""
 
 
 def confirmed_provenance(old_provenance: Provenance) -> Provenance:

@@ -12,7 +12,6 @@ from app.domain.score.basics.provenance import EventReading, NoteReading, RestRe
 from app.domain.score.marks.articulation import Articulation, can_stand_on_a_rest
 from app.domain.score.model.events import Note, Rest
 
-"""The confidence of an event the user confirmed by accepting a fix."""
 
 
 def changed_element(
