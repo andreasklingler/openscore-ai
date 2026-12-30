@@ -76,13 +76,18 @@ def voice_sheet_file_names(*, upload_file_name: str, voice_names: Sequence[str])
     file_names: list[str] = []
     for voice_name in voice_names:
         stem = f"{piece_stem}-{_safe_file_name_stem(voice_name)}"
-        file_name = f"{stem}.pdf"
-        number = 1
-        while file_name in file_names:
-            number += 1
-            file_name = f"{stem}-{number}.pdf"
-        file_names.append(file_name)
+        file_names.append(_unused_file_name(stem=stem, taken_names=file_names))
     return tuple(file_names)
+
+
+def _unused_file_name(*, stem: str, taken_names: Sequence[str]) -> str:
+    """`stem.pdf`, or else `stem-2.pdf`, `stem-3.pdf`, ..."""
+    file_name = f"{stem}.pdf"
+    number = 1
+    while file_name in taken_names:
+        number += 1
+        file_name = f"{stem}-{number}.pdf"
+    return file_name
 
 
 def _safe_file_name_stem(text: str) -> str:

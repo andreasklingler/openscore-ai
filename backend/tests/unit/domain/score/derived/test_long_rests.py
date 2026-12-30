@@ -2,8 +2,10 @@
 
 from dataclasses import replace
 
+from app.domain.score.basics.signatures import Clef, StaffClef
 from app.domain.score.derived.long_rests import LongRest, long_rests_of_part
 from app.domain.score.marks.directions import DirectionPlace, RehearsalMark
+from app.domain.score.marks.jumps import JumpMarks
 from app.domain.score.marks.repeats import RepeatMarks
 from app.domain.score.model.measure import Measure
 from app.domain.score.model.score import Part
@@ -54,3 +56,26 @@ def test_a_rehearsal_letter_or_a_repeat_sign_ends_the_long_rest_before_it() -> N
         (part.measures[2].element_id, 2),
         (part.measures[4].element_id, 2),
     ]
+
+
+def test_a_clef_written_again_on_a_new_line_keeps_the_long_rest_together() -> None:
+    treble = (StaffClef(staff_number=1, clef=Clef.TREBLE),)
+    part = part_of(
+        replace(rest_bar(0), printed_clefs=treble),
+        rest_bar(1),
+        replace(rest_bar(2), printed_clefs=treble),
+        rest_bar(3),
+    )
+
+    (long_rest,) = long_rests_of_part(part)
+
+    assert long_rest.bar_count == 4
+
+
+def test_a_bar_with_fine_is_not_hidden_in_a_long_rest() -> None:
+    fine_bar = replace(rest_bar(2), jump_marks=JumpMarks(ends_at_fine=True))
+    part = part_of(rest_bar(0), rest_bar(1), fine_bar, rest_bar(3))
+
+    long_rests = long_rests_of_part(part)
+
+    assert [rest.bar_count for rest in long_rests] == [2]

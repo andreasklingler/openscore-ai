@@ -30,9 +30,9 @@ class VoiceSheetOptions:
             sheet between them.
     """
 
-    combines_long_rests: bool = True
-    turns_pages_at_rests: bool = True
-    puts_shared_staff_on_one_sheet: bool = False
+    combines_long_rests: bool
+    turns_pages_at_rests: bool
+    puts_shared_staff_on_one_sheet: bool
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -92,10 +92,11 @@ def voice_sheet(
     if options.combines_long_rests and is_single_part:
         long_rests = long_rests_of_part(sheet_score.parts[0])
         musicxml = musicxml_with_long_rests(musicxml=musicxml, long_rests=long_rests)
-    if not options.turns_pages_at_rests:
-        return VoiceSheet(voice_name=voice_name, pdf=pdf_from_musicxml(musicxml))
-    calm_ids = measure_ids_of_calm_turns(sheet_score)
-    pdf = pdf_with_calm_turns_from_musicxml(musicxml=musicxml, calm_ids=calm_ids)
+    if options.turns_pages_at_rests:
+        calm_ids = measure_ids_of_calm_turns(sheet_score)
+        pdf = pdf_with_calm_turns_from_musicxml(musicxml=musicxml, calm_ids=calm_ids)
+    else:
+        pdf = pdf_from_musicxml(musicxml)
     return VoiceSheet(voice_name=voice_name, pdf=pdf)
 
 
@@ -145,7 +146,17 @@ def _part_ids_of_sheets(
 def _part_ids_of_sheet(*, part: Part, request: VoiceSheetRequest) -> tuple[ElementId, ...]:
     """The part, and its staff partner if the user chose both and wants them together."""
     partner_id = part.shares_staff_with
-    wants_one_sheet = request.options.puts_shared_staff_on_one_sheet
-    if wants_one_sheet and partner_id is not None and partner_id in request.part_ids:
+    if partner_id is None:
+        return (part.element_id,)
+    is_partner_chosen = partner_id in request.part_ids
+    if request.options.puts_shared_staff_on_one_sheet and is_partner_chosen:
         return (part.element_id, partner_id)
     return (part.element_id,)
+
+
+def part_ids_of_preview(*, part: Part, options: VoiceSheetOptions) -> tuple[ElementId, ...]:
+    """The sheet a voice is on when it and its staff partner are both chosen."""
+    both_ids = (part.element_id, part.shares_staff_with)
+    chosen_ids = tuple(part_id for part_id in both_ids if part_id is not None)
+    request = VoiceSheetRequest(part_ids=chosen_ids, options=options)
+    return _part_ids_of_sheet(part=part, request=request)

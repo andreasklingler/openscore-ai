@@ -6029,11 +6029,11 @@
           },
           {
             "in": "query",
-            "name": "one_sheet_per_shared_staff",
+            "name": "put_shared_staff_on_one_sheet",
             "required": false,
             "schema": {
               "default": false,
-              "title": "One Sheet Per Shared Staff",
+              "title": "Put Shared Staff On One Sheet",
               "type": "boolean"
             }
           }
@@ -6108,11 +6108,11 @@
           },
           {
             "in": "query",
-            "name": "one_sheet_per_shared_staff",
+            "name": "put_shared_staff_on_one_sheet",
             "required": false,
             "schema": {
               "default": false,
-              "title": "One Sheet Per Shared Staff",
+              "title": "Put Shared Staff On One Sheet",
               "type": "boolean"
             }
           }

@@ -137,7 +137,8 @@ def voice_sheet_credits_of_score(*, score: Score, voice_name: str) -> tuple[Titl
     title_lines = _printed_lines(text=score.title, placement=TITLE_PLACEMENT)
     blank_line = TitleCredit(text=BLANK_PRINTED_LINE, placement=VOICE_NAME_PLACEMENT)
     voice_name_lines = _printed_lines(text=voice_name, placement=VOICE_NAME_PLACEMENT)
-    left_column = (*(blank_line,) * len(title_lines), *voice_name_lines)
+    blank_lines_beside_title = (blank_line,) * len(title_lines)
+    left_column = (*blank_lines_beside_title, *voice_name_lines)
     return (*printed_title_credits_of_score(score), *_moved_down_line_by_line(left_column))
 
 

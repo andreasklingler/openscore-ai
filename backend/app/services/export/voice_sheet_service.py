@@ -14,6 +14,7 @@ from app.services.export.voice_sheets import (
     VoiceSheetArchive,
     VoiceSheetOptions,
     VoiceSheetRequest,
+    part_ids_of_preview,
     voice_sheet,
     voice_sheet_archive,
 )
@@ -74,7 +75,7 @@ class VoiceSheetService:
     def sheet_of_part(
         self, *, job_id: JobId, part_id: ElementId, options: VoiceSheetOptions
     ) -> SheetPdf:
-        """Make the sheet of one part, to look at before downloading.
+        """Make the sheet one part is on, to look at before downloading.
 
         Raises:
             JobNotFoundError: If there is no job with `job_id`.
@@ -83,7 +84,10 @@ class VoiceSheetService:
         """
         score_to_export = self._export_service.score_of_job(job_id)
         _require_parts(score=score_to_export.score, part_ids=(part_id,))
-        sheet = voice_sheet(score=score_to_export.score, part_ids=(part_id,), options=options)
+        score = score_to_export.score
+        (part,) = (part for part in score.parts if part.element_id == part_id)
+        sheet_part_ids = part_ids_of_preview(part=part, options=options)
+        sheet = voice_sheet(score=score, part_ids=sheet_part_ids, options=options)
         (file_name,) = voice_sheet_file_names(
             upload_file_name=score_to_export.upload_file_name, voice_names=(sheet.voice_name,)
         )

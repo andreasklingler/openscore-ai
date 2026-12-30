@@ -38,14 +38,14 @@ class VoiceSheetQuery(BaseModel):
 
     combine_long_rests: bool = True
     turn_pages_at_rests: bool = True
-    one_sheet_per_shared_staff: bool = False
+    put_shared_staff_on_one_sheet: bool = False
 
     def options(self) -> VoiceSheetOptions:
         """The query as the service takes it."""
         return VoiceSheetOptions(
             combines_long_rests=self.combine_long_rests,
             turns_pages_at_rests=self.turn_pages_at_rests,
-            puts_shared_staff_on_one_sheet=self.one_sheet_per_shared_staff,
+            puts_shared_staff_on_one_sheet=self.put_shared_staff_on_one_sheet,
         )
 
 

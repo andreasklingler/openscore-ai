@@ -24,12 +24,12 @@ once it is `ready_for_review`. Nothing is stored. MIDI and PDF are made again fo
 [voice_sheets.py](../../backend/app/services/export/voice_sheets.py)). Each sheet is made like this:
 
 1. [`voice_sheet_score`](../../backend/app/domain/score/derived/voice_sheet_score.py) takes the chosen
-   part and adds what concerns everyone: repeats, jumps, rehearsal letters, and the words above the
-   top part (where tempo words stand).
+   part and adds what concerns everyone: repeats, jumps, rehearsal letters, and the
+   [tempo words](../../backend/app/domain/score/derived/tempo_words.py) above the top part.
 2. The MusicXML is written with the voice name on top.
 3. Rest bars in a row are marked as one [long rest](../../backend/app/domain/score/derived/long_rests.py).
 4. The pages are engraved. If a page can end before a system that
-   [starts at a rest](../../backend/app/domain/score/derived/calm_turns.py) without needing another
+   [starts at a rest](../../backend/app/domain/score/derived/calm_turns.py) without overfilling a later
    page, it does ([page_turns.py](../../backend/app/exporters/pdf/page_turns.py)).
 
 A transposing part plays at concert pitch in MIDI ([`concert_pitch`](../../backend/app/domain/score/instruments/transposition.py)). MusicXML and PDF keep the written notes, and the MusicXML names the transposition.

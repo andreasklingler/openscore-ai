@@ -26,6 +26,15 @@ class PageLayout:
     pages: tuple[tuple[ElementId, ...], ...]
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _PageRoom:
+    """Where a page starts and how many systems it and the pages after it take."""
+
+    start: int
+    capacity: int
+    capacity_of_later_pages: int
+
+
 def layout_of_svg_pages(svg_pages: tuple[str, ...]) -> PageLayout:
     """Read which systems each drawn page holds; a system is known by its first measure."""
     pages: list[tuple[ElementId, ...]] = []
@@ -49,40 +58,59 @@ def _first_measure_id(system: ElementTree.Element) -> ElementId:
 
 
 def layout_with_calm_turns(*, layout: PageLayout, calm_ids: AbstractSet[ElementId]) -> PageLayout:
-    """A page ends before a system that starts at a rest, unless that needs more pages.
+    """A page ends early, before a system that starts at a rest, if no page gets too full.
 
     Args:
         layout: The engraver's own layout.
         calm_ids: The measures a new page may start with.
 
     Returns:
-        The same systems, on as many pages.
+        The same systems on as many pages. Without a calm system, the layout as it was.
     """
     systems = tuple(system for page in layout.pages for system in page)
-    # The first page holds the title, so later pages take at least as many systems as it does.
-    first_capacity = len(layout.pages[0])
-    later_capacity = min((len(page) for page in layout.pages[1:-1]), default=first_capacity)
+    capacities = _page_capacities(layout)
     pages: list[tuple[ElementId, ...]] = []
     page_start = 0
-    for page_number in range(len(layout.pages)):
-        capacity = first_capacity if page_number == 0 else later_capacity
-        pages_after_this = len(layout.pages) - page_number - 1
-        latest_end = min(page_start + capacity, len(systems))
-        fullest_rest_of_pages = len(systems) - pages_after_this * later_capacity
-        earliest_end = max(
-            page_start + math.ceil(capacity * MINIMUM_PAGE_FILL), fullest_rest_of_pages
+    for page_number, capacity in enumerate(capacities):
+        room = _PageRoom(
+            start=page_start,
+            capacity=capacity,
+            capacity_of_later_pages=sum(capacities[page_number + 1 :]),
         )
-        page_end = latest_end
-        for end in range(latest_end, earliest_end - 1, -1):
-            is_calm_end = end < len(systems) and systems[end] in calm_ids
-            if is_calm_end:
-                page_end = end
-                break
-        if pages_after_this == 0:
-            page_end = len(systems)
+        page_end = _page_end(systems=systems, room=room, calm_ids=calm_ids)
         pages.append(systems[page_start:page_end])
         page_start = page_end
     return PageLayout(pages=tuple(pages))
+
+
+def _page_capacities(layout: PageLayout) -> tuple[int, ...]:
+    """How many systems each page takes: what the engraver put on it.
+
+    The last page is often only partly used. It has room for as many systems as the emptiest
+    page before it.
+    """
+    system_counts = tuple(len(page) for page in layout.pages)
+    if len(system_counts) == 1:
+        return system_counts
+    # The first page holds the title, so it is not compared unless there is no other full page.
+    full_page_counts = system_counts[1:-1] or system_counts[:1]
+    last_capacity = max(system_counts[-1], min(full_page_counts))
+    return (*system_counts[:-1], last_capacity)
+
+
+def _page_end(
+    *, systems: tuple[ElementId, ...], room: _PageRoom, calm_ids: AbstractSet[ElementId]
+) -> int:
+    """The index of the first system of the next page: the latest calm one, else a full page."""
+    full_end = min(room.start + room.capacity, len(systems))
+    earliest_filled_end = room.start + math.ceil(room.capacity * MINIMUM_PAGE_FILL)
+    earliest_end_that_fits = len(systems) - room.capacity_of_later_pages
+    earliest_end = max(earliest_filled_end, earliest_end_that_fits)
+    for end in range(full_end, earliest_end - 1, -1):
+        is_calm_end = end < len(systems) and systems[end] in calm_ids
+        if is_calm_end:
+            return end
+    return full_end
 
 
 def musicxml_with_breaks(*, musicxml: bytes, layout: PageLayout) -> bytes:

@@ -20,3 +20,11 @@ def test_pages_stay_as_they_are_if_reaching_a_rest_would_need_another_page() -> 
     calm_layout = layout_with_calm_turns(layout=layout, calm_ids={SYSTEMS[5]})
 
     assert calm_layout == layout
+
+
+def test_without_a_rest_the_pages_stay_as_the_engraver_laid_them_out() -> None:
+    layout = PageLayout(pages=(SYSTEMS[:6], SYSTEMS[6:13], SYSTEMS[13:]))
+
+    calm_layout = layout_with_calm_turns(layout=layout, calm_ids=set())
+
+    assert calm_layout == layout

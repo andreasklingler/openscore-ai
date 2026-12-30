@@ -44,3 +44,15 @@ def test_two_parts_on_one_sheet_have_the_words_only_once() -> None:
     soprano, alto = sheet.parts
     assert len(soprano.measures[0].directions) == 1
     assert alto.measures[0].directions == ()
+
+
+def test_expression_words_of_the_top_part_stay_with_it() -> None:
+    score = score_with_signs_above_the_soprano()
+    soprano, alto = score.parts
+    dolce = WordsMark(place=DirectionPlace(), text="dolce")
+    measure = replace(soprano.measures[0], directions=(dolce,))
+    score = replace(score, parts=(replace(soprano, measures=(measure,)), alto))
+
+    sheet = voice_sheet_score(score=score, part_ids=[element_id_from_text("P2")])
+
+    assert sheet.parts[0].measures[0].directions == ()

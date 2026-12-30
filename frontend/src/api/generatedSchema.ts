@@ -3855,7 +3855,7 @@ export interface operations {
                 part_id: string[];
                 combine_long_rests?: boolean;
                 turn_pages_at_rests?: boolean;
-                one_sheet_per_shared_staff?: boolean;
+                put_shared_staff_on_one_sheet?: boolean;
             };
             header?: never;
             path: {
@@ -3890,7 +3890,7 @@ export interface operations {
             query?: {
                 combine_long_rests?: boolean;
                 turn_pages_at_rests?: boolean;
-                one_sheet_per_shared_staff?: boolean;
+                put_shared_staff_on_one_sheet?: boolean;
             };
             header?: never;
             path: {
