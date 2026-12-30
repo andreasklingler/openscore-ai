@@ -11,12 +11,18 @@ from dataclasses import dataclass
 import anyio.to_thread
 
 from app.domain.jobs.content_hash import ContentHash
-from app.domain.part_sheets.reviewing.review_layer import PartSheetComparisonLayer
+from app.domain.part_sheets.reviewing.review_layer import (
+    PartSheetComparisonLayer,
+    filled_words_issues,
+)
 from app.domain.review.ai_solving.applying import resolved_issues
 from app.domain.review.ai_solving.resolutions import Resolution
 from app.domain.review.comparisons.twin_check import find_twin_passage_issues
 from app.domain.review.corrections.automatic_corrections import apply_automatic_corrections
-from app.domain.review.corrections.confirmed_doubts import without_confirmed_doubts
+from app.domain.review.corrections.confirmed_doubts import (
+    confirmed_doubts_as_settled,
+    without_confirmed_doubts,
+)
 from app.domain.review.corrections.page_issues import (
     guessed_part_issues,
     survey_issues,
@@ -69,13 +75,25 @@ class ScoreChecker:
         part_sheet_issues = await _compare_part_sheets(score=score, inputs=inputs)
         twin_issues = await _compare_twin_passages(score=score, inputs=inputs)
         music_issues = (*rule_check_issues, *note_heads.issues, *part_sheet_issues, *twin_issues)
+        kept_issues = without_confirmed_doubts(issues=music_issues, score=score)
         found_issues = resolved_issues(
-            issues=without_confirmed_doubts(issues=music_issues, score=score),
-            resolutions=inputs.resolutions,
-            corrections=corrections,
+            issues=kept_issues, resolutions=inputs.resolutions, corrections=corrections
+        )
+        confirmed_issues = confirmed_doubts_as_settled(
+            issues=music_issues,
+            kept_issues=kept_issues,
+            answered_issue_ids=corrections.handled_issue_ids,
+        )
+        words_issues = await anyio.to_thread.run_sync(_filled_words, score, inputs)
+        listed_issues = (
+            *page_issues_of(inputs),
+            *corrections.issues,
+            *found_issues,
+            *confirmed_issues,
+            *words_issues,
         )
         issues = open_issues_in_review_order(
-            issues=(*page_issues_of(inputs), *corrections.issues, *found_issues),
+            issues=listed_issues,
             decided_issue_ids=frozenset(),
         )
         return CheckResult(
@@ -151,6 +169,11 @@ def _judged_part_sheet_issue_ids(resolutions: tuple[Resolution, ...]) -> frozens
         if is_about_part_sheet and resolution.issue_id is not None:
             judged_issue_ids.add(resolution.issue_id)
     return frozenset(judged_issue_ids)
+
+
+def _filled_words(score: Score, inputs: CheckInputs) -> tuple[ReviewIssue, ...]:
+    """Lining up a sheet takes a while, so this runs in a worker thread."""
+    return filled_words_issues(score=score, sheets=inputs.part_sheets)
 
 
 def page_issues_of(inputs: CheckInputs) -> tuple[ReviewIssue, ...]:
