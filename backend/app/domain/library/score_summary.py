@@ -64,6 +64,7 @@ def _first_words_of_score(score: Score) -> str | None:
         sung_lines.extend(_sung_lines_of_part(part))
     if not sung_lines:
         return None
+    # Of lines starting in the same bar, `min` keeps the one listed first: the upper part and voice.
     earliest_line = min(sung_lines, key=_first_measure_index_of)
     return _words_of_syllables(earliest_line.syllables)
 
@@ -73,16 +74,12 @@ def _first_measure_index_of(sung_line: _SungLine) -> int:
 
 
 def _sung_lines_of_part(part: Part) -> Iterator[_SungLine]:
+    """The sung voice lines of a part, the lowest voice number (the upper voice) first."""
     syllables_by_voice_number: dict[int, list[Lyric]] = {}
     first_measure_by_voice_number: dict[int, int] = {}
-    for measure in part.measures:
-        for voice in measure.voices:
-            for event in voice.events:
-                syllable = _first_verse_syllable(event)
-                if syllable is None:
-                    continue
-                first_measure_by_voice_number.setdefault(voice.voice_number, measure.index)
-                syllables_by_voice_number.setdefault(voice.voice_number, []).append(syllable)
+    for measure_index, voice_number, syllable in _first_verse_of_part(part):
+        first_measure_by_voice_number.setdefault(voice_number, measure_index)
+        syllables_by_voice_number.setdefault(voice_number, []).append(syllable)
     for voice_number in sorted(syllables_by_voice_number):
         yield _SungLine(
             first_measure_index=first_measure_by_voice_number[voice_number],
@@ -90,13 +87,33 @@ def _sung_lines_of_part(part: Part) -> Iterator[_SungLine]:
         )
 
 
+def _first_verse_of_part(part: Part) -> Iterator[tuple[int, int, Lyric]]:
+    """Each first-verse syllable with its measure index and voice number, in time order."""
+    for measure in part.measures:
+        for voice in measure.voices:
+            for syllable in _first_verse_of_events(voice.events):
+                yield measure.index, voice.voice_number, syllable
+
+
+def _first_verse_of_events(events: tuple[Event, ...]) -> Iterator[Lyric]:
+    for event in events:
+        syllable = _first_verse_syllable(event)
+        if syllable is not None:
+            yield syllable
+
+
 def _first_verse_syllable(event: Event) -> Lyric | None:
+    for lyric in _lyrics_of_event(event):
+        if lyric.verse_number == FIRST_VERSE_NUMBER:
+            return lyric
+    return None
+
+
+def _lyrics_of_event(event: Event) -> Iterator[Lyric]:
+    """The syllables of all verses on a note or on the notes of a chord."""
     for element in notes_and_rests_of_event(event):
         if isinstance(element, Note):
-            for lyric in element.lyrics:
-                if lyric.verse_number == FIRST_VERSE_NUMBER:
-                    return lyric
-    return None
+            yield from element.lyrics
 
 
 def _words_of_syllables(syllables: tuple[Lyric, ...]) -> str:

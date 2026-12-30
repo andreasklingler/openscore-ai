@@ -1,3 +1,4 @@
+from dataclasses import replace
 from http import HTTPStatus
 
 import pytest
@@ -47,6 +48,17 @@ def test_the_users_title_and_tags_are_listed_and_can_be_taken_back(
 
     assert (renamed.title, renamed.tags) == ("Evening song", ["Advent"])
     assert (reset.title, reset.tags) == (title_on_sheet, [])
+
+
+def test_saving_the_sheets_own_title_keeps_following_the_sheet(
+    client: TestClient, stored_jobs: StoredJobs
+) -> None:
+    job = stored_jobs.create_job_ready_for_review(score=replace(smallest_score(), title="Ave"))
+
+    save_labels(client=client, job=job, body=labels_body(title="Ave", tags=[]))
+    stored_jobs.save_next_version(job=job, score=replace(smallest_score(), title="Ave verum"))
+
+    assert listed_piece(client).title == "Ave verum"
 
 
 def test_deleting_a_tagged_piece_works(client: TestClient, stored_jobs: StoredJobs) -> None:
