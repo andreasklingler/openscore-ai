@@ -6,7 +6,7 @@ a head it cannot measure. For notes that look like one of the writer's habits (s
 can be measured is left to the note head check.
 """
 
-from collections.abc import Iterator, Mapping
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 import anyio.to_thread
@@ -20,7 +20,7 @@ from app.domain.review.rule_checks.basics.descriptions import describe_reading
 from app.domain.score.basics.provenance import NoteReading
 from app.domain.score.instruments.staff_position import pitch_at_staff_position, staff_position
 from app.domain.score.model.score import Score
-from app.domain.score.views.clef_in_force import NoteWithClef, notes_with_clefs
+from app.domain.score.views.clef_in_force import NoteWithClef, notes_of_score_with_clefs
 from app.imaging.notes.note_head_check import measured_position_on_page, notes_with_their_own_box
 from app.imaging.pixels.page_analysis import AnalyzedPage
 
@@ -52,7 +52,7 @@ class WriterHabitLayer:
     def issues_of_score(self, score: Score) -> tuple[ReviewIssue, ...]:
         """One issue per unmeasurable note read where a habit would put it, in score order."""
         issues: list[ReviewIssue] = []
-        for note_with_clef in _notes_of_score(score):
+        for note_with_clef in notes_of_score_with_clefs(score):
             habit = self._habit_behind(note_with_clef)
             if habit is not None and self._is_unmeasurable(note_with_clef):
                 issues.append(_habit_issue(note_with_clef=note_with_clef, habit=habit))
@@ -74,11 +74,6 @@ class WriterHabitLayer:
         if note not in notes_with_their_own_box(note_with_clef.timed_note.event):
             return True
         return measured_position_on_page(note=note, page=page) is None
-
-
-def _notes_of_score(score: Score) -> Iterator[NoteWithClef]:
-    for part in score.parts:
-        yield from notes_with_clefs(part)
 
 
 def _habit_issue(*, note_with_clef: NoteWithClef, habit: MisreadKind) -> ReviewIssue:

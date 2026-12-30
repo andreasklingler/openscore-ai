@@ -9,7 +9,7 @@ the handwriting that causes the mistake looks the same under every clef.
 """
 
 from collections import Counter
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable
 from dataclasses import dataclass
 
 from app.domain.review.model.edits.note_edit_types import ReplaceEvent
@@ -18,7 +18,7 @@ from app.domain.score.basics.element_id import ElementId
 from app.domain.score.basics.pitch import Pitch
 from app.domain.score.instruments.staff_position import staff_position
 from app.domain.score.model.score import Score
-from app.domain.score.views.clef_in_force import NoteWithClef, notes_with_clefs
+from app.domain.score.views.clef_in_force import NoteWithClef, notes_of_score_with_clefs
 
 LARGEST_MISREAD_STEPS = 2
 """A note moved further was rewritten rather than misread."""
@@ -64,7 +64,7 @@ def misreads_of_piece(piece: CorrectedPiece) -> tuple[MisreadKind, ...]:
     replaced_ids = _replaced_element_ids(piece.accepted_decisions)
     read_pitches = _pitches_by_id(piece.first_reading)
     misreads: list[MisreadKind] = []
-    for note_with_clef in _notes_of_score(piece.latest):
+    for note_with_clef in notes_of_score_with_clefs(piece.latest):
         element_id = note_with_clef.note.element_id
         is_replaced_note = element_id in replaced_ids and element_id in read_pitches
         if not is_replaced_note:
@@ -95,13 +95,8 @@ def _replaced_element_ids(decisions: tuple[RecordedDecision, ...]) -> frozenset[
     return frozenset(replaced_ids)
 
 
-def _notes_of_score(score: Score) -> Iterator[NoteWithClef]:
-    for part in score.parts:
-        yield from notes_with_clefs(part)
-
-
 def _pitches_by_id(score: Score) -> dict[ElementId, Pitch]:
     return {
         note_with_clef.note.element_id: note_with_clef.note.pitch
-        for note_with_clef in _notes_of_score(score)
+        for note_with_clef in notes_of_score_with_clefs(score)
     }

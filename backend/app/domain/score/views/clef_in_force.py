@@ -8,7 +8,7 @@ from app.domain.score.basics.signatures import Clef, KeySignature
 from app.domain.score.marks.directions import ClefChange
 from app.domain.score.model.events import Note, notes_of_event
 from app.domain.score.model.measure import Measure
-from app.domain.score.model.score import Part
+from app.domain.score.model.score import Part, Score
 from app.domain.score.views.effective_signatures import effective_signatures
 from app.domain.score.views.timed_events import TimedEvent, timed_events
 
@@ -68,6 +68,12 @@ class NoteWithClef:
     note: Note
     clef: Clef
     key_signature: KeySignature | None
+
+
+def notes_of_score_with_clefs(score: Score) -> Iterator[NoteWithClef]:
+    """Every note of a score that has a clef in force, part by part."""
+    for part in score.parts:
+        yield from notes_with_clefs(part)
 
 
 def notes_with_clefs(part: Part) -> Iterator[NoteWithClef]:

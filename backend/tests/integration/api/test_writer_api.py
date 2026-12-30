@@ -105,5 +105,6 @@ def test_a_habit_reaches_the_review_until_switched_off_or_the_user_sets_the_note
         "expected": _reading("D"),
         "replacement": _reading("C"),
     }
-    client.post(f"/api/v1/jobs/{new_job.id}/note-corrections", json=back_to_c)
+    response = client.post(f"/api/v1/jobs/{new_job.id}/note-corrections", json=back_to_c)
+    assert response.status_code == HTTPStatus.NO_CONTENT
     assert _habit_issues(client=client, job=new_job) == 0
