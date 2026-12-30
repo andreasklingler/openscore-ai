@@ -19,15 +19,21 @@ const CLICK_SECONDS = 0.05
 const CLICK_HERTZ = 1500
 const CLICK_GAIN = 0.5
 
-/** One click for every quarter note of a first bar, at the tempo of the track. */
+/** A bar such as 3/8 is not a whole number of quarter notes: it is counted in eighths. */
+function quartersPerClick(quartersInTheBar: number): number {
+  return Number.isInteger(quartersInTheBar) ? 1 : 0.5
+}
+
+/** Clicks dividing a first bar evenly, at the tempo of the track. */
 function countInClicks({ playback, speedPercent }: { playback: Playback; speedPercent: number }): {
   clicks: Tone[]
   seconds: number
 } {
   const secondsPerQuarter = 1 / quarterNotesPerSecond({ playback, speedPercent })
   const quartersInTheBar = playback.measures[0]?.length ?? 0
+  const step = quartersPerClick(quartersInTheBar)
   const clicks: Tone[] = []
-  for (let quarter = 0; quarter < quartersInTheBar; quarter += 1) {
+  for (let quarter = 0; quarter < quartersInTheBar; quarter += step) {
     clicks.push({
       startSeconds: quarter * secondsPerQuarter,
       lengthSeconds: CLICK_SECONDS,

@@ -3,6 +3,8 @@
  * so this needs no package. The layout is in the ZIP specification, PKWARE APPNOTE.TXT 4.3.
  */
 
+import { totalLength } from './joinBytes.ts'
+
 export type ZippedFile = {
   name: string
   content: Uint8Array<ArrayBuffer>
@@ -81,8 +83,6 @@ function sharedFields({ content, nameLength }: { content: Uint8Array; nameLength
 export function zipOfFiles(files: readonly ZippedFile[]): Blob {
   const localParts: Uint8Array<ArrayBuffer>[] = []
   const centralParts: Uint8Array<ArrayBuffer>[] = []
-  let localOffset = 0
-  let centralSize = 0
   for (const file of files) {
     const name = new TextEncoder().encode(file.name)
     const shared = sharedFields({ content: file.content, nameLength: name.length })
@@ -95,12 +95,10 @@ export function zipOfFiles(files: readonly ZippedFile[]): Blob {
       two(0), // disk number
       two(0), // internal attributes
       four(0), // external attributes
-      four(localOffset),
+      four(totalLength(localParts)), // where this file's local header starts
     ])
     localParts.push(localHeader, name, file.content)
     centralParts.push(centralHeader, name)
-    localOffset += localHeader.length + name.length + file.content.length
-    centralSize += centralHeader.length + name.length
   }
   const end = record([
     four(END_SIGNATURE),
@@ -108,8 +106,8 @@ export function zipOfFiles(files: readonly ZippedFile[]): Blob {
     two(0),
     two(files.length),
     two(files.length),
-    four(centralSize),
-    four(localOffset),
+    four(totalLength(centralParts)),
+    four(totalLength(localParts)),
     two(0),
   ])
   return new Blob([...localParts, ...centralParts, end], { type: 'application/zip' })

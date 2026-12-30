@@ -35,6 +35,11 @@ export function playbackQueryKey({
   return ['jobs', jobId, 'score', scoreVersion, aiRevision, 'playback'] as const
 }
 
+/** The voices a practice track can be made for. */
+export function practiceVoicesQueryKey(jobId: string) {
+  return ['jobs', jobId, 'practice-voices'] as const
+}
+
 export function sheetMistakesQueryKey({ jobId, scoreVersion }: ScoreVersionOfJob) {
   return ['sheetMistakes', jobId, scoreVersion] as const
 }

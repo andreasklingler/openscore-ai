@@ -1,5 +1,8 @@
 import { Mp3Encoder } from '@breezystack/lamejs'
 
+import { joinBytes } from './joinBytes.ts'
+
+const CHANNELS = 1
 const KILOBITS_PER_SECOND = 96
 /** The number of samples of one MP3 frame. */
 const SAMPLES_PER_FRAME = 1152
@@ -17,7 +20,7 @@ export function mp3OfSamples({
   samples: Float32Array
   samplesPerSecond: number
 }): Uint8Array<ArrayBuffer> {
-  const encoder = new Mp3Encoder(1, samplesPerSecond, KILOBITS_PER_SECOND)
+  const encoder = new Mp3Encoder(CHANNELS, samplesPerSecond, KILOBITS_PER_SECOND)
   const wholeNumbers = toWholeNumberSamples(samples)
   const pieces: Uint8Array[] = []
   for (let start = 0; start < wholeNumbers.length; start += SAMPLES_PER_FRAME) {
@@ -25,11 +28,5 @@ export function mp3OfSamples({
     pieces.push(encoder.encodeBuffer(frame))
   }
   pieces.push(encoder.flush())
-  const bytes = new Uint8Array(pieces.reduce((length, piece) => length + piece.length, 0))
-  let offset = 0
-  for (const piece of pieces) {
-    bytes.set(piece, offset)
-    offset += piece.length
-  }
-  return bytes
+  return joinBytes(pieces)
 }

@@ -27,6 +27,15 @@ describe('tonesOfTrack', () => {
     ])
   })
 
+  it('counts a bar of three eighths in eighths', () => {
+    const choice = { mix: 'alone', speedPercent: 100, hasCountIn: true } as const
+    const playback = { ...PLAYBACK, measures: [{ measure_index: 0, start: 0, length: 1.5 }] }
+
+    const tones = tonesOfTrack({ playback, pickedLineKey: 'P1-1', choice })
+
+    expect(tones.map((tone) => tone.startSeconds)).toEqual([0, 0.5, 1, 1.5])
+  })
+
   it('counts one bar in before the voice alone', () => {
     const choice = { mix: 'alone', speedPercent: 50, hasCountIn: true } as const
 
