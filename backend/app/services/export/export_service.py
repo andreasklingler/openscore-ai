@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.domain.jobs.export_files import ExportFormat, export_file_name
 from app.domain.jobs.job import JobId, JobState, require_job_state_in
+from app.domain.review.corrections.automatic_corrections import apply_automatic_corrections
 from app.domain.review.corrections.pre_correction import unconfirmed_corrected_element_ids
 from app.domain.score.basics.element_id import ElementId
 from app.exporters.musicxml.music21_export import midi_from_score, musicxml_for_engraving_from_score
@@ -111,7 +112,12 @@ class ExportService:
             ),
             marked_element_ids=unconfirmed_corrected_element_ids(
                 score=last_version.score, decisions=decisions
-            ),
+            )
+            | apply_automatic_corrections(
+                score=last_version.score,
+                decisions=accepted_decisions_of(decisions),
+                resolutions=resolutions,
+            ).measured_element_ids,
         )
 
     def _file_content(self, *, export_source: _ExportSource, export_format: ExportFormat) -> bytes:

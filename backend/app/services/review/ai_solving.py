@@ -6,6 +6,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from itertools import chain
 
+import anyio.to_thread
+
 from app.core.config import AppSettings
 from app.domain.jobs.job import JobId
 from app.domain.part_sheets.reviewing.bar_places import sheet_bar_box
@@ -31,6 +33,7 @@ from app.domain.review.model.issues import PartSheetPlace, ReviewIssue
 from app.domain.score.basics.provenance import BoundingBox, bounding_box_around
 from app.domain.score.model.score import Score
 from app.imaging.notes.bar_crop import bar_image_png, stacked_png
+from app.imaging.notes.note_head_check import NoteHeadCheckSettings
 from app.llm.calls.client import LlmClient, PromptVersion
 from app.llm.calls.reasoning_effort import reasoning_effort_from_setting
 from app.llm.calls.sheet_budget import SheetBudget
@@ -44,6 +47,8 @@ from app.llm.review.stage import (
     BarReviewSettings,
     run_bar_review,
 )
+from app.services.checking.check_settings import note_head_check_settings_from_app_settings
+from app.services.review.measured_answers import ScoredPages, checked_against_measured_pages
 
 logger = logging.getLogger(__name__)
 
@@ -55,10 +60,12 @@ class AiSolvingSettings:
     Attributes:
         review: The model and limits of judging one bar.
         parallel_bars: Bars judged at once.
+        note_head_check: How note heads are measured to check answers; None if switched off.
     """
 
     review: BarReviewSettings
     parallel_bars: int
+    note_head_check: NoteHeadCheckSettings | None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -154,6 +161,7 @@ def ai_solving_settings_from_app_settings(*, settings: AppSettings) -> AiSolving
             retry_base_delay_seconds=settings.transcription_retry_base_delay_seconds,
         ),
         parallel_bars=settings.review_ai_parallel_bars,
+        note_head_check=note_head_check_settings_from_app_settings(settings),
     )
 
 
@@ -193,8 +201,16 @@ class AiSolver:
             second=_verdicts_of(second),
             sheet_source_number=None if request.sheet is None else request.sheet.source_number,
         )
+        resolutions = resolutions_after_second_round(results)
+        # In a check the user started, the answers are proposals the user decides on.
+        is_started_by_user = request.bars is not None
+        if not is_started_by_user:
+            page = ScoredPages(score=request.score, page_images=request.page_images)
+            resolutions = await anyio.to_thread.run_sync(
+                checked_against_measured_pages, resolutions, page, self._settings.note_head_check
+            )
         return SolvingResult(
-            resolutions=resolutions_after_second_round(results),
+            resolutions=resolutions,
             calls=tuple(judged.call for judged in (*first, *second)),
         )
 

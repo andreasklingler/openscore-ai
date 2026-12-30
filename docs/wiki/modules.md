@@ -232,6 +232,7 @@ The AI settles the doubts of a review, and leaves what it is unsure of to the us
 | [bar_lengths.py](../../backend/app/domain/review/ai_solving/bar_lengths.py) | Tell whether a change makes a bar fit its time signature less well than before. |
 | [choosing.py](../../backend/app/domain/review/ai_solving/choosing.py) | Decide which judged doubts the app settles and which few stay cases for the user. |
 | [doubts.py](../../backend/app/domain/review/ai_solving/doubts.py) | Collect what to ask the AI: the open review issues and harmony findings, bar by bar. |
+| [measured.py](../../backend/app/domain/review/ai_solving/measured.py) | Hold the AI's answers about a pitch against the note head measured on the page. |
 | [proof.py](../../backend/app/domain/review/ai_solving/proof.py) | Whether a change the AI wants to make after a harmony finding is proven. |
 | [resolutions.py](../../backend/app/domain/review/ai_solving/resolutions.py) | A doubt put to the AI, its verdict and what becomes of it. |
 | [second_round.py](../../backend/app/domain/review/ai_solving/second_round.py) | Check changed bars again: a change can make a note clash that did not before. |
@@ -834,6 +835,7 @@ The review of a score: its state, decisions and the AI that settles doubts.
 | Module | What it does |
 |---|---|
 | [ai_solving.py](../../backend/app/services/review/ai_solving.py) | Let the AI settle doubts bar by bar: of a new reading, or of a part sheet matched later. |
+| [measured_answers.py](../../backend/app/services/review/measured_answers.py) | Measure the note heads of the pages and hold the AI's answers against them. |
 | [note_corrections.py](../../backend/app/services/review/note_corrections.py) | Saves a correction of the user as the next score version. |
 | [score_history.py](../../backend/app/services/review/score_history.py) | Reads the latest changes of a job's score. |
 | [review_service.py](../../backend/app/services/review/review_service.py) | Review use cases of the API: review state, decisions, page retry, files. |

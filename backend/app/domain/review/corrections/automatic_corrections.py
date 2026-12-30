@@ -40,6 +40,7 @@ def apply_automatic_corrections(
         handled_issue_ids=ai_corrections.handled_issue_ids,
         changed_event_ids=ai_corrections.changed_event_ids,
         applied_ai_changes=ai_corrections.applied_ai_changes,
+        measured_element_ids=ai_corrections.measured_element_ids,
     )
 
 

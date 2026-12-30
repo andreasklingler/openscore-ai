@@ -108,6 +108,8 @@ class Resolution:
         is_left_to_user: The issue stays an open case, with the AI's change suggested first.
         sheet_source_number: The part sheet the doubt came from, if it did. The resolution is
             forgotten when that sheet is removed or matched anew.
+        is_measured: The change is the pitch measured on the page, not the AI's; the screen
+            marks such a note.
     """
 
     element_id: ElementId
@@ -116,3 +118,4 @@ class Resolution:
     certainty: Certainty
     is_left_to_user: bool = False
     sheet_source_number: int | None = None
+    is_measured: bool = False

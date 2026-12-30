@@ -113,6 +113,7 @@ class _Changes:
         self._handled_issue_ids: set[IssueId] = set()
         self._applied_edits: set[ScoreEdit] = set()
         self.applied_changes: list[tuple[ScoreEdit, ...]] = []
+        self._measured_element_ids: set[ElementId] = set()
 
     def has_made(self, resolution: Resolution) -> bool:
         return set(resolution.edits) <= self._applied_edits
@@ -147,6 +148,8 @@ class _Changes:
         self._applied_edits.update(resolution.edits)
         self.applied_changes.append(resolution.edits)
         self.mark_answered(resolution)
+        if resolution.is_measured:
+            self._measured_element_ids.update(edit.element_id for edit in resolution.edits)
         self._issues.append(_correction_issue(resolution))
 
     def corrections(self) -> AutomaticCorrections:
@@ -156,6 +159,7 @@ class _Changes:
             handled_issue_ids=frozenset(self._handled_issue_ids),
             changed_event_ids=frozenset(self.claimed_events),
             applied_ai_changes=tuple(self.applied_changes),
+            measured_element_ids=frozenset(self._measured_element_ids),
         )
 
 
@@ -263,18 +267,25 @@ def _correction_issue_id(resolution: Resolution) -> IssueId:
     )
 
 
+def _describe_origin(resolution: Resolution) -> str:
+    """Who says the note is so."""
+    if resolution.is_measured:
+        return "Changed to the pitch the measured note head and another part agree on."
+    is_from_sheet = resolution.sheet_source_number is not None
+    compared_with = "the page and the part sheet" if is_from_sheet else "the page"
+    return f"The AI changed this after comparing it with {compared_with}."
+
+
 def _correction_issue(resolution: Resolution) -> ReviewIssue:
     is_unsure = resolution.certainty is Certainty.UNSURE
     prefix = UNSURE_PREFIX if is_unsure else ""
     undo = KeepAsRead(element_id=resolution.element_id)
-    is_from_sheet = resolution.sheet_source_number is not None
-    compared_with = "the page and the part sheet" if is_from_sheet else "the page"
     return ReviewIssue(
         issue_id=_correction_issue_id(resolution),
         check_name=AI_SOLVED_CHECK_NAME,
         level=IssueLevel.ELEMENT,
         target_id=resolution.element_id,
-        message=f"{prefix}The AI changed this after comparing it with {compared_with}.",
+        message=f"{prefix}{_describe_origin(resolution)}",
         suggested_action=SuggestedFix(description="Undo: keep what was read", edits=(undo,)),
         is_pre_corrected=True,
     )

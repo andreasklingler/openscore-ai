@@ -36,6 +36,11 @@ flowchart LR
   at the same moment in the score as read. Otherwise the
   change is offered as a case (`ai_suggestion`). One the AI is `unsure` of is dropped
   (Andreas, 2026-12-30).
+- **Against the page** (Andreas, 2026-12-30), after reading and after a part sheet check, not in
+  a check the user started. The note heads are measured in code. Where the measured pitch is
+  heard in another part and the AI's is not, the measured one is taken and the note is orange.
+  A part sheet changes a score note silently only if the measurement says the same; otherwise
+  the difference stays a case.
 - A change that would make a bar add up less well than before, or too long, is not made; its
   case stays.
 - A failed call leaves that bar's cases as they are. A page read again later is not solved.

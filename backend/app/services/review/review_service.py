@@ -502,7 +502,8 @@ class ReviewService:
             missing_page_numbers=stored_input.missing_page_numbers,
             corrected_element_ids=unconfirmed_corrected_element_ids(
                 score=stored_input.current_version.score, decisions=stored_input.decisions
-            ),
+            )
+            | check.corrections.measured_element_ids,
             is_checking_part_sheets=stored_input.is_checking_part_sheets,
             ai_revision=_revision_of(stored_input.resolutions),
             is_rechecking=check.is_from_earlier_check,

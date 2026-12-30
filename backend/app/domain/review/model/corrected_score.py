@@ -28,3 +28,5 @@ class AutomaticCorrections:
     """Notes and chords the user or the AI changed: an older suggestion would take that back."""
     applied_ai_changes: tuple[tuple[ScoreEdit, ...], ...] = ()
     """The edits of each AI change that was made, which only exist in the shown score."""
+    measured_element_ids: frozenset[ElementId] = frozenset()
+    """Notes changed to the measured pitch against the AI: the screen marks them."""
