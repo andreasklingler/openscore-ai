@@ -18,7 +18,7 @@ from app.domain.score.basics.element_id import ElementId
 from app.domain.score.basics.pitch import Pitch
 from app.domain.score.instruments.staff_position import staff_position
 from app.domain.score.model.score import Score
-from app.domain.score.views.clef_in_force import NoteWithClef, notes_of_score_with_clefs
+from app.domain.score.views.clef_in_force import notes_of_score_with_clefs
 
 LARGEST_MISREAD_STEPS = 2
 """A note moved further was rewritten rather than misread."""
