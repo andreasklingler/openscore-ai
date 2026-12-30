@@ -112,7 +112,8 @@ asked about once more ([second_round.py](../../backend/app/domain/review/ai_solv
 Every doubt the AI is not sure of stays a case
 ([choosing.py](../../backend/app/domain/review/ai_solving/choosing.py)). The rest are stored with
 the job and applied when the score is shown or exported, never written into the stored score, so
-each change can be undone. A change that would make a bar add up less well than before is not
+each change can be undone. A change after a harmony finding alone is only made with proof
+([proof.py](../../backend/app/domain/review/ai_solving/proof.py)); otherwise it is a case. A change that would make a bar add up less well than before is not
 made. A bar the AI can't answer keeps its cases.
 
 ### Part sheets matched later

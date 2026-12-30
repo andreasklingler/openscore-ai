@@ -10,8 +10,9 @@ def resolutions_from_verdicts(*, verdicts: tuple[Verdict, ...]) -> tuple[Resolut
     """The user decides every verdict the AI is not sure of; the app settles the rest.
 
     A doubt without a review issue (a harmony finding, or a note asked about because of what
-    the user said) is never a case: its change is applied unless the AI is unsure, and
-    otherwise the score stays as read. In a check the user started, applied means proposed.
+    the user said) has its change recorded unless the AI is unsure. When the change is shown,
+    `HarmonyProof` decides whether the app makes it or offers it as a case. In a check the
+    user started, recorded means proposed.
     """
     left_to_user = _verdicts_left_to_user(verdicts)
     settled_by_app = [verdict for verdict in verdicts if verdict not in left_to_user]
