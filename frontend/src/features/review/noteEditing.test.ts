@@ -30,6 +30,7 @@ function placeAt(onset: number, reading: NoteReading): NotePlace {
     dynamic: null,
     words: '',
     repeat_marks: { starts_repeat: false, ends_repeat: false, ending_numbers: [] },
+    time_signature: null,
     spanners: [],
     articulations: [],
   }

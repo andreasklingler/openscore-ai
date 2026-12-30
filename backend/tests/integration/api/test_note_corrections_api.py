@@ -477,6 +477,37 @@ def test_an_ending_that_cannot_be_is_refused(
     assert refused.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
 
 
+def test_a_time_signature_is_saved_shown_and_undone(
+    app_settings: AppSettings, stored_jobs: StoredJobs
+) -> None:
+    job = stored_jobs.create_job_ready_for_review(score=score_with_a_tie_into_a_rest())
+    client = TestClient(create_app(settings=app_settings))
+    places_path = f"/api/v1/jobs/{job.id}/note-places"
+    before = client.get(f"{places_path}?version=1").json()["notes"][0]["time_signature"]
+    three_four = {"beats": 3, "beat_unit": 4}
+    change = {
+        "element_id": NOTE_ID,
+        "score_version": 1,
+        "expected": _reading("C"),
+        "expected_time_signature": before,
+        "time_signature": three_four,
+    }
+
+    changed = client.post(f"/api/v1/jobs/{job.id}/note-time-signature", json=change)
+    shown = client.get(f"{places_path}?version=2").json()["notes"][0]["time_signature"]
+    undone = client.post(
+        f"/api/v1/jobs/{job.id}/note-corrections/undo", json={"score_version": 2}
+    ).json()
+    restored = client.get(f"{places_path}?version=3").json()["notes"][0]["time_signature"]
+
+    assert changed.status_code == HTTPStatus.NO_CONTENT
+    assert (shown, restored) == (three_four, before)
+    assert (undone["undone_time_signature"], undone["restored_time_signature"]) == (
+        three_four,
+        before,
+    )
+
+
 def test_a_slur_is_added_shown_and_undone(
     app_settings: AppSettings, stored_jobs: StoredJobs
 ) -> None:

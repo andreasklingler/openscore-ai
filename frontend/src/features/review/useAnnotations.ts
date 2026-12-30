@@ -6,6 +6,7 @@ import { useDynamics } from './useDynamics.ts'
 import { useRepeatSigns } from './useRepeatSigns.ts'
 import { useSpanners } from './useSpanners.ts'
 import { useSyllables } from './useSyllables.ts'
+import { useTimeSignature } from './useTimeSignature.ts'
 import { useWords } from './useWords.ts'
 
 type AnnotationsInput = {
@@ -33,6 +34,7 @@ export function useAnnotations({
   const spanners = useSpanners(input)
   const words = useWords(input)
   const repeats = useRepeatSigns(input)
+  const times = useTimeSignature(input)
 
   const changeSyllable: NoteCorrections['changeSyllable'] = (change) => {
     onChange()
@@ -57,6 +59,11 @@ export function useAnnotations({
     repeats.changeRepeatSigns({ ...change, expected: readingOf(change.place) })
   }
 
+  const changeTimeSignature: NoteCorrections['changeTimeSignature'] = (change) => {
+    onChange()
+    times.changeTimeSignature({ ...change, expected: readingOf(change.place) })
+  }
+
   const changeSpanner: NoteCorrections['changeSpanner'] = (change) => {
     onChange()
     spanners.changeSpanner({ ...change, expected: readingOf(change.place) })
@@ -76,6 +83,8 @@ export function useAnnotations({
     changeWords,
     repeatSignsOf: repeats.repeatSignsOf,
     changeRepeatSigns,
+    timeSignatureOf: times.timeSignatureOf,
+    changeTimeSignature,
   }
 
   return {
@@ -87,6 +96,7 @@ export function useAnnotations({
       spanners.forgetAll()
       words.forgetAll()
       repeats.forgetAll()
+      times.forgetAll()
     },
   }
 }

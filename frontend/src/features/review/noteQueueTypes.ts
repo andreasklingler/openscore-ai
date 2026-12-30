@@ -1,6 +1,6 @@
 /** What the queue of changes is given and tells. */
 import type { Articulation } from '../../api/noteShapes.ts'
-import type { Dynamic, RepeatSigns, SpannerKind } from '../../api/noteSigns.ts'
+import type { Dynamic, RepeatSigns, SpannerKind, TimeSignature } from '../../api/noteSigns.ts'
 import type { NoteCorrection, NotePlace, NoteReading } from '../../api/review.ts'
 
 export const RETRY_DELAY_MILLISECONDS = 2000
@@ -69,6 +69,8 @@ export type NoteCorrections = {
   wordsOf: (place: NotePlace) => string
   repeatSignsOf: (place: NotePlace) => RepeatSigns
   changeRepeatSigns: (input: { place: NotePlace; signs: RepeatSigns }) => void
+  timeSignatureOf: (place: NotePlace) => TimeSignature | null
+  changeTimeSignature: (input: { place: NotePlace; time: TimeSignature }) => void
   changeWords: (input: { place: NotePlace; words: string }) => void
   /** Where the slur or hairpin that starts at the note ends, saved or not; null without one. */
   spannerEndOf: (input: { place: NotePlace; kind: SpannerKind }) => string | null

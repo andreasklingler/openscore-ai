@@ -35,6 +35,7 @@ from app.domain.review.model.edits.sign_edit_types import (
     SetLyrics,
     SetRepeatSigns,
     SetSpanner,
+    SetTimeSignature,
     SetWords,
 )
 from app.domain.review.model.issues.duration_issue_target import (
@@ -226,6 +227,7 @@ def _edit_changes_voice(*, edit: ScoreEdit, decided_voice: DurationIssueTarget) 
             | SetWords()
             | SetRepeatSigns()
             | SetSpanner()
+            | SetTimeSignature()
             | KeepAsRead()
         ):
             return False

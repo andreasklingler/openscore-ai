@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.basics.pitch import Pitch
 from app.domain.score.basics.provenance import EventReading
+from app.domain.score.basics.signatures import TimeSignature
 from app.domain.score.marks.articulation import Articulation
 from app.domain.score.marks.directions import Dynamic
 from app.domain.score.marks.repeats import RepeatMarks
@@ -104,6 +105,16 @@ class UndoneRepeatSigns:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class UndoneTimeSignature:
+    """The time signature at a note's bar that is as before."""
+
+    element_id: ElementId
+    restored: EventReading
+    undone_time_signature: TimeSignature
+    restored_time_signature: TimeSignature | None
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class UndoneDynamic:
     """The dynamic at a note or rest that is as before."""
 
@@ -146,6 +157,7 @@ UndoneNote = (
     | UndoneDynamic
     | UndoneWords
     | UndoneRepeatSigns
+    | UndoneTimeSignature
     | UndoneSpanner
 )
 

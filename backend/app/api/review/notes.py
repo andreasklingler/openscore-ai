@@ -12,9 +12,11 @@ from app.api.review.reading_models import (
     ReadingModel,
     RepeatMarksModel,
     StrictModel,
+    TimeSignatureModel,
     reading_model,
     reading_of_model,
     repeat_marks_model,
+    time_signature_model,
 )
 from app.api.review.review import BoxResponse, box_response_from_bounding_box
 from app.domain.jobs.job import JobId
@@ -93,6 +95,8 @@ class NotePlaceResponse(BaseModel):
     """The tempo or other words there; empty without any."""
     repeat_marks: RepeatMarksModel
     """The repeat signs and ending of its bar, in any part."""
+    time_signature: TimeSignatureModel | None
+    """The time signature in force in its bar."""
     spanners: list[SpannerResponse]
     """The slurs and hairpins that start at it or its chord."""
     articulations: list[Articulation]
@@ -104,6 +108,12 @@ class NotePlacesResponse(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     notes: list[NotePlaceResponse]
+
+
+def _time_signature_or_none(place: NotePlace) -> TimeSignatureModel | None:
+    if place.time_signature is None:
+        return None
+    return time_signature_model(place.time_signature)
 
 
 def _place_response(place: NotePlace) -> NotePlaceResponse:
@@ -120,6 +130,7 @@ def _place_response(place: NotePlace) -> NotePlaceResponse:
         dynamic=place.dynamic,
         words=place.words,
         repeat_marks=repeat_marks_model(place.repeat_marks),
+        time_signature=_time_signature_or_none(place),
         spanners=[
             SpannerResponse(kind=spanner.kind, end_element_id=spanner.end_element_id)
             for spanner in place.spanners

@@ -8,8 +8,10 @@ from app.api.review.reading_models import (
     PitchModel,
     ReadingModel,
     RepeatMarksModel,
+    TimeSignatureModel,
     reading_model,
     repeat_marks_model,
+    time_signature_model,
 )
 from app.domain.review.model.records.undone_changes import (
     UndoneArticulations,
@@ -24,6 +26,7 @@ from app.domain.review.model.records.undone_changes import (
     UndoneReplacement,
     UndoneSpanner,
     UndoneSyllable,
+    UndoneTimeSignature,
     UndoneWords,
 )
 from app.domain.score.marks.articulation import Articulation
@@ -121,6 +124,18 @@ class UndoneRepeatSignsResponse(BaseModel):
     restored_repeat_marks: RepeatMarksModel
 
 
+class UndoneTimeSignatureResponse(BaseModel):
+    """A time signature that is as before, to redo the change from."""
+
+    model_config = ConfigDict(frozen=True)
+
+    kind: Literal["time_signature"] = "time_signature"
+    element_id: str
+    restored: ReadingModel
+    undone_time_signature: TimeSignatureModel
+    restored_time_signature: TimeSignatureModel | None
+
+
 class UndoneWordsResponse(BaseModel):
     """Words that are as before, to redo the change from."""
 
@@ -179,6 +194,7 @@ UndoneNoteResponse = (
     | UndoneDynamicResponse
     | UndoneWordsResponse
     | UndoneRepeatSignsResponse
+    | UndoneTimeSignatureResponse
     | UndoneSpannerResponse
     | UndonePutBackResponse
 )
@@ -207,6 +223,8 @@ def undone_response(undone: UndoneChange) -> UndoneNoteResponse:
             | UndoneRepeatSigns()
         ):
             return _undone_annotation_response(undone)
+        case UndoneTimeSignature():
+            return _undone_time_signature_response(undone)
         case UndoneSpanner():
             return UndoneSpannerResponse(
                 element_id=undone.element_id,
@@ -223,6 +241,16 @@ def undone_response(undone: UndoneChange) -> UndoneNoteResponse:
             return _undone_addition_response(undone)
         case _:
             assert_never(undone)
+
+
+def _undone_time_signature_response(undone: UndoneTimeSignature) -> UndoneTimeSignatureResponse:
+    old_time = undone.restored_time_signature
+    return UndoneTimeSignatureResponse(
+        element_id=undone.element_id,
+        restored=reading_model(undone.restored),
+        undone_time_signature=time_signature_model(undone.undone_time_signature),
+        restored_time_signature=None if old_time is None else time_signature_model(old_time),
+    )
 
 
 def _undone_addition_response(

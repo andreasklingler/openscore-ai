@@ -6,6 +6,7 @@ import { SpannerButtons } from './SpannerButtons.tsx'
 import { SPANNER_KINDS } from './useSpanners.ts'
 import styles from './NoteBox.module.css'
 import { describeReading } from '../../lib/readingText.ts'
+import { TimeSignatureField } from './TimeSignatureField.tsx'
 import { VerseFields } from './VerseFields.tsx'
 import { WordsField } from './WordsField.tsx'
 import type { NoteCorrections } from './noteQueueTypes.ts'
@@ -99,6 +100,14 @@ export function NoteEditLine({
           key={place.element_id}
           signs={corrections.repeatSignsOf(place)}
           onChange={(signs) => corrections.changeRepeatSigns({ place, signs })}
+        />
+      )}
+      {isPinned && (
+        <TimeSignatureField
+          // Another note gets its own field.
+          key={place.element_id}
+          time={corrections.timeSignatureOf(place)}
+          onChange={(time) => corrections.changeTimeSignature({ place, time })}
         />
       )}
       {isPinned && (

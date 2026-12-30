@@ -463,6 +463,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs/{job_id}/note-time-signature": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set Time Signature
+         * @description Change the time signature from a note's bar in every part, as the next version.
+         */
+        post: operations["set_time_signature_api_v1_jobs__job_id__note_time_signature_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs/{job_id}/note-words": {
         parameters: {
             query?: never;
@@ -1208,6 +1228,7 @@ export interface components {
             staff_bar_id: string;
             /** Syllable */
             syllable: string;
+            time_signature: components["schemas"]["TimeSignatureModel"] | null;
             /** Words */
             words: string;
         };
@@ -1823,6 +1844,33 @@ export interface components {
             verse_number: number;
         };
         /**
+         * TimeSignatureModel
+         * @description A time signature such as 3/4.
+         */
+        TimeSignatureModel: {
+            /** Beat Unit */
+            beat_unit: number;
+            /** Beats */
+            beats: number;
+        };
+        /**
+         * TimeSignatureRequest
+         * @description Set the time signature from the bar a note or rest stands in.
+         */
+        TimeSignatureRequest: {
+            /** Element Id */
+            element_id: string;
+            /** Expected */
+            expected: components["schemas"]["NoteReadingModel-Input"] | components["schemas"]["RestReadingModel-Input"];
+            expected_time_signature: components["schemas"]["TimeSignatureModel"] | null;
+            /**
+             * Score Version
+             * @description The score version the user was looking at.
+             */
+            score_version: number;
+            time_signature: components["schemas"]["TimeSignatureModel"];
+        };
+        /**
          * TupletModel
          * @description How many notes are played in the time of how many.
          */
@@ -2028,6 +2076,23 @@ export interface components {
             undone_syllable: string;
             /** Verse Number */
             verse_number: number;
+        };
+        /**
+         * UndoneTimeSignatureResponse
+         * @description A time signature that is as before, to redo the change from.
+         */
+        UndoneTimeSignatureResponse: {
+            /** Element Id */
+            element_id: string;
+            /**
+             * Kind
+             * @default time_signature
+             * @constant
+             */
+            kind: "time_signature";
+            restored: components["schemas"]["ReadingModel"];
+            restored_time_signature: components["schemas"]["TimeSignatureModel"] | null;
+            undone_time_signature: components["schemas"]["TimeSignatureModel"];
         };
         /**
          * UndoneWordsResponse
@@ -2613,7 +2678,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["UndoneReplacementResponse"] | components["schemas"]["UndoneRemovalResponse"] | components["schemas"]["UndoneInsertionResponse"] | components["schemas"]["UndoneChordNoteResponse"] | components["schemas"]["UndoneMarkResponse"] | components["schemas"]["UndoneSyllableResponse"] | components["schemas"]["UndoneArticulationsResponse"] | components["schemas"]["UndoneDynamicResponse"] | components["schemas"]["UndoneWordsResponse"] | components["schemas"]["UndoneRepeatSignsResponse"] | components["schemas"]["UndoneSpannerResponse"] | components["schemas"]["UndonePutBackResponse"];
+                    "application/json": components["schemas"]["UndoneReplacementResponse"] | components["schemas"]["UndoneRemovalResponse"] | components["schemas"]["UndoneInsertionResponse"] | components["schemas"]["UndoneChordNoteResponse"] | components["schemas"]["UndoneMarkResponse"] | components["schemas"]["UndoneSyllableResponse"] | components["schemas"]["UndoneArticulationsResponse"] | components["schemas"]["UndoneDynamicResponse"] | components["schemas"]["UndoneWordsResponse"] | components["schemas"]["UndoneRepeatSignsResponse"] | components["schemas"]["UndoneTimeSignatureResponse"] | components["schemas"]["UndoneSpannerResponse"] | components["schemas"]["UndonePutBackResponse"];
                 };
             };
             /** @description Validation Error */
@@ -2837,6 +2902,39 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["SyllableRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_time_signature_api_v1_jobs__job_id__note_time_signature_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TimeSignatureRequest"];
             };
         };
         responses: {

@@ -8,6 +8,7 @@ from dataclasses import dataclass
 
 from fastapi import FastAPI
 
+from app.api.review.bar_signs import create_bar_signs_router
 from app.api.review.checks import create_checks_router
 from app.api.review.chord_notes import create_chord_notes_router
 from app.api.review.history import create_history_router
@@ -93,6 +94,7 @@ def _include_score_routes(*, application: FastAPI, services: "AppServices") -> N
     application.include_router(create_note_corrections_router(services.note_correction_service))
     application.include_router(create_chord_notes_router(services.note_correction_service))
     application.include_router(create_note_marks_router(services.note_correction_service))
+    application.include_router(create_bar_signs_router(services.note_correction_service))
     application.include_router(
         create_history_router(
             score_history_service=services.score_history_service,
