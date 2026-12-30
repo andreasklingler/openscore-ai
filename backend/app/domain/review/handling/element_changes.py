@@ -6,7 +6,7 @@ from typing import assert_never
 from app.domain.review.handling.score_replacement import StaleEditError
 from app.domain.review.model.edits import RemoveTie, ReplaceEvent, SetArticulations, SetLyrics
 from app.domain.score.basics.provenance import EventReading, NoteReading, Provenance, RestReading
-from app.domain.score.marks.articulation import Articulation
+from app.domain.score.marks.articulation import Articulation, can_stand_on_a_rest
 from app.domain.score.model.events import Note, Rest
 
 CONFIRMED_CONFIDENCE = 1.0
@@ -95,6 +95,9 @@ def _element_with_articulations(*, element: Note | Rest, edit: SetArticulations)
         case Note():
             return replace(element, articulations=edit.articulations)
         case Rest():
+            if not can_stand_on_a_rest(edit.articulations):
+                message = f"rest {element.element_id!r} takes only a fermata"
+                raise StaleEditError(message)
             return replace(element, has_fermata=Articulation.FERMATA in edit.articulations)
         case _:
             assert_never(element)

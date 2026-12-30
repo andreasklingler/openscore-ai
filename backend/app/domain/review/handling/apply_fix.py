@@ -76,7 +76,9 @@ def apply_score_edit(*, score: Score, edit: ScoreEdit) -> Score:
     match edit:
         case KeepAsRead():
             return score
-        case ReplaceEvent() | SetLyrics() | SetArticulations() | RemoveTie():
+        case SetArticulations():
+            return _score_with_articulations(score=score, edit=edit)
+        case ReplaceEvent() | SetLyrics() | RemoveTie():
             old_element = _find_note_or_rest(score=score, element_id=edit.element_id)
             new_element = changed_element(element=old_element, edit=edit)
             return score_with_element_replaced(score=score, new_element=new_element)
@@ -107,6 +109,15 @@ def apply_score_edit(*, score: Score, edit: ScoreEdit) -> Score:
             assert_never(edit)
 
 
+def _score_with_articulations(*, score: Score, edit: SetArticulations) -> Score:
+    """The marks of a chord are one, so every note of the chord gets them."""
+    edited_score = score
+    for element in _chord_of(score=score, element_id=edit.element_id):
+        new_element = changed_element(element=element, edit=edit)
+        edited_score = score_with_element_replaced(score=edited_score, new_element=new_element)
+    return edited_score
+
+
 # Step 1: find the target.
 
 
@@ -114,6 +125,16 @@ def _find_note_or_rest(*, score: Score, element_id: ElementId) -> Note | Rest:
     for element in _elements_of_events(_all_events(score)):
         if element.element_id == element_id:
             return element
+    message = f"no note or rest with id {element_id!r} in the score"
+    raise StaleEditError(message)
+
+
+def _chord_of(*, score: Score, element_id: ElementId) -> tuple[Note | Rest, ...]:
+    """The notes of the chord the element is in, or the element alone."""
+    for event in _all_events(score):
+        elements = notes_and_rests_of_event(event)
+        if element_id in (element.element_id for element in elements):
+            return elements
     message = f"no note or rest with id {element_id!r} in the score"
     raise StaleEditError(message)
 

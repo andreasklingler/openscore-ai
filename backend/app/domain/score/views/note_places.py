@@ -23,7 +23,7 @@ from app.domain.score.model.events import (
     Chord,
     Note,
     Rest,
-    articulations_of,
+    articulations_of_event,
     notes_and_rests_of_event,
     reading_of,
 )
@@ -52,7 +52,7 @@ class NotePlace:
         next_element_ids: The notes or rest that directly follow in its voice: where a tie
             from it can lead. Empty at the end of the voice.
         syllable: The syllable of the first verse with its hyphens; empty if none.
-        articulations: The marks on it; of a rest, at most a fermata.
+        articulations: The marks on it, of its whole chord; of a rest, at most a fermata.
     """
 
     element_id: ElementId
@@ -129,7 +129,7 @@ def _place_of(*, element: Note | Rest, placed: _PlacedEvent, context: _PartConte
         },
         next_element_ids=placed.next_element_ids,
         syllable=written_syllable(element.lyrics) if isinstance(element, Note) else "",
-        articulations=articulations_of(element),
+        articulations=articulations_of_event(placed.timed_event.event),
     )
 
 

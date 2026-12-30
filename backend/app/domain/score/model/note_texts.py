@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 from itertools import chain
+from typing import override
 
 from app.domain.score.basics.provenance import EventReading
 from app.domain.score.marks.articulation import Articulation
@@ -23,7 +24,13 @@ class NoteText:
     reading: EventReading
     syllable: str
     """The first verse with its hyphens; empty if none."""
-    articulations: tuple[Articulation, ...] = ()
+    articulations: tuple[Articulation, ...]
+
+    @override
+    def __repr__(self) -> str:
+        """Without marks as before there were any: stored fingerprints are hashes of this."""
+        marks = f", articulations={self.articulations!r}" if self.articulations else ""
+        return f"NoteText(reading={self.reading!r}, syllable={self.syllable!r}{marks})"
 
 
 def note_texts(voice: Voice) -> tuple[NoteText, ...]:

@@ -1,5 +1,6 @@
 import { type Articulation, setArticulations } from '../../api/noteShapes.ts'
 import type { NotePlace, NoteReading } from '../../api/review.ts'
+import { articulationsFor } from '../../lib/articulationText.ts'
 import type { NoteSteps } from './noteSteps.ts'
 import { useSentValues } from './useSentValues.ts'
 
@@ -40,11 +41,13 @@ export function useArticulations({
     expected: NoteReading
     articulation: Articulation
   }): void {
-    if (expected.kind === 'rest' && articulation !== 'fermata') {
+    const allowed = articulationsFor(expected.kind)
+    if (!allowed.includes(articulation)) {
       return
     }
     const elementId = place.element_id
-    const expectedArticulations = articulationsOf(place)
+    // A note just made a rest has lost all but its fermata on the server too.
+    const expectedArticulations = articulationsOf(place).filter((each) => allowed.includes(each))
     const isOnTheNote = expectedArticulations.includes(articulation)
     const articulations = isOnTheNote
       ? expectedArticulations.filter((each) => each !== articulation)

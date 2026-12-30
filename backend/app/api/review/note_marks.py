@@ -16,6 +16,7 @@ from app.api.review.notes import (
 )
 from app.domain.jobs.job import JobId
 from app.domain.jobs.score_versions import FIRST_SCORE_VERSION, ScoreVersion
+from app.domain.review.corrections.annotation_changes import ArticulationChange
 from app.domain.review.corrections.correction_undo import (
     UndoneArticulations,
     UndoneChange,
@@ -26,7 +27,6 @@ from app.domain.review.corrections.correction_undo import (
     UndoneReplacement,
     UndoneSyllable,
 )
-from app.domain.review.corrections.mark_changes import ArticulationChange
 from app.domain.review.corrections.user_correction import (
     SheetMistake,
     SubmittedCorrection,

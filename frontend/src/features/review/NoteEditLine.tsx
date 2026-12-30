@@ -59,7 +59,7 @@ export function NoteEditLine({ place, isPinned, corrections, isSheetMistake }: N
       {isPinned && (
         <ArticulationButtons
           chosen={corrections.articulationsOf(place)}
-          isRest={readingOf(place).kind === 'rest'}
+          readingKind={readingOf(place).kind}
           onToggle={(articulation) => corrections.toggleArticulation({ place, articulation })}
         />
       )}

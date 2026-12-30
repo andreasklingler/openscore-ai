@@ -249,7 +249,7 @@ def _stored_signature_edit(
     )
 
 
-def _stored_mark_edit(
+def _stored_annotation_edit(
     edit: SetLyrics | SetArticulations,
 ) -> StoredSetLyrics | StoredSetArticulations:
     """Convert an edit of what stands under or over a note to its stored model."""
@@ -270,7 +270,7 @@ def stored_score_edit_from_score_edit(
         case KeepAsRead():
             return StoredKeepAsRead(element_id=edit.element_id)
         case SetLyrics() | SetArticulations():
-            return _stored_mark_edit(edit)
+            return _stored_annotation_edit(edit)
         case RemoveTie():
             return StoredRemoveTie(element_id=edit.element_id)
         case SetPrintedKeySignature() | SetPrintedClef():

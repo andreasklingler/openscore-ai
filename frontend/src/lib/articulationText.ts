@@ -11,3 +11,8 @@ export const ARTICULATION_NAMES: Readonly<Record<Articulation, string>> = {
 }
 
 export const ARTICULATIONS = Object.keys(ARTICULATION_NAMES) as Articulation[]
+
+/** The articulations a note or rest can have: a rest can only be held with a fermata. */
+export function articulationsFor(readingKind: 'note' | 'rest'): Articulation[] {
+  return readingKind === 'rest' ? ['fermata'] : ARTICULATIONS
+}

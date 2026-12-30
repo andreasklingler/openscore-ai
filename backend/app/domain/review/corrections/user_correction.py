@@ -14,15 +14,15 @@ from app.domain.jobs.score_versions import (
     next_score_version,
 )
 from app.domain.review.ai_solving.resolutions import Resolution
-from app.domain.review.corrections.automatic_corrections import apply_automatic_corrections
-from app.domain.review.corrections.mark_changes import (
+from app.domain.review.corrections.annotation_changes import (
+    AnnotationChange,
     ArticulationChange,
     ImpossibleCorrectionError,
-    MarkChange,
     SyllableChange,
+    annotation_edit,
     changed_note_error,
-    mark_edit,
 )
+from app.domain.review.corrections.automatic_corrections import apply_automatic_corrections
 from app.domain.review.handling.apply_fix import apply_score_edit
 from app.domain.review.handling.score_replacement import StaleEditError
 from app.domain.review.model.decisions import DecisionKind
@@ -96,7 +96,7 @@ class SheetMistake:
     expected: EventReading
 
 
-UserNoteChange = NoteCorrection | NoteRemoval | NoteInsertion | SheetMistake | MarkChange
+UserNoteChange = NoteCorrection | NoteRemoval | NoteInsertion | SheetMistake | AnnotationChange
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -266,7 +266,7 @@ def _user_edit(
             return ReplaceEvent(element_id=correction.element_id, replacement=correction.expected)
         case SyllableChange() | ArticulationChange():
             # The shown note: only an AI change may have made it a note.
-            return mark_edit(shown_score=shown_score, change=correction)
+            return annotation_edit(shown_score=shown_score, change=correction)
         case NoteRemoval():
             return RemoveEvent(element_id=correction.element_id)
         case NoteInsertion():

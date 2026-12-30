@@ -33,7 +33,14 @@ from app.domain.score.basics.element_id import (
 from app.domain.score.basics.provenance import EventReading
 from app.domain.score.marks.articulation import Articulation
 from app.domain.score.marks.lyrics import written_syllable
-from app.domain.score.model.events import Note, Rest, articulations_of, reading_of
+from app.domain.score.model.events import (
+    Event,
+    Note,
+    Rest,
+    articulations_of_event,
+    notes_and_rests_of_event,
+    reading_of,
+)
 from app.domain.score.model.measure import Measure, Voice, notes_and_rests_of_measure
 from app.domain.score.model.score import Score, voices_by_id
 from app.domain.shared.errors import ErrorCode, OpenScoreError
@@ -255,7 +262,7 @@ def undone_note(
         )
     match edit:
         case SetLyrics() | SetArticulations():
-            return _undone_mark(edit=edit, scores=scores)
+            return _undone_annotation(edit=edit, scores=scores)
         case ReplaceEvent():
             return UndoneReplacement(
                 element_id=edit.element_id,
@@ -289,10 +296,10 @@ class _UndoneScores:
         return written_syllable(element.lyrics) if isinstance(element, Note) else ""
 
     def shown_articulations_of(self, element_id: ElementId) -> tuple[Articulation, ...]:
-        """The marks on the screen."""
-        element = _element_of(score=self.shown, element_id=element_id)
-        element = element or _element_of(score=self.saved, element_id=element_id)
-        return () if element is None else articulations_of(element)
+        """The marks of its chord on the screen."""
+        event = _event_of(score=self.shown, element_id=element_id)
+        event = event or _event_of(score=self.saved, element_id=element_id)
+        return () if event is None else articulations_of_event(event)
 
     def shown_reading_of(self, element_id: ElementId) -> EventReading:
         """What the note says on the screen.
@@ -308,12 +315,20 @@ class _UndoneScores:
         return reading_of(element)
 
 
+def _event_of(*, score: Score, element_id: ElementId) -> Event | None:
+    voices = chain.from_iterable(measure.voices for measure in _measures(score))
+    for event in chain.from_iterable(voice.events for voice in voices):
+        if element_id in (element.element_id for element in notes_and_rests_of_event(event)):
+            return event
+    return None
+
+
 def _element_of(*, score: Score, element_id: ElementId) -> Note | Rest | None:
     elements = chain.from_iterable(map(notes_and_rests_of_measure, _measures(score)))
     return next((element for element in elements if element.element_id == element_id), None)
 
 
-def _undone_mark(
+def _undone_annotation(
     *, edit: SetLyrics | SetArticulations, scores: _UndoneScores
 ) -> UndoneSyllable | UndoneArticulations:
     restored = scores.shown_reading_of(edit.element_id)

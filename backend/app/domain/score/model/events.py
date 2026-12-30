@@ -5,6 +5,7 @@ so pyright points at each place to update when a new event type joins the `Event
 """
 
 from dataclasses import dataclass
+from itertools import chain
 from typing import assert_never
 
 from app.domain.score.basics.duration import Duration
@@ -191,3 +192,9 @@ def articulations_of(element: Note | Rest) -> tuple[Articulation, ...]:
             return (Articulation.FERMATA,) if element.has_fermata else ()
         case _:
             assert_never(element)
+
+
+def articulations_of_event(event: Event) -> tuple[Articulation, ...]:
+    """The marks of an event; a chord has every mark one of its notes has, as it is drawn."""
+    elements = notes_and_rests_of_event(event)
+    return tuple(dict.fromkeys(chain.from_iterable(map(articulations_of, elements))))

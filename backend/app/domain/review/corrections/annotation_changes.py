@@ -8,10 +8,15 @@ from app.domain.jobs.score_versions import ScoreVersionConflictError
 from app.domain.review.model.edits import SetArticulations, SetLyrics
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.basics.provenance import EventReading
-from app.domain.score.marks.articulation import Articulation
+from app.domain.score.marks.articulation import Articulation, can_stand_on_a_rest
 from app.domain.score.marks.lyrics import lyrics_with_written_syllable, written_syllable
-from app.domain.score.model.events import Note, Rest, articulations_of
-from app.domain.score.model.measure import notes_and_rests_of_measure
+from app.domain.score.model.events import (
+    Event,
+    Note,
+    Rest,
+    articulations_of_event,
+    notes_and_rests_of_event,
+)
 from app.domain.score.model.score import Score
 from app.domain.shared.errors import ErrorCode, OpenScoreError
 from app.domain.shared.validation import InvalidDomainValueError
@@ -38,7 +43,7 @@ class ArticulationChange:
     articulations: tuple[Articulation, ...]
 
 
-MarkChange = SyllableChange | ArticulationChange
+AnnotationChange = SyllableChange | ArticulationChange
 
 
 class ImpossibleCorrectionError(OpenScoreError):
@@ -54,24 +59,29 @@ def changed_note_error() -> ScoreVersionConflictError:
     return ScoreVersionConflictError(message=message)
 
 
-def mark_edit(*, shown_score: Score, change: MarkChange) -> SetLyrics | SetArticulations:
-    """The edit for a change of a mark, if the mark is still as the user saw it.
+def annotation_edit(
+    *, shown_score: Score, change: AnnotationChange
+) -> SetLyrics | SetArticulations:
+    """The edit for a change of a syllable or articulation, if it is still as the user saw it.
 
     Raises:
-        ScoreVersionConflictError: If the mark changed in the meantime.
+        ScoreVersionConflictError: If it changed in the meantime.
         ImpossibleCorrectionError: If the note or rest cannot carry what was asked for.
     """
-    element = _element_of(score=shown_score, element_id=change.element_id)
-    if isinstance(change, SyllableChange):
-        return _syllable_edit(element=element, change=change)
-    return _articulation_edit(element=element, change=change)
+    event = _event_of(score=shown_score, element_id=change.element_id)
+    if isinstance(change, ArticulationChange):
+        return _articulation_edit(event=event, change=change)
+    elements = notes_and_rests_of_event(event)
+    element = next(each for each in elements if each.element_id == change.element_id)
+    return _syllable_edit(element=element, change=change)
 
 
-def _element_of(*, score: Score, element_id: ElementId) -> Note | Rest:
+def _event_of(*, score: Score, element_id: ElementId) -> Event:
     measures = chain.from_iterable(part.measures for part in score.parts)
-    for element in chain.from_iterable(map(notes_and_rests_of_measure, measures)):
-        if element.element_id == element_id:
-            return element
+    voices = chain.from_iterable(measure.voices for measure in measures)
+    for event in chain.from_iterable(voice.events for voice in voices):
+        if element_id in (element.element_id for element in notes_and_rests_of_event(event)):
+            return event
     raise changed_note_error()
 
 
@@ -90,12 +100,10 @@ def _syllable_edit(*, element: Note | Rest, change: SyllableChange) -> SetLyrics
     return SetLyrics(element_id=change.element_id, lyrics=lyrics)
 
 
-def _articulation_edit(*, element: Note | Rest, change: ArticulationChange) -> SetArticulations:
-    """A rest can only be held with a fermata."""
-    if set(articulations_of(element)) != set(change.expected_articulations):
+def _articulation_edit(*, event: Event, change: ArticulationChange) -> SetArticulations:
+    if set(articulations_of_event(event)) != set(change.expected_articulations):
         raise changed_note_error()
-    is_only_a_fermata = set(change.articulations) <= {Articulation.FERMATA}
-    if isinstance(element, Rest) and not is_only_a_fermata:
+    if isinstance(event, Rest) and not can_stand_on_a_rest(change.articulations):
         message = "A rest can only have a fermata."
         raise ImpossibleCorrectionError(message=message)
     return SetArticulations(element_id=change.element_id, articulations=change.articulations)

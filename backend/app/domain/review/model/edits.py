@@ -80,6 +80,8 @@ class SetLyrics:
 class SetArticulations:
     """Put these marks on a note, in place of the ones it has; of a rest, only a fermata.
 
+    On one note of a chord they go on the whole chord.
+
     Attributes:
         element_id: The note or rest.
         articulations: The marks, each at most once.

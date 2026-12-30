@@ -247,7 +247,7 @@ What the app settles without the user, and the issues it adds or drops.
 | [put_back.py](../../backend/app/domain/review/corrections/put_back.py) | Puts one bar of one voice back to what it was before a change, as a correction of the user. |
 | [user_correction.py](../../backend/app/domain/review/corrections/user_correction.py) | The user's own correction of one note or rest, stored like an accepted fix. |
 | [page_issues.py](../../backend/app/domain/review/corrections/page_issues.py) | Issues about a whole page, added by the review service after every check run. |
-| [mark_changes.py](../../backend/app/domain/review/corrections/mark_changes.py) | The user's changes of what stands under or over a note: its syllable and its articulations. |
+| [annotation_changes.py](../../backend/app/domain/review/corrections/annotation_changes.py) | The user's changes of what stands under or over a note: its syllable and its articulations. |
 | [missing_pages.py](../../backend/app/domain/review/corrections/missing_pages.py) | Which pages a part's bars miss, telling them apart from pages of an added scan. |
 | [page_key_slip.py](../../backend/app/domain/review/corrections/page_key_slip.py) | Correct a key signature that was read wrong at the start of a page. |
 | [pre_correction.py](../../backend/app/domain/review/corrections/pre_correction.py) | Correct the bars that cannot be right before the user reviews the score. |
