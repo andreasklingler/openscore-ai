@@ -10,7 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from app.api.review.review import BoxResponse, box_response_from_bounding_box
 from app.domain.jobs.job import JobId
 from app.domain.jobs.score_versions import FIRST_SCORE_VERSION, ScoreVersion
-from app.domain.review.corrections.user_correction import (
+from app.domain.review.corrections.user.user_correction import (
     NoteCorrection,
     NoteInsertion,
     NoteRemoval,

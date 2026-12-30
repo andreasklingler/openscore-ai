@@ -31,7 +31,7 @@ from app.domain.comparison.score_comparison import compare_scores
 from app.domain.comparison.singer_lines import compared_score_per_singer, compared_scores_per_singer
 from app.domain.jobs.job import JobFailureReason, JobId
 from app.domain.jobs.uploads import PdfUnreadableError
-from app.domain.review.model.issues import ReviewIssue
+from app.domain.review.model.issues.review_issue import ReviewIssue
 from app.domain.review.rule_checks.layer.rule_check_layer import RuleCheckLayer
 from app.domain.score.model.score import Score
 from app.domain.sheet.pages import FailedPage

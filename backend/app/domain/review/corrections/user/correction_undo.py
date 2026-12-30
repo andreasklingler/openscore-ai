@@ -13,30 +13,29 @@ from app.domain.review.handling.dropped_spanners import (
     UndoneCorrection,
     score_with_dropped_spanners,
 )
-from app.domain.review.handling.score_replacement import (
-    StaleEditError,
-    score_with_measure_replaced,
-)
-from app.domain.review.model.edits import (
+from app.domain.review.handling.score_replacement import StaleEditError, score_with_measure_replaced
+from app.domain.review.model.edits.note_edit_types import (
     AddChordNote,
     InsertEvent,
     RemoveChordNote,
     RemoveEvent,
     ReplaceEvent,
+)
+from app.domain.review.model.edits.score_edit import voice_id_of_edit
+from app.domain.review.model.edits.sign_edit_types import (
     SetArticulations,
     SetDynamic,
     SetLyrics,
     SetSpanner,
-    voice_id_of_edit,
 )
-from app.domain.review.model.recorded_decisions import (
+from app.domain.review.model.records.recorded_decisions import (
     RecordedDecision,
     is_accepted_proposal,
     is_put_back,
     is_sheet_mistake,
     is_user_correction,
 )
-from app.domain.review.model.undone_changes import (
+from app.domain.review.model.records.undone_changes import (
     UndoneArticulations,
     UndoneChange,
     UndoneChordNote,

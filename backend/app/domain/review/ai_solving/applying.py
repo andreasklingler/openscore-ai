@@ -7,15 +7,12 @@ from app.domain.review.ai_solving.proof import HarmonyProof, suggestion_issue
 from app.domain.review.ai_solving.resolutions import Certainty, Resolution
 from app.domain.review.handling.apply_fix import apply_suggested_fix
 from app.domain.review.handling.score_replacement import StaleEditError
-from app.domain.review.model.corrected_score import AutomaticCorrections
-from app.domain.review.model.edits import KeepAsRead, ScoreEdit, voice_id_of_edit
-from app.domain.review.model.issue_id import IssueId, issue_id_for_element
-from app.domain.review.model.issues import IssueLevel, ReviewIssue, SuggestedFix
-from app.domain.score.basics.element_id import (
-    ElementId,
-    VoiceId,
-    event_id_of_element,
-)
+from app.domain.review.model.edits.note_edit_types import KeepAsRead
+from app.domain.review.model.edits.score_edit import ScoreEdit, voice_id_of_edit
+from app.domain.review.model.issues.issue_id import IssueId, issue_id_for_element
+from app.domain.review.model.issues.review_issue import IssueLevel, ReviewIssue, SuggestedFix
+from app.domain.review.model.records.corrected_score import AutomaticCorrections
+from app.domain.score.basics.element_id import ElementId, VoiceId, event_id_of_element
 from app.domain.score.model.score import Score
 
 AI_SOLVED_CHECK_NAME = "ai_solved"

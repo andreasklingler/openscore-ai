@@ -10,11 +10,11 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.domain.jobs.export_files import ExportFormat, export_file_name
 from app.domain.jobs.job import JobId, JobState, require_job_state_in
-from app.domain.review.corrections.automatic_corrections import (
+from app.domain.review.corrections.automatic.automatic_corrections import (
     apply_automatic_corrections,
     marked_element_ids,
 )
-from app.domain.review.model.recorded_decisions import RecordedDecision
+from app.domain.review.model.records.recorded_decisions import RecordedDecision
 from app.domain.score.basics.element_id import ElementId
 from app.exporters.musicxml.music21_export import midi_from_score, musicxml_for_engraving_from_score
 from app.exporters.pdf.pdf_export import pdf_from_musicxml

@@ -30,7 +30,7 @@ from app.domain.review.ai_solving.second_round import (
     second_round,
 )
 from app.domain.review.harmony.harmony_check import find_harmony_findings
-from app.domain.review.model.issues import PartSheetPlace, ReviewIssue
+from app.domain.review.model.issues.review_issue import PartSheetPlace, ReviewIssue
 from app.domain.score.basics.provenance import BoundingBox, bounding_box_around
 from app.domain.score.model.score import Score
 from app.imaging.notes.bar_crop import bar_image_png, stacked_png

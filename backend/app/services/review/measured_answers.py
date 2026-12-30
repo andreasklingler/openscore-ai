@@ -8,7 +8,7 @@ from app.domain.review.ai_solving.measured import PageEvidence, resolutions_chec
 from app.domain.review.ai_solving.proof import HarmonyProof
 from app.domain.review.ai_solving.resolutions import Resolution
 from app.domain.review.ai_solving.second_round import note_readings_by_id
-from app.domain.review.model.issues import ReviewIssue
+from app.domain.review.model.issues.review_issue import ReviewIssue
 from app.domain.score.model.score import Score
 from app.imaging.notes.note_head_check import NoteHeadCheckSettings, NoteHeadPositionLayer
 from app.imaging.pixels.page_analysis import AnalyzedPage, analyzed_page_from_png

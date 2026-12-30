@@ -3,9 +3,9 @@ from dataclasses import replace
 import pytest
 
 from app.domain.review.handling.apply_fix import apply_suggested_fix
-from app.domain.review.model.edits import ReplaceEvent
-from app.domain.review.model.issue_order import open_issues_in_review_order
-from app.domain.review.model.issues import ReviewIssue, SuggestedFix
+from app.domain.review.model.edits.note_edit_types import ReplaceEvent
+from app.domain.review.model.issues.issue_order import open_issues_in_review_order
+from app.domain.review.model.issues.review_issue import ReviewIssue, SuggestedFix
 from app.domain.score.basics.element_id import element_id_from_text
 from app.domain.score.basics.pitch import Pitch, Step
 from app.domain.score.basics.provenance import BoundingBox, NoteReading, Provenance
@@ -20,10 +20,7 @@ from app.imaging.notes.note_head_check import (
 from app.imaging.notes.note_heads import PixelBox
 from app.imaging.pixels.page_analysis import AnalyzedPage
 from app.imaging.pixels.staff_lines import find_staves
-from tests.unit.domain.review.rule_checks.score_builders import (
-    measure_with_events,
-    score_of,
-)
+from tests.unit.domain.review.rule_checks.score_builders import measure_with_events, score_of
 from tests.unit.domain.sample_elements import QUARTER
 from tests.unit.imaging.synthetic_pages import (
     PEN,

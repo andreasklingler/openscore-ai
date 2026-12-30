@@ -12,8 +12,13 @@ from typing import assert_never
 
 from app.domain.review.handling.apply_fix import apply_suggested_fix
 from app.domain.review.handling.replay import DecisionReplay, replay_accepted_decisions
-from app.domain.review.model.duration_issue_target import DurationIssueTarget, duration_issue_target
-from app.domain.review.model.edits import (
+from app.domain.review.model.edits.bar_edit_types import (
+    RestoreReadEvents,
+    SetPrintedClef,
+    SetPrintedKeySignature,
+    SetVoice,
+)
+from app.domain.review.model.edits.note_edit_types import (
     AddChordNote,
     AppendRest,
     InsertEvent,
@@ -22,17 +27,19 @@ from app.domain.review.model.edits import (
     RemoveEvent,
     RemoveTie,
     ReplaceEvent,
-    RestoreReadEvents,
-    ScoreEdit,
+)
+from app.domain.review.model.edits.score_edit import ScoreEdit
+from app.domain.review.model.edits.sign_edit_types import (
     SetArticulations,
     SetDynamic,
     SetLyrics,
-    SetPrintedClef,
-    SetPrintedKeySignature,
     SetSpanner,
-    SetVoice,
 )
-from app.domain.review.model.recorded_decisions import (
+from app.domain.review.model.issues.duration_issue_target import (
+    DurationIssueTarget,
+    duration_issue_target,
+)
+from app.domain.review.model.records.recorded_decisions import (
     RecordedDecision,
     voices_corrected_by_user,
 )
@@ -42,11 +49,7 @@ from app.domain.review.rule_checks.rhythm.measure_duration import (
     VoiceCorrection,
     corrections_to_pre_apply,
 )
-from app.domain.score.basics.element_id import (
-    ElementId,
-    is_event_of_voice,
-    voice_id_of_bar,
-)
+from app.domain.score.basics.element_id import ElementId, is_event_of_voice, voice_id_of_bar
 from app.domain.score.basics.provenance import AlternativeReading, NoteReading, Provenance
 from app.domain.score.model.events import Chord, Event, Note, Rest, notes_and_rests_of_event
 from app.domain.score.model.measure import Measure, Voice

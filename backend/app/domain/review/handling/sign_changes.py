@@ -3,11 +3,8 @@
 from dataclasses import replace
 from itertools import chain
 
-from app.domain.review.handling.score_replacement import (
-    StaleEditError,
-    score_with_measure_replaced,
-)
-from app.domain.review.model.edits import SetDynamic, SetSpanner
+from app.domain.review.handling.score_replacement import StaleEditError, score_with_measure_replaced
+from app.domain.review.model.edits.sign_edit_types import SetDynamic, SetSpanner
 from app.domain.score.marks.spanners import Spanner
 from app.domain.score.model.score import Score
 from app.domain.score.views.direction_places import measure_with_dynamic

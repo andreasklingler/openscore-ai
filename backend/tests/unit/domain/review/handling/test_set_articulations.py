@@ -4,7 +4,7 @@ import pytest
 
 from app.domain.review.handling.apply_fix import apply_score_edit
 from app.domain.review.handling.score_replacement import StaleEditError
-from app.domain.review.model.edits import SetArticulations
+from app.domain.review.model.edits.sign_edit_types import SetArticulations
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.marks.articulation import Articulation
 from app.domain.score.model.events import articulations_of_event

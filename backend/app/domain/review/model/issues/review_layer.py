@@ -8,7 +8,7 @@ pure and live in `domain/review/`; AI layers (e.g. harmony across parts) call th
 
 from typing import Protocol
 
-from app.domain.review.model.issues import ReviewIssue
+from app.domain.review.model.issues.review_issue import ReviewIssue
 from app.domain.score.model.score import Score
 
 

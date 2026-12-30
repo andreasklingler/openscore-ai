@@ -1,10 +1,7 @@
 import pytest
 
-from app.domain.review.model.issue_id import (
-    issue_id_for_element,
-    issue_id_for_page,
-)
-from app.domain.review.model.issues import (
+from app.domain.review.model.issues.issue_id import issue_id_for_element, issue_id_for_page
+from app.domain.review.model.issues.review_issue import (
     IssueLevel,
     ReviewIssue,
     SuggestedFix,

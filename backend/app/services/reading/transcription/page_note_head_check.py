@@ -8,7 +8,7 @@ from dataclasses import dataclass
 
 import anyio.to_thread
 
-from app.domain.review.model.issues import ReviewIssue
+from app.domain.review.model.issues.review_issue import ReviewIssue
 from app.domain.score.model.score import Score
 from app.imaging.notes.note_head_check import NoteHeadCheckSettings, NoteHeadPositionLayer
 from app.imaging.pixels.page_analysis import AnalyzedPage, analyzed_page_from_png

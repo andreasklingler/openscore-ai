@@ -2,8 +2,12 @@
 
 from collections.abc import Iterator
 
-from app.domain.review.model.issue_id import issue_id_for_element
-from app.domain.review.model.issues import SLURRED_SYLLABLE_CHECK_NAME, IssueLevel, ReviewIssue
+from app.domain.review.model.issues.issue_id import issue_id_for_element
+from app.domain.review.model.issues.review_issue import (
+    SLURRED_SYLLABLE_CHECK_NAME,
+    IssueLevel,
+    ReviewIssue,
+)
 from app.domain.review.rule_checks.basics.check_context import CheckContext, PartViews
 from app.domain.review.rule_checks.marks.sung_notes import SungNote, sung_notes_of_line
 from app.domain.score.basics.element_id import ElementId

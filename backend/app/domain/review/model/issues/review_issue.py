@@ -4,13 +4,10 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import assert_never
 
-from app.domain.review.model.edits import (
-    KeepAsRead,
-    RestoreReadEvents,
-    ScoreEdit,
-    SetPrintedKeySignature,
-)
-from app.domain.review.model.issue_id import (
+from app.domain.review.model.edits.bar_edit_types import RestoreReadEvents, SetPrintedKeySignature
+from app.domain.review.model.edits.note_edit_types import KeepAsRead
+from app.domain.review.model.edits.score_edit import ScoreEdit
+from app.domain.review.model.issues.issue_id import (
     ISSUE_ID_SEPARATOR,
     WHOLE_SCORE_SUBJECT,
     IssueId,

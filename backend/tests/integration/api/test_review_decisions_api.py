@@ -9,7 +9,7 @@ from app.api.review.review import ReviewStateResponse
 from app.api.uploads.jobs import JobResponse
 from app.core.config import AppSettings
 from app.domain.jobs.job import Job
-from app.domain.review.corrections.pre_correction import pre_correct_bars
+from app.domain.review.corrections.automatic.pre_correction import pre_correct_bars
 from app.domain.score.basics.duration import NoteValue
 from app.domain.score.model.events import Note
 from app.domain.shared.errors import ErrorCode

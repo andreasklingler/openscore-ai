@@ -1,8 +1,8 @@
 from dataclasses import replace
 from fractions import Fraction
 
-from app.domain.review.model.edits import ReplaceEvent
-from app.domain.review.model.issues import IssueLevel, SuggestedFix
+from app.domain.review.model.edits.note_edit_types import ReplaceEvent
+from app.domain.review.model.issues.review_issue import IssueLevel, SuggestedFix
 from app.domain.review.rule_checks.pitch.low_confidence import check_low_confidence
 from app.domain.score.basics.duration import Duration, NoteValue
 from app.domain.score.basics.element_id import ElementId

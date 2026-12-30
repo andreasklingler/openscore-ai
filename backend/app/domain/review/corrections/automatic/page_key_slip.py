@@ -10,18 +10,13 @@ from collections.abc import Iterator
 from dataclasses import dataclass, replace
 from itertools import chain
 
-from app.domain.review.corrections.missing_pages import page_gaps, page_numbers_of
-from app.domain.review.model.corrected_score import AutomaticCorrections
-from app.domain.review.model.edits import (
-    AddChordNote,
-    InsertEvent,
-    ReplaceEvent,
-    SetPrintedKeySignature,
-    SetVoice,
-)
-from app.domain.review.model.issue_id import IssueId, issue_id_for_score
-from app.domain.review.model.issues import IssueLevel, ReviewIssue, SuggestedFix
-from app.domain.review.model.recorded_decisions import RecordedDecision, accepted_issue_ids
+from app.domain.review.corrections.automatic.missing_pages import page_gaps, page_numbers_of
+from app.domain.review.model.edits.bar_edit_types import SetPrintedKeySignature, SetVoice
+from app.domain.review.model.edits.note_edit_types import AddChordNote, InsertEvent, ReplaceEvent
+from app.domain.review.model.issues.issue_id import IssueId, issue_id_for_score
+from app.domain.review.model.issues.review_issue import IssueLevel, ReviewIssue, SuggestedFix
+from app.domain.review.model.records.corrected_score import AutomaticCorrections
+from app.domain.review.model.records.recorded_decisions import RecordedDecision, accepted_issue_ids
 from app.domain.review.rule_checks.basics.check_context import part_views_of
 from app.domain.review.rule_checks.basics.descriptions import describe_key_signature
 from app.domain.review.rule_checks.structure.page_break_signatures import (

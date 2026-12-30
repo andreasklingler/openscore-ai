@@ -2,7 +2,12 @@
 
 from typing import Literal
 
-from app.domain.review.model.edits import SetArticulations, SetDynamic, SetLyrics, SetSpanner
+from app.domain.review.model.edits.sign_edit_types import (
+    SetArticulations,
+    SetDynamic,
+    SetLyrics,
+    SetSpanner,
+)
 from app.domain.score.basics.element_id import element_id_from_text
 from app.domain.score.marks.articulation import Articulation
 from app.domain.score.marks.directions import Dynamic
@@ -54,9 +59,12 @@ class StoredSetSpanner(StoredModel):
     end_element_id: str | None
 
 
+StoredMarkEdit = StoredSetLyrics | StoredSetArticulations | StoredSetDynamic | StoredSetSpanner
+
+
 def stored_mark_edit_from_mark_edit(
     edit: SetLyrics | SetArticulations | SetDynamic | SetSpanner,
-) -> StoredSetLyrics | StoredSetArticulations | StoredSetDynamic | StoredSetSpanner:
+) -> StoredMarkEdit:
     """Convert an edit of what stands under or over a note to its stored model."""
     if isinstance(edit, SetSpanner):
         return StoredSetSpanner(
@@ -78,7 +86,7 @@ def stored_mark_edit_from_mark_edit(
 
 
 def mark_edit_from_stored_mark_edit(
-    stored_edit: StoredSetLyrics | StoredSetArticulations | StoredSetDynamic | StoredSetSpanner,
+    stored_edit: StoredMarkEdit,
 ) -> SetLyrics | SetArticulations | SetDynamic | SetSpanner:
     """Convert the stored edit of a sign under, over or beside a note."""
     element_id = element_id_from_text(stored_edit.element_id)

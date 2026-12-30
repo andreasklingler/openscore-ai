@@ -3,13 +3,17 @@ from uuid import UUID
 
 from app.domain.jobs.job import JobId
 from app.domain.jobs.score_versions import ScoreVersion
-from app.domain.review.corrections.automatic_corrections import apply_automatic_corrections
+from app.domain.review.corrections.automatic.automatic_corrections import (
+    apply_automatic_corrections,
+)
 from app.domain.review.handling.apply_fix import apply_suggested_fix
-from app.domain.review.model.corrected_score import AutomaticCorrections
-from app.domain.review.model.decisions import DecisionKind
-from app.domain.review.model.edits import ReplaceEvent, ScoreEdit, SetVoice
-from app.domain.review.model.issue_id import IssueId
-from app.domain.review.model.recorded_decisions import RecordedDecision
+from app.domain.review.model.edits.bar_edit_types import SetVoice
+from app.domain.review.model.edits.note_edit_types import ReplaceEvent
+from app.domain.review.model.edits.score_edit import ScoreEdit
+from app.domain.review.model.issues.issue_id import IssueId
+from app.domain.review.model.records.corrected_score import AutomaticCorrections
+from app.domain.review.model.records.decisions import DecisionKind
+from app.domain.review.model.records.recorded_decisions import RecordedDecision
 from app.domain.score.basics.duration import Duration, NoteValue
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.basics.pitch import Pitch, Step

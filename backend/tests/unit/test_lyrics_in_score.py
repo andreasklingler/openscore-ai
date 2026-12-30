@@ -3,7 +3,7 @@ from dataclasses import replace
 import pytest
 
 from app.domain.review.handling.apply_fix import apply_score_edit
-from app.domain.review.model.edits import ReplaceEvent
+from app.domain.review.model.edits.note_edit_types import ReplaceEvent
 from app.domain.score.basics.provenance import NoteReading
 from app.domain.score.marks.lyrics import Lyric, Syllabic
 from app.domain.score.model.events import Chord, Note

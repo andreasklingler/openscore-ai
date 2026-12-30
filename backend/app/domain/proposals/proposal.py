@@ -9,7 +9,7 @@ from app.domain.history.bar_changes import BarChange, bar_changes
 from app.domain.jobs.job import JobId
 from app.domain.review.ai_solving.resolutions import Certainty, Resolution
 from app.domain.review.handling.apply_fix import apply_score_edit
-from app.domain.review.model.edits import ScoreEdit, voice_id_of_edit
+from app.domain.review.model.edits.score_edit import ScoreEdit, voice_id_of_edit
 from app.domain.score.basics.element_id import VoiceId
 from app.domain.score.model.events import notes_and_rests_of_event
 from app.domain.score.model.note_texts import note_texts

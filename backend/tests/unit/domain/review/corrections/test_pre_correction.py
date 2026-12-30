@@ -2,16 +2,17 @@ from uuid import uuid4
 
 from app.domain.jobs.job import JobId
 from app.domain.jobs.score_versions import ScoreVersion
-from app.domain.review.corrections.pre_correction import (
+from app.domain.review.corrections.automatic.pre_correction import (
     pre_correct_bars,
     replay_keeping_decided_bars,
 )
 from app.domain.review.handling.apply_fix import apply_score_edit, apply_suggested_fix
-from app.domain.review.model.decisions import DecisionKind
-from app.domain.review.model.edits import ReplaceEvent, ScoreEdit
-from app.domain.review.model.issue_id import IssueId
-from app.domain.review.model.issues import ReviewIssue
-from app.domain.review.model.recorded_decisions import RecordedDecision
+from app.domain.review.model.edits.note_edit_types import ReplaceEvent
+from app.domain.review.model.edits.score_edit import ScoreEdit
+from app.domain.review.model.issues.issue_id import IssueId
+from app.domain.review.model.issues.review_issue import ReviewIssue
+from app.domain.review.model.records.decisions import DecisionKind
+from app.domain.review.model.records.recorded_decisions import RecordedDecision
 from app.domain.review.rule_checks.rhythm.measure_duration import check_measure_duration
 from app.domain.score.basics.duration import Duration, NoteValue
 from app.domain.score.basics.pitch import Pitch, Step

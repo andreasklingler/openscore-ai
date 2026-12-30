@@ -10,9 +10,10 @@ from typing import assert_never
 
 from app.domain.jobs.job import JobId
 from app.domain.jobs.score_versions import ScoreVersion, next_score_version
-from app.domain.review.model.decisions import DecisionKind
-from app.domain.review.model.edits import ScoreEdit, SetVoice, voice_id_of_edit
-from app.domain.review.model.issue_id import IssueId, is_issue_of_check, parts_of_issue_id
+from app.domain.review.model.edits.bar_edit_types import SetVoice
+from app.domain.review.model.edits.score_edit import ScoreEdit, voice_id_of_edit
+from app.domain.review.model.issues.issue_id import IssueId, is_issue_of_check, parts_of_issue_id
+from app.domain.review.model.records.decisions import DecisionKind
 from app.domain.score.basics.element_id import ElementId, VoiceId
 from app.domain.shared.validation import InvalidDomainValueError
 

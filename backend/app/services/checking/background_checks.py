@@ -10,9 +10,11 @@ from dataclasses import dataclass, replace
 from functools import partial
 
 from app.domain.jobs.job import JobId
-from app.domain.review.corrections.automatic_corrections import apply_automatic_corrections
+from app.domain.review.corrections.automatic.automatic_corrections import (
+    apply_automatic_corrections,
+)
 from app.domain.review.handling.earlier_issues import issues_that_still_hold
-from app.domain.review.model.issue_order import open_issues_in_review_order
+from app.domain.review.model.issues.issue_order import open_issues_in_review_order
 from app.services.checking.review_check_cache import CheckInputs, CheckResult, ReviewCheckCache
 from app.services.checking.score_checks import ScoreChecker, page_issues_of
 

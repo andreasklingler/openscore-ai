@@ -1,9 +1,9 @@
 from fractions import Fraction
 
-from app.domain.review.corrections.page_issues import transcription_failed_issue
-from app.domain.review.model.issue_id import issue_id_for_element, issue_id_for_score
-from app.domain.review.model.issue_order import open_issues_in_review_order
-from app.domain.review.model.issues import IssueLevel, ReviewIssue
+from app.domain.review.corrections.automatic.page_issues import transcription_failed_issue
+from app.domain.review.model.issues.issue_id import issue_id_for_element, issue_id_for_score
+from app.domain.review.model.issues.issue_order import open_issues_in_review_order
+from app.domain.review.model.issues.review_issue import IssueLevel, ReviewIssue
 from app.domain.score.basics.element_id import element_id_from_text
 from app.domain.score.basics.score_position import ScorePosition
 

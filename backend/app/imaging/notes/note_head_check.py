@@ -25,9 +25,9 @@ from dataclasses import dataclass
 
 import anyio.to_thread
 
-from app.domain.review.model.edits import ReplaceEvent
-from app.domain.review.model.issue_id import issue_id_for_element
-from app.domain.review.model.issues import IssueLevel, ReviewIssue, SuggestedFix
+from app.domain.review.model.edits.note_edit_types import ReplaceEvent
+from app.domain.review.model.issues.issue_id import issue_id_for_element
+from app.domain.review.model.issues.review_issue import IssueLevel, ReviewIssue, SuggestedFix
 from app.domain.review.rule_checks.basics.descriptions import describe_pitch, describe_reading
 from app.domain.score.basics.duration import NoteValue
 from app.domain.score.basics.pitch import Pitch

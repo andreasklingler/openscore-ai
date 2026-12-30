@@ -1,7 +1,7 @@
 from dataclasses import replace
 
-from app.domain.review.model.edits import SetPrintedClef, SetPrintedKeySignature
-from app.domain.review.model.issues import IssueLevel, SuggestedFix
+from app.domain.review.model.edits.bar_edit_types import SetPrintedClef, SetPrintedKeySignature
+from app.domain.review.model.issues.review_issue import IssueLevel, SuggestedFix
 from app.domain.review.rule_checks.structure.page_break_signatures import (
     check_page_break_signatures,
 )

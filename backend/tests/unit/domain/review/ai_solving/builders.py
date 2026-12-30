@@ -3,9 +3,10 @@
 from dataclasses import replace
 
 from app.domain.review.ai_solving.resolutions import Certainty, Doubt, Verdict
-from app.domain.review.model.edits import ReplaceEvent, ScoreEdit
-from app.domain.review.model.issue_id import issue_id_for_element
-from app.domain.review.model.issues import IssueLevel, ReviewIssue, SuggestedFix
+from app.domain.review.model.edits.note_edit_types import ReplaceEvent
+from app.domain.review.model.edits.score_edit import ScoreEdit
+from app.domain.review.model.issues.issue_id import issue_id_for_element
+from app.domain.review.model.issues.review_issue import IssueLevel, ReviewIssue, SuggestedFix
 from app.domain.score.basics.element_id import element_id_from_text
 from app.domain.score.basics.pitch import Pitch, Step
 from app.domain.score.basics.provenance import NoteReading

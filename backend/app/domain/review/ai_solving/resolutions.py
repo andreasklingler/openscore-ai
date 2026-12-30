@@ -4,9 +4,9 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
 
-from app.domain.review.model.edits import ScoreEdit
-from app.domain.review.model.issue_id import IssueId
-from app.domain.review.model.issues import ReviewIssue, SuggestedFix
+from app.domain.review.model.edits.score_edit import ScoreEdit
+from app.domain.review.model.issues.issue_id import IssueId
+from app.domain.review.model.issues.review_issue import ReviewIssue, SuggestedFix
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.basics.pitch import Pitch
 

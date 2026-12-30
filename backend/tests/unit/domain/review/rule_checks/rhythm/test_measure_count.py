@@ -1,6 +1,6 @@
 from dataclasses import replace
 
-from app.domain.review.model.issues import ReviewIssue
+from app.domain.review.model.issues.review_issue import ReviewIssue
 from app.domain.review.rule_checks.rhythm.measure_count import check_measure_count
 from app.domain.score.basics.provenance import BoundingBox, ProvenanceOrigin
 from app.domain.score.model.measure import Measure

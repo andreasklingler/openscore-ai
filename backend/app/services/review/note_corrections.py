@@ -7,27 +7,27 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.domain.jobs.job import JobId, JobState
 from app.domain.jobs.score_versions import ScoreChangeCause, ScoreVersion, next_score_version
 from app.domain.review.ai_solving.resolutions import Resolution
-from app.domain.review.corrections.automatic_corrections import apply_automatic_corrections
-from app.domain.review.corrections.correction_undo import (
+from app.domain.review.corrections.automatic.automatic_corrections import (
+    apply_automatic_corrections,
+)
+from app.domain.review.corrections.user.correction_undo import (
     ScoresAroundCorrection,
     last_correction,
     undo_correction,
     undone_change,
 )
-from app.domain.review.corrections.put_back import SubmittedPutBack, put_back_bar
-from app.domain.review.corrections.user_correction import (
+from app.domain.review.corrections.user.put_back import SubmittedPutBack, put_back_bar
+from app.domain.review.corrections.user.user_correction import (
     CorrectedByUser,
     StoredReview,
     SubmittedCorrection,
     correct_note,
 )
-from app.domain.review.model.recorded_decisions import (
+from app.domain.review.model.records.recorded_decisions import (
     RecordedDecision,
     sheet_mistake_element_ids,
 )
-from app.domain.review.model.undone_changes import (
-    UndoneChange,
-)
+from app.domain.review.model.records.undone_changes import UndoneChange
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.model.score import Score
 from app.services.common.musicxml_cache import accepted_decisions_of

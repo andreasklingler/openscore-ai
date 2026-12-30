@@ -1,9 +1,9 @@
 from app.domain.parts.model.part_assignment import StaffPosition
-from app.domain.review.corrections.page_issues import (
+from app.domain.review.corrections.automatic.page_issues import (
     guessed_part_issues,
     transcription_failed_issue,
 )
-from app.domain.review.model.issues import IssueLevel, RetryPage
+from app.domain.review.model.issues.review_issue import IssueLevel, RetryPage
 
 
 def test_a_failed_page_gives_a_page_issue_offering_a_retry() -> None:

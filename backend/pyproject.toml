@@ -191,6 +191,27 @@ layers = [
 exhaustive = true
 
 [[tool.importlinter.contracts]]
+name = "Layers of app.domain.review.corrections"
+type = "layers"
+containers = ["app.domain.review.corrections"]
+layers = [
+    "user",
+    "automatic",
+]
+exhaustive = true
+
+[[tool.importlinter.contracts]]
+name = "Layers of app.domain.review.model"
+type = "layers"
+containers = ["app.domain.review.model"]
+layers = [
+    "records",
+    "issues",
+    "edits",
+]
+exhaustive = true
+
+[[tool.importlinter.contracts]]
 name = "Layers of app.domain.review.rule_checks"
 type = "layers"
 containers = ["app.domain.review.rule_checks"]

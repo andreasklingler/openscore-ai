@@ -15,9 +15,8 @@ from app.core.config import ModelPrice
 from app.domain.jobs.job import JobId, JobState
 from app.domain.jobs.score_versions import FIRST_SCORE_VERSION, ScoreVersion
 from app.domain.review.handling.issue_place import part_and_voice_of_issue, part_name_of_issue
-from app.domain.review.model.decisions import DecisionKind, ReviewDecision
-from app.domain.review.model.issue_id import IssueId
-from app.domain.review.model.issues import (
+from app.domain.review.model.issues.issue_id import IssueId
+from app.domain.review.model.issues.review_issue import (
     IssueLevel,
     PartSheetPlace,
     RetryPage,
@@ -25,6 +24,7 @@ from app.domain.review.model.issues import (
     SuggestedAction,
     SuggestedFix,
 )
+from app.domain.review.model.records.decisions import DecisionKind, ReviewDecision
 from app.domain.score.basics.provenance import FIRST_PAGE_NUMBER, BoundingBox
 from app.domain.score.model.element_provenance import provenance_of_element
 from app.domain.score.model.events import notes_and_rests_of_event

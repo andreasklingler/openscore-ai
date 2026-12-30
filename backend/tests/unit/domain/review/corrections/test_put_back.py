@@ -5,12 +5,12 @@ import pytest
 
 from app.domain.jobs.job import JobId
 from app.domain.jobs.score_versions import FIRST_SCORE_VERSION
-from app.domain.review.corrections.put_back import SubmittedPutBack, put_back_bar
-from app.domain.review.corrections.user_correction import (
+from app.domain.review.corrections.user.put_back import SubmittedPutBack, put_back_bar
+from app.domain.review.corrections.user.user_correction import (
     ImpossibleCorrectionError,
     StoredReview,
 )
-from app.domain.review.model.recorded_decisions import voices_corrected_by_user
+from app.domain.review.model.records.recorded_decisions import voices_corrected_by_user
 from app.domain.score.basics.element_id import VoiceId
 from app.domain.score.model.events import Note
 from app.domain.score.model.measure import Voice

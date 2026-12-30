@@ -1,4 +1,4 @@
-from app.domain.review.model.issue_id import (
+from app.domain.review.model.issues.issue_id import (
     IssueId,
     issue_id_for_element,
     issue_id_for_page,

@@ -8,17 +8,12 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import Literal, assert_never
 
-from app.domain.review.model.issue_id import issue_id_for_element
-from app.domain.review.model.issues import IssueLevel, ReviewIssue
+from app.domain.review.model.issues.issue_id import issue_id_for_element
+from app.domain.review.model.issues.review_issue import IssueLevel, ReviewIssue
 from app.domain.review.rule_checks.basics.check_context import CheckContext, PartViews
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.basics.score_position import ScorePosition
-from app.domain.score.marks.spanners import (
-    Spanner,
-    SpannerEndKind,
-    SpannerKind,
-    UnpairedSpannerEnd,
-)
+from app.domain.score.marks.spanners import Spanner, SpannerEndKind, SpannerKind, UnpairedSpannerEnd
 from app.domain.score.model.events import notes_and_rests_of_event
 from app.domain.score.views.timed_events import TimedEvent
 

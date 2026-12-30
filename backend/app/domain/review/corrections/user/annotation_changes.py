@@ -5,7 +5,7 @@ from http import HTTPStatus
 from itertools import chain
 
 from app.domain.jobs.score_versions import ScoreVersionConflictError
-from app.domain.review.model.edits import (
+from app.domain.review.model.edits.sign_edit_types import (
     SetArticulations,
     SetDynamic,
     SetLyrics,

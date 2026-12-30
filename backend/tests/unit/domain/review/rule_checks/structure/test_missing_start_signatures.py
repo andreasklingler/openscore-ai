@@ -1,6 +1,6 @@
 from dataclasses import replace
 
-from app.domain.review.model.issues import IssueLevel
+from app.domain.review.model.issues.review_issue import IssueLevel
 from app.domain.review.rule_checks.structure.missing_start_signatures import (
     check_missing_start_signatures,
 )

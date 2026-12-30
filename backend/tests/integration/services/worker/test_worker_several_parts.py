@@ -13,10 +13,10 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.core.config import AppSettings
 from app.domain.jobs.job import Job, JobState, PageStatus
 from app.domain.review.handling.apply_fix import apply_score_edit
-from app.domain.review.model.decisions import DecisionKind
-from app.domain.review.model.edits import SetPrintedKeySignature
-from app.domain.review.model.issue_id import IssueId
-from app.domain.review.model.recorded_decisions import RecordedDecision
+from app.domain.review.model.edits.bar_edit_types import SetPrintedKeySignature
+from app.domain.review.model.issues.issue_id import IssueId
+from app.domain.review.model.records.decisions import DecisionKind
+from app.domain.review.model.records.recorded_decisions import RecordedDecision
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.basics.provenance import ProvenanceOrigin
 from app.domain.score.basics.signatures import KeySignature

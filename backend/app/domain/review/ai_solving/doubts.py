@@ -6,8 +6,14 @@ from dataclasses import dataclass
 from app.domain.review.ai_solving.resolutions import Doubt, DoubtfulBar
 from app.domain.review.comparisons.twin_check import TWIN_PASSAGE_CHECK_NAME
 from app.domain.review.harmony.findings import HarmonyFinding, HarmonyFindingKind
-from app.domain.review.model.edits import RemoveTie, ReplaceEvent, ScoreEdit
-from app.domain.review.model.issues import MARK_CHECK_NAMES, IssueLevel, ReviewIssue, SuggestedFix
+from app.domain.review.model.edits.note_edit_types import RemoveTie, ReplaceEvent
+from app.domain.review.model.edits.score_edit import ScoreEdit
+from app.domain.review.model.issues.review_issue import (
+    MARK_CHECK_NAMES,
+    IssueLevel,
+    ReviewIssue,
+    SuggestedFix,
+)
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.basics.pitch import ALLOWED_OCTAVES, Pitch, Step
 from app.domain.score.model.events import Note, Rest

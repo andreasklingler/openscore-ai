@@ -5,13 +5,13 @@ import pytest
 
 from app.domain.jobs.job import JobId
 from app.domain.jobs.score_versions import FIRST_SCORE_VERSION
-from app.domain.review.corrections.correction_undo import (
+from app.domain.review.corrections.user.correction_undo import (
     NothingToUndoError,
     ScoresAroundCorrection,
     undo_correction,
     undone_note,
 )
-from app.domain.review.corrections.user_correction import (
+from app.domain.review.corrections.user.user_correction import (
     CorrectedByUser,
     NoteCorrection,
     StoredReview,

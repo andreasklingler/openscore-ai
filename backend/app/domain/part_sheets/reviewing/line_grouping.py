@@ -9,9 +9,9 @@ from dataclasses import dataclass
 from itertools import groupby
 
 from app.domain.part_sheets.reviewing.fix_safety import is_safe_fix
-from app.domain.review.model.edits import ScoreEdit
-from app.domain.review.model.issue_id import issue_id_for_element
-from app.domain.review.model.issues import IssueLevel, ReviewIssue, SuggestedFix
+from app.domain.review.model.edits.score_edit import ScoreEdit
+from app.domain.review.model.issues.issue_id import issue_id_for_element
+from app.domain.review.model.issues.review_issue import IssueLevel, ReviewIssue, SuggestedFix
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.basics.score_position import MEASURE_START, ScorePosition
 from app.domain.score.model.measure import Measure, notes_and_rests_of_measure

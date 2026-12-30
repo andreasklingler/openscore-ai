@@ -16,7 +16,7 @@ from app.domain.jobs.job import Job, JobId, JobStateConflictError
 from app.domain.jobs.part_sheet import PartSheetKey
 from app.domain.jobs.score_versions import FIRST_SCORE_VERSION, ScoreVersion
 from app.domain.proposals.selection import BarSelection
-from app.domain.review.corrections.user_correction import NoteCorrection, SubmittedCorrection
+from app.domain.review.corrections.user.user_correction import NoteCorrection, SubmittedCorrection
 from app.domain.score.basics.duration import Duration, NoteValue
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.basics.pitch import Pitch, Step

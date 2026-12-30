@@ -6,8 +6,10 @@ from app.domain.history.entries import HistoryEntry, automatic_entry, history_en
 from app.domain.jobs.job import JobId
 from app.domain.jobs.score_versions import SavedScoreVersion
 from app.domain.review.ai_solving.resolutions import Resolution
-from app.domain.review.corrections.automatic_corrections import apply_automatic_corrections
-from app.domain.review.model.recorded_decisions import RecordedDecision
+from app.domain.review.corrections.automatic.automatic_corrections import (
+    apply_automatic_corrections,
+)
+from app.domain.review.model.records.recorded_decisions import RecordedDecision
 from app.services.common.musicxml_cache import accepted_decisions_of
 from app.storage.repositories.ai_resolution_repository import AiResolutionRepository
 from app.storage.repositories.job_repository import JobRepository

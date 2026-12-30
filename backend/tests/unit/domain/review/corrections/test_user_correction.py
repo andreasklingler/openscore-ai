@@ -6,8 +6,10 @@ import pytest
 from app.domain.jobs.job import JobId
 from app.domain.jobs.score_versions import FIRST_SCORE_VERSION
 from app.domain.review.ai_solving.resolutions import Certainty, Resolution
-from app.domain.review.corrections.automatic_corrections import apply_automatic_corrections
-from app.domain.review.corrections.user_correction import (
+from app.domain.review.corrections.automatic.automatic_corrections import (
+    apply_automatic_corrections,
+)
+from app.domain.review.corrections.user.user_correction import (
     CorrectedByUser,
     ImpossibleCorrectionError,
     NoteCorrection,
@@ -20,8 +22,9 @@ from app.domain.review.handling.score_replacement import (
     score_with_measure_replaced,
     score_without_event,
 )
-from app.domain.review.model.edits import InsertEvent, ScoreEdit
-from app.domain.review.model.recorded_decisions import voices_corrected_by_user
+from app.domain.review.model.edits.note_edit_types import InsertEvent
+from app.domain.review.model.edits.score_edit import ScoreEdit
+from app.domain.review.model.records.recorded_decisions import voices_corrected_by_user
 from app.domain.score.basics.duration import Duration, NoteValue
 from app.domain.score.basics.element_id import ElementId, element_id_from_text
 from app.domain.score.basics.pitch import Pitch, Step

@@ -11,9 +11,9 @@ from dataclasses import dataclass, replace
 
 from app.domain.review.ai_solving.proof import HarmonyProof
 from app.domain.review.ai_solving.resolutions import Certainty, Resolution
-from app.domain.review.model.edits import ReplaceEvent
-from app.domain.review.model.issue_id import parts_of_issue_id
-from app.domain.review.model.issues import PITCH_DOUBT_CHECK_NAMES, ReviewIssue
+from app.domain.review.model.edits.note_edit_types import ReplaceEvent
+from app.domain.review.model.issues.issue_id import parts_of_issue_id
+from app.domain.review.model.issues.review_issue import PITCH_DOUBT_CHECK_NAMES, ReviewIssue
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.basics.provenance import NoteReading
 

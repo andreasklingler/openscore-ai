@@ -1,8 +1,8 @@
 import asyncio
 from dataclasses import replace
 
-from app.domain.review.model.issues import ReviewIssue
-from app.domain.review.model.review_layer import ReviewLayer
+from app.domain.review.model.issues.review_issue import ReviewIssue
+from app.domain.review.model.issues.review_layer import ReviewLayer
 from app.domain.review.rule_checks.basics.settings import RuleCheckSettings
 from app.domain.review.rule_checks.layer.rule_check_layer import RuleCheckLayer
 from app.domain.score.model.score import Score

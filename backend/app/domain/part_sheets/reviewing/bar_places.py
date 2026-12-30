@@ -2,7 +2,7 @@
 
 from itertools import chain
 
-from app.domain.review.model.issues import PartSheetPlace
+from app.domain.review.model.issues.review_issue import PartSheetPlace
 from app.domain.score.basics.provenance import BoundingBox
 from app.domain.score.model.measure import Measure
 from app.domain.score.model.score import Score

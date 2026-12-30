@@ -9,12 +9,12 @@ from itertools import chain, count
 from typing import assert_never
 
 from app.domain.jobs.job import JobId
-from app.domain.jobs.score_versions import (
-    ScoreVersion,
-    next_score_version,
-)
+from app.domain.jobs.score_versions import ScoreVersion, next_score_version
 from app.domain.review.ai_solving.resolutions import Resolution
-from app.domain.review.corrections.annotation_changes import (
+from app.domain.review.corrections.automatic.automatic_corrections import (
+    apply_automatic_corrections,
+)
+from app.domain.review.corrections.user.annotation_changes import (
     AnnotationChange,
     ArticulationChange,
     DynamicChange,
@@ -24,7 +24,6 @@ from app.domain.review.corrections.annotation_changes import (
     annotation_edit,
     changed_note_error,
 )
-from app.domain.review.corrections.automatic_corrections import apply_automatic_corrections
 from app.domain.review.handling.apply_fix import apply_score_edit
 from app.domain.review.handling.note_edits import (
     can_take_chord_note,
@@ -34,16 +33,11 @@ from app.domain.review.handling.note_edits import (
     stands_alone,
 )
 from app.domain.review.handling.score_replacement import StaleEditError
-from app.domain.review.model.decisions import DecisionKind
-from app.domain.review.model.edits import (
-    AddChordNote,
-    InsertEvent,
-    ReplaceEvent,
-    ScoreEdit,
-    voice_id_of_edit,
-)
-from app.domain.review.model.issue_id import IssueId
-from app.domain.review.model.recorded_decisions import (
+from app.domain.review.model.edits.note_edit_types import AddChordNote, InsertEvent, ReplaceEvent
+from app.domain.review.model.edits.score_edit import ScoreEdit, voice_id_of_edit
+from app.domain.review.model.issues.issue_id import IssueId
+from app.domain.review.model.records.decisions import DecisionKind
+from app.domain.review.model.records.recorded_decisions import (
     ACCEPTED_PROPOSAL_CHECK_NAME,
     SHEET_MISTAKE_CHECK_NAME,
     USER_CORRECTION_CHECK_NAME,

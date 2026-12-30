@@ -6,14 +6,14 @@ Ties and chords make a change of one note touch others too.
 from collections.abc import Iterator
 from itertools import chain
 
-from app.domain.review.model.edits import (
+from app.domain.review.model.edits.note_edit_types import (
     RemoveChordNote,
     RemoveEvent,
     RemoveTie,
     ReplaceEvent,
-    ScoreEdit,
 )
-from app.domain.review.model.recorded_decisions import (
+from app.domain.review.model.edits.score_edit import ScoreEdit
+from app.domain.review.model.records.recorded_decisions import (
     RecordedDecision,
     sheet_mistake_element_ids,
 )

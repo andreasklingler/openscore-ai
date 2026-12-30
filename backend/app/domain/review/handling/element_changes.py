@@ -3,11 +3,9 @@
 from dataclasses import replace
 from typing import assert_never
 
-from app.domain.review.handling.score_replacement import (
-    StaleEditError,
-    confirmed_provenance,
-)
-from app.domain.review.model.edits import RemoveTie, ReplaceEvent, SetArticulations, SetLyrics
+from app.domain.review.handling.score_replacement import StaleEditError, confirmed_provenance
+from app.domain.review.model.edits.note_edit_types import RemoveTie, ReplaceEvent
+from app.domain.review.model.edits.sign_edit_types import SetArticulations, SetLyrics
 from app.domain.score.basics.provenance import EventReading, NoteReading, RestReading
 from app.domain.score.marks.articulation import Articulation, can_stand_on_a_rest
 from app.domain.score.model.events import Note, Rest

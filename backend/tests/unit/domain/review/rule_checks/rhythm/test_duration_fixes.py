@@ -1,8 +1,8 @@
 from dataclasses import replace
 
 from app.domain.review.handling.apply_fix import apply_suggested_fix
-from app.domain.review.model.edits import AppendRest, RemoveTie, ReplaceEvent
-from app.domain.review.model.issues import ReviewIssue
+from app.domain.review.model.edits.note_edit_types import AppendRest, RemoveTie, ReplaceEvent
+from app.domain.review.model.issues.review_issue import ReviewIssue
 from app.domain.review.rule_checks.rhythm.measure_duration import check_measure_duration
 from app.domain.score.basics.duration import Duration, NoteValue, TupletRatio
 from app.domain.score.model.events import Event, Note

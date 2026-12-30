@@ -14,9 +14,9 @@ from app.domain.jobs.job import JobId
 from app.domain.part_sheets.reviewing.issue_builder import ConfirmedPartSheet
 from app.domain.parts.model.part_assignment import StaffPosition, SurveyNotice
 from app.domain.review.ai_solving.resolutions import Resolution
-from app.domain.review.model.corrected_score import AutomaticCorrections
-from app.domain.review.model.issues import ReviewIssue
-from app.domain.review.model.recorded_decisions import RecordedDecision
+from app.domain.review.model.issues.review_issue import ReviewIssue
+from app.domain.review.model.records.corrected_score import AutomaticCorrections
+from app.domain.review.model.records.recorded_decisions import RecordedDecision
 from app.domain.score.model.score import Score
 from app.domain.sheet.layout import PageLayout
 

@@ -10,9 +10,9 @@ from sqlalchemy.orm import Session
 
 from app.domain.jobs.job import JobId
 from app.domain.jobs.score_versions import ScoreVersion, ScoreVersionConflictError
-from app.domain.review.model.decisions import DecisionKind
-from app.domain.review.model.issue_id import IssueId
-from app.domain.review.model.recorded_decisions import RecordedDecision
+from app.domain.review.model.issues.issue_id import IssueId
+from app.domain.review.model.records.decisions import DecisionKind
+from app.domain.review.model.records.recorded_decisions import RecordedDecision
 from app.storage.engine.tables import ReviewDecisionRow
 from app.storage.formats.stored_score_edit import (
     edits_from_stored_accepted_edits,

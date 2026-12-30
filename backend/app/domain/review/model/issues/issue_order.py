@@ -9,8 +9,8 @@ from dataclasses import dataclass
 from enum import IntEnum
 from typing import assert_never
 
-from app.domain.review.model.issue_id import IssueId
-from app.domain.review.model.issues import IssueLevel, ReviewIssue
+from app.domain.review.model.issues.issue_id import IssueId
+from app.domain.review.model.issues.review_issue import IssueLevel, ReviewIssue
 from app.domain.score.basics.provenance import FIRST_PAGE_NUMBER
 from app.domain.score.basics.score_position import FIRST_MEASURE_INDEX, MEASURE_START, ScorePosition
 

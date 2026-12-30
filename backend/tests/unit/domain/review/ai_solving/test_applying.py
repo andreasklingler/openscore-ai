@@ -5,13 +5,17 @@ from app.domain.jobs.job import JobId
 from app.domain.jobs.score_versions import ScoreVersion
 from app.domain.review.ai_solving.applying import UserChanges, apply_ai_resolutions, resolved_issues
 from app.domain.review.ai_solving.resolutions import Certainty, Resolution
-from app.domain.review.corrections.automatic_corrections import apply_automatic_corrections
-from app.domain.review.model.corrected_score import AutomaticCorrections
-from app.domain.review.model.decisions import DecisionKind
-from app.domain.review.model.edits import KeepAsRead, ReplaceEvent, ScoreEdit, SetDynamic
-from app.domain.review.model.issue_id import IssueId
-from app.domain.review.model.issues import SuggestedFix
-from app.domain.review.model.recorded_decisions import RecordedDecision
+from app.domain.review.corrections.automatic.automatic_corrections import (
+    apply_automatic_corrections,
+)
+from app.domain.review.model.edits.note_edit_types import KeepAsRead, ReplaceEvent
+from app.domain.review.model.edits.score_edit import ScoreEdit
+from app.domain.review.model.edits.sign_edit_types import SetDynamic
+from app.domain.review.model.issues.issue_id import IssueId
+from app.domain.review.model.issues.review_issue import SuggestedFix
+from app.domain.review.model.records.corrected_score import AutomaticCorrections
+from app.domain.review.model.records.decisions import DecisionKind
+from app.domain.review.model.records.recorded_decisions import RecordedDecision
 from app.domain.score.basics.duration import Duration, NoteValue
 from app.domain.score.basics.element_id import measure_and_voice_of, voice_id_of_element
 from app.domain.score.basics.pitch import Pitch, Step

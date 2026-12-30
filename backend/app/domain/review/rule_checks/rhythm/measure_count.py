@@ -10,8 +10,8 @@ from dataclasses import dataclass
 from itertools import groupby, pairwise
 from statistics import median
 
-from app.domain.review.model.issue_id import issue_id_for_element
-from app.domain.review.model.issues import IssueLevel, ReviewIssue
+from app.domain.review.model.issues.issue_id import issue_id_for_element
+from app.domain.review.model.issues.review_issue import IssueLevel, ReviewIssue
 from app.domain.review.rule_checks.basics.check_context import CheckContext
 from app.domain.score.basics.provenance import ProvenanceOrigin
 from app.domain.score.basics.score_position import MEASURE_START, ScorePosition

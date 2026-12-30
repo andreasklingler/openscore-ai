@@ -13,9 +13,9 @@ from app.domain.review.comparisons.passages import NotePair, steps_between, twin
 from app.domain.review.harmony.note_lines import sounding_notes
 from app.domain.review.harmony.pitches import letter_position
 from app.domain.review.harmony.single_notes import alteration_in_key
-from app.domain.review.model.edits import ReplaceEvent
-from app.domain.review.model.issue_id import issue_id_for_element
-from app.domain.review.model.issues import IssueLevel, ReviewIssue, SuggestedFix
+from app.domain.review.model.edits.note_edit_types import ReplaceEvent
+from app.domain.review.model.issues.issue_id import issue_id_for_element
+from app.domain.review.model.issues.review_issue import IssueLevel, ReviewIssue, SuggestedFix
 from app.domain.review.rule_checks.basics.descriptions import describe_pitch
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.basics.pitch import ALLOWED_ALTERATIONS, ALLOWED_OCTAVES, Pitch, Step

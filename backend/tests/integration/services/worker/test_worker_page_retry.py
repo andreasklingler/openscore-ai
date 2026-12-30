@@ -12,10 +12,12 @@ from app.core.config import AppSettings
 from app.domain.jobs.job import Job, JobPage, JobState, PageFailureReason, PageStatus
 from app.domain.jobs.score_versions import SavedScoreVersion, ScoreVersion, next_score_version
 from app.domain.review.handling.apply_fix import apply_score_edit
-from app.domain.review.model.decisions import DecisionKind
-from app.domain.review.model.edits import RemoveTie, ScoreEdit, SetPrintedKeySignature
-from app.domain.review.model.issue_id import IssueId
-from app.domain.review.model.recorded_decisions import RecordedDecision
+from app.domain.review.model.edits.bar_edit_types import SetPrintedKeySignature
+from app.domain.review.model.edits.note_edit_types import RemoveTie
+from app.domain.review.model.edits.score_edit import ScoreEdit
+from app.domain.review.model.issues.issue_id import IssueId
+from app.domain.review.model.records.decisions import DecisionKind
+from app.domain.review.model.records.recorded_decisions import RecordedDecision
 from app.domain.review.rule_checks.basics.settings import RuleCheckSettings
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.basics.signatures import KeySignature
@@ -34,10 +36,7 @@ from app.storage.repositories.page_repository import PageRepository
 from app.storage.repositories.review_decision_repository import ReviewDecisionRepository
 from app.storage.repositories.score_version_repository import ScoreVersionRepository
 from tests.support.sample_pdfs import blank_page, page_with_ink_box, pdf_from_pages
-from tests.support.scripted_llm_client import (
-    SCRIPTED_USAGE,
-    ScriptedLlmClient,
-)
+from tests.support.scripted_llm_client import SCRIPTED_USAGE, ScriptedLlmClient
 
 FAILED_PAGE_NUMBER = 2
 FIRST_PAGE_MEASURE_ID = ElementId("P1-pg1-m1")

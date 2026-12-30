@@ -6,20 +6,16 @@ from uuid import UUID
 from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app.api.review.notes import (
-    NoteRequest,
-    StrictModel,
-    reading_of_model,
-)
+from app.api.review.notes import NoteRequest, StrictModel, reading_of_model
 from app.api.review.undone_notes import UndoneNoteResponse, undone_response
 from app.domain.jobs.job import JobId
 from app.domain.jobs.score_versions import FIRST_SCORE_VERSION, ScoreVersion
-from app.domain.review.corrections.annotation_changes import (
+from app.domain.review.corrections.user.annotation_changes import (
     ArticulationChange,
     DynamicChange,
     SpannerChange,
 )
-from app.domain.review.corrections.user_correction import (
+from app.domain.review.corrections.user.user_correction import (
     SheetMistake,
     SubmittedCorrection,
     SyllableChange,

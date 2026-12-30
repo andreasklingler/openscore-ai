@@ -10,7 +10,13 @@ from typing import Annotated, Literal, assert_never
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.domain.review.model.edits import (
+from app.domain.review.model.edits.bar_edit_types import (
+    RestoreReadEvents,
+    SetPrintedClef,
+    SetPrintedKeySignature,
+    SetVoice,
+)
+from app.domain.review.model.edits.note_edit_types import (
     AddChordNote,
     AppendRest,
     InsertEvent,
@@ -19,15 +25,13 @@ from app.domain.review.model.edits import (
     RemoveEvent,
     RemoveTie,
     ReplaceEvent,
-    RestoreReadEvents,
-    ScoreEdit,
+)
+from app.domain.review.model.edits.score_edit import ScoreEdit
+from app.domain.review.model.edits.sign_edit_types import (
     SetArticulations,
     SetDynamic,
     SetLyrics,
-    SetPrintedClef,
-    SetPrintedKeySignature,
     SetSpanner,
-    SetVoice,
 )
 from app.domain.score.basics.element_id import element_id_from_text
 from app.domain.score.basics.pitch import Pitch
@@ -39,6 +43,7 @@ from app.storage.formats.stored_elements import (
     StoredPitch,
 )
 from app.storage.formats.stored_mark_edit import (
+    StoredMarkEdit,
     StoredSetArticulations,
     StoredSetDynamic,
     StoredSetLyrics,
@@ -171,10 +176,7 @@ type StoredScoreEditMember = (
     StoredReplaceEvent
     | StoredRemoveTie
     | StoredKeepAsRead
-    | StoredSetLyrics
-    | StoredSetArticulations
-    | StoredSetDynamic
-    | StoredSetSpanner
+    | StoredMarkEdit
     | StoredSetPrintedKeySignature
     | StoredSetPrintedClef
     | StoredAppendRest

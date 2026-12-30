@@ -215,7 +215,7 @@ Added with WP81, at Andreas's request (2026-12-22). It is the one exception to
 "the app never changes a note on its own": a bar that does not add up is never
 valid, so showing it as read helps nobody.
 
-- `pre_correct_bars(score)` (`domain/review/corrections/pre_correction.py`) runs after
+- `pre_correct_bars(score)` (`domain/review/corrections/automatic/pre_correction.py`) runs after
   assembly, on the first reading and on every page retry. It applies the best
   [duration fix](#duration-fixes) to each voice that has one and cannot be
   right as read. Changed notes keep their confidence: nobody confirmed them.

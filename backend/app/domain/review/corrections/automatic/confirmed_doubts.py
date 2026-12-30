@@ -11,9 +11,14 @@ from dataclasses import dataclass, replace
 from fractions import Fraction
 from itertools import chain
 
-from app.domain.review.model.edits import ReplaceEvent, ScoreEdit
-from app.domain.review.model.issue_id import IssueId
-from app.domain.review.model.issues import PITCH_DOUBT_CHECK_NAMES, IssueLevel, ReviewIssue
+from app.domain.review.model.edits.note_edit_types import ReplaceEvent
+from app.domain.review.model.edits.score_edit import ScoreEdit
+from app.domain.review.model.issues.issue_id import IssueId
+from app.domain.review.model.issues.review_issue import (
+    PITCH_DOUBT_CHECK_NAMES,
+    IssueLevel,
+    ReviewIssue,
+)
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.basics.pitch import Pitch, semitones_above_c0
 from app.domain.score.basics.provenance import BoundingBox, NoteReading

@@ -7,7 +7,7 @@ Adding a check means one new module with its `check_<name>` function and tests, 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
 
-from app.domain.review.model.issues import ReviewIssue
+from app.domain.review.model.issues.review_issue import ReviewIssue
 from app.domain.review.rule_checks.basics.check_context import CheckContext, build_check_context
 from app.domain.review.rule_checks.basics.settings import RuleCheckSettings
 from app.domain.review.rule_checks.marks.broken_words import check_broken_words

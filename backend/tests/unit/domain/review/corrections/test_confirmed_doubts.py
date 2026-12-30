@@ -1,10 +1,10 @@
-from app.domain.review.corrections.confirmed_doubts import (
+from app.domain.review.corrections.automatic.confirmed_doubts import (
     confirmed_doubts_as_settled,
     without_confirmed_doubts,
 )
-from app.domain.review.model.edits import ReplaceEvent
-from app.domain.review.model.issue_id import IssueId, issue_id_for_element
-from app.domain.review.model.issues import IssueLevel, ReviewIssue, SuggestedFix
+from app.domain.review.model.edits.note_edit_types import ReplaceEvent
+from app.domain.review.model.issues.issue_id import IssueId, issue_id_for_element
+from app.domain.review.model.issues.review_issue import IssueLevel, ReviewIssue, SuggestedFix
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.basics.pitch import Pitch, Step
 from app.domain.score.basics.provenance import NoteReading

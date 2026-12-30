@@ -2,7 +2,8 @@ import json
 
 import pytest
 
-from app.domain.review.model.edits import (
+from app.domain.review.model.edits.bar_edit_types import SetPrintedClef, SetPrintedKeySignature
+from app.domain.review.model.edits.note_edit_types import (
     AddChordNote,
     AppendRest,
     InsertEvent,
@@ -10,10 +11,8 @@ from app.domain.review.model.edits import (
     RemoveEvent,
     RemoveTie,
     ReplaceEvent,
-    ScoreEdit,
-    SetPrintedClef,
-    SetPrintedKeySignature,
 )
+from app.domain.review.model.edits.score_edit import ScoreEdit
 from app.domain.score.basics.duration import Duration, NoteValue
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.basics.pitch import Pitch, Step

@@ -8,9 +8,14 @@ from typing import assert_never
 from app.domain.part_sheets.comparing.disagreements import DisagreementKind, SourceDisagreement
 from app.domain.part_sheets.reviewing.fix_safety import is_safe_fix
 from app.domain.part_sheets.reviewing.words import WordDifference
-from app.domain.review.model.edits import InsertEvent, RemoveEvent, ReplaceEvent
-from app.domain.review.model.issue_id import issue_id_for_element
-from app.domain.review.model.issues import IssueLevel, PartSheetPlace, ReviewIssue, SuggestedFix
+from app.domain.review.model.edits.note_edit_types import InsertEvent, RemoveEvent, ReplaceEvent
+from app.domain.review.model.issues.issue_id import issue_id_for_element
+from app.domain.review.model.issues.review_issue import (
+    IssueLevel,
+    PartSheetPlace,
+    ReviewIssue,
+    SuggestedFix,
+)
 from app.domain.review.rule_checks.basics.descriptions import describe_reading
 from app.domain.score.basics.element_id import ElementId, element_id_from_text
 from app.domain.score.basics.score_position import MEASURE_START, ScorePosition

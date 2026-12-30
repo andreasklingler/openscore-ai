@@ -5,8 +5,8 @@ A missing sign is most likely one the reading missed. The playing ignores the in
 
 from collections.abc import Sequence
 
-from app.domain.review.model.issue_id import issue_id_for_element
-from app.domain.review.model.issues import IssueLevel, ReviewIssue
+from app.domain.review.model.issues.issue_id import issue_id_for_element
+from app.domain.review.model.issues.review_issue import IssueLevel, ReviewIssue
 from app.domain.review.rule_checks.basics.check_context import CheckContext
 from app.domain.score.basics.score_position import ScorePosition
 from app.domain.score.marks.directions import MEASURE_START

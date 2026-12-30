@@ -10,10 +10,10 @@ from itertools import chain
 from typing import assert_never
 
 from app.domain.review.handling.apply_fix import apply_suggested_fix
-from app.domain.review.model.duration_issue_target import MEASURE_DURATION_CHECK_NAME
-from app.domain.review.model.edits import RestoreReadEvents
-from app.domain.review.model.issue_id import issue_id_for_element
-from app.domain.review.model.issues import IssueLevel, ReviewIssue, SuggestedFix
+from app.domain.review.model.edits.bar_edit_types import RestoreReadEvents
+from app.domain.review.model.issues.duration_issue_target import MEASURE_DURATION_CHECK_NAME
+from app.domain.review.model.issues.issue_id import issue_id_for_element
+from app.domain.review.model.issues.review_issue import IssueLevel, ReviewIssue, SuggestedFix
 from app.domain.review.rule_checks.basics.check_context import CheckContext, PartViews
 from app.domain.review.rule_checks.basics.descriptions import (
     describe_beat_count,

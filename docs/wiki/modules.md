@@ -250,20 +250,31 @@ Compare passages that should be the same, to catch notes read one step off.
 
 ## [app/domain/review/corrections](../../backend/app/domain/review/corrections)
 
-What the app settles without the user, and the issues it adds or drops.
+What the app and the user change in a score, and the issues the app adds or drops.
 
-| Module | What it does |
+## [app/domain/review/corrections/automatic](../../backend/app/domain/review/corrections/automatic)
+
+What the app corrects by itself.
+
+| Module | Description |
 |---|---|
-| [automatic_corrections.py](../../backend/app/domain/review/corrections/automatic_corrections.py) | Every correction the app makes on a stored score, in one place. |
-| [confirmed_doubts.py](../../backend/app/domain/review/corrections/confirmed_doubts.py) | Drop doubts about a pitch that other parts play or sing at the same moment. |
-| [correction_undo.py](../../backend/app/domain/review/corrections/correction_undo.py) | Takes back the user's own last correction of a note. |
-| [put_back.py](../../backend/app/domain/review/corrections/put_back.py) | Puts one bar of one voice back to what it was before a change, as a correction of the user. |
-| [user_correction.py](../../backend/app/domain/review/corrections/user_correction.py) | The user's own correction of one note or rest, stored like an accepted fix. |
-| [page_issues.py](../../backend/app/domain/review/corrections/page_issues.py) | Issues about a whole page, added by the review service after every check run. |
-| [annotation_changes.py](../../backend/app/domain/review/corrections/annotation_changes.py) | The user's changes of what stands under or over a note: its syllable and its articulations. |
-| [missing_pages.py](../../backend/app/domain/review/corrections/missing_pages.py) | Which pages a part's bars miss, telling them apart from pages of an added scan. |
-| [page_key_slip.py](../../backend/app/domain/review/corrections/page_key_slip.py) | Correct a key signature that was read wrong at the start of a page. |
-| [pre_correction.py](../../backend/app/domain/review/corrections/pre_correction.py) | Correct the bars that cannot be right before the user reviews the score. |
+| [automatic_corrections.py](../../backend/app/domain/review/corrections/automatic/automatic_corrections.py) | Every correction the app makes on a stored score, in one place. |
+| [confirmed_doubts.py](../../backend/app/domain/review/corrections/automatic/confirmed_doubts.py) | Drop doubts about a pitch that other parts play or sing at the same moment. |
+| [missing_pages.py](../../backend/app/domain/review/corrections/automatic/missing_pages.py) | Which pages a part's bars miss, telling them apart from pages of an added scan. |
+| [page_issues.py](../../backend/app/domain/review/corrections/automatic/page_issues.py) | Issues about a whole page, added by the review service after every check run. |
+| [page_key_slip.py](../../backend/app/domain/review/corrections/automatic/page_key_slip.py) | Correct a key signature that was read wrong at the start of a page. |
+| [pre_correction.py](../../backend/app/domain/review/corrections/automatic/pre_correction.py) | Correct the bars that cannot be right before the user reviews the score. |
+
+## [app/domain/review/corrections/user](../../backend/app/domain/review/corrections/user)
+
+The user's own changes.
+
+| Module | Description |
+|---|---|
+| [annotation_changes.py](../../backend/app/domain/review/corrections/user/annotation_changes.py) | The user's changes of what stands under or over a note: its syllable and its articulations. |
+| [correction_undo.py](../../backend/app/domain/review/corrections/user/correction_undo.py) | Takes back the user's own last correction of a note. |
+| [put_back.py](../../backend/app/domain/review/corrections/user/put_back.py) | Puts one bar of one voice back to what it was before a change, as a correction of the user. |
+| [user_correction.py](../../backend/app/domain/review/corrections/user/user_correction.py) | The user's own correction of one note or rest, stored like an accepted fix. |
 
 ## [app/domain/review/handling](../../backend/app/domain/review/handling)
 
@@ -303,18 +314,39 @@ Finds notes that clash with what sounds at the same moment, without any AI call.
 
 What a review consists of: issues, their ids and order, edits and decisions.
 
-| Module | What it does |
+## [app/domain/review/model/edits](../../backend/app/domain/review/model/edits)
+
+The single changes a suggested fix is made of.
+
+| Module | Description |
 |---|---|
-| [corrected_score.py](../../backend/app/domain/review/model/corrected_score.py) | A score with automatic corrections, and the list entries that let the user undo them. |
-| [decisions.py](../../backend/app/domain/review/model/decisions.py) | The user's decision on one review issue. |
-| [duration_issue_target.py](../../backend/app/domain/review/model/duration_issue_target.py) | Which voice of which bar a measure duration issue is about, read from its issue id. |
-| [edits.py](../../backend/app/domain/review/model/edits.py) | Score edits: the single changes a suggested fix is made of. |
-| [issue_id.py](../../backend/app/domain/review/model/issue_id.py) | Stable ids for review issues. |
-| [issue_order.py](../../backend/app/domain/review/model/issue_order.py) | The open issues of a review, in the order the review screen shows them. |
-| [issues.py](../../backend/app/domain/review/model/issues.py) | Review issues: doubtful places in a score, each with what the user can do about it. |
-| [recorded_decisions.py](../../backend/app/domain/review/model/recorded_decisions.py) | Stored review decisions: what the user decided on which issue, on which score version. |
-| [review_layer.py](../../backend/app/domain/review/model/review_layer.py) | The protocol every review layer implements: rule checks now, AI review layers later. |
-| [undone_changes.py](../../backend/app/domain/review/model/undone_changes.py) | What an undo took back, to redo it from. |
+| [bar_edit_types.py](../../backend/app/domain/review/model/edits/bar_edit_types.py) | Edits of what a bar prints, and of a whole voice of it. |
+| [note_edit_types.py](../../backend/app/domain/review/model/edits/note_edit_types.py) | Edits of notes and rests. |
+| [score_edit.py](../../backend/app/domain/review/model/edits/score_edit.py) | The `ScoreEdit` union of every edit, and which voice each changes. |
+| [sign_edit_types.py](../../backend/app/domain/review/model/edits/sign_edit_types.py) | Edits of the signs under, over and beside notes. |
+
+## [app/domain/review/model/issues](../../backend/app/domain/review/model/issues)
+
+Review issues, their ids and order, and the layers that raise them.
+
+| Module | Description |
+|---|---|
+| [duration_issue_target.py](../../backend/app/domain/review/model/issues/duration_issue_target.py) | Which voice of which bar a measure duration issue is about, read from its issue id. |
+| [issue_id.py](../../backend/app/domain/review/model/issues/issue_id.py) | Stable ids for review issues. |
+| [issue_order.py](../../backend/app/domain/review/model/issues/issue_order.py) | The open issues of a review, in the order the review screen shows them. |
+| [review_issue.py](../../backend/app/domain/review/model/issues/review_issue.py) | Review issues: doubtful places in a score, each with what the user can do about it. |
+| [review_layer.py](../../backend/app/domain/review/model/issues/review_layer.py) | The protocol every review layer implements: rule checks now, AI review layers later. |
+
+## [app/domain/review/model/records](../../backend/app/domain/review/model/records)
+
+Decisions, and what comes of them.
+
+| Module | Description |
+|---|---|
+| [corrected_score.py](../../backend/app/domain/review/model/records/corrected_score.py) | A score with automatic corrections, and the list entries that let the user undo them. |
+| [decisions.py](../../backend/app/domain/review/model/records/decisions.py) | The user's decision on one review issue. |
+| [recorded_decisions.py](../../backend/app/domain/review/model/records/recorded_decisions.py) | Stored review decisions: what the user decided on which issue, on which score version. |
+| [undone_changes.py](../../backend/app/domain/review/model/records/undone_changes.py) | What an undo took back, to redo it from. |
 
 ## [app/domain/review/rule_checks](../../backend/app/domain/review/rule_checks)
 

@@ -21,7 +21,13 @@ from app.domain.review.handling.score_replacement import (
     score_without_event,
 )
 from app.domain.review.handling.sign_changes import score_with_sign
-from app.domain.review.model.edits import (
+from app.domain.review.model.edits.bar_edit_types import (
+    RestoreReadEvents,
+    SetPrintedClef,
+    SetPrintedKeySignature,
+    SetVoice,
+)
+from app.domain.review.model.edits.note_edit_types import (
     AddChordNote,
     AppendRest,
     InsertEvent,
@@ -30,17 +36,15 @@ from app.domain.review.model.edits import (
     RemoveEvent,
     RemoveTie,
     ReplaceEvent,
-    RestoreReadEvents,
-    ScoreEdit,
+)
+from app.domain.review.model.edits.score_edit import ScoreEdit
+from app.domain.review.model.edits.sign_edit_types import (
     SetArticulations,
     SetDynamic,
     SetLyrics,
-    SetPrintedClef,
-    SetPrintedKeySignature,
     SetSpanner,
-    SetVoice,
 )
-from app.domain.review.model.issues import SuggestedFix
+from app.domain.review.model.issues.review_issue import SuggestedFix
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.basics.provenance import NoteReading, RestReading
 from app.domain.score.basics.signatures import StaffClef

@@ -8,17 +8,19 @@ from dataclasses import dataclass
 
 from app.domain.jobs.job import JobId
 from app.domain.jobs.score_versions import ScoreVersion, next_score_version
-from app.domain.review.corrections.automatic_corrections import apply_automatic_corrections
-from app.domain.review.corrections.user_correction import (
+from app.domain.review.corrections.automatic.automatic_corrections import (
+    apply_automatic_corrections,
+)
+from app.domain.review.corrections.user.user_correction import (
     CorrectedByUser,
     ImpossibleCorrectionError,
     StoredReview,
 )
 from app.domain.review.handling.apply_fix import apply_score_edit
-from app.domain.review.model.decisions import DecisionKind
-from app.domain.review.model.edits import SetVoice
-from app.domain.review.model.issue_id import IssueId
-from app.domain.review.model.recorded_decisions import (
+from app.domain.review.model.edits.bar_edit_types import SetVoice
+from app.domain.review.model.issues.issue_id import IssueId
+from app.domain.review.model.records.decisions import DecisionKind
+from app.domain.review.model.records.recorded_decisions import (
     USER_CORRECTION_CHECK_NAME,
     RecordedDecision,
 )

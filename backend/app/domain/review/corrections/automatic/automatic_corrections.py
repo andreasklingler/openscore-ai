@@ -6,11 +6,11 @@ they see the same corrected score, and a correction the user undid is left out e
 
 from app.domain.review.ai_solving.applying import UserChanges, apply_ai_resolutions
 from app.domain.review.ai_solving.resolutions import Resolution
-from app.domain.review.corrections.page_key_slip import correct_page_key_slips
-from app.domain.review.corrections.pre_correction import unconfirmed_corrected_element_ids
-from app.domain.review.model.corrected_score import AutomaticCorrections
-from app.domain.review.model.edits import MarkBesideNotes
-from app.domain.review.model.recorded_decisions import (
+from app.domain.review.corrections.automatic.page_key_slip import correct_page_key_slips
+from app.domain.review.corrections.automatic.pre_correction import unconfirmed_corrected_element_ids
+from app.domain.review.model.edits.sign_edit_types import MarkBesideNotes
+from app.domain.review.model.records.corrected_score import AutomaticCorrections
+from app.domain.review.model.records.recorded_decisions import (
     RecordedDecision,
     accepted_issue_ids,
     decided_issue_ids,

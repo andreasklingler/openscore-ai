@@ -9,8 +9,8 @@ from collections.abc import Iterable
 from itertools import groupby
 
 from app.domain.parts.model.part_assignment import StaffPosition, SurveyNotice
-from app.domain.review.model.issue_id import issue_id_for_page, issue_id_for_score
-from app.domain.review.model.issues import IssueLevel, RetryPage, ReviewIssue
+from app.domain.review.model.issues.issue_id import issue_id_for_page, issue_id_for_score
+from app.domain.review.model.issues.review_issue import IssueLevel, RetryPage, ReviewIssue
 
 TRANSCRIPTION_FAILED_CHECK_NAME = "transcription_failed"
 GUESSED_PART_CHECK_NAME = "guessed_part"

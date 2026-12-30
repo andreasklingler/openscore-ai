@@ -5,7 +5,7 @@ from typing import Literal, assert_never
 from pydantic import BaseModel, ConfigDict
 
 from app.api.review.notes import PitchModel, ReadingModel, reading_model
-from app.domain.review.model.undone_changes import (
+from app.domain.review.model.records.undone_changes import (
     UndoneArticulations,
     UndoneChange,
     UndoneChordNote,

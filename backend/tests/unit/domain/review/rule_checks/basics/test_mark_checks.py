@@ -5,7 +5,7 @@ from fractions import Fraction
 
 import pytest
 
-from app.domain.review.model.issues import IssueLevel, ReviewIssue
+from app.domain.review.model.issues.review_issue import IssueLevel, ReviewIssue
 from app.domain.review.rule_checks.basics.check_context import CheckContext, build_check_context
 from app.domain.review.rule_checks.basics.settings import RuleCheckSettings
 from app.domain.review.rule_checks.structure.rehearsal_order import check_rehearsal_order
