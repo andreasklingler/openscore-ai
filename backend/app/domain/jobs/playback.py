@@ -1,4 +1,4 @@
-"""What a score sounds like: its notes in time, voice line by voice line, and the bars played."""
+"""What a score sounds like: its notes in time and the measures played."""
 
 from dataclasses import dataclass
 from fractions import Fraction
@@ -36,11 +36,11 @@ class PlayedLine:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class PlayedBar:
-    """One playing of a bar; a repeated bar is played, and listed, twice.
+class PlayedMeasure:
+    """One playing of a measure; a repeated measure is played, and listed, twice.
 
     Attributes:
-        measure_index: Which written bar, counted from 0.
+        measure_index: Which written measure, counted from 0.
         start: When this playing starts, in whole notes from the start of the piece.
         length: How long it lasts, in whole notes.
     """
@@ -56,4 +56,4 @@ class Playback:
 
     quarter_notes_per_minute: int
     lines: tuple[PlayedLine, ...]
-    bars: tuple[PlayedBar, ...]
+    measures: tuple[PlayedMeasure, ...]

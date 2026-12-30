@@ -1888,18 +1888,18 @@
       "PlaybackResponse": {
         "description": "A piece as it is played.",
         "properties": {
-          "bars": {
-            "items": {
-              "$ref": "#/components/schemas/PlayedBarResponse"
-            },
-            "title": "Bars",
-            "type": "array"
-          },
           "lines": {
             "items": {
               "$ref": "#/components/schemas/PlayedLineResponse"
             },
             "title": "Lines",
+            "type": "array"
+          },
+          "measures": {
+            "items": {
+              "$ref": "#/components/schemas/PlayedMeasureResponse"
+            },
+            "title": "Measures",
             "type": "array"
           },
           "quarter_notes_per_minute": {
@@ -1910,33 +1910,9 @@
         "required": [
           "quarter_notes_per_minute",
           "lines",
-          "bars"
+          "measures"
         ],
         "title": "PlaybackResponse",
-        "type": "object"
-      },
-      "PlayedBarResponse": {
-        "description": "One playing of a written bar; times in quarter notes from the start of the piece.",
-        "properties": {
-          "length": {
-            "title": "Length",
-            "type": "number"
-          },
-          "measure_index": {
-            "title": "Measure Index",
-            "type": "integer"
-          },
-          "start": {
-            "title": "Start",
-            "type": "number"
-          }
-        },
-        "required": [
-          "measure_index",
-          "start",
-          "length"
-        ],
-        "title": "PlayedBarResponse",
         "type": "object"
       },
       "PlayedLineResponse": {
@@ -1969,6 +1945,30 @@
           "notes"
         ],
         "title": "PlayedLineResponse",
+        "type": "object"
+      },
+      "PlayedMeasureResponse": {
+        "description": "One playing of a written measure; times in quarter notes from the start of the piece.",
+        "properties": {
+          "length": {
+            "title": "Length",
+            "type": "number"
+          },
+          "measure_index": {
+            "title": "Measure Index",
+            "type": "integer"
+          },
+          "start": {
+            "title": "Start",
+            "type": "number"
+          }
+        },
+        "required": [
+          "measure_index",
+          "start",
+          "length"
+        ],
+        "title": "PlayedMeasureResponse",
         "type": "object"
       },
       "PlayedNoteResponse": {

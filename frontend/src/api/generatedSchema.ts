@@ -1585,24 +1585,12 @@ export interface components {
          * @description A piece as it is played.
          */
         PlaybackResponse: {
-            /** Bars */
-            bars: components["schemas"]["PlayedBarResponse"][];
             /** Lines */
             lines: components["schemas"]["PlayedLineResponse"][];
+            /** Measures */
+            measures: components["schemas"]["PlayedMeasureResponse"][];
             /** Quarter Notes Per Minute */
             quarter_notes_per_minute: number;
-        };
-        /**
-         * PlayedBarResponse
-         * @description One playing of a written bar; times in quarter notes from the start of the piece.
-         */
-        PlayedBarResponse: {
-            /** Length */
-            length: number;
-            /** Measure Index */
-            measure_index: number;
-            /** Start */
-            start: number;
         };
         /**
          * PlayedLineResponse
@@ -1617,6 +1605,18 @@ export interface components {
             part_name: string;
             /** Voice Number */
             voice_number: number;
+        };
+        /**
+         * PlayedMeasureResponse
+         * @description One playing of a written measure; times in quarter notes from the start of the piece.
+         */
+        PlayedMeasureResponse: {
+            /** Length */
+            length: number;
+            /** Measure Index */
+            measure_index: number;
+            /** Start */
+            start: number;
         };
         /**
          * PlayedNoteResponse

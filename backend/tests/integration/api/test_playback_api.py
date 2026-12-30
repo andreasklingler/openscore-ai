@@ -30,7 +30,7 @@ def test_a_read_job_plays_at_the_configured_tempo(
     assert response.status_code == HTTPStatus.OK
     playback = response.json()
     assert playback["quarter_notes_per_minute"] == app_settings.midi_tempo
-    assert playback["bars"][0] == {"measure_index": 0, "start": 0.0, "length": 2.0}
+    assert playback["measures"][0] == {"measure_index": 0, "start": 0.0, "length": 2.0}
     assert playback["lines"][0]["notes"][0]["element_ids"]
 
 

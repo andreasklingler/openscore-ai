@@ -1,6 +1,8 @@
 """The piece as the app plays it, by the same rules as the MIDI export."""
 
-from app.domain.jobs.playback import Playback, PlayedBar, PlayedLine, PlayedNote
+from fractions import Fraction
+
+from app.domain.jobs.playback import Playback, PlayedLine, PlayedNote
 from app.domain.score.basics.pitch import Pitch, semitones_above_c0
 from app.domain.score.model.score import Part, Score
 from app.domain.score.views.playback_order import (
@@ -10,7 +12,8 @@ from app.domain.score.views.playback_order import (
 )
 from app.exporters.sound.sounding_notes import (
     SoundingNote,
-    played_measures_of,
+    played_measures,
+    shared_measure_lengths,
     sounding_voice_lines,
 )
 
@@ -27,20 +30,25 @@ def playback_of_score(score: Score, *, quarter_notes_per_minute: int) -> Playbac
     measure_order = playback_order(
         repeat_marks_of_parts(score.parts), jump_marks=jump_marks_of_parts(score.parts)
     )
-    lines = tuple(
-        line
-        for part in score.parts
-        for line in _played_lines_of(part=part, measure_order=measure_order)
+    measure_lengths = shared_measure_lengths(score.parts)
+    lines: list[PlayedLine] = []
+    for part in score.parts:
+        part_lines = _played_lines_of(
+            part=part, measure_order=measure_order, measure_lengths=measure_lengths
+        )
+        lines.extend(part_lines)
+    measures = played_measures(measure_lengths=measure_lengths, measure_order=measure_order)
+    return Playback(
+        quarter_notes_per_minute=quarter_notes_per_minute, lines=tuple(lines), measures=measures
     )
-    # All parts play the same bars at the same times, so the first part stands for all.
-    bars = tuple(
-        PlayedBar(measure_index=played.measure_index, start=played.start, length=played.length)
-        for played in played_measures_of(part=score.parts[0], measure_order=measure_order)
-    )
-    return Playback(quarter_notes_per_minute=quarter_notes_per_minute, lines=lines, bars=bars)
 
 
-def _played_lines_of(*, part: Part, measure_order: tuple[int, ...]) -> tuple[PlayedLine, ...]:
+def _played_lines_of(
+    *, part: Part, measure_order: tuple[int, ...], measure_lengths: tuple[Fraction, ...]
+) -> tuple[PlayedLine, ...]:
+    voice_lines = sounding_voice_lines(
+        part, measure_order=measure_order, measure_lengths=measure_lengths
+    )
     return tuple(
         PlayedLine(
             part_id=part.element_id,
@@ -48,7 +56,7 @@ def _played_lines_of(*, part: Part, measure_order: tuple[int, ...]) -> tuple[Pla
             voice_number=voice_line.voice_number,
             notes=tuple(_played_note(note) for note in voice_line.notes),
         )
-        for voice_line in sounding_voice_lines(part, measure_order=measure_order)
+        for voice_line in voice_lines
     )
 
 

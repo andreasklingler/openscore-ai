@@ -1,4 +1,4 @@
-"""Export use case of the API: a job's score as a MusicXML, MIDI or PDF file to download.
+"""Export use case of the API: a job's score as a file to download, or as what it sounds like.
 
 Files are made on demand from the job's last score version and not stored; making them is fast.
 """
@@ -66,7 +66,7 @@ class _ExportSource:
 
 
 class ExportService:
-    """Makes the files a job can be downloaded as."""
+    """Makes the files a job can be downloaded as, and its playback."""
 
     def __init__(
         self,

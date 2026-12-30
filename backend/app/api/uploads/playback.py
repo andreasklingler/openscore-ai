@@ -6,7 +6,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict
 
 from app.domain.jobs.job import JobId
-from app.domain.jobs.playback import Playback, PlayedBar, PlayedLine, PlayedNote
+from app.domain.jobs.playback import Playback, PlayedLine, PlayedMeasure, PlayedNote
 from app.services.export.export_service import ExportService
 
 PLAYBACK_PATH = "/api/v1/jobs/{job_id}/playback"
@@ -36,8 +36,8 @@ class PlayedLineResponse(BaseModel):
     notes: list[PlayedNoteResponse]
 
 
-class PlayedBarResponse(BaseModel):
-    """One playing of a written bar; times in quarter notes from the start of the piece."""
+class PlayedMeasureResponse(BaseModel):
+    """One playing of a written measure; times in quarter notes from the start of the piece."""
 
     model_config = ConfigDict(frozen=True)
 
@@ -53,7 +53,7 @@ class PlaybackResponse(BaseModel):
 
     quarter_notes_per_minute: int
     lines: list[PlayedLineResponse]
-    bars: list[PlayedBarResponse]
+    measures: list[PlayedMeasureResponse]
 
 
 def playback_response_from_playback(playback: Playback) -> PlaybackResponse:
@@ -61,7 +61,7 @@ def playback_response_from_playback(playback: Playback) -> PlaybackResponse:
     return PlaybackResponse(
         quarter_notes_per_minute=playback.quarter_notes_per_minute,
         lines=[_line_response(line) for line in playback.lines],
-        bars=[_bar_response(bar) for bar in playback.bars],
+        measures=[_measure_response(measure) for measure in playback.measures],
     )
 
 
@@ -84,11 +84,11 @@ def _note_response(note: PlayedNote) -> PlayedNoteResponse:
     )
 
 
-def _bar_response(bar: PlayedBar) -> PlayedBarResponse:
-    return PlayedBarResponse(
-        measure_index=bar.measure_index,
-        start=float(bar.start * QUARTERS_PER_WHOLE_NOTE),
-        length=float(bar.length * QUARTERS_PER_WHOLE_NOTE),
+def _measure_response(measure: PlayedMeasure) -> PlayedMeasureResponse:
+    return PlayedMeasureResponse(
+        measure_index=measure.measure_index,
+        start=float(measure.start * QUARTERS_PER_WHOLE_NOTE),
+        length=float(measure.length * QUARTERS_PER_WHOLE_NOTE),
     )
 
 
