@@ -26,6 +26,15 @@ export function renderedScoreQueryKey({
   return ['jobs', jobId, 'score', scoreVersion, aiRevision, 'svg'] as const
 }
 
+/** What the piece sounds like; every change of the score fetches it again. */
+export function playbackQueryKey({
+  jobId,
+  scoreVersion,
+  aiRevision,
+}: ScoreVersionOfJob & { aiRevision: string }) {
+  return ['jobs', jobId, 'score', scoreVersion, aiRevision, 'playback'] as const
+}
+
 export function sheetMistakesQueryKey({ jobId, scoreVersion }: ScoreVersionOfJob) {
   return ['sheetMistakes', jobId, scoreVersion] as const
 }

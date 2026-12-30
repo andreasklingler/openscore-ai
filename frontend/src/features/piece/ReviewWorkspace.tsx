@@ -8,6 +8,7 @@ import { CheckProgressLine } from '../checks/CheckProgressLine.tsx'
 import { DroppedProposalsNote } from '../checks/DroppedProposalsNote.tsx'
 import { ProposalList } from '../checks/ProposalList.tsx'
 import { HistoryList } from '../history/HistoryList.tsx'
+import { PlayerBar } from '../listen/PlayerBar.tsx'
 import { PartSheetPanel } from '../partSheets/PartSheetPanel.tsx'
 import { pageHighlightOfIssue, scoreHighlightIdsOfIssue } from '../review/issueHighlights.ts'
 import {
@@ -116,6 +117,7 @@ export function ReviewWorkspace({ job, reviewState }: ReviewWorkspaceProps) {
               onClickBar={barSelection.clickBar}
             />
           </ReviewPane>
+          <PlayerBar job={job} reviewState={reviewState} />
           {barSelection.bars !== null && (
             <SelectionBar
               jobId={job.id}
