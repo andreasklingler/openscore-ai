@@ -1,4 +1,5 @@
 /** Send the change an undo took back once more. */
+import { changeBars } from '../../api/barChanges.ts'
 import {
   addChordNote,
   insertNote,
@@ -58,6 +59,9 @@ export async function redoNote({
   if (note.kind === 'key_signature') {
     const { restored_key_fifths: expectedFifths, undone_key_fifths: fifths } = note
     return setKeySignature({ ...target, expected: note.restored, expectedFifths, fifths })
+  }
+  if (note.kind === 'bars') {
+    return changeBars({ ...target, expected: note.restored, action: note.action })
   }
   if (note.kind === 'spanner') {
     const change = { ...target, expected: note.restored, spannerKind: note.spanner_kind }

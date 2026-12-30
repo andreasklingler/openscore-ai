@@ -275,6 +275,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs/{job_id}/note-bars": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change Bars
+         * @description Add or remove a bar in every part, as the next version.
+         */
+        post: operations["change_bars_api_v1_jobs__job_id__note_bars_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs/{job_id}/note-corrections": {
         parameters: {
             query?: never;
@@ -875,6 +895,12 @@ export interface components {
          */
         Author: "user" | "accepted_fix" | "undo" | "page_retry" | "scan" | "automatic" | "unknown";
         /**
+         * BarAction
+         * @description What happens to the bars at the user's note.
+         * @enum {string}
+         */
+        BarAction: "insert_before" | "insert_after" | "remove";
+        /**
          * BarChangeResponse
          * @description What one bar of one voice said before and after.
          */
@@ -891,6 +917,22 @@ export interface components {
             voice_id: string;
             /** Voice Number */
             voice_number: number;
+        };
+        /**
+         * BarRequest
+         * @description Add a bar next to the bar of a note or rest, or remove that bar.
+         */
+        BarRequest: {
+            action: components["schemas"]["BarAction"];
+            /** Element Id */
+            element_id: string;
+            /** Expected */
+            expected: components["schemas"]["NoteReadingModel-Input"] | components["schemas"]["RestReadingModel-Input"];
+            /**
+             * Score Version
+             * @description The score version the user was looking at.
+             */
+            score_version: number;
         };
         /** Body_upload_job_api_v1_jobs_post */
         Body_upload_job_api_v1_jobs_post: {
@@ -1962,6 +2004,22 @@ export interface components {
             undone_articulations: components["schemas"]["Articulation"][];
         };
         /**
+         * UndoneBarChangeResponse
+         * @description A bar that was added or removed and is as before, to redo the change from.
+         */
+        UndoneBarChangeResponse: {
+            action: components["schemas"]["BarAction"];
+            /** Element Id */
+            element_id: string;
+            /**
+             * Kind
+             * @default bars
+             * @constant
+             */
+            kind: "bars";
+            restored: components["schemas"]["ReadingModel"];
+        };
+        /**
          * UndoneChordNoteResponse
          * @description A note added to a chord that is gone again, to redo the adding from.
          */
@@ -2694,6 +2752,39 @@ export interface operations {
             };
         };
     };
+    change_bars_api_v1_jobs__job_id__note_bars_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BarRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     correct_note_api_v1_jobs__job_id__note_corrections_post: {
         parameters: {
             query?: never;
@@ -2748,7 +2839,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["UndoneReplacementResponse"] | components["schemas"]["UndoneRemovalResponse"] | components["schemas"]["UndoneInsertionResponse"] | components["schemas"]["UndoneChordNoteResponse"] | components["schemas"]["UndoneMarkResponse"] | components["schemas"]["UndoneSyllableResponse"] | components["schemas"]["UndoneArticulationsResponse"] | components["schemas"]["UndoneDynamicResponse"] | components["schemas"]["UndoneWordsResponse"] | components["schemas"]["UndoneRepeatSignsResponse"] | components["schemas"]["UndoneTimeSignatureResponse"] | components["schemas"]["UndoneKeySignatureResponse"] | components["schemas"]["UndoneSpannerResponse"] | components["schemas"]["UndonePutBackResponse"];
+                    "application/json": components["schemas"]["UndoneReplacementResponse"] | components["schemas"]["UndoneRemovalResponse"] | components["schemas"]["UndoneInsertionResponse"] | components["schemas"]["UndoneChordNoteResponse"] | components["schemas"]["UndoneMarkResponse"] | components["schemas"]["UndoneSyllableResponse"] | components["schemas"]["UndoneArticulationsResponse"] | components["schemas"]["UndoneDynamicResponse"] | components["schemas"]["UndoneWordsResponse"] | components["schemas"]["UndoneRepeatSignsResponse"] | components["schemas"]["UndoneTimeSignatureResponse"] | components["schemas"]["UndoneKeySignatureResponse"] | components["schemas"]["UndoneBarChangeResponse"] | components["schemas"]["UndoneSpannerResponse"] | components["schemas"]["UndonePutBackResponse"];
                 };
             };
             /** @description Validation Error */

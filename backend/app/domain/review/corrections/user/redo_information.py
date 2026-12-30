@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from itertools import chain
 
+from app.domain.review.corrections.user.bar_change import BarAction
 from app.domain.review.corrections.user.correction_undo import measures_of, voices_of
 from app.domain.review.corrections.user.sign_undo import (
     dynamic_at_edit,
@@ -13,6 +14,7 @@ from app.domain.review.corrections.user.sign_undo import (
 from app.domain.review.corrections.user.undo_basics import (
     NothingToUndoError,
 )
+from app.domain.review.model.edits.bar_edit_types import InsertBar, RemoveBar
 from app.domain.review.model.edits.note_edit_types import (
     AddChordNote,
     InsertEvent,
@@ -38,6 +40,7 @@ from app.domain.review.model.records.recorded_decisions import (
 )
 from app.domain.review.model.records.undone_changes import (
     UndoneArticulations,
+    UndoneBarChange,
     UndoneChange,
     UndoneChordNote,
     UndoneDynamic,
@@ -105,6 +108,8 @@ def undone_note(
     scores = _UndoneScores(shown=shown_score, saved=saved_score)
     # `correct_note` puts the user's edit last, after the carried edits of the AI.
     edit = correction.accepted_edits[-1]
+    if isinstance(edit, InsertBar | RemoveBar):
+        return _undone_bar_change(edit=edit, scores=scores)
     if is_sheet_mistake(correction):
         return UndoneMark(
             element_id=edit.element_id, restored=scores.shown_reading_of(edit.element_id)
@@ -139,6 +144,17 @@ def undone_note(
         case _:
             message = f"{correction.issue_id} does not end with an edit of the user"
             raise ValueError(message)
+
+
+def _undone_bar_change(*, edit: InsertBar | RemoveBar, scores: "_UndoneScores") -> UndoneBarChange:
+    restored = scores.shown_reading_of(edit.note_id)
+    return UndoneBarChange(element_id=edit.note_id, restored=restored, action=_action_of(edit))
+
+
+def _action_of(edit: InsertBar | RemoveBar) -> BarAction:
+    if isinstance(edit, RemoveBar):
+        return BarAction.REMOVE
+    return BarAction.INSERT_AFTER if edit.is_after else BarAction.INSERT_BEFORE
 
 
 def _undone_sign(

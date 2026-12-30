@@ -23,6 +23,7 @@ from app.domain.review.handling.dropped_spanners import (
     score_with_dropped_spanners,
 )
 from app.domain.review.handling.score_replacement import score_with_measure_replaced
+from app.domain.review.model.edits.bar_edit_types import InsertBar, RemoveBar
 from app.domain.review.model.edits.score_edit import voice_id_of_edit
 from app.domain.review.model.records.recorded_decisions import (
     RecordedDecision,
@@ -78,6 +79,8 @@ def undo_correction(*, scores: ScoresAroundCorrection, correction: RecordedDecis
         NothingToUndoError: If one of these voices changed again since, e.g. by a new reading
             of the page: putting back the old one would lose that change.
     """
+    if isinstance(correction.accepted_edits[-1], InsertBar | RemoveBar):
+        return _undone_bar_change(scores)
     voice_ids = voices_of(correction)
     _require_voices_unchanged_since(scores=scores, voice_ids=voice_ids)
     score = _score_with_voices_of(
@@ -93,6 +96,14 @@ def undo_correction(*, scores: ScoresAroundCorrection, correction: RecordedDecis
     score = score_with_printed_signs_of(score=score, scores=scores, correction=correction)
     score = score_with_spanners_of(score=score, scores=scores, correction=correction)
     return UndoneScore(score=score, voice_ids=voice_ids)
+
+
+def _undone_bar_change(scores: ScoresAroundCorrection) -> UndoneScore:
+    """Adding or removing a bar moves all that follows, so the whole score goes back."""
+    if scores.current != scores.after:
+        message = "The score changed since you added or removed this bar, so it cannot be undone."
+        raise NothingToUndoError(message=message)
+    return UndoneScore(score=scores.before, voice_ids=frozenset())
 
 
 def _require_voices_unchanged_since(

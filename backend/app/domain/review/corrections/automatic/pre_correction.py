@@ -8,37 +8,10 @@ keep what they held.
 
 from dataclasses import dataclass, replace
 from itertools import chain
-from typing import assert_never
 
 from app.domain.review.handling.apply_fix import apply_suggested_fix
 from app.domain.review.handling.replay import DecisionReplay, replay_accepted_decisions
-from app.domain.review.model.edits.bar_edit_types import (
-    RestoreReadEvents,
-    SetPrintedClef,
-    SetPrintedKeySignature,
-    SetVoice,
-)
-from app.domain.review.model.edits.note_edit_types import (
-    AddChordNote,
-    AppendRest,
-    InsertEvent,
-    KeepAsRead,
-    RemoveChordNote,
-    RemoveEvent,
-    RemoveTie,
-    ReplaceEvent,
-)
-from app.domain.review.model.edits.score_edit import ScoreEdit
-from app.domain.review.model.edits.sign_edit_types import (
-    SetArticulations,
-    SetDynamic,
-    SetKeySignature,
-    SetLyrics,
-    SetRepeatSigns,
-    SetSpanner,
-    SetTimeSignature,
-    SetWords,
-)
+from app.domain.review.model.edits.score_edit import ScoreEdit, voice_id_of_edit
 from app.domain.review.model.issues.duration_issue_target import (
     DurationIssueTarget,
     duration_issue_target,
@@ -53,7 +26,7 @@ from app.domain.review.rule_checks.rhythm.measure_duration import (
     VoiceCorrection,
     corrections_to_pre_apply,
 )
-from app.domain.score.basics.element_id import ElementId, is_event_of_voice, voice_id_of_bar
+from app.domain.score.basics.element_id import ElementId, voice_id_of_bar
 from app.domain.score.basics.provenance import AlternativeReading, NoteReading, Provenance
 from app.domain.score.model.events import Chord, Event, Note, Rest, notes_and_rests_of_event
 from app.domain.score.model.measure import Measure, Voice
@@ -196,45 +169,10 @@ def _element_ids_of(voice: Voice) -> list[ElementId]:
 
 def _edit_changes_voice(*, edit: ScoreEdit, decided_voice: DurationIssueTarget) -> bool:
     """Whether the edit changes this voice; signs printed in the measure are not in it."""
-    match edit:
-        case AppendRest() | InsertEvent() | RestoreReadEvents():
-            return (edit.element_id, edit.voice_number) == (
-                decided_voice.measure_id,
-                decided_voice.voice_number,
-            )
-        case SetVoice():
-            return (edit.element_id, edit.voice.voice_number) == (
-                decided_voice.measure_id,
-                decided_voice.voice_number,
-            )
-        case (
-            ReplaceEvent()
-            | SetLyrics()
-            | SetArticulations()
-            | RemoveTie()
-            | RemoveEvent()
-            | RemoveChordNote()
-            | AddChordNote()
-        ):
-            return is_event_of_voice(
-                element_id=edit.element_id,
-                measure_id=decided_voice.measure_id,
-                voice_number=decided_voice.voice_number,
-            )
-        case (
-            SetPrintedKeySignature()
-            | SetPrintedClef()
-            | SetDynamic()
-            | SetWords()
-            | SetRepeatSigns()
-            | SetSpanner()
-            | SetTimeSignature()
-            | SetKeySignature()
-            | KeepAsRead()
-        ):
-            return False
-        case _:
-            assert_never(edit)
+    voice_id = voice_id_of_bar(
+        measure_id=decided_voice.measure_id, voice_number=decided_voice.voice_number
+    )
+    return voice_id_of_edit(edit) == voice_id
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

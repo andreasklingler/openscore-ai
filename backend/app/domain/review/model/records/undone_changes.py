@@ -125,6 +125,15 @@ class UndoneKeySignature:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class UndoneBarChange:
+    """A bar that was added or removed and is as before."""
+
+    element_id: ElementId
+    restored: EventReading
+    action: str
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class UndoneDynamic:
     """The dynamic at a note or rest that is as before."""
 
@@ -169,6 +178,7 @@ UndoneNote = (
     | UndoneRepeatSigns
     | UndoneTimeSignature
     | UndoneKeySignature
+    | UndoneBarChange
     | UndoneSpanner
 )
 

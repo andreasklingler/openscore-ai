@@ -86,6 +86,8 @@ They work on a pinned note box and go before the review shortcuts, so there `A` 
 | ticks and a field in the box | repeat signs at the note's bar, and its ending (`1` or `2, 3`), in every part; no key, as MuseScore has none by default |
 | field in the box | time signature from the note's bar on (`3/4`), in every part, up to the next one written there; a better scan that drops that bar drops it; no key, as MuseScore sets it from a palette |
 | list in the box | key from the note's bar on, up to the next other key written there, in every part (transposing parts get it transposed; refused if one would need more than seven signs); a page added into those bars later keeps its notes as read; a wrongly read key the app had corrected on any page is stored as the user's with the change (locked, no longer listed; undo brings it back); the notes follow the new key (also a natural that cancelled the old one), unlike MuseScore, which keeps their sound; tied notes reaching past the change keep their pitch; those bars are then locked against the AI; a better scan that drops one of them drops the whole change |
+| Insert, button | a bar of rests before the note's bar (the button also adds one after), in every part |
+| Ctrl+Delete, button | remove the note's bar in every part; its printed signs and repeat bar lines stay with its neighbours; a better scan may drop or move an added bar |
 | Enter | it is right |
 | Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y | undo, redo |
 | `I` | insert a note after this one (not in MuseScore) |
@@ -94,8 +96,7 @@ They work on a pinned note box and go before the review shortcuts, so there `A` 
 A new pitch of a tied note goes to all the notes tied with it. Removing a note also removes the tie
 into it; a slur at a removed chord note moves to a note that stays.
 
-A bar that no longer adds up is allowed; it turns magenta and downloads as it is. Not at first:
-adding or removing bars. A dynamic, words, repeat sign, time signature, slur or hairpin locks no notes against the AI, undo takes it
+A bar that no longer adds up is allowed; it turns magenta and downloads as it is. A dynamic, words, repeat sign, time signature, slur or hairpin locks no notes against the AI, undo takes it
 back, and the history does not list it. The pinned box has a button per articulation; a rest
 takes only a fermata. A tick
 "The sheet is wrong here" marks a correction of the sheet's own mistake and keeps what was written.

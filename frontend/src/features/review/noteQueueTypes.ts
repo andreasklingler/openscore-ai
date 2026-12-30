@@ -1,4 +1,5 @@
 /** What the queue of changes is given and tells. */
+import type { BarAction } from '../../api/barChanges.ts'
 import type { Articulation } from '../../api/noteShapes.ts'
 import type { Dynamic, RepeatSigns, SpannerKind, TimeSignature } from '../../api/noteSigns.ts'
 import type { NoteCorrection, NotePlace, NoteReading } from '../../api/review.ts'
@@ -71,6 +72,7 @@ export type NoteCorrections = {
   changeRepeatSigns: (input: { place: NotePlace; signs: RepeatSigns }) => void
   timeSignatureOf: (place: NotePlace) => TimeSignature | null
   changeTimeSignature: (input: { place: NotePlace; timeSignature: TimeSignature }) => void
+  changeBar: (input: { place: NotePlace; action: BarAction }) => void
   keyFifthsOf: (place: NotePlace) => number | null
   changeKeySignature: (input: { place: NotePlace; fifths: number }) => void
   changeWords: (input: { place: NotePlace; words: string }) => void
