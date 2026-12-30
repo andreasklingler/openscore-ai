@@ -85,6 +85,9 @@ flowchart TD
 | OpenAI | [`OpenAiLlmClient`](../../backend/app/llm/providers/openai_provider.py), the only module that imports the SDK |
 | No API key | [`UnconfiguredLlmClient`](../../backend/app/llm/providers/unconfigured_client.py) rejects every call |
 
+A request with a `completion_window` of 2 or 8 hours is a delayed one: OpenAI answers later for
+less money, and the client asks every minute until the answer is there. Nothing sets it yet.
+
 Timeouts, server errors, rate limits and invalid output are retried (3 attempts in total).
 Refusals, rejected requests and cut-off output are not. The error classes are in
 [errors.py](../../backend/app/llm/calls/errors.py).

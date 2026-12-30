@@ -5,13 +5,14 @@ to an `LlmResponse` or an `LlmCallError` subclass. The SDK's own retries are tur
 `app.llm.calls.stage_call` owns the retry loop and the budget check before each attempt.
 """
 
+import asyncio
 import base64
 import json
 import logging
 import time
 from dataclasses import dataclass
 from http import HTTPStatus
-from typing import Literal, override
+from typing import Literal, assert_never, override
 
 from openai import APIConnectionError, APIError, APIStatusError, AsyncOpenAI, Omit, omit
 from openai.types.responses import (
@@ -20,11 +21,13 @@ from openai.types.responses import (
     ResponseInputParam,
     ResponseTextConfigParam,
 )
+from openai.types.responses.response_create_params import BackgroundOptions
 from openai.types.shared_params import Reasoning
 
 from app.core.config import AppSettings
 from app.llm.calls.client import (
     NO_TOKENS_USED,
+    CompletionWindow,
     LlmImage,
     LlmProvider,
     LlmRequest,
@@ -50,6 +53,12 @@ SUCCESS_OUTCOME = "success"
 # won't help. It comes as the error code, or as the error type with a more specific code such
 # as "credit_balance_exhausted" (seen on a prepaid account with no credits left).
 QUOTA_EXHAUSTED_MARKER = "insufficient_quota"
+
+# A delayed answer is asked for this often, for as long as the longest window and then as long
+# again: the provider only aims for the window.
+DELAYED_ANSWER_POLL_SECONDS = 60.0
+LONGEST_DELAYED_ANSWER_SECONDS = 16 * 60 * 60
+UNFINISHED_STATUSES = frozenset({"queued", "in_progress"})
 
 # Statuses that may succeed when sent again; every other 4xx means the request itself is wrong.
 TRANSIENT_HTTP_STATUSES = frozenset(
@@ -86,6 +95,8 @@ class OpenAiLlmClient:
     async def complete(self, *, request: LlmRequest) -> LlmResponse:
         """Send the request once and return the raw JSON output with its token usage.
 
+        With a completion window the call waits for the delayed answer, which can take hours.
+
         Raises:
             TransientLlmError: Timeout, connection error, server error or rate limit.
             LlmRefusalError: The model refused or the content filter stopped the output.
@@ -94,7 +105,8 @@ class OpenAiLlmClient:
         """
         started_at = time.monotonic()
         try:
-            api_response = await self._send_request(request=request)
+            sent_response = await self._send_request(request=request)
+            api_response = await self._finished_response(response=sent_response)
             llm_response = llm_response_from_api_response(api_response=api_response)
         except LlmCallError as error:
             self._log_call(
@@ -121,6 +133,8 @@ class OpenAiLlmClient:
         # A temperature of None is not sent at all; the SDK would send it as null.
         temperature = omit if request.temperature is None else request.temperature
         reasoning = api_reasoning_from_request(request=request)
+        window = request.completion_window
+        is_delayed = window is not None
         try:
             return await self._sdk_client.responses.create(
                 model=request.model,
@@ -132,6 +146,10 @@ class OpenAiLlmClient:
                 max_output_tokens=request.max_output_tokens,
                 timeout=request.timeout_seconds,
                 store=False,
+                background=True if is_delayed else omit,
+                background_options=api_background_options_from_window(window=window),
+                # The lower price only holds for standard processing.
+                service_tier="default" if is_delayed else omit,
             )
         except APIConnectionError as error:
             # Includes APITimeoutError. Nothing was charged.
@@ -147,6 +165,38 @@ class OpenAiLlmClient:
             raise TransientLlmError(
                 message="OpenAI sent an answer the SDK could not read.", usage=NO_TOKENS_USED
             ) from error
+
+    async def _finished_response(self, *, response: Response) -> Response:
+        """Ask again until a delayed answer is there; an immediate one already is."""
+        deadline = time.monotonic() + LONGEST_DELAYED_ANSWER_SECONDS
+        while response.status in UNFINISHED_STATUSES:
+            if time.monotonic() > deadline:
+                raise TransientLlmError(
+                    message="The delayed answer did not arrive in time.", usage=NO_TOKENS_USED
+                )
+            await asyncio.sleep(DELAYED_ANSWER_POLL_SECONDS)
+            response = await self._asked_again(response=response)
+        return response
+
+    async def _asked_again(self, *, response: Response) -> Response:
+        """The answer as it is now; unchanged while OpenAI cannot be reached.
+
+        A failed question must not fail the call, which would send and pay for it anew: a PC
+        that just woke up may have no network yet.
+        """
+        try:
+            return await self._sdk_client.responses.retrieve(response.id)
+        except APIConnectionError:
+            return response
+        except APIStatusError as error:
+            if error.status_code == HTTPStatus.NOT_FOUND:
+                raise TransientLlmError(
+                    message="The delayed answer is no longer kept.", usage=NO_TOKENS_USED
+                ) from error
+            status_error = llm_error_from_status_error(error=error)
+            if isinstance(status_error, TransientLlmError):
+                return response
+            raise status_error from error
 
     def _log_call(self, *, call: _FinishedCall) -> None:
         """Log provider, model, prompt version, tokens, outcome and duration.
@@ -236,6 +286,21 @@ def api_effort_from_reasoning_effort(
             return "medium"
         case ReasoningEffort.HIGH:
             return "high"
+
+
+def api_background_options_from_window(
+    *, window: CompletionWindow | None
+) -> BackgroundOptions | Omit:
+    """Say how long a delayed answer may take; nothing for an immediate one."""
+    match window:
+        case None:
+            return omit
+        case CompletionWindow.TWO_HOURS:
+            return {"completion_window": "2h"}
+        case CompletionWindow.EIGHT_HOURS:
+            return {"completion_window": "8h"}
+        case _:
+            assert_never(window)
 
 
 def api_text_config_from_request(*, request: LlmRequest) -> ResponseTextConfigParam:
